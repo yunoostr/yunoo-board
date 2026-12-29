@@ -99,15 +99,16 @@ project, and take no other target. While Design is off they are not listed, and 
   may have none. A second drawing engine here would show a bot something other than what the user
   sees. It names what it checks and says it is no picture.
 
-`DesignGestures` tells, in memory, which bot makes which gesture on which element. No client gets it
-yet: it is there for the cursor that will show a bot at work.
-
 ### What a hand does
 
 - **A gesture is a function from the pointer to operations** (`designChanges.ts`). While it lasts, the
   canvas shows them on the elements as they are by then (`withDesignOperations`); when it ends it
-  sends them once, worked out again. What is seen is therefore what is saved, someone else's change in
-  the middle is kept, and a gesture that is given up leaves nothing. Do not send from a pointer move.
+  sends them once, worked out again. What is seen is therefore what is saved, and a gesture that is
+  given up leaves nothing. Do not send from a pointer move.
+- **A gesture keeps from its start only what it changes**: how far it went, the sides it holds, the
+  angle. The rest, holder included, is read when it is worked out, or it would undo what someone else
+  changed meanwhile. A text is the same: what was typed is a change of the text that was opened, put
+  into the text as it is by then.
 - **Places are worked out on the page, then written in the space of what holds the element**
   (`designGeometry.ts`), since a frame may be turned. A gesture moves and sizes by whole units.
 - **`designTree` keeps the node of everything that did not change**, so a drag draws one element.
@@ -118,3 +119,23 @@ yet: it is there for the cursor that will show a bot at work.
 - **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
   The size in the file is what it took where it was written, for whoever has no browser. The default
   font is never the interface's, which each person can change.
+
+## A bot's hand on the canvas
+
+[`DesignGestures`](../../apps/server/src/design/DesignGestures.ts) keeps, in memory, the last gesture
+of each thread whose bot is at work in a design. `design.bots` streams the whole list at each change.
+A tool never waits for it, and a slow client gets only the latest.
+
+- **A hand leaves with the work.** The end of the turn, a Stop, a question to the user and the
+  deletion of the thread each remove it. A background subagent has no turn to end, so its hand leaves
+  20 seconds after its last gesture. A client empties its list as soon as the connection is lost, and
+  a restarted server starts with none.
+- **The tip is the origin of the drawing**, in the layer of names and outlines. Its place is in page
+  units times `--design-zoom`: a zoom or a pan costs no script, and the hand keeps its size.
+- **Nothing is replayed.** A new gesture replaces what is left of the last one and starts from where
+  the hand is. The faster they come, the faster it goes, down to going straight to the last.
+- **React draws a hand once.** [`BotCursor`](../../apps/web/src/components/design/cursor/BotCursor.ts)
+  moves it, all hands on one frame loop that stops with the last movement. With reduced motion, each
+  gesture is a still drawing at its place.
+- **An element is measured on the drawn page**, so text and layout give the point they really have.
+  One that is not drawn falls back on its settings.

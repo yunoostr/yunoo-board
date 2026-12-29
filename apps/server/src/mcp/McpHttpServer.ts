@@ -84,7 +84,6 @@ import * as AutomationsHandlers from "./toolkits/automations/handlers.ts";
 import { AutomationsToolkit } from "./toolkits/automations/tools.ts";
 import * as AppsHandlers from "./toolkits/apps/handlers.ts";
 import { AppsToolkit } from "./toolkits/apps/tools.ts";
-import * as DesignGestures from "./toolkits/design/DesignGestures.ts";
 import * as DesignHandlers from "./toolkits/design/handlers.ts";
 import { DesignToolkit } from "./toolkits/design/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
@@ -1486,9 +1485,7 @@ const layerAutomationsToolkit = toolkitRegistration(AutomationsToolkit, Automati
 
 const layerAppsToolkit = toolkitRegistration(AppsToolkit, AppsHandlers.layer);
 
-const layerDesignToolkit = toolkitRegistration(DesignToolkit, DesignHandlers.layer).pipe(
-  Layer.provide(DesignGestures.layer),
-);
+const layerDesignToolkit = toolkitRegistration(DesignToolkit, DesignHandlers.layer);
 
 const layerDeviceStandardToolkitRegistration = toolkitRegistration(
   DeviceStandardToolkit,

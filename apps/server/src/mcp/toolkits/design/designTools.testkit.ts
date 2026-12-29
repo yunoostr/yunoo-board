@@ -24,6 +24,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import * as Bots from "../../../bots/Bots.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
+import * as DesignGestures from "../../../design/DesignGestures.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
@@ -31,7 +32,6 @@ import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
-import * as DesignGestures from "./DesignGestures.ts";
 import * as DesignHandlers from "./handlers.ts";
 import { DesignToolkit } from "./tools.ts";
 

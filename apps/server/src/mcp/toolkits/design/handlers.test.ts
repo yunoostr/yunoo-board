@@ -6,17 +6,17 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
 
 import * as DesignFiles from "../../../design/DesignFiles.ts";
+import * as DesignGestures from "../../../design/DesignGestures.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
-import * as DesignGestures from "./DesignGestures.ts";
 import {
   ask,
   byHand,
@@ -767,32 +767,32 @@ it.effect("says what a look at the drawing would show, and that it is no picture
 it.effect("tells which bot makes which gesture on which element", () =>
   Effect.gen(function* () {
     const gestures = yield* DesignGestures.DesignGestures;
-    const seen = yield* gestures.changes.pipe(Stream.take(7), Stream.runCollect, Effect.forkScoped);
-    yield* Effect.yieldNow;
-    const box = yield* drawn("rectangle");
-    const text = yield* drawn("text", { text: "Hi" });
-    yield* ask("design_read", { id: box });
-    yield* ask("design_update", { id: text, version: 1, settings: { text: "Hello" } });
-    yield* ask("design_update", { id: box, version: 1, settings: { x: 4 } });
-    yield* ask("design_update", { id: box, version: 1, settings: { x: 9 } });
-    yield* ask("design_update", { id: box, version: 2, settings: { fill: "#000000" } });
-    yield* ask("design_delete", { id: box, version: 3 });
-    const all = [...(yield* Fiber.join(seen))];
-    assert.deepStrictEqual(
-      all.map(({ elementId, gesture }) => [String(elementId), gesture]),
-      [
-        [box, "draw"],
-        [text, "write"],
-        [box, "point"],
-        [text, "write"],
-        [box, "move"],
-        [box, "grab"],
-        [box, "grab"],
-      ],
+    const now = gestures.atWork.pipe(
+      Stream.runHead,
+      Effect.map((bots) => {
+        const [bot, ...others] = Option.getOrThrow(bots);
+        assert.deepStrictEqual(others, []);
+        assert.equal(bot?.botId, painter);
+        assert.equal(bot?.threadId, threadId("own"));
+        return [String(bot?.elementId), bot?.gesture];
+      }),
     );
-    for (const gesture of all) {
-      assert.equal(gesture.botId, painter);
-      assert.equal(gesture.threadId, threadId("own"));
-    }
+    const box = yield* drawn("rectangle");
+    assert.deepStrictEqual(yield* now, [box, "draw"]);
+    const text = yield* drawn("text", { text: "Hi" });
+    assert.deepStrictEqual(yield* now, [text, "write"]);
+    yield* ask("design_read", { id: box });
+    assert.deepStrictEqual(yield* now, [box, "point"]);
+    yield* ask("design_update", { id: text, version: 1, settings: { text: "Hello" } });
+    assert.deepStrictEqual(yield* now, [text, "write"]);
+    yield* ask("design_update", { id: box, version: 1, settings: { x: 4 } });
+    assert.deepStrictEqual(yield* now, [box, "move"]);
+    // Refused, it is no gesture.
+    yield* ask("design_update", { id: text, version: 1, settings: { x: 9 } });
+    assert.deepStrictEqual(yield* now, [box, "move"]);
+    yield* ask("design_update", { id: box, version: 2, settings: { fill: "#000000" } });
+    assert.deepStrictEqual(yield* now, [box, "grab"]);
+    yield* ask("design_delete", { id: box, version: 3 });
+    assert.deepStrictEqual(yield* now, [box, "grab"]);
   }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
 );

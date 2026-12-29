@@ -17,6 +17,7 @@ import {
 import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
 
+import { DesignCursors } from "./cursor/DesignCursors";
 import type { DesignCameraStore } from "./designCameras";
 import { type DesignDrawTool, draw, newText, placeAt, resize } from "./designChanges";
 import {
@@ -633,6 +634,7 @@ export function DesignCanvas({
             </div>
           </>
         )}
+        <DesignCursors />
       </div>
     </div>
   );
