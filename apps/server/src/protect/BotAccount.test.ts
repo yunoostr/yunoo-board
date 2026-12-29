@@ -12,6 +12,8 @@ import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { blockedFor as blockedForAgent } from "./agentAccess.ts";
 import * as BotAccount from "./BotAccount.ts";
+import { givenRoot, givenServerRoot } from "./botFolders.ts";
+import { BOTS_GIVEN } from "./scripts.ts";
 
 const runs: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }> = [];
 let sudoWorks = true;
@@ -242,7 +244,14 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
             driver: "claudeAgent",
             cwd,
           })
-          .pipe(Effect.match({ onSuccess: () => "started", onFailure: (error) => error.reason }));
+          .pipe(
+            Effect.match({
+              onSuccess: () => "started",
+              // The folder tells a client to say it in its own words.
+              onFailure: (error) =>
+                error.ownersFolder === cwd ? error.reason : `no folder: ${error.reason}`,
+            }),
+          );
       const owners = process.cwd();
       // A bot's main thread, a worktree of the owner's it was given back, and a thread made
       // before protection was on all open in a folder of the owner's.
@@ -270,6 +279,72 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         "started",
       );
       assert.isTrue(account.bound("reused-bots"));
+    }).pipe(Effect.provide(layer(true))),
+  );
+
+  it.effect("gives a bot its files at each turn, and takes back a skill no live thread has", () =>
+    Effect.gen(function* () {
+      sudoWorks = true;
+      const fs = yield* FileSystem.FileSystem;
+      const { botsDir, stateDir } = yield* ServerConfig.ServerConfig;
+      // The machine has no /var/lib/yunoo-bots.given: a folder of the test's stands for it.
+      const stand = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-given-" });
+      const at = (file: string) =>
+        file.startsWith(BOTS_GIVEN) ? stand + file.slice(BOTS_GIVEN.length) : file;
+      const standing = FileSystem.FileSystem.of({
+        ...fs,
+        exists: (file) => fs.exists(at(file)),
+        stat: (file) => fs.stat(at(file)),
+        chmod: (file, mode) => fs.chmod(at(file), mode),
+        remove: (file, options) => fs.remove(at(file), options),
+        makeDirectory: (file, options) => fs.makeDirectory(at(file), options),
+        readDirectory: (file, options) => fs.readDirectory(at(file), options),
+        writeFileString: (file, text, options) => fs.writeFileString(at(file), text, options),
+        copyFile: (from, to) => fs.copyFile(at(from), at(to)),
+        rename: (from, to) => fs.rename(at(from), at(to)),
+        utimes: (file, atime, mtime) => fs.utimes(at(file), atime, mtime),
+      });
+      const account = yield* BotAccount.make.pipe(
+        Effect.provideService(FileSystem.FileSystem, standing),
+        Effect.provide(runner),
+        Effect.provideService(HostProcess.Platform, "linux"),
+      );
+      const bot = `${botsDir}/gojo`;
+      const root = givenRoot(stateDir, "gojo");
+      const skill = (name: string) => ({
+        from: `${bot}/skills/${name}`,
+        to: `${root}/skills/${name}`,
+        within: bot,
+        skill: true as const,
+      });
+      for (const name of ["review", "write"]) {
+        yield* fs.makeDirectory(`${bot}/skills/${name}`, { recursive: true });
+        yield* fs.writeFileString(`${bot}/skills/${name}/SKILL.md`, name);
+      }
+      const turn = Effect.fnUntraced(function* (threadId: string, names: ReadonlyArray<string>) {
+        yield* account.ready(threadId, { botId: "gojo", given: names.map(skill) });
+        yield* account.prepare({
+          threadId,
+          providerSessionId: `session-${threadId}`,
+          botThread: true,
+          driver: "claudeAgent",
+          cwd: botsFolder,
+        });
+        return (yield* fs.readDirectory(at(`${root}/skills`))).toSorted();
+      });
+      assert.deepStrictEqual(yield* turn("one", ["review", "write"]), ["review", "write"]);
+      // `write` is taken from the bot: thread one was told about it and still runs.
+      assert.deepStrictEqual(yield* turn("two", ["review"]), ["review", "write"]);
+      account.release("session-one");
+      assert.deepStrictEqual(yield* turn("two", ["review"]), ["review"]);
+      assert.strictEqual(
+        yield* fs.readFileString(at(`${givenServerRoot(stateDir)}/bots-dir`)),
+        `${botsDir}\n`,
+      );
+      // Turned off between the plan of a turn and its start: said, and nothing given.
+      yield* fs.remove(`${stateDir}/${BotAccount.PROTECT_FILE}`);
+      const off = yield* Effect.flip(account.ready("two", { botId: "gojo", given: [] }));
+      assert.include(off.reason, "just turned off");
     }).pipe(Effect.provide(layer(true))),
   );
 

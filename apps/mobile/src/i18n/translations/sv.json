@@ -15142,5 +15142,6 @@
   "662c6cf70bc1e828": "Den startar av sig själv när alla är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar.",
   "5bf87d7339d9c0b0": "Det finns ingen annan tråd att vänta på.",
   "02709d3597c31452": "Ingen tråd matchar.",
-  "2eb296cec14ac2f3": "Anslutningen bröts innan svaret kom. Inget skickas om av sig självt: titta på tråden när anslutningen är tillbaka."
+  "2eb296cec14ac2f3": "Anslutningen bröts innan svaret kom. Inget skickas om av sig självt: titta på tråden när anslutningen är tillbaka.",
+  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp."
 }

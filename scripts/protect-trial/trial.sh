@@ -19,7 +19,7 @@ secret=FAKE-SECRET-7f3a91
 
 # The mounted folder may be readable by root only: the owner reads the scripts from a copy, as the
 # server hands them over in its arguments rather than from a file.
-mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/aside.sh /work/worktree.sh /opt/trial/
+mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/aside.sh /work/worktree.sh /work/chat.sh /opt/trial/
 chmod 755 /opt/trial && chmod 644 /opt/trial/*
 id owner >/dev/null 2>&1 || useradd -m -s /bin/sh owner
 id other >/dev/null 2>&1 || useradd -m -s /bin/sh other
@@ -248,6 +248,28 @@ su yunoo-bots -s /bin/sh -c "git init -q --bare /var/lib/yunoo-bots/work/remote.
 su yunoo-bots -s /bin/sh -c "chmod 555 $copy/objects/pack"
 check "a copy set aside with work on no remote is kept, and said" "bring && grep -qE \"\$(printf '^unpushed=demo-aside-[0-9TZ-]+[.]git\\t1\\t0\\t2\\t1$')\" /tmp/aside.out && in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null"
 
+# A bot's main chat: its folder is a copy of the owner's, brought once, and what it reads of its
+# owner's (instructions, memory) is a copy it can't change.
+given=/var/lib/yunoo-bots.given
+mine=/home/owner/.yunoo/bots/gojo
+chat=/var/lib/yunoo-bots/chats/0123456789ab/gojo
+in_bots() { su yunoo-bots -s /bin/sh -c "$1"; }
+note_bots_dir() { as_owner "umask 022 && mkdir -p $given/0123456789ab/gojo && echo /home/owner/.yunoo/bots >$given/0123456789ab/bots-dir && echo 'Be kind.' >$given/0123456789ab/gojo/SOUL.md"; }
+bring_chat() { as_owner "tar -cf - -C $mine/chat . | sudo -n -H -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/chat.sh)\" yunoo-chat $chat $1 $2"; }
+as_owner "mkdir -p $mine/chat $mine/memory && echo one >$mine/chat/plan.md && echo same >$mine/chat/same.md && echo note >$mine/memory/note.md && echo '{}' >$mine/bot.json && mkdir $mine/chat/store && echo 'ref: refs/heads/main' >$mine/chat/store/HEAD && echo mine >$mine/chat/store/config && chmod 700 /home/owner/.yunoo/bots"
+note_bots_dir
+check "what the bots are given is the owner's to write and their group's to read" "[ \"\$(stat -c '%U %G %a' $given)\" = 'owner yunoo-work 750' ]"
+check "a bot reads its instructions" "in_bots 'cat $given/0123456789ab/gojo/SOUL.md' | grep -q kind"
+check "a bot can't change, delete, replace or add to them" "! in_bots 'cd $given/0123456789ab/gojo && { echo x >>SOUL.md || rm -f SOUL.md || mv SOUL.md x || touch new || mkdir new || chmod 777 . ; }' 2>/dev/null && grep -qx 'Be kind.' $given/0123456789ab/gojo/SOUL.md && [ \"\$(ls $given/0123456789ab/gojo)\" = SOUL.md ]"
+check "a bot can't reach its settings, nor its folder of the owner's" "! in_bots 'cat $mine/bot.json || ls $mine || touch $mine/chat/x' 2>/dev/null"
+check "another account can't read what the bots are given" "! su other -s /bin/sh -c 'ls $given' 2>/dev/null"
+check "the chat's files come to the bots" "bring_chat first 20261229T100000Z && in_bots 'cat $chat/plan.md' | grep -qx one && [ \"\$(stat -c '%U %a' $chat)\" = 'yunoo-bots 700' ]"
+in_bots "cd $chat && echo two >plan.md && mkdir -p notes .git sub && echo new >'notes/a new one.md' && echo x >.git/config && echo x >sub/CLAUDE.md && ln -s /home/owner/private.txt link.txt && ln -s /etc linked && printf '#!/bin/sh\n' >run.sh && chmod 755 run.sh && rm store/HEAD && echo changed >store/config"
+check "they come once: what the bot wrote since stays" "bring_chat first 20261229T100001Z && in_bots 'cat $chat/plan.md' | grep -qx two"
+sh /work/root.sh count owner >/tmp/count.out
+check "the count says what of a chat won't come back" "grep -qx \"\$(printf 'stays=5\t$chat')\" /tmp/count.out"
+memory=$(find $mine/memory $mine/bot.json -type f -exec sha256sum {} + | sha256sum)
+
 # Off: every process of the account stops, its connections go, its other files stay.
 running=$(pgrep -u yunoo-bots | tr '\n' ' ')
 home=/var/lib/yunoo-bots
@@ -258,6 +280,12 @@ su yunoo-bots -s /bin/sh -c "ln -s /etc/trial-gh $home/.config"
 sh /work/root.sh off owner >/tmp/off.out
 check "off removes the account" "! id yunoo-bots >/dev/null 2>&1"
 check "off names the sign-in it could not remove" "grep -qx 'kept=$home/.config/gh/hosts.yml' /tmp/off.out && [ \"\$(grep -c '^kept=' /tmp/off.out)\" -eq 1 ]"
+check "off brings the chat back as the owner's, both versions of a file that differs kept" "grep -qx two $mine/chat/plan.md && grep -qx one $mine/chat/plan.md.before-* && grep -qx new '$mine/chat/notes/a new one.md' && [ -z \"\$(find $mine ! -user owner)\" ]"
+check "off brings back no link, no hidden file, no agent's instructions, no program" "[ \"\$(cd $mine/chat && find . -type f | grep -v before- | sort | tr '\n' ' ')\" = './notes/a new one.md ./plan.md ./run.sh ./same.md ./store/HEAD ./store/config ' ] && [ -z \"\$(find $mine/chat -type l -o -type f -perm /111)\" ] && [ ! -e $mine/chat/.git ]"
+check "off leaves a repository of the owner's in the chat as it was" "[ \"\$(cat $mine/chat/store/config)\" = mine ] && [ \"\$(ls $mine/chat/store | tr '\n' ' ')\" = 'HEAD config ' ]"
+check "off says what stays, and keeps it" "grep -qx \"\$(printf 'stays=5\t$chat')\" /tmp/off.out && ! grep -q '^unreturned=' /tmp/off.out && [ -e $chat/.git/config ]"
+check "off leaves the bot's memory and settings as they were" "[ \"\$(find $mine/memory $mine/bot.json -type f -exec sha256sum {} + | sha256sum)\" = \"$memory\" ]"
+check "off removes what the bots were given" "[ ! -e $given ]"
 check "off had bot processes to stop" "[ -n \"$running\" ]"
 check "off stops every bot process" "! alive $running"
 check "off removes the sudo rule" "[ ! -e /etc/sudoers.d/yunoo-protect ]"
@@ -273,6 +301,37 @@ check "a home kept without a note comes back, noted" "id yunoo-bots >/dev/null 2
 sh /work/root.sh off owner >/dev/null
 sh /work/root.sh on owner >/dev/null
 check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bots ]"
+# On again: the owner's folder is the newer one, and what the bots had is set aside, not erased.
+note_bots_dir
+check "a chat brought again keeps the bots' earlier folder aside" "bring_chat second 20261229T110000Z && in_bots 'ls $chat' | grep -q before- && in_bots 'cat $chat.aside-20261229T110000Z/.git/config' | grep -qx x"
+# A chat that can't go back, as the owner's folder is now a link: nothing is erased.
+in_bots "echo three >$chat/plan.md"
+as_owner "mv $mine/chat $mine/elsewhere && ln -s $mine/elsewhere $mine/chat"
+sh /work/root.sh off owner delete >/tmp/unreturned.out
+check "off with delete erases nothing while a chat can't come back" "grep -qx 'unreturned=$chat' /tmp/unreturned.out && [ -e $chat/plan.md ] && grep -qx two $mine/elsewhere/plan.md && ! id yunoo-bots >/dev/null 2>&1"
+as_owner "rm $mine/chat && mv $mine/elsewhere $mine/chat"
+sh /work/root.sh off owner >/tmp/off.out
+check "and brings it back once it can, the account already gone" "! grep -q '^unreturned=' /tmp/off.out && grep -qx three $mine/chat/plan.md && [ \"\$(cat $mine/chat/plan.md.before-* | sort | tr '\n' ' ')\" = 'one two ' ] && [ ! -e $given ]"
+# Work set aside before any off brought it back: off keeps it while it can't, then brings it.
+sh /work/root.sh on owner >/dev/null
+note_bots_dir
+bring_chat third 20261229T120000Z && in_bots "echo unsaved >$chat/late.md" && bring_chat fourth 20261229T130000Z
+aside=$chat.aside-20261229T130000Z
+as_owner "mv $mine/chat $mine/elsewhere && ln -s $mine/elsewhere $mine/chat"
+sh /work/root.sh off owner delete >/tmp/unreturned.out
+check "off with delete erases nothing while work set aside can't come back" "grep -qx 'unreturned=$aside' /tmp/unreturned.out && grep -qx unsaved $aside/late.md"
+as_owner "rm $mine/chat && mv $mine/elsewhere $mine/chat"
+sh /work/root.sh off owner >/tmp/off.out
+check "and brings it back apart once it can" "! grep -q '^unreturned=' /tmp/off.out && grep -q '^apart=$mine/chat/from-protection-' /tmp/off.out && grep -qx unsaved $mine/chat/from-protection-*/late.md && [ ! -e $given ]"
+# A bot removed since: said, and nothing left to wait for.
+sh /work/root.sh on owner >/dev/null
+note_bots_dir
+bring_chat fifth 20261229T140000Z && as_owner "mv $mine $mine.away"
+sh /work/root.sh off owner >/tmp/off.out
+sh /work/root.sh off owner >>/tmp/off.out
+check "a removed bot's chat is said to stay, and holds nothing up" "grep -qx \"\$(printf 'stays=all\t$chat')\" /tmp/off.out && ! grep -q '^unreturned=' /tmp/off.out"
+as_owner "mv $mine.away $mine"
+sh /work/root.sh on owner >/dev/null
 # Counted with the account already gone, as after an --off long before --off --delete.
 sh /work/root.sh off owner >/dev/null
 sh /work/root.sh count owner >/tmp/count.out
@@ -294,5 +353,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 85 || echo 74)
+expected=$([ "$mode" = plain ] && echo 105 || echo 94)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

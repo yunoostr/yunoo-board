@@ -62,6 +62,25 @@ export const ProviderAdapterV2RuntimeWorkspace = Schema.Struct({
 });
 export type ProviderAdapterV2RuntimeWorkspace = typeof ProviderAdapterV2RuntimeWorkspace.Type;
 
+/**
+ * With protection on, what a bot's turn needs made ready first: copies of the owner's files where
+ * the bots' account reads them (`bot` names those copies), and its main chat's folder there.
+ */
+export const ProviderAdapterV2BotFolders = Schema.Struct({
+  botId: Schema.String,
+  given: Schema.Array(
+    Schema.Struct({
+      from: Schema.String,
+      to: Schema.String,
+      /** The folder `from` must really be in: what a link leads out of it is not given. */
+      within: Schema.optional(Schema.String),
+      skill: Schema.optional(Schema.Literal(true)),
+    }),
+  ),
+  chat: Schema.optional(Schema.Struct({ from: Schema.String, to: Schema.String })),
+});
+export type ProviderAdapterV2BotFolders = typeof ProviderAdapterV2BotFolders.Type;
+
 export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
@@ -79,6 +98,7 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
    * the bots' account, never the owner's.
    */
   botThread: Schema.optional(Schema.Literal(true)),
+  botFolders: Schema.optional(ProviderAdapterV2BotFolders),
   /** The bot doing the thread's task: who it is, and the files of its folder it may read. */
   bot: Schema.optional(
     Schema.Struct({

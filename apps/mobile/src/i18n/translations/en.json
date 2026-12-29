@@ -15004,5 +15004,6 @@
   "662c6cf70bc1e828": "It starts by itself once they are all done: pull request merged or, without one, thread settled.",
   "5bf87d7339d9c0b0": "There is no other thread to wait for.",
   "02709d3597c31452": "No thread matches.",
-  "2eb296cec14ac2f3": "The connection was lost before the answer came. Nothing is sent again by itself: look at the thread once the connection is back."
+  "2eb296cec14ac2f3": "The connection was lost before the answer came. Nothing is sent again by itself: look at the thread once the connection is back.",
+  "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder."
 }
