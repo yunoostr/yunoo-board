@@ -1754,6 +1754,8 @@ const make = Effect.gen(function* () {
   });
 
   // Written down rather than made the default, which servers that already run would get too.
+  // Before anyone holds this service: the first setting a startup step saves creates the file, and
+  // a server with one looks like it already ran.
   const turnOnMergedCleanup = Effect.gen(function* () {
     if (newServer !== true || (yield* readConfigExists)) return;
     if (setsWorktreeCleanup(managed.withDefaults({}))) return;
@@ -1767,6 +1769,7 @@ const make = Effect.gen(function* () {
       Effect.logWarning("could not turn on cleanup of merged worktrees", { error }),
     ),
   );
+  yield* turnOnMergedCleanup;
 
   const start = Effect.gen(function* () {
     const shouldStart = yield* Ref.modify(startedRef, (started) => [!started, true]);
@@ -1775,7 +1778,6 @@ const make = Effect.gen(function* () {
     }
 
     const startup = Effect.gen(function* () {
-      yield* turnOnMergedCleanup;
       yield* startWatcher;
       yield* reloadSettings;
     });

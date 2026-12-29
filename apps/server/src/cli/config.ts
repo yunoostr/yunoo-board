@@ -587,7 +587,8 @@ export const resolveCliAuthConfig = (
     },
     cliLogLevel,
     options,
-  );
+    // Only a server has a first start: a command run before it settles nothing for it.
+  ).pipe(Effect.map((config) => ({ ...config, newServer: undefined })));
   // Logs go to stdout, where --json and --token-only print, and resolving can
   // log, for example when it sweeps abandoned attachment uploads.
   return options?.quietLogs === true

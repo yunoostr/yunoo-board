@@ -54,7 +54,7 @@ const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 const decodeServerSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings));
 const decodeServerSettingsPatch = Schema.decodeUnknownEffect(ServerSettingsPatch);
 
-const layerServerSettings = (policy?: ManagedPolicyDocument, newServer?: true) =>
+const layerServerSettings = (policy?: ManagedPolicyDocument, newServer?: true, file?: string) =>
   ServerSettingsModule.layer.pipe(
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(ManagedPolicy.layerTest(policy)),
@@ -63,7 +63,12 @@ const layerServerSettings = (policy?: ManagedPolicyDocument, newServer?: true) =
       Layer.fresh(
         Layer.effect(
           ServerConfig.ServerConfig,
-          ServerConfig.ServerConfig.pipe(Effect.map((config) => ({ ...config, newServer }))),
+          Effect.gen(function* () {
+            const config = yield* ServerConfig.ServerConfig;
+            const fs = yield* FileSystem.FileSystem;
+            if (file !== undefined) yield* fs.writeFileString(config.settingsPath, file);
+            return { ...config, newServer };
+          }),
         ).pipe(
           Layer.provide(
             ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-server-settings-test-" }),
@@ -144,7 +149,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const service = yield* ServerSettingsModule.ServerSettingsService;
       const { settingsPath } = yield* ServerConfig.ServerConfig;
       const fs = yield* FileSystem.FileSystem;
-      if ("file" in test) yield* fs.writeFileString(settingsPath, test.file);
       yield* service.start;
       const { storageCleanup } = yield* service.getSettings;
       assert.deepEqual(storageCleanup, {
@@ -163,6 +167,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         layerServerSettings(
           "policy" in test ? test.policy : undefined,
           "newServer" in test ? test.newServer : undefined,
+          "file" in test ? test.file : undefined,
         ),
       ),
     ),
