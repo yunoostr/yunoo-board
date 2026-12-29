@@ -25836,5 +25836,11 @@
   "0f9d046324b36603": ["Visa hela ", ["field"]],
   "6bc7d41e095831d3": "Visa allt",
   "75e87e457829b007": "En bokstav i adressen liknar en annan: det kanske inte är rätt person. Den visas med sin kod.",
-  "737fa84a6424c2e6": "Skickas också till appen, med dess egna ord"
+  "737fa84a6424c2e6": "Skickas också till appen, med dess egna ord",
+  "8d5d552617fb2d40": [
+    "Yunoo kan inte säkert säga vilket av dina ",
+    ["app"],
+    "-konton som används."
+  ],
+  "5e66bd513bb7d3f9": "Skickas till appen, med dess egna ord"
 }

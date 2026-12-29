@@ -26059,5 +26059,11 @@
   "0f9d046324b36603": ["Mostrar tudo: ", ["field"]],
   "6bc7d41e095831d3": "Mostrar tudo",
   "75e87e457829b007": "Uma letra deste endereço se parece com outra: talvez não seja a pessoa certa. Ela aparece com seu código.",
-  "737fa84a6424c2e6": "Também enviado ao app, com as palavras dele"
+  "737fa84a6424c2e6": "Também enviado ao app, com as palavras dele",
+  "8d5d552617fb2d40": [
+    "O Yunoo não consegue dizer com certeza qual das suas contas do ",
+    ["app"],
+    " é usada."
+  ],
+  "5e66bd513bb7d3f9": "Enviado ao app, com as palavras dele"
 }

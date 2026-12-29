@@ -26196,5 +26196,11 @@
   "0f9d046324b36603": [["field"], " ganz anzeigen"],
   "6bc7d41e095831d3": "Alles anzeigen",
   "75e87e457829b007": "Ein Buchstabe in dieser Adresse sieht wie ein anderer aus: Es ist vielleicht nicht die richtige Person. Er wird mit seinem Code angezeigt.",
-  "737fa84a6424c2e6": "Wird auch an die App gesendet, in ihren eigenen Worten"
+  "737fa84a6424c2e6": "Wird auch an die App gesendet, in ihren eigenen Worten",
+  "8d5d552617fb2d40": [
+    "Yunoo kann nicht sicher sagen, welches deiner ",
+    ["app"],
+    "-Konten verwendet wird."
+  ],
+  "5e66bd513bb7d3f9": "Wird an die App gesendet, in ihren eigenen Worten"
 }

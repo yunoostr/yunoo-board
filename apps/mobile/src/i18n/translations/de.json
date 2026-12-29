@@ -15481,5 +15481,10 @@
   "0981421ee7f42042": "unsichtbares Zeichen",
   "aaff29fb43963845": "Zeilenumbruch",
   "4e6638f85d253173": "Tabulator",
-  "f7e7b05e22ab6943": [["bot"], " die Nutzung von ", ["app"], " erlauben?"]
+  "f7e7b05e22ab6943": [["bot"], " die Nutzung von ", ["app"], " erlauben?"],
+  "8d5d552617fb2d40": [
+    "Yunoo kann nicht sicher sagen, welches deiner ",
+    ["app"],
+    "-Konten verwendet wird."
+  ]
 }

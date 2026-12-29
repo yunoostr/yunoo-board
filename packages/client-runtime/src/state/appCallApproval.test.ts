@@ -101,6 +101,7 @@ describe("appCallCard", () => {
     );
     assert.strictEqual(card.title, "Plume wants to use “Create a contact”");
     assert.strictEqual(card.where, "HubSpot, dana@example.com account");
+    assert.strictEqual(card.tool, "HUBSPOT_CREATE_CONTACT");
     assert.deepStrictEqual(lines(card.rows), [
       "firstname: Sophie",
       `zip: "75001"`,
@@ -179,6 +180,19 @@ describe("appCallCard", () => {
         [`${"a".repeat(80)}… is behind this request.`],
       ],
     );
+  });
+
+  it("names the account whole, and says when it cannot tell which one it is", () => {
+    const from = (account: AppCallApproval["account"]) => {
+      const { where, warnings } = appCallCard(call("GMAIL_SEND_EMAIL", {}, { account }));
+      return [where, ...warnings];
+    };
+    const long = `${"a".repeat(120)}@example.com`;
+    assert.deepStrictEqual(from({ label: long }), [`Gmail, from ${long}`]);
+    assert.deepStrictEqual(from({ label: "pro", number: 2 }), ["Gmail, pro account, number 2"]);
+    const unsure = "Yunoo cannot tell for certain which of your Gmail accounts this uses.";
+    assert.deepStrictEqual(from({ label: null, unsure: true }), ["Gmail", unsure]);
+    assert.deepStrictEqual(from({ label: "pro", unsure: true }), ["Gmail, from pro", unsure]);
   });
 
   it("cuts a long text and says how much is left, and keeps all of it", () => {

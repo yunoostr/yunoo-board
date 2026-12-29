@@ -164,11 +164,11 @@ const FROM_THE_RIGHT =
 const MAX_NAME = 80;
 
 /** A name for the middle of a sentence: on one line, short, and unable to reorder what follows. */
-export function appCallName(name: string, resolve: M = mFallback): string {
+export function appCallName(name: string, resolve: M = mFallback, max = MAX_NAME): string {
   const said = appCallTextParts(name, "line", resolve)
     .parts.map(({ text, mark }) => (mark ? `[${text}]` : text))
     .join("");
   const chars = [...said];
-  const short = chars.length > MAX_NAME ? `${chars.slice(0, MAX_NAME).join("")}…` : said;
+  const short = chars.length > max ? `${chars.slice(0, max).join("")}…` : said;
   return FROM_THE_RIGHT.test(short) ? `\u2068${short}\u2069` : short;
 }

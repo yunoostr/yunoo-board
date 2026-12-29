@@ -16699,5 +16699,10 @@
   "0981421ee7f42042": "niewidoczny znak",
   "aaff29fb43963845": "podział wiersza",
   "4e6638f85d253173": "tabulator",
-  "f7e7b05e22ab6943": ["Pozwolić ", ["bot"], " używać ", ["app"], "?"]
+  "f7e7b05e22ab6943": ["Pozwolić ", ["bot"], " używać ", ["app"], "?"],
+  "8d5d552617fb2d40": [
+    "Yunoo nie może stwierdzić z pewnością, którego z twoich kont ",
+    ["app"],
+    " to używa."
+  ]
 }

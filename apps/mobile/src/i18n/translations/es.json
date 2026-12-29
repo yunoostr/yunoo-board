@@ -15412,5 +15412,10 @@
   "0981421ee7f42042": "carácter invisible",
   "aaff29fb43963845": "salto de línea",
   "4e6638f85d253173": "tabulación",
-  "f7e7b05e22ab6943": ["¿Dejar que ", ["bot"], " use ", ["app"], "?"]
+  "f7e7b05e22ab6943": ["¿Dejar que ", ["bot"], " use ", ["app"], "?"],
+  "8d5d552617fb2d40": [
+    "Yunoo no puede saber con certeza cuál de tus cuentas de ",
+    ["app"],
+    " se usa."
+  ]
 }

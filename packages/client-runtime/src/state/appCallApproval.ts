@@ -40,6 +40,8 @@ export interface AppCallField {
 export interface AppCallCard {
   readonly title: string;
   readonly where: string;
+  /** The app's exact name for the tool, for a tool the card has no words for. Its fields are the app's too. */
+  readonly tool: string | null;
   /** The bots that asked for it, nearest first, each with its sentences. */
   readonly askers: ReadonlyArray<{ readonly id: BotId; readonly said: ReadonlyArray<string> }>;
   /** What Yunoo cannot show, and the person should look at. */
@@ -488,7 +490,8 @@ function whereOf(call: AppCallApproval, email: boolean, resolve: M): string {
   if (label === null) {
     return number === undefined ? app : resolve(msg`${{ app }}, account ${{ number }}`);
   }
-  const account = appCallName(label, resolve);
+  // Whole: two accounts may differ by their last letters only.
+  const account = appCallName(label, resolve, Infinity);
   if (number !== undefined) {
     return resolve(msg`${{ app }}, ${{ account }} account, number ${{ number }}`);
   }
@@ -524,6 +527,9 @@ export function appCallCard(call: AppCallApproval, resolve: M = mFallback): AppC
     };
   });
   const common = { where: whereOf(call, email, resolve), askers };
+  const warnings = call.account.unsure
+    ? [resolve(msg`Yunoo cannot tell for certain which of your ${{ app }} accounts this uses.`)]
+    : [];
   const words = {
     refuse: resolve(msg({ context: "verb, response to an approval request" })`Refuse`),
     allow:
@@ -548,7 +554,8 @@ export function appCallCard(call: AppCallApproval, resolve: M = mFallback): AppC
       ...common,
       ...words,
       title: resolve(msg`${{ bot }} wants to use “${{ tool }}”`),
-      warnings: [],
+      tool: ownName(call.tool.name, resolve),
+      warnings,
       ...ownFields(filled, resolve),
       more: [],
       empty: sentEmpty(blank.map(([name, value]) => blankName(name, value, resolve))),
@@ -587,7 +594,8 @@ export function appCallCard(call: AppCallApproval, resolve: M = mFallback): AppC
     ...common,
     ...words,
     title: resolve(known.title(bot)),
-    warnings: known.warning === undefined ? [] : [resolve(known.warning(app))],
+    tool: null,
+    warnings: known.warning === undefined ? warnings : [...warnings, resolve(known.warning(app))],
     rows,
     texts,
     more: filled.filter(([name]) => !shown.has(name)).map((entry) => moreField(entry, resolve)),

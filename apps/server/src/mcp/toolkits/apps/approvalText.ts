@@ -93,7 +93,13 @@ const isBlank = (value: Schema.Json) => value === null || value === "";
  * differ in anything must never share it: nulls, empty texts, the tool and the account are named.
  */
 export const approvalText = (call: AppCallApproval, accountId: string): string | null => {
-  const where = `${quote(call.app.name)}${call.account.label ? ` (${quote(call.account.label)})` : ""}`;
+  const { label, number, unsure } = call.account;
+  const account = [
+    ...(label ? [quote(label)] : []),
+    ...(number === undefined ? [] : [`account ${number}`]),
+    ...(unsure ? ["Yunoo cannot tell which account"] : []),
+  ].join(", ");
+  const where = `${quote(call.app.name)}${account === "" ? "" : ` (${account})`}`;
   const bot = quote(call.bot.name);
   const use = `use ${quote(call.tool.title)} on ${where}.`;
   const askers = call.askers.map(({ name }) => quote(name)).join(", ");

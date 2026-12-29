@@ -27939,5 +27939,11 @@
   "0f9d046324b36603": ["Pokaż całość: ", ["field"]],
   "6bc7d41e095831d3": "Pokaż całość",
   "75e87e457829b007": "Litera w tym adresie przypomina inną: to może nie być właściwa osoba. Jest pokazana ze swoim kodem.",
-  "737fa84a6424c2e6": "Wysyłane do aplikacji także to, jej własnymi słowami"
+  "737fa84a6424c2e6": "Wysyłane do aplikacji także to, jej własnymi słowami",
+  "8d5d552617fb2d40": [
+    "Yunoo nie może stwierdzić z pewnością, którego z twoich kont ",
+    ["app"],
+    " to używa."
+  ],
+  "5e66bd513bb7d3f9": "Wysyłane do aplikacji, jej własnymi słowami"
 }

@@ -100,8 +100,10 @@ export const AppCallApproval = Schema.Struct({
   app: Schema.Struct({ slug: Schema.String, name: Schema.String }),
   account: Schema.Struct({
     label: Schema.NullOr(Schema.String),
-    /** Its rank among the app's accounts, from 1, when the label does not tell it apart. */
+    /** Its number in the Atelier, from 1, when the label does not tell it apart. */
     number: Schema.optionalKey(Schema.Number),
+    /** The app's accounts could not be compared: the label may not be enough to tell which it is. */
+    unsure: Schema.optionalKey(Schema.Literal(true)),
   }),
   tool: Schema.Struct({
     /** Composio's name for it, such as `GMAIL_SEND_EMAIL`. */

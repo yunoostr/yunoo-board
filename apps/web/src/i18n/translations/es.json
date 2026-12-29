@@ -26059,5 +26059,11 @@
   "0f9d046324b36603": ["Mostrar todo: ", ["field"]],
   "6bc7d41e095831d3": "Mostrar todo",
   "75e87e457829b007": "Una letra de esta dirección se parece a otra: puede que no sea la persona correcta. Se muestra con su código.",
-  "737fa84a6424c2e6": "También se envía a la app, con sus propias palabras"
+  "737fa84a6424c2e6": "También se envía a la app, con sus propias palabras",
+  "8d5d552617fb2d40": [
+    "Yunoo no puede saber con certeza cuál de tus cuentas de ",
+    ["app"],
+    " se usa."
+  ],
+  "5e66bd513bb7d3f9": "Se envía a la app, con sus propias palabras"
 }

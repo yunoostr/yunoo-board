@@ -73,6 +73,27 @@ it("shows the whole call in the person's language and answers with its own butto
   expect(onAnswer).toHaveBeenCalledTimes(2);
 });
 
+it("announces the fields of an app it has no words for as the app's own", async () => {
+  await using screen = await render(
+    <AppCallCard
+      environmentId={null}
+      disabled={false}
+      onAnswer={() => {}}
+      appCall={{
+        ...email({}),
+        tool: { name: "HUBSPOT_CREATE_CONTACT", title: "Create a contact", kind: "write" },
+        account: { label: null, unsure: true },
+        arguments: { Refuser: "Sophie" },
+      }}
+    />,
+    { locale: "fr" },
+  );
+  const text = screen.getByRole("group").element().textContent;
+  expect(text).toMatch(
+    /HUBSPOT_CREATE_CONTACT.*de vos comptes Gmail.*Envoyé à l’app, avec ses propres motsRefuserSophie/,
+  );
+});
+
 it("marks what hides in a text, and warns about an address that may be someone else's", async () => {
   await using screen = await render(
     <AppCallCard

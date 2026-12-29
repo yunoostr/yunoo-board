@@ -26221,5 +26221,11 @@
   "0f9d046324b36603": ["Tout afficher : ", ["field"]],
   "6bc7d41e095831d3": "Tout afficher",
   "75e87e457829b007": "Une lettre de cette adresse ressemble à une autre : ce n’est peut-être pas la bonne personne. Elle est montrée avec son code.",
-  "737fa84a6424c2e6": "Envoyé aussi à l’app, avec ses propres mots"
+  "737fa84a6424c2e6": "Envoyé aussi à l’app, avec ses propres mots",
+  "8d5d552617fb2d40": [
+    "Yunoo ne sait pas avec certitude lequel de vos comptes ",
+    ["app"],
+    " est utilisé."
+  ],
+  "5e66bd513bb7d3f9": "Envoyé à l’app, avec ses propres mots"
 }

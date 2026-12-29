@@ -25635,5 +25635,11 @@
   "0f9d046324b36603": ["Show all of ", ["field"]],
   "6bc7d41e095831d3": "Show all",
   "75e87e457829b007": "A letter in this address looks like another one: it may not be the right person. It is shown with its code.",
-  "737fa84a6424c2e6": "Also sent to the app, in its own words"
+  "737fa84a6424c2e6": "Also sent to the app, in its own words",
+  "8d5d552617fb2d40": [
+    "Yunoo cannot tell for certain which of your ",
+    ["app"],
+    " accounts this uses."
+  ],
+  "5e66bd513bb7d3f9": "Sent to the app, in its own words"
 }

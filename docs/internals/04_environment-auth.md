@@ -232,7 +232,9 @@ card from it, in their language, with `appCallCard` in
 [`appCallApproval.ts`](../../packages/client-runtime/src/state/appCallApproval.ts). Emails, events,
 Slack messages and Notion pages have their own layout, chosen by the exact name of the tool. A field a
 layout does not know, or whose value it does not expect, is listed under its own name: none is left
-out. Text from a bot or an app is shown as text, with its invisible and direction characters named.
+out. The account is named by one rule, `appAccountName` in
+[`appAccountName.ts`](../../packages/shared/src/appAccountName.ts), on the accounts the Atelier
+lists, so its number is the one of the app's page; when they cannot be read, the card says so. Text from a bot or an app is shown as text, with its invisible and direction characters named.
 The message of the request says the same in English, for clients and providers that do not read
 `appCall`; a call too large for that message is refused.
 

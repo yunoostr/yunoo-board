@@ -188,6 +188,11 @@ export function AppCallCard(props: {
             {card.title}
           </h3>
           <p className="mt-0.5 text-sm text-muted-foreground wrap-anywhere">{card.where}</p>
+          {card.tool === null ? null : (
+            <p className="mt-0.5 font-mono text-xs text-muted-foreground select-text wrap-anywhere">
+              {card.tool}
+            </p>
+          )}
         </div>
         {avatar(appCall.bot.id, 34)}
       </header>
@@ -206,6 +211,11 @@ export function AppCallCard(props: {
           <Warning>{warning}</Warning>
         </p>
       ))}
+      {card.tool === null || card.rows.length + card.texts.length === 0 ? null : (
+        <p className="mx-5 border-t py-2.5 text-sm text-muted-foreground">
+          <T>Sent to the app, in its own words</T>
+        </p>
+      )}
       {card.rows.length === 0 ? null : (
         <dl className="mx-5 divide-y border-t">
           {card.rows.map((field, index) => (

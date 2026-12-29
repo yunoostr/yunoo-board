@@ -15130,5 +15130,10 @@
   "0981421ee7f42042": "invisible character",
   "aaff29fb43963845": "line break",
   "4e6638f85d253173": "tab",
-  "f7e7b05e22ab6943": ["Let ", ["bot"], " use ", ["app"], "?"]
+  "f7e7b05e22ab6943": ["Let ", ["bot"], " use ", ["app"], "?"],
+  "8d5d552617fb2d40": [
+    "Yunoo cannot tell for certain which of your ",
+    ["app"],
+    " accounts this uses."
+  ]
 }
