@@ -92,7 +92,7 @@ const deletionSettingsKey = (settings: ServerSettings) =>
  * itself, which would have it deleted the moment it settles. Without a record of the settling,
  * the last change to the thread is at least as late.
  */
-export function threadSettledSinceMs(
+function threadSettledSinceMs(
   thread: Pick<
     OrchestrationV2AppThread,
     "settledOverride" | "settledAt" | "settleRecordedAt" | "updatedAt"
