@@ -322,6 +322,167 @@ it.effect.each<{
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
+/** A page with `card`, which holds `box` and the frame `inner`, and beside it `free` and `loose`. */
+const lockable = Effect.gen(function* () {
+  const answer = yield* ask("design_create", {
+    elements: [
+      { key: "card", type: "frame" },
+      { key: "box", type: "rectangle", parent: "card" },
+      { key: "inner", type: "frame", parent: "card" },
+      { key: "free", type: "frame" },
+      { key: "loose", type: "rectangle" },
+    ],
+  });
+  return new Map(answer.data.created.map(({ key, id }) => [key!, id]));
+});
+
+type Lockable = "card" | "box" | "inner" | "free" | "loose";
+const lockCases: ReadonlyArray<{
+  readonly why: string;
+  readonly lock: Lockable;
+  readonly tool: string;
+  /** Ids by name in `id` and `parent`. */
+  readonly args: { readonly id?: Lockable; readonly parent?: Lockable } & Record<string, unknown>;
+}> = [
+  {
+    why: "changing it",
+    lock: "box",
+    tool: "design_update",
+    args: { id: "box", settings: { x: 9 } },
+  },
+  { why: "moving it", lock: "box", tool: "design_move", args: { id: "box", x: 9 } },
+  {
+    why: "moving it elsewhere",
+    lock: "box",
+    tool: "design_move",
+    args: { id: "box", parent: "free" },
+  },
+  { why: "deleting it", lock: "box", tool: "design_delete", args: { id: "box" } },
+  {
+    why: "unlocking it",
+    lock: "box",
+    tool: "design_update",
+    args: { id: "box", settings: { locked: false } },
+  },
+  {
+    why: "changing what it holds",
+    lock: "card",
+    tool: "design_update",
+    args: { id: "box", settings: { x: 9 } },
+  },
+  {
+    why: "moving out what it holds",
+    lock: "card",
+    tool: "design_move",
+    args: { id: "box", parent: "free" },
+  },
+  { why: "deleting what it holds", lock: "card", tool: "design_delete", args: { id: "box" } },
+  { why: "deleting what holds it", lock: "box", tool: "design_delete", args: { id: "card" } },
+  { why: "drawing in it", lock: "card", tool: "design_create", args: { parent: "card" } },
+  {
+    why: "drawing in a frame it holds",
+    lock: "card",
+    tool: "design_create",
+    args: { parent: "inner" },
+  },
+  {
+    why: "moving something into it",
+    lock: "card",
+    tool: "design_move",
+    args: { id: "loose", parent: "card" },
+  },
+];
+
+it.effect.each(
+  lockCases.flatMap((each) => [
+    { ...each, when: "before the call" },
+    { ...each, when: "right before the change is saved" },
+  ]),
+)("what the user locked refuses a bot $why, locked $when", ({ lock, tool, args, when }) => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const ids = yield* lockable;
+    const locked = ids.get(lock)!;
+    const parent = args.parent && ids.get(args.parent);
+    const lockIt = byHand({
+      type: "update",
+      id: elementId(locked),
+      expectedVersion: 1,
+      props: { locked: true },
+    }).pipe(Effect.orDie, Effect.asVoid);
+    const isLate = when !== "before the call";
+    if (isLate) world.beforeChange.run = lockIt;
+    else yield* lockIt;
+
+    const id = args.id === undefined ? undefined : ids.get(args.id)!;
+    const read = id === undefined ? undefined : (yield* ask("design_read", { id })).data;
+    const refused = yield* ask(
+      tool,
+      read === undefined
+        ? { elements: [{ type: "star", parent }] }
+        : {
+            ...args,
+            id,
+            version: read.version,
+            ...(parent !== undefined && { parent }),
+            ...(tool === "design_delete" && read.holds && { code: read.holds.code }),
+          },
+    );
+    const sentLock = "settings" in args && "locked" in (args.settings as object);
+    assert.isTrue(refused.isError);
+    if (isLate && sentLock) {
+      assert.include(refused.data.message, "only the user locks and unlocks");
+      return;
+    }
+    assert.equal(refused.data.code, "capability_denied", refused.text);
+    assert.include(refused.data.message, `The user locked "${locked}"`);
+    assert.include(refused.data.message, "Ask the user");
+    const { elements } = yield* theFile;
+    assert.lengthOf(elements, 6);
+    // Only the hand changed anything: the lock.
+    assert.deepStrictEqual(
+      elements.filter(({ version }) => version > 1).map((element) => [element.id, element.version]),
+      [[elementId(locked), 2]],
+    );
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("a lock holds back the bot alone, and nothing around it", () =>
+  Effect.gen(function* () {
+    const ids = yield* lockable;
+    const [card, box] = [ids.get("card")!, ids.get("box")!];
+    yield* byHand({
+      type: "update",
+      id: elementId(box),
+      expectedVersion: 1,
+      props: { locked: true },
+    });
+    yield* dragged(box, 40);
+    const moved = yield* ask("design_move", { id: card, version: 1, x: 5 });
+    assert.isFalse(moved.isError, moved.text);
+    yield* drawn("star", {}, { parent: card, before: box });
+    assert.equal((yield* inFile(box))!.version, 3);
+
+    // A bot sets no lock, so each one is the user's.
+    const locking = yield* ask("design_create", {
+      elements: [{ type: "star" }, { type: "star", settings: { locked: true } }],
+    });
+    assert.include(
+      locking.data.message,
+      "Nothing was drawn. Element 2 of 2: locked: only the user",
+    );
+
+    yield* byHand({
+      type: "update",
+      id: elementId(box),
+      expectedVersion: 3,
+      props: { locked: null },
+    });
+    const free = yield* ask("design_update", { id: box, version: 4, settings: { x: 1 } });
+    assert.isFalse(free.isError, free.text);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("a right lost while a change waits for its turn stops it", () => {
   const world = makeWorld();
   return Effect.gen(function* () {

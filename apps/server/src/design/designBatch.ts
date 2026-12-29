@@ -295,6 +295,24 @@ export const planDesignBatch = (input: {
   });
 };
 
+/** The first of `ids` that is locked, or inside what is: the id of the element that holds the lock. */
+export const designLockOver = (
+  ids: Iterable<string>,
+  get: (id: string) => { readonly parentId: string | null } | undefined,
+  isLocked: (id: string) => boolean,
+) => {
+  for (const id of ids) {
+    for (let at: string | null = id; at !== null; at = get(at)?.parentId ?? null) {
+      if (isLocked(at)) return at;
+    }
+  }
+  return undefined;
+};
+
+/** What a bot is told. Only the user locks, so a lock is always theirs. */
+export const lockedForBots = (id: string) =>
+  `The user locked "${id}". You cannot change, move, delete or unlock it, nor what it holds, nor delete what holds it. Ask the user to unlock it first.`;
+
 /** The page a file shows before anything is drawn in it, saved with the first change. */
 export const firstDesignPage = (fileId: string, timesEmptied: number) =>
   DesignElementId.make(`page-${fileId}-${timesEmptied}`);

@@ -37,6 +37,11 @@ its folder and fails when it cannot tell: a wrong "no" would show one thread's d
 - Deleting a thread deletes its own file, never its project's.
 - Deleting a project keeps its file in the database, out of reach.
 
+**What a person locked is out of a bot's reach**: the element, all it holds, and the deletion of what
+holds it. `apply` checks it in the transaction that writes, before it looks at versions, so a lock
+set a moment ago counts. A bot sets no lock either, so each lock is a person's. A bot may still move
+or change a parent that holds a locked element.
+
 A bot reads and changes the files of its own projects and of its own thread. Work that came through a
 peer link gets neither.
 

@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Random from "effect/Random";
 import * as Result from "effect/Result";
 
+import { designLockOver, lockedForBots } from "../../../design/designBatch.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import { restartStopRequested } from "../../../orchestration-v2/RestartContinuation.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -167,6 +168,13 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
       const file = yield* read;
       const element = file.tree.get(input.id);
       if (element === undefined) return yield* notFound(input.id);
+      // Before its version: a bot that reads it again could still not change it.
+      const lock = designLockOver(
+        [element.id],
+        file.tree.get,
+        (id) => file.tree.get(id)?.props.locked === true,
+      );
+      if (lock !== undefined) return yield* refuse("capability_denied", lockedForBots(lock));
       if (element.version !== input.version) return yield* changed(file.tree, element);
       return { ...file, element };
     }),

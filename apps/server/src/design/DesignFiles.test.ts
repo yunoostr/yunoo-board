@@ -644,6 +644,41 @@ it.effect("holds a bot to its own projects and thread, and to what its thread ma
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
+it.effect("keeps a bot from what is locked, even within one batch, and from any lock", () => {
+  const world = makeWorld();
+  world.put("one", { botId: painter });
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("card", page, "frame"),
+      add("locked", "card", "rectangle", { locked: true }),
+      add("bin", page, "frame"),
+    ]);
+    const { revision } = yield* files.read(target, owner);
+    const refused = (...operations: ReadonlyArray<DesignOperation>) =>
+      reasonOf(change(files, target, operations, asPainter("one")));
+    const move = { type: "move", id: id("card"), expectedVersion: 1, order: "a1" } as const;
+    // What holds the locked one goes into another frame, which is then deleted.
+    assert.equal(
+      yield* refused(
+        { ...move, parentId: id("bin") },
+        { type: "delete", id: id("bin"), expectedVersion: 1, seenRevision: revision },
+      ),
+      "not-allowed",
+    );
+    for (const locked of [true, false, null]) {
+      assert.equal(
+        yield* refused({ type: "update", id: id("bin"), expectedVersion: 1, props: { locked } }),
+        "not-allowed",
+      );
+    }
+    assert.equal(yield* refused(add("new", page, "star", { locked: true })), "not-allowed");
+    assert.equal((yield* files.read(target, owner)).revision, revision);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
 it.effect("answers nothing while Design is off", () =>
   Effect.gen(function* () {
     const files = yield* boot;

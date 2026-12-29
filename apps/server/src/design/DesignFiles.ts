@@ -13,6 +13,7 @@ import {
   type DesignElementId,
   DesignError,
   type DesignEvent,
+  type DesignOperation,
   DesignProps,
   type DesignTarget,
   type OrchestrationV2ThreadShell,
@@ -44,10 +45,12 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
+  designLockOver,
   type DesignNode,
   designPropsBytes,
   designPropsToRead,
   firstDesignPage,
+  lockedForBots,
   planDesignBatch,
 } from "./designBatch.ts";
 
@@ -437,6 +440,35 @@ const make = Effect.gen(function* () {
     `;
   });
 
+  /** What the user locked is out of a bot's reach, whatever version the bot read. */
+  const checkLocks = Effect.fn("DesignFiles.checkLocks")(function* (
+    fileId: string,
+    nodes: ReadonlyMap<string, DesignNode>,
+    operations: ReadonlyArray<DesignOperation>,
+    /** All the batch reaches: a deletion takes along what an element holds. */
+    reached: ReadonlyArray<string>,
+  ) {
+    const rows = yield* sql<{ readonly id: string }>`
+      SELECT element_id AS "id" FROM design_elements
+      WHERE file_id = ${fileId} AND json_extract(props_json, '$.locked') = 1
+    `;
+    const locked = new Set(rows.map(({ id }) => id));
+    const named = operations.flatMap((operation) => [
+      operation.id,
+      ...("parentId" in operation && operation.parentId !== null ? [operation.parentId] : []),
+    ]);
+    const lock = designLockOver(
+      [...named, ...reached],
+      (id) => nodes.get(id),
+      (id) => locked.has(id),
+    );
+    if (lock !== undefined) return yield* refuse("not-allowed", lockedForBots(lock));
+    const locks = operations.some(
+      (operation) => "props" in operation && Object.hasOwn(operation.props, "locked"),
+    );
+    if (locks) return yield* refuse("not-allowed", "Only the user locks and unlocks an element.");
+  });
+
   const applyBatch = Effect.fn("DesignFiles.applyBatch")(function* (
     owner: Owner,
     input: DesignApplyInput,
@@ -513,6 +545,13 @@ const make = Effect.gen(function* () {
     for (const row of propsRows) props.set(row.id, yield* decodeProps(row.props));
 
     const planned = planDesignBatch({ nodes, props, operations, revision, now });
+    if (by.type === "bot") {
+      const reached = Result.match(planned, {
+        onSuccess: (plan) => plan.nodes.map(({ id }) => id),
+        onFailure: (refusal) => (refusal.reason === "conflict" ? refusal.ids : []),
+      });
+      yield* checkLocks(file.fileId, nodes, operations, reached);
+    }
     if (Result.isFailure(planned)) {
       const refusal = planned.failure;
       if (refusal.reason === "invalid") return yield* refuse("invalid", refusal.message);

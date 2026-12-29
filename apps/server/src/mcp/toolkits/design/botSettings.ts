@@ -109,6 +109,7 @@ const shortFormOf = (stored: string) =>
 
 const settingsOf = (type: DesignElementType) =>
   Object.keys(DESIGN_ELEMENT_PROPS[type].fields).flatMap((setting) => {
+    if (setting === "locked") return [];
     const short = shortFormOf(setting);
     return short === undefined ? [setting] : [`${short} (or ${setting})`];
   });
@@ -159,6 +160,9 @@ export const fromBotSettings = (
     );
   }
   const all = `A ${type} takes: ${settingsOf(type).join(", ")}.`;
+  if (Object.hasOwn(settings, "locked")) {
+    return Result.fail("locked: only the user locks and unlocks an element.");
+  }
   const patch: Record<string, Json> = {};
   for (const [setting, value] of Object.entries(settings)) {
     const short = Object.hasOwn(SHORT_FORMS, setting) ? SHORT_FORMS[setting]! : undefined;
