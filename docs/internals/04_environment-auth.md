@@ -225,6 +225,46 @@ of the same project finds them again. A call still running under an earlier key 
 the new one. Bots get the app tools only while `appsEnabled` is on and the key works, and a call
 that waited for a person's approval is refused if apps were turned off meanwhile.
 
+A bot that must ask first leaves its call with the request: `appCall` holds the arguments that will be
+sent, the account, the tool and the bots up the chain
+([`appCallRequest.ts`](../../apps/server/src/mcp/toolkits/apps/appCallRequest.ts)). Clients build the
+card from it, in their language, with `appCallCard` in
+[`appCallApproval.ts`](../../packages/client-runtime/src/state/appCallApproval.ts). Emails, events,
+Slack messages and Notion pages have their own layout, chosen by the exact name of the tool. A field a
+layout does not know, or whose value it does not expect, is listed under its own name: none is left
+out. The account is named by one rule, `appAccountName` in
+[`appAccountName.ts`](../../packages/shared/src/appAccountName.ts), on the accounts the Atelier
+lists, from the oldest to the newest, so its number is the one of the app's page; when they cannot be
+read, the card says so. Text from a bot or an app is shown as text, with its invisible and direction
+characters named.
+The message of the request says the same in English, for clients and providers that do not read
+`appCall`; a call too large for that message is refused.
+
+A yes holds only for the card that was shown. Right before the call is sent, everything the card names
+is read again: the bots up the chain and their rights, the app, the account and the tool. When any of
+it changed, nothing is sent, the thread says so (`appCallChanged` on a system notice), and the bot may
+ask again with a new card.
+
+A bot's calls are held to its own rights and to those of every bot that asked it to act
+([`threadChain.ts`](../../apps/server/src/bots/threadChain.ts)). A copy of a thread, a side chat and
+a delegated task keep those of the thread they come from. The same bots decide which workflow runs
+it reads ([`RunAppData.ts`](../../apps/server/src/composio/RunAppData.ts)): a run is withheld when a
+thread that fed it called an account one of them lacks. The threads that fed a run are those of its
+steps, those that started or signalled it, those that told these something, and the same for every
+run that invoked, started or signalled it.
+
+A run keeps who started it (`workflow_runs.started_by`) and where what it was given since comes from
+(`workflow_run_feeds`). A caller names its own thread, so a source can withhold a run and never opens
+one. A start or a signal that does not say counts as from nobody known: say `own` for what the
+server or its owner gives. What a bot itself gave a run does not withhold it from that bot.
+
+Once bots have used an app here, a run is also withheld when its sources cannot be told: a deleted
+thread, a run older than the kept trace of calls, one started by an outside call or by nobody known,
+one whose step read the workflows' store or the list of other runs. The store is withheld as a
+whole. A step on another machine withholds its run when bots have used an app here or `appsEnabled`
+is on; an app used on that machine alone is not known here. The bot then gets how the run went and a
+reason. A person, and a thread no bot is behind, read everything.
+
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
 
@@ -411,7 +451,9 @@ The command that turns it on and off is hidden until the screens ship.
   At startup the server stops what its previous run left under the account; it owns its state
   folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
   server's protection is off, the log and `yunoo protect status` say so.
-- **Turning it off** stops every process of the account, signs it out of Claude Code, Codex and
+- **Turning it off** first asks for the administrator password: until it is given, bots stay under
+  their account. An off that then fails while that account is still there leaves protection on, as
+  it was. It stops every process of the account, signs it out of Claude Code, Codex and
   GitHub (as the account, so its links lead nowhere else, and naming any sign-in it could not
   remove), then removes the rule, the bots' agents, the account and its group. The sign-ins to
   Claude Code and Codex wait in `/var/lib/yunoo-bots.signins`, which root alone reads, as the

@@ -1,6 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
 import type { AppAccess, AppAccount, AppAccountBot, Bot, EnvironmentId } from "@yunoo/contracts";
+import { appAccountName, appAccountOrder } from "@yunoo/shared/appAccountName";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -31,6 +32,7 @@ import {
   type WriteAbility,
   writeAbilities,
 } from "./appActions.logic";
+import { useAppAccountText } from "./appAccountText";
 import { useAppCategoryLabels } from "./appCategories";
 import { AppEntryPoints, useAppEntryPoints } from "./appEntryPoints";
 import { AppLogo } from "./AppLogo";
@@ -294,6 +296,7 @@ function MyBots(props: {
   readonly access: ReturnType<typeof useAppAccess>;
 }) {
   const gt = useGT();
+  const accountText = useAppAccountText();
   const { accounts, selected } = props;
   const list = (account: AppAccount) => (
     <AccountBots
@@ -329,11 +332,14 @@ function MyBots(props: {
           aria-label={gt`Accounts`}
           className="flex gap-6 overflow-x-auto border-b [scrollbar-width:none]"
         >
-          {accounts.map((account, index) => (
-            <Tabs.Tab key={account.id} value={account.id} className={TAB_CLASS}>
-              {account.label ?? gt`Account ${{ number: index + 1 }}`}
-            </Tabs.Tab>
-          ))}
+          {accounts.map((account) => {
+            const name = appAccountName(account.id, accounts);
+            return (
+              <Tabs.Tab key={account.id} value={account.id} className={TAB_CLASS}>
+                {name === null ? null : accountText(name)}
+              </Tabs.Tab>
+            );
+          })}
         </Tabs.List>
         <Tabs.Panel value={selected.id} className="outline-none">
           {list(selected)}
@@ -617,7 +623,9 @@ function AppBody(props: {
   const [accountId, setAccountId] = useState<string | null>(null);
   const { app, environmentId, view } = props;
   const { name, yunoo } = app;
-  const accounts = view.accounts.filter((account) => account.app === app.slug);
+  const accounts = view.accounts
+    .filter((account) => account.app === app.slug)
+    .toSorted(appAccountOrder);
   const selected = accounts.find((account) => account.id === accountId) ?? accounts[0];
   const near = relatedApps([...view.own, ...view.others], app).slice(0, NEAR);
   const labels = app.categories.flatMap((id) => {

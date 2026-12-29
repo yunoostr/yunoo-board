@@ -1,3 +1,4 @@
+import { appCallCard } from "@yunoo/client-runtime/state/app-call-approval";
 import type { ThreadStructure, ThreadStructureRuntime } from "@yunoo/client-runtime/state/shell";
 import { msg, plural, part } from "gt-react";
 import { notificationSummary, providerErrorTitle } from "@yunoo/client-runtime/errors";
@@ -26,10 +27,13 @@ import type { McpAppReference } from "@yunoo/shared/mcpApp";
 import {
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
+  sentBotMailFromToolItem,
   sentMessageFromToolItem,
+  type SentBotMail,
 } from "@yunoo/shared/toolOutput";
 import {
   contextCompactionLabel,
+  systemNoticeText,
   workEntryIndicatesToolFailure,
 } from "@yunoo/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@yunoo/client-runtime/state/thread-checkpoints";
@@ -132,6 +136,14 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+    }
+  | {
+      /** Mail to another bot; the call that sent it is a "work" entry of its own. */
+      readonly id: string;
+      readonly kind: "bot-request";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly mail: SentBotMail;
     }
   | {
       readonly id: string;
@@ -475,7 +487,7 @@ function projectedWorkEntry(
     case "system_notice":
       return {
         ...common,
-        label: item.message,
+        label: systemNoticeText(item, resolve),
         ...(item.level === "info" ? {} : { sourceActivityKind: "runtime.warning" }),
       };
     case "error": {
@@ -531,7 +543,10 @@ function projectedWorkEntry(
       return {
         ...common,
         label: title ?? resolve(msg("Approval requested")),
-        detail: item.prompt ?? item.requestKind,
+        // The prompt of a bot's call to an app is the text older clients show, in English.
+        detail: item.appCall
+          ? appCallCard(item.appCall, resolve).title
+          : (item.prompt ?? item.requestKind),
         toolData: item,
       };
     case "user_input_request":
@@ -762,6 +777,22 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       entry: projectedWorkEntry(row, input.resolve ?? m),
       ...attemptMetadata,
     });
+
+    const mail =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? sentBotMailFromToolItem(item)
+        : undefined;
+    if (mail !== undefined && mail.type !== "reply") {
+      entries.push({
+        id: `bot-request:${item.id}`,
+        kind: "bot-request",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        mail,
+        ...attemptMetadata,
+      });
+    }
 
     const mcpApp = item.type === "dynamic_tool" ? mcpAppFromToolItem(item) : undefined;
     if (mcpApp !== undefined) {

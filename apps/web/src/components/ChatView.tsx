@@ -3,7 +3,7 @@ import { workflowRunLink } from "~/lib/workflowRunLink";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { errorHasTimelineCard } from "./chat/TimelineOutcome.logic";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
-import { BotMailWaiting } from "./chat/BotMailWaiting";
+import { BotMailWaiting, BotMailWaitingStatus } from "./chat/BotMailWaiting";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -321,7 +321,11 @@ import { useEnvironmentScope } from "~/state/session";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+import {
+  childThreadApprovalsAtom,
+  environmentThreadDetails,
+  threadEnvironment,
+} from "../state/threads";
 import {
   resolveProviderSkillsForCwd,
   resolveProvidersForCwd,
@@ -3569,6 +3573,29 @@ export default function ChatView(props: ChatViewProps) {
     openExpandedImagePreview(routeThreadKey, preview, true);
   };
   const onExpandTimelineImageStable = useStableCallback(onExpandTimelineImage);
+  // A child thread's cards stay whole over the composer, so the panel goes above them.
+  const childAsks = useAtomValue(childThreadApprovalsAtom(activeThreadRef)).length > 0;
+  const waitPanel = activeThreadRef ? (
+    <BotMailWaiting
+      key={activeThreadKey}
+      threadRef={activeThreadRef}
+      view={{
+        activeThreadEnvironmentId: environmentId,
+        markdownCwd: gitCwd ?? undefined,
+        skills: timelineSkills,
+        timestampFormat,
+        onImageExpand: onExpandTimelineImageStable,
+        onOpenThread: onOpenRelatedThreadStable,
+      }}
+      yieldsTo={
+        activePendingApproval?.requestId ??
+        activePendingUserInput?.requestId ??
+        (childAsks ? "child" : null)
+      }
+      detached={childAsks}
+      onFocusLost={focusComposerStable}
+    />
+  ) : null;
   const onExpandDraftImage = useStableCallback((preview: ExpandedImagePreview) => {
     openExpandedImagePreview(routeThreadKey, preview);
   });
@@ -4264,8 +4291,11 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {activeThreadRef ? (
+                      <BotMailWaitingStatus key={activeThreadKey} threadRef={activeThreadRef} />
+                    ) : null}
+                    {childAsks ? waitPanel : null}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
-                    <BotMailWaiting threadRef={activeThreadRef ?? null} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
@@ -4314,6 +4344,7 @@ export default function ChatView(props: ChatViewProps) {
                                 supportsAttachmentUploads={supportsAttachmentUploads}
                                 supportsQuestionAttachments={supportsQuestionAttachments}
                                 maxFileAttachmentBytes={maxFileAttachmentBytes}
+                                waitPanel={childAsks ? null : waitPanel}
                                 routeKind={routeKind}
                                 routeThreadRef={routeThreadRef}
                                 draftId={draftId}

@@ -17,6 +17,7 @@ import { TestClock } from "effect/testing";
 
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as Bots from "../../bots/Bots.ts";
+import * as RunAppData from "../../composio/RunAppData.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
@@ -61,6 +62,8 @@ export const setUp = Effect.fnUntraced(function* (
   /** The threads there are; without them, any that is not deleted is there. */
   shells?: ReadonlyMap<string, OrchestrationV2ThreadShell>,
   settings = { automationsEnabled: true },
+  /** What the bots may read of runs; everything without it. */
+  reader?: RunAppData.RunReader,
 ) {
   yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-26T09:00:00Z")));
   const files = yield* FileSystem.FileSystem;
@@ -79,6 +82,7 @@ export const setUp = Effect.fnUntraced(function* (
     Layer.provide(
       Layer.mergeAll(
         ManagedPolicy.layerTest(),
+        Layer.mock(RunAppData.RunAppData)({ readerFor: () => Effect.succeed(reader) }),
         KnownSecrets.layer.pipe(
           Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
         ),

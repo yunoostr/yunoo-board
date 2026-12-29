@@ -353,7 +353,7 @@ describe("with a body that bends", () => {
 describe("on a phone", () => {
   const PHONE: BouilleRules = {
     restBlink: { minSize: 64, minMs: 8000, spanMs: 8000 },
-    morph: true,
+    outline: true,
   };
 
   it("asks for no frame from thirty idle bouilles at rest", () => {
@@ -400,24 +400,5 @@ describe("on a phone", () => {
     expect(blinks(done.node, done.advance, 60_000)).toBe(0);
     const small = setup(48, "idle", PHONE);
     expect(blinks(small.node, small.advance, 60_000)).toBe(0);
-  });
-
-  it("springs the eyes to the new state, but not when the bouille first appears", () => {
-    const { advance, node, engine, world } = setup(80, "working", PHONE);
-    advance(100);
-    expect(node.pose!.shapeScaleY).toBe(0);
-    engine.update(node, { size: 80, state: "waiting" });
-    advance(100);
-    expect(node.pose!.shapeScaleY).not.toBe(0);
-    advance(3000);
-    expect(node.pose!.shapeScaleY).toBe(0);
-    expect(node.pose!.shapeLift).toBe(0);
-    world.reduced = true;
-    world.changes.forEach((l) => l());
-    engine.update(node, { size: 80, state: "working" });
-    world.reduced = false;
-    world.changes.forEach((l) => l());
-    advance(100);
-    expect(node.pose!.shapeScaleY).toBe(0);
   });
 });

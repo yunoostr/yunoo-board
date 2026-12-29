@@ -8875,6 +8875,14 @@
   "4f30e398c456ae43": "Ingen dator är ansluten.",
   "e33cc030fe668516": "Läser skills…",
   "60a6f1be00413083": "Dess appar",
+  "53f324024adc06ba": "De andra apparna",
+  "e438d87b5c0da7e0": [["name"], " har ingen app än."],
+  "ee545dc4dbc139dc": "Läser dess appar…",
+  "baa01b147265cdc2": "Det gick inte att läsa dess appar.",
+  "642d75aa46baf053": "Listan kan vara inaktuell.",
+  "a5c6881995ca1395": "Den här enheten får inte se dina bottars appar.",
+  "58bd53673434bd5b": "Appar",
+  "bf6fa5fc1e152264": "Ge en app",
   "e22e8a1dda9750b8": "Inga skills på den här datorn än.",
   "8226de43090dfb4c": "Ingen skill matchar.",
   "dbd3ef8b36ad1390": "Resultat",
@@ -11669,7 +11677,96 @@
   "3824d29c8e4a162a": ["Skrivet av ", ["name"], ", inte av dig"],
   "f09166916b051c7d": ["Öppna ", ["name"], "s uppgift"],
   "6f850a2d501c9b19": "Öppna den länkade tråden",
-  "cc955b466c8bc687": ["Väntar på svar från ", ["name"]],
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Inga fler svar att vänta på",
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " av ", ["total"], " svar"],
+        "other": [["count"], " av ", ["total"], " svar"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " svar väntas"], "other": [["count"], " svar väntas"] }
+    ]
+  ],
+  "ca1617e803595643": "Väntar på bottar",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " behöver dig"], "other": [["names"], " behöver dig"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Jag väntar på ", ["names"]],
+  "5db288e4fb08ece9": ["Jag väntar på ", ["count"], " bottar"],
+  "2b5aead14cc337e1": ["Jag väntar fortfarande på ", ["names"]],
+  "ee72ee04b1719f6c": ["Jag väntar fortfarande på ", ["count"], " bottar"],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ytterligare ", ["count"], " svar väntas"],
+        "other": ["Ytterligare ", ["count"], " svar väntas"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot till har svarat"],
+        "other": [["count"], " bottar till har svarat"]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " förfrågan till"], "other": [["count"], " förfrågningar till"] }
+    ]
+  ],
+  "07b62455020483b0": "Stoppades före svaret",
+  "3ba515343c0e5a36": "Den här uppgiften stängdes före ett svar",
+  "17f925b37b929c9f": "Väntar på ditt godkännande",
+  "4e6eeb790936d49e": "Ställer en fråga till dig",
+  "9bb3271397ec7649": ["Börjar snart: ", ["subject"]],
+  "91cbb611f89667db": "Uppgiften avslutades utan svar",
+  "14b0d64e6a8b8f26": "Texten i det här svaret är inte längre tillgänglig",
+  "ec282b0a7e659c72": ["Jag frågade ", ["count"], " bottar"],
+  "555e91a8f6abe251": ["Jag frågade ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bottar har svarat"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " har svarat"], "other": [["names"], " har svarat"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bottar svarade inte"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " svarade inte"], "other": [["names"], " svarade inte"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " av ", ["count"], " förfrågningar fick svar"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " har svarat, men inte ", ["silent"]],
+        "other": [["names"], " har svarat, men inte ", ["silent"]]
+      }
+    ]
+  ],
   "531322c965624581": ["Projekt ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "Den inklistrade bilden har inte kopierats klart. Klistra in igen om en stund.",
@@ -12618,6 +12715,17 @@
   "3156457de567e2e3": "Uppläsningshastighet",
   "88e63f144acff25e": "Sluta läsa upp",
   "912fdb97fe4427d7": "Avbryt talgenereringen",
+  "49c0b3dbdb117aa1": "Text",
+  "51e81f3498050b5e": "Dokument",
+  "d11e7e7945d53843": "Kalkylblad",
+  "d9ee6bc55737dc8f": "Presentation",
+  "19a62b09a683d309": "Bild",
+  "eade691ca9025c33": "Fil",
+  "b81295fea9233ab2": "Video",
+  "49e6829e0b44c180": "Ljud",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Webbsida",
+  "b2eb9d6b9208a206": "Arkiv",
   "6f0e108a57a89d78": "Pull requests är inte tillgängliga",
   "3f647270f681ba63": "Uppdatera den här miljöns Yunoo-server för att bläddra bland pull requests.",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
@@ -12731,6 +12839,9 @@
   "78807d2cfb173b59": "Automatiseringar",
   "3077560fdab78024": "Hantera schemalagda uppgifter",
   "8ecb601325fea12b": ["Öppna ", ["title"]],
+  "6c21fae5090b910a": "kontroller godkända",
+  "f68f4552c9fb80dc": "kontroller misslyckades",
+  "a06eaf5986e223f2": "kontroller pågår",
   "381a989d1c911bf6": ["Redigera ", ["title"]],
   "c45431083208136c": ["Kör ", ["title"], " nu"],
   "f5c63577e3b049cb": ["Pausa ", ["title"]],
@@ -12860,6 +12971,9 @@
     ", ",
     ["state"]
   ],
+  "e990e77c26149ed6": ["Granska ", ["title"]],
+  "0082887708dcd391": "Granska",
+  "1b641f2cae80d86a": "Öppna",
   "4c56b047f954c5f4": [
     [
       "term",
@@ -14203,6 +14317,9 @@
   "17152036324b3d69": "Filen kunde inte läsas in. Försök igen.",
   "844e7289a3f27db4": "Kunde inte spara filen",
   "6c987c36a20ce867": "Försök igen.",
+  "6f86d724a774c65b": "Den här enheten får inte läsa filer",
+  "9f6c627aabca2197": "Filen hittades inte",
+  "dd1a34acb69c9739": "Utanför projektet, så filen kan inte öppnas härifrån",
   "e274c08be3f8a92b": "Det gick inte att läsa in ljudet.",
   "54e576947cb7f528": "Det gick inte att läsa in videon.",
   "516b62bc2668a2d5": "Bilaga",
@@ -14240,6 +14357,7 @@
   "f1b86aebe2e914c8": "Det tog för lång tid att förhandsvisa filen. Stäng den och försök igen.",
   "2b332e4dfe7a1c02": "Kunde inte läsa in filvisaren. Stäng den och försök igen.",
   "083d5ea0ddfdc86c": "Kunde inte läsa den här filen.",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
   "c04fb5fe630921bd": "Bara UTF-8-text och bilder kan öppnas i ett arkiv.",
   "2bee8f4618e777e8": "Tillbaka till arkivet",
   "f22992613247c387": "Överordnad mapp",
@@ -18330,12 +18448,12 @@
   "784b49560c5d717d": "Inga projekt ännu",
   "7dba2e8402ab1450": "Lägg till mapp…",
   "80401603a8db0099": "Bilden är större än 2 MB.",
-  "b1d30b485dc7fa69": "Bild",
-  "5fdaf53e4581dd63": "En inbyggd figur eller din egen bild.",
-  "34f7c634da0c8b1b": "Figurer",
-  "247268b9a94fcd32": "Ladda upp bild",
-  "744276ad953bc878": "Figur",
-  "4ee715e23769da8b": "Att byta roll behåller den här figuren.",
+  "18cbbfcdac8c0c40": "Botens inställningar",
+  "233ea7dacf431bb0": ["Ändra utseendet för ", ["name"]],
+  "9ac9c5272035fcbd": "Bara ansiktet ändras, inte rollen, instruktionerna eller trådarna.",
+  "e2323a46795a45e4": "Det gick inte att spara. Inget har ändrats.",
+  "418b319790539d66": "Utseende",
+  "b37b2f8c74a190df": "Dess form, färg och accessoar, eller ett foto.",
   "293ec09a36549ea3": "Modell och ansträngning för botens huvudchatt och nya uppgifter.",
   "147afff1a6eba96e": "Claude, Codex och OhMyPi är inte konfigurerade.",
   "385b8dd75c6d4c5d": "Hur mycket boten får göra utan att fråga.",
@@ -25775,5 +25893,121 @@
   "b6bb8608005a77a2": "Etikett",
   "b7a369bd90dbb793": "Penna",
   "e9c653d39be29470": "Mössa",
-  "b45ee32b0cbdc39e": "Ingen"
+  "b45ee32b0cbdc39e": "Ingen",
+  "58ed033cca5d7eb0": "Från",
+  "b2f269b1a9b7d4af": "Till",
+  "db43238f0144b840": "Kopia",
+  "9f174b73369abe15": "Hemlig kopia",
+  "f585fd5328ae76b1": "Ämne",
+  "718a9a9a65b95543": "ämne",
+  "0ddd7a5471dc6676": "bilaga",
+  "d41ded17b6e901f1": "Meddelande",
+  "5480604f3866a658": "meddelande",
+  "4f06608410c84593": "Titel",
+  "18001126ce90671c": "titel",
+  "94beedcdbfd2c203": "Start",
+  "f4e7f020c66228a1": "Slut",
+  "833fb176baa58b78": "Plats",
+  "b808c93e449cce89": "plats",
+  "5cf1a658924eef6c": "Gäster",
+  "1ec95d923d911901": "gäster",
+  "ddcfd82d4e70c263": "Kanal",
+  "33c0029e6b9c6202": "Innehåll",
+  "dfef834c53cbf927": "innehåll",
+  "cdac87c737cb21ef": [["bot"], " vill skicka ett mejl"],
+  "07d4b886035cc07a": [["bot"], " vill skriva ett mejlutkast"],
+  "ed41afae9fddd257": [["bot"], " vill skicka ett mejlutkast"],
+  "e5e10344227aae4a": [
+    "Yunoo kan inte visa vad utkastet säger eller vem det går till. Läs det i ",
+    ["app"],
+    " innan du svarar."
+  ],
+  "08ff0db192c7653f": [["bot"], " vill lägga till en kalenderhändelse"],
+  "10903d8cfa377706": [
+    "Yunoo kan inte visa vilken händelse det gäller. Titta på den i ",
+    ["app"],
+    " innan du svarar."
+  ],
+  "a9a974dfc1916b3c": [["bot"], " vill skicka ett meddelande"],
+  "82b10706e303df02": [
+    "Yunoo kan inte visa vilken sida det gäller. Titta på den i ",
+    ["app"],
+    " innan du svarar."
+  ],
+  "5032bdaa8fd82a21": [["bot"], " vill lägga till innehåll på en sida"],
+  "b6d52a92a542fdf1": [["bot"], " vill svara på ett mejl"],
+  "6391534b1c14ddaa": [
+    "Yunoo kan inte visa konversationen som besvaras eller alla som är med i den. Titta på den i ",
+    ["app"],
+    " innan du svarar."
+  ],
+  "9fe554634675bf95": [["bot"], " vill vidarebefordra ett mejl"],
+  "7df26178a34d2050": [
+    "Yunoo kan inte visa mejlet som vidarebefordras. Läs det i ",
+    ["app"],
+    " innan du svarar."
+  ],
+  "4d505b4f44d9988a": [["bot"], " vill ändra en kalenderhändelse"],
+  "e6e3985794fe12c7": [["bot"], " vill ersätta en kalenderhändelse"],
+  "692d264ec52d8516": [
+    "Yunoo kan inte visa vilken händelse det gäller, och det som inte står på kortet kan raderas från den. Titta på den i ",
+    ["app"],
+    " innan du svarar."
+  ],
+  "dd43de4a05f2a904": [["bot"], " vill ta bort en kalenderhändelse"],
+  "c4a73b015afcdd73": [["bot"], " vill ta bort ett meddelande"],
+  "de0a64b5b79b82c6": [
+    "Yunoo kan inte visa vilket meddelande det gäller. Titta på det i ",
+    ["app"],
+    " innan du svarar."
+  ],
+  "f34145007f5c43ab": [["bot"], " vill skapa en sida"],
+  "eb379c989e0e6b94": "Titel",
+  "88d606e6d183c2e4": "titel",
+  "28706793daa5ccb3": [["bot"], " vill publicera en kommentar"],
+  "b8f916164f59c1a5": "Kommentar",
+  "bebf2755903b912a": "(tom lista)",
+  "26c0809759cb684f": [["app"], ", konto ", ["number"]],
+  "833cc040ba3056ae": [["app"], ", kontot ", ["account"], ", nummer ", ["number"]],
+  "84b9d6ddc13d3ded": [["app"], ", från ", ["account"]],
+  "2ec33c2dbf31df1f": [["app"], ", kontot ", ["account"]],
+  "5a1ba0c7748380e1": [["asker"], " bad ", ["bot"], " om detta."],
+  "658488e8518e3a5f": [["asker"], " ligger bakom den här begäran."],
+  "848d19102656c534": [["asker"], " får inte skriva med det här kontot."],
+  "75a12c77d87272b3": [["asker"], " får inte läsa det här kontot."],
+  "48809f3d1e36e7f9": "Neka",
+  "db0f11e47810189c": "Tillåt",
+  "b615f2cdc2b7e239": "Skicka",
+  "0cf5e40a5215b300": "Bara för det här mejlet.",
+  "3d96802a6b2b11a7": "Bara för det här meddelandet.",
+  "d4008fb9aa5f9e34": "Bara för det här anropet.",
+  "b67625a776b2c185": ["Skickas tomt: ", ["names"]],
+  "32e1a200153d439d": [["bot"], " vill använda ”", ["tool"], "”"],
+  "85067ce1fde1c594": ["Lämnat tomt: ", ["names"]],
+  "0981421ee7f42042": "osynligt tecken",
+  "aaff29fb43963845": "radbrytning",
+  "4e6638f85d253173": "tabb",
+  "f7e7b05e22ab6943": ["Låta ", ["bot"], " använda ", ["app"], "?"],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Texten är avkortad: ", ["hidden"], " tecken till."],
+        "other": ["Texten är avkortad: ", ["hidden"], " tecken till."]
+      }
+    ]
+  ],
+  "1270c125b16d48bd": ["Visa mindre av ", ["field"]],
+  "0f9d046324b36603": ["Visa hela ", ["field"]],
+  "6bc7d41e095831d3": "Visa allt",
+  "75e87e457829b007": "En bokstav i adressen liknar en annan: det kanske inte är rätt person. Den visas med sin kod.",
+  "737fa84a6424c2e6": "Skickas också till appen, med dess egna ord",
+  "8d5d552617fb2d40": [
+    "Yunoo kan inte säkert säga vilket av dina ",
+    ["app"],
+    "-konton som används."
+  ],
+  "5e66bd513bb7d3f9": "Skickas till appen, med dess egna ord",
+  "17861e61f88936a8": "Inget skickades: det som kortet visade stämmer inte längre."
 }

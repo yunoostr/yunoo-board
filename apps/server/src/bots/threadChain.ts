@@ -22,8 +22,9 @@ const MAX_CHAIN = 64;
 
 /**
  * Who asked a thread to act, for the rights its bot may use on an app: the bot that opened it
- * (`originBot`), the bots of the threads that opened it (`spawnedBy`), and the bots of the threads
- * that wrote to it since a person last did, each with its own chain.
+ * (`originBot`), the bots of the threads that opened it (`spawnedBy`) or delegated it, and the bots
+ * of the threads that wrote to it since a person last did, each with its own chain. A copy has its
+ * original's.
  */
 export const threadChain = Effect.fn("bots.threadChain")(function* (
   own: OrchestrationV2ThreadShell,
@@ -42,6 +43,11 @@ export const threadChain = Effect.fn("bots.threadChain")(function* (
       ...(current.spawnedBy === undefined
         ? []
         : [{ id: current.spawnedBy.threadId, required: true }]),
+      // A delegated task keeps no opener: it answers to its parent, and to whoever opened that.
+      ...(current.lineage.relationshipToParent !== "subagent" ||
+      current.lineage.parentThreadId === null
+        ? []
+        : [{ id: current.lineage.parentThreadId, required: true }]),
       // A mail's thread may be gone, its bot still counts; any other sender must be found.
       ...senders.map((sender) => ({ id: sender.threadId, required: sender.botId === null })),
     ];

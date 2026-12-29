@@ -24,6 +24,7 @@ import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_Wo
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
 import AgentStepSentMigration from "../persistence/Migrations/167_AgentStepSent.ts";
+import WorkflowRunSourcesMigration from "../persistence/Migrations/172_WorkflowRunSources.ts";
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import * as LogMask from "../observability/LogMask.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -61,6 +62,7 @@ const withStore = <A, E>(
         Effect.andThen(AutomationRunsMigration),
         Effect.andThen(AutomationHistoryMigration),
         Effect.andThen(AgentStepSentMigration),
+        Effect.andThen(WorkflowRunSourcesMigration),
       ),
     );
     return yield* Effect.provide(

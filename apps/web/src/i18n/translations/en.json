@@ -8796,6 +8796,14 @@
   "4f30e398c456ae43": "No computer is connected.",
   "e33cc030fe668516": "Reading the skills…",
   "60a6f1be00413083": "Their apps",
+  "53f324024adc06ba": "The other apps",
+  "e438d87b5c0da7e0": [["name"], " has no app yet."],
+  "ee545dc4dbc139dc": "Reading their apps…",
+  "baa01b147265cdc2": "Their apps could not be read.",
+  "642d75aa46baf053": "This list may be out of date.",
+  "a5c6881995ca1395": "This device is not allowed to see the apps of your bots.",
+  "58bd53673434bd5b": "Apps",
+  "bf6fa5fc1e152264": "Give an app",
   "e22e8a1dda9750b8": "No skill on this machine yet.",
   "8226de43090dfb4c": "No skill matches.",
   "dbd3ef8b36ad1390": "Results",
@@ -11567,7 +11575,86 @@
   "3824d29c8e4a162a": ["Written by ", ["name"], ", not by you"],
   "f09166916b051c7d": ["Open ", ["name"], "'s task"],
   "6f850a2d501c9b19": "Open linked thread",
-  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "No more replies to wait for",
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " of ", ["total"], " replies"],
+        "other": [["count"], " of ", ["total"], " replies"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " reply expected"], "other": [["count"], " replies expected"] }
+    ]
+  ],
+  "ca1617e803595643": "Waiting for bots",
+  "9a19587375907c0b": [
+    ["count", "plural", { "one": [["names"], " needs you"], "other": [["names"], " need you"] }]
+  ],
+  "368b2184ebf5b6a5": ["I'm waiting for ", ["names"]],
+  "5db288e4fb08ece9": ["I'm waiting for ", ["count"], " bots"],
+  "2b5aead14cc337e1": ["I'm still waiting for ", ["names"]],
+  "ee72ee04b1719f6c": ["I'm still waiting for ", ["count"], " bots"],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " more reply expected"], "other": [["count"], " more replies expected"] }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " other bot replied"], "other": [["count"], " other bots replied"] }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " other request"], "other": [["count"], " other requests"] }
+    ]
+  ],
+  "07b62455020483b0": "Stopped before replying",
+  "3ba515343c0e5a36": "This task was closed before a reply",
+  "17f925b37b929c9f": "Waits for your approval",
+  "4e6eeb790936d49e": "Asks you a question",
+  "9bb3271397ec7649": ["Starts soon: ", ["subject"]],
+  "91cbb611f89667db": "Its task ended without a reply",
+  "14b0d64e6a8b8f26": "The text of this reply is no longer available",
+  "ec282b0a7e659c72": ["I asked ", ["count"], " bots"],
+  "555e91a8f6abe251": ["I asked ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bots replied"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " replied"], "other": [["names"], " replied"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bots did not reply"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " did not reply"], "other": [["names"], " did not reply"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " of ", ["count"], " requests got a reply"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " replied, not ", ["silent"]],
+        "other": [["names"], " replied, not ", ["silent"]]
+      }
+    ]
+  ],
   "531322c965624581": ["Project ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "The pasted image has not finished copying. Paste again in a moment.",
@@ -12493,6 +12580,17 @@
   "3156457de567e2e3": "Read-aloud speed",
   "88e63f144acff25e": "Stop reading",
   "912fdb97fe4427d7": "Cancel speech generation",
+  "49c0b3dbdb117aa1": "Text",
+  "51e81f3498050b5e": "Document",
+  "d11e7e7945d53843": "Spreadsheet",
+  "d9ee6bc55737dc8f": "Slides",
+  "19a62b09a683d309": "Image",
+  "eade691ca9025c33": "File",
+  "b81295fea9233ab2": "Video",
+  "49e6829e0b44c180": "Audio",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Web page",
+  "b2eb9d6b9208a206": "Archive",
   "6f0e108a57a89d78": "Pull requests unavailable",
   "3f647270f681ba63": "Update this environment's Yunoo server to browse pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues unavailable",
@@ -12606,6 +12704,9 @@
   "78807d2cfb173b59": "Automations",
   "3077560fdab78024": "Manage scheduled tasks",
   "8ecb601325fea12b": ["Open ", ["title"]],
+  "6c21fae5090b910a": "checks passed",
+  "f68f4552c9fb80dc": "checks failed",
+  "a06eaf5986e223f2": "checks running",
   "381a989d1c911bf6": ["Edit ", ["title"]],
   "c45431083208136c": ["Run ", ["title"], " now"],
   "f5c63577e3b049cb": ["Pause ", ["title"]],
@@ -12735,6 +12836,9 @@
     ", ",
     ["state"]
   ],
+  "e990e77c26149ed6": ["Review ", ["title"]],
+  "0082887708dcd391": "Review",
+  "1b641f2cae80d86a": "Open",
   "4c56b047f954c5f4": [
     [
       "term",
@@ -14062,6 +14166,9 @@
   "17152036324b3d69": "The file could not be loaded. Try again.",
   "844e7289a3f27db4": "Could not save file",
   "6c987c36a20ce867": "Please try again.",
+  "6f86d724a774c65b": "This device is not allowed to read files",
+  "9f6c627aabca2197": "File not found",
+  "dd1a34acb69c9739": "Outside the project, so it cannot be opened from here",
   "e274c08be3f8a92b": "Unable to load audio.",
   "54e576947cb7f528": "Unable to load video.",
   "516b62bc2668a2d5": "Attachment",
@@ -14099,6 +14206,7 @@
   "f1b86aebe2e914c8": "This file took too long to preview. Close it and try again.",
   "2b332e4dfe7a1c02": "Could not load the file viewer. Close it and try again.",
   "083d5ea0ddfdc86c": "Could not read this file.",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
   "c04fb5fe630921bd": "Only UTF-8 text and images can be opened inside an archive.",
   "2bee8f4618e777e8": "Back to archive",
   "f22992613247c387": "Parent folder",
@@ -18212,12 +18320,12 @@
   "784b49560c5d717d": "No projects yet",
   "7dba2e8402ab1450": "Add folder…",
   "80401603a8db0099": "The picture is larger than 2 MB.",
-  "b1d30b485dc7fa69": "Picture",
-  "5fdaf53e4581dd63": "A built-in character, or your own image.",
-  "34f7c634da0c8b1b": "Characters",
-  "247268b9a94fcd32": "Upload image",
-  "744276ad953bc878": "Character",
-  "4ee715e23769da8b": "Changing the role keeps this character.",
+  "18cbbfcdac8c0c40": "Bot settings",
+  "233ea7dacf431bb0": ["Edit ", ["name"], "'s look"],
+  "9ac9c5272035fcbd": "Only its face changes, not its role, its instructions or its threads.",
+  "e2323a46795a45e4": "Could not save. Nothing changed.",
+  "418b319790539d66": "Look",
+  "b37b2f8c74a190df": "Its shape, its color and its accessory, or a photo.",
   "293ec09a36549ea3": "Model and effort for the bot's main chat and new tasks.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
@@ -25570,5 +25678,121 @@
   "b6bb8608005a77a2": "Tag",
   "b7a369bd90dbb793": "Pencil",
   "e9c653d39be29470": "Cap",
-  "b45ee32b0cbdc39e": "None"
+  "b45ee32b0cbdc39e": "None",
+  "58ed033cca5d7eb0": "From",
+  "b2f269b1a9b7d4af": "To",
+  "db43238f0144b840": "Cc",
+  "9f174b73369abe15": "Bcc",
+  "f585fd5328ae76b1": "Subject",
+  "718a9a9a65b95543": "subject",
+  "0ddd7a5471dc6676": "attachment",
+  "d41ded17b6e901f1": "Message",
+  "5480604f3866a658": "message",
+  "4f06608410c84593": "Title",
+  "18001126ce90671c": "title",
+  "94beedcdbfd2c203": "Start",
+  "f4e7f020c66228a1": "End",
+  "833fb176baa58b78": "Place",
+  "b808c93e449cce89": "place",
+  "5cf1a658924eef6c": "Guests",
+  "1ec95d923d911901": "guests",
+  "ddcfd82d4e70c263": "Channel",
+  "33c0029e6b9c6202": "Content",
+  "dfef834c53cbf927": "content",
+  "cdac87c737cb21ef": [["bot"], " wants to send an email"],
+  "07d4b886035cc07a": [["bot"], " wants to write an email draft"],
+  "ed41afae9fddd257": [["bot"], " wants to send an email draft"],
+  "e5e10344227aae4a": [
+    "Yunoo cannot show what this draft says, nor who it goes to. Read it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "08ff0db192c7653f": [["bot"], " wants to add a calendar event"],
+  "10903d8cfa377706": [
+    "Yunoo cannot show which event this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "a9a974dfc1916b3c": [["bot"], " wants to send a message"],
+  "82b10706e303df02": [
+    "Yunoo cannot show which page this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "5032bdaa8fd82a21": [["bot"], " wants to add to a page"],
+  "b6d52a92a542fdf1": [["bot"], " wants to reply to an email"],
+  "6391534b1c14ddaa": [
+    "Yunoo cannot show the conversation this replies to, nor everyone in it. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "9fe554634675bf95": [["bot"], " wants to forward an email"],
+  "7df26178a34d2050": [
+    "Yunoo cannot show the email that is forwarded. Read it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "4d505b4f44d9988a": [["bot"], " wants to change a calendar event"],
+  "e6e3985794fe12c7": [["bot"], " wants to replace a calendar event"],
+  "692d264ec52d8516": [
+    "Yunoo cannot show which event this is, and what this card does not list may be erased from it. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "dd43de4a05f2a904": [["bot"], " wants to delete a calendar event"],
+  "c4a73b015afcdd73": [["bot"], " wants to delete a message"],
+  "de0a64b5b79b82c6": [
+    "Yunoo cannot show which message this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "f34145007f5c43ab": [["bot"], " wants to create a page"],
+  "eb379c989e0e6b94": "Title",
+  "88d606e6d183c2e4": "title",
+  "28706793daa5ccb3": [["bot"], " wants to post a comment"],
+  "b8f916164f59c1a5": "Comment",
+  "bebf2755903b912a": "(empty list)",
+  "26c0809759cb684f": [["app"], ", account ", ["number"]],
+  "833cc040ba3056ae": [["app"], ", ", ["account"], " account, number ", ["number"]],
+  "84b9d6ddc13d3ded": [["app"], ", from ", ["account"]],
+  "2ec33c2dbf31df1f": [["app"], ", ", ["account"], " account"],
+  "5a1ba0c7748380e1": [["asker"], " asked ", ["bot"], " for this."],
+  "658488e8518e3a5f": [["asker"], " is behind this request."],
+  "848d19102656c534": [["asker"], " may not write with this account."],
+  "75a12c77d87272b3": [["asker"], " may not read this account."],
+  "48809f3d1e36e7f9": "Refuse",
+  "db0f11e47810189c": "Allow",
+  "b615f2cdc2b7e239": "Send",
+  "0cf5e40a5215b300": "For this email only.",
+  "3d96802a6b2b11a7": "For this message only.",
+  "d4008fb9aa5f9e34": "For this call only.",
+  "b67625a776b2c185": ["Sent empty: ", ["names"]],
+  "32e1a200153d439d": [["bot"], " wants to use “", ["tool"], "”"],
+  "85067ce1fde1c594": ["Left empty: ", ["names"]],
+  "0981421ee7f42042": "invisible character",
+  "aaff29fb43963845": "line break",
+  "4e6638f85d253173": "tab",
+  "f7e7b05e22ab6943": ["Let ", ["bot"], " use ", ["app"], "?"],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Text cut: ", ["hidden"], " more character."],
+        "other": ["Text cut: ", ["hidden"], " more characters."]
+      }
+    ]
+  ],
+  "1270c125b16d48bd": ["Show less of ", ["field"]],
+  "0f9d046324b36603": ["Show all of ", ["field"]],
+  "6bc7d41e095831d3": "Show all",
+  "75e87e457829b007": "A letter in this address looks like another one: it may not be the right person. It is shown with its code.",
+  "737fa84a6424c2e6": "Also sent to the app, in its own words",
+  "8d5d552617fb2d40": [
+    "Yunoo cannot tell for certain which of your ",
+    ["app"],
+    " accounts this uses."
+  ],
+  "5e66bd513bb7d3f9": "Sent to the app, in its own words",
+  "17861e61f88936a8": "Nothing was sent: what the card showed is no longer true."
 }

@@ -105,6 +105,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadAutoSettlementScope: Schema.optionalKey(Schema.Boolean),
   /** Deletes settled threads after a delay, and counts those a delay would delete at once. */
   settledThreadDeletion: Schema.optionalKey(Schema.Boolean),
+  /** Signs downloads of any `workspace-file`, held to the thread's workspace. */
+  workspaceFileDownloads: Schema.optionalKey(Schema.Boolean),
   threadRestartContinuation: Schema.optionalKey(Schema.Boolean),
   projectSettingsOverrides: Schema.optionalKey(Schema.Boolean),
   /** Hide the switch when absent; older servers silently drop per-project provider patches. */

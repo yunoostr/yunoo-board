@@ -141,7 +141,7 @@ const make = Effect.gen(function* () {
       const stored = workflows.start(
         Automations.workflowName(automationId),
         { trigger },
-        { idempotencyKey: key },
+        { idempotencyKey: key, from: "own" },
       );
       // Looked at before each try: they go on for a while, and a pause can come between two.
       const { runId } = yield* (

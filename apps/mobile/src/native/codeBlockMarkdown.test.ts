@@ -19,6 +19,8 @@ describe("codeFenceRenderer", () => {
     ["kotlin", true, { kind: "highlight", language: "kotlin" }],
     ["ts", true, { kind: "native" }],
     ["", true, { kind: "native" }],
+    // No drawing on mobile yet: the figures stay readable as text.
+    ["chart", true, { kind: "native" }],
   ])("draws %j with math rendering %s as %j", (fence, mathRenderingEnabled, expected) => {
     expect(codeFenceRenderer(fence, mathRenderingEnabled)).toEqual(expected);
   });

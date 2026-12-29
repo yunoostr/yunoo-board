@@ -6,6 +6,7 @@ import { mFallback, type M, type Msg } from "gt-i18n";
 export const FR: Record<string, string> = {
   "a bot": "un bot",
   "Let {bot} run this command?": "Laisser {bot} lancer cette commande ?",
+  "Let {bot} use {app}?": "Laisser {bot} utiliser {app} ?",
   "Approve the plan for {identifier}?": "Approuver le plan de {identifier} ?",
   "Plan {identifier} again?": "Relancer le plan de {identifier} ?",
   "Merge PR #{number}?": "Merger la PR #{number} ?",

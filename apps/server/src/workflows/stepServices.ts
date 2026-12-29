@@ -22,6 +22,7 @@ import {
   prefixUpperBound,
   type ReferenceInput,
   type RunParent,
+  type RunSource,
   type SignalAddress,
   type WorkflowRunStatus,
   type WorkflowStore,
@@ -44,7 +45,7 @@ export class KeyValues extends Context.Service<
 export type SendSignal = (
   address: SignalAddress,
   value: Schema.Json,
-  options: { readonly id: string; readonly ttl?: Duration.Input },
+  options: { readonly id: string; readonly ttl?: Duration.Input; readonly from: RunSource },
 ) => Effect.Effect<"delivered" | "buffered", WorkflowInputError>;
 
 /** Everyone who waits on a key, in one workflow or in all of them. */
@@ -52,7 +53,11 @@ export interface EveryoneAt {
   readonly channel: string;
   readonly workflow?: string | undefined;
 }
-export type SendSignalToAll = (address: EveryoneAt, value: Schema.Json) => Effect.Effect<number>;
+export type SendSignalToAll = (
+  address: EveryoneAt,
+  value: Schema.Json,
+  from: RunSource,
+) => Effect.Effect<number>;
 
 /** A run as a step of another run sees it. `key` is what it was started with. */
 export interface RunSummary {
@@ -85,7 +90,7 @@ export interface RunFilter {
 export class Signals extends Context.Service<
   Signals,
   {
-    readonly sendAll: SendSignalToAll;
+    readonly sendAll: (address: EveryoneAt, value: Schema.Json) => Effect.Effect<number>;
     readonly send: (
       address: SignalAddress,
       value: Schema.Json,
@@ -103,14 +108,23 @@ export type StartRun = (
     /** The version the caller was written against. Without it, the newest registered. */
     readonly version?: number;
     readonly subject?: ReferenceInput;
+    readonly from: RunSource;
   },
 ) => Effect.Effect<{ readonly runId: string }, WorkflowError>;
 
-export type CancelRun = (runId: string, reason: string) => Effect.Effect<void, WorkflowError>;
+export type CancelRun = (
+  runId: string,
+  reason: string,
+  from: RunSource,
+) => Effect.Effect<void, WorkflowError>;
 export type WithdrawQuestion = (
   runId: string,
   name: string,
-  options: { readonly by: string; readonly reason?: string | undefined },
+  options: {
+    readonly by: string;
+    readonly reason?: string | undefined;
+    readonly from: RunSource;
+  },
 ) => Effect.Effect<"withdrawn" | "not_open", WorkflowError>;
 export type ListRuns = (filter: RunFilter) => Effect.Effect<ReadonlyArray<RunSummary>>;
 
@@ -118,8 +132,12 @@ export type ListRuns = (filter: RunFilter) => Effect.Effect<ReadonlyArray<RunSum
 export class Runs extends Context.Service<
   Runs,
   {
-    readonly start: StartRun;
-    readonly cancel: CancelRun;
+    readonly start: (
+      workflow: string,
+      input: unknown,
+      options: Omit<Parameters<StartRun>[2], "from">,
+    ) => ReturnType<StartRun>;
+    readonly cancel: (runId: string, reason: string) => ReturnType<CancelRun>;
     readonly withdraw: (
       runId: string,
       name: string,
@@ -243,7 +261,8 @@ const engineOf = (link: EngineLink["Service"]) =>
 /**
  * The services for the step `name` of `runId`. Each signal it sends is the two, where it goes,
  * and how many it sent there before, so a retry that sends the same again is not new. What it
- * touches through the forge is kept against it.
+ * touches through the forge is kept against it, and where it takes what other runs left. What it
+ * gives another run comes from this one.
  */
 export const forStep = (
   store: WorkflowStore["Service"],
@@ -254,8 +273,33 @@ export const forStep = (
   name: string,
 ): Context.Context<InStep> => {
   const owner = `${runId}/${name}`;
+  const from: RunSource = `run:${runId}`;
   const sent = new Map<string, number>();
-  return Context.make(KeyValues, keyValues).pipe(
+  let isFed = false;
+  /** What other runs left, given to this step only once that is recorded. */
+  const shared = <A>(found: A) =>
+    Effect.suspend(() => {
+      isFed = true;
+      return Effect.as(store.runFed(runId, "shared"), found);
+    });
+  const kept = KeyValues.of({
+    ...keyValues,
+    get: Effect.fn("Step.get")(function* (key) {
+      const text = yield* keyValues.get(key);
+      return text === undefined ? undefined : yield* shared(text);
+    }),
+    list: Effect.fn("Step.list")(function* (prefix) {
+      const rows = yield* keyValues.list(prefix);
+      return rows.length === 0 ? rows : yield* shared(rows);
+    }),
+    // Undone, it takes the record with it, while the step may still tell what it read.
+    transaction: Effect.fn("Step.transaction")(function* (effect) {
+      return yield* Effect.onError(keyValues.transaction(effect), () =>
+        isFed ? store.runFed(runId, "shared") : Effect.void,
+      );
+    }),
+  });
+  return Context.make(KeyValues, kept).pipe(
     Context.add(WorkflowForge, forge),
     Context.merge(stepReferences(store, runId, name)),
     Context.add(
@@ -274,12 +318,13 @@ export const forStep = (
           sent.set(to, before + 1);
           return yield* send(address, value, {
             id: options?.id ?? `${owner}/signal/${to}/${before}`,
+            from,
             ...(options?.ttl === undefined ? {} : { ttl: options.ttl }),
           });
         }),
         sendAll: Effect.fn("Signals.sendAll")(function* (address, value) {
           const engine = yield* engineOf(link);
-          return yield* engine.signalAll(address, value);
+          return yield* engine.signalAll(address, value, from);
         }),
       }),
     ),
@@ -288,7 +333,7 @@ export const forStep = (
       Runs.of({
         start: Effect.fn("Runs.start")(function* (workflow, input, options) {
           const engine = yield* engineOf(link);
-          return yield* engine.start(workflow, input, options);
+          return yield* engine.start(workflow, input, { ...options, from });
         }),
         cancel: Effect.fn("Runs.cancel")(function* (target, reason) {
           // Cancelling interrupts the run, and this step is the run: it would cut itself off
@@ -299,15 +344,16 @@ export const forStep = (
             );
           }
           const engine = yield* engineOf(link);
-          return yield* engine.cancel(target, reason);
+          return yield* engine.cancel(target, reason, from);
         }),
         withdraw: Effect.fn("Runs.withdraw")(function* (target, wait, reason) {
           const engine = yield* engineOf(link);
-          return yield* engine.withdraw(target, wait, { by: `run ${runId}`, reason });
+          return yield* engine.withdraw(target, wait, { by: `run ${runId}`, reason, from });
         }),
         list: Effect.fn("Runs.list")(function* (filter) {
           const engine = yield* engineOf(link);
-          return yield* engine.list(filter);
+          const runs = yield* engine.list(filter);
+          return runs.every(({ id }) => id === runId) ? runs : yield* shared(runs);
         }),
       }),
     ),

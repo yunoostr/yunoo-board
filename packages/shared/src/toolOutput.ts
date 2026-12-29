@@ -1,8 +1,10 @@
 import {
+  BotMessageType,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@yunoo/contracts";
 import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 
 import {
   HTML_RENDER_TOOL_NAME,
@@ -18,6 +20,7 @@ import {
 import { resolveYunooMcpToolId } from "./yunooMcpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
+const SEND_TO_BOT_TOOL_NAME = "send_to_bot";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
 
@@ -288,6 +291,32 @@ export function sentMessageFromToolItem(item: {
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.sentMessage;
+}
+
+/** The message `send_to_bot` sent. A long call loses its input on the way, so `type` can be unknown. */
+export interface SentBotMail {
+  readonly messageId: string;
+  /** The bot as the agent named it: its name or id. */
+  readonly to: string | null;
+  readonly type: BotMessageType | null;
+}
+
+const isBotMessageType = Schema.is(BotMessageType);
+
+export function sentBotMailFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly input?: unknown;
+  readonly output?: unknown;
+}): SentBotMail | undefined {
+  if (resolveYunooMcpToolId(item.toolName) !== SEND_TO_BOT_TOOL_NAME) return undefined;
+  const output = compactDynamicToolOutput(item.output);
+  if (output?.isError || output?.messageId === undefined) return undefined;
+  const input = Predicate.isObject(item.input) ? item.input : {};
+  return {
+    messageId: output.messageId,
+    to: boundedId(input.to) ?? null,
+    type: isBotMessageType(input.type) ? input.type : null,
+  };
 }
 
 /** The thread-owned file `preview_recording_stop` stored for the agent. */

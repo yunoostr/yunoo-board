@@ -4,25 +4,20 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
-  BOT_PICTURE_MAX_BYTES,
   BOT_THREADS_AT_ONCE_DEFAULT,
   BOT_THREADS_AT_ONCE_MAX,
   type Bot,
-  type BotSetPictureInput,
   type BotOldSettings,
   BotSettingsDecisionError,
   type BotUpdateInput,
   type EnvironmentId,
   ProviderDriverKind,
   type RuntimeMode,
-  BOT_ACCESSORIES,
-  YUNOO_COLORS,
 } from "@yunoo/contracts";
-import { botLookOf, botPictureOf } from "@yunoo/shared/botLook";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { FolderOpenIcon, Trash2Icon, UploadIcon } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { FolderOpenIcon, Trash2Icon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { isElectron } from "~/env";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
@@ -42,14 +37,12 @@ import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { useEnvironmentQueryData } from "~/state/query";
 import { shellEnvironment } from "~/state/shell";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { cn } from "~/lib/utils";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { revealInFileExplorerLabelForOs } from "../preview/fileExplorerLabel";
-import { Bouille } from "../bots/Bouille";
-import { useAccessoryNames } from "../bots/accessoryNames";
 import { StillBotAvatar } from "../bots/BotAvatar";
+import { EditLookButton } from "../bots/EditLookButton";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -68,7 +61,6 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "../ui/number-field";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
@@ -93,152 +85,6 @@ const BOT_DRIVER_KINDS: ReadonlyArray<ProviderDriverKind> = [
 
 const effortOptionId = (driverKind: ProviderDriverKind) =>
   driverKind === "codex" ? "reasoningEffort" : driverKind === "omp" ? "thinking" : "effort";
-
-function BotPictureControl(props: {
-  environmentId: EnvironmentId;
-  bot: Bot;
-  onChange: (picture: BotSetPictureInput["picture"]) => Promise<string | null>;
-}) {
-  const gt = useGT();
-  const input = useRef<HTMLInputElement>(null);
-  const [charactersOpen, setCharactersOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const current = props.bot.picture.kind === "yunoo" ? botLookOf(props.bot.picture) : null;
-
-  const choose = async (picture: BotSetPictureInput["picture"]) => {
-    setError(await props.onChange(picture));
-  };
-
-  const upload = (file: File | undefined) => {
-    if (file === undefined) return;
-    if (file.size > BOT_PICTURE_MAX_BYTES) {
-      setError(gt`The picture is larger than 2 MB.`);
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") void choose({ kind: "image", dataUrl: reader.result });
-    };
-    reader.readAsDataURL(file);
-  };
-
-  return (
-    <SettingsRow
-      title={gt`Picture`}
-      description={gt`A built-in character, or your own image.`}
-      status={<BotFieldError message={error} />}
-      control={
-        <>
-          <StillBotAvatar environmentId={props.environmentId} bot={props.bot} size={32} />
-          <Popover open={charactersOpen} onOpenChange={setCharactersOpen}>
-            <PopoverTrigger render={<Button size="sm" variant="outline" />}>
-              {gt`Characters`}
-            </PopoverTrigger>
-            <PopoverPopup align="end">
-              <div role="radiogroup" aria-label={gt`Characters`} className="grid grid-cols-8 gap-1">
-                {BOT_ACCESSORIES.flatMap((accessory) =>
-                  YUNOO_COLORS.map((color) => {
-                    const look = { accessory, color };
-                    const selected = current?.accessory === accessory && current.color === color;
-                    return (
-                      <button
-                        key={`${accessory}-${color}`}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={`${accessory} ${color}`}
-                        className={cn(
-                          "rounded-md p-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-                          selected && "bg-accent ring-2 ring-inset ring-ring/70",
-                        )}
-                        onClick={() => {
-                          setCharactersOpen(false);
-                          void choose({ ...botPictureOf(look), look });
-                        }}
-                      >
-                        <Bouille still color={color} accessory={accessory} state="idle" size={32} />
-                      </button>
-                    );
-                  }),
-                )}
-              </div>
-            </PopoverPopup>
-          </Popover>
-          <Button size="sm" variant="outline" onClick={() => input.current?.click()}>
-            <UploadIcon />
-            {gt`Upload image`}
-          </Button>
-          <input
-            ref={input}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            hidden
-            onChange={(event) => {
-              upload(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-        </>
-      }
-    />
-  );
-}
-
-function BotCharacterRow(props: {
-  environmentId: EnvironmentId;
-  bot: Bot;
-  onChange: (picture: BotSetPictureInput["picture"]) => Promise<string | null>;
-}) {
-  const gt = useGT();
-  const names = useAccessoryNames();
-  const [error, setError] = useState<string | null>(null);
-  const canEdit = useAtomValue(botEnvironment.setPicture.permissionAtom(props.environmentId));
-  const { picture } = props.bot;
-  if (picture.kind !== "yunoo") return null;
-  const current = botLookOf(picture);
-
-  return (
-    <SettingsRow
-      title={gt`Character`}
-      description={gt`Changing the role keeps this character.`}
-      status={<BotFieldError message={error} />}
-      control={
-        <>
-          <Bouille still {...current} state="idle" size={48} />
-          <div role="radiogroup" aria-label={gt`Character`} className="grid grid-cols-5 gap-1">
-            {BOT_ACCESSORIES.map((accessory) => {
-              const selected = current.accessory === accessory;
-              return (
-                <button
-                  key={accessory}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={names[accessory]}
-                  disabled={!canEdit}
-                  className={cn(
-                    "flex w-14 flex-col items-center gap-0.5 rounded-md p-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:pointer-events-none disabled:opacity-50",
-                    selected && "bg-accent ring-2 ring-inset ring-ring/70",
-                  )}
-                  onClick={async () =>
-                    setError(
-                      await props.onChange({
-                        ...botPictureOf({ color: picture.color, accessory }),
-                        look: { accessory },
-                      }),
-                    )
-                  }
-                >
-                  <Bouille still {...current} accessory={accessory} state="idle" size={32} />
-                </button>
-              );
-            })}
-          </div>
-        </>
-      }
-    />
-  );
-}
 
 function BotModelRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotSave }) {
   const gt = useGT();
@@ -586,7 +432,6 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   const m = useMessages();
   const { environmentId, bot } = props;
   const update = useAtomCommand(botEnvironment.update, { reportFailure: false });
-  const setPicture = useAtomCommand(botEnvironment.setPicture, { reportFailure: false });
   const details = useBotDetails(environmentId, bot.id);
 
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
@@ -695,21 +540,15 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
             />
           }
         />
-        <BotPictureControl
-          environmentId={environmentId}
-          bot={bot}
-          onChange={async (picture) => {
-            const result = await setPicture({ environmentId, input: { id: bot.id, picture } });
-            return result._tag === "Success" ? null : failure(result);
-          }}
-        />
-        <BotCharacterRow
-          environmentId={environmentId}
-          bot={bot}
-          onChange={async (picture) => {
-            const result = await setPicture({ environmentId, input: { id: bot.id, picture } });
-            return result._tag === "Success" ? null : failure(result);
-          }}
+        <SettingsRow
+          title={gt`Look`}
+          description={gt`Its shape, its color and its accessory, or a photo.`}
+          control={
+            <>
+              <StillBotAvatar environmentId={environmentId} bot={bot} size={40} />
+              <EditLookButton size="sm" environmentId={environmentId} bot={bot} />
+            </>
+          }
         />
         {details.data === null ? (
           <SettingsRow title={gt`Instructions`} description={details.error ?? gt`Loading…`} />

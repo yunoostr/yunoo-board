@@ -104,6 +104,7 @@ import * as TerminalManager from "./terminal/Manager.ts";
 import * as AppLogos from "./composio/AppLogos.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as BotAppAccess from "./composio/BotAppAccess.ts";
+import * as RunAppData from "./composio/RunAppData.ts";
 import * as ComposioClient from "./composio/ComposioClient.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as ComposioKeyStore from "./composio/ComposioKeyStore.ts";
@@ -126,6 +127,7 @@ import * as McpGateway from "./mcp/McpGateway.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
+import * as AppCallNotices from "./mcp/toolkits/apps/AppCallNotices.ts";
 import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as DeviceService from "./device/DeviceService.ts";
@@ -706,6 +708,8 @@ const layerServerRestart = Layer.effect(
 const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).pipe(
   Layer.provide(ComposioKeyStore.layer),
 );
+// What bots read of runs, through /mcp and among the automations.
+const layerRunAppData = RunAppData.layer.pipe(Layer.provide(layerComposio));
 
 // Bots see the app tools once Composio works here, and only while apps are on: turning them off
 // hides the page that disconnects Composio, so it must stop them too.
@@ -816,7 +820,10 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   PushDevices.layer,
   Layer.mergeAll(
     PublicDoor.layer.pipe(Layer.provideMerge(AutomationHooks.layer)),
-    AutomationProposals.layer.pipe(Layer.provideMerge(AutomationHistory.layer)),
+    AutomationProposals.layer.pipe(
+      Layer.provideMerge(AutomationHistory.layer),
+      Layer.provide(layerRunAppData.pipe(Layer.provide(BotMail.layer))),
+    ),
     AutomationFix.layer,
     AutomationReview.layer,
     AutomationAskBot.layer,
@@ -990,11 +997,19 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   McpHttpServer.layer.pipe(
+    Layer.provide(layerRunAppData),
     // Bots reach their apps only through the gateway's apps tools, which check their rights and
     // show only once Composio works here.
     Layer.provide(layerAppsAvailable.pipe(Layer.provideMerge(layerComposio))),
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
+    Layer.provide(
+      AppCallNotices.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(ProjectionStoreV2.layer, RuntimeLayer.layerEventSink, IdAllocator.layer),
+        ),
+      ),
+    ),
     Layer.provide(ProjectionStoreV2.layer),
     // An issue a workflow's agent opens starts no automation.
     Layer.provide(AutomationInbox.layerWorkflowCreations),
