@@ -5,7 +5,7 @@ import {
   type BotMessage,
   type ThreadId,
 } from "@yunoo/contracts";
-import { isStillWaiting, replyToRequest } from "@yunoo/client-runtime/state/botRequests";
+import { isGivenUp, isStillWaiting, replyToRequest } from "@yunoo/client-runtime/state/botRequests";
 import type { SentBotMail } from "@yunoo/shared/toolOutput";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
@@ -34,6 +34,8 @@ interface AskedBot {
   readonly taskId: ThreadId | null;
   /** `unknown`: the mail no longer has the request, and no reply to it. */
   readonly outcome: "answered" | "unanswered" | "waiting" | "unknown";
+  /** The person went on without its reply, while it still works. */
+  readonly givenUp: boolean;
 }
 
 function askedBot(
@@ -63,6 +65,11 @@ function askedBot(
           : isEndedWithoutReply(reply)
             ? "unanswered"
             : "answered",
+    givenUp:
+      request !== undefined &&
+      isGivenUp(request) &&
+      request.task?.kind !== "stopped" &&
+      request.task?.kind !== "closed",
   };
 }
 
@@ -155,7 +162,7 @@ function AskedBotReply({ asked }: { readonly asked: AskedBot }) {
           environmentId={environmentId}
           bot={bot}
           size={28}
-          state={asked.outcome === "unanswered" ? "error" : "idle"}
+          state={asked.outcome === "unanswered" && !asked.givenUp ? "error" : "idle"}
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -181,9 +188,11 @@ function AskedBotReply({ asked }: { readonly asked: AskedBot }) {
         ) : (
           <>
             <p className="text-muted-foreground">
-              {asked.outcome === "unanswered"
-                ? gt`Its task ended without a reply`
-                : gt`The text of this reply is no longer available`}
+              {asked.givenUp
+                ? gt`I went on without this reply. If it comes late, it will show here`
+                : asked.outcome === "unanswered"
+                  ? gt`Its task ended without a reply`
+                  : gt`The text of this reply is no longer available`}
             </p>
             {taskId === null ? null : (
               <InlineButton

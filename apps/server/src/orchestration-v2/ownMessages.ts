@@ -17,6 +17,10 @@ export const OWN_MESSAGE = {
   issueTask: "issue-task:",
   /** Tells a bot that its mail to another bot was never delivered. */
   mailUndelivered: "mail-undelivered:",
+  /** Wakes a bot whose task went quiet, at the owner's click. */
+  silentRelaunch: "silent-relaunch:",
+  /** The owner tells a bot to go on without the answer of another that went quiet. */
+  continueWithout: "continue-without:",
   /** The owner's decision on bots that write to each other, which older versions asked for. */
   ownerDecision: "owner:",
   /** The thread goes on in the worktree its own agent moved it to. */
