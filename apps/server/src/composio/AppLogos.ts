@@ -20,6 +20,8 @@ const FETCH_TIMEOUT = Duration.seconds(10);
 const MAX_FETCHES = 8;
 const KEPT_FOR = Duration.days(30);
 const RETRY_AFTER = Duration.minutes(10);
+// One reading of the catalog serves every logo of a page, whether it came or not.
+const CATALOG_KEPT_FOR = Duration.minutes(1);
 // The catalog comes from outside, and the slug names a file here.
 const SAFE_SLUG = /^[a-z0-9_-]{1,100}$/;
 
@@ -69,6 +71,29 @@ const make = Effect.gen(function* () {
   const fetching = yield* Semaphore.make(MAX_FETCHES);
   /** When a logo that could not be had may be asked for again. */
   const missing = new Map<string, number>();
+  const listing = yield* Semaphore.make(1);
+  let catalog: {
+    readonly until: number;
+    readonly apps: ReadonlyArray<ComposioClient.ComposioApp>;
+  } = { until: 0, apps: [] };
+  /** The catalog, asked for by one logo at a time: an outage is not asked again for each of them. */
+  const apps = listing.withPermits(1)(
+    Effect.gen(function* () {
+      if ((yield* Clock.currentTimeMillis) < catalog.until) return catalog.apps;
+      const read = yield* composio.apps.pipe(
+        // Without a key that works nothing was waited for, and one may be saved any moment.
+        Effect.catchIf(
+          (error) => error.reason === "no-key" || error.reason === "rejected-key",
+          () => Effect.succeed(null),
+        ),
+        Effect.orElseSucceed((): ReadonlyArray<ComposioClient.ComposioApp> => []),
+      );
+      if (read === null) return [];
+      const until = (yield* Clock.currentTimeMillis) + Duration.toMillis(CATALOG_KEPT_FOR);
+      catalog = { until, apps: read };
+      return read;
+    }),
+  );
 
   const download = Effect.fn("AppLogos.download")(
     function* (address: string) {
@@ -135,10 +160,7 @@ const make = Effect.gen(function* () {
     if (old !== null && now - old.readAt < Duration.toMillis(KEPT_FOR)) return answer(old.bytes);
     if (now < (missing.get(slug) ?? 0)) return answer(old?.bytes ?? null);
 
-    const app = yield* composio.apps.pipe(
-      Effect.map((apps) => apps.find((candidate) => candidate.slug === slug)),
-      Effect.orElseSucceed(() => undefined),
-    );
+    const app = (yield* apps).find((candidate) => candidate.slug === slug);
     // Not remembered: any name can be asked for.
     if (app === undefined) return answer(old?.bytes ?? null);
     const fresh = app.logo === null ? null : yield* fetching.withPermits(1)(download(app.logo));

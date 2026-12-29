@@ -3,7 +3,6 @@ import type { AppsProblem, Bot, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
-import { connectionSettings } from "../../automations/serviceConnection";
 import { BotStack } from "../../catalog/BotStack";
 import { CatalogColumns, CatalogRow, CatalogSection } from "../../catalog/Catalog";
 import { Button } from "../../ui/button";
@@ -64,7 +63,7 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
     trailing = (
       <span className="flex shrink-0 items-center gap-3">
         <span className="text-sm text-warning-foreground">{lost}</span>
-        {/* The row of a service Yunoo connects itself already opens its settings. */}
+        {/* A service Yunoo connects itself is checked in its settings, which its page opens. */}
         {yunoo === null ? (
           <Button
             size="sm"
@@ -99,9 +98,13 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
       description={app.description}
       stacks={lost !== null}
       trailing={trailing}
-      {...(yunoo === null
-        ? {}
-        : { onOpen: () => void navigate(connectionSettings(environmentId, yunoo)) })}
+      onOpen={() =>
+        void navigate({
+          to: "/atelier/apps/$slug",
+          params: { slug: app.slug },
+          search: { env: environmentId },
+        })
+      }
     />
   );
 }
@@ -208,9 +211,14 @@ function ConnectComposio(props: { readonly problem: AppsProblem }) {
           </p>
         )}
       </div>
-      <Button variant="outline" onClick={connectComposio}>
-        {props.problem === "no-key" ? gt`Connect Composio` : gt`Change the key`}
-      </Button>
+      {connectComposio === null ? null : (
+        <Button
+          variant="outline"
+          onClick={() => connectComposio(props.problem === "no-key" ? "connect" : "change")}
+        >
+          {props.problem === "no-key" ? gt`Connect Composio` : gt`Change the key`}
+        </Button>
+      )}
     </div>
   );
 }

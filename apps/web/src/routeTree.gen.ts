@@ -49,6 +49,7 @@ import { Route as ChatSettingsDiffsRouteImport } from './routes/_chat.settings.d
 import { Route as ChatSettingsDiagnosticsRouteImport } from './routes/_chat.settings.diagnostics'
 import { Route as ChatSettingsDevicesRouteImport } from './routes/_chat.settings.devices'
 import { Route as ChatSettingsConnectionsRouteImport } from './routes/_chat.settings.connections'
+import { Route as ChatSettingsComposioRouteImport } from './routes/_chat.settings.composio'
 import { Route as ChatSettingsChatRouteImport } from './routes/_chat.settings.chat'
 import { Route as ChatSettingsBrowserRouteImport } from './routes/_chat.settings.browser'
 import { Route as ChatSettingsBetaRouteImport } from './routes/_chat.settings.beta'
@@ -66,6 +67,7 @@ import { Route as ChatSettingsBotsBotIdRouteImport } from './routes/_chat.settin
 import { Route as ChatAutomationsEnvironmentIdCodeRouteImport } from './routes/_chat.automations_.$environmentId.code'
 import { Route as ChatAutomationsEnvironmentIdAutomationIdRouteImport } from './routes/_chat.automations_.$environmentId.$automationId'
 import { Route as ChatAtelierSkillsNameRouteImport } from './routes/_chat.atelier.skills.$name'
+import { Route as ChatAtelierAppsSlugRouteImport } from './routes/_chat.atelier.apps.$slug'
 import { Route as ChatBotsEnvironmentIdBotIdIndexRouteImport } from './routes/_chat.bots.$environmentId.$botId.index'
 import { Route as ChatSettingsBotsEnvironmentIdBotIdRouteImport } from './routes/_chat.settings.bots.$environmentId.$botId'
 import { Route as ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRouteImport } from './routes/_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId'
@@ -277,6 +279,11 @@ const ChatSettingsConnectionsRoute = ChatSettingsConnectionsRouteImport.update({
   path: '/connections',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
+const ChatSettingsComposioRoute = ChatSettingsComposioRouteImport.update({
+  id: '/composio',
+  path: '/composio',
+  getParentRoute: () => ChatSettingsRoute,
+} as any)
 const ChatSettingsChatRoute = ChatSettingsChatRouteImport.update({
   id: '/chat',
   path: '/chat',
@@ -366,6 +373,11 @@ const ChatAtelierSkillsNameRoute = ChatAtelierSkillsNameRouteImport.update({
   path: '/atelier/skills/$name',
   getParentRoute: () => ChatRoute,
 } as any)
+const ChatAtelierAppsSlugRoute = ChatAtelierAppsSlugRouteImport.update({
+  id: '/atelier/apps/$slug',
+  path: '/atelier/apps/$slug',
+  getParentRoute: () => ChatRoute,
+} as any)
 const ChatBotsEnvironmentIdBotIdIndexRoute =
   ChatBotsEnvironmentIdBotIdIndexRouteImport.update({
     id: '/bots/$environmentId/$botId/',
@@ -430,6 +442,7 @@ export interface FileRoutesByFullPath {
   '/settings/beta': typeof ChatSettingsBetaRoute
   '/settings/browser': typeof ChatSettingsBrowserRoute
   '/settings/chat': typeof ChatSettingsChatRoute
+  '/settings/composio': typeof ChatSettingsComposioRoute
   '/settings/connections': typeof ChatSettingsConnectionsRoute
   '/settings/devices': typeof ChatSettingsDevicesRoute
   '/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
@@ -456,6 +469,7 @@ export interface FileRoutesByFullPath {
   '/atelier/': typeof ChatAtelierIndexRoute
   '/bots/': typeof ChatBotsIndexRoute
   '/yunoo-issues/': typeof ChatYunooIssuesIndexRoute
+  '/atelier/apps/$slug': typeof ChatAtelierAppsSlugRoute
   '/atelier/skills/$name': typeof ChatAtelierSkillsNameRoute
   '/automations/$environmentId/$automationId': typeof ChatAutomationsEnvironmentIdAutomationIdRoute
   '/automations/$environmentId/code': typeof ChatAutomationsEnvironmentIdCodeRoute
@@ -494,6 +508,7 @@ export interface FileRoutesByTo {
   '/settings/beta': typeof ChatSettingsBetaRoute
   '/settings/browser': typeof ChatSettingsBrowserRoute
   '/settings/chat': typeof ChatSettingsChatRoute
+  '/settings/composio': typeof ChatSettingsComposioRoute
   '/settings/connections': typeof ChatSettingsConnectionsRoute
   '/settings/devices': typeof ChatSettingsDevicesRoute
   '/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
@@ -520,6 +535,7 @@ export interface FileRoutesByTo {
   '/atelier': typeof ChatAtelierIndexRoute
   '/bots': typeof ChatBotsIndexRoute
   '/yunoo-issues': typeof ChatYunooIssuesIndexRoute
+  '/atelier/apps/$slug': typeof ChatAtelierAppsSlugRoute
   '/atelier/skills/$name': typeof ChatAtelierSkillsNameRoute
   '/automations/$environmentId/$automationId': typeof ChatAutomationsEnvironmentIdAutomationIdRoute
   '/automations/$environmentId/code': typeof ChatAutomationsEnvironmentIdCodeRoute
@@ -560,6 +576,7 @@ export interface FileRoutesById {
   '/_chat/settings/beta': typeof ChatSettingsBetaRoute
   '/_chat/settings/browser': typeof ChatSettingsBrowserRoute
   '/_chat/settings/chat': typeof ChatSettingsChatRoute
+  '/_chat/settings/composio': typeof ChatSettingsComposioRoute
   '/_chat/settings/connections': typeof ChatSettingsConnectionsRoute
   '/_chat/settings/devices': typeof ChatSettingsDevicesRoute
   '/_chat/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
@@ -586,6 +603,7 @@ export interface FileRoutesById {
   '/_chat/atelier/': typeof ChatAtelierIndexRoute
   '/_chat/bots/': typeof ChatBotsIndexRoute
   '/_chat/yunoo-issues/': typeof ChatYunooIssuesIndexRoute
+  '/_chat/atelier/apps/$slug': typeof ChatAtelierAppsSlugRoute
   '/_chat/atelier/skills/$name': typeof ChatAtelierSkillsNameRoute
   '/_chat/automations_/$environmentId/$automationId': typeof ChatAutomationsEnvironmentIdAutomationIdRoute
   '/_chat/automations_/$environmentId/code': typeof ChatAutomationsEnvironmentIdCodeRoute
@@ -626,6 +644,7 @@ export interface FileRouteTypes {
     | '/settings/beta'
     | '/settings/browser'
     | '/settings/chat'
+    | '/settings/composio'
     | '/settings/connections'
     | '/settings/devices'
     | '/settings/diagnostics'
@@ -652,6 +671,7 @@ export interface FileRouteTypes {
     | '/atelier/'
     | '/bots/'
     | '/yunoo-issues/'
+    | '/atelier/apps/$slug'
     | '/atelier/skills/$name'
     | '/automations/$environmentId/$automationId'
     | '/automations/$environmentId/code'
@@ -690,6 +710,7 @@ export interface FileRouteTypes {
     | '/settings/beta'
     | '/settings/browser'
     | '/settings/chat'
+    | '/settings/composio'
     | '/settings/connections'
     | '/settings/devices'
     | '/settings/diagnostics'
@@ -716,6 +737,7 @@ export interface FileRouteTypes {
     | '/atelier'
     | '/bots'
     | '/yunoo-issues'
+    | '/atelier/apps/$slug'
     | '/atelier/skills/$name'
     | '/automations/$environmentId/$automationId'
     | '/automations/$environmentId/code'
@@ -755,6 +777,7 @@ export interface FileRouteTypes {
     | '/_chat/settings/beta'
     | '/_chat/settings/browser'
     | '/_chat/settings/chat'
+    | '/_chat/settings/composio'
     | '/_chat/settings/connections'
     | '/_chat/settings/devices'
     | '/_chat/settings/diagnostics'
@@ -781,6 +804,7 @@ export interface FileRouteTypes {
     | '/_chat/atelier/'
     | '/_chat/bots/'
     | '/_chat/yunoo-issues/'
+    | '/_chat/atelier/apps/$slug'
     | '/_chat/atelier/skills/$name'
     | '/_chat/automations_/$environmentId/$automationId'
     | '/_chat/automations_/$environmentId/code'
@@ -1086,6 +1110,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatSettingsConnectionsRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
+    '/_chat/settings/composio': {
+      id: '/_chat/settings/composio'
+      path: '/composio'
+      fullPath: '/settings/composio'
+      preLoaderRoute: typeof ChatSettingsComposioRouteImport
+      parentRoute: typeof ChatSettingsRoute
+    }
     '/_chat/settings/chat': {
       id: '/_chat/settings/chat'
       path: '/chat'
@@ -1205,6 +1236,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatAtelierSkillsNameRouteImport
       parentRoute: typeof ChatRoute
     }
+    '/_chat/atelier/apps/$slug': {
+      id: '/_chat/atelier/apps/$slug'
+      path: '/atelier/apps/$slug'
+      fullPath: '/atelier/apps/$slug'
+      preLoaderRoute: typeof ChatAtelierAppsSlugRouteImport
+      parentRoute: typeof ChatRoute
+    }
     '/_chat/bots/$environmentId/$botId/': {
       id: '/_chat/bots/$environmentId/$botId/'
       path: '/bots/$environmentId/$botId'
@@ -1258,6 +1296,7 @@ interface ChatSettingsRouteChildren {
   ChatSettingsBetaRoute: typeof ChatSettingsBetaRoute
   ChatSettingsBrowserRoute: typeof ChatSettingsBrowserRoute
   ChatSettingsChatRoute: typeof ChatSettingsChatRoute
+  ChatSettingsComposioRoute: typeof ChatSettingsComposioRoute
   ChatSettingsConnectionsRoute: typeof ChatSettingsConnectionsRoute
   ChatSettingsDevicesRoute: typeof ChatSettingsDevicesRoute
   ChatSettingsDiagnosticsRoute: typeof ChatSettingsDiagnosticsRoute
@@ -1292,6 +1331,7 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
   ChatSettingsBetaRoute: ChatSettingsBetaRoute,
   ChatSettingsBrowserRoute: ChatSettingsBrowserRoute,
   ChatSettingsChatRoute: ChatSettingsChatRoute,
+  ChatSettingsComposioRoute: ChatSettingsComposioRoute,
   ChatSettingsConnectionsRoute: ChatSettingsConnectionsRoute,
   ChatSettingsDevicesRoute: ChatSettingsDevicesRoute,
   ChatSettingsDiagnosticsRoute: ChatSettingsDiagnosticsRoute,
@@ -1341,6 +1381,7 @@ interface ChatRouteChildren {
   ChatAtelierIndexRoute: typeof ChatAtelierIndexRoute
   ChatBotsIndexRoute: typeof ChatBotsIndexRoute
   ChatYunooIssuesIndexRoute: typeof ChatYunooIssuesIndexRoute
+  ChatAtelierAppsSlugRoute: typeof ChatAtelierAppsSlugRoute
   ChatAtelierSkillsNameRoute: typeof ChatAtelierSkillsNameRoute
   ChatAutomationsEnvironmentIdAutomationIdRoute: typeof ChatAutomationsEnvironmentIdAutomationIdRoute
   ChatAutomationsEnvironmentIdCodeRoute: typeof ChatAutomationsEnvironmentIdCodeRoute
@@ -1370,6 +1411,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatAtelierIndexRoute: ChatAtelierIndexRoute,
   ChatBotsIndexRoute: ChatBotsIndexRoute,
   ChatYunooIssuesIndexRoute: ChatYunooIssuesIndexRoute,
+  ChatAtelierAppsSlugRoute: ChatAtelierAppsSlugRoute,
   ChatAtelierSkillsNameRoute: ChatAtelierSkillsNameRoute,
   ChatAutomationsEnvironmentIdAutomationIdRoute:
     ChatAutomationsEnvironmentIdAutomationIdRoute,

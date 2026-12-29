@@ -198,6 +198,33 @@ fetches the logos ([`AppLogos.ts`](../../apps/server/src/composio/AppLogos.ts)),
 only from Composio's hosts, keeps them 30 days in `userdata/app-logos` and serves them under a signed
 address. The Atelier shows all this only when the `appsEnabled` setting is on; it is off by default.
 
+A bot's right on an account is read, or read and write. `apps.setAccess` gives, changes or removes it
+and needs the right to change settings, as do `apps.actions` and the address of the logos. No tool
+does it: a bot's credentials are accepted on `/mcp` only, so a bot changes neither its own rights nor
+another's. The app tools read the rights at each call, and one last time right before it is sent, so a
+change holds in a session already open; a call Composio has already received is not recalled. Giving a right checks that the account belongs to
+this environment and that `appsEnabled` is on; removing one never waits for Composio, and a grant
+that comes back late never undoes it. What each level allows is decided in one place, `allows` in
+[`BotAppAccess.ts`](../../apps/server/src/composio/BotAppAccess.ts): it checks every call and makes the
+lists of the app's page. The right of a bot whose file cannot be read waits for it, shown and
+removable.
+
+The key goes in and never comes out
+([`ComposioConnection.ts`](../../apps/server/src/composio/ComposioConnection.ts)). A client with the
+right to manage providers sends it in a redacted field; the server refuses a Composio Connect key
+(`ck_`) without sending it anywhere, asks Composio about the others, and saves only a key that
+worked. Clients then get a state, the linked apps and the date it was saved. When a key takes
+accounts away from bots, nothing is saved until the client confirms what each bot loses, account by
+account, and a right given meanwhile is asked about again. Bots whose file cannot be read are named
+too, since they keep their rights. Everything that waits on Composio, app names included, is read
+with the new key before it is saved, so a cancellation until then changes nothing. The save itself
+is never interrupted halfway, and whoever asks for the state during it gets the outcome: a client
+that canceled asks again and says which key is in use. Disconnecting removes the
+key and what was read with it; the accounts stay at Composio and the bots' rights in Yunoo, so a key
+of the same project finds them again. A call still running under an earlier key changes nothing for
+the new one. Bots get the app tools only while `appsEnabled` is on and the key works, and a call
+that waited for a person's approval is refused if apps were turned off meanwhile.
+
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
 

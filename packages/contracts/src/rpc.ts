@@ -1,4 +1,13 @@
-import { AppAccounts, AppsCatalog, AppsError } from "./apps.ts";
+import {
+  AppAccessError,
+  AppAccountBot,
+  AppAccounts,
+  AppActions,
+  AppActionsInput,
+  AppsCatalog,
+  AppsError,
+  AppSetAccessInput,
+} from "./apps.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -7,6 +16,12 @@ import {
   OrchestrationV2SearchThreadsResult,
 } from "./orchestrationV2.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
+import {
+  ComposioKeyError,
+  ComposioSetKeyInput,
+  ComposioSetKeyResult,
+  ComposioStatus,
+} from "./composio.ts";
 import {
   AgentMcpServers,
   AgentToolsList,
@@ -906,7 +921,12 @@ export const WS_METHODS = {
   botsSkillDrafts: "bots.skillDrafts",
   appsCatalog: "apps.catalog",
   appsAccounts: "apps.accounts",
+  appsActions: "apps.actions",
+  appsSetAccess: "apps.setAccess",
   botsStartSkillDraft: "bots.startSkillDraft",
+  composioStatus: "composio.status",
+  composioSetKey: "composio.setKey",
+  composioDisconnect: "composio.disconnect",
   botsMergeSkill: "bots.mergeSkill",
   botsGithubPreview: "bots.githubPreview",
   botsGithubInstall: "bots.githubInstall",
@@ -3284,6 +3304,38 @@ const WsAppsAccountsRpc = Rpc.make(WS_METHODS.appsAccounts, {
   error: Schema.Union([AppsError, EnvironmentAuthorizationError]),
 });
 
+const WsAppsActionsRpc = Rpc.make(WS_METHODS.appsActions, {
+  payload: AppActionsInput,
+  success: AppActions,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsAppsSetAccessRpc = Rpc.make(WS_METHODS.appsSetAccess, {
+  payload: AppSetAccessInput,
+  /** The account's bots as they now stand. */
+  success: Schema.Array(AppAccountBot),
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
+  payload: Schema.Struct({}),
+  success: ComposioStatus,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsComposioSetKeyRpc = Rpc.make(WS_METHODS.composioSetKey, {
+  payload: ComposioSetKeyInput,
+  success: ComposioSetKeyResult,
+  error: Schema.Union([ComposioKeyError, EnvironmentAuthorizationError]),
+});
+
+const WsComposioDisconnectRpc = Rpc.make(WS_METHODS.composioDisconnect, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: Schema.Union([ComposioKeyError, EnvironmentAuthorizationError]),
+});
+
 const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
   payload: SkillDraftStartInput,
   success: SkillDraft,
@@ -3802,7 +3854,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSkillDraftsRpc,
   WsAppsCatalogRpc,
   WsAppsAccountsRpc,
+  WsAppsActionsRpc,
+  WsAppsSetAccessRpc,
   WsBotsStartSkillDraftRpc,
+  WsComposioStatusRpc,
+  WsComposioSetKeyRpc,
+  WsComposioDisconnectRpc,
   WsBotsMergeSkillRpc,
   WsBotsGithubPreviewRpc,
   WsBotsGithubInstallRpc,

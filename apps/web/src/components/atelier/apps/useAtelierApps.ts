@@ -1,4 +1,9 @@
-import { type AppsProblem, AuthSettingsWriteScope, type EnvironmentId } from "@yunoo/contracts";
+import {
+  type AppAccount,
+  type AppsProblem,
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+} from "@yunoo/contracts";
 
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
@@ -14,7 +19,7 @@ import { useKnownApps } from "./knownApps";
 const LOGOS = { _tag: "app-logos" } as const;
 
 /** Without a key that works, there is no catalog to ask for. */
-const withoutKey = (problem: AppsProblem | undefined) =>
+export const withoutKey = (problem: AppsProblem | null | undefined) =>
   problem === "no-key" || problem === "rejected-key";
 
 /** Whether the Atelier shows apps: the server knows them, the setting is on, and this is the owner. */
@@ -32,6 +37,10 @@ export function useAppsShown(environmentId: EnvironmentId | null): boolean {
 export interface AtelierAppsView {
   readonly own: ReadonlyArray<AtelierApp>;
   readonly others: ReadonlyArray<AtelierApp>;
+  /** The accounts connected through Composio, and when they were read. */
+  readonly accounts: ReadonlyArray<AppAccount>;
+  readonly accountsReadAt: number;
+  readonly refreshAccounts: () => void;
   /** False while what is connected is still being read: an app may be missing from `own`. */
   readonly ownLoaded: boolean;
   /** False until Composio's own catalog is there: `others` holds only the best known apps. */
@@ -87,6 +96,9 @@ export function useAtelierApps(environmentId: EnvironmentId | null): AtelierApps
   return {
     own,
     others,
+    accounts: accounts.data?.accounts ?? [],
+    accountsReadAt: accounts.dataUpdatedAt,
+    refreshAccounts: accounts.refresh,
     ownLoaded:
       (accounts.data !== null || accounts.error !== null) &&
       (trackers.data !== null || trackers.error !== null) &&

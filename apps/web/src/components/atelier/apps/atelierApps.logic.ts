@@ -28,6 +28,8 @@ export interface AtelierApp {
   readonly yunoo: YunooApp | null;
   readonly needsOwnApp: boolean;
   readonly darkLogo: boolean;
+  /** Its own website, for an app the Atelier knows. */
+  readonly site: string | null;
   /** Null for an app that is not connected here. */
   readonly connection: AppConnection | null;
   /** Its name and description, as the search compares them. */
@@ -49,7 +51,7 @@ const accountsConnection = (accounts: ReadonlyArray<AppAccount>): AppConnection 
       ? "connected"
       : "stopped",
   accounts: accounts.length,
-  bots: [...new Set(accounts.flatMap((account) => account.botIds))],
+  bots: [...new Set(accounts.flatMap((account) => account.bots.map((bot) => bot.id)))],
 });
 
 /** The accounts of the services Yunoo connects itself, as its settings know them. */
@@ -112,6 +114,7 @@ export function atelierApps(input: {
       yunoo,
       needsOwnApp: listed?.ownApp === true,
       darkLogo: listed?.darkLogo === true,
+      site: known?.site ?? null,
       connection:
         yunoo !== null
           ? (input.yunoo.get(yunoo) ?? null)
@@ -157,6 +160,15 @@ export function searchApps(
 
 export const inCategory = (apps: ReadonlyArray<AtelierApp>, category: AppCategory) =>
   apps.filter((app) => app.categories.includes(category));
+
+/** The other apps of its first category, in the order given. */
+export const relatedApps = (apps: ReadonlyArray<AtelierApp>, app: AtelierApp) =>
+  apps.filter(
+    (each) =>
+      each.slug !== app.slug &&
+      app.categories[0] !== undefined &&
+      each.categories.includes(app.categories[0]),
+  );
 
 const toReconnect = (app: AtelierApp) =>
   app.connection !== null && app.connection.state !== "connected";

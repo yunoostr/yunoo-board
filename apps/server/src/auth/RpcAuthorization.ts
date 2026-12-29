@@ -153,6 +153,7 @@ export const RPC_REQUIRED_SCOPES = {
   // What the owner connected and which bots may use it.
   [WS_METHODS.appsCatalog]: AuthSettingsWriteScope,
   [WS_METHODS.appsAccounts]: AuthSettingsWriteScope,
+  [WS_METHODS.appsActions]: AuthSettingsWriteScope,
   // Whether a newer commit exists: a question to GitHub, for the owner.
   [WS_METHODS.botsGithubUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncState]: AuthOrchestrationReadScope,
@@ -162,6 +163,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.botsSkillLibraryChanges]: AuthOrchestrationReadScope,
   [WS_METHODS.botsLayoutSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.botMailSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.composioStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.inboxList]: AuthOrchestrationReadScope,
   [WS_METHODS.inboxSubscribe]: AuthOrchestrationReadScope,
   // A notification carries what the inbox shows, so a phone needs the inbox's own scope.
@@ -389,6 +391,8 @@ const requiredScopesForRpcCall = (
   }
   if (method === WS_METHODS.assetsCreateUrl) {
     const { resource } = decodeAssetCreateUrlInput(payload);
+    // The logos come with the catalog, which only the owner reads.
+    if (resource._tag === "app-logos") return [AuthSettingsWriteScope];
     return [
       resource._tag === "workspace-file" ||
       resource._tag === "media-file" ||

@@ -1,5 +1,6 @@
 import {
-  BotId,
+  type AppAccess,
+  type BotId,
   type OrchestrationV2ThreadShell,
   OrchestratorMcpFailure,
   type ThreadId,
@@ -13,6 +14,7 @@ import { threadChain } from "../../../bots/threadChain.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -20,16 +22,12 @@ import { unavailable } from "../../threadAccess.ts";
 import { approvalText } from "./approvalText.ts";
 import { AppsToolkit } from "./tools.ts";
 
-type Rights = ReadonlyMap<string, BotAppAccess.AppAccess>;
-type Kind = BotAppAccess.AppAccess;
+type Rights = ReadonlyMap<string, AppAccess>;
 
 const refused = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
 const failed = (message: string) =>
   new OrchestratorMcpFailure({ code: "orchestration_error", message });
-
-const allows = (access: Kind | undefined, kind: Kind) =>
-  access === "write" || (access === "read" && kind === "read");
 
 interface Chain {
   readonly botId: BotId | undefined;
@@ -76,8 +74,13 @@ const chainOf = Effect.fn("apps.chainOf")(function* (threadId: ThreadId) {
   } satisfies Chain;
 });
 
-/** The calling bot's thread and its chain, or a refusal for anything else. */
+/** The calling bot's thread and its chain, or a refusal for anything else, or while apps are off. */
 const botThread = Effect.fn("apps.botThread")(function* (operation: string) {
+  const { appsEnabled } = yield* ServerSettings.ServerSettingsService.pipe(
+    Effect.flatMap((settings) => settings.getSettings),
+    Effect.mapError(unavailable),
+  );
+  if (!appsEnabled) return yield* refused("Apps are turned off on this server.");
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const thread = yield* McpInvocationContext.requireThreadScope(scope, operation);
   const chain = yield* chainOf(thread.thread.threadId);
@@ -86,6 +89,11 @@ const botThread = Effect.fn("apps.botThread")(function* (operation: string) {
     return yield* refused("This thread's origin cannot be traced, so it uses no app.");
   return { threadId: thread.thread.threadId, botId: chain.botId, chain };
 });
+
+/** Whether a person decides on a call: a bot up the chain lacks its right, or a supervised write. */
+const needsPerson = (chain: Chain, accountId: string, kind: AppAccess) =>
+  (kind === "write" && chain.runtimeMode !== "full-access") ||
+  chain.upstream.some(({ rights }) => !BotAppAccess.allows(rights.get(accountId), kind));
 
 /** This environment's connected accounts the bot may use itself. */
 const usable = Effect.fn("apps.usable")(function* (rights: Rights) {
@@ -142,11 +150,11 @@ const handlers = {
             Effect.mapError((error) => failed(error.message)),
             Effect.map((list) => {
               // A tool shows when at least one account of the app allows its kind.
-              const writes = mine.some(
-                ({ account, access }) => account.app === app && access === "write",
-              );
+              const levels = mine.filter(({ account }) => account.app === app);
               return list
-                .filter((tool) => tool.kind === "read" || writes)
+                .filter((tool) =>
+                  levels.some(({ access }) => BotAppAccess.allows(access, tool.kind)),
+                )
                 .map((tool) => ({ app, ...tool }));
             }),
           ),
@@ -195,7 +203,7 @@ const handlers = {
           label: labelOf(input.tool, input.arguments),
         } satisfies BotAppAccess.AppCall;
         const blockers = chain.upstream.filter(
-          ({ rights }) => !allows(rights.get(entry.account.id), call.kind),
+          ({ rights }) => !BotAppAccess.allows(rights.get(entry.account.id), call.kind),
         );
         return { entry, tool, call, blockers, chain };
       });
@@ -211,15 +219,15 @@ const handlers = {
         yield* trace("refused");
         return yield* refused(`${entry.account.app} has no tool ${input.tool} for you.`);
       }
-      if (!allows(entry.access, tool.kind)) {
+      if (!BotAppAccess.allows(entry.access, tool.kind)) {
         yield* trace("refused");
         return yield* refused(`You may only read ${entry.account.app} on this account.`);
       }
 
       // A bot up the chain without this right, or a write by a bot not in full access: a person
       // decides, for this call and these arguments only.
-      const supervisedWrite = tool.kind === "write" && chain.runtimeMode !== "full-access";
-      if (blockers.length > 0 || supervisedWrite) {
+      const asks = needsPerson(chain, entry.account.id, tool.kind);
+      if (asks) {
         const digest = yield* Digest.Digest;
         const args = yield* encodeArguments(input.arguments).pipe(Effect.orDie);
         const hash = yield* digest
@@ -253,13 +261,30 @@ const handlers = {
               : "The person did not allow this call.",
           );
         }
-        // The answer may come minutes later: the right, the account or the tool may be gone.
-        const now = yield* check;
-        if (now.tool?.kind !== tool.kind || !allows(now.entry.access, tool.kind)) {
+        // The answer may come minutes later: apps may be off, or the right, the account or the
+        // tool gone.
+        const now = yield* check.pipe(Effect.tapError(() => trace("refused")));
+        if (now.tool?.kind !== tool.kind || !BotAppAccess.allows(now.entry.access, tool.kind)) {
           yield* trace("refused");
           return yield* refused("This call is no longer allowed.");
         }
       }
+
+      // The setting, the bot's mode and the rights as they stand now: read before a session is
+      // opened, and one last time right before the tool is sent.
+      const levelNow = Effect.gen(function* () {
+        const { chain: last } = yield* botThread("apps_call");
+        const level = last.own.get(entry.account.id);
+        if (
+          level === undefined ||
+          !BotAppAccess.allows(level, tool.kind) ||
+          (!asks && needsPerson(last, entry.account.id, tool.kind))
+        ) {
+          return yield* refused("This call is no longer allowed.");
+        }
+        return level;
+      });
+      const level = yield* levelNow.pipe(Effect.tapError(() => trace("refused")));
 
       const callId = yield* access
         .begin(call)
@@ -270,14 +295,23 @@ const handlers = {
           app: entry.account.app,
           tool: tool.name,
           arguments: input.arguments,
-          access: entry.access,
+          access: level,
+          stillAllowed: levelNow,
         })
         .pipe(
+          // Anything but Composio's own error comes from the last check: the tool was not sent.
           Effect.tapError((error) =>
-            access.finish(callId, error.reason === "refused" ? "refused" : "failed"),
+            access.finish(
+              callId,
+              error._tag !== "ComposioError" || error.reason === "refused" ? "refused" : "failed",
+            ),
           ),
           Effect.mapError((error) =>
-            error.reason === "refused" ? refused(error.message) : failed(error.message),
+            error._tag !== "ComposioError"
+              ? error
+              : error.reason === "refused"
+                ? refused(error.message)
+                : failed(error.message),
           ),
         );
       yield* access.finish(callId, "ok");

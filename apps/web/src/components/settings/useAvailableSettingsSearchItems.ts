@@ -5,7 +5,11 @@ import { AuthEnvironmentMaintainScope } from "@yunoo/contracts";
 import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { desktopWslStateAtom } from "~/state/desktopWslState";
-import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
+import {
+  type EnvironmentPresentation,
+  useEnvironments,
+  usePrimaryEnvironmentId,
+} from "~/state/environments";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
@@ -24,12 +28,46 @@ export function useHasSecretProvidersEnvironment() {
   );
 }
 
+/** Whether the Secrets page has nothing to show; as `hidesComposio`, not before that is known. */
+export const hidesSecrets = (
+  environments: ReadonlyArray<Pick<EnvironmentPresentation, "serverConfig">>,
+) =>
+  environments.length > 0 &&
+  environments.every(
+    (environment) =>
+      environment.serverConfig !== null &&
+      !hasFeatureFlag(environment.serverConfig, "secretProviders"),
+  );
+
 /** Any environment with the Labs MCP gateway on; gates the Tools page, nav and search. */
 export function useHasMcpGatewayEnvironment() {
   const { environments } = useEnvironments();
   return environments.some(
     (environment) => environment.serverConfig?.settings.mcpGatewayEnabled === true,
   );
+}
+
+/** Whether the server manages a Composio key and has apps turned on. */
+export const managesComposio = (environment: Pick<EnvironmentPresentation, "serverConfig">) =>
+  environment.serverConfig?.environment.capabilities.composioKey === true &&
+  environment.serverConfig.settings.appsEnabled;
+
+/**
+ * Whether the Composio page has nothing to show. Not while an environment has yet to report its
+ * settings, nor while the list is still empty, which it is for a moment as the app opens.
+ */
+export const hidesComposio = (
+  environments: ReadonlyArray<Pick<EnvironmentPresentation, "serverConfig">>,
+) =>
+  environments.length > 0 &&
+  environments.every(
+    (environment) => environment.serverConfig !== null && !managesComposio(environment),
+  );
+
+/** Any environment with apps turned on in Labs; gates the Composio page, nav and search. */
+export function useHasComposioEnvironment() {
+  const { environments } = useEnvironments();
+  return environments.some(managesComposio);
 }
 
 export function useAvailableSettingsSearchItems() {
@@ -71,6 +109,7 @@ export function useAvailableSettingsSearchItems() {
     ) === true;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
   const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
+  const hasComposioEnvironment = useHasComposioEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -100,5 +139,6 @@ export function useAvailableSettingsSearchItems() {
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
     hasMcpGatewayEnvironment,
+    hasComposioEnvironment,
   });
 }

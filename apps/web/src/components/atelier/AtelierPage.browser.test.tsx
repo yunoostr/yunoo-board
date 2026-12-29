@@ -2,6 +2,7 @@ import { useLocation } from "@tanstack/react-router";
 import {
   type AppAccounts,
   type AppsCatalog,
+  AuthProvidersManageScope,
   type Bot,
   BotId,
   EnvironmentId,
@@ -9,8 +10,9 @@ import {
   type SkillLibraryEntry,
   type SourceControlDiscoveryResult,
 } from "@yunoo/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -23,6 +25,8 @@ const state = vi.hoisted(() => ({
   capable: true,
   enabled: true,
   isOwner: true,
+  /** Whether this device may change the Composio key, on a server that takes one. */
+  managesKey: true,
   accounts: { accounts: [] } as unknown,
   catalog: { apps: [] } as unknown,
   server: 0,
@@ -58,7 +62,31 @@ vi.mock(import("./AtelierEnvironment"), async (original) => ({
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
-  useEnvironmentScope: () => state.isOwner,
+  useEnvironmentScope: (_, scope) =>
+    state.isOwner && (scope !== AuthProvidersManageScope || state.managesKey),
+}));
+vi.mock(import("~/state/environments"), async (original) => ({
+  ...(await original()),
+  useEnvironment: ((environmentId: EnvironmentId | null) =>
+    environmentId === null
+      ? null
+      : {
+          environmentId,
+          label: "atelier-linux",
+          serverConfig: { environment: { capabilities: { composioKey: true } } },
+        }) as never,
+}));
+vi.mock(import("~/state/use-atom-command"), async (original) => ({
+  ...(await original()),
+  useAtomCommand: ((command: { readonly label: string }) => async () => {
+    if (command.label.endsWith("key-saved-at")) return AsyncResult.success(null);
+    state.asked.push("set-key");
+    return AsyncResult.success({
+      _tag: "saved",
+      linked: { apps: [{ slug: "gmail", name: "Gmail", accounts: 1, label: null }], expired: 0 },
+      botsHaveAccess: false,
+    });
+  }) as never,
 }));
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
@@ -133,6 +161,7 @@ const open = (changes: Partial<typeof state>) => {
       capable: true,
       enabled: true,
       isOwner: true,
+      managesKey: true,
       accounts: { accounts: [] } satisfies AppAccounts,
       catalog: { apps: [] } satisfies AppsCatalog,
       server: state.server + 1,
@@ -160,8 +189,22 @@ it("shows what is connected and searches a catalog of thousands", async () => {
   await using screen = await open({
     accounts: {
       accounts: [
-        { id: "a1", app: "gmail", status: "connected", botIds: [lea] },
-        { id: "a2", app: "hubspot", status: "expired", botIds: [] },
+        {
+          id: "a1",
+          app: "gmail",
+          status: "connected",
+          label: null,
+          connectedAt: "2026-12-04T09:00:00.000Z",
+          bots: [{ id: lea, access: "read" }],
+        },
+        {
+          id: "a2",
+          app: "hubspot",
+          status: "expired",
+          label: null,
+          connectedAt: "2026-12-04T09:00:00.000Z",
+          bots: [],
+        },
       ],
     } satisfies AppAccounts,
     catalog: {
@@ -207,4 +250,33 @@ it("offers to connect Composio in one line, without asking for its catalog", asy
   await expect.element(screen.getByText("Linear", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("Google Calendar")).toBeVisible();
   expect(state.asked).not.toContain("catalog");
+});
+
+it("connects Composio over the page, and keeps the window once the button is gone", async () => {
+  const withoutKey = { accounts: { accounts: [], problem: "no-key" } satisfies AppAccounts };
+  await using screen = await open(withoutKey);
+  await userEvent.click(screen.getByRole("button", { name: "Connect Composio" }));
+  await userEvent.click(page.getByRole("button", { name: "I already have a key" }));
+  await userEvent.type(page.getByRole("textbox", { name: "Composio key" }), "ak_fakeProject01");
+  state.accounts = { accounts: [] } satisfies AppAccounts;
+  state.server += 1;
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Your app is here")).toBeVisible();
+  expect(state.asked).toContain("set-key");
+  await userEvent.click(page.getByRole("button", { name: "See my apps" }));
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Connect Composio" }))
+    .not.toBeInTheDocument();
+});
+
+it("shows where Composio stands without the button to a device that may not change the key", async () => {
+  await using screen = await open({
+    managesKey: false,
+    accounts: { accounts: [], problem: "rejected-key" } satisfies AppAccounts,
+  });
+  await expect.element(screen.getByText("Composio does not accept your key")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Change the key" }))
+    .not.toBeInTheDocument();
 });

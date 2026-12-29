@@ -62,6 +62,7 @@ import { type SkillDraft, SkillEditor } from "./SkillEditor";
 import { GitIcon } from "../Icons";
 import { SkillFromGithub } from "./SkillFromGithub";
 import { SkillWithBot } from "./SkillWithBot";
+import { AppEntryPoints } from "./apps/appEntryPoints";
 import { AppsBody } from "./apps/AppsBody";
 import { AppsNotice, OwnApps } from "./apps/AtelierApps";
 import { filterOwnApps, searchApps, usedBy } from "./apps/atelierApps.logic";
@@ -700,7 +701,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           onResume={(botDraft) => setAdding({ botDraft })}
         />
       )}
-      {body}
+      <AppEntryPoints environmentId={appsShown ? environmentId : null}>{body}</AppEntryPoints>
       {environmentId === null || adding === null ? null : adding === "github" ? (
         <SkillFromGithub
           environmentId={environmentId}

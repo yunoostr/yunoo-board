@@ -2688,6 +2688,7 @@
   "113b1ebbf6d4e2c6": "Días antes de resolver automáticamente",
   "9a835a956650e76e": "Nombres de ramas de los worktrees",
   "bb45f1f3e73b1a88": "Mixto",
+  "9a555f034f09785f": "Los hilos se eliminan para siempre, incluso con tus aplicaciones cerradas. El plazo cuenta mientras la máquina está encendida. Se conservan los hilos fijados, los que siguen en uso y los que tienen un pull request abierto o trabajo sin enviar.",
   "17e45d6cdbbb63c0": [
     "Usa ",
     ["short"],
@@ -2708,6 +2709,7 @@
   ],
   "4852645639b5285a": "Guardar instrucciones",
   "2766377be360c044": "No se pudieron guardar los ajustes",
+  "536cc3fdf4d76317": "Eliminar los hilos resueltos después de",
   "1a4a8e845b1c3a17": "Selecciona un proyecto con un checkout en un entorno conectado.",
   "fcfd9931dae568c4": "Conecta un entorno para cambiar sus ajustes.",
   "7baeba88b961ec4c": "Ajuste de todo el entorno. Selecciona Todos los proyectos para cambiarlo.",
@@ -13533,6 +13535,7 @@
   "5b391681a87cebb2": "acceso",
   "42fe2a15ae1a545c": "navegador de vista previa",
   "04999b7c7a17727c": "resolver",
+  "5d505dd46f6e4654": "eliminar hilos resueltos",
   "fdd539ba2fe4dd04": "posponer",
   "c574c9ec59fa6145": "límites de uso",
   "0fd8b9a4441ca901": "reanudación automática",

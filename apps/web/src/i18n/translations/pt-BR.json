@@ -13979,6 +13979,17 @@
   "fdf333d770d205eb": "Falha ao criar um fork desta resposta.",
   "9c6f5ea8d239c0b5": "O fork foi criado, mas os dados da thread não chegaram a este cliente. Reconecte e tente abri-la pela barra lateral.",
   "073385b60f0e5c2c": "Os limites de uso não estão disponíveis para este provedor",
+  "4b600395ccdec9fc": "Conexão",
+  "851798a4c85015c2": "Verificação",
+  "2e72a16278d8b469": "Estado desconhecido",
+  "c6591079f0389327": "Lendo o estado da conexão.",
+  "fd239f2d1b2fed21": "O que passa pelo Composio",
+  "170f82117aec25cf": "Verificação",
+  "4b26782dfa4c6308": "Conectado",
+  "5ec48577c15465c9": "O Composio não responde",
+  "b062b361b9407816": "Chave recusada",
+  "0f157a9e19c86a01": "Chave sem as permissões necessárias",
+  "606ca9562c0e94fc": "Chave ilegível",
   "98d972592024c01a": "Não foi possível abrir o link",
   "66c2203e8ec53f5e": "Não foi possível adicionar o backend",
   "54012076139dd46f": "Falha ao adicionar o backend.",
@@ -19001,6 +19012,93 @@
   "ee07cdc25d1562d0": "Atualizar o Codex",
   "c4e68ca143d1cb28": "Trocar de conta",
   "d356add77d113720": "Desconectar",
+  "b02fc2f6eb31e3b3": "Conectar o Composio",
+  "45fa4b024c20c3e3": "Abrir o Atelier",
+  "4c97bfea6ee5dd32": "Quando um bot usa um app, a solicitação passa pelos servidores do Composio, que guardam um histórico das chamadas.",
+  "275595605f910ad6": "O que eles guardam",
+  "2421096a011ec2e8": [
+    "Contadas pelo Yunoo. O limite depende do seu plano do Composio:",
+    " ",
+    { "t": "a", "i": 1, "c": "ver os planos" },
+    "."
+  ],
+  "c543e53f7fef2e1e": "Desconectar o Composio?",
+  "b4bd6f26f8ec8ed0": "Suas contas continuam no Composio: o Yunoo não as exclui. Com uma chave da mesma conta, cada bot recupera seus direitos.",
+  "b792783fce6eeb0d": [
+    { "i": 1, "v": "v" },
+    " não confirmou. Verifique o estado nesta página antes de tentar novamente."
+  ],
+  "dcf0f35b04ad3cab": "Esta chave começa com ck_: é uma chave do Composio Connect. Use uma chave de projeto, que começa com ak_. No Composio, abra Settings e depois API Keys no seu projeto.",
+  "1decbcc7f343f267": "O Composio não reconhece esta chave. Copie-a de novo por inteiro.",
+  "90703cc8c5adcf1f": "Esta chave não permite que o Yunoo leia seus apps. No Composio, crie uma com todas as permissões.",
+  "532f44ced0dde09a": "O Composio não aceita mais solicitações desta conta por enquanto. A chave não foi salva. Tente novamente mais tarde.",
+  "78287aa1dc85a35a": "O Composio não conseguiu verificar a chave agora. Ela não foi salva. Tente novamente em instantes.",
+  "1f52622e1fe1cfa2": [
+    "Outro programa em ",
+    ["environment"],
+    " está usando o arquivo da chave. A chave não foi salva. Tente novamente em instantes."
+  ],
+  "1b1edf544e93cbdc": [
+    "Os apps estão desativados em ",
+    ["environment"],
+    ". Ative-os em Configurações, em Labs."
+  ],
+  "0434e104eb96eb74": [
+    "A conexão com ",
+    ["environment"],
+    " caiu antes da resposta. A chave pode ter sido salva: a página Composio das Configurações mostra isso."
+  ],
+  "dab088bd658b337e": [
+    ["environment"],
+    " não conseguiu salvar a chave. Tente novamente em instantes."
+  ],
+  "77716ff0f99dc7b0": "Chave do Composio",
+  "8541d93f8ab7c7fa": "A nova chave está salva",
+  "ee416b0c4d278551": "Ela foi salva pouco antes do cancelamento. Para trocá-la de novo, abra a página Composio das Configurações.",
+  "c2de6095ad341024": [
+    [
+      "count",
+      "plural",
+      { "one": "Seu app está aqui", "other": ["Seus ", ["count"], " apps estão aqui"] }
+    ]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Uma conta precisa de um novo login.",
+        "other": [["count"], " contas precisam de um novo login."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Conecte seus apps com o Composio",
+  "906771fc585fd056": "O Composio liga os apps que você usa. Você conecta cada conta uma vez e depois escolhe aqui o que cada bot pode fazer com ela.",
+  "21d103a467ef8eb6": "Abrir o Composio",
+  "4224fabe44f12483": "Já tenho uma chave",
+  "5f6e2379f5bd959d": [
+    "Quando um bot usa um app, a solicitação passa pelos servidores do Composio.",
+    " ",
+    { "t": "a", "i": 1, "c": "O que eles guardam" }
+  ],
+  "c9b77ffc7186c53a": "Cole sua chave",
+  "455a77ab1f521d53": "No Composio, abra Settings, depois API Keys no seu projeto, e crie uma chave.",
+  "8aba8292cc8d169a": "Você interrompeu a verificação. Nada mudou.",
+  "ab7bc7f495bf34d0": ["Ela fica em ", { "i": 1, "v": "v" }, " e nunca é dada a um bot."],
+  "dd00e63bf44b60a3": "Verificar",
+  "a0c5f54cc093aa81": "Abrir o Composio de novo",
+  "2f5b0dd1448e31dd": "Verificação",
+  "d267bba9c9162f63": "O Yunoo está perguntando ao Composio quais apps esta chave abre.",
+  "eccbadd589bc08f7": "Alguns bots perdem seus apps",
+  "df60d309d2fb4432": "Esta chave não abre todas as contas que seus bots podem usar. Com ela, estes bots deixam de acessar alguns dos seus apps:",
+  "f0f08dc6c281b256": "Nada mudou ainda. Os direitos deles continuam no Yunoo: uma chave que abra essas contas os devolve.",
+  "6169cf49de489c6d": "Usar esta chave mesmo assim",
+  "e2c1a36e91eabeea": "O Composio está conectado",
+  "36d84c72c7f9fd4b": "Agora conecte um primeiro app e depois escolha quais bots podem usá-lo.",
+  "f44118034771f02f": "Os bots que você tinha autorizado podem usá-los.",
+  "7565f78d897da9a7": "Nenhum bot tem acesso a eles ainda.",
+  "e0091de2b974fb0e": "Conectar um primeiro app",
+  "0f312eb7beea8a07": "Ver meus apps",
   "ad6392ce4488c5dc": "Usar o CLI existente",
   "4de11659532e840c": "Falhou",
   "1bd6cbce8aeaade3": "Não verificado",
@@ -20174,7 +20272,7 @@
   "95afbf76479b6ceb": "Os agentes acessam servidores MCP HTTP pelo Yunoo, que faz o login neles e mantém o login fora da configuração do agente. Servidores conectados em outro lugar fazem login de novo aqui. Threads abertas mudam quando o agente reinicia.",
   "889c35cc22f62748": "Gateway MCP",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
-  "3e2417cada7254be": "Mostra no Atelier os apps que seus bots podem usar, ao lado dos skills deles. Ainda em construção: dá para explorar os apps, mas ainda não conectá-los por lá.",
+  "988ddba91e972876": "Mostra no Atelier os apps que seus bots podem usar, ao lado dos skills deles, e permite conectar o Composio. Ainda em construção: ainda não dá para conectar novos apps por lá. Se desativado, os bots perdem as ferramentas de apps e a chave do Composio continua salva.",
   "587287703ea1df84": "Apps no Atelier",
   "812caeae93029258": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta Yunoo home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "eaa192350a5a77de": "Checkout rápido de worktree",
@@ -24042,6 +24140,8 @@
   "4bfcc5874edbfbc4": "Balanceamento de carga",
   "71d313d6073a3f20": "automático máquina ambiente recursos cpu memória capacidade preferência peso projetos compartilhados",
   "27c0cd860622936f": "Compartilhamento de pull requests",
+  "83842e5b2c69636a": "Conexão do Composio",
+  "a4e03367bbb48e1a": "composio chave api conectar desconectar alterar apps gmail slack notion bots",
   "f820aa6f07a35735": "Provedores de segredos",
   "59dec694d3e79544": "1password cofre credenciais chave de api",
   "1530004d22f67c92": "Adicionar provedor de segredos",
@@ -25013,6 +25113,79 @@
   "819c3ca502415a0b": "O ambiente local está desativado.",
   "79183ccad52902e4": "Entrada do terminal",
   "44d5235a44eca3e1": "Histórico de rolagem do terminal",
+  "d905b6d3ec71ddc9": "Ler",
+  "4d52fe6d61d98a3c": "Ler e escrever",
+  "6a259d67cee7f9a6": ["Acesso de ", ["name"], ": ", ["level"]],
+  "99dc2bc33b72657d": "Contas",
+  "42dda6495686f82c": [
+    ["count", "plural", { "one": [["count"], " ação"], "other": [["count"], " ações"] }]
+  ],
+  "daeb41ba99685096": [
+    [
+      "count",
+      "plural",
+      { "one": ["e mais ", ["count"], " ação"], "other": ["e mais ", ["count"], " ações"] }
+    ]
+  ],
+  "d708b3612f544f86": "Abrir anexos",
+  "9259f68c8552cbab": "Ler rascunhos",
+  "d72d43e97cf923b7": "Ver marcadores",
+  "60823e21eba88661": "Ler comentários",
+  "d1aa268e237c2fae": "Ver eventos e reuniões",
+  "fc4afceee4c03816": "Ver canais",
+  "de6d78823f76b8b1": "Buscar e ler mensagens",
+  "c5be9861c9087512": "Consultar contatos",
+  "40214d8d3e00cec1": "Consultar empresas e clientes",
+  "1e67e2b909dd918a": "Ler tarefas e tickets",
+  "cfa3b4841cdc42b5": "Ver projetos e quadros",
+  "62414f850424f8e2": "Ver pagamentos e pedidos",
+  "91be17c3915a7722": "Ler código e pull requests",
+  "d8a7478c0290ff3b": "Buscar e ler arquivos",
+  "b01e87cbd2a29667": "Buscar e ler páginas e documentos",
+  "ee2ebc71cc2f4aef": "Ler tabelas e registros",
+  "d91dc28ab14e6bee": "Ver membros e equipes",
+  "9d00a5e2c0652894": "Ver relatórios e números",
+  "9687ae1ade713d21": "Preparar rascunhos",
+  "4388646c51fbe9d1": "Responder, enviar e publicar",
+  "e95ed82bb103eee6": "Criar e adicionar",
+  "02322939038edd44": "Alterar o que já existe",
+  "1e299581541ee352": "Organizar, mover e arquivar",
+  "94909965fcdaf3ee": "Compartilhar e convidar",
+  "a37186c639b88d00": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ver a ", ["count"], " ação pelo nome"],
+        "other": ["Ver as ", ["count"], " ações, uma a uma"]
+      }
+    ]
+  ],
+  "0788f9a949d11ea1": "Ler pull requests e suas verificações",
+  "18a1698736b7f0fd": "Listar e ler issues",
+  "df0bdbe958a26a68": "Abrir, alterar e comentar pull requests",
+  "8fc34768c5a74baf": "Revisar e mesclar pull requests",
+  "02f1ec813e79fbb4": "Criar issues e comentá-las",
+  "5ba4bb30a3c4fdd4": "Listar e ler tickets",
+  "475dae4adade1c25": "Criar um ticket",
+  "69340207224d89d8": "Comentar um ticket",
+  "7cd5f52f2e1a1e54": "Mudar o estado de um ticket",
+  "47b32577cefd90aa": ["Site: ", ["name"]],
+  "d7e1107d5690fa18": [["name"], " no Composio"],
+  "eab3518a87ea573f": ["Configurações: ", ["name"]],
+  "123e977c85c47916": "Não conectado",
+  "c6177ef190d0bec6": "Conectado",
+  "27da790fb2d2875e": "Conexão expirada",
+  "0586cc457de6371f": "Conexão interrompida",
+  "2c904729f0ebe4c8": "Conexão a verificar",
+  "654f760ff99fd3b0": "Ler",
+  "cd8a768b98c038b7": "Buscar e ler, sem mudar nada",
+  "a3a8e9ca07dc6f8d": "Ler e escrever",
+  "4f28246a9b6ab1cd": "E também criar, alterar, enviar e excluir",
+  "b87887f78a0ff8b4": "Retirar",
+  "5909f13f3ca851ea": "Não é possível ler o arquivo dele: sem acesso até ser reparado",
+  "1b1515bee7b9b9fd": "Esta conta pede um novo login: até lá, nenhum bot pode usá-la.",
+  "7f10f258730cb2e6": "Esta conta foi desconectada: nenhum bot pode usá-la.",
   "44e00ea6bb6adace": [
     [
       "count",
@@ -25023,6 +25196,43 @@
       }
     ]
   ],
+  "91fbac7408bab7f2": "Conecte o Composio para que seus bots usem seus apps.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    " não conseguiu ler o arquivo da chave, então seus bots não podem usar seus apps. Digite a chave novamente."
+  ],
+  "1bde046c8481f671": "O Composio não aceita mais esta chave: seus bots não poderão usar seus apps até você alterá-la.",
+  "dd242cf1e23711da": "O Composio não permite que esta chave leia seus apps. Troque-a por uma com todas as permissões.",
+  "b7a5b4174361ed7a": "O Yunoo não conseguiu ler seus apps agora. Ele tenta de novo a cada 30 segundos.",
+  "a37254d52dfdb71b": "O Yunoo está perguntando ao Composio sobre seus apps.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "Nenhum app conectado ainda.",
+  "a6c371ad97cf5869": ["Chave salva em ", ["environment"], " em ", ["date"], "."],
+  "07cd6a6a5744818e": [["count"], " outros apps"],
+  "737dcb057e9bdc07": "Chamadas dos seus bots neste mês",
+  "2402c1bfe66c792c": "Não foi possível contar",
+  "5c0aefa204348c14": "Seus bots não usarão mais apps pelo Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["apps"], " sai do Atelier e das ferramentas dos seus bots."],
+        "other": [["apps"], " saem do Atelier e das ferramentas dos seus bots."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Liga seus apps ao Yunoo: Gmail, Slack, Notion e muitos outros.",
+  "11b54e2c9bdc1ab5": "Conecte um ambiente para gerenciar a chave do Composio dele.",
+  "05689d04e09876da": [
+    "Os apps estão desativados em ",
+    { "i": 1, "v": "v" },
+    ". Ative-os em",
+    " ",
+    { "t": "Link", "i": 2, "c": "Labs" },
+    "."
+  ],
+  "0d553ed502334a60": "Alterar a chave",
   "de7f446026fe37da": [
     [
       "count",
@@ -25058,6 +25268,33 @@
   "0bef5cc13b500084": "Conectar o Composio",
   "3bff0a2cfb1c981a": "Alterar a chave",
   "d4a989229aeed8e3": "Reconectar",
+  "83a6cc7a3dd43785": "Meus bots, conta por conta",
+  "17fdb3bf013a45e2": "Nada",
+  "782dabe4d7d2d4a6": "Lendo o que este app pode fazer…",
+  "a9e281a17be0a51c": "Não foi possível ler o que este app pode fazer.",
+  "8943c41051e6c641": "Com Ler",
+  "9e5cb9451a2b585f": "Com Ler e escrever, além disso",
+  "5061277fe0bc30ae": "Todos os seus bots",
+  "8a86272ee819aefb": "Conectar nas configurações",
+  "d9bbae9c095891a3": "Verificar a conexão",
+  "fc761c897452637a": "O que seus bots podem fazer",
+  "62c129c37a743b9e": "Escrever",
+  "cab64f000d35c834": "Com Ler, seus bots buscam e leem, sem mudar nada. Com Ler e escrever, eles também criam, alteram, enviam e excluem. Um bot sem acesso total continua pedindo sua permissão antes de cada escrita.",
+  "012373527df0cce5": [
+    "O próprio Yunoo conecta ",
+    { "i": 1, "v": "v" },
+    ": todos os seus bots têm acesso, e as páginas do Yunoo usam a mesma conexão."
+  ],
+  "752419dfcabfdebf": "Conexão",
+  "19136c85ca51bb7a": "Pelo Composio",
+  "4becd79164b1033f": "No Yunoo",
+  "e07f60e53b10008d": "Por onde passam os dados",
+  "d79c6ae094b8088e": ["Pelos servidores do Composio, depois para ", { "i": 1, "v": "v" }, "."],
+  "81f14911308c4717": ["Direto para ", { "i": 1, "v": "v" }, "."],
+  "3cac1112f7516434": "Conectado em",
+  "988aa861f1b7241d": "Mais informações",
+  "23b4f06604c29146": "Apps relacionados",
+  "b1bc42ebd3cccb7e": "Este computador não mostra apps.",
   "58a56cb3f0905132": "Mostrar mais",
   "cd8174d063da0b41": "Seus apps",
   "1ffad035a097bd3c": [
@@ -25073,6 +25310,7 @@
   "0a3d5f66260de68b": "e todos os outros, com uma só chave.",
   "ddf5806c85f90128": "Alguns dos seus apps podem não aparecer até que isso seja resolvido.",
   "2f4b6c75c17eaf79": "Lendo seus apps…",
+  "ef86ca0fbfcce9d5": ["Nenhum app se chama ", { "i": 1, "v": "v" }, " aqui."],
   "1eb7a1558fd1087c": "O limite do Composio foi atingido: esta lista pode estar desatualizada.",
   "324157100f7c34d8": "O Composio não responde: esta lista pode estar desatualizada.",
   "e38e344d3e6c2a50": "Mensagens e e-mail",
@@ -25104,6 +25342,11 @@
   "7c76d9a3933f5feb": "Contas, contatos e oportunidades",
   "f5ee41cdeeaabead": "Ler seus arquivos, componentes e estilos",
   "8aca781c3e4660eb": "Ler e publicar posts",
+  "adad8a8238f9841d": "Os apps estão desativados neste computador: só é possível tirar o acesso de um bot.",
+  "dc3d97447a13e235": "Esta conta não está mais conectada.",
+  "4b35574a296d8848": "Este bot não existe mais ou não é possível ler o arquivo dele.",
+  "ab34f53be408bacc": "O Composio não responde, então nada foi dado. Tente novamente.",
+  "22d04c5f5cde5529": "A conexão caiu: verifique o que seus bots têm.",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "Este navegador não consegue desenhar slides.",
   "687612b219717474": "Pré-visualização limitada a apresentações de 1 a 500 slides.",
