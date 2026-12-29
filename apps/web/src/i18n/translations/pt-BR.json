@@ -19053,6 +19053,8 @@
     " não conseguiu salvar a chave. Tente novamente em instantes."
   ],
   "77716ff0f99dc7b0": "Chave do Composio",
+  "8541d93f8ab7c7fa": "A nova chave está salva",
+  "ee416b0c4d278551": "Ela foi salva pouco antes do cancelamento. Para trocá-la de novo, abra a página Composio das Configurações.",
   "c2de6095ad341024": [
     [
       "count",
@@ -19081,6 +19083,7 @@
   ],
   "c9b77ffc7186c53a": "Cole sua chave",
   "455a77ab1f521d53": "No Composio, abra Settings, depois API Keys no seu projeto, e crie uma chave.",
+  "8aba8292cc8d169a": "Você interrompeu a verificação. Nada mudou.",
   "ab7bc7f495bf34d0": ["Ela fica em ", { "i": 1, "v": "v" }, " e nunca é dada a um bot."],
   "dd00e63bf44b60a3": "Verificar",
   "a0c5f54cc093aa81": "Abrir o Composio de novo",

@@ -78,7 +78,8 @@ vi.mock(import("~/state/environments"), async (original) => ({
 }));
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
-  useAtomCommand: (() => async () => {
+  useAtomCommand: ((command: { readonly label: string }) => async () => {
+    if (command.label.endsWith("key-saved-at")) return AsyncResult.success(null);
     state.asked.push("set-key");
     return AsyncResult.success({
       _tag: "saved",

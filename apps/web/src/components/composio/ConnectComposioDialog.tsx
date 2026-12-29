@@ -21,6 +21,7 @@ import { SecretInput } from "../settings/SecretInput";
 import { Button } from "../ui/button";
 import { Dialog, DialogDescription, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Spinner } from "../ui/spinner";
+import { toastManager } from "../ui/toast";
 import { YunooMark } from "../YunooMark";
 import { AppTile, ComposioTile, SHOWN_LOGOS } from "./ComposioLogos";
 import { COMPOSIO_PRIVACY_URL, COMPOSIO_URL } from "./composioLinks";
@@ -32,8 +33,15 @@ type KeyProblem = ComposioKeyError["reason"] | "cut" | "other";
 
 type Step =
   | { readonly kind: "intro" }
-  | { readonly kind: "key"; readonly problem: KeyProblem | null }
-  | { readonly kind: "checking" }
+  | {
+      readonly kind: "key";
+      readonly problem: KeyProblem | null;
+      /** The person stopped the check, and nothing was saved. */
+      readonly stopped?: boolean;
+    }
+  | { readonly kind: "checking"; readonly stopping: boolean }
+  /** The key was saved before the person's cancellation reached the server. */
+  | { readonly kind: "saved-anyway" }
   | {
       readonly kind: "confirm";
       readonly ask: Extract<ComposioSetKeyResult, { readonly _tag: "confirm" }>;
@@ -61,27 +69,68 @@ export function ConnectComposioDialog(props: {
   );
   const [key, setKey] = useState("");
   const running = useRef<AbortController | null>(null);
+  const closed = useRef(false);
   const saveKey = useAtomCommand(composioEnvironment.setKey, { reportFailure: false });
+  const readSavedAt = useAtomCommand(composioEnvironment.keySavedAt, { reportFailure: false });
+  const readAfterCancel = useAtomCommand(composioEnvironment.keySavedAtAfterCancel, {
+    reportFailure: false,
+  });
+  const savedAnyway = useSavedAnywayText();
+  const problemText = useProblemText(props.environmentLabel);
   const navigate = useNavigate();
 
-  const stop = () => {
-    running.current?.abort();
-    running.current = null;
-  };
   const close = () => {
-    stop();
+    closed.current = true;
+    running.current?.abort();
     props.onClose();
+  };
+  /** A cancellation can cross the save: says what the server did, here or once the window is gone. */
+  const settleStopped = async (before: number | null | undefined) => {
+    const now = await readAfterCancel({ environmentId, input: {} });
+    const outcome =
+      now._tag !== "Success" || before === undefined
+        ? "unknown"
+        : now.value !== null && now.value !== before
+          ? "saved"
+          : "unchanged";
+    if (closed.current) {
+      if (outcome === "saved") {
+        toastManager.add({ type: "success", ...savedAnyway });
+      } else if (outcome === "unknown") {
+        toastManager.add({ type: "warning", title: problemText("cut") });
+      }
+      return;
+    }
+    if (outcome === "saved") {
+      setKey("");
+      setStep({ kind: "saved-anyway" });
+    } else {
+      setStep({
+        kind: "key",
+        problem: outcome === "unknown" ? "cut" : null,
+        stopped: outcome === "unchanged",
+      });
+    }
   };
   const verify = async (confirmedLosing: ReadonlyArray<string>) => {
     const controller = new AbortController();
     running.current = controller;
-    setStep({ kind: "checking" });
+    setStep({ kind: "checking", stopping: false });
+    const known = await readSavedAt({ environmentId, input: {} }, { signal: controller.signal });
+    if (controller.signal.aborted) {
+      // Nothing was sent yet.
+      if (!closed.current) setStep({ kind: "key", problem: null, stopped: true });
+      return;
+    }
     const result = await saveKey(
       { environmentId, input: { key: Redacted.make(key), confirmedLosing } },
       { signal: controller.signal },
     );
-    if (controller.signal.aborted) return;
     running.current = null;
+    if (controller.signal.aborted) {
+      await settleStopped(known._tag === "Success" ? known.value : undefined);
+      return;
+    }
     if (result._tag === "Success") {
       if (result.value._tag === "confirm") {
         setStep({ kind: "confirm", ask: result.value });
@@ -121,18 +170,20 @@ export function ConnectComposioDialog(props: {
             <KeyStep
               value={key}
               problem={step.problem}
+              stopped={step.stopped === true}
               environmentLabel={props.environmentLabel}
               onChange={(value) => {
                 setKey(value);
-                if (step.problem !== null) setStep({ kind: "key", problem: null });
+                if (step.problem !== null || step.stopped) setStep({ kind: "key", problem: null });
               }}
               onSubmit={() => void verify([])}
             />
           ) : step.kind === "checking" ? (
             <CheckingStep
+              stopping={step.stopping}
               onCancel={() => {
-                stop();
-                setStep({ kind: "key", problem: null });
+                running.current?.abort();
+                setStep({ kind: "checking", stopping: true });
               }}
             />
           ) : step.kind === "confirm" ? (
@@ -141,6 +192,8 @@ export function ConnectComposioDialog(props: {
               onCancel={close}
               onConfirm={() => void verify(step.ask.accountIds)}
             />
+          ) : step.kind === "saved-anyway" ? (
+            <SavedAnywayStep onOpenApps={openApps} />
           ) : (
             <DoneStep saved={step.saved} onOpenApps={openApps} />
           )}
@@ -248,6 +301,7 @@ function useProblemText(environmentLabel: string) {
 function KeyStep(props: {
   readonly value: string;
   readonly problem: KeyProblem | null;
+  readonly stopped: boolean;
   readonly environmentLabel: string;
   readonly onChange: (value: string) => void;
   readonly onSubmit: () => void;
@@ -287,7 +341,9 @@ function KeyStep(props: {
                 : "text-xs text-destructive-foreground"
             }
           >
-            {props.problem === null ? (
+            {props.problem === null && props.stopped ? (
+              <T>You stopped the check. Nothing has changed.</T>
+            ) : props.problem === null ? (
               <T>
                 It stays on <Var>{props.environmentLabel}</Var> and is never given to a bot.
               </T>
@@ -314,7 +370,7 @@ function KeyStep(props: {
   );
 }
 
-function CheckingStep(props: { readonly onCancel: () => void }) {
+function CheckingStep(props: { readonly stopping: boolean; readonly onCancel: () => void }) {
   return (
     <>
       <Logos />
@@ -322,7 +378,14 @@ function CheckingStep(props: { readonly onCancel: () => void }) {
       <StepText title={<T context="a key is being checked">Checking</T>}>
         <T>Yunoo is asking Composio about the apps this key opens.</T>
       </StepText>
-      <Button autoFocus size="lg" variant="ghost" className="w-full" onClick={props.onCancel}>
+      <Button
+        autoFocus
+        size="lg"
+        variant="ghost"
+        className="w-full"
+        disabled={props.stopping}
+        onClick={props.onCancel}
+      >
         <T>Cancel</T>
       </Button>
     </>
@@ -368,6 +431,35 @@ function ConfirmStep(props: {
   );
 }
 
+function SavedMark() {
+  return (
+    <span className="flex size-12 items-center justify-center rounded-full bg-success/16 text-success-foreground">
+      <CheckIcon aria-hidden className="size-6" />
+    </span>
+  );
+}
+
+function useSavedAnywayText() {
+  const gt = useGT();
+  return {
+    title: gt`The new key is saved`,
+    description: gt`It was saved just before you stopped. To change it again, open Settings, then Composio.`,
+  };
+}
+
+function SavedAnywayStep(props: { readonly onOpenApps: () => void }) {
+  const { title, description } = useSavedAnywayText();
+  return (
+    <>
+      <SavedMark />
+      <StepText title={title}>{description}</StepText>
+      <Button autoFocus size="lg" className="w-full" onClick={props.onOpenApps}>
+        <T>See my apps</T>
+      </Button>
+    </>
+  );
+}
+
 function DoneStep(props: {
   readonly saved: Extract<ComposioSetKeyResult, { readonly _tag: "saved" }>;
   readonly onOpenApps: () => void;
@@ -379,9 +471,7 @@ function DoneStep(props: {
   const nothing = count === 0 && linked.expired === 0;
   return (
     <>
-      <span className="flex size-12 items-center justify-center rounded-full bg-success/16 text-success-foreground">
-        <CheckIcon aria-hidden className="size-6" />
-      </span>
+      <SavedMark />
       {count === 0 ? (
         <StepText title={<T>Composio is connected</T>}>
           {nothing ? (

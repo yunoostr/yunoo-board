@@ -78,6 +78,8 @@ const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   // A new key and a removal never cross, nor two new keys.
   const changing = yield* Semaphore.make(1);
+  // Held while a key is written or removed: whoever asks for the state then waits for the outcome.
+  const writing = yield* Semaphore.make(1);
   const changes = yield* SubscriptionRef.make(0);
   const changed = SubscriptionRef.update(changes, (count) => count + 1);
 
@@ -103,14 +105,17 @@ const make = Effect.gen(function* () {
       expired: accounts.filter((account) => account.status === "expired").length,
     };
   };
-  const linked = (accounts: ReadonlyArray<ComposioClient.ComposioAccount>) =>
+  /** The catalog that names these accounts' apps; null when there is none to name, or no answer. */
+  const namesFor = (
+    accounts: ReadonlyArray<ComposioClient.ComposioAccount>,
+    catalog: ComposioClient.ComposioClient["Service"]["apps"],
+  ) =>
     accounts.some((account) => account.status === "connected")
-      ? composio.apps.pipe(
+      ? catalog.pipe(
           Effect.timeout(NAMES_TIMEOUT),
-          Effect.orElseSucceed((): ReadonlyArray<ComposioClient.ComposioApp> => []),
-          Effect.map((catalog) => linkedOf(accounts, catalog)),
+          Effect.orElseSucceed(() => null),
         )
-      : Effect.succeed(linkedOf(accounts, []));
+      : Effect.succeed(null);
 
   const callsThisMonth = Clock.currentTimeMillis.pipe(
     Effect.map((millis) =>
@@ -165,12 +170,13 @@ const make = Effect.gen(function* () {
       ),
     );
     if (typeof answer === "string") return { ...known, state: answer };
-    return { ...known, state: "connected" as const, linked: yield* linked(answer) };
+    const names = yield* namesFor(answer, composio.apps);
+    return { ...known, state: "connected" as const, linked: linkedOf(answer, names ?? []) };
   }).pipe(Effect.catchTags({ ComposioError: withoutKey }));
 
   const statusNow: Stream.Stream<ComposioStatus> = Stream.unwrap(
     Effect.gen(function* () {
-      const checking: ComposioStatus = yield* remembered;
+      const checking: ComposioStatus = yield* writing.withPermits(1)(remembered);
       const answers = Stream.fromEffect(asked).pipe(
         Stream.repeat(Schedule.spaced(STALE_RETRY)),
         Stream.takeUntil((status) => status.state !== "stale"),
@@ -253,6 +259,9 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+    // Everything that waits on Composio comes before the save: until then, a cancellation
+    // changes nothing, and after it there is nothing left to wait for.
+    const apps = yield* namesFor(accounts, composio.checkApps(key));
     const held = yield* rights;
     const lost = yield* losses(held, accounts);
     const confirmed = new Set(input.confirmedLosing);
@@ -260,14 +269,19 @@ const make = Effect.gen(function* () {
       return { _tag: "confirm" as const, ...lost };
     }
     yield* composio
-      .adopt(key, accounts)
-      .pipe(Effect.mapError(fromStore), Effect.andThen(changed), Effect.uninterruptible);
+      .adopt(key, { accounts, apps })
+      .pipe(
+        Effect.mapError(fromStore),
+        Effect.andThen(changed),
+        writing.withPermits(1),
+        Effect.uninterruptible,
+      );
     const usable = new Set(
       accounts.filter((account) => account.status === "connected").map((account) => account.id),
     );
     return {
       _tag: "saved" as const,
-      linked: yield* linked(accounts),
+      linked: linkedOf(accounts, apps ?? []),
       botsHaveAccess: held.some((bot) => bot.accountIds.some((id) => usable.has(id))),
     };
   }, changing.withPermits(1));
@@ -275,6 +289,7 @@ const make = Effect.gen(function* () {
   const disconnect = composio.forget.pipe(
     Effect.mapError(fromStore),
     Effect.andThen(changed),
+    writing.withPermits(1),
     Effect.uninterruptible,
     changing.withPermits(1),
   );

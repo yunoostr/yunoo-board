@@ -19022,6 +19022,8 @@
     " no pudo guardar la clave. Inténtelo de nuevo en un momento."
   ],
   "77716ff0f99dc7b0": "Clave de Composio",
+  "8541d93f8ab7c7fa": "La nueva clave está guardada",
+  "ee416b0c4d278551": "Se guardó justo antes de que usted cancelara. Para cambiarla de nuevo, abra la página Composio de Ajustes.",
   "c2de6095ad341024": [
     [
       "count",
@@ -19050,6 +19052,7 @@
   ],
   "c9b77ffc7186c53a": "Pegue su clave",
   "455a77ab1f521d53": "En Composio, abra Settings, luego API Keys en su proyecto, y cree una clave.",
+  "8aba8292cc8d169a": "Ha detenido la comprobación. No ha cambiado nada.",
   "ab7bc7f495bf34d0": ["Se queda en ", { "i": 1, "v": "v" }, " y nunca se entrega a un bot."],
   "dd00e63bf44b60a3": "Comprobar",
   "a0c5f54cc093aa81": "Abrir Composio de nuevo",

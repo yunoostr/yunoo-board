@@ -19158,6 +19158,8 @@
     " konnte den Schlüssel nicht speichern. Versuchen Sie es gleich noch einmal."
   ],
   "77716ff0f99dc7b0": "Composio-Schlüssel",
+  "8541d93f8ab7c7fa": "Der neue Schlüssel ist gespeichert",
+  "ee416b0c4d278551": "Er wurde kurz vor Ihrem Abbruch gespeichert. Um ihn erneut zu ändern, öffnen Sie die Seite Composio in den Einstellungen.",
   "c2de6095ad341024": [
     [
       "count",
@@ -19186,6 +19188,7 @@
   ],
   "c9b77ffc7186c53a": "Fügen Sie Ihren Schlüssel ein",
   "455a77ab1f521d53": "Öffnen Sie in Composio „Settings“, dann „API Keys“ in Ihrem Projekt, und erstellen Sie einen Schlüssel.",
+  "8aba8292cc8d169a": "Sie haben die Prüfung abgebrochen. Es hat sich nichts geändert.",
   "ab7bc7f495bf34d0": [
     "Er bleibt auf ",
     { "i": 1, "v": "v" },

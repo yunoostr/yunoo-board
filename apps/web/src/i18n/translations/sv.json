@@ -18889,6 +18889,8 @@
   ],
   "dab088bd658b337e": [["environment"], " kunde inte spara nyckeln. Försök igen om en stund."],
   "77716ff0f99dc7b0": "Composio-nyckel",
+  "8541d93f8ab7c7fa": "Den nya nyckeln är sparad",
+  "ee416b0c4d278551": "Den sparades precis innan du avbröt. Om du vill byta den igen öppnar du sidan Composio i Inställningar.",
   "c2de6095ad341024": [
     ["count", "plural", { "one": "Din app är här", "other": ["Dina ", ["count"], " appar är här"] }]
   ],
@@ -18913,6 +18915,7 @@
   ],
   "c9b77ffc7186c53a": "Klistra in din nyckel",
   "455a77ab1f521d53": "Öppna Settings i Composio, sedan API Keys i ditt projekt, och skapa en nyckel.",
+  "8aba8292cc8d169a": "Du avbröt kontrollen. Ingenting har ändrats.",
   "ab7bc7f495bf34d0": ["Den stannar på ", { "i": 1, "v": "v" }, " och ges aldrig till en bot."],
   "dd00e63bf44b60a3": "Kontrollera",
   "a0c5f54cc093aa81": "Öppna Composio igen",

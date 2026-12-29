@@ -69,6 +69,8 @@ class FakeComposio {
   unanswered: Queue.Queue<string> | null = null;
   /** Holds the calls that start while it is set, until it opens; they then get their answer. */
   gate: {
+    /** Only the calls whose address ends so, when it says. */
+    readonly path?: string;
     readonly reached: Deferred.Deferred<void>;
     readonly open: Deferred.Deferred<void>;
   } | null = null;
@@ -115,7 +117,7 @@ class FakeComposio {
     });
     return Effect.suspend(() => {
       const gate = this.gate;
-      if (gate === null) return answer;
+      if (gate === null || !url.pathname.endsWith(gate.path ?? "")) return answer;
       return Deferred.succeed(gate.reached, undefined).pipe(
         Effect.andThen(Deferred.await(gate.open)),
         Effect.andThen(answer),
@@ -126,7 +128,12 @@ class FakeComposio {
 
 const setup = (
   fake: FakeComposio,
-  options: { readonly appsEnabled?: boolean; readonly botsUnreadable?: boolean } = {},
+  options: {
+    readonly appsEnabled?: boolean;
+    readonly botsUnreadable?: boolean;
+    /** Runs as the key file is about to be written. */
+    readonly beforeWrite?: Effect.Effect<unknown>;
+  } = {},
 ) => {
   const bot = (id: BotId, name: string) => ({ id, name, createdAt: "2026-12-23T00:00:00.000Z" });
   const people = [bot(HUGO, "Hugo"), bot(JUNO, "Juno")];
@@ -150,7 +157,16 @@ const setup = (
         ServerSettings.layerTest({ appsEnabled: options.appsEnabled ?? true }),
       ),
     ),
-    Layer.provideMerge(ComposioKeyStore.layer),
+    Layer.provideMerge(
+      Layer.effect(
+        ComposioKeyStore.ComposioKeyStore,
+        Effect.map(ComposioKeyStore.ComposioKeyStore, (keys) => ({
+          ...keys,
+          write: (key: string) =>
+            Effect.andThen(options.beforeWrite ?? Effect.void, keys.write(key)),
+        })),
+      ).pipe(Layer.provide(ComposioKeyStore.layer)),
+    ),
     Layer.provideMerge(ServerSecretStore.layer),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provide(SecureRandom.layerWebCrypto),
@@ -292,6 +308,97 @@ it.effect("keeps the working key when the new one cannot be checked", () => {
     // The bots' tools stay: only the candidate was refused.
     assert.isTrue(composio.connected());
   }).pipe(Effect.provide(setup(fake)));
+});
+
+it.effect("keeps the working key when the person cancels, names of the apps included", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    const access = yield* BotAppAccess.BotAppAccess;
+    const composio = yield* ComposioClient.ComposioClient;
+    yield* setKey(FIRST);
+    yield* access.set(HUGO, "ca_gmail_1", "write");
+    const before = yield* composio.lastKnown;
+    for (const [path, confirmed] of [
+      ["/connected_accounts", []],
+      ["/connected_accounts", ["ca_gmail_1"]],
+      ["/toolkits", ["ca_gmail_1"]],
+    ] as const) {
+      const reached = yield* Deferred.make<void>();
+      fake.gate = { path, reached, open: yield* Deferred.make<void>() };
+      const canceled = yield* Effect.forkScoped(setKey(OTHER, confirmed));
+      yield* Deferred.await(reached);
+      yield* Fiber.interrupt(canceled);
+      fake.gate = null;
+      assert.strictEqual(yield* savedKey, FIRST);
+      assert.deepStrictEqual(yield* composio.lastKnown, before);
+    }
+  }).pipe(Effect.provide(setup(fake)));
+});
+
+it.effect("saves a key whose apps' names do not come, under their short names", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    const reached = yield* Deferred.make<void>();
+    fake.gate = { path: "/toolkits", reached, open: yield* Deferred.make<void>() };
+    const saving = yield* Effect.forkScoped(setKey(FIRST));
+    yield* Deferred.await(reached);
+    assert.strictEqual(yield* savedKey, null);
+    yield* TestClock.adjust("8 seconds");
+    const saved = yield* Fiber.join(saving);
+    assert.deepStrictEqual(saved._tag === "saved" && saved.linked.apps.map((app) => app.name), [
+      "gmail",
+      "slack",
+    ]);
+    assert.strictEqual(yield* savedKey, FIRST);
+  }).pipe(Effect.provide(setup(fake)));
+});
+
+it.effect("asks Composio for nothing more once the key is saved", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    const composio = yield* ComposioClient.ComposioClient;
+    yield* setKey(FIRST);
+    const asked = fake.keysSeen.length;
+    assert.strictEqual((yield* composio.lastKnown).apps.length, 3);
+    yield* composio.apps;
+    assert.strictEqual(fake.keysSeen.length, asked);
+  }).pipe(Effect.provide(setup(fake)));
+});
+
+it.effect("tells whoever asks during the save about the new key, once and whole", () => {
+  const fake = new FakeComposio();
+  const writing = Deferred.makeUnsafe<void>();
+  const written = Deferred.makeUnsafe<void>();
+  return Effect.gen(function* () {
+    const { status } = yield* ComposioConnection.ComposioConnection;
+    const access = yield* BotAppAccess.BotAppAccess;
+    yield* TestClock.setTime(1_000_000);
+    const saving = yield* Effect.forkScoped(setKey(FIRST));
+    yield* Deferred.await(writing);
+    // Canceled during the save: what the window reads next must already be the outcome.
+    const canceling = yield* Effect.forkScoped(Fiber.interrupt(saving));
+    const reading = yield* Effect.forkScoped(Stream.runHead(status));
+    // Time for a read that would not wait: it does the same work, twice.
+    for (let turn = 0; turn < 2; turn++) {
+      yield* savedKey;
+      yield* access.callsSince(0);
+    }
+    yield* Deferred.succeed(written, undefined);
+    yield* Fiber.join(canceling);
+    const read = Option.getOrThrow(yield* Fiber.join(reading));
+    assert.strictEqual(read.keySavedAt, 1_000_000);
+    assert.deepStrictEqual(
+      read.linked.apps.map((app) => app.name),
+      ["Gmail", "Slack"],
+    );
+    assert.strictEqual(yield* savedKey, FIRST);
+  }).pipe(
+    Effect.provide(
+      setup(fake, {
+        beforeWrite: Effect.andThen(Deferred.succeed(writing, undefined), Deferred.await(written)),
+      }),
+    ),
+  );
 });
 
 it.effect("takes a key only while apps are on, and lets go of it at any time", () => {

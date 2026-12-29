@@ -20555,6 +20555,8 @@
     ": nie udało się zapisać klucza. Spróbuj ponownie za chwilę."
   ],
   "77716ff0f99dc7b0": "Klucz Composio",
+  "8541d93f8ab7c7fa": "Nowy klucz jest zapisany",
+  "ee416b0c4d278551": "Został zapisany tuż przed anulowaniem. Aby zmienić go ponownie, otwórz stronę Composio w Ustawieniach.",
   "c2de6095ad341024": [
     [
       "count",
@@ -20590,6 +20592,7 @@
   ],
   "c9b77ffc7186c53a": "Wklej swój klucz",
   "455a77ab1f521d53": "W Composio otwórz Settings, potem API Keys w swoim projekcie i utwórz klucz.",
+  "8aba8292cc8d169a": "Sprawdzanie zostało zatrzymane. Nic się nie zmieniło.",
   "ab7bc7f495bf34d0": [
     "Pozostaje na ",
     { "i": 1, "v": "v" },

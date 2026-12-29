@@ -204,10 +204,14 @@ right to manage providers sends it in a redacted field; the server refuses a Com
 (`ck_`) without sending it anywhere, asks Composio about the others, and saves only a key that
 worked. Clients then get a state, the linked apps and the date it was saved. When a key takes
 accounts away from bots, nothing is saved until the client confirms those very accounts, and a right
-given meanwhile is asked about again. Disconnecting removes the key and what was read with it; the
-accounts stay at Composio and the bots' rights in Yunoo, so a key of the same project finds them
-again. A call still running under an earlier key changes nothing for the new one. Bots get the app
-tools only while `appsEnabled` is on and the key works.
+given meanwhile is asked about again. Everything that waits on Composio, app names included, is read
+with the new key before it is saved, so a cancellation until then changes nothing. The save itself
+is never interrupted halfway, and whoever asks for the state during it gets the outcome: a client
+that canceled asks again and says which key is in use. Disconnecting removes the
+key and what was read with it; the accounts stay at Composio and the bots' rights in Yunoo, so a key
+of the same project finds them again. A call still running under an earlier key changes nothing for
+the new one. Bots get the app tools only while `appsEnabled` is on and the key works, and a call
+that waited for a person's approval is refused if apps were turned off meanwhile.
 
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:

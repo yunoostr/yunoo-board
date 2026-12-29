@@ -206,10 +206,18 @@ export class ComposioClient extends Context.Service<
     >;
     /** This environment's accounts as another key sees them. Nothing is saved, nothing changes. */
     readonly check: (key: string) => Effect.Effect<ReadonlyArray<ComposioAccount>, ComposioError>;
-    /** Saves a key `check` accepted, with the accounts it returned. */
+    /** The catalog as another key reads it. Nothing is saved, nothing changes. */
+    readonly checkApps: (key: string) => Effect.Effect<ReadonlyArray<ComposioApp>, ComposioError>;
+    /**
+     * Saves a key `check` accepted, with the accounts it returned and the catalog, when it was
+     * read. An interruption never stops it halfway.
+     */
     readonly adopt: (
       key: string,
-      accounts: ReadonlyArray<ComposioAccount>,
+      read: {
+        readonly accounts: ReadonlyArray<ComposioAccount>;
+        readonly apps: ReadonlyArray<ComposioApp> | null;
+      },
     ) => Effect.Effect<void, ComposioKeyStore.ComposioKeyStoreError>;
     /** Removes the key and what was read with it. The accounts stay at Composio. */
     readonly forget: Effect.Effect<void, ComposioKeyStore.ComposioKeyStoreError>;
@@ -578,22 +586,23 @@ const make = Effect.gen(function* () {
     return items;
   });
 
-  const fetchApps = readAll(Toolkit, "/toolkits", { sort_by: "usage" }).pipe(
-    Effect.map((toolkits) =>
-      toolkits
-        .filter((toolkit) => !YUNOO_OWNED.has(toolkit.slug))
-        .map((toolkit, rank): ComposioApp => ({
-          slug: toolkit.slug,
-          name: plain(toolkit.name, 100),
-          description: plain(toolkit.meta.description, 600),
-          logo: onHost(LOGO_HOSTS, toolkit.meta.logo),
-          darkLogo: DARK_LOGOS.has(toolkit.slug),
-          categories: toolkit.meta.categories.map((category) => plain(category.name, 60)),
-          rank,
-          connection: connectionOf(toolkit),
-        })),
-    ),
-  );
+  const fetchApps = (via: Send) =>
+    readAll(Toolkit, "/toolkits", { sort_by: "usage" }, via).pipe(
+      Effect.map((toolkits) =>
+        toolkits
+          .filter((toolkit) => !YUNOO_OWNED.has(toolkit.slug))
+          .map((toolkit, rank): ComposioApp => ({
+            slug: toolkit.slug,
+            name: plain(toolkit.name, 100),
+            description: plain(toolkit.meta.description, 600),
+            logo: onHost(LOGO_HOSTS, toolkit.meta.logo),
+            darkLogo: DARK_LOGOS.has(toolkit.slug),
+            categories: toolkit.meta.categories.map((category) => plain(category.name, 60)),
+            rank,
+            connection: connectionOf(toolkit),
+          })),
+      ),
+    );
 
   const apps = Effect.gen(function* () {
     const { turn, keyHash, saved: mine } = yield* known;
@@ -601,7 +610,7 @@ const make = Effect.gen(function* () {
     if (mine.apps.length > 0 && now - mine.appsReadAt < Duration.toMillis(CATALOG_LIFETIME)) {
       return mine.apps;
     }
-    return yield* fetchApps.pipe(
+    return yield* fetchApps(send).pipe(
       Effect.tap((fresh) =>
         saveDuring(turn, (current) => ({
           ...forKey(current, keyHash),
@@ -650,17 +659,26 @@ const make = Effect.gen(function* () {
   );
 
   const check = (key: string) => fetchAccounts((request) => sendWith(key, request));
+  const checkApps = (key: string) => fetchApps((request) => sendWith(key, request));
 
   const adopt = Effect.fn("ComposioClient.adopt")(function* (
     key: string,
-    fresh: ReadonlyArray<ComposioAccount>,
+    read: {
+      readonly accounts: ReadonlyArray<ComposioAccount>;
+      readonly apps: ReadonlyArray<ComposioApp> | null;
+    },
   ) {
     const keyHash = yield* hashOf(key);
     const keySavedAt = yield* Clock.currentTimeMillis;
     yield* keys.write(key);
     keyTurn += 1;
     connected = true;
-    yield* save((current) => ({ ...forKey(current, keyHash), accounts: fresh, keySavedAt }));
+    yield* save((current) => ({
+      ...forKey(current, keyHash),
+      ...(read.apps === null ? {} : { apps: read.apps, appsReadAt: keySavedAt }),
+      accounts: read.accounts,
+      keySavedAt,
+    }));
   }, Effect.uninterruptible);
 
   const forget = Effect.gen(function* () {
@@ -941,6 +959,7 @@ const make = Effect.gen(function* () {
     connected: () => connected,
     lastKnown,
     check,
+    checkApps,
     adopt,
     forget,
   });

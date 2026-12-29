@@ -19132,6 +19132,8 @@
     ". Réessayez dans un moment."
   ],
   "77716ff0f99dc7b0": "Clé Composio",
+  "8541d93f8ab7c7fa": "La nouvelle clé est enregistrée",
+  "ee416b0c4d278551": "Elle a été enregistrée juste avant votre annulation. Pour la changer à nouveau, ouvrez la page Composio des paramètres.",
   "c2de6095ad341024": [
     [
       "count",
@@ -19160,6 +19162,7 @@
   ],
   "c9b77ffc7186c53a": "Collez votre clé",
   "455a77ab1f521d53": "Dans Composio, ouvrez Settings, puis API Keys dans votre projet, et créez une clé.",
+  "8aba8292cc8d169a": "Vous avez arrêté la vérification. Rien n'a changé.",
   "ab7bc7f495bf34d0": [
     "Elle reste sur ",
     { "i": 1, "v": "v" },

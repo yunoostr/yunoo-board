@@ -18764,6 +18764,8 @@
   ],
   "dab088bd658b337e": [["environment"], " could not save the key. Try again in a moment."],
   "77716ff0f99dc7b0": "Composio key",
+  "8541d93f8ab7c7fa": "The new key is saved",
+  "ee416b0c4d278551": "It was saved just before you stopped. To change it again, open Settings, then Composio.",
   "c2de6095ad341024": [
     [
       "count",
@@ -18792,6 +18794,7 @@
   ],
   "c9b77ffc7186c53a": "Paste your key",
   "455a77ab1f521d53": "In Composio, open Settings, then your project's API Keys, and create a key.",
+  "8aba8292cc8d169a": "You stopped the check. Nothing has changed.",
   "ab7bc7f495bf34d0": ["It stays on ", { "i": 1, "v": "v" }, " and is never given to a bot."],
   "dd00e63bf44b60a3": "Check",
   "a0c5f54cc093aa81": "Open Composio again",
