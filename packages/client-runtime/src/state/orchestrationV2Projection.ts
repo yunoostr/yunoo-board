@@ -1,7 +1,9 @@
 import { applyThreadPullRequestLinkUpdate } from "../threadPullRequests.ts";
 import {
+  applyMessageReactionChange,
   applyOrchestrationV2ThreadVisit,
   isQueuedProviderThreadPlaceholder,
+  keepMessageReactions,
 } from "@yunoo/contracts";
 import type {
   MessageId,
@@ -461,7 +463,29 @@ export function applyOrchestrationV2ProjectionEvent(
     case "runtime-request.updated":
       return { ...base, runtimeRequests: upsertEntity(base.runtimeRequests, event.payload) };
     case "message.updated":
-      return { ...base, messages: upsertEntity(base.messages, event.payload) };
+      return {
+        ...base,
+        messages: upsertEntity(
+          base.messages,
+          keepMessageReactions(
+            base.messages.find((message) => message.id === event.payload.id),
+            event.payload,
+          ),
+        ),
+      };
+    // Not activity: skip the updatedAt bump. A message outside the window comes with its page.
+    case "message.reaction-updated":
+      return {
+        ...projection,
+        messages: projection.messages.map((message) =>
+          message.id === event.payload.messageId
+            ? {
+                ...message,
+                reactions: applyMessageReactionChange(message.reactions ?? [], event.payload),
+              }
+            : message,
+        ),
+      };
     case "plan.updated":
       return { ...base, plans: upsertEntity(base.plans, event.payload) };
     case "turn-item.updated": {

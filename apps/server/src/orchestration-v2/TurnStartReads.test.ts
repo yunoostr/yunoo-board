@@ -372,6 +372,45 @@ it.effect.each(["sqlite"] as const)(
         (yield* store.getTurnStartContext(threadId, runId)).messages.map((m) => m.id),
         marker.id,
       );
+      const react = (id: MessageId) =>
+        store.apply({
+          id: EventId.make(`reaction:${id}`),
+          type: "message.reaction-updated",
+          threadId,
+          occurredAt: now,
+          payload: {
+            messageId: id,
+            change: {
+              type: "added",
+              kind: "heart",
+              author: { type: "user" },
+              reactedAt: "2026-12-29T00:00:00.000Z",
+            },
+          },
+        });
+      yield* react(marker.id);
+      // The run of this one is still queued, so the agent has not read it.
+      yield* react(messageId);
+      assert.deepEqual(
+        (yield* store.getTurnStartContext(threadId, runId)).reactedMessages.map((m) => m.id),
+        [marker.id],
+      );
+      // A later write of the message, made without its reactions, keeps them.
+      yield* store.apply({
+        id: EventId.make("old-compact-rewrite"),
+        type: "message.updated",
+        threadId,
+        runId: oldRunId,
+        occurredAt: now,
+        payload: marker,
+      });
+      const { messages: rewritten } = yield* store.getThreadRecords(threadId, ["messages"], {
+        messageIds: [marker.id],
+      });
+      assert.deepEqual(
+        rewritten[0]?.reactions?.map(({ kind }) => kind),
+        ["heart"],
+      );
       const originalId = MessageId.make("unsent-original");
       yield* store.apply({
         id: EventId.make("unsent-original-event"),

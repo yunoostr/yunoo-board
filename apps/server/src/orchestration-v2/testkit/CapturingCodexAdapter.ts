@@ -121,6 +121,9 @@ export const makeCapturingCodexAdapter = (
             const providerTurnId = ProviderTurnId.make(
               `provider-turn:${turnInput.threadId}:${turnInput.runOrdinal}`,
             );
+            const messageId = MessageId.make(
+              `message:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
+            );
             yield* PubSub.publishAll(events, [
               providerTurnUpdate(
                 turnInput,
@@ -128,6 +131,24 @@ export const makeCapturingCodexAdapter = (
                 eventTime,
                 eventTime,
               ),
+              {
+                type: "message.updated",
+                driver,
+                message: {
+                  id: messageId,
+                  threadId: turnInput.threadId,
+                  runId: turnInput.runId,
+                  nodeId: turnInput.rootNodeId,
+                  role: "assistant",
+                  text: options.response,
+                  attachments: [],
+                  streaming: false,
+                  createdBy: "agent",
+                  creationSource: "provider",
+                  createdAt: eventTime,
+                  updatedAt: eventTime,
+                },
+              },
               {
                 type: "turn_item.updated",
                 driver,
@@ -149,9 +170,7 @@ export const makeCapturingCodexAdapter = (
                   completedAt: eventTime,
                   updatedAt: eventTime,
                   type: "assistant_message",
-                  messageId: MessageId.make(
-                    `message:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
-                  ),
+                  messageId,
                   text: options.response,
                   streaming: false,
                 },

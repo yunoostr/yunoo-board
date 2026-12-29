@@ -823,6 +823,81 @@ it.effect("accepts no message for a thread that has not started, and keeps its p
   ),
 );
 
+it.effect("wakes no agent and moves no thread when a person reacts to a message", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld;
+    const react = (name: string, messageId: MessageId) =>
+      dispatch({
+        type: "message.reaction.set",
+        commandId: commandId(),
+        threadId: thread(name),
+        messageId,
+        kind: "thumbs_up",
+        reacted: true,
+      });
+    const reactionsOf = (name: string) =>
+      Effect.map(recordsOf(name), ({ messages }) =>
+        messages.flatMap((message) => (message.reactions ?? []).map(({ kind }) => kind)),
+      );
+    // The idle thread ends its turn on a first server; the next one keeps its agents at work.
+    yield* Effect.gen(function* () {
+      yield* create("idle");
+      yield* boot;
+      yield* answered("idle");
+    }).pipe(Effect.provide(layerServer(world)));
+    world.isBusy = true;
+    yield* Effect.gen(function* () {
+      yield* create("busy");
+      yield* create("waiting", ["busy"]);
+      yield* boot;
+      const followUp = MessageId.make("message:follow-up");
+      yield* dispatch({
+        type: "message.dispatch",
+        commandId: commandId(),
+        threadId: thread("busy"),
+        messageId: followUp,
+        text: "Then this",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      assert.deepEqual(yield* runsOf("idle"), ["completed"]);
+      assert.deepEqual(yield* runsOf("busy"), ["running", "queued"]);
+      assert.deepEqual(yield* runsOf("waiting"), []);
+
+      const everything = ProjectionStore.ProjectionStoreV2.use((store) =>
+        Effect.all({
+          shells: Effect.forEach(["idle", "busy", "waiting"], (name) =>
+            store.getThreadShell(thread(name)),
+          ),
+          runs: Effect.forEach(["idle", "busy", "waiting"], (name) =>
+            Effect.map(recordsOf(name), ({ runs, thread: { updatedAt, queue } }) => ({
+              runs,
+              updatedAt,
+              queue,
+            })),
+          ),
+          prompts: Ref.get(world.turns),
+        }),
+      );
+      const before = yield* everything;
+      yield* react("idle", MessageId.make("message:idle"));
+      yield* react("busy", MessageId.make("message:busy"));
+      yield* react("busy", followUp);
+      // Its prompt is a message only once the thread starts.
+      const refused = yield* react("waiting", MessageId.make("message:waiting")).pipe(Effect.flip);
+      assert.include(String(refused.cause), "has no message");
+      yield* advance;
+      yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+
+      assert.deepEqual(yield* reactionsOf("idle"), ["thumbs_up"]);
+      assert.deepEqual(yield* reactionsOf("busy"), ["thumbs_up", "thumbs_up"]);
+      assert.deepEqual(yield* everything, before);
+    }).pipe(Effect.provide(layerServer(world)));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 const names = ["a", "b", "c", "d", "e"];
 const startedOf = Effect.filter(names, (name) =>
   Effect.map(runsOf(name), (runs) => runs.length > 0),
