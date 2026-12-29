@@ -2,6 +2,16 @@
 
 The activity log shows what an agent is doing during a turn (shell commands, file edits, searches, and tool calls) as expandable summaries in the conversation.
 
+## Follow a turn
+
+In the web and desktop apps, one line at the end of the conversation says what the agent is doing and for how long. In a [bot](./bots.md)'s thread, the line starts with the bot's face, which shows whether it is working or waiting for you.
+
+- **While it works**: Select the line to show or hide the commands, files, and thoughts behind it.
+- **Once it has replied**: Select **See the work** under a reply. The last reply always shows it; point at an older reply to see it. A turn that ended without a reply keeps its own line.
+- **Subagents**: Each one has a line with its subject and what it found. Once they are all done, the list folds into one line, such as **3 checks done**.
+
+Turn errors, failed subagents, approvals, questions, and stopped turns are never hidden behind these lines. A command that failed stays with the rest of the work.
+
 ## Inspect tool calls
 
 - Expand a summary group to inspect commands, tool inputs, status, and exit codes.
@@ -16,7 +26,7 @@ Set **Settings → Chat → Tool calls in chat** to reduce noise in the conversa
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Show all** (default) | Shows all tool calls and summaries.                                                                                                                       |
 | **Hide successful**    | Shows a call while it runs and keeps it only if it fails.                                                                                                 |
-| **Hide all**           | Hides every tool call and shows **Thinking** while the agent works.                                                                                       |
+| **Hide all**           | Hides every tool call and shows only thoughts, or **Thinking**, while the agent works.                                                                    |
 | **Zen**                | Also hides intermediate agent messages, showing only your prompt and the agent's final reply once the turn ends (plus any reply finished before a steer). |
 
 Approvals, questions, and errors are always shown. Opening Find temporarily reveals hidden intermediate messages.

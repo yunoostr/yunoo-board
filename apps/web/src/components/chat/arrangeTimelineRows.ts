@@ -1,0 +1,330 @@
+import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
+import { RunId } from "@yunoo/contracts";
+import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
+import { liveThoughtLine } from "@yunoo/client-runtime/work-log/presentation";
+import { workLogEntryIsToolLike, type TimelineEntry } from "../../session-logic";
+import {
+  lastResponseBoundaryIndex,
+  liveAnswerPreview,
+  timelineRowIsWorkLog,
+  workEntryKeepsOwnRow,
+  type LiveStatusActivity,
+  type MessagesTimelineRow,
+  type MessagesTimelineRowsInput,
+  type TimelineWorkFold,
+} from "./MessagesTimeline.logic";
+
+/**
+ * Marks the live turn's work as shown in `expandedRunIds`. One key for every turn, so a reader who
+ * opened the work keeps seeing it on the next one.
+ */
+export const LIVE_WORK_KEY = RunId.make("live-work");
+
+export const LIVE_STATUS_ROW_ID = "live-status-row";
+
+export type ArrangeTimelineRowsInput = Pick<
+  MessagesTimelineRowsInput,
+  | "expandedRunIds"
+  | "isWorking"
+  | "latestRun"
+  | "pendingApprovalRequestIds"
+  | "timelineEntries"
+  | "toolCallVisibility"
+> & {
+  /** The thread's bot, whose face stays on the last line between turns. */
+  readonly botId: BotId | null;
+};
+
+type MessageRow = Extract<MessagesTimelineRow, { kind: "message" }>;
+type ReplyRow = MessageRow | Extract<MessagesTimelineRow, { kind: "assistant-meta" }>;
+
+const isUserMessage = (row: MessagesTimelineRow) =>
+  row.kind === "message" && row.message.role === "user";
+
+const isReplyFooter = (row: MessagesTimelineRow | undefined): row is ReplyRow =>
+  row !== undefined &&
+  (row.kind === "assistant-meta" ||
+    (row.kind === "message" && row.message.role === "assistant" && row.showAssistantMeta));
+
+/** The run a fold belongs to; work after a steer folds under a key of its own. */
+const foldRun = (fold: TimelineWorkFold) => String(fold.runId).split(":steer:")[0];
+
+const MAX_THOUGHT_SOURCE = 4_000;
+const MAX_THOUGHT_LENGTH = 120;
+const ENDS_SENTENCE = /[.?!。！？]["'”’）」』)]?$/;
+
+/** A thought as one short sentence, or null while it has none. */
+export function shortThought(text: string, finished: boolean): string | null {
+  // Codex titles each part of its reasoning; the newest title is what it does now.
+  const titles = /^\s*\*\*/.test(text)
+    ? text.slice(-MAX_THOUGHT_SOURCE).match(/^\s*\*\*[^*\r\n]+\*\*\s*$/gm)
+    : null;
+  const line = liveThoughtLine(titles?.at(-1) ?? text.slice(0, MAX_THOUGHT_SOURCE));
+  if (line === "" || line.length > MAX_THOUGHT_LENGTH) return null;
+  if (!titles && !finished && !ENDS_SENTENCE.test(line)) return null;
+  return line.replace(/(?<![.。])[.。]$/, "");
+}
+
+/**
+ * What the agent is doing, from what it already sent: its newest short thought, else its newest
+ * step unless the reader hides tool calls. Stops at the last message, which is just above.
+ */
+export function liveActivity(
+  entries: ReadonlyArray<TimelineEntry>,
+  showsSteps = true,
+): LiveStatusActivity {
+  const boundary = lastResponseBoundaryIndex(entries);
+  let step: LiveStatusActivity["step"];
+  for (let index = entries.length - 1; index > boundary; index -= 1) {
+    const entry = entries[index]!;
+    if (entry.kind === "message" && entry.message.role === "assistant") {
+      if (index === entries.length - 1 && entry.message.streaming) return { replying: true };
+      if (entry.message.text.trim() !== "") break;
+      continue;
+    }
+    if (entry.kind === "sent-message") break;
+    if (entry.kind !== "work") continue;
+    const work = entry.entry;
+    if (work.itemType === "reasoning") {
+      const thought = shortThought(work.detail ?? "", work.toolLifecycleStatus !== "inProgress");
+      if (thought !== null) return { thought };
+    } else if (
+      showsSteps &&
+      step === undefined &&
+      work.itemType !== "todo_list" &&
+      !workEntryKeepsOwnRow(work) &&
+      workLogEntryIsToolLike(work)
+    ) {
+      step = work;
+    }
+  }
+  return step === undefined ? {} : { step };
+}
+
+/** A row that only says how the work goes: commands, files read, thoughts. */
+function isWorkRow(
+  row: MessagesTimelineRow,
+  pendingApprovals: ReadonlySet<RuntimeRequestId> | undefined,
+): boolean {
+  switch (row.kind) {
+    case "work-live": {
+      const item = row.entry.projectedItem?.item;
+      return !(item?.type === "approval_request" && pendingApprovals?.has(item.requestId));
+    }
+    case "work-toggle":
+    case "viewed-images":
+      return true;
+    case "thinking":
+      return row.groupId !== undefined;
+    case "work":
+      return !row.groupedEntries.some((entry) => {
+        const item = entry.projectedItem?.item;
+        return (
+          workEntryKeepsOwnRow(entry) ||
+          (item?.type === "approval_request" && pendingApprovals?.has(item.requestId) === true)
+        );
+      });
+    default:
+      return false;
+  }
+}
+
+/** Subagents launched together read as one list once the steps between them are hidden. */
+function mergeSubagents(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
+  const merged: MessagesTimelineRow[] = [];
+  for (const row of rows) {
+    const previous = merged.at(-1);
+    const item = row.kind === "event" ? row.projectedItem.item : null;
+    const before = previous?.kind === "event" ? previous.projectedItem.item : null;
+    if (
+      row.kind === "event" &&
+      previous?.kind === "event" &&
+      item?.type === "subagent" &&
+      before?.type === "subagent" &&
+      item.runId === before.runId &&
+      item.providerTurnId === before.providerTurnId
+    ) {
+      merged[merged.length - 1] = {
+        ...previous,
+        subagents: [
+          ...(previous.subagents ?? [previous.projectedItem]),
+          ...(row.subagents ?? [row.projectedItem]),
+        ],
+      };
+    } else {
+      merged.push(row);
+    }
+  }
+  return merged;
+}
+
+/** The latest run's subagents that outlive its turn. */
+function runningSubagents({ latestRun, timelineEntries }: ArrangeTimelineRowsInput): number {
+  return timelineEntries.filter(
+    (entry) =>
+      entry.kind === "event" &&
+      entry.projectedItem.item.runId === latestRun?.runId &&
+      isLiveSubagentTurnItem(entry.projectedItem.item),
+  ).length;
+}
+
+function arrangeLiveTurn(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  input: ArrangeTimelineRowsInput,
+): MessagesTimelineRow[] {
+  const start = rows.findIndex((row) => row.kind === "working");
+  const working = rows[start];
+  const thinking = rows.find((row) => row.kind === "thinking");
+  // A compaction with its own divider already says what runs.
+  if (working === undefined && thinking === undefined && input.botId === null) return [...rows];
+  const live = start < 0 ? [] : rows.slice(start + 1);
+  const isWork = (row: MessagesTimelineRow) => isWorkRow(row, input.pendingApprovalRequestIds);
+  const expanded = input.expandedRunIds?.has(LIVE_WORK_KEY) ?? false;
+  const hasWork = live.some(isWork);
+  const shown = live.filter((row) =>
+    row.kind === "thinking" ? expanded && row.groupId !== undefined : expanded || !isWork(row),
+  );
+  const label = thinking?.kind === "thinking" ? thinking.label : undefined;
+  const preview =
+    input.toolCallVisibility === "zen" ? liveAnswerPreview(input.timelineEntries) : null;
+  return [
+    ...(start < 0 ? rows.filter((row) => row !== thinking) : rows.slice(0, start)),
+    ...(expanded ? shown : mergeSubagents(shown)),
+    {
+      kind: "live-status",
+      id: LIVE_STATUS_ROW_ID,
+      createdAt: working?.kind === "working" ? working.createdAt : null,
+      compacting: working?.kind === "working" && working.compacting === true,
+      activity:
+        label !== undefined
+          ? { label }
+          : preview !== null
+            ? { thought: preview }
+            : input.latestRun?.turnEnded === true
+              ? { ended: true, waitingOn: runningSubagents(input) }
+              : liveActivity(input.timelineEntries, input.toolCallVisibility !== "hideAll"),
+      workExpanded: hasWork ? expanded : null,
+    },
+  ];
+}
+
+/** A reply's actions sit on a row of their own only while work follows it. */
+function mergeReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
+  const merged: MessagesTimelineRow[] = [];
+  for (const row of rows) {
+    const previous = merged.at(-1);
+    if (
+      row.kind === "assistant-meta" &&
+      previous?.kind === "message" &&
+      previous.message.id === row.message.id
+    ) {
+      merged[merged.length - 1] = {
+        ...previous,
+        showAssistantMeta: true,
+        showAssistantCopyButton: row.showAssistantCopyButton,
+        assistantCopyStreaming: row.assistantCopyStreaming,
+        ...(row.workFold ? { workFold: row.workFold } : {}),
+      };
+    } else {
+      merged.push(row);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Puts each settled turn's fold on the reply it led to, and an opened fold's rows right under that
+ * reply. A turn without a reply keeps its fold where the work was.
+ */
+function attachFoldsToReplies(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
+  const result: MessagesTimelineRow[] = [];
+  let index = 0;
+  while (index < rows.length) {
+    const fold = rows[index]!;
+    index += 1;
+    if (fold.kind !== "turn-fold") {
+      result.push(fold);
+      continue;
+    }
+    let end = index;
+    while (
+      end < rows.length &&
+      rows[end]!.kind !== "turn-fold" &&
+      rows[end]!.kind !== "working" &&
+      !isUserMessage(rows[end]!)
+    ) {
+      end += 1;
+    }
+    const run = foldRun(fold);
+    const isReply = (row: MessagesTimelineRow) =>
+      isReplyFooter(row) &&
+      (row.message.runId == null
+        ? run?.startsWith("runless:") === true
+        : String(row.message.runId) === run);
+    const segment = rows.slice(index, end);
+    const work = segment.filter((row) => row.foldRunId === fold.runId);
+    const kept = segment.filter((row) => row.foldRunId !== fold.runId);
+    const replyIndex = kept.findLastIndex(isReply);
+    const reply = kept[replyIndex];
+    if (!isReplyFooter(reply)) {
+      result.push(fold);
+      continue;
+    }
+    result.push(
+      ...kept.slice(0, replyIndex),
+      { ...reply, workFold: fold },
+      ...work,
+      ...kept.slice(replyIndex + 1),
+    );
+    index = end;
+  }
+  return mergeReplyFooters(result);
+}
+
+function markLatestReply(rows: MessagesTimelineRow[]) {
+  const index = rows.findLastIndex((row) => isUserMessage(row) || isReplyFooter(row));
+  const row = rows[index];
+  if (row?.kind === "message" && row.message.role === "assistant") {
+    rows[index] = { ...row, latestReply: true };
+  }
+}
+
+/** The work log draws its rows as one block, whose joints moved with the rows. */
+function joinWorkLog(rows: MessagesTimelineRow[]) {
+  for (const [index, row] of rows.entries()) {
+    const continues = timelineRowIsWorkLog(row) && timelineRowIsWorkLog(rows[index + 1]);
+    if ((row.continuesWorkLog ?? false) === continues) continue;
+    const { continuesWorkLog: _, ...rest } = row;
+    rows[index] = continues ? { ...rest, continuesWorkLog: true } : rest;
+  }
+}
+
+/**
+ * Gives the conversation its reading order: replies, then one last line that says what happens now.
+ * The work stays one click away, behind that line while it runs and behind the reply afterwards.
+ */
+export function arrangeTimelineRows(
+  rows: MessagesTimelineRow[],
+  input: ArrangeTimelineRowsInput,
+): MessagesTimelineRow[] {
+  if (rows.length === 0) return rows;
+  const arranged = attachFoldsToReplies(rows);
+  if (input.isWorking) {
+    const live = arrangeLiveTurn(arranged, input);
+    joinWorkLog(live);
+    return live;
+  }
+  markLatestReply(arranged);
+  joinWorkLog(arranged);
+  if (input.botId !== null) {
+    arranged.push({
+      kind: "live-status",
+      id: LIVE_STATUS_ROW_ID,
+      activity: null,
+      createdAt: null,
+      compacting: false,
+      workExpanded: null,
+    });
+  }
+  return arranged;
+}
