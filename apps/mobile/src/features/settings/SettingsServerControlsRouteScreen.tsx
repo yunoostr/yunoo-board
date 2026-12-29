@@ -31,6 +31,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { IssueTrackerSection } from "./components/IssueTrackerSection";
 import { SourceControlProvidersSection } from "./components/SourceControlProvidersSection";
+import { ConnectedWorktreeUsage } from "./components/WorktreeUsageSection";
 import { SettingsProjectOverridesSection } from "./components/SettingsProjectOverridesSection";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { useSettingsWriter } from "./useSettingsWriter";
@@ -461,6 +462,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
 
             {props.page === "worktrees" ? (
               <>
+                {projectSelected
+                  ? null
+                  : selectedTargets
+                      .filter(
+                        (target) =>
+                          target.serverConfig.environment.capabilities.worktreeUsage === true,
+                      )
+                      .map((target) => (
+                        <ConnectedWorktreeUsage
+                          key={target.environmentId}
+                          target={target}
+                          isNamed={selectedTargets.length > 1}
+                          canWrite={writableEnvironments.has(target.environmentId)}
+                        />
+                      ))}
                 <SettingsSection title={gt`New worktrees`}>
                   <SettingsSwitchRow
                     icon="arrow.triangle.branch"

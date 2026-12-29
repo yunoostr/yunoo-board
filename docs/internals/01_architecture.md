@@ -99,11 +99,22 @@ machine. Every rule goes through `unsentWorkReason`, and any doubt keeps the wor
   fixup or squash of a rebase, on the line that replaces it.
 - A log that is missing, unreadable or has a hole keeps the worktree. So does more than strictly
   needed: a rebase or a reworded commit on no branch, an aborted rebase, a deleted branch. Commits
-  Git already expired from the log are not seen.
+  Git already expired from the log are not seen: a branch's log protects a commit for 30 days by
+  default (Git's own setting), not forever.
 - A removal stopped partway is finished only when nothing but deletions changed since. A file someone
   deletes by hand in a half-deleted worktree looks like one of those.
 - Some worktrees stay out of caution: a pull request head this repository never fetched, a
   half-deleted submodule, or a disk that does not record when folders were created.
+
+A new server turns cleanup of merged pull requests on
+([serverSettings](../../apps/server/src/serverSettings.ts)). A server with any earlier database,
+settings file or environment id counts as existing, and its settings do not change.
+
+[WorktreeUsage](../../apps/server/src/worktreeUsage.ts) measures the space worktrees take, and only
+while a client is subscribed: one worktree at a time, at most 30 seconds of disk reading a minute.
+The space it says can be freed comes from a preview, which runs the cleanup loop itself without
+deleting or writing anything, so it goes through the same checks. A real cleanup interrupts a
+preview.
 
 ## Desktop process isolation
 

@@ -14590,6 +14590,104 @@
   "0c6a492b49c4667c": ["Hantera ", ["provider"]],
   "bd8c6798c25a4b73": ["Leverantörer för versionshantering · ", ["environment"]],
   "c73b6841a79e2e6d": ["Erbjud ", ["provider"], " när ett projekt läggs till eller publiceras"],
+  "a95d2358f840b222": "Innehåller arbete som aldrig skickats. Pusha eller merga det för att frigöra utrymmet.",
+  "190596eb2e2752b9": "Innehåller ändringar som aldrig sparats i projektet.",
+  "a2408dd1eff639ca": "En Git-åtgärd påbörjades där men slutfördes aldrig.",
+  "aade4762d1a27232": "En agent eller terminal använder den fortfarande. Yunoo försöker igen vid nästa rensning.",
+  "c1dabe64c6c51136": "Yunoo kunde inte kontrollera att arbetet skickats. Det försöker igen vid nästa rensning.",
+  "db5125e5c8edcbc1": "Diskutrymme",
+  "ae863015a5bd03a1": ["Diskutrymme på ", ["machine"]],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " arbetskopia behövs inte längre: dess pull request är mergad. Arbete som inte skickats tas aldrig bort."
+        ],
+        "other": [
+          ["count"],
+          " arbetskopior behövs inte längre: deras pull requests är mergade. Arbete som inte skickats tas aldrig bort."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Filer som Git ignorerar, som .env, försvinner också.",
+  "e9d6500acbb57a26": "Arbetskopior",
+  "57318d5bb461172c": "Inga arbetskopior",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia"],
+        "other": [["count"], " arbetskopior"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Rensning pågår. Det som tas bort visas här.",
+  "3b3c79a45306408c": "Yunoo kunde inte mäta utrymmet de tar.",
+  "2be7e1ae58dae214": "Trådar som arbetar separat från ditt projekt visas här.",
+  "c764e956d5d44286": [
+    "Mäter… ",
+    ["measured"],
+    " av ",
+    ["count"],
+    " klara, ",
+    ["size"],
+    " hittills."
+  ],
+  "87cc1811a3baa398": ["De tar minst ", ["size"], ". Yunoo kunde inte mäta alla."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Den tar ", ["size"], "."],
+        "other": ["De tar ", ["size"], "."]
+      }
+    ]
+  ],
+  "530776f7668b347a": "Senaste rensning",
+  "bc07a55b026beb0d": "Inget har tagits bort än.",
+  "220c9d4949fa504d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " arbetskopia borttagen, ",
+          ["size"],
+          " frigjort, för ",
+          ["when"],
+          " sedan."
+        ],
+        "other": [
+          ["count"],
+          " arbetskopior borttagna, ",
+          ["size"],
+          " frigjort, för ",
+          ["when"],
+          " sedan."
+        ]
+      }
+    ]
+  ],
+  "b804f3b8d8888276": "Slå på rensning",
+  "9db636c03bd2e7af": ["Cirka ", ["size"], " kan frigöras"],
+  "04d01774687ef70c": "Behållna",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia vars arbete är klart"],
+        "other": [["count"], " kopior vars arbete är klart"]
+      }
+    ]
+  ],
   "7b43c9e41d7bb5eb": "Namn på ny gren",
   "795d309da3ee9571": "Basgren för worktree",
   "f85f86d550f7586e": "Grennamn för worktree",
