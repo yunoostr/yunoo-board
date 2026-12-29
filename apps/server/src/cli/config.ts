@@ -368,6 +368,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     }
   }
   const serverTracePath = env.traceFile ?? derivedPaths.serverTracePath;
+  const newServer = yield* ServerConfig.isNewServer(derivedPaths);
   if (options?.prepareDirectories !== false) {
     yield* fs.makeDirectory(cwd, { recursive: true });
     yield* ServerConfig.ensureServerDirectories(derivedPaths);
@@ -538,6 +539,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     serverTracePath,
     host,
     ...(privateNetworkOnly ? { privateNetworkOnly } : {}),
+    ...(newServer ? { newServer } : {}),
     staticDir,
     devUrl,
     ...(devAuthToken === undefined ? {} : { devAuthToken }),

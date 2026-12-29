@@ -935,8 +935,16 @@ function foldLegacyProjectSettings(
   };
 }
 
+/** Whether an organization's defaults already say what happens to merged worktrees. */
+const setsWorktreeCleanup = Schema.is(
+  Schema.Union([
+    Schema.Struct({ worktreeCleanup: Schema.Struct({}) }),
+    Schema.Struct({ storageCleanup: Schema.Struct({ worktreeOnMerge: Schema.Boolean }) }),
+  ]),
+);
+
 const make = Effect.gen(function* () {
-  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const { settingsPath, newServer } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
@@ -1717,6 +1725,21 @@ const make = Effect.gen(function* () {
     yield* Deferred.await(linkTargetReady);
   });
 
+  // Written down rather than made the default, which servers that already run would get too.
+  const turnOnMergedCleanup = Effect.gen(function* () {
+    if (newServer !== true || (yield* readConfigExists)) return;
+    if (setsWorktreeCleanup(managed.withDefaults({}))) return;
+    yield* writeSettingsAtomically({
+      ...managed.defaults,
+      storageCleanup: { ...managed.defaults.storageCleanup, worktreeOnMerge: true },
+    });
+  }).pipe(
+    writeSemaphore.withPermits(1),
+    Effect.catch((error) =>
+      Effect.logWarning("could not turn on cleanup of merged worktrees", { error }),
+    ),
+  );
+
   const start = Effect.gen(function* () {
     const shouldStart = yield* Ref.modify(startedRef, (started) => [!started, true]);
     if (!shouldStart) {
@@ -1724,6 +1747,7 @@ const make = Effect.gen(function* () {
     }
 
     const startup = Effect.gen(function* () {
+      yield* turnOnMergedCleanup;
       yield* startWatcher;
       yield* reloadSettings;
     });

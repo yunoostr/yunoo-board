@@ -1186,6 +1186,16 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverGetStorageCleanupReport,
       idleTtlMs: 0,
     }),
+    worktreeUsage: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:worktree-usage",
+      tag: WS_METHODS.serverSubscribeWorktreeUsage,
+      idleTtlMs: 0,
+    }),
+    measureWorktrees: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:measure-worktrees",
+      tag: WS_METHODS.serverMeasureWorktrees,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
     settingsValueAtom,
     hiddenThreadTagsAtom,
     threadGroupsEnabledAtom,

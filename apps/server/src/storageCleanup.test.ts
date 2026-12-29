@@ -3349,6 +3349,24 @@ describe("unsent work guard", () => {
     updatedAt: "2026-06-08T12:00:00.000Z",
     ...overrides,
   });
+  const mergedLink: NonNullable<OrchestrationV2ThreadShell["pullRequests"]>[number] = {
+    host: "github.com",
+    repository: "example/repo",
+    number: 7,
+    url: "https://github.com/example/repo/pull/7",
+    source: "created",
+    linkedAt: "2026-06-08T12:00:00.000Z",
+    stack: null,
+    snapshot: {
+      state: "merged",
+      title: "Work",
+      headBranch: "feature",
+      baseBranch: "main",
+      isDraft: false,
+      updatedAt: null,
+      syncedAt: "2026-06-08T12:00:00.000Z",
+    },
+  };
   // Two commits, so the squash matches neither one's patch.
   const squashMerged = Effect.fnUntraced(function* (fixture: Fixture) {
     const { repo, command } = fixture;
@@ -4145,4 +4163,265 @@ describe("unsent work guard", () => {
       }),
     ),
   );
+
+  describe("turning cleanup of merged pull requests on", () => {
+    const mergedOn = {
+      storageCleanup: { ...DEFAULT_SERVER_SETTINGS.storageCleanup, worktreeOnMerge: true },
+    };
+    const mergedFixture = Effect.fnUntraced(function* (
+      overrides: Partial<StorageCleanupSettings> = {},
+    ) {
+      yield* TestClock.setTime(NOW_MS);
+      const fixture = yield* cleanupFixture({
+        ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+        ...overrides,
+      });
+      const { second } = yield* squashMerged(fixture);
+      fixture.setBranchPullRequests({ feature: pullRequest(second, { headRef: "feature" }) });
+      return { fixture, second };
+    });
+    const stateOf = ({ service }: Fixture) =>
+      Stream.runHead(service.worktreeStates).pipe(Effect.map(Option.getOrThrow));
+    /** Everything a cleanup could touch: files, refs, logs and the notes kept beside them. */
+    const snapshotOf = Effect.fnUntraced(function* ({ fs, repo, worktree, command }: Fixture) {
+      const files = Effect.fnUntraced(function* (root: string) {
+        const names = (yield* fs.readDirectory(root, { recursive: true })).toSorted();
+        return yield* Effect.forEach(names, (name) =>
+          fs.stat(`${root}/${name}`).pipe(
+            Effect.map((info) => [
+              name,
+              info.type === "File" ? String(info.size) : info.type,
+              // Reading status refreshes the index and a fetch touches its own files.
+              info.type === "File" && !/(^|\/)(index|FETCH_HEAD)$/.test(name)
+                ? Option.getOrNull(info.mtime)?.getTime()
+                : null,
+            ]),
+          ),
+        );
+      });
+      return {
+        worktree: yield* files(worktree),
+        admin: yield* files(`${repo}/.git/worktrees`),
+        refs: (yield* command(repo, ["for-each-ref"])).stdout,
+      };
+    });
+
+    it.effect("tells what it would remove without touching anything, then removes just that", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture } = yield* mergedFixture();
+          const before = yield* snapshotOf(fixture);
+          const preview = yield* fixture.service.previewMergedCleanup;
+          expect(yield* snapshotOf(fixture)).toEqual(before);
+          expect(preview).toEqual([
+            {
+              key: yield* fixture.fs.realPath(fixture.worktree),
+              activityAt: at(-30 * DAY_MS).epochMilliseconds,
+              bytes: expect.any(Number),
+            },
+          ]);
+          expect(yield* fixture.service.listWorktrees).toMatchObject([
+            { key: preview![0]!.key, activityAt: preview![0]!.activityAt, running: false },
+          ]);
+
+          expect((yield* fixture.service.runNow).counts.removed).toBe(0);
+          expect((yield* stateOf(fixture)).lastCleanup).toBeNull();
+          fixture.setSettings(mergedOn);
+          const report = yield* fixture.service.runNow;
+          expect(yield* fixture.fs.exists(fixture.worktree)).toBe(false);
+          expect(report.bytesFreed).toBe(preview![0]!.bytes);
+          expect(yield* fixture.service.listWorktrees).toEqual([]);
+        }),
+      ),
+    );
+
+    it.effect.each([
+      ["a later commit nothing else has", "unsent-work"],
+      ["an edited file", "unsaved-changes"],
+      ["a new file", "unsaved-changes"],
+      ["an ignored file it was told to keep", "unsaved-changes"],
+      ["a merge left unfinished", "unfinished-operation"],
+      ["an agent session still open", "in-use"],
+      ["a terminal still open", "in-use"],
+      ["an unanswered check", "unchecked"],
+    ] as const)("keeps a merged copy with %s and says so: %s", ([state, reason]) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture } = yield* mergedFixture(
+            state.startsWith("an ignored") ? { worktreeKeepWhen: "any-local-files" } : {},
+          );
+          const { fs, worktree, command } = fixture;
+          const merged = pullRequest(yield* headOf(fixture), { headRef: "feature" });
+          if (state.startsWith("a later commit")) yield* commit(fixture, "later");
+          if (state === "an edited file") yield* fs.writeFileString(`${worktree}/tracked.txt`, "x");
+          if (state === "a new file") yield* fs.writeFileString(`${worktree}/new.txt`, "x");
+          if (state.startsWith("an ignored")) yield* fs.writeFileString(`${worktree}/.env`, "x");
+          if (state.startsWith("a merge left"))
+            yield* fs.writeFileString(
+              (yield* command(worktree, [
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-path",
+                "MERGE_HEAD",
+              ])).stdout.trim(),
+              `${merged.headSha}\n`,
+            );
+          if (state.startsWith("an agent")) fixture.setOpenSessionCwd(worktree);
+          if (state.startsWith("a terminal")) {
+            yield* fixture.openTerminal({ cwd: worktree, worktreePath: worktree });
+            fixture.setThreads([
+              shell({
+                branch: "feature",
+                worktreePath: worktree,
+                pullRequests: [mergedLink],
+              }),
+            ]);
+          }
+          if (state.startsWith("an unanswered"))
+            yield* fs.writeFileString(
+              (yield* command(worktree, [
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-path",
+                "logs/HEAD",
+              ])).stdout.trim(),
+              "not a log\n",
+            );
+          const before = yield* snapshotOf(fixture);
+          expect(yield* fixture.service.previewMergedCleanup).toEqual([]);
+          expect(yield* snapshotOf(fixture)).toEqual(before);
+
+          fixture.setSettings({
+            storageCleanup: {
+              ...mergedOn.storageCleanup,
+              ...(state.startsWith("an ignored") && { worktreeKeepWhen: "any-local-files" }),
+            },
+          });
+          yield* fixture.service.runNow;
+          expect(yield* fs.exists(`${worktree}/tracked.txt`)).toBe(true);
+          expect((yield* stateOf(fixture)).kept).toEqual([
+            {
+              key: yield* fs.realPath(worktree),
+              threadId: "thread-1",
+              threadTitle: "Thread",
+              projectTitle: fixture.repo.split("/").at(-1),
+              reason,
+            },
+          ]);
+        }),
+      ),
+    );
+
+    it.effect("does not list a copy still being worked on, or one no rule wants gone yet", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture } = yield* mergedFixture({ worktreeAfterDays: 3650 });
+          yield* fixture.service.runNow;
+          expect((yield* stateOf(fixture)).kept).toEqual([]);
+          fixture.setSettings(mergedOn);
+          fixture.setBranchPullRequests({
+            feature: pullRequest(yield* headOf(fixture), { headRef: "feature", state: "open" }),
+          });
+          yield* fixture.service.runNow;
+          expect((yield* stateOf(fixture)).kept).toEqual([]);
+        }),
+      ),
+    );
+
+    it.effect.each([
+      ["keeps its copies", { mode: "off" }, 0],
+      ["already removes them", { mode: "custom", merge: true }, 0],
+      ["has rules of its own without this one", { mode: "custom", merge: false }, 0],
+      ["follows the machine", null, 1],
+    ] as const)("previews nothing it would not change: a project that %s", ([, policy, count]) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture } = yield* mergedFixture();
+          const { worktreeOnMerge: _, ...rules } = DEFAULT_SERVER_SETTINGS.storageCleanup;
+          if (policy !== null)
+            fixture.setSettings({
+              projectSettingsOverrides: {
+                [ProjectId.make("project-1")]: {
+                  worktreeCleanup:
+                    policy.mode === "off"
+                      ? { mode: "off" }
+                      : { mode: "custom", rules: { ...rules, worktreeOnMerge: policy.merge } },
+                },
+              },
+            });
+          expect(yield* fixture.service.previewMergedCleanup).toHaveLength(count);
+        }),
+      ),
+    );
+
+    it.effect("previews without following a branch or restoring a half-removed copy", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture } = yield* mergedFixture();
+          const { fs, worktree, command } = fixture;
+          const adminDir = (yield* command(worktree, [
+            "rev-parse",
+            "--absolute-git-dir",
+          ])).stdout.trim();
+          const info = yield* fs.stat(worktree);
+          const note = JSON.stringify({
+            head: yield* headOf(fixture),
+            folder: `${info.dev}:${Option.getOrThrow(info.ino)}:${Option.getOrThrow(info.birthtime).getTime()}`,
+            startedAt: NOW_MS,
+          });
+          yield* fs.writeFileString(`${adminDir}/${NOTE}`, note);
+          yield* fs.remove(`${worktree}/tracked.txt`);
+          expect(yield* fixture.service.previewMergedCleanup).toEqual([]);
+          expect(yield* fs.exists(`${worktree}/tracked.txt`)).toBe(false);
+          expect(yield* fs.readFileString(`${adminDir}/${NOTE}`)).toBe(note);
+
+          yield* command(worktree, ["checkout", "-f", "-b", "other"]);
+          expect(yield* fixture.service.previewMergedCleanup).toEqual([]);
+          expect(fixture.threadBranches()).toEqual(["feature"]);
+        }),
+      ),
+    );
+
+    it.effect("stops a preview as soon as a cleanup starts", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(NOW_MS);
+          const fixture = yield* pausedMeasurementFixture(DEFAULT_SERVER_SETTINGS.storageCleanup);
+          const { second } = yield* squashMerged(fixture);
+          fixture.setBranchPullRequests({ feature: pullRequest(second, { headRef: "feature" }) });
+          const preview = yield* fixture.service.previewMergedCleanup.pipe(Effect.forkChild);
+          yield* Deferred.await(fixture.measuring);
+          // Never resumed, so this only ends if the preview gives way.
+          yield* fixture.service.runNow;
+          expect(yield* Fiber.join(preview)).toBeNull();
+        }),
+      ),
+    );
+
+    it.effect("remembers the last cleanup that removed something, across restarts", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const config = yield* ServerConfig.ServerConfig;
+          const fs = yield* FileSystem.FileSystem;
+          const file = `${config.stateDir}/storage-cleanup-last.json`;
+          const earlier = { finishedAt: "2026-06-01T12:00:00.000Z", removed: 6, bytesFreed: 42 };
+          yield* fs.writeFileString(file, JSON.stringify(earlier));
+          const { fixture } = yield* mergedFixture();
+          yield* fixture.service.runNow;
+          expect((yield* stateOf(fixture)).lastCleanup).toEqual(earlier);
+          fixture.setSettings(mergedOn);
+          const report = yield* fixture.service.runNow;
+          const last = {
+            finishedAt: report.finishedAt,
+            removed: 1,
+            bytesFreed: report.bytesFreed,
+          };
+          expect(yield* stateOf(fixture)).toEqual({ cleaning: false, kept: [], lastCleanup: last });
+          expect(JSON.parse(yield* fs.readFileString(file))).toEqual(last);
+          yield* fixture.service.runNow;
+          expect((yield* stateOf(fixture)).lastCleanup).toEqual(last);
+        }),
+      ),
+    );
+  });
 });

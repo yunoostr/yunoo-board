@@ -53,16 +53,21 @@ const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 const decodeServerSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings));
 const decodeServerSettingsPatch = Schema.decodeUnknownEffect(ServerSettingsPatch);
 
-const layerServerSettings = (policy?: ManagedPolicyDocument) =>
+const layerServerSettings = (policy?: ManagedPolicyDocument, newServer?: true) =>
   ServerSettingsModule.layer.pipe(
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
       Layer.fresh(
-        ServerConfig.layerTest(process.cwd(), {
-          prefix: "yunoo-server-settings-test-",
-        }),
+        Layer.effect(
+          ServerConfig.ServerConfig,
+          ServerConfig.ServerConfig.pipe(Effect.map((config) => ({ ...config, newServer }))),
+        ).pipe(
+          Layer.provide(
+            ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-server-settings-test-" }),
+          ),
+        ),
       ),
     ),
   );
@@ -112,6 +117,56 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  const cleanupPolicy = (path: string, value: boolean | null): ManagedPolicyDocument => ({
+    schemaVersion: 1,
+    organization: "Example Corp",
+    settings: { [path]: { value, locked: false } },
+  });
+  it.effect.each([
+    { server: "a new server", newServer: true, onMerge: true },
+    { server: "a server that already ran", onMerge: false },
+    { server: "a new server with a settings file", newServer: true, file: "{}", onMerge: false },
+    {
+      server: "a new server whose organization turned it off",
+      newServer: true,
+      policy: cleanupPolicy("storageCleanup.worktreeOnMerge", false),
+      onMerge: false,
+    },
+    {
+      server: "a new server whose organization says nothing about it",
+      newServer: true,
+      policy: cleanupPolicy("defaultAutoPull", true),
+      onMerge: true,
+    },
+  ] as const)("cleans up merged worktrees from the start on $server: $onMerge", (test) =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const { settingsPath } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      if ("file" in test) yield* fs.writeFileString(settingsPath, test.file);
+      yield* service.start;
+      const { storageCleanup } = yield* service.getSettings;
+      assert.deepEqual(storageCleanup, {
+        ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+        worktreeOnMerge: test.onMerge,
+      });
+      if (test.onMerge)
+        assert.deepEqual(JSON.parse(yield* fs.readFileString(settingsPath)), {
+          storageCleanup: { worktreeOnMerge: true },
+        });
+      // Turned off by the user, it stays off.
+      yield* service.updateSettings({ storageCleanup: { worktreeOnMerge: false } });
+      assert.isFalse((yield* service.getSettings).storageCleanup.worktreeOnMerge);
+    }).pipe(
+      Effect.provide(
+        layerServerSettings(
+          "policy" in test ? test.policy : undefined,
+          "newServer" in test ? test.newServer : undefined,
+        ),
+      ),
+    ),
+  );
+
   it.effect("has thread groups on for someone who had turned them off, and keeps them on", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
