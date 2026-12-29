@@ -281,6 +281,7 @@ import {
   terminalReplyIds,
   threadFeedEntryMatchesSource,
 } from "@yunoo/client-runtime/work-log/thread-feed";
+import type { ReplyParts } from "@yunoo/client-runtime/reply-deliverables";
 import {
   arrangeThreadFeed,
   LIVE_STATUS_ROW_ID,
@@ -343,6 +344,7 @@ import {
   workspaceLinkLookupQuery,
 } from "@yunoo/client-runtime/workspace-basename-lookup";
 import {
+  useEnvironmentServerConfig,
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
   useLiveThreadLinkLabels,
@@ -377,7 +379,8 @@ import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
 import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge";
 import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
-import { useFileChipShare } from "./useFileChipShare";
+import { replyPartsOf, ThreadReplyDeliverables } from "./ThreadReplyDeliverables";
+import { useFileChipShare, useFileShare } from "./useFileChipShare";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useOpenThreadLink } from "./useOpenThreadLink";
 import {
@@ -2049,6 +2052,9 @@ function renderFeedEntry(
     readonly onPressPreview: (source: FilePreviewSource) => void;
     readonly onPlaybackStart: () => void;
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
+    /** Where replies name files from; null while files stay links, as on an older server. */
+    readonly deliverablesCwd: string | null;
+    readonly onShareFile: ReturnType<typeof useFileShare>;
     readonly renderMarkdownImage: MarkdownImageRenderer;
     readonly renderViewedImage: MarkdownImageRenderer;
     readonly renderReasoning: (text: string, sourceId?: MessageId) => ReactNode;
@@ -2134,20 +2140,56 @@ function renderFeedEntry(
     );
   }
 
-  if (entry.type === "sent-message") {
-    return (
-      <View className="mb-1 px-1">
-        <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+  const renderDeliverables = (
+    { deliverables }: ReplyParts,
+    reply: OrchestrationV2ProjectedTurnItem | undefined,
+  ) =>
+    deliverables.length === 0 || props.deliverablesCwd === null ? null : (
+      <ThreadReplyDeliverables
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        cwd={props.deliverablesCwd}
+        deliverables={deliverables}
+        reply={
+          reply === undefined
+            ? null
+            : { sourceThreadId: reply.sourceThreadId, sourceItemId: reply.sourceItemId }
+        }
+        onShareFile={props.onShareFile}
+        onOpenPullRequest={props.markdownLinkHandlers.onLinkPress}
+        renderLink={(markdown) => (
           <AssistantMarkdownContent
-            markdown={entry.text}
+            markdown={markdown}
             environmentId={props.environmentId}
             markdownStyles={markdownStyles.assistant}
             linkHandlers={props.markdownLinkHandlers}
+            {...(reply === undefined ? {} : { reply })}
             onUseArtifactTemplate={props.onUseArtifactTemplate}
             renderImage={props.renderMarkdownImage}
             skills={props.skills}
           />
-        </MarkdownImageAvailableWidthContext>
+        )}
+      />
+    );
+
+  if (entry.type === "sent-message") {
+    const parts = replyPartsOf(entry, entry.text, props.deliverablesCwd);
+    return (
+      <View className="mb-1 px-1">
+        {parts.body === "" ? null : (
+          <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+            <AssistantMarkdownContent
+              markdown={parts.body}
+              environmentId={props.environmentId}
+              markdownStyles={markdownStyles.assistant}
+              linkHandlers={props.markdownLinkHandlers}
+              onUseArtifactTemplate={props.onUseArtifactTemplate}
+              renderImage={props.renderMarkdownImage}
+              skills={props.skills}
+            />
+          </MarkdownImageAvailableWidthContext>
+        )}
+        {renderDeliverables(parts, undefined)}
       </View>
     );
   }
@@ -2703,6 +2745,12 @@ function renderFeedEntry(
       return null;
     }
 
+    // Copying, sharing and reading aloud keep the whole reply.
+    const parts = replyPartsOf(
+      message,
+      renderedText,
+      message.role === "assistant" && !message.streaming ? props.deliverablesCwd : null,
+    );
     const readAloudId = `${props.environmentId}:${props.threadId}:${message.id}`;
     const enterAnimated = isFreshTimestamp(message.createdAt);
     return (
@@ -2711,14 +2759,14 @@ function renderFeedEntry(
           showAssistantMeta && !(message.runId && props.failedRunIds.has(message.runId))
             ? "mb-5 px-1"
             : "mb-1 px-1",
-          hasWideBlock && "w-full",
+          (hasWideBlock || parts.deliverables.length > 0) && "w-full",
         )}
         {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
       >
-        {renderedText.trim().length > 0 ? (
+        {parts.body.trim().length > 0 ? (
           <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
             <AssistantMarkdownContent
-              markdown={renderedText}
+              markdown={parts.body}
               environmentId={props.environmentId}
               citationSource={{ threadId: props.threadId, messageId: message.id }}
               onCiteAssistantText={props.onCiteAssistantText}
@@ -2733,6 +2781,7 @@ function renderFeedEntry(
             />
           </MarkdownImageAvailableWidthContext>
         ) : null}
+        {renderDeliverables(parts, message.projectedItem)}
         <MessageAttachmentList
           attachments={attachments}
           environmentId={props.environmentId}
@@ -3410,6 +3459,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     fileShareSourceIdentifier,
     showSavedToPhotos,
   );
+  const onShareFile = useFileShare(props.environmentId, fileShareSourceIdentifier);
+  const serverConfig = useEnvironmentServerConfig(props.environmentId);
+  // Until the server has said what it can do, take it that it can: a reopened conversation would
+  // otherwise show links first and move once the rows replace them.
+  const deliverablesCwd =
+    serverConfig === null || serverConfig.environment.capabilities.workspaceFileDownloads === true
+      ? (props.workspaceRoot ?? null)
+      : null;
   const horizontalPadding = splitLayout ? 20 : 16;
   const contentLeftInset = props.contentSideInsets?.left ?? 0;
   const contentRightInset = props.contentSideInsets?.right ?? 0;
@@ -4841,6 +4898,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onPressPreview,
             onPlaybackStart: onInlinePlaybackStart,
             markdownLinkHandlers,
+            deliverablesCwd,
+            onShareFile,
             renderMarkdownImage,
             renderViewedImage,
             renderReasoning,

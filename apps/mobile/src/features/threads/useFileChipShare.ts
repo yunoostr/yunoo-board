@@ -2,7 +2,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { resolveAssetUrl } from "@yunoo/client-runtime/state/assets";
 import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@yunoo/contracts";
+import type { AssetResource, EnvironmentId, ThreadId } from "@yunoo/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
@@ -21,9 +21,28 @@ import { usePreparedConnection } from "../../state/session";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { fileChipShareSource, type FileChipTarget } from "./fileChipMenu";
 
+interface ShareSource {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly resource: AssetResource;
+}
+
 export function useFileChipShare(
   environmentId: EnvironmentId,
   threadId: ThreadId,
+  sourceIdentifier: string,
+  onSavedToPhotos?: () => void,
+) {
+  const share = useFileShare(environmentId, sourceIdentifier, onSavedToPhotos);
+  return (target: FileChipTarget, mode?: "share" | "save-to-library") => {
+    const source = fileChipShareSource(target, threadId);
+    if (source) void share(source, mode);
+  };
+}
+
+/** Hands a file of the environment to the phone's share sheet, or saves it to its photos. */
+export function useFileShare(
+  environmentId: EnvironmentId,
   sourceIdentifier: string,
   onSavedToPhotos?: () => void,
 ) {
@@ -38,14 +57,14 @@ export function useFileChipShare(
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- aborts the in-flight file share download when the component unmounts
   useEffect(() => () => requestRef.current?.abort(), []);
 
-  return (target: FileChipTarget, mode: "share" | "save-to-library" = "share") => {
-    const source = fileChipShareSource(target, threadId);
-    if (!source || requestRef.current) return;
+  return async (source: ShareSource, mode: "share" | "save-to-library" = "share") => {
     const libraryKind = mode === "save-to-library" ? mediaLibraryKind(source.mimeType) : null;
     if (mode === "save-to-library" && libraryKind === null) return;
+    // The last file asked for wins: one share sheet opens at a time.
+    requestRef.current?.abort();
     const request = new AbortController();
     requestRef.current = request;
-    void (async () => {
+    await (async () => {
       if (httpBaseUrl === null) throw new Error(gt`Reconnect to the environment and try again.`);
       const result = await createUrl(
         { environmentId, input: { resource: source.resource } },

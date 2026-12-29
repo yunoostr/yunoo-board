@@ -716,6 +716,10 @@
       "types": "./src/pullRequestLinkInput.ts",
       "default": "./src/pullRequestLinkInput.ts"
     },
+    "./reply-file-state": {
+      "types": "./src/replyFileState.ts",
+      "default": "./src/replyFileState.ts"
+    },
     "./reply-deliverables": {
       "types": "./src/replyDeliverables.ts",
       "default": "./src/replyDeliverables.ts"
