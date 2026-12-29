@@ -497,6 +497,90 @@ describe("AssetAccess", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect.skipIf(!symlinksSupported)(
+    "holds a workspace file download to the thread's workspace, links included",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-held-download-" }),
+        );
+        const root = path.join(directory, "project");
+        const outside = path.join(directory, "project-private");
+        yield* fs.makeDirectory(path.join(root, "out"), { recursive: true });
+        yield* fs.makeDirectory(outside);
+        yield* fs.writeFileString(path.join(outside, "secret.txt"), "secret");
+        yield* fs.symlink(path.join(outside, "secret.txt"), path.join(root, "out", "leak.txt"));
+        yield* fs.symlink(outside, path.join(root, "linked"));
+        yield* fs.symlink(root, path.join(directory, "alias"));
+        const page = "<script>parent.document</script>";
+        for (const name of ["page.html", "picture.svg", "data.bin"]) {
+          yield* fs.writeFileString(path.join(root, "out", name), page);
+        }
+        yield* fs.symlink(path.join(root, "out", "data.bin"), path.join(root, "inside.bin"));
+        const issue = (requested: string, workspaceRoot = root) =>
+          issueAssetUrl({
+            resource: {
+              _tag: "workspace-file",
+              threadId: ThreadId.make("thread-1"),
+              path: requested,
+              disposition: "attachment",
+            },
+            workspaceRoot,
+          });
+
+        for (const [requested, workspaceRoot] of [
+          ["out/page.html", root],
+          [path.join(root, "out", "picture.svg"), root],
+          ["inside.bin", root],
+          // The workspace is a link, and the agent names the folder it resolves to.
+          [path.join(root, "out", "data.bin"), path.join(directory, "alias")],
+        ] as const) {
+          const issued = yield* issue(requested, workspaceRoot);
+          expect(issued.byteLength).toBe(page.length);
+          const [token = "", name = ""] = issued.relativeUrl
+            .slice(`${ASSET_ROUTE_PREFIX}/`.length)
+            .split("/");
+          const asset = yield* resolveAsset(token, name);
+          if (asset?.kind !== "file") throw new Error("Expected a downloadable file");
+          const response = HttpServerResponse.toWeb(yield* assetFileResponse(asset));
+          // Never a page or a picture in Yunoo's own origin.
+          expect(response.headers.get("content-disposition")).toContain("attachment;");
+          expect(response.headers.get("content-type")).toBe("application/octet-stream");
+          expect(response.headers.get("content-security-policy")).toContain("sandbox");
+          expect(yield* Effect.promise(() => response.text())).toBe(page);
+        }
+
+        for (const requested of [
+          path.join(outside, "secret.txt"),
+          "../project-private/secret.txt",
+          "out/leak.txt",
+          "linked/secret.txt",
+          "~/secret.txt",
+          "//attacker.test/share/secret.txt",
+        ]) {
+          expect(yield* issue(requested).pipe(Effect.flip)).toMatchObject({
+            _tag: "AssetWorkspacePathValidationError",
+          });
+        }
+        for (const requested of ["out/gone.txt", "out"]) {
+          expect(yield* issue(requested).pipe(Effect.flip)).toMatchObject({
+            _tag: "AssetWorkspaceAssetNotFoundError",
+          });
+        }
+
+        // A signed URL never follows its file being replaced by a link out of the workspace.
+        const issued = yield* issue("out/data.bin");
+        const [token = "", name = ""] = issued.relativeUrl
+          .slice(`${ASSET_ROUTE_PREFIX}/`.length)
+          .split("/");
+        yield* fs.remove(path.join(root, "out", "data.bin"));
+        yield* fs.symlink(path.join(outside, "secret.txt"), path.join(root, "out", "data.bin"));
+        expect(yield* resolveAsset(token, name)).toBeNull();
+      }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("resolves relative media paths from the thread workspace, including outside it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -6,6 +6,7 @@ import {
   compactYunooMcpToolOutput,
   mcpToolResultOutput,
   SEND_TO_USER_MAX_LENGTH,
+  sentBotMailFromToolItem,
   sentMessageFromToolItem,
   toolOutputImages,
   toolOutputIndicatesFailure,
@@ -163,5 +164,36 @@ describe("toolOutputImages", () => {
         { type: "image", source: { type: "url", url: "https://example.com/a.png" } },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("sentBotMailFromToolItem", () => {
+  const output = { content: [{ type: "text", text: JSON.stringify({ messageId: "m1" }) }] };
+  const toolName = "mcp__yunoo__send_to_bot";
+
+  it("names the message sent, its bot and its type", () => {
+    const input = { to: "Thomas", type: "question", body: "Which size?" };
+    expect(sentBotMailFromToolItem({ toolName, input, output })).toEqual({
+      messageId: "m1",
+      to: "Thomas",
+      type: "question",
+    });
+  });
+
+  it("still names the message when the long input was left out", () => {
+    const input = { summary: "Which size?", truncated: true };
+    expect(sentBotMailFromToolItem({ toolName, input, output })).toEqual({
+      messageId: "m1",
+      to: null,
+      type: null,
+    });
+  });
+
+  it("names nothing for a refused message, a call still running or another tool", () => {
+    expect(sentBotMailFromToolItem({ toolName, output: { ...output, isError: true } })).toBe(
+      undefined,
+    );
+    expect(sentBotMailFromToolItem({ toolName })).toBe(undefined);
+    expect(sentBotMailFromToolItem({ toolName: "mcp__yunoo__remember", output })).toBe(undefined);
   });
 });
