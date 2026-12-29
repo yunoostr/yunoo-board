@@ -198,7 +198,8 @@ sign-in is asked about every minute, and forgotten after three days only when th
 refused. The client
 opens the page on the person's own device, and only on `APP_SIGN_IN_HOSTS`. A new account gives no
 bot any right. Composio cannot sign an account in again in place: a new one is connected, takes the
-bots' rights, then the old one is deleted. Which one took whose place is kept for good, whatever the
+bots' rights, then the old one is deleted and its name given to the new one: Composio refuses the
+same name twice, so the name is written down first. Which one took whose place is kept for good, whatever the
 key: on a page that still shows the former account, less access applies to the new one, and more is
 refused. When two sign-ins of the same account both end, the first one takes its place, and the
 second is one more account, with no bot. Canceling deletes an unfinished connection; an account

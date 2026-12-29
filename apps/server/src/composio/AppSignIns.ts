@@ -134,17 +134,9 @@ const make = Effect.gen(function* () {
     }
   };
 
-  /** The end of a connected one: the account it replaces goes, then the sign-in is forgotten. */
+  /** The end of a connected one: the account it replaces goes, its name stays, and that is all. */
   const finish = Effect.fn("AppSignIns.finish")(function* (entry: Pending) {
-    if (entry.replaces !== undefined) {
-      yield* composio.disconnect(entry.replaces).pipe(
-        // Not one of ours any more: nothing left to delete.
-        Effect.catchIf(
-          (error) => error.reason === "not-ours",
-          () => Effect.void,
-        ),
-      );
-    }
+    yield* composio.takeOver(entry);
     yield* composio.forgetPending(entry.accountId);
   });
 
