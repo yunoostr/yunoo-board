@@ -255,6 +255,7 @@ import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
+import * as SettledThreadDeletion from "./orchestration-v2/SettledThreadDeletion.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as WorktreeUsage from "./worktreeUsage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
@@ -2111,6 +2112,7 @@ export const layerWsRpc = (
       const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
       const storageCleanup = yield* StorageCleanup.StorageCleanup;
       const worktreeUsage = yield* WorktreeUsage.WorktreeUsage;
+      const settledThreadDeletion = yield* SettledThreadDeletion.SettledThreadDeletion;
       const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
       const secretResolver = yield* SecretResolver.SecretResolver;
@@ -3853,6 +3855,7 @@ export const layerWsRpc = (
         [WS_METHODS.serverGetStorageCleanupReport]: () => storageCleanup.reports,
         [WS_METHODS.serverSubscribeWorktreeUsage]: () => worktreeUsage.changes,
         [WS_METHODS.serverMeasureWorktrees]: () => worktreeUsage.measure,
+        [WS_METHODS.serverCountSettledThreads]: (input) => settledThreadDeletion.count(input),
         [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
         [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
         [WS_METHODS.peerLinksList]: (_input) =>

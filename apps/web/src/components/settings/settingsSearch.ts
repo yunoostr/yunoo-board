@@ -79,6 +79,7 @@ export interface SettingsSearchItem {
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
+  readonly settledThreadDeletionOnly?: boolean;
 }
 
 export interface SettingsSearchAvailability {
@@ -88,6 +89,7 @@ export interface SettingsSearchAvailability {
   readonly canManageLocalBackend: boolean;
   readonly isWslSettingsRowVisible: boolean;
   readonly hasThreadAutoSettlement: boolean;
+  readonly hasSettledThreadDeletion?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasAppsEnvironment?: boolean;
@@ -808,6 +810,14 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "auto-settle-inactive-threads",
     searchTerms: [msg("thread timeout activity sidebar")],
     requiresThreadAutoSettlement: true,
+    scope: "project-defaults",
+  },
+  {
+    id: "delete-settled-threads",
+    title: msg("Delete settled threads after"),
+    to: "/settings/threads",
+    searchTerms: [msg("remove closed done old threads automatically days cleanup permanent")],
+    settledThreadDeletionOnly: true,
     scope: "project-defaults",
   },
   {
@@ -1735,6 +1745,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
+      (!item.settledThreadDeletionOnly || availability.hasSettledThreadDeletion === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&

@@ -3,6 +3,7 @@ import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgr
 import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
+import * as SettledThreadDeletion from "./orchestration-v2/SettledThreadDeletion.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as WorktreeUsage from "./worktreeUsage.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
@@ -641,6 +642,10 @@ const layerThreadSettlementWorker = Layer.effectDiscard(
   ThreadSettlementService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(layerPullRequestService), Layer.provide(ProjectionStoreV2.layer));
 
+const layerSettledThreadDeletion = Layer.effectDiscard(
+  SettledThreadDeletion.SettledThreadDeletion.pipe(Effect.flatMap((service) => service.start())),
+).pipe(Layer.provideMerge(SettledThreadDeletion.layer), Layer.provide(layerPullRequestService));
+
 const layerIdleCompactionWorker = Layer.effectDiscard(
   IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer));
@@ -703,7 +708,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
-  WorktreeUsage.layer.pipe(
+  Layer.mergeAll(WorktreeUsage.layer, layerSettledThreadDeletion).pipe(
     Layer.provideMerge(StorageCleanup.layer),
     Layer.provide(ProjectionStoreV2.layer),
   ),

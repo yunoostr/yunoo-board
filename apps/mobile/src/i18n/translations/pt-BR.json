@@ -7627,6 +7627,32 @@
   "bc5b3e98befaf0e5": ["O ambiente ", ["environmentId"], " está offline."],
   "a73d2c3ed489108b": ["O ambiente ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["O ambiente ", ["environmentId"], " não está conectado."],
+  "f9f3f5a213e56730": "Nunca",
+  "027ca1f14774361b": "Excluir threads concluídas automaticamente?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Excluir threads concluídas após ", ["count"], " dia?"],
+        "other": ["Excluir threads concluídas após ", ["count"], " dias?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Nenhuma thread será excluída imediatamente.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread será excluída imediatamente."],
+        "other": [["count"], " threads serão excluídas imediatamente."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Depois disso, cada thread é excluída quando estiver concluída há esse tempo. Threads excluídas não podem ser recuperadas.",
+  "fc5ec44f21b286c8": "Excluir automaticamente",
+  "2720cb865209d41a": "Não foi possível contar as threads que seriam excluídas. Tente novamente.",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [

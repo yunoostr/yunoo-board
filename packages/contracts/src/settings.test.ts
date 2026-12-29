@@ -305,6 +305,21 @@ it("validates remote device hosts and rejects ambiguous host ids", () => {
   expect(() => decodeDeviceHostSettings({ deviceHosts: [{ ...host, port: 0 }] })).toThrow();
 });
 
+describe("settled thread deletion", () => {
+  it("never deletes until someone chooses a delay, also with settings saved before it existed", () => {
+    expect(DEFAULT_SERVER_SETTINGS.settledThreadDeleteAfterDays).toBeNull();
+    expect(
+      decodeServerSettings({ sidebarAutoSettleAfterDays: 3 }).settledThreadDeleteAfterDays,
+    ).toBeNull();
+  });
+
+  it("refuses a delay under a day or in parts of a day", () => {
+    for (const days of [0, -1, 1.5, 366]) {
+      expect(() => decodeServerSettingsPatch({ settledThreadDeleteAfterDays: days })).toThrow();
+    }
+  });
+});
+
 describe("ServerSettings project overrides across versions", () => {
   it("sends back an override key from a newer server when an older client edits the entry", () => {
     const projectId = ProjectId.make("project-a");

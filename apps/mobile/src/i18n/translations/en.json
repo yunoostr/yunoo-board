@@ -7512,6 +7512,32 @@
   "bc5b3e98befaf0e5": ["Environment ", ["environmentId"], " is offline."],
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
   "c1600e511e771dce": ["Environment ", ["environmentId"], " is not connected."],
+  "f9f3f5a213e56730": "Never",
+  "027ca1f14774361b": "Delete settled threads automatically?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Delete settled threads after ", ["count"], " day?"],
+        "other": ["Delete settled threads after ", ["count"], " days?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "No thread will be deleted right away.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread will be deleted right away."],
+        "other": [["count"], " threads will be deleted right away."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "After that, each thread is deleted once it has been settled for that long. Deleted threads can't be recovered.",
+  "fc5ec44f21b286c8": "Delete automatically",
+  "2720cb865209d41a": "Could not count the threads this would delete. Try again.",
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
   "1f18ce565b54190e": [
     [

@@ -34,6 +34,10 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as Bots from "./Bots.ts";
 import { BOT_DRIVERS, botModelSelection } from "./botTask.ts";
 
+const MAIN_THREAD_PREFIX = "bot-main:";
+/** Whether a thread was opened as a bot's main chat, even of a bot whose file cannot be read. */
+export const isBotMainThreadId = (threadId: ThreadId) => threadId.startsWith(MAIN_THREAD_PREFIX);
+
 export class BotMainThread extends Context.Service<
   BotMainThread,
   {
@@ -215,7 +219,7 @@ const make = Effect.gen(function* () {
           Effect.mapError((cause) => failed(cause.reason)(cause)),
         );
         const uuid = yield* random.uuidV4().pipe(Effect.mapError(failed("no thread id")));
-        const threadId = ThreadId.make(`bot-main:${bot.id}:${uuid}`);
+        const threadId = ThreadId.make(`${MAIN_THREAD_PREFIX}${bot.id}:${uuid}`);
         // Named first: a launch cut short leaves no thread the next open would not find again.
         yield* bots.setMainThread(bot.id, threadId);
         yield* launches

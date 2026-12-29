@@ -369,6 +369,7 @@ const make = Effect.gen(function* () {
             archivedAt: null,
             settledOverride: "settled",
             settledAt: updatedAt,
+            settleRecordedAt: yield* DateTime.now,
             unsettledAt: null,
             snoozedUntil: null,
             snoozedAt: null,
