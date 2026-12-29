@@ -813,6 +813,31 @@ describe("ChatMarkdown copy", () => {
     }
   });
 
+  it.each([192, 234, 288])("shows a chart's amounts whole in its table at %i px", async (width) => {
+    const label = "An account with a remarkably long label";
+    const text = `\`\`\`chart
+title: Balance
+type: bar
+Account | Balance
+${label} | 999999999999999
+B | -999999999999999
+\`\`\``;
+    await using screen = await render(
+      <div style={{ width }}>
+        <ChatMarkdown cwd={undefined} text={text} />
+      </div>,
+    );
+    const amount = screen.getByRole("cell", { name: "-999999999999999" });
+    await expect.element(amount).toBeVisible();
+    const table = amount.element().closest("table")!;
+    expect(table.getBoundingClientRect().width).toBeLessThanOrEqual(width);
+    const digits = document.createRange();
+    digits.selectNodeContents(amount.element());
+    expect(digits.getClientRects()).toHaveLength(1);
+    // The label wraps, in a column that keeps room for a few letters.
+    expect(table.querySelector("tbody td")!.getBoundingClientRect().width).toBeGreaterThan(40);
+  });
+
   it("copies part of inline code without prose escapes", async () => {
     setup();
     await using screen = await renderText("Read `items[0]*_x` and a*b*c.");

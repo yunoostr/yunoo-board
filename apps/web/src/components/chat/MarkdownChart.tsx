@@ -507,6 +507,13 @@ function PlotDrawing(props: DrawingProps & { readonly plan: BarPlan | LinePlan }
   }
 }
 
+/**
+ * This table only shows where room is short. A narrow gap, and labels that may break, leave the
+ * amounts their width. Two amounts per row would leave the labels too little, so those scroll.
+ */
+const TIGHT_TABLE =
+  "[&_:is(th,td):first-child]:min-w-11 [&_:is(th,td):first-child]:pe-1! [&_:is(th,td):first-child]:wrap-anywhere! [&_:is(th,td):last-child]:ps-1!";
+
 /** The drawing, or `table` where there is no room for one that shows every amount whole. */
 function PlotFigure({ plot, table }: { plot: ChartPlot; table: ReactNode }) {
   const locale = useFormattingLocale();
@@ -536,7 +543,9 @@ function PlotFigure({ plot, table }: { plot: ChartPlot; table: ReactNode }) {
     // has no say in the width, or a table and a drawing could take turns.
     <div ref={measure} className="w-[min(18rem,60vw)] max-w-full min-w-full contain-inline-size">
       {drawing && !plan ? (
-        <MarkdownTable>{table}</MarkdownTable>
+        <MarkdownTable className={plot.series.length === 1 ? TIGHT_TABLE : undefined}>
+          {table}
+        </MarkdownTable>
       ) : (
         <>
           {drawing && plan ? (
