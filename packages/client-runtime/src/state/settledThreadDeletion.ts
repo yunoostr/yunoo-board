@@ -1,4 +1,9 @@
-import type { EnvironmentId, ProjectId, SettledThreadCount } from "@yunoo/contracts";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  SETTLED_THREAD_DELETE_DAY_CHOICES,
+  type SettledThreadCount,
+} from "@yunoo/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
@@ -15,6 +20,13 @@ export interface SettledThreadDeletionQuestion {
   readonly title: string;
   readonly message: string;
   readonly confirmLabel: string;
+}
+
+/** Never, the delays offered, and one saved outside that list so that it stays visible. */
+export function settledThreadDelayChoices(saved: number | null): readonly (number | null)[] {
+  const days = new Set<number>(SETTLED_THREAD_DELETE_DAY_CHOICES);
+  if (saved !== null) days.add(saved);
+  return [null, ...[...days].sort((a, b) => a - b)];
 }
 
 export function settledThreadDelayLabel(days: number | null, resolve: M = mFallback): string {

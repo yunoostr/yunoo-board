@@ -5,18 +5,21 @@ import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   ProjectId,
+  type ProjectSettingsOverrides,
   type ServerConfig,
   type ServerSettings,
 } from "@yunoo/contracts";
 
 import {
   clampAutoSettleDays,
+  deletionsAfterClear,
   planAutoSettleSettingsSync,
   planMobileScopedSettingsClear,
   planMobileScopedSettingsPatch,
   resolveMobileSettingsTargets,
   toggleSettingsEnvironment,
   uniformMobileSetting,
+  withCurrentSettings,
 } from "./scopedServerSettings.ts";
 
 function makeConfig(overrides: Partial<ServerSettings> = {}): ServerConfig {
@@ -128,5 +131,61 @@ describe("scopedServerSettings", () => {
     expect(clampAutoSettleDays(0)).toBe(MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS);
     expect(clampAutoSettleDays(999)).toBe(MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS);
     expect(clampAutoSettleDays(14.4)).toBe(14);
+  });
+
+  it("finds the machine delay a project falls back to when its own is cleared", () => {
+    const machine = (environmentId: EnvironmentId, override: ProjectSettingsOverrides) => ({
+      environmentId,
+      label: "Studio",
+      serverConfig: makeConfig({
+        settledThreadDeleteAfterDays: 30,
+        projectSettingsOverrides: { [proj1]: override },
+      }),
+    });
+    const targets = resolveMobileSettingsTargets(
+      [
+        machine(envA, { settledThreadDeleteAfterDays: null }),
+        // This one already follows its machine, so clearing it changes nothing.
+        machine(envB, { branchNamePrefix: "feat/" }),
+      ],
+      [
+        { environmentId: envA, id: proj1 },
+        { environmentId: envB, id: proj1 },
+      ],
+    );
+    expect(targets[0]?.settings.settledThreadDeleteAfterDays).toBeNull();
+    expect(deletionsAfterClear(targets)).toEqual([
+      { environmentId: envA, projectId: proj1, afterDays: 30 },
+    ]);
+  });
+
+  it("writes a project from the settings of now, not from those the screen was drawn with", () => {
+    const before = makeConfig({
+      projectSettingsOverrides: { [proj1]: { branchNamePrefix: "feat/" } },
+    });
+    const targets = resolveMobileSettingsTargets(
+      [{ environmentId: envA, label: "Studio", serverConfig: before }],
+      [{ environmentId: envA, id: proj1 }],
+    );
+    const now = makeConfig({
+      projectSettingsOverrides: { [proj1]: { branchNamePrefix: "feat/", defaultAutoPull: true } },
+    }).settings;
+    const plan = (current: ServerSettings | null) =>
+      planMobileScopedSettingsPatch(
+        withCurrentSettings(targets, () => current),
+        true,
+        { settledThreadDeleteAfterDays: 3 },
+      )[0]?.patch.projectSettingsOverrides;
+    expect(plan(now)).toEqual({
+      [proj1]: {
+        branchNamePrefix: "feat/",
+        defaultAutoPull: true,
+        settledThreadDeleteAfterDays: 3,
+      },
+    });
+    // Without news from the server, what the screen knows still counts.
+    expect(plan(null)).toEqual({
+      [proj1]: { branchNamePrefix: "feat/", settledThreadDeleteAfterDays: 3 },
+    });
   });
 });

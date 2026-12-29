@@ -2650,6 +2650,7 @@
   "113b1ebbf6d4e2c6": "Tage bis zum automatischen Erledigen",
   "9a835a956650e76e": "Benennung von Worktree-Branches",
   "bb45f1f3e73b1a88": "Gemischt",
+  "9a555f034f09785f": "Threads werden endgültig gelöscht, auch wenn deine Apps geschlossen sind. Die Frist läuft, solange der Rechner eingeschaltet ist. Angeheftete oder noch verwendete Threads sowie Threads mit offenem Pull Request oder nicht gesendeter Arbeit bleiben erhalten.",
   "17e45d6cdbbb63c0": [
     "Verwende ",
     ["short"],
@@ -2670,6 +2671,7 @@
   ],
   "4852645639b5285a": "Anweisungen speichern",
   "2766377be360c044": "Einstellungen konnten nicht gespeichert werden",
+  "536cc3fdf4d76317": "Erledigte Threads löschen nach",
   "1a4a8e845b1c3a17": "Wähle ein Projekt mit einem Checkout in einer verbundenen Umgebung.",
   "fcfd9931dae568c4": "Verbinde eine Umgebung, um ihre Einstellungen zu ändern.",
   "7baeba88b961ec4c": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
@@ -13578,6 +13580,7 @@
   "5b391681a87cebb2": "zugriff",
   "42fe2a15ae1a545c": "vorschau-browser",
   "04999b7c7a17727c": "erledigen",
+  "5d505dd46f6e4654": "erledigte Threads löschen",
   "fdd539ba2fe4dd04": "zurückstellen",
   "c574c9ec59fa6145": "nutzungslimits",
   "0fd8b9a4441ca901": "automatisch fortsetzen",
