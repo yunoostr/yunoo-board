@@ -10,6 +10,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
@@ -56,6 +57,8 @@ export class BotAppAccess extends Context.Service<
     readonly of: (botId: BotId) => Effect.Effect<ReadonlyMap<string, AppAccess>, BotAppAccessError>;
     /** Every right of every bot, those that wait for an unreadable bot included. */
     readonly all: Effect.Effect<ReadonlyArray<AppRight>, BotAppAccessError>;
+    /** Now, then again each time a right is given, changed, moved or taken away. */
+    readonly changes: Stream.Stream<number>;
     /**
      * With `createdAt`, the creation date of the bot the person chose: one made again under its
      * name since then gets nothing.
@@ -96,6 +99,9 @@ const make = Effect.gen(function* () {
   const now = Clock.currentTimeMillis.pipe(
     Effect.map((millis) => DateTime.formatIso(DateTime.makeUnsafe(millis))),
   );
+
+  const version = yield* SubscriptionRef.make(0);
+  const changed = SubscriptionRef.update(version, (count) => count + 1);
 
   const pruneExcept = (kept: ReadonlyArray<string>) =>
     kept.length === 0
@@ -189,7 +195,7 @@ const make = Effect.gen(function* () {
       yield* sql`
         DELETE FROM bot_app_access WHERE bot_id = ${botId} AND account_id = ${accountId}
       `.pipe(Effect.mapError(failed));
-      return;
+      return yield* changed;
     }
     // Only a bot that exists gets a right; its first one starts its generation.
     const bot = yield* bots
@@ -219,12 +225,13 @@ const make = Effect.gen(function* () {
         access = excluded.access,
         granted_at = excluded.granted_at
     `.pipe(Effect.mapError(failed));
+    yield* changed;
   });
 
   const forgetAccount = (accountId: string) =>
     sql`DELETE FROM bot_app_access WHERE account_id = ${accountId}`.pipe(
       Effect.mapError(failed),
-      Effect.asVoid,
+      Effect.andThen(changed),
     );
   const move = (fromId: string, toId: string) =>
     sql`
@@ -232,11 +239,17 @@ const make = Effect.gen(function* () {
       SELECT bot_id, generation, ${toId}, access, granted_at FROM bot_app_access
       WHERE account_id = ${fromId}
       ON CONFLICT (bot_id, account_id) DO NOTHING
-    `.pipe(Effect.andThen(forgetAccount(fromId)), sql.withTransaction, Effect.mapError(failed));
+    `.pipe(
+      Effect.andThen(forgetAccount(fromId)),
+      sql.withTransaction,
+      Effect.mapError(failed),
+      Effect.andThen(changed),
+    );
 
   return BotAppAccess.of({
     of,
     all,
+    changes: SubscriptionRef.changes(version),
     set,
     exclusive: (yield* Semaphore.make(1)).withPermits(1),
     move,
