@@ -1,10 +1,12 @@
 import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  BotId,
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
   requiredScopesForServerSettingsPatch,
   ServerSettings,
+  type McpServerAccess,
   type McpServerConfig,
 } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -125,6 +127,54 @@ describe("mcpServers patches", () => {
 
     // A stdio server edited into an http one keeps no stdio fields.
     expect(next.mcpServers).toEqual({ supabase: switched });
+  });
+
+  it("keeps who gets a server, whatever a patch says or leaves out", () => {
+    const access: McpServerAccess = {
+      bots: [{ id: BotId.make("itadori"), since: "2026-12-01T00:00:00.000Z" }],
+      withoutBot: false,
+    };
+    const current = {
+      ...DEFAULT_SERVER_SETTINGS,
+      mcpServers: { linear: { ...linear, label: "Tickets", access }, supabase },
+    };
+    // A client from before the choice sends the server without it.
+    const old = applyServerSettingsPatch(current, {
+      mcpServers: { linear: { ...linear, enabled: false } },
+    });
+    expect(old.mcpServers.linear).toEqual({ ...linear, enabled: false, label: "Tickets", access });
+    const open = { bots: [], withoutBot: true };
+    const patched = applyServerSettingsPatch(current, {
+      mcpServers: {
+        linear: { ...linear, label: "Issues", access: open },
+        supabase: { ...supabase, access: open },
+        added: { ...linear, access: { bots: [], withoutBot: false } },
+      },
+    });
+    expect(patched.mcpServers).toEqual({
+      linear: { ...linear, label: "Issues", access },
+      supabase,
+      added: { ...linear, access: { bots: [], withoutBot: false } },
+    });
+  });
+
+  it("keeps who gets a server when a project puts its own under the name", () => {
+    const access: McpServerAccess = { bots: [], withoutBot: false };
+    const { settings } = resolveProjectSettings(
+      {
+        ...DEFAULT_SERVER_SETTINGS,
+        mcpServers: { linear: { ...linear, access }, supabase },
+        projectSettingsOverrides: {
+          [projectId]: { mcpServers: { linear: supabase, supabase: linear, own: linear } },
+        },
+      },
+      projectId,
+    );
+    expect(settings.mcpServers).toEqual({
+      linear: { ...supabase, access },
+      supabase: linear,
+      own: linear,
+    });
   });
 
   it("needs provider management to define a server, not to switch one for a project", () => {
