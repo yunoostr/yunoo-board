@@ -4,6 +4,7 @@ import { expect, it } from "vite-plus/test";
 
 import {
   confirmSettledThreadDeletion,
+  settledThreadDelayChoices,
   type SettledThreadDeletionQuestion,
 } from "./settledThreadDeletion.ts";
 
@@ -27,4 +28,9 @@ it("announces the total of machines that each use their own delay", async () => 
   expect(accepted).toBe(true);
   expect(asked.map(({ title }) => title)).toEqual(["Delete settled threads automatically?"]);
   expect(asked[0]?.message).toContain("10 threads will be deleted right away.");
+});
+
+it("keeps a saved delay visible when it is not one of those offered", () => {
+  expect(settledThreadDelayChoices(null)).toEqual([null, 1, 2, 3, 7, 30]);
+  expect(settledThreadDelayChoices(14)).toEqual([null, 1, 2, 3, 7, 14, 30]);
 });

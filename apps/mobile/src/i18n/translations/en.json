@@ -2667,6 +2667,7 @@
   "113b1ebbf6d4e2c6": "Days before auto-settle",
   "9a835a956650e76e": "Worktree branch naming",
   "bb45f1f3e73b1a88": "Mixed",
+  "00e430616242f11a": "Threads are deleted for good, even while your apps are closed. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
   "17e45d6cdbbb63c0": [
     "Use ",
     ["short"],
@@ -2683,6 +2684,7 @@
   "44ee1be42114cad0": ["Use ", ["prefix"], " followed by the issue ID and a short description."],
   "4852645639b5285a": "Save instructions",
   "2766377be360c044": "Could not save settings",
+  "536cc3fdf4d76317": "Delete settled threads after",
   "1a4a8e845b1c3a17": "Select a project with a checkout on a connected environment.",
   "fcfd9931dae568c4": "Connect an environment to change its settings.",
   "7baeba88b961ec4c": "Environment-wide setting. Select All projects to change it.",
@@ -13287,6 +13289,7 @@
   "5b391681a87cebb2": "access",
   "42fe2a15ae1a545c": "preview browser",
   "04999b7c7a17727c": "settle",
+  "5d505dd46f6e4654": "delete settled threads",
   "fdd539ba2fe4dd04": "snooze",
   "c574c9ec59fa6145": "usage limits",
   "0fd8b9a4441ca901": "auto-resume",

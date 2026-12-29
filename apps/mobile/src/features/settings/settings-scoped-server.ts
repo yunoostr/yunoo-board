@@ -1,3 +1,4 @@
+import type { SettledThreadDeletionTarget } from "@yunoo/client-runtime/state/settled-thread-deletion";
 import {
   isManagedSettingPath,
   isNullableProjectSettingsOverride,
@@ -116,6 +117,23 @@ export function uniformMobileSetting<K extends keyof ServerSettings>(
   if (!reference) return null;
   const value = reference.settings[key];
   return targets.every((target) => target.settings[key] === value) ? value : null;
+}
+
+/** The machine delays that projects with a delay of their own fall back to when it is cleared. */
+export function deletionsAfterClear(
+  targets: readonly ScopedMobileSettingsTarget[],
+): readonly SettledThreadDeletionTarget[] {
+  return targets.flatMap(({ environment, projectId, sources }) =>
+    sources.settledThreadDeleteAfterDays === "project"
+      ? [
+          {
+            environmentId: environment.environmentId,
+            projectId,
+            afterDays: environment.serverConfig.settings.settledThreadDeleteAfterDays,
+          },
+        ]
+      : [],
+  );
 }
 
 export function planMobileScopedSettingsClear(

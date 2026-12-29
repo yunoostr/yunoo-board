@@ -2,6 +2,7 @@ import type {
   EnvironmentConnectionPhase,
   EnvironmentServerConfig,
 } from "@yunoo/client-runtime/connection";
+import type { SettledThreadDeletionTarget } from "@yunoo/client-runtime/state/settled-thread-deletion";
 import { supportsSharedSettingsSync } from "@yunoo/client-runtime/state/shared-settings";
 import {
   isManagedSettingPath,
@@ -181,6 +182,23 @@ export function planServerSettingsWrites(
       ? planMobileScopedSettingsPatch(others, projectSelected, othersPatch)
       : []),
   ];
+}
+
+/** The machine delays that projects with a delay of their own fall back to when it is cleared. */
+export function deletionsAfterClear(
+  targets: readonly ScopedMobileSettingsTarget[],
+): readonly SettledThreadDeletionTarget[] {
+  return targets.flatMap(({ environment, projectId, sources }) =>
+    sources.settledThreadDeleteAfterDays === "project"
+      ? [
+          {
+            environmentId: environment.environmentId,
+            projectId,
+            afterDays: environment.serverConfig.settings.settledThreadDeleteAfterDays,
+          },
+        ]
+      : [],
+  );
 }
 
 export function planMobileScopedSettingsClear(

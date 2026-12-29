@@ -36,6 +36,7 @@ import { SettingsProjectOverridesSection } from "./components/SettingsProjectOve
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { useSettingsWriter } from "./useSettingsWriter";
 import {
+  deletionsAfterClear,
   managedSettingReason,
   planMobileScopedSettingsClear,
   planMobileScopedSettingsPatch,
@@ -44,6 +45,10 @@ import {
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import {
+  SettledThreadDeletionSection,
+  useConfirmSettledThreadDeletion,
+} from "./SettledThreadDeletionSection";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
 import { supportsSharedSettingsSync } from "@yunoo/client-runtime/state/shared-settings";
 
@@ -64,6 +69,7 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "enableAgentBrowserAccess",
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
+    "settledThreadDeleteAfterDays",
   ],
   "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
   worktrees: [
@@ -253,7 +259,13 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       if (queued?.key === targetsKey) write({ ...patch, ...queued.patch });
     });
   };
-  const clearProjectOverrides = () => {
+  const confirmDeletion = useConfirmSettledThreadDeletion();
+  const clearProjectOverrides = async () => {
+    // Without its own value a project follows its machine, whose delay may delete threads at once.
+    const isConfirmed =
+      props.page !== "threads" ||
+      (await confirmDeletion(deletionsAfterClear(targets)).catch(() => false));
+    if (!isConfirmed) return;
     if (
       writeInFlight.current ||
       !targets.every((target) =>
@@ -320,7 +332,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 )}
                 pending={pendingWrites > 0}
                 disabled={!canWriteSettings}
-                onClear={clearProjectOverrides}
+                onClear={() => void clearProjectOverrides()}
               />
             ) : null}
             {props.page === "threads" ? (
@@ -409,6 +421,12 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 </SettingsSection>
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />
+                <SettledThreadDeletionSection
+                  targets={displayTargets}
+                  disabled={disabled}
+                  mixedLabel={<MixedValuesLabel projectSelected={projectSelected} />}
+                  write={write}
+                />
               </>
             ) : null}
 

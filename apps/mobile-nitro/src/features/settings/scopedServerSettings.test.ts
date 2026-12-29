@@ -5,12 +5,14 @@ import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   ProjectId,
+  type ProjectSettingsOverrides,
   type ServerConfig,
   type ServerSettings,
 } from "@yunoo/contracts";
 
 import {
   clampAutoSettleDays,
+  deletionsAfterClear,
   planAutoSettleSettingsSync,
   planMobileScopedSettingsClear,
   planMobileScopedSettingsPatch,
@@ -128,5 +130,31 @@ describe("scopedServerSettings", () => {
     expect(clampAutoSettleDays(0)).toBe(MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS);
     expect(clampAutoSettleDays(999)).toBe(MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS);
     expect(clampAutoSettleDays(14.4)).toBe(14);
+  });
+
+  it("finds the machine delay a project falls back to when its own is cleared", () => {
+    const machine = (environmentId: EnvironmentId, override: ProjectSettingsOverrides) => ({
+      environmentId,
+      label: "Studio",
+      serverConfig: makeConfig({
+        settledThreadDeleteAfterDays: 30,
+        projectSettingsOverrides: { [proj1]: override },
+      }),
+    });
+    const targets = resolveMobileSettingsTargets(
+      [
+        machine(envA, { settledThreadDeleteAfterDays: null }),
+        // This one already follows its machine, so clearing it changes nothing.
+        machine(envB, { branchNamePrefix: "feat/" }),
+      ],
+      [
+        { environmentId: envA, id: proj1 },
+        { environmentId: envB, id: proj1 },
+      ],
+    );
+    expect(targets[0]?.settings.settledThreadDeleteAfterDays).toBeNull();
+    expect(deletionsAfterClear(targets)).toEqual([
+      { environmentId: envA, projectId: proj1, afterDays: 30 },
+    ]);
   });
 });

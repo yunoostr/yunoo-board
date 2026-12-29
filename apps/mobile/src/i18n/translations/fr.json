@@ -2698,6 +2698,7 @@
   "113b1ebbf6d4e2c6": "Jours avant la clôture automatique",
   "9a835a956650e76e": "Nommage des branches de worktree",
   "bb45f1f3e73b1a88": "Mixte",
+  "00e430616242f11a": "Les fils sont supprimés définitivement, même quand vos applications sont fermées. Les fils épinglés, encore utilisés, ou qui ont une pull request ouverte ou du travail non envoyé sont gardés.",
   "17e45d6cdbbb63c0": [
     "Utilisez ",
     ["short"],
@@ -2718,6 +2719,7 @@
   ],
   "4852645639b5285a": "Enregistrer les instructions",
   "2766377be360c044": "Impossible d’enregistrer les paramètres",
+  "536cc3fdf4d76317": "Supprimer les fils clos après",
   "1a4a8e845b1c3a17": "Sélectionnez un projet qui a un checkout dans un environnement connecté.",
   "fcfd9931dae568c4": "Connectez un environnement pour modifier ses paramètres.",
   "7baeba88b961ec4c": "Paramètre propre à l’environnement. Sélectionnez Tous les projets pour le modifier.",
@@ -13561,6 +13563,7 @@
   "5b391681a87cebb2": "accès",
   "42fe2a15ae1a545c": "navigateur d’aperçu",
   "04999b7c7a17727c": "clore",
+  "5d505dd46f6e4654": "supprimer les fils clos",
   "fdd539ba2fe4dd04": "report",
   "c574c9ec59fa6145": "limites d’utilisation",
   "0fd8b9a4441ca901": "reprise automatique",
