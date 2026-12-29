@@ -1,4 +1,5 @@
 import type { EnvironmentAuthInvalidError, EnvironmentId } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 import type { RemoteEnvironmentAuthError } from "../authorization/remote.ts";
 import { detailFromError, translatableDetail } from "../errors/translatable.ts";
@@ -6,7 +7,10 @@ import {
   ConnectionBlockedError,
   type ConnectionAttemptError,
   ConnectionTransientError,
+  EndedSessionCause,
 } from "./model.ts";
+
+const isEndedSessionCause = Schema.is(EndedSessionCause);
 
 export function profileMissingError(connectionId: string): ConnectionBlockedError {
   return new ConnectionBlockedError({
@@ -34,6 +38,34 @@ export function isHostCredentialRefusal(error: ConnectionAttemptError): boolean 
   );
 }
 
+const ENDED_SESSION_DETAIL = {
+  session_expired: msg("The environment session has expired."),
+  session_revoked: msg("The environment session was revoked."),
+};
+
+export function endedSessionError(cause: EndedSessionCause, traceId?: string) {
+  return new ConnectionBlockedError({
+    reason: "authentication",
+    ...translatableDetail(ENDED_SESSION_DETAIL[cause]),
+    ...(traceId === undefined ? {} : { traceId }),
+    hop: "server",
+    failureCause: cause,
+  });
+}
+
+/**
+ * Why this device's session is over, when the server itself said so. Null for every other failure:
+ * an outage, a proxy's own 401, a credential the server does not know, a missing permission.
+ */
+export function endedSessionCause(error: ConnectionAttemptError | null): EndedSessionCause | null {
+  return error?._tag === "ConnectionBlockedError" &&
+    error.reason === "authentication" &&
+    error.hop === "server" &&
+    isEndedSessionCause(error.failureCause)
+    ? error.failureCause
+    : null;
+}
+
 export function environmentMismatchError(input: {
   readonly expected: EnvironmentId;
   readonly actual: EnvironmentId;
@@ -58,23 +90,8 @@ function mapEnvironmentAuthInvalidError(
       failureCause: "missing_credential",
     });
   }
-  if (error.credentialFailureReason === "session_expired") {
-    return new ConnectionBlockedError({
-      reason: "authentication",
-      ...translatableDetail(msg("The environment session has expired.")),
-      traceId: error.traceId,
-      hop: "server",
-      failureCause: "session_expired",
-    });
-  }
-  if (error.credentialFailureReason === "session_revoked") {
-    return new ConnectionBlockedError({
-      reason: "authentication",
-      ...translatableDetail(msg("The environment session was revoked.")),
-      traceId: error.traceId,
-      hop: "server",
-      failureCause: "session_revoked",
-    });
+  if (error.credentialFailureReason !== undefined) {
+    return endedSessionError(error.credentialFailureReason, error.traceId);
   }
   return new ConnectionBlockedError({
     reason: "authentication",

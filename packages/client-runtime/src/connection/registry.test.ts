@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -340,6 +341,12 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
             return next;
           }),
         ),
+      ),
+    replace: (connectionId, expected, next) =>
+      Ref.modify(storedCredentials, (current) =>
+        Equal.equals(current.get(connectionId), expected)
+          ? [true, new Map(current).set(connectionId, next)]
+          : [false, current],
       ),
     remove: (connectionId) =>
       Ref.update(storedCredentials, (current) => {

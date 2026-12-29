@@ -35,6 +35,7 @@ import { observeServerTime } from "../clock.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
+import { emptyWhileAccessEnded, isEnvironmentAccessEnded } from "../connection/endedAccess.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ConnectionWakeups from "../connection/wakeups.ts";
 import * as Persistence from "../platform/persistence.ts";
@@ -1682,7 +1683,7 @@ function threadStateChanges(
       ),
     ),
     environmentRemovals(environmentId).pipe(Stream.as(EMPTY_ENVIRONMENT_THREAD_STATE)),
-  );
+  ).pipe(emptyWhileAccessEnded(environmentId, EMPTY_ENVIRONMENT_THREAD_STATE));
 }
 
 export function createEnvironmentThreadStateAtoms<R, E>(
@@ -1714,7 +1715,7 @@ export function createEnvironmentThreadStateAtoms<R, E>(
           get.mount(resumeAtom);
           const resume = get.once(resumeAtom);
           const live = threadStateChanges(environmentId, threadId, resume);
-          return resume.snapshot === undefined
+          return resume.snapshot === undefined || isEnvironmentAccessEnded(environmentId)
             ? live
             : Stream.concat(Stream.succeed(cachedThreadState(resume.snapshot.state)), live);
         },
