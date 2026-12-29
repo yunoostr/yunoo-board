@@ -1,12 +1,15 @@
 import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ExecutionEnvironmentDescriptor } from "@yunoo/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -17,6 +20,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
+import * as Sqlite from "../persistence/Sqlite.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import {
   descriptorOf,
@@ -208,6 +212,89 @@ it.effect("a link stopped halfway leaves the one that worked, and no other acces
       yield* a.links.closeReplaced;
       expect(yield* sessionIds(b)).toEqual([first]);
       expect(yield* a.toClose).toEqual([]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+/** A laptop on a real database file, whose next transaction can be cut short. */
+const makeLaptopOnFile = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-link-renewal-" });
+  const database = yield* Layer.build(Sqlite.layerFromPath(path.join(directory, "state.sqlite")));
+  const file = Context.get(database, SqlClient.SqlClient);
+  const cut = { at: undefined as "BEGIN" | "COMMIT" | undefined, before: Effect.void };
+  const withTransaction: typeof file.withTransaction = (body) =>
+    Effect.withFiber((fiber) => {
+      const { at, before } = cut;
+      if (at === undefined) return file.withTransaction(body);
+      cut.at = undefined;
+      const stop = before.pipe(Effect.andThen(Effect.sync(() => fiber.interruptUnsafe())));
+      return file.withTransaction(
+        at === "BEGIN"
+          ? Effect.andThen(stop, body)
+          : // It has left by then, so the interrupt can no longer undo it.
+            Effect.andThen(file.afterCommit(stop), body),
+      );
+    });
+  const sql = new Proxy(file, {
+    get: (target, key) =>
+      key === "withTransaction" ? withTransaction : Reflect.get(target, key, target),
+  });
+  const { secrets } = yield* makeLaptop();
+  return { ...(yield* makeLaptop({ secrets, sql })), cut };
+}).pipe(Effect.provide(NodeServices.layer));
+
+it.effect.each(["BEGIN", "COMMIT"] as const)(
+  "a link stopped at its %s leaves one access that works, and no other",
+  (at) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const b = yield* serveBox();
+        const a = yield* makeLaptopOnFile;
+        yield* linkTo(a.links, b);
+        const [first] = yield* sessionIds(b);
+        a.cut.at = at;
+        const linking = yield* linkTo(a.links, b).pipe(Effect.forkScoped);
+        expect((yield* Fiber.await(linking))._tag).toBe("Failure");
+        expect(a.cut.at).toBeUndefined();
+
+        yield* a.links.closeReplaced;
+        const { sessionId } = yield* a.caller;
+        expect(sessionId === first).toBe(at === "BEGIN");
+        expect(yield* sessionIds(b)).toEqual([sessionId]);
+        expect(yield* a.toClose).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a link that was kept keeps its token, also when nothing more can be written", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveBox();
+      const a = yield* makeLaptopOnFile;
+      a.cut.at = "COMMIT";
+      a.cut.before = a.sql`DROP TABLE peer_links_to_close`.pipe(Effect.asVoid, Effect.orDie);
+      yield* linkTo(a.links, b).pipe(Effect.forkScoped, Effect.flatMap(Fiber.await));
+      expect([(yield* a.caller).sessionId]).toEqual(yield* sessionIds(b));
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("an access noted to close is left alone while the link uses it", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveBox();
+      const a = yield* makeLaptop();
+      yield* linkTo(a.links, b);
+      yield* a.sql`
+        INSERT INTO peer_links_to_close (secret_name, environment_id, urls_json, expires_at)
+        SELECT secret_name, environment_id, urls_json, expires_at FROM peer_environment_links
+      `;
+      const restarted = yield* makeLaptop(a);
+      yield* restarted.links.closeReplaced;
+      expect([(yield* restarted.caller).sessionId]).toEqual(yield* sessionIds(b));
+      expect(yield* restarted.toClose).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

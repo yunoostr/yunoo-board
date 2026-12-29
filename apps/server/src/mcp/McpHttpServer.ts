@@ -23,6 +23,7 @@ import {
   AuthSessionId,
   BotId,
   DeviceToolError,
+  OrchestratorMcpClientRequestId,
   OrchestratorMcpFailure,
   PreviewAutomationError,
   ProviderInteractionMode,
@@ -176,6 +177,8 @@ export class McpClientAuthenticator extends Context.Service<
     readonly requesterOf: (
       sessionId: string,
       workflowEngine: boolean,
+      /** The call's `clientRequestId`, which names a request that may be sent again. */
+      requestId: string | undefined,
     ) => Effect.Effect<LinkRequester | undefined>;
   }
 >()("yunoo/mcp/McpHttpServer/McpClientAuthenticator") {}
@@ -236,6 +239,23 @@ const isUndefinedNotification = Effect.fnUntraced(function* (
     message.method === method &&
     !Predicate.hasProperty(message, "id")
   );
+});
+
+const decodeRepeatable = Schema.decodeUnknownOption(
+  Schema.Struct({
+    method: Schema.Literal("tools/call"),
+    params: Schema.Struct({
+      arguments: Schema.Struct({ clientRequestId: OrchestratorMcpClientRequestId }),
+    }),
+  }),
+);
+/** The `clientRequestId` of the tool call that `request` carries, if any. */
+const clientRequestIdOf = Effect.fnUntraced(function* (
+  request: HttpServerRequest.HttpServerRequest,
+) {
+  if (request.method !== "POST") return undefined;
+  const call = decodeRepeatable(yield* Effect.orElseSucceed(request.json, () => undefined));
+  return Option.getOrUndefined(call)?.params.arguments.clientRequestId;
 });
 
 const isInputRequired = Schema.is(McpSchema.InputRequired);
@@ -481,6 +501,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       const requester = yield* clients.value.requesterOf(
         admitted.client.sessionId,
         admitted.client.workflowEngine === true,
+        yield* clientRequestIdOf(request),
       );
       if (requester === undefined) return requesterUnread;
       limited = {

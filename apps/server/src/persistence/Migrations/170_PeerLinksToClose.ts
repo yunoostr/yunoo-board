@@ -13,4 +13,18 @@ export default Effect.gen(function* () {
       expires_at TEXT NOT NULL
     )
   `;
+  // Whether the link took the place of another, whose requests may be sent again over it.
+  yield* sql`
+    ALTER TABLE peer_environment_links ADD COLUMN made_again INTEGER NOT NULL DEFAULT 0
+  `;
+  // On the linked side: the requests taken over a link session before it proved a key, which keep
+  // that session's name when they are sent again after it did.
+  yield* sql`
+    CREATE TABLE link_requests_before_key (
+      session_id TEXT NOT NULL,
+      request_id TEXT NOT NULL,
+      asked_at TEXT NOT NULL,
+      PRIMARY KEY (session_id, request_id)
+    )
+  `;
 });

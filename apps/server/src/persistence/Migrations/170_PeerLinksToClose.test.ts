@@ -23,8 +23,12 @@ layer("170_PeerLinksToClose", (it) => {
       const links = sql`SELECT * FROM peer_environment_links`;
       const before = yield* links;
       yield* runMigrations({ toMigrationInclusive: 170 });
-      assert.deepStrictEqual(yield* links, before);
+      assert.deepStrictEqual(
+        yield* links,
+        before.map((link) => ({ ...link, made_again: 0 })),
+      );
       assert.deepStrictEqual(yield* sql`SELECT * FROM peer_links_to_close`, []);
+      assert.deepStrictEqual(yield* sql`SELECT * FROM link_requests_before_key`, []);
     }),
   );
 });

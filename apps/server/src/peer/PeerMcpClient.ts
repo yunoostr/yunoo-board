@@ -9,6 +9,7 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -29,13 +30,16 @@ const PROTOCOL_VERSION = "2025-06-18";
 /** A title can be any length; the header carrying it stays well under HTTP header limits. */
 const SENDER_TITLE_MAX_LENGTH = 200;
 
+/** How long an agent's call over a link made again waits for the peer to check the key. */
+const AGENT_KEY_WAIT = Duration.seconds(3);
+
 /** The link a call goes over. */
 export interface UsedLink {
   /** The linked machine's name. */
   readonly label: string;
   /** When it was made, which no other link to that machine shares. */
   readonly linkedAt: string;
-  /** Who the machine knows this environment as, by its key. */
+  /** For the workflow engine: who the machine knows this environment as, by its key. */
   readonly requesterId: string | null;
 }
 
@@ -294,11 +298,17 @@ const make = Effect.gen(function* () {
             error.reason === "unreachable" ? new PeerKeyNotChecked({ cause: error }) : error,
           ),
         );
-        // Sent before the peer knows who asks, a repeat of an earlier link's request would run twice.
+        // Sent before the peer knows who asks, a repeat of an earlier link's request runs twice. Only
+        // the engine is held back for that: an agent's call goes on, also when the check never ends.
         const requesterId =
-          input.workflowEngine === true || input.arguments.clientRequestId !== undefined
+          input.workflowEngine === true
             ? yield* identified
-            : yield* identified.pipe(Effect.orElseSucceed(() => null));
+            : input.arguments.clientRequestId !== undefined && resolved.madeAgain
+              ? yield* resolved.identified.pipe(
+                  Effect.timeout(AGENT_KEY_WAIT),
+                  Effect.orElseSucceed(() => null),
+                )
+              : null;
         const limitHeader = {
           [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/${input.limits.interactionMode}`,
         };

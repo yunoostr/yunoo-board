@@ -216,6 +216,7 @@ const CLEARED_TABLES: ReadonlyArray<string> = [
   "peer_links_to_close",
   "link_requester_keys",
   "link_requester_sessions",
+  "link_requests_before_key",
 ];
 
 const PROVIDER_SESSIONS_TABLE = "orchestration_v2_projection_provider_sessions";

@@ -4,8 +4,10 @@ import { PEER_LINK_IDENTITY_ROUTE } from "@yunoo/contracts";
 import { storedSecretsOf } from "@yunoo/shared/heldSecrets";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -40,6 +42,7 @@ const Asked = Schema.Struct({ namespace: Schema.String, proven: Schema.Array(Sch
 const AskedToolkit = Toolkit.make(
   Tool.make("asked", {
     description: "Reports who the call is taken to come from.",
+    parameters: Schema.Struct({ clientRequestId: Schema.optional(Schema.String) }),
     success: Asked,
     dependencies: [McpInvocationContext.McpInvocationContext],
   }),
@@ -130,6 +133,8 @@ const makeLinking = (
         asAgent: ask(false),
         /** An agent's request that may have been sent before. */
         asAgentAgain: ask(false, { clientRequestId: "again" }),
+        /** Another one, never sent before. */
+        asAgentOnce: ask(false, { clientRequestId: "once" }),
       };
     }),
   );
@@ -275,15 +280,69 @@ it.effect("sends no workflow call before the peer has answered about the key", (
       // The replay marker cannot be written there, so the proof is neither taken nor refused.
       yield* Ref.set(b.identityDown, true);
       expect((yield* Effect.flip(a.asEngine)).code).toBe("orchestration_error");
-      // An agent's read goes on without it, but not a request that may be a repeat.
+      // An agent's calls go on without it.
       expect((yield* a.asAgent).namespace).toMatch(/^client:/);
-      expect(yield* Effect.flip(a.asAgentAgain)).toEqual(
-        PeerMcpClient.transportFailure.keyNotChecked,
-      );
+      expect((yield* a.asAgentAgain).namespace).toMatch(/^client:/);
       yield* Ref.set(b.identityDown, false);
       expect((yield* a.asEngine).proven).toHaveLength(1);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("keeps the name an agent's request was first sent under, and that request's only", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveBox();
+      const a = yield* makeLinking("laptop");
+      yield* linkTo(a.links, b);
+      const [first] = yield* sessionIds(b);
+      yield* Ref.set(b.identityDown, true);
+      yield* linkTo(a.links, b);
+      const [second] = yield* sessionIds(b);
+      expect(second).not.toBe(first);
+      expect(yield* a.asAgentAgain).toEqual({ namespace: `client:${second}`, proven: [] });
+
+      // Its later calls and the engine's find what the earlier link started all the same.
+      yield* Ref.set(b.identityDown, false);
+      expect((yield* a.asEngine).namespace).toBe(`client:${first}`);
+      expect((yield* a.asAgent).namespace).toBe(`client:${first}`);
+      expect((yield* a.asAgentOnce).namespace).toBe(`client:${first}`);
+      const again = yield* a.asAgentAgain;
+      expect(again.namespace).toBe(`client:${second}`);
+      expect(new Set(again.proven)).toEqual(new Set([first, second]));
+
+      // Another machine's request of the same id is its own.
+      const other = yield* makeLinking("laptop");
+      yield* linkTo(other.links, b);
+      const theirs = yield* other.asAgentAgain;
+      expect(theirs.proven).toHaveLength(1);
+      expect(theirs.namespace).toBe(`client:${theirs.proven[0]}`);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("waits only a moment for a key check that does not end, before an agent's request", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { peer, tailscale } = yield* serveNamedBox;
+      const a = yield* makeLinking("laptop");
+      yield* linkTo(a.links, peer);
+      yield* TestClock.adjust("2 minutes");
+      tailscale.failing = { status: { code: 1 } };
+      yield* linkTo(a.links, peer);
+
+      const asked = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      yield* Effect.addFinalizer(() => Deferred.succeed(release, undefined));
+      tailscale.held = Deferred.succeed(asked, undefined).pipe(
+        Effect.andThen(Deferred.await(release)),
+      );
+      const sent = yield* a.asAgentAgain.pipe(Effect.forkScoped);
+      yield* Deferred.await(asked);
+      yield* TestClock.adjust("3 seconds");
+      expect((yield* Fiber.join(sent)).proven).toEqual([]);
+    }),
+  ).pipe(Effect.provide([NodeHttpServer.layerTest, layerNames])),
 );
 
 it.effect("sends no workflow call while the peer cannot tell whether the address is its own", () =>

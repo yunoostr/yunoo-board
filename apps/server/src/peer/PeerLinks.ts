@@ -104,6 +104,8 @@ export interface ResolvedPeerLink {
    * the name the peer knows it by, or null when it knows no key of it.
    */
   readonly identified: Effect.Effect<string | null, PeerLinkError>;
+  /** It took the place of another link, whose requests may be sent again over it. */
+  readonly madeAgain: boolean;
 }
 
 /** What a link's session is called in the peer's Connections, before this environment's label. */
@@ -179,6 +181,8 @@ interface PeerLinkRow {
   readonly fenced: number;
   /** What the peer names this environment once it proved its key over this link. */
   readonly requester_id: string | null;
+  /** It took the place of another link, whose requests may be sent again over it. */
+  readonly made_again: number;
 }
 
 /** An access a newer link replaced, or one given to a link that was not kept. */
@@ -664,6 +668,14 @@ const make = Effect.gen(function* () {
   /** Ends one replaced access there and forgets it here, or keeps it for the next try. */
   const closeOne = Effect.fn("PeerLinks.closeOne")(
     function* (row: ReplacedLinkRow) {
+      const inUse = yield* sql`
+        DELETE FROM peer_links_to_close WHERE secret_name = ${row.secret_name}
+          AND EXISTS (
+            SELECT 1 FROM peer_environment_links WHERE secret_name = ${row.secret_name}
+          )
+        RETURNING secret_name
+      `;
+      if (inUse.length > 0) return;
       if (DateTime.isGreaterThan(DateTime.makeUnsafe(row.expires_at), yield* DateTime.now)) {
         const token = yield* secrets.get(row.secret_name);
         if (
@@ -842,24 +854,35 @@ const make = Effect.gen(function* () {
                 expires_at = excluded.expires_at,
                 last_reached_at = excluded.last_reached_at,
                 last_error = NULL,
-                requester_id = NULL
+                requester_id = NULL,
+                made_again = 1
             `;
           }),
         )
         .pipe(Effect.catch(failStorage));
     }).pipe(
-      // The peer already gave this access, and no link will ever use it.
+      // The peer already gave this access. No link will ever use it, unless the stop came once the
+      // link was being kept: then it is the link's, and only the one it replaced is closed.
       Effect.onError(() =>
         sql`
           INSERT INTO peer_links_to_close (secret_name, environment_id, urls_json, expires_at)
-          VALUES (
+          SELECT
             ${secretName}, ${linked.environmentId}, ${urlsJson},
             ${DateTime.formatIso(linked.expiresAt)}
+          WHERE NOT EXISTS (
+            SELECT 1 FROM peer_environment_links WHERE secret_name = ${secretName}
           )
+          ON CONFLICT (secret_name) DO NOTHING
         `.pipe(
           Effect.andThen(closeReplacedAt(linked.environmentId).pipe(Effect.forkIn(scope))),
-          // A token no row names could never be removed.
-          Effect.catch(() => secrets.remove(secretName)),
+          // A token no row names could never be removed. Unless that is sure, it stays.
+          Effect.catch(() =>
+            sql`SELECT 1 FROM peer_environment_links WHERE secret_name = ${secretName}`.pipe(
+              Effect.flatMap((rows) =>
+                rows.length === 0 ? secrets.remove(secretName) : Effect.void,
+              ),
+            ),
+          ),
           Effect.ignore({ log: true }),
         ),
       ),
@@ -1038,6 +1061,7 @@ const make = Effect.gen(function* () {
           peer.capabilities.linkRequester === true && row.value.requester_id === null
             ? identify(url, token, row.value.secret_name, environmentId)
             : Effect.succeed(row.value.requester_id),
+        madeAgain: row.value.made_again === 1,
       };
     },
   );

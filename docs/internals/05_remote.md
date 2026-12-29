@@ -72,8 +72,15 @@ side lists and revokes it in Sharing & access like any other session, and owns i
     new link's access, and the tasks its own thread delegated whatever that access is, unless it is
     read-only. Every other change stays within the link that started the thread, also a thread move
     sent again: it is refused, not done twice.
-  - An engine's call, or one with a `clientRequestId`, waits for the proof's answer. Sent before, it
-    would open a second thread. Other calls go without it.
+  - An engine's call waits for the proof's answer. Sent before, it would open a second thread.
+  - An agent's call is never held back for it, so a check that never ends stops no delegation. Over a
+    link made again (`made_again`), one with a `clientRequestId` asks for the proof and waits 3
+    seconds at most, then goes without. Until the key is proven, what earlier links started is out of
+    its reach: a request sent again runs twice, and a stop is refused.
+  - A request taken before its session proved the key is noted in `link_requests_before_key` for 30
+    days. Sent again after the proof, it keeps that session's name, so it still runs once.
+  - Known limit: a request whose reply was lost just before the target updated to a version with this
+    can run twice when it is sent again.
   - The receiving side takes a proof only for an address it knows as its own, whatever the request's
     headers say ([`PeerLinkAddresses`](../../apps/server/src/peer/PeerLinkAddresses.ts)): its current
     Tailscale name or IPv6 address on the port it listens on, or an https port whose root a

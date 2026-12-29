@@ -2618,10 +2618,14 @@ it.effect("a task cancelled while the box is unreachable is stopped there after 
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-/** A task the laptop's agent gave the box over a link with `access`. */
-const taskOverLink = Effect.fnUntraced(function* (access: "auto" | "full-access") {
+/** The laptop linked to the box with `access`, for its agent to give it a task. */
+const taskOverLink = Effect.fnUntraced(function* (
+  access: "auto" | "full-access",
+  identityDown = false,
+) {
   const thread = yield* makeBoxThread;
   const b = yield* serveBox(thread, knowingBox);
+  yield* Ref.set(b.identityDown, identityDown);
   const offers = yield* SubscriptionRef.make<
     ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
   >([]);
@@ -2655,6 +2659,53 @@ it.effect.each(["auto", "full-access"] as const)(
         yield* Ref.set(thread.afterLaunch, Effect.void);
 
         yield* linkTo(a.links, b, access);
+        const delegated = yield* delegateToBox(a);
+        expect(delegated.remoteChild.threadId).toBe(launched);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect.each(["first", "again"] as const)(
+  "a box that never finishes checking the key still takes a task and its stop (link made %s)",
+  (made) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { a, b, thread } = yield* taskOverLink("auto", true);
+        if (made === "again") yield* linkTo(a.links, b);
+        const delegated = yield* delegateToBox(a);
+        yield* a.call("task_cancel", { taskId: delegated.taskId });
+        expect(yield* Ref.get(thread.stops)).toEqual(["thread.stop", "delegated-tasks"]);
+        expect(yield* taskResult(a, delegated.taskId)).toMatchObject({ status: "cancelled" });
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect.each(["the same link", "a link made again"] as const)(
+  "a task sent before the key was checked is the same one after it, over %s",
+  (over) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { a, b, thread } = yield* taskOverLink("auto");
+        yield* Ref.set(b.identityDown, true);
+        yield* linkTo(a.links, b);
+        yield* Ref.set(thread.afterLaunch, Effect.die("the reply was lost"));
+        const lost = yield* a.call("delegate_task", {
+          task: "Run the full suite on the box.",
+          target: {
+            environmentId: box.environmentId,
+            providerInstanceId: instanceId,
+            model: "gpt-5.4",
+          },
+          mode: "async",
+          clientRequestId: "suite-on-box",
+        });
+        expect(lost.isError).toBe(true);
+        const launched = yield* Ref.get(thread.launched);
+        expect(launched).not.toBeNull();
+        yield* Ref.set(thread.afterLaunch, Effect.void);
+
+        yield* Ref.set(b.identityDown, false);
+        if (over === "a link made again") yield* linkTo(a.links, b);
         const delegated = yield* delegateToBox(a);
         expect(delegated.remoteChild.threadId).toBe(launched);
       }),
