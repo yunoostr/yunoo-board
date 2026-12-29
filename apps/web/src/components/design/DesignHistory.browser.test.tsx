@@ -166,6 +166,9 @@ const open = async (width = 1150, given: () => void = () => {}) => {
   );
 };
 const button = (name: string | RegExp) => page.getByRole("button", { name });
+const banner = () => page.getByRole("status").filter({ hasText: "Version from" });
+const textOf = (role: string, name?: string) =>
+  page.getByRole(role, name === undefined ? {} : { name }).element().textContent;
 const frames = () =>
   [...document.querySelectorAll<HTMLElement>("[data-design-frame]")].map(
     ({ dataset }) => dataset.designFrame,
@@ -180,7 +183,7 @@ describe("the history of a design", () => {
   it("shows a version without sending anything, and comes back", async () => {
     await using screen = await open();
     await lookAtRequest();
-    await expect.element(page.getByRole("status")).toHaveTextContent(/^Version from .+ Nothing is/);
+    await expect.poll(() => banner().element().textContent).toMatch(/^Version from .+ Nothing is/);
     await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
     // Someone draws meanwhile: the version stays.
     await tell(() => {
@@ -189,7 +192,7 @@ describe("the history of a design", () => {
     expect(frames()).toEqual(["old"]);
     await button(/^You Now/).click();
     await expect.poll(frames).toEqual(["new", "newer"]);
-    await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+    await expect.element(banner()).not.toBeInTheDocument();
     await button(/Draw the home screen/).click();
     await button("Close the history").click();
     await expect.poll(frames).toEqual(["new", "newer"]);
@@ -221,7 +224,7 @@ describe("the history of a design", () => {
     await tell(() => {
       server.file = fileOf(13, "old");
     });
-    await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+    await expect.element(banner()).not.toBeInTheDocument();
     expect(frames()).toEqual(["old"]);
   });
 
@@ -233,7 +236,7 @@ describe("the history of a design", () => {
       );
     await lookAtRequest();
     await button("Restore this version").click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent(/Nothing was restored/);
+    await expect.poll(() => textOf("alert")).toMatch(/Nothing was restored/);
     expect(server.sent).toHaveLength(1);
     await button("See the design as it is now").click();
     await expect.poll(frames).toEqual(["new"]);
@@ -269,28 +272,30 @@ describe("the history of a design", () => {
   });
 
   it.each([
-    ["this device only looks", () => (server.readOnly = true), /can look at designs/],
+    ["this device only looks", () => void (server.readOnly = true), /can look at designs/],
     [
       "a newer Yunoo made the file",
-      () => (server.file = { ...fileOf(9, "new"), format: 99 }),
+      () => void (server.file = { ...fileOf(9, "new"), format: 99 }),
       /newer version of Yunoo/,
     ],
-  ] as const)("offers only to look when %s", async (_why, given, said) => {
-    await using _ = await open(1150, given);
-    await lookAtRequest();
-    await expect
-      .element(page.getByRole("complementary", { name: "History" }))
-      .toHaveTextContent(said);
-    await expect.element(button("Restore this version")).not.toBeInTheDocument();
-    await expect.element(button("Make a copy of it")).not.toBeInTheDocument();
-  });
+  ] satisfies ReadonlyArray<readonly [string, () => void, RegExp]>)(
+    "offers only to look when %s",
+    async (_why, given, said) => {
+      await using _ = await open(1150, given);
+      await lookAtRequest();
+      await expect.poll(() => textOf("complementary", "History")).toMatch(said);
+      await expect.element(button("Restore this version")).not.toBeInTheDocument();
+      await expect.element(button("Make a copy of it")).not.toBeInTheDocument();
+    },
+  );
 
   it("keeps its presses from the canvas and leaves it room in a narrow panel", async () => {
     await using _ = await open(380);
-    const camera = () => document.querySelector("[data-design-frame]")!.getBoundingClientRect();
+    const camera = (): DOMRect =>
+      document.querySelector("[data-design-frame]")!.getBoundingClientRect();
     await lookAtRequest();
     const before = camera().toJSON();
-    await page.getByRole("status").click();
+    await banner().click();
     await page.getByRole("heading", { name: "History" }).click();
     expect(camera().toJSON()).toEqual(before);
     const canvas = page.getByRole("application").element().getBoundingClientRect();

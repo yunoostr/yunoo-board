@@ -4,6 +4,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import {
+  type DesignElement,
   DesignError,
   type DesignTarget,
   type DesignVersion,
@@ -142,7 +143,7 @@ export function useDesignHistory({
 
   const pages = pastFile === null ? [] : designChildren(pastFile.elements, null);
   const page = pages.find(({ id }) => id === shownPageId) ?? pages[0] ?? null;
-  const copy = (nameOf: (page: NonNullable<typeof page>) => string) =>
+  const copy = (nameOf: (page: DesignElement) => string) =>
     run("copy", async () => {
       if (versionAt === null || page === null) return;
       const name = nameOf(page).slice(0, 200);

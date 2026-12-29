@@ -91,6 +91,10 @@ The canvas is plain HTML and CSS, in
   refused and says so.
 - **A popup opened from the canvas sends it its events.** It is a portal elsewhere on the page, and
   React hands events up its own tree. Every React handler of the canvas checks its target first (`isOnCanvas`).
+- **An old version is shown in place of the file, and takes no change.** `useDesignHistory` hands the
+  editor another `design` whose `change` does nothing. It remembers the last present revision the
+  person saw, and restoring sends that one, however much was drawn since. The version stays shown
+  until the restored file is here, so what it replaces does not flash.
 - **A field can go away while someone types in it**: a click on the canvas changes the selection
   before the browser takes the focus, and React drops the `blur` of what it removes. The canvas takes
   the focus first, and each field uses `useUnsentText`.
