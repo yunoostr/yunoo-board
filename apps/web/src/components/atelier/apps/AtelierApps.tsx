@@ -9,6 +9,9 @@ import { Button } from "../../ui/button";
 import { AppLogo, BundledLogo } from "./AppLogo";
 import { type AtelierApp, roundedCount } from "./atelierApps.logic";
 import { useAppEntryPoints } from "./appEntryPoints";
+import { AppsCutNotice } from "./AppsCutDialogs";
+import { ServerRow } from "../servers/ServerRow";
+import type { AtelierServer } from "../servers/useAtelierServers";
 import type { AtelierAppsView } from "./useAtelierApps";
 
 const HOME_POPULAR = 12;
@@ -88,6 +91,12 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
         ) : null}
       </span>
     );
+  } else if (connection.paused !== undefined) {
+    trailing = (
+      <span className="shrink-0 text-sm text-muted-foreground">
+        <T context="an app">Paused</T>
+      </span>
+    );
   } else if (connection.bots === "all") {
     trailing = (
       <span className="shrink-0 text-sm text-muted-foreground">
@@ -116,17 +125,31 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
 }
 
 /** Rows of apps, a page at a time. Give it a new `key` when its list is another one. */
-export function AppRows(props: AppListContext & { readonly apps: ReadonlyArray<AtelierApp> }) {
-  const { apps, ...context } = props;
+export function AppRows(
+  props: AppListContext & {
+    readonly apps: ReadonlyArray<AtelierApp>;
+    /** The servers added by hand, after the apps. */
+    readonly servers?: ReadonlyArray<AtelierServer>;
+  },
+) {
+  const { apps, servers = [], ...context } = props;
   const [limit, setLimit] = useState(PAGE);
   return (
     <>
       <CatalogColumns>
-        {apps.slice(0, limit).map((app) => (
-          <AppRow key={app.slug} app={app} {...context} />
-        ))}
+        {[
+          ...apps.map((app) => <AppRow key={app.slug} app={app} {...context} />),
+          ...servers.map((server) => (
+            <ServerRow
+              key={`server ${server.name}`}
+              server={server}
+              environmentId={context.environmentId}
+              bots={context.bots}
+            />
+          )),
+        ].slice(0, limit)}
       </CatalogColumns>
-      {apps.length > limit ? (
+      {apps.length + servers.length > limit ? (
         <Button
           variant="outline"
           className="mt-4 self-center"
@@ -142,13 +165,18 @@ export function AppRows(props: AppListContext & { readonly apps: ReadonlyArray<A
 export function OwnApps(
   props: AppListContext & {
     readonly apps: ReadonlyArray<AtelierApp>;
+    readonly servers?: ReadonlyArray<AtelierServer>;
     readonly title?: ReactNode;
+    /** Above the rows, when something stops some of them. */
+    readonly notice?: ReactNode;
   },
 ) {
-  const { title, ...rows } = props;
-  if (props.apps.length === 0) return null;
+  const { notice, title, ...rows } = props;
+  const count = props.apps.length + (props.servers?.length ?? 0);
+  if (count === 0) return null;
   return (
-    <CatalogSection title={title ?? <T>Your apps</T>} count={props.apps.length}>
+    <CatalogSection title={title ?? <T>Your apps</T>} count={count}>
+      {notice}
       <AppRows {...rows} />
     </CatalogSection>
   );
@@ -229,8 +257,19 @@ function ConnectComposio(props: { readonly problem: AppsProblem }) {
   );
 }
 
-/** What keeps the apps from being complete, when something does. */
+/** What bots cannot use, and what keeps the apps from being complete, when something does. */
 export function AppsNotice(props: { readonly view: AtelierAppsView }) {
+  const { cut } = props.view;
+  if (cut === null) return <AppsProblemNotice view={props.view} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <AppsCutNotice cut={cut} />
+      <AppsProblemNotice view={props.view} />
+    </div>
+  );
+}
+
+function AppsProblemNotice(props: { readonly view: AtelierAppsView }) {
   const { error, problem, refresh, ownLoaded } = props.view;
   if (problem === "no-key" || problem === "rejected-key" || problem === "missing-permission") {
     return <ConnectComposio problem={problem} />;

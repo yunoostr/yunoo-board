@@ -54,6 +54,10 @@ export interface TimelineRowSharedState {
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
   canOperateThread: boolean;
+  /** Whether this device, its server and the thread accept reactions. */
+  canReact: boolean;
+  /** Whether the server tells the agent that a quoted message was sent to it. */
+  canReplyToOwnMessages: boolean;
   onRespondToApproval:
     | ((requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => Promise<unknown>)
     | undefined;

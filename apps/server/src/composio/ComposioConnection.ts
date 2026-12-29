@@ -67,6 +67,8 @@ const fromComposio = (error: ComposioClient.ComposioError) => {
     case "missing-permission":
     case "limit":
       return new ComposioKeyError({ reason: error.reason });
+    case "used-up":
+      return new ComposioKeyError({ reason: "limit" });
     default:
       return new ComposioKeyError({ reason: "unavailable" });
   }
