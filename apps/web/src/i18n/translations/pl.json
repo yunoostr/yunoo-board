@@ -17494,7 +17494,7 @@
   "dcb771f00ca00aa1": "Yunoo nie potrafi jeszcze chronić Twoich aplikacji na tym komputerze.",
   "49fe75854bf10e34": "Twoje aplikacje są chronione",
   "2dda6b3f9d4c5a49": "Chroń moje aplikacje",
-  "d2f667881f42c773": "Bot, który już pracuje, przejdzie na ukryte konto w następnej turze albo gdy zatrzymasz jego zadanie i to, co ono uruchomiło.",
+  "29c4974bc26f1253": "Bot, który już pracuje, przejdzie na ukryte konto w następnej turze. To, co uruchomił wcześniej, zachowa Twoje konto, aż się zakończy lub to zatrzymasz.",
   "61dddc9a40aa3b8f": "Yunoo tworzy na tym komputerze ukryte konto dla Twoich botów. Nigdy nie musisz go otwierać. Boty zachowują Twoje projekty, ale używają tylko aplikacji, które im dasz, nawet z pełnym dostępem.",
   "dbdd4675884b735d": [
     "Yunoo tworzy na ",
@@ -17562,7 +17562,7 @@
   "5406a0237899ac91": "Komputer nie mógł włączyć ochrony. Boty pracują jak wcześniej.",
   "ec84ac117c5dae81": "Zamknij",
   "ba0cfbf6e9e4c85d": "Skopiuj szczegóły dla pomocy",
-  "7f58b188f8550827": "Od następnej tury boty używają aplikacji tylko w zakresie, który im dajesz.",
+  "f8f7f72d105dff1a": "Od następnej tury boty używają Twoich aplikacji tylko w zakresie, który im dajesz, z wyjątkiem tego, co uruchomiły wcześniej.",
   "2b459474aae08e6f": "Gotowe",
   "77cd103dfe460887": [
     "Brakuje ",

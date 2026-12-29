@@ -55,11 +55,11 @@ function CloseButton(props: { readonly children: ReactNode }) {
   );
 }
 
-/** A session opened before protection is only replaced at its next turn. */
+/** A session opened before protection is replaced at its next turn, not what it had started. */
 const atWork = (
   <T>
-    A bot already at work moves to its hidden account at its next turn, or once you stop its task
-    and what it started.
+    A bot already at work moves to its hidden account at its next turn. What it started before keeps
+    your account until it ends or you stop it.
   </T>
 );
 
@@ -381,7 +381,8 @@ function Protected(props: {
         title={<T>Your apps are protected</T>}
         text={
           <T>
-            From their next turn, your bots use your apps with what you give them, nothing more.
+            From their next turn, your bots use your apps with what you give them, nothing more,
+            except for what they started before.
           </T>
         }
         actions={
@@ -495,7 +496,7 @@ export function ProtectDialog(props: {
     >
       <DialogPopup
         // One height for every step, so that nothing moves from one to the next.
-        className="h-[min(50rem,calc(100dvh-3rem))] sm:h-[min(44rem,calc(100dvh-2rem))] sm:max-w-[33.75rem]"
+        className="h-[min(50rem,calc(100dvh-3rem))] sm:h-[min(46rem,calc(100dvh-2rem))] sm:max-w-[33.75rem]"
         aria-label={gt`Protect my apps`}
         finalFocus={props.finalFocus}
       >

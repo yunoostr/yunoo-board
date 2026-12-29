@@ -16188,7 +16188,7 @@
   "dcb771f00ca00aa1": "Yunoo aún no puede proteger tus apps en este ordenador.",
   "49fe75854bf10e34": "Tus apps están protegidas",
   "2dda6b3f9d4c5a49": "Proteger mis apps",
-  "d2f667881f42c773": "Un bot que ya trabaja pasa a la cuenta oculta en su próximo turno, o en cuanto detengas su tarea y lo que haya iniciado.",
+  "29c4974bc26f1253": "Un bot que ya trabaja pasa a la cuenta oculta en su próximo turno. Lo que inició antes conserva tu cuenta hasta que termine o lo detengas.",
   "61dddc9a40aa3b8f": "Yunoo crea en este ordenador una cuenta oculta para tus bots. Nunca tendrás que abrirla. Conservan tus proyectos, pero solo usan las apps que les das, incluso con acceso completo.",
   "dbdd4675884b735d": [
     "Yunoo crea en ",
@@ -16256,7 +16256,7 @@
   "5406a0237899ac91": "El ordenador no pudo activar la protección. Tus bots trabajan como antes.",
   "ec84ac117c5dae81": "Cerrar",
   "ba0cfbf6e9e4c85d": "Copiar los detalles para soporte",
-  "7f58b188f8550827": "Desde su próximo turno, tus bots usan tus apps con lo que les das, nada más.",
+  "f8f7f72d105dff1a": "Desde su próximo turno, tus bots usan tus apps con lo que les das, nada más, salvo en lo que iniciaron antes.",
   "2b459474aae08e6f": "Listo",
   "77cd103dfe460887": [
     "Faltan ",

@@ -184,7 +184,11 @@ it("goes from the first word to protected apps", async () => {
   await expect
     .element(page.getByText(/You reconnect Claude and Codex for your bots/))
     .toBeVisible();
-  await expect.element(page.getByText(/A bot already at work moves/)).toBeVisible();
+  await expect
+    .element(
+      page.getByText(/A bot already at work moves.*What it started before keeps your account/),
+    )
+    .toBeVisible();
   await userEvent.click(page.getByRole("dialog").getByRole("button", { name: "Protect my apps" }));
   expect(asked()).toEqual(["turn-on"]);
   await expect.element(title("Getting ready")).toBeVisible();
@@ -239,8 +243,16 @@ it("goes from the first word to protected apps", async () => {
   await says(signedIn({ gitHub: "notConnected" }));
   await expect.element(title("Connect GitHub for your bots")).toBeVisible();
   await says(signedIn({}));
-  await expect.element(page.getByText(/^From their next turn.*nothing more\.$/)).toBeVisible();
-  await expect.element(page.getByText(/A bot already at work moves/)).toBeVisible();
+  await expect
+    .element(
+      page.getByText(/^From their next turn.*nothing more, except for what they started before\.$/),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      page.getByText(/A bot already at work moves.*What it started before keeps your account/),
+    )
+    .toBeVisible();
   await press("Done");
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   // The button that opened the window is gone: focus stays on the page.
@@ -253,7 +265,11 @@ it("names what is missing and the bots it stops, and comes back to it", async ()
   await expect.element(screen.getByText(/connection to Codex is missing.*Milo/)).toBeVisible();
   await press("Connect");
   await expect.element(page.getByText(/^Codex is missing.*Milo\.$/)).toBeVisible();
-  await expect.element(page.getByText(/A bot already at work moves/)).toBeVisible();
+  await expect
+    .element(
+      page.getByText(/A bot already at work moves.*What it started before keeps your account/),
+    )
+    .toBeVisible();
   await press("Connect Codex");
   await expect.element(title("Connect Codex for your bots")).toBeVisible();
   await press("Later");
