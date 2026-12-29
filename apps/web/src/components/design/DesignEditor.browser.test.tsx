@@ -5,7 +5,7 @@ import {
   EnvironmentId,
 } from "@yunoo/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -41,20 +41,21 @@ const elements = new Map(
 );
 
 const sent = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
-const design: DesignEditorProps["design"] = {
-  file: { format: 1, revision: 1, elements },
-  elements,
+const designOf = (shown: typeof elements): DesignEditorProps["design"] => ({
+  file: { format: 1, revision: 1, elements: shown },
+  elements: shown,
   failure: null,
   error: null,
   refresh: () => {},
   change: sent,
-};
+});
 
 const LARGE = 1150;
 const NARROW = 520;
 let files = 0;
 /** A file of its own each time, so no page or position is left from the test before. */
-const open = async (width: number) => {
+const open = async (width: number, shown = elements) => {
+  const design = designOf(shown);
   sent.mockClear();
   await page.viewport(1280, 720);
   const fileKey = `file-${++files}`;
@@ -175,6 +176,57 @@ describe("what is typed for a frame and not confirmed", () => {
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("left");
     await screen.unmount();
     expect(sent).not.toHaveBeenCalled();
+  });
+});
+
+/** A press by hand on the middle of an element, by whatever is on top there. */
+const presses = {
+  mouse: (target: Element) => userEvent.click(target),
+  touch: async (target: Element) => {
+    const box = target.getBoundingClientRect();
+    const tester = window.frameElement!.getBoundingClientRect();
+    const x = tester.x + box.x + box.width / 2;
+    const y = tester.y + box.y + box.height / 2;
+    await cdp().send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await cdp().send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  },
+};
+
+describe("the bubble of a frame, over another frame", () => {
+  it.each(["mouse", "touch"] as const)("keeps its presses to itself: %s", async (by) => {
+    const press = presses[by];
+    const below = element("below", "frame", "first", { x: -300, y: 230, width: 1100, height: 900 });
+    await using _ = await open(NARROW, new Map([...elements, [below.id, below]]));
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(4);
+    await drawn("left").click({ force: true });
+    await page.getByRole("button", { name: /^Size and name/ }).click();
+    const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+    const types: Array<string> = [];
+    document.addEventListener("pointerdown", (event) => types.push(event.pointerType), {
+      capture: true,
+      once: true,
+    });
+
+    for (const name of ["Name", "Width", "Height", "Name"]) {
+      const target = field(name).element();
+      const box = target.getBoundingClientRect();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      expect(document.elementFromPoint(x, y)).toBe(target);
+      const behind = drawn("below").element().getBoundingClientRect();
+      expect(x > behind.left && x < behind.right && y > behind.top && y < behind.bottom).toBe(true);
+      await press(target);
+      await expect.poll(() => document.activeElement).toBe(target);
+    }
+    expect(types).toEqual([by]);
+    expect(sent).not.toHaveBeenCalled();
+
+    if (by === "mouse") await field("Name").dblClick();
+    await press(field("Width").element());
+    await userEvent.keyboard("{Control>}a{/Control}320");
+    await press(field("Height").element());
+    await expect.poll(() => document.activeElement).toBe(field("Height").element());
+    expect(sent.mock.calls).toEqual([[update("left", { width: 320 })]]);
+    expect(document.querySelector("[data-design-label='left']")!.ariaPressed).toBe("true");
   });
 });
 

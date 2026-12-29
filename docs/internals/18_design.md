@@ -66,6 +66,8 @@ The canvas is plain HTML and CSS, in
 - **A change shows at once and is sent in turn.** A lost answer sends the same batch again. When
   someone else changed the element meanwhile, a setting is put on top of theirs; a deletion is
   refused and says so.
+- **A popup opened from the canvas sends it its events.** It is a portal elsewhere on the page, and
+  React hands events up its own tree. Every React handler of the canvas checks its target first (`isOnCanvas`).
 - **A field can go away while someone types in it**: a click on the canvas changes the selection
   before the browser takes the focus, and React drops the `blur` of what it removes. The canvas takes
   the focus first, and each field uses `useUnsentText`.
