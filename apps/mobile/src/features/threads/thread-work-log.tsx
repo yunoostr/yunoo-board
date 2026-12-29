@@ -1240,6 +1240,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               )}
             </WorkLogIconSlot>
             <WorkLogLabel
+              whole={notice.type === "system_notice" && notice.appCallChanged === true}
               tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
             >
               {displayText}

@@ -172,3 +172,12 @@ export function appCallName(name: string, resolve: M = mFallback, max = MAX_NAME
   const short = chars.length > max ? `${chars.slice(0, max).join("")}…` : said;
   return FROM_THE_RIGHT.test(short) ? `\u2068${short}\u2069` : short;
 }
+
+/** A text whose direction stays its own, for a screen with no element that isolates one. */
+export const appCallIsolated = (text: string) =>
+  // An isolate ends with its paragraph.
+  text.replace(/[^\n]+/g, (line) => `\u2068${line}\u2069`);
+
+/** Parts as one string, for a screen that cannot tint a mark: brackets set it apart. */
+export const appCallPlainText = (parts: ReadonlyArray<AppCallPart>) =>
+  parts.map(({ text, mark }) => appCallIsolated(mark ? `[${text}]` : text)).join("");
