@@ -25421,19 +25421,28 @@
   "d9bbae9c095891a3": "Comprobar la conexión",
   "fc761c897452637a": "Lo que pueden hacer sus bots",
   "62c129c37a743b9e": "Escribir",
-  "3af18e4767c8b47e": "Lo que sus bots podrán hacer",
-  "a270238312017011": [
-    "Conectar ",
+  "51b3fb5e9bc904a2": "Antes de conectar",
+  "4f7ed62079e62bf4": [
+    "Composio no tiene una app propia para ",
     {
       "i": 1,
       "v": "v"
     },
-    " requiere una app propia, creada en ",
+    ": necesita la suya. La crea en el sitio de ",
     {
       "i": 2,
       "v": "v"
     },
-    ". Yunoo todavía no puede hacerlo."
+    ", pega aquí sus códigos y luego conecta su cuenta. Calcule unos diez minutos."
+  ],
+  "3af18e4767c8b47e": "Lo que sus bots podrán hacer",
+  "e82e26d27d6c26b0": [
+    "Requiere su propia app de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", unos diez minutos"
   ],
   "56a3cbd075436cae": [
     "Yunoo todavía no puede conectar ",
@@ -25452,6 +25461,7 @@
   "752419dfcabfdebf": "Conexión",
   "19136c85ca51bb7a": "A través de Composio",
   "4becd79164b1033f": "En Yunoo",
+  "25f6548bb059cb8e": "A través de Composio, con su propia app",
   "e07f60e53b10008d": "Por dónde pasan los datos",
   "d79c6ae094b8088e": ["Por los servidores de Composio y luego a ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Directamente a ", { "i": 1, "v": "v" }, "."],
@@ -25480,6 +25490,22 @@
   "7ffdac6a3cb79f02": "Termine en su navegador",
   "fc73a1b7a81a0aa6": "Preguntando a Composio si ha terminado",
   "a93f44f6e6fec7c9": "Volver a abrir",
+  "0641f6cc4d790114": [
+    "Si ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " muestra un error en lugar de pedir su autorización, probablemente el Client ID o la dirección de retorno sean incorrectos."
+  ],
+  "7859d98da1c23347": [
+    "Composio no pudo conectar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Si dio su autorización, probablemente el Client secret sea incorrecto: vuelva a copiarlo."
+  ],
   "fc1a663e4e087467": "No se pudo cancelar el inicio de sesión. Inténtelo de nuevo.",
   "a51671349f12b007": "Cancelado, pero Composio no respondió: si aun así termina en su navegador, la cuenta quedará conectada y ningún bot la tendrá.",
   "45195b8a23b1ce46": "Cancelado, pero Composio no respondió: si aun así termina en su navegador, la cuenta volverá a conectarse.",
@@ -25492,6 +25518,7 @@
     },
     ". Puede empezar de nuevo."
   ],
+  "272b7a16efd349d0": "Cambiar los códigos",
   "068e9c7ab3731e51": [
     "Conectar ",
     {
@@ -25504,6 +25531,7 @@
   "1eb7a1558fd1087c": "Se alcanzó el límite de Composio: es posible que esta lista no esté actualizada.",
   "324157100f7c34d8": "Composio no responde: es posible que esta lista no esté actualizada.",
   "f1455034c3e1204d": "Composio no responde, así que no se ha retirado nada a sus bots. Inténtelo de nuevo.",
+  "468be410e1c5517c": "Con esta cuenta también se eliminan los códigos de su app. Revise de nuevo lo que pierde antes de confirmar.",
   "3d546027d4f0d69c": "Los bots que usan esta cuenta han cambiado. Revíselos de nuevo antes de confirmar.",
   "4154e8499dba3920": "Ningún bot usa esta cuenta.",
   "1a04dbd673096ad6": [
@@ -25545,6 +25573,79 @@
     },
     " siga mostrando Composio entre los servicios que autorizó: puede quitarlo allí."
   ],
+  "b20aced047127771": [
+    "Con su última cuenta de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " también se eliminan de Composio los códigos de su app: tendrá que pegarlos para volver a conectar."
+  ],
+  "2c98e97f51566164": ["Pegue el ", ["label"]],
+  "fd421a11e5acb8cd": ["Es el mismo código dos veces. Vuelva a copiar el ", ["label"], "."],
+  "bac1679c01072315": "Dirección copiada",
+  "b5d0749eb7ad2c12": "Copiar la dirección",
+  "2f07cd392188697e": "No se pudo copiar la dirección. Selecciónela y cópiela usted.",
+  "d6441e1cc462d5d1": [
+    "Cree una app en el sitio de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", en la sección para desarrolladores."
+  ],
+  "5122c341c754a375": "Guía de Composio",
+  "6c36a9077f731544": [
+    "Cree una app en el portal para desarrolladores de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "e514331308b840d2": "Abrir el portal",
+  "84a003856d4abc51": "En sus ajustes de inicio de sesión, elija «Read and write» y el tipo «Web App», y añada la dirección de retorno de Composio:",
+  "eba3e47ab958b0ed": "En sus ajustes, añada la dirección de retorno de Composio:",
+  "8d053a924a58a270": [
+    "Su app de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio aún tiene los códigos de su app de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": no necesita volver a pegarlos."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quiere saber quién pide acceso: cree una app a su nombre y pegue sus códigos."
+  ],
+  "712a2b7ac0c81d23": [
+    "Leyendo lo que pide ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "661549e91ca9d974": [
+    "No se pudo leer lo que pide ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "ea82c9406afca477": "Pegar otros códigos",
+  "25e09cab9ed66d30": "Copie aquí sus códigos.",
+  "e8805b0a1728fd00": "Composio guarda estos códigos para conectar su cuenta. Yunoo no los guarda y ningún bot los ve.",
   "e38e344d3e6c2a50": "Mensajes y correo",
   "db4e678f89a1d5d1": "Documentos y archivos",
   "d938f3fa5039d3b3": "Ventas y clientes",
@@ -25561,6 +25662,16 @@
   "1a9e42f5c5cf1962": "La cuenta vuelve a estar conectada y sus bots conservaron su acceso.",
   "cc44173ff59dec0f": "Las apps están desactivadas en este equipo.",
   "c56c3389a69caa51": ["Yunoo todavía no puede conectar ", ["name"], "."],
+  "e14751185248a7c7": [
+    "Composio ya no tiene los códigos de su app de ",
+    ["name"],
+    ". Vuelva a pegarlos."
+  ],
+  "0187df066a7c447c": [
+    "Composio no acepta estos códigos. Vuelva a copiarlos completos desde su app de ",
+    ["name"],
+    "."
+  ],
   "45632f8265e765e3": "Esta cuenta se ha vuelto a conectar o se ha desconectado entretanto.",
   "d7c606d24d4c2c54": "Sus tickets: leer, crear, comentar",
   "62bde3cb0ea09086": "Sus repositorios, pull requests e issues",

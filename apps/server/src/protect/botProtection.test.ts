@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   type Bot,
   BotId,
+  BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
   BOTS_SIGN_IN_INSTANCE_IDS,
   type BotsSignIn,
   ProviderDriverKind,
@@ -99,6 +100,11 @@ it.effect("gives a screen the bots' sign-ins and who can't start, now and as the
             bots: [{ id: BotId.make("on-set"), name: "on-set" }],
           },
         ],
+        gitHub: {
+          signInInstanceId: BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
+          signIn: "connected",
+          login: "bots",
+        },
         blocked: [
           {
             id: BotId.make("on-key"),
@@ -127,6 +133,7 @@ it.effect("gives a screen the bots' sign-ins and who can't start, now and as the
         off.agents.map(({ signIn }) => signIn),
         ["unknown", "unknown"],
       );
+      assert.deepInclude(off.gitHub, { signIn: "unknown", login: null });
     }).pipe(Effect.scoped, Effect.provide(layer));
   }),
 );

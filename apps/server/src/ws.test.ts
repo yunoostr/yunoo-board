@@ -240,11 +240,13 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
+import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppSignIns from "./composio/AppSignIns.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
+import * as DesignFiles from "./design/DesignFiles.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import { USAGE_LIMITS_COMMAND } from "@yunoo/shared/usageLimits";
@@ -1731,6 +1733,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AutomationHooks.AutomationHooks)({}),
   Layer.mock(PublicDoor.PublicDoor)({ turnsAway: () => false }),
   Layer.mock(BotMail.BotMail)({}),
+  Layer.mock(DesignFiles.DesignFiles)({}),
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
   Layer.mock(BotMainThread.BotMainThread)({}),
@@ -1738,6 +1741,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ComposioConnection.ComposioConnection)({}),
   Layer.mock(SkillSync.SkillSync)({}),
   Layer.mock(AtelierApps.AtelierApps)({}),
+  Layer.mock(AppCalls.AppCalls)({ isCut: () => false, status: Stream.empty }),
   Layer.mock(AppSignIns.AppSignIns)({}),
   Layer.mock(SkillGithub.SkillGithub)({}),
   Layer.mock(ThreadSearch.ThreadSearch)({}),

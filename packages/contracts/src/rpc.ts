@@ -1,4 +1,11 @@
 import {
+  DesignApplyInput,
+  DesignApplyResult,
+  DesignError,
+  DesignEvent,
+  DesignSubscribeInput,
+} from "./design.ts";
+import {
   AppAccessError,
   AppAccountBot,
   AppAccounts,
@@ -9,9 +16,13 @@ import {
   AppConnectionError,
   AppDisconnectInput,
   AppDisconnectResult,
+  AppHistory,
+  AppHistoryInput,
+  AppOwnApp,
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
+  AppsStatus,
   AppSignIn,
   AppSignInInput,
 } from "./apps.ts";
@@ -932,10 +943,16 @@ export const WS_METHODS = {
   appsAccounts: "apps.accounts",
   appsActions: "apps.actions",
   appsSetAccess: "apps.setAccess",
+  appsHistory: "apps.history",
+  appsClearHistory: "apps.clearHistory",
+  appsStatus: "apps.status",
+  appsCut: "apps.cut",
+  appsRestore: "apps.restore",
   appsSignIns: "apps.signIns",
   appsSignIn: "apps.signIn",
   appsCancelSignIn: "apps.cancelSignIn",
   appsDisconnect: "apps.disconnect",
+  appsOwnApp: "apps.ownApp",
   botsStartSkillDraft: "bots.startSkillDraft",
   composioStatus: "composio.status",
   composioSetKey: "composio.setKey",
@@ -990,6 +1007,8 @@ export const WS_METHODS = {
   yunooIssuesSaveView: "yunooIssues.saveView",
   yunooIssuesDeleteView: "yunooIssues.deleteView",
   yunooIssuesDecidePlan: "yunooIssues.decidePlan",
+  designSubscribe: "design.subscribe",
+  designApply: "design.apply",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -3358,10 +3377,55 @@ const WsAppsCancelSignInRpc = Rpc.make(WS_METHODS.appsCancelSignIn, {
   error: EnvironmentAuthorizationError,
 });
 
+/** What an app that takes the person's own app at its provider asks for. */
+const WsAppsOwnAppRpc = Rpc.make(WS_METHODS.appsOwnApp, {
+  payload: AppActionsInput,
+  success: AppOwnApp,
+  error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
 const WsAppsDisconnectRpc = Rpc.make(WS_METHODS.appsDisconnect, {
   payload: AppDisconnectInput,
   success: AppDisconnectResult,
   error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
+const WsAppsHistoryRpc = Rpc.make(WS_METHODS.appsHistory, {
+  payload: AppHistoryInput,
+  success: AppHistory,
+  error: Schema.Union([AppsError, EnvironmentAuthorizationError]),
+});
+
+/** Erases the words of every call so far, for good. */
+const WsAppsClearHistoryRpc = Rpc.make(WS_METHODS.appsClearHistory, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** Whether every app is cut, then again each time that changes. */
+const WsAppsStatusRpc = Rpc.make(WS_METHODS.appsStatus, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+/**
+ * No call leaves once this has answered; one the app already received is not recalled. With a
+ * `storage` error the apps are cut all the same, until the server restarts.
+ */
+const WsAppsCutRpc = Rpc.make(WS_METHODS.appsCut, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** Bots may again use what they were given, less what was taken away meanwhile. */
+const WsAppsRestoreRpc = Rpc.make(WS_METHODS.appsRestore, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
 });
 
 const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
@@ -3700,6 +3764,21 @@ const WsYunooIssuesDecidePlanRpc = Rpc.make(WS_METHODS.yunooIssuesDecidePlan, {
   error: YunooIssueRpcError,
 });
 
+const DesignRpcError = Schema.Union([DesignError, EnvironmentAuthorizationError]);
+
+const WsDesignSubscribeRpc = Rpc.make(WS_METHODS.designSubscribe, {
+  payload: DesignSubscribeInput,
+  success: DesignEvent,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignApplyRpc = Rpc.make(WS_METHODS.designApply, {
+  payload: DesignApplyInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -3904,10 +3983,16 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsAccountsRpc,
   WsAppsActionsRpc,
   WsAppsSetAccessRpc,
+  WsAppsHistoryRpc,
+  WsAppsClearHistoryRpc,
+  WsAppsStatusRpc,
+  WsAppsCutRpc,
+  WsAppsRestoreRpc,
   WsAppsSignInsRpc,
   WsAppsSignInRpc,
   WsAppsCancelSignInRpc,
   WsAppsDisconnectRpc,
+  WsAppsOwnAppRpc,
   WsBotsStartSkillDraftRpc,
   WsComposioStatusRpc,
   WsComposioSetKeyRpc,
@@ -3961,6 +4046,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesSaveViewRpc,
   WsYunooIssuesDeleteViewRpc,
   WsYunooIssuesDecidePlanRpc,
+  WsDesignSubscribeRpc,
+  WsDesignApplyRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

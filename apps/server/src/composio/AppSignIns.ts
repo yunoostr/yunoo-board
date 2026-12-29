@@ -4,6 +4,7 @@ import {
   AppConnectionError,
   type AppDisconnectInput,
   type AppDisconnectResult,
+  type AppOwnApp,
   type AppSignIn,
   type AppSignInInput,
 } from "@yunoo/contracts";
@@ -50,6 +51,8 @@ export class AppSignIns extends Context.Service<
      * new account. One that `replaces` another hands it that one's bots, then deletes that one.
      */
     readonly start: (input: AppSignInInput) => Effect.Effect<AppSignIn, AppConnectionError>;
+    /** What an app takes that goes through the person's own app at its provider. */
+    readonly ownApp: (app: string) => Effect.Effect<AppOwnApp, AppConnectionError>;
     /** Gives up on one. An account connected by then stays, as it would have without this. */
     readonly cancel: (id: string) => Effect.Effect<AppCancelSignInResult>;
     /** Deletes an account at Composio, then its bots' rights, once the person knows which bots. */
@@ -62,8 +65,10 @@ export class AppSignIns extends Context.Service<
 const refuse = (reason: AppConnectionError["reason"]) => new AppConnectionError({ reason });
 // Only the reason leaves the server: the error's cause can hold the request, and that one the key.
 const fromComposio = (error: ComposioClient.ComposioError) =>
-  error.reason === "not-connectable"
-    ? refuse("not-connectable")
+  error.reason === "not-connectable" ||
+  error.reason === "codes-needed" ||
+  error.reason === "refused-codes"
+    ? refuse(error.reason)
     : error.reason === "not-ours" || error.reason === "not-found"
       ? refuse("unknown-account")
       : refuse(problemOf(error));
@@ -277,7 +282,7 @@ const make = Effect.gen(function* () {
   // Two starts at once are one: the second finds the first one waiting.
   const starting = yield* Semaphore.make(1);
   const start = Effect.fn("AppSignIns.start")(
-    function* ({ app, replaces }: AppSignInInput) {
+    function* ({ app, replaces, codes }: AppSignInInput) {
       const { appsEnabled } = yield* settings.getSettings.pipe(
         Effect.mapError(() => refuse("storage")),
       );
@@ -298,7 +303,9 @@ const make = Effect.gen(function* () {
       ) {
         return yield* refuse("unknown-account");
       }
-      const entry = yield* composio.connect(app, replaces).pipe(Effect.mapError(fromComposio));
+      const entry = yield* composio
+        .connect(app, { replaces, codes })
+        .pipe(Effect.mapError(fromComposio));
       forgetOver(app, replaces);
       yield* publish;
       yield* Queue.offer(wakes, undefined);
@@ -309,6 +316,51 @@ const make = Effect.gen(function* () {
     Effect.uninterruptible,
     starting.withPermits(1),
   );
+
+  /** The sign-ins under way that would replace this account: disconnecting it cancels them. */
+  const replacing = (accountId: string) =>
+    Effect.map(composio.pending, (pending) =>
+      pending
+        .filter((entry) => entry.replaces === accountId && entry.done !== true)
+        .map((entry) => entry.accountId),
+    );
+  /** Whether this app has no other account here, connected or about to be. */
+  const isLast = Effect.fnUntraced(function* (app: string, accountId: string) {
+    const { accounts } = yield* composio.lastKnown;
+    const pending = yield* composio.pending;
+    const leaving = [accountId, ...(yield* replacing(accountId))];
+    return (
+      !accounts.some((account) => account.app === app && !leaving.includes(account.id)) &&
+      !pending.some((entry) => entry.app === app && !leaving.includes(entry.accountId))
+    );
+  });
+  /** Whether disconnecting this account deletes the codes it uses. False when it is not sure. */
+  const isLosingCodes = Effect.fnUntraced(function* (app: string, accountId: string) {
+    return (
+      (yield* isLast(app, accountId)) &&
+      (yield* composio.codesGoWith(app, accountId, yield* replacing(accountId)))
+    );
+  });
+  const appOf = Effect.fnUntraced(function* (accountId: string) {
+    const { accounts } = yield* composio.lastKnown;
+    // One just connected may not be settled yet.
+    return (
+      accounts.find((account) => account.id === accountId)?.app ?? (yield* find(accountId))?.app
+    );
+  });
+
+  const ownApp = Effect.fn("AppSignIns.ownApp")(function* (app: string) {
+    const needs = yield* composio.ownApp(app);
+    const { accounts } = yield* composio.lastKnown;
+    const waiting = (yield* composio.pending).filter(
+      (entry) => entry.replaces !== undefined && entry.done !== true,
+    );
+    const id = accounts.find(
+      (account) => account.app === app && !waiting.some((entry) => entry.accountId === account.id),
+    )?.id;
+    const isLosing = id !== undefined && (yield* isLosingCodes(app, id));
+    return isLosing ? { ...needs, codesGoWith: id } : needs;
+  }, Effect.mapError(fromComposio));
 
   const cancel = Effect.fn("AppSignIns.cancel")(function* (id: string) {
     const isConnected = () => over.get(id)?.signIn.state === "connected";
@@ -328,20 +380,28 @@ const make = Effect.gen(function* () {
   const disconnecting = yield* Semaphore.make(1);
   const disconnect = Effect.fn("AppSignIns.disconnect")(
     function* (input: AppDisconnectInput) {
-      const { accountId, confirmedBots } = input;
+      const { accountId, confirmedBots, confirmedCodes = false } = input;
       /** Its bots now have the account that took its place: the page has to be read again. */
       const isReplaced = Effect.map(composio.successors(accountId), (line) => line.length > 1);
       if (yield* isReplaced) return yield* refuse("unknown-account");
-      /** The account's bots, when the person was not told about one of them. */
-      const untold = access.all.pipe(
+      const bots = access.all.pipe(
         Effect.map((rights): ReadonlyArray<AppAccountBot> => botsOf(rights, accountId)),
-        Effect.map((bots) =>
-          bots.some((bot) => !confirmedBots.includes(bot.id)) ? Option.some(bots) : Option.none(),
-        ),
         Effect.mapError(() => refuse("storage")),
       );
-      const before = yield* untold;
-      if (Option.isSome(before)) return { _tag: "confirm" as const, bots: before.value };
+      const isUntold = (bot: AppAccountBot) => !confirmedBots.includes(bot.id);
+      const confirm = (losing: ReadonlyArray<AppAccountBot>, codesGo: boolean) => ({
+        _tag: "confirm" as const,
+        bots: losing,
+        ...(codesGo ? { codesGo } : {}),
+      });
+      const app = yield* appOf(accountId).pipe(Effect.mapError(fromComposio));
+      // The codes only go when the person was told so: here, or by the page.
+      const codesGo =
+        confirmedCodes ||
+        (app !== undefined &&
+          (yield* isLosingCodes(app, accountId).pipe(Effect.mapError(fromComposio))));
+      const before = yield* bots;
+      if (before.some(isUntold) || codesGo !== confirmedCodes) return confirm(before, codesGo);
       // Signing in again to an account that goes away makes no sense: that sign-in goes first.
       for (const entry of yield* composio.pending) {
         if (entry.replaces !== accountId) continue;
@@ -356,13 +416,15 @@ const make = Effect.gen(function* () {
       const now = yield* access.exclusive(
         Effect.gen(function* () {
           if (yield* isReplaced) return yield* refuse("unknown-account");
-          const bots = yield* untold;
-          if (Option.isNone(bots)) leaving = accountId;
-          return bots;
+          const losing = yield* bots;
+          if (!losing.some(isUntold)) leaving = accountId;
+          return losing;
         }),
       );
-      if (Option.isSome(now)) return { _tag: "confirm" as const, bots: now.value };
-      yield* composio.disconnect(accountId).pipe(
+      if (now.some(isUntold)) return confirm(now, confirmedCodes);
+      const isLastOfApp =
+        app !== undefined && (yield* isLast(app, accountId).pipe(Effect.mapError(fromComposio)));
+      yield* composio.disconnect(accountId, { keepsCodes: isLastOfApp }).pipe(
         Effect.mapError(fromComposio),
         // Said to be done once no bot has a right on it, not before. A sign-in that was still to
         // settle this account ends with it; a settled one has the former account to delete first.
@@ -386,6 +448,10 @@ const make = Effect.gen(function* () {
               Effect.mapError(() => refuse("storage")),
             ),
         ),
+        // The codes of the person's own app go with its last account, once they know it.
+        Effect.andThen(
+          isLastOfApp && confirmedCodes ? composio.forgetOwnApp(app, accountId) : Effect.void,
+        ),
         Effect.uninterruptible,
       );
       return { _tag: "disconnected" as const };
@@ -401,7 +467,7 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  return AppSignIns.of({ all: SubscriptionRef.changes(shown), start, cancel, disconnect });
+  return AppSignIns.of({ all: SubscriptionRef.changes(shown), start, ownApp, cancel, disconnect });
 });
 
 export const layer = Layer.effect(AppSignIns, make);

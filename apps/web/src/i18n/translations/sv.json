@@ -25234,19 +25234,28 @@
   "d9bbae9c095891a3": "Kontrollera anslutningen",
   "fc761c897452637a": "Vad dina bottar kan göra",
   "62c129c37a743b9e": "Skriva",
-  "3af18e4767c8b47e": "Vad dina bottar kommer att kunna göra",
-  "a270238312017011": [
-    "För att ansluta ",
+  "51b3fb5e9bc904a2": "Innan du ansluter",
+  "4f7ed62079e62bf4": [
+    "Composio har ingen egen app för ",
     {
       "i": 1,
       "v": "v"
     },
-    " krävs en egen app, skapad hos ",
+    ": den behöver din. Du skapar den på webbplatsen för ",
     {
       "i": 2,
       "v": "v"
     },
-    ". Yunoo kan inte göra det ännu."
+    ", klistrar in koderna här och ansluter sedan ditt konto. Räkna med ungefär tio minuter."
+  ],
+  "3af18e4767c8b47e": "Vad dina bottar kommer att kunna göra",
+  "e82e26d27d6c26b0": [
+    "Kräver din egen ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-app, ungefär tio minuter"
   ],
   "56a3cbd075436cae": [
     "Yunoo kan inte ansluta ",
@@ -25265,6 +25274,7 @@
   "752419dfcabfdebf": "Anslutning",
   "19136c85ca51bb7a": "Via Composio",
   "4becd79164b1033f": "I Yunoo",
+  "25f6548bb059cb8e": "Via Composio, med din egen app",
   "e07f60e53b10008d": "Vart data skickas",
   "d79c6ae094b8088e": ["Via Composios servrar, sedan till ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Direkt till ", { "i": 1, "v": "v" }, "."],
@@ -25293,6 +25303,22 @@
   "7ffdac6a3cb79f02": "Slutför i din webbläsare",
   "fc73a1b7a81a0aa6": "Kontrollerar med Composio om du blev klar",
   "a93f44f6e6fec7c9": "Öppna igen",
+  "0641f6cc4d790114": [
+    "Om ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " visar ett fel i stället för att be om ditt godkännande är troligen Client ID eller returadressen fel."
+  ],
+  "7859d98da1c23347": [
+    "Composio kunde inte ansluta ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Om du gav ditt godkännande är troligen Client secret fel: kopiera den igen."
+  ],
   "fc1a663e4e087467": "Inloggningen kunde inte avbrytas. Försök igen.",
   "a51671349f12b007": "Avbrutet, men Composio svarade inte: om du ändå slutför i webbläsaren ansluts kontot, och ingen bot får det.",
   "45195b8a23b1ce46": "Avbrutet, men Composio svarade inte: om du ändå slutför i webbläsaren ansluts kontot igen.",
@@ -25305,6 +25331,7 @@
     },
     ". Du kan börja om."
   ],
+  "272b7a16efd349d0": "Ändra koderna",
   "068e9c7ab3731e51": [
     "Anslut ",
     {
@@ -25317,6 +25344,7 @@
   "1eb7a1558fd1087c": "Composios gräns är nådd: listan kan vara inaktuell.",
   "324157100f7c34d8": "Composio svarar inte: listan kan vara inaktuell.",
   "f1455034c3e1204d": "Composio svarar inte, så inget togs ifrån dina botar. Försök igen.",
+  "468be410e1c5517c": "Med det här kontot raderas även appens koder. Läs igenom vad du förlorar igen innan du bekräftar.",
   "3d546027d4f0d69c": "Bottarna som använder kontot har ändrats. Läs igenom dem igen innan du bekräftar.",
   "4154e8499dba3920": "Ingen bot använder det här kontot.",
   "1a04dbd673096ad6": [
@@ -25358,6 +25386,81 @@
     },
     " kan fortfarande lista Composio bland tjänsterna du har godkänt: du kan ta bort den där."
   ],
+  "b20aced047127771": [
+    "Med ditt sista ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-konto raderas även appens koder från Composio: du måste klistra in dem för att ansluta igen."
+  ],
+  "2c98e97f51566164": ["Klistra in ", ["label"]],
+  "fd421a11e5acb8cd": ["Det är samma kod två gånger. Kopiera ", ["label"], " igen."],
+  "bac1679c01072315": "Adressen har kopierats",
+  "b5d0749eb7ad2c12": "Kopiera adressen",
+  "2f07cd392188697e": "Adressen kunde inte kopieras. Markera den och kopiera den själv.",
+  "d6441e1cc462d5d1": [
+    "Skapa en app på webbplatsen för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", i delen för utvecklare."
+  ],
+  "5122c341c754a375": "Composios guide",
+  "6c36a9077f731544": [
+    "Skapa en app på utvecklarportalen för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "e514331308b840d2": "Öppna portalen",
+  "84a003856d4abc51": "Välj ”Read and write” och typen ”Web App” i inloggningsinställningarna och lägg sedan till Composios returadress:",
+  "eba3e47ab958b0ed": "Lägg till Composios returadress i appens inställningar:",
+  "8d053a924a58a270": [
+    "Din ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-app"
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio har kvar koderna till din ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-app: du behöver inte klistra in dem igen."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill veta vem som ber om åtkomst: skapa en app i ditt namn och klistra sedan in koderna."
+  ],
+  "712a2b7ac0c81d23": [
+    "Läser vad ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kräver"
+  ],
+  "661549e91ca9d974": [
+    "Det gick inte att läsa vad ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kräver."
+  ],
+  "ea82c9406afca477": "Klistra in andra koder",
+  "25e09cab9ed66d30": "Kopiera appens koder hit.",
+  "e8805b0a1728fd00": "Composio sparar koderna för att ansluta ditt konto. Yunoo sparar dem inte, och ingen bot ser dem.",
   "e38e344d3e6c2a50": "Meddelanden och e-post",
   "db4e678f89a1d5d1": "Dokument och filer",
   "d938f3fa5039d3b3": "Försäljning och kunder",
@@ -25374,6 +25477,16 @@
   "1a9e42f5c5cf1962": "Kontot är anslutet igen, och dina bottar behöll sin åtkomst.",
   "cc44173ff59dec0f": "Appar är avstängda på den här datorn.",
   "c56c3389a69caa51": ["Yunoo kan inte ansluta ", ["name"], " ännu."],
+  "e14751185248a7c7": [
+    "Composio har inte längre koderna till din ",
+    ["name"],
+    "-app. Klistra in dem igen."
+  ],
+  "0187df066a7c447c": [
+    "Composio godtar inte koderna. Kopiera dem igen i sin helhet från din ",
+    ["name"],
+    "-app."
+  ],
   "45632f8265e765e3": "Kontot har under tiden anslutits igen eller kopplats från.",
   "d7c606d24d4c2c54": "Dina ärenden: läsa, skapa, kommentera",
   "62bde3cb0ea09086": "Dina repon, pull requests och issues",

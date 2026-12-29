@@ -12,9 +12,11 @@ Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the B
 
 - **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
 - **Role**: up to 120 characters, shown under the name. You write it freely: nothing else follows from it.
-- **Shape**, **color** and **accessory**: its face. Click one, or press **Tab** to reach a row and use the arrow keys. There are eight shapes and sixteen colors. The accessory is glasses, headphones, a hard hat, a magnifier, a beret, a flask, a tag, a pencil, a cap, or none: one is drawn at random when the page opens. A small face on a color shows that a bot of the team already wears it, and you can still take it. A bot keeps its face until you change it. The phone app draws every face too, but there you create a bot with only a color, one of eight, and an accessory: it is round.
+- **Shape**, **color** and **accessory**: its face. Click one, or press **Tab** to reach a row and use the arrow keys. There are eight shapes and sixteen colors. The accessory is glasses, headphones, a hard hat, a magnifier, a beret, a flask, a tag, a pencil, a cap, or none: one is drawn at random when the page opens. A small face on a color shows that a bot of the team already wears it, and you can still take it. A bot keeps its face until you change it.
 
 The preview shows the bot as you compose it, in each of its [moods](#the-bouille), and small, next to the other bots of the environment it will live on. The moods are only there to look at. **Surprise me** changes the shape, the color and the accessory, never the name or the role. **Import a photo** uses your own image instead (PNG, JPEG or WebP, up to 2 MB); picking a shape, a color or an accessory goes back to the drawn face.
+
+In the phone app, tap **+** on the Bots tab. The bot, its name and its role are at the top, with a **Shape**, a **Color** and an **Accessory** tab under them, and **Surprise me** in the header. A photo is imported from the web or the desktop app. An environment whose server is older than 0.8.0 keeps only a round bot, eight of the colors and some of the accessories, so the phone offers just those there.
 
 **Create** opens the bot's page. Leaving the page without it adds nothing. If the bot is created but its photo or a skill of its [template](#templates) can't be added, a message says which one, and you can add it from the bot's settings.
 
@@ -65,6 +67,8 @@ Click **Edit** on the bot's page, or next to **Look** in **Settings → Bots**. 
 Nothing changes until you click **Save**; then every open device shows the new face. **Cancel**, or closing the window, leaves the bot as it was. If the save fails, a message says so, the bot keeps the face it had and your choices stay on screen. Only the face changes: not the role, the instructions, the skills, the permissions or the threads. If someone changes another part of the face on another device while you choose, that change stays.
 
 A photo replaces the drawn face, which is not kept: going back to a drawn face starts from a plain round one. **Edit** only shows on a device that may change the settings of the bot's environment.
+
+In the phone app, tap the pencil on the bot's page. There you change the name and the role too, and **Save** sends only what you changed. A photo stays until you pick a shape, a color or an accessory. If the connection drops while it saves, the message says that your changes may not be saved: check the bot before you try again.
 
 ## Set up what it does
 
