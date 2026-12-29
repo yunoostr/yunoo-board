@@ -66,7 +66,7 @@ export const SidebarWorktreeCleanupOffer = memo(function SidebarWorktreeCleanupO
       !offersWorktreeCleanup(usage.value, settings, managedPolicy, now)
     )
       return [];
-    deletesIgnoredFiles ||= cleanupDeletesIgnoredFiles(settings);
+    if (cleanupDeletesIgnoredFiles(settings)) deletesIgnoredFiles = true;
     return [
       {
         environmentId,
