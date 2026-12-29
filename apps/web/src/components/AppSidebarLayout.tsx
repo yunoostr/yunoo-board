@@ -230,6 +230,10 @@ const MODIFIER_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 // hold must survive whatever that re-renders.
 let heldUndoKey: string | null = null;
 
+/** A part of the app with a history of its own, as Design. */
+const ownsUndo = (target: EventTarget | null) =>
+  target instanceof Element && target.closest("[data-owns-undo]") !== null;
+
 // Undoes the thread actions in the sidebar's notice. Settings and Usage own
 // mod+z while open. Captured so mod+z reaches it before the composer's own
 // undo handler consumes the key.
@@ -263,9 +267,9 @@ function registerThreadUndoCommands(
               terminalFocus: isTerminalFocused(),
               previewFocus: isPreviewFocused(),
               ...readRoutePanelsOpen(router),
-              // A collapsed sidebar hides the notice, so text fields keep their own undo.
+              // A collapsed sidebar hides the notice, so text fields and drawings keep their own undo.
               editableFocus:
-                isEditableFocused(event.target) &&
+                (isEditableFocused(event.target) || ownsUndo(event.target)) &&
                 !(readSidebarVisible() && threadUndoClaimsShortcut()),
               modelPickerOpen: isModelPickerOpen(),
             }),

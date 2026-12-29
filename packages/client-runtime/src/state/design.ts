@@ -72,10 +72,12 @@ export const designChildren = (
 /**
  * The elements as a batch leaves them, versions included: what the screen shows until the server
  * answers. An operation that no longer fits what is there is passed over; the server decides.
+ * `restored` are the deleted elements that the batch brings back, as they were.
  */
 export function withDesignOperations(
   elements: DesignElements,
   operations: ReadonlyArray<DesignOperation>,
+  restored: ReadonlyArray<DesignElement> = [],
 ): DesignElements {
   const next = new Map(elements);
   const put = (element: DesignElement, change: Partial<DesignElement>) =>
@@ -84,6 +86,10 @@ export function withDesignOperations(
       ...change,
       version: (elements.get(element.id)?.version ?? 0) + 1,
     });
+  // Deleting it was one version, and bringing it back is another.
+  for (const element of restored) {
+    if (!next.has(element.id)) next.set(element.id, { ...element, version: element.version + 2 });
+  }
   const patched = (type: string, props: DesignProps, patch: DesignProps) =>
     Result.getOrElse(patchDesignProps(type, props, patch), () => props);
   for (const operation of operations) {

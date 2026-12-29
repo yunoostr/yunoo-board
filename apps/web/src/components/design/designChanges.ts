@@ -5,7 +5,6 @@
 import {
   type DesignElement,
   DesignElementId,
-  type DesignElementType,
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
@@ -15,6 +14,7 @@ import * as Result from "effect/Result";
 
 import {
   boxAt,
+  cornerIn,
   type DesignHandle,
   type DesignPlace,
   type DesignSpace,
@@ -22,10 +22,11 @@ import {
   lineEndAt,
   linePlace,
   resizedPlace,
+  rounded,
   sizedPlace,
 } from "./designGeometry";
 import { editedRuns, measuredText, newRuns } from "./designText";
-import { type DesignTree, placeOf, spaceOf } from "./designTree";
+import { type DesignNode, type DesignTree, placeOf, spaceOf } from "./designTree";
 import { type DesignPoint, type DesignRect, drawnRect, type DesignSize } from "./designView";
 
 type Operations = ReadonlyArray<DesignOperation>;
@@ -77,7 +78,7 @@ export function createIn(
   tree: DesignTree,
   holder: string,
   id: string,
-  elementType: DesignElementType,
+  elementType: string,
   props: DesignProps,
 ): Operations {
   const siblings = heldBy(tree, holder);
@@ -247,6 +248,32 @@ const scaledPath = (data: string, across: number, down: number) => {
   });
 };
 
+/** An element at a new size, with what follows from it. `grow` is what a text then grows by. */
+function placeSized(
+  tree: DesignTree,
+  id: string,
+  { from, to, grow }: { from: DesignPlace; to: DesignPlace; grow: "height" | "none" },
+): Operations {
+  const element = tree.nodes.get(id)?.element;
+  if (element === undefined) return [];
+  const { type, props, parentId } = element;
+  const isResized = to.width !== from.width || to.height !== from.height;
+  return placeAt(tree, id, to, parentId!, {
+    ...(type === "text" && isResized && props.grow !== grow && { grow }),
+    ...(type === "path" &&
+      isResized &&
+      typeof props.data === "string" &&
+      from.width > 0 &&
+      from.height > 0 && {
+        data: scaledPath(props.data, to.width / from.width, to.height / from.height),
+      }),
+  });
+}
+
+/** The height a text takes in a width. */
+const heightIn = (props: DesignProps, width: number) =>
+  measuredText({ ...props, grow: "height" }, width).height;
+
 /** An element dragged by a handle. A text held by its side takes the height it then needs. */
 export function resize(
   tree: DesignTree,
@@ -258,25 +285,40 @@ export function resize(
 ): Operations {
   const element = tree.nodes.get(id)?.element;
   if (element === undefined) return [];
-  const { type, props, parentId } = element;
-  const isText = type === "text";
-  const next = resizedPlace(
+  const heightFor = (width: number) => heightIn(element.props, width);
+  const to = resizedPlace(
     place,
     handle,
     by,
     keepsShape,
-    isText ? (width) => measuredText({ ...props, grow: "height" }, width).height : undefined,
+    element.type === "text" ? heightFor : undefined,
   );
   const grow = handle.y === 0 && !keepsShape ? "height" : "none";
-  const isResized = next.width !== place.width || next.height !== place.height;
-  return placeAt(tree, id, next, parentId!, {
-    ...(isText && isResized && props.grow !== grow && { grow }),
-    ...(type === "path" &&
-      isResized &&
-      typeof props.data === "string" &&
-      place.width > 0 &&
-      place.height > 0 && {
-        data: scaledPath(props.data, next.width / place.width, next.height / place.height),
-      }),
-  });
+  return placeSized(tree, id, { from: place, to, grow });
+}
+
+/** A width or a height that was typed. The top left corner stays where it is. */
+export function sizeTo(
+  tree: DesignTree,
+  node: DesignNode,
+  side: "width" | "height",
+  length: number,
+): Operations {
+  const { element } = node;
+  const from = placeOf(tree, node);
+  const isWidth = side === "width";
+  const width = isWidth ? length : from.width;
+  const height = !isWidth
+    ? length
+    : element.type === "text"
+      ? heightIn(element.props, length)
+      : from.height;
+  const to = sizedPlace(from, width, height, { x: 1, y: 1 });
+  return placeSized(tree, element.id, { from, to, grow: isWidth ? "height" : "none" });
+}
+
+/** Puts the top left corner of an element, or the start of a line, at a typed `x` or `y`. */
+export function cornerTo({ element, box }: DesignNode, axis: "x" | "y", value: number): Operations {
+  const moved = rounded(box[axis] + value - cornerIn(box)[axis], 3);
+  return [updateOf(element, { [axis]: moved })];
 }

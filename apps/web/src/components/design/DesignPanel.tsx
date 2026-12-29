@@ -98,7 +98,7 @@ function OpenDesign({
   readonly target: Parameters<typeof useDesignFile>[1];
 }) {
   const gt = useGT();
-  const design = useDesignFile(props.environmentId, target);
+  const design = useDesignFile(props.environmentId, target, props.fileKey);
   const readOnly = useEnvironmentScopeDenied(props.environmentId, AuthOrchestrationOperateScope);
   if (design.error !== null) {
     return (

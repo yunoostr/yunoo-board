@@ -41,13 +41,17 @@ const elements = new Map(
 );
 
 const sent = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
-const design: DesignEditorProps["design"] = {
+const turned = vi.fn<(way: "undo" | "redo") => string | null>(() => null);
+const design: NonNullable<DesignEditorProps["design"]> = {
   file: { format: 1, revision: 1, elements },
   elements,
   failure: null,
   error: null,
   refresh: () => {},
   change: sent,
+  canUndo: true,
+  canRedo: false,
+  turn: turned,
 };
 
 const LARGE = 1150;
@@ -56,6 +60,7 @@ let files = 0;
 /** A file of its own each time, so no page or position is left from the test before. */
 const open = async (width: number) => {
   sent.mockClear();
+  turned.mockClear();
   await page.viewport(1280, 720);
   const fileKey = `file-${++files}`;
   const environmentId = EnvironmentId.make(`here-${files}`);
@@ -85,7 +90,7 @@ const update = (id: string, props: DesignElement["props"]) => [
 const type = async (field: string, text: string, width: number) => {
   await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(3);
   await drawn("left").click({ force: true });
-  if (width === NARROW) await page.getByRole("button", { name: /^Size and name/ }).click();
+  if (width === NARROW) await page.getByRole("button", { name: /^Settings, / }).click();
   await page.getByRole("textbox", { name: field, exact: true }).fill(text);
 };
 
@@ -238,4 +243,55 @@ describe("a text being typed on the canvas", () => {
     await expect.element(field).toHaveFocus();
     expect(sent).not.toHaveBeenCalled();
   });
+});
+
+describe("the keys of the drawing", () => {
+  it("undoes and does again on the canvas, and leaves a text field its own undo", async () => {
+    await using _ = await open(LARGE);
+    await expect.poll(() => document.querySelector("[data-design-element]")).not.toBeNull();
+    await drawn("left").click({ force: true });
+    await userEvent.keyboard("{Control>}z{/Control}{Control>}{Shift>}z{/Shift}{/Control}");
+    await userEvent.keyboard("{Control>}y{/Control}");
+    expect(turned.mock.calls).toEqual([["undo"], ["redo"], ["redo"]]);
+    await page.getByRole("textbox", { name: "Name", exact: true }).click();
+    await userEvent.keyboard("{Control>}z{/Control}{Delete}");
+    expect(turned).toHaveBeenCalledTimes(3);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("deletes the selected element", async () => {
+    await using _ = await open(LARGE);
+    await expect.poll(() => document.querySelector("[data-design-element]")).not.toBeNull();
+    await userEvent.keyboard("{Delete}");
+    expect(sent).not.toHaveBeenCalled();
+    await drawn("left").click({ force: true });
+    await userEvent.keyboard("{Delete}");
+    expect(sent.mock.calls).toEqual([
+      [[{ type: "delete", id: "left", expectedVersion: 1, seenRevision: 1 }]],
+    ]);
+  });
+});
+
+it("shows a color under a drag and sends it once, when it ends", async () => {
+  await using _ = await open(LARGE);
+  await expect.poll(() => document.querySelector("[data-design-element]")).not.toBeNull();
+  await drawn("left").click({ force: true });
+  await page.getByRole("button", { name: "Choose a color" }).click();
+  const plane = page.getByRole("group", { name: /^Color/ }).element();
+  const { left, top, width } = plane.getBoundingClientRect();
+  plane.setPointerCapture = () => {};
+  const point = (type: string, x: number) =>
+    plane.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: left + x, clientY: top }),
+    );
+  const background = () => getComputedStyle(drawn("left").element()).backgroundImage;
+  const before = background();
+  point("pointerdown", width / 2);
+  point("pointermove", width);
+  await expect.poll(background).not.toBe(before);
+  expect(sent).not.toHaveBeenCalled();
+  point("pointerup", width);
+  expect(sent.mock.calls).toEqual([
+    [update("left", { fills: { base: { order: "a0", kind: "solid", color: "#ff0000" } } })],
+  ]);
 });

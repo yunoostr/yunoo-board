@@ -97,7 +97,8 @@ export class ClipboardReadError extends Schema.TaggedError<ClipboardReadError>()
   }
 }
 
-function writeTextWithExecCommand(
+/** At once, and with any flavor: the clipboard API takes only those a browser knows. */
+export function writeTextWithExecCommand(
   value: string,
   extraFlavors?: Readonly<Record<string, string>>,
   requireHtml = false,

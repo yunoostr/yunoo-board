@@ -1,8 +1,10 @@
-import { designChildren } from "@yunoo/client-runtime/state/design";
+import { designChildren, withDesignOperations } from "@yunoo/client-runtime/state/design";
 import {
   DESIGN_FORMAT,
+  DESIGN_LIMITS,
   type DesignElement,
   DesignElementId,
+  type DesignOperation,
   type DesignProps,
   type EnvironmentId,
 } from "@yunoo/contracts";
@@ -16,7 +18,15 @@ import {
   MousePointer2Icon,
   TypeIcon,
 } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -29,7 +39,9 @@ import {
 } from "~/components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Separator } from "~/components/ui/separator";
+import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { requestConfirmDialog } from "~/confirmDialog";
+import { writeTextWithExecCommand } from "~/hooks/useCopyToClipboard";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { randomUUID } from "~/lib/utils";
@@ -56,10 +68,22 @@ import {
   showDesignPage,
   useShownDesignPage,
 } from "./designCameras";
-import { FrameFields, type NewDesignFrame, NewFrameChoices } from "./DesignFields";
+import {
+  type CopiedDesign,
+  copyDesign,
+  DESIGN_CLIPBOARD,
+  lastCopied,
+  pasteDesign,
+  readCopied,
+  textOfCopied,
+  writeCopied,
+} from "./designClipboard";
+import { DesignEditActions } from "./DesignEditActions";
+import { DesignElementFields } from "./DesignElementFields";
+import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
 import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
-import { type DesignNode, designTree, placeOf } from "./designTree";
+import { designTree, isLocked, placeOf } from "./designTree";
 import {
   boundsOf,
   type DesignCamera,
@@ -115,7 +139,14 @@ export function DesignEditor({
   const shownPageId = useShownDesignPage(fileKey);
 
   const file = design?.file ?? null;
-  const elements = design?.elements ?? NO_ELEMENTS;
+  const saved = design?.elements ?? NO_ELEMENTS;
+  /** Settings being looked for, as a color under a drag: on this screen only. */
+  const [preview, setPreview] = useState<{ readonly id: string; readonly props: DesignProps }>();
+  const previewed = saved.get(preview?.id ?? "");
+  const elements =
+    preview === undefined || previewed === undefined
+      ? saved
+      : withDesignOperations(saved, [updateOf(previewed, preview.props)]);
   const pages = designChildren(elements, null);
   const page = pages.find(({ id }) => id === shownPageId) ?? pages[0] ?? null;
   const fonts = useDesignFonts();
@@ -168,8 +199,72 @@ export function DesignEditor({
     setTool("select");
     move((view, within) => revealed(view, rect, within));
   };
-  const changeSelected = (props: DesignProps) => {
-    if (selected !== null) design?.change([updateOf(selected.element, props)]);
+  const change = (operations: ReadonlyArray<DesignOperation>) => {
+    setPreview(undefined);
+    if (operations.length > 0) design?.change(operations);
+  };
+  const setSettings = (props: DesignProps) => {
+    // As it is saved: a preview would count as a change of its own.
+    const element = saved.get(selectedId ?? "");
+    if (element !== undefined) change([updateOf(element, props)]);
+  };
+  const canChangeSelected =
+    canEdit && tree !== null && selected !== null && !isLocked(tree, selected.element.id);
+
+  const turn = (way: "undo" | "redo") => {
+    if (design === null || !canEdit) return;
+    setPreview(undefined);
+    const shown = design.turn(way);
+    if (shown !== null && shown !== page?.id) showDesignPage(fileKey, shown);
+    focusCanvas();
+  };
+  const deleteSelected = () => {
+    if (selected === null || file === null || !canChangeSelected) return;
+    change([deleteOf(selected.element, file.revision)]);
+  };
+  const paste = (copied: CopiedDesign) => {
+    if (tree === null || !canEdit) return;
+    const { operations, id, rect } = pasteDesign(tree, copied, camera?.get() ?? MIDDLE);
+    if (operations.length > DESIGN_LIMITS.operations) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`This is too much to paste at once`,
+          description: gt`An element and what it holds can be ${{ most: DESIGN_LIMITS.operations }} elements at most.`,
+        }),
+      );
+      return;
+    }
+    change(operations);
+    setSelectedId(id);
+    setTool("select");
+    move((view, within) => revealed(view, rect, within));
+  };
+  /** Whether a copy, cut or paste is for the drawing: text being typed keeps its own. */
+  const isForDrawing = ({ target, currentTarget }: ClipboardEvent<HTMLDivElement>) =>
+    target instanceof Node && currentTarget.contains(target) && !isEditableFocused(target);
+  const onCopy = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (selected === null || !isForDrawing(event)) return;
+    const isCut = event.type === "cut";
+    if (isCut && !canChangeSelected) return;
+    event.preventDefault();
+    const copied = copyDesign(saved, selected.element, isCut);
+    event.clipboardData.setData(DESIGN_CLIPBOARD, writeCopied(copied));
+    event.clipboardData.setData("text/plain", textOfCopied(copied));
+    if (isCut) deleteSelected();
+  };
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (!isForDrawing(event)) return;
+    const copied = readCopied(event.clipboardData.getData(DESIGN_CLIPBOARD));
+    if (copied === null) return;
+    event.preventDefault();
+    paste(copied);
+  };
+  const copyFromMenu = () => {
+    if (selected === null) return;
+    const copied = copyDesign(saved, selected.element, false);
+    // A browser that refuses still leaves the copy to the menu's Paste.
+    writeTextWithExecCommand(textOfCopied(copied), { [DESIGN_CLIPBOARD]: writeCopied(copied) });
   };
   const write: DesignCanvasProps["onWrite"] = ({ holder, id, props, text, isKept }) => {
     if (design === null || tree === null || file === null || !canEdit) return;
@@ -221,8 +316,8 @@ export function DesignEditor({
         count === 0
           ? gt`Delete the page “${{ name }}”?`
           : held.some(({ type }) => type !== "frame")
-            ? gt`Delete the page “${{ name }}” and everything on it? You cannot undo this yet.`
-            : gt`Delete the page “${{ name }}” and ${plural({ count }, { one: "the frame it holds", other: part`the ${{ count }} frames it holds` })}? You cannot undo this yet.`,
+            ? gt`Delete the page “${{ name }}” and everything on it?`
+            : gt`Delete the page “${{ name }}” and ${plural({ count }, { one: "the frame it holds", other: part`the ${{ count }} frames it holds` })}?`,
         { variant: "destructive", confirmLabel: gt`Delete` },
       );
       if (confirmed !== true) return;
@@ -239,13 +334,17 @@ export function DesignEditor({
     const { target, currentTarget } = event;
     // Popups are portals: React hands over their keys too.
     if (!(target instanceof Node) || !currentTarget.contains(target)) return;
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (isEditableFocused(target)) return;
-    const run = keyAction(event);
+    if (event.defaultPrevented || event.altKey || isEditableFocused(target)) return;
+    const run = event.ctrlKey || event.metaKey ? turnAction(event) : keyAction(event);
     if (run === null) return;
     event.preventDefault();
     event.stopPropagation();
     run();
+  };
+  const turnAction = ({ key, shiftKey }: KeyboardEvent): (() => void) | null => {
+    const pressed = key.toLowerCase();
+    if (pressed === "z") return () => turn(shiftKey ? "redo" : "undo");
+    return pressed === "y" && !shiftKey ? () => turn("redo") : null;
   };
   const keyAction = ({ code, key, shiftKey }: KeyboardEvent): (() => void) | null => {
     if (shiftKey && code === "Digit0") return () => zoomTo(1);
@@ -253,6 +352,7 @@ export function DesignEditor({
     if (shiftKey && code === "Digit2") return showSelected;
     if (key === "+" || key === "=") return () => zoomBy(1);
     if (key === "-") return () => zoomBy(-1);
+    if (key === "Delete" || key === "Backspace") return canChangeSelected ? deleteSelected : null;
     if (key === "Escape") {
       if (tool !== "select") return () => setTool("select");
       return selected === null ? null : () => setSelectedId(null);
@@ -263,9 +363,29 @@ export function DesignEditor({
     return found === undefined ? null : () => chooseTool(found.tool);
   };
 
+  const fields =
+    tree === null || selected === null ? null : (
+      <DesignElementFields
+        tree={tree}
+        node={selected}
+        disabled={!canChangeSelected}
+        onChange={change}
+        onPreview={(props) =>
+          setPreview(props === null ? undefined : { id: selected.element.id, props })
+        }
+        onSet={setSettings}
+      />
+    );
   const pagesProps = { ...pageActions, pages, shownId: page?.id ?? null, disabled: !canEdit };
   return (
-    <div className="@container/design flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
+    <div
+      className="@container/design flex min-h-0 flex-1 flex-col"
+      data-owns-undo
+      onKeyDown={onKeyDown}
+      onCopy={onCopy}
+      onCut={onCopy}
+      onPaste={onPaste}
+    >
       <header className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2">
         <Popover>
           <PopoverTrigger
@@ -285,6 +405,23 @@ export function DesignEditor({
             <DesignPages {...pagesProps} />
           </PopoverPopup>
         </Popover>
+        {readOnly || isNewer ? null : (
+          <DesignEditActions
+            canUndo={design?.canUndo === true}
+            canRedo={design?.canRedo === true}
+            onTurn={turn}
+            canEdit={canEdit}
+            canCopy={selected !== null}
+            canDelete={canChangeSelected}
+            onCopy={copyFromMenu}
+            onPaste={() => {
+              const copied = lastCopied();
+              if (copied !== null) paste(copied);
+            }}
+            onDelete={deleteSelected}
+            focusAfter={canvas}
+          />
+        )}
         <div className="flex-1" />
         <ZoomMenu
           camera={camera}
@@ -328,12 +465,12 @@ export function DesignEditor({
             size={size}
             onResize={setSize}
             onSelect={setSelectedId}
-            onChange={(operations) => design?.change(operations)}
+            onChange={change}
             onDrawn={() => setTool("select")}
             onWrite={write}
             frameName={frameName}
             renderSize={(text) =>
-              selected?.element.type !== "frame" ? (
+              fields === null ? (
                 <span className={DESIGN_SIZE_CLASS}>{text}</span>
               ) : (
                 <Popover>
@@ -342,20 +479,14 @@ export function DesignEditor({
                       <button
                         type="button"
                         data-design-control
-                        aria-label={gt`Size and name, ${{ size: text }}`}
+                        aria-label={gt`Settings, ${{ size: text }}`}
                         className="shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
                       />
                     }
                   >
                     <span className={DESIGN_SIZE_CLASS}>{text}</span>
                   </PopoverTrigger>
-                  <PopoverPopup width="sm">
-                    <FrameFields
-                      frame={selected.element}
-                      disabled={!canEdit}
-                      onChange={changeSelected}
-                    />
-                  </PopoverPopup>
+                  <PopoverPopup width="sm">{fields}</PopoverPopup>
                 </Popover>
               )
             }
@@ -419,7 +550,7 @@ export function DesignEditor({
           {selected === null ? (
             <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
           ) : (
-            <SelectedElement node={selected} disabled={!canEdit} onChange={changeSelected} />
+            <SelectedElement element={selected.element}>{fields}</SelectedElement>
           )}
         </aside>
       </div>
@@ -459,13 +590,11 @@ function FrameFormats({
 
 /** What is selected, in the side panel. */
 function SelectedElement({
-  node: { element },
-  disabled,
-  onChange,
+  element,
+  children,
 }: {
-  readonly node: DesignNode;
-  readonly disabled: boolean;
-  readonly onChange: (props: DesignProps) => void;
+  readonly element: DesignElement;
+  readonly children: ReactNode;
 }) {
   const messages = useMessages();
   const { icon: Icon, label } = elementKind(element);
@@ -475,9 +604,7 @@ function SelectedElement({
         <Icon className="size-4 text-muted-foreground" />
         {messages(label)}
       </h2>
-      {element.type === "frame" ? (
-        <FrameFields frame={element} disabled={disabled} onChange={onChange} />
-      ) : null}
+      {children}
     </section>
   );
 }
