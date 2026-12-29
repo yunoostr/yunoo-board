@@ -15466,5 +15466,21 @@
     ["app"],
     " est utilisé."
   ],
-  "17861e61f88936a8": "Rien n’a été envoyé : ce que la carte affichait n’est plus vrai."
+  "17861e61f88936a8": "Rien n’a été envoyé : ce que la carte affichait n’est plus vrai.",
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Texte coupé : encore ", ["hidden"], " caractère."],
+        "other": ["Texte coupé : encore ", ["hidden"], " caractères."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "Une lettre de cette adresse ressemble à une autre : ce n’est peut-être pas la bonne personne. Elle est montrée avec son code.",
+  "94b59f7f4693fc19": "Envoyé à l’app, avec ses propres mots",
+  "d1bf20934acea2a7": "Envoyé aussi à l’app, avec ses propres mots",
+  "1270c125b16d48bd": ["Réduire ", ["field"]],
+  "0f9d046324b36603": ["Tout afficher : ", ["field"]],
+  "6bc7d41e095831d3": "Tout afficher"
 }

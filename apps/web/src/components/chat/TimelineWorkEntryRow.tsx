@@ -468,7 +468,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     measure();
     return observeResize(label, measure);
   }, [labelOnly, expanded, previewText]);
-  const wrapLabel = expanded && labelOnly;
+  const wrapLabel =
+    labelOnly && (expanded || (item.type === "system_notice" && item.appCallChanged === true));
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;

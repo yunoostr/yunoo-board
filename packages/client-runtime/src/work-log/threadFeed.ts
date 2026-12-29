@@ -791,7 +791,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
     case "run_interrupt_result":
       return item.message ? runStopReasonLabel(item.message, resolve) : null;
     case "system_notice":
-      return item.message || null;
+      return item.appCallChanged ? null : item.message || null;
     case "error":
       return item.failure.message;
     case "compaction":

@@ -15266,5 +15266,21 @@
     ["app"],
     "-konton som används."
   ],
-  "17861e61f88936a8": "Inget skickades: det som kortet visade stämmer inte längre."
+  "17861e61f88936a8": "Inget skickades: det som kortet visade stämmer inte längre.",
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Texten är avkortad: ", ["hidden"], " tecken till."],
+        "other": ["Texten är avkortad: ", ["hidden"], " tecken till."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "En bokstav i adressen liknar en annan: det kanske inte är rätt person. Den visas med sin kod.",
+  "94b59f7f4693fc19": "Skickas till appen, med dess egna ord",
+  "d1bf20934acea2a7": "Skickas också till appen, med dess egna ord",
+  "1270c125b16d48bd": ["Visa mindre av ", ["field"]],
+  "0f9d046324b36603": ["Visa hela ", ["field"]],
+  "6bc7d41e095831d3": "Visa allt"
 }

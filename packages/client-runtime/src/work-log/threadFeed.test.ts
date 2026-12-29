@@ -70,6 +70,8 @@ it("words the notice of an app call that was not sent in the app's language", ()
   );
   expect(activity?.icon).toBe("warning");
   expect(activity?.summary).toBe("Nothing was sent: what the card showed is no longer true.");
+  // Nothing opens onto the server's words.
+  expect(activity?.canExpand).toBe(false);
 });
 
 it("shows a captured MCP app for a failed deferred write", () => {

@@ -15404,5 +15404,21 @@
     ["app"],
     " é usada."
   ],
-  "17861e61f88936a8": "Nada foi enviado: o que o cartão mostrava não é mais verdade."
+  "17861e61f88936a8": "Nada foi enviado: o que o cartão mostrava não é mais verdade.",
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Texto cortado: mais ", ["hidden"], " caractere."],
+        "other": ["Texto cortado: mais ", ["hidden"], " caracteres."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "Uma letra deste endereço se parece com outra: talvez não seja a pessoa certa. Ela aparece com seu código.",
+  "94b59f7f4693fc19": "Enviado ao app, com as próprias palavras dele",
+  "d1bf20934acea2a7": "Também enviado ao app, com as palavras dele",
+  "1270c125b16d48bd": ["Mostrar menos de ", ["field"]],
+  "0f9d046324b36603": ["Mostrar tudo: ", ["field"]],
+  "6bc7d41e095831d3": "Mostrar tudo"
 }
