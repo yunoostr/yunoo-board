@@ -118,8 +118,12 @@ type Owner =
   | { readonly type: "project"; readonly projectId: ProjectId }
   | { readonly type: "thread"; readonly threadId: ThreadId };
 
-/** Told after the change is saved. `reload` stands for changes too wide to list. */
+/**
+ * Told after the change is saved. `reload` stands for changes too wide to list, `thread` for a
+ * thread that may have another file now, or none.
+ */
 type Notice =
+  | { readonly type: "thread"; readonly threadId: ThreadId }
   | { readonly fileId: string; readonly type: "reload" }
   | {
       readonly fileId: string;
@@ -191,13 +195,14 @@ const make = Effect.gen(function* () {
   });
 
   const ownerOf = Effect.fn("DesignFiles.ownerOf")(function* (
-    shell: OrchestrationV2ThreadShell,
+    thread: Pick<OrchestrationV2ThreadShell, "id" | "projectId">,
   ): Effect.fn.Return<Owner, DesignError> {
-    return (yield* isScratch(shell.projectId))
-      ? { type: "thread", threadId: shell.id }
-      : { type: "project", projectId: shell.projectId };
+    return (yield* isScratch(thread.projectId))
+      ? { type: "thread", threadId: thread.id }
+      : { type: "project", projectId: thread.projectId };
   });
 
+  /** Null for a deleted thread. */
   const readShell = (threadId: ThreadId) => storage(threads.getThreadShell(threadId));
 
   const checkBot = Effect.fn("DesignFiles.checkBot")(function* (
@@ -380,7 +385,7 @@ const make = Effect.gen(function* () {
     );
     if (target === null) return;
     yield* PubSub.publish(notices, { type: "reload", fileId: target });
-    yield* PubSub.publish(notices, { type: "reload", fileId: source.fileId });
+    yield* PubSub.publish(notices, { type: "thread", threadId });
   });
 
   const saveFile = (owner: Owner, file: FileRow, revision: number, now: string) =>
@@ -664,11 +669,20 @@ const make = Effect.gen(function* () {
           shown = file;
           return snapshot({ ...file, elements });
         });
+        const moved = resolve(target, { type: "owner" }, false).pipe(
+          Effect.flatMap((owner) => storage(readFile(owner))),
+          Effect.flatMap(({ fileId }) => (fileId === shown.fileId ? Effect.succeed([]) : whole)),
+        );
         const first = yield* whole;
         return Stream.fromIterable(first).pipe(
           Stream.concat(
             Stream.fromSubscription(subscription).pipe(
               Stream.mapEffect((notice): Effect.Effect<ReadonlyArray<DesignEvent>, DesignError> => {
+                if (notice.type === "thread") {
+                  return target.type === "thread" && notice.threadId === target.threadId
+                    ? moved
+                    : Effect.succeed([]);
+                }
                 if (notice.fileId !== shown.fileId) return Effect.succeed([]);
                 if (notice.type === "reload") return whole;
                 const { revision } = notice.event;
@@ -689,11 +703,11 @@ const make = Effect.gen(function* () {
     function* (threadId: ThreadId) {
       const file = yield* storage(readFile({ type: "thread", threadId }));
       if (!file.saved) return;
-      const shell = yield* readShell(threadId);
-      if (shell === null) return;
-      const owner = yield* ownerOf(shell);
+      // Deleted threads too, which a shell leaves out: their pages may be due to a project.
+      const { thread } = yield* storage(threads.getThreadRecords(threadId, []));
+      const owner = yield* ownerOf(thread);
       if (owner.type === "project") return yield* joinProject(threadId, owner.projectId);
-      if (shell.deletedAt === null) return;
+      if (thread.deletedAt === null) return;
       yield* storage(
         sql.withTransaction(
           Effect.forEach(
@@ -702,9 +716,14 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
-      yield* PubSub.publish(notices, { type: "reload", fileId: file.fileId });
     },
-    (effect) => effect.pipe(Effect.uninterruptible, writes.withPermits(1)),
+    (effect, threadId) =>
+      effect.pipe(
+        // Whoever has it open follows the thread to its file, even with nothing to join or delete.
+        Effect.ensuring(PubSub.publish(notices, { type: "thread", threadId })),
+        Effect.uninterruptible,
+        writes.withPermits(1),
+      ),
   );
 
   const settleQuietly = (threadId: ThreadId) =>
@@ -719,6 +738,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const rows = yield* sql<{ readonly threadId: string }>`
           SELECT thread_id AS "threadId" FROM design_files WHERE thread_id IS NOT NULL
+          ORDER BY thread_id
         `;
         yield* Effect.forEach(rows, (row) => settleQuietly(ThreadId.make(row.threadId)), {
           discard: true,

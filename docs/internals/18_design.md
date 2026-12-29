@@ -32,7 +32,8 @@ project, so their file belongs to the thread instead. `DesignFiles` recognizes t
 its folder and fails when it cannot tell: a wrong "no" would show one thread's drawings to the others.
 
 - A thread that gets a project takes its pages along, with the same ids. This happens when the thread
-  moves, when it is opened and at startup, whichever comes first.
+  moves, when it is opened and at startup, whichever comes first. Whoever has the thread open is
+  then shown the project's file, even when nothing was drawn before.
 - Deleting a thread deletes its own file, never its project's.
 - Deleting a project keeps its file in the database, out of reach.
 

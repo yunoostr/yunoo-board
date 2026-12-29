@@ -4,6 +4,7 @@ import {
   type BotDetails,
   BotId,
   BotNotFoundError,
+  CommandId,
   DESIGN_FORMAT,
   DesignElementId,
   type DesignError,
@@ -13,15 +14,17 @@ import {
   type OrchestrationV2ThreadShell,
   type Project,
   ProjectId,
+  ProviderInstanceId,
   ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
@@ -29,6 +32,10 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Bots from "../bots/Bots.ts";
 import * as ServerConfig from "../config.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
+import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { scratchFolderRoot } from "../project/ManagedProjectFolders.ts";
@@ -65,7 +72,8 @@ const makeWorld = () => {
   return { threads, put };
 };
 
-const layerWorld = (world: ReturnType<typeof makeWorld>, designEnabled = true) =>
+/** Everything but the threads. */
+const layerAround = (designEnabled = true) =>
   Layer.mergeAll(
     Layer.mock(Bots.Bots)({
       get: (botId) =>
@@ -76,10 +84,6 @@ const layerWorld = (world: ReturnType<typeof makeWorld>, designEnabled = true) =
               projects: [app],
             } as unknown as BotDetails)
           : Effect.fail(new BotNotFoundError({ id: botId })),
-    }),
-    Layer.mock(ThreadManagementService.ThreadManagementService)({
-      getThreadShell: (key) => Effect.succeed(world.threads.get(key) ?? null),
-      streamDomainEvents: Stream.never,
     }),
     Layer.effect(
       ProjectService.ProjectService,
@@ -114,6 +118,74 @@ const layerWorld = (world: ReturnType<typeof makeWorld>, designEnabled = true) =
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(NodeServices.layer),
   );
+const layerWorld = (world: ReturnType<typeof makeWorld>, designEnabled = true) =>
+  Layer.mock(ThreadManagementService.ThreadManagementService)({
+    getThreadShell: (key) => Effect.succeed(world.threads.get(key) ?? null),
+    getThreadRecords: (key) => Effect.succeed({ thread: world.threads.get(key) } as never),
+    streamDomainEvents: Stream.never,
+  }).pipe(Layer.provideMerge(layerAround(designEnabled)));
+
+/** Real threads in a real database: what is read of a deleted one is theirs to say. */
+const layerRealThreads = ThreadManagementService.layer.pipe(
+  Layer.provide(CommandReceiptStore.layer),
+  Layer.provideMerge(
+    ProviderReplayHarness.layerWithRegistry(
+      { name: "design-files" },
+      ProviderAdapterRegistry.layerFromAdapters([]),
+      { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
+    ),
+  ),
+  Layer.provideMerge(SecureRandom.layerWebCrypto),
+  Layer.provideMerge(layerAround()),
+);
+
+/** Moving a thread asks for a project whose folder is there. */
+const saveProjects = SqlClient.SqlClient.use((sql) =>
+  Effect.forEach(
+    [app, scratch],
+    (projectId) =>
+      sql`INSERT INTO projection_projects ${sql.insert({
+        project_id: projectId,
+        title: projectId,
+        workspace_root: process.cwd(),
+        scripts_json: "[]",
+        created_at: "2026-12-29T00:00:00.000Z",
+        updated_at: "2026-12-29T00:00:00.000Z",
+      })}`,
+  ),
+);
+
+let commands = 0;
+const dispatch = (command: Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0]) =>
+  Orchestrator.OrchestratorV2.use((orchestrator) => orchestrator.dispatch(command));
+const commandFor = (name: string) => ({
+  commandId: CommandId.make(`command:${++commands}`),
+  threadId: threadId(name),
+});
+const createThread = (name: string, projectId: ProjectId) =>
+  dispatch({
+    ...commandFor(name),
+    type: "thread.create",
+    projectId,
+    title: name,
+    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.1-codex" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    createdBy: "user",
+    creationSource: "web",
+  });
+const moveThread = (name: string, from: ProjectId, to: ProjectId) =>
+  dispatch({
+    ...commandFor(name),
+    type: "thread.workspace.move",
+    projectId: to,
+    worktreePath: null,
+    expectedProjectId: from,
+    expectedWorktreePath: null,
+  });
+const deleteThread = (name: string) => dispatch({ ...commandFor(name), type: "thread.delete" });
 
 /** A new service on the same store, as after a restart. */
 const boot = Layer.build(DesignFiles.layer).pipe(
@@ -410,28 +482,123 @@ it.effect("moves a thread's pages into the project it gets, with their ids", () 
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
-it.effect("deletes the file of a deleted thread, never its project's", () => {
-  const world = makeWorld();
-  return Effect.gen(function* () {
+it.effect("deletes the file of a deleted thread, heard or not, never what is its project's", () =>
+  Effect.gen(function* () {
     const files = yield* boot;
     const sql = yield* SqlClient.SqlClient;
-    for (const name of ["one", "loose", "other"]) {
+    const drawn = sql<{ readonly id: string }>`
+      SELECT element_id AS "id" FROM design_elements WHERE type <> 'page' ORDER BY element_id
+    `.pipe(Effect.map((rows) => rows.map((row) => row.id)));
+    yield* saveProjects;
+    for (const [name, projectId] of [
+      ["one", app],
+      ["loose", scratch],
+      ["other", scratch],
+      ["forgotten", scratch],
+      ["joining", scratch],
+    ] as const) {
+      yield* createThread(name, projectId);
       yield* change(files, inThread(name), [add(name, yield* pageIn(files, inThread(name)))]);
     }
-    for (const name of ["one", "loose"]) {
-      world.put(name, { deletedAt: DateTime.makeUnsafe("2026-12-29T00:00:00.000Z") });
-      yield* files.settleThread(threadId(name));
-    }
-    assert.equal(yield* reasonOf(files.read(inThread("loose"), owner)), "not-found");
-    const left = yield* sql<{ readonly id: string }>`
-      SELECT element_id AS "id" FROM design_elements WHERE type <> 'page' ORDER BY element_id
-    `;
-    assert.deepStrictEqual(
-      left.map((row) => row.id),
-      ["one", "other"],
+    // While the server was stopping: nobody heard of these.
+    yield* deleteThread("forgotten");
+    yield* moveThread("joining", scratch, app);
+    yield* deleteThread("joining");
+    const restarted = yield* boot;
+    const project = yield* Queue.unbounded<DesignEvent>();
+    yield* restarted.events({ type: "project", projectId: app }).pipe(
+      Stream.runForEach((event) => Queue.offer(project, event)),
+      Effect.forkScoped,
     );
-  }).pipe(Effect.provide(layerWorld(world)));
-});
+    yield* Queue.take(project);
+    yield* restarted.start();
+    // Its pages were due to the project before it was deleted. The one before it is done by then.
+    const joined = yield* Queue.take(project);
+    assert(joined.type === "snapshot");
+    assert.include(
+      joined.elements.map((element) => String(element.id)),
+      "joining",
+    );
+    assert.deepStrictEqual(yield* drawn, ["joining", "loose", "one", "other"]);
+
+    const watching = yield* restarted
+      .events(inThread("loose"))
+      .pipe(Stream.runDrain, reasonOf, Effect.forkScoped);
+    yield* deleteThread("one");
+    yield* deleteThread("loose");
+    assert.equal(yield* Fiber.join(watching), "not-found");
+    assert.deepStrictEqual(yield* drawn, ["joining", "one", "other"]);
+  }).pipe(Effect.scoped, Effect.provide(layerRealThreads)),
+);
+
+it.effect("follows an open thread to the project it gets, whatever it drew before", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const sql = yield* SqlClient.SqlClient;
+    yield* saveProjects;
+    yield* files.start();
+    yield* createThread("loose", scratch);
+    const target = inThread("loose");
+    const heard = yield* Queue.unbounded<DesignEvent>();
+    yield* files.events(target).pipe(
+      Stream.runForEach((event) => Queue.offer(heard, event)),
+      Effect.forkScoped,
+    );
+    /** The file it shows next, whose page then takes a drawing. */
+    const shown = Effect.gen(function* () {
+      const event = yield* Queue.take(heard);
+      assert(event.type === "snapshot" && event.first && event.last);
+      return event;
+    });
+    const drawsIn = (page: DesignElementId, element: string) =>
+      Effect.gen(function* () {
+        yield* change(files, target, [add(element, page)]);
+        const event = yield* Queue.take(heard);
+        assert(event.type === "changed");
+        assert.include(
+          event.elements.map((each) => String(each.id)),
+          element,
+        );
+      });
+    const empty = yield* shown;
+    const project = yield* pageIn(files, { type: "project", projectId: app });
+    assert.notEqual(empty.elements[0]!.id, project);
+
+    // Nothing was ever saved for it.
+    yield* moveThread("loose", scratch, app);
+    assert.equal((yield* shown).elements[0]!.id, project);
+    yield* drawsIn(project, "first");
+
+    // Out of its project, then in again with a page, then with a file left without any.
+    yield* moveThread("loose", app, scratch);
+    yield* drawsIn((yield* shown).elements[0]!.id, "own");
+    yield* moveThread("loose", scratch, app);
+    assert.include(
+      (yield* shown).elements.map((element) => String(element.id)),
+      "own",
+    );
+    yield* moveThread("loose", app, scratch);
+    const again = (yield* shown).elements[0]!.id;
+    yield* moveThread("loose", scratch, app);
+    assert.notInclude(
+      (yield* shown).elements.map((element) => element.id),
+      again,
+    );
+    yield* drawsIn(project, "second");
+
+    // Its page has to wait, and the project's file is the one shown all the same.
+    yield* moveThread("loose", app, scratch);
+    yield* drawsIn((yield* shown).elements[0]!.id, "waiting");
+    yield* sql`UPDATE design_files SET format = ${DESIGN_FORMAT + 1} WHERE project_id = ${app}`;
+    yield* moveThread("loose", scratch, app);
+    const newer = yield* shown;
+    assert.equal(newer.format, DESIGN_FORMAT + 1);
+    assert.notInclude(
+      newer.elements.map((element) => String(element.id)),
+      "waiting",
+    );
+  }).pipe(Effect.scoped, Effect.provide(layerRealThreads)),
+);
 
 it.effect("holds a bot to its own projects and thread, and to what its thread may do", () => {
   const world = makeWorld();
