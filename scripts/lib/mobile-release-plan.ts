@@ -40,6 +40,8 @@ export interface PlanInput {
   readonly order: "newer" | "same" | "other" | null;
   /** Whether what the phone runs changed since the last thing sent. */
   readonly phoneChanged: boolean;
+  /** The same since the newest commit released, which differs once an update was taken back. */
+  readonly changedSinceReleased: boolean;
 }
 
 export const MobileReleasePlan = Schema.Struct({
@@ -47,6 +49,8 @@ export const MobileReleasePlan = Schema.Struct({
   reason: Schema.String,
   /** The group to publish again on a rollback, or null to return to what the build holds. */
   rollbackGroup: Schema.NullOr(Schema.String),
+  /** Send the update only if the newest store build of all can run it. */
+  onNewestBuildOnly: Schema.Boolean,
   /** The marker to record once the action succeeded; an update's group is filled in then. */
   next: MobileSent,
 });
@@ -73,18 +77,25 @@ export function planMobileRelease(input: PlanInput): PlanResult {
       action: "build",
       reason,
       rollbackGroup: null,
+      onNewestBuildOnly: false,
       next: { runtimeVersion, released: commit, rolledBack: false, sent: [entry] },
     },
   });
   const update = (reason: string): PlanResult => {
     // The builds and updates of another native app cannot be returned to.
-    const sent = state?.runtimeVersion === runtimeVersion ? state.sent : [];
+    const sameNative = state?.runtimeVersion === runtimeVersion;
+    // Sending a version again replaces it: listed twice, taking it back would send it once more.
+    const sent = (sameNative ? state.sent : []).filter(
+      (earlier) => earlier.updateGroup === null || earlier.commit !== commit,
+    );
     return {
       ok: true,
       plan: {
         action: "update",
         reason,
         rollbackGroup: null,
+        // The marker names another native app, or none: phones have the newest build at best.
+        onNewestBuildOnly: !sameNative,
         next: {
           runtimeVersion,
           released: commit,
@@ -124,6 +135,7 @@ export function planMobileRelease(input: PlanInput): PlanResult {
               ? `back to v${previous.version}, held by the installed build`
               : `back to the update of v${previous.version}`,
         rollbackGroup: target,
+        onNewestBuildOnly: false,
         next: { ...state, rolledBack: true, sent: state.sent.slice(1) },
       },
     };
@@ -135,12 +147,12 @@ export function planMobileRelease(input: PlanInput): PlanResult {
     );
   }
   if (request === "build") return build("asked for with action=build");
-  // The send step stops it when EAS holds no build that can run it.
+  // The send step stops it when the phones' build cannot run it.
   if (request === "update") return update("asked for with action=update");
 
   if (state === null) {
     return stop(
-      `Nothing was sent: ${last.known ? "" : last.reason} So this run cannot tell whether phones need a build, and it does not spend one on a guess. If a build with this runtime version (${runtimeVersion}) reached the testers, run: ${dispatch("update")} . Otherwise run: ${dispatch("build")}`,
+      `Nothing was sent: ${last.known ? "" : last.reason} So this run cannot tell whether phones need a build, and it does not spend one on a guess. If the newest store build has this runtime version (${runtimeVersion}) and reached the testers, run: ${dispatch("update")} . Otherwise run: ${dispatch("build")}`,
     );
   }
   if (state.runtimeVersion === null) {
@@ -149,25 +161,23 @@ export function planMobileRelease(input: PlanInput): PlanResult {
   if (state.runtimeVersion !== runtimeVersion) {
     return build("the native app changed since the last build sent");
   }
-  const nothing = (reason: string): PlanResult => ({
+  const nothing = (reason: string, rolledBack: boolean): PlanResult => ({
     ok: true,
     plan: {
       action: "none",
       reason,
       rollbackGroup: null,
-      next: {
-        ...state,
-        released: commit,
-        rolledBack: state.rolledBack && input.order === "same",
-      },
+      onNewestBuildOnly: false,
+      next: { ...state, released: commit, rolledBack },
     },
   });
-  if (state.rolledBack && input.order === "same") {
-    return nothing("the update of this version was taken back");
+  // The commit released last still holds what was taken back.
+  if (state.rolledBack && !input.changedSinceReleased) {
+    return nothing("nothing the phone runs changed since the update that was taken back", true);
   }
   return input.phoneChanged
     ? update("only JavaScript, text or images changed since the last send")
-    : nothing("nothing the phone runs changed since the last send");
+    : nothing("nothing the phone runs changed since the last send", false);
 }
 
 const Dependencies = Schema.optionalKey(

@@ -34,6 +34,7 @@ const plan = (change: Partial<PlanInput> = {}) =>
     last: sent(),
     order: "newer",
     phoneChanged: true,
+    changedSinceReleased: true,
     ...change,
   });
 const planned = (change: Partial<PlanInput> = {}) => {
@@ -116,9 +117,26 @@ describe("asked for by hand", () => {
   });
 
   it("leaves an update for a build no marker names to the check on EAS", () => {
-    const { action, next } = planned({ request: "update", runtimeVersion: "native-2" });
-    expect(action).toBe("update");
+    const { action, next, onNewestBuildOnly } = planned({
+      request: "update",
+      runtimeVersion: "native-2",
+    });
+    expect({ action, onNewestBuildOnly }).toEqual({ action: "update", onNewestBuildOnly: true });
     expect(next.sent).toEqual([{ version: "0.9.3", commit: "commit-093", updateGroup: null }]);
+  });
+
+  it("replaces the update of a version sent again, and keeps the build of the same commit", () => {
+    const again = { request: "update", order: "same" } as const;
+    const { next, onNewestBuildOnly } = planned({
+      ...again,
+      version: "0.9.2",
+      commit: "commit-092",
+    });
+    expect(onNewestBuildOnly).toBe(false);
+    expect(next.sent).toEqual([{ ...second, updateGroup: null }, first, build]);
+    const last = sent({ released: build.commit, sent: [build] });
+    const own = planned({ ...again, version: "0.9.0", commit: build.commit, last });
+    expect(own.next.sent).toEqual([build, build]);
   });
 });
 
@@ -129,9 +147,12 @@ describe("a rollback", () => {
     const { action, next, rollbackGroup } = planned(rollback);
     expect({ action, rollbackGroup }).toEqual({ action: "rollback", rollbackGroup: "group-1" });
     const last: PlanInput["last"] = { known: true, state: next };
-    expect(planned({ version: "0.9.2", commit: "commit-092", order: "same", last }).action).toBe(
-      "none",
-    );
+    // Phones run 0.9.1, so 0.9.3 differs for them even when it changed nothing since 0.9.2.
+    const unchanged = planned({ last, changedSinceReleased: false });
+    expect(unchanged).toMatchObject({
+      action: "none",
+      next: { released: "commit-093", rolledBack: true, sent: [first, build] },
+    });
     expect(planned({ last }).action).toBe("update");
   });
 

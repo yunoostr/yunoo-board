@@ -60,6 +60,7 @@ const runBuild = (
           PLATFORM: "ios",
           BUILD_MARKER: marker,
           RUNTIME_VERSION: "native-1",
+          VERSION: "0.9.1",
           REQUESTED: String(requested),
           FAKE_SAME: JSON.stringify(same.map((build) => ({ ...build, appVersion: "0.9.0" }))),
           POLL_SECONDS: "0",
@@ -137,11 +138,17 @@ it("shows expo's own error and starts no build when the app config throws", () =
 
 it("starts no second build for the same native app unless one is asked for", () => {
   const same = [{ id: earlier, message: "mobile-ios-native-1-other", status: "FINISHED" }];
-  const refused = runBuild([], [], "", { same });
+  const refused = runBuild(same, [], "", { same });
   expect(refused.status).toBe(1);
   expect(refused.stderr).toContain(`EAS already has build ${earlier} (v0.9.0, FINISHED)`);
   expect(refused.stderr).toContain("action=update");
   expect(refused.calls).toEqual(["build:list", "build:list"]);
+  // A build with another native app came after it.
+  const newer = { id: fresh, message: "mobile-ios-native-2-other", status: "FINISHED" };
+  const replaced = runBuild([newer, ...same], [], "", { same });
+  expect(replaced.status).toBe(1);
+  expect(replaced.stderr).toContain("--ref v0.9.1 -f version=0.9.1 -f action=build");
+  expect(replaced.stderr).not.toContain("action=update");
   expect(runBuild([], [], "", { same, requested: true }).id).toBe(fresh);
   expect(runBuild([], [], "", { same: [{ ...same[0]!, status: "ERRORED" }] }).id).toBe(fresh);
 });

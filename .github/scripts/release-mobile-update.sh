@@ -4,11 +4,16 @@
 # apps/mobile. Prints "<group id> <update id>". Logs go to stderr.
 set -euo pipefail
 
-: "${ACTION:?}" "${PLATFORM:?}" "${RUNTIME_VERSION:?}" "${MESSAGE:?}"
+: "${ACTION:?}" "${PLATFORM:?}" "${RUNTIME_VERSION:?}" "${MESSAGE:?}" "${VERSION:?}"
 channel=production
 
 eas() {
   vp exec eas "$@"
+}
+
+# From here on, a failure no longer proves that nothing reached the phones.
+sending() {
+  [[ -z ${GITHUB_OUTPUT:-} ]] || echo "attempted=true" >> "$GITHUB_OUTPUT"
 }
 
 fail() {
@@ -17,6 +22,7 @@ fail() {
 }
 
 if [[ $ACTION == rollback ]]; then
+  sending
   if [[ -n ${ROLLBACK_GROUP:-} ]]; then
     result="$(eas update:republish --group "$ROLLBACK_GROUP" --platform "$PLATFORM" \
       --message "$MESSAGE" --non-interactive --json)"
@@ -26,13 +32,23 @@ if [[ $ACTION == rollback ]]; then
   fi
 elif [[ $ACTION == update ]]; then
   # A phone ignores an update for another runtime version, and EAS accepts one that no build can run.
-  builds="$(eas build:list --platform "$PLATFORM" --build-profile testflight --channel "$channel" \
-    --runtime-version "$RUNTIME_VERSION" --status finished --limit 1 --json --non-interactive)"
-  [[ $(jq length <<< "$builds") -gt 0 ]] ||
-    fail "Nothing was sent: no finished store build has the runtime version $RUNTIME_VERSION, so this update would reach no phone. Send a build with action=build."
+  newest_build() {
+    eas build:list --platform "$PLATFORM" --build-profile testflight --channel "$channel" \
+      --status finished --limit 1 --json --non-interactive "$@" | jq -r '.[0].id // empty'
+  }
+  build_command="gh workflow run release-mobile.yml --ref v$VERSION -f version=$VERSION -f action=build"
+  runs="$(newest_build --runtime-version "$RUNTIME_VERSION")"
+  [[ -n $runs ]] ||
+    fail "Nothing was sent: no finished store build has the runtime version $RUNTIME_VERSION, so this update would reach no phone. Send a build instead: $build_command"
+  if [[ ${ON_NEWEST_BUILD_ONLY:-} == true ]]; then
+    newest="$(newest_build)"
+    [[ $newest == "$runs" ]] ||
+      fail "Nothing was sent: the newest store build, $newest, has another native app than this version, so phones could not run this update. Send a build instead: $build_command"
+  fi
   configured="$(vp exec expo config --json | jq -r '.runtimeVersion // empty')"
   [[ $configured == "$RUNTIME_VERSION" ]] ||
     fail "Nothing was sent: the app config has the runtime version '$configured' instead of $RUNTIME_VERSION."
+  sending
   result="$(eas update --channel "$channel" --platform "$PLATFORM" --environment production \
     --message "$MESSAGE" --input-dir dist --skip-bundler --non-interactive --json)"
 else

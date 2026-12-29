@@ -263,7 +263,9 @@ jobs:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
           BUILD_ID: ${{ steps.build.outputs.id }}
-        run: vp exec eas submit --profile testflight --platform "$PLATFORM" --id "$BUILD_ID" --non-interactive --wait
+        run: |
+          echo "attempted=true" >> "$GITHUB_OUTPUT"
+          vp exec eas submit --profile testflight --platform "$PLATFORM" --id "$BUILD_ID" --non-interactive --wait
 
       # No key here: this step runs the bundler and every package it loads.
       - name: Bundle the update
@@ -283,6 +285,7 @@ jobs:
           ACTION: ${{ steps.plan.outputs.action }}
           RUNTIME_VERSION: ${{ steps.plan.outputs.runtime-version }}
           YUNOO_MOBILE_RUNTIME_VERSION: ${{ steps.plan.outputs.runtime-version }}
+          ON_NEWEST_BUILD_ONLY: ${{ steps.plan.outputs.on-newest-build-only }}
           ROLLBACK_GROUP: ${{ steps.plan.outputs.rollback-group }}
           MESSAGE: ${{ steps.plan.outputs.action == 'rollback' && format('Take back v{0}', needs.version.outputs.version) || format('v{0} {1}', needs.version.outputs.version, github.sha) }}
         run: |
@@ -337,6 +340,9 @@ jobs:
         env:
           SUBMITTED: ${{ steps.submit.outcome == 'success' && steps.build.outputs.id || '' }}
           UPDATE_ID: ${{ steps.update.outputs.id }}
+          BUILD_ID: ${{ steps.build.outputs.id }}
+          SUBMIT_ATTEMPTED: ${{ steps.submit.outputs.attempted }}
+          UPDATE_ATTEMPTED: ${{ steps.update.outputs.attempted }}
         run: |
           if [[ -n $UPDATE_ID ]]; then
             echo "::error::Mobile $PLATFORM for v$VERSION: update $UPDATE_ID was published but not recorded. Rerun this job: it publishes the same content again and records it."
@@ -344,6 +350,15 @@ jobs:
           fi
           if [[ -n $SUBMITTED ]]; then
             echo "::error::Mobile $PLATFORM for v$VERSION: build $SUBMITTED was submitted but not recorded. Do not rerun this job, the store refuses the same build twice. Record it by sending an update: gh workflow run release-mobile.yml --ref v$VERSION -f version=$VERSION -f action=update"
+            exit 0
+          fi
+          # eas can fail after Expo or the store took what it sent.
+          if [[ -n $UPDATE_ATTEMPTED ]]; then
+            echo "::error::Mobile $PLATFORM for v$VERSION: sending failed, but phones may already get the update or its rollback. Rerun this job: it sends the same content again and records it."
+            exit 0
+          fi
+          if [[ -n $SUBMIT_ATTEMPTED ]]; then
+            echo "::error::Mobile $PLATFORM for v$VERSION: submitting build $BUILD_ID failed, but ${{ matrix.store }} may have it. Look there first. If it is missing, rerun this job. If it is there, record it by sending an update: gh workflow run release-mobile.yml --ref v$VERSION -f version=$VERSION -f action=update"
             exit 0
           fi
           echo "::error::Mobile $PLATFORM for v$VERSION failed: nothing new reached ${{ matrix.store }}."

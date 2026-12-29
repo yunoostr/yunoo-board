@@ -163,7 +163,13 @@ it("records an update only with its group", () => {
   roots.push(root);
   const plan = NodePath.join(root, "plan.json");
   const out = NodePath.join(root, "sent.json");
-  const plannedUpdate = { action: "update", reason: "", rollbackGroup: null, next: state("sha1") };
+  const plannedUpdate = {
+    action: "update",
+    reason: "",
+    rollbackGroup: null,
+    onNewestBuildOnly: false,
+    next: state("sha1"),
+  };
   NodeFS.writeFileSync(plan, JSON.stringify(plannedUpdate));
   const record = (group: string) =>
     NodeChildProcess.spawnSync(

@@ -198,7 +198,7 @@ const encodePlan = Schema.encodeEffect(Schema.fromJsonString(MobileReleasePlan))
 const decodePlan = Schema.decodeEffect(Schema.fromJsonString(MobileReleasePlan));
 const encodeSent = Schema.encodeEffect(Schema.fromJsonString(MobileSent));
 
-const plan = Effect.fn("releaseMobile.plan")(function* (options: {
+export const plan = Effect.fn("releaseMobile.plan")(function* (options: {
   readonly platform: MobilePlatform;
   readonly request: MobileReleaseRequest;
   readonly version: string;
@@ -214,13 +214,12 @@ const plan = Effect.fn("releaseMobile.plan")(function* (options: {
   const position: PlanInput["order"] =
     state === null || options.request === "rollback" ? null : yield* order(state.released, commit);
   const latest = state?.sent[0];
-  const changes =
-    options.request === "auto" &&
-    position !== "other" &&
-    state?.runtimeVersion === runtimeVersion &&
-    latest !== undefined
-      ? yield* changedForPhones(latest.commit, commit)
-      : null;
+  const compare =
+    options.request === "auto" && position !== "other" && state?.runtimeVersion === runtimeVersion;
+  const changedSince = (before: string | undefined) =>
+    compare && before !== undefined ? changedForPhones(before, commit) : Effect.succeed(null);
+  const changes = yield* changedSince(latest?.commit);
+  const sinceReleased = state?.rolledBack ? yield* changedSince(state.released) : changes;
   if (changes !== null) {
     yield* Console.log(`Changed for phones since v${latest?.version}: ${changes.length}`);
     for (const file of changes.slice(0, 50)) yield* Console.log(`  ${file}`);
@@ -233,14 +232,21 @@ const plan = Effect.fn("releaseMobile.plan")(function* (options: {
     last,
     order: position,
     phoneChanged: changes === null || changes.length > 0,
+    changedSinceReleased: sinceReleased === null || sinceReleased.length > 0,
   });
   if (!result.ok) return yield* new MobileReleaseStopped({ message: result.error });
 
-  const { action, reason, rollbackGroup } = result.plan;
+  const { action, onNewestBuildOnly, reason, rollbackGroup } = result.plan;
   yield* fs.writeFileString(options.out, yield* encodePlan(result.plan));
   // An update being taken back was published for the runtime version of its own build.
   const target = action === "rollback" ? (state?.runtimeVersion ?? runtimeVersion) : runtimeVersion;
-  const outputs = { action, reason, "runtime-version": target, "rollback-group": rollbackGroup };
+  const outputs = {
+    action,
+    reason,
+    "runtime-version": target,
+    "rollback-group": rollbackGroup,
+    "on-newest-build-only": onNewestBuildOnly,
+  };
   yield* fs.writeFileString(
     yield* Config.NonEmptyString("GITHUB_OUTPUT"),
     Object.entries(outputs)
@@ -251,7 +257,7 @@ const plan = Effect.fn("releaseMobile.plan")(function* (options: {
   yield* Console.log(`${options.platform}: ${action} (${reason})`);
 });
 
-const record = Effect.fn("releaseMobile.record")(function* (options: {
+export const record = Effect.fn("releaseMobile.record")(function* (options: {
   readonly plan: string;
   readonly updateGroup: Option.Option<string>;
   readonly out: string;
