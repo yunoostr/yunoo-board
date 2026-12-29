@@ -10,11 +10,13 @@ import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as AppCallNotices from "./AppCallNotices.ts";
 
 const dependencies = [
   McpInvocationContext.McpInvocationContext,
   ThreadManagementService.ThreadManagementService,
   ComposioClient.ComposioClient,
+  AppCallNotices.AppCallNotices,
   BotAppAccess.BotAppAccess,
   BotMail.BotMail,
   Bots.Bots,

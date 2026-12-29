@@ -15377,5 +15377,107 @@
     ". Sie fehlt oder ist abgelaufen, deshalb kann dieser Bot nicht arbeiten. Führe ",
     ["command"],
     " auf dem Rechner aus, auf dem Yunoo läuft, und sende deine Nachricht dann erneut."
-  ]
+  ],
+  "58ed033cca5d7eb0": "Von",
+  "b2f269b1a9b7d4af": "An",
+  "db43238f0144b840": "Cc",
+  "9f174b73369abe15": "Bcc",
+  "f585fd5328ae76b1": "Betreff",
+  "718a9a9a65b95543": "Betreff",
+  "0ddd7a5471dc6676": "Anhang",
+  "d41ded17b6e901f1": "Nachricht",
+  "5480604f3866a658": "Nachricht",
+  "4f06608410c84593": "Titel",
+  "18001126ce90671c": "Titel",
+  "94beedcdbfd2c203": "Beginn",
+  "f4e7f020c66228a1": "Ende",
+  "a46ed730961c1afd": "Zeitzone",
+  "833fb176baa58b78": "Ort",
+  "b808c93e449cce89": "Ort",
+  "5cf1a658924eef6c": "Gäste",
+  "1ec95d923d911901": "Gäste",
+  "d4891938718928e2": "Kalender",
+  "ddcfd82d4e70c263": "Kanal",
+  "33c0029e6b9c6202": "Inhalt",
+  "dfef834c53cbf927": "Inhalt",
+  "cdac87c737cb21ef": [["bot"], " möchte eine E-Mail senden"],
+  "07d4b886035cc07a": [["bot"], " möchte einen E-Mail-Entwurf schreiben"],
+  "ed41afae9fddd257": [["bot"], " möchte einen E-Mail-Entwurf senden"],
+  "e5e10344227aae4a": [
+    "Yunoo kann nicht zeigen, was in diesem Entwurf steht und an wen er geht. Lies ihn in ",
+    ["app"],
+    ", bevor du antwortest."
+  ],
+  "08ff0db192c7653f": [["bot"], " möchte einen Kalendertermin hinzufügen"],
+  "10903d8cfa377706": [
+    "Yunoo kann nicht zeigen, um welchen Termin es geht. Sieh ihn dir in ",
+    ["app"],
+    " an, bevor du antwortest."
+  ],
+  "a9a974dfc1916b3c": [["bot"], " möchte eine Nachricht senden"],
+  "82b10706e303df02": [
+    "Yunoo kann nicht zeigen, um welche Seite es geht. Sieh sie dir in ",
+    ["app"],
+    " an, bevor du antwortest."
+  ],
+  "5032bdaa8fd82a21": [["bot"], " möchte eine Seite ergänzen"],
+  "b6d52a92a542fdf1": [["bot"], " möchte auf eine E-Mail antworten"],
+  "6391534b1c14ddaa": [
+    "Yunoo kann weder die Unterhaltung zeigen, auf die geantwortet wird, noch alle Beteiligten. Sieh sie dir in ",
+    ["app"],
+    " an, bevor du antwortest."
+  ],
+  "9fe554634675bf95": [["bot"], " möchte eine E-Mail weiterleiten"],
+  "7df26178a34d2050": [
+    "Yunoo kann die weitergeleitete E-Mail nicht zeigen. Lies sie in ",
+    ["app"],
+    ", bevor du antwortest."
+  ],
+  "4d505b4f44d9988a": [["bot"], " möchte einen Kalendertermin ändern"],
+  "e6e3985794fe12c7": [["bot"], " möchte einen Kalendertermin ersetzen"],
+  "692d264ec52d8516": [
+    "Yunoo kann nicht zeigen, um welchen Termin es geht, und was hier nicht aufgeführt ist, kann daraus gelöscht werden. Sieh ihn dir in ",
+    ["app"],
+    " an, bevor du antwortest."
+  ],
+  "dd43de4a05f2a904": [["bot"], " möchte einen Kalendertermin löschen"],
+  "c4a73b015afcdd73": [["bot"], " möchte eine Nachricht löschen"],
+  "de0a64b5b79b82c6": [
+    "Yunoo kann nicht zeigen, um welche Nachricht es geht. Sieh sie dir in ",
+    ["app"],
+    " an, bevor du antwortest."
+  ],
+  "f34145007f5c43ab": [["bot"], " möchte eine Seite erstellen"],
+  "eb379c989e0e6b94": "Titel",
+  "88d606e6d183c2e4": "Titel",
+  "28706793daa5ccb3": [["bot"], " möchte einen Kommentar veröffentlichen"],
+  "b8f916164f59c1a5": "Kommentar",
+  "bebf2755903b912a": "(leere Liste)",
+  "26c0809759cb684f": [["app"], ", Konto ", ["number"]],
+  "833cc040ba3056ae": [["app"], ", Konto ", ["account"], ", Nummer ", ["number"]],
+  "84b9d6ddc13d3ded": [["app"], ", von ", ["account"]],
+  "2ec33c2dbf31df1f": [["app"], ", Konto ", ["account"]],
+  "5a1ba0c7748380e1": [["asker"], " hat ", ["bot"], " darum gebeten."],
+  "658488e8518e3a5f": [["asker"], " steht hinter dieser Anfrage."],
+  "848d19102656c534": [["asker"], " darf mit diesem Konto nicht schreiben."],
+  "75a12c77d87272b3": [["asker"], " darf dieses Konto nicht lesen."],
+  "48809f3d1e36e7f9": "Ablehnen",
+  "db0f11e47810189c": "Erlauben",
+  "b615f2cdc2b7e239": "Senden",
+  "0cf5e40a5215b300": "Nur für diese E-Mail.",
+  "3d96802a6b2b11a7": "Nur für diese Nachricht.",
+  "d4008fb9aa5f9e34": "Nur für diesen Aufruf.",
+  "b67625a776b2c185": ["Leer gesendet: ", ["names"]],
+  "32e1a200153d439d": [["bot"], " möchte „", ["tool"], "“ verwenden"],
+  "85067ce1fde1c594": ["Leer gelassen: ", ["names"]],
+  "0981421ee7f42042": "unsichtbares Zeichen",
+  "aaff29fb43963845": "Zeilenumbruch",
+  "4e6638f85d253173": "Tabulator",
+  "f7e7b05e22ab6943": [["bot"], " die Nutzung von ", ["app"], " erlauben?"],
+  "8d5d552617fb2d40": [
+    "Yunoo kann nicht sicher sagen, welches deiner ",
+    ["app"],
+    "-Konten verwendet wird."
+  ],
+  "17861e61f88936a8": "Es wurde nichts gesendet: Was die Karte gezeigt hat, stimmt nicht mehr."
 }

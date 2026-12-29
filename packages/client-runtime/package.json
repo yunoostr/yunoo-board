@@ -296,6 +296,10 @@
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"
     },
+    "./state/app-call-approval": {
+      "types": "./src/state/appCallApproval.ts",
+      "default": "./src/state/appCallApproval.ts"
+    },
     "./state/apps": {
       "types": "./src/state/apps.ts",
       "default": "./src/state/apps.ts"
