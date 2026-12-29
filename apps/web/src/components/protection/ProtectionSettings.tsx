@@ -60,8 +60,8 @@ function Header(props: { readonly children: ReactNode }) {
         <h1 className="text-xl font-semibold">
           <T>App protection</T>
         </h1>
-        {/* Two lines on a phone, whatever it says, so that nothing under it moves. */}
-        <p className="text-sm text-muted-foreground max-sm:min-h-10">{props.children}</p>
+        {/* Three lines on a phone, whatever it says, so that nothing under it moves. */}
+        <p className="text-sm text-muted-foreground max-sm:min-h-15">{props.children}</p>
       </div>
     </header>
   );
@@ -336,9 +336,15 @@ function StateRow(props: {
             <Beyond names={props.fullAccess} />{" "}
             {setup.turnOn === "none" ? (
               <T>Yunoo can’t protect your apps on this computer yet.</T>
-            ) : byCommand ? (
-              <T>To protect them, run this command in its terminal. It asks for sudo once.</T>
-            ) : null}
+            ) : !byCommand ? null : computer === null ? (
+              <T>
+                To protect this computer, run this command in its terminal. It asks for sudo once.
+              </T>
+            ) : (
+              <T>
+                To protect this server, run this command in its terminal. It asks for sudo once.
+              </T>
+            )}
           </>
         )
       }
@@ -416,7 +422,7 @@ function Leftover(props: {
           <T>
             The bots’ account could not be removed whole. To finish, run in its terminal:{" "}
             <Var>
-              <code className="font-mono break-all select-all">{props.command}</code>
+              <code className="inline-block font-mono select-all">{props.command}</code>
             </Var>
           </T>
         )}

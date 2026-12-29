@@ -22231,6 +22231,17 @@
   "acceecbca182eb36": "Sök utcheckningar",
   "5e169fb3b957638c": "Projektomfång",
   "3a062e698b951ddc": "Projektet är inte tillgängligt",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Inställningar för"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -25579,7 +25590,8 @@
     },
     ". Dina botar kan bara röra dina appar med det du ger dem."
   ],
-  "3435c06f1945e3d2": "Kör det här kommandot i dess terminal för att skydda dem. Det ber om sudo en gång.",
+  "86169829929aa002": "Kör det här kommandot i datorns terminal för att skydda den. Det ber om sudo en gång.",
+  "34c1dc0f49304a52": "Kör det här kommandot i serverns terminal för att skydda den. Det ber om sudo en gång.",
   "0e6459265dd06995": "Stäng av",
   "625008237eaf89de": "En bot med full åtkomst skulle kunna använda alla dina appar, utöver det du ger den.",
   "763f2b5c3e88433b": [

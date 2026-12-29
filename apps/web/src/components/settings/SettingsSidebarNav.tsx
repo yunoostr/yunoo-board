@@ -151,7 +151,8 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     useHasSecretProvidersEnvironment(),
     useHasMcpGatewayEnvironment(),
     useHasComposioEnvironment(),
-    useHasAppProtectionEnvironment(),
+    // Its own page keeps its place while the server's settings load.
+    useHasAppProtectionEnvironment() || pathname === "/settings/app-protection",
   );
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;

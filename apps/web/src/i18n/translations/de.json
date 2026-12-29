@@ -22541,6 +22541,17 @@
   "acceecbca182eb36": "Checkouts durchsuchen",
   "5e169fb3b957638c": "Projektbereich",
   "3a062e698b951ddc": "Projekt nicht verfügbar",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Einstellungen für"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -25927,7 +25938,8 @@
     },
     ". Ihre Bots können Ihre Apps nur mit dem nutzen, was Sie ihnen geben."
   ],
-  "3435c06f1945e3d2": "Um sie zu schützen, führen Sie diesen Befehl in seinem Terminal aus. Er fragt einmal nach sudo.",
+  "86169829929aa002": "Um diesen Computer zu schützen, führen Sie diesen Befehl in seinem Terminal aus. Er fragt einmal nach sudo.",
+  "34c1dc0f49304a52": "Um diesen Server zu schützen, führen Sie diesen Befehl in seinem Terminal aus. Er fragt einmal nach sudo.",
   "0e6459265dd06995": "Deaktivieren",
   "625008237eaf89de": "Ein Bot mit Vollzugriff könnte alle Ihre Apps nutzen, über das hinaus, was Sie ihm geben.",
   "763f2b5c3e88433b": [

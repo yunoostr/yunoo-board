@@ -22407,6 +22407,17 @@
   "acceecbca182eb36": "Buscar checkouts",
   "5e169fb3b957638c": "Ámbito de proyectos",
   "3a062e698b951ddc": "Proyecto no disponible",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Ajustes de"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -25763,7 +25774,8 @@
     },
     ". Tus bots solo pueden tocar tus apps con lo que les das."
   ],
-  "3435c06f1945e3d2": "Para protegerlas, ejecuta este comando en su terminal. Pide sudo una vez.",
+  "86169829929aa002": "Para proteger este ordenador, ejecuta este comando en su terminal. Pide sudo una vez.",
+  "34c1dc0f49304a52": "Para proteger este servidor, ejecuta este comando en su terminal. Pide sudo una vez.",
   "0e6459265dd06995": "Desactivar",
   "625008237eaf89de": "Un bot con acceso completo podría usar todas tus apps, más allá de lo que le das.",
   "763f2b5c3e88433b": [
