@@ -2095,7 +2095,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       .start(
         Automations.workflowName(version.id),
         { trigger },
-        { idempotencyKey: key, version: version.version },
+        { idempotencyKey: key, version: version.version, from: "own" },
       )
       .pipe(
         // Publishing can stop the engine once it stored the run, before it says so: the engine
@@ -3614,10 +3614,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const wakes = due.wakes.filter(isRunning);
     const overdue = due.overdue.filter(isRunning);
     for (const { runId, step } of wakes) {
-      yield* workflows.signal({ runId, wait: step }, null, { id: `wake:${runId}:${step}` }).pipe(
-        Effect.andThen(inbox.woke(runId, step)),
-        Effect.catchCause((cause) => Effect.logWarning("A wait did not end on time", cause)),
-      );
+      yield* workflows
+        .signal({ runId, wait: step }, null, { id: `wake:${runId}:${step}`, from: "own" })
+        .pipe(
+          Effect.andThen(inbox.woke(runId, step)),
+          Effect.catchCause((cause) => Effect.logWarning("A wait did not end on time", cause)),
+        );
     }
     for (const { runId, step } of overdue) {
       yield* workflows
@@ -4011,6 +4013,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       .start(Automations.workflowName(input.id), payload, {
         idempotencyKey: key,
         version,
+        from: "own",
       })
       .pipe(
         // Turned on or published a moment ago, the engine may still be taking the version in, or
