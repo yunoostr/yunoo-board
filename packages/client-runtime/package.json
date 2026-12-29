@@ -416,6 +416,10 @@
       "types": "./src/state/presentation.ts",
       "default": "./src/state/presentation.ts"
     },
+    "./state/design": {
+      "types": "./src/state/design.ts",
+      "default": "./src/state/design.ts"
+    },
     "./state/device": {
       "types": "./src/state/device.ts",
       "default": "./src/state/device.ts"

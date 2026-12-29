@@ -1,0 +1,103 @@
+import type { DesignProps } from "@yunoo/contracts";
+import { msg, type Msg } from "gt-react";
+import {
+  ContactIcon,
+  FileIcon,
+  FrameIcon,
+  type LucideIcon,
+  MonitorIcon,
+  RectangleHorizontalIcon,
+  RectangleVerticalIcon,
+  ScrollTextIcon,
+  SmartphoneIcon,
+  SquareIcon,
+  TabletIcon,
+  WatchIcon,
+} from "lucide-react";
+
+interface DesignPreset {
+  /** Kept with the frame; only its icon follows. */
+  readonly id: string;
+  readonly label: string | Msg;
+  readonly icon: LucideIcon;
+  readonly width: number;
+  readonly height: number;
+  /** Shown in place of the size in pixels. */
+  readonly paper?: string;
+}
+
+/** Paper is measured at 96 pixels an inch, as CSS does. */
+export const DESIGN_PRESETS: ReadonlyArray<{
+  readonly id: string;
+  readonly title: DesignPreset["label"];
+  readonly presets: ReadonlyArray<DesignPreset>;
+}> = [
+  {
+    id: "screens",
+    title: msg("Screens"),
+    presets: [
+      { id: "desktop", label: msg("Desktop"), icon: MonitorIcon, width: 1440, height: 900 },
+      { id: "tablet", label: msg("Tablet"), icon: TabletIcon, width: 1112, height: 900 },
+      { id: "phone", label: msg("Phone"), icon: SmartphoneIcon, width: 390, height: 844 },
+      { id: "watch", label: msg("Watch"), icon: WatchIcon, width: 205, height: 251 },
+    ],
+  },
+  {
+    id: "images",
+    title: msg("Images"),
+    presets: [
+      { id: "square", label: msg("Square"), icon: SquareIcon, width: 1080, height: 1080 },
+      {
+        id: "vertical",
+        label: msg("Vertical"),
+        icon: RectangleVerticalIcon,
+        width: 1080,
+        height: 1920,
+      },
+      {
+        id: "wide",
+        label: msg({ context: "image format" })`Wide`,
+        icon: RectangleHorizontalIcon,
+        width: 1200,
+        height: 630,
+      },
+    ],
+  },
+  {
+    id: "paper",
+    title: msg("Paper"),
+    presets: [
+      {
+        id: "poster",
+        label: msg("Poster"),
+        icon: ScrollTextIcon,
+        width: 1123,
+        height: 1587,
+        paper: "A3",
+      },
+      {
+        id: "sheet",
+        label: msg({ context: "paper format" })`Sheet`,
+        icon: FileIcon,
+        width: 794,
+        height: 1123,
+        paper: "A4",
+      },
+      {
+        id: "card",
+        label: msg({ context: "paper format, a business card" })`Card`,
+        icon: ContactIcon,
+        width: 321,
+        height: 208,
+        paper: "85 × 55 mm",
+      },
+    ],
+  },
+];
+
+const ICONS = new Map(
+  DESIGN_PRESETS.flatMap(({ presets }) => presets.map(({ id, icon }) => [id, icon] as const)),
+);
+
+export const presetIcon = (preset: DesignProps[string] | undefined): LucideIcon =>
+  (typeof preset === "string" ? ICONS.get(preset) : undefined) ?? FrameIcon;

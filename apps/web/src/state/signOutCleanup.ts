@@ -29,6 +29,7 @@ const ACCOUNT_KEY_PREFIXES = [
   "yunoo:right-panel-state:",
   "yunoo:diff-panel-state:",
   "yunoo:browser-favicons:",
+  "yunoo:design-view:",
 ];
 
 function removeAccountKeys(): void {

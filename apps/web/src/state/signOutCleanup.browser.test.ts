@@ -19,6 +19,7 @@ import { vi } from "vite-plus/test";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { useBrowserHistoryStore } from "../browserHistoryStore";
 import { useClosedViewStore } from "../closedViewStore";
+import { showDesignPage } from "../components/design/designCameras";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { __resetServerAuthBootstrapForTests } from "../environments/primary/auth";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -99,8 +100,9 @@ const note = Effect.sync(() => {
     surface: { id: "files", kind: "files" },
   });
   useBrowserHistoryStore.getState().recordVisit("project", "http://localhost/secret", 1);
+  showDesignPage(`${SERVER}:project:project`, "page");
 });
-const NOTED = /search-history|closed-views|pullRequests\.(list|detail|recent)/;
+const NOTED = /search-history|closed-views|design-view|pullRequests\.(list|detail|recent)/;
 
 const DRAFTS = '{"state":{"prompt":"unsent"},"version":0}';
 const SETTINGS = '{"language":"fr"}';
