@@ -8,6 +8,8 @@ const reactTests = [
   "src/features/bots/WithoutBotRows.test.tsx",
   "src/features/threads/useThreadGroupActions.test.tsx",
   "src/components/badgePop.test.tsx",
+  "src/components/BotFace.test.tsx",
+  "src/components/Bouille.test.tsx",
   "src/features/connection/useConnectionController.test.tsx",
   "src/features/home/HostPressurePill.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",
