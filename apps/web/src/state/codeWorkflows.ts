@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   areWorkflowFilesStopped,
+  areWorkflowFilesToAllow,
   type EnvironmentCodeWorkflows,
   isSameWorkflowQuestions,
   readCodeWorkflows,
@@ -9,11 +10,14 @@ import {
   startableWorkflows,
   type WorkflowQuestions,
 } from "@yunoo/client-runtime/state/codeWorkflows";
-import type { EnvironmentId } from "@yunoo/contracts";
+import { sessionDeniesScope } from "@yunoo/client-runtime/state/session";
+import { AuthFilesystemReadScope, type EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentPresentations, environmentSummaries } from "./presentation";
+import { environmentQueryDataAtom } from "./query";
 import { serverEnvironment } from "./server";
+import { environmentSession } from "./session";
 
 /** The workflows written in code of each connected server where a person allowed its files. */
 const codeWorkflowsAtom = Atom.make((get) => {
@@ -75,4 +79,19 @@ const stoppedAtom = Atom.make((get) => {
 
 export function useStoppedWorkflowEnvironmentIds(): ReadonlyArray<EnvironmentId> {
   return useAtomValue(stoppedAtom);
+}
+
+/** Those of them whose files wait for a person that this connection lets allow them. */
+const toAllowAtom = Atom.make((get) =>
+  get(stoppedAtom).filter((environmentId) => {
+    const session = get(environmentSession.sessionStateAtom(environmentId));
+    if (sessionDeniesScope(session, AuthFilesystemReadScope)) return false;
+    const query = serverEnvironment.workflowFilesReview({ environmentId, input: {} });
+    const review = get(environmentQueryDataAtom(query));
+    return review !== null && areWorkflowFilesToAllow(review);
+  }),
+).pipe(Atom.withLabel("web-code-workflows-to-allow"));
+
+export function useWorkflowFilesToAllow(): ReadonlyArray<EnvironmentId> {
+  return useAtomValue(toAllowAtom);
 }

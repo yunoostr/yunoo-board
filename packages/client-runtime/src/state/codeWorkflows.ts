@@ -1,6 +1,7 @@
 import {
   type EnvironmentId,
   type ServerConfig,
+  type WorkflowFilesReview,
   workflowQuestionKey,
   type WorkflowRunsSnapshot,
 } from "@yunoo/contracts";
@@ -67,6 +68,13 @@ export const startableWorkflows = (
 export const areWorkflowFilesStopped = (config: Pick<ServerConfig, "environment" | "settings">) =>
   !config.settings.workflowsEnabled &&
   config.environment.capabilities.workflowFilesConsent === true;
+
+/** Whether stopped files wait for a person to allow them: there are some, or runs of theirs. */
+export const areWorkflowFilesToAllow = (review: WorkflowFilesReview) =>
+  !review.isAllowed &&
+  review.offBy === null &&
+  // Neither a folder nor a count that could not be read says that there is nothing.
+  (review.digest === null || review.files.length > 0 || review.unfinishedRuns !== 0);
 
 /** A question a workflow written in code asks, as an item of the inbox: listed while it is open. */
 export interface EnvironmentWorkflowQuestion {

@@ -73,6 +73,7 @@ it("lets a step start the workflows that a file defines, and says when none can 
     workflow: { name, version: 1, triggers: [], ...(isFileGone ? { isFileGone } : {}) },
     latest: null,
     needsYou: null,
+    calls: [],
     hasRun: false,
     isLoaded,
   });

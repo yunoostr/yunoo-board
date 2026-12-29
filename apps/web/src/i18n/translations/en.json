@@ -10412,6 +10412,25 @@
   "52a0f542a7a6d9bf": "Open in the canvas",
   "337a5eaac23d1271": "What it drew could not be read.",
   "cbb0dd0176493aa1": "The automation is drawn here.",
+  "31489f1ab89318be": "No bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation"],
+        "other": [["count"], " automations"]
+      }
+    ]
+  ],
+  "cc4a03f1defdfd83": ["runs on ", ["machine"]],
+  "8fc7772c7b8ea85f": [
+    "with ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "77c0f975e83753fb": "Issues",
   "a3139da44f1a6959": "A prompt",
   "6eefc4a4a2fea182": "Code",
@@ -10479,6 +10498,7 @@
   "ed8a7aa1fd5ebc9e": "Start from a template below, or build your own step by step.",
   "7de9b7fddf1d188a": "No automation matches.",
   "969e6adce536dcf0": "Your automations",
+  "88d9b9e04912b63e": "Other automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
   "d26ab2b34291d5e5": "To review",
   "dcd6ea8492b51eed": ["The automations of ", ["machine"], " could not be paused"],

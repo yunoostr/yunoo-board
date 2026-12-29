@@ -1,3 +1,8 @@
+import {
+  type AutomationWaits,
+  type EnvironmentAutomationRun,
+  heldAutomationRuns,
+} from "@yunoo/client-runtime/state/automations-by-bot";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentAutomation,
@@ -14,10 +19,10 @@ import {
   type ThreadId,
   isManagedSettingPath,
 } from "@yunoo/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { automationEntriesAtom } from "./inbox";
+import { automationEntriesAtom, useAutomationInbox } from "./inbox";
 import { environmentPresentations, environmentSummaries } from "./presentation";
 import { environmentQueryDataAtom, useEnvironmentQuery } from "./query";
 import { serverEnvironment } from "./server";
@@ -166,6 +171,32 @@ const waitingApprovalsAtom = Atom.make((get) => {
   }
   return waiting;
 }).pipe(Atom.withLabel("web-automations-waiting"));
+
+/** The runs that wait for their owner. The list moves with every step of every run. */
+const heldRunsAtom = Atom.make((get) => {
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  return get(environmentSummaries.connectedEnvironmentIdsAtom).flatMap((environmentId) => {
+    if (configs.get(environmentId)?.settings.automationsEnabled !== true) return [];
+    const live = get(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+    const runs = AsyncResult.getOrElse(live, () => null)?.runs ?? [];
+    return heldAutomationRuns(runs).map((run) => ({ environmentId, run }));
+  });
+}).pipe(
+  Atom.withEquality<ReadonlyArray<EnvironmentAutomationRun>>(
+    (left, right) =>
+      left.length === right.length &&
+      left.every(
+        ({ environmentId, run }, index) =>
+          environmentId === right[index]?.environmentId && run === right[index].run,
+      ),
+  ),
+  Atom.withLabel("web-automations-held-runs"),
+);
+
+/** What the automations of every server wait for their owner on. */
+export function useAutomationWaits(): AutomationWaits {
+  return { inbox: useAutomationInbox().waiting, runs: useAtomValue(heldRunsAtom) };
+}
 
 /**
  * Whether an automation needs its owner on the page and nowhere else: it cannot start, or its last

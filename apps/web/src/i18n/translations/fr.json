@@ -10622,6 +10622,26 @@
   "52a0f542a7a6d9bf": "Ouvrir dans le canevas",
   "337a5eaac23d1271": "Ce qu'il a dessiné n'a pas pu être lu.",
   "cbb0dd0176493aa1": "L'automatisation se dessine ici.",
+  "31489f1ab89318be": "Sans bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " automatisations"],
+        "one": [["count"], " automatisation"],
+        "other": [["count"], " automatisations"]
+      }
+    ]
+  ],
+  "cc4a03f1defdfd83": ["lancée sur ", ["machine"]],
+  "8fc7772c7b8ea85f": [
+    "avec ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "77c0f975e83753fb": "Tickets",
   "a3139da44f1a6959": "Un prompt",
   "6eefc4a4a2fea182": "Code",
@@ -10692,6 +10712,7 @@
   "ed8a7aa1fd5ebc9e": "Partez d'un modèle ci-dessous, ou construisez la vôtre étape par étape.",
   "7de9b7fddf1d188a": "Aucune automatisation ne correspond.",
   "969e6adce536dcf0": "Vos automatisations",
+  "88d9b9e04912b63e": "Autres automatisations",
   "38d4ef9e9f09163c": "Ce qui se lance tout seul, avec ou sans vos bots.",
   "d26ab2b34291d5e5": "À relire",
   "dcd6ea8492b51eed": ["Impossible de mettre en pause les automatisations de ", ["machine"]],
