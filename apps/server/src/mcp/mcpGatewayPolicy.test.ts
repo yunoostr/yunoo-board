@@ -29,18 +29,29 @@ const routed = {
 
 it("allows a route whose config is the configured one with its references expanded", () => {
   const thread = { projectId: null };
+  const holder = { kind: "no-bot" } as const;
   // Sessions route the expanded config; settings keep the references.
   assert.isTrue(
-    gatewayStillAllows(settingsWith("${NOTES_URL}", "Bearer ${TOKEN}"), thread, routed),
+    gatewayStillAllows(settingsWith("${NOTES_URL}", "Bearer ${TOKEN}"), thread, holder, routed),
   );
   assert.isTrue(
-    gatewayStillAllows(settingsWith("https://notes.example/mcp", "Bearer abc123"), thread, routed),
+    gatewayStillAllows(
+      settingsWith("https://notes.example/mcp", "Bearer abc123"),
+      thread,
+      holder,
+      routed,
+    ),
   );
   // A changed literal ends the route, as before.
   assert.isFalse(
-    gatewayStillAllows(settingsWith("https://notes.example/mcp", "Bearer other"), thread, routed),
+    gatewayStillAllows(
+      settingsWith("https://notes.example/mcp", "Bearer other"),
+      thread,
+      holder,
+      routed,
+    ),
   );
   assert.isFalse(
-    gatewayStillAllows(settingsWith("${NOTES_URL}", "Token ${TOKEN}"), thread, routed),
+    gatewayStillAllows(settingsWith("${NOTES_URL}", "Token ${TOKEN}"), thread, holder, routed),
   );
 });

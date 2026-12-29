@@ -1,7 +1,6 @@
 import {
   AuthSettingsWriteScope,
   isManagedSettingPath,
-  mcpServerTransportSummary,
   suggestMcpServerName,
   type AgentMcpServer,
   type AgentMcpServerSource,
@@ -9,6 +8,7 @@ import {
   type McpGatewayServer,
   type McpServerConfig,
 } from "@yunoo/contracts";
+import { mcpServerSummary } from "@yunoo/shared/shownMcpServer";
 import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
@@ -17,32 +17,23 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { useManagedPolicy } from "../../state/managedPolicy";
-import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
+import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { useMcpSignInDialog } from "../chat/McpSignInDialog";
+import { useServerAccessDialog } from "../atelier/servers/ServerAccessDialog";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ManagedControl } from "../ManagedPolicy";
 import { McpServerIcon } from "../McpServerIcon";
-import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogPopup,
-  AlertDialogTitle,
-} from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
-import { toastManager } from "../ui/toast";
-import { useMcpServerDialog } from "./McpServerDialog";
+import { mcpServerLabel, useMcpServerDialog } from "./McpServerDialog";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
+import { useMcpServerActions } from "./useMcpServerActions";
+import { useMcpServerAccessKnown } from "./useMcpServerTry";
 import {
   classifyMcpServerGroup,
   configOf,
@@ -57,6 +48,8 @@ import {
   type McpServerNote,
   type McpServerNoteTone,
 } from "./toolsSettings.logic";
+
+type ChooseBots = NonNullable<ReturnType<typeof useServerAccessDialog>["choose"]>;
 
 const TOOLS_GRID_ACTIONS =
   "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content_max-content]";
@@ -97,16 +90,19 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     serverEnvironment.mcpGatewaySignInStart.permissionAtom(environmentId),
   );
   const configs = settings?.mcpServers ?? {};
-  const names = new Set(Object.keys(configs));
   // A server just added at an address signs in as soon as its row shows it offers one.
   const [signInNext, setSignInNext] = useState<string | null>(null);
   const servers = useMcpServerDialog({
     environmentId,
-    names,
+    configs,
+    addedFor: "everyone",
+    keptAccess: settings?.keptMcpServerAccess,
     onAdded: (name, config) => {
       if (config.transport.type === "http") setSignInNext(name);
     },
   });
+  const access = useServerAccessDialog(environmentId);
+  const knowsAccess = useMcpServerAccessKnown(environmentId);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const projectScoped = scope.kind === "project" || scope.kind === "checkout";
   // Servers are environment-wide, like the other settings a project scope can't change.
@@ -149,6 +145,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
           editDisabledReason={editDisabledReason}
           lockedReason={lockedReason}
           onEdit={servers.edit}
+          onChooseBots={knowsAccess ? access.choose : null}
           signInNext={signInNext}
           onSignInNextHandled={() => setSignInNext(null)}
         />
@@ -164,6 +161,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         />
       ) : null}
       {servers.dialog}
+      {access.dialog}
     </SettingsPageContainer>
   );
 }
@@ -176,6 +174,7 @@ function McpServerRows({
   editDisabledReason,
   lockedReason,
   onEdit,
+  onChooseBots,
   signInNext,
   onSignInNextHandled,
 }: {
@@ -187,6 +186,7 @@ function McpServerRows({
   /** Why an administrator's policy keeps this server as it is, if it does. */
   readonly lockedReason: (name: string) => string | undefined;
   readonly onEdit: (name: string, config: McpServerConfig) => void;
+  readonly onChooseBots: ChooseBots | null;
   readonly signInNext: string | null;
   readonly onSignInNextHandled: () => void;
 }) {
@@ -308,6 +308,7 @@ function McpServerRows({
                 lockedReason={lockedReason(server.name)}
                 editDisabledReason={editDisabledReason}
                 onEdit={onEdit}
+                onChooseBots={onChooseBots}
                 signInNext={signInNext === server.name}
                 onSignInNextHandled={onSignInNextHandled}
                 onRecheck={() => query.refresh()}
@@ -374,6 +375,7 @@ function McpGatewayServerRow({
   lockedReason,
   editDisabledReason,
   onEdit,
+  onChooseBots,
   signInNext,
   onSignInNextHandled,
   onRecheck,
@@ -391,75 +393,21 @@ function McpGatewayServerRow({
   readonly lockedReason: string | undefined;
   readonly editDisabledReason: string | undefined;
   readonly onEdit: (name: string, config: McpServerConfig) => void;
+  readonly onChooseBots: ChooseBots | null;
   /** It was just added: start its sign-in if it offers one. */
   readonly signInNext: boolean;
   readonly onSignInNextHandled: () => void;
   readonly onRecheck: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
-  const start = useAtomCommand(serverEnvironment.mcpGatewaySignInStart, { reportFailure: false });
-  const complete = useAtomCommand(serverEnvironment.mcpGatewaySignInComplete, {
-    reportFailure: false,
-  });
-  const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
-  const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const [signingOut, setSigningOut] = useState(false);
-  const [removing, setRemoving] = useState<"confirm" | "busy" | null>(null);
-  const input = { server: server.name };
-  const { begin, dialog } = useMcpSignInDialog({
+  const label = mcpServerLabel(server.name, config);
+  const { dialogs, remove, signIn, signOut, signingOut } = useMcpServerActions({
+    environmentId,
     server: server.name,
-    start: async () => {
-      const result = await start({ environmentId, input });
-      return result._tag === "Failure"
-        ? { ok: false, message: formatEnvironmentQueryError(result.cause, m) }
-        : { ok: true, value: result.value.authorizationUrl };
-    },
-    complete: async (callbackUrl) => {
-      const result = await complete({ environmentId, input: { ...input, callbackUrl } });
-      return result._tag === "Failure"
-        ? { ok: false, message: formatEnvironmentQueryError(result.cause, m) }
-        : { ok: true, value: result.value };
-    },
+    name: label,
+    transport: config?.transport.type,
+    signedIn: server.signIn === "signed-in",
   });
-  const leave = async () => {
-    setSigningOut(true);
-    const result = await signOut({ environmentId, input });
-    setSigningOut(false);
-    toastManager.add(
-      result._tag === "Failure"
-        ? {
-            type: "error",
-            title: gt`Couldn't sign out of ${{ server: server.name }}`,
-            description: formatEnvironmentQueryError(result.cause, m),
-          }
-        : { type: "success", title: gt`Signed out of ${{ server: server.name }}` },
-    );
-  };
-  const remove = async () => {
-    setRemoving("busy");
-    // The sign-in goes first: a removed server's grant would outlive it, unreachable. Any HTTP
-    // server, since another client may have signed it in after this list was read.
-    const signedOut =
-      config?.transport.type === "http" ? await signOut({ environmentId, input }) : undefined;
-    const result =
-      signedOut?._tag === "Failure"
-        ? signedOut
-        : await save({
-            environmentId,
-            input: { patch: { mcpServers: { [server.name]: null } } },
-          });
-    setRemoving(null);
-    toastManager.add(
-      result._tag === "Failure"
-        ? {
-            type: "error",
-            title: gt`Couldn't remove ${{ server: server.name }}`,
-            description: formatEnvironmentQueryError(result.cause, m),
-          }
-        : { type: "success", title: gt`Removed ${{ server: server.name }}` },
-    );
-  };
 
   const group = classifyMcpServerGroup(server);
   const offersSignIn = server.signIn === "signed-out" && server.unavailable === undefined;
@@ -467,8 +415,8 @@ function McpGatewayServerRow({
   useEffect(() => {
     if (!signInNext) return;
     onSignInNextHandled();
-    if (offersSignIn && canManage) void begin();
-  }, [signInNext, offersSignIn, canManage, begin, onSignInNextHandled]);
+    if (offersSignIn && canManage) void signIn();
+  }, [signInNext, offersSignIn, canManage, signIn, onSignInNextHandled]);
 
   const note = mcpServerNote(server, config);
   const turnedOff = server.unavailable === "turned-off";
@@ -480,8 +428,8 @@ function McpGatewayServerRow({
         size="sm"
         disabled={signingOut}
         aria-busy={signingOut}
-        aria-label={gt`Sign out of ${{ server: server.name }}`}
-        onClick={() => void leave()}
+        aria-label={gt`Sign out of ${{ server: label }}`}
+        onClick={signOut}
       >
         {signingOut ? <T>Signing out…</T> : <T>Sign out</T>}
       </Button>
@@ -490,8 +438,8 @@ function McpGatewayServerRow({
         variant={offersSignIn ? "default" : "outline"}
         size="sm"
         disabled={!offersSignIn}
-        aria-label={gt`Sign in to ${{ server: server.name }}`}
-        onClick={() => void begin()}
+        aria-label={gt`Sign in to ${{ server: label }}`}
+        onClick={() => void signIn()}
       >
         <T>Sign in</T>
       </Button>
@@ -501,7 +449,7 @@ function McpGatewayServerRow({
         size="sm"
         disabled={isRefreshing}
         aria-busy={isRefreshing}
-        aria-label={gt`Check ${{ server: server.name }} again`}
+        aria-label={gt`Check ${{ server: label }} again`}
         onClick={onRecheck}
       >
         {isRefreshing ? <T>Checking…</T> : <T>Check again</T>}
@@ -522,7 +470,7 @@ function McpGatewayServerRow({
                   size="icon-sm"
                   variant="ghost"
                   disabled={!canEdit}
-                  aria-label={gt`More for ${{ server: server.name }}`}
+                  aria-label={gt`More for ${{ server: label }}`}
                 />
               }
             >
@@ -533,7 +481,12 @@ function McpGatewayServerRow({
             <MenuItem onClick={() => onEdit(server.name, config)}>
               <T>Edit</T>
             </MenuItem>
-            <MenuItem variant="destructive" onClick={() => setRemoving("confirm")}>
+            {onChooseBots === null ? null : (
+              <MenuItem onClick={() => onChooseBots(server.name, label, config.access)}>
+                <T>Choose the bots</T>
+              </MenuItem>
+            )}
+            <MenuItem variant="destructive" onClick={remove}>
               <T>Remove</T>
             </MenuItem>
           </MenuPopup>
@@ -555,7 +508,7 @@ function McpGatewayServerRow({
       >
         <div className="flex min-w-0 items-center gap-2">
           <McpServerTitle
-            name={server.name}
+            name={label}
             icon={server.icon}
             command={config?.transport.type === "stdio"}
             dimmed={turnedOff}
@@ -577,7 +530,7 @@ function McpGatewayServerRow({
           )}
           {note === null ? null : (
             <span className="inline-flex shrink-0 @min-[42rem]/tools-table:hidden">
-              <McpServerNoteBadge note={note} />
+              <McpServerNoteBadge note={note} chosen={config?.access !== undefined} />
             </span>
           )}
         </div>
@@ -593,7 +546,7 @@ function McpGatewayServerRow({
 
         {note === null ? null : (
           <div className="hidden min-w-0 @min-[42rem]/tools-table:block">
-            <McpServerNoteBadge note={note} />
+            <McpServerNoteBadge note={note} chosen={config?.access !== undefined} />
           </div>
         )}
 
@@ -603,42 +556,7 @@ function McpGatewayServerRow({
           </div>
         ) : null}
       </div>
-      {dialog}
-      <AlertDialog
-        open={removing !== null}
-        onOpenChange={(open) => {
-          if (!open && removing !== "busy") setRemoving(null);
-        }}
-      >
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{gt`Remove ${{ server: server.name }}?`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {server.signIn === "signed-in" ? (
-                <T>Agents stop getting it from Yunoo, and Yunoo signs out of it.</T>
-              ) : (
-                <T>Agents stop getting it from Yunoo.</T>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose
-              disabled={removing === "busy"}
-              render={<Button variant="outline" disabled={removing === "busy"} />}
-            >
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <Button
-              variant="destructive"
-              disabled={removing === "busy"}
-              onClick={() => void remove()}
-            >
-              {removing === "busy" && <Spinner size="sm" />}
-              <T>Remove</T>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
+      {dialogs}
     </>
   );
 }
@@ -650,9 +568,16 @@ const NOTE_DOT_CLASSNAME: Readonly<Record<McpServerNoteTone, string>> = {
   error: "bg-destructive",
 };
 
-function McpServerNoteBadge({ note }: { readonly note: McpServerNote }) {
+function McpServerNoteBadge({
+  note,
+  chosen,
+}: {
+  readonly note: McpServerNote;
+  /** The owner chose who gets it: not every agent does. */
+  readonly chosen: boolean;
+}) {
   const gt = useGT();
-  const { label, detail } = mcpServerNoteCopy(note, gt);
+  const { label, detail } = mcpServerNoteCopy(note, chosen, gt);
   return (
     <SharedTooltipTrigger
       render={
@@ -674,6 +599,7 @@ function McpServerNoteBadge({ note }: { readonly note: McpServerNote }) {
 
 function mcpServerNoteCopy(
   note: McpServerNote,
+  chosen: boolean,
   gt: ReturnType<typeof useGT>,
 ): {
   readonly label: string;
@@ -695,6 +621,11 @@ function mcpServerNoteCopy(
         label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
         detail: gt`Plain HTTP to another machine; Yunoo won't send it a sign-in. Yunoo still holds its sign-in.`,
       };
+    case "signed-in-unreachable":
+      return {
+        label: gt({ context: "MCP server did not answer" })`Unreachable`,
+        detail: gt`Nothing answers at its address. Yunoo still holds its sign-in.`,
+      };
     case "unreachable":
       return {
         label: gt({ context: "MCP server did not answer" })`Unreachable`,
@@ -703,12 +634,16 @@ function mcpServerNoteCopy(
     case "headers":
       return {
         label: gt({ context: "MCP server authenticates via custom HTTP headers" })`Uses headers`,
-        detail: gt`Uses the headers set here. Every agent gets it.`,
+        detail: chosen
+          ? gt`Uses the headers set here. Only the bots you chose get it.`
+          : gt`Uses the headers set here. Every agent gets it.`,
       };
     case "no-sign-in":
       return {
         label: gt({ context: "MCP server needs no OAuth sign-in" })`No sign-in`,
-        detail: gt`Needs no sign-in. Every agent gets it.`,
+        detail: chosen
+          ? gt`Needs no sign-in. Only the bots you chose get it.`
+          : gt`Needs no sign-in. Every agent gets it.`,
       };
     case "local":
       return {
@@ -922,9 +857,7 @@ function AgentMcpServerRows({
           const compactSources = formatAgentSourcesCompact(server.sources);
           const detailSources = formatAgentSourcesDetail(server.sources);
           const summary =
-            server.transport === undefined
-              ? undefined
-              : mcpServerTransportSummary(server.transport);
+            server.transport === undefined ? undefined : mcpServerSummary(server.transport);
           return (
             <div
               key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}

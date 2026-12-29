@@ -2,7 +2,6 @@ import {
   type AgentToolsList,
   type AgentToolsMcpServer,
   type AgentToolsSkill,
-  mcpServerTransportSummary,
   type ProjectId,
   type ProviderInstanceId,
   type ResolvedMcpServer,
@@ -12,17 +11,21 @@ import {
 } from "@yunoo/contracts";
 import { applyThreadToolOverrides, isSkillDisabled } from "@yunoo/shared/agentTools";
 import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
+import { mcpServerSummary } from "@yunoo/shared/shownMcpServer";
 
 import type { McpProviderSessionTools } from "@yunoo/provider-core/server/mcpSession";
+import { mayUseMcpServer, type McpServerHolder } from "./mcpServerAccess.ts";
 
 /**
  * A thread's tools from secret-materialized settings: project overrides, then
- * the thread's own, disabled servers dropped. The fingerprint covers the full
+ * the thread's own, disabled servers and those the owner didn't give its bot
+ * dropped: no switch brings one of those back. The fingerprint covers the full
  * config (a rotated secret counts) and is only compared, never sent.
  */
 export function resolveAgentTools(
   settings: ServerSettings,
   projectId: ProjectId | null,
+  holder: McpServerHolder,
   threadOverrides?: ThreadToolOverrides,
 ): McpProviderSessionTools {
   const effective = applyThreadToolOverrides(
@@ -30,7 +33,7 @@ export function resolveAgentTools(
     threadOverrides,
   );
   const servers: ResolvedMcpServer[] = Object.entries(effective.mcpServers)
-    .filter(([, server]) => server.enabled)
+    .filter(([, server]) => server.enabled && mayUseMcpServer(server.access, holder))
     .map(([name, server]) => ({ name, transport: server.transport }))
     .toSorted((left, right) => left.name.localeCompare(right.name));
   return agentTools(servers, effective.disabledSkills);
@@ -70,6 +73,7 @@ const byName = (left: { readonly name: string }, right: { readonly name: string 
 export function listAgentTools(input: {
   readonly settings: ServerSettings;
   readonly projectId: ProjectId | null;
+  readonly holder: McpServerHolder;
   readonly overrides: ThreadToolOverrides | undefined;
   readonly providers: ReadonlyArray<ServerProvider>;
   /** The folder the thread's agents work in; its scanned skills replace the machine's, as in the composer. */
@@ -83,13 +87,15 @@ export function listAgentTools(input: {
       : input.settings.projectSettingsOverrides[input.projectId]?.mcpServers;
   const mcpServers = Object.entries(project.mcpServers)
     .map(([name, server]): AgentToolsMcpServer => {
+      const withheld = !mayUseMcpServer(server.access, input.holder);
       const own = projectEntries !== undefined && Object.hasOwn(projectEntries, name);
       return {
         name,
-        summary: mcpServerTransportSummary(server.transport),
+        summary: mcpServerSummary(server.transport),
         definedBy: own && projectEntries[name]!.transport !== undefined ? "project" : "settings",
         settingsEnabled: server.enabled,
-        enabled: effective.mcpServers[name]!.enabled,
+        enabled: effective.mcpServers[name]!.enabled && !withheld,
+        ...(withheld ? { withheld } : {}),
       };
     })
     .toSorted(byName);
