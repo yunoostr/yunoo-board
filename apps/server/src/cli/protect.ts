@@ -31,12 +31,13 @@ import {
   protectStateJson,
 } from "../protect/BotAccount.ts";
 import { installedVersion } from "../protect/BotAgents.ts";
+import { GITHUB_NOT_ASKED, signOutOfGitHub } from "../protect/BotGitHub.ts";
 import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
 import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
 import { asBots, protects, releaseTargets } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
-import { loginCommand } from "./protectLogin.ts";
+import { loginCommand, logoutCommand } from "./protectLogin.ts";
 
 const userError = (userMessage: string) =>
   new CliError.UserError({ cause: userMessage, userMessage });
@@ -326,6 +327,16 @@ const asRoot = Effect.fn("cli.protect.asRoot")(function* (
   return yield* userError(stderr === "" ? "The change did not go through." : stderr);
 });
 
+/** Takes the bots' GitHub key back before their account goes, and says how it went; nothing without one. */
+const leaveGitHub = Effect.fn("cli.protect.leaveGitHub")(function* () {
+  const runner = yield* ProcessRunner.make();
+  if (!(yield* botsAccountExists(runner))) return [];
+  const said = yield* signOutOfGitHub(runner, BOTS_ACCOUNT).pipe(
+    Effect.provide(FetchHttpClient.layer),
+  );
+  return [Option.getOrElse(said, () => GITHUB_NOT_ASKED)];
+});
+
 /** Runs the root script once. */
 const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   root: boolean,
@@ -527,6 +538,9 @@ export const protectCommand = Command.make("protect", {
           }
           yield* files.remove(stateFile.value);
         }
+        // Not before it is sure to go on; what GitHub answers never stops it.
+        yield* asRoot(target.root, target.owner, "/bin/true", []);
+        const gitHub = yield* leaveGitHub();
         const out = yield* runAsRoot(
           target.root,
           "off",
@@ -548,6 +562,7 @@ export const protectCommand = Command.make("protect", {
         return yield* Console.log(
           [
             `Protection is off: bots run under ${target.owner} again.`,
+            ...gitHub,
             ...(isErased || unreturned.length === 0
               ? []
               : [
@@ -649,10 +664,11 @@ export const protectCommand = Command.make("protect", {
                 `These sign-ins kept from the last time could not be put back: ${unrestored.join(", ")}. The bots will have to sign in again.`,
               ]),
           "The bots use their own sign-in to Claude Code and Codex: `yunoo protect status` shows it, and `yunoo protect login claude` or `yunoo protect login codex` gives it.",
+          "To push, fetch and follow pull requests, they need their own sign-in to GitHub: `yunoo protect login github`.",
           `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. To move it now, stop its thread in Yunoo, with what it started.`,
         ].join("\n"),
       );
     }),
   ),
-  Command.withSubcommands([statusCommand, loginCommand]),
+  Command.withSubcommands([statusCommand, loginCommand, logoutCommand]),
 );

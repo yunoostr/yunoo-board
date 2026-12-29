@@ -52,6 +52,34 @@ export const BOT_FILE_SLOTS = 3;
  */
 export const BOT_INPUT_FD = 5;
 
+const NOT_GITHUB = `Bots can push and fetch only at github.com, written as such. This address is elsewhere, or is a short name from the SSH settings of the owner, which bots cannot read. The owner pushes it, or sets the address to https://github.com/<owner>/<repository>.`;
+const NO_GITHUB = `The bots have no sign-in to GitHub that works. The owner gives it with: yunoo protect login github`;
+
+/** In the bots' home, next to gh's own files: the name and address of their commits. */
+const GITHUB_IDENTITY = ".config/gh/yunoo-identity";
+/**
+ * Git's settings for a bot's agent, in the machine's place so that a project's own win: github.com
+ * by https whatever the address says, with gh giving the key each time git needs it, so none is
+ * kept in a run or a cache.
+ */
+const BOT_GITCONFIG = `[include]
+	path = /etc/gitconfig
+[url "https://github.com/"]
+	insteadOf = git@github.com:
+	insteadOf = ssh://git@github.com/
+[ssh]
+	variant = ssh
+[core]
+	sshCommand = "refuse() { echo '${NOT_GITHUB}' >&2; exit 1; }; refuse"
+[credential]
+	helper = "!refuse() { [ $1 != get ] || echo '${NOT_GITHUB}' >&2; }; refuse"
+[credential "https://github.com"]
+	helper =
+	helper = "!give() { [ $1 = get ] || return 0; PATH=$PATH:/usr/local/bin:/usr/bin:/bin gh auth git-credential get 2>/dev/null || echo '${NO_GITHUB}' >&2; }; give"
+[include]
+	path = ~/${GITHUB_IDENTITY}
+`;
+
 /**
  * As the bots' account, from sudo: `$1` the run, `$2` systemd or plain, `$3` the PATH, `$4` the
  * variables the agent gets, valued on BOT_INPUT_FD, as is `yunoo_cwd`, a folder of theirs the
@@ -104,7 +132,13 @@ for arg do
 done
 shell=/bin/sh
 [ -x /bin/bash ] && shell=/bin/bash
-set -- "$@" "HOME=$HOME" "USER=$(id -un)" "LOGNAME=$(id -un)" "SHELL=$shell" "PATH=$PATH" "YUNOO_BOT_RUN=$run"
+gitconfig="$HOME/.config/yunoo/gitconfig"
+(
+  umask 077
+  mkdir -p "\${gitconfig%/*}" && cat >"$gitconfig.$$" <<'YUNOO_GITCONFIG' && mv -f "$gitconfig.$$" "$gitconfig"
+${BOT_GITCONFIG}YUNOO_GITCONFIG
+)
+set -- "$@" "HOME=$HOME" "USER=$(id -un)" "LOGNAME=$(id -un)" "SHELL=$shell" "PATH=$PATH" "GIT_CONFIG_SYSTEM=$gitconfig" "YUNOO_BOT_RUN=$run"
 for name in $names; do
   case "$name" in '' | [0-9]* | *[!A-Za-z0-9_]*) continue ;; esac
   eval "isset=\\\${yunoo_env_$name+x}"
@@ -159,6 +193,92 @@ export const BOT_TOKEN_SCRIPT = `cd || exit 1
 if [ -z "\${1-}" ]; then rm -f ${CLAUDE_TOKEN}; exit; fi
 umask 077
 mkdir -p .claude && cat >${CLAUDE_TOKEN}.new && mv -f ${CLAUDE_TOKEN}.new ${CLAUDE_TOKEN}`;
+
+/**
+ * As the bots' account: their one sign-in to GitHub, kept by gh. `$1` what to do, `$2` the PATH; the
+ * last line says how it went, as `makeGitHubAuth` and `signOutOfGitHub` read it. `key <key>` is one
+ * gh can't revoke, still here until `forget`.
+ */
+export const BOT_GITHUB_SCRIPT = `cd || exit 1
+umask 077
+PATH="$2"
+identity=${GITHUB_IDENTITY}
+gh=$(command -v gh) || { echo missing; exit 0; }
+limit=20
+# Nothing of whoever called reaches gh: a key in its variables would stand in for the bots'.
+hub() {
+  env -i HOME="$HOME" PATH="$PATH" YUNOO_BOT_RUN="\${YUNOO_BOT_RUN-}" GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 \\
+    NO_COLOR=1 BROWSER=true timeout -k 2 "$limit" "$gh" "$@"
+}
+knows() { hub auth "$1" --help 2>/dev/null | grep -q -e "$2"; }
+key() { hub auth token --hostname github.com 2>/dev/null; }
+forget() {
+  rm -f "$identity"
+  knows logout --no-revoke && set -- --no-revoke
+  hub auth logout --hostname github.com "$@" >/dev/null 2>&1
+  [ -z "$(key)" ] || rm -f .config/gh/hosts.yml
+}
+# Notes the account's public name and its noreply address for commits, as it finds them.
+state() {
+  [ -n "$(key)" ] || { echo out; return; }
+  if ! said=$(hub api --hostname github.com user --jq '.login, (.id | tostring), (.name // "")' 2>&1); then
+    case "$said" in *"HTTP 401"*) echo refused ;; *) echo silent ;; esac
+    return
+  fi
+  { read -r login; read -r id; read -r name; } <<EOF
+$said
+EOF
+  case "$login" in '' | *[!A-Za-z0-9_-]*) echo silent; return ;; esac
+  case "$id" in '' | *[!0-9]*) echo silent; return ;; esac
+  rm -f "$identity.$$"
+  git config --file "$identity.$$" user.name "\${name:-$login}" &&
+    git config --file "$identity.$$" user.email "$id+$login@users.noreply.github.com" &&
+    mv -f "$identity.$$" "$identity"
+  echo "in $login"
+}
+case "$1" in
+  state) state ;;
+  web | token)
+    exec 9>.yunoo-github.lock
+    flock -n 9 || { echo busy; exit 0; }
+    knows logout --no-revoke || { echo old; exit 0; }
+    now=$(state)
+    case "$now" in
+      "in "*) echo "already \${now#in }"; exit 0 ;;
+      silent) echo silent; exit 0 ;;
+      refused) forget ;;
+    esac
+    limit=900
+    if [ "$1" = token ]; then
+      set -- --with-token
+    else
+      set -- --web --skip-ssh-key
+      # One key that lasts, not a pair to renew: revoking it leaves nothing.
+      knows login --no-expiring && set -- "$@" --no-expiring
+    fi
+    hub auth login --hostname github.com --git-protocol https --insecure-storage "$@" || { echo failed; exit 0; }
+    limit=20
+    state
+    ;;
+  logout)
+    key=$(key)
+    case "$key" in
+      '') forget; echo out ;;
+      gho_*)
+        said=unconfirmed
+        if knows logout --no-revoke && hub auth logout --hostname github.com >/dev/null 2>&1; then said=revoked
+        elif [ "$(state)" = refused ]; then said=revoked
+        fi
+        forget
+        [ -z "$(key)" ] && echo "$said"
+        ;;
+      *) echo "key $key" ;;
+    esac
+    ;;
+  forget) forget; [ -z "$(key)" ] && echo out ;;
+esac
+exit 0
+`;
 
 /**
  * As the bots' account: kills the runs whose name starts with `$1` (scopes, then marked

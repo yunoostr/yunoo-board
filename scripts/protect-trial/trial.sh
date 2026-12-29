@@ -106,7 +106,7 @@ launch yunoo-bot-abc-claude-11111111.scope setsid
 check "agent runs as yunoo-bots" "[ \"$(cat /tmp/agent-user)\" = yunoo-bots ]"
 check "chosen variable passes with the server's value" "[ \"$(cat /tmp/agent-foo)\" = bar ]"
 names=$(grep -vxE 'PWD|OLDPWD|SHLVL|_|XDG_RUNTIME_DIR|INVOCATION_ID' /tmp/agent-env | tr '\n' ' ')
-check "agent gets the chosen variables alone" "[ \"$names\" = 'FOO HOME LOGNAME PATH SHELL USER YUNOO_BOT_RUN ' ]"
+check "agent gets the chosen variables alone" "[ \"$names\" = 'FOO GIT_CONFIG_SYSTEM HOME LOGNAME PATH SHELL USER YUNOO_BOT_RUN ' ]"
 check "agent has no terminal" "[ \"$(cat /tmp/agent-tty)\" = '?' ]"
 check "umask 002" "[ \"$(cat /tmp/agent-umask)\" = 0002 ]"
 check "secret value reaches the agent as a file" "[ \"$(cat /tmp/agent-file)\" = $secret ]"
