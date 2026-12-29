@@ -189,11 +189,10 @@ export class ComposioClient extends Context.Service<
       ComposioError
     >;
     /**
-     * Starts connecting an account of a catalog app, or connecting again the account `replaces`,
-     * with the settings that one was made with. It goes through Composio's own app, else through
-     * the user's: `codes` are theirs, given to Composio and kept nowhere here; without them, the
-     * ones it already has are used. What happens next is for the caller to follow with `look`: it
-     * stays in `pending` until it is forgotten.
+     * Starts connecting an account, or connecting again the account `replaces` with its settings.
+     * Where Composio has no app of its own, `codes` are those of the user's: given to Composio,
+     * kept nowhere here; without them, it uses the ones it has. The caller follows with `look`: it
+     * stays in `pending` until forgotten.
      */
     readonly connect: (
       app: string,

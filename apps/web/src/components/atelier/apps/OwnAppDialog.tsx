@@ -226,91 +226,93 @@ export function OwnAppDialog(props: {
               )}
             </DialogDescription>
           </DialogHeader>
-          <DialogPanel className="flex flex-col gap-5">
-            {data === null ? (
-              needs.error === null ? (
-                <p
-                  role="status"
-                  className="flex items-center gap-2.5 text-sm text-muted-foreground"
-                >
-                  <Spinner aria-hidden role={undefined} size="md" />
-                  <T>
-                    Reading what <Var>{name}</Var> asks for
-                  </T>
-                </p>
-              ) : (
-                <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                  <T>
-                    What <Var>{name}</Var> asks for could not be read.
-                  </T>
-                  <Button size="sm" variant="outline" onClick={needs.refresh}>
-                    <T>Try again</T>
-                  </Button>
-                </div>
-              )
-            ) : useGiven ? (
-              <button
-                type="button"
-                className={cn(LINK, "w-fit text-sm")}
-                onClick={() => setChanging(true)}
-              >
-                <T>Paste other codes</T>
-              </button>
-            ) : (
-              <ol className="flex flex-col gap-5">
-                <Guide slug={slug} name={name} url={data.callbackUrl} />
-                <Step number={3}>
-                  <T>Copy its codes here.</T>
-                  {fields.map((field, index) => {
-                    const label = labelOf(field);
-                    const isSame = same?.name === field.name;
-                    const inputId = `${id}-${field.name}`;
-                    return (
-                      <div key={field.name} className="flex flex-col gap-1.5">
-                        <label htmlFor={inputId} className="font-medium">
-                          {label}
-                        </label>
-                        <SecretInput
-                          id={inputId}
-                          autoFocus={props.changing && index === 0}
-                          size="lg"
-                          value={values[field.name] ?? ""}
-                          disabled={connecting}
-                          placeholder={gt`Paste the ${{ label }}`}
-                          aria-invalid={isSame}
-                          aria-describedby={isSame ? `${inputId}-same` : undefined}
-                          onChange={(event) => {
-                            const { value } = event.target;
-                            setValues((all) => ({ ...all, [field.name]: value }));
-                            setProblem(null);
-                          }}
-                        />
-                        {isSame ? (
-                          <p
-                            id={`${inputId}-same`}
-                            role="alert"
-                            className="text-xs text-destructive-foreground"
-                          >
-                            {gt`This is the same code twice. Copy the ${{ label }} again.`}
-                          </p>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                  <p className="text-xs text-muted-foreground">
+          <DialogPanel>
+            <div className="flex flex-col gap-5">
+              {data === null ? (
+                needs.error === null ? (
+                  <p
+                    role="status"
+                    className="flex items-center gap-2.5 text-sm text-muted-foreground"
+                  >
+                    <Spinner aria-hidden role={undefined} size="md" />
                     <T>
-                      Composio keeps these codes to connect your account. Yunoo does not keep them,
-                      and no bot sees them.
+                      Reading what <Var>{name}</Var> asks for
                     </T>
                   </p>
-                </Step>
-              </ol>
-            )}
-            {problem === null ? null : (
-              <p role="alert" className="text-sm text-destructive-foreground">
-                {problem}
-              </p>
-            )}
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                    <T>
+                      What <Var>{name}</Var> asks for could not be read.
+                    </T>
+                    <Button size="sm" variant="outline" onClick={needs.refresh}>
+                      <T>Try again</T>
+                    </Button>
+                  </div>
+                )
+              ) : useGiven ? (
+                <button
+                  type="button"
+                  className={cn(LINK, "w-fit text-sm")}
+                  onClick={() => setChanging(true)}
+                >
+                  <T>Paste other codes</T>
+                </button>
+              ) : (
+                <ol className="flex flex-col gap-5">
+                  <Guide slug={slug} name={name} url={data.callbackUrl} />
+                  <Step number={3}>
+                    <T>Copy its codes here.</T>
+                    {fields.map((field, index) => {
+                      const label = labelOf(field);
+                      const isSame = same?.name === field.name;
+                      const inputId = `${id}-${field.name}`;
+                      return (
+                        <div key={field.name} className="flex flex-col gap-1.5">
+                          <label htmlFor={inputId} className="font-medium">
+                            {label}
+                          </label>
+                          <SecretInput
+                            id={inputId}
+                            autoFocus={props.changing && index === 0}
+                            size="lg"
+                            value={values[field.name] ?? ""}
+                            disabled={connecting}
+                            placeholder={gt`Paste the ${{ label }}`}
+                            aria-invalid={isSame}
+                            aria-describedby={isSame ? `${inputId}-same` : undefined}
+                            onChange={(event) => {
+                              const { value } = event.target;
+                              setValues((all) => ({ ...all, [field.name]: value }));
+                              setProblem(null);
+                            }}
+                          />
+                          {isSame ? (
+                            <p
+                              id={`${inputId}-same`}
+                              role="alert"
+                              className="text-xs text-destructive-foreground"
+                            >
+                              {gt`This is the same code twice. Copy the ${{ label }} again.`}
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                    <p className="text-xs text-muted-foreground">
+                      <T>
+                        Composio keeps these codes to connect your account. Yunoo does not keep
+                        them, and no bot sees them.
+                      </T>
+                    </p>
+                  </Step>
+                </ol>
+              )}
+              {problem === null ? null : (
+                <p role="alert" className="text-sm text-destructive-foreground">
+                  {problem}
+                </p>
+              )}
+            </div>
           </DialogPanel>
           <DialogFooter variant="bare">
             <DialogClose render={<Button type="button" variant="ghost" />}>
