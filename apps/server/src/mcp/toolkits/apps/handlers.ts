@@ -13,6 +13,7 @@ import { threadChain } from "../../../bots/threadChain.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -76,8 +77,13 @@ const chainOf = Effect.fn("apps.chainOf")(function* (threadId: ThreadId) {
   } satisfies Chain;
 });
 
-/** The calling bot's thread and its chain, or a refusal for anything else. */
+/** The calling bot's thread and its chain, or a refusal for anything else, or while apps are off. */
 const botThread = Effect.fn("apps.botThread")(function* (operation: string) {
+  const { appsEnabled } = yield* ServerSettings.ServerSettingsService.pipe(
+    Effect.flatMap((settings) => settings.getSettings),
+    Effect.mapError(unavailable),
+  );
+  if (!appsEnabled) return yield* refused("Apps are turned off on this server.");
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const thread = yield* McpInvocationContext.requireThreadScope(scope, operation);
   const chain = yield* chainOf(thread.thread.threadId);
@@ -253,8 +259,9 @@ const handlers = {
               : "The person did not allow this call.",
           );
         }
-        // The answer may come minutes later: the right, the account or the tool may be gone.
-        const now = yield* check;
+        // The answer may come minutes later: apps may be off, or the right, the account or the
+        // tool gone.
+        const now = yield* check.pipe(Effect.tapError(() => trace("refused")));
         if (now.tool?.kind !== tool.kind || !allows(now.entry.access, tool.kind)) {
           yield* trace("refused");
           return yield* refused("This call is no longer allowed.");

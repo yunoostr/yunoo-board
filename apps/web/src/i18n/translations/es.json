@@ -13939,6 +13939,17 @@
   "fdf333d770d205eb": "No se pudo bifurcar esta respuesta.",
   "9c6f5ea8d239c0b5": "Se creó la bifurcación, pero los datos de su hilo no llegaron a este cliente. Vuelve a conectar y prueba a abrirla desde la barra lateral.",
   "073385b60f0e5c2c": "Los límites de uso no están disponibles para este proveedor",
+  "4b600395ccdec9fc": "Conexión",
+  "851798a4c85015c2": "Comprobación",
+  "2e72a16278d8b469": "Estado desconocido",
+  "c6591079f0389327": "Leyendo el estado de la conexión.",
+  "fd239f2d1b2fed21": "Lo que pasa por Composio",
+  "170f82117aec25cf": "Comprobación",
+  "4b26782dfa4c6308": "Conectado",
+  "5ec48577c15465c9": "Composio no responde",
+  "b062b361b9407816": "Clave rechazada",
+  "0f157a9e19c86a01": "Clave sin los permisos necesarios",
+  "606ca9562c0e94fc": "Clave ilegible",
   "98d972592024c01a": "No se pudo abrir el enlace",
   "66c2203e8ec53f5e": "No se pudo añadir el backend",
   "54012076139dd46f": "No se pudo añadir el backend.",
@@ -18970,6 +18981,93 @@
   "ee07cdc25d1562d0": "Actualizar Codex",
   "c4e68ca143d1cb28": "Cambiar de cuenta",
   "d356add77d113720": "Desconectar",
+  "b02fc2f6eb31e3b3": "Conectar Composio",
+  "45fa4b024c20c3e3": "Abrir el Atelier",
+  "4c97bfea6ee5dd32": "Cuando un bot usa una app, la solicitud pasa por los servidores de Composio, que guardan un historial de las llamadas.",
+  "275595605f910ad6": "Lo que guardan",
+  "2421096a011ec2e8": [
+    "Contadas por Yunoo. El límite depende de su plan de Composio:",
+    " ",
+    { "t": "a", "i": 1, "c": "ver los planes" },
+    "."
+  ],
+  "c543e53f7fef2e1e": "¿Desconectar Composio?",
+  "b4bd6f26f8ec8ed0": "Sus cuentas siguen en Composio: Yunoo no las elimina. Con una clave de la misma cuenta, cada bot recupera sus permisos.",
+  "b792783fce6eeb0d": [
+    { "i": 1, "v": "v" },
+    " no lo ha confirmado. Compruebe el estado en esta página antes de volver a intentarlo."
+  ],
+  "dcf0f35b04ad3cab": "Esta clave empieza por ck_: es una clave de Composio Connect. Use una clave de proyecto, que empieza por ak_. En Composio, abra Settings y luego API Keys en su proyecto.",
+  "1decbcc7f343f267": "Composio no reconoce esta clave. Cópiela de nuevo entera.",
+  "90703cc8c5adcf1f": "Esta clave no permite que Yunoo lea sus apps. En Composio, cree una con todos los permisos.",
+  "532f44ced0dde09a": "Composio no acepta más solicitudes de esta cuenta por ahora. La clave no se ha guardado. Inténtelo más tarde.",
+  "78287aa1dc85a35a": "Composio no pudo comprobar la clave en este momento. No se ha guardado. Inténtelo de nuevo en un momento.",
+  "1f52622e1fe1cfa2": [
+    "Otro programa de ",
+    ["environment"],
+    " está ocupando el archivo de la clave. La clave no se ha guardado. Inténtelo de nuevo en un momento."
+  ],
+  "1b1edf544e93cbdc": [
+    "Las apps están desactivadas en ",
+    ["environment"],
+    ". Actívelas en Ajustes, en Experimentos."
+  ],
+  "0434e104eb96eb74": [
+    "La conexión con ",
+    ["environment"],
+    " se cortó antes de que respondiera. Puede que la clave esté guardada: lo verá en la página Composio de Ajustes."
+  ],
+  "dab088bd658b337e": [
+    ["environment"],
+    " no pudo guardar la clave. Inténtelo de nuevo en un momento."
+  ],
+  "77716ff0f99dc7b0": "Clave de Composio",
+  "8541d93f8ab7c7fa": "La nueva clave está guardada",
+  "ee416b0c4d278551": "Se guardó justo antes de que usted cancelara. Para cambiarla de nuevo, abra la página Composio de Ajustes.",
+  "c2de6095ad341024": [
+    [
+      "count",
+      "plural",
+      { "one": "Su app ya está aquí", "other": ["Sus ", ["count"], " apps ya están aquí"] }
+    ]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Una cuenta necesita que vuelva a iniciar sesión.",
+        "other": [["count"], " cuentas necesitan que vuelva a iniciar sesión."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Conecte sus apps con Composio",
+  "906771fc585fd056": "Composio enlaza las apps que usa. Conecta cada cuenta una vez y luego elige aquí qué puede hacer cada bot con ella.",
+  "21d103a467ef8eb6": "Abrir Composio",
+  "4224fabe44f12483": "Ya tengo una clave",
+  "5f6e2379f5bd959d": [
+    "Cuando un bot usa una app, la solicitud pasa por los servidores de Composio.",
+    " ",
+    { "t": "a", "i": 1, "c": "Lo que guardan" }
+  ],
+  "c9b77ffc7186c53a": "Pegue su clave",
+  "455a77ab1f521d53": "En Composio, abra Settings, luego API Keys en su proyecto, y cree una clave.",
+  "8aba8292cc8d169a": "Ha detenido la comprobación. No ha cambiado nada.",
+  "ab7bc7f495bf34d0": ["Se queda en ", { "i": 1, "v": "v" }, " y nunca se entrega a un bot."],
+  "dd00e63bf44b60a3": "Comprobar",
+  "a0c5f54cc093aa81": "Abrir Composio de nuevo",
+  "2f5b0dd1448e31dd": "Comprobación",
+  "d267bba9c9162f63": "Yunoo está preguntando a Composio qué apps abre esta clave.",
+  "eccbadd589bc08f7": "Algunos bots pierden sus apps",
+  "df60d309d2fb4432": "Esta clave no abre todas las cuentas que sus bots pueden usar. Con ella, estos bots dejan de acceder a algunas de sus apps:",
+  "f0f08dc6c281b256": "Todavía no ha cambiado nada. Sus permisos siguen en Yunoo: una clave que abra esas cuentas se los devuelve.",
+  "6169cf49de489c6d": "Usar esta clave de todos modos",
+  "e2c1a36e91eabeea": "Composio está conectado",
+  "36d84c72c7f9fd4b": "Ahora conecte una primera app y luego elija qué bots pueden usarla.",
+  "f44118034771f02f": "Los bots que había autorizado pueden usarlas.",
+  "7565f78d897da9a7": "Ningún bot tiene acceso a ellas todavía.",
+  "e0091de2b974fb0e": "Conectar una primera app",
+  "0f312eb7beea8a07": "Ver mis apps",
   "ad6392ce4488c5dc": "Usar la CLI existente",
   "4de11659532e840c": "Falló",
   "1bd6cbce8aeaade3": "Sin comprobar",
@@ -20151,7 +20249,7 @@
   "95afbf76479b6ceb": "Los agentes acceden a los servidores MCP HTTP a través de Yunoo, que inicia sesión en ellos y mantiene la sesión fuera de la configuración del agente. Los servidores con sesión iniciada en otro lugar vuelven a iniciarla aquí. Los hilos abiertos cambian cuando su agente se reinicia.",
   "889c35cc22f62748": "Pasarela MCP",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
-  "3e2417cada7254be": "Muestra en el Atelier las apps que sus bots pueden usar, junto a sus skills. Aún en construcción: las apps se pueden explorar, pero todavía no conectar desde ahí.",
+  "988ddba91e972876": "Muestra en el Atelier las apps que sus bots pueden usar, junto a sus skills, y permite conectar Composio. Aún en construcción: todavía no se pueden conectar apps nuevas desde ahí. Si se desactiva, los bots pierden las herramientas de apps y la clave de Composio sigue guardada.",
   "587287703ea1df84": "Apps en el Atelier",
   "812caeae93029258": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de Yunoo en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
@@ -24024,6 +24122,8 @@
   "4bfcc5874edbfbc4": "Equilibrio de carga",
   "71d313d6073a3f20": "automático máquina entorno recursos cpu memoria capacidad preferencia peso proyectos compartidos",
   "27c0cd860622936f": "Compartir pull requests",
+  "83842e5b2c69636a": "Conexión con Composio",
+  "a4e03367bbb48e1a": "composio clave api conectar desconectar cambiar apps gmail slack notion bots",
   "f820aa6f07a35735": "Proveedores de secretos",
   "59dec694d3e79544": "1password bóveda credenciales clave de api",
   "1530004d22f67c92": "Añadir proveedor de secretos",
@@ -25021,6 +25121,43 @@
       }
     ]
   ],
+  "91fbac7408bab7f2": "Conecte Composio para que sus bots usen sus apps.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    " no pudo leer su archivo de clave, así que sus bots no pueden usar sus apps. Introduzca la clave de nuevo."
+  ],
+  "1bde046c8481f671": "Composio ya no acepta esta clave: sus bots no podrán usar sus apps hasta que la cambie.",
+  "dd242cf1e23711da": "Composio no permite que esta clave lea sus apps. Cámbiela por una con todos los permisos.",
+  "b7a5b4174361ed7a": "Yunoo no pudo leer sus apps en este momento. Lo vuelve a intentar cada 30 segundos.",
+  "a37254d52dfdb71b": "Yunoo está preguntando a Composio por sus apps.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "Todavía no hay ninguna app conectada.",
+  "a6c371ad97cf5869": ["Clave guardada en ", ["environment"], " el ", ["date"], "."],
+  "07cd6a6a5744818e": [["count"], " apps más"],
+  "737dcb057e9bdc07": "Llamadas de sus bots este mes",
+  "2402c1bfe66c792c": "No se pudieron contar",
+  "5c0aefa204348c14": "Sus bots dejarán de usar apps a través de Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["apps"], " desaparece del Atelier y de las herramientas de sus bots."],
+        "other": [["apps"], " desaparecen del Atelier y de las herramientas de sus bots."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Enlaza sus apps con Yunoo: Gmail, Slack, Notion y muchas otras.",
+  "11b54e2c9bdc1ab5": "Conecte un entorno para gestionar su clave de Composio.",
+  "05689d04e09876da": [
+    "Las apps están desactivadas en ",
+    { "i": 1, "v": "v" },
+    ". Actívelas en",
+    " ",
+    { "t": "Link", "i": 2, "c": "Experimentos" },
+    "."
+  ],
+  "0d553ed502334a60": "Cambiar la clave",
   "de7f446026fe37da": [
     [
       "count",

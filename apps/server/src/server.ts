@@ -103,6 +103,7 @@ import * as AppLogos from "./composio/AppLogos.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as BotAppAccess from "./composio/BotAppAccess.ts";
 import * as ComposioClient from "./composio/ComposioClient.ts";
+import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as ComposioKeyStore from "./composio/ComposioKeyStore.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "./mcp/McpInvocationContext.ts";
@@ -704,6 +705,30 @@ const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).p
   Layer.provide(ComposioKeyStore.layer),
 );
 
+// Bots see the app tools once Composio works here, and only while apps are on: turning them off
+// hides the page that disconnects Composio, so it must stop them too.
+const layerAppsAvailable = Layer.effect(
+  McpInvocationContext.AppsAvailable,
+  Effect.gen(function* () {
+    const client = yield* ComposioClient.ComposioClient;
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const changes = yield* settings.subscribeChanges;
+    let enabled = yield* settings.getSettings.pipe(
+      Effect.map((current) => current.appsEnabled),
+      Effect.orElseSucceed(() => false),
+    );
+    yield* changes.pipe(
+      Stream.runForEach((current) =>
+        Effect.sync(() => {
+          enabled = current.appsEnabled;
+        }),
+      ),
+      Effect.forkScoped,
+    );
+    return () => enabled && client.connected();
+  }),
+);
+
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   layerThreadSettlementWorker,
@@ -816,11 +841,14 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(
     Layer.mergeAll(ProjectStore.layer, ThreadSearch.layer, PendingSettleScripts.layer),
   ),
-  // The Atelier's apps for clients, over the same Composio client as the bots' tools in /mcp.
+  // Apps for the clients and the key's owner, over the same Composio client as the bots' tools in /mcp.
   Layer.provideMerge(
-    Layer.mergeAll(SecretCheck.layer, AtelierApps.layer, AppLogos.layer).pipe(
-      Layer.provide(layerComposio),
-    ),
+    Layer.mergeAll(
+      SecretCheck.layer,
+      AtelierApps.layer,
+      AppLogos.layer,
+      ComposioConnection.layer,
+    ).pipe(Layer.provide(layerComposio)),
   ),
   Layer.provideMerge(SecretResolver.layer),
   // Above the settings it writes when a theme is applied.
@@ -961,12 +989,7 @@ const layerMakeRoutes = Layer.mergeAll(
   McpHttpServer.layer.pipe(
     // Bots reach their apps only through the gateway's apps tools, which check their rights and
     // show only once Composio works here.
-    Layer.provide(
-      Layer.effect(
-        McpInvocationContext.AppsAvailable,
-        ComposioClient.ComposioClient.pipe(Effect.map((client) => client.connected)),
-      ).pipe(Layer.provideMerge(layerComposio)),
-    ),
+    Layer.provide(layerAppsAvailable.pipe(Layer.provideMerge(layerComposio))),
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),

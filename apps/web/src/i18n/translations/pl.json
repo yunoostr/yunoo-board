@@ -15137,6 +15137,17 @@
   "fdf333d770d205eb": "Nie udało się sforkować tej odpowiedzi.",
   "9c6f5ea8d239c0b5": "Fork został utworzony, ale jego dane wątku nie dotarły do tego klienta. Połącz się ponownie i spróbuj otworzyć go z paska bocznego.",
   "073385b60f0e5c2c": "Limity użycia są niedostępne dla tego dostawcy",
+  "4b600395ccdec9fc": "Połączenie",
+  "851798a4c85015c2": "Sprawdzanie",
+  "2e72a16278d8b469": "Stan nieznany",
+  "c6591079f0389327": "Odczytywanie stanu połączenia.",
+  "fd239f2d1b2fed21": "Co przechodzi przez Composio",
+  "170f82117aec25cf": "Sprawdzanie",
+  "4b26782dfa4c6308": "Połączono",
+  "5ec48577c15465c9": "Composio nie odpowiada",
+  "b062b361b9407816": "Klucz odrzucony",
+  "0f157a9e19c86a01": "Klucz bez wymaganych uprawnień",
+  "606ca9562c0e94fc": "Nie można odczytać klucza",
   "98d972592024c01a": "Nie udało się otworzyć linku",
   "66c2203e8ec53f5e": "Nie udało się dodać backendu",
   "54012076139dd46f": "Nie udało się dodać backendu.",
@@ -20503,6 +20514,104 @@
   "ee07cdc25d1562d0": "Zaktualizuj Codex",
   "c4e68ca143d1cb28": "Zmień konto",
   "d356add77d113720": "Rozłącz",
+  "b02fc2f6eb31e3b3": "Połącz Composio",
+  "45fa4b024c20c3e3": "Otwórz Atelier",
+  "4c97bfea6ee5dd32": "Gdy bot używa aplikacji, żądanie przechodzi przez serwery Composio, które przechowują historię wywołań.",
+  "275595605f910ad6": "Co przechowują",
+  "2421096a011ec2e8": [
+    "Liczone przez Yunoo. Limit zależy od Twojego planu Composio:",
+    " ",
+    { "t": "a", "i": 1, "c": "zobacz plany" },
+    "."
+  ],
+  "c543e53f7fef2e1e": "Rozłączyć Composio?",
+  "b4bd6f26f8ec8ed0": "Twoje konta pozostają w Composio: Yunoo ich nie usuwa. Z kluczem do tego samego konta każdy bot odzyska swoje prawa.",
+  "b792783fce6eeb0d": [
+    { "i": 1, "v": "v" },
+    ": brak potwierdzenia. Sprawdź stan na tej stronie, zanim spróbujesz ponownie."
+  ],
+  "dcf0f35b04ad3cab": "Ten klucz zaczyna się od ck_: to klucz Composio Connect. Użyj klucza projektu, który zaczyna się od ak_. W Composio otwórz Settings, a potem API Keys w swoim projekcie.",
+  "1decbcc7f343f267": "Composio nie rozpoznaje tego klucza. Skopiuj go ponownie w całości.",
+  "90703cc8c5adcf1f": "Ten klucz nie pozwala Yunoo odczytać Twoich aplikacji. W Composio utwórz klucz ze wszystkimi uprawnieniami.",
+  "532f44ced0dde09a": "Composio nie przyjmuje na razie więcej żądań z tego konta. Klucz nie został zapisany. Spróbuj ponownie później.",
+  "78287aa1dc85a35a": "Composio nie mogło teraz sprawdzić klucza. Nie został on zapisany. Spróbuj ponownie za chwilę.",
+  "1f52622e1fe1cfa2": [
+    "Inny program na ",
+    ["environment"],
+    " blokuje plik klucza. Klucz nie został zapisany. Spróbuj ponownie za chwilę."
+  ],
+  "1b1edf544e93cbdc": [
+    "Aplikacje są wyłączone na ",
+    ["environment"],
+    ". Włącz je w Ustawieniach, w sekcji Laboratorium."
+  ],
+  "0434e104eb96eb74": [
+    "Połączenie z ",
+    ["environment"],
+    " zostało przerwane przed odpowiedzią. Klucz mógł zostać zapisany: pokaże to strona Composio w Ustawieniach."
+  ],
+  "dab088bd658b337e": [
+    ["environment"],
+    ": nie udało się zapisać klucza. Spróbuj ponownie za chwilę."
+  ],
+  "77716ff0f99dc7b0": "Klucz Composio",
+  "8541d93f8ab7c7fa": "Nowy klucz jest zapisany",
+  "ee416b0c4d278551": "Został zapisany tuż przed anulowaniem. Aby zmienić go ponownie, otwórz stronę Composio w Ustawieniach.",
+  "c2de6095ad341024": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Twoje ", ["count"], " aplikacje już tu są"],
+        "many": ["Twoich ", ["count"], " aplikacji już tu jest"],
+        "one": "Twoja aplikacja już tu jest",
+        "other": ["Twoich ", ["count"], " aplikacji już tu jest"]
+      }
+    ]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " konta wymagają ponownego zalogowania."],
+        "many": [["count"], " kont wymaga ponownego zalogowania."],
+        "one": "Jedno konto wymaga ponownego zalogowania.",
+        "other": [["count"], " kont wymaga ponownego zalogowania."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Połącz swoje aplikacje z Composio",
+  "906771fc585fd056": "Composio łączy aplikacje, których używasz. Każde konto łączysz raz, a potem wybierasz tutaj, co każdy bot może z nim robić.",
+  "21d103a467ef8eb6": "Otwórz Composio",
+  "4224fabe44f12483": "Mam już klucz",
+  "5f6e2379f5bd959d": [
+    "Gdy bot używa aplikacji, żądanie przechodzi przez serwery Composio.",
+    " ",
+    { "t": "a", "i": 1, "c": "Co przechowują" }
+  ],
+  "c9b77ffc7186c53a": "Wklej swój klucz",
+  "455a77ab1f521d53": "W Composio otwórz Settings, potem API Keys w swoim projekcie i utwórz klucz.",
+  "8aba8292cc8d169a": "Sprawdzanie zostało zatrzymane. Nic się nie zmieniło.",
+  "ab7bc7f495bf34d0": [
+    "Pozostaje na ",
+    { "i": 1, "v": "v" },
+    " i nigdy nie jest przekazywany botowi."
+  ],
+  "dd00e63bf44b60a3": "Sprawdź",
+  "a0c5f54cc093aa81": "Otwórz Composio ponownie",
+  "2f5b0dd1448e31dd": "Sprawdzanie",
+  "d267bba9c9162f63": "Yunoo pyta Composio, jakie aplikacje otwiera ten klucz.",
+  "eccbadd589bc08f7": "Niektóre boty tracą swoje aplikacje",
+  "df60d309d2fb4432": "Ten klucz nie otwiera wszystkich kont, których mogą używać Twoje boty. Z nim te boty stracą dostęp do niektórych swoich aplikacji:",
+  "f0f08dc6c281b256": "Nic się jeszcze nie zmieniło. Ich prawa pozostają w Yunoo: klucz, który otwiera te konta, przywróci je.",
+  "6169cf49de489c6d": "Użyj tego klucza mimo to",
+  "e2c1a36e91eabeea": "Composio jest połączone",
+  "36d84c72c7f9fd4b": "Teraz połącz pierwszą aplikację, a potem wybierz, które boty mogą jej używać.",
+  "f44118034771f02f": "Boty, którym na to pozwolono, mogą ich używać.",
+  "7565f78d897da9a7": "Żaden bot nie ma jeszcze do nich dostępu.",
+  "e0091de2b974fb0e": "Połącz pierwszą aplikację",
+  "0f312eb7beea8a07": "Zobacz moje aplikacje",
   "ad6392ce4488c5dc": "Użyj istniejącego CLI",
   "4de11659532e840c": "Niepowodzenie",
   "1bd6cbce8aeaade3": "Nie sprawdzono",
@@ -21751,7 +21860,7 @@
   "95afbf76479b6ceb": "Agenci łączą się z serwerami HTTP MCP przez Yunoo, który się na nich loguje i trzyma logowanie poza konfiguracją agenta. Serwery zalogowane gdzie indziej logują się tu ponownie. Otwarte wątki przełączają się po ponownym uruchomieniu agenta.",
   "889c35cc22f62748": "Brama MCP",
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
-  "3e2417cada7254be": "Pokazuje w Atelier aplikacje, których mogą używać Twoje boty, obok ich skilli. Wciąż w budowie: aplikacje można przeglądać, ale jeszcze nie można ich stamtąd połączyć.",
+  "988ddba91e972876": "Pokazuje w Atelier aplikacje, których mogą używać Twoje boty, obok ich skilli, i pozwala połączyć Composio. Wciąż w budowie: nowych aplikacji nie można jeszcze stamtąd połączyć. Po wyłączeniu boty tracą narzędzia aplikacji, a klucz Composio pozostaje zapisany.",
   "587287703ea1df84": "Aplikacje w Atelier",
   "812caeae93029258": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego Yunoo, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
   "eaa192350a5a77de": "Szybki checkout worktree",
@@ -25708,6 +25817,8 @@
   "4bfcc5874edbfbc4": "Równoważenie obciążenia",
   "71d313d6073a3f20": "automatyczne maszyna środowisko zasoby cpu pamięć pojemność preferencja waga współdzielone projekty",
   "27c0cd860622936f": "Udostępnianie pull requestów",
+  "83842e5b2c69636a": "Połączenie z Composio",
+  "a4e03367bbb48e1a": "composio klucz api połącz rozłącz zmień aplikacje gmail slack notion boty",
   "f820aa6f07a35735": "Dostawcy sekretów",
   "59dec694d3e79544": "1password sejf poświadczenia klucz api",
   "1530004d22f67c92": "Dodaj dostawcę sekretów",
@@ -26805,6 +26916,45 @@
       }
     ]
   ],
+  "91fbac7408bab7f2": "Połącz Composio, aby Twoje boty mogły używać Twoich aplikacji.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    ": nie udało się odczytać pliku klucza, więc Twoje boty nie mogą używać Twoich aplikacji. Wprowadź klucz ponownie."
+  ],
+  "1bde046c8481f671": "Composio nie akceptuje już tego klucza: Twoje boty nie będą mogły używać Twoich aplikacji, dopóki go nie zmienisz.",
+  "dd242cf1e23711da": "Composio nie pozwala temu kluczowi odczytać Twoich aplikacji. Zmień go na klucz ze wszystkimi uprawnieniami.",
+  "b7a5b4174361ed7a": "Yunoo nie może teraz odczytać Twoich aplikacji. Ponawia próbę co 30 sekund.",
+  "a37254d52dfdb71b": "Yunoo pyta Composio o Twoje aplikacje.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "Żadna aplikacja nie jest jeszcze połączona.",
+  "a6c371ad97cf5869": ["Klucz zapisany na ", ["environment"], ": ", ["date"], "."],
+  "07cd6a6a5744818e": ["Inne aplikacje: ", ["count"]],
+  "737dcb057e9bdc07": "Wywołania Twoich botów w tym miesiącu",
+  "2402c1bfe66c792c": "Nie udało się policzyć",
+  "5c0aefa204348c14": "Twoje boty nie będą już używać aplikacji przez Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["apps"], " znikną z Atelier i z narzędzi Twoich botów."],
+        "many": [["apps"], " zniknie z Atelier i z narzędzi Twoich botów."],
+        "one": [["apps"], " zniknie z Atelier i z narzędzi Twoich botów."],
+        "other": [["apps"], " zniknie z Atelier i z narzędzi Twoich botów."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Łączy Twoje aplikacje z Yunoo: Gmail, Slack, Notion i wiele innych.",
+  "11b54e2c9bdc1ab5": "Połącz środowisko, aby zarządzać jego kluczem Composio.",
+  "05689d04e09876da": [
+    "Aplikacje są wyłączone na ",
+    { "i": 1, "v": "v" },
+    ". Włącz je w sekcji",
+    " ",
+    { "t": "Link", "i": 2, "c": "Laboratorium" },
+    "."
+  ],
+  "0d553ed502334a60": "Zmień klucz",
   "de7f446026fe37da": [
     [
       "count",

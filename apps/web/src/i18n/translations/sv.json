@@ -13865,6 +13865,17 @@
   "fdf333d770d205eb": "Det gick inte att forka det här svaret.",
   "9c6f5ea8d239c0b5": "Forken skapades, men dess tråddata nådde inte den här klienten. Återanslut och försök öppna den från sidofältet.",
   "073385b60f0e5c2c": "Användningsgränser är inte tillgängliga för den här leverantören",
+  "4b600395ccdec9fc": "Anslutning",
+  "851798a4c85015c2": "Kontroll",
+  "2e72a16278d8b469": "Okänd status",
+  "c6591079f0389327": "Läser anslutningens status.",
+  "fd239f2d1b2fed21": "Det som går via Composio",
+  "170f82117aec25cf": "Kontroll",
+  "4b26782dfa4c6308": "Ansluten",
+  "5ec48577c15465c9": "Inget svar från Composio",
+  "b062b361b9407816": "Nyckeln nekades",
+  "0f157a9e19c86a01": "Nyckel utan de behörigheter som krävs",
+  "606ca9562c0e94fc": "Nyckeln går inte att läsa",
   "98d972592024c01a": "Kunde inte öppna länken",
   "66c2203e8ec53f5e": "Kunde inte lägga till backend",
   "54012076139dd46f": "Det gick inte att lägga till backend.",
@@ -18840,6 +18851,86 @@
   "ee07cdc25d1562d0": "Uppdatera Codex",
   "c4e68ca143d1cb28": "Byt konto",
   "d356add77d113720": "Koppla från",
+  "b02fc2f6eb31e3b3": "Anslut Composio",
+  "45fa4b024c20c3e3": "Öppna Ateljén",
+  "4c97bfea6ee5dd32": "När en bot använder en app går begäran via Composios servrar, som sparar en historik över anropen.",
+  "275595605f910ad6": "Vad de sparar",
+  "2421096a011ec2e8": [
+    "Räknat av Yunoo. Gränsen beror på ditt Composio-abonnemang:",
+    " ",
+    { "t": "a", "i": 1, "c": "se abonnemangen" },
+    "."
+  ],
+  "c543e53f7fef2e1e": "Koppla från Composio?",
+  "b4bd6f26f8ec8ed0": "Dina konton finns kvar hos Composio: Yunoo raderar dem inte. Med en nyckel till samma konto får varje bot tillbaka sina rättigheter.",
+  "b792783fce6eeb0d": [
+    { "i": 1, "v": "v" },
+    " bekräftade inte. Kontrollera statusen på den här sidan innan du försöker igen."
+  ],
+  "dcf0f35b04ad3cab": "Den här nyckeln börjar med ck_: det är en Composio Connect-nyckel. Ta en projektnyckel, som börjar med ak_. Öppna Settings i Composio och sedan API Keys i ditt projekt.",
+  "1decbcc7f343f267": "Composio känner inte igen den här nyckeln. Kopiera den igen i sin helhet.",
+  "90703cc8c5adcf1f": "Med den här nyckeln kan Yunoo inte läsa dina appar. Skapa en i Composio med alla behörigheter.",
+  "532f44ced0dde09a": "Composio tar inte emot fler förfrågningar från det här kontot just nu. Nyckeln sparades inte. Försök igen senare.",
+  "78287aa1dc85a35a": "Composio kunde inte kontrollera nyckeln just nu. Den sparades inte. Försök igen om en stund.",
+  "1f52622e1fe1cfa2": [
+    "Ett annat program på ",
+    ["environment"],
+    " håller nyckelfilen upptagen. Nyckeln sparades inte. Försök igen om en stund."
+  ],
+  "1b1edf544e93cbdc": [
+    "Appar är avstängda på ",
+    ["environment"],
+    ". Slå på dem i Inställningar, under Labs."
+  ],
+  "0434e104eb96eb74": [
+    "Anslutningen till ",
+    ["environment"],
+    " bröts innan den svarade. Nyckeln kan ha sparats: sidan Composio i Inställningar visar det."
+  ],
+  "dab088bd658b337e": [["environment"], " kunde inte spara nyckeln. Försök igen om en stund."],
+  "77716ff0f99dc7b0": "Composio-nyckel",
+  "8541d93f8ab7c7fa": "Den nya nyckeln är sparad",
+  "ee416b0c4d278551": "Den sparades precis innan du avbröt. Om du vill byta den igen öppnar du sidan Composio i Inställningar.",
+  "c2de6095ad341024": [
+    ["count", "plural", { "one": "Din app är här", "other": ["Dina ", ["count"], " appar är här"] }]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Ett konto behöver en ny inloggning.",
+        "other": [["count"], " konton behöver en ny inloggning."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Anslut dina appar med Composio",
+  "906771fc585fd056": "Composio länkar apparna du använder. Du ansluter varje konto en gång och väljer sedan här vad varje bot får göra med det.",
+  "21d103a467ef8eb6": "Öppna Composio",
+  "4224fabe44f12483": "Jag har redan en nyckel",
+  "5f6e2379f5bd959d": [
+    "När en bot använder en app går begäran via Composios servrar.",
+    " ",
+    { "t": "a", "i": 1, "c": "Vad de sparar" }
+  ],
+  "c9b77ffc7186c53a": "Klistra in din nyckel",
+  "455a77ab1f521d53": "Öppna Settings i Composio, sedan API Keys i ditt projekt, och skapa en nyckel.",
+  "8aba8292cc8d169a": "Du avbröt kontrollen. Ingenting har ändrats.",
+  "ab7bc7f495bf34d0": ["Den stannar på ", { "i": 1, "v": "v" }, " och ges aldrig till en bot."],
+  "dd00e63bf44b60a3": "Kontrollera",
+  "a0c5f54cc093aa81": "Öppna Composio igen",
+  "2f5b0dd1448e31dd": "Kontroll",
+  "d267bba9c9162f63": "Yunoo frågar Composio vilka appar nyckeln öppnar.",
+  "eccbadd589bc08f7": "Några bottar förlorar sina appar",
+  "df60d309d2fb4432": "Den här nyckeln öppnar inte alla konton som dina bottar får använda. Med den når de här bottarna inte längre vissa av sina appar:",
+  "f0f08dc6c281b256": "Inget har ändrats än. Deras rättigheter finns kvar i Yunoo: en nyckel som öppnar de kontona ger dem tillbaka.",
+  "6169cf49de489c6d": "Använd nyckeln ändå",
+  "e2c1a36e91eabeea": "Composio är anslutet",
+  "36d84c72c7f9fd4b": "Anslut nu en första app och välj sedan vilka bottar som får använda den.",
+  "f44118034771f02f": "Bottarna du hade godkänt kan använda dem.",
+  "7565f78d897da9a7": "Ingen bot har tillgång till dem än.",
+  "e0091de2b974fb0e": "Anslut en första app",
+  "0f312eb7beea8a07": "Visa mina appar",
   "ad6392ce4488c5dc": "Använd befintligt CLI",
   "4de11659532e840c": "Misslyckades",
   "1bd6cbce8aeaade3": "Inte kontrollerad",
@@ -19998,7 +20089,7 @@
   "95afbf76479b6ceb": "Agenter når HTTP MCP-servrar via Yunoo, som loggar in på dem och håller inloggningen borta från agentens konfiguration. Servrar som är inloggade någon annanstans loggar in här igen. Öppna trådar byter när deras agent startar om.",
   "889c35cc22f62748": "MCP-gateway",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
-  "3e2417cada7254be": "Visar apparna som dina bottar kan använda i Ateljén, bredvid deras skills. Fortfarande under uppbyggnad: apparna går att bläddra bland, men ännu inte att ansluta därifrån.",
+  "988ddba91e972876": "Visar apparna som dina bottar kan använda i Ateljén, bredvid deras skills, och låter dig ansluta Composio. Fortfarande under uppbyggnad: nya appar går ännu inte att ansluta därifrån. När det är avstängt förlorar bottarna appverktygen, men Composio-nyckeln finns kvar.",
   "587287703ea1df84": "Appar i Ateljén",
   "812caeae93029258": "På en Mac klonas nya worktrees från en utcheckning som cachas i Yunoo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
@@ -23859,6 +23950,8 @@
   "4bfcc5874edbfbc4": "Lastbalansering",
   "71d313d6073a3f20": "automatisk dator miljö resurser cpu minne kapacitet preferens vikt delade projekt",
   "27c0cd860622936f": "Delning av pull requests",
+  "83842e5b2c69636a": "Composio-anslutning",
+  "a4e03367bbb48e1a": "composio api nyckel ansluta koppla från byta appar gmail slack notion bottar",
   "f820aa6f07a35735": "Hemlighetsleverantörer",
   "59dec694d3e79544": "1password valv autentiseringsuppgifter api-nyckel",
   "1530004d22f67c92": "Lägg till hemlighetsleverantör",
@@ -24838,6 +24931,43 @@
       }
     ]
   ],
+  "91fbac7408bab7f2": "Anslut Composio så att dina bottar kan använda dina appar.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    " kunde inte läsa sin nyckelfil, så dina bottar kan inte använda dina appar. Ange nyckeln igen."
+  ],
+  "1bde046c8481f671": "Composio godtar inte längre den här nyckeln: dina bottar kan inte använda dina appar förrän du byter den.",
+  "dd242cf1e23711da": "Composio låter inte den här nyckeln läsa dina appar. Byt till en med alla behörigheter.",
+  "b7a5b4174361ed7a": "Yunoo kunde inte läsa dina appar just nu. Ett nytt försök görs var 30:e sekund.",
+  "a37254d52dfdb71b": "Yunoo frågar Composio om dina appar.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "Ingen app är ansluten än.",
+  "a6c371ad97cf5869": ["Nyckeln sparades på ", ["environment"], " den ", ["date"], "."],
+  "07cd6a6a5744818e": [["count"], " andra appar"],
+  "737dcb057e9bdc07": "Dina bottars anrop den här månaden",
+  "2402c1bfe66c792c": "Kunde inte räknas",
+  "5c0aefa204348c14": "Dina bottar kommer inte längre att använda appar via Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["apps"], " försvinner från Ateljén och från dina bottars verktyg."],
+        "other": [["apps"], " försvinner från Ateljén och från dina bottars verktyg."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Länkar dina appar till Yunoo: Gmail, Slack, Notion och många andra.",
+  "11b54e2c9bdc1ab5": "Anslut en miljö för att hantera dess Composio-nyckel.",
+  "05689d04e09876da": [
+    "Appar är avstängda på ",
+    { "i": 1, "v": "v" },
+    ". Slå på dem i",
+    " ",
+    { "t": "Link", "i": 2, "c": "Labs" },
+    "."
+  ],
+  "0d553ed502334a60": "Byt nyckel",
   "de7f446026fe37da": [
     [
       "count",
