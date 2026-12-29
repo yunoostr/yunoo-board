@@ -357,11 +357,9 @@ const send = {
 };
 const fetch = { account: "ca_gmail_1", tool: "GMAIL_FETCH_EMAILS", arguments: {} };
 
-interface AnyCall {
-  readonly account: string;
-  readonly tool: string;
+type AnyCall = Record<"account" | "tool", string> & {
   readonly arguments: Record<string, Schema.Json>;
-}
+};
 
 describe("apps toolkit", () => {
   it.effect("shows a bot only its connected accounts and the tools its access allows", () =>
