@@ -65,6 +65,7 @@ const question = (): ThreadPendingUserInput => ({
       header: "Size",
       question: "Which size?",
       options: [{ label: "Small", description: "Small" }],
+      multiSelect: false,
       required: false,
     },
   ],
