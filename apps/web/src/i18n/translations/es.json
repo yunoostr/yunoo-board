@@ -10562,6 +10562,26 @@
   "52a0f542a7a6d9bf": "Abrir en el lienzo",
   "337a5eaac23d1271": "No se pudo leer lo que dibujó.",
   "cbb0dd0176493aa1": "La automatización se dibuja aquí.",
+  "31489f1ab89318be": "Sin bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " automatizaciones"],
+        "one": [["count"], " automatización"],
+        "other": [["count"], " automatizaciones"]
+      }
+    ]
+  ],
+  "cc4a03f1defdfd83": ["se ejecuta en ", ["machine"]],
+  "8fc7772c7b8ea85f": [
+    "con ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "77c0f975e83753fb": "Issues",
   "a3139da44f1a6959": "Un prompt",
   "6eefc4a4a2fea182": "Código",
@@ -10632,6 +10652,7 @@
   "ed8a7aa1fd5ebc9e": "Empieza con una plantilla de abajo o crea la tuya paso a paso.",
   "7de9b7fddf1d188a": "Ninguna automatización coincide.",
   "969e6adce536dcf0": "Sus automatizaciones",
+  "88d9b9e04912b63e": "Otras automatizaciones",
   "38d4ef9e9f09163c": "Lo que se inicia solo, con o sin sus bots.",
   "d26ab2b34291d5e5": "Por revisar",
   "dcd6ea8492b51eed": ["No se pudieron pausar las automatizaciones de ", ["machine"]],

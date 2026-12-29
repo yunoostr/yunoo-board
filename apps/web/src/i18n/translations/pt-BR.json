@@ -10602,6 +10602,26 @@
   "52a0f542a7a6d9bf": "Abrir no canvas",
   "337a5eaac23d1271": "Não foi possível ler o que ele desenhou.",
   "cbb0dd0176493aa1": "A automação é desenhada aqui.",
+  "31489f1ab89318be": "Sem bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " automações"],
+        "one": [["count"], " automação"],
+        "other": [["count"], " automações"]
+      }
+    ]
+  ],
+  "cc4a03f1defdfd83": ["roda em ", ["machine"]],
+  "8fc7772c7b8ea85f": [
+    "com ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "77c0f975e83753fb": "Issues",
   "a3139da44f1a6959": "Um prompt",
   "6eefc4a4a2fea182": "Código",
@@ -10669,6 +10689,7 @@
   "ed8a7aa1fd5ebc9e": "Comece por um modelo abaixo ou crie a sua etapa por etapa.",
   "7de9b7fddf1d188a": "Nenhuma automação corresponde.",
   "969e6adce536dcf0": "Suas automações",
+  "88d9b9e04912b63e": "Outras automações",
   "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
   "d26ab2b34291d5e5": "Para revisar",
   "dcd6ea8492b51eed": ["Não foi possível pausar as automações de ", ["machine"]],

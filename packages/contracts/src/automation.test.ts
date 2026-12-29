@@ -198,7 +198,13 @@ const notify = (id: string, message: AutomationValue = text("ok")) =>
 const decodeSummary = Schema.decodeSync(AutomationSummary);
 const encodeSummary = Schema.encodeSync(AutomationSummary);
 /** As a client that predates them has it. */
-const { bots: _bots, task: _task, waitingCalls: _calls, ...olderFields } = AutomationSummary.fields;
+const {
+  bots: _bots,
+  stepBots: _stepBots,
+  task: _task,
+  waitingCalls: _calls,
+  ...olderFields
+} = AutomationSummary.fields;
 const decodeAsOlder = Schema.decodeSync(Schema.Struct(olderFields));
 
 describe("AutomationSummary", () => {
@@ -219,6 +225,7 @@ describe("AutomationSummary", () => {
     const newer = {
       ...older,
       bots: ["hugo", "deleted"],
+      stepBots: [{ bot: "far", environment: "laptop" }, { bot: "hugo" }, { bot: "deleted" }],
       task: "scheduled-task:1",
       waitingCalls: 2,
     };

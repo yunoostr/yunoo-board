@@ -276,6 +276,14 @@ const asWritten = (node: AutomationTrigger | AutomationStep) => {
 export const shownOf = (graph: AutomationGraph = EMPTY_AUTOMATION_GRAPH) => {
   const trigger = graph.trigger === null ? null : asWritten(graph.trigger);
   const steps = graph.steps.map(asWritten);
+  const stepBots = new Map(
+    graph.steps.flatMap((step) => {
+      if ((step.type !== "bot" && step.type !== "prompt") || step.bot === undefined) return [];
+      const environment = step.type === "bot" ? step.environment : undefined;
+      const found = { bot: step.bot, ...(environment === undefined ? {} : { environment }) };
+      return [[`${environment ?? ""}\n${step.bot}`, found] as const];
+    }),
+  );
   return {
     trigger: trigger?.type ?? null,
     triggerProject: trigger?.project ?? null,
@@ -286,17 +294,11 @@ export const shownOf = (graph: AutomationGraph = EMPTY_AUTOMATION_GRAPH) => {
         ),
       ),
     ],
-    bots: [
-      ...new Set(
-        graph.steps.flatMap((step) =>
-          // One on a linked machine is no bot of this one's.
-          (step.type === "prompt" || (step.type === "bot" && step.environment === undefined)) &&
-          step.bot !== undefined
-            ? step.bot
-            : [],
-        ),
-      ),
-    ],
+    // One on a linked machine is no bot of this one's.
+    bots: [...stepBots.values()].flatMap(({ bot, environment }) =>
+      environment === undefined ? [bot] : [],
+    ),
+    stepBots: [...stepBots.values()],
     stepProjects: steps.filter((step) => step.type === "issue" || step.type === "pullRequest"),
     titles: new Map(graph.steps.map((step) => [String(step.id), step.title])),
   };

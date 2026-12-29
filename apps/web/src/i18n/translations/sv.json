@@ -10505,6 +10505,25 @@
   "52a0f542a7a6d9bf": "Öppna på arbetsytan",
   "337a5eaac23d1271": "Det som ritades kunde inte läsas.",
   "cbb0dd0176493aa1": "Automatiseringen ritas här.",
+  "31489f1ab89318be": "Utan bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisering"],
+        "other": [["count"], " automatiseringar"]
+      }
+    ]
+  ],
+  "cc4a03f1defdfd83": ["körs på ", ["machine"]],
+  "8fc7772c7b8ea85f": [
+    "med ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "77c0f975e83753fb": "Ärenden",
   "a3139da44f1a6959": "En prompt",
   "6eefc4a4a2fea182": "Kod",
@@ -10575,6 +10594,7 @@
   "ed8a7aa1fd5ebc9e": "Börja från en mall nedan, eller bygg din egen steg för steg.",
   "7de9b7fddf1d188a": "Ingen automatisering matchar.",
   "969e6adce536dcf0": "Dina automatiseringar",
+  "88d9b9e04912b63e": "Andra automatiseringar",
   "38d4ef9e9f09163c": "Det som startar av sig självt, med eller utan dina bottar.",
   "d26ab2b34291d5e5": "Att granska",
   "dcd6ea8492b51eed": ["Automatiseringarna på ", ["machine"], " kunde inte pausas"],

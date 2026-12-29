@@ -2,6 +2,14 @@
 
 An automation does the same thing each time something happens: at a time you choose, when an issue or a pull request changes, or [when a service calls it](./automation-calls.md). **Automations**, in the sidebar, lists those of every machine you are connected to, along with the [workflows written in code](./workflows.md).
 
+On the web and on desktop, they are grouped by bot, in the order of the sidebar. An automation that several bots work on is listed once, under the first bot of its steps, and names the others. Those whose bot was deleted come next, then those with no bot, with the workflows written in code. As long as no automation has a bot, the page is a plain list.
+
+Select a bot's name to fold or unfold its automations; the page remembers it on this device. Folded, the heading still says when one of them waits for your answer or has failed. Workflow files that wait for you to allow them count as an answer to give. A search opens every bot that has a result.
+
+A name that starts with the bot's, such as "Hugo: weekly report", is shown without it under that bot. The automation keeps its full name, which shows when you point at it and which the search still finds. When a bot lives on another machine, the machine is named next to it, also when it is off.
+
+An automation on a machine whose Yunoo is too old to say which bot it has is listed apart, under **Other automations**.
+
 ## Pause one
 
 Open the automation, select **Active** at the top, then **Pause it**. It starts nothing until you turn it back on, from the same place. On the phone app, use the switch of the automation.
