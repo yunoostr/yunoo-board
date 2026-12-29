@@ -14685,6 +14685,11 @@
   "878dcb18b94a11d9": ["Página ", ["number"]],
   "9c774c025c34022c": "Sem título",
   "d98ffca2edceb79c": ["Excluir a página “", ["name"], "”?"],
+  "350a8010ead953f1": [
+    "Excluir a página “",
+    ["name"],
+    "” e tudo o que ela contém? Ainda não é possível desfazer."
+  ],
   "ae0a15dafdb0d2de": [
     "Excluir a página “",
     ["name"],

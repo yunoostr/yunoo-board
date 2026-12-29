@@ -14412,6 +14412,11 @@
   "878dcb18b94a11d9": ["Page ", ["number"]],
   "9c774c025c34022c": "Untitled",
   "d98ffca2edceb79c": ["Delete the page “", ["name"], "”?"],
+  "350a8010ead953f1": [
+    "Delete the page “",
+    ["name"],
+    "” and everything on it? You cannot undo this yet."
+  ],
   "ae0a15dafdb0d2de": [
     "Delete the page “",
     ["name"],

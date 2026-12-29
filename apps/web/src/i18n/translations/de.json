@@ -14842,6 +14842,11 @@
   "878dcb18b94a11d9": ["Seite ", ["number"]],
   "9c774c025c34022c": "Ohne Titel",
   "d98ffca2edceb79c": ["Seite „", ["name"], "“ löschen?"],
+  "350a8010ead953f1": [
+    "Seite „",
+    ["name"],
+    "“ mit allem darauf löschen? Das lässt sich noch nicht rückgängig machen."
+  ],
   "ae0a15dafdb0d2de": [
     "Seite „",
     ["name"],
