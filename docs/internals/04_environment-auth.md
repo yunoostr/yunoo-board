@@ -201,8 +201,8 @@ address. The Atelier shows all this only when the `appsEnabled` setting is on; i
 A bot's right on an account is read, or read and write. `apps.setAccess` gives, changes or removes it
 and needs the right to change settings, as do `apps.actions` and the address of the logos. No tool
 does it: a bot's credentials are accepted on `/mcp` only, so a bot changes neither its own rights nor
-another's. The app tools read the rights at each call, so a change holds in a session already open; a
-call Composio has already received is not recalled. Giving a right checks that the account belongs to
+another's. The app tools read the rights at each call, and one last time right before it is sent, so a
+change holds in a session already open; a call Composio has already received is not recalled. Giving a right checks that the account belongs to
 this environment and that `appsEnabled` is on; removing one never waits for Composio, and a grant
 that comes back late never undoes it. What each level allows is decided in one place, `allows` in
 [`BotAppAccess.ts`](../../apps/server/src/composio/BotAppAccess.ts): it checks every call and makes the

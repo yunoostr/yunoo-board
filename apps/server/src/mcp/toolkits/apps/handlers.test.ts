@@ -20,13 +20,16 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { McpSchema, type Tool } from "effect/ai";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as BotMail from "../../../bots/BotMail.ts";
 import * as Bots from "../../../bots/Bots.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
+import * as ComposioKeyStore from "../../../composio/ComposioKeyStore.ts";
 import * as ServerConfig from "../../../config.ts";
+import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as Inbox from "../../../inbox/Inbox.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadQueue from "../../../orchestration-v2/ThreadQueue.ts";
@@ -75,8 +78,78 @@ const executed: Array<{ readonly tool: string; readonly access: string }> = [];
 /** What happens while Composio is asked for an app's tools. */
 let whileListing: Effect.Effect<unknown> = Effect.void;
 
+/** Composio's answers, one level below its client: what it was asked, and what happens meanwhile. */
+const http = {
+  requests: [] as Array<string>,
+  during: new Map<string, Effect.Effect<unknown>>(),
+};
+const HTTP_ACCOUNT = {
+  id: "ca_gmail_1",
+  status: "ACTIVE",
+  user_id: "environment-1",
+  toolkit: { slug: "gmail" },
+  alias: null,
+  created_at: "2026-12-23T00:00:00.000Z",
+};
+const httpTool = (slug: string, tag: string) => ({
+  slug,
+  name: slug,
+  description: "",
+  tags: [tag],
+  input_parameters: { type: "object" },
+});
+const READ_ACCOUNT = "GET /connected_accounts/ca_gmail_1";
+const OPEN_SESSION = "POST /tool_router/session";
+const SEND_TOOL = "POST /tool_router/session/trs_1/execute";
+const CLOSE_SESSION = "DELETE /tool_router/session/trs_1";
+const HTTP_ANSWERS = new Map<string, object>([
+  ["GET /connected_accounts", { items: [HTTP_ACCOUNT], next_cursor: null }],
+  [
+    "GET /tools",
+    {
+      items: [
+        httpTool("GMAIL_FETCH_EMAILS", "readOnlyHint"),
+        httpTool("GMAIL_SEND_EMAIL", "createHint"),
+      ],
+      next_cursor: null,
+    },
+  ],
+  [READ_ACCOUNT, HTTP_ACCOUNT],
+  [OPEN_SESSION, { session_id: "trs_1" }],
+  [SEND_TOOL, { data: { ok: true } }],
+  [CLOSE_SESSION, {}],
+]);
+/** The real client over those answers. */
+const composioOverHttp = ComposioClient.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make((request, url) => {
+          const route = `${request.method} ${url.pathname.replace("/api/v3.1", "")}`;
+          http.requests.push(route);
+          const body = HTTP_ANSWERS.get(route);
+          return Effect.as(
+            http.during.get(route) ?? Effect.void,
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json(body ?? {}, { status: body === undefined ? 404 : 200 }),
+            ),
+          );
+        }),
+      ),
+      Layer.mock(ComposioKeyStore.ComposioKeyStore)({
+        read: Effect.succeedSome("fake-composio-key"),
+      }),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({
+        getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
+      }),
+    ),
+  ),
+);
+
 // The real bots, rights and bot mail on a database in memory; Composio and threads are fakes.
-const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
+const rightsAndBots = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
   Layer.provideMerge(Bots.layer),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-apps-tools-" })),
   Layer.provideMerge(SqlitePersistence.layerMemory),
@@ -93,6 +166,18 @@ const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
       getThreadShell: (id) => Effect.succeed(threads.get(id) ?? null),
     }),
   ),
+);
+const surroundings = Layer.mergeAll(
+  ServerSettings.layerTest({ appsEnabled: true }),
+  NodeServices.layer,
+  NodeCrypto.layer,
+  SecureRandom.layerWebCrypto,
+);
+const servicesOverHttp = composioOverHttp.pipe(
+  Layer.provideMerge(rightsAndBots),
+  Layer.provideMerge(surroundings),
+);
+const services = rightsAndBots.pipe(
   Layer.provideMerge(
     Layer.mock(ComposioClient.ComposioClient)({
       connected: () => true,
@@ -112,16 +197,14 @@ const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
             : [tool("NOTION_SEARCH_NOTION_PAGE", "read")],
         ),
       execute: (input) =>
-        Effect.sync(() => {
-          executed.push({ tool: input.tool, access: input.access });
-          return { ok: true };
-        }),
+        Effect.as(input.stillAllowed, { ok: true }).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => executed.push({ tool: input.tool, access: input.access })),
+          ),
+        ),
     }),
   ),
-  Layer.provideMerge(ServerSettings.layerTest({ appsEnabled: true })),
-  Layer.provideMerge(
-    Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, SecureRandom.layerWebCrypto),
-  ),
+  Layer.provideMerge(surroundings),
 );
 
 const takesForms = Schema.decodeSync(McpSchema.ClientCapabilities)({ elicitation: {} });
@@ -148,6 +231,8 @@ const setup = Effect.gen(function* () {
   threads.clear();
   executed.length = 0;
   whileListing = Effect.void;
+  http.requests.length = 0;
+  http.during.clear();
   const bots = yield* Bots.Bots;
   const access = yield* BotAppAccess.BotAppAccess;
   for (const name of ["Hugo", "Juno", "Plume"]) yield* bots.create({ name });
@@ -311,6 +396,70 @@ describe("apps toolkit", () => {
       );
       assert.strictEqual(executed.length, 1);
     }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("checks the rights, the mode and the setting right before the tool is sent", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, access, traced } = yield* setup;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const hugo = BotId.make("hugo");
+      const setLevel = (level: AppAccess | "none") =>
+        Effect.orDie(access.set(hugo, "ca_gmail_1", level));
+      const start = Effect.gen(function* () {
+        http.during.clear();
+        http.requests.length = 0;
+        thread("thread-hugo", "hugo");
+        yield* settings.updateSettings({ appsEnabled: true });
+        yield* grant("hugo", "ca_gmail_1", "write");
+      });
+
+      yield* start;
+      yield* call("thread-hugo", "apps_call", send);
+      assert.deepStrictEqual(http.requests.slice(-4), [
+        READ_ACCOUNT,
+        OPEN_SESSION,
+        SEND_TOOL,
+        CLOSE_SESSION,
+      ]);
+
+      const changes: ReadonlyArray<readonly [typeof send | typeof fetch, Effect.Effect<unknown>]> =
+        [
+          [fetch, setLevel("none")],
+          [send, setLevel("none")],
+          [send, setLevel("read")],
+          [send, Effect.orDie(settings.updateSettings({ appsEnabled: false }))],
+          [
+            send,
+            Effect.sync(() => thread("thread-hugo", "hugo", { runtimeMode: "approval-required" })),
+          ],
+        ];
+      for (const route of [READ_ACCOUNT, OPEN_SESSION]) {
+        for (const [request, change] of changes) {
+          yield* start;
+          http.during.set(route, change);
+          assert.strictEqual(
+            yield* refusal(call("thread-hugo", "apps_call", request)),
+            "capability_denied",
+          );
+          assert.deepStrictEqual(http.requests.slice(-3), [
+            READ_ACCOUNT,
+            OPEN_SESSION,
+            CLOSE_SESSION,
+          ]);
+        }
+      }
+
+      // Lowered during a read: a reader may still make it.
+      yield* start;
+      http.during.set(OPEN_SESSION, setLevel("read"));
+      yield* call("thread-hugo", "apps_call", fetch);
+      assert.include(http.requests, SEND_TOOL);
+      assert.deepStrictEqual((yield* traced).map((row) => row.result).sort(), [
+        "ok",
+        "ok",
+        ...Array.from({ length: 10 }, () => "refused"),
+      ]);
+    }).pipe(Effect.provide(servicesOverHttp)),
   );
 
   it.effect("traces a call before making it, and marks the answer as outside text", () =>

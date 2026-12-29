@@ -186,6 +186,7 @@ const make = Effect.gen(function* () {
   const setAccess = Effect.fn("AtelierApps.setAccess")(function* (input: AppSetAccessInput) {
     const { accountId, botId } = input;
     const choice = ++choices;
+    let createdAt: string | undefined;
     if (input.access !== "none") {
       const bot = yield* bots.get(botId).pipe(
         Effect.catchTags({
@@ -195,6 +196,7 @@ const make = Effect.gen(function* () {
         }),
       );
       if (bot.settingsNotice !== undefined) return yield* refuse("unknown-bot");
+      createdAt = bot.createdAt;
       const current = (yield* access.of(botId).pipe(Effect.mapError(storage))).get(accountId);
       if (current === undefined || !BotAppAccess.allows(current, input.access)) {
         const { appsEnabled } = yield* settings.getSettings.pipe(Effect.mapError(storage));
@@ -206,11 +208,14 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const key = `${botId} ${accountId}`;
         if ((written.get(key) ?? 0) < choice) {
-          yield* access.set(botId, accountId, input.access);
+          yield* access.set(botId, accountId, input.access, createdAt);
           written.set(key, choice);
         }
         return botsOf(yield* access.all, accountId);
-      }).pipe(Effect.mapError(storage), Effect.uninterruptible),
+      }).pipe(
+        Effect.mapError((error) => (error.botGone === true ? refuse("unknown-bot") : storage())),
+        Effect.uninterruptible,
+      ),
     );
   });
 

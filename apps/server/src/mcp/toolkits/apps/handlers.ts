@@ -270,20 +270,21 @@ const handlers = {
         }
       }
 
-      // Composio may have taken seconds to answer: the rights are read once more, and a right
-      // taken away or lowered meanwhile stops the call.
-      const { chain: last } = yield* botThread("apps_call").pipe(
-        Effect.tapError(() => trace("refused")),
-      );
-      const level = last.own.get(entry.account.id);
-      if (
-        level === undefined ||
-        !BotAppAccess.allows(level, tool.kind) ||
-        (!asks && needsPerson(last, entry.account.id, tool.kind))
-      ) {
-        yield* trace("refused");
-        return yield* refused("This call is no longer allowed.");
-      }
+      // The setting, the bot's mode and the rights as they stand now: read before a session is
+      // opened, and one last time right before the tool is sent.
+      const levelNow = Effect.gen(function* () {
+        const { chain: last } = yield* botThread("apps_call");
+        const level = last.own.get(entry.account.id);
+        if (
+          level === undefined ||
+          !BotAppAccess.allows(level, tool.kind) ||
+          (!asks && needsPerson(last, entry.account.id, tool.kind))
+        ) {
+          return yield* refused("This call is no longer allowed.");
+        }
+        return level;
+      });
+      const level = yield* levelNow.pipe(Effect.tapError(() => trace("refused")));
 
       const callId = yield* access
         .begin(call)
@@ -295,13 +296,22 @@ const handlers = {
           tool: tool.name,
           arguments: input.arguments,
           access: level,
+          stillAllowed: levelNow,
         })
         .pipe(
+          // Anything but Composio's own error comes from the last check: the tool was not sent.
           Effect.tapError((error) =>
-            access.finish(callId, error.reason === "refused" ? "refused" : "failed"),
+            access.finish(
+              callId,
+              error._tag !== "ComposioError" || error.reason === "refused" ? "refused" : "failed",
+            ),
           ),
           Effect.mapError((error) =>
-            error.reason === "refused" ? refused(error.message) : failed(error.message),
+            error._tag !== "ComposioError"
+              ? error
+              : error.reason === "refused"
+                ? refused(error.message)
+                : failed(error.message),
           ),
         );
       yield* access.finish(callId, "ok");

@@ -350,11 +350,11 @@ it.effect("tells what each level allows by the rule that checks every call", () 
 /** The real rights on a database in memory; with `notice`, Hugo's settings cannot be read. */
 const giving = (
   composio: Partial<ComposioClient.ComposioClient["Service"]>,
-  { appsEnabled = true, notice = false } = {},
+  { appsEnabled = true, notice = false, createdAt = (): string => "2026-12-01T00:00:00.000Z" } = {},
 ) => {
   const bot = (id: BotId) => ({
     id,
-    createdAt: "2026-12-01T00:00:00.000Z",
+    createdAt: createdAt(),
     ...(notice && id === HUGO ? { settingsNotice: "unreadable" } : {}),
   });
   return AtelierApps.layer.pipe(
@@ -364,7 +364,7 @@ const giving = (
         Layer.mock(ComposioClient.ComposioClient)({ connected: () => true, ...composio }),
         ServerSettings.layerTest({ appsEnabled }),
         Layer.mock(Bots.Bots)({
-          list: Effect.succeed({ bots: [bot(LEA), bot(HUGO)], broken: [] } as never),
+          list: Effect.sync(() => ({ bots: [bot(LEA), bot(HUGO)], broken: [] }) as never),
           get: (id) =>
             id === LEA || id === HUGO
               ? Effect.succeed(bot(id) as never)
@@ -494,3 +494,34 @@ it("places an app by the words of its Composio labels", () => {
   assert.deepStrictEqual(appCategories(["ai agents", "developer tools"]), ["code", "ai"]);
   assert.deepStrictEqual(appCategories(["education"]), []);
 });
+
+it.effect(
+  "gives nothing to a bot made again under the same name while it waited on Composio",
+  () => {
+    let createdAt = "2026-12-01T00:00:00.000Z";
+    return Effect.gen(function* () {
+      const { setAccess } = yield* AtelierApps.AtelierApps;
+      const { all, of } = yield* BotAppAccess.BotAppAccess;
+      const on = { accountId: "ca_1", botId: LEA };
+      assert.strictEqual(yield* reasonOf(setAccess({ ...on, access: "write" })), "unknown-bot");
+      assert.deepStrictEqual(yield* all, []);
+      assert.strictEqual((yield* of(LEA)).size, 0);
+      // Chosen again, the new bot gets its own right.
+      assert.deepStrictEqual(yield* setAccess({ ...on, access: "read" }), [
+        { id: LEA, access: "read" },
+      ]);
+    }).pipe(
+      Effect.provide(
+        giving(
+          {
+            lastKnown: down,
+            accounts: Effect.sync(() => {
+              createdAt = "2026-12-02T00:00:00.000Z";
+            }).pipe(Effect.andThen(known(account("ca_1", "gmail")))),
+          },
+          { createdAt: () => createdAt },
+        ),
+      ),
+    );
+  },
+);

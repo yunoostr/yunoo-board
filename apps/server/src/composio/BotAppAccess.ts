@@ -45,7 +45,11 @@ export interface AppCall {
 
 export class BotAppAccessError extends Schema.TaggedError<BotAppAccessError>()(
   "BotAppAccessError",
-  { cause: Schema.optional(Schema.Defect()) },
+  {
+    cause: Schema.optional(Schema.Defect()),
+    /** The bot chosen no longer exists, or was made again since: nothing was given. */
+    botGone: Schema.optional(Schema.Boolean),
+  },
 ) {
   override get message(): string {
     return "The bots' app access could not be read or saved.";
@@ -68,10 +72,15 @@ export class BotAppAccess extends Context.Service<
     readonly of: (botId: BotId) => Effect.Effect<ReadonlyMap<string, AppAccess>, BotAppAccessError>;
     /** Every right of every bot, those that wait for an unreadable bot included. */
     readonly all: Effect.Effect<ReadonlyArray<AppRight>, BotAppAccessError>;
+    /**
+     * With `createdAt`, the creation date of the bot the person chose: one made again under its
+     * name since then gets nothing.
+     */
     readonly set: (
       botId: BotId,
       accountId: string,
       access: AppAccess | "none",
+      createdAt?: string,
     ) => Effect.Effect<void, BotAppAccessError>;
     /** Writes the trace before the call, so a stop in the middle still leaves one. */
     readonly begin: (call: AppCall) => Effect.Effect<string, BotAppAccessError>;
@@ -196,6 +205,7 @@ const make = Effect.gen(function* () {
     botId: BotId,
     accountId: string,
     access: AppAccess | "none",
+    createdAt?: string,
   ) {
     if (access === "none") {
       yield* sql`
@@ -204,7 +214,16 @@ const make = Effect.gen(function* () {
       return;
     }
     // Only a bot that exists gets a right; its first one starts its generation.
-    const bot = yield* bots.get(botId).pipe(Effect.mapError(failed));
+    const bot = yield* bots
+      .get(botId)
+      .pipe(
+        Effect.mapError(
+          (cause) => new BotAppAccessError({ cause, botGone: cause._tag === "BotNotFoundError" }),
+        ),
+      );
+    if (createdAt !== undefined && bot.createdAt !== createdAt) {
+      return yield* new BotAppAccessError({ botGone: true });
+    }
     const at = yield* now;
     const generation = yield* random.uuidV4().pipe(Effect.mapError(failed));
     yield* forgetOlderThan(bot).pipe(Effect.mapError(failed));

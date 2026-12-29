@@ -505,13 +505,14 @@ it.effect("runs a tool in a session limited to one app and one account", () => {
   });
   return Effect.gen(function* () {
     const composio = yield* ComposioClient.ComposioClient;
-    const input: Parameters<typeof composio.execute>[0] = {
+    const input = {
       accountId: "ca_gmail",
       app: "gmail",
       tool: "GMAIL_LIST_LABELS",
       arguments: {},
-      access: "read",
-    } as const;
+      access: "read" as const,
+      stillAllowed: Effect.void,
+    };
     assert.deepStrictEqual(yield* composio.execute(input), { labels: ["INBOX"] });
     assert.deepStrictEqual(fake.sessions, [
       {
@@ -534,6 +535,17 @@ it.effect("runs a tool in a session limited to one app and one account", () => {
     assert.strictEqual(yield* reason({ app: "notion" }), "not-ours");
     assert.strictEqual(yield* reason({ tool: "COMPOSIO_REMOTE_BASH_TOOL" }), "refused");
     assert.strictEqual(fake.sessions.length, 1);
+
+    // Refused by the last check: the session is open by then, and closed without a call.
+    const sent = () => fake.requests.filter((request) => request.endsWith("/execute")).length;
+    assert.strictEqual(sent(), 1);
+    const stillAllowed = Effect.failSync(() => `${fake.sessions.length} sessions`);
+    assert.strictEqual(
+      yield* Effect.flip(composio.execute({ ...input, stillAllowed })),
+      "2 sessions",
+    );
+    assert.strictEqual(sent(), 1);
+    assert.deepStrictEqual(fake.deleted, ["trs_fake", "trs_fake"]);
   }).pipe(Effect.provide(layer(fake)));
 });
 
