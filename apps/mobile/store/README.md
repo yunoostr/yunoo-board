@@ -17,8 +17,8 @@ node apps/mobile/store/render.mjs --ipad # the iPad ones, from raw/<lang>/ipad/
 
 It reads `raw/<lang>/*.png` and writes `final/<lang>/*.png` with headless Chromium (`playwright-core`
 from `scripts`). The bot faces are drawn from the app's own drawing
-(`packages/client-runtime/src/bouille/drawing.ts`), in the bot colours of `packages/contracts/src/bots.ts`.
-`render.mjs` imports those two `.ts` files directly, through Node's type stripping: run it with the
+(`packages/client-runtime/src/bouille/figure.ts`), in the bot colours of `packages/contracts/src/bots.ts`.
+`render.mjs` imports these `.ts` files directly, through Node's type stripping: run it with the
 repo's Node (`engines` in the root `package.json`). Keep the faces off the screen's content: they
 stick out of the phone's edges.
 To change a title, edit `titles` in `render.mjs` and render again: the raw captures stay as they are.

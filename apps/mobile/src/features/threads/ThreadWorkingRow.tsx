@@ -2,21 +2,20 @@ import { useIsFocused } from "@react-navigation/native";
 import { toServerClock } from "@yunoo/client-runtime/clock";
 import type { ThreadFeedEntry } from "@yunoo/client-runtime/work-log/thread-feed";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
-import { type BotId, type EnvironmentId, type ServerConfig, YUNOO_COLORS } from "@yunoo/contracts";
+import type { BotId, EnvironmentId, ServerConfig } from "@yunoo/contracts";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
-import { Bouille } from "../../components/Bouille";
+import { BotFace } from "../../components/BotFace";
 import { AppText } from "../../components/ui/AppText";
 import { providerDisplayLabel } from "../../lib/modelOptions";
-import { useBotPhotoUrl } from "../../state/assets";
 import { useBot } from "../../state/bot-directory";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { latestActivityLabel, workingRowTitle } from "./ThreadWorkingRow.logic";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 
-const BOUILLE_SIZE = 40;
+const FACE_SIZE = 40;
 
 interface ThreadWorkingRowProps {
   readonly environmentId: EnvironmentId;
@@ -52,7 +51,6 @@ function WorkingRow(props: ThreadWorkingRowProps & { readonly bot: DirectoryBot 
   const { environmentId, thread, bot } = props;
   const gt = useGT();
   const messages = useMessages();
-  const avatarUri = useBotPhotoUrl(environmentId, bot?.bot ?? null);
   const focused = useIsFocused();
   const nowMs = toServerClock(environmentId, useVisibleSecondClock(true));
 
@@ -84,13 +82,13 @@ function WorkingRow(props: ThreadWorkingRowProps & { readonly bot: DirectoryBot 
           className="min-w-0 flex-1 flex-row items-center gap-3"
         >
           {bot ? (
-            <Bouille
-              color={bot.bot.picture.kind === "yunoo" ? bot.bot.picture.color : YUNOO_COLORS[0]}
-              accessory={bot.bot.picture.kind === "yunoo" ? bot.bot.picture.accessory : "glasses"}
-              state="working"
-              size={BOUILLE_SIZE}
+            <BotFace
+              environmentId={environmentId}
+              bot={bot.bot}
+              mood="working"
+              size={FACE_SIZE}
+              still={false}
               visible={focused}
-              {...(avatarUri === null ? {} : { imageUri: avatarUri })}
             />
           ) : (
             <View className="h-[40px] w-3 items-center justify-center">
