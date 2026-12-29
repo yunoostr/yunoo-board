@@ -36,6 +36,7 @@ const HAND_PAUSE_MS = 5 * 60 * 1000;
 /** or once it has lasted this long, */
 const HAND_LENGTH_MS = 30 * 60 * 1000;
 // or as soon as any other version begins (`recordDesignVersion`).
+
 /** What a batch is part of. */
 export interface DesignWork {
   readonly kind: "drawn" | "restored" | "copied";

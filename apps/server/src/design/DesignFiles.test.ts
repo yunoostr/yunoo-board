@@ -1260,3 +1260,58 @@ it.effect("keeps a project's versions when a thread's pages join it", () => {
     assert.deepStrictEqual(yield* drawing(files, project), together);
   }).pipe(Effect.provide(layerWorld(world)));
 });
+
+it.effect("keeps a project's versions when a thread that forgot some of its past joins it", () => {
+  const world = makeWorld();
+  const { versions: kept } = DESIGN_HISTORY_LIMITS;
+  const project = { type: "project", projectId: app } as const;
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    yield* change(files, project, [add("theirs", yield* pageIn(files, project))]);
+    const drawings = [yield* drawing(files, project)];
+    // The thread joins, leaves with a file of its own again, and joins once more.
+    for (const time of ["first", "second"]) {
+      world.put("loose", { projectId: scratch });
+      yield* change(files, inThread("loose"), [
+        add(`${time}-0`, yield* pageIn(files, inThread("loose"))),
+      ]);
+      DESIGN_HISTORY_LIMITS.versions = 1;
+      for (const at of [1, 2, 3]) {
+        yield* TestClock.adjust("6 minutes");
+        const page = yield* pageIn(files, inThread("loose"));
+        yield* change(files, inThread("loose"), [add(`${time}-${at}`, page)]);
+      }
+      assert.lengthOf(yield* versionsOf(files, inThread("loose")), 1);
+      DESIGN_HISTORY_LIMITS.versions = kept;
+      world.put("loose", { projectId: app });
+      drawings.unshift(yield* drawing(files, inThread("loose")));
+    }
+    const versions = yield* versionsOf(files, project);
+    assert.deepStrictEqual(
+      versions.map(({ kind }) => kind),
+      ["joined", "joined", "drawn"],
+    );
+    for (const [at, version] of versions.entries()) {
+      assert.deepStrictEqual(yield* readAt(files, project, version), drawings[at]);
+    }
+    const { revision } = yield* files.read(project, owner);
+    yield* restore(files, project, versions[2]!, revision);
+    assert.deepStrictEqual(yield* drawing(files, project), drawings[2]);
+
+    // The project still forgets, from its own oldest version on.
+    DESIGN_HISTORY_LIMITS.versions = 2;
+    yield* TestClock.adjust("6 minutes");
+    yield* change(files, project, [add("later", yield* pageIn(files, project))]);
+    const left = yield* versionsOf(files, project);
+    assert.deepStrictEqual(
+      left.map(({ kind }) => kind),
+      ["drawn", "restored"],
+    );
+    assert.deepStrictEqual(yield* readAt(files, project, left[1]!), drawings[2]);
+    const gone = yield* Effect.flip(readAt(files, project, versions[0]!));
+    assert.strictEqual(gone.reason, "not-found");
+  }).pipe(
+    Effect.ensuring(Effect.sync(() => void (DESIGN_HISTORY_LIMITS.versions = kept))),
+    Effect.provide(layerWorld(world)),
+  );
+});
