@@ -19,7 +19,12 @@ const continueRun = { type: "continue", runId, replaces: [] } as const;
 const failure = AsyncResult.failure(Cause.fail(new Error("not connected")));
 
 function setup(
-  options: { readonly startTurnFails?: boolean; readonly cancelFails?: boolean } = {},
+  options: {
+    readonly startTurnFails?: boolean;
+    readonly cancelFails?: boolean;
+    readonly runtimeModeFails?: boolean;
+    readonly interactionModeFails?: boolean;
+  } = {},
 ) {
   const calls: Array<{ readonly command: string; readonly input: unknown }> = [];
   const record =
@@ -40,8 +45,8 @@ function setup(
     modelSelection: null,
     messageId: MessageId.make("message"),
     createdAt: "2026-10-30T00:00:00.000Z",
-    setRuntimeMode: record("setRuntimeMode"),
-    setInteractionMode: record("setInteractionMode"),
+    setRuntimeMode: record("setRuntimeMode", options.runtimeModeFails),
+    setInteractionMode: record("setInteractionMode", options.interactionModeFails),
     cancelQueuedRun: record("cancelQueuedRun", options.cancelFails),
     startTurn: record("startTurn", options.startTurnFails),
     resumeQueue: record("resumeQueue"),
@@ -92,6 +97,47 @@ describe("resumeThread", () => {
     await resumeThread({ ...base, step: { type: "release" }, queueHeld: true });
 
     expect(calls.map((call) => call.command)).toEqual(["resumeQueue"]);
+  });
+
+  it("saves changed modes to the thread before releasing its queue", async () => {
+    const { calls, base } = setup();
+    await resumeThread({
+      ...base,
+      runtimeMode: "approval-required",
+      interactionMode: "plan",
+      step: { type: "release" },
+      queueHeld: true,
+    });
+
+    expect(calls.map((call) => call.command)).toEqual([
+      "setRuntimeMode",
+      "setInteractionMode",
+      "resumeQueue",
+    ]);
+    expect(calls[0]?.input).toMatchObject({ runtimeMode: "approval-required" });
+  });
+
+  it.each([
+    { fails: { runtimeModeFails: true }, sent: ["setRuntimeMode"] },
+    { fails: { interactionModeFails: true }, sent: ["setRuntimeMode", "setInteractionMode"] },
+  ])("starts nothing when a mode cannot be saved: $sent", async ({ fails, sent }) => {
+    const steps = [
+      { type: "release" },
+      { ...continueRun, replaces: [RunId.make("queued")] },
+    ] as const;
+    for (const step of steps) {
+      const { calls, base } = setup(fails);
+      const result = await resumeThread({
+        ...base,
+        runtimeMode: "approval-required",
+        interactionMode: "plan",
+        step,
+        queueHeld: true,
+      });
+
+      expect(result).toBe(failure);
+      expect(calls.map((call) => call.command)).toEqual(sent);
+    }
   });
 
   it("takes a queued continuation out before it sends another one", async () => {
