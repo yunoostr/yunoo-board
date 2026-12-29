@@ -15,6 +15,7 @@ import {
   type DirectoryEnvironment,
   directoryBot,
   directoryBots,
+  knownBots,
   nextMoodExpiry,
   resolveBotLookup,
   threadsWithoutBot,
@@ -65,6 +66,13 @@ export const botEnvironmentsAtom = Atom.make((get): ReadonlyArray<DirectoryEnvir
   Atom.withEquality<ReadonlyArray<DirectoryEnvironment>>(sameEnvironments),
   Atom.withLabel("mobile-bot-environments"),
 );
+
+const knownBotsAtom = Atom.map(botEnvironmentsAtom, knownBots).pipe(
+  Atom.withLabel("mobile-known-bots"),
+);
+
+/** Every bot this phone knows, to tell whose an automation is. */
+export const useKnownBots = () => useAtomValue(knownBotsAtom);
 
 /** Drops the photo this device kept of a bot once the bot shows a drawn character instead. */
 const botPhotoCleanupAtom = Atom.make((get) => {

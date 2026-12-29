@@ -46,6 +46,20 @@ export function linkedEnvironmentNames(input: {
   );
 }
 
+/**
+ * What keeps an environment from a machine it links to: its link expired or is gone, or the machine
+ * did not answer when last asked. Null when nothing does, and before the links are read.
+ */
+export function linkTrouble(
+  links: ReadonlyArray<Pick<PeerLinkSummary, "environmentId" | "status">> | undefined,
+  environmentId: EnvironmentId,
+): "unlinked" | "off" | null {
+  if (links === undefined) return null;
+  const own = links.filter((link) => link.environmentId === environmentId);
+  if (own.some(({ status }) => status === "unreachable")) return "off";
+  return own.some(({ status }) => status !== "expired") ? null : "unlinked";
+}
+
 /** The access a request opens with: the agent's suggestion, else supervised. */
 export const linkRequestDefaultAccess = (
   item: Pick<LinkRequestItem, "requestedAccess">,
