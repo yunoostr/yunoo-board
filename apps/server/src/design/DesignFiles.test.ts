@@ -1071,8 +1071,8 @@ it.effect("copies a page of a version next to the others, and touches nothing el
         name: "Copy",
         batchId,
       });
-    yield* copy(page, "copy");
-    yield* copy(page, "copy");
+    const made = yield* copy(page, "copy");
+    assert.deepStrictEqual(yield* copy(page, "copy"), made);
     const after = (yield* files.read(target, owner)).elements;
     const added = after.filter(({ id }) => !before.some((element) => element.id === id));
     assert.deepStrictEqual(
@@ -1083,6 +1083,7 @@ it.effect("copies a page of a version next to the others, and touches nothing el
       added.find((element) => element.type === type)!,
     );
     assert.lengthOf(added, 3);
+    assert.deepStrictEqual(made.versions, { [copied!.id]: 1 });
     assert.deepStrictEqual(copied!.props, { name: "Copy" });
     assert.isTrue(before.every(({ type, order }) => type !== "page" || order < copied!.order));
     assert.deepInclude(frame, { parentId: copied!.id, props: { x: 5 } });

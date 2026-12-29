@@ -728,9 +728,14 @@ const make = Effect.gen(function* () {
         bytes = excluded.bytes, deleted_at = excluded.deleted_at,
         deleted_with = excluded.deleted_with
     `;
-    // The caller knows the versions of what it named, and only that.
+    // What the caller named itself, or the page that a copy is on.
     const named = new Set<string>(
-      seenRevision === undefined && work.kind === "drawn" ? operations.map(({ id }) => id) : [],
+      (work.kind === "drawn"
+        ? operations
+        : work.kind === "copied"
+          ? operations.slice(0, 1)
+          : []
+      ).map(({ id }) => id),
     );
     const result: DesignApplyResult = {
       revision,
