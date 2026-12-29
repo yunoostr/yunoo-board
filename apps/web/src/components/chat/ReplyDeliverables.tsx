@@ -263,7 +263,7 @@ function ReplyFileRow({
 
   if (state === "link") {
     return (
-      <li className="px-3.5 py-3">
+      <li data-thread-find-text="true" className="px-3.5 py-3">
         <ChatMarkdown
           className="chat-reply"
           text={file.markdown}
