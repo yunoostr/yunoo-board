@@ -120,7 +120,9 @@ function DeliverableRow({
   text,
   source,
   detail,
-  children,
+  actions,
+  hasActions = true,
+  link = null,
 }: {
   icon: ReactNode;
   name: string;
@@ -130,35 +132,69 @@ function DeliverableRow({
   text: string | null;
   /** The path or address behind the name. */
   source: string;
-  detail: string;
-  children?: ReactNode;
+  /** One line, whatever it says, so an answer that comes late moves nothing. */
+  detail: ReactNode;
+  actions: ReactNode;
+  /** False hides the actions and keeps their place, so the text above never wraps anew. */
+  hasActions?: boolean;
+  /** The link to show instead, at the height the row already had. */
+  link?: ReactNode;
 }) {
   return (
-    <li className="flex min-h-13 items-center gap-3 ps-3.5 pe-2 text-sm">
-      {icon}
-      <div className="min-w-0 flex-1 py-2">
-        <SharedTooltipTrigger
-          render={
-            <span
-              dir="auto"
-              data-thread-find-text={isNameFindable || undefined}
-              className="block w-fit max-w-full truncate font-medium"
-            />
-          }
-          label={source}
-          variant="path"
-        >
-          {name}
-        </SharedTooltipTrigger>
-        {text === null ? null : (
-          <span dir="auto" data-thread-find-text="true" className="block text-xs">
-            {text}
+    <li className="grid items-center text-sm *:[grid-area:1/1]">
+      <div
+        className={cn("flex min-h-13 items-center gap-3 ps-3.5 pe-2", link !== null && "invisible")}
+      >
+        {icon}
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2">
+          <div className="min-w-0">
+            <SharedTooltipTrigger
+              render={
+                <span
+                  dir="auto"
+                  data-thread-find-text={(isNameFindable && link === null) || undefined}
+                  className="block w-fit max-w-full truncate font-medium"
+                />
+              }
+              label={source}
+              variant="path"
+            >
+              {name}
+            </SharedTooltipTrigger>
+            {text === null ? null : (
+              <span
+                dir="auto"
+                data-thread-find-text={link === null || undefined}
+                className="block text-xs"
+              >
+                {text}
+              </span>
+            )}
+          </div>
+          {/* Without buttons it runs over their place, to say more of why the file cannot open. */}
+          <span
+            className={cn(
+              "row-start-2 truncate text-xs text-muted-foreground",
+              hasActions ? "col-start-1" : "col-span-full",
+            )}
+          >
+            {detail}
           </span>
-        )}
-        {/* Wraps: this line says why a file cannot be opened. */}
-        <span className="block text-xs text-muted-foreground">{detail}</span>
+          <div
+            className={cn(
+              "col-start-2 row-span-2 row-start-1 flex items-center gap-3 self-center",
+              !hasActions && "invisible",
+            )}
+          >
+            {actions}
+          </div>
+        </div>
       </div>
-      {children}
+      {link === null ? null : (
+        <div data-thread-find-text="true" className="min-w-0 px-3.5">
+          {link}
+        </div>
+      )}
     </li>
   );
 }
@@ -261,21 +297,6 @@ function ReplyFileRow({
     unreadable: gt`Could not read this file.`,
   };
 
-  if (state === "link") {
-    return (
-      <li data-thread-find-text="true" className="px-3.5 py-3">
-        <ChatMarkdown
-          className="chat-reply"
-          text={file.markdown}
-          cwd={cwd}
-          threadRef={threadRef}
-          agentDirectories={() =>
-            reply === null ? [] : agentWorkingDirectories(readThreadTurnItems(threadRef), reply)
-          }
-        />
-      </li>
-    );
-  }
   return (
     <DeliverableRow
       icon={<Icon aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />}
@@ -283,14 +304,31 @@ function ReplyFileRow({
       text={file.text}
       source={path}
       detail={
-        state.kind === "ready"
-          ? gt`${{ kind: m(label) }}, ${{ size: formatFileSize(state.byteLength, locale) }}`
-          : state.kind === "offline"
-            ? state.reason
-            : refusal[state.kind]
+        state === "link" ? (
+          m(label)
+        ) : state.kind === "ready" ? (
+          gt`${{ kind: m(label) }}, ${{ size: formatFileSize(state.byteLength, locale) }}`
+        ) : state.kind === "offline" ? (
+          <span className="whitespace-normal">{state.reason}</span>
+        ) : (
+          refusal[state.kind]
+        )
       }
-    >
-      {state.kind === "ready" ? (
+      hasActions={state !== "link" && state.kind === "ready"}
+      link={
+        state === "link" ? (
+          <ChatMarkdown
+            className="chat-reply"
+            text={file.markdown}
+            cwd={cwd}
+            threadRef={threadRef}
+            agentDirectories={() =>
+              reply === null ? [] : agentWorkingDirectories(readThreadTurnItems(threadRef), reply)
+            }
+          />
+        ) : null
+      }
+      actions={
         <>
           <SharedTooltipTrigger
             render={
@@ -317,8 +355,8 @@ function ReplyFileRow({
             {gt({ context: "verb, opens a file" })`Open`}
           </Button>
         </>
-      ) : null}
-    </DeliverableRow>
+      }
+    />
   );
 }
 
@@ -400,20 +438,21 @@ function ReplyChangeRequestRow({
               { mr: "Merge request", cr: "Change request", other: "Pull request" },
             )} #${{ number }}, ${{ state: status }}`
       }
-    >
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        aria-label={
-          pr?.state === "open" ? gt`Review ${{ title: name }}` : gt`Open ${{ title: name }}`
-        }
-        onClick={(event) => openPrLink(event, url)}
-      >
-        {pr?.state === "open"
-          ? gt({ context: "verb, reads a pull request" })`Review`
-          : gt({ context: "verb, opens a pull request" })`Open`}
-      </Button>
-    </DeliverableRow>
+      actions={
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={
+            pr?.state === "open" ? gt`Review ${{ title: name }}` : gt`Open ${{ title: name }}`
+          }
+          onClick={(event) => openPrLink(event, url)}
+        >
+          {pr?.state === "open"
+            ? gt({ context: "verb, reads a pull request" })`Review`
+            : gt({ context: "verb, opens a pull request" })`Open`}
+        </Button>
+      }
+    />
   );
 }
