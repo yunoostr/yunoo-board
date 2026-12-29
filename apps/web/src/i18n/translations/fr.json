@@ -14751,12 +14751,8 @@
   "878dcb18b94a11d9": ["Page ", ["number"]],
   "9c774c025c34022c": "Sans titre",
   "d98ffca2edceb79c": ["Supprimer la page « ", ["name"], " » ?"],
-  "350a8010ead953f1": [
-    "Supprimer la page « ",
-    ["name"],
-    " » et tout ce qu'elle contient ? Vous ne pouvez pas encore l'annuler."
-  ],
-  "ae0a15dafdb0d2de": [
+  "fa1df7378e80ef80": ["Supprimer la page « ", ["name"], " » et tout ce qu'elle contient ?"],
+  "ea871e1ce50fa4d8": [
     "Supprimer la page « ",
     ["name"],
     " » et ",
@@ -14768,9 +14764,8 @@
         "other": ["les ", ["count"], " cadres qu'elle contient"]
       }
     ],
-    " ? Vous ne pouvez pas encore l'annuler."
+    " ?"
   ],
-  "b6aa3756b11f326f": ["Taille et nom, ", ["size"]],
   "aef8f2a18c4bf4ff": "Ce design vient d'une version plus récente de Yunoo. Mettez ce serveur à jour pour le modifier.",
   "7e33103af4810537": "Cet appareil peut regarder les designs, pas les modifier.",
   "8112bef16ed1f818": [
@@ -18787,10 +18782,14 @@
   "9fe3434a9900a0b3": "Revoir ses réglages",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nom",
+  "a98b6d6cf534e928": "Position horizontale",
+  "9e032ca9ce49872f": "Position verticale",
+  "e0aedc71d2319b28": "Longueur",
   "7e1878bdf29d1024": "Libre",
   "60f05a6f2932deec": "L",
   "4665c51bf9ead2f1": "H",
   "551c7a2e98124f2a": "Pages",
+  "4775e81cec633eb5": ["Réglages, ", ["size"]],
   "4c9746b528843364": "Nouvelle page",
   "905946945428a479": "Nom de la page",
   "263a68303cccdf1c": ["Actions pour ", ["name"]],
@@ -19355,7 +19354,20 @@
   "e0091de2b974fb0e": "Connecter une première app",
   "fb5c8f81e8083f72": "Plan de travail",
   "09dd49e910a98f78": "Cadre",
+  "c194d71e3b6981a5": "Choisir une couleur",
+  "42c550438a206e01": "Couleur",
+  "65e9a32afe79c28a": "Teinte",
+  "ee0b2c3b88a88785": "Annuler",
+  "2e4c38a9a0e56f75": "Rétablir",
+  "3d7bbc303ccd2dd1": "Autres actions",
+  "1e9cff4a4ba848b3": "Suppr",
   "85eda1eb63d173d8": ["Cadre ", ["number"]],
+  "ce643db13ceed912": "C'est trop pour être collé d'un coup",
+  "32bb5548eccd5c1a": [
+    "Un élément et son contenu peuvent compter ",
+    ["most"],
+    " éléments au plus."
+  ],
   "0f312eb7beea8a07": "Voir mes apps",
   "ad6392ce4488c5dc": "Utiliser la CLI existante",
   "4de11659532e840c": "Échec",
@@ -20545,6 +20557,7 @@
   ],
   "aacfb96624fdfe8a": "Activer le nettoyage",
   "bb45f1f3e73b1a88": "Mixte",
+  "3026ad2d799b6f53": "Aucune",
   "1fdf38562bbcf86e": "Affiche un prochain message suggéré dans la zone de saisie vide après un tour Claude ou Codex. Tab l’utilise. Chaque suggestion est une requête en cache supplémentaire sur votre forfait. Nécessite Codex 0.165+. Les fils Claude se mettent à jour au redémarrage.",
   "ab8c13ed56c1c28b": "Suggérer le prochain prompt",
   "95afbf76479b6ceb": "Les agents accèdent aux serveurs MCP HTTP via Yunoo, qui s'y connecte et garde la connexion hors de la configuration de l'agent. Les serveurs connectés ailleurs se reconnectent ici. Les fils ouverts basculent au redémarrage de leur agent.",
@@ -21297,6 +21310,10 @@
   "d6c57645a12a8653": "La modification n'a peut-être pas été enregistrée",
   "7b44556d697b5438": "Le design n'a pas été modifié",
   "eb83ea08e30ac701": "Le serveur n'a pas répondu. Vérifiez la connexion, puis réessayez.",
+  "4f19a3a9d4f25a17": "Rien n'a été modifié",
+  "6d53a699e50aca4e": "Une partie seulement a été modifiée",
+  "5ff7291f8eac0e18": "Ce n'est plus comme vous l'aviez laissé, donc rien ne bouge.",
+  "e6b397d1679aee2e": "Le reste n'est plus comme vous l'aviez laissé, donc il ne bouge pas.",
   "b6ad307ba765d6f4": "Modifier le nom et les options",
   "082c6baa31baf1c7": "Supprimer le modèle personnalisé",
   "6dd647ab5f06aad0": "Arguments de lancement",
@@ -21848,6 +21865,7 @@
   "579a261154e2db62": "Copier l’URL MCP",
   "4a1e6124e121d54f": "Copier l’ID de trace",
   "ffd3cdd328e21c9d": "Copier",
+  "b04ed2406b46b9a8": "Coller",
   "903d91cbbe864b52": "Aucun environnement distant enregistré",
   "b7ea7dfbb8ca647c": "Di",
   "eaa3e59bdbab5a0c": "Lu",
@@ -24320,6 +24338,8 @@
   "1dc771bd6402dbfa": "Montrer la sélection",
   "c0e127fe8a7e8a62": "Largeur",
   "52f60403fce4ab23": "Hauteur",
+  "54855a6638834c01": "Rotation",
+  "1b96717a4952fc91": "Coins arrondis",
   "1217c28c885eefc0": "Ajouter un cadre de cette taille",
   "d539069ef50b4453": "Gestion de versions et tickets",
   "e3c934558953f8ae": "Partage et accès",

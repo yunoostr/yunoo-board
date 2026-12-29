@@ -14685,12 +14685,8 @@
   "878dcb18b94a11d9": ["Página ", ["number"]],
   "9c774c025c34022c": "Sem título",
   "d98ffca2edceb79c": ["Excluir a página “", ["name"], "”?"],
-  "350a8010ead953f1": [
-    "Excluir a página “",
-    ["name"],
-    "” e tudo o que ela contém? Ainda não é possível desfazer."
-  ],
-  "ae0a15dafdb0d2de": [
+  "fa1df7378e80ef80": ["Excluir a página “", ["name"], "” e tudo o que ela contém?"],
+  "ea871e1ce50fa4d8": [
     "Excluir a página “",
     ["name"],
     "” e ",
@@ -14702,9 +14698,8 @@
         "other": ["os ", ["count"], " quadros que ela contém"]
       }
     ],
-    "? Ainda não é possível desfazer."
+    "?"
   ],
-  "b6aa3756b11f326f": ["Tamanho e nome, ", ["size"]],
   "aef8f2a18c4bf4ff": "Este design foi feito em uma versão mais nova do Yunoo. Atualize este servidor para alterá-lo.",
   "7e33103af4810537": "Este dispositivo pode ver os designs, mas não alterá-los.",
   "8112bef16ed1f818": [
@@ -18712,10 +18707,14 @@
   "9fe3434a9900a0b3": "Revisar configurações",
   "063404cd5a667474": "Perfil",
   "1381f649a54865d2": "Nome",
+  "a98b6d6cf534e928": "Posição horizontal",
+  "9e032ca9ce49872f": "Posição vertical",
+  "e0aedc71d2319b28": "Comprimento",
   "7e1878bdf29d1024": "Livre",
   "60f05a6f2932deec": "L",
   "4665c51bf9ead2f1": "A",
   "551c7a2e98124f2a": "Páginas",
+  "4775e81cec633eb5": ["Ajustes, ", ["size"]],
   "4c9746b528843364": "Nova página",
   "905946945428a479": "Nome da página",
   "263a68303cccdf1c": ["Ações de ", ["name"]],
@@ -19272,7 +19271,20 @@
   "e0091de2b974fb0e": "Conectar um primeiro app",
   "fb5c8f81e8083f72": "Tela",
   "09dd49e910a98f78": "Quadro",
+  "c194d71e3b6981a5": "Escolher uma cor",
+  "42c550438a206e01": "Cor",
+  "65e9a32afe79c28a": "Matiz",
+  "ee0b2c3b88a88785": "Desfazer",
+  "2e4c38a9a0e56f75": "Refazer",
+  "3d7bbc303ccd2dd1": "Mais ações",
+  "1e9cff4a4ba848b3": "Del",
   "85eda1eb63d173d8": ["Quadro ", ["number"]],
+  "ce643db13ceed912": "É demais para colar de uma vez",
+  "32bb5548eccd5c1a": [
+    "Um elemento e o que ele contém podem somar no máximo ",
+    ["most"],
+    " elementos."
+  ],
   "0f312eb7beea8a07": "Ver meus apps",
   "ad6392ce4488c5dc": "Usar o CLI existente",
   "4de11659532e840c": "Falhou",
@@ -20442,6 +20454,7 @@
   ],
   "aacfb96624fdfe8a": "Ativar a limpeza",
   "bb45f1f3e73b1a88": "Misto",
+  "3026ad2d799b6f53": "Nenhuma",
   "1fdf38562bbcf86e": "Mostra uma próxima mensagem prevista no editor vazio após um turno do Claude ou do Codex. Tab a usa. Cada uma é uma requisição extra em cache no seu plano. Requer Codex 0.165+. As threads do Claude são atualizadas ao reiniciar.",
   "ab8c13ed56c1c28b": "Sugerir próximo prompt",
   "95afbf76479b6ceb": "Os agentes acessam servidores MCP HTTP pelo Yunoo, que faz o login neles e mantém o login fora da configuração do agente. Servidores conectados em outro lugar fazem login de novo aqui. Threads abertas mudam quando o agente reinicia.",
@@ -21187,6 +21200,10 @@
   "d6c57645a12a8653": "A alteração pode não ter sido salva",
   "7b44556d697b5438": "O design não foi alterado",
   "eb83ea08e30ac701": "O servidor não respondeu. Verifique a conexão e tente de novo.",
+  "4f19a3a9d4f25a17": "Nada foi alterado",
+  "6d53a699e50aca4e": "Só uma parte foi alterada",
+  "5ff7291f8eac0e18": "Não está mais como você deixou, por isso fica como está.",
+  "e6b397d1679aee2e": "O resto não está mais como você deixou, por isso fica como está.",
   "b6ad307ba765d6f4": "Editar nome e opções",
   "082c6baa31baf1c7": "Remover modelo personalizado",
   "6dd647ab5f06aad0": "Argumentos de inicialização",
@@ -21723,6 +21740,7 @@
   "579a261154e2db62": "Copiar URL do MCP",
   "4a1e6124e121d54f": "Copiar ID de rastreamento",
   "ffd3cdd328e21c9d": "Copiar",
+  "b04ed2406b46b9a8": "Colar",
   "903d91cbbe864b52": "Nenhum ambiente remoto salvo",
   "b7ea7dfbb8ca647c": "Do",
   "eaa3e59bdbab5a0c": "Se",
@@ -24166,6 +24184,8 @@
   "1dc771bd6402dbfa": "Mostrar a seleção",
   "c0e127fe8a7e8a62": "Largura",
   "52f60403fce4ab23": "Altura",
+  "54855a6638834c01": "Rotação",
+  "1b96717a4952fc91": "Cantos arredondados",
   "1217c28c885eefc0": "Adicionar um quadro deste tamanho",
   "d539069ef50b4453": "Controle de versão e issues",
   "e3c934558953f8ae": "Compartilhamento e acesso",

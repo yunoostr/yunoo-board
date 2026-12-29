@@ -180,6 +180,7 @@ const sameInFrench = [
   "marketing",
   "auto",
   "rectangle",
+  "rotation",
   "ellipse",
 ];
 

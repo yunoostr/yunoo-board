@@ -1,4 +1,4 @@
-import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import type { DesignElement, DesignOperation, DesignProps } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { MoveHorizontalIcon, RotateCwIcon, SquareRoundCornerIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -31,6 +31,7 @@ const shown = (value: number) => String(Math.round(value * 100) / 100);
 export function DesignElementFields({
   tree,
   node,
+  saved,
   disabled,
   onChange,
   onPreview,
@@ -38,6 +39,8 @@ export function DesignElementFields({
 }: {
   readonly tree: DesignTree;
   readonly node: DesignNode;
+  /** The element without the preview, which already has some of what a change adds. */
+  readonly saved: DesignElement;
   readonly disabled: boolean;
   readonly onChange: (operations: ReadonlyArray<DesignOperation>) => void;
   /** Settings to show on the drawing without keeping them. Null shows it as it is. */
@@ -51,6 +54,7 @@ export function DesignElementFields({
   const isLine = type === "line";
   const radius = radiusOf(props);
   const color = colorOf(element);
+  const colored = (next: string) => colorOf(saved)?.settingsFor(next) ?? {};
   const setCorners = (value: number) =>
     onSet({
       corners: value === 0 ? null : Object.fromEntries(CORNERS.map((each) => [each, value])),
@@ -133,8 +137,8 @@ export function DesignElementFields({
           <DesignColorPicker
             color={color.isMixed ? null : color.color}
             disabled={disabled}
-            onPreview={(next) => onPreview(next === null ? null : color.settingsFor(next))}
-            onCommit={(next) => onSet(color.settingsFor(next))}
+            onPreview={(next) => onPreview(next === null ? null : colored(next))}
+            onCommit={(next) => onSet(colored(next))}
           />
           <DesignField
             disabled={disabled}
@@ -145,7 +149,7 @@ export function DesignElementFields({
             onCommit={(next) => {
               const read = readColor(next);
               if (read !== null && (color.isMixed || read !== color.color?.toLowerCase())) {
-                onSet(color.settingsFor(read));
+                onSet(colored(read));
               }
             }}
           />

@@ -368,6 +368,7 @@ export function DesignEditor({
       <DesignElementFields
         tree={tree}
         node={selected}
+        saved={saved.get(selected.element.id) ?? selected.element}
         disabled={!canChangeSelected}
         onChange={change}
         onPreview={(props) =>

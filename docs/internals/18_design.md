@@ -66,9 +66,46 @@ The canvas is plain HTML and CSS, in
 - **A change shows at once and is sent in turn.** A lost answer sends the same batch again. When
   someone else changed the element meanwhile, a setting is put on top of theirs; a deletion is
   refused and says so.
+- **A popup opened from the canvas sends it its events.** It is a portal elsewhere on the page, and
+  React hands events up its own tree. Every React handler of the canvas checks its target first (`isOnCanvas`).
 - **A field can go away while someone types in it**: a click on the canvas changes the selection
   before the browser takes the focus, and React drops the `blur` of what it removes. The canvas takes
   the focus first, and each field uses `useUnsentText`.
+
+### What a hand does
+
+- **A gesture is a function from the pointer to operations** (`designChanges.ts`). While it lasts, the
+  canvas shows them on the elements as they are by then (`withDesignOperations`); when it ends it
+  sends them once, worked out again. What is seen is therefore what is saved, someone else's change in
+  the middle is kept, and a gesture that is given up leaves nothing. Do not send from a pointer move.
+- **Places are worked out on the page, then written in the space of what holds the element**
+  (`designGeometry.ts`), since a frame may be turned. A gesture moves and sizes by whole units.
+- **`designTree` keeps the node of everything that did not change**, so a drag draws one element.
+- **What is under the pointer is computed, not asked of the browser**, so a thin line can be caught
+  at any zoom and what a frame cuts cannot.
+- **What is dropped goes into the frame under the pointer.** A frame laid on the page stays there, or
+  arranging frames would nest them.
+- **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
+  The size in the file is what it took where it was written, for whoever has no browser. The default
+  font is never the interface's, which each person can change.
+- **A color under a drag is shown and not sent.** Work out what is sent from the saved elements: the
+  shown ones already have some of what the change adds.
+
+### Undo and redo
+
+Each window keeps its own history, in memory, for as long as the app is open
+([`designHistory.ts`](../../packages/client-runtime/src/state/designHistory.ts)).
+
+- **A step is read from the elements before and after a change**, so every change can be undone,
+  pages included, without saying how. Change the file through `change` of `useDesignFile`, or the
+  step is missing.
+- **A value goes back only while it is still the one the step left.** What a bot or another window
+  changed since stays, and a message says that not all went back. The place of an element is one
+  value: half of a place would be nowhere it ever was.
+- **A new element goes away only with nothing of someone else in it**; a deleted one comes back with
+  `restore`, which returns exactly what went along.
+- **An undo is never put on top of someone else's change.** Refused, it is back in the history.
+- **Undoing is a change like any other**, and what it did is the step to redo.
 
 ## What a bot draws with
 
@@ -99,20 +136,3 @@ project, and take no other target. While Design is off they are not listed, and 
 
 `DesignGestures` tells, in memory, which bot makes which gesture on which element. No client gets it
 yet: it is there for the cursor that will show a bot at work.
-
-### What a hand does
-
-- **A gesture is a function from the pointer to operations** (`designChanges.ts`). While it lasts, the
-  canvas shows them on the elements as they are by then (`withDesignOperations`); when it ends it
-  sends them once, worked out again. What is seen is therefore what is saved, someone else's change in
-  the middle is kept, and a gesture that is given up leaves nothing. Do not send from a pointer move.
-- **Places are worked out on the page, then written in the space of what holds the element**
-  (`designGeometry.ts`), since a frame may be turned. A gesture moves and sizes by whole units.
-- **`designTree` keeps the node of everything that did not change**, so a drag draws one element.
-- **What is under the pointer is computed, not asked of the browser**, so a thin line can be caught
-  at any zoom and what a frame cuts cannot.
-- **What is dropped goes into the frame under the pointer.** A frame laid on the page stays there, or
-  arranging frames would nest them.
-- **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
-  The size in the file is what it took where it was written, for whoever has no browser. The default
-  font is never the interface's, which each person can change.
