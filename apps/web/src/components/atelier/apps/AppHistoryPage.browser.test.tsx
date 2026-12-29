@@ -335,6 +335,7 @@ it("adds the older lines under the first ones, then erases them all", async () =
   expect(lines(screen.container)).toHaveLength(2);
   state.older = null;
   await userEvent.click(screen.getByRole("button", { name: "Erase the history" }));
+  await expect.element(page.getByText(/still keeps which task used which account/)).toBeVisible();
   await userEvent.click(page.getByRole("alertdialog").getByRole("button", { name: "Erase" }));
   await expect.element(screen.getByText("The history is empty.")).toBeVisible();
 });

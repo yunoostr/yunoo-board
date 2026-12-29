@@ -89,7 +89,10 @@ function ClearHistoryDialog(props: {
       onClose={props.onClose}
     >
       <p className="text-sm text-muted-foreground">
-        <T>What your bots may do does not change, and your conversations with them stay.</T>
+        <T>
+          What your bots may do does not change, and your conversations with them stay. Yunoo still
+          keeps which task used which account, and when.
+        </T>
       </p>
     </AppsConfirmDialog>
   );
