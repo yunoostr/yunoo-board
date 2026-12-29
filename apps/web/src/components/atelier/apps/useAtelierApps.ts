@@ -15,6 +15,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { sourceControlEnvironment } from "~/state/sourceControl";
 import { type AtelierApp, atelierApps, yunooConnections } from "./atelierApps.logic";
 import { useKnownApps } from "./knownApps";
+import { useRefreshOnTrouble } from "./useAppTroubles";
 
 const LOGOS = { _tag: "app-logos" } as const;
 
@@ -86,11 +87,18 @@ export function useAtelierApps(environmentId: EnvironmentId | null): AtelierApps
       refreshOnShow: true,
     },
   );
+  useRefreshOnTrouble(environmentId, accounts.data, accounts.refresh);
   const { own, others } = atelierApps({
     catalog: catalog.data?.apps ?? [],
     accounts: accounts.data?.accounts ?? [],
     yunoo: yunooConnections({ trackers: trackers.data, hosts: hosts.data }),
     known,
+    paused:
+      accounts.data?.problem === "rejected-key"
+        ? "key"
+        : accounts.data?.pausedAt === undefined
+          ? null
+          : "plan",
   });
   const logos = logoUrl._tag === "Success" ? logoUrl.url : null;
   return {

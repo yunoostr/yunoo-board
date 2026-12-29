@@ -19008,6 +19008,98 @@
     "."
   ],
   "c543e53f7fef2e1e": "Koppla från Composio?",
+  "66a51be3780f5d1c": "Din Composio-plan har inga anrop kvar",
+  "aa5e71bf20f79910": ["Pausat för alla dina bottar: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "En av dina anslutningar till ",
+    ["name"],
+    " har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }]
+  ],
+  "34b1be04beb93da8": [
+    "Anslutningen till ",
+    ["name"],
+    " har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }]
+  ],
+  "3edbd2a160e9a371": "Den här enheten kan bara läsa. Återanslut från en enhet som kan hantera dina anslutningar.",
+  "e41d4e748075541f": ["Visa ", ["name"], " i Atelier"],
+  "f39a84c8b61c1985": "Det som Yunoo ansluter själv fortsätter: Linear, GitHub och Jira använder inte Composio.",
+  "547786c0d7f32f82": "Dina appar startar igen när planen har anrop: vid nästa förnyelse eller om du byter plan. Composio anger inget datum.",
+  "b4ded5a71bee2ffa": "De behåller sin åtkomst till när den är ansluten igen.",
+  "b6f11f0648091a88": ["Upptäckt den ", ["date"], "."],
+  "9bcc89f38250d9a2": "Det är löst: det finns inget mer att göra.",
+  "f17e281f4b3b1f37": "Pausad",
+  "ec506d1d8c1bd26b": [["names"], " och ", ["count"], " andra bottar"],
+  "d011e408bb77e535": [["names"], " och ", ["count"], " andra appar"],
+  "a45dfb0cc13af038": "Ingen bot använder den.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot kan inte längre använda den."],
+        "other": [["count"], " bottar kan inte längre använda den."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " kan inte längre använda den."],
+        "other": [["names"], " kan inte längre använda den."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Logga in med samma konto: dina bottar behåller sin åtkomst.",
+  "f4facb3e0bee5f18": [
+    "Anslutningen har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "Anslutningen för ",
+    ["account"],
+    " har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "Anslutningen har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
+    ", upptäckt den ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "Anslutningen för ",
+    ["account"],
+    " har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
+    ", upptäckt den ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Din Composio-plan har inga anrop kvar: ingen bot kan använda ",
+    ["name"],
+    " förrän den har några igen."
+  ],
+  "0fb71d7ccff07972": ["Återanslut ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Visa min plan",
+  "0c98d6c806016be6": [
+    "Din Composio-plan har inga anrop kvar. Pausat tills den har några igen: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio godtar inte längre din nyckel. Pausat tills den läggs in igen: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Lägg in nyckeln igen",
   "b4bd6f26f8ec8ed0": "Dina konton finns kvar hos Composio: Yunoo raderar dem inte. Med en nyckel till samma konto får varje bot tillbaka sina rättigheter.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

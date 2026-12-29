@@ -48,6 +48,15 @@ export function createAppEnvironmentAtoms<R, E>(
       label: "environment-data:apps:sign-ins",
       tag: WS_METHODS.appsSignIns,
     }),
+    /** What stops bots from using their apps; with the `appTroubles` capability. */
+    troubles: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:apps:troubles",
+      tag: WS_METHODS.appsTroubles,
+    }),
+    dismissPause: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:dismiss-pause",
+      tag: WS_METHODS.appsDismissPause,
+    }),
     signIn: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:apps:sign-in",
       tag: WS_METHODS.appsSignIn,

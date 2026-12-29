@@ -19169,6 +19169,100 @@
     "."
   ],
   "c543e53f7fef2e1e": "Desconectar o Composio?",
+  "66a51be3780f5d1c": "Seu plano do Composio ficou sem chamadas",
+  "aa5e71bf20f79910": ["Em pausa para todos os seus bots: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Uma das suas conexões com ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }]
+  ],
+  "34b1be04beb93da8": [
+    "A conexão com ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }]
+  ],
+  "3edbd2a160e9a371": "Este dispositivo só pode ler. Reconecte em um dispositivo que possa gerenciar suas conexões.",
+  "e41d4e748075541f": ["Ver ", ["name"], " no Atelier"],
+  "f39a84c8b61c1985": "O que o próprio Yunoo conecta continua: Linear, GitHub e Jira não usam o Composio.",
+  "547786c0d7f32f82": "Seus apps voltam quando o plano tiver chamadas de novo: na próxima renovação ou se você mudar de plano. O Composio não informa a data.",
+  "b4ded5a71bee2ffa": "Eles mantêm o acesso para quando ela for reconectada.",
+  "b6f11f0648091a88": ["Visto em ", ["date"], "."],
+  "9bcc89f38250d9a2": "Está resolvido: não há mais nada a fazer.",
+  "f17e281f4b3b1f37": "Em pausa",
+  "ec506d1d8c1bd26b": [["names"], " e mais ", ["count"], " bots"],
+  "d011e408bb77e535": [["names"], " e mais ", ["count"], " apps"],
+  "a45dfb0cc13af038": "Nenhum bot a usa.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot não pode mais usá-la."],
+        "many": [["count"], " bots não podem mais usá-la."],
+        "other": [["count"], " bots não podem mais usá-la."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não pode mais usá-la."],
+        "many": [["names"], " não podem mais usá-la."],
+        "other": [["names"], " não podem mais usá-la."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Entre com a mesma conta: seus bots mantêm o acesso.",
+  "f4facb3e0bee5f18": [
+    "A conexão ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "A conexão de ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "A conexão ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }],
+    ", visto em ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "A conexão de ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }],
+    ", visto em ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Seu plano do Composio ficou sem chamadas: nenhum bot pode usar ",
+    ["name"],
+    " até que haja novas chamadas."
+  ],
+  "0fb71d7ccff07972": ["Reconectar ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Ver meu plano",
+  "0c98d6c806016be6": [
+    "Seu plano do Composio ficou sem chamadas. Em pausa até que haja novas chamadas: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "O Composio não aceita mais sua chave. Em pausa até que ela seja colocada de novo: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Colocar a chave de novo",
   "b4bd6f26f8ec8ed0": "Suas contas continuam no Composio: o Yunoo não as exclui. Com uma chave da mesma conta, cada bot recupera seus direitos.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

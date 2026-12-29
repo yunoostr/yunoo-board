@@ -19281,6 +19281,98 @@
     "."
   ],
   "c543e53f7fef2e1e": "Composio trennen?",
+  "66a51be3780f5d1c": "Dein Composio-Tarif hat keine Aufrufe mehr",
+  "aa5e71bf20f79910": ["Für alle deine Bots pausiert: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Eine deiner Verbindungen zu ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }]
+  ],
+  "34b1be04beb93da8": [
+    "Die Verbindung zu ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }]
+  ],
+  "3edbd2a160e9a371": "Dieses Gerät kann nur lesen. Verbinde neu von einem Gerät aus, das deine Verbindungen verwalten kann.",
+  "e41d4e748075541f": [["name"], " im Atelier ansehen"],
+  "f39a84c8b61c1985": "Was Yunoo selbst verbindet, läuft weiter: Linear, GitHub und Jira nutzen Composio nicht.",
+  "547786c0d7f32f82": "Deine Apps laufen wieder, sobald dein Tarif Aufrufe hat: bei der nächsten Verlängerung oder wenn du ihn wechselst. Composio nennt das Datum nicht.",
+  "b4ded5a71bee2ffa": "Sie behalten ihren Zugriff für die Zeit nach dem erneuten Verbinden.",
+  "b6f11f0648091a88": ["Festgestellt am ", ["date"], "."],
+  "9bcc89f38250d9a2": "Das ist erledigt: Es gibt nichts mehr zu tun.",
+  "f17e281f4b3b1f37": "Pausiert",
+  "ec506d1d8c1bd26b": [["names"], " und ", ["count"], " weitere Bots"],
+  "d011e408bb77e535": [["names"], " und ", ["count"], " weitere Apps"],
+  "a45dfb0cc13af038": "Kein Bot nutzt sie.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot kann sie nicht mehr nutzen."],
+        "other": [["count"], " Bots können sie nicht mehr nutzen."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " kann sie nicht mehr nutzen."],
+        "other": [["names"], " können sie nicht mehr nutzen."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Melde dich mit demselben Konto an: Deine Bots behalten ihren Zugriff.",
+  "f4facb3e0bee5f18": [
+    "Die Verbindung ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "Die Verbindung von ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "Die Verbindung ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    ", festgestellt am ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "Die Verbindung von ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    ", festgestellt am ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Dein Composio-Tarif hat keine Aufrufe mehr: Kein Bot kann ",
+    ["name"],
+    " nutzen, bis er wieder welche hat."
+  ],
+  "0fb71d7ccff07972": [{ "i": 1, "v": "v" }, " neu verbinden"],
+  "872628eeec497918": "Meinen Tarif ansehen",
+  "0c98d6c806016be6": [
+    "Dein Composio-Tarif hat keine Aufrufe mehr. Pausiert, bis er wieder welche hat: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio akzeptiert deinen Schlüssel nicht mehr. Pausiert, bis er wieder eingetragen ist: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Schlüssel wieder eintragen",
   "b4bd6f26f8ec8ed0": "Ihre Konten bleiben bei Composio: Yunoo löscht sie nicht. Mit einem Schlüssel für dasselbe Konto erhält jeder Bot seine Rechte zurück.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

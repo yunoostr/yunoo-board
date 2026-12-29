@@ -20704,6 +20704,102 @@
     "."
   ],
   "c543e53f7fef2e1e": "Rozłączyć Composio?",
+  "66a51be3780f5d1c": "Twój plan Composio nie ma już wywołań",
+  "aa5e71bf20f79910": ["Wstrzymane dla wszystkich Twoich botów: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Jedno z Twoich połączeń z ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }]
+  ],
+  "34b1be04beb93da8": [
+    "Połączenie z ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }]
+  ],
+  "3edbd2a160e9a371": "To urządzenie może tylko odczytywać. Połącz ponownie z urządzenia, które może zarządzać Twoimi połączeniami.",
+  "e41d4e748075541f": ["Zobacz ", ["name"], " w Atelier"],
+  "f39a84c8b61c1985": "To, co Yunoo łączy samodzielnie, działa dalej: Linear, GitHub i Jira nie korzystają z Composio.",
+  "547786c0d7f32f82": "Twoje aplikacje wznowią działanie, gdy plan znów będzie miał wywołania: przy najbliższym odnowieniu albo po zmianie planu. Composio nie podaje daty.",
+  "b4ded5a71bee2ffa": "Zachowują dostęp na czas po ponownym połączeniu.",
+  "b6f11f0648091a88": ["Zauważono: ", ["date"], "."],
+  "9bcc89f38250d9a2": "Sprawa załatwiona: nie trzeba już nic robić.",
+  "f17e281f4b3b1f37": "Wstrzymane",
+  "ec506d1d8c1bd26b": [["names"], " i inne boty (", ["count"], ")"],
+  "d011e408bb77e535": [["names"], " i inne aplikacje (", ["count"], ")"],
+  "a45dfb0cc13af038": "Żaden bot z niego nie korzysta.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot nie może już z niego korzystać."],
+        "few": [["count"], " boty nie mogą już z niego korzystać."],
+        "many": [["count"], " botów nie może już z niego korzystać."],
+        "other": [["count"], " bota nie może już z niego korzystać."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " nie może już z niego korzystać."],
+        "few": [["names"], " nie mogą już z niego korzystać."],
+        "many": [["names"], " nie mogą już z niego korzystać."],
+        "other": [["names"], " nie mogą już z niego korzystać."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Zaloguj się na to samo konto: Twoje boty zachowują dostęp.",
+  "f4facb3e0bee5f18": [
+    "Połączenie ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "Połączenie konta ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "Połączenie ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    " (zauważono: ",
+    ["date"],
+    ")."
+  ],
+  "655eed477c5f8434": [
+    "Połączenie konta ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    " (zauważono: ",
+    ["date"],
+    ")."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Twój plan Composio nie ma już wywołań: żaden bot nie może korzystać z ",
+    ["name"],
+    ", dopóki znów ich nie będzie."
+  ],
+  "0fb71d7ccff07972": ["Połącz ponownie ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Zobacz mój plan",
+  "0c98d6c806016be6": [
+    "Twój plan Composio nie ma już wywołań. Wstrzymane, dopóki znów ich nie będzie: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio nie przyjmuje już Twojego klucza. Wstrzymane, dopóki nie podasz go ponownie: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Podaj klucz ponownie",
   "b4bd6f26f8ec8ed0": "Twoje konta pozostają w Composio: Yunoo ich nie usuwa. Z kluczem do tego samego konta każdy bot odzyska swoje prawa.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

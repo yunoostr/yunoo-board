@@ -104,6 +104,7 @@ import * as TerminalManager from "./terminal/Manager.ts";
 import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppLogos from "./composio/AppLogos.ts";
 import * as AppSignIns from "./composio/AppSignIns.ts";
+import * as AppTroubles from "./composio/AppTroubles.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as BotAppAccess from "./composio/BotAppAccess.ts";
 import * as RunAppData from "./composio/RunAppData.ts";
@@ -866,6 +867,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       AppSignIns.layer,
       AppLogos.layer,
       ComposioConnection.layer,
+      AppTroubles.layer,
       // The very one the bots' calls look at: a cut made by a client must hold for them.
       Layer.effect(AppCalls.AppCalls, AppCalls.AppCalls),
     ).pipe(Layer.provide(layerComposio)),
