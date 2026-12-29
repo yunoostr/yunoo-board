@@ -99,34 +99,51 @@ describe("resumeThread", () => {
     expect(calls.map((call) => call.command)).toEqual(["resumeQueue"]);
   });
 
-  it("saves changed modes to the thread before releasing its queue", async () => {
+  it("saves changed access to the thread before releasing its queue", async () => {
     const { calls, base } = setup();
     await resumeThread({
       ...base,
       runtimeMode: "approval-required",
-      interactionMode: "plan",
       step: { type: "release" },
       queueHeld: true,
     });
 
-    expect(calls.map((call) => call.command)).toEqual([
-      "setRuntimeMode",
-      "setInteractionMode",
-      "resumeQueue",
-    ]);
+    expect(calls.map((call) => call.command)).toEqual(["setRuntimeMode", "resumeQueue"]);
     expect(calls[0]?.input).toMatchObject({ runtimeMode: "approval-required" });
   });
 
+  it("leaves a thread in plan mode when it only releases its queue", async () => {
+    const release = async (runtimeMode: "full-access" | "approval-required") => {
+      const { calls, base } = setup();
+      await resumeThread({
+        ...base,
+        thread: { ...base.thread, interactionMode: "plan" },
+        runtimeMode,
+        step: { type: "release" },
+        queueHeld: true,
+      });
+      return calls.map((call) => call.command);
+    };
+
+    expect(await release("full-access")).toEqual(["resumeQueue"]);
+    expect(await release("approval-required")).toEqual(["setRuntimeMode", "resumeQueue"]);
+  });
+
+  const replacing = { ...continueRun, replaces: [RunId.make("queued")] } as const;
   it.each([
-    { fails: { runtimeModeFails: true }, sent: ["setRuntimeMode"] },
-    { fails: { interactionModeFails: true }, sent: ["setRuntimeMode", "setInteractionMode"] },
-  ])("starts nothing when a mode cannot be saved: $sent", async ({ fails, sent }) => {
-    const steps = [
-      { type: "release" },
-      { ...continueRun, replaces: [RunId.make("queued")] },
-    ] as const;
-    for (const step of steps) {
-      const { calls, base } = setup(fails);
+    { fails: "access", step: { type: "release" }, sent: ["setRuntimeMode"] },
+    { fails: "access", step: replacing, sent: ["setRuntimeMode"] },
+    {
+      fails: "interaction mode",
+      step: replacing,
+      sent: ["setRuntimeMode", "setInteractionMode"],
+    },
+  ] as const)(
+    "starts nothing on $step.type when the $fails cannot be saved",
+    async ({ fails, step, sent }) => {
+      const { calls, base } = setup(
+        fails === "access" ? { runtimeModeFails: true } : { interactionModeFails: true },
+      );
       const result = await resumeThread({
         ...base,
         runtimeMode: "approval-required",
@@ -137,8 +154,8 @@ describe("resumeThread", () => {
 
       expect(result).toBe(failure);
       expect(calls.map((call) => call.command)).toEqual(sent);
-    }
-  });
+    },
+  );
 
   it("takes a queued continuation out before it sends another one", async () => {
     const replaces = [RunId.make("queued")];
