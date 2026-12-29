@@ -200,6 +200,7 @@ vi.mock("../state/session", () => ({
 vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("../state/threads", () => ({ environmentThreadShells: {}, threadEnvironment: {} }));
 vi.mock("../state/entities", () => ({
+  useEnvironmentServerConfig: () => null,
   useLiveThreadLinkLabels: (text: string) => text,
   useThreadChipIcons: () => new Map(),
   useEnvironmentPreviewTunnelOff: () => false,
