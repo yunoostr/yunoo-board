@@ -11009,6 +11009,27 @@
   "96b2a252dde3ec7f": "Solo por esta vez. Para las próximas, cambia la automatización en un ordenador.",
   "3873edb6a2c785bc": "Esto ya no es lo que se aprobó antes en esta ejecución. Si la reanuda, el paso corregido se hará sin volver a pedir aprobación.",
   "d8bf52041e4d5dde": ["quizás: ", ["line"]],
+  "00bdc3753b28a62e": "Su equipo no está vinculado",
+  "6f60cf2e408b7b07": [["machine"], " no está vinculado"],
+  "3dbab5a4b894c88b": "Su equipo está apagado",
+  "95cbe32b1799e0f1": [["machine"], " está apagado"],
+  "66bd5898a3ad733d": "En otro equipo",
+  "41472813772e2baa": ["en ", ["machine"]],
+  "78da83a29696629a": "Bot eliminado",
+  "31489f1ab89318be": "Sin bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " automatizaciones"],
+        "one": [["count"], " automatización"],
+        "other": [["count"], " automatizaciones"]
+      }
+    ]
+  ],
+  "e173facf157c9ad6": ["con ", ["bots"]],
+  "bc8499522e77eb2f": "Otras automatizaciones",
   "8e4277cf7192b12d": "Algo salió mal.",
   "09d8a44770921cd7": "No se pudieron pausar las automatizaciones",
   "3fa37f3ea0acee45": "¿Pausar todas las automatizaciones?",
@@ -11551,6 +11572,10 @@
   "76fe679c98d24810": "Pedir mi aprobación",
   "f6f79278fdb55128": "Dos caminos",
   "8392ba1f230c98b2": "Un bot",
+  "ef5edd2b47698b04": "Espera tu respuesta",
+  "188c4e93d9e671a7": [["name"], " espera tu respuesta"],
+  "b5152cef75404bae": "Un paso no pudo terminar",
+  "a1a71c00e5f3236f": [["name"], " no pudo terminar"],
   "3456a8c9209b6e0d": "Enviar un prompt",
   "2d23e3cbe98f810b": ["Esperar ", ["duration"]],
   "a3589cb1706f3f89": "Lanzar un workflow",
@@ -12246,6 +12271,7 @@
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Abrir la ejecución del flujo de trabajo",
   "72e7c6715f434c10": "Ver la automatización",
+  "86e7d5254a4ccf15": ["Ver la automatización ", ["automation"]],
   "9b3a47f376d19968": "La automatización espera su aprobación para continuar.",
   "f1542f9c3b9e65a7": [["name"], " espera su aprobación para continuar."],
   "fad6916d0976b676": "and",

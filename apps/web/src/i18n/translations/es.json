@@ -21849,7 +21849,7 @@
   "fc5ec44f21b286c8": "Eliminar automáticamente",
   "2720cb865209d41a": "No se pudieron contar los hilos que se eliminarían. Inténtalo de nuevo.",
   "536cc3fdf4d76317": "Eliminar los hilos resueltos después de",
-  "00e430616242f11a": "Los hilos se eliminan para siempre, incluso con tus aplicaciones cerradas. Se conservan los hilos fijados, los que siguen en uso y los que tienen un pull request abierto o trabajo sin enviar.",
+  "9a555f034f09785f": "Los hilos se eliminan para siempre, incluso con tus aplicaciones cerradas. El plazo cuenta mientras la máquina está encendida. Se conservan los hilos fijados, los que siguen en uso y los que tienen un pull request abierto o trabajo sin enviar.",
   "8d2eaeb622bbf1d6": "Restablecer la eliminación de hilos resueltos al valor predeterminado",
   "b7aab3ed65ec3a78": "Contando hilos…",
   "7491cc58f654e0eb": "eliminar cerrados resueltos hilos antiguos automáticamente días limpieza permanente",

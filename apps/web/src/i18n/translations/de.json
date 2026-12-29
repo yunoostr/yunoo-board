@@ -21966,7 +21966,7 @@
   "fc5ec44f21b286c8": "Automatisch löschen",
   "2720cb865209d41a": "Die zu löschenden Threads konnten nicht gezählt werden. Versuche es erneut.",
   "536cc3fdf4d76317": "Erledigte Threads löschen nach",
-  "00e430616242f11a": "Threads werden endgültig gelöscht, auch wenn deine Apps geschlossen sind. Angeheftete oder noch verwendete Threads sowie Threads mit offenem Pull Request oder nicht gesendeter Arbeit bleiben erhalten.",
+  "9a555f034f09785f": "Threads werden endgültig gelöscht, auch wenn deine Apps geschlossen sind. Die Frist läuft, solange der Rechner eingeschaltet ist. Angeheftete oder noch verwendete Threads sowie Threads mit offenem Pull Request oder nicht gesendeter Arbeit bleiben erhalten.",
   "8d2eaeb622bbf1d6": "Löschen erledigter Threads auf Standard zurücksetzen",
   "b7aab3ed65ec3a78": "Threads werden gezählt…",
   "7491cc58f654e0eb": "entfernen geschlossene erledigte alte Threads automatisch Tage Bereinigung endgültig",

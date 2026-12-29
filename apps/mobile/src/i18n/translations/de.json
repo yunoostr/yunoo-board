@@ -11001,6 +11001,26 @@
   "96b2a252dde3ec7f": "Nur für dieses Mal. Für die nächsten Male ändern Sie die Automatisierung an einem Computer.",
   "3873edb6a2c785bc": "Das ist nicht mehr das, was zuvor in diesem Lauf genehmigt wurde. Wenn Sie fortsetzen, wird der korrigierte Schritt ohne erneute Genehmigung ausgeführt.",
   "d8bf52041e4d5dde": ["vielleicht: ", ["line"]],
+  "00bdc3753b28a62e": "Sein Rechner ist nicht verknüpft",
+  "6f60cf2e408b7b07": [["machine"], " ist nicht verknüpft"],
+  "3dbab5a4b894c88b": "Sein Rechner ist aus",
+  "95cbe32b1799e0f1": [["machine"], " ist aus"],
+  "66bd5898a3ad733d": "Auf einem anderen Rechner",
+  "41472813772e2baa": ["auf ", ["machine"]],
+  "78da83a29696629a": "Gelöschter Bot",
+  "31489f1ab89318be": "Ohne Bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Automatisierung"],
+        "other": [["count"], " Automatisierungen"]
+      }
+    ]
+  ],
+  "e173facf157c9ad6": ["mit ", ["bots"]],
+  "bc8499522e77eb2f": "Andere Automatisierungen",
   "8e4277cf7192b12d": "Etwas ist schiefgelaufen.",
   "09d8a44770921cd7": "Die Automatisierungen konnten nicht pausiert werden",
   "3fa37f3ea0acee45": "Alle Automatisierungen pausieren?",
@@ -11559,6 +11579,10 @@
   "76fe679c98d24810": "Meine Zustimmung einholen",
   "f6f79278fdb55128": "Zwei Wege",
   "8392ba1f230c98b2": "Ein Bot",
+  "ef5edd2b47698b04": "Wartet auf Ihre Antwort",
+  "188c4e93d9e671a7": [["name"], " wartet auf Ihre Antwort"],
+  "b5152cef75404bae": "Ein Schritt konnte nicht fertig werden",
+  "a1a71c00e5f3236f": [["name"], " konnte nicht fertig werden"],
   "3456a8c9209b6e0d": "Einen Prompt senden",
   "2d23e3cbe98f810b": [["duration"], " warten"],
   "a3589cb1706f3f89": "Einen Workflow starten",
@@ -12274,6 +12298,7 @@
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Durchlauf des Workflows öffnen",
   "72e7c6715f434c10": "Automatisierung ansehen",
+  "86e7d5254a4ccf15": ["Automatisierung ", ["automation"], " ansehen"],
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
   "f1542f9c3b9e65a7": [["name"], " wartet auf Ihre Zustimmung, um weiterzumachen."],
   "fad6916d0976b676": "and",

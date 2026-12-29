@@ -15,12 +15,15 @@ import {
   automationCall,
   automationHold,
   automationsByBot,
+  botThatWaits,
   callsOnce,
   codeWorkflowCalls,
   filterAutomationsByBot,
   heldAutomationRuns,
+  isSameHeldRuns,
   type KnownBots,
   nameUnderBot,
+  needsChange,
 } from "./automationsByBot.ts";
 import type { ShownBot } from "./shownBots.ts";
 
@@ -230,7 +233,7 @@ it.each<
   ["paused with a blocked run", { enabled: false, lastRun: run("paused") }, [failedRun()], null],
   ["went well", { lastRun: run("completed") }, [], null],
 ])("calls for its owner or not: %s", (_name, extra, items, call) => {
-  const waits = { inbox: items.map((item) => ({ environmentId: mac, item })), runs: [] };
+  const waits = { inbox: items.map((item) => ({ environmentId: mac, item })), runs: new Map() };
   expect(automationCall(on(mac, "a", extra), waits)).toBe(call);
   // Two machines can have an automation of one id.
   if (items.length > 0) expect(automationCall(on(vps, "a"), waits)).toBeNull();
@@ -274,7 +277,7 @@ const waitsOf = (
   items: ReadonlyArray<AutomationInboxItem> = [],
 ) => ({
   inbox: items.map((item) => ({ environmentId: mac, item })),
-  runs: heldAutomationRuns(runs).map((run) => ({ environmentId: mac, run })),
+  runs: new Map([[mac, heldAutomationRuns(runs)]]),
 });
 const asksStudy = { detail: "asks study" };
 /** The run that came after, which the automation's summary tells. */
@@ -300,7 +303,7 @@ describe.each(NEWER)("with a newer run %s", (_name, newer) => {
       ownRun("a", 9, "waiting", { detail: "ok" }),
       [approval(null)],
       "input",
-      { by: "approval" },
+      { by: "approval", runId: "r" },
     ],
     [
       "is blocked on a step",
@@ -341,6 +344,48 @@ it("gives the oldest run that waits, an answer before a failed step", () => {
   const asking = [ownRun("d", 12, "waiting", asksStudy), ownRun("b", 9, "waiting", asksStudy)];
   expect(automationHold(entry, waitsOf([...blocked, ...asking]))).toMatchObject({ runId: "b" });
   expect(automationHold(on(mac, "a"), waitsOf(blocked))).toMatchObject({ runId: "a" });
+});
+
+it("no longer waits once the live list says so, whatever the last list of automations says", () => {
+  const entry = on(mac, "a", { lastRun: ownRun("a", 9, "waiting", asksStudy) });
+  // Not read yet, the automations are all there is to go by.
+  expect(automationHold(entry, { inbox: [], runs: new Map([[vps, []]]) })).toEqual({
+    by: "thread",
+    runId: "a",
+  });
+  const answered = ownRun("a", 9, "waiting", { detail: "agent study" });
+  expect(automationHold(entry, waitsOf([answered]))).toBeNull();
+  expect(automationCall(entry, waitsOf([answered]))).toBeNull();
+});
+
+it("knows whether two readings hold the same runs", () => {
+  const run = ownRun("a", 9, "paused");
+  const held = new Map([[mac, [run]]]);
+  expect(isSameHeldRuns(held, new Map([[mac, [run]]]))).toBe(true);
+  expect(isSameHeldRuns(held, new Map([[mac, [{ ...run }]]]))).toBe(false);
+  expect(isSameHeldRuns(new Map(), new Map([[mac, []]]))).toBe(false);
+});
+
+it.each<[string, Partial<AutomationSummary>, string | null]>([
+  ["its only bot", { steps: ["bot"], stepBots: [{ bot: "lea" }] }, "lea"],
+  ["none of several", { steps: ["bot"], stepBots: [{ bot: "lea" }, { bot: "hugo" }] }, null],
+  ["none with other steps", { steps: ["bot", "issue"], stepBots: [{ bot: "lea" }] }, null],
+  ["none its server does not say", { steps: ["bot"] }, null],
+])("names for a step that waits: %s", (_name, extra, botId) => {
+  expect(botThatWaits(on(mac, "a", extra))).toEqual(
+    botId === null ? null : { environmentId: mac, botId },
+  );
+});
+
+it.each<[string, Partial<AutomationSummary>, boolean]>([
+  ["it cannot start", { cannotStart: "publish" }, true],
+  ["its state is gone", { problem: "missingState" }, true],
+  ["its label is gone", { problem: "missingLabel" }, true],
+  ["it is paused and could not start", { enabled: false, cannotStart: "publish" }, false],
+  ["its account is not connected", { problem: "disconnected" }, false],
+  ["all is well", {}, false],
+])("says first what to change in it, or not: %s", (_name, extra, is) => {
+  expect(needsChange(automation("a", extra))).toBe(is);
 });
 
 const child = { workflow: "other", parentRunId: "r", parentStep: "call" };

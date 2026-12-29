@@ -118,7 +118,7 @@ Enable **Settings → Labs → Boring sidebar (group by project)** (per device) 
 
 With **Delete settled threads after**, a machine deletes threads that have been settled for that long, also while your apps are closed. Before it saves a delay, Yunoo says how many threads go right away and asks you to confirm: deleted threads can't be recovered. A thread you reopen and settle again starts from zero.
 
-After that first deletion, a thread goes once two hourly checks in a row find it due. When the machine wakes up, or its clock changes, the checks start over, so a thread can stay a few hours longer.
+The delay counts while the machine is on: hours it spends asleep or off come on top, and so does a correction of its clock.
 
 It deletes a thread the way you do by hand, with its subagents and side chats, and leaves its worktree to your [Storage cleanup](./project-settings.md#storage-cleanup) rules. These threads are kept, and checked again later:
 

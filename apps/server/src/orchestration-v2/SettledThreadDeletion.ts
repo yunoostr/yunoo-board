@@ -52,10 +52,12 @@ const DAY_MS = 24 * HOUR_MS;
 /** How far the wall clock may drift from the monotonic one between two passes. */
 const CLOCK_TOLERANCE_MS = 60 * 1_000;
 /**
- * The longest a restart may have taken for its first pass to follow on from the last one. No
- * monotonic clock spans a restart, so a jump shorter than this goes unseen.
+ * The longest time between the last pass and the first one after a restart that counts as lived.
+ * No monotonic clock spans a restart, so a jump shorter than this goes unseen.
  */
 const RESTART_GAP_MS = 2 * HOUR_MS;
+/** Past the longest delay a thread is due, whatever happened before. */
+const FORGET_JUMP_AFTER_MS = 366 * DAY_MS;
 /** Deletions in a row before a rest, so that a first pass over months of threads stays unnoticed. */
 const BATCH_SIZE = 10;
 const COUNT_CONCURRENCY = 6;
@@ -119,16 +121,41 @@ function threadSettledSinceMs(
     : Math.max(settledAtMs, DateTime.toEpochMillis(thread.updatedAt));
 }
 
+/** Wall time that went by at once: the clock was corrected, or the machine was asleep or off. */
+const ClockJump = Schema.Struct({
+  /** What the clock said when a pass noticed. */
+  atMs: Schema.Number,
+  sizeMs: Schema.Number,
+});
 /** What a pass leaves to the next one, also across a restart. */
-const PassRecord = Schema.fromJsonString(
-  Schema.Struct({
-    startedAtMs: Schema.Number,
-    /** Since when each thread was found due by every pass, by thread id. */
-    dueSinceMs: Schema.Record(Schema.String, Schema.Number),
-  }),
-);
-const decodePassRecord = Schema.decodeUnknownEffect(PassRecord);
-const encodePassRecord = Schema.encodeEffect(PassRecord);
+const ClockRecord = Schema.Struct({ nowMs: Schema.Number, jumps: Schema.Array(ClockJump) });
+type ClockRecord = typeof ClockRecord.Type;
+const ClockRecordJson = Schema.fromJsonString(ClockRecord);
+const decodeClockRecord = Schema.decodeUnknownEffect(ClockRecordJson);
+const encodeClockRecord = Schema.encodeEffect(ClockRecordJson);
+
+/** The time since a date that this machine saw go by. A wrong clock makes every thread look old. */
+const livedMsSince = ({ nowMs, jumps }: ClockRecord, sinceMs: number) =>
+  jumps.reduce((ms, { atMs, sizeMs }) => (atMs > sinceMs ? ms - sizeMs : ms), nowMs - sinceMs);
+
+/** A clock that goes back takes back the jumps it had made past that time, the latest first. */
+function jumpsAfter(
+  jumps: ClockRecord["jumps"],
+  nowMs: number,
+  jumpMs: number,
+): ClockRecord["jumps"] {
+  if (jumpMs > 0) return [...jumps, { atMs: nowMs, sizeMs: jumpMs }];
+  let backMs = -jumpMs;
+  return jumps
+    .toReversed()
+    .flatMap((jump) => {
+      if (jump.atMs <= nowMs) return [jump];
+      const takenMs = Math.min(jump.sizeMs, backMs);
+      backMs -= takenMs;
+      return takenMs === jump.sizeMs ? [] : [{ atMs: nowMs, sizeMs: jump.sizeMs - takenMs }];
+    })
+    .toReversed();
+}
 
 /** A thread every rule lets go, as it was when checked. */
 interface Deletable {
@@ -209,12 +236,12 @@ const make = Effect.gen(function* () {
     readonly thread: OrchestrationV2AppThread | null;
     readonly settings: ServerSettings;
     readonly days: number;
-    readonly nowMs: number;
+    readonly clock: ClockRecord;
     readonly inUse: ReadonlySet<string>;
     /** It goes with a thread, as its subagent or side chat. */
     readonly nested: boolean;
   }) {
-    const { thread, settings, days, nowMs, inUse, nested } = input;
+    const { thread, settings, days, clock, inUse, nested } = input;
     if (thread === null || thread.deletedAt !== null) return "it is gone";
     const id = thread.id;
     if (thread.archivedAt !== null) return "it is archived";
@@ -230,12 +257,13 @@ const make = Effect.gen(function* () {
     if (inUse.has(id)) return "something else uses it";
     const shell = yield* projections.getThreadShell(id);
     if (shell === null) return "it is gone";
-    if (!StorageCleanup.threadIdle(shell, nowMs, settings)) return "it is at work or waits";
+    if (!StorageCleanup.threadIdle(shell, clock.nowMs, settings)) return "it is at work or waits";
     if (shell.hasActionableProposedPlan) return "its plan waits for an answer";
-    if (isSnoozed(shell, nowMs)) return "it is snoozed";
+    if (isSnoozed(shell, clock.nowMs)) return "it is snoozed";
     // A clock that was behind dates the settling before what the thread did until then.
     const sinceMs = Math.max(settledSinceMs, StorageCleanup.storageCleanupActivityAt(shell));
-    if (sinceMs > nowMs - days * DAY_MS) return "it was settled or active too recently";
+    if (livedMsSince(clock, sinceMs) < days * DAY_MS)
+      return "it was settled or active too recently";
     if (pendingSettleScripts.has(id)) return "its settle script has not run";
     if (yield* terminals.hasActiveSubprocess({ threadId: id })) return "its terminal is at work";
     if (yield* management.isAtWork(id)) return "it still has work to do";
@@ -325,7 +353,7 @@ const make = Effect.gen(function* () {
       threadId: ThreadId,
       settings: ServerSettings,
       days: number,
-      nowMs: number,
+      clock: ClockRecord,
     ) {
       const inUse = yield* threadsInUse;
       const threads: Array<OrchestrationV2AppThread> = [];
@@ -335,7 +363,7 @@ const make = Effect.gen(function* () {
           thread,
           settings,
           days,
-          nowMs,
+          clock,
           inUse,
           nested: id !== threadId,
         });
@@ -378,7 +406,7 @@ const make = Effect.gen(function* () {
   const isStillDeletable = Effect.fn("SettledThreadDeletion.isStillDeletable")(function* (
     checked: Deletable,
     cascadeIds: ReadonlyArray<ThreadId>,
-    nowMs: number,
+    clock: ClockRecord,
   ) {
     const [first] = checked.threads;
     if (first === undefined || cascadeIds.length !== checked.threads.length - 1) return false;
@@ -392,14 +420,14 @@ const make = Effect.gen(function* () {
       if (nested && !cascadeIds.includes(before.id)) return false;
       const thread = yield* projections.findThread(before.id);
       if (!Equal.equals(thread?.updatedAt, before.updatedAt)) return false;
-      if ((yield* localReason({ thread, settings, days, nowMs, inUse, nested })) !== null)
+      if ((yield* localReason({ thread, settings, days, clock, inUse, nested })) !== null)
         return false;
     }
     return true;
   });
 
   const deleteIfStillDeletable = Effect.fn("SettledThreadDeletion.delete")(
-    function* (threadId: ThreadId, checked: Deletable, nowMs: number) {
+    function* (threadId: ThreadId, checked: Deletable, clock: ClockRecord) {
       const uuid = yield* random.uuidV4();
       return yield* orchestrator.deleteThreadIf(
         {
@@ -407,7 +435,7 @@ const make = Effect.gen(function* () {
           commandId: CommandId.make(`server:settled-deletion:${threadId}:${uuid}`),
           threadId,
         },
-        (cascadeIds) => isStillDeletable(checked, cascadeIds, nowMs),
+        (cascadeIds) => isStillDeletable(checked, cascadeIds, clock),
       );
     },
     (effect, threadId) =>
@@ -423,104 +451,100 @@ const make = Effect.gen(function* () {
   );
 
   const recordPath = path.join(stateDir, "settled-thread-deletion.json");
-  const readRecord = fs.readFileString(recordPath).pipe(
-    Effect.flatMap(decodePassRecord),
-    Effect.orElseSucceed(() => null),
-  );
-  const saveRecord = Effect.fn("SettledThreadDeletion.saveRecord")(
-    function* (record: typeof PassRecord.Type) {
-      const contents = yield* encodePassRecord(record);
+  /** The last pass of this process, whether or not a delay was set. */
+  let last: (ClockRecord & { readonly nowNanos: bigint }) | null = null;
+
+  /** The time now, with the jump since the last pass if there was one. */
+  const readClock = Effect.gen(function* () {
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowNanos = yield* Clock.monotonicTimeNanos;
+    const inProcess = last;
+    const before =
+      inProcess ??
+      (yield* fs.readFileString(recordPath).pipe(
+        Effect.flatMap(decodeClockRecord),
+        Effect.orElseSucceed(() => null),
+      ));
+    if (before === null) return { nowMs, nowNanos, jumps: [], hasRecord: false };
+    const wallMs = nowMs - before.nowMs;
+    const jumpMs =
+      inProcess !== null
+        ? wallMs - Number(nowNanos - inProcess.nowNanos) / 1e6
+        : wallMs >= 0 && wallMs <= RESTART_GAP_MS
+          ? 0
+          : wallMs;
+    const jumps =
+      Math.abs(jumpMs) <= CLOCK_TOLERANCE_MS
+        ? before.jumps
+        : jumpsAfter(before.jumps, nowMs, jumpMs);
+    return {
+      nowMs,
+      nowNanos,
+      jumps: jumps.filter(
+        ({ atMs }) => livedMsSince({ nowMs, jumps }, atMs) <= FORGET_JUMP_AFTER_MS,
+      ),
+      hasRecord: true,
+    };
+  });
+
+  const saveClock = Effect.fn("SettledThreadDeletion.saveClock")(
+    function* ({ nowMs, jumps }: ClockRecord) {
+      const contents = yield* encodeClockRecord({ nowMs, jumps });
       yield* writeFileStringAtomically({ filePath: recordPath, contents: `${contents}\n` });
     },
-    // Without it, a restart only has the threads wait for two more passes.
+    // The next start then finds an older time, and counts more of it as a jump.
     Effect.catch((error) =>
-      Effect.logWarning("the pass over settled threads was not recorded", { error }),
+      Effect.logWarning("the time of the pass over settled threads was not saved", { error }),
     ),
   );
 
-  /** The last pass of this process, whether or not a delay was set. */
-  let last: {
-    readonly startedAtMs: number;
-    readonly startedAtNanos: bigint;
-    readonly dueSinceMs: Readonly<Record<string, number>>;
-    readonly settings: ServerSettings;
-  } | null = null;
-
-  /**
-   * A wrong clock makes every thread look old. So a pass deletes nothing when the clock jumped since
-   * the last one, and a thread goes once passes at least an hour apart, with none in between that
-   * kept it, found it due. The first pass after someone chose a delay does not wait: they accepted
-   * the number of threads it deletes.
-   */
   const pass = Effect.fn("SettledThreadDeletion.pass")(function* () {
-    const startSettings = yield* settingsService.getSettings;
-    const previous = last;
     // The whole pass goes by this time, so a jump during it changes nothing.
-    const nowMs = yield* Clock.currentTimeMillis;
-    const nowNanos = yield* Clock.monotonicTimeNanos;
-    const dueSinceMs: Record<string, number> = {};
-    last = {
-      startedAtMs: nowMs,
-      startedAtNanos: nowNanos,
-      dueSinceMs,
-      settings: startSettings,
-    };
-    if (!deletionConfigured(startSettings)) return;
-
-    const before = previous ?? (yield* readRecord);
-    const wallMs = before === null ? null : nowMs - before.startedAtMs;
-    const isClockSteady =
-      wallMs !== null &&
-      (previous === null
-        ? wallMs <= RESTART_GAP_MS
-        : Math.abs(wallMs - Number(nowNanos - previous.startedAtNanos) / 1e6) <=
-          CLOCK_TOLERANCE_MS);
-    if (before === null || !isClockSteady) {
-      yield* Effect.logInfo("no settled thread is deleted: the clock cannot be trusted yet");
-      return yield* saveRecord({ startedAtMs: nowMs, dueSinceMs });
+    const clock = yield* readClock;
+    last = clock;
+    // Also without a delay: the one chosen later is to know of the jumps before.
+    yield* saveClock(clock);
+    if (!deletionConfigured(yield* settingsService.getSettings)) return;
+    if (!clock.hasRecord) {
+      yield* Effect.logInfo(
+        "no settled thread is deleted yet: the time of the last pass is unknown",
+      );
+      return;
     }
-
     const check = yield* newRound;
     let deleted = 0;
     for (const { threadId, projectId, settledAtMs } of yield* settledThreads) {
       // Read again for each thread: turning the setting off stops the pass.
       const settings = yield* settingsService.getSettings;
       const days = deleteAfterDays(settings, projectId);
-      if (days === null || !(settledAtMs <= nowMs - days * DAY_MS)) continue;
-      const checked = yield* check(threadId, settings, days, nowMs);
+      if (days === null || !(settledAtMs <= clock.nowMs - days * DAY_MS)) continue;
+      const checked = yield* check(threadId, settings, days, clock);
       if ("kept" in checked) {
         yield* Effect.logDebug("a settled thread stays", { threadId, reason: checked.kept });
         continue;
       }
-      const isDelayNew =
-        previous !== null && deleteAfterDays(previous.settings, projectId) !== days;
-      const sinceMs = before.dueSinceMs[threadId] ?? nowMs;
-      if (!isDelayNew && nowMs - sinceMs < HOUR_MS) {
-        dueSinceMs[threadId] = sinceMs;
-        continue;
-      }
-      if (!(yield* deleteIfStillDeletable(threadId, checked, nowMs))) continue;
+      if (!(yield* deleteIfStillDeletable(threadId, checked, clock))) continue;
       deleted++;
       if (deleted % BATCH_SIZE === 0) yield* Effect.sleep("5 seconds");
     }
-    yield* saveRecord({ startedAtMs: nowMs, dueSinceMs });
     if (deleted > 0) yield* Effect.logInfo("deleted settled threads", { deleted });
   });
 
   const count: SettledThreadDeletion["Service"]["count"] = Effect.fn("SettledThreadDeletion.count")(
     function* ({ projectId, afterDays }) {
       const settings = yield* settingsService.getSettings;
-      const nowMs = yield* Clock.currentTimeMillis;
+      const clock = yield* readClock;
       const check = yield* newRound;
       const candidates = (yield* settledThreads).filter(
         (thread) =>
           (projectId === null
             ? followsMachine(settings, thread.projectId)
-            : thread.projectId === projectId) && thread.settledAtMs <= nowMs - afterDays * DAY_MS,
+            : thread.projectId === projectId) &&
+          thread.settledAtMs <= clock.nowMs - afterDays * DAY_MS,
       );
       const checked = yield* Effect.forEach(
         candidates,
-        ({ threadId }) => check(threadId, settings, afterDays, nowMs),
+        ({ threadId }) => check(threadId, settings, afterDays, clock),
         { concurrency: COUNT_CONCURRENCY },
       );
       return { count: checked.filter((verdict) => !("kept" in verdict)).length };

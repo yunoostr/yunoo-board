@@ -111,7 +111,7 @@ export function SettledThreadDeletionRow() {
       serverScoped
       settingKeys={SETTING_KEYS}
       {...setting("delete-settled-threads")}
-      description={gt`Threads are deleted for good, even while your apps are closed. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.`}
+      description={gt`Threads are deleted for good, even while your apps are closed. The delay counts while the machine is on. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.`}
       confirmClearOverrides={confirmClearOverrides}
       resetAction={
         mixed || days !== DEFAULT_SERVER_SETTINGS.settledThreadDeleteAfterDays ? (

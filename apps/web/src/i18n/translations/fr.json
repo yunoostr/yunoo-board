@@ -21978,7 +21978,7 @@
   "fc5ec44f21b286c8": "Supprimer automatiquement",
   "2720cb865209d41a": "Impossible de compter les fils à supprimer. Réessayez.",
   "536cc3fdf4d76317": "Supprimer les fils clos après",
-  "00e430616242f11a": "Les fils sont supprimés définitivement, même quand vos applications sont fermées. Les fils épinglés, encore utilisés, ou qui ont une pull request ouverte ou du travail non envoyé sont gardés.",
+  "9a555f034f09785f": "Les fils sont supprimés définitivement, même quand vos applications sont fermées. Le délai compte quand la machine est allumée. Les fils épinglés, encore utilisés, ou qui ont une pull request ouverte ou du travail non envoyé sont gardés.",
   "8d2eaeb622bbf1d6": "Réinitialiser la suppression des fils clos à la valeur par défaut",
   "b7aab3ed65ec3a78": "Comptage des fils…",
   "7491cc58f654e0eb": "supprimer fermés clos terminés anciens vieux fils automatiquement jours nettoyage définitif",

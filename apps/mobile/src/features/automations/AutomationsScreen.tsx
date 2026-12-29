@@ -1,6 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
+import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
+import {
+  automationHold,
+  automationsByBot,
+  filterAutomationsByBot,
+  needsChange,
+} from "@yunoo/client-runtime/state/automations-by-bot";
+import type { AutomationSummary } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -20,18 +27,21 @@ import {
   type EnvironmentAutomations,
   isPausedAutomation,
   useAutomations,
+  useAutomationWaits,
 } from "../../state/automations";
+import { useKnownBots } from "../../state/bot-directory";
 import { useMachineCodeWorkflows } from "../../state/code-workflows";
 import { automationInbox, useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useConnectionsReady } from "../../state/workspace";
 import { useActiveScheduledTaskCount } from "../more/useMoreCounts";
 import { AutomationIcon } from "./AutomationIcon";
-import { useApprovalLine, useAutomationLine } from "./automationLine";
+import { useApprovalLine, useAutomationLine, useHoldLine } from "./automationLine";
 import { AutomationsNotListed } from "./AutomationNotices";
 import { AutomationPublishAgain } from "./AutomationPublishAgain";
+import { AutomationsByBot, type UnderHeading } from "./AutomationsByBot";
 import { AutomationsPauseAll } from "./AutomationsPauseAll";
-import { CodeWorkflowRows, countOf } from "./CodeWorkflowRows";
+import { CodeWorkflowRows, codeOf, useHasFilesToAllow } from "./CodeWorkflowRows";
 
 type Show = "all" | "active" | "paused";
 
@@ -76,8 +86,8 @@ function StateWord(props: { readonly automation: AutomationSummary }) {
 }
 
 function AutomationRow(props: {
-  readonly environmentId: EnvironmentId;
-  readonly automation: AutomationSummary;
+  readonly entry: EnvironmentAutomation;
+  readonly under?: UnderHeading | undefined;
   /** Its machine does not answer: nothing can be sent to it. */
   readonly isAway: boolean;
   /** Reads the list again. */
@@ -85,23 +95,47 @@ function AutomationRow(props: {
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const { automation, environmentId } = props;
+  const { entry, under } = props;
+  const { automation, environmentId } = entry;
   const approvals = useWaitingApprovals(environmentId, automation.id);
   const mayAnswer = useAtomValue(automationInbox.answer.permissionAtom(environmentId));
   const [oldest] = approvals;
   const lineOf = useAutomationLine();
   const approvalLine = useApprovalLine();
-  const line = oldest === undefined ? lineOf(automation) : approvalLine(oldest);
+  const holdLine = useHoldLine();
+  const hold = automationHold(entry, useAutomationWaits());
+  // The run its line is about, which is what a tap opens.
+  const held = hold?.by !== "approval" && needsChange(automation) ? null : hold;
+  const line =
+    oldest !== undefined
+      ? approvalLine(oldest)
+      : held === null || held.by === "approval"
+        ? lineOf(automation)
+        : holdLine(entry, held);
+  const others = under?.others ?? null;
   const state = useAutomationState()(automation);
-  const runId = automation.lastRun?.status === "stopped" ? automation.lastRun.runId : undefined;
+  const isToPublish = automation.enabled && automation.cannotStart === "publish";
+  const stoppedRunId =
+    automation.lastRun?.status === "stopped" && !isToPublish && !isPausedAutomation(automation)
+      ? automation.lastRun.runId
+      : undefined;
+  const runId = hold?.runId ?? stoppedRunId;
+  const openRun = (id: string) =>
+    navigation.navigate("AutomationRun", { environmentId, automationId: automation.id, runId: id });
+  const openAutomation = () =>
+    navigation.navigate("Automation", { environmentId, automationId: automation.id });
+  const heldRunId = held?.runId;
   return (
     <View className="border-b border-border-subtle">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${automation.name}, ${state}, ${line.text}`}
-        onPress={() =>
-          navigation.navigate("Automation", { environmentId, automationId: automation.id })
-        }
+        accessibilityLabel={[
+          automation.name,
+          state,
+          line.text,
+          ...(others === null ? [] : [others]),
+        ].join(", ")}
+        onPress={() => (heldRunId === undefined ? openAutomation() : openRun(heldRunId))}
         className="flex-row gap-3 px-5 py-3 active:bg-subtle"
       >
         <View className="size-6 items-center justify-center">
@@ -110,7 +144,7 @@ function AutomationRow(props: {
         <View className="min-w-0 flex-1 gap-0.5">
           <View className="flex-row flex-wrap items-start justify-between gap-x-3">
             <Text textRole="body" className="min-w-0 shrink text-foreground">
-              {automation.name}
+              {under?.name ?? automation.name}
             </Text>
             <StateWord automation={automation} />
           </View>
@@ -120,22 +154,12 @@ function AutomationRow(props: {
               line.tone === "warning" ? "text-warning-foreground" : "text-foreground-muted"
             }
           >
-            {line.text}
+            {others === null ? line.text : `${line.text} · ${others}`}
           </Text>
         </View>
       </Pressable>
       {/* Beside the row, not in it: a screen reader does not reach a button inside a button. */}
-      {oldest !== undefined ? (
-        <View className="pb-3 pl-14 pr-5">
-          <Button
-            size="compact"
-            label={approvals.length === 1 ? gt`Reply` : gt`Reply (${{ count: approvals.length }})`}
-            accessibilityLabel={gt`Reply to ${{ automation: automation.name }}`}
-            disabled={!mayAnswer}
-            onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: oldest.id })}
-          />
-        </View>
-      ) : automation.enabled && automation.cannotStart === "publish" ? (
+      {isToPublish && oldest === undefined ? (
         <View className="pb-3 pl-14 pr-5">
           <AutomationPublishAgain
             environmentId={environmentId}
@@ -146,20 +170,36 @@ function AutomationRow(props: {
             onUnsure={props.onRefresh}
           />
         </View>
-      ) : runId === undefined || isPausedAutomation(automation) ? null : (
-        <View className="pb-3 pl-14 pr-5">
-          <Button
-            size="compact"
-            label={gt`See the run`}
-            accessibilityLabel={gt`See the run of ${{ automation: automation.name }}`}
-            onPress={() =>
-              navigation.navigate("AutomationRun", {
-                environmentId,
-                automationId: automation.id,
-                runId,
-              })
-            }
-          />
+      ) : null}
+      {oldest === undefined && runId === undefined ? null : (
+        <View className="flex-row flex-wrap gap-2 pb-3 pl-14 pr-5">
+          {oldest === undefined ? null : (
+            <Button
+              size="compact"
+              label={
+                approvals.length === 1 ? gt`Reply` : gt`Reply (${{ count: approvals.length }})`
+              }
+              accessibilityLabel={gt`Reply to ${{ automation: automation.name }}`}
+              disabled={!mayAnswer}
+              onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: oldest.id })}
+            />
+          )}
+          {heldRunId !== undefined ? (
+            // The row opens the run that waits, so the automation needs a way of its own.
+            <Button
+              size="compact"
+              label={gt`See the automation`}
+              accessibilityLabel={gt`See the automation ${{ automation: automation.name }}`}
+              onPress={openAutomation}
+            />
+          ) : runId === undefined ? null : (
+            <Button
+              size="compact"
+              label={gt`See the run`}
+              accessibilityLabel={gt`See the run of ${{ automation: automation.name }}`}
+              onPress={() => openRun(runId)}
+            />
+          )}
         </View>
       )}
     </View>
@@ -180,7 +220,9 @@ function Machine(props: {
   );
   // Nothing pauses a workflow written in code: it is among what is active.
   const code = useMachineCodeWorkflows(machine.environmentId);
-  const codeCount = countOf(code);
+  const codeCount = codeOf(code).length;
+  const hasFilesToAllow = useHasFilesToAllow(machine.environmentId, show === "all" ? code : null);
+  const known = useKnownBots();
   const withCode = show !== "paused";
   // Not read, its workflows leave open whether something runs there. "All" says it could not be.
   const codeState = code?.kind === "allowed" ? code.from.state : "read";
@@ -194,10 +236,33 @@ function Machine(props: {
       {text}
     </Text>
   );
-  const shown =
+  const { environmentId } = machine;
+  const byBot = automationsByBot(
     machine.kind === "listed"
-      ? machine.list.automations.filter((automation) => isShown(automation, show))
-      : [];
+      ? machine.list.automations.map((automation) => ({ environmentId, automation }))
+      : [],
+    known,
+  );
+  const list = filterAutomationsByBot(byBot, ({ automation }) => isShown(automation, show));
+  const hasShown = list.sections.length + list.rest.length > 0;
+  const renderRow = (entry: EnvironmentAutomation, under?: UnderHeading) => (
+    <AutomationRow
+      key={entry.automation.id}
+      entry={entry}
+      under={under}
+      isAway={machine.kind === "listed" && machine.isAway}
+      onRefresh={listed.refresh}
+    />
+  );
+  const codeRows = withCode ? (
+    <CodeWorkflowRows
+      environmentId={environmentId}
+      label={machine.label}
+      withFiles={show === "all"}
+    />
+  ) : null;
+  // No automation has a bot, or its server is too old to say: a plain list, as before.
+  const isPlain = byBot.sections.length === 0;
   return (
     <View>
       {props.isNamed ? (
@@ -227,29 +292,26 @@ function Machine(props: {
               onChanged={listed.refresh}
             />
           )}
-          {shown.map((automation) => (
-            <AutomationRow
-              key={automation.id}
-              environmentId={machine.environmentId}
-              automation={automation}
-              isAway={machine.isAway}
-              onRefresh={listed.refresh}
+          {isPlain ? (
+            list.rest.map((entry) => renderRow(entry))
+          ) : (
+            <AutomationsByBot
+              environmentId={environmentId}
+              list={list}
+              code={withCode ? codeOf(code) : []}
+              codeRows={codeRows}
+              hasFilesToAllow={hasFilesToAllow}
+              renderRow={renderRow}
             />
-          ))}
-          {shown.length > 0 || (withCode && codeCount > 0) || isCodeAwaited
+          )}
+          {hasShown || (withCode && codeCount > 0) || isCodeAwaited
             ? null
             : machine.list.automations.length + codeCount > 0 || codeState !== "read"
               ? note(gt`No automation matches.`)
               : note(gt`Nothing runs yet. Create an automation on a computer, and it shows here.`)}
         </>
       )}
-      {withCode ? (
-        <CodeWorkflowRows
-          environmentId={machine.environmentId}
-          label={machine.label}
-          withFiles={show === "all"}
-        />
-      ) : null}
+      {isPlain ? codeRows : null}
     </View>
   );
 }
