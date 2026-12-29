@@ -6,11 +6,18 @@ import {
   reconcileThreadPullRequestSnapshots,
 } from "@yunoo/client-runtime/state/pull-requests";
 import { threadPullRequestKeyOf } from "@yunoo/client-runtime/thread-pull-requests";
-import type { EnvironmentId, PullRequestSummary, ThreadPullRequestLink } from "@yunoo/contracts";
+import type {
+  EnvironmentId,
+  PullRequestSummary,
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
+} from "@yunoo/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import { useCallback } from "react";
 
 import { appAtomRegistry } from "./registry.ts";
+import { environmentThreadShells } from "./threads.ts";
 
 const MAX_OBSERVATIONS = 500;
 const NO_LINKS: ReadonlyArray<ThreadPullRequestLink> = [];
@@ -93,4 +100,40 @@ export function useReconciledThreadPullRequests(
     [environmentId, held],
   );
   return useAtomValue(pullRequestObservationsAtom, select);
+}
+
+type HeldPullRequest = Pick<ObservedPullRequestStatus, "state" | "isDraft" | "title"> &
+  Partial<Pick<ThreadPullRequestSnapshot, "updatedAt" | "checksState">>;
+
+const heldPullRequestAtom = Atom.family((key: string) => {
+  const [environmentId, link]: [EnvironmentId, ThreadPullRequestKey] = JSON.parse(key);
+  return Atom.make((get): HeldPullRequest | null => {
+    const observations = get(pullRequestObservationsAtom);
+    const wanted = threadPullRequestKeyOf(link);
+    let newest: HeldPullRequest | null =
+      observations.get(observationKey(environmentId, link)) ?? null;
+    for (const shell of get(environmentThreadShells.quietThreadShellsAtom)) {
+      if (shell.environmentId !== environmentId) continue;
+      const linked = shell.pullRequests.filter((entry) => threadPullRequestKeyOf(entry) === wanted);
+      for (const { snapshot } of reconcile(observations, environmentId, linked)) {
+        // The overlay already took a newer host answer, so a tie keeps the fuller snapshot.
+        if (snapshot === null) continue;
+        if (newest === null || (snapshot.updatedAt ?? "") >= (newest.updatedAt ?? "")) {
+          newest = snapshot;
+        }
+      }
+    }
+    return newest;
+  }).pipe(
+    Atom.withEquality((previous, next) => JSON.stringify(previous) === JSON.stringify(next)),
+    Atom.withLabel("nitro:held-pull-request"),
+  );
+});
+
+/** What the phone already holds about a pull request. It asks the host nothing. */
+export function useHeldPullRequest(environmentId: EnvironmentId, link: ThreadPullRequestKey) {
+  const { host, repository, number } = link;
+  return useAtomValue(
+    heldPullRequestAtom(JSON.stringify([environmentId, { host, repository, number }])),
+  );
 }

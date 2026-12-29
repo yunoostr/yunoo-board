@@ -4,7 +4,7 @@ import {
   createLinkedPullRequestSummaryAtomFamily,
   pullRequestDetailToVcsStatus,
 } from "@yunoo/client-runtime/state/pull-requests";
-import type { EnvironmentId, PullRequestSummary } from "@yunoo/contracts";
+import type { EnvironmentId, PullRequestSummary, ThreadPullRequestKey } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
 import { useMessages } from "gt-react-native";
@@ -81,6 +81,26 @@ export function withKnownPullRequestSummary<
           appAtomRegistry.get(pullRequestSnapshotsAtom).values(),
         );
   return initialSummary === undefined ? params : { ...params, initialSummary };
+}
+
+const knownPullRequestSummaryAtom = Atom.family((key: string) => {
+  const pullRequest: ThreadPullRequestKey = JSON.parse(key);
+  return Atom.make(
+    (get) =>
+      knownPullRequestSummary(
+        pullRequest,
+        get(environmentThreadShells.quietThreadShellsAtom),
+        get(pullRequestSnapshotsAtom).values(),
+      ) ?? null,
+  ).pipe(
+    Atom.withEquality((previous, next) => JSON.stringify(previous) === JSON.stringify(next)),
+    Atom.withLabel("mobile:known-pull-request"),
+  );
+});
+
+/** What the phone already holds about a pull request. It asks the host nothing. */
+export function useKnownPullRequestSummary({ host, repository, number }: ThreadPullRequestKey) {
+  return useAtomValue(knownPullRequestSummaryAtom(JSON.stringify({ host, repository, number })));
 }
 
 const EMPTY_PULL_REQUESTS: ReadonlyArray<never> = [];

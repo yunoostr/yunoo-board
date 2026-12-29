@@ -93,7 +93,22 @@ function hostLinkVariants(linkColor: string) {
  * `userBubble` is apps/mobile's user message style: every text role in the bubble's foreground.
  * `reply` is an agent's reply: roomier, with quiet markers and table headers.
  */
-export type MarkdownStyleVariant = "userBubble" | "reply";
+/**
+ * "context": small and muted, before a question. "title": large and bold, what a waiting question
+ * asks. "question": bold, what an answered one asked.
+ */
+export type MarkdownStyleVariant = "userBubble" | "reply" | "context" | "title" | "question";
+
+const QUESTION_SCALE: Partial<Record<MarkdownStyleVariant, number>> = {
+  context: 0.875,
+  title: 1.125,
+  question: 1,
+};
+
+/** Whether the text is a question or its context, which keeps the line breaks the agent wrote. */
+export function isQuestionVariant(variant: MarkdownStyleVariant | undefined): boolean {
+  return variant !== undefined && QUESTION_SCALE[variant] !== undefined;
+}
 
 // Keyed by theme, resolver, and typography key so mounting a row costs no serialization.
 const styleJsons = new WeakMap<Theme, WeakMap<MessageResolver, Map<string, string>>>();
@@ -147,8 +162,20 @@ function buildStyleJson(
   const rhythm = variant === "reply" ? mobileReplyTypography(sizes.body) : null;
   const surface = hex(theme, v[bubble ? "--color-user-bubble" : "--color-screen"]);
   const on = (color: string) => flattenThemeColor(color, surface);
-  const bodyColor = on(v[bubble ? "--color-user-bubble-foreground" : "--color-md-body"]);
-  const strongColor = bubble ? bodyColor : on(v["--color-md-strong"]);
+  const questionScale = variant === undefined ? undefined : QUESTION_SCALE[variant];
+  const asks = variant === "title" || variant === "question";
+  const bodyColor = on(
+    v[
+      bubble
+        ? "--color-user-bubble-foreground"
+        : asks
+          ? "--color-md-strong"
+          : variant === "context"
+            ? "--color-foreground-muted"
+            : "--color-md-body"
+    ],
+  );
+  const strongColor = bubble || variant === "context" ? bodyColor : on(v["--color-md-strong"]);
   const linkColor = bubble
     ? themeColorWithContrast(on(v["--color-md-link"]), surface)
     : on(v["--color-md-link"]);
@@ -158,13 +185,15 @@ function buildStyleJson(
   const quietColor = rhythm ? on(v["--color-foreground-muted"]) : null;
   const body = {
     // The bubble's plain text is 16/22 at every base size, so its markdown matches it.
-    FontSize: bubble ? 16 : sizes.body,
-    FontFamily: uiFamily,
-    FontWeight: "",
+    FontSize: bubble ? 16 : Math.round(sizes.body * (questionScale ?? 1)),
+    FontFamily: asks ? uiBoldFamily || uiFamily : uiFamily,
+    FontWeight: asks ? "bold" : "",
     Color: bodyColor,
     MarginTop: 0,
     MarginBottom: rhythm?.paragraphGap ?? 8,
-    LineHeight: bubble ? 22 : (rhythm?.lineHeight ?? sizes.bodyLineHeight),
+    LineHeight: bubble
+      ? 22
+      : (rhythm?.lineHeight ?? Math.round(sizes.bodyLineHeight * (questionScale ?? 1))),
   };
   const block = {
     MarginTop: rhythm?.blockGapAbove ?? 4,

@@ -481,7 +481,9 @@ export function Composer(props: {
   const [trigger, setTrigger] = useState<ComposerTrigger | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [usageOpenedAt, setUsageOpenedAt] = useState<number | null>(null);
-  const [resuming, setResuming] = useState(false);
+  const [resumeTapped, setResuming] = useState(false);
+  // The same offer stands on the run's own row: one tap on either takes both.
+  const resuming = resumeTapped || props.run?.controls.resuming === true;
   const [uploading, setUploading] = useState(false);
   const { followUpBehavior, composerEnterBehavior } = useAtomValue(preferencesAtom);
   // The draft's fitted text height, whether it has its own row above the controls (apps/mobile's
