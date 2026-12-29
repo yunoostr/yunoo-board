@@ -1,3 +1,4 @@
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { AppAccount, AppAccountBot, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { useState } from "react";
@@ -15,7 +16,7 @@ import {
   AlertDialogTitle,
 } from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
-import { useConnectionErrorText } from "./connectionErrorText";
+import { isConnectionError, useConnectionErrorText } from "./connectionErrorText";
 
 /** Names every bot that loses the account; the server refuses when it knows another one. */
 export function DisconnectAppDialog(props: {
@@ -47,7 +48,12 @@ export function DisconnectAppDialog(props: {
     setRunning(false);
     props.onChanged();
     if (result._tag === "Failure") {
-      setNotice(errorText(result, name));
+      const failure = squashAtomCommandFailure(result);
+      setNotice(
+        isConnectionError(failure) && failure.reason === "unavailable"
+          ? gt`Composio does not answer, so nothing was taken away from your bots. Try again.`
+          : errorText(result, name),
+      );
     } else if (result.value._tag === "confirm") {
       setBots(result.value.bots);
       setNotice(
