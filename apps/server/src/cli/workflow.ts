@@ -22,6 +22,7 @@ const RunResult = Schema.Struct({ run: WorkflowRun, steps: Schema.Array(Workflow
 const RunsResult = Schema.Struct({
   runs: Schema.Array(WorkflowRun),
   more: Schema.optional(Schema.Boolean),
+  withheld: Schema.optional(Schema.String),
 });
 const QuestionsResult = Schema.Struct({ questions: Schema.Array(Workflows.WorkflowQuestion) });
 const HooksResult = Schema.Struct({ hooks: Schema.Array(WorkflowHook) });
@@ -39,6 +40,25 @@ const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json)
 const jsonArgument = (text: string, what: string) =>
   decodeJson(text).pipe(
     Effect.mapError(() => new ThreadUsageError({ detail: `${what} is not valid JSON.` })),
+  );
+
+/** The thread whose agent runs this command, when one does. */
+const callingThread = HostProcess.Environment.pipe(
+  Effect.map(({ YUNOO_THREAD_ID }) => YUNOO_THREAD_ID?.trim() || undefined),
+);
+
+/** Names the calling thread, as a bot does not read data of an app it has no access to. */
+const callWorkflow = <S extends Parameters<ThreadTools["call"]>[2]>(
+  tools: ThreadTools,
+  input: Readonly<Record<string, Schema.Json>>,
+  result: S,
+) =>
+  Effect.flatMap(callingThread, (callerThreadId) =>
+    tools.call(
+      "yunoo_workflow",
+      callerThreadId === undefined ? input : { ...input, callerThreadId },
+      result,
+    ),
   );
 
 const runLine = (run: WorkflowRun) =>
@@ -64,7 +84,7 @@ const printRun = Effect.fn("cli.workflow.printRun")(function* (
 
 const runArgument = Argument.String("run").pipe(Argument.withDescription("Run id."));
 const readRun = (tools: ThreadTools, runId: string) =>
-  tools.call("yunoo_workflow", { action: "read", runId }, RunResult);
+  callWorkflow(tools, { action: "read", runId }, RunResult);
 
 const startCommand = Command.make("start", {
   ...projectLocationFlags,
@@ -90,8 +110,8 @@ const startCommand = Command.make("start", {
       yield* withThreadTools(
         flags,
         Effect.fn("cli.workflow.start")(function* (tools) {
-          const started = yield* tools.call(
-            "yunoo_workflow",
+          const started = yield* callWorkflow(
+            tools,
             { action: "start", workflow: flags.workflow, input, idempotencyKey: flags.key },
             RunResult,
           );
@@ -134,8 +154,8 @@ const listCommand = Command.make("list", {
     withThreadTools(
       flags,
       Effect.fn("cli.workflow.list")(function* (tools) {
-        const { runs, more } = yield* tools.call(
-          "yunoo_workflow",
+        const { runs, more, withheld } = yield* callWorkflow(
+          tools,
           {
             action: "list",
             ...(Option.isSome(flags.status) ? { status: flags.status.value } : {}),
@@ -146,6 +166,8 @@ const listCommand = Command.make("list", {
           },
           RunsResult,
         );
+        // Stderr, as with the page: --json output stays the runs alone.
+        if (withheld !== undefined) yield* Console.error(withheld);
         const last = runs.at(-1);
         if (more === true && last !== undefined) {
           yield* Console.error(`More runs follow: pass --before ${last.runId} for the next page.`);
@@ -201,8 +223,8 @@ const steer = Effect.fn("cli.workflow.steer")(function* (
     yield* Console.error(skipped);
     return yield* printRun(before, flags.json);
   }
-  const after = yield* tools.call(
-    "yunoo_workflow",
+  const after = yield* callWorkflow(
+    tools,
     {
       action,
       runId: flags.run,
@@ -289,14 +311,14 @@ const signalCommand = Command.make("signal", {
         });
       }
       // An agent answers through this command, so its answer is named after its thread.
-      const callingThread = (yield* HostProcess.Environment).YUNOO_THREAD_ID?.trim();
+      const threadId = yield* callingThread;
       const threadTitle =
-        callingThread === undefined || callingThread === ""
+        threadId === undefined
           ? undefined
           : yield* withThreadTools({ ...flags, json: false }, (tools) =>
               tools.call(
                 "yunoo_thread_read",
-                { threadId: callingThread, limit: 1, runLimit: 1 },
+                { threadId, limit: 1, runLimit: 1 },
                 ThreadTitleResult,
               ),
             ).pipe(
@@ -307,8 +329,8 @@ const signalCommand = Command.make("signal", {
         // Named on the answer to a question it sends.
         { ...flags, json: false, clientLabel: threadTitle || "Yunoo workflow signal" },
         Effect.fn("cli.workflow.signal")(function* (tools) {
-          const { delivery, alreadyDelivered } = yield* tools.call(
-            "yunoo_workflow",
+          const { delivery, alreadyDelivered } = yield* callWorkflow(
+            tools,
             {
               action: "signal",
               value,
@@ -350,8 +372,8 @@ const withdrawCommand = Command.make("withdraw", {
     withThreadTools(
       flags,
       Effect.fn("cli.workflow.withdraw")(function* (tools) {
-        const { withdrawal, ...result } = yield* tools.call(
-          "yunoo_workflow",
+        const { withdrawal, ...result } = yield* callWorkflow(
+          tools,
           {
             action: "withdraw",
             runId: flags.run,
@@ -385,8 +407,8 @@ const questionsCommand = Command.make("questions", {
     withThreadTools(
       flags,
       Effect.fn("cli.workflow.questions")(function* (tools) {
-        const { questions } = yield* tools.call(
-          "yunoo_workflow",
+        const { questions } = yield* callWorkflow(
+          tools,
           { action: "questions", ...(Option.isSome(flags.kind) ? { kind: flags.kind.value } : {}) },
           QuestionsResult,
         );
@@ -413,7 +435,7 @@ const hooksCommand = Command.make("hooks", {
     withThreadTools(
       flags,
       Effect.fn("cli.workflow.hooks")(function* (tools) {
-        const { hooks } = yield* tools.call("yunoo_workflow", { action: "hooks" }, HooksResult);
+        const { hooks } = yield* callWorkflow(tools, { action: "hooks" }, HooksResult);
         if (flags.json) return yield* printJson(hooks);
         for (const hook of hooks) {
           yield* Console.log(`${hook.workflow}  ${hook.name}  ${hook.path}`);
@@ -425,6 +447,7 @@ const hooksCommand = Command.make("hooks", {
 
 const StoreResult = Schema.Struct({
   entries: Schema.Array(Schema.Struct({ key: Schema.String, value: Schema.Json })),
+  withheld: Schema.optional(Schema.String),
 });
 const keyArgument = Argument.String("key").pipe(Argument.withDescription("The key in the store."));
 
@@ -441,11 +464,12 @@ const storeListCommand = Command.make("list", {
     withThreadTools(
       flags,
       Effect.fn("cli.workflow.store.list")(function* (tools) {
-        const { entries } = yield* tools.call(
-          "yunoo_workflow",
+        const { entries, withheld } = yield* callWorkflow(
+          tools,
           { action: "store", ...(flags.prefix === "" ? {} : { key: flags.prefix }) },
           StoreResult,
         );
+        if (withheld !== undefined) yield* Console.error(withheld);
         if (flags.json) return yield* printJson(entries);
         for (const entry of entries) {
           yield* Console.log(entry.key);
@@ -468,11 +492,7 @@ const storeSetCommand = Command.make("set", {
       yield* withThreadTools(
         { ...flags, json: false },
         Effect.fn("cli.workflow.store.set")(function* (tools) {
-          yield* tools.call(
-            "yunoo_workflow",
-            { action: "store_set", key: flags.key, value },
-            StoreResult,
-          );
+          yield* callWorkflow(tools, { action: "store_set", key: flags.key, value }, StoreResult);
           yield* Console.log(`Set ${flags.key}.`);
         }),
       );
@@ -489,11 +509,7 @@ const storeDeleteCommand = Command.make("delete", {
     withThreadTools(
       { ...flags, json: false },
       Effect.fn("cli.workflow.store.delete")(function* (tools) {
-        yield* tools.call(
-          "yunoo_workflow",
-          { action: "store_delete", key: flags.key },
-          StoreResult,
-        );
+        yield* callWorkflow(tools, { action: "store_delete", key: flags.key }, StoreResult);
         yield* Console.log(`Deleted ${flags.key}.`);
       }),
     ).pipe(reportThreadErrors),

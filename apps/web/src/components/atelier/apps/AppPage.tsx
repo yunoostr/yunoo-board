@@ -1,6 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
 import type { AppAccess, AppAccount, AppAccountBot, Bot, EnvironmentId } from "@yunoo/contracts";
+import { appAccountName, appAccountOrder } from "@yunoo/shared/appAccountName";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -31,6 +32,7 @@ import {
   type WriteAbility,
   writeAbilities,
 } from "./appActions.logic";
+import { useAppAccountText } from "./appAccountText";
 import { useAppCategoryLabels } from "./appCategories";
 import { AppEntryPoints, useAppEntryPoints } from "./appEntryPoints";
 import { AppLogo } from "./AppLogo";
@@ -345,6 +347,7 @@ function MyBots(props: {
   readonly access: ReturnType<typeof useAppAccess>;
 }) {
   const gt = useGT();
+  const accountText = useAppAccountText();
   const { accounts, selected } = props;
   const list = (account: AppAccount) => (
     <AccountBots
@@ -380,11 +383,14 @@ function MyBots(props: {
           aria-label={gt`Accounts`}
           className="flex gap-6 overflow-x-auto border-b [scrollbar-width:none]"
         >
-          {accounts.map((account, index) => (
-            <Tabs.Tab key={account.id} value={account.id} className={TAB_CLASS}>
-              {account.label ?? gt`Account ${{ number: index + 1 }}`}
-            </Tabs.Tab>
-          ))}
+          {accounts.map((account) => {
+            const name = appAccountName(account.id, accounts);
+            return (
+              <Tabs.Tab key={account.id} value={account.id} className={TAB_CLASS}>
+                {name === null ? null : accountText(name)}
+              </Tabs.Tab>
+            );
+          })}
         </Tabs.List>
         <Tabs.Panel value={selected.id} className="outline-none">
           {list(selected)}
@@ -730,6 +736,7 @@ function AppBody(props: {
   const locale = useLocale();
   const navigate = useNavigate();
   const categoryLabels = useAppCategoryLabels();
+  const accountText = useAppAccountText();
   const { bots } = useBotsOf(props.environmentId);
   const [accountId, setAccountId] = useState<string | null>(null);
   const { app, environmentId, view } = props;
@@ -737,7 +744,9 @@ function AppBody(props: {
   const access = useAppAccess(environmentId, view);
   const { connections } = useAppEntryPoints();
   const signIn = useSignInOf(app.slug);
-  const accounts = view.accounts.filter((account) => account.app === app.slug);
+  const accounts = view.accounts
+    .filter((account) => account.app === app.slug)
+    .toSorted(appAccountOrder);
   // The account just connected is the one to show, once.
   const [arrived, setArrived] = useState<string | null>(null);
   const latest = connections?.signIns.findLast(
@@ -755,6 +764,8 @@ function AppBody(props: {
   );
   // What is under the list of actions shows once its height is known, and does not move after.
   const hasActionsRead = !actions.isPending || actions.data !== null || actions.error !== null;
+  const selectedName = selected === undefined ? null : appAccountName(selected.id, accounts);
+  const selectedText = selectedName === null ? null : accountText(selectedName);
   const near = relatedApps([...view.own, ...view.others], app).slice(0, NEAR);
   const labels = app.categories.flatMap((id) => {
     const label = Object.entries(categoryLabels).find(([each]) => each === id)?.[1];
@@ -852,9 +863,9 @@ function AppBody(props: {
               </T>
             )}
           </Fact>
-          {selected?.label == null ? null : (
+          {selectedText === null ? null : (
             <Fact label={<T>Account</T>}>
-              <span className="break-words">{selected.label}</span>
+              <span className="break-words">{selectedText}</span>
             </Fact>
           )}
           {connectedAt === null || Number.isNaN(connectedAt.getTime()) ? null : (
@@ -918,6 +929,7 @@ export function AppPage(props: { readonly slug: string; readonly env: string | u
   return (
     <AppEntryPoints
       environmentId={shown ? environmentId : null}
+      accounts={view.accounts}
       refreshAccounts={view.refreshAccounts}
     >
       <CatalogPage

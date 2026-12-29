@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { AppAccount, AppAccountBot, EnvironmentId } from "@yunoo/contracts";
+import { appAccountName } from "@yunoo/shared/appAccountName";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { useState } from "react";
 
@@ -17,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
+import { useAppAccountText } from "./appAccountText";
 import { isConnectionError, useConnectionErrorText } from "./connectionErrorText";
 
 /** Names every bot that loses the account; the server refuses when it knows another one. */
@@ -26,6 +28,8 @@ export function DisconnectAppDialog(props: {
   /** It goes through the person's own app, whose codes Composio has. */
   readonly ownApp: boolean;
   readonly account: AppAccount;
+  /** The accounts of its app as they stand now, to tell it apart. */
+  readonly siblings: ReadonlyArray<AppAccount>;
   readonly onChanged: () => void;
   readonly onClose: () => void;
 }) {
@@ -40,6 +44,10 @@ export function DisconnectAppDialog(props: {
       ? appEnvironment.ownApp({ environmentId: props.environmentId, input: { app: account.app } })
       : null,
   );
+  // Counted among them even once it is gone from the list: its name still tells it apart.
+  const others = props.siblings.filter((each) => each.id !== account.id);
+  const accountName = appAccountName(account.id, [...others, account]);
+  const accountText = useAppAccountText()(accountName ?? account);
   const [bots, setBots] = useState<ReadonlyArray<AppAccountBot>>(account.bots);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,13 +89,13 @@ export function DisconnectAppDialog(props: {
       <AlertDialogPopup>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {account.label === null ? (
+            {accountText === null ? (
               <T>
                 Disconnect <Var>{name}</Var>?
               </T>
             ) : (
               <T>
-                Disconnect <Var>{account.label}</Var> from <Var>{name}</Var>?
+                Disconnect <Var>{accountText}</Var> from <Var>{name}</Var>?
               </T>
             )}
           </AlertDialogTitle>

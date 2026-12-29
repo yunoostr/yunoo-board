@@ -2517,6 +2517,7 @@ const make = Effect.gen(function* () {
         const current = yield* readBot(input.id);
         const dir = botDir(input.id);
         let picture: BotPicture;
+        let undoPhoto: Effect.Effect<void> = Effect.void;
         if (image === undefined) {
           picture =
             input.picture.kind === "yunoo"
@@ -2524,17 +2525,30 @@ const make = Effect.gen(function* () {
               : current.picture;
         } else {
           const target = path.join(dir, image.file);
-          yield* fs.writeFile(`${target}.tmp`, image.bytes);
-          yield* fs.rename(`${target}.tmp`, target);
+          const writePhoto = (bytes: Uint8Array) =>
+            fs
+              .writeFile(`${target}.tmp`, bytes)
+              .pipe(Effect.andThen(fs.rename(`${target}.tmp`, target)));
+          if (current.picture.kind === "image" && current.picture.file === image.file) {
+            const previous = yield* fs.readFile(target).pipe(Effect.option);
+            if (Option.isSome(previous)) {
+              undoPhoto = writePhoto(previous.value).pipe(Effect.ignoreCause({ log: true }));
+            }
+          }
+          yield* writePhoto(image.bytes);
           picture = { kind: "image", file: image.file };
         }
         const bot: Bot = { ...current, picture, updatedAt: yield* nowIso };
-        yield* writeBot(bot, false);
+        // A failed call must leave the bot as it was: the new photo may have taken the old one's place.
+        yield* writeBot(bot, false).pipe(Effect.tapError(() => undoPhoto));
+        yield* publish({ type: "upserted", bot });
+        // Saved by now: a photo that cannot be removed is only a file nothing shows.
         for (const file of BOT_AVATAR_FILES) {
           if (picture.kind === "image" && picture.file === file) continue;
-          yield* fs.remove(path.join(dir, file), { force: true });
+          yield* fs
+            .remove(path.join(dir, file), { force: true })
+            .pipe(Effect.ignoreCause({ log: true }));
         }
-        yield* publish({ type: "upserted", bot });
         return bot;
       }).pipe(
         Effect.catchTags({

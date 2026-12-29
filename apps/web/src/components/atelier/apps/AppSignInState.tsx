@@ -1,5 +1,6 @@
 import type { AppAccount, AppSignIn, EnvironmentId } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
+import { appAccountName, appAccountOrder } from "@yunoo/shared/appAccountName";
 import { T, useGT, Var } from "gt-react";
 import { ArrowUpRightIcon, MoreHorizontalIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -7,6 +8,7 @@ import type { ReactNode } from "react";
 import { Button } from "../../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
 import { Spinner } from "../../ui/spinner";
+import { useAppAccountText } from "./appAccountText";
 import { useAppEntryPoints } from "./appEntryPoints";
 import type { AtelierApp } from "./atelierApps.logic";
 
@@ -158,7 +160,9 @@ export function AppMenu(props: {
   const navigate = useNavigate();
   const { connections } = useAppEntryPoints();
   const canConnect = useCanConnect(props.app);
-  const { accounts, app } = props;
+  const accountText = useAppAccountText();
+  const { app } = props;
+  const accounts = props.accounts.toSorted(appAccountOrder);
   return (
     <Menu>
       <MenuTrigger render={<Button size="icon" variant="ghost" aria-label={gt`More`} />}>
@@ -180,7 +184,7 @@ export function AppMenu(props: {
         {connections === null || accounts.length === 0 ? null : <MenuSeparator />}
         {connections === null
           ? null
-          : accounts.map((account, index) => (
+          : accounts.map((account) => (
               <MenuItem
                 key={account.id}
                 variant="destructive"
@@ -188,7 +192,7 @@ export function AppMenu(props: {
               >
                 {accounts.length === 1
                   ? gt`Disconnect…`
-                  : gt`Disconnect ${{ name: account.label ?? gt`Account ${{ number: index + 1 }}` }}…`}
+                  : gt`Disconnect ${{ name: accountText(appAccountName(account.id, accounts) ?? account) ?? app.name }}…`}
               </MenuItem>
             ))}
       </MenuPopup>

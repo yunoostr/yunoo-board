@@ -2,7 +2,6 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { cn } from "~/lib/utils";
 
-import type { BOT_SHAPES } from "@yunoo/contracts";
 import type { BouilleNode } from "@yunoo/client-runtime/bouille/engine";
 
 import { bouilleEngine, type BouilleParts, domNode } from "./bouilleEngine";
@@ -32,7 +31,7 @@ import {
   figureBadge,
   restingBody,
 } from "@yunoo/client-runtime/bouille/figure";
-import { type BouilleForm, formOf } from "@yunoo/client-runtime/bouille/forms";
+import type { BouilleForm } from "@yunoo/client-runtime/bouille/forms";
 
 export { BOUILLE_ACCESSORIES, BOUILLE_STATES, type BouilleAccessory, type BouilleState };
 
@@ -81,6 +80,7 @@ const figureParts = (
   svg: SVGSVGElement,
   form: BouilleForm,
   accessoryAnchor: "eyes" | "head",
+  accessoryTurn: number,
 ): Pick<BouilleParts, "figure"> => {
   const one = (name: string) => svg.querySelector<SVGElement>(`[data-part="${name}"]`);
   const shadow = one("shadow");
@@ -89,7 +89,9 @@ const figureParts = (
   const accessory = one("accessory");
   if (!shadow || !light || !face || !accessory) return {};
   const gleam = one("gleam");
-  return { figure: { form, shadow, light, gleam, face, accessory, accessoryAnchor } };
+  return {
+    figure: { form, shadow, light, gleam, face, accessory, accessoryAnchor, accessoryTurn },
+  };
 };
 
 /** The badge pops in when the state changes to a shown one; a picture appears in its state as is. */
@@ -145,7 +147,8 @@ export function BadgedPicture(props: {
 }) {
   const { state, size } = props;
   const pop = useBadgePop(state);
-  const { cx, cy, r } = BADGE_CUTOUT.circle;
+  const badge = figureBadge(size);
+  const { cx, cy, r } = badge.cutout;
   const cut =
     state === "idle"
       ? undefined
@@ -167,7 +170,9 @@ export function BadgedPicture(props: {
           aria-hidden
           className="pointer-events-none absolute inset-0"
         >
-          <BadgeMark state={state} size={size} count={props.count} pop={pop} />
+          <g transform={badge.transform}>
+            <BadgeMark state={state} size={size} count={props.count} pop={pop} />
+          </g>
         </svg>
       )}
     </span>
@@ -178,7 +183,7 @@ type BouilleProps = {
   color: string;
   accessory: BouilleAccessory;
   /** Round when left out. */
-  shape?: (typeof BOT_SHAPES)[number];
+  shape?: BouilleForm;
   state: BouilleState;
   size: number;
   /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
@@ -229,18 +234,19 @@ const accessoryOf = (figure: Figure) => {
  */
 export function Bouille(props: BouilleProps) {
   const pop = useBadgePop(props.state);
-  const { state, size, shape = "round", accessory } = props;
-  const form = formOf(shape);
+  const { state, size, shape: form = "round", accessory } = props;
   const figure = drawFigure({ form, color: props.color, accessory, state, size });
   const anchor = figure.accessory?.anchor ?? "eyes";
+  const turn = figure.accessory?.turn ?? 0;
   return (
     // The engine looks the parts up once: a figure with other parts mounts again.
     <BouilleFigure
-      key={`${form} ${anchor} ${figure.gleam}`}
+      key={`${form} ${anchor} ${turn} ${figure.gleam}`}
       {...props}
       form={form}
       figure={figure}
       anchor={anchor}
+      turn={turn}
       pop={pop}
     />
   );
@@ -251,11 +257,12 @@ function BouilleFigure(
     form: BouilleForm;
     figure: Figure;
     anchor: "eyes" | "head";
+    turn: number;
     pop: boolean;
   },
 ) {
   const uid = useId();
-  const { state, size, still, form, figure, anchor } = props;
+  const { state, size, still, form, figure, anchor, turn } = props;
   const body = restingBody(form, state);
   const worn = accessoryOf(figure);
   const badge = figureBadge(size);
@@ -267,9 +274,9 @@ function BouilleFigure(
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the engine's loop, pointer and observer are external systems
   useLayoutEffect(() => {
     const svg = still ? null : ref.current;
-    const node = svg && bouilleParts(svg, figureParts(svg, form, anchor));
+    const node = svg && bouilleParts(svg, figureParts(svg, form, anchor, turn));
     return node ? bouilleEngine.track(node) : undefined;
-  }, [still, form, anchor]);
+  }, [still, form, anchor, turn]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the props to the engine, after the effect above
   useLayoutEffect(() => {
     if (!still && ref.current) bouilleEngine.update({ root: ref.current }, { size, state });

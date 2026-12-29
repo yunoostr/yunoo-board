@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import {
+  type AppCallApproval,
   BotId,
   EventId,
   type InboxEvent,
@@ -371,6 +372,15 @@ const askQuestion = Effect.fn(function* ({ threadId, runId }: TestThread, name: 
   });
 });
 
+const APP_CALL: AppCallApproval = {
+  bot: { id: BotId.make("bea"), name: "Bea" },
+  askers: [],
+  app: { slug: "gmail", name: "Gmail" },
+  account: { label: null },
+  tool: { name: "GMAIL_SEND_EMAIL", title: "Send email", kind: "write" },
+  arguments: { to: "sophie@example.com" },
+};
+
 const askApproval = Effect.fn(function* ({ threadId, runId }: TestThread, name: string) {
   yield* apply({
     id: EventId.make(`event:${name}`),
@@ -390,6 +400,7 @@ const askApproval = Effect.fn(function* ({ threadId, runId }: TestThread, name: 
       requestKind: "command",
       prompt: "rm -rf dist",
       reason: "Clean the old build",
+      appCall: APP_CALL,
     },
   });
 });
@@ -445,6 +456,7 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
     const approval = items.find((item) => item.kind === "approval");
     assert.strictEqual(approval?.botId, "bea");
     assert.strictEqual(approval?.command, "rm -rf dist");
+    assert.deepStrictEqual(approval?.appCall, APP_CALL);
     assert.strictEqual(approval?.reason, "Clean the old build");
     assert.strictEqual(approval?.worktreePath, "/worktrees/approval");
     assert.strictEqual(approval?.runtimeMode, "approval-required");

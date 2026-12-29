@@ -12,10 +12,11 @@ Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the B
 
 - **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
 - **Role**: up to 120 characters, shown under the name. You write it freely: nothing else follows from it.
-- **Color**: one of eight.
-- **Accessory**: glasses, headphones, a hard hat, a magnifier, a beret, a flask, a tag, a pencil, a cap, or none. One is drawn at random when the page opens, and you can pick another. A bot keeps its accessory until you change it. The phone app does not draw the flask, the tag, the pencil, the cap or a bare head yet: it shows the closest accessory it knows.
+- **Shape**, **color** and **accessory**: its face. Click one, or press **Tab** to reach a row and use the arrow keys. There are eight shapes and sixteen colors. The accessory is glasses, headphones, a hard hat, a magnifier, a beret, a flask, a tag, a pencil, a cap, or none: one is drawn at random when the page opens. A small face on a color shows that a bot of the team already wears it, and you can still take it. A bot keeps its face until you change it. The phone app draws every face too, but there you create a bot with only a color, one of eight, and an accessory: it is round.
 
-The preview on the right updates as you type. **Create** opens the bot's page.
+The preview shows the bot as you compose it, in each of its [moods](#the-bouille), and small, next to the other bots of the environment it will live on. The moods are only there to look at. **Surprise me** changes the shape, the color and the accessory, never the name or the role. **Import a photo** uses your own image instead (PNG, JPEG or WebP, up to 2 MB); picking a shape, a color or an accessory goes back to the drawn face.
+
+**Create** opens the bot's page. Leaving the page without it adds nothing. If the bot is created but its photo or a skill of its [template](#templates) can't be added, a message says which one, and you can add it from the bot's settings.
 
 With more than one environment connected, **New bot** also asks for an **Environment**, see [Which environment a bot lives on](#which-environment-a-bot-lives-on). Everything else (model, permissions, skills) has a sensible default, so a bot with just a name and a role already works.
 
@@ -45,7 +46,7 @@ Under a bot, each task lists the subagents it started, indented under it. They s
 
 ## The bouille
 
-The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox. Its eyes show what the bot is doing:
+The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox. Its eyes, its badge and its whole body show what the bot is doing. It looks the same on the web, the desktop and the phone:
 
 | Mood    | What it means                                                    |
 | ------- | ---------------------------------------------------------------- |
@@ -57,7 +58,13 @@ The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox
 
 After two minutes a bot that finished or failed goes back to idle. The sidebar also tells you when a bot is waiting on another bot's answer (see [Mail between bots](./bot-mail.md)).
 
-You can swap the drawn character for your own image (PNG, JPEG or WebP, up to 2 MB) in **Settings → Bots**.
+### Change its face
+
+Click **Edit** on the bot's page, or next to **Look** in **Settings → Bots**. You get the same choices as in [**New bot**](#create-a-bot), opened on the bot as it is: shape, color, accessory, **Surprise me**, or your own image instead of the drawn face (PNG, JPEG or WebP, up to 2 MB). A bot made before shapes existed opens on **Round**.
+
+Nothing changes until you click **Save**; then every open device shows the new face. **Cancel**, or closing the window, leaves the bot as it was. If the save fails, a message says so, the bot keeps the face it had and your choices stay on screen. Only the face changes: not the role, the instructions, the skills, the permissions or the threads. If someone changes another part of the face on another device while you choose, that change stays.
+
+A photo replaces the drawn face, which is not kept: going back to a drawn face starts from a plain round one. **Edit** only shows on a device that may change the settings of the bot's environment.
 
 ## Set up what it does
 

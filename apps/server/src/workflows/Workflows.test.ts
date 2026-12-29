@@ -60,6 +60,7 @@ import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_Wo
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
 import AgentStepSentMigration from "../persistence/Migrations/167_AgentStepSent.ts";
+import WorkflowRunSourcesMigration from "../persistence/Migrations/172_WorkflowRunSources.ts";
 import { secretMask } from "@yunoo/shared/secretMask";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -1131,6 +1132,7 @@ const harness = Effect.fnUntraced(function* (
       Effect.andThen(AutomationRunsMigration),
       Effect.andThen(AutomationHistoryMigration),
       Effect.andThen(AgentStepSentMigration),
+      Effect.andThen(WorkflowRunSourcesMigration),
     ),
     database,
   );
@@ -3619,6 +3621,9 @@ it.effect("a daily schedule written another way after a restart keeps its next t
     assert.sameMembers(yield* boot(swept, standup("09:00")), [
       key,
       `trigger:standup/daily:9:00:all:${dayAfter}`,
+    ]);
+    assert.deepStrictEqual(yield* db((sql) => sql`SELECT DISTINCT started_by FROM workflow_runs`), [
+      { started_by: "own" },
     ]);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

@@ -292,6 +292,36 @@ it("gives an app to a first bot to read, and shows it once the server holds it",
     .toBeInTheDocument();
 });
 
+it("tells apart two accounts with the same name", async () => {
+  await using screen = await open([
+    gmail("ca_1", { label: "team@example.com" }),
+    gmail("ca_2", { label: "pro@example.com" }),
+    gmail("ca_3", { label: "team@example.com" }),
+  ]);
+  const tabs = [...screen.container.querySelectorAll('[role="tab"]')];
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    "team@example.com (1)",
+    "pro@example.com",
+    "team@example.com (3)",
+  ]);
+});
+
+it("numbers accounts from the oldest, however the server lists them", async () => {
+  await using screen = await open([
+    gmail("ca_a", { connectedAt: "2026-12-06T12:00:00.000Z" }),
+    gmail("ca_c", { label: "team@example.com", connectedAt: "2026-12-05T12:00:00.000Z" }),
+    gmail("ca_b", { connectedAt: "2026-12-04T12:00:00.000Z", bots: [{ id: lea, access: "read" }] }),
+  ]);
+  const tabs = [...screen.container.querySelectorAll('[role="tab"]')];
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    "Account 1",
+    "team@example.com",
+    "Account 3",
+  ]);
+  // The first tab is the oldest account, not the first one listed.
+  await expect.element(screen.getByText("Support")).toBeVisible();
+});
+
 it("changes a bot's level or takes the app away, on the account shown only", async () => {
   await using screen = await open([
     gmail("ca_1", { label: "team@example.com", bots: [{ id: lea, access: "read" }] }),
@@ -473,6 +503,57 @@ it("says that the codes go with an account only when the server says they do", a
     if (codesGoWith === "ca_1") await expect.element(dialog.getByText(gone)).toBeVisible();
     else await expect.element(dialog.getByText(gone)).not.toBeInTheDocument();
   }
+});
+
+it("names the accounts to disconnect as their tabs do", async () => {
+  // Listed newest first: the numbers follow the tabs, not the list.
+  await using screen = await open([
+    gmail("ca_4", { connectedAt: "2026-12-07T12:00:00.000Z" }),
+    gmail("ca_3", { label: "team@example.com", connectedAt: "2026-12-06T12:00:00.000Z" }),
+    gmail("ca_2", { label: "pro@example.com", connectedAt: "2026-12-05T12:00:00.000Z" }),
+    gmail("ca_1", { label: "team@example.com", connectedAt: "2026-12-04T12:00:00.000Z" }),
+  ]);
+  const names = ["team@example.com (1)", "pro@example.com", "team@example.com (3)", "Account 4"];
+  const tabs = [...screen.container.querySelectorAll('[role="tab"]')];
+  expect(tabs.map((tab) => tab.textContent)).toEqual(names);
+  const more = screen.getByRole("button", { name: "More" }).first();
+  await userEvent.click(more);
+  await expect.element(page.getByRole("menuitem", { name: /^Disconnect/ }).first()).toBeVisible();
+  const items = page.getByRole("menuitem", { name: /^Disconnect/ }).elements();
+  expect(items.map((item) => item.textContent)).toEqual(names.map((name) => `Disconnect ${name}…`));
+
+  await userEvent.click(page.getByRole("menuitem", { name: "Disconnect team@example.com (3)…" }));
+  const dialog = page.getByRole("alertdialog");
+  await expect
+    .element(dialog.getByRole("heading", { name: "Disconnect team@example.com (3) from Gmail?" }))
+    .toBeVisible();
+  await userEvent.click(dialog.getByRole("button", { name: "Disconnect" }));
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(state.changes).toEqual([{ accountId: "ca_3", confirmedBots: [] }]);
+});
+
+it("disconnects the account it names when another one is added meanwhile", async () => {
+  const first = gmail("ca_1", { label: "team@example.com" });
+  await using screen = await open([first]);
+  await userEvent.click(screen.getByRole("button", { name: "More" }).first());
+  await userEvent.click(page.getByRole("menuitem", { name: "Disconnect…" }));
+  const dialog = page.getByRole("alertdialog");
+  await expect
+    .element(dialog.getByRole("heading", { name: "Disconnect team@example.com from Gmail?" }))
+    .toBeVisible();
+
+  const added = gmail("ca_0", {
+    label: "team@example.com",
+    connectedAt: "2026-12-05T12:00:00.000Z",
+  });
+  state.accounts = { accounts: [added, first] };
+  sends([{ id: "ca_0", app: "gmail", state: "connected" }]);
+  await expect
+    .element(dialog.getByRole("heading", { name: "Disconnect team@example.com (1) from Gmail?" }))
+    .toBeVisible();
+  await userEvent.click(dialog.getByRole("button", { name: "Disconnect" }));
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(state.changes).toEqual([{ accountId: "ca_1", confirmedBots: [] }]);
 });
 
 it("says before any click that an app needs one of the person's own", async () => {
