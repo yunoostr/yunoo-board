@@ -67,11 +67,21 @@ const filterUnread = (
   credentials: unread.credentials.filter(keep),
 });
 
-const concatUnread = (left: UnreadConnections, right: UnreadConnections): UnreadConnections => ({
-  targets: [...left.targets, ...right.targets],
-  profiles: [...left.profiles, ...right.profiles],
-  credentials: [...left.credentials, ...right.credentials],
-});
+/** Both, keeping the entries of `first` for a machine they share. */
+export function mergeUnread(
+  first: UnreadConnections,
+  second: UnreadConnections,
+): UnreadConnections {
+  const known = new Set(
+    [...first.targets, ...first.profiles, ...first.credentials].map(connectionKey),
+  );
+  const added = filterUnread(second, (entry) => !known.has(connectionKey(entry)));
+  return {
+    targets: [...first.targets, ...added.targets],
+    profiles: [...first.profiles, ...added.profiles],
+    credentials: [...first.credentials, ...added.credentials],
+  };
+}
 
 const readable =
   <A, I>(schema: Schema.Codec<A, I>) =>
@@ -100,13 +110,7 @@ export function recoverCatalog(
 }> {
   return Option.map(decodeStoredCatalog(raw), (stored) => {
     // A machine both hold was paired again since, so the catalog's copy wins.
-    const current = new Set(
-      [...stored.targets, ...stored.profiles, ...stored.credentials].map(connectionKey),
-    );
-    const all = concatUnread(
-      stored,
-      filterUnread(setAside, (entry) => !current.has(connectionKey(entry))),
-    );
+    const all = mergeUnread(stored, setAside);
     const unreadKeys = new Set([
       ...all.targets.filter((entry) => readTargets([entry]).length === 0).map(connectionKey),
       ...all.profiles.filter((entry) => readProfiles([entry]).length === 0).map(connectionKey),

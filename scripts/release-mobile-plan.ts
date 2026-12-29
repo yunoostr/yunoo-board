@@ -166,7 +166,10 @@ export const lastSent = Effect.fn("releaseMobile.lastSent")(
   // Doubt never picks a build by itself.
   Effect.catch((error) =>
     Effect.succeed(
-      unknown(`the markers of earlier releases could not be read (${String(error)}).`),
+      // GitHub shows only the first line of an error.
+      unknown(
+        `the markers of earlier releases could not be read (${String(error).replaceAll(/\s+/g, " ")}).`,
+      ),
     ),
   ),
 );

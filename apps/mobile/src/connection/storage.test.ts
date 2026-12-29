@@ -17,6 +17,7 @@ import {
   removeConnectionFromCatalog,
 } from "@yunoo/client-runtime/platform";
 import { EnvironmentId } from "@yunoo/contracts";
+import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
 import { CONNECTION_CATALOG_KEY, make, UNREAD_CONNECTIONS_KEY } from "./catalog-store";
@@ -141,12 +142,16 @@ describe("mobile connection catalog storage", () => {
         const catalog = yield* make().pipe(
           Effect.provideService(MobileSecureStorage.MobileSecureStorage, storage),
         );
-        yield* Effect.exit(catalog.read);
+        expect(tokens(yield* catalog.read)).toEqual(["token-home", "token-lab"]);
+        const change = catalog.update((document) => document);
+        if (allowed < 3) expect(Exit.isFailure(yield* Effect.exit(change))).toBe(true);
         const kept = [...memory.values.values()].join();
         for (const id of ["home", "office", "lab", "attic"]) {
           expect(kept, `${id} after ${allowed} writes`).toContain(`token-${id}`);
         }
         const again = yield* (yield* open(memory)).read;
+        const setAside = memory.values.get(UNREAD_CONNECTIONS_KEY)!;
+        expect(setAside.split("token-attic")).toHaveLength(2);
         expect(tokens(again)).toEqual(["token-home", "token-lab"]);
       }
     }),

@@ -17,6 +17,7 @@ import {
   encodeUnread,
   forgetChangedMachines,
   hasUnread,
+  mergeUnread,
   NO_UNREAD_CONNECTIONS,
   parseUnread,
   recoverCatalog,
@@ -108,11 +109,15 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
     const storedUnread = yield* getItem(UNREAD_CONNECTIONS_KEY);
     if (storedUnread === null) {
       if (raw === null) {
-        return { catalog: EMPTY_CONNECTION_CATALOG_DOCUMENT, unread: NO_UNREAD_CONNECTIONS };
+        return {
+          catalog: EMPTY_CONNECTION_CATALOG_DOCUMENT,
+          unread: NO_UNREAD_CONNECTIONS,
+          save: Effect.void,
+        };
       }
       const decoded = yield* Effect.option(decodeCatalog(raw));
       if (Option.isSome(decoded)) {
-        return { catalog: decoded.value, unread: NO_UNREAD_CONNECTIONS };
+        return { catalog: decoded.value, unread: NO_UNREAD_CONNECTIONS, save: Effect.void };
       }
     }
     const setAside = parseUnread(storedUnread);
@@ -120,21 +125,19 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
     if (Option.isNone(recovered)) {
       yield* Effect.logWarning("Discarding a mobile connection catalog that is not a catalog");
       yield* deleteItem(CONNECTION_CATALOG_KEY);
-      return { catalog: EMPTY_CONNECTION_CATALOG_DOCUMENT, unread: setAside };
+      return { catalog: EMPTY_CONNECTION_CATALOG_DOCUMENT, unread: setAside, save: Effect.void };
     }
     const { catalog, unread } = recovered.value;
     // Every machine stays in at least one of the two items if the app stops between two writes.
-    if (hasUnread(unread)) {
-      yield* Effect.logWarning("Setting aside connections this version cannot read");
-      yield* saveUnread({
-        targets: [...setAside.targets, ...unread.targets],
-        profiles: [...setAside.profiles, ...unread.profiles],
-        credentials: [...setAside.credentials, ...unread.credentials],
-      });
-    }
-    yield* saveCatalog(catalog);
-    yield* saveUnread(unread);
-    return { catalog, unread };
+    const save = Effect.gen(function* () {
+      if (hasUnread(unread)) {
+        yield* Effect.logWarning("Setting aside connections this version cannot read");
+        yield* saveUnread(mergeUnread(unread, setAside));
+      }
+      yield* saveCatalog(catalog);
+      yield* saveUnread(unread);
+    });
+    return { catalog, unread, save };
   });
 
   const loadUnlocked = Effect.fn("mobile.connectionStorage.loadCatalog")(function* () {
@@ -142,12 +145,23 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
     if (Option.isSome(cached)) {
       return cached.value;
     }
-    const loaded = yield* readStored();
+    const { save, ...loaded } = yield* readStored();
+    yield* save;
     yield* Ref.set(state, Option.some(loaded));
     return loaded;
   });
 
-  const read = lock.withPermits(1)(loadUnlocked().pipe(Effect.map(({ catalog }) => catalog)));
+  // Machines stay usable when the phone cannot save what was set aside; a change then waits.
+  const read = lock.withPermits(1)(
+    loadUnlocked().pipe(
+      Effect.catch((error) =>
+        readStored().pipe(
+          Effect.tap(() => Effect.logWarning("Could not save the connection catalog", error)),
+        ),
+      ),
+      Effect.map(({ catalog }) => catalog),
+    ),
+  );
   const update: CatalogStore["update"] = Effect.fn("mobile.connectionStorage.updateCatalog")(
     function* (transform) {
       yield* lock.withPermits(1)(
