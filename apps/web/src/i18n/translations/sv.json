@@ -25722,5 +25722,10 @@
   "74314e937c421c09": "Inte påbörjad",
   "5e0ee7808bdc1b74": "En tråds tillstånd är pricken före titeln. En tråd som är tillbaka från en snooze, eller har en ändring kvar att synka, visar det i stället för tiden. Om tiden är dold visas det i slutet av översta raden.",
   "33db9717f03232b4": "Oläst",
-  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp."
+  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp.",
+  "62df10b10ae136dd": "Kolv",
+  "b6bb8608005a77a2": "Etikett",
+  "b7a369bd90dbb793": "Penna",
+  "e9c653d39be29470": "Mössa",
+  "b45ee32b0cbdc39e": "Ingen"
 }

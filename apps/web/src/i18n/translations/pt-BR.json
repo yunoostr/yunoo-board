@@ -25945,5 +25945,10 @@
   "74314e937c421c09": "Não iniciado",
   "5e0ee7808bdc1b74": "O estado de um thread é o ponto antes do título. Um thread que voltou de um adiamento, ou com uma alteração ainda por sincronizar, mostra isso no lugar do tempo. Com o tempo oculto, isso fica no fim da linha de cima.",
   "33db9717f03232b4": "Não lido",
-  "8e5fdb898b32945c": "Com a proteção, um bot trabalha somente na própria cópia de um projeto. Esta thread está aberta em uma das suas pastas, por isso o bot não iniciou. Para continuar, inicie uma nova thread com este bot no projeto e escolha um novo worktree: ele trabalha na cópia dele, e suas alterações sem commit ficam na sua pasta."
+  "8e5fdb898b32945c": "Com a proteção, um bot trabalha somente na própria cópia de um projeto. Esta thread está aberta em uma das suas pastas, por isso o bot não iniciou. Para continuar, inicie uma nova thread com este bot no projeto e escolha um novo worktree: ele trabalha na cópia dele, e suas alterações sem commit ficam na sua pasta.",
+  "62df10b10ae136dd": "Frasco",
+  "b6bb8608005a77a2": "Etiqueta",
+  "b7a369bd90dbb793": "Lápis",
+  "e9c653d39be29470": "Quepe",
+  "b45ee32b0cbdc39e": "Nenhum"
 }

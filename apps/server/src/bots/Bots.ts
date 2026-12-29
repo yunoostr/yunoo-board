@@ -57,12 +57,11 @@ import {
   type OrchestrationV2AppThread,
   type ThreadId,
   DEFAULT_RUNTIME_MODE,
-  YUNOO_ACCESSORIES,
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { splitSkillMarkdown } from "@yunoo/shared/skillMarkdown";
-import { keepBotLook } from "@yunoo/shared/botLook";
+import { botPictureOf, keepBotLook, RANDOM_BOT_ACCESSORIES } from "@yunoo/shared/botLook";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -2371,11 +2370,12 @@ const make = Effect.gen(function* () {
           id: id as BotId,
           name: input.name,
           role: input.role ?? "",
-          picture: input.picture ?? {
-            kind: "yunoo",
-            color: "#38a8f5",
-            accessory: yield* Random.choice(YUNOO_ACCESSORIES),
-          },
+          picture:
+            input.picture ??
+            botPictureOf({
+              color: "#38a8f5",
+              accessory: yield* Effect.orDie(Random.choice(RANDOM_BOT_ACCESSORIES)),
+            }),
           projects: input.projects ?? [],
           model: input.model ?? null,
           effort: input.effort ?? null,

@@ -147,3 +147,19 @@ it("changes only the accessory of a bot, and says so when it is the nearest one 
     ],
   ]);
 });
+
+it("saves a newer accessory beside the nearest one an older version can read", async () => {
+  bots.picture = null;
+  update.mockReset().mockResolvedValue(AsyncResult.success(bot));
+  await using screen = await render(<BotSettingsPanel environmentId={MAC} botId="arthur" />);
+  await screen
+    .getByRole("radiogroup", { name: "Character" })
+    .getByRole("radio", { name: "Cap" })
+    .click();
+  expect(update.mock.calls[0]?.[0].input.picture).toEqual({
+    kind: "yunoo",
+    color: "#38a8f5",
+    accessory: "hardhat",
+    look: { accessory: "cap" },
+  });
+});

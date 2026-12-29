@@ -1,38 +1,38 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
 
+import type { BOT_SHAPES } from "@yunoo/contracts";
 import type { BouilleNode } from "@yunoo/client-runtime/bouille/engine";
 
-import { bouilleEngine, domNode } from "./bouilleEngine";
+import { bouilleEngine, type BouilleParts, domNode } from "./bouilleEngine";
 import {
-  ACCESSORY_SHAPES,
   BADGE_CIRCLE,
   BADGE_COUNT,
   BADGE_CUTOUT,
   BADGE_SYMBOLS,
   BADGES,
   badgeCount,
-  BODY,
   BOUILLE_ACCESSORIES,
   BOUILLE_STATES,
   type BouilleAccessory,
   type BouilleShape,
   type BouilleState,
-  CHEEK,
-  CHEEK_OPACITY,
-  CHEEKS,
-  CLOSED_EYE_STROKE,
-  closedEyePath,
-  desaturate,
-  EYE_OPEN,
-  EYE_SHAPES,
-  EYES,
   INK,
   shapeKey,
   SYMBOL_MIN_SIZE,
-  TEAR,
 } from "@yunoo/client-runtime/bouille/drawing";
+import {
+  drawFigure,
+  type Figure,
+  FIGURE_BROW_STROKE,
+  FIGURE_EYE,
+  FIGURE_GLEAM_STROKE,
+  FIGURE_SHUT_EYE_STROKE,
+  figureBadge,
+  restingBody,
+} from "@yunoo/client-runtime/bouille/figure";
+import { type BouilleForm, formOf } from "@yunoo/client-runtime/bouille/forms";
 
 export { BOUILLE_ACCESSORIES, BOUILLE_STATES, type BouilleAccessory, type BouilleState };
 
@@ -53,7 +53,10 @@ function Shapes(props: { shapes: ReadonlyArray<BouilleShape> }) {
 
 const PART = { transformBox: "fill-box", transformOrigin: "center" } as const;
 
-export const bouilleParts = (svg: SVGSVGElement): BouilleNode | null => {
+export const bouilleParts = (
+  svg: SVGSVGElement,
+  figure: Pick<BouilleParts, "figure"> = {},
+): BouilleNode | null => {
   const one = (name: string) => svg.querySelector<SVGElement>(`[data-part="${name}"]`);
   const all = (name: string) => [...svg.querySelectorAll<SVGElement>(`[data-part="${name}"]`)];
   const body = one("body");
@@ -70,18 +73,24 @@ export const bouilleParts = (svg: SVGSVGElement): BouilleNode | null => {
     cheeks: all("cheek"),
     open: all("open"),
     joy: all("joy"),
+    ...figure,
   });
 };
 
-/**
- * Flat drawing of a bot's face. `bouilleEngine` animates it through its `data-part` groups; with
- * `prefers-reduced-motion` it draws the same still picture.
- */
-export function Bouille(props: BouilleProps) {
-  const pop = useBadgePop(props.state);
-  // The "done" face has no open/joy parts: remount so the engine looks its parts up again.
-  return <BouilleFace key={props.state === "done" ? "closed" : "open"} {...props} pop={pop} />;
-}
+const figureParts = (
+  svg: SVGSVGElement,
+  form: BouilleForm,
+  accessoryAnchor: "eyes" | "head",
+): Pick<BouilleParts, "figure"> => {
+  const one = (name: string) => svg.querySelector<SVGElement>(`[data-part="${name}"]`);
+  const shadow = one("shadow");
+  const light = one("light");
+  const face = one("face");
+  const accessory = one("accessory");
+  if (!shadow || !light || !face || !accessory) return {};
+  const gleam = one("gleam");
+  return { figure: { form, shadow, light, gleam, face, accessory, accessoryAnchor } };
+};
 
 /** The badge pops in when the state changes to a shown one; a picture appears in its state as is. */
 function useBadgePop(state: BouilleState) {
@@ -168,6 +177,8 @@ export function BadgedPicture(props: {
 type BouilleProps = {
   color: string;
   accessory: BouilleAccessory;
+  /** Round when left out. */
+  shape?: (typeof BOT_SHAPES)[number];
   state: BouilleState;
   size: number;
   /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
@@ -182,90 +193,162 @@ const BADGE_ORIGIN = {
   transformOrigin: `${BADGE_CIRCLE.cx}px ${BADGE_CIRCLE.cy}px`,
 } as const;
 
-function BouilleFace(props: BouilleProps & { pop: boolean }) {
-  const uid = useId();
-  const { state } = props;
-  const shape = EYE_SHAPES[state];
-  const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
-  const closed = state === "done";
-  const ref = useRef<SVGSVGElement>(null);
-  const { size, still } = props;
-  const badged = state !== "idle";
+/** The same few accessories fill every list: each drawing's elements are made once. */
+const accessoryElements = new WeakMap<Figure, { behind: ReactNode; front: ReactNode }>();
 
+const accessoryOf = (figure: Figure) => {
+  const known = accessoryElements.get(figure);
+  if (known) return known;
+  const drawing = figure.accessory;
+  const elements = {
+    behind: drawing ? <Shapes shapes={drawing.behind} /> : null,
+    front: drawing?.objects.map((object) => (
+      <g key={object.transform ?? "plain"} transform={object.transform}>
+        {object.rim ? (
+          <g
+            fill={figure.rim}
+            stroke={figure.rim}
+            strokeWidth={object.rim.width}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <Shapes shapes={object.rim.shapes} />
+          </g>
+        ) : null}
+        <Shapes shapes={object.shapes} />
+      </g>
+    )),
+  };
+  accessoryElements.set(figure, elements);
+  return elements;
+};
+
+/**
+ * A bot's sculpted figure. `bouilleEngine` animates it through its `data-part` elements; with
+ * `prefers-reduced-motion` each state is a still pose.
+ */
+export function Bouille(props: BouilleProps) {
+  const pop = useBadgePop(props.state);
+  const { state, size, shape = "round", accessory } = props;
+  const form = formOf(shape);
+  const figure = drawFigure({ form, color: props.color, accessory, state, size });
+  const anchor = figure.accessory?.anchor ?? "eyes";
+  return (
+    // The engine looks the parts up once: a figure with other parts mounts again.
+    <BouilleFigure
+      key={`${form} ${anchor} ${figure.gleam}`}
+      {...props}
+      form={form}
+      figure={figure}
+      anchor={anchor}
+      pop={pop}
+    />
+  );
+}
+
+function BouilleFigure(
+  props: BouilleProps & {
+    form: BouilleForm;
+    figure: Figure;
+    anchor: "eyes" | "head";
+    pop: boolean;
+  },
+) {
+  const uid = useId();
+  const { state, size, still, form, figure, anchor } = props;
+  const body = restingBody(form, state);
+  const worn = accessoryOf(figure);
+  const badge = figureBadge(size);
+  const closed = state === "done";
+  const badged = state !== "idle";
+  const ref = useRef<SVGSVGElement>(null);
+
+  // Both run before the paint: a new state would otherwise show its final pose for one frame.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the engine's loop, pointer and observer are external systems
-  useEffect(() => {
-    const node = !still && ref.current && bouilleParts(ref.current);
+  useLayoutEffect(() => {
+    const svg = still ? null : ref.current;
+    const node = svg && bouilleParts(svg, figureParts(svg, form, anchor));
     return node ? bouilleEngine.track(node) : undefined;
-  }, [still]);
+  }, [still, form, anchor]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the props to the engine, after the effect above
-  useEffect(() => {
-    const node = !still && ref.current && bouilleParts(ref.current);
-    if (node) bouilleEngine.update(node, { size, state });
+  useLayoutEffect(() => {
+    if (!still && ref.current) bouilleEngine.update({ root: ref.current }, { size, state });
   }, [still, size, state]);
 
   return (
     <svg
       ref={ref}
       viewBox="0 0 100 100"
-      width={props.size}
-      height={props.size}
+      width={size}
+      height={size}
       className={props.className}
       overflow="visible"
       aria-hidden
       data-state={state}
-      style={{ transformOrigin: "50% 85%" }}
+      style={{ transformOrigin: "50% 91%" }}
     >
       {badged ? (
         <mask id={`${uid}-cut`} maskUnits="userSpaceOnUse" {...BADGE_CUTOUT.area}>
           <rect {...BADGE_CUTOUT.area} fill="#fff" />
-          <circle {...BADGE_CUTOUT.circle} fill="#000" />
+          <circle {...badge.cutout} fill="#000" />
         </mask>
       ) : null}
       {/* The mask sits outside the animated body so the gap stays round the badge. */}
       <g mask={badged ? `url(#${uid}-cut)` : undefined}>
         <g data-part="body">
-          <path d={BODY} fill={color} />
-          <g id={`${uid}-eyes`} data-part="eyes">
-            {EYES.map(({ side, x }) => (
-              <g key={side} id={`${uid}-eye-${side}`} data-part={`eye-${side}`} style={PART}>
-                {closed ? (
-                  <path d={closedEyePath(x)} fill="none" {...CLOSED_EYE_STROKE} />
-                ) : (
-                  <>
-                    <g
-                      data-part="open"
-                      transform={`translate(${x} ${55 + shape.lift}) scale(1 ${shape.scaleY})`}
-                    >
-                      <ellipse rx={EYE_OPEN.rx} ry={EYE_OPEN.ry} fill={INK} />
-                      <circle {...EYE_OPEN.glint} fill="#fff" />
+          <path
+            data-part="shadow"
+            d={body.shadow}
+            fill={figure.shade}
+            {...(figure.edge === null ? {} : { stroke: figure.edge, strokeWidth: 2.6 })}
+          />
+          <path data-part="light" d={body.light} fill={figure.color} />
+          {figure.gleam ? (
+            <path data-part="gleam" d={body.gleam} fill="none" {...FIGURE_GLEAM_STROKE} />
+          ) : null}
+          <g data-part="face">
+            {worn.behind}
+            {figure.cheeks.map((cheek) => (
+              <ellipse
+                key={cheek.cx}
+                data-part="cheek"
+                style={PART}
+                {...cheek}
+                fill={figure.blush}
+              />
+            ))}
+            <g data-part="eyes">
+              {figure.eyes.map((eye) => (
+                <g key={eye.side} data-part={`eye-${eye.side}`} style={PART}>
+                  {closed && still ? null : (
+                    <g data-part="open" transform={eye.open} opacity={closed ? 0 : undefined}>
+                      <ellipse rx={FIGURE_EYE.rx} ry={FIGURE_EYE.ry} fill={INK} />
+                      <circle {...FIGURE_EYE.glint} fill="#fff" />
                     </g>
+                  )}
+                  {closed || !still ? (
                     <path
                       data-part="joy"
-                      opacity="0"
-                      d={closedEyePath(x)}
+                      opacity={closed ? undefined : 0}
+                      d={eye.shut}
                       fill="none"
-                      {...CLOSED_EYE_STROKE}
+                      {...FIGURE_SHUT_EYE_STROKE}
                     />
-                  </>
-                )}
-              </g>
-            ))}
+                  ) : null}
+                </g>
+              ))}
+              {figure.brows ? <path d={figure.brows} fill="none" {...FIGURE_BROW_STROKE} /> : null}
+            </g>
           </g>
-          {CHEEKS.map((cheek) => (
-            <ellipse
-              key={cheek.cx}
-              data-part="cheek"
-              style={PART}
-              {...cheek}
-              fill={CHEEK}
-              opacity={CHEEK_OPACITY}
-            />
-          ))}
-          <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
-          {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
+          <g data-part="accessory">{worn.front}</g>
+          {figure.tear ? <path d={figure.tear} fill="#9fd8ff" /> : null}
         </g>
       </g>
-      <BadgeMark state={state} size={size} count={props.count} pop={props.pop} />
+      {badged ? (
+        <g transform={badge.transform}>
+          <BadgeMark state={state} size={size} count={props.count} pop={props.pop} />
+        </g>
+      ) : null}
     </svg>
   );
 }
