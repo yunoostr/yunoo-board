@@ -1,4 +1,5 @@
 import { restingBody } from "@yunoo/client-runtime/bouille/figure";
+import { BOT_SHAPES } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -31,6 +32,33 @@ it("draws every accessory in every state at 20, 24 and 80 px", async () => {
     3 * BOUILLE_ACCESSORIES.length * BOUILLE_STATES.length,
   );
   expect(screen.container.querySelector("animate, animateTransform")).toBeNull();
+});
+
+it("draws every shape in every state with its own body", async () => {
+  await using screen = await render(
+    <>
+      {BOT_SHAPES.flatMap((shape) =>
+        BOUILLE_STATES.map((state) => (
+          <Bouille
+            key={`${shape}-${state}`}
+            still
+            shape={shape}
+            color="#c9b5f8"
+            accessory="cap"
+            state={state}
+            size={36}
+          />
+        )),
+      )}
+    </>,
+  );
+  const bodies = [...screen.container.querySelectorAll('[data-part="shadow"]')].map((path) =>
+    path.getAttribute("d"),
+  );
+  expect(bodies).toEqual(
+    BOT_SHAPES.flatMap((shape) => BOUILLE_STATES.map((state) => restingBody(shape, state).shadow)),
+  );
+  expect(new Set(bodies).size).toBe(BOT_SHAPES.length * BOUILLE_STATES.length);
 });
 
 it("drops the badge symbol and the fine shapes of an accessory when small", async () => {
@@ -139,6 +167,19 @@ it("bends the body from one state to the next and ends on the pose of the new on
   expect(hat()).toBe("");
 });
 
+it("turns the hat with the head when a drop leans the other way", async () => {
+  const bouille = (state: "idle" | "waiting" | "working") => (
+    <Bouille shape="drop" color="#38a8f5" accessory="cap" state={state} size={40} />
+  );
+  await using screen = await render(bouille("waiting"));
+  const svg = screen.container.querySelector("svg")!;
+  const hat = () => svg.querySelector<SVGElement>('[data-part="accessory"]')!.style.transform;
+  await vi.waitFor(() => expect(svg.style.transform).not.toBe(""));
+  await screen.rerender(bouille("working"));
+  expect(hat()).toMatch(/rotate\(-\d/);
+  await vi.waitFor(() => expect(hat()).toBe(""), { timeout: 3000 });
+});
+
 it("cuts the face around the badge and shows a waiting bot's count instead of its ?", async () => {
   await using screen = await render(
     <div style={{ display: "flex", gap: 8 }}>
@@ -199,4 +240,23 @@ it("gives a photo the same badge, cutting the photo around it", async () => {
   // A failed bot keeps its red badge and still shows the decisions waiting on the user.
   await screen.rerender(photo("error"));
   expect(screen.container.querySelector("[data-testid=bouille-badge] text")?.textContent).toBe("2");
+});
+
+it("shrinks the badge of a photo from 48 px, as on a bouille", async () => {
+  const badge = (container: HTMLElement) =>
+    container
+      .querySelector("[data-testid=bouille-badge]")!
+      .parentElement!.getAttribute("transform");
+  for (const size of [36, 48]) {
+    await using photo = await render(
+      <BadgedPicture state="done" size={size}>
+        <span />
+      </BadgedPicture>,
+    );
+    await using drawn = await render(
+      <Bouille still color="#38a8f5" accessory="none" state="done" size={size} />,
+    );
+    expect(badge(photo.container)).toBe(badge(drawn.container));
+    expect(badge(photo.container) === null).toBe(size === 36);
+  }
 });
