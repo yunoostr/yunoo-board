@@ -1,9 +1,20 @@
-import { AppsError, type AppAccounts, type AppsCatalog, type AppsProblem } from "@yunoo/contracts";
+import {
+  AppAccessError,
+  type AppAccountBot,
+  type AppAccounts,
+  type AppActions,
+  AppsError,
+  type AppsCatalog,
+  type AppSetAccessInput,
+  type AppsProblem,
+} from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Semaphore from "effect/Semaphore";
 
 import * as Bots from "../bots/Bots.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { appCategories } from "./appCategories.ts";
 import * as BotAppAccess from "./BotAppAccess.ts";
 import * as ComposioClient from "./ComposioClient.ts";
@@ -20,6 +31,16 @@ export class AtelierApps extends Context.Service<
     readonly catalog: Effect.Effect<AppsCatalog>;
     /** The accounts connected here, each with the bots that may use it. */
     readonly accounts: Effect.Effect<AppAccounts, AppsError>;
+    /** What each level lets a bot do on an app, told apart by the rule that checks every call. */
+    readonly actions: (app: string) => Effect.Effect<AppActions>;
+    /**
+     * Gives a bot a right on an account, changes it or takes it away, and answers with the
+     * account's bots. It holds from the bot's next call, in a session already open too. Taking away
+     * never waits on Composio.
+     */
+    readonly setAccess: (
+      input: AppSetAccessInput,
+    ) => Effect.Effect<ReadonlyArray<AppAccountBot>, AppAccessError>;
   }
 >()("yunoo/composio/AtelierApps") {}
 
@@ -58,6 +79,7 @@ const make = Effect.gen(function* () {
   const composio = yield* ComposioClient.ComposioClient;
   const access = yield* BotAppAccess.BotAppAccess;
   const bots = yield* Bots.Bots;
+  const settings = yield* ServerSettings.ServerSettingsService;
 
   const catalog = composio.apps.pipe(
     Effect.map((apps): AppsCatalog => ({
@@ -78,15 +100,16 @@ const make = Effect.gen(function* () {
     }),
   );
 
-  /** Every bot with the accounts it may use. */
-  const rights = Effect.gen(function* () {
-    const { bots: list } = yield* bots.list;
-    return yield* Effect.forEach(
-      list,
-      (bot) => access.of(bot.id).pipe(Effect.map((accounts) => ({ botId: bot.id, accounts }))),
-      { concurrency: 4 },
-    );
-  }).pipe(
+  const botsOf = (rights: ReadonlyArray<BotAppAccess.AppRight>, accountId: string) =>
+    rights
+      .filter((right) => right.accountId === accountId)
+      .map((right): AppAccountBot => ({
+        id: right.botId,
+        access: right.access,
+        ...(right.waiting ? { waiting: true as const } : {}),
+      }));
+
+  const rights = access.all.pipe(
     Effect.tapError((cause) =>
       Effect.logWarning("Could not read which bots use which app.", { cause }),
     ),
@@ -105,21 +128,98 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const shown = list.flatMap((account) => {
           const status = STATUS[account.status];
-          return status === null ? [] : [{ id: account.id, app: account.app, status }];
+          if (status === null) return [];
+          const { id, app, label, createdAt } = account;
+          return [{ id, app, status, label, connectedAt: createdAt }];
         });
-        const byBot = shown.length === 0 ? [] : yield* rights;
+        const all = shown.length === 0 ? [] : yield* rights;
         return {
-          accounts: shown.map((account) => ({
-            ...account,
-            botIds: byBot.flatMap((bot) => (bot.accounts.has(account.id) ? [bot.botId] : [])),
-          })),
+          accounts: shown.map((account) => ({ ...account, bots: botsOf(all, account.id) })),
           ...(problem === undefined ? {} : { problem }),
         } satisfies AppAccounts;
       }),
     ),
   );
 
-  return AtelierApps.of({ catalog, accounts });
+  const actions = (app: string) =>
+    composio.tools(app).pipe(
+      Effect.map((tools): AppActions => {
+        const action = ({ name, title }: ComposioClient.ComposioTool) => ({ name, title });
+        return {
+          read: tools.filter((tool) => BotAppAccess.allows("read", tool.kind)).map(action),
+          write: tools
+            .filter(
+              (tool) =>
+                BotAppAccess.allows("write", tool.kind) && !BotAppAccess.allows("read", tool.kind),
+            )
+            .map(action),
+        };
+      }),
+      Effect.catchTags({
+        ComposioError: (error) =>
+          Effect.succeed<AppActions>({ read: [], write: [], problem: problemOf(error) }),
+      }),
+    );
+
+  const refuse = (reason: AppAccessError["reason"]) => new AppAccessError({ reason });
+  const storage = () => refuse("storage");
+
+  /** Only an account of this environment: another project's says nothing of who may use it. */
+  const checkAccount = Effect.fn("AtelierApps.checkAccount")(function* (accountId: string) {
+    const isIt = (account: ComposioClient.ComposioAccount) =>
+      account.id === accountId && STATUS[account.status] !== null;
+    const known = yield* composio.lastKnown.pipe(
+      Effect.map((last) => last.accounts.some(isIt)),
+      Effect.orElseSucceed(() => false),
+    );
+    if (known) return;
+    const now = yield* composio.accounts.pipe(Effect.mapError(() => refuse("unavailable")));
+    if (now.accounts.some(isIt)) return;
+    return yield* refuse(now.stale ? "unavailable" : "unknown-account");
+  });
+
+  // Giving may wait on Composio, taking away never does: the last choice made for a bot on an
+  // account wins, and one that comes late changes nothing.
+  const writing = yield* Semaphore.make(1);
+  let choices = 0;
+  const written = new Map<string, number>();
+  const setAccess = Effect.fn("AtelierApps.setAccess")(function* (input: AppSetAccessInput) {
+    const { accountId, botId } = input;
+    const choice = ++choices;
+    let createdAt: string | undefined;
+    if (input.access !== "none") {
+      const bot = yield* bots.get(botId).pipe(
+        Effect.catchTags({
+          BotNotFoundError: () => Effect.fail(refuse("unknown-bot")),
+          BotFileInvalidError: () => Effect.fail(refuse("unknown-bot")),
+          BotStorageError: () => Effect.fail(storage()),
+        }),
+      );
+      if (bot.settingsNotice !== undefined) return yield* refuse("unknown-bot");
+      createdAt = bot.createdAt;
+      const current = (yield* access.of(botId).pipe(Effect.mapError(storage))).get(accountId);
+      if (current === undefined || !BotAppAccess.allows(current, input.access)) {
+        const { appsEnabled } = yield* settings.getSettings.pipe(Effect.mapError(storage));
+        if (!appsEnabled) return yield* refuse("off");
+      }
+      if (current === undefined) yield* checkAccount(accountId);
+    }
+    return yield* writing.withPermits(1)(
+      Effect.gen(function* () {
+        const key = `${botId} ${accountId}`;
+        if ((written.get(key) ?? 0) < choice) {
+          yield* access.set(botId, accountId, input.access, createdAt);
+          written.set(key, choice);
+        }
+        return botsOf(yield* access.all, accountId);
+      }).pipe(
+        Effect.mapError((error) => (error.botGone === true ? refuse("unknown-bot") : storage())),
+        Effect.uninterruptible,
+      ),
+    );
+  });
+
+  return AtelierApps.of({ catalog, accounts, actions, setAccess });
 });
 
 export const layer = Layer.effect(AtelierApps, make);

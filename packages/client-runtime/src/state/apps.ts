@@ -3,7 +3,7 @@ import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { composioKeyRevision } from "./composioKeyRevision.ts";
-import { createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 
 const CATALOG_KEPT_MS = 30 * 60_000;
 
@@ -26,6 +26,18 @@ export function createAppEnvironmentAtoms<R, E>(
       tag: WS_METHODS.appsAccounts,
       staleTimeMs: 0,
       refreshTrigger: ({ environmentId }) => composioKeyRevision(environmentId),
+    }),
+    /** What each level lets bots do on one app. */
+    actions: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:apps:actions",
+      tag: WS_METHODS.appsActions,
+      staleTimeMs: CATALOG_KEPT_MS,
+      refreshTrigger: ({ environmentId }) => composioKeyRevision(environmentId),
+    }),
+    /** Answers with the account's bots once the change holds: show nothing before. */
+    setAccess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:set-access",
+      tag: WS_METHODS.appsSetAccess,
     }),
   };
 }

@@ -42,8 +42,8 @@ export function AppEntryPoints(props: {
 }
 
 /**
- * Where the Atelier's app rows and buttons lead. Connecting an app again and an app's own page are
- * not built yet: each has its one place here.
+ * Where the Atelier's app buttons lead. Connecting an app again is not built yet: it has its one
+ * place here.
  */
 export function useAppEntryPoints(): {
   /** Null for whoever may not change the key. */

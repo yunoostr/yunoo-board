@@ -131,6 +131,10 @@ const setup = (
   options: {
     readonly appsEnabled?: boolean;
     readonly botsUnreadable?: boolean;
+    /** Bots whose file no longer loads. */
+    readonly broken?: ReadonlySet<BotId>;
+    /** Bots whose settings cannot be read. */
+    readonly unset?: ReadonlySet<BotId>;
     /** Runs as the key file is about to be written. */
     readonly beforeWrite?: Effect.Effect<unknown>;
   } = {},
@@ -145,7 +149,16 @@ const setup = (
           list: Effect.suspend(() =>
             options.botsUnreadable === true
               ? Effect.fail({ _tag: "BotStorageError" } as never)
-              : Effect.succeed({ bots: people, broken: [] } as never),
+              : Effect.succeed({
+                  bots: people
+                    .filter((entry) => options.broken?.has(entry.id) !== true)
+                    .map((entry) =>
+                      options.unset?.has(entry.id) === true
+                        ? { ...entry, settingsNotice: "unreadable" }
+                        : entry,
+                    ),
+                  broken: [...(options.broken ?? [])].map((id) => ({ id })),
+                } as never),
           ),
           get: (id) => Effect.succeed(people.find((entry) => entry.id === id) as never),
           events: Stream.empty,
@@ -175,10 +188,15 @@ const setup = (
   );
 };
 
-const setKey = (key: string, confirmedLosing: ReadonlyArray<string> = []) =>
+/** What the person agreed to lose, as [bot, account] pairs. */
+type Confirmed = ReadonlyArray<readonly [BotId, string]>;
+const setKey = (key: string, confirmed: Confirmed = []) =>
   Effect.gen(function* () {
     const connection = yield* ComposioConnection.ComposioConnection;
-    return yield* connection.setKey({ key: Redacted.make(key), confirmedLosing });
+    return yield* connection.setKey({
+      key: Redacted.make(key),
+      confirmedLosing: confirmed.map(([botId, accountId]) => ({ botId, accountId })),
+    });
   });
 const reasonOf = <R>(effect: Effect.Effect<ComposioSetKeyResult, ComposioKeyError, R>) =>
   effect.pipe(
@@ -320,8 +338,8 @@ it.effect("keeps the working key when the person cancels, names of the apps incl
     const before = yield* composio.lastKnown;
     for (const [path, confirmed] of [
       ["/connected_accounts", []],
-      ["/connected_accounts", ["ca_gmail_1"]],
-      ["/toolkits", ["ca_gmail_1"]],
+      ["/connected_accounts", [[HUGO, "ca_gmail_1"]]],
+      ["/toolkits", [[HUGO, "ca_gmail_1"]]],
     ] as const) {
       const reached = yield* Deferred.make<void>();
       fake.gate = { path, reached, open: yield* Deferred.make<void>() };
@@ -436,27 +454,51 @@ it.effect("asks before a key that takes apps from bots, and saves nothing until 
     const asked = yield* setKey(OTHER);
     assert.deepStrictEqual(asked, {
       _tag: "confirm",
-      bots: [{ id: HUGO, name: "Hugo" }],
-      accountIds: ["ca_gmail_1"],
+      bots: [{ id: HUGO, name: "Hugo", accountIds: ["ca_gmail_1"] }],
     });
     assert.strictEqual(yield* savedKey, FIRST);
 
-    // Another bot got a right while the question was on screen: it is asked again.
-    yield* access.set(JUNO, "ca_slack", "read");
-    const again = yield* setKey(OTHER, ["ca_gmail_1"]);
+    // Another bot got the very same account while the question was on screen: it is asked again.
+    yield* access.set(JUNO, "ca_gmail_1", "read");
+    const again = yield* setKey(OTHER, [[HUGO, "ca_gmail_1"]]);
     assert.deepStrictEqual(again._tag === "confirm" && again.bots.map((bot) => bot.name), [
       "Hugo",
       "Juno",
     ]);
     assert.strictEqual(yield* savedKey, FIRST);
 
-    const saved = yield* setKey(OTHER, ["ca_gmail_1", "ca_slack"]);
+    const saved = yield* setKey(OTHER, [
+      [HUGO, "ca_gmail_1"],
+      [JUNO, "ca_gmail_1"],
+    ]);
     assert.strictEqual(saved._tag === "saved" && saved.botsHaveAccess, false);
     assert.strictEqual(yield* savedKey, OTHER);
     // The first project's key gives the rights back.
     const back = yield* setKey(FIRST);
     assert.strictEqual(back._tag === "saved" && back.botsHaveAccess, true);
   }).pipe(Effect.provide(setup(fake)));
+});
+
+it.effect("names the bots that cannot be read too: they keep their rights", () => {
+  const fake = new FakeComposio();
+  const broken = new Set<BotId>();
+  const unset = new Set<BotId>();
+  return Effect.gen(function* () {
+    const access = yield* BotAppAccess.BotAppAccess;
+    yield* setKey(FIRST);
+    yield* access.set(HUGO, "ca_gmail_1", "write");
+    yield* access.set(JUNO, "ca_slack", "read");
+    broken.add(HUGO);
+    unset.add(JUNO);
+    assert.deepStrictEqual(yield* setKey(OTHER), {
+      _tag: "confirm",
+      bots: [
+        { id: HUGO, name: "hugo", accountIds: ["ca_gmail_1"] },
+        { id: JUNO, name: "Juno", accountIds: ["ca_slack"] },
+      ],
+    });
+    assert.strictEqual(yield* savedKey, FIRST);
+  }).pipe(Effect.provide(setup(fake, { broken, unset })));
 });
 
 it.effect("asks only once about apps a project without any took away", () => {
@@ -466,7 +508,7 @@ it.effect("asks only once about apps a project without any took away", () => {
     yield* setKey(FIRST);
     yield* access.set(HUGO, "ca_gmail_1", "write");
     assert.strictEqual((yield* setKey(EMPTY_PROJECT))._tag, "confirm");
-    assert.strictEqual((yield* setKey(EMPTY_PROJECT, ["ca_gmail_1"]))._tag, "saved");
+    assert.strictEqual((yield* setKey(EMPTY_PROJECT, [[HUGO, "ca_gmail_1"]]))._tag, "saved");
     assert.strictEqual((yield* setKey(OTHER))._tag, "saved");
   }).pipe(Effect.provide(setup(fake)));
 });

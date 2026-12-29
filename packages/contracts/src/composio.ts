@@ -46,8 +46,8 @@ export type ComposioStatus = typeof ComposioStatus.Type;
 
 export const ComposioSetKeyInput = Schema.Struct({
   key: Schema.RedactedFromValue(Schema.String),
-  /** The accounts the person agreed bots lose, as a `confirm` answer listed them. */
-  confirmedLosing: Schema.Array(Schema.String),
+  /** What the person agreed each bot loses, as a `confirm` answer listed it. */
+  confirmedLosing: Schema.Array(Schema.Struct({ botId: BotId, accountId: Schema.String })),
 });
 export type ComposioSetKeyInput = typeof ComposioSetKeyInput.Type;
 
@@ -57,10 +57,16 @@ export const ComposioSetKeyResult = Schema.Union([
     /** At least one bot has a right on one of these accounts, given under an earlier key. */
     botsHaveAccess: Schema.Boolean,
   }),
-  /** Nothing is saved: with this key, these bots reach none of the accounts below. */
+  /** Nothing is saved: with this key, each of these bots loses these accounts. */
   Schema.TaggedStruct("confirm", {
-    bots: Schema.Array(Schema.Struct({ id: BotId, name: Schema.String })),
-    accountIds: Schema.Array(Schema.String),
+    bots: Schema.Array(
+      Schema.Struct({
+        id: BotId,
+        /** Its id when its file cannot be read. */
+        name: Schema.String,
+        accountIds: Schema.Array(Schema.String),
+      }),
+    ),
   }),
 ]);
 export type ComposioSetKeyResult = typeof ComposioSetKeyResult.Type;
