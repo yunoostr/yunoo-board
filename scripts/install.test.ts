@@ -421,7 +421,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
       expect(result.ran).toBe("protect x\nup hello\n");
     });
 
-    it.each([
+    it.each<[string, Parameters<typeof installThenAsk>[0]]>([
       ["without a terminal", { terminal: false }],
       ["with YUNOO_NO_SETUP=1", { terminal: true, env: { YUNOO_NO_SETUP: "1" } }],
       ["with its output redirected", { terminal: true, line: 'sh "$INSTALLER" 2>&1 | cat' }],
