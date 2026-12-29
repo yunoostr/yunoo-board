@@ -377,9 +377,16 @@ async function transactIndexedHistory(update?: UpdateHistory, retry = true) {
   });
 }
 
-/** Empties what is saved, for every project; an open tab keeps showing its own copy. */
-export async function forgetBrowserHistory(): Promise<void> {
-  await transactIndexedHistory(() => EMPTY_PERSISTED_HISTORY).catch(retireLegacyHistory);
+/**
+ * Empties what is saved, for every project; an open tab keeps showing its own copy. `stillWanted`
+ * is asked once the database is open, when another tab may have made the request outdated.
+ */
+export async function forgetBrowserHistory(stillWanted: () => boolean): Promise<void> {
+  await transactIndexedHistory((saved) => (stillWanted() ? EMPTY_PERSISTED_HISTORY : saved)).catch(
+    () => {
+      if (stillWanted()) retireLegacyHistory();
+    },
+  );
 }
 
 export const useBrowserHistoryStore = create<BrowserHistoryStoreState>()((set, get) => {

@@ -28,6 +28,8 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   next page load finds out. [signOutCleanup.ts](../../apps/web/src/state/signOutCleanup.ts) then
   clears that environment's caches in every open tab, and `yunoo:signed-out` in localStorage keeps
   all tabs from saving more until the browser is paired again. Settings and unsent drafts stay.
+  Only the tab that heard it from the server writes the marker; the others read it before they
+  erase, so a tab that is late does nothing once the browser is paired again.
   Anything new that keeps the account's data in the browser must check that marker before it writes.
 
 ## HTTP authorization vs. socket lifetime

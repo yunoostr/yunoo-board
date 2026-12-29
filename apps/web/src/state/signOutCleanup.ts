@@ -7,7 +7,12 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 import { forgetBrowserHistory } from "../browserHistoryStore";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { SIGNED_OUT_STORAGE_KEY, writeSignedOutEnvironmentId } from "../signedOut";
+import {
+  SIGNED_OUT_OF_UNKNOWN_SERVER,
+  SIGNED_OUT_STORAGE_KEY,
+  readSignedOutEnvironmentId,
+  writeSignedOutEnvironmentId,
+} from "../signedOut";
 import { primaryEnvironmentIdAtom, primarySignedOutAtom } from "./primaryEnvironment";
 
 /**
@@ -37,45 +42,67 @@ function removeAccountKeys(): void {
   } catch {}
 }
 
-/** The cache half of removing a machine; the other half drops drafts, which signing out keeps. */
+/**
+ * The cache half of removing a machine; the other half drops drafts, which signing out keeps. The
+ * connection runtime can take a while to start, so it asks again whether the browser is signed out.
+ */
 const clearEnvironmentCache = createRuntimeCommand(connectionAtomRuntime, {
   label: "web:sign-out:clear-cache",
-  execute: (environmentId: EnvironmentId) =>
-    Effect.flatMap(Persistence.EnvironmentCacheStore, (cache) => cache.clear(environmentId)),
+  execute: (input: { environmentId: EnvironmentId; stillSignedOut: () => boolean }) =>
+    Effect.flatMap(Persistence.EnvironmentCacheStore, (cache) =>
+      input.stillSignedOut() ? cache.clear(input.environmentId) : Effect.void,
+    ),
 });
 
-const signedOutEnvironmentIdAtom = Atom.make((get) =>
-  get(primarySignedOutAtom) ? get(primaryEnvironmentIdAtom) : null,
-).pipe(Atom.withLabel("web-signed-out-environment-id"));
+const signedOutOfAtom = Atom.make((get) =>
+  get(primarySignedOutAtom)
+    ? (get(primaryEnvironmentIdAtom) ?? SIGNED_OUT_OF_UNKNOWN_SERVER)
+    : null,
+).pipe(Atom.withLabel("web-signed-out-of"));
 
 /**
  * Clears what this browser keeps of the account once it is signed out of the app's own server.
  * Each open tab clears on its own, after its own last write; settings and unsent drafts stay.
+ *
+ * Only the tab that hears it from the server writes the marker, and pairing again removes it. So a
+ * tab that is late, or halfway through its cleanup, reads the marker before it erases anything.
  */
 export function startSignOutCleanup(
   registry: AtomRegistry.AtomRegistry = appAtomRegistry,
 ): () => void {
-  const clear = (environmentId: EnvironmentId) => {
-    // Before the marker, which a full localStorage would refuse.
+  const clear = (environmentId: EnvironmentId, stillSignedOut: () => boolean) => {
     removeAccountKeys();
-    writeSignedOutEnvironmentId(environmentId);
-    void forgetBrowserHistory();
-    void runAtomCommand(registry, clearEnvironmentCache, environmentId);
+    void forgetBrowserHistory(stillSignedOut);
+    void runAtomCommand(registry, clearEnvironmentCache, { environmentId, stillSignedOut });
   };
   const onStorage = (event: StorageEvent) => {
     // The id comes from the other tab: this one may not have reached the server yet.
-    if (event.key === SIGNED_OUT_STORAGE_KEY && event.newValue) {
-      clear(EnvironmentId.make(event.newValue));
-    }
+    const signedOutOf = event.key === SIGNED_OUT_STORAGE_KEY ? event.newValue : null;
+    if (signedOutOf === null || signedOutOf === SIGNED_OUT_OF_UNKNOWN_SERVER) return;
+    const stillSignedOut = () => readSignedOutEnvironmentId() === signedOutOf;
+    if (stillSignedOut()) clear(EnvironmentId.make(signedOutOf), stillSignedOut);
   };
-  window.addEventListener("storage", onStorage);
+  // False too when the browser refuses localStorage: then no other tab can lift the marker either.
+  let marked = false;
   const unsubscribe = registry.subscribe(
-    signedOutEnvironmentIdAtom,
-    (environmentId) => {
-      if (environmentId !== null) clear(environmentId);
+    signedOutOfAtom,
+    (signedOutOf) => {
+      // The id can come after another tab has paired again.
+      if (signedOutOf === null || (marked && readSignedOutEnvironmentId() === null)) return;
+      // Before the marker, which a full localStorage would refuse.
+      removeAccountKeys();
+      if (signedOutOf === SIGNED_OUT_OF_UNKNOWN_SERVER) {
+        if (readSignedOutEnvironmentId() === null) writeSignedOutEnvironmentId(signedOutOf);
+        marked = readSignedOutEnvironmentId() !== null;
+        return;
+      }
+      writeSignedOutEnvironmentId(signedOutOf);
+      marked = readSignedOutEnvironmentId() !== null;
+      clear(signedOutOf, () => !marked || readSignedOutEnvironmentId() === signedOutOf);
     },
     { immediate: true },
   );
+  window.addEventListener("storage", onStorage);
   return () => {
     window.removeEventListener("storage", onStorage);
     unsubscribe();

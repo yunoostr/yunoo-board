@@ -8,6 +8,9 @@ import type { StateStorage } from "./lib/storage";
  */
 export const SIGNED_OUT_STORAGE_KEY = "yunoo:signed-out";
 
+/** The marker's value while the app does not know its server's id yet. */
+export const SIGNED_OUT_OF_UNKNOWN_SERVER = "unknown";
+
 export function readSignedOutEnvironmentId(): string | null {
   try {
     return window.localStorage.getItem(SIGNED_OUT_STORAGE_KEY);
@@ -16,7 +19,9 @@ export function readSignedOutEnvironmentId(): string | null {
   }
 }
 
-export function writeSignedOutEnvironmentId(environmentId: EnvironmentId | null): void {
+export function writeSignedOutEnvironmentId(
+  environmentId: EnvironmentId | typeof SIGNED_OUT_OF_UNKNOWN_SERVER | null,
+): void {
   try {
     if (environmentId === null) window.localStorage.removeItem(SIGNED_OUT_STORAGE_KEY);
     else window.localStorage.setItem(SIGNED_OUT_STORAGE_KEY, environmentId);
