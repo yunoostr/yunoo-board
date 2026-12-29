@@ -208,9 +208,14 @@ function ConnectComposio(props: { readonly problem: AppsProblem }) {
           </p>
         )}
       </div>
-      <Button variant="outline" onClick={connectComposio}>
-        {props.problem === "no-key" ? gt`Connect Composio` : gt`Change the key`}
-      </Button>
+      {connectComposio === null ? null : (
+        <Button
+          variant="outline"
+          onClick={() => connectComposio(props.problem === "no-key" ? "connect" : "change")}
+        >
+          {props.problem === "no-key" ? gt`Connect Composio` : gt`Change the key`}
+        </Button>
+      )}
     </div>
   );
 }

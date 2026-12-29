@@ -239,6 +239,7 @@ import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
+import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
@@ -1729,6 +1730,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(IssueWork.IssueWork)({}),
   Layer.mock(BotMainThread.BotMainThread)({}),
   Layer.mock(SkillDrafts.SkillDrafts)({ discardAll: () => Effect.void }),
+  Layer.mock(ComposioConnection.ComposioConnection)({}),
   Layer.mock(SkillSync.SkillSync)({}),
   Layer.mock(AtelierApps.AtelierApps)({}),
   Layer.mock(SkillGithub.SkillGithub)({}),

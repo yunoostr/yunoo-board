@@ -60,7 +60,13 @@ it.effect("traces a call before it ends, keeps a month, and bounds the label", (
     assert.strictEqual(rows[0]?.label.length, 120);
     yield* access.finish(first, "ok");
 
+    // On the last day of a long month, its first calls still count.
     yield* TestClock.adjust("31 days");
+    yield* access.begin({ ...call, label: null });
+    assert.strictEqual(yield* access.callsSince(0), 2);
+
+    yield* TestClock.adjust("32 days");
+    yield* sql`DELETE FROM app_calls WHERE call_id <> ${first}`;
     yield* access.begin({ ...call, label: null });
     const left = yield* sql<{
       call_id: string;

@@ -142,6 +142,7 @@ import {
 import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as AtelierApps from "./composio/AtelierApps.ts";
+import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
@@ -1223,6 +1224,8 @@ const SPLIT_WS_RPC_PREFIXES = [
   "orchestration",
   "bots",
   "workflows",
+  "apps",
+  "composio",
 ] as const;
 type SplitWsRpc = Extract<
   ServerWsRpc,
@@ -1990,6 +1993,7 @@ export const layerWsRpc = (
       const botMainThread = yield* BotMainThread.BotMainThread;
       const skillDrafts = yield* SkillDrafts.SkillDrafts;
       const atelierApps = yield* AtelierApps.AtelierApps;
+      const composioConnection = yield* ComposioConnection.ComposioConnection;
       const skillSync = yield* SkillSync.SkillSync;
       const skillGithub = yield* SkillGithub.SkillGithub;
       const workflows = yield* Workflows.Workflows;
@@ -3324,6 +3328,9 @@ export const layerWsRpc = (
         [WS_METHODS.botsSkillDrafts]: () => bots.skillDrafts,
         [WS_METHODS.appsCatalog]: () => atelierApps.catalog,
         [WS_METHODS.appsAccounts]: () => atelierApps.accounts,
+        [WS_METHODS.composioStatus]: () => composioConnection.status,
+        [WS_METHODS.composioSetKey]: (input) => composioConnection.setKey(input),
+        [WS_METHODS.composioDisconnect]: () => composioConnection.disconnect,
         [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
         [WS_METHODS.botsGithubPreview]: (input) => skillGithub.preview(input.address, input.ref),
         [WS_METHODS.botsGithubInstall]: (input) =>

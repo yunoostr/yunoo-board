@@ -13724,6 +13724,17 @@
   "fdf333d770d205eb": "Failed to fork this response.",
   "9c6f5ea8d239c0b5": "The fork was created, but its thread data did not reach this client. Reconnect and try opening it from the sidebar.",
   "073385b60f0e5c2c": "Usage limits are unavailable for this provider",
+  "4b600395ccdec9fc": "Connection",
+  "851798a4c85015c2": "Checking",
+  "2e72a16278d8b469": "State unknown",
+  "c6591079f0389327": "Reading the state of the connection.",
+  "fd239f2d1b2fed21": "What goes through Composio",
+  "170f82117aec25cf": "Checking",
+  "4b26782dfa4c6308": "Connected",
+  "5ec48577c15465c9": "No answer from Composio",
+  "b062b361b9407816": "Key refused",
+  "0f157a9e19c86a01": "Key without the permissions it needs",
+  "606ca9562c0e94fc": "Key unreadable",
   "98d972592024c01a": "Could not open the link",
   "66c2203e8ec53f5e": "Could not add backend",
   "54012076139dd46f": "Failed to add backend.",
@@ -18715,6 +18726,87 @@
   "ee07cdc25d1562d0": "Update Codex",
   "c4e68ca143d1cb28": "Change account",
   "d356add77d113720": "Disconnect",
+  "b02fc2f6eb31e3b3": "Connect Composio",
+  "45fa4b024c20c3e3": "Open the Atelier",
+  "4c97bfea6ee5dd32": "When a bot uses an app, the request goes through Composio's servers, which keep a history of the calls.",
+  "275595605f910ad6": "What they keep",
+  "2421096a011ec2e8": [
+    "Counted by Yunoo. The limit depends on your Composio plan:",
+    " ",
+    { "t": "a", "i": 1, "c": "see the plans" },
+    "."
+  ],
+  "c543e53f7fef2e1e": "Disconnect Composio?",
+  "b4bd6f26f8ec8ed0": "Your accounts stay at Composio: Yunoo does not delete them. With a key for the same account, each bot gets its rights back.",
+  "b792783fce6eeb0d": [
+    { "i": 1, "v": "v" },
+    " did not confirm. Check the state on this page before trying again."
+  ],
+  "dcf0f35b04ad3cab": "This key starts with ck_: it is a Composio Connect key. Take a project key, which starts with ak_. In Composio, open Settings, then your project's API Keys.",
+  "1decbcc7f343f267": "Composio does not recognize this key. Copy it again in full.",
+  "90703cc8c5adcf1f": "This key does not let Yunoo read your apps. In Composio, create one with every permission.",
+  "532f44ced0dde09a": "Composio is taking no more requests from this account for now. The key was not saved. Try again later.",
+  "78287aa1dc85a35a": "Composio could not check the key just now. It was not saved. Try again in a moment.",
+  "1f52622e1fe1cfa2": [
+    "Another program on ",
+    ["environment"],
+    " is holding the key file. The key was not saved. Try again in a moment."
+  ],
+  "1b1edf544e93cbdc": [
+    "Apps are turned off on ",
+    ["environment"],
+    ". Turn them on in Settings, under Labs."
+  ],
+  "0434e104eb96eb74": [
+    "The connection to ",
+    ["environment"],
+    " was cut before it answered. The key may be saved: Settings, then Composio, tells you."
+  ],
+  "dab088bd658b337e": [["environment"], " could not save the key. Try again in a moment."],
+  "77716ff0f99dc7b0": "Composio key",
+  "c2de6095ad341024": [
+    [
+      "count",
+      "plural",
+      { "one": "Your app is here", "other": ["Your ", ["count"], " apps are here"] }
+    ]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "One account needs a new sign-in.",
+        "other": [["count"], " accounts need a new sign-in."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Connect your apps with Composio",
+  "906771fc585fd056": "Composio links the apps you use. You connect each account once, then choose here what each bot may do with it.",
+  "21d103a467ef8eb6": "Open Composio",
+  "4224fabe44f12483": "I already have a key",
+  "5f6e2379f5bd959d": [
+    "When a bot uses an app, the request goes through Composio's servers.",
+    " ",
+    { "t": "a", "i": 1, "c": "What they keep" }
+  ],
+  "c9b77ffc7186c53a": "Paste your key",
+  "455a77ab1f521d53": "In Composio, open Settings, then your project's API Keys, and create a key.",
+  "ab7bc7f495bf34d0": ["It stays on ", { "i": 1, "v": "v" }, " and is never given to a bot."],
+  "dd00e63bf44b60a3": "Check",
+  "a0c5f54cc093aa81": "Open Composio again",
+  "2f5b0dd1448e31dd": "Checking",
+  "d267bba9c9162f63": "Yunoo is asking Composio about the apps this key opens.",
+  "eccbadd589bc08f7": "Some bots lose their apps",
+  "df60d309d2fb4432": "This key does not open every account your bots may use. With it, these bots no longer reach some of their apps:",
+  "f0f08dc6c281b256": "Nothing has changed yet. Their rights stay in Yunoo: a key that opens those accounts gives them back.",
+  "6169cf49de489c6d": "Use this key anyway",
+  "e2c1a36e91eabeea": "Composio is connected",
+  "36d84c72c7f9fd4b": "Now connect a first app, then choose which bots may use it.",
+  "f44118034771f02f": "The bots you had allowed can use them.",
+  "7565f78d897da9a7": "No bot has access to them yet.",
+  "e0091de2b974fb0e": "Connect a first app",
+  "0f312eb7beea8a07": "See my apps",
   "ad6392ce4488c5dc": "Use existing CLI",
   "4de11659532e840c": "Failed",
   "1bd6cbce8aeaade3": "Not checked",
@@ -19873,7 +19965,7 @@
   "95afbf76479b6ceb": "Agents reach HTTP MCP servers through Yunoo, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "889c35cc22f62748": "MCP gateway",
   "a9a30551ce8c448f": "Simlock device hosts",
-  "3e2417cada7254be": "Show the apps your bots can use in the Atelier, next to their skills. Still being built: apps can be browsed, not connected from there yet.",
+  "988ddba91e972876": "Show the apps your bots can use in the Atelier, next to their skills, and connect Composio. Still being built: new apps cannot be connected from there yet. Turned off, bots lose the app tools and the Composio key stays saved.",
   "587287703ea1df84": "Apps in the Atelier",
   "812caeae93029258": "On a Mac, clone new worktrees from a checkout cached in the Yunoo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
@@ -23653,6 +23745,8 @@
   "4bfcc5874edbfbc4": "Load balancing",
   "71d313d6073a3f20": "automatic machine environment resources cpu memory capacity preference weight shared projects",
   "27c0cd860622936f": "Pull request sharing",
+  "83842e5b2c69636a": "Composio connection",
+  "a4e03367bbb48e1a": "composio api key connect disconnect change apps gmail slack notion bots",
   "f820aa6f07a35735": "Secret providers",
   "59dec694d3e79544": "1password vault credentials api key",
   "1530004d22f67c92": "Add secret provider",
@@ -24618,6 +24712,43 @@
       }
     ]
   ],
+  "91fbac7408bab7f2": "Connect Composio to let your bots use your apps.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    " could not read its key file, so your bots cannot use your apps. Enter the key again."
+  ],
+  "1bde046c8481f671": "Composio no longer accepts this key: your bots cannot use your apps until you change it.",
+  "dd242cf1e23711da": "Composio does not let this key read your apps. Change it for one with every permission.",
+  "b7a5b4174361ed7a": "Yunoo could not read your apps just now. It tries again every 30 seconds.",
+  "a37254d52dfdb71b": "Yunoo is asking Composio about your apps.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "No app is connected yet.",
+  "a6c371ad97cf5869": ["Key saved on ", ["environment"], " on ", ["date"], "."],
+  "07cd6a6a5744818e": [["count"], " other apps"],
+  "737dcb057e9bdc07": "Your bots' calls this month",
+  "2402c1bfe66c792c": "Could not be counted",
+  "5c0aefa204348c14": "Your bots will no longer use apps through Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["apps"], " leaves the Atelier and your bots' tools."],
+        "other": [["apps"], " leave the Atelier and your bots' tools."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Links your apps to Yunoo: Gmail, Slack, Notion and many others.",
+  "11b54e2c9bdc1ab5": "Connect an environment to manage its Composio key.",
+  "05689d04e09876da": [
+    "Apps are turned off on ",
+    { "i": 1, "v": "v" },
+    ". Turn them on in",
+    " ",
+    { "t": "Link", "i": 2, "c": "Labs" },
+    "."
+  ],
+  "0d553ed502334a60": "Change the key",
   "de7f446026fe37da": [
     [
       "count",

@@ -52,7 +52,8 @@ const GitHubIcon = github === undefined ? null : sourceControlIcon(github);
 /** White or blue marks drawn for a black tile. */
 const ON_BLACK = new Set(["twitter", "composio"]);
 
-const isBundled = (slug: string) => slug === "linear" || slug === "github" || BUNDLED.has(slug);
+export const isBundled = (slug: string) =>
+  slug === "linear" || slug === "github" || BUNDLED.has(slug);
 
 /** A bundled logo filling its box; nothing for an app that has none. */
 export function BundledLogo(props: { readonly slug: string; readonly className?: string }) {

@@ -194,6 +194,25 @@ export class ComposioClient extends Context.Service<
      * app tools only then, so a user without Composio pays nothing for them.
      */
     readonly connected: () => boolean;
+    /** What was last read with the key in use, without asking Composio. */
+    readonly lastKnown: Effect.Effect<
+      {
+        readonly apps: ReadonlyArray<ComposioApp>;
+        readonly accounts: ReadonlyArray<ComposioAccount>;
+        /** Epoch milliseconds, when this server knows it. */
+        readonly keySavedAt: number | null;
+      },
+      ComposioError
+    >;
+    /** This environment's accounts as another key sees them. Nothing is saved, nothing changes. */
+    readonly check: (key: string) => Effect.Effect<ReadonlyArray<ComposioAccount>, ComposioError>;
+    /** Saves a key `check` accepted, with the accounts it returned. */
+    readonly adopt: (
+      key: string,
+      accounts: ReadonlyArray<ComposioAccount>,
+    ) => Effect.Effect<void, ComposioKeyStore.ComposioKeyStoreError>;
+    /** Removes the key and what was read with it. The accounts stay at Composio. */
+    readonly forget: Effect.Effect<void, ComposioKeyStore.ComposioKeyStoreError>;
   }
 >()("yunoo/composio/ComposioClient") {}
 
@@ -248,6 +267,7 @@ const ApiError = Schema.Struct({
 // they were read with, and a connection left pending is cleaned up.
 const Saved = Schema.Struct({
   keyHash: Schema.String,
+  keySavedAt: Schema.optionalKey(Schema.Number),
   apps: Schema.Array(ComposioApp),
   appsReadAt: Schema.Number,
   accounts: Schema.Array(ComposioAccount),
@@ -444,27 +464,31 @@ const make = Effect.gen(function* () {
       ),
       Effect.orDie,
     );
+  // Counts the keys: a call that started under another one says nothing of the key in use, and
+  // saves nothing over what was read with it.
+  let keyTurn = 0;
   /** What was saved under the key in use; nothing for another key. */
-  const known = currentKey.pipe(
-    Effect.flatMap(hashOf),
-    Effect.map((keyHash) => ({
-      keyHash,
-      saved: forKey(saved, keyHash),
-    })),
+  const known = Effect.suspend(() => {
+    const turn = keyTurn;
+    return currentKey.pipe(
+      Effect.flatMap(hashOf),
+      Effect.map((keyHash) => ({ turn, keyHash, saved: forKey(saved, keyHash) })),
+    );
+  });
+  const saveDuring = (turn: number, change: (current: Saved) => Saved) =>
+    Effect.suspend(() => (turn === keyTurn ? save(change) : Effect.void));
+
+  // Whether a key works here, as last seen. Only a key that worked is saved, so one that is there
+  // counts until it fails.
+  let connected = yield* keys.read.pipe(
+    Effect.map(Option.isSome),
+    Effect.orElseSucceed(() => false),
   );
 
-  // Whether a key works here, as last seen; a key that once worked counts until it fails.
-  let connected = saved.keyHash !== "";
-  const send = Effect.fn("ComposioClient.send")(function* (
+  const sendWith = Effect.fn("ComposioClient.send")(function* (
+    key: string,
     request: HttpClientRequest.HttpClientRequest,
   ) {
-    const key = yield* currentKey.pipe(
-      Effect.tapError(() =>
-        Effect.sync(() => {
-          connected = false;
-        }),
-      ),
-    );
     const response = yield* http
       .execute(HttpClientRequest.setHeader(request, "x-api-key", key))
       .pipe(
@@ -472,16 +496,12 @@ const make = Effect.gen(function* () {
         Effect.timeout(CALL_TIMEOUT),
         Effect.mapError(unavailable),
       );
-    if (response.status < 400) {
-      connected = true;
-      return response;
-    }
+    if (response.status < 400) return response;
     const code = yield* HttpClientResponse.schemaBodyJson(ApiError)(response).pipe(
       Effect.map((body) => body.error.code),
       Effect.timeout(CALL_TIMEOUT),
       Effect.orElseSucceed(() => undefined),
     );
-    if (response.status === 401 || code === 801) connected = false;
     return yield* new ComposioError({
       reason:
         response.status === 401 || code === 801
@@ -499,8 +519,30 @@ const make = Effect.gen(function* () {
     });
   });
 
-  const read = <S extends Schema.Top>(schema: S, request: HttpClientRequest.HttpClientRequest) =>
-    send(request).pipe(
+  type Send = (
+    request: HttpClientRequest.HttpClientRequest,
+  ) => Effect.Effect<HttpClientResponse.HttpClientResponse, ComposioError>;
+  const send: Send = (request) =>
+    Effect.suspend(() => {
+      const turn = keyTurn;
+      const seen = (works: boolean) =>
+        Effect.sync(() => {
+          if (turn === keyTurn) connected = works;
+        });
+      return currentKey.pipe(
+        Effect.tapError(() => seen(false)),
+        Effect.flatMap((key) => sendWith(key, request)),
+        Effect.tap(() => seen(true)),
+        Effect.tapError((error) => (error.reason === "rejected-key" ? seen(false) : Effect.void)),
+      );
+    });
+
+  const read = <S extends Schema.Top>(
+    schema: S,
+    request: HttpClientRequest.HttpClientRequest,
+    via: Send = send,
+  ) =>
+    via(request).pipe(
       Effect.flatMap((response) =>
         HttpClientResponse.schemaBodyJson(schema)(response).pipe(Effect.timeout(CALL_TIMEOUT)),
       ),
@@ -514,6 +556,7 @@ const make = Effect.gen(function* () {
     item: S,
     url: string,
     params: Record<string, string>,
+    via: Send = send,
   ) {
     const items: Array<S["Type"]> = [];
     let cursor: string | null = null;
@@ -526,6 +569,7 @@ const make = Effect.gen(function* () {
         HttpClientRequest.get(`${BASE_URL}${url}`, {
           urlParams: { ...params, limit: String(PAGE_SIZE), ...(cursor ? { cursor } : {}) },
         }),
+        via,
       );
       items.push(...next.items);
       cursor = next.next_cursor;
@@ -552,14 +596,18 @@ const make = Effect.gen(function* () {
   );
 
   const apps = Effect.gen(function* () {
-    const { keyHash, saved: mine } = yield* known;
+    const { turn, keyHash, saved: mine } = yield* known;
     const now = yield* Clock.currentTimeMillis;
     if (mine.apps.length > 0 && now - mine.appsReadAt < Duration.toMillis(CATALOG_LIFETIME)) {
       return mine.apps;
     }
     return yield* fetchApps.pipe(
       Effect.tap((fresh) =>
-        save((current) => ({ ...forKey(current, keyHash), apps: fresh, appsReadAt: now })),
+        saveDuring(turn, (current) => ({
+          ...forKey(current, keyHash),
+          apps: fresh,
+          appsReadAt: now,
+        })),
       ),
       // Out of reach or out of calls: the last catalog this key saw.
       Effect.catchIf(
@@ -570,15 +618,21 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const accounts = Effect.gen(function* () {
-    const { keyHash, saved: mine } = yield* known;
-    return yield* readAll(RemoteAccount, "/connected_accounts", { user_ids: userId }).pipe(
+  const fetchAccounts = (via: Send) =>
+    readAll(RemoteAccount, "/connected_accounts", { user_ids: userId }, via).pipe(
       Effect.map((remote) =>
         remote
           .filter((account) => account.user_id === userId && !YUNOO_OWNED.has(account.toolkit.slug))
           .map(toAccount),
       ),
-      Effect.tap((fresh) => save((current) => ({ ...forKey(current, keyHash), accounts: fresh }))),
+    );
+
+  const accounts = Effect.gen(function* () {
+    const { turn, keyHash, saved: mine } = yield* known;
+    return yield* fetchAccounts(send).pipe(
+      Effect.tap((fresh) =>
+        saveDuring(turn, (current) => ({ ...forKey(current, keyHash), accounts: fresh })),
+      ),
       Effect.map((fresh) => ({ accounts: fresh, stale: false })),
       Effect.catchIf(
         (error) => error.reason === "unavailable" || error.reason === "limit",
@@ -586,6 +640,35 @@ const make = Effect.gen(function* () {
       ),
     );
   });
+
+  const lastKnown = known.pipe(
+    Effect.map(({ saved: mine }) => ({
+      apps: mine.apps,
+      accounts: mine.accounts,
+      keySavedAt: mine.keySavedAt ?? null,
+    })),
+  );
+
+  const check = (key: string) => fetchAccounts((request) => sendWith(key, request));
+
+  const adopt = Effect.fn("ComposioClient.adopt")(function* (
+    key: string,
+    fresh: ReadonlyArray<ComposioAccount>,
+  ) {
+    const keyHash = yield* hashOf(key);
+    const keySavedAt = yield* Clock.currentTimeMillis;
+    yield* keys.write(key);
+    keyTurn += 1;
+    connected = true;
+    yield* save((current) => ({ ...forKey(current, keyHash), accounts: fresh, keySavedAt }));
+  }, Effect.uninterruptible);
+
+  const forget = Effect.gen(function* () {
+    yield* keys.remove;
+    keyTurn += 1;
+    connected = false;
+    yield* save((current) => ({ ...EMPTY, pending: current.pending }));
+  }).pipe(Effect.uninterruptible);
 
   /** One of this environment's accounts, read at Composio now; any other is refused. */
   const ours = (accountId: string) =>
@@ -856,6 +939,10 @@ const make = Effect.gen(function* () {
     tools,
     execute,
     connected: () => connected,
+    lastKnown,
+    check,
+    adopt,
+    forget,
   });
 });
 

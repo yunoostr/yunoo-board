@@ -292,6 +292,10 @@
       "types": "./src/state/apps.ts",
       "default": "./src/state/apps.ts"
     },
+    "./state/composio": {
+      "types": "./src/state/composio.ts",
+      "default": "./src/state/composio.ts"
+    },
     "./state/bots": {
       "types": "./src/state/bots.ts",
       "default": "./src/state/bots.ts"
