@@ -10,6 +10,8 @@ import {
   type OrchestrationV2ThreadProjection,
   isOrchestrationV2WorkActive,
   ThreadId,
+  SERVER_RESTARTED_NOTICE,
+  SERVER_SHUT_DOWN_NOTICE,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -330,7 +332,7 @@ export const make = Effect.gen(function* () {
           item.type === "subagent" && isAppOwnedDelegation(item) ? [item.subagentId] : [],
         ),
       ]);
-      const detail = `Cancelled because the server ${trigger === "startup" ? "restarted" : "shut down"} before the provider work completed.`;
+      const detail = trigger === "startup" ? SERVER_RESTARTED_NOTICE : SERVER_SHUT_DOWN_NOTICE;
       const commandId = CommandId.make(
         `command:runtime-reconcile:${trigger}:${projection.thread.id}:${DateTime.formatIso(now)}`,
       );

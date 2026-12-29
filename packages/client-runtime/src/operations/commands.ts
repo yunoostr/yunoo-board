@@ -1,4 +1,5 @@
 import { msg } from "gt-i18n";
+import { withClosedQuestionText } from "../errors/closedQuestion.ts";
 import { translatableMessage } from "../errors/translatable.ts";
 import { remapComposerContextAttachments } from "@yunoo/shared/composerContextReferences";
 import {
@@ -1139,7 +1140,7 @@ export const respondToThreadUserInput = Effect.fn("EnvironmentCommands.respondTo
       ...(input.attachmentsByQuestionId === undefined
         ? {}
         : { attachmentsByQuestionId: input.attachmentsByQuestionId }),
-    });
+    }).pipe(Effect.mapError(withClosedQuestionText));
   },
 );
 
@@ -1150,7 +1151,7 @@ export const dismissThreadUserInput = Effect.fn("EnvironmentCommands.dismissThre
       commandId: yield* allocateCommandId(input),
       threadId: input.threadId,
       requestId: input.requestId,
-    });
+    }).pipe(Effect.mapError(withClosedQuestionText));
   },
 );
 

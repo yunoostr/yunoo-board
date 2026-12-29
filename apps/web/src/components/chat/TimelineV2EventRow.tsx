@@ -11,6 +11,7 @@ import { V2LifecycleRow } from "./V2LifecycleRow";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
+import { TimelineStopLine } from "./TimelineOutcomeRows";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 const isActiveSubagentStatus = (status: OrchestrationV2TurnItem["status"]) =>
@@ -19,13 +20,9 @@ const isActiveSubagentStatus = (status: OrchestrationV2TurnItem["status"]) =>
 export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event" }> }) {
   const ctx = use(TimelineRowCtx);
   const { item, visibility } = row.projectedItem;
-  const retryRunId =
-    visibility === "local" &&
-    item.type === "run_interrupt_result" &&
-    item.runId !== null &&
-    ctx.retryableWorkspacePreparationRunIds.has(item.runId)
-      ? item.runId
-      : null;
+  if (item.type === "run_interrupt_result") {
+    return <TimelineStopLine item={item} local={visibility === "local"} />;
+  }
   if (item.type === "subagent" && (row.subagents?.length ?? 1) > 1) {
     return <V2SubagentGroup key={row.id} row={row} />;
   }
@@ -64,9 +61,6 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       resourceSummaryPlace={row.resourceSummaryPlace}
       runs={ctx.runs}
       onOpenThread={ctx.onOpenThread}
-      onRetryWorkspacePreparation={
-        retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
-      }
     />
   );
 }
