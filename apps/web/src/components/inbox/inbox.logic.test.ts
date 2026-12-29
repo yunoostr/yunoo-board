@@ -149,7 +149,7 @@ describe("inboxPage", () => {
     outcome: null,
   });
 
-  it("mixes the threads' items, the automations' requests and the workflows' questions, newest first", () => {
+  it("mixes what every source asks for or tells, newest first", () => {
     const page = inboxPage(
       [onMac(question("q1"))],
       [
@@ -168,6 +168,18 @@ describe("inboxPage", () => {
           },
         },
       ],
+      [
+        {
+          environmentId: vps,
+          item: {
+            kind: "lost",
+            lost: {} as never,
+            id: "app-lost:ca_1",
+            createdAt: "2026-12-10T06:00:00.000Z",
+            doneAt: null,
+          },
+        },
+      ],
       "createdAt",
     );
     expect(page.map((entry) => [entry.source, entry.environmentId, entry.item.id])).toEqual([
@@ -175,6 +187,7 @@ describe("inboxPage", () => {
       ["thread", mac, "q1"],
       ["automation", mac, "run-2:ok"],
       ["workflow", mac, "workflow:w1"],
+      ["app", vps, "app-lost:ca_1"],
     ]);
     expect(adjacentInboxItem(page, page[1]!, 1, "createdAt")?.item.id).toBe("run-2:ok");
     // Gone from the page, it counts from where it was.

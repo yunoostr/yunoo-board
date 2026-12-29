@@ -19,6 +19,7 @@ import {
   useEnvironmentInbox,
   useInboxBadgeCount,
 } from "~/state/inbox";
+import { useAppTroubles } from "~/state/appTroubles";
 import { useWorkflowQuestions } from "~/state/codeWorkflows";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
@@ -32,6 +33,7 @@ import { findEnvironmentBot } from "../bots/botAddress.logic";
 import { InboxActionsHeld } from "./InboxActions";
 import { InboxDetail } from "./InboxDetail";
 import { InboxList } from "./InboxList";
+import { AppTroubleDetail } from "./AppTroubleInbox";
 import { AutomationInboxDetail } from "./AutomationInbox";
 import {
   adjacentInboxItem,
@@ -94,7 +96,9 @@ export function InboxPage() {
   const { items, done, loaded, multipleEnvironments, othersCount, hidden } = useEnvironmentInbox();
   const automations = useAutomationInbox();
   const workflows = useWorkflowQuestions();
-  const allLoaded = loaded && automations.loaded && workflows.loading.length === 0;
+  const apps = useAppTroubles();
+  const allLoaded =
+    loaded && automations.loaded && workflows.loading.length === 0 && apps.loading.length === 0;
   const { entries: botEntries } = useEnvironmentBots();
   const { environments } = useEnvironments();
   const connectedIds = new Set<EnvironmentId>();
@@ -133,9 +137,10 @@ export function InboxPage() {
   const at = tab === "needs-you" ? "createdAt" : "doneAt";
   const tabItems =
     tab === "needs-you"
-      ? inboxPage(items, automations.waiting, workflows.entries, at)
-      : // A workflow's run keeps what it was answered: its question is not listed again.
-        inboxPage(done, automations.done, [], at);
+      ? inboxPage(items, automations.waiting, workflows.entries, apps.entries, at)
+      : // A workflow's run keeps what it was answered: its question is not listed again. An app that
+        // works again leaves nothing to read.
+        inboxPage(done, automations.done, [], [], at);
   // The request a link names, gone from what waits: shown as it ended, or said to be handled,
   // never another one in its place, with buttons that would answer it.
   const linkedMissing =
@@ -165,7 +170,7 @@ export function InboxPage() {
   // request would take its place under the pointer, and the answer meant for the one read.
   const isLastListed = tabItems.some((entry) => isPageEntry(entry, lastRef));
   const selected = linkedGone
-    ? (inboxPage(done, automations.done, [], "doneAt").find((entry) =>
+    ? (inboxPage(done, automations.done, [], [], "doneAt").find((entry) =>
         isPageEntry(entry, linked),
       ) ?? null)
     : linkedMissing
@@ -204,10 +209,13 @@ export function InboxPage() {
       ? !isInboxItemWaiting({ items, hidden }, inboxItemRef(lastShown))
       : lastShown.source === "automation"
         ? !automations.waiting.some((entry) => isPageEntry(entry, pageEntryRef(lastShown)))
-        : // Its files stopped, it waits with them.
-          !isUnsure &&
-          !workflows.stopped.includes(lastShown.environmentId) &&
-          !workflows.entries.some((entry) => isPageEntry(entry, pageEntryRef(lastShown))));
+        : lastShown.source === "app"
+          ? !apps.loading.includes(lastShown.environmentId) &&
+            !apps.entries.some((entry) => isPageEntry(entry, pageEntryRef(lastShown)))
+          : // Its files stopped, it waits with them.
+            !isUnsure &&
+            !workflows.stopped.includes(lastShown.environmentId) &&
+            !workflows.entries.some((entry) => isPageEntry(entry, pageEntryRef(lastShown))));
   if (hasLeft) setAnsweredElsewhere(lastShown);
   // Listed again, it waits after all.
   if (
@@ -540,6 +548,14 @@ export function InboxPage() {
                       />
                     ) : shown.source === "workflow" ? (
                       <WorkflowInboxDetail
+                        key={environmentKey(shown.environmentId, shown.item.id)}
+                        entry={shown}
+                        showEnvironment={showEnvironment}
+                        closed={answeredElsewhere !== null || linkedGone}
+                        onSent={() => sentAndNext(shown)}
+                      />
+                    ) : shown.source === "app" ? (
+                      <AppTroubleDetail
                         key={environmentKey(shown.environmentId, shown.item.id)}
                         entry={shown}
                         showEnvironment={showEnvironment}
