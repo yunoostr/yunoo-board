@@ -395,6 +395,9 @@ describe("ACP Registry probe", () => {
   it.live.each([
     { model: "default", omitModelOptions: false, customModels: [], writes: 0 },
     { model: "composer-2", omitModelOptions: false, customModels: [], writes: 1 },
+    // Threads send these too: the agent judges a custom model, and "auto" is its own choice.
+    { model: "my-alias", omitModelOptions: false, customModels: ["my-alias"], writes: 1 },
+    { model: "auto", omitModelOptions: true, customModels: [], writes: 0 },
   ])(
     "generates text and deletes its session with $model and omitted options $omitModelOptions",
     ({ model, omitModelOptions, customModels, writes }) =>

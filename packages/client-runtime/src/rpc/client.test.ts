@@ -9,6 +9,7 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -28,7 +29,7 @@ import {
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { runStream, subscribe, refreshVcsBranch } from "./client.ts";
+import { isLostTransportCause, refreshVcsBranch, request, runStream, subscribe } from "./client.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -153,6 +154,48 @@ describe("environment RPC", () => {
 
       expect(subscriptions).toEqual(["first", "second"]);
       expect(yield* Ref.get(retryCount)).toBe(0);
+    }),
+  );
+
+  // A spare connection takes over from a silent one without a gap between the two.
+  it.effect("does not send a request again when another session takes over", () =>
+    Effect.gen(function* () {
+      const sent: string[] = [];
+      const lost = yield* Deferred.make<never, RpcClientError.RpcClientError>();
+      const first = yield* Deferred.make<void>();
+      const clientNamed = (
+        name: string,
+        reply: Effect.Effect<never, RpcClientError.RpcClientError>,
+      ) =>
+        session({
+          [WS_METHODS.serverProbe]: () =>
+            Effect.sync(() => void sent.push(name)).pipe(
+              Effect.andThen(Deferred.succeed(first, undefined)),
+              Effect.andThen(reply),
+            ),
+        } as unknown as WsRpcProtocolClient);
+      const { activeSession, supervisor } = yield* makeHarness();
+      yield* SubscriptionRef.set(
+        activeSession,
+        Option.some(clientNamed("old", Deferred.await(lost))),
+      );
+      const underWay = yield* request(WS_METHODS.serverProbe, {}).pipe(
+        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+        Effect.exit,
+        Effect.forkChild,
+      );
+      yield* Deferred.await(first);
+      yield* SubscriptionRef.set(activeSession, Option.some(clientNamed("new", Effect.never)));
+      yield* Deferred.fail(
+        lost,
+        new RpcClientError.RpcClientError({
+          reason: new RpcClientError.RpcClientDefect({ message: "Closed.", cause: null }),
+        }),
+      );
+
+      const exit = yield* Fiber.join(underWay);
+      expect(Exit.isFailure(exit) && isLostTransportCause(exit.cause)).toBe(true);
+      expect(sent).toEqual(["old"]);
     }),
   );
 

@@ -69,6 +69,23 @@ describe("fallbackTextGenerationModelSelection", () => {
     );
     expect(fallback).toEqual({ instanceId: configured, model: "claude-haiku-5-5" });
   });
+  it.each([
+    ["anthropic/claude-opus-5-6", "anthropic/claude-haiku-5-5"],
+    ["openrouter/anthropic/claude-haiku-5.5", "openai-codex/gpt-6-astra"],
+    ["default", "openai-codex/gpt-6-luna"],
+  ])("uses OhMyPi only with a light model it lists: %s, %s", (...models) => {
+    const onlyOmp = (instanceId: ProviderInstanceId) => instanceId === "omp";
+    expect(fallbackTextGenerationModelSelection({}, onlyOmp, { modelsOf: () => models })).toEqual({
+      instanceId: "omp",
+      model: models.find((slug) => /haiku|luna/.test(slug)),
+    });
+    expect(
+      fallbackTextGenerationModelSelection({}, onlyOmp, {
+        modelsOf: () => ["default", "anthropic/claude-opus-5-6"],
+      }),
+    ).toBeNull();
+    expect(fallbackTextGenerationModelSelection({}, onlyOmp)).toBeNull();
+  });
   // Cursor retired Composer 2; its runs now fail with "Composer 2 is retired".
   it("uses Composer 2.5 when only Cursor is enabled", () => {
     expect(

@@ -113,6 +113,8 @@ export class ConnectionBlockedError extends Schema.TaggedError<ConnectionBlocked
     ...ConnectionFailureFields,
 
     serverUpdateRequired: Schema.optionalKey(Schema.Boolean),
+    /** Another saved address was only out of reach, so the connection can still come back alone. */
+    otherRouteUnreachable: Schema.optionalKey(Schema.Boolean),
   },
 ) {
   override get message(): string {

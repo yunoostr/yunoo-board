@@ -427,6 +427,10 @@ export class TextGenerationError extends Schema.TaggedError<TextGenerationError>
   {
     operation: Schema.String,
     detail: Schema.String,
+    /** Nobody picked a model and no provider on the machine can write the text. */
+    noProviderReady: Schema.optional(Schema.Boolean),
+    /** The agent's session does not offer the model, or refused it. Nothing was sent to it. */
+    modelNotOffered: Schema.optional(Schema.Boolean),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
