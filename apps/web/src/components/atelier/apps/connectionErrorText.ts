@@ -7,7 +7,7 @@ import { AppConnectionError } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 
-const isConnectionError = Schema.is(AppConnectionError);
+export const isConnectionError = Schema.is(AppConnectionError);
 
 /** What to say when an account could not be connected or disconnected. */
 export function useConnectionErrorText() {
@@ -22,6 +22,10 @@ export function useConnectionErrorText() {
         return gt`Apps are turned off on this computer.`;
       case "not-connectable":
         return gt`Yunoo cannot connect ${{ name }} yet.`;
+      case "codes-needed":
+        return gt`Composio no longer has the codes of your ${{ name }} app. Paste them again.`;
+      case "refused-codes":
+        return gt`Composio does not accept these codes. Copy both again from your ${{ name }} app, in full.`;
       case "unknown-account":
         return gt`This account is no longer connected.`;
       case "no-key":

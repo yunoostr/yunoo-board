@@ -1,0 +1,53 @@
+{
+  "slug": "twitter",
+  "name": "Twitter",
+  "auth_config_details": [
+    {
+      "name": "twitter_oauth2",
+      "mode": "OAUTH2",
+      "fields": {
+        "auth_config_creation": {
+          "required": [
+            {
+              "name": "client_id",
+              "displayName": "Client ID",
+              "description": "",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "client_secret",
+              "displayName": "Client secret",
+              "description": "",
+              "type": "string",
+              "required": true,
+              "is_secret": true
+            }
+          ],
+          "optional": [
+            {
+              "name": "oauth_redirect_uri",
+              "displayName": "Redirect URI",
+              "description": "",
+              "type": "string",
+              "required": false,
+              "default": "https://backend.composio.dev/api/v1/auth-apps/add"
+            },
+            {
+              "name": "scopes",
+              "displayName": "Scopes",
+              "description": "",
+              "type": "string",
+              "required": false,
+              "default": "tweet.read,tweet.write"
+            }
+          ]
+        },
+        "connected_account_initiation": {
+          "required": [],
+          "optional": []
+        }
+      }
+    }
+  ]
+}

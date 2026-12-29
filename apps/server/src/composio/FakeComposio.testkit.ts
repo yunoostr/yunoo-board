@@ -27,7 +27,7 @@ interface RemoteAccount {
   status: string;
   readonly user_id: string;
   readonly toolkit: { readonly slug: string };
-  readonly auth_config?: { readonly id: string; readonly is_disabled: boolean };
+  auth_config?: { readonly id: string; readonly is_disabled: boolean };
 }
 
 /** A Composio that answers from the recorded responses, and records what it was asked. */
@@ -46,6 +46,8 @@ export class FakeComposio {
   requests: Array<string> = [];
   /** The auth config each link was made with. */
   linkedWith: Array<string> = [];
+  /** The codes given with each auth config of the user's own app. */
+  ownConfigs = new Map<string, Record<string, string>>();
   /** Each link starts an account of its own, still to finish. */
   opensAccounts = false;
   /** Runs right before a call is answered. */
@@ -102,17 +104,32 @@ export class FakeComposio {
           .map((account) => this.account(account.id));
         return reply(200, json({ items, next_cursor: null }));
       }
+      if (route === "GET /toolkits/twitter") return reply(200, recorded("toolkit-twitter"));
       if (route === "GET /auth_configs") {
         const items = this.authConfigs.map((id) => ({ id, is_composio_managed: true }));
         return reply(200, json({ items, next_cursor: null }));
       }
       if (route === "POST /auth_configs") {
+        const raw = "body" in request.body ? request.body.body : undefined;
+        const asked = parse(raw instanceof Uint8Array ? new TextDecoder().decode(raw) : "{}");
+        if (asked.auth_config?.type === "use_custom_auth") {
+          // As Composio does, the refusal quotes what it refuses.
+          if (asked.auth_config.credentials.client_id === "refused") {
+            return reply(400, json({ error: { code: 400, message: json(asked) } }));
+          }
+          const id = `ac_own${this.requests.filter((each) => each === route).length}`;
+          this.ownConfigs.set(id, asked.auth_config.credentials);
+          return reply(201, json({ auth_config: { id, is_composio_managed: false } }));
+        }
         this.authConfigs.push("ac_fake000001");
         return reply(201, recorded("auth-config-created"));
       }
       if (route === "POST /connected_accounts/link") {
         const raw = "body" in request.body ? request.body.body : undefined;
         const asked = parse(raw instanceof Uint8Array ? new TextDecoder().decode(raw) : "{}");
+        if (/^ac_own\d/.test(asked.auth_config_id) && !this.ownConfigs.has(asked.auth_config_id)) {
+          return reply(404, recorded("error-not-found"));
+        }
         this.linkedWith.push(asked.auth_config_id);
         const body = parse(recorded("link"));
         if (this.opensAccounts) {
@@ -121,7 +138,8 @@ export class FakeComposio {
             id: body.connected_account_id,
             status: "INITIATED",
             user_id: asked.user_id,
-            toolkit: { slug: "notion" },
+            toolkit: { slug: this.ownConfigs.has(asked.auth_config_id) ? "twitter" : "notion" },
+            auth_config: { id: asked.auth_config_id, is_disabled: false },
           });
         }
         return reply(
@@ -150,6 +168,11 @@ export class FakeComposio {
       if (route === "DELETE /tool_router/session/trs_fake") {
         this.deleted.push("trs_fake");
         return reply(200, json({ session_id: "trs_fake", deleted: true }));
+      }
+      const config = /^DELETE \/auth_configs\/(.+)$/.exec(route)?.[1];
+      if (config !== undefined && this.ownConfigs.delete(config)) {
+        this.deleted.push(config);
+        return reply(200, json({ success: true }));
       }
       const match = /^(GET|DELETE) \/connected_accounts\/(.+)$/.exec(route);
       const found = match ? this.account(decodeURIComponent(match[2] ?? "")) : undefined;

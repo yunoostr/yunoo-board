@@ -4,6 +4,7 @@ import {
   AppConnectionError,
   type AppDisconnectInput,
   type AppDisconnectResult,
+  type AppOwnApp,
   type AppSignIn,
   type AppSignInInput,
 } from "@yunoo/contracts";
@@ -50,6 +51,8 @@ export class AppSignIns extends Context.Service<
      * new account. One that `replaces` another hands it that one's bots, then deletes that one.
      */
     readonly start: (input: AppSignInInput) => Effect.Effect<AppSignIn, AppConnectionError>;
+    /** What an app takes that goes through the person's own app at its provider. */
+    readonly ownApp: (app: string) => Effect.Effect<AppOwnApp, AppConnectionError>;
     /** Gives up on one. An account connected by then stays, as it would have without this. */
     readonly cancel: (id: string) => Effect.Effect<AppCancelSignInResult>;
     /** Deletes an account at Composio, then its bots' rights, once the person knows which bots. */
@@ -62,8 +65,10 @@ export class AppSignIns extends Context.Service<
 const refuse = (reason: AppConnectionError["reason"]) => new AppConnectionError({ reason });
 // Only the reason leaves the server: the error's cause can hold the request, and that one the key.
 const fromComposio = (error: ComposioClient.ComposioError) =>
-  error.reason === "not-connectable"
-    ? refuse("not-connectable")
+  error.reason === "not-connectable" ||
+  error.reason === "codes-needed" ||
+  error.reason === "refused-codes"
+    ? refuse(error.reason)
     : error.reason === "not-ours" || error.reason === "not-found"
       ? refuse("unknown-account")
       : refuse(problemOf(error));
@@ -255,7 +260,7 @@ const make = Effect.gen(function* () {
   // Two starts at once are one: the second finds the first one waiting.
   const starting = yield* Semaphore.make(1);
   const start = Effect.fn("AppSignIns.start")(
-    function* ({ app, replaces }: AppSignInInput) {
+    function* ({ app, replaces, codes }: AppSignInInput) {
       const { appsEnabled } = yield* settings.getSettings.pipe(
         Effect.mapError(() => refuse("storage")),
       );
@@ -273,7 +278,9 @@ const make = Effect.gen(function* () {
       ) {
         return yield* refuse("unknown-account");
       }
-      const entry = yield* composio.connect(app, replaces).pipe(Effect.mapError(fromComposio));
+      const entry = yield* composio
+        .connect(app, { replaces, codes })
+        .pipe(Effect.mapError(fromComposio));
       forgetOver(app, replaces);
       yield* publish;
       yield* Queue.offer(wakes, undefined);
@@ -284,6 +291,8 @@ const make = Effect.gen(function* () {
     Effect.uninterruptible,
     starting.withPermits(1),
   );
+
+  const ownApp = (app: string) => composio.ownApp(app).pipe(Effect.mapError(fromComposio));
 
   const cancel = Effect.fn("AppSignIns.cancel")(function* (id: string) {
     const isConnected = () => over.get(id)?.signIn.state === "connected";
@@ -321,18 +330,25 @@ const make = Effect.gen(function* () {
     // Canceling may have waited on Composio: a bot may have been given the account meanwhile.
     const now = yield* untold;
     if (Option.isSome(now)) return { _tag: "confirm" as const, bots: now.value };
+    const { accounts } = yield* composio.lastKnown.pipe(Effect.mapError(fromComposio));
+    const app = accounts.find((account) => account.id === accountId)?.app;
+    const isLast =
+      !accounts.some((account) => account.app === app && account.id !== accountId) &&
+      !(yield* composio.pending).some((entry) => entry.app === app);
     yield* composio.disconnect(accountId).pipe(
       Effect.mapError(fromComposio),
       Effect.andThen(
         // A right left on an account that is gone opens nothing.
         access.forgetAccount(accountId).pipe(Effect.ignore({ log: true })),
       ),
+      // The codes of the person's own app go with its last account.
+      Effect.andThen(app !== undefined && isLast ? composio.forgetOwnApp(app) : Effect.void),
       Effect.uninterruptible,
     );
     return { _tag: "disconnected" as const };
   });
 
-  return AppSignIns.of({ all: SubscriptionRef.changes(shown), start, cancel, disconnect });
+  return AppSignIns.of({ all: SubscriptionRef.changes(shown), start, ownApp, cancel, disconnect });
 });
 
 export const layer = Layer.effect(AppSignIns, make);

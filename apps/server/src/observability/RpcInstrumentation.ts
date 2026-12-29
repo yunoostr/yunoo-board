@@ -199,6 +199,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.appsSignIn]: "apps",
   [WS_METHODS.appsCancelSignIn]: "apps",
   [WS_METHODS.appsDisconnect]: "apps",
+  [WS_METHODS.appsOwnApp]: "apps",
   [WS_METHODS.botsStartSkillDraft]: "bots",
   [WS_METHODS.composioStatus]: "composio",
   [WS_METHODS.composioSetKey]: "composio",

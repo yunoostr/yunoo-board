@@ -52,6 +52,35 @@ export function SignInNote(props: { readonly app: AtelierApp; readonly replaces?
   const signIn = useSignInOf(app.slug, replaces);
   const canceled = connections?.cancelNote(app.slug, replaces);
   let text: ReactNode = null;
+  if (app.needsOwnApp && connections !== null) {
+    if (signIn?.state === "waiting") {
+      return (
+        <CodesNote onChange={() => connections.correct(app, signIn)}>
+          <T>
+            If <Var>{app.name}</Var> shows an error instead of asking for your agreement, the Client
+            ID or the return address is wrong.
+          </T>
+        </CodesNote>
+      );
+    }
+    if (signIn?.state === "failed") {
+      return (
+        <CodesNote
+          onChange={() =>
+            connections.setUp(app, {
+              changing: true,
+              ...(replaces === undefined ? {} : { replaces }),
+            })
+          }
+        >
+          <T>
+            Composio could not connect <Var>{app.name}</Var>. If you gave your agreement, the Client
+            secret is probably wrong: copy that one again.
+          </T>
+        </CodesNote>
+      );
+    }
+  }
   if (canceled === "failed" && isUnderWay(signIn)) {
     text = <T>The sign-in could not be canceled. Try again.</T>;
   } else if (canceled === "unconfirmed" && signIn === undefined) {
@@ -84,10 +113,24 @@ export function SignInNote(props: { readonly app: AtelierApp; readonly replaces?
   );
 }
 
+/** What to look at in the person's own app, and the way to its codes. */
+function CodesNote(props: { readonly children: ReactNode; readonly onChange: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <p role="status" className="min-w-0 flex-1 basis-60">
+        {props.children}
+      </p>
+      <Button size="sm" variant="outline" onClick={props.onChange}>
+        <T>Change the codes</T>
+      </Button>
+    </div>
+  );
+}
+
 /** Whether Yunoo can add an account to this app from here. */
 export function useCanConnect(app: AtelierApp): boolean {
   const { connections } = useAppEntryPoints();
-  return connections !== null && app.yunoo === null && !app.needsOwnApp && !app.noSignIn;
+  return connections !== null && app.yunoo === null && !app.noSignIn;
 }
 
 export function ConnectButton(props: { readonly app: AtelierApp }) {
@@ -96,12 +139,12 @@ export function ConnectButton(props: { readonly app: AtelierApp }) {
   return (
     <Button
       disabled={connections?.isStarting(app.slug) === true}
-      onClick={() => connections?.signIn(app)}
+      onClick={() => (app.needsOwnApp ? connections?.setUp(app) : connections?.signIn(app))}
     >
       <T>
         Connect <Var>{app.name}</Var>
       </T>
-      <ArrowUpRightIcon aria-hidden />
+      {app.needsOwnApp ? null : <ArrowUpRightIcon aria-hidden />}
     </Button>
   );
 }

@@ -21,6 +21,8 @@ import { useConnectionErrorText } from "./connectionErrorText";
 export function DisconnectAppDialog(props: {
   readonly environmentId: EnvironmentId;
   readonly name: string;
+  /** It goes through the person's own app, whose codes Composio has. */
+  readonly ownApp: boolean;
   readonly account: AppAccount;
   readonly onChanged: () => void;
   readonly onClose: () => void;
@@ -94,6 +96,14 @@ export function DisconnectAppDialog(props: {
               among the services you allowed: you can remove it there.
             </T>
           </p>
+          {props.ownApp ? (
+            <p className="text-sm text-muted-foreground">
+              <T>
+                With your last <Var>{name}</Var> account, the codes of your app are deleted from
+                Composio too: you will have to paste them to connect again.
+              </T>
+            </p>
+          ) : null}
           {notice === null ? null : (
             <p role="alert" className="text-sm text-destructive-foreground">
               {notice}

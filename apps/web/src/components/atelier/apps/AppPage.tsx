@@ -642,6 +642,20 @@ function ComposioAppSections(props: {
           access={access}
         />
       )}
+      {app.needsOwnApp && selected === undefined ? (
+        <section>
+          <h2 className="mb-2 text-base font-semibold">
+            <T>Before you connect</T>
+          </h2>
+          <p className="max-w-[62ch] text-base leading-relaxed text-muted-foreground">
+            <T>
+              Composio has no app of its own for <Var>{app.name}</Var>: it takes yours. You create
+              it on <Var>{app.name}</Var>’s site, paste its codes here, then connect your account.
+              Allow about ten minutes.
+            </T>
+          </p>
+        </section>
+      ) : null}
       {withoutKey(view.problem) ? null : (
         <section>
           <h2 className="mb-4 text-base font-semibold">
@@ -758,8 +772,7 @@ function AppBody(props: {
             {accounts.length > 0 ? null : app.needsOwnApp ? (
               <p className="text-sm text-muted-foreground">
                 <T>
-                  Connecting <Var>{name}</Var> takes an app of your own, created at{" "}
-                  <Var>{name}</Var>. Yunoo cannot do it yet.
+                  Takes your own <Var>{name}</Var> app, about ten minutes
                 </T>
               </p>
             ) : app.noSignIn ? (
@@ -805,7 +818,13 @@ function AppBody(props: {
         </div>
         <aside className="grid grid-cols-2 gap-6 border-t pt-8 @4xl:flex @4xl:flex-col @4xl:border-t-0 @4xl:pt-1">
           <Fact label={<T>Connection</T>}>
-            {yunoo === null ? <T>Through Composio</T> : <T>In Yunoo</T>}
+            {yunoo !== null ? (
+              <T>In Yunoo</T>
+            ) : app.needsOwnApp ? (
+              <T>Through Composio, with your own app</T>
+            ) : (
+              <T>Through Composio</T>
+            )}
           </Fact>
           <Fact label={<T>Where the data goes</T>}>
             {yunoo === null ? (
