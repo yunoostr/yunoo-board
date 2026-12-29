@@ -107,14 +107,23 @@ export interface AssistantCitationTarget extends AssistantCitationRequest {
   onComplete: () => void;
 }
 
+/** A reply quotes the words you typed, which the bubble shows as markdown, so all of it lights up. */
+function contentsRange(root: HTMLElement): Range {
+  const range = root.ownerDocument.createRange();
+  range.selectNodeContents(root);
+  return range;
+}
+
 function observeAssistantCitationSource({
   root,
   itemKey,
+  ownMessage,
   request,
   list,
 }: {
   root: HTMLElement;
   itemKey: string;
+  ownMessage: boolean;
   request: AssistantCitationTarget;
   list: LegendListRef;
 }) {
@@ -171,7 +180,9 @@ function observeAssistantCitationSource({
     const state = list.getState();
     const index = state.indexByKey(itemKey);
     if (index === undefined || !(state.sizeAtIndex(index) > 0)) return;
-    const range = resolveAssistantCitationRange(root, request.citation);
+    const range = ownMessage
+      ? contentsRange(root)
+      : resolveAssistantCitationRange(root, request.citation);
     const rect = (range ?? root).getBoundingClientRect();
     if (rect.height <= 0 || scrollNode.clientHeight <= 0) {
       clear();
@@ -202,7 +213,7 @@ function observeAssistantCitationSource({
             request.onComplete();
             toastManager.add({
               type: "warning",
-              title: m(msg("Could not open the cited response")),
+              title: m(msg("Could not open the cited message")),
               description: m(msg("Click the citation to try again.")),
             });
           },
@@ -352,11 +363,14 @@ export function AssistantCitationSource({
   messageId,
   threadRef,
   itemKey,
+  ownMessage = false,
   request,
   listRef,
   children,
 }: {
   messageId: MessageId;
+  /** One of your messages: a reply can lead here, but its text cannot be cited. */
+  ownMessage?: boolean;
   threadRef?: ScopedThreadRef;
   itemKey: string;
   request: AssistantCitationTarget | null;
@@ -369,15 +383,15 @@ export function AssistantCitationSource({
     const root = rootRef.current;
     const list = listRef.current;
     if (!root || !list || !request || request.citation.messageId !== messageId) return;
-    return observeAssistantCitationSource({ root, itemKey, request, list });
-  }, [itemKey, listRef, messageId, request]);
+    return observeAssistantCitationSource({ root, itemKey, ownMessage, request, list });
+  }, [itemKey, listRef, messageId, ownMessage, request]);
 
   return (
     <div
       ref={rootRef}
       tabIndex={-1}
       className="outline-none"
-      data-assistant-citation-source={messageId}
+      data-assistant-citation-source={ownMessage ? undefined : messageId}
       data-assistant-citation-environment={threadRef?.environmentId}
       data-assistant-citation-thread={threadRef?.threadId}
     >
