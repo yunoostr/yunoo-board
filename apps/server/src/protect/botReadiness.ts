@@ -33,7 +33,7 @@ export const blockedInstance = (
 };
 
 /** An instance as saved, or the one Yunoo has without any setting: named after its driver. */
-export const savedInstance = (
+const savedInstance = (
   instances: ProviderInstanceConfigMap,
   id: ProviderInstanceId,
 ): Pick<ProviderInstanceConfig, "driver" | "environment"> =>
