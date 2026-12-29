@@ -289,7 +289,10 @@ it.effect("runs a tool in a session limited to one app and one account", () => {
       access: "read" as const,
       stillAllowed: Effect.void,
     };
-    assert.deepStrictEqual(yield* composio.execute(input), { labels: ["INBOX"] });
+    assert.deepStrictEqual(yield* composio.execute(input), {
+      data: { labels: ["INBOX"] },
+      failed: false,
+    });
     assert.deepStrictEqual(fake.sessions, [
       {
         user_id: "env-a",
@@ -322,5 +325,30 @@ it.effect("runs a tool in a session limited to one app and one account", () => {
     );
     assert.strictEqual(sent(), 1);
     assert.deepStrictEqual(fake.deleted, ["trs_fake", "trs_fake"]);
+  }).pipe(Effect.provide(layer(fake)));
+});
+
+it.effect("sends nothing with a key changed while the last check ran", () => {
+  const fake = new FakeComposio();
+  fake.accounts.push({
+    id: "ca_gmail",
+    status: "ACTIVE",
+    user_id: "env-a",
+    toolkit: { slug: "gmail" },
+  });
+  return Effect.gen(function* () {
+    const composio = yield* ComposioClient.ComposioClient;
+    const error = yield* Effect.flip(
+      composio.execute({
+        accountId: "ca_gmail",
+        app: "gmail",
+        tool: "GMAIL_LIST_LABELS",
+        arguments: {},
+        access: "read",
+        stillAllowed: Effect.orDie(composio.forget),
+      }),
+    );
+    assert.strictEqual(error.reason, "no-key");
+    assert.isFalse(fake.requests.some((request) => request.endsWith("/execute")));
   }).pipe(Effect.provide(layer(fake)));
 });

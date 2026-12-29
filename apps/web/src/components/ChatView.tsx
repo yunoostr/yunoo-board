@@ -59,6 +59,7 @@ import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnviron
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
+import { designAvailability } from "./design/designAvailability";
 import {
   filterNonRolledBackSubagentShells,
   hasAnyThreadSubagents,
@@ -1537,6 +1538,7 @@ export default function ChatView(props: ChatViewProps) {
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
     : (primaryEnvironment?.serverConfig ?? null);
+  const designState = designAvailability(serverConfig);
   const resumableRunId =
     !isServerThread || serverProjection === null
       ? null
@@ -2828,6 +2830,7 @@ export default function ChatView(props: ChatViewProps) {
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
+    addDesignSurfaceStable,
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     addSubagentsSurfaceStable,
@@ -3918,6 +3921,13 @@ export default function ChatView(props: ChatViewProps) {
         onAttachFile: canAttachPreviewFile ? onAttachPreviewFile : undefined,
         onPendingChange: handleFilePendingChangeStable,
       }}
+      design={{
+        state: designState,
+        projectId: activeProject === null || activeProjectIsScratch ? null : activeProject.id,
+        threadStarted: isServerThread,
+        maximized: rightPanelMaximized,
+        onToggleMaximized: shouldUsePlanSidebarSheet ? undefined : toggleRightPanelMaximizedStable,
+      }}
     />
   ) : null;
   const panelToggleControlProps = {
@@ -4782,6 +4792,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddTerminal={addTerminalSurfaceStable}
           onAddDiff={addDiffSurfaceStable}
           onAddFiles={addFilesSurfaceStable}
+          onAddDesign={designState === "on" ? addDesignSurfaceStable : undefined}
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}

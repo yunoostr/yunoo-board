@@ -611,6 +611,36 @@ describe("MessagesTimeline work rows", () => {
     expect(screen.container.contains(output)).toBe(false);
   });
 
+  it("says in full, on a narrow screen, that an app call was not sent", async () => {
+    setup();
+    await using screen = await renderTimeline(
+      deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [
+          v2Item("system_notice", {
+            id: "app-call-changed",
+            runId: null,
+            level: "warning",
+            message: "The server's words",
+            appCallChanged: true,
+            updatedAt: DateTime.makeUnsafe(CREATED_AT),
+          }),
+        ],
+        optimisticMessages: [],
+      }),
+    );
+    screen.container.style.width = "320px";
+    const sentence = "Nothing was sent: what the card showed is no longer true.";
+    const label = await vi.waitFor(() => {
+      const found = [...screen.container.querySelectorAll("span")].find(
+        (span) => span.textContent === sentence && span.children.length === 0,
+      );
+      expect(found).toBeDefined();
+      return found!;
+    });
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    expect(getComputedStyle(label).textOverflow).toBe("clip");
+  });
+
   it("shows the absolute path once in an expanded missing-file error", async () => {
     setup();
     const relativePath = "opencode/missing.txt";

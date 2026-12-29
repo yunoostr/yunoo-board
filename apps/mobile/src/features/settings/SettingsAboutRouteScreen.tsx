@@ -1,7 +1,9 @@
-import { T, useGT, useLocale } from "gt-react-native";
+import { useGT, useLocale } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
+import * as Updates from "expo-updates";
+import type { ComponentProps } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -40,10 +42,14 @@ function AppSettingsSection() {
   // Match app.config.ts's production fallback to avoid mislabeling builds as development.
   const variant = (Constants.expoConfig?.extra?.appVariant as string | undefined) ?? "production";
   const variantLabel = variant === "production" ? "" : capitalize(variant);
+  // An update brings its own version, and leaves the installed build as it is.
+  const updateId = Updates.isEmbeddedLaunch ? null : Updates.updateId;
+  const { isUpdatePending } = Updates.useUpdates();
   // EAS assigns build numbers remotely; only the installed binary knows its own.
   const build = Application.nativeBuildVersion;
-  const versionWithBuild = build ? `${version} (${build})` : version;
-  const versionLabel = variantLabel ? `${versionWithBuild} · ${variantLabel}` : versionWithBuild;
+  const withBuild = (value: string) => (build ? `${value} (${build})` : value);
+  const runningVersion = updateId ? version : withBuild(version);
+  const versionLabel = variantLabel ? `${runningVersion} · ${variantLabel}` : runningVersion;
 
   return (
     <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
@@ -63,20 +69,57 @@ function AppSettingsSection() {
         label={gt`Support`}
         onPress={() => void tryOpenExternalUrl(`${SITE_URL}${sitePrefix}/support`)}
       />
-      <View className="flex-row items-center gap-4 p-4">
-        <SymbolView
-          name="info.circle"
-          size={22}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-          weight="regular"
-        />
-        <Text className="flex-1 text-lg text-foreground">
-          <T>Version</T>
-        </Text>
-        <Text className="text-lg text-foreground-muted">{versionLabel}</Text>
-      </View>
+      <VersionRow
+        icon="info.circle"
+        label={gt`Version`}
+        value={versionLabel}
+        note={
+          isUpdatePending
+            ? gt`An update is ready. Close Yunoo completely, then open it again to use it.`
+            : undefined
+        }
+      />
+      {updateId ? (
+        <>
+          <VersionRow
+            icon="arrow.down.circle"
+            label={gt({ context: "id of the update of this app that is running" })`Update`}
+            value={updateId.slice(0, 8)}
+          />
+          <VersionRow
+            icon="iphone"
+            label={gt`Installed build`}
+            value={withBuild(Application.nativeApplicationVersion ?? version)}
+          />
+        </>
+      ) : null}
     </SettingsSection>
+  );
+}
+
+function VersionRow(props: {
+  readonly icon: ComponentProps<typeof SymbolView>["name"];
+  readonly label: string;
+  readonly value: string;
+  readonly note?: string | undefined;
+}) {
+  return (
+    <View className="flex-row items-center gap-4 p-4">
+      <SymbolView
+        name={props.icon}
+        size={22}
+        tintColorClassName="accent-icon"
+        type="monochrome"
+        weight="regular"
+      />
+      <View className="flex-1 gap-1">
+        <View className="flex-row items-center gap-4">
+          <Text className="flex-1 text-lg text-foreground">{props.label}</Text>
+          <Text className="text-lg text-foreground-muted">{props.value}</Text>
+        </View>
+        {props.note ? <Text className="text-sm text-foreground-muted">{props.note}</Text> : null}
+      </View>
+    </View>
   );
 }
 

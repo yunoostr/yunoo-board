@@ -21,6 +21,7 @@ export function LabsSettingsPanel() {
         <PromptSuggestionsRow />
         <McpGatewayRow />
         <AtelierAppsRow />
+        <DesignRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
       </SettingsSection>
@@ -254,6 +255,39 @@ function AtelierAppsRow() {
           checked={settings.appsEnabled}
           onCheckedChange={(checked) => updateSettings({ appsEnabled: Boolean(checked) })}
           aria-label={gt`Apps in the Atelier`}
+        />
+      }
+    />
+  );
+}
+
+function DesignRow() {
+  const searchableSetting = useSearchableSetting();
+  const { scope, connectedEnvironments } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  if (
+    scope.kind === "project" ||
+    scope.kind === "checkout" ||
+    connectedEnvironments.length === 0 ||
+    connectedEnvironments.some(
+      (environment) => environment.serverConfig?.environment.capabilities.design !== true,
+    )
+  )
+    return null;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("design-beta")}
+      settingKeys={["designEnabled"]}
+      description={gt`Draw screens, images and posters on a canvas in the right panel. The threads of a project share one design. Still being built. Turned off, what you drew stays saved.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["designEnabled"]}
+          checked={settings.designEnabled}
+          onCheckedChange={(checked) => updateSettings({ designEnabled: Boolean(checked) })}
+          aria-label={gt`Design`}
         />
       }
     />

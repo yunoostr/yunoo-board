@@ -1,9 +1,13 @@
 import type { ProjectThreadAwarenessV2Input } from "@yunoo/shared/agentAwareness";
 import {
   BotId,
+  isDeliveredProviderTurn,
   isIntermediateCheckpointBaseline,
   findProviderHandoffAtRewindBoundary,
+  applyMessageReactionChange,
   applyOrchestrationV2ThreadVisit,
+  keepMessageReactions,
+  MessageReaction,
 } from "@yunoo/contracts";
 import { AUTOMATION_PREFIX } from "../automations/Automations.ts";
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
@@ -873,6 +877,11 @@ export interface ProjectionStoreV2Shape {
       | "turnItems"
     > & {
       readonly hasConversation: boolean;
+      /**
+       * Messages with a reaction of a person that the agent has not been told of, or was told of in
+       * a prompt that is lost. `told` is set only on the reactions it still knows.
+       */
+      readonly reactedMessages: ReadonlyArray<OrchestrationV2ConversationMessage>;
       readonly routableSubagents: ReadonlyArray<ProjectionRoutableSubagent>;
     },
     ProjectionStoreV2Error
@@ -1385,7 +1394,26 @@ export function applyToProjection(
     case "message.updated":
       return {
         ...base,
-        messages: upsertById(base.messages, event.payload),
+        messages: upsertById(
+          base.messages,
+          keepMessageReactions(
+            base.messages.find((message) => message.id === event.payload.id),
+            event.payload,
+          ),
+        ),
+      };
+    // Not activity: it moves no timestamp.
+    case "message.reaction-updated":
+      return {
+        ...projection,
+        messages: projection.messages.map((message) =>
+          message.id === event.payload.messageId
+            ? {
+                ...message,
+                reactions: applyMessageReactionChange(message.reactions ?? [], event.payload),
+              }
+            : message,
+        ),
       };
     case "turn-item.updated":
       return withLocalVisibleTurnItems({
@@ -1564,6 +1592,9 @@ const encodeThreadUpdatedAt = Schema.encodeEffect(
 const encodeRunPayload = Schema.encodeEffect(Schema.fromJsonString(OrchestrationV2RunJsonSchema));
 const encodeRestartCancelledBackgroundWork = Schema.encodeEffect(
   Schema.fromJsonString(OrchestrationV2RunJsonSchema.fields.restartCancelledBackgroundWork),
+);
+const encodeMessageReactions = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Array(MessageReaction)),
 );
 const encodeRunOutput = Schema.encodeEffect(
   Schema.fromJsonString(OrchestrationV2RunJsonSchema.fields.output),
@@ -3565,6 +3596,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               const payloadJson = yield* encodeMessagePayload(event.payload);
               const createdAt = yield* encodePayloadTimestamp(event.payload.createdAt);
               const updatedAt = yield* encodePayloadTimestamp(event.payload.updatedAt);
+              // A message promoted, queued again or sent back by a provider comes without who changed it.
+              const payloadWithEditors = sql`CASE
+                WHEN excluded.role = 'user'
+                  AND json_type(excluded.payload_json, '$.editedFrom') IS NULL
+                  AND json_type(
+                    orchestration_v2_projection_messages.payload_json, '$.editedFrom'
+                  ) = 'array'
+                THEN json_set(excluded.payload_json, '$.editedFrom', json_extract(
+                  orchestration_v2_projection_messages.payload_json, '$.editedFrom'
+                ))
+                ELSE excluded.payload_json
+              END`;
               yield* sql`
               INSERT INTO orchestration_v2_projection_messages (
                 message_id,
@@ -3599,20 +3642,40 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 streaming = excluded.streaming,
                 created_at = excluded.created_at,
                 updated_at = excluded.updated_at,
-                -- A message promoted, queued again or sent back by a provider comes without who
-                -- changed it.
+                -- Only its own event changes the reactions: the message a provider or a command
+                -- writes back comes without them, or with old ones.
                 payload_json = CASE
-                  WHEN excluded.role = 'user'
-                    AND json_type(excluded.payload_json, '$.editedFrom') IS NULL
+                  WHEN instr(
+                      orchestration_v2_projection_messages.payload_json, '"reactions":['
+                    ) > 0
                     AND json_type(
-                      orchestration_v2_projection_messages.payload_json, '$.editedFrom'
+                      orchestration_v2_projection_messages.payload_json, '$.reactions'
                     ) = 'array'
-                  THEN json_set(excluded.payload_json, '$.editedFrom', json_extract(
-                    orchestration_v2_projection_messages.payload_json, '$.editedFrom'
+                  THEN json_set(${payloadWithEditors}, '$.reactions', json_extract(
+                    orchestration_v2_projection_messages.payload_json, '$.reactions'
                   ))
-                  ELSE excluded.payload_json
+                  ELSE ${payloadWithEditors}
                 END,
                 search_text = excluded.search_text
+            `;
+              break;
+            }
+            case "message.reaction-updated": {
+              // Read and written in the event's transaction, and only this field, so a message a
+              // provider is still writing is never regressed.
+              const rows = yield* sql<PayloadRow>`
+              SELECT payload_json FROM orchestration_v2_projection_messages
+              WHERE message_id = ${event.payload.messageId} AND thread_id = ${event.threadId}
+            `;
+              if (rows[0] === undefined) break;
+              const message = yield* decodeMessagePayload(rows[0].payload_json);
+              const reactionsJson = yield* encodeMessageReactions(
+                applyMessageReactionChange(message.reactions ?? [], event.payload),
+              );
+              yield* sql`
+              UPDATE orchestration_v2_projection_messages
+              SET payload_json = json_set(payload_json, '$.reactions', json(${reactionsJson}))
+              WHERE message_id = ${event.payload.messageId} AND thread_id = ${event.threadId}
             `;
               break;
             }
@@ -3887,7 +3950,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             event.type !== "thread.interaction-mode-updated" &&
             event.type !== "thread.model-selection-updated" &&
             event.type !== "thread.provider-switched" &&
-            event.type !== "thread.bot-changed"
+            event.type !== "thread.bot-changed" &&
+            event.type !== "message.reaction-updated"
           ) {
             const updatedAt = yield* encodeThreadUpdatedAt(event.occurredAt);
             if (batch !== undefined) batch.threadTouches.set(event.threadId, updatedAt);
@@ -6775,6 +6839,57 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 WHERE thread_id = ${threadId} AND ${sql.literal(DEFERRED_COMMAND_MESSAGE_CONDITION)}
               ) ORDER BY created_at ASC, message_id ASC
             `.pipe(Effect.flatMap(decodeRows(decodeMessagePayload, threadId)));
+            // As for a continuation, a provider has an attempt's prompt when it kept a turn of it.
+            const rolledBackRunIds = new Set(
+              runs.filter((source) => source.status === "rolled_back").map((source) => source.id),
+            );
+            const deliveredAttemptIds = new Set(
+              providerTurns.filter(isDeliveredProviderTurn).map((turn) => turn.runAttemptId),
+            );
+            const keptAttemptIds = new Set(
+              attempts
+                .filter(
+                  (attempt) =>
+                    deliveredAttemptIds.has(attempt.id) && !rolledBackRunIds.has(attempt.runId),
+                )
+                .map((attempt) => attempt.id),
+            );
+            // The text test comes first: it is cheap, and few messages have reactions to parse.
+            const reactedMessages = yield* sql<PayloadRow>`
+              SELECT message.payload_json FROM orchestration_v2_projection_messages AS message
+              LEFT JOIN orchestration_v2_projection_runs AS message_run
+                ON message_run.run_id = message.run_id
+              WHERE message.thread_id = ${threadId}
+                AND instr(message.payload_json, '"reactions":[{') > 0
+                -- The agent has not read a message that still waits, nor the one this turn sends it.
+                AND (
+                  message_run.status IS NULL
+                  OR message_run.status NOT IN ('rolled_back', 'preparing', 'queued', 'starting')
+                )
+                AND EXISTS (
+                  SELECT 1 FROM json_each(message.payload_json, '$.reactions') AS reaction
+                  WHERE json_extract(reaction.value, '$.author.type') = 'user'
+                    AND (
+                      json_extract(reaction.value, '$.told') IS NULL
+                      OR json_extract(reaction.value, '$.told') NOT IN (
+                        SELECT value FROM json_each(${encodeIdList([...keptAttemptIds])})
+                      )
+                    )
+                )
+              ORDER BY message.created_at ASC, message.message_id ASC
+            `.pipe(
+              Effect.flatMap(decodeRows(decodeMessagePayload, threadId)),
+              Effect.map((reacted) =>
+                reacted.map((message) => ({
+                  ...message,
+                  reactions: (message.reactions ?? []).map(({ told, ...reaction }) =>
+                    told !== undefined && keptAttemptIds.has(told)
+                      ? { ...reaction, told }
+                      : reaction,
+                  ),
+                })),
+              ),
+            );
             const conversation = yield* sql<{ present: number }>`
               SELECT EXISTS(
                 SELECT 1 FROM orchestration_v2_projection_messages
@@ -6796,6 +6911,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               providerThreads,
               providerTurns,
               messages,
+              reactedMessages,
               checkpointScopes,
               contextHandoffs,
               contextTransfers,
@@ -10004,15 +10120,26 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     : [],
                 )
               : [];
+            // A client rebuilds the other messages from their items, which carry no reactions.
+            const ownMessageIds = rows.flatMap(({ sourceThreadId, item }) =>
+              (item.type === "user_message" || item.type === "assistant_message") &&
+              sourceThreadId === threadId
+                ? [item.messageId]
+                : [],
+            );
             const messages =
-              messageIds.length === 0
+              ownMessageIds.length === 0
                 ? []
                 : yield* sql<PayloadRow>`
             SELECT message.payload_json
-            FROM json_each(${encodeIdList([...new Set(messageIds)])}) AS wanted
+            FROM json_each(${encodeIdList([...new Set(ownMessageIds)])}) AS wanted
             CROSS JOIN orchestration_v2_projection_messages AS message
               ON message.message_id = wanted.value
             WHERE message.thread_id = ${threadId}
+              AND (
+                message.message_id IN (SELECT value FROM json_each(${encodeIdList(messageIds)}))
+                OR instr(message.payload_json, '"reactions":[{') > 0
+              )
             ORDER BY message.created_at ASC, message.message_id ASC
           `.pipe(Effect.flatMap(decodeRows(decodeMessagePayload, threadId)));
             return {

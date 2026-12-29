@@ -1,0 +1,247 @@
+import {
+  type DesignElement,
+  DesignElementId,
+  type DesignOperation,
+  EnvironmentId,
+} from "@yunoo/contracts";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { render } from "../../../test/render";
+import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
+
+const element = (
+  name: string,
+  type: string,
+  parent: string | null,
+  props: DesignElement["props"] = {},
+): DesignElement => ({
+  id: DesignElementId.make(name),
+  parentId: parent === null ? null : DesignElementId.make(parent),
+  order: name === "right" || name === "second" ? "a1" : "a0",
+  type,
+  version: 1,
+  props: { name, ...props },
+});
+const box = { y: 0, width: 200, height: 200 };
+const elements = new Map(
+  [
+    element("first", "page", null),
+    element("second", "page", null),
+    element("left", "frame", "first", { ...box, x: 0 }),
+    element("right", "frame", "first", { ...box, x: 300 }),
+  ].map((each) => [each.id as string, each]),
+);
+
+const sent = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
+const designOf = (shown: typeof elements): DesignEditorProps["design"] => ({
+  file: { format: 1, revision: 1, elements: shown },
+  elements: shown,
+  failure: null,
+  error: null,
+  refresh: () => {},
+  change: sent,
+});
+
+const LARGE = 1150;
+const NARROW = 520;
+let files = 0;
+/** A file of its own each time, so no page or position is left from the test before. */
+const open = async (width: number, shown = elements) => {
+  const design = designOf(shown);
+  sent.mockClear();
+  await page.viewport(1280, 720);
+  const fileKey = `file-${++files}`;
+  const environmentId = EnvironmentId.make(`here-${files}`);
+  const editor = (at: number) => (
+    <div style={{ display: "flex", width: at, height: 600 }}>
+      <DesignEditor
+        environmentId={environmentId}
+        fileKey={fileKey}
+        design={design}
+        readOnly={false}
+        maximized={at === LARGE}
+        onToggleMaximized={() => {}}
+      />
+    </div>
+  );
+  const screen = await render(editor(width));
+  return { ...screen, resize: (to: number) => screen.rerender(editor(to)) };
+};
+
+const frame = (name: string) =>
+  page.elementLocator(document.querySelector(`[data-design-frame="${name}"]`)!);
+const update = (id: string, props: DesignElement["props"]) => [
+  { type: "update", id, expectedVersion: 1, props },
+];
+
+/** Selects the left frame and types in one of its fields, without Enter or Tab. */
+const type = async (field: string, text: string, width: number) => {
+  await expect.poll(() => document.querySelectorAll("[data-design-frame]").length).toBe(2);
+  await frame("left").click({ force: true });
+  if (width === NARROW) await page.getByRole("button", { name: /^Size and name/ }).click();
+  await page.getByRole("textbox", { name: field, exact: true }).fill(text);
+};
+
+describe("what is typed for a frame and not confirmed", () => {
+  const places = [
+    ["the column", LARGE],
+    ["the bubble", NARROW],
+  ] as const;
+  const fields = [
+    ["Name", "Home", { name: "Home" }],
+    ["Width", "320", { width: 320 }],
+    ["Height", "480", { height: 480 }],
+  ] as const;
+  const cases = places.flatMap(([place, width]) =>
+    fields.map(([field, text, props]) => ({ place, width, field, text, props })),
+  );
+
+  it.each(cases)(
+    "is saved once by a click on the background: $field in $place",
+    async ({ width, field, text, props }) => {
+      await using _ = await open(width);
+      await type(field, text, width);
+      await page.getByRole("application").click({ position: { x: 6, y: 6 } });
+      await expect.poll(() => document.querySelector("[data-design-selection]")).toBeNull();
+      expect(sent.mock.calls).toEqual([[update("left", props)]]);
+    },
+  );
+
+  it.each(cases)(
+    "is saved on its own frame by a click on another: $field in $place",
+    async ({ width, field, text, props }) => {
+      await using _ = await open(width);
+      await type(field, text, width);
+      await frame("right").click({ force: true });
+      await expect
+        .poll(() => document.querySelector("[data-design-label='right']")!.ariaPressed)
+        .toBe("true");
+      expect(sent.mock.calls).toEqual([[update("left", props)]]);
+    },
+  );
+
+  it.each(places)("is saved once when the panel closes: %s", async (_place, width) => {
+    await using screen = await open(width);
+    await type("Name", "Home", width);
+    await screen.unmount();
+    expect(sent.mock.calls).toEqual([[update("left", { name: "Home" })]]);
+  });
+
+  it.each(places)("is saved once when the panel changes size: %s", async (_place, width) => {
+    await using screen = await open(width);
+    await type("Name", "Home", width);
+    await screen.resize(width === LARGE ? NARROW : LARGE);
+    await page.getByRole("application").click({ position: { x: 6, y: 6 } });
+    await expect.poll(() => sent.mock.calls).toEqual([[update("left", { name: "Home" })]]);
+  });
+
+  it("is saved once by a click on another page", async () => {
+    await using _ = await open(LARGE);
+    await type("Name", "Home", LARGE);
+    await page.getByRole("button", { name: "second", exact: true }).click();
+    await expect.poll(() => document.querySelector("[data-design-frame]")).toBeNull();
+    expect(sent.mock.calls).toEqual([[update("left", { name: "Home" })]]);
+  });
+
+  it("is saved before a new frame, by the choice of a format", async () => {
+    await using _ = await open(LARGE);
+    await type("Name", "Home", LARGE);
+    await page.getByRole("button", { name: "Frame formats" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Phone/ })
+      .click();
+    await expect.poll(() => sent.mock.calls.length).toBe(2);
+    expect(sent.mock.calls[0]).toEqual([update("left", { name: "Home" })]);
+  });
+
+  it("is saved once when Escape closes the bubble", async () => {
+    await using _ = await open(NARROW);
+    await type("Name", "Home", NARROW);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => sent.mock.calls).toEqual([[update("left", { name: "Home" })]]);
+  });
+
+  it("sends nothing for a text put back as it was", async () => {
+    await using screen = await open(LARGE);
+    await type("Name", "Home", LARGE);
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("left");
+    await screen.unmount();
+    expect(sent).not.toHaveBeenCalled();
+  });
+});
+
+/** A press by hand on the middle of an element, by whatever is on top there. */
+const presses = {
+  mouse: (target: Element) => userEvent.click(target),
+  touch: async (target: Element) => {
+    const box = target.getBoundingClientRect();
+    const tester = window.frameElement!.getBoundingClientRect();
+    const x = tester.x + box.x + box.width / 2;
+    const y = tester.y + box.y + box.height / 2;
+    await cdp().send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await cdp().send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  },
+};
+
+describe("the bubble of a frame, over another frame", () => {
+  it.each(["mouse", "touch"] as const)("keeps its presses to itself: %s", async (by) => {
+    const press = presses[by];
+    const below = element("below", "frame", "first", { x: -300, y: 230, width: 1100, height: 900 });
+    await using _ = await open(NARROW, new Map([...elements, [below.id, below]]));
+    await expect.poll(() => document.querySelectorAll("[data-design-frame]").length).toBe(3);
+    await frame("left").click({ force: true });
+    await page.getByRole("button", { name: /^Size and name/ }).click();
+    const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+    const types: Array<string> = [];
+    document.addEventListener("pointerdown", (event) => types.push(event.pointerType), {
+      capture: true,
+      once: true,
+    });
+
+    for (const name of ["Name", "Width", "Height", "Name"]) {
+      const target = field(name).element();
+      const box = target.getBoundingClientRect();
+      const under = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      expect(under[0]).toBe(target);
+      expect(under).toContain(frame("below").element());
+      await press(target);
+      await expect.poll(() => document.activeElement).toBe(target);
+    }
+    expect(types).toEqual([by]);
+    expect(sent).not.toHaveBeenCalled();
+
+    await press(field("Width").element());
+    await userEvent.keyboard("{Control>}a{/Control}320");
+    await press(field("Height").element());
+    await expect.poll(() => document.activeElement).toBe(field("Height").element());
+    expect(sent.mock.calls).toEqual([[update("left", { width: 320 })]]);
+    expect(document.querySelector("[data-design-label='left']")!.ariaPressed).toBe("true");
+  });
+});
+
+describe("the name of a page being typed", () => {
+  const rename = async () => {
+    await page.getByRole("button", { name: "second", exact: true }).dblClick();
+    await page.getByRole("textbox", { name: "Name of the page" }).fill("Posters");
+  };
+
+  it.each(["canvas", "close", "Enter"])("is saved once: %s", async (way) => {
+    await using screen = await open(LARGE);
+    await rename();
+    if (way === "canvas") await page.getByRole("application").click({ position: { x: 6, y: 6 } });
+    if (way === "Enter") await userEvent.keyboard("{Enter}");
+    await screen.unmount();
+    expect(sent.mock.calls).toEqual([[update("second", { name: "Posters" })]]);
+  });
+
+  it("is given up with Escape", async () => {
+    await using screen = await open(LARGE);
+    await rename();
+    await userEvent.keyboard("{Escape}");
+    await screen.unmount();
+    expect(sent).not.toHaveBeenCalled();
+  });
+});
