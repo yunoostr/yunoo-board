@@ -14,6 +14,7 @@ import {
   runRanAfter,
   usageLimitBlockedRun,
 } from "@yunoo/shared/orchestrationV2ThreadError";
+import { isRetryableUnsentRun } from "@yunoo/shared/orchestrationV2ManualContinuation";
 import { isThreadQueued, threadIssueKeysEqual } from "@yunoo/contracts";
 import { findThreadQueueLoop } from "@yunoo/shared/threadQueue";
 import { canonicalizeGitCafePullRequestUrl } from "@yunoo/source-control-definitions/registry";
@@ -26,6 +27,8 @@ import {
 } from "../sourceControl/threadPullRequests.ts";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  QUESTION_ALREADY_ANSWERED_MESSAGE,
+  QUESTION_NO_LONGER_OPEN_MESSAGE,
   type ChatAttachment,
   CommandId,
   isCompactionCommandMessage,
@@ -33,6 +36,7 @@ import {
   isOrchestrationV2WorkActive,
   isDelegatedAppThread,
   isProviderNativeSubagentThread,
+  isSameMessageReaction,
   MessageId,
   type NodeId,
   type ModelSelection,
@@ -63,6 +67,7 @@ import {
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2ModelSwitch,
   type OrchestrationV2Run,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadShellSnapshot,
@@ -804,6 +809,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.model-selection.set":
     case "provider-session.detach":
     case "message.dispatch":
+    case "message.reaction.set":
     case "notification.delivery.accept":
     case "prepared-run.release":
     case "prepared-run.progress":
@@ -917,6 +923,15 @@ const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
 export const QUEUED_TURN_START_GRACE_MS = 2 * 60 * 1_000;
 const RUNTIME_REQUEST_DELIVERY_FAILED_MESSAGE =
   "Yunoo could not confirm that your answer reached the agent. If the run stays stuck, stop it and try again.";
+
+/** A dismissed question resolves without answers, and an expired one never had any. */
+function closedQuestionMessage(
+  request: Pick<OrchestrationV2RuntimeRequest, "status" | "answers"> | undefined,
+): string {
+  return request?.status === "resolved" && request.answers !== undefined
+    ? QUESTION_ALREADY_ANSWERED_MESSAGE
+    : QUESTION_NO_LONGER_OPEN_MESSAGE;
+}
 
 function withoutPreparationResult(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "command_execution" }>,
@@ -8222,6 +8237,55 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
   });
 
+  /**
+   * Like a visit, it touches neither the thread's activity nor its queue, and has no effect to run:
+   * the agent reads it when something else starts a turn.
+   */
+  const dispatchMessageReaction = Effect.fn("Orchestrator.dispatchMessageReaction")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "message.reaction.set" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const refuse = (cause: string) =>
+      new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
+    const thread = yield* refuseNativeSubagentMessage(command);
+    yield* refuseMovedThread(command, thread.handoff);
+    if (thread.deletedAt !== null) {
+      return yield* refuse(`Thread ${command.threadId} is deleted.`);
+    }
+    const message = (yield* projectionStore
+      .getMessagesById(command.threadId, [command.messageId])
+      .pipe(mapDispatchError(command))).get(command.messageId);
+    if (message === undefined || message.role === "system") {
+      return yield* refuse(
+        `Thread ${command.threadId} has no message ${command.messageId} to react to.`,
+      );
+    }
+    const author = { type: "user" as const };
+    const held = (message.reactions ?? []).some((reaction) =>
+      isSameMessageReaction(reaction, { kind: command.kind, author }),
+    );
+    if (held === command.reacted) return;
+    const occurredAt = yield* DateTime.now;
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "message.reaction-updated",
+      threadId: command.threadId,
+      occurredAt,
+      payload: {
+        messageId: command.messageId,
+        change: command.reacted
+          ? { type: "added", kind: command.kind, author, reactedAt: DateTime.formatIso(occurredAt) }
+          : { type: "removed", kind: command.kind, author },
+      },
+    });
+  });
+
   const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -8312,7 +8376,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.dispatchMode.type !== "start_immediately" ||
         source === undefined ||
         (source.status !== "interrupted" &&
-          !(source.status === "failed" && limited?.class === "usage_limit")) ||
+          !(source.status === "failed" && limited?.class === "usage_limit") &&
+          !isRetryableUnsentRun(source, projection)) ||
         latestExecutedRun(projection.runs)?.id !== source.id ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
@@ -12870,7 +12935,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Runtime request ${command.requestId} is ${runtimeRequest.status}.`,
+          cause:
+            runtimeRequest.kind === "user_input"
+              ? closedQuestionMessage(runtimeRequest)
+              : `Runtime request ${command.requestId} is ${runtimeRequest.status}.`,
         });
       }
       if (runtimeRequest.responseCapability.type === "not_resumable") {
@@ -13342,7 +13410,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "This question has already been answered.",
+          cause: closedQuestionMessage(request),
         });
       }
       if (request.kind !== "user_input" || request.responseCapability.type !== "message") {
@@ -17610,6 +17678,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.visit":
         yield* dispatchThreadVisit(command, events);
         break;
+      case "message.reaction.set":
+        yield* dispatchMessageReaction(command, events);
+        break;
       case "thread.auto-settle": {
         // Recheck live state; changes and explicit overrides take precedence over the sweep snapshot.
         const thread = yield* projectionStore
@@ -18297,6 +18368,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.background-work.settle" ||
           // A stale visit changes no read state.
           command.type === "thread.visit" ||
+          // The message already shows what was asked, from this device or another.
+          command.type === "message.reaction.set" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.
           command.type === "thread.pull-request-watch.checks-reopen" ||
           // A verdict the link already holds, or a pull request the thread does not link.

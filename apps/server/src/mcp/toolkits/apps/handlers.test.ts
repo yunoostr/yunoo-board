@@ -1,8 +1,12 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeUtil from "node:util";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
   type AppAccess,
+  type AppCallReason,
   BotId,
   EnvironmentId,
   type OrchestrationV2ThreadShell,
@@ -12,13 +16,19 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import * as TestClock from "effect/testing/TestClock";
 import { McpSchema, type Tool } from "effect/ai";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -27,6 +37,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import * as BotMail from "../../../bots/BotMail.ts";
 import * as Bots from "../../../bots/Bots.ts";
+import * as AppCalls from "../../../composio/AppCalls.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ComposioKeyStore from "../../../composio/ComposioKeyStore.ts";
@@ -117,6 +128,8 @@ let whileListing: Effect.Effect<unknown> = Effect.void;
 const http = {
   requests: [] as Array<string>,
   during: new Map<string, Effect.Effect<unknown>>(),
+  /** Answers other than the usual ones, with their status. */
+  answers: new Map<string, readonly [status: number, body: object]>(),
 };
 const HTTP_ACCOUNT = {
   id: "ca_gmail_1",
@@ -163,18 +176,18 @@ const composioOverHttp = ComposioClient.layer.pipe(
         HttpClient.make((request, url) => {
           const route = `${request.method} ${url.pathname.replace("/api/v3.1", "")}`;
           http.requests.push(route);
-          const body = HTTP_ANSWERS.get(route);
+          const usual = HTTP_ANSWERS.get(route);
+          const [status, body] =
+            http.answers.get(route) ?? ([usual === undefined ? 404 : 200, usual ?? {}] as const);
           return Effect.as(
             http.during.get(route) ?? Effect.void,
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(body ?? {}, { status: body === undefined ? 404 : 200 }),
-            ),
+            HttpClientResponse.fromWeb(request, Response.json(body, { status })),
           );
         }),
       ),
       Layer.mock(ComposioKeyStore.ComposioKeyStore)({
         read: Effect.succeedSome("fake-composio-key"),
+        remove: Effect.void,
       }),
       Layer.mock(ServerEnvironment.ServerEnvironment)({
         getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
@@ -184,7 +197,7 @@ const composioOverHttp = ComposioClient.layer.pipe(
 );
 
 // The real bots, rights and bot mail on a database in memory; Composio and threads are fakes.
-const rightsAndBots = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
+const rightsAndBots = Layer.mergeAll(BotAppAccess.layer, AppCalls.layer, BotMail.layer).pipe(
   Layer.provideMerge(Bots.layer),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-apps-tools-" })),
   Layer.provideMerge(SqlitePersistence.layerMemory),
@@ -234,7 +247,7 @@ const services = rightsAndBots.pipe(
             : [tool("NOTION_SEARCH_NOTION_PAGE", "read")],
         ),
       execute: (input) =>
-        Effect.as(input.stillAllowed, { ok: true }).pipe(
+        Effect.as(input.stillAllowed, { data: { ok: true }, failed: false }).pipe(
           Effect.tap(() =>
             Effect.sync(() => {
               executed.push({ tool: input.tool, access: input.access });
@@ -278,8 +291,10 @@ const setup = Effect.gen(function* () {
   told.length = 0;
   http.requests.length = 0;
   http.during.clear();
+  http.answers.clear();
   const bots = yield* Bots.Bots;
   const access = yield* BotAppAccess.BotAppAccess;
+  const calls = yield* AppCalls.AppCalls;
   for (const name of ["Hugo", "Juno", "Plume"]) yield* bots.create({ name });
   const toolkit = yield* AppsToolkit.pipe(
     Effect.provide(McpToolAccess.HandlersLayer.layer(AppsHandlers.layer)),
@@ -323,7 +338,17 @@ const setup = Effect.gen(function* () {
       SELECT tool, result, label FROM app_calls ORDER BY started_at
     `;
   });
-  return { call, refusal, grant, traced, bots, access };
+  /** What a person reads of each call, the latest first. */
+  const lines = Effect.map(calls.history({}), (page) => page.calls);
+  /** The lines since the last time, then forgotten. */
+  const outcome = Effect.gen(function* () {
+    const found = (yield* lines).map(({ result, reason }) =>
+      reason === undefined ? result : `${result}: ${reason}`,
+    );
+    yield* calls.clear;
+    return found;
+  });
+  return { call, refusal, grant, traced, bots, access, calls, lines, outcome };
 });
 
 const send = {
@@ -332,6 +357,10 @@ const send = {
   arguments: { to: "x", subject: "Hi" },
 };
 const fetch = { account: "ca_gmail_1", tool: "GMAIL_FETCH_EMAILS", arguments: {} };
+
+type AnyCall = Record<"account" | "tool", string> & {
+  readonly arguments: Record<string, Schema.Json>;
+};
 
 describe("apps toolkit", () => {
   it.effect("shows a bot only its connected accounts and the tools its access allows", () =>
@@ -372,9 +401,10 @@ describe("apps toolkit", () => {
         "capability_denied",
       );
       assert.deepStrictEqual(executed, []);
-      assert.deepStrictEqual((yield* traced).map((row) => [row.tool, row.result]).sort(), [
-        ["COMPOSIO_REMOTE_BASH_TOOL", "refused"],
-        ["GMAIL_SEND_EMAIL", "refused"],
+      assert.deepStrictEqual((yield* traced).map((row) => row.tool).sort(), [
+        "GMAIL_SEND_EMAIL",
+        null,
+        null,
       ]);
     }).pipe(Effect.provide(services)),
   );
@@ -822,6 +852,60 @@ describe("apps toolkit", () => {
     }).pipe(Effect.provide(Layer.merge(services, McpProviderSessions.layer))),
   );
 
+  it.effect("sends nothing when the card's account was connected again meanwhile", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, lines, access } = yield* setup;
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      const again = {
+        ...account("ca_gmail_new", "gmail", "connected"),
+        createdAt: "2026-12-24T00:00:00.000Z",
+      };
+      const lists = {
+        "both are listed": [again, ...ACCOUNTS],
+        "the former one is gone": [again, second!],
+      };
+      for (const [when, accounts] of Object.entries(lists)) {
+        yield* set({ accounts: ACCOUNTS });
+        yield* grant("hugo", "ca_gmail_1", "write");
+        const reconnected = Effect.andThen(
+          Effect.orDie(access.move("ca_gmail_1", "ca_gmail_new")),
+          set({ accounts }),
+        );
+        assert.strictEqual(
+          yield* refusal(call("thread-hugo", "apps_call", send).pipe(approving(reconnected))),
+          "capability_denied",
+          when,
+        );
+        assert.deepStrictEqual(executed, [], when);
+      }
+      // The same refusal twice within the hour: one line that counts both.
+      assert.deepStrictEqual(
+        (yield* lines).map((line) => [line.result, line.reason, line.times]),
+        [["refused", "no-access", 2]],
+      );
+      // The bot has it on the new one, where the person is asked anew.
+      yield* call("thread-hugo", "apps_call", { ...send, account: "ca_gmail_new" }).pipe(
+        approving(Effect.void),
+      );
+      assert.strictEqual(executed.length, 1);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("sends nothing when the account is connected again as the session opens", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, access } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      http.during.set(OPEN_SESSION, Effect.orDie(access.move("ca_gmail_1", "ca_gmail_new")));
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send).pipe(approving(Effect.void))),
+        "capability_denied",
+      );
+      assert.include(http.requests, OPEN_SESSION);
+      assert.notInclude(http.requests, SEND_TOOL);
+    }).pipe(Effect.provide(servicesOverHttp)),
+  );
+
   it.effect("sends nothing once anything the card showed has changed", () =>
     Effect.gen(function* () {
       const { call, refusal, grant, bots, access } = yield* setup;
@@ -965,6 +1049,307 @@ describe("apps toolkit", () => {
       yield* yes(again.state);
       assert.strictEqual(executed.length, 1);
     }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("leaves one line with its reason for each call it refuses", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, access, calls, lines } = yield* setup;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const supervised = Effect.sync(() =>
+        thread("thread-hugo", "hugo", { runtimeMode: "approval-required" }),
+      );
+      const words = "x".repeat(200_000);
+      const refused: ReadonlyArray<
+        readonly [
+          reason: AppCallReason,
+          request: typeof send | typeof fetch,
+          before: Effect.Effect<unknown>,
+          threadId?: string,
+        ]
+      > = [
+        ["no-access", { ...fetch, account: "ca_gmail_2" }, Effect.void],
+        ["no-access", { ...fetch, account: "ca_made_up" }, Effect.void],
+        ["not-connected", { ...fetch, account: "ca_notion_1" }, Effect.void],
+        ["read-only", send, Effect.orDie(access.set(BotId.make("hugo"), "ca_gmail_1", "read"))],
+        ["unknown-tool", { ...fetch, tool: "GMAIL_MADE_UP" }, Effect.void],
+        ["not-approved", send, supervised],
+        ["too-long", { ...send, arguments: { to: "x", subject: words } }, supervised],
+        ["unknown-origin", fetch, Effect.void, "thread-lost"],
+        ["off", fetch, Effect.orDie(settings.updateSettings({ appsEnabled: false }))],
+        ["cut", fetch, Effect.orDie(calls.cut)],
+      ];
+      for (const [reason, request, before, threadId = "thread-hugo"] of refused) {
+        yield* settings.updateSettings({ appsEnabled: true });
+        yield* grant("hugo", "ca_gmail_1", "write");
+        yield* grant("hugo", "ca_notion_1", "write");
+        thread("thread-hugo", "hugo");
+        thread("thread-lost", "hugo", { spawnedBy: "thread-gone" });
+        yield* before;
+        yield* calls.clear;
+        assert.strictEqual(
+          yield* refusal(call(threadId, "apps_call", request)),
+          "capability_denied",
+          reason,
+        );
+        const [line, ...more] = yield* lines;
+        assert.deepStrictEqual(more, [], reason);
+        assert.deepStrictEqual([line?.result, line?.reason], ["refused", reason]);
+        // An account it has no right on is named when it is one of this server's, and only then.
+        assert.strictEqual(
+          line?.accountId,
+          request.account === "ca_made_up" ? null : request.account,
+        );
+        assert.strictEqual(
+          line?.tool === null,
+          !["read-only", "not-approved", "too-long"].includes(reason),
+          reason,
+        );
+      }
+      assert.deepStrictEqual(executed, []);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("keeps a call that waits for a person in the history until it is answered", () =>
+    Effect.gen(function* () {
+      const { call, grant, lines, outcome } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      const waiting: Array<string | undefined> = [];
+      const look = Effect.map(
+        Effect.orDie(lines),
+        (found) => void waiting.push(...found.map((line) => line.reason)),
+      );
+      yield* call("thread-hugo", "apps_call", send).pipe(approving(look));
+      assert.deepStrictEqual(waiting, ["asked"]);
+      assert.deepStrictEqual(yield* outcome, ["ok"]);
+
+      // The person never answers and the task is stopped: the line says it was asked.
+      const shown = yield* Deferred.make<void>();
+      const stopped = yield* call("thread-hugo", "apps_call", send).pipe(
+        approving(Effect.andThen(Deferred.succeed(shown, undefined), Effect.never)),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(shown);
+      yield* Fiber.interrupt(stopped);
+      assert.deepStrictEqual(yield* outcome, ["refused: asked"]);
+      assert.strictEqual(executed.length, 1);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("sends no call once the apps are cut, wherever the call was by then", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, calls, outcome } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-juno", "juno");
+      yield* grant("juno", "ca_gmail_1", "write");
+      const cut = Effect.orDie(calls.cut);
+      const sends = () => http.requests.filter((route) => route === SEND_TOOL).length;
+      const start = Effect.gen(function* () {
+        http.during.clear();
+        http.requests.length = 0;
+        yield* calls.restore;
+      });
+
+      thread("thread-hugo", "hugo");
+      // A thread another bot delegated, as a step of its work is.
+      thread("thread-step", "hugo", { delegatedBy: "thread-juno" });
+      for (const [threadId, route, request] of [
+        // Read once, then kept.
+        ["thread-hugo", "GET /tools", send],
+        ...["thread-hugo", "thread-step"].flatMap((id) =>
+          [READ_ACCOUNT, OPEN_SESSION].flatMap((at) => [
+            [id, at, fetch] as const,
+            [id, at, send] as const,
+          ]),
+        ),
+      ] as const) {
+        yield* start;
+        http.during.set(route, cut);
+        const said = yield* Effect.flip(call(threadId, "apps_call", request));
+        assert.include(said.message, "The user cut every app");
+        assert.strictEqual(sends(), 0, route);
+        assert.deepStrictEqual(yield* outcome, ["refused: cut"]);
+      }
+
+      // While a person decides: their yes sends nothing.
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      yield* start;
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send).pipe(approving(cut))),
+        "capability_denied",
+      );
+      assert.strictEqual(sends(), 0);
+      assert.deepStrictEqual(yield* outcome, ["refused: cut"]);
+
+      // One that already left ends as it ends; the next one does not leave.
+      thread("thread-hugo", "hugo");
+      yield* start;
+      http.during.set(SEND_TOOL, cut);
+      yield* call("thread-hugo", "apps_call", send);
+      assert.deepStrictEqual(yield* outcome, ["ok"]);
+      yield* refusal(call("thread-hugo", "apps_call", send));
+      assert.strictEqual(sends(), 1);
+
+      // Back again: the rights were never touched.
+      yield* start;
+      yield* call("thread-hugo", "apps_call", send);
+      assert.strictEqual(sends(), 1);
+    }).pipe(Effect.provide(servicesOverHttp)),
+  );
+
+  it.effect("tells a call that failed from one the app refused and one that was stopped", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, outcome } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo");
+      const answering = (status: number, body: object) => {
+        http.answers.set(SEND_TOOL, [status, body]);
+        return call("thread-hugo", "apps_call", send);
+      };
+      const { result } = yield* answering(200, {
+        data: {},
+        successful: false,
+        error: "No such label",
+      });
+      assert.include(JSON.stringify(result), "check there before you try again");
+      assert.deepInclude(result as object, {
+        failed: true,
+        data: { error: "No such label", data: {} },
+      });
+      assert.deepStrictEqual(yield* outcome, ["failed"]);
+      yield* refusal(answering(403, { error: { code: 4328, status: 403 } }));
+      assert.deepStrictEqual(yield* outcome, ["refused: app-refused"]);
+      // Once sent, an outage says nothing of what the app received.
+      const outage = yield* Effect.flip(answering(503, { error: { code: 1, status: 503 } }));
+      assert.include(outage.message, "check there before you try again");
+      assert.deepStrictEqual(yield* outcome, ["failed"]);
+
+      http.answers.clear();
+      // A key taken away while the last check runs: nothing left, so the line says refused.
+      const composio = yield* ComposioClient.ComposioClient;
+      const access = yield* BotAppAccess.BotAppAccess;
+      const { of } = access;
+      const removing = BotAppAccess.BotAppAccess.of({
+        ...access,
+        // Once the session is open, the rights are read by the last check only.
+        of: (botId) =>
+          http.requests.includes(OPEN_SESSION)
+            ? Effect.tap(of(botId), Effect.orDie(composio.forget))
+            : of(botId),
+      });
+      http.requests.length = 0;
+      yield* refusal(
+        call("thread-hugo", "apps_call", send).pipe(
+          Effect.provideService(BotAppAccess.BotAppAccess, removing),
+        ),
+      );
+      assert.notInclude(http.requests, SEND_TOOL);
+      assert.deepStrictEqual(yield* outcome, ["refused: changed"]);
+
+      for (const [route, left] of [
+        [OPEN_SESSION, "refused: stopped"],
+        [SEND_TOOL, "unsure"],
+      ] as const) {
+        http.during.clear();
+        const reached = yield* Deferred.make<void>();
+        http.during.set(route, Effect.andThen(Deferred.succeed(reached, undefined), Effect.never));
+        const running = yield* Effect.forkChild(call("thread-hugo", "apps_call", send));
+        yield* Deferred.await(reached);
+        yield* Fiber.interrupt(running);
+        assert.deepStrictEqual(yield* outcome, [left]);
+      }
+    }).pipe(Effect.provide(servicesOverHttp)),
+  );
+
+  it.effect(
+    "leaves nothing of what was written or read in the database, the logs or a trace",
+    () => {
+      const logged: Array<string> = [];
+      const spans: Array<Tracer.NativeSpan> = [];
+      const dump = (value: object) => NodeUtil.inspect(value, { depth: 12, maxStringLength: null });
+      return Effect.gen(function* () {
+        const { call, grant, calls } = yield* setup;
+        const sql = yield* SqlClient.SqlClient;
+        yield* grant("hugo", "ca_gmail_1", "write");
+        thread("thread-hugo", "hugo");
+        const written: AnyCall = {
+          ...send,
+          arguments: {
+            recipient_email: "zebra-to@example.com",
+            subject: "zebra-subject",
+            body: "zebra-body",
+            nested: { "zebra-key": ["zebra-nested"] },
+          },
+        };
+        const attempt = (request: AnyCall) =>
+          Effect.exit(call("thread-hugo", "apps_call", request));
+        yield* attempt(written);
+        for (const [status, body] of [
+          [200, { data: { text: "zebra-answer" }, successful: true, error: null }],
+          [200, { data: { text: "zebra-answer" }, successful: false, error: "zebra-error" }],
+          [403, { error: { code: 4328, status: 403, message: "zebra-error" } }],
+          [500, { error: { code: 1, status: 500, message: "zebra-error" } }],
+        ] as const) {
+          http.answers.set(SEND_TOOL, [status, body]);
+          yield* attempt(written);
+        }
+        // What a bot makes up as an account or a tool can hold anything.
+        yield* attempt({ ...written, account: "zebra-account" });
+        yield* attempt({ ...written, tool: "zebra-tool" });
+        thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+        yield* attempt(written);
+        yield* call("thread-hugo", "apps_call", written).pipe(approving(Effect.void), Effect.exit);
+
+        const tables = yield* sql<{ readonly name: string }>`
+        SELECT name FROM sqlite_master WHERE type = 'table'
+      `;
+        const stored: Array<string> = [];
+        for (const { name } of tables) {
+          stored.push(dump(yield* sql`SELECT * FROM ${sql(name)}`));
+        }
+        assert.include(stored.join(), "GMAIL_SEND_EMAIL");
+        assert.notInclude(stored.join().toLowerCase(), "zebra");
+
+        // A database that fails is logged, still without it.
+        yield* sql`DROP TABLE app_calls`;
+        yield* attempt({ ...written, account: "zebra-account" });
+        yield* attempt(written);
+        yield* Effect.exit(calls.history({}));
+        assert.include(logged.join(), "Could not note a refused app call.");
+        assert.notInclude(logged.join().toLowerCase(), "zebra");
+        assert.isTrue(spans.some((span) => span.name === "AppCalls.write"));
+        // What the trace files keep of a span: how it failed, never what it returned.
+        const traces = spans.map(({ name, attributes, events, status }) =>
+          dump([
+            name,
+            [...attributes],
+            events,
+            status._tag === "Ended" && Exit.isFailure(status.exit)
+              ? Cause.pretty(status.exit.cause)
+              : "",
+          ]),
+        );
+        assert.notInclude(traces.join().toLowerCase(), "zebra");
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            servicesOverHttp,
+            Logger.layer([
+              Logger.make(({ message, cause }) => void logged.push(dump([message, cause]))),
+            ]),
+          ),
+        ),
+        Effect.withTracer(
+          Tracer.make({
+            span: (options) => {
+              const span = new Tracer.NativeSpan(options);
+              spans.push(span);
+              return span;
+            },
+          }),
+        ),
+      );
+    },
   );
 
   it.effect("drops a deleted bot's rights: one remade under its name starts with nothing", () =>

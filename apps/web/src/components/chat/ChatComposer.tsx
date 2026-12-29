@@ -80,6 +80,7 @@ import {
   lazy,
   memo,
   Suspense,
+  type ReactNode,
   use,
   useEffect,
   useEffectEvent,
@@ -441,6 +442,8 @@ export interface ChatComposerProps {
   supportsAttachmentUploads: boolean;
   supportsQuestionAttachments: boolean;
   maxFileAttachmentBytes: number | null;
+  /** The bots this thread waits for, joined to the top of the composer. */
+  waitPanel: ReactNode;
   routeKind: "server" | "draft";
   routeThreadRef: ScopedThreadRef;
   draftId: DraftId | null;
@@ -634,6 +637,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canOperateThread,
     attachmentUploadsCapabilityKnown,
     supportsAttachmentUploads,
+    waitPanel,
     supportsQuestionAttachments,
     maxFileAttachmentBytes,
     routeKind,
@@ -4303,6 +4307,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     >
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
+          {waitPanel}
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
           {showComposerTopDrawer ? (
@@ -4588,7 +4593,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             ? gt`Choose an option above`
                             : activePendingProgress.activeQuestion?.options.length === 0
                               ? gt`Type your answer`
-                              : gt`Type your own answer, or leave this blank to use the selected option`
+                              : gt`Or answer in your own words`
                           : closedReason !== null
                             ? closedReason
                             : projectSelectionRequired

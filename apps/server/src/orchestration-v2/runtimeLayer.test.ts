@@ -12053,7 +12053,7 @@ it.layer(layerSharedApplicationDataPlaneTest)("shared application data plane", (
 });
 
 it.layer(layerTest)("usage-limit recovery", (it) => {
-  it.effect.each(["interrupted", "usage_limit"] as const)(
+  it.effect.each(["interrupted", "usage_limit", "unsent"] as const)(
     "manually resumes an %s run ahead of its queued message only once",
     (reason) =>
       Effect.gen(function* () {
@@ -12134,8 +12134,8 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           ],
         });
         let scheduledResume: ReturnType<typeof limitRecoveryCommand> = null;
-        if (reason === "usage_limit") {
-          const resetAt = DateTime.formatIso(DateTime.add(now, { minutes: 1 }));
+        const resetAt = DateTime.formatIso(DateTime.add(now, { minutes: 1 }));
+        if (reason !== "interrupted") {
           yield* events.write({
             events: [
               {
@@ -12155,21 +12155,31 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
                   parentItemId: null,
                   ordinal: 2,
                   status: "failed",
-                  title: "Usage limit reached",
+                  title: null,
                   startedAt: now,
                   completedAt: now,
                   updatedAt: now,
-                  failure: {
-                    class: "usage_limit",
-                    message: "Plan limit reached.",
-                    code: "usageLimitExceeded",
-                    retryable: null,
-                    resetAt,
-                  },
+                  failure:
+                    reason === "usage_limit"
+                      ? {
+                          class: "usage_limit",
+                          message: "Plan limit reached.",
+                          code: "usageLimitExceeded",
+                          retryable: null,
+                          resetAt,
+                        }
+                      : {
+                          class: "provider_error",
+                          message: "The session did not open.",
+                          code: null,
+                          retryable: null,
+                        },
                 },
               },
             ],
           });
+        }
+        if (reason === "usage_limit") {
           const shell = (yield* orchestrator.getShellSnapshot()).threads.find(
             (thread) => thread.id === threadId,
           )!;
@@ -12194,6 +12204,27 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           createdBy: "user" as const,
           creationSource: "web" as const,
         });
+        if (reason === "unsent") {
+          // Once the run started, the agent may have acted on the message already.
+          const write = (suffix: string, startedAt: DateTime.Utc | null) =>
+            events.write({
+              events: [
+                {
+                  id: EventId.make(`manual-resume:${suffix}:${reason}`),
+                  type: "run.updated",
+                  threadId,
+                  occurredAt: now,
+                  payload: { ...source, status: "failed", startedAt, completedAt: now },
+                },
+              ],
+            });
+          yield* write("started", now);
+          assert.equal(
+            (yield* orchestrator.dispatch(resume("started")).pipe(Effect.exit))._tag,
+            "Failure",
+          );
+          yield* write("never-started", null);
+        }
         yield* orchestrator.dispatch(resume("first"));
         const after = yield* orchestrator.getThreadProjection(threadId);
         assert.lengthOf(after.runs, 3);

@@ -101,7 +101,9 @@ import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceR
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
+import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppLogos from "./composio/AppLogos.ts";
+import * as AppSignIns from "./composio/AppSignIns.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as BotAppAccess from "./composio/BotAppAccess.ts";
 import * as RunAppData from "./composio/RunAppData.ts";
@@ -165,6 +167,7 @@ import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
+import * as DesignFiles from "./design/DesignFiles.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -705,7 +708,7 @@ const layerServerRestart = Layer.effect(
   }),
 );
 
-const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).pipe(
+const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer, AppCalls.layer).pipe(
   Layer.provide(ComposioKeyStore.layer),
 );
 // What bots read of runs, through /mcp and among the automations.
@@ -781,6 +784,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* (yield* BotChildReports.BotChildReports).start();
     }),
   ).pipe(Layer.provide(BotChildReports.layer), Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    DesignFiles.DesignFiles.pipe(Effect.flatMap((design) => design.start())),
+  ).pipe(Layer.provideMerge(DesignFiles.layer)),
   Layer.effectDiscard(ThreadQueue.ThreadQueue.pipe(Effect.flatMap((queue) => queue.start()))),
   Layer.effectDiscard(IssueWork.start).pipe(
     Layer.provideMerge(IssueWork.layer),
@@ -856,8 +862,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.mergeAll(
       SecretCheck.layer,
       AtelierApps.layer,
+      AppSignIns.layer,
       AppLogos.layer,
       ComposioConnection.layer,
+      // The very one the bots' calls look at: a cut made by a client must hold for them.
+      Layer.effect(AppCalls.AppCalls, AppCalls.AppCalls),
     ).pipe(Layer.provide(layerComposio)),
   ),
   Layer.provideMerge(SecretResolver.layer),

@@ -22,6 +22,7 @@ import {
   MessageId,
   EnvironmentId,
   NodeId,
+  ForwardCompatibleArray,
   ForwardCompatibleUnion,
   ForwardCompatibleUnionArray,
   hasUnknownUnionTag,
@@ -45,6 +46,7 @@ import {
 import { AppCallApproval } from "./apps.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
+import { MessageReaction, MessageReactionChange, MessageReactionKind } from "./messageReaction.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
@@ -824,6 +826,19 @@ export const IDLE_COMPACTION_TEXT = "/compact";
 export const RUN_STOPPED_BY_USER_REASON = "Stopped by user";
 export const RUN_STOPPED_BY_PROVIDER_REASON = "Stopped by the provider";
 
+/** What a thread says where a restart or a shutdown cut its work. Clients show it translated. */
+export const SERVER_RESTARTED_NOTICE =
+  "Cancelled because the server restarted before the provider work completed.";
+export const SERVER_SHUT_DOWN_NOTICE =
+  "Cancelled because the server shut down before the provider work completed.";
+
+/**
+ * Why a question refuses an answer, sent as the command's error message. Clients match these texts
+ * to show them translated, so a new wording needs a new match.
+ */
+export const QUESTION_ALREADY_ANSWERED_MESSAGE = "This question has already been answered.";
+export const QUESTION_NO_LONGER_OPEN_MESSAGE = "This question is no longer waiting for an answer.";
+
 interface CompactionMessageFields {
   readonly role: string;
   readonly text: string;
@@ -1110,8 +1125,8 @@ export const OrchestrationV2RunAttempt = Schema.Struct({
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   /**
-   * When the server began to send this attempt's prompt, kept for a prompt that a restart sends
-   * again. Without a provider turn, the provider may or may not have got it.
+   * When the server began to send this attempt's prompt, kept when a restart cuts the send.
+   * Without a provider turn, the provider may or may not have got it.
    */
   sendStartedAt: Schema.optional(Schema.DateTimeUtc),
   /** The thread's modes when this attempt's turn started. A later change reaches only the next turn. */
@@ -1813,6 +1828,11 @@ const MessageOwnFields = {
   editedFrom: Schema.optional(
     Schema.Array(Schema.Struct({ threadId: Schema.NullOr(ThreadId), at: Schema.DateTimeUtc })),
   ),
+  /**
+   * Only `message.reaction-updated` changes it. A `message.updated` comes from a copy that may lack
+   * it or hold an old one, so whoever has the message keeps its own (`keepMessageReactions`).
+   */
+  reactions: Schema.optional(ForwardCompatibleArray(MessageReaction)),
   updatedAt: Schema.DateTimeUtc,
 };
 
@@ -1823,6 +1843,16 @@ const MessageFields: typeof MessageOriginFields & typeof MessageOwnFields = {
 };
 export const OrchestrationV2ConversationMessage = Schema.Struct(MessageFields);
 export type OrchestrationV2ConversationMessage = typeof OrchestrationV2ConversationMessage.Type;
+
+/** `next` as it replaces `known`, with the reactions `known` holds. */
+export function keepMessageReactions(
+  known: OrchestrationV2ConversationMessage | undefined,
+  next: OrchestrationV2ConversationMessage,
+): OrchestrationV2ConversationMessage {
+  return known === undefined || known.reactions === next.reactions
+    ? next
+    : { ...next, reactions: known.reactions };
+}
 
 /** What each copy of a message keeps of its origin, and why it leaves the rest. */
 export const OrchestrationV2MessageOriginFields = {
@@ -2717,6 +2747,11 @@ export const OrchestrationV2DomainEvent = Schema.Union([
     ...OrchestrationV2EventBase.fields,
     type: Schema.Literal("message.updated"),
     payload: OrchestrationV2ConversationMessage,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2EventBase.fields,
+    type: Schema.Literal("message.reaction-updated"),
+    payload: MessageReactionChange,
   }),
   Schema.Struct({
     ...OrchestrationV2EventBase.fields,
@@ -3871,6 +3906,11 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
   }),
   Schema.Struct({
     ...OrchestrationV2JsonEventBaseFields,
+    type: Schema.Literal("message.reaction-updated"),
+    payload: MessageReactionChange,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2JsonEventBaseFields,
     type: Schema.Literal("turn-item.updated"),
     payload: OrchestrationV2TurnItemJson,
   }),
@@ -4283,6 +4323,18 @@ export const OrchestrationV2Command = Schema.Union([
       Schema.Struct({ type: Schema.Literal("queue_after_active") }),
       Schema.Struct({ type: Schema.Literal("start_immediately") }),
     ]),
+  }),
+  Schema.Struct({
+    /**
+     * Puts a person's reaction on a message or takes it off. It names the wanted result, not a
+     * toggle, so a repeat or a second device cannot undo it. Starts no turn.
+     */
+    type: Schema.Literal("message.reaction.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    messageId: MessageId,
+    kind: MessageReactionKind,
+    reacted: Schema.Boolean,
   }),
   Schema.Struct({
     type: Schema.Literal("prepared-run.release"),

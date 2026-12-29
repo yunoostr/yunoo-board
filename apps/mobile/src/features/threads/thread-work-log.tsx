@@ -101,7 +101,9 @@ import {
 import {
   resolveWorkEntryToolPresentation,
   toolGroupAction,
+  toolGroupSummaryKind,
   type ToolGroupSummaryKind,
+  type WorkLogPresentationEntry,
   workEntryViewedImagePath,
 } from "@yunoo/client-runtime/work-log/presentation";
 import { notificationChildThreadId } from "@yunoo/client-runtime/state/thread-execution";
@@ -1412,6 +1414,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               )}
             </WorkLogIconSlot>
             <WorkLogLabel
+              whole={notice.type === "system_notice" && notice.appCallChanged === true}
               tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
             >
               {displayText}
@@ -1764,38 +1767,36 @@ export function ThreadWorkGroupToggle(props: {
   );
 }
 
-export function ThreadThinkingRow(props: {
-  readonly rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
+/** The step or the thought the live line speaks of, or the logo of a provider that starts. */
+export function LiveLineContent(props: {
+  readonly environmentId: EnvironmentId;
+  readonly step: WorkLogPresentationEntry | undefined;
+  readonly providerDriver: string | undefined;
+  readonly showIcon: boolean;
   readonly iconSubtleColor: ColorValue;
-  readonly label?: string;
-  /** Replaces "Thinking" while the provider has not started a turn. */
-  readonly providerStartingLabel?: string | undefined;
-  /** The starting provider, whose logo replaces the thinking icon. */
-  readonly providerStartingDriver?: string | undefined;
+  readonly themeAppearance: "light" | "dark";
+  readonly label: string;
+  readonly moving: boolean;
 }) {
-  const gt = useGT();
-  const label = props.providerStartingLabel ?? props.label ?? gt`Thinking`;
-  const driver = props.providerStartingDriver;
-  return (
-    <View
-      accessible
-      accessibilityLabel={label}
-      className="-mx-1 min-h-8 flex-row items-center px-1.5 py-0"
-      style={{ minHeight: props.rowSizing.estimatedRowHeight }}
-    >
-      <ShimmeringWorkContent
-        icon="brain"
-        iconNode={
-          driver === undefined ? undefined : (
-            <View style={{ opacity: 0.7 }}>
-              <ProviderIcon provider={driver} size={14} />
-            </View>
-          )
-        }
-        iconSubtleColor={props.iconSubtleColor}
-        label={label}
-        showIcon
-      />
+  const { step } = props;
+  const toolIcon = step?.toolIcon ?? step?.toolSource?.icon;
+  const content = {
+    environmentId: props.environmentId,
+    icon: step ? toolGroupSummarySymbolName(toolGroupSummaryKind([step])) : ("brain" as const),
+    ...(props.providerDriver === undefined
+      ? {}
+      : { iconNode: <ProviderIcon provider={props.providerDriver} size={14} /> }),
+    ...(toolIcon ? { toolIcon } : {}),
+    iconSubtleColor: props.iconSubtleColor,
+    label: props.label,
+    showIcon: props.showIcon,
+    themeAppearance: props.themeAppearance,
+  };
+  return props.moving ? (
+    <ShimmeringWorkContent {...content} />
+  ) : (
+    <View className="min-w-0 flex-1">
+      <ShimmerWorkContent {...content} highlighted={false} />
     </View>
   );
 }

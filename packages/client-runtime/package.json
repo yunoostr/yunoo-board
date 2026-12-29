@@ -292,9 +292,17 @@
       "types": "./src/state/botMail.ts",
       "default": "./src/state/botMail.ts"
     },
+    "./state/botRequests": {
+      "types": "./src/state/botRequests.ts",
+      "default": "./src/state/botRequests.ts"
+    },
     "./state/botStatus": {
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"
+    },
+    "./state/app-call-answer": {
+      "types": "./src/state/appCallAnswer.ts",
+      "default": "./src/state/appCallAnswer.ts"
     },
     "./state/app-call-approval": {
       "types": "./src/state/appCallApproval.ts",
@@ -455,6 +463,10 @@
     "./state/project-grouping": {
       "types": "./src/state/projectGrouping.ts",
       "default": "./src/state/projectGrouping.ts"
+    },
+    "./state/reply-files": {
+      "types": "./src/state/replyFiles.ts",
+      "default": "./src/state/replyFiles.ts"
     },
     "./state/review": {
       "types": "./src/state/review.ts",
@@ -672,6 +684,14 @@
       "types": "./src/work-log/threadFeed.ts",
       "default": "./src/work-log/threadFeed.ts"
     },
+    "./work-log/live-status": {
+      "types": "./src/work-log/liveStatus.ts",
+      "default": "./src/work-log/liveStatus.ts"
+    },
+    "./work-log/arrange-thread-feed": {
+      "types": "./src/work-log/arrangeThreadFeed.ts",
+      "default": "./src/work-log/arrangeThreadFeed.ts"
+    },
     "./work-log/presentation": {
       "types": "./src/work-log/presentation.ts",
       "default": "./src/work-log/presentation.ts"
@@ -695,6 +715,10 @@
     "./pull-request-link-input": {
       "types": "./src/pullRequestLinkInput.ts",
       "default": "./src/pullRequestLinkInput.ts"
+    },
+    "./reply-deliverables": {
+      "types": "./src/replyDeliverables.ts",
+      "default": "./src/replyDeliverables.ts"
     },
     "./change-request-links": {
       "types": "./src/changeRequestLinks.ts",

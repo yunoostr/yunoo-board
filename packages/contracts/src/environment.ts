@@ -105,6 +105,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadAutoSettlementScope: Schema.optionalKey(Schema.Boolean),
   /** Deletes settled threads after a delay, and counts those a delay would delete at once. */
   settledThreadDeletion: Schema.optionalKey(Schema.Boolean),
+  /** Signs downloads of any `workspace-file`, held to the thread's workspace. */
+  workspaceFileDownloads: Schema.optionalKey(Schema.Boolean),
   threadRestartContinuation: Schema.optionalKey(Schema.Boolean),
   projectSettingsOverrides: Schema.optionalKey(Schema.Boolean),
   /** Hide the switch when absent; older servers silently drop per-project provider patches. */
@@ -112,6 +114,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadSnooze: Schema.optionalKey(Schema.Boolean),
   /** Serves `orchestration.forceStopThread`; hide Force stop where it is absent. */
   threadForceStop: Schema.optionalKey(Schema.Boolean),
+  /** Resumes a failed run whose message never reached the agent; hide Retry where it is absent. */
+  unsentRunRetry: Schema.optionalKey(Schema.Boolean),
   /** Sends `hostPressureUpdated` to config subscribers that ask for it. */
   hostPressure: Schema.optionalKey(Schema.Boolean),
   /** Every protocol-2 server sends this; older mobile builds still read it. */
@@ -123,6 +127,10 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   modelCatalogRefresh: Schema.optionalKey(Schema.Boolean),
   usagePriceOverrides: Schema.optionalKey(Schema.Boolean),
   usageModelAliases: Schema.optionalKey(Schema.Boolean),
+  /** Accepts `message.reaction.set`. An older server refuses it; offer no reactions there. */
+  messageReactions: Schema.optionalKey(Schema.Boolean),
+  /** Reads `role` on a `response` record. An older server tells the agent it wrote the message. */
+  userMessageReplies: Schema.optionalKey(Schema.Boolean),
   threadPinning: Schema.optionalKey(Schema.Boolean),
   threadPinReorder: Schema.optionalKey(Schema.Boolean),
   threadActiveReorder: Schema.optionalKey(Schema.Boolean),
@@ -238,6 +246,14 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   apps: Schema.optionalKey(Schema.Boolean),
   /** Answers `composio.status`, `composio.setKey` and `composio.disconnect`; has `appsEnabled`. */
   composioKey: Schema.optionalKey(Schema.Boolean),
+  /** Answers `apps.history`, `apps.clearHistory`, `apps.status`, `apps.cut` and `apps.restore`. */
+  appHistory: Schema.optionalKey(Schema.Boolean),
+  /** Answers `design.subscribe` and `design.apply`; has `designEnabled`. */
+  design: Schema.optionalKey(Schema.Boolean),
+  /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
+  appSignIn: Schema.optionalKey(Schema.Boolean),
+  /** Keeps a bot's shape and the newer colors and accessories. Yunoo 0.8.0 does, unannounced. */
+  botLooks: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

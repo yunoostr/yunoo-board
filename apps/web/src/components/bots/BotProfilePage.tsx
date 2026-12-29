@@ -50,6 +50,7 @@ import {
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { firstBotProjectId } from "../settings/scheduledTasksSettings.logic";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
+import { BotAppsRow } from "./BotAppsRow";
 import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge } from "./BotEnvironment";
 import { findEnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
@@ -69,7 +70,7 @@ import {
 
 const noop = () => {};
 const TAB_CLASS =
-  "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[selected]:border-foreground data-[selected]:text-foreground";
+  "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[active]:border-foreground data-[active]:text-foreground";
 const CARD_CLASS = "divide-y divide-border overflow-hidden rounded-xl border bg-card";
 const ROW_CLASS = "flex min-w-0 items-center justify-between gap-4 px-4 py-3 text-sm";
 
@@ -206,6 +207,7 @@ function ProfileTab({
               ))}
         </span>
       </div>
+      <BotAppsRow environmentId={environmentId} bot={bot} />
     </div>
   );
 }

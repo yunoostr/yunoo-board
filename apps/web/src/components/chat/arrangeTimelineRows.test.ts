@@ -1,5 +1,11 @@
 import {
+  BOT_TASK_ENDED_WITHOUT_REPLY,
   BotId,
+  type BotMessage,
+  BotMessageId,
+  botMailEndReplyId,
+  botMailThreadMessageId,
+  IsoDateTime,
   MessageId,
   NodeId,
   ProviderDriverKind,
@@ -10,7 +16,9 @@ import {
   TurnItemId,
   type OrchestrationV2TurnItemStatus,
 } from "@yunoo/contracts";
+import { threadBotMail, type ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
 import {
@@ -26,6 +34,7 @@ import {
   type MessagesTimelineRowsInput,
 } from "./MessagesTimeline.logic";
 
+const decodeIso = Schema.decodeSync(IsoDateTime);
 const BOT = BotId.make("colette");
 const at = (second: number) => new Date(Date.UTC(2026, 11, 29, 10, 0, second)).toISOString();
 
@@ -128,8 +137,14 @@ function arrange(
   timelineEntries: TimelineEntry[],
   {
     botId = null,
+    botMail = null,
+    foundMessageId = null,
     ...input
-  }: Partial<MessagesTimelineRowsInput> & { readonly botId?: BotId | null } = {},
+  }: Partial<MessagesTimelineRowsInput> & {
+    readonly botId?: BotId | null;
+    readonly botMail?: ThreadBotMail | null;
+    readonly foundMessageId?: string | null;
+  } = {},
 ): MessagesTimelineRow[] {
   const full: MessagesTimelineRowsInput = {
     timelineEntries,
@@ -139,7 +154,12 @@ function arrange(
     supportsConversationRollback: false,
     ...input,
   };
-  return arrangeTimelineRows(deriveMessagesTimelineRows(full), { ...full, botId });
+  return arrangeTimelineRows(deriveMessagesTimelineRows(full), {
+    ...full,
+    botId,
+    botMail,
+    foundMessageId,
+  });
 }
 
 const live = (runId: string): Partial<MessagesTimelineRowsInput> => ({
@@ -228,6 +248,30 @@ describe("a turn under way", () => {
       live("run-1"),
     );
     expect(kinds(rows)).toEqual(["message", "message", "work", "live-status"]);
+  });
+
+  it("lets the error that ends the conversation carry the bot's face, unless a message follows", () => {
+    const broken = work("broken", 5, "run-1", {
+      tone: "error",
+      itemType: "error",
+      toolLifecycleStatus: "failed",
+      projectedItem: {
+        position: 5,
+        visibility: "local",
+        sourceThreadId: ThreadId.make("thread"),
+        sourceItemId: TurnItemId.make("broken"),
+        item: { id: "broken", type: "error", status: "failed", ordinal: 5 },
+      } as never,
+    });
+    const rows = arrange([...entries, broken], { botId: BOT });
+    expect(rows.at(-1)?.id).toBe("broken");
+    // The reply above keeps its actions, and the work opens under it.
+    expect(rows.at(-2)).toMatchObject({ kind: "message", showAssistantMeta: true });
+    expect(
+      kinds(arrange([...entries, broken, message("again", "user", 6, "run-2")], { botId: BOT })).at(
+        -1,
+      ),
+    ).toBe("live-status");
   });
 
   it("never hides an approval request that waits", () => {
@@ -465,5 +509,202 @@ describe("the bot's face between turns", () => {
   it("is not invented for a thread without a bot, nor for an empty one", () => {
     expect(kinds(arrange(entries, settled("run-1")))).toEqual(["message", "message"]);
     expect(arrange([], { botId: BOT })).toEqual([]);
+  });
+});
+
+describe("what the agent asked other bots", () => {
+  const asks = (
+    id: string,
+    second: number,
+    runId: string,
+    type: "question" | null = "question",
+  ): TimelineEntry[] => [
+    work(`call-${id}`, second, runId, { label: "Wrote to a bot", itemType: "dynamic_tool" }),
+    {
+      id: `bot-request:call-${id}`,
+      kind: "bot-request",
+      createdAt: at(second),
+      runId: RunId.make(runId),
+      mail: { messageId: id, to: id, type },
+    },
+  ];
+  const mail = (...replies: ReadonlyArray<string>): ThreadBotMail => ({
+    requestIds: new Set(["felix", "nour"]),
+    requestByReply: new Map(replies.map((id) => [`${id}-reply`, id])),
+  });
+  const shape = (rows: ReadonlyArray<MessagesTimelineRow>) =>
+    rows.map((row) =>
+      row.kind === "bot-requests" ? row.requests.map((sent) => sent.messageId).join("+") : row.id,
+    );
+  const asked = [
+    message("ask", "user", 0, "run-1"),
+    ...asks("felix", 1, "run-1"),
+    ...asks("nour", 2, "run-1"),
+    message("said", "assistant", 3, "run-1"),
+  ];
+
+  it("gathers bots asked in a row on one line, outside the fold", () => {
+    expect(shape(arrange(asked, { ...settled("run-1"), botMail: mail() }))).toEqual([
+      "ask",
+      "felix+nour",
+      "said",
+    ]);
+  });
+
+  it("keeps the line in place while the turn goes on, and starts another after some words", () => {
+    const entries = [...asked, ...asks("marin", 4, "run-1")];
+    const rows = shape(arrange(entries, { ...live("run-1"), botMail: mail() }));
+    expect(rows.slice(0, 4)).toEqual(["ask", "felix+nour", "said", "marin"]);
+  });
+
+  it("reads the replies from the line, not from messages of their own", () => {
+    const entries = [
+      ...asked,
+      message("bot-mail:felix-reply", "user", 10, "run-2"),
+      message("said-2", "assistant", 12, "run-2"),
+    ];
+    const settledTwice = settled("run-2");
+    expect(shape(arrange(entries, { ...settledTwice, botMail: mail("felix") }))).toEqual([
+      "ask",
+      "felix+nour",
+      "said",
+      "said-2",
+    ]);
+    // Find still reaches the reply it found.
+    expect(
+      shape(
+        arrange(entries, {
+          ...settledTwice,
+          botMail: mail("felix"),
+          foundMessageId: "bot-mail:felix-reply",
+        }),
+      ),
+    ).toContain("bot-mail:felix-reply");
+  });
+
+  it("hides only the reply the line shows when a bot replied twice", () => {
+    const thread = ThreadId.make("asker");
+    const task = ThreadId.make("task-felix");
+    const sent = (id: string, second: number, extra: Partial<BotMessage>): BotMessage => ({
+      id: BotMessageId.make(id),
+      type: "reply",
+      fromBotId: BotId.make("felix"),
+      fromThreadId: task,
+      toBotId: BotId.make("lea"),
+      toThreadId: thread,
+      subject: "The size",
+      body: "A3.",
+      links: {},
+      inReplyTo: BotMessageId.make("felix"),
+      exchangeId: BotMessageId.make("felix"),
+      createdAt: decodeIso(at(second)),
+      status: "delivered",
+      ...extra,
+    });
+    const request = sent("felix", 1, {
+      type: "question",
+      fromThreadId: thread,
+      toThreadId: task,
+      inReplyTo: null,
+      status: "answered",
+    });
+    const noticeId = botMailEndReplyId(request.id);
+    const notice = sent(noticeId, 10, {
+      body: `${BOT_TASK_ENDED_WITHOUT_REPLY.failed}\n\nI was measuring the window.`,
+    });
+    const rowsWith = (...replies: ReadonlyArray<BotMessage>) =>
+      shape(
+        arrange(
+          [
+            ...asked,
+            ...replies.map((reply, index) =>
+              message(botMailThreadMessageId(reply.id), "user", 10 + index, `run-${index + 2}`),
+            ),
+          ],
+          { botMail: threadBotMail([request, ...replies], thread) },
+        ),
+      ).filter((id) => id.startsWith("bot-mail:"));
+    const real = sent("real", 11, {});
+    expect(rowsWith(notice)).toEqual([]);
+    expect(rowsWith(notice, real)).toEqual([botMailThreadMessageId(notice.id)]);
+    expect(rowsWith(real, sent("later", 12, { body: "A2 works too." }))).toEqual([
+      "bot-mail:later",
+    ]);
+  });
+
+  it("keeps a reply whose request is not on screen, as in an older conversation", () => {
+    const entries = [
+      message("bot-mail:felix-reply", "user", 10, "run-2"),
+      message("said-2", "assistant", 12, "run-2"),
+    ];
+    expect(shape(arrange(entries, { ...settled("run-2"), botMail: mail("felix") }))).toEqual([
+      "bot-mail:felix-reply",
+      "said-2",
+    ]);
+  });
+
+  it("does not take a reply the agent sent for a request once its call lost its input", () => {
+    const entries = [
+      message("ask", "user", 0, "run-1"),
+      ...asks("nour", 1, "run-1", null),
+      ...asks("own-reply", 2, "run-1", null),
+      message("said", "assistant", 3, "run-1"),
+    ];
+    expect(shape(arrange(entries, { ...settled("run-1"), botMail: mail() }))).toEqual([
+      "ask",
+      "nour",
+      "said",
+    ]);
+    expect(shape(arrange(entries, settled("run-1")))).toEqual(["ask", "said"]);
+  });
+});
+
+describe("an error card", () => {
+  const error = work("error", 9, "run-1", {
+    tone: "error",
+    itemType: "error",
+    toolLifecycleStatus: "failed",
+    projectedItem: {
+      visibility: "local",
+      item: { id: "error", type: "error", status: "failed", runId: "run-1", parentItemId: null },
+    } as never,
+  });
+  const failed: Partial<MessagesTimelineRowsInput> = {
+    latestRun: {
+      runId: RunId.make("run-1"),
+      status: "failed",
+      startedAt: at(0),
+      completedAt: at(9),
+    },
+  };
+  const nothingAbove = (entries: TimelineEntry[]) =>
+    arrange(entries, failed).flatMap((row) =>
+      row.kind === "work" ? row.groupedEntries.map((entry) => entry.nothingAbove === true) : [],
+    );
+  const ask = message("ask", "user", 0, "run-1");
+
+  it("knows when it directly follows the message", () => {
+    expect(nothingAbove([ask, error])).toEqual([true]);
+    const earlier = [
+      message("old-ask", "user", 0, "run-0"),
+      message("old", "assistant", 0, "run-0"),
+    ];
+    expect(nothingAbove([...earlier, ask, error])).toEqual([true]);
+  });
+
+  it("counts a reply, a hidden step, a subagent and the work before a steer", () => {
+    const steer = message("steer", "user", 8, "run-1");
+    for (const done of [
+      message("reply", "assistant", 1, "run-1"),
+      work("step", 1, "run-1"),
+      subagent("helper", 1, "run-1", "completed"),
+    ]) {
+      expect(nothingAbove([ask, done, error]).at(-1)).toBe(false);
+      expect(nothingAbove([ask, done, steer, error]).at(-1)).toBe(false);
+    }
+  });
+
+  it("does not guess when the message is not loaded", () => {
+    expect(nothingAbove([error])).toEqual([false]);
   });
 });

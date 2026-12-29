@@ -54,6 +54,8 @@ export const makeCapturingCodexAdapter = (
     readonly beforeTurnReported?: Effect.Effect<void>;
     /** Every native session but one opened to replace it is gone when its turn starts. */
     readonly loseNativeSessions?: boolean;
+    /** No session opens: the agent is signed out. */
+    readonly refuseSessions?: boolean;
   },
 ) =>
   ({
@@ -63,6 +65,13 @@ export const makeCapturingCodexAdapter = (
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (sessionInput) =>
       Effect.gen(function* () {
+        if (options.refuseSessions === true) {
+          return yield* new ProviderAdapter.ProviderAdapterOpenSessionError({
+            driver,
+            providerSessionId: sessionInput.providerSessionId,
+            requiresSignIn: true,
+          });
+        }
         const events = yield* PubSub.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
         const now = yield* DateTime.now;
         const providerSession: OrchestrationV2ProviderSession = {
@@ -112,6 +121,9 @@ export const makeCapturingCodexAdapter = (
             const providerTurnId = ProviderTurnId.make(
               `provider-turn:${turnInput.threadId}:${turnInput.runOrdinal}`,
             );
+            const messageId = MessageId.make(
+              `message:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
+            );
             yield* PubSub.publishAll(events, [
               providerTurnUpdate(
                 turnInput,
@@ -119,6 +131,24 @@ export const makeCapturingCodexAdapter = (
                 eventTime,
                 eventTime,
               ),
+              {
+                type: "message.updated",
+                driver,
+                message: {
+                  id: messageId,
+                  threadId: turnInput.threadId,
+                  runId: turnInput.runId,
+                  nodeId: turnInput.rootNodeId,
+                  role: "assistant",
+                  text: options.response,
+                  attachments: [],
+                  streaming: false,
+                  createdBy: "agent",
+                  creationSource: "provider",
+                  createdAt: eventTime,
+                  updatedAt: eventTime,
+                },
+              },
               {
                 type: "turn_item.updated",
                 driver,
@@ -140,9 +170,7 @@ export const makeCapturingCodexAdapter = (
                   completedAt: eventTime,
                   updatedAt: eventTime,
                   type: "assistant_message",
-                  messageId: MessageId.make(
-                    `message:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
-                  ),
+                  messageId,
                   text: options.response,
                   streaming: false,
                 },

@@ -30,6 +30,7 @@ import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { AppCallCard } from "./AppCallCard.tsx";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
 
 const NO_LONGER_AVAILABLE = msg(
@@ -168,6 +169,21 @@ export function PendingApprovalCard(props: {
   ];
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = approval.responseCapability === "live";
+  if (approval.appCall) {
+    return (
+      <AppCallCard
+        key={approval.requestId}
+        appCall={approval.appCall}
+        disabled={!canRespond || responding || !props.canOperate}
+        onAnswer={async (decision) =>
+          (await respondToApproval(props.threadRef, approval.requestId, decision))?._tag ===
+          "Success"
+        }
+        closed={canRespond ? null : m(NO_LONGER_AVAILABLE)}
+        notice={props.canOperate ? null : m(msg("This connection cannot respond to approvals."))}
+      />
+    );
+  }
   const { pushHooks } = approval;
   const detail = !pushHooks && approval.detail ? approvalTextParts(approval.detail) : null;
   const detailText = (parts: ReadonlyArray<{ readonly text: string }>) =>

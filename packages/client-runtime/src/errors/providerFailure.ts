@@ -35,3 +35,26 @@ export function providerFailureMessage(
       )
     : failure.message;
 }
+
+/** Titles the server writes in English. Any other one is a provider's own words. */
+const PROVIDER_ERROR_TITLES: Readonly<Record<string, string>> = {
+  "Provider error": msg("Provider error"),
+  "Usage limit reached": msg("Usage limit reached"),
+  "Workspace preparation failed": msg("Workspace preparation failed"),
+  "Answer delivery not confirmed": msg("Answer delivery not confirmed"),
+};
+
+/** An error's title in the active language when the server wrote it, as written otherwise. */
+export function providerErrorTitle(
+  title: string | null | undefined,
+  resolve: M = mFallback,
+): string {
+  const written = title?.trim() || "Provider error";
+  const known = PROVIDER_ERROR_TITLES[written];
+  return known === undefined ? written : resolve(known);
+}
+
+/** The line a run started by "Retry" or "Resume" opens with. The server writes it in English. */
+export function notificationSummary(summary: string, resolve: M = mFallback): string {
+  return summary === "Resumed thread" ? resolve(msg("Work resumed")) : summary;
+}
