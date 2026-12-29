@@ -5,11 +5,11 @@ import {
 } from "@yunoo/client-runtime/state/automations";
 import {
   automationBots,
+  type AutomationHold,
+  automationHold,
   automationsByBot,
-  blockedRun,
   filterAutomationsByBot,
   findBot,
-  isAskingInThread,
 } from "@yunoo/client-runtime/state/automations-by-bot";
 import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
 import type {
@@ -41,11 +41,11 @@ import {
   useAskableEnvironments,
   useAutomationProposals,
   useAutomations,
+  useAutomationWaits,
   type WaitingApproval,
 } from "~/state/automations";
 import { useEnvironmentBots, useKnownBots } from "~/state/bots";
 import { useCodeWorkflows, useStoppedWorkflowEnvironmentIds } from "~/state/codeWorkflows";
-import { useAutomationInbox } from "~/state/inbox";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { useEnvironmentScopeDenied } from "~/state/session";
@@ -311,26 +311,27 @@ function AutomationState(props: {
 const isWrong = (run: AutomationSummary["lastRun"] | null) =>
   run?.status === "stopped" || run?.status === "unfinished";
 
-/** What a run waits for its owner on, as the page of the automation says it. */
-function useHeldText(entry: EnvironmentAutomation) {
+/** What a run of it waits for its owner on, as the page of the automation says it. */
+function useHoldText(entry: EnvironmentAutomation) {
   const gt = useGT();
   const known = useKnownBots();
   const failure = useFailureText();
-  const [first, ...others] = automationBots(entry) ?? [];
-  const { steps = [] } = entry.automation;
-  // The step is one bot's for sure only when it has no other kind of step, and no other bot.
-  const only = others.length > 0 || steps.some((step) => step !== "bot") ? undefined : first;
-  const found = only === undefined ? undefined : findBot(known, only);
-  const name = found === undefined ? null : found.state === "known" ? found.bot.name : gt`A bot`;
-  return {
-    asking: () =>
-      name === null ? gt`Waiting for your answer` : gt`${{ name }} is waiting for your answer`,
-    blocked: ({ about, onTrigger }: NonNullable<ReturnType<typeof blockedRun>>) =>
-      onTrigger === true
-        ? failure.unreadTrigger(about?.name ?? null)
-        : name === null
-          ? gt`A step could not finish`
-          : gt`${{ name }} could not finish`,
+  return (hold: Exclude<AutomationHold, { readonly by: "approval" }>): ReactNode => {
+    const [first, ...others] = automationBots(entry) ?? [];
+    const { steps = [] } = entry.automation;
+    // The step is one bot's for sure only when it has no other kind of step, and no other bot.
+    const only = others.length > 0 || steps.some((step) => step !== "bot") ? undefined : first;
+    const found = only === undefined ? undefined : findBot(known, only);
+    const name = found === undefined ? null : found.state === "known" ? found.bot.name : gt`A bot`;
+    if (hold.by === "thread") {
+      return name === null
+        ? gt`Waiting for your answer`
+        : gt`${{ name }} is waiting for your answer`;
+    }
+    if (hold.item?.onTrigger === true) {
+      return warning(failure.unreadTrigger(hold.item.about?.name ?? null));
+    }
+    return warning(name === null ? gt`A step could not finish` : gt`${{ name }} could not finish`);
   };
 }
 
@@ -345,8 +346,8 @@ function useAutomationLine() {
   return (
     automation: AutomationSummary,
     approval: WaitingApproval | undefined,
-    /** What its agent asks for in its thread, or what blocks a run of it, in words. */
-    held: { readonly asking: string | null; readonly blocked: string | null },
+    /** What else a run of it waits for its owner on, in words. */
+    held: ReactNode,
   ): ReactNode => {
     if (approval !== undefined) {
       const { questionFrom } = approval;
@@ -364,7 +365,7 @@ function useAutomationLine() {
           return gt`Waits for your approval, in words the automation read: ${{ question }}`;
       }
     }
-    if (held.asking !== null) return held.asking;
+    if (held !== null) return held;
     if (automation.enabled) {
       switch (automation.cannotStart) {
         case undefined:
@@ -424,7 +425,6 @@ function useAutomationLine() {
       const pausedAt = automation.pausedAt ?? null;
       return pausedAt === null ? gt`Paused` : gt`Paused since ${{ when: when.past(pausedAt) }}`;
     }
-    if (held.blocked !== null) return warning(held.blocked);
     const run = automation.lastRun ?? null;
     if (automation.enabled && (automation.heldStarts ?? 0) > 0 && !isWrong(run)) {
       return releasing.line(automation);
@@ -486,11 +486,10 @@ export function AutomationRow(props: {
   const { approval, under } = props;
   const { environmentId, automation } = props.entry;
   const steps = automation.steps ?? [];
-  const blocked = blockedRun(props.entry, useAutomationInbox().waiting);
-  const heldText = useHeldText(props.entry);
-  const isAsking = isAskingInThread(automation);
-  // A later run can be at work while that one waits: the line is about the later one.
-  const isAtWork = ["running", "waiting"].includes(automation.lastRun?.status ?? "");
+  const hold = automationHold(props.entry, useAutomationWaits());
+  const holdText = useHoldText(props.entry);
+  // An approval has its own words, and a button that answers it.
+  const held = hold === null || hold.by === "approval" ? null : hold;
   const mayAnswer = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   return (
     <CatalogRow
@@ -504,10 +503,7 @@ export function AutomationRow(props: {
       name={under?.name ?? automation.name}
       fullName={automation.name}
       note={props.machine}
-      description={line(automation, approval, {
-        asking: isAsking ? heldText.asking() : null,
-        blocked: blocked === undefined || isAtWork ? null : heldText.blocked(blocked),
-      })}
+      description={line(automation, approval, held === null ? null : holdText(held))}
       trailing={
         <span className="flex items-center gap-8">
           <StepApps
@@ -519,10 +515,7 @@ export function AutomationRow(props: {
             <AutomationState
               automation={automation}
               waiting={approval?.count ?? 0}
-              isHeld={
-                (isAsking && automation.lastRun?.runId !== undefined) ||
-                (blocked !== undefined && !isPaused(automation))
-              }
+              isHeld={held?.runId !== undefined}
               mayAnswer={mayAnswer}
               onReply={() =>
                 void navigate({
@@ -542,8 +535,7 @@ export function AutomationRow(props: {
                   params: {
                     environmentId,
                     automationId: automation.id,
-                    runId:
-                      (isAsking ? undefined : blocked?.runId) ?? automation.lastRun?.runId ?? "",
+                    runId: held?.runId ?? automation.lastRun?.runId ?? "",
                   },
                 })
               }

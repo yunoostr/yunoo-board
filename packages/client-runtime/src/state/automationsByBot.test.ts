@@ -13,10 +13,12 @@ import { codeWorkflows } from "../workflows.ts";
 import {
   automationBots,
   automationCall,
+  automationHold,
   automationsByBot,
   callsOnce,
   codeWorkflowCalls,
   filterAutomationsByBot,
+  heldAutomationRuns,
   type KnownBots,
   nameUnderBot,
 } from "./automationsByBot.ts";
@@ -228,10 +230,10 @@ it.each<
   ["paused with a blocked run", { enabled: false, lastRun: run("paused") }, [failedRun()], null],
   ["went well", { lastRun: run("completed") }, [], null],
 ])("calls for its owner or not: %s", (_name, extra, items, call) => {
-  const inbox = items.map((item) => ({ environmentId: mac, item }));
-  expect(automationCall(on(mac, "a", extra), inbox)).toBe(call);
+  const waits = { inbox: items.map((item) => ({ environmentId: mac, item })), runs: [] };
+  expect(automationCall(on(mac, "a", extra), waits)).toBe(call);
   // Two machines can have an automation of one id.
-  if (items.length > 0) expect(automationCall(on(vps, "a"), inbox)).toBeNull();
+  if (items.length > 0) expect(automationCall(on(vps, "a"), waits)).toBeNull();
 });
 
 const codeRun = (
@@ -256,6 +258,91 @@ const codeRun = (
   endedAt: null,
   ...extra,
 });
+
+/** A run of the automation `a`, by the hour it started at. */
+const ownRun = (
+  runId: string,
+  hour: number,
+  status: WorkflowRun["status"],
+  extra: Partial<WorkflowRun> = {},
+) => {
+  const startedAt = `2026-12-20T${String(hour).padStart(2, "0")}:00:00.000Z`;
+  return codeRun(runId, status, { workflow: "automation:a", startedAt, ...extra });
+};
+const waitsOf = (
+  runs: ReadonlyArray<WorkflowRun>,
+  items: ReadonlyArray<AutomationInboxItem> = [],
+) => ({
+  inbox: items.map((item) => ({ environmentId: mac, item })),
+  runs: heldAutomationRuns(runs).map((run) => ({ environmentId: mac, run })),
+});
+const asksStudy = { detail: "asks study" };
+/** The run that came after, which the automation's summary tells. */
+const NEWER: ReadonlyArray<[string, WorkflowRun]> = [
+  ["queued", ownRun("b", 10, "waiting", { detail: "queue automation:a" })],
+  ["at work", ownRun("b", 10, "running")],
+  ["over", ownRun("b", 10, "completed", { endedAt: "2026-12-20T10:30:00.000Z" })],
+];
+
+describe.each(NEWER)("with a newer run %s", (_name, newer) => {
+  const entry = on(mac, "a", { lastRun: newer });
+
+  it.each<[string, WorkflowRun, ReadonlyArray<AutomationInboxItem>, "input" | "failed", object]>([
+    [
+      "asks in its thread",
+      ownRun("a", 9, "waiting", asksStudy),
+      [],
+      "input",
+      { by: "thread", runId: "a" },
+    ],
+    [
+      "waits for an approval",
+      ownRun("a", 9, "waiting", { detail: "ok" }),
+      [approval(null)],
+      "input",
+      { by: "approval" },
+    ],
+    [
+      "is blocked on a step",
+      ownRun("r", 9, "paused"),
+      [failedRun()],
+      "failed",
+      { by: "step", runId: "r", item: failedRun() },
+    ],
+    [
+      "is blocked, and its owner put that away",
+      ownRun("r", 9, "paused"),
+      [failedRun("2026-12-20T09:30:00.000Z")],
+      "failed",
+      { by: "step", runId: "r", item: undefined },
+    ],
+  ])("calls for the owner while an older one %s", (_case, older, items, call, hold) => {
+    const waits = waitsOf([newer, older], items);
+    expect(automationHold(entry, waits)).toEqual(hold);
+    expect(automationCall(entry, waits)).toBe(call);
+    // Neither another automation nor another machine waits.
+    expect(automationCall(on(mac, "b"), waits)).toBeNull();
+    expect(automationCall(on(vps, "a"), waits)).toBeNull();
+  });
+
+  it.each<[string, WorkflowRun]>([
+    ["works", ownRun("a", 9, "waiting", { detail: "agent study" })],
+    ["tries again by itself", ownRun("a", 9, "paused", { resumesAt: "2026-12-20T11:00:00.000Z" })],
+    ["is over", ownRun("a", 9, "completed")],
+  ])("calls for nobody while an older one %s", (_case, older) => {
+    expect(automationHold(entry, waitsOf([newer, older]))).toBeNull();
+    expect(automationCall(entry, waitsOf([newer, older]))).toBeNull();
+  });
+});
+
+it("gives the oldest run that waits, an answer before a failed step", () => {
+  const entry = on(mac, "a", { lastRun: ownRun("d", 12, "waiting", asksStudy) });
+  const blocked = [ownRun("c", 11, "paused"), ownRun("a", 8, "paused")];
+  const asking = [ownRun("d", 12, "waiting", asksStudy), ownRun("b", 9, "waiting", asksStudy)];
+  expect(automationHold(entry, waitsOf([...blocked, ...asking]))).toMatchObject({ runId: "b" });
+  expect(automationHold(on(mac, "a"), waitsOf(blocked))).toMatchObject({ runId: "a" });
+});
+
 const child = { workflow: "other", parentRunId: "r", parentStep: "call" };
 const again = { resumesAt: "2026-12-20T10:00:00.000Z", startedAt: "2026-12-20T09:30:00.000Z" };
 const question = (runId: string): WorkflowQuestion => ({

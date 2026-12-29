@@ -206,6 +206,10 @@ export interface WorkflowRunGroups {
 export const asksInThread = (run: { readonly status: string; readonly detail: string | null }) =>
   run.status === "waiting" && (run.detail?.startsWith("asks ") ?? false);
 
+/** Whether a step that failed holds the run until a person acts: it does not try again by itself. */
+export const isWorkflowRunBlocked = (run: Pick<WorkflowRun, "status" | "resumesAt">) =>
+  run.status === "paused" && run.resumesAt === null;
+
 const needsPerson = (node: WorkflowRunNode): boolean =>
   node.questions.length > 0 ||
   node.run.status === "paused" ||
@@ -344,11 +348,7 @@ export const workflowRunAbout = ({ subject, title, workflow }: WorkflowRun): str
 };
 
 const callOf = ({ questions, run }: WorkflowRunNode) =>
-  questions.length > 0 || asksInThread(run)
-    ? "input"
-    : run.status === "paused" && run.resumesAt === null
-      ? "failed"
-      : null;
+  questions.length > 0 || asksInThread(run) ? "input" : isWorkflowRunBlocked(run) ? "failed" : null;
 
 /** A workflow written in code, as one line among the automations. */
 export interface CodeWorkflow {

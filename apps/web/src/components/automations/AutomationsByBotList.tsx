@@ -20,10 +20,10 @@ import type { ReactNode } from "react";
 
 import { useAutomationListStore } from "~/automationListStore";
 import { cn } from "~/lib/utils";
+import { useAutomationWaits } from "~/state/automations";
 import { useKnownBots } from "~/state/bots";
 import { useWorkflowFilesToAllow } from "~/state/codeWorkflows";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
-import { useAutomationInbox } from "~/state/inbox";
 import { useLinkedMachines } from "~/state/linkedMachines";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { CatalogSection } from "../catalog/Catalog";
@@ -252,7 +252,7 @@ export function AutomationsByBotList(props: {
   const known = useKnownBots();
   const primary = usePrimaryEnvironmentId();
   const { collapsed, toggle } = useAutomationListStore();
-  const inbox = useAutomationInbox().waiting;
+  const waits = useAutomationWaits();
   const toAllow = useWorkflowFilesToAllow();
   const { code, isSeveral, labelOf } = props;
   const { rest, sections } = props.list;
@@ -297,7 +297,7 @@ export function AutomationsByBotList(props: {
                 section={section}
                 count={section.entries.length + ownCode.length}
                 calls={callsOnce([
-                  ...section.entries.map((entry) => automationCall(entry, inbox)),
+                  ...section.entries.map((entry) => automationCall(entry, waits)),
                   ...ownCode.flatMap((each) => codeWorkflowCalls(each.code)),
                   // They wait for a person's yes, which is an answer too.
                   section.kind === "none" && props.stoppedFiles.some((id) => toAllow.includes(id))

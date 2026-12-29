@@ -1,6 +1,12 @@
-import type { EnvironmentId } from "@yunoo/contracts";
+import type { AutomationInboxItem, EnvironmentId, WorkflowRun } from "@yunoo/contracts";
 
-import { asksInThread, type CodeWorkflow } from "../workflows.ts";
+import {
+  asksInThread,
+  AUTOMATION_WORKFLOW_PREFIX,
+  type CodeWorkflow,
+  isAutomationWorkflow,
+  isWorkflowRunBlocked,
+} from "../workflows.ts";
 import { type EnvironmentAutomationItem, isAutomationItemWaiting } from "./automationInbox.ts";
 import type { EnvironmentAutomation } from "./automations.ts";
 import type { ShownBot } from "./shownBots.ts";
@@ -171,46 +177,80 @@ export type AutomationCall = "input" | "failed";
 /** The problems that last until the owner does something; the others pass by themselves. */
 const LASTING_PROBLEMS = ["disconnected", "missingTool", "missingState", "missingLabel"];
 
-const openItems = (
-  { automation, environmentId }: EnvironmentAutomation,
-  inbox: ReadonlyArray<EnvironmentAutomationItem>,
-) =>
-  inbox.flatMap((each) =>
-    each.environmentId === environmentId &&
-    each.item.automationId === automation.id &&
-    isAutomationItemWaiting(each.item)
-      ? [each.item]
-      : [],
+export interface EnvironmentAutomationRun {
+  readonly environmentId: EnvironmentId;
+  readonly run: WorkflowRun;
+}
+
+/** The runs of automations that an agent's question or a failed step holds, among those listed. */
+export const heldAutomationRuns = (runs: ReadonlyArray<WorkflowRun>) =>
+  runs.filter(
+    (run) => isAutomationWorkflow(run.workflow) && (asksInThread(run) || isWorkflowRunBlocked(run)),
   );
 
+/** What automations wait for their owner on: open items of the inbox, and `heldAutomationRuns`. */
+export interface AutomationWaits {
+  readonly inbox: ReadonlyArray<EnvironmentAutomationItem>;
+  readonly runs: ReadonlyArray<EnvironmentAutomationRun>;
+}
+
+export type AutomationHold =
+  /** The inbox has the approval, with its question. */
+  | { readonly by: "approval" }
+  /** `runId` is absent from an older server. */
+  | { readonly by: "thread"; readonly runId: string | undefined }
+  | {
+      readonly by: "step";
+      readonly runId: string;
+      /** What the inbox says of that run, unless its owner put it away. */
+      readonly item: Extract<AutomationInboxItem, { readonly kind: "runFailed" }> | undefined;
+    };
+
 /**
- * What the inbox says of a run of it that a failed step blocks, until its owner does something. The
- * run itself is only paused, as one that tries again by itself is.
+ * What its owner has to do for a run of it to go on, whichever run came last: the oldest one that
+ * waits, an answer before a failed step. Paused, it only calls for an answer.
  */
-export const blockedRun = (
-  entry: EnvironmentAutomation,
-  inbox: ReadonlyArray<EnvironmentAutomationItem>,
-) => openItems(entry, inbox).find((item) => item.kind === "runFailed");
+export function automationHold(
+  { automation, environmentId }: EnvironmentAutomation,
+  waits: AutomationWaits,
+): AutomationHold | null {
+  const items = waits.inbox.flatMap(({ environmentId: from, item }) =>
+    from === environmentId && item.automationId === automation.id && isAutomationItemWaiting(item)
+      ? [item]
+      : [],
+  );
+  if (items.some(({ kind }) => kind === "approval")) return { by: "approval" };
+  const runs = waits.runs
+    .flatMap(({ environmentId: from, run }) =>
+      from === environmentId && run.workflow === `${AUTOMATION_WORKFLOW_PREFIX}${automation.id}`
+        ? [run]
+        : [],
+    )
+    .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
+  // The list of runs comes apart from the automations, and may not be there yet.
+  const last = automation.lastRun ?? null;
+  const asking = runs.find(asksInThread) ?? (last !== null && asksInThread(last) ? last : null);
+  if (asking !== null) return { by: "thread", runId: asking.runId };
+  if (!automation.enabled && automation.publishedVersion !== null) return null;
+  const told = items
+    .flatMap((item) => (item.kind === "runFailed" ? [item] : []))
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  const runId = runs.find(isWorkflowRunBlocked)?.runId ?? told[0]?.runId;
+  return runId === undefined
+    ? null
+    : { by: "step", runId, item: told.find((item) => item.runId === runId) };
+}
 
-/** Whether an agent of its last run asks something in its thread, which the inbox does not hold. */
-export const isAskingInThread = ({ lastRun }: EnvironmentAutomation["automation"]) =>
-  lastRun !== null && lastRun !== undefined && asksInThread(lastRun);
-
-/** `inbox`: what automations tell their owner. Paused, it only calls for an answer. */
+/** What it calls its owner for. Paused, it only calls for an answer. */
 export function automationCall(
   entry: EnvironmentAutomation,
-  inbox: ReadonlyArray<EnvironmentAutomationItem>,
+  waits: AutomationWaits,
 ): AutomationCall | null {
+  const hold = automationHold(entry, waits);
+  if (hold !== null) return hold.by === "step" ? "failed" : "input";
   const { automation } = entry;
-  if (
-    isAskingInThread(automation) ||
-    openItems(entry, inbox).some(({ kind }) => kind === "approval")
-  ) {
-    return "input";
-  }
   const status = automation.lastRun?.status;
   const isWrong =
-    blockedRun(entry, inbox) !== undefined ||
     automation.cannotStart !== undefined ||
     status === "stopped" ||
     status === "unfinished" ||

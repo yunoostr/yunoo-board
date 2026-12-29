@@ -18,7 +18,10 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/automationInbox";
-import type { KnownBots } from "@yunoo/client-runtime/state/automations-by-bot";
+import type {
+  EnvironmentAutomationRun,
+  KnownBots,
+} from "@yunoo/client-runtime/state/automations-by-bot";
 import { type CodeWorkflow, codeWorkflows } from "@yunoo/client-runtime/workflows";
 import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
@@ -84,12 +87,9 @@ const store = vi.hoisted(() => ({
   linked: new Map<string, LinkedMachine>(),
   /** What the inbox has of the automations. */
   inbox: [] as Array<EnvironmentAutomationItem>,
+  /** The runs that wait for their owner. */
+  runs: [] as Array<EnvironmentAutomationRun>,
 }));
-vi.mock(import("~/state/inbox"), async (original) => ({
-  ...(await original()),
-  useAutomationInbox: () => ({ waiting: store.inbox, done: [], loaded: true }),
-}));
-
 vi.mock(import("~/state/automations"), async (original) => ({
   ...(await original()),
   useAutomations: () => ({
@@ -102,6 +102,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
     loaded: true,
     waiting: store.waiting,
   }),
+  useAutomationWaits: () => ({ inbox: store.inbox, runs: store.runs }),
   useAutomationProposals: () => store.proposals,
   useAskableEnvironments: () => store.askable,
 }));
@@ -212,6 +213,7 @@ const seed = () => {
   written.stopped = [];
   written.toAllow = [];
   store.inbox = [];
+  store.runs = [];
   written.review = null;
   written.cannotRead = false;
   store.proposals = [];
@@ -1265,8 +1267,8 @@ it("says on the row that a failed step holds the run, in the words of its page",
     await expect.element(rowOf(screen, name).getByText(/^Running since/)).toBeVisible();
     await expect.element(rowOf(screen, name).getByText("Active")).toBeVisible();
   }
-  // One at work after another that is blocked: the line tells the first, See opens the second.
-  await expect.element(rowOf(screen, "Classer").getByText(/^Running since/)).toBeVisible();
+  // One at work after another that is blocked: the row tells the one that waits.
+  await expect.element(rowOf(screen, "Classer").getByText("A step could not finish")).toBeVisible();
   await rowOf(screen, "Classer").getByRole("button", { name: "See", exact: true }).click();
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/automations/mac/r5/runs/run-before"),
@@ -1311,6 +1313,107 @@ it("says on the heading and on the row that an agent asks in its thread", async 
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/automations/mac/q1/runs/run-q1"),
   );
+});
+
+const newerRun = {
+  startedAt: "2026-12-20T10:00:00.000Z",
+  endedAt: null,
+  runId: "run-newer",
+};
+const queued = { ...newerRun, status: "waiting", detail: "queue automation:w" };
+const working = { ...newerRun, status: "running", detail: null };
+const over = { ...newerRun, status: "completed", detail: null, endedAt: newerRun.startedAt };
+const heldRun = (runId: string, status: "waiting" | "paused", detail: string | null) => ({
+  environmentId: mac,
+  run: codeRun("automation:w", { runId, status, detail, resumesAt: null }),
+});
+
+it.each([
+  ["asks", "queued", queued, "Waiting for your answer", "Léa is waiting for your answer"],
+  ["asks", "at work", working, "Waiting for your answer", "Léa is waiting for your answer"],
+  ["asks", "over", over, "Waiting for your answer", "Léa is waiting for your answer"],
+  ["is blocked", "queued", queued, "Failed", "Léa could not finish"],
+  ["is blocked", "at work", working, "Failed", "Léa could not finish"],
+  ["is blocked", "over", over, "Failed", "Léa could not finish"],
+  ["needs a yes", "queued", queued, "Waiting for your answer", "Waits for your approval: Ship?"],
+  ["needs a yes", "at work", working, "Waiting for your answer", "Waits for your approval: Ship?"],
+  ["needs a yes", "over", over, "Waiting for your answer", "Waits for your approval: Ship?"],
+])(
+  "tells of an older run that %s while the newest is %s",
+  async (what, _newest, lastRun, said, line) => {
+    seedByBot();
+    store.entries = [
+      {
+        environmentId: mac,
+        automation: automation("w", "Task", {
+          steps: ["bot"],
+          stepBots: [{ bot: "lea" }],
+          lastRun,
+        }),
+      },
+    ];
+    if (what === "needs a yes") {
+      const { createdAt } = inboxItem;
+      const asked = { question: "Ship?", approveLabel: "Yes", refuseLabel: "No", deadline: null };
+      const automationId = AutomationId.make("w");
+      const item = { ...inboxItem, ...asked, automationId, kind: "approval" as const };
+      store.inbox = [{ environmentId: mac, item: { ...item, outcome: null } }];
+      store.waiting = new Map([["mac/w", { itemId: "i", question: "Ship?", createdAt, count: 1 }]]);
+    } else {
+      store.runs = [
+        what === "asks"
+          ? heldRun("run-older", "waiting", "asks study")
+          : heldRun("run-older", "paused", null),
+      ];
+    }
+    useAutomationListStore.setState({ collapsed: ["bot\nmac\nlea"] });
+    await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
+    const heading = screen.getByRole("button", { name: /^Léa 1/ });
+    await expect.element(heading).toHaveAccessibleName(`Léa 1 automation ${said}`);
+    await heading.click();
+    await expect.element(rowOf(screen, "Task").getByText(line)).toBeVisible();
+    if (what === "needs a yes") {
+      await expect
+        .element(rowOf(screen, "Task").getByRole("button", { name: "Reply" }))
+        .toBeVisible();
+      return;
+    }
+    await rowOf(screen, "Task").getByRole("button", { name: "See", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(screen.router?.state.location.pathname).toBe("/automations/mac/w/runs/run-older"),
+    );
+  },
+);
+
+it("keeps the button that mends an automation while a run of it waits", async () => {
+  seedByBot();
+  const task = (id: string, name: string, extra: Partial<AutomationSummary>) => ({
+    environmentId: mac,
+    automation: automation(id, name, {
+      steps: ["bot"],
+      stepBots: [{ bot: "lea" }],
+      lastRun: queued,
+      ...extra,
+    }),
+  });
+  store.entries = [
+    task("w", "Cut off", { problem: "disconnected" }),
+    task("w", "Broken", { cannotStart: "publish" }),
+    task("x", "Quiet", {}),
+  ];
+  store.runs = [heldRun("run-older", "waiting", "asks study")];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  for (const name of ["Cut off", "Broken"]) {
+    await expect
+      .element(rowOf(screen, name).getByText("Léa is waiting for your answer"))
+      .toBeVisible();
+  }
+  await expect
+    .element(rowOf(screen, "Cut off").getByRole("button", { name: "Reconnect" }))
+    .toBeVisible();
+  await expect.element(rowOf(screen, "Broken").getByText("Cannot start")).toBeVisible();
+  // No run of this one waits.
+  await expect.element(rowOf(screen, "Quiet").getByText(/^Running since/)).toBeVisible();
 });
 
 it("says on a folded heading that workflow files wait to be allowed", async () => {
