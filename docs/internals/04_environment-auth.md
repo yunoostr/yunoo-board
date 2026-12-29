@@ -328,7 +328,8 @@ agent commands run as that user. What the server does close:
 
 With protection on, a bot's thread runs its agent under `yunoo-bots`, an account without login
 that can't read the owner's files nor the server's state. Threads without a bot stay the owner's.
-The command that turns it on and off is hidden until the screens ship.
+The app of the Atelier turns it on, behind `appsEnabled`; the command that also turns it off is hidden
+until the screens ship.
 
 - **Turning it on** asks for one administrator step, once: it makes the account and its group, a
   sudo rule that only lets the owner run commands as that account (never as root), and with
@@ -344,6 +345,15 @@ The command that turns it on and off is hidden until the screens ship.
   scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **From the app** ([`ProtectionSetup.ts`](../../apps/server/src/protect/ProtectionSetup.ts)):
+  `botProtection.turnOn` does the same where the machine can ask for the password in a window of its
+  own, through polkit's `pkexec`: Yunoo never sees it. What needs no right comes first (the agents'
+  download), so there is one window. The root shell then waits for a word from the server before it
+  changes anything: given up, or the server gone before that, the machine stays as it was; after it,
+  nothing stops it halfway. `setup.turnOn` says what a client may offer: `window`; `command` without
+  a desktop session, over SSH, or once `pkexec` found nothing to ask with; `none` on macOS, on
+  Windows and for a Yunoo running as root. Both calls take the scope of the providers' settings,
+  which no bot and no read-only device has.
 - **The bots' own agents** ([`agentReleases.ts`](../../apps/server/src/protect/agentReleases.ts)):
   bots never run the owner's Claude Code or Codex, often in the owner's home. `yunoo protect`
   downloads both from their publishers before it changes anything, checks their size (Claude Code)
@@ -421,7 +431,8 @@ The command that turns it on and off is hidden until the screens ship.
   `yunoo_bots_sign_in_claude` or `yunoo_bots_sign_in_codex`, and a bot that can't run under protection
   with `yunoo_bot_cannot_start`; clients put both in their own words. `botProtection.subscribe`
   ([`botProtection.ts`](../../apps/server/src/protect/botProtection.ts)) gives a screen each agent's
-  version, state and bots, and the bots that can't start or go without some settings.
+  version, state and bots, the bots that can't start or go without some settings, and where turning
+  protection on is at. Its first answer is immediate: an agent not asked yet is `checking`.
 - **Yunoo's tools** ([`botTools.ts`](../../apps/server/src/protect/botTools.ts)): a protected bot
   calls only the MCP tools a written list allows, checked by the gateway at each call. It reads
   and writes to bots' threads only (not one whose live session still runs as the owner), stays in
@@ -544,4 +555,4 @@ The command that turns it on and off is hidden until the screens ship.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
 containers, with and without systemd, in its own CI workflow, which also runs the real
-`yunoo protect` command on the throwaway runner.
+`yunoo protect` command, and the app's way through polkit, on the throwaway runner.

@@ -468,5 +468,29 @@ in_terminal --off $password 1
 check "run again with the password, it goes off" "printf '%s' \"\$out\" | grep -q 'Protection is off' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
 yunoo --off --delete --yes --user trialowner >/dev/null
 
+# From the app: the machine's own window asks for the password, through polkit. No such window can
+# show here, so a rule of this throwaway machine answers $1 for it.
+command -v pkexec >/dev/null || { apt-get update && apt-get install -y pkexec; } >/dev/null 2>&1
+polkit_says() {
+  echo "polkit.addRule(function (action, subject) {
+    if (action.id === 'org.freedesktop.policykit.exec' && subject.user === 'trialowner') return polkit.Result.$1;
+  });" >/etc/polkit-1/rules.d/00-yunoo-trial.rules
+  systemctl restart polkit
+}
+from_app() {
+  as_shell "WAYLAND_DISPLAY=wayland-0 timeout -k 5 90 /usr/local/bin/node apps/server/scripts/protect-trial-server.ts window /home/trialowner/.yunoo" 2>&1
+}
+stand_ins trialowner
+out=$(from_app)
+check "from the app, a machine that can't ask gives the command instead" "printf '%s' \"\$out\" | grep -qx 'ok command' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+polkit_says NO
+out=$(from_app)
+check "an account the machine doesn't let through changes nothing" "printf '%s' \"\$out\" | grep -q '^failed notAllowed: ' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+polkit_says YES
+out=$(from_app)
+check "once the machine says yes, it turns on, as the command does" "printf '%s' \"\$out\" | grep -qx 'ok window' && [ \"\$(stat -c %U $state)\" = trialowner ] && as_owner status | grep -q 'This account can start them'"
+rm -f /etc/polkit-1/rules.d/00-yunoo-trial.rules
+yunoo --off --delete --yes --user trialowner >/dev/null
+
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 80 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 80 checks passed"; exit 1; fi
+if [ "$passed" -eq 83 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 83 checks passed"; exit 1; fi

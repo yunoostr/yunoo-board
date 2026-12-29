@@ -1229,6 +1229,7 @@ const SPLIT_WS_RPC_PREFIXES = [
   "provider",
   "orchestration",
   "bots",
+  "botProtection",
   "workflows",
   "apps",
   "composio",
