@@ -5,6 +5,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  type SyntheticEvent,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -184,6 +185,7 @@ export function DesignCanvas({
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isOnCanvas(event)) return;
     // What is being typed belongs to the frame selected until now: sent before that changes.
     const typing = document.activeElement;
     if (typing instanceof HTMLElement && typing !== event.currentTarget) typing.blur();
@@ -217,6 +219,7 @@ export function DesignCanvas({
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isOnCanvas(event)) return;
     const view = camera?.get() ?? null;
     const before = pointers.current.get(event.pointerId);
     if (camera === null || view === null || before === undefined) return;
@@ -244,6 +247,7 @@ export function DesignCanvas({
   };
 
   const endGesture = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isOnCanvas(event)) return;
     pointers.current.delete(event.pointerId);
     // After a pinch, the finger that stays goes on moving the page.
     if (pointers.current.size > 0) return;
@@ -253,6 +257,7 @@ export function DesignCanvas({
   };
 
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isOnCanvas(event)) return;
     const view = camera?.get() ?? null;
     const current = gesture.current;
     if (view !== null && pointers.current.has(event.pointerId)) {
@@ -306,10 +311,12 @@ export function DesignCanvas({
         setSpaceHeld(true);
       }}
       onKeyUp={(event) => {
+        if (!isOnCanvas(event)) return;
         if (event.code === "Space") setSpaceHeld(false);
         if (event.code === "Tab" && event.target === event.currentTarget) setTabbedTo(true);
       }}
-      onBlur={() => {
+      onBlur={(event) => {
+        if (!isOnCanvas(event)) return;
         setSpaceHeld(false);
         setTabbedTo(false);
       }}
@@ -399,6 +406,13 @@ const onScreen = (rect: DesignRect) => ({
   width: zoomed(rect.width),
   height: zoomed(rect.height),
 });
+
+/**
+ * False for an event of a popup: it is a portal, elsewhere on the page, and React hands its events
+ * to the canvas it was opened from. Every React handler of the canvas checks its target first.
+ */
+const isOnCanvas = (event: SyntheticEvent<HTMLDivElement>) =>
+  event.target instanceof Node && event.currentTarget.contains(event.target);
 
 const fromMiddle = (
   viewport: Element,
