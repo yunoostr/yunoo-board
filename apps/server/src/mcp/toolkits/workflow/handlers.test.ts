@@ -21,7 +21,7 @@ const supervised = { sessionId: "session-2", label: "Bot", access: "approval-req
 const handlersWith = (
   workflows: Partial<Workflows.Workflows["Service"]>,
   scope: Partial<McpInvocationContext.McpInvocationScope> = {},
-  readerFor: RunAppData.RunAppData["Service"]["readerFor"] = () => Effect.succeed(undefined),
+  readerFor: RunAppData.RunAppData["Service"]["readerFor"] = () => Effect.undefined,
 ) =>
   McpToolAccess.HandlersLayer.layer(WorkflowHandlers.layer).pipe(
     Layer.provideMerge(
@@ -203,6 +203,7 @@ it.effect(
             Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
             Layer.provide(NodeCrypto.layer),
             Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
+            Layer.provide(Layer.mock(RunAppData.RunAppData)({})),
             Layer.provide(
               Layer.mock(Workflows.Workflows)({
                 signal: (_address, _value, options) =>
