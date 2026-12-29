@@ -14571,6 +14571,11 @@
   "878dcb18b94a11d9": ["Sida ", ["number"]],
   "9c774c025c34022c": "Namnlös",
   "d98ffca2edceb79c": ["Ta bort sidan ”", ["name"], "”?"],
+  "350a8010ead953f1": [
+    "Ta bort sidan ”",
+    ["name"],
+    "” och allt på den? Det går inte att ångra än."
+  ],
   "ae0a15dafdb0d2de": [
     "Ta bort sidan ”",
     ["name"],

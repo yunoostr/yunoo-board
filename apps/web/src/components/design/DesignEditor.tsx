@@ -113,8 +113,8 @@ export function DesignEditor({
   const elements = design?.elements ?? NO_ELEMENTS;
   const pages = designChildren(elements, null);
   const page = pages.find(({ id }) => id === shownPageId) ?? pages[0] ?? null;
-  const frames =
-    page === null ? [] : designChildren(elements, page.id).filter(({ type }) => type === "frame");
+  const onPage = page === null ? [] : designChildren(elements, page.id);
+  const frames = onPage.filter(({ type }) => type === "frame");
   const selected = frames.find(({ id }) => id === selectedId) ?? null;
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const canEdit = design !== null && file !== null && !readOnly && !isNewer;
@@ -198,12 +198,15 @@ export function DesignEditor({
     },
     onDelete: async (leaving) => {
       if (design === null || file === null) return;
-      const count = designChildren(elements, leaving.id).length;
+      const held = designChildren(elements, leaving.id);
+      const count = held.length;
       const name = pageName(leaving) ?? gt`Untitled`;
       const confirmed = await requestConfirmDialog(
         count === 0
           ? gt`Delete the page “${{ name }}”?`
-          : gt`Delete the page “${{ name }}” and ${plural({ count }, { one: "the frame it holds", other: part`the ${{ count }} frames it holds` })}? You cannot undo this yet.`,
+          : held.some(({ type }) => type !== "frame")
+            ? gt`Delete the page “${{ name }}” and everything on it? You cannot undo this yet.`
+            : gt`Delete the page “${{ name }}” and ${plural({ count }, { one: "the frame it holds", other: part`the ${{ count }} frames it holds` })}? You cannot undo this yet.`,
         { variant: "destructive", confirmLabel: gt`Delete` },
       );
       if (confirmed !== true) return;
@@ -332,7 +335,7 @@ export function DesignEditor({
               </Popover>
             )}
           />
-          {canEdit && frames.length === 0 && tool !== "frame" ? (
+          {canEdit && onPage.length === 0 && tool !== "frame" ? (
             <p className="pointer-events-none absolute inset-x-6 top-1/2 text-center text-muted-foreground text-sm">
               <T>Nothing on this page yet. Draw a frame or pick a format.</T>
             </p>

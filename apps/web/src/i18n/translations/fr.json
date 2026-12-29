@@ -14751,6 +14751,11 @@
   "878dcb18b94a11d9": ["Page ", ["number"]],
   "9c774c025c34022c": "Sans titre",
   "d98ffca2edceb79c": ["Supprimer la page « ", ["name"], " » ?"],
+  "350a8010ead953f1": [
+    "Supprimer la page « ",
+    ["name"],
+    " » et tout ce qu'elle contient ? Vous ne pouvez pas encore l'annuler."
+  ],
   "ae0a15dafdb0d2de": [
     "Supprimer la page « ",
     ["name"],
