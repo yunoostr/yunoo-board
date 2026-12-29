@@ -141,6 +141,7 @@ import {
 } from "effect/http";
 import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
+import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
@@ -254,6 +255,7 @@ import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
+import * as SettledThreadDeletion from "./orchestration-v2/SettledThreadDeletion.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as WorktreeUsage from "./worktreeUsage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
@@ -1988,6 +1990,7 @@ export const layerWsRpc = (
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
       const skillDrafts = yield* SkillDrafts.SkillDrafts;
+      const atelierApps = yield* AtelierApps.AtelierApps;
       const skillSync = yield* SkillSync.SkillSync;
       const skillGithub = yield* SkillGithub.SkillGithub;
       const workflows = yield* Workflows.Workflows;
@@ -2109,6 +2112,7 @@ export const layerWsRpc = (
       const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
       const storageCleanup = yield* StorageCleanup.StorageCleanup;
       const worktreeUsage = yield* WorktreeUsage.WorktreeUsage;
+      const settledThreadDeletion = yield* SettledThreadDeletion.SettledThreadDeletion;
       const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
       const secretResolver = yield* SecretResolver.SecretResolver;
@@ -3320,6 +3324,8 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
         [WS_METHODS.botsSkillDrafts]: () => bots.skillDrafts,
+        [WS_METHODS.appsCatalog]: () => atelierApps.catalog,
+        [WS_METHODS.appsAccounts]: () => atelierApps.accounts,
         [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
         [WS_METHODS.botsGithubPreview]: (input) => skillGithub.preview(input.address, input.ref),
         [WS_METHODS.botsGithubInstall]: (input) =>
@@ -3849,6 +3855,7 @@ export const layerWsRpc = (
         [WS_METHODS.serverGetStorageCleanupReport]: () => storageCleanup.reports,
         [WS_METHODS.serverSubscribeWorktreeUsage]: () => worktreeUsage.changes,
         [WS_METHODS.serverMeasureWorktrees]: () => worktreeUsage.measure,
+        [WS_METHODS.serverCountSettledThreads]: (input) => settledThreadDeletion.count(input),
         [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
         [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
         [WS_METHODS.peerLinksList]: (_input) =>
@@ -4353,6 +4360,7 @@ export const layerWsRpc = (
               input.resource._tag === "native-app-icon" ||
               input.resource._tag === "environment-theme-background" ||
               input.resource._tag === "bot-avatar" ||
+              input.resource._tag === "app-logos" ||
               input.resource._tag === "tool-output-image" ||
               input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
               // A network path is served only from the thread's project, looked up below.

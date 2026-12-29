@@ -7659,6 +7659,32 @@
   "bc5b3e98befaf0e5": ["L’environnement ", ["environmentId"], " est hors ligne."],
   "a73d2c3ed489108b": ["L’environnement ", ["environmentId"], " est bloqué."],
   "c1600e511e771dce": ["L’environnement ", ["environmentId"], " n’est pas connecté."],
+  "f9f3f5a213e56730": "Jamais",
+  "027ca1f14774361b": "Supprimer automatiquement les fils clos ?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer les fils clos après ", ["count"], " jour ?"],
+        "other": ["Supprimer les fils clos après ", ["count"], " jours ?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Aucun fil ne sera supprimé tout de suite.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil sera supprimé tout de suite."],
+        "other": [["count"], " fils seront supprimés tout de suite."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Ensuite, chaque fil est supprimé quand il est clos depuis cette durée. Un fil supprimé ne peut pas être récupéré.",
+  "fc5ec44f21b286c8": "Supprimer automatiquement",
+  "2720cb865209d41a": "Impossible de compter les fils à supprimer. Réessayez.",
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
   "1f18ce565b54190e": [
     [

@@ -7623,6 +7623,32 @@
   "bc5b3e98befaf0e5": ["Umgebung ", ["environmentId"], " ist offline."],
   "a73d2c3ed489108b": ["Umgebung ", ["environmentId"], " ist blockiert."],
   "c1600e511e771dce": ["Umgebung ", ["environmentId"], " ist nicht verbunden."],
+  "f9f3f5a213e56730": "Nie",
+  "027ca1f14774361b": "Erledigte Threads automatisch löschen?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Erledigte Threads nach ", ["count"], " Tag löschen?"],
+        "other": ["Erledigte Threads nach ", ["count"], " Tagen löschen?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Kein Thread wird sofort gelöscht.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread wird sofort gelöscht."],
+        "other": [["count"], " Threads werden sofort gelöscht."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Danach wird jeder Thread gelöscht, sobald er so lange erledigt ist. Gelöschte Threads können nicht wiederhergestellt werden.",
+  "fc5ec44f21b286c8": "Automatisch löschen",
+  "2720cb865209d41a": "Die zu löschenden Threads konnten nicht gezählt werden. Versuche es erneut.",
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "1f18ce565b54190e": [
     [

@@ -75,9 +75,11 @@ export interface SettingsSearchItem {
   readonly wslAvailableOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
+  readonly appsOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
+  readonly settledThreadDeletionOnly?: boolean;
 }
 
 export interface SettingsSearchAvailability {
@@ -87,8 +89,10 @@ export interface SettingsSearchAvailability {
   readonly canManageLocalBackend: boolean;
   readonly isWslSettingsRowVisible: boolean;
   readonly hasThreadAutoSettlement: boolean;
+  readonly hasSettledThreadDeletion?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
+  readonly hasAppsEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -618,6 +622,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
+    id: "atelier-apps-beta",
+    title: msg("Apps in the Atelier"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    appsOnly: true,
+    searchTerms: [msg("beta apps atelier composio connect gmail slack notion bots tools")],
+  },
+  {
     id: "simlock-hosts",
     title: msg("Simlock device hosts (alpha)"),
     to: "/settings/labs",
@@ -798,6 +810,14 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "auto-settle-inactive-threads",
     searchTerms: [msg("thread timeout activity sidebar")],
     requiresThreadAutoSettlement: true,
+    scope: "project-defaults",
+  },
+  {
+    id: "delete-settled-threads",
+    title: msg("Delete settled threads after"),
+    to: "/settings/threads",
+    searchTerms: [msg("remove closed done old threads automatically days cleanup permanent")],
+    settledThreadDeletionOnly: true,
     scope: "project-defaults",
   },
   {
@@ -1725,9 +1745,11 @@ export function filterAvailableSettingsSearchItems(
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
+      (!item.settledThreadDeletionOnly || availability.hasSettledThreadDeletion === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
+      (!item.appsOnly || availability.hasAppsEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
       (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true),

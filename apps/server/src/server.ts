@@ -3,6 +3,7 @@ import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgr
 import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
+import * as SettledThreadDeletion from "./orchestration-v2/SettledThreadDeletion.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as WorktreeUsage from "./worktreeUsage.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
@@ -98,6 +99,8 @@ import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceR
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
+import * as AppLogos from "./composio/AppLogos.ts";
+import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as BotAppAccess from "./composio/BotAppAccess.ts";
 import * as ComposioClient from "./composio/ComposioClient.ts";
 import * as ComposioKeyStore from "./composio/ComposioKeyStore.ts";
@@ -639,6 +642,10 @@ const layerThreadSettlementWorker = Layer.effectDiscard(
   ThreadSettlementService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(layerPullRequestService), Layer.provide(ProjectionStoreV2.layer));
 
+const layerSettledThreadDeletion = Layer.effectDiscard(
+  SettledThreadDeletion.SettledThreadDeletion.pipe(Effect.flatMap((service) => service.start())),
+).pipe(Layer.provideMerge(SettledThreadDeletion.layer), Layer.provide(layerPullRequestService));
+
 const layerIdleCompactionWorker = Layer.effectDiscard(
   IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer));
@@ -693,11 +700,15 @@ const layerServerRestart = Layer.effect(
   }),
 );
 
+const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).pipe(
+  Layer.provide(ComposioKeyStore.layer),
+);
+
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
-  WorktreeUsage.layer.pipe(
+  Layer.mergeAll(WorktreeUsage.layer, layerSettledThreadDeletion).pipe(
     Layer.provideMerge(StorageCleanup.layer),
     Layer.provide(ProjectionStoreV2.layer),
   ),
@@ -805,7 +816,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(
     Layer.mergeAll(ProjectStore.layer, ThreadSearch.layer, PendingSettleScripts.layer),
   ),
-  Layer.provideMerge(SecretCheck.layer),
+  // The Atelier's apps for clients, over the same Composio client as the bots' tools in /mcp.
+  Layer.provideMerge(
+    Layer.mergeAll(SecretCheck.layer, AtelierApps.layer, AppLogos.layer).pipe(
+      Layer.provide(layerComposio),
+    ),
+  ),
   Layer.provideMerge(SecretResolver.layer),
   // Above the settings it writes when a theme is applied.
   Layer.provideMerge(EnvironmentTheme.layer),
@@ -949,13 +965,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.effect(
         McpInvocationContext.AppsAvailable,
         ComposioClient.ComposioClient.pipe(Effect.map((client) => client.connected)),
-      ).pipe(
-        Layer.provideMerge(
-          Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).pipe(
-            Layer.provide(ComposioKeyStore.layer),
-          ),
-        ),
-      ),
+      ).pipe(Layer.provideMerge(layerComposio)),
     ),
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),

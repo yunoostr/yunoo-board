@@ -288,6 +288,10 @@
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"
     },
+    "./state/apps": {
+      "types": "./src/state/apps.ts",
+      "default": "./src/state/apps.ts"
+    },
     "./state/bots": {
       "types": "./src/state/bots.ts",
       "default": "./src/state/bots.ts"
@@ -467,6 +471,10 @@
     "./state/shared-settings": {
       "types": "./src/state/sharedSettings.ts",
       "default": "./src/state/sharedSettings.ts"
+    },
+    "./state/settled-thread-deletion": {
+      "types": "./src/state/settledThreadDeletion.ts",
+      "default": "./src/state/settledThreadDeletion.ts"
     },
     "./state/shell": {
       "types": "./src/state/shell.ts",

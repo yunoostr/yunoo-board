@@ -1,3 +1,4 @@
+import { AppAccounts, AppsCatalog, AppsError } from "./apps.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -426,6 +427,9 @@ import {
   WorktreeUsage,
   DatabaseReclaimError,
   DatabaseStorageStatus,
+  SettledThreadCount,
+  SettledThreadCountError,
+  SettledThreadCountInput,
   ServerSettings,
   ServerSettingsError,
   ServerSettingsUpdateResult,
@@ -778,6 +782,7 @@ export const WS_METHODS = {
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverSubscribeWorktreeUsage: "server.subscribeWorktreeUsage",
   serverMeasureWorktrees: "server.measureWorktrees",
+  serverCountSettledThreads: "server.countSettledThreads",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
@@ -899,6 +904,8 @@ export const WS_METHODS = {
   botsReadSkillFiles: "bots.readSkillFiles",
   botsSaveSkill: "bots.saveSkill",
   botsSkillDrafts: "bots.skillDrafts",
+  appsCatalog: "apps.catalog",
+  appsAccounts: "apps.accounts",
   botsStartSkillDraft: "bots.startSkillDraft",
   botsMergeSkill: "bots.mergeSkill",
   botsGithubPreview: "bots.githubPreview",
@@ -1251,6 +1258,12 @@ const WsServerMeasureWorktreesRpc = Rpc.make(WS_METHODS.serverMeasureWorktrees, 
   payload: Schema.Struct({}),
   success: Schema.Void,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerCountSettledThreadsRpc = Rpc.make(WS_METHODS.serverCountSettledThreads, {
+  payload: SettledThreadCountInput,
+  success: SettledThreadCount,
+  error: Schema.Union([SettledThreadCountError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStorage, {
@@ -3259,6 +3272,18 @@ const WsBotsSkillDraftsRpc = Rpc.make(WS_METHODS.botsSkillDrafts, {
   error: BotRpcError,
 });
 
+const WsAppsCatalogRpc = Rpc.make(WS_METHODS.appsCatalog, {
+  payload: Schema.Struct({}),
+  success: AppsCatalog,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsAppsAccountsRpc = Rpc.make(WS_METHODS.appsAccounts, {
+  payload: Schema.Struct({}),
+  success: AppAccounts,
+  error: Schema.Union([AppsError, EnvironmentAuthorizationError]),
+});
+
 const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
   payload: SkillDraftStartInput,
   success: SkillDraft,
@@ -3664,6 +3689,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetStorageCleanupReportRpc,
   WsServerSubscribeWorktreeUsageRpc,
   WsServerMeasureWorktreesRpc,
+  WsServerCountSettledThreadsRpc,
   WsServerGetDatabaseStorageRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
@@ -3774,6 +3800,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsReadSkillFilesRpc,
   WsBotsSaveSkillRpc,
   WsBotsSkillDraftsRpc,
+  WsAppsCatalogRpc,
+  WsAppsAccountsRpc,
   WsBotsStartSkillDraftRpc,
   WsBotsMergeSkillRpc,
   WsBotsGithubPreviewRpc,

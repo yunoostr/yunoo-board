@@ -7640,6 +7640,32 @@
   "bc5b3e98befaf0e5": ["El entorno ", ["environmentId"], " está sin conexión."],
   "a73d2c3ed489108b": ["El entorno ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["El entorno ", ["environmentId"], " no está conectado."],
+  "f9f3f5a213e56730": "Nunca",
+  "027ca1f14774361b": "¿Eliminar automáticamente los hilos resueltos?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["¿Eliminar los hilos resueltos después de ", ["count"], " día?"],
+        "other": ["¿Eliminar los hilos resueltos después de ", ["count"], " días?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "No se eliminará ningún hilo de inmediato.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo se eliminará de inmediato."],
+        "other": [["count"], " hilos se eliminarán de inmediato."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Después, cada hilo se elimina cuando lleva ese tiempo resuelto. Los hilos eliminados no se pueden recuperar.",
+  "fc5ec44f21b286c8": "Eliminar automáticamente",
+  "2720cb865209d41a": "No se pudieron contar los hilos que se eliminarían. Inténtalo de nuevo.",
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "1f18ce565b54190e": [
     [

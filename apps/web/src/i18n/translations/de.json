@@ -8966,10 +8966,16 @@
   "7bfe6d72241ff293": "Filter",
   "8b837b6677b7f11b": "Einem Bot gegeben",
   "57100d5190a25d5d": "Keinem Bot gegeben",
+  "2464708a1f48967b": "Neu zu verbinden",
   "ba250f5d29b4e6f9": ["Für ", ["name"], " geschrieben"],
   "7464ee9e2bc32568": "Am häufigsten genutzt",
+  "27f7f13ca486125e": "Beliebte Apps",
   "81bcabfc3450cf51": "Atelier-Navigationspfad",
+  "9ce9ed0fe1bd032e": "App oder Skill suchen",
   "9d40334d5855c751": "Skill suchen",
+  "77012cd2f125fca8": "Was das Atelier zeigt",
+  "549a59d72a25fcb7": "Alle",
+  "62d108a1c0910cf0": "Apps",
   "25197516bf749b63": "Mit einem Bot erstellen",
   "d7715e5da50c6184": "Skill von Hand schreiben",
   "17cbe8c6de5fa470": ["Skill für ", ["name"], " schreiben"],
@@ -8978,12 +8984,14 @@
   "98d0201859e56ec5": "Skills in Arbeit",
   "85dce58cc95211df": "Anzeigen",
   "c317fa79a76d4963": "Quelle",
+  "37183e995de4fbd5": "Quelle der Skills",
   "4247e939405e707a": "Was ein Bot hat",
   "d5b1363fe2637879": "Alle Bots",
   "0762498c370df2ee": "Seine Skills",
   "308799282d90848b": "Die anderen Skills",
   "4f30e398c456ae43": "Kein Computer ist verbunden.",
   "e33cc030fe668516": "Skills werden gelesen…",
+  "60a6f1be00413083": "Seine Apps",
   "e22e8a1dda9750b8": "Noch kein Skill auf diesem Rechner.",
   "8226de43090dfb4c": "Kein Skill passt.",
   "dbd3ef8b36ad1390": "Ergebnisse",
@@ -8991,6 +8999,7 @@
   "a182596cb2df6f45": "Keinem Bot gegeben",
   "3b23e39a43de1d91": "Kategorien",
   "f5267ba5cb1f9e77": "Atelier",
+  "7795632e043be080": "Verbinden Sie Ihre Tools und geben Sie sie Ihren Bots.",
   "93118d58f9baf240": "Geben Sie Ihre Skills Ihren Bots.",
   "99b5581db9761fe1": [
     "In Arbeit mit ",
@@ -20276,6 +20285,8 @@
   "95afbf76479b6ceb": "Agenten erreichen HTTP-MCP-Server über Yunoo, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
   "889c35cc22f62748": "MCP-Gateway",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
+  "3e2417cada7254be": "Zeigt im Atelier neben den Skills auch die Apps, die Ihre Bots nutzen können. Noch im Aufbau: Apps lassen sich dort ansehen, aber noch nicht verbinden.",
+  "587287703ea1df84": "Apps im Atelier",
   "812caeae93029258": "Auf einem Mac neue Worktrees aus einem im Yunoo-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "bff0033ea41eb38e": [
@@ -21940,6 +21951,36 @@
   "2cbe9321e5d8acd4": "Inaktive Threads automatisch erledigen",
   "388f38e8ab00ab3f": "Threads mit PR behalten",
   "b30df6c651944a20": "Gemergte Threads automatisch erledigen",
+  "027ca1f14774361b": "Erledigte Threads automatisch löschen?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Erledigte Threads nach ", ["count"], " Tag löschen?"],
+        "other": ["Erledigte Threads nach ", ["count"], " Tagen löschen?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Kein Thread wird sofort gelöscht.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread wird sofort gelöscht."],
+        "other": [["count"], " Threads werden sofort gelöscht."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Danach wird jeder Thread gelöscht, sobald er so lange erledigt ist. Gelöschte Threads können nicht wiederhergestellt werden.",
+  "fc5ec44f21b286c8": "Automatisch löschen",
+  "2720cb865209d41a": "Die zu löschenden Threads konnten nicht gezählt werden. Versuche es erneut.",
+  "536cc3fdf4d76317": "Erledigte Threads löschen nach",
+  "9a555f034f09785f": "Threads werden endgültig gelöscht, auch wenn deine Apps geschlossen sind. Die Frist läuft, solange der Rechner eingeschaltet ist. Angeheftete oder noch verwendete Threads sowie Threads mit offenem Pull Request oder nicht gesendeter Arbeit bleiben erhalten.",
+  "8d2eaeb622bbf1d6": "Löschen erledigter Threads auf Standard zurücksetzen",
+  "b7aab3ed65ec3a78": "Threads werden gezählt…",
+  "7491cc58f654e0eb": "entfernen geschlossene erledigte alte Threads automatisch Tage Bereinigung endgültig",
   "0b9bf3c26e587da8": "Nach Nutzungslimits fortsetzen",
   "f969738f6417c716": "Bis zum Zurücksetzen der Limits zurückstellen",
   "d5110e041bd41b25": "Optionen zum Zurückstellen",
@@ -23982,6 +24023,7 @@
   "5100b41c18d510a4": "beta anderen rechner verknüpfen vps peer agenten dort arbeiten delegieren",
   "7e4e0b984dd8e00d": "beta tab autovervollständigung nächste nachricht vorhersagen claude codex ghost text",
   "68cb5aca87d53d1d": "beta mcp server gateway anmelden oauth token claude codex connector proxy",
+  "794e5be76209192e": "beta apps atelier composio verbinden gmail slack notion bots tools",
   "6c09c8eca7fa5da8": "Simlock-Geräte-Hosts (Alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "53893f6abff70b43": "beta schneller worktree checkout klonen apfs copy-on-write cache macos geschwindigkeit",
@@ -25102,6 +25144,97 @@
   "819c3ca502415a0b": "Die lokale Umgebung ist deaktiviert.",
   "79183ccad52902e4": "Terminal-Eingabe",
   "44d5235a44eca3e1": "Terminal-Verlauf",
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " App"],
+        "other": [["count"], " Apps"]
+      }
+    ]
+  ],
+  "de7f446026fe37da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Skill"],
+        "other": [["count"], " Skills"]
+      }
+    ]
+  ],
+  "f826b9d78798409e": "Zu verbinden",
+  "2a6fa46fe792cd77": "Keine App passt.",
+  "af2f2af4b5658423": "Keine App und kein Skill passt.",
+  "75f7682c3b2c3f0a": "Katalog wird gelesen…",
+  "fadb3248ef893897": "Beliebte Apps",
+  "e88dbde7d614267a": "Ihre meistgenutzten Skills",
+  "fa28317c61e214ad": ["benötigt Ihre eigene ", ["name"], "-App"],
+  "bd8e18f81183ac2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Workspace"],
+        "other": [["count"], " Workspaces"]
+      }
+    ]
+  ],
+  "27190b910883fdc9": "Verbindung abgelaufen",
+  "adf6c19cfc8965e8": "Verbindung beendet",
+  "ccfabe1fc3b7ab55": "Verbindung zu prüfen",
+  "3ed27cce30802721": [["name"], " neu verbinden"],
+  "49cd85918328bcee": [["count"], " und mehr"],
+  "0bef5cc13b500084": "Composio verbinden",
+  "3bff0a2cfb1c981a": "Schlüssel ändern",
+  "d4a989229aeed8e3": "Neu verbinden",
+  "58a56cb3f0905132": "Mehr anzeigen",
+  "cd8174d063da0b41": "Ihre Apps",
+  "1ffad035a097bd3c": [
+    "Mehr als ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Apps mit Composio"
+  ],
+  "9b44283f13cef621": "Composio akzeptiert Ihren Schlüssel nicht",
+  "467ea4af51911dc0": "Ihrem Composio-Schlüssel fehlt eine Berechtigung",
+  "0a3d5f66260de68b": "und alle anderen, mit einem Schlüssel.",
+  "ddf5806c85f90128": "Einige Ihrer Apps erscheinen möglicherweise erst, wenn das behoben ist.",
+  "2f4b6c75c17eaf79": "Ihre Apps werden gelesen…",
+  "1eb7a1558fd1087c": "Das Limit von Composio ist erreicht: Diese Liste ist möglicherweise nicht aktuell.",
+  "324157100f7c34d8": "Composio antwortet nicht: Diese Liste ist möglicherweise nicht aktuell.",
+  "e38e344d3e6c2a50": "Nachrichten und E-Mail",
+  "db4e678f89a1d5d1": "Dokumente und Dateien",
+  "d938f3fa5039d3b3": "Vertrieb und Kunden",
+  "1566a97199c6e914": "Marketing",
+  "3803eb075e76c371": "Finanzen",
+  "af4c0f3e47267303": "Kalender",
+  "f5a6bc04a682471b": "KI und Agenten",
+  "ecb107d506998f40": "Automatisierungen",
+  "5b811fe10c8da6b8": "Noch nicht verfügbar",
+  "1f9e6d36e77cde0e": "Das Verbinden von Apps im Atelier ist noch im Aufbau.",
+  "d7c606d24d4c2c54": "Ihre Tickets: lesen, erstellen, kommentieren",
+  "62bde3cb0ea09086": "Ihre Repositorys, Pull Requests und Issues",
+  "54148eccb9b2ae8a": "Die Tickets Ihrer Teams",
+  "7df53d18d13296de": "Ihre E-Mails lesen, sortieren und schreiben",
+  "82558e13586dfa87": "In Ihren Kanälen lesen und schreiben",
+  "f43e7e18c4a8f512": "Ihre Kontakte, Unternehmen und Deals",
+  "1a901ef3518455ec": "Ihre Dateien suchen, lesen und ordnen",
+  "71e5ad3449d0d518": "Google Kalender",
+  "2e74296ef9a98982": "Freie Zeiten sehen, Termine planen",
+  "a2d1ab2a4cb8718d": "Seiten suchen, lesen und schreiben",
+  "fee4e229a6ab8285": "Tabellen lesen und aktualisieren",
+  "acc06d13e558bb59": "Tabellen, Abfragen und Migrationen",
+  "5cc5f4961c5e1b3c": "Dokumente schreiben, kommentieren und zusammenfassen",
+  "092410fa2cd37d95": "Bases, Tabellen und Datensätze",
+  "5ffb21ff9a4c63df": "Projekte, Aufgaben und Fristen",
+  "a4e153276ab04af8": "In Ihren Teams-Kanälen lesen und schreiben",
+  "7c76d9a3933f5feb": "Accounts, Kontakte und Opportunitys",
+  "f5ee41cdeeaabead": "Ihre Dateien, Komponenten und Stile lesen",
+  "8aca781c3e4660eb": "Beiträge lesen und veröffentlichen",
   "b10c32722fb81062": ["Folie ", ["number"]],
   "d27c0abf15356201": "Dieser Browser kann keine Folien darstellen.",
   "687612b219717474": "Vorschau nur für Präsentationen mit 1 bis 500 Folien.",

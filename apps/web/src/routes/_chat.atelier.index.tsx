@@ -19,6 +19,8 @@ export const Route = createFileRoute("/_chat/atelier/")({
       typeof raw.source === "string" && raw.source !== ""
         ? raw.source.slice(0, SEARCH_MAX)
         : undefined,
+    tab: raw.tab === "apps" || raw.tab === "skills" ? raw.tab : undefined,
+    reconnect: raw.reconnect === true ? true : undefined,
   }),
   component: AtelierRoute,
 });

@@ -93,6 +93,23 @@ provider cannot roll back its conversation, reject the revert before touching th
 Thread settlement is server-owned. Clients render persisted settlement state rather than deriving it
 from local clocks or PR caches.
 
+[SettledThreadDeletion](../../apps/server/src/orchestration-v2/SettledThreadDeletion.ts) deletes
+threads settled for longer than `settledThreadDeleteAfterDays`. Any doubt or failed check keeps the
+thread.
+
+- The count a client confirms and the hourly pass share one check, so they agree on every rule.
+- The pass repeats the check under the thread's deletion locks (`deleteThreadIf`): a thread reopened,
+  changed or given work since the first check stays.
+- The delay runs from `settleRecordedAt`, when the thread was settled. `settledAt` can be older:
+  automatic settlement dates it from the last activity. Creation or activity after that counts too.
+- Only time the server saw go by counts. Each pass compares the wall clock with the monotonic one
+  since the last pass, and notes a jump in `settled-thread-deletion.json` in the state directory,
+  also while no delay is set. A thread's age leaves out the jumps noted after its date. After a
+  restart, the time since the last pass is a jump if it is over 2 hours.
+- Unsent work goes through the same `unsentWorkInspector` as worktree cleanup.
+- A client asks for confirmation whenever a delay starts to apply, also when a project drops its own
+  value and follows its machine again.
+
 ## Worktree cleanup
 
 [StorageCleanup](../../apps/server/src/storageCleanup.ts) never deletes work that exists only on this

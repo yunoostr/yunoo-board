@@ -319,6 +319,7 @@ export function SettingsRow({
   status,
   resetAction,
   onResetOverride,
+  confirmClearOverrides,
   control,
   serverScoped = false,
   devicePreference = false,
@@ -335,6 +336,8 @@ export function SettingsRow({
   status?: ReactNode;
   resetAction?: ReactNode;
   onResetOverride?: () => void;
+  /** Asked before projects go back to their machine's value; false leaves them as they are. */
+  confirmClearOverrides?: (entries: readonly ProjectOverrideEntry[]) => Promise<boolean>;
   control?: ReactNode;
   serverScoped?: boolean;
   /** Saved on this device, so a project cannot override it and the row is read-only there. */
@@ -382,6 +385,18 @@ export function SettingsRow({
   const clearProjectOverrides = useClearProjectOverrides();
   const isProjectScope =
     context !== null && (context.scope.kind === "project" || context.scope.kind === "checkout");
+  const clearAfterConfirm = (entries: readonly ProjectOverrideEntry[], clear: () => void) => {
+    if (!confirmClearOverrides) {
+      clear();
+      return;
+    }
+    void confirmClearOverrides(entries).then(
+      (confirmed) => {
+        if (confirmed) clear();
+      },
+      () => undefined,
+    );
+  };
   const scopedKeys = settingKeys.filter(isProjectScopedSettingKey);
   const environmentWide = isProjectScope && serverScoped && scopedKeys.length === 0;
   const deviceReadOnly = isProjectScope && devicePreference;
@@ -420,7 +435,18 @@ export function SettingsRow({
               : gt`Reset override to default`
           }
           tooltip={gt`Reset to inherited value`}
-          onClick={() => (onResetOverride ? onResetOverride() : clearOverrides(scopedKeys))}
+          onClick={() =>
+            onResetOverride
+              ? onResetOverride()
+              : clearAfterConfirm(
+                  context.targets.flatMap(({ environmentId, projectId, sources }) =>
+                    projectId !== null && scopedKeys.some((key) => sources[key] === "project")
+                      ? [{ environmentId, projectId }]
+                      : [],
+                  ),
+                  () => clearOverrides(scopedKeys),
+                )
+          }
         />
       ) : null
     ) : (
@@ -515,7 +541,7 @@ export function SettingsRow({
         {...(canWriteSettings
           ? {
               onClearOverrides: (entries: readonly ProjectOverrideEntry[]) =>
-                clearProjectOverrides(entries, scopedKeys),
+                clearAfterConfirm(entries, () => clearProjectOverrides(entries, scopedKeys)),
             }
           : {})}
       />

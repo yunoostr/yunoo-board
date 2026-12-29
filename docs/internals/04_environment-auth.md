@@ -191,6 +191,13 @@ without network for that key only. The file is written one change at a time unde
 name. A pending connection past its link is cleaned up every minute until Composio answers, after a
 restart too, and forgotten after three days without a working key.
 
+Clients never contact Composio. They ask the server for the catalog and the accounts
+([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change
+settings, and get a reason such as `no-key` in place of Composio's own errors. The server also
+fetches the logos ([`AppLogos.ts`](../../apps/server/src/composio/AppLogos.ts)), without the key and
+only from Composio's hosts, keeps them 30 days in `userdata/app-logos` and serves them under a signed
+address. The Atelier shows all this only when the `appsEnabled` setting is on; it is off by default.
+
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
 

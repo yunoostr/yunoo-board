@@ -8864,10 +8864,16 @@
   "7bfe6d72241ff293": "Filter",
   "8b837b6677b7f11b": "Givna till en bot",
   "57100d5190a25d5d": "Inte givna till någon bot",
+  "2464708a1f48967b": "Att återansluta",
   "ba250f5d29b4e6f9": ["Skriven för ", ["name"]],
   "7464ee9e2bc32568": "Mest använda",
+  "27f7f13ca486125e": "Populära appar",
   "81bcabfc3450cf51": "Atelier-sökväg",
+  "9ce9ed0fe1bd032e": "Sök en app eller skill",
   "9d40334d5855c751": "Sök en skill",
+  "77012cd2f125fca8": "Vad Ateljén visar",
+  "549a59d72a25fcb7": "Alla",
+  "62d108a1c0910cf0": "Appar",
   "25197516bf749b63": "Skapa med en bot",
   "d7715e5da50c6184": "Skriv en skill för hand",
   "17cbe8c6de5fa470": ["Skriv en skill för ", ["name"]],
@@ -8876,12 +8882,14 @@
   "98d0201859e56ec5": "Skills på gång",
   "85dce58cc95211df": "Visa",
   "c317fa79a76d4963": "Källa",
+  "37183e995de4fbd5": "Källa för skills",
   "4247e939405e707a": "Vad en bot har",
   "d5b1363fe2637879": "Alla botar",
   "0762498c370df2ee": "Dess skills",
   "308799282d90848b": "De andra skillsen",
   "4f30e398c456ae43": "Ingen dator är ansluten.",
   "e33cc030fe668516": "Läser skills…",
+  "60a6f1be00413083": "Dess appar",
   "e22e8a1dda9750b8": "Inga skills på den här datorn än.",
   "8226de43090dfb4c": "Ingen skill matchar.",
   "dbd3ef8b36ad1390": "Resultat",
@@ -8889,6 +8897,7 @@
   "a182596cb2df6f45": "Inte givna till någon bot",
   "3b23e39a43de1d91": "Kategorier",
   "f5267ba5cb1f9e77": "Atelier",
+  "7795632e043be080": "Anslut dina verktyg och ge dem till dina bottar.",
   "93118d58f9baf240": "Ge dina skills till dina bottar.",
   "99b5581db9761fe1": [
     "På gång med ",
@@ -19989,6 +19998,8 @@
   "95afbf76479b6ceb": "Agenter når HTTP MCP-servrar via Yunoo, som loggar in på dem och håller inloggningen borta från agentens konfiguration. Servrar som är inloggade någon annanstans loggar in här igen. Öppna trådar byter när deras agent startar om.",
   "889c35cc22f62748": "MCP-gateway",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
+  "3e2417cada7254be": "Visar apparna som dina bottar kan använda i Ateljén, bredvid deras skills. Fortfarande under uppbyggnad: apparna går att bläddra bland, men ännu inte att ansluta därifrån.",
+  "587287703ea1df84": "Appar i Ateljén",
   "812caeae93029258": "På en Mac klonas nya worktrees från en utcheckning som cachas i Yunoo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
   "bff0033ea41eb38e": [
@@ -21648,6 +21659,36 @@
   "2cbe9321e5d8acd4": "Markera inaktiva trådar som klara automatiskt",
   "388f38e8ab00ab3f": "Behåll trådar med en PR",
   "b30df6c651944a20": "Markera mergade trådar som klara automatiskt",
+  "027ca1f14774361b": "Ta bort klara trådar automatiskt?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta bort klara trådar efter ", ["count"], " dag?"],
+        "other": ["Ta bort klara trådar efter ", ["count"], " dagar?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Ingen tråd tas bort direkt.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd tas bort direkt."],
+        "other": [["count"], " trådar tas bort direkt."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Därefter tas varje tråd bort när den har varit klar så länge. Borttagna trådar kan inte återställas.",
+  "fc5ec44f21b286c8": "Ta bort automatiskt",
+  "2720cb865209d41a": "Det gick inte att räkna trådarna som skulle tas bort. Försök igen.",
+  "536cc3fdf4d76317": "Ta bort klara trådar efter",
+  "9a555f034f09785f": "Trådar tas bort för gott, även när dina appar är stängda. Tiden räknas när datorn är på. Trådar som är fästa, fortfarande används eller har en öppen pull request eller arbete som inte skickats behålls.",
+  "8d2eaeb622bbf1d6": "Återställ borttagning av klara trådar till standard",
+  "b7aab3ed65ec3a78": "Räknar trådar…",
+  "7491cc58f654e0eb": "ta bort stängda klara gamla trådar automatiskt dagar rensning permanent",
   "0b9bf3c26e587da8": "Återuppta efter användningsgränser",
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "d5110e041bd41b25": "Snooze-alternativ",
@@ -23679,6 +23720,7 @@
   "5100b41c18d510a4": "beta länka en annan dator vps peer agenter arbetar där delegera",
   "7e4e0b984dd8e00d": "beta tabb autokomplettering förutsäg nästa meddelande claude codex spöktext",
   "68cb5aca87d53d1d": "beta mcp server gateway logga in oauth token claude codex anslutning proxy",
+  "794e5be76209192e": "beta appar ateljé composio anslut gmail slack notion bottar verktyg",
   "6c09c8eca7fa5da8": "Simlock-enhetsvärdar (alfa)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lån gateway",
   "53893f6abff70b43": "beta snabb worktree utcheckning klon apfs copy-on-write cache macos hastighet",
@@ -24786,6 +24828,97 @@
   "819c3ca502415a0b": "Den lokala miljön är inaktiverad.",
   "79183ccad52902e4": "Terminalinmatning",
   "44d5235a44eca3e1": "Terminalens rullningshistorik",
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " app"],
+        "other": [["count"], " appar"]
+      }
+    ]
+  ],
+  "de7f446026fe37da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " skill"],
+        "other": [["count"], " skills"]
+      }
+    ]
+  ],
+  "f826b9d78798409e": "Att ansluta",
+  "2a6fa46fe792cd77": "Ingen app matchar.",
+  "af2f2af4b5658423": "Ingen app eller skill matchar.",
+  "75f7682c3b2c3f0a": "Läser katalogen…",
+  "fadb3248ef893897": "Populära appar",
+  "e88dbde7d614267a": "Dina mest använda skills",
+  "fa28317c61e214ad": ["kräver en egen ", ["name"], "-app"],
+  "bd8e18f81183ac2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetsyta"],
+        "other": [["count"], " arbetsytor"]
+      }
+    ]
+  ],
+  "27190b910883fdc9": "Anslutningen har gått ut",
+  "adf6c19cfc8965e8": "Anslutningen är stoppad",
+  "ccfabe1fc3b7ab55": "Anslutning att kontrollera",
+  "3ed27cce30802721": ["Återanslut ", ["name"]],
+  "49cd85918328bcee": [["count"], " och fler"],
+  "0bef5cc13b500084": "Anslut Composio",
+  "3bff0a2cfb1c981a": "Byt nyckel",
+  "d4a989229aeed8e3": "Återanslut",
+  "58a56cb3f0905132": "Visa fler",
+  "cd8174d063da0b41": "Dina appar",
+  "1ffad035a097bd3c": [
+    "Mer än ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " appar med Composio"
+  ],
+  "9b44283f13cef621": "Composio godtar inte din nyckel",
+  "467ea4af51911dc0": "Din Composio-nyckel saknar en behörighet",
+  "0a3d5f66260de68b": "och alla andra, med en enda nyckel.",
+  "ddf5806c85f90128": "Vissa av dina appar kanske inte visas förrän detta är åtgärdat.",
+  "2f4b6c75c17eaf79": "Läser dina appar…",
+  "1eb7a1558fd1087c": "Composios gräns är nådd: listan kan vara inaktuell.",
+  "324157100f7c34d8": "Composio svarar inte: listan kan vara inaktuell.",
+  "e38e344d3e6c2a50": "Meddelanden och e-post",
+  "db4e678f89a1d5d1": "Dokument och filer",
+  "d938f3fa5039d3b3": "Försäljning och kunder",
+  "1566a97199c6e914": "Marknadsföring",
+  "3803eb075e76c371": "Ekonomi",
+  "af4c0f3e47267303": "Kalender",
+  "f5a6bc04a682471b": "AI och agenter",
+  "ecb107d506998f40": "Automatiseringar",
+  "5b811fe10c8da6b8": "Inte tillgängligt ännu",
+  "1f9e6d36e77cde0e": "Att ansluta appar från Ateljén är fortfarande under uppbyggnad.",
+  "d7c606d24d4c2c54": "Dina ärenden: läsa, skapa, kommentera",
+  "62bde3cb0ea09086": "Dina repon, pull requests och issues",
+  "54148eccb9b2ae8a": "Dina teams ärenden",
+  "7df53d18d13296de": "Läsa, sortera och skriva din e-post",
+  "82558e13586dfa87": "Läsa och skriva i dina kanaler",
+  "f43e7e18c4a8f512": "Dina kontakter, företag och affärer",
+  "1a901ef3518455ec": "Söka, läsa och ordna dina filer",
+  "71e5ad3449d0d518": "Google Kalender",
+  "2e74296ef9a98982": "Se när du är ledig, boka möten",
+  "a2d1ab2a4cb8718d": "Söka, läsa och skriva sidor",
+  "fee4e229a6ab8285": "Läsa och uppdatera kalkylark",
+  "acc06d13e558bb59": "Tabeller, frågor och migreringar",
+  "5cc5f4961c5e1b3c": "Skriva, kommentera och sammanfatta dokument",
+  "092410fa2cd37d95": "Baser, tabeller och poster",
+  "5ffb21ff9a4c63df": "Projekt, uppgifter och slutdatum",
+  "a4e153276ab04af8": "Läsa och skriva i dina Teams-kanaler",
+  "7c76d9a3933f5feb": "Konton, kontakter och affärsmöjligheter",
+  "f5ee41cdeeaabead": "Läsa dina filer, komponenter och stilar",
+  "8aca781c3e4660eb": "Läsa och publicera inlägg",
   "b10c32722fb81062": ["Bild ", ["number"]],
   "d27c0abf15356201": "Den här webbläsaren kan inte rita bilder.",
   "687612b219717474": "Förhandsvisningen är begränsad till presentationer med 1 till 500 bilder.",
