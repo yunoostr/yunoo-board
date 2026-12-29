@@ -272,6 +272,8 @@ const ExclusiveCapabilities: OrchestrationV2ProviderCapabilities = {
 
 interface TestProviderRuntimeState {
   readonly openCount: number;
+  /** Those of `openCount` opened with nothing of the owner's settings. */
+  readonly botsOpenCount: number;
   readonly closeCount: number;
   readonly interruptCount: number;
   readonly resumeCount: number;
@@ -284,6 +286,7 @@ interface TestProviderRuntimeState {
 
 const emptyState: TestProviderRuntimeState = {
   openCount: 0,
+  botsOpenCount: 0,
   closeCount: 0,
   interruptCount: 0,
   resumeCount: 0,
@@ -582,144 +585,150 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
       ),
     ),
   );
+  const openSession: ProviderAdapter.ProviderAdapterV2["Service"]["openSession"] = (input) =>
+    Effect.gen(function* () {
+      if (options.spawnBeforeOpen === true) {
+        yield* countClose;
+        if (options.hangSessionScopeClose === true) yield* hangClose;
+      }
+      if (options.mcpConfigs !== undefined && options.spawnBeforeOpen === true) {
+        const mcpConfig = yield* mcpSessions.read(input.threadId);
+        yield* Ref.update(options.mcpConfigs, (configs) => [...configs, mcpConfig]);
+      }
+      if (options.beforeOpen !== undefined) {
+        yield* options.beforeOpen(input);
+      }
+      if (options.mcpConfigs !== undefined && options.spawnBeforeOpen !== true) {
+        const mcpConfig = yield* mcpSessions.read(input.threadId);
+        yield* Ref.update(options.mcpConfigs, (configs) => [...configs, mcpConfig]);
+      }
+      const now = yield* DateTime.now;
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event, Cause.Done>();
+      let session: OrchestrationV2ProviderSession = {
+        ...makeProviderSession({
+          providerSessionId: input.providerSessionId,
+          now,
+          ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }),
+        }),
+        ...(options.extensionStatuses === undefined
+          ? {}
+          : { extensionStatuses: options.extensionStatuses }),
+        ...(options.startupPhase === undefined ? {} : { startupPhase: options.startupPhase }),
+      };
+      yield* Ref.update(state, (current) => {
+        const eventQueues = new Map(current.eventQueues);
+        eventQueues.set(String(input.providerSessionId), events);
+        return {
+          ...current,
+          openCount: current.openCount + 1,
+          eventQueues,
+        };
+      });
+      if (options.spawnBeforeOpen !== true) {
+        yield* countClose;
+        if (options.hangSessionScopeClose === true) yield* hangClose;
+      }
+
+      return {
+        instanceId: ProviderInstanceId.make("codex"),
+        driver: CODEX_DRIVER,
+        providerSessionId: input.providerSessionId,
+        ...(options.normalizeThreadLoadModelSelection === undefined
+          ? {}
+          : { normalizeThreadLoadModelSelection: options.normalizeThreadLoadModelSelection }),
+        get providerSession() {
+          return session;
+        },
+        events: options.failEventStream
+          ? Stream.fail(
+              new ProviderAdapter.ProviderAdapterEventStreamError({
+                driver: CODEX_DRIVER,
+                providerSessionId: input.providerSessionId,
+                cause: "process exited",
+              }),
+            )
+          : Stream.fromQueue(events).pipe(
+              Stream.tap((event) =>
+                Effect.sync(() => {
+                  if (event.type === "provider_session.updated") session = event.providerSession;
+                }),
+              ),
+              Stream.ensuring(
+                options.eventStreamsEnded === undefined
+                  ? Effect.void
+                  : Queue.offer(options.eventStreamsEnded, input.providerSessionId),
+              ),
+            ),
+        ...(options.backgroundTasksEndWithProcess === false
+          ? {}
+          : { backgroundTasksEndWithProcess: true as const }),
+        ...(options.canResumeAfterRestart === undefined
+          ? {}
+          : { canResumeAfterRestart: options.canResumeAfterRestart }),
+        ...(options.runtimeIdleTimeoutMs === undefined
+          ? {}
+          : { idleTimeoutMs: options.runtimeIdleTimeoutMs }),
+        ...(options.hasPendingBackgroundWork === undefined
+          ? {}
+          : { hasPendingBackgroundWork: options.hasPendingBackgroundWork }),
+        ...(options.hasPendingBackgroundWorkForThread === undefined
+          ? {}
+          : {
+              hasPendingBackgroundWorkForThread: () => options.hasPendingBackgroundWorkForThread!,
+            }),
+        ensureThread: () => unimplemented("ensureThread unused in test"),
+        resumeThread: (threadInput) =>
+          Ref.update(state, (current) => ({
+            ...current,
+            resumeCount: current.resumeCount + 1,
+          })).pipe(Effect.as(threadInput.providerThread)),
+        startTurn: () => options.startTurn ?? Effect.void,
+        resumeTurn: () => options.startTurn ?? Effect.void,
+        compactThread: () => options.startTurn ?? Effect.void,
+        steerTurn: () => Effect.void,
+        interruptTurn: () =>
+          Ref.update(state, (current) => ({
+            ...current,
+            interruptCount: current.interruptCount + 1,
+          })).pipe(Effect.andThen(options.interruptTurn ?? Effect.void)),
+        unloadThread: ({ providerThread, archive }) =>
+          (options.beforeUnload ?? Effect.void).pipe(
+            Effect.andThen(
+              Ref.update(state, (current) => ({
+                ...current,
+                unloadedNativeThreadIds: [
+                  ...current.unloadedNativeThreadIds,
+                  providerThread.nativeThreadRef?.nativeId ?? "",
+                ],
+              })),
+            ),
+            Effect.andThen(
+              options.unloads === undefined
+                ? Effect.void
+                : Queue.offer(
+                    options.unloads,
+                    `${archive === true ? "archive" : "unload"}:${providerThread.nativeThreadRef?.nativeId}`,
+                  ),
+            ),
+            Effect.andThen(archive === true ? (options.archive ?? Effect.void) : Effect.void),
+          ),
+        respondToRuntimeRequest: () => Effect.void,
+        readThreadSnapshot: () => unimplemented("readThreadSnapshot unused in test"),
+        rollbackThread: () => unimplemented("rollbackThread unused in test"),
+        forkThread: () => unimplemented("forkThread unused in test"),
+      } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
+    });
   return ProviderAdapter.ProviderAdapterV2.of({
     instanceId: ProviderInstanceId.make("codex"),
     driver: CODEX_DRIVER,
     getCapabilities: () => Effect.succeed(options.capabilities ?? CodexCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
-    openSession: (input) =>
-      Effect.gen(function* () {
-        if (options.spawnBeforeOpen === true) {
-          yield* countClose;
-          if (options.hangSessionScopeClose === true) yield* hangClose;
-        }
-        if (options.mcpConfigs !== undefined && options.spawnBeforeOpen === true) {
-          const mcpConfig = yield* mcpSessions.read(input.threadId);
-          yield* Ref.update(options.mcpConfigs, (configs) => [...configs, mcpConfig]);
-        }
-        if (options.beforeOpen !== undefined) {
-          yield* options.beforeOpen(input);
-        }
-        if (options.mcpConfigs !== undefined && options.spawnBeforeOpen !== true) {
-          const mcpConfig = yield* mcpSessions.read(input.threadId);
-          yield* Ref.update(options.mcpConfigs, (configs) => [...configs, mcpConfig]);
-        }
-        const now = yield* DateTime.now;
-        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event, Cause.Done>();
-        let session: OrchestrationV2ProviderSession = {
-          ...makeProviderSession({
-            providerSessionId: input.providerSessionId,
-            now,
-            ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }),
-          }),
-          ...(options.extensionStatuses === undefined
-            ? {}
-            : { extensionStatuses: options.extensionStatuses }),
-          ...(options.startupPhase === undefined ? {} : { startupPhase: options.startupPhase }),
-        };
-        yield* Ref.update(state, (current) => {
-          const eventQueues = new Map(current.eventQueues);
-          eventQueues.set(String(input.providerSessionId), events);
-          return {
-            ...current,
-            openCount: current.openCount + 1,
-            eventQueues,
-          };
-        });
-        if (options.spawnBeforeOpen !== true) {
-          yield* countClose;
-          if (options.hangSessionScopeClose === true) yield* hangClose;
-        }
-
-        return {
-          instanceId: ProviderInstanceId.make("codex"),
-          driver: CODEX_DRIVER,
-          providerSessionId: input.providerSessionId,
-          ...(options.normalizeThreadLoadModelSelection === undefined
-            ? {}
-            : { normalizeThreadLoadModelSelection: options.normalizeThreadLoadModelSelection }),
-          get providerSession() {
-            return session;
-          },
-          events: options.failEventStream
-            ? Stream.fail(
-                new ProviderAdapter.ProviderAdapterEventStreamError({
-                  driver: CODEX_DRIVER,
-                  providerSessionId: input.providerSessionId,
-                  cause: "process exited",
-                }),
-              )
-            : Stream.fromQueue(events).pipe(
-                Stream.tap((event) =>
-                  Effect.sync(() => {
-                    if (event.type === "provider_session.updated") session = event.providerSession;
-                  }),
-                ),
-                Stream.ensuring(
-                  options.eventStreamsEnded === undefined
-                    ? Effect.void
-                    : Queue.offer(options.eventStreamsEnded, input.providerSessionId),
-                ),
-              ),
-          ...(options.backgroundTasksEndWithProcess === false
-            ? {}
-            : { backgroundTasksEndWithProcess: true as const }),
-          ...(options.canResumeAfterRestart === undefined
-            ? {}
-            : { canResumeAfterRestart: options.canResumeAfterRestart }),
-          ...(options.runtimeIdleTimeoutMs === undefined
-            ? {}
-            : { idleTimeoutMs: options.runtimeIdleTimeoutMs }),
-          ...(options.hasPendingBackgroundWork === undefined
-            ? {}
-            : { hasPendingBackgroundWork: options.hasPendingBackgroundWork }),
-          ...(options.hasPendingBackgroundWorkForThread === undefined
-            ? {}
-            : {
-                hasPendingBackgroundWorkForThread: () => options.hasPendingBackgroundWorkForThread!,
-              }),
-          ensureThread: () => unimplemented("ensureThread unused in test"),
-          resumeThread: (threadInput) =>
-            Ref.update(state, (current) => ({
-              ...current,
-              resumeCount: current.resumeCount + 1,
-            })).pipe(Effect.as(threadInput.providerThread)),
-          startTurn: () => options.startTurn ?? Effect.void,
-          resumeTurn: () => options.startTurn ?? Effect.void,
-          compactThread: () => options.startTurn ?? Effect.void,
-          steerTurn: () => Effect.void,
-          interruptTurn: () =>
-            Ref.update(state, (current) => ({
-              ...current,
-              interruptCount: current.interruptCount + 1,
-            })).pipe(Effect.andThen(options.interruptTurn ?? Effect.void)),
-          unloadThread: ({ providerThread, archive }) =>
-            (options.beforeUnload ?? Effect.void).pipe(
-              Effect.andThen(
-                Ref.update(state, (current) => ({
-                  ...current,
-                  unloadedNativeThreadIds: [
-                    ...current.unloadedNativeThreadIds,
-                    providerThread.nativeThreadRef?.nativeId ?? "",
-                  ],
-                })),
-              ),
-              Effect.andThen(
-                options.unloads === undefined
-                  ? Effect.void
-                  : Queue.offer(
-                      options.unloads,
-                      `${archive === true ? "archive" : "unload"}:${providerThread.nativeThreadRef?.nativeId}`,
-                    ),
-              ),
-              Effect.andThen(archive === true ? (options.archive ?? Effect.void) : Effect.void),
-            ),
-          respondToRuntimeRequest: () => Effect.void,
-          readThreadSnapshot: () => unimplemented("readThreadSnapshot unused in test"),
-          rollbackThread: () => unimplemented("rollbackThread unused in test"),
-          forkThread: () => unimplemented("forkThread unused in test"),
-        } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
-      }),
+    openSession,
+    openBotsSession: (input) =>
+      Ref.update(state, (current) => ({
+        ...current,
+        botsOpenCount: current.botsOpenCount + 1,
+      })).pipe(Effect.andThen(openSession(input))),
   });
 });
 
@@ -5684,6 +5693,7 @@ it.effect("reopens a bot's idle session under the bots' account once protection 
       // The session opened as the owner closed, its thread lost that account, and it reopened.
       assert.equal((yield* Ref.get(state)).closeCount, 1);
       assert.equal((yield* Ref.get(state)).openCount, 2);
+      assert.equal((yield* Ref.get(state)).botsOpenCount, 1);
       assert.deepStrictEqual(released, [providerSessionId]);
     });
     yield* effect.pipe(
