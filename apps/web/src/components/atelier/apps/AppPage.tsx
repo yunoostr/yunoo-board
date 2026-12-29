@@ -35,6 +35,7 @@ import {
 import { useAppAccountText } from "./appAccountText";
 import { useAppCategoryLabels } from "./appCategories";
 import { AppEntryPoints, useAppEntryPoints } from "./appEntryPoints";
+import { AppHistorySection } from "./AppHistorySection";
 import { AppLogo } from "./AppLogo";
 import {
   AppMenu,
@@ -684,6 +685,7 @@ function ComposioAppSections(props: {
           <BotAbilities environmentId={environmentId} slug={app.slug} />
         </section>
       )}
+      <AppHistorySection environmentId={environmentId} app={app} bots={props.bots} />
     </>
   );
 }

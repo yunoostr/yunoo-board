@@ -16,6 +16,7 @@ import { sourceControlEnvironment } from "~/state/sourceControl";
 import { type AtelierApp, atelierApps, yunooConnections } from "./atelierApps.logic";
 import { useKnownApps } from "./knownApps";
 import { useRefreshOnTrouble } from "./useAppTroubles";
+import { type AppsCut, useAppsCut } from "./useAppsCut";
 
 const LOGOS = { _tag: "app-logos" } as const;
 
@@ -42,6 +43,8 @@ export interface AtelierAppsView {
   readonly accounts: ReadonlyArray<AppAccount>;
   readonly accountsReadAt: number;
   readonly refreshAccounts: () => void;
+  /** Set while every app is cut: no bot can use them. */
+  readonly cut: AppsCut | null;
   /** False while what is connected is still being read: an app may be missing from `own`. */
   readonly ownLoaded: boolean;
   /** False until Composio's own catalog is there: `others` holds only the best known apps. */
@@ -71,6 +74,7 @@ export function useAtelierApps(environmentId: EnvironmentId | null): AtelierApps
   const hosts = useEnvironmentQuery(
     target === null ? null : sourceControlEnvironment.discovery(target),
   );
+  const status = useAppsCut(environmentId);
   const logoUrl = useAssetUrlState(target === null || !wantsCatalog ? null : environmentId, LOGOS);
   const refreshConnections = () => {
     accounts.refresh();
@@ -107,7 +111,9 @@ export function useAtelierApps(environmentId: EnvironmentId | null): AtelierApps
     accounts: accounts.data?.accounts ?? [],
     accountsReadAt: accounts.dataUpdatedAt,
     refreshAccounts: accounts.refresh,
+    cut: status.cut,
     ownLoaded:
+      status.loaded &&
       (accounts.data !== null || accounts.error !== null) &&
       (trackers.data !== null || trackers.error !== null) &&
       (hosts.data !== null || hosts.error !== null),
