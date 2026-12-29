@@ -3275,26 +3275,6 @@
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
   "c1600e511e771dce": ["Environment ", ["environmentId"], " is not connected."],
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Kicked off ", ["count"], " subagent"],
-        "other": ["Kicked off ", ["count"], " subagents"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Ran ", ["count"], " subagent"],
-        "other": ["Ran ", ["count"], " subagents"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " working"],
   "5cd31e4a180d5252": [["count"], " done"],
   "b68af0dcf56ec1c2": [["count"], " failed"],
@@ -13184,24 +13164,7 @@
     ["scriptName"],
     ". Show setup progress."
   ],
-  "ff6edf13509031be": "Setting up worktree…",
-  "eb06160a98c4dd18": [
-    "Working for ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Working...",
   "6f4b0e797341e214": "Background setup",
-  "e81927b01b8b505c": [
-    "Compacting for ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Compacting…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Effort",
   "2021121537d174f1": "Reasoning effort",
@@ -25522,6 +25485,28 @@
   "5e0ee7808bdc1b74": "A thread's state is the dot before its title. A thread back from a snooze, or with a change still to sync, says so in place of its time. With the time hidden, that stays at the end of the top line.",
   "33db9717f03232b4": "Unread",
   "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder.",
+  "5a60cd98a5797211": [
+    "With protection, bots use their own sign-in to ",
+    ["agent"],
+    ". It is missing or has expired, so this bot can't work. Run ",
+    ["command"],
+    " on the machine Yunoo runs on, then send your message again."
+  ],
+  "318d98cab551bdfc": "Hide the work",
+  "3a0866c8e4334677": "See the work",
+  "3101d82c3f867428": "Reading files",
+  "e22183d8ec5178aa": "Editing files",
+  "7419830bb75f2db1": "Running commands",
+  "a0d29b46f02c4aa3": "Searching the project",
+  "8bd69e3b5ba36d68": "Searching the web",
+  "19617dbc1a2e1273": ["Using ", ["source"]],
+  "3df0b29e0cfed1a8": "Working...",
+  "ffa8fb0b937b12d6": "Waiting for your approval",
+  "12b3db91163b92aa": "Writing",
+  "ca1fe15753c4c3cd": "Writing the reply",
+  "d0e5004e53fb1892": [
+    ["count", "plural", { "one": [["count"], " check done"], "other": [["count"], " checks done"] }]
+  ],
   "62df10b10ae136dd": "Flask",
   "b6bb8608005a77a2": "Tag",
   "b7a369bd90dbb793": "Pencil",

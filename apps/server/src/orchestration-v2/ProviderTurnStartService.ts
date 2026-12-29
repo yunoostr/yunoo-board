@@ -1,8 +1,4 @@
-import {
-  BOT_OWNERS_FOLDER_ERROR_CODE,
-  WORKSPACE_MISSING_ERROR_CODE,
-  missingWorkspaceMessage,
-} from "@yunoo/contracts";
+import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@yunoo/contracts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@yunoo/shared/model";
 import { projectComposerContextForProvider } from "@yunoo/shared/composerContextReferences";
@@ -1274,8 +1270,8 @@ export const layer: Layer.Layer<
         const code =
           failure._tag === "ProviderWorkspaceMissingError"
             ? WORKSPACE_MISSING_ERROR_CODE
-            : failure._tag === "ProviderBotOwnersFolderError"
-              ? BOT_OWNERS_FOLDER_ERROR_CODE
+            : failure._tag === "ProviderBotRefusedError"
+              ? failure.code
               : undefined;
         if (input.willRetry === true && !requiresSignIn && code === undefined) {
           return yield* failure;

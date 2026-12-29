@@ -7606,26 +7606,6 @@
   "fc5ec44f21b286c8": "Ta bort automatiskt",
   "2720cb865209d41a": "Det gick inte att räkna trådarna som skulle tas bort. Försök igen.",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Startade ", ["count"], " subagent"],
-        "other": ["Startade ", ["count"], " subagenter"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Körde ", ["count"], " subagent"],
-        "other": ["Körde ", ["count"], " subagenter"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " arbetar"],
   "5cd31e4a180d5252": [["count"], " klara"],
   "b68af0dcf56ec1c2": [["count"], " misslyckades"],
@@ -15172,5 +15152,12 @@
   "5bf87d7339d9c0b0": "Det finns ingen annan tråd att vänta på.",
   "02709d3597c31452": "Ingen tråd matchar.",
   "2eb296cec14ac2f3": "Anslutningen bröts innan svaret kom. Inget skickas om av sig självt: titta på tråden när anslutningen är tillbaka.",
-  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp."
+  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp.",
+  "5a60cd98a5797211": [
+    "Med skydd använder botar sin egen inloggning till ",
+    ["agent"],
+    ". Den saknas eller har gått ut, så den här boten kan inte arbeta. Kör ",
+    ["command"],
+    " på datorn där Yunoo körs och skicka sedan ditt meddelande igen."
+  ]
 }
