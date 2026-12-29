@@ -2765,6 +2765,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ]);
   });
 
+  /** Also true for a question that `keepsBotResultBack`'s rule keeps from the parent. */
   const isStaleQuestionWake = Effect.fn("Orchestrator.isStaleQuestionWake")(function* (
     projection: Pick<OrchestrationV2ThreadProjection, "thread" | "subagents">,
     messageId: MessageId,
@@ -2807,7 +2808,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const childThreadId = task.childThreadId;
     if (
       childThreadId === null ||
-      ["completed", "failed", "cancelled", "interrupted"].includes(task.status)
+      ["completed", "failed", "cancelled", "interrupted"].includes(task.status) ||
+      (yield* keepsBotResultBack(projection.thread, [task]))
     )
       return true;
     const child = yield* projectionStore
