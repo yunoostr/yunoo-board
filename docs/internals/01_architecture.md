@@ -93,9 +93,13 @@ from local clocks or PR caches.
 [StorageCleanup](../../apps/server/src/storageCleanup.ts) never deletes work that exists only on this
 machine. Every rule goes through `unsentWorkReason`, and any doubt keeps the worktree.
 
-- Commits left on no branch are read from the worktree's own HEAD log. A commit replaced by an amend
-  or a rebase does not count, nor does one whose branch was deleted, one left during a rebase, or
-  one Git already expired from the log. Undoing a commit to redo it on no branch does count.
+- Every commit the worktree was ever on, read from its own HEAD log, must be on a branch, a tag or a
+  remote, landed, in a merged pull request, or in the log of a branch that still exists. How the
+  worktree left it does not matter. The only exceptions are a commit replaced by an amend, or by a
+  fixup or squash of a rebase, on the line that replaces it.
+- A log that is missing, unreadable or has a hole keeps the worktree. So does more than strictly
+  needed: a rebase or a reworded commit on no branch, an aborted rebase, a deleted branch. Commits
+  Git already expired from the log are not seen.
 - A removal stopped partway is finished only when nothing but deletions changed since. A file someone
   deletes by hand in a half-deleted worktree looks like one of those.
 - Some worktrees stay out of caution: a pull request head this repository never fetched, a

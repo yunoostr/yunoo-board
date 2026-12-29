@@ -2888,7 +2888,7 @@ describe("storage cleanup reports and local file policies", () => {
         const unpushed = (yield* command(worktree, ["rev-parse", "HEAD"])).stdout.trim();
         expect((yield* service.runNow).entries[0]).toMatchObject({ outcome: "kept" });
         yield* command(worktree, ["checkout", "--detach", "main"]);
-        yield* command(worktree, ["-c", "sequence.editor=echo break >>", "rebase", "-i", "--root"]);
+        yield* command(worktree, ["-c", "sequence.editor=echo break >>", "rebase", "-i", "HEAD"]);
         expect((yield* service.runNow).entries[0]).toMatchObject({ outcome: "kept" });
         yield* command(worktree, ["rebase", "--abort"]);
         yield* command(worktree, ["checkout", "-b", "topic", "main"]);
@@ -3557,40 +3557,130 @@ describe("unsent work guard", () => {
   );
 
   const LEFT = "Has earlier commits on no branch that are not merged or pushed";
+  const HOLE = "Could not read which commits it was on before";
   it.effect.each([
     ["left by a switch", LEFT],
     ["left by a reset", LEFT],
     ["left by a reset, then a switch", LEFT],
+    ["left by a rebase of another branch", LEFT],
+    ["left by a rebase of a branch with nothing to do", LEFT],
+    ["left for a branch with no history", HOLE],
+    ["left by moving the head by hand", LEFT],
+    ["left by a tool with a message of its own", LEFT],
+    ["amended, then taken back and left", LEFT],
     ["left, then put on a branch", null],
     ["left, then tagged", null],
     ["amended, then merged", null],
-    ["rebased, then merged", null],
-    ["reset on its branch", null],
+    ["rebased there, then merged", null],
   ] as const)("a commit made on no branch and %s: %s", ([state, reason]) =>
     runCleanupTest(
       Effect.gen(function* () {
         const fixture = yield* ruleFixture("inactive");
         const { repo, worktree, command } = fixture;
         yield* addRemote(fixture);
-        if (state !== "reset on its branch") yield* command(worktree, ["checkout", "--detach"]);
+        yield* command(worktree, ["checkout", "--detach"]);
         const made = yield* commit(fixture, "made here");
-        if (state.startsWith("amended"))
-          yield* command(worktree, ["commit", "--amend", "-m", "amended"]);
-        if (state.startsWith("rebased")) {
-          yield* command(repo, ["commit", "--allow-empty", "-m", "newer base"]);
-          yield* command(worktree, ["rebase", "main"]);
-        }
-        if (state.includes("merged")) {
+        const merge = Effect.fnUntraced(function* () {
           const replaced = yield* headOf(fixture);
           expect(replaced).not.toBe(made);
           yield* command(repo, ["merge", "--ff-only", replaced]);
           yield* command(repo, ["push", "origin", "main"]);
-        }
-        if (state.includes("reset")) yield* command(worktree, ["reset", "--hard", "HEAD~1"]);
-        if (state !== "left by a reset" && state !== "reset on its branch")
+        });
+        const steps: Record<typeof state, string[][]> = {
+          "left by a switch": [["checkout", "feature"]],
+          "left by a reset": [["reset", "--hard", "HEAD~1"]],
+          "left by a reset, then a switch": [
+            ["reset", "--hard", "HEAD~1"],
+            ["checkout", "feature"],
+          ],
+          "left by a rebase of another branch": [["rebase", "main", "feature"]],
+          "left by a rebase of a branch with nothing to do": [["rebase", "feature", "feature"]],
+          "left for a branch with no history": [
+            ["checkout", "--orphan", "fresh"],
+            ["commit", "-m", "fresh"],
+            ["checkout", "feature"],
+          ],
+          "left by moving the head by hand": [
+            ["symbolic-ref", "HEAD", "refs/heads/feature"],
+            ["reset", "--hard"],
+          ],
+          "left by a tool with a message of its own": [
+            ["update-ref", "-m", "sometool: jump", "HEAD", "main"],
+            ["reset", "--hard"],
+            ["checkout", "feature"],
+          ],
+          "amended, then taken back and left": [["commit", "-a", "--amend", "-m", "amended"]],
+          "rebased there, then merged": [["rebase", "main"]],
+          "left, then put on a branch": [
+            ["checkout", "feature"],
+            ["branch", "kept", made],
+          ],
+          "left, then tagged": [
+            ["checkout", "feature"],
+            ["tag", "kept", made],
+          ],
+          "amended, then merged": [["commit", "-a", "--amend", "-m", "amended"]],
+        };
+        if (state.includes("rebase of another") || state.startsWith("rebased"))
+          yield* command(repo, ["commit", "--allow-empty", "-m", "newer base"]);
+        if (state.startsWith("left by a rebase of another"))
+          yield* command(repo, ["push", "origin", "main"]);
+        // Another change, so the amended commit landing says nothing of the first one.
+        if (state.startsWith("amended"))
+          yield* fixture.fs.writeFileString(`${worktree}/tracked.txt`, "amended\n");
+        for (const step of steps[state]) yield* command(worktree, step);
+        if (state.startsWith("amended") || state.startsWith("rebased")) yield* merge();
+        if (state.includes("taken back")) yield* command(worktree, ["reset", "--hard", made]);
+        if (state.startsWith("amended") || state.startsWith("rebased"))
           yield* command(worktree, ["checkout", "feature"]);
-        if (state.endsWith("on a branch")) yield* command(repo, ["branch", "kept", made]);
-        if (state.endsWith("tagged")) yield* command(repo, ["tag", "kept", made]);
+        expect(yield* outcomeOf(fixture)).toMatchObject(
+          reason === null ? { outcome: "removed" } : { outcome: "kept", reason },
+        );
+      }),
+    ),
+  );
+
+  it.effect.each([
+    ["dropped by a reset", null],
+    ["amended", null],
+    ["rebased", null],
+    ["folded into another by a rebase", null],
+    ["renamed with its branch, then dropped by a reset", null],
+    ["left on a branch deleted since", LEFT],
+  ] as const)("a commit made on a branch and %s: %s", ([state, reason]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("inactive");
+        const { repo, worktree, command } = fixture;
+        yield* addRemote(fixture);
+        if (state.includes("deleted")) yield* command(worktree, ["checkout", "-b", "topic"]);
+        yield* commit(fixture, "first");
+        yield* commit(fixture, "second");
+        yield* command(repo, ["commit", "--allow-empty", "-m", "newer base"]);
+        if (state.startsWith("renamed")) {
+          yield* command(worktree, ["branch", "-m", "named"]);
+          useThread(fixture, "inactive", "named");
+        }
+        if (state.includes("reset")) yield* command(worktree, ["reset", "--hard", "HEAD~2"]);
+        if (state === "amended") {
+          yield* fixture.fs.writeFileString(`${worktree}/tracked.txt`, "amended\n");
+          yield* command(worktree, ["commit", "-a", "--amend", "-m", "amended"]);
+        }
+        if (state === "rebased") yield* command(worktree, ["rebase", "main"]);
+        if (state.startsWith("folded"))
+          yield* command(worktree, [
+            "-c",
+            "sequence.editor=sed -i.bak 2s/pick/fixup/",
+            "rebase",
+            "-i",
+            "main",
+          ]);
+        if (state.includes("deleted")) {
+          yield* command(worktree, ["checkout", "feature"]);
+          yield* command(worktree, ["branch", "-D", "topic"]);
+        }
+        const head = yield* headOf(fixture);
+        yield* command(repo, ["push", "origin", `${head}:refs/heads/pushed`]);
         expect(yield* outcomeOf(fixture)).toMatchObject(
           reason === null ? { outcome: "removed" } : { outcome: "kept", reason },
         );
@@ -3643,7 +3733,11 @@ describe("unsent work guard", () => {
           ])).stdout.trim();
           const log = `${adminDir}/logs/HEAD`;
           if (state === "missing") yield* fs.remove(log);
-          else yield* fs.writeFileString(log, state === "empty" ? "" : "not a log\n");
+          else
+            yield* fs.writeFileString(
+              log,
+              state === "empty" ? "" : `${yield* fs.readFileString(log)}not a log\n`,
+            );
           expect(yield* outcomeOf(fixture)).toEqual({
             outcome: "kept",
             reason: expect.stringMatching(/^Could not (read which|check that its) commits/),
