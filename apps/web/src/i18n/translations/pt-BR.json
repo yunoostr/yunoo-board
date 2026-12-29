@@ -11786,7 +11786,96 @@
   "3824d29c8e4a162a": ["Escrito por ", ["name"], ", não por você"],
   "f09166916b051c7d": ["Abrir a tarefa de ", ["name"]],
   "6f850a2d501c9b19": "Abrir a thread vinculada",
-  "cc955b466c8bc687": ["Aguardando a resposta de ", ["name"]],
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Não há mais respostas a esperar",
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " de ", ["total"], " respostas"],
+        "other": [["count"], " de ", ["total"], " respostas"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " resposta esperada"], "other": [["count"], " respostas esperadas"] }
+    ]
+  ],
+  "ca1617e803595643": "Espera dos bots",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " precisa de você"], "other": [["names"], " precisam de você"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Estou esperando ", ["names"]],
+  "5db288e4fb08ece9": ["Estou esperando ", ["count"], " bots"],
+  "2b5aead14cc337e1": ["Ainda estou esperando ", ["names"]],
+  "ee72ee04b1719f6c": ["Ainda estou esperando ", ["count"], " bots"],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Falta mais ", ["count"], " resposta"],
+        "other": ["Faltam mais ", ["count"], " respostas"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mais ", ["count"], " bot respondeu"],
+        "other": ["Mais ", ["count"], " bots responderam"]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": ["Mais ", ["count"], " pedido"], "other": ["Mais ", ["count"], " pedidos"] }
+    ]
+  ],
+  "07b62455020483b0": "Parou antes de responder",
+  "3ba515343c0e5a36": "Esta tarefa foi fechada antes de uma resposta",
+  "17f925b37b929c9f": "Aguarda sua aprovação",
+  "4e6eeb790936d49e": "Faz uma pergunta a você",
+  "9bb3271397ec7649": ["Começa em breve: ", ["subject"]],
+  "91cbb611f89667db": "A tarefa terminou sem resposta",
+  "14b0d64e6a8b8f26": "O texto desta resposta não está mais disponível",
+  "ec282b0a7e659c72": ["Perguntei a ", ["count"], " bots"],
+  "555e91a8f6abe251": ["Perguntei a ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bots responderam"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " respondeu"], "other": [["names"], " responderam"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bots não responderam"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " não respondeu"], "other": [["names"], " não responderam"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " de ", ["count"], " pedidos receberam resposta"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " respondeu, mas ", ["silent"], " não"],
+        "other": [["names"], " responderam, mas ", ["silent"], " não"]
+      }
+    ]
+  ],
   "531322c965624581": ["Projeto ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "A imagem colada ainda não terminou de ser copiada. Cole novamente em instantes.",
@@ -12727,6 +12816,17 @@
   "3156457de567e2e3": "Velocidade de leitura em voz alta",
   "88e63f144acff25e": "Parar leitura",
   "912fdb97fe4427d7": "Cancelar geração de voz",
+  "49c0b3dbdb117aa1": "Texto",
+  "51e81f3498050b5e": "Documento",
+  "d11e7e7945d53843": "Planilha",
+  "d9ee6bc55737dc8f": "Apresentação",
+  "19a62b09a683d309": "Imagem",
+  "eade691ca9025c33": "Arquivo",
+  "b81295fea9233ab2": "Vídeo",
+  "49e6829e0b44c180": "Áudio",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Página da web",
+  "b2eb9d6b9208a206": "Arquivo compactado",
   "6f0e108a57a89d78": "Pull requests indisponíveis",
   "3f647270f681ba63": "Atualize o servidor do Yunoo deste ambiente para navegar pelos pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues indisponíveis",
@@ -12840,6 +12940,9 @@
   "78807d2cfb173b59": "Automações",
   "3077560fdab78024": "Gerenciar tarefas agendadas",
   "8ecb601325fea12b": ["Abrir ", ["title"]],
+  "6c21fae5090b910a": "verificações aprovadas",
+  "f68f4552c9fb80dc": "verificações com falha",
+  "a06eaf5986e223f2": "verificações em andamento",
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "c45431083208136c": ["Executar ", ["title"], " agora"],
   "f5c63577e3b049cb": ["Pausar ", ["title"]],
@@ -12968,6 +13071,9 @@
     ", ",
     ["state"]
   ],
+  "e990e77c26149ed6": ["Revisar ", ["title"]],
+  "0082887708dcd391": "Revisar",
+  "1b641f2cae80d86a": "Abrir",
   "4c56b047f954c5f4": [
     [
       "term",
@@ -14301,6 +14407,9 @@
   "17152036324b3d69": "Não foi possível carregar o arquivo. Tente novamente.",
   "844e7289a3f27db4": "Não foi possível salvar o arquivo",
   "6c987c36a20ce867": "Tente novamente.",
+  "6f86d724a774c65b": "Este dispositivo não tem permissão para ler arquivos",
+  "9f6c627aabca2197": "Arquivo não encontrado",
+  "dd1a34acb69c9739": "Fora do projeto, por isso não pode ser aberto daqui",
   "e274c08be3f8a92b": "Não foi possível carregar o áudio.",
   "54e576947cb7f528": "Não foi possível carregar o vídeo.",
   "516b62bc2668a2d5": "Anexo",
@@ -14338,6 +14447,7 @@
   "f1b86aebe2e914c8": "A pré-visualização deste arquivo demorou demais. Feche-o e tente novamente.",
   "2b332e4dfe7a1c02": "Não foi possível carregar o visualizador de arquivos. Feche-o e tente novamente.",
   "083d5ea0ddfdc86c": "Não foi possível ler este arquivo.",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
   "c04fb5fe630921bd": "Só texto UTF-8 e imagens podem ser abertos dentro de um arquivo compactado.",
   "2bee8f4618e777e8": "Voltar ao arquivo compactado",
   "f22992613247c387": "Pasta pai",

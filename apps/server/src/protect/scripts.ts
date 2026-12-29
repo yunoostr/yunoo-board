@@ -660,9 +660,9 @@ fail() {
 }
 [ "$(id -u)" = 0 ] || fail "This needs administrator rights."
 # The bots' id, by which their files are read even once the account is gone; never root's or
-# another account's.
+# another account's. Without the lock (9), which what they leave running would keep.
 as_bots() {
-  setsid setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@"
+  setsid setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@" 9>&-
 }
 find_bots() {
   uid=$(stat -c %u "$home") && gid=$(stat -c %g "$home") || return 1
@@ -866,7 +866,7 @@ if [ ! -d "$agents" ]; then done="agents $done"; fi
 install -d -m 0750 -o "$owner" -g "$group" "$agents" || fail "Could not make $agents."
 uid=$(id -u "$account") && gid=$(getent group "$group" | cut -d: -f3) || fail "Could not read the account $account."
 try() {
-  said=$(as_bots sh -c ${quoted(AGENT_TRY_SCRIPT)} yunoo-try "$2" 2>&1) && return 0
+  said=$(exec 9>&-; as_bots sh -c ${quoted(AGENT_TRY_SCRIPT)} yunoo-try "$2" 2>&1) && return 0
   said=$(printf '%s' "$said" | tail -n 1 | tr -d '\\000-\\037\\177' | cut -c 1-300)
   fail "$1 doesn't start on this machine as $account, so protection did not change: \${said:-no answer}"
 }

@@ -21,6 +21,7 @@ Open files from agent file links, the file picker, or the Diff pane to read or e
 
 - Supports syntax-highlighted code/JSON, rendered and raw views for Markdown, HTML, CSV, and TSV, PDF previews, and ZIP browsing. Large files open automatically when the app and environment run on the same machine. If a remote file exceeds the preview download limit, select **Load anyway**.
 - Files outside the workspace open read-only.
+- Files and pull requests an agent lists on their own at the end of a reply show as rows under it on web and desktop, where you can download or open each one. A file outside the thread's project or worktree, or named in a sentence, stays a link.
 
 ## Inline review comments
 

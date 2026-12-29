@@ -470,7 +470,9 @@ The command that turns it on and off is hidden until the screens ship.
   At startup the server stops what its previous run left under the account; it owns its state
   folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
   server's protection is off, the log and `yunoo protect status` say so.
-- **Turning it off** stops every process of the account, signs it out of Claude Code, Codex and
+- **Turning it off** first asks for the administrator password: until it is given, bots stay under
+  their account. An off that then fails while that account is still there leaves protection on, as
+  it was. It stops every process of the account, signs it out of Claude Code, Codex and
   GitHub (as the account, so its links lead nowhere else, and naming any sign-in it could not
   remove), then removes the rule, the bots' agents, the account and its group. The sign-ins to
   Claude Code and Codex wait in `/var/lib/yunoo-bots.signins`, which root alone reads, as the

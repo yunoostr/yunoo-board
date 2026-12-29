@@ -12854,7 +12854,133 @@
   "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
   "f09166916b051c7d": ["Otwórz zadanie ", ["name"]],
   "6f850a2d501c9b19": "Otwórz powiązany wątek",
-  "cc955b466c8bc687": ["Oczekiwanie na odpowiedź od ", ["name"]],
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Nie ma już na jakie odpowiedzi czekać",
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "many": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "one": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "other": ["Odpowiedzi: ", ["count"], " z ", ["total"]]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "many": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "one": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "other": ["Oczekiwane odpowiedzi: ", ["count"]]
+      }
+    ]
+  ],
+  "ca1617e803595643": "Oczekiwanie na boty",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["names"], " Cię potrzebują"],
+        "many": [["names"], " Cię potrzebują"],
+        "one": [["names"], " Cię potrzebuje"],
+        "other": [["names"], " Cię potrzebują"]
+      }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Czekam na odpowiedź: ", ["names"]],
+  "5db288e4fb08ece9": ["Czekam na boty: ", ["count"]],
+  "2b5aead14cc337e1": ["Wciąż czekam na odpowiedź: ", ["names"]],
+  "ee72ee04b1719f6c": ["Wciąż czekam na boty: ", ["count"]],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "many": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "one": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "other": ["Oczekiwane kolejne odpowiedzi: ", ["count"]]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odpowiedzi od innych botów: ", ["count"]],
+        "many": ["Odpowiedzi od innych botów: ", ["count"]],
+        "one": ["Odpowiedzi od innych botów: ", ["count"]],
+        "other": ["Odpowiedzi od innych botów: ", ["count"]]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Inne prośby: ", ["count"]],
+        "many": ["Inne prośby: ", ["count"]],
+        "one": ["Inne prośby: ", ["count"]],
+        "other": ["Inne prośby: ", ["count"]]
+      }
+    ]
+  ],
+  "07b62455020483b0": "Praca zatrzymana przed odpowiedzią",
+  "3ba515343c0e5a36": "To zadanie zamknięto przed odpowiedzią",
+  "17f925b37b929c9f": "Czeka na Twoją zgodę",
+  "4e6eeb790936d49e": "Zadaje Ci pytanie",
+  "9bb3271397ec7649": ["Wkrótce się zacznie: ", ["subject"]],
+  "91cbb611f89667db": "Zadanie skończyło się bez odpowiedzi",
+  "14b0d64e6a8b8f26": "Treść tej odpowiedzi nie jest już dostępna",
+  "ec282b0a7e659c72": ["Pytanie do botów: ", ["count"]],
+  "555e91a8f6abe251": ["Pytanie do: ", ["names"]],
+  "8c7a607308f2052a": ["Odpowiedzi od botów: ", ["count"]],
+  "a6eee2f176fb1758": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Jest odpowiedź: ", ["names"]],
+        "many": ["Jest odpowiedź: ", ["names"]],
+        "one": ["Jest odpowiedź: ", ["names"]],
+        "other": ["Jest odpowiedź: ", ["names"]]
+      }
+    ]
+  ],
+  "955f2db752a0f42c": ["Boty bez odpowiedzi: ", ["count"]],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Brak odpowiedzi: ", ["names"]],
+        "many": ["Brak odpowiedzi: ", ["names"]],
+        "one": ["Brak odpowiedzi: ", ["names"]],
+        "other": ["Brak odpowiedzi: ", ["names"]]
+      }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": ["Prośby z odpowiedzią: ", ["answered"], " z ", ["count"]],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "many": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "one": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "other": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]]
+      }
+    ]
+  ],
   "531322c965624581": ["Projekt ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "Wklejony obraz nie został jeszcze w pełni skopiowany. Wklej go ponownie za chwilę.",
@@ -13826,6 +13952,17 @@
   "3156457de567e2e3": "Szybkość czytania na głos",
   "88e63f144acff25e": "Zatrzymaj czytanie",
   "912fdb97fe4427d7": "Anuluj generowanie mowy",
+  "49c0b3dbdb117aa1": "Tekst",
+  "51e81f3498050b5e": "Dokument",
+  "d11e7e7945d53843": "Arkusz",
+  "d9ee6bc55737dc8f": "Prezentacja",
+  "19a62b09a683d309": "Obraz",
+  "eade691ca9025c33": "Plik",
+  "b81295fea9233ab2": "Wideo",
+  "49e6829e0b44c180": "Dźwięk",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Strona internetowa",
+  "b2eb9d6b9208a206": "Archiwum",
   "6f0e108a57a89d78": "Pull requesty niedostępne",
   "3f647270f681ba63": "Zaktualizuj serwer Yunoo tego środowiska, aby przeglądać pull requesty.",
   "9d4dd7d1d3c2c1bf": "Zgłoszenia niedostępne",
@@ -13939,6 +14076,9 @@
   "78807d2cfb173b59": "Automatyzacje",
   "3077560fdab78024": "Zarządzaj zaplanowanymi zadaniami",
   "8ecb601325fea12b": ["Otwórz ", ["title"]],
+  "6c21fae5090b910a": "testy zaliczone",
+  "f68f4552c9fb80dc": "testy niezaliczone",
+  "a06eaf5986e223f2": "testy w toku",
   "381a989d1c911bf6": ["Edytuj ", ["title"]],
   "c45431083208136c": ["Uruchom ", ["title"], " teraz"],
   "f5c63577e3b049cb": ["Wstrzymaj ", ["title"]],
@@ -14074,6 +14214,9 @@
     ", ",
     ["state"]
   ],
+  "e990e77c26149ed6": ["Sprawdź ", ["title"]],
+  "0082887708dcd391": "Sprawdź",
+  "1b641f2cae80d86a": "Otwórz",
   "4c56b047f954c5f4": [
     [
       "term",
@@ -15458,6 +15601,9 @@
   "17152036324b3d69": "Nie udało się wczytać pliku. Spróbuj ponownie.",
   "844e7289a3f27db4": "Nie udało się zapisać pliku",
   "6c987c36a20ce867": "Spróbuj ponownie.",
+  "6f86d724a774c65b": "To urządzenie nie ma uprawnień do odczytu plików",
+  "9f6c627aabca2197": "Nie znaleziono pliku",
+  "dd1a34acb69c9739": "Poza projektem, więc nie można otworzyć stąd tego pliku",
   "e274c08be3f8a92b": "Nie udało się wczytać pliku audio.",
   "54e576947cb7f528": "Nie udało się wczytać wideo.",
   "516b62bc2668a2d5": "Załącznik",
@@ -15495,6 +15641,7 @@
   "f1b86aebe2e914c8": "Podgląd tego pliku trwał zbyt długo. Zamknij go i spróbuj ponownie.",
   "2b332e4dfe7a1c02": "Nie udało się wczytać przeglądarki plików. Zamknij ją i spróbuj ponownie.",
   "083d5ea0ddfdc86c": "Nie udało się odczytać tego pliku.",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
   "c04fb5fe630921bd": "Wewnątrz archiwum można otwierać tylko tekst UTF-8 i obrazy.",
   "2bee8f4618e777e8": "Powrót do archiwum",
   "f22992613247c387": "Folder nadrzędny",
