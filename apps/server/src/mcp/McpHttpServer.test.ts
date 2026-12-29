@@ -1907,7 +1907,7 @@ it.effect("takes a call as a workflow engine's from a linked environment only", 
               "application/json",
             ),
           });
-          expect(initialize.status).toBe(200);
+          if (initialize.status !== 200) return initialize.status;
           const response = yield* httpClient.post("/mcp", {
             headers: {
               ...headers,
@@ -1924,10 +1924,11 @@ it.effect("takes a call as a workflow engine's from a linked environment only", 
         });
 
       expect(yield* probe("Bearer linked", "true")).toBe("true client:first first,linked");
-      expect(yield* probe("Bearer linked", undefined)).toBe("false client:linked undefined");
+      expect(yield* probe("Bearer linked", undefined)).toBe("false client:first first,linked");
       expect(yield* probe("Bearer outside", "true")).toBe("false client:outside undefined");
-      // Under a name it does not have, it would start its step a second time.
+      // Under a name it does not have, it would start its work a second time.
       expect(yield* probe("Bearer unread", "true")).toBe(503);
+      expect(yield* probe("Bearer unread", undefined)).toBe(503);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

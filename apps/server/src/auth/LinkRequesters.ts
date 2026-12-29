@@ -1,11 +1,12 @@
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
-/** Who a link session's workflow engine asks for. */
+/** Who a link session's calls are made for. */
 export interface LinkRequester {
   /** The namespace of the first session that proved the key, or the session's own. */
   readonly requesterId: string;
@@ -27,8 +28,21 @@ export class LinkRequesters extends Context.Service<
     ) => Effect.Effect<string | null, SqlError.SqlError>;
     /** Settles, for a session with no key yet, that what it starts is under its own name. */
     readonly of: (sessionId: string) => Effect.Effect<LinkRequester, SqlError.SqlError>;
+    /**
+     * `of`, settling nothing: a session with no key yet can still take the name its key has. For
+     * calls that are not the workflow engine's, or the engine would lose its steps to them. Only a
+     * `requestId` taken before the key keeps the session's own name, so that the same request sent
+     * again after it is not a new one.
+     */
+    readonly known: (
+      sessionId: string,
+      requestId?: string,
+    ) => Effect.Effect<LinkRequester, SqlError.SqlError>;
   }
 >()("yunoo/auth/LinkRequesters") {}
+
+/** How long a request taken before its link's key can be sent again under the same name. */
+const REQUEST_KEPT = Duration.days(30);
 
 interface SessionRow {
   readonly requester_id: string;
@@ -81,17 +95,9 @@ const make = Effect.gen(function* () {
     return requesterId;
   }, sql.withTransaction);
 
-  const of: LinkRequesters["Service"]["of"] = Effect.fn("LinkRequesters.of")(function* (sessionId) {
-    let session = yield* readSession(sessionId);
-    if (session === undefined) {
-      yield* sql`
-        INSERT INTO link_requester_sessions (session_id, requester_id, key_thumbprint)
-        VALUES (${sessionId}, ${ownRequesterId(sessionId)}, NULL)
-        ON CONFLICT (session_id) DO NOTHING
-      `;
-      // A proof can have come in between.
-      session = (yield* readSession(sessionId))!;
-    }
+  const requesterIn = Effect.fnUntraced(function* (
+    session: SessionRow,
+  ): Effect.fn.Return<LinkRequester, SqlError.SqlError> {
     if (session.key_thumbprint === null) {
       return { requesterId: session.requester_id, provenSessions: [] };
     }
@@ -105,7 +111,53 @@ const make = Effect.gen(function* () {
     };
   });
 
-  return LinkRequesters.of({ bind, of });
+  const of: LinkRequesters["Service"]["of"] = Effect.fn("LinkRequesters.of")(function* (sessionId) {
+    let session = yield* readSession(sessionId);
+    if (session === undefined) {
+      yield* sql`
+        INSERT INTO link_requester_sessions (session_id, requester_id, key_thumbprint)
+        VALUES (${sessionId}, ${ownRequesterId(sessionId)}, NULL)
+        ON CONFLICT (session_id) DO NOTHING
+      `;
+      // A proof can have come in between.
+      session = (yield* readSession(sessionId))!;
+    }
+    return yield* requesterIn(session);
+  });
+
+  const known: LinkRequesters["Service"]["known"] = Effect.fn("LinkRequesters.known")(
+    function* (sessionId, requestId) {
+      const session = yield* readSession(sessionId);
+      const requester: LinkRequester =
+        session === undefined
+          ? { requesterId: ownRequesterId(sessionId), provenSessions: [] }
+          : yield* requesterIn(session);
+      if (requestId === undefined) return requester;
+      if (requester.provenSessions.length === 0) {
+        const now = yield* DateTime.now;
+        const kept = DateTime.formatIso(DateTime.subtractDuration(now, REQUEST_KEPT));
+        yield* sql`DELETE FROM link_requests_before_key WHERE asked_at < ${kept}`;
+        yield* sql`
+          INSERT INTO link_requests_before_key (session_id, request_id, asked_at)
+          VALUES (${sessionId}, ${requestId}, ${DateTime.formatIso(now)})
+          ON CONFLICT (session_id, request_id) DO NOTHING
+        `;
+        return requester;
+      }
+      const [before] = yield* sql<{ readonly session_id: string }>`
+        SELECT session_id FROM link_requests_before_key
+        WHERE request_id = ${requestId} AND ${sql.in("session_id", requester.provenSessions)}
+        ORDER BY asked_at LIMIT 1
+      `;
+      return before === undefined
+        ? requester
+        : { ...requester, requesterId: ownRequesterId(before.session_id) };
+    },
+    // A proof between the read and the note would give the request sent again another name.
+    sql.withTransaction,
+  );
+
+  return LinkRequesters.of({ bind, of, known });
 });
 
 export const layer = Layer.effect(LinkRequesters, make);

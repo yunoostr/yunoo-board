@@ -179,6 +179,7 @@ import Migration0166 from "./Migrations/166_AutomationTaskState.ts";
 import Migration0167 from "./Migrations/167_AgentStepSent.ts";
 import Migration0168 from "./Migrations/168_WorkflowFilesConsent.ts";
 import Migration0169 from "./Migrations/169_ThreadQueueIndex.ts";
+import Migration0170 from "./Migrations/170_PeerLinksToClose.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -351,6 +352,7 @@ const migrationEntries = [
   [167, "AgentStepSent", Migration0167],
   [168, "WorkflowFilesConsent", Migration0168],
   [169, "ThreadQueueIndex", Migration0169],
+  [170, "PeerLinksToClose", Migration0170],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
