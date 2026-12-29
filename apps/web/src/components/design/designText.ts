@@ -133,6 +133,29 @@ export function textSize(element: DesignElement): DesignSize {
   return grow === "height" ? measuredText(element.props, width) : { width, height };
 }
 
+/** The one stretch that differs between two texts: what `next` has instead of `start` to `end`. */
+function stretch(before: string, next: string) {
+  const shorter = Math.min(before.length, next.length);
+  let start = 0;
+  while (start < shorter && before[start] === next[start]) start++;
+  let same = 0;
+  while (same < shorter - start && before.at(-1 - same) === next.at(-1 - same)) same++;
+  return { start, end: before.length - same, typed: next.slice(start, next.length - same) };
+}
+
+/**
+ * What was typed in the text as it was `opened`, put into the text as it is `now`. Where both changed
+ * the same words, what was typed wins.
+ */
+export function mergedText(opened: string, now: string, typed: string): string {
+  const mine = stretch(opened, typed);
+  const theirs = stretch(opened, now);
+  const isBefore = mine.end <= theirs.start;
+  if (!isBefore && mine.start < theirs.end) return typed;
+  const shift = isBefore ? 0 : now.length - opened.length;
+  return now.slice(0, mine.start + shift) + mine.typed + now.slice(mine.end + shift);
+}
+
 /**
  * What turns the runs of a text into `next`, as a change of its settings. Only the runs around what
  * was typed change, so the others keep their looks.
@@ -142,13 +165,7 @@ export function editedRuns(props: DesignProps, next: string): Settings {
   const before = textOf(props);
   if (before === next) return {};
   if (runs.length === 0) return { base: { order: "a0", text: next } };
-  const shorter = Math.min(before.length, next.length);
-  let start = 0;
-  while (start < shorter && before[start] === next[start]) start++;
-  let same = 0;
-  while (same < shorter - start && before.at(-1 - same) === next.at(-1 - same)) same++;
-  const end = before.length - same;
-  const typed = next.slice(start, next.length - same);
+  const { start, end, typed } = stretch(before, next);
   const patch: Record<string, Json> = {};
   let at = 0;
   let isTyped = false;

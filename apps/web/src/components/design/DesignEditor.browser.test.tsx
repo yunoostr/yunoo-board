@@ -41,8 +41,8 @@ const elements = new Map(
 );
 
 const sent = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
-const designOf = (shown: typeof elements): DesignEditorProps["design"] => ({
-  file: { format: 1, revision: 1, elements: shown },
+const designOf = (shown: typeof elements, revision = 1): DesignEditorProps["design"] => ({
+  file: { format: 1, revision, elements: shown },
   elements: shown,
   failure: null,
   error: null,
@@ -55,12 +55,11 @@ const NARROW = 520;
 let files = 0;
 /** A file of its own each time, so no page or position is left from the test before. */
 const open = async (width: number, shown = elements) => {
-  const design = designOf(shown);
   sent.mockClear();
   await page.viewport(1280, 720);
   const fileKey = `file-${++files}`;
   const environmentId = EnvironmentId.make(`here-${files}`);
-  const editor = (at: number) => (
+  const editor = (at: number, design = designOf(shown)) => (
     <div style={{ display: "flex", width: at, height: 600 }}>
       <DesignEditor
         environmentId={environmentId}
@@ -73,7 +72,12 @@ const open = async (width: number, shown = elements) => {
     </div>
   );
   const screen = await render(editor(width));
-  return { ...screen, resize: (to: number) => screen.rerender(editor(to)) };
+  return {
+    ...screen,
+    resize: (to: number) => screen.rerender(editor(to)),
+    /** What someone else did to the file. */
+    change: (next: typeof elements) => screen.rerender(editor(width, designOf(next, 2))),
+  };
 };
 
 const drawn = (name: string) =>
@@ -255,11 +259,11 @@ describe("the name of a page being typed", () => {
 });
 
 describe("a text being typed on the canvas", () => {
-  const write = async () => {
+  const write = async (text = "High tide") => {
     await expect.poll(() => document.querySelector("[data-design-element='note']")).not.toBeNull();
     await drawn("note").dblClick({ force: true });
     const field = page.getByRole("textbox", { name: "Text", exact: true });
-    await field.fill("High tide");
+    await field.fill(text);
     return field;
   };
   const ways: Record<string, (screen: Awaited<ReturnType<typeof open>>) => Promise<void>> = {
@@ -289,5 +293,52 @@ describe("a text being typed on the canvas", () => {
     await field.click({ position: { x: 4, y: 8 } });
     await expect.element(field).toHaveFocus();
     expect(sent).not.toHaveBeenCalled();
+  });
+
+  /** The file once someone else wrote `text` in the note, or deleted it. */
+  const noteAs = (text: string | null) => {
+    const { note, ...others } = Object.fromEntries(elements);
+    const runs = { base: { order: "a0", text } };
+    const written = { ...note!, version: 2, props: { ...note!.props, runs } };
+    return new Map(Object.entries(text === null ? others : { ...others, note: written }));
+  };
+
+  it.each([
+    ["left as it was", "Low tide", null],
+    ["changed elsewhere", "At Low tide", "At Low tide on Monday"],
+    ["changed at the same place", "High tide", "High tide"],
+  ])("keeps what someone else wrote in it meanwhile: %s", async (_, typed, saved) => {
+    await using screen = await open(LARGE);
+    await write(typed);
+    const theirs = typed === "High tide" ? "No tide" : "Low tide on Monday";
+    await screen.change(noteAs(theirs));
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector("textarea")).toBeNull();
+    expect(sent.mock.calls.map(([operations]) => operations)).toMatchObject(
+      saved === null
+        ? []
+        : [[{ type: "update", expectedVersion: 2, props: { runs: { base: { text: saved } } } }]],
+    );
+  });
+
+  it("is deleted once emptied, as it was when it was opened", async () => {
+    await using screen = await open(LARGE);
+    await write("");
+    await screen.change(noteAs("Low tide on Monday"));
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(() => sent.mock.calls)
+      .toEqual([[[{ type: "delete", id: "note", expectedVersion: 2, seenRevision: 1 }]]]);
+  });
+
+  it("gives the handles back when someone else deletes it", async () => {
+    await using screen = await open(LARGE);
+    await expect.poll(() => document.querySelector("[data-design-element='note']")).not.toBeNull();
+    await drawn("note").dblClick({ force: true });
+    await expect.poll(() => document.querySelector("textarea")).not.toBeNull();
+    await screen.change(noteAs(null));
+    await expect.poll(() => document.querySelector("textarea")).toBeNull();
+    await drawn("left").click({ force: true });
+    await expect.poll(() => document.querySelector("[data-design-grip]")).not.toBeNull();
   });
 });

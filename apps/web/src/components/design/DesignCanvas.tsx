@@ -108,7 +108,9 @@ interface Writing {
   /** Null for a new one, which is not in the file yet. */
   readonly id: string | null;
   readonly holder: string;
+  /** Its settings and the file's revision when it was opened. */
   readonly props: DesignProps;
+  readonly revision: number;
 }
 
 export interface DesignCanvasProps {
@@ -118,6 +120,8 @@ export interface DesignCanvasProps {
   readonly elements: DesignElements;
   /** What the shown page holds. Null until the file is there. */
   readonly tree: DesignTree | null;
+  /** The file's revision that is shown. */
+  readonly revision: number;
   readonly selectedId: string | null;
   readonly tool: DesignTool;
   readonly canEdit: boolean;
@@ -130,7 +134,9 @@ export interface DesignCanvasProps {
   readonly onWrite: (written: {
     readonly holder: string;
     readonly id: string | null;
+    /** The settings and the file's revision when the text was opened. */
     readonly props: DesignProps;
+    readonly revision: number;
     readonly text: string;
     /** Finished with a key, so it stays selected. */
     readonly isKept: boolean;
@@ -145,6 +151,7 @@ export function DesignCanvas({
   camera,
   elements,
   tree,
+  revision,
   selectedId,
   tool,
   canEdit,
@@ -262,40 +269,56 @@ export function DesignCanvas({
       : pickedNode(tree, under(view, point), selectedId);
   };
 
-  const begin = (id: string, from: Aim, change: (tree: DesignTree, aim: Aim) => Operations) => {
-    gesture.current = { type: "change", id, isNew: false, from: from.at, hasLeft: false, change };
+  /**
+   * `change` gets the element as it is by then. What it keeps from the start is only what the gesture
+   * changes: anything more would undo what was changed meanwhile.
+   */
+  const begin = (
+    id: string,
+    from: Aim,
+    change: (tree: DesignTree, node: DesignNode, aim: Aim) => Operations,
+  ) => {
+    gesture.current = {
+      type: "change",
+      id,
+      isNew: false,
+      from: from.at,
+      hasLeft: false,
+      change: (now, to) => {
+        const node = now.nodes.get(id);
+        return node === undefined ? [] : change(now, node, to);
+      },
+    };
   };
-  const beginMove = (within: DesignTree, node: DesignNode, from: Aim) => {
-    const { id, type } = node.element;
-    const place = placeOf(within, node);
-    // A frame laid on the page stays there, so arranging frames never puts one into another.
-    const staysOnPage = type === "frame" && node.element.parentId === within.page;
-    begin(id, from, (now, { point, shift }) => {
-      const parentId = now.nodes.get(id)?.element.parentId ?? now.page;
+  const beginMove = (id: string, from: Aim) =>
+    begin(id, from, (now, node, { point, shift }) => {
+      const parentId = node.element.parentId ?? now.page;
+      // A frame laid on the page stays there, so arranging frames never puts one into another.
+      const staysOnPage = node.element.type === "frame" && parentId === now.page;
       const isInGroup = now.nodes.get(parentId)?.element.type === "group";
       const holder = staysOnPage || isInGroup ? parentId : holderAt(now, point, id);
-      return placeAt(now, id, movedPlace(place, minus(point, from.point), shift), holder);
+      const place = movedPlace(placeOf(now, node), minus(point, from.point), shift);
+      return placeAt(now, id, place, holder);
     });
-  };
-  const beginGrip = (within: DesignTree, node: DesignNode, grip: DesignGrip, from: Aim) => {
-    const { id, parentId } = node.element;
-    const place = placeOf(within, node);
-    const holder = parentId ?? within.page;
+  const beginGrip = (within: DesignTree, held: DesignNode, grip: DesignGrip, from: Aim) => {
+    const { id } = held.element;
     if (grip.type === "resize") {
-      begin(id, from, (now, { point, shift }) =>
-        resize(now, id, place, grip.handle, minus(point, from.point), shift),
+      begin(id, from, (now, _node, { point, shift }) =>
+        resize(now, id, grip.handle, minus(point, from.point), shift),
       );
     } else if (grip.type === "turn") {
-      begin(id, from, (now, { point, shift }) =>
-        placeAt(now, id, turnedPlace(place, from.point, point, shift), holder),
-      );
+      const { middle } = placeOf(within, held);
+      begin(id, from, (now, node, { point, shift }) => {
+        const place = turnedPlace(placeOf(now, node), middle, from.point, point, shift);
+        return placeAt(now, id, place, node.element.parentId ?? now.page);
+      });
     } else {
-      const ends = lineEnds(place);
-      const still = grip.type === "start" ? ends.end : ends.start;
-      begin(id, from, (now, { point, shift }) => {
+      begin(id, from, (now, node, { point, shift }) => {
+        const ends = lineEnds(placeOf(now, node));
+        const still = grip.type === "start" ? ends.end : ends.start;
         const to = lineEndAt(still, point, shift);
         const next = grip.type === "start" ? linePlace(to, still) : linePlace(still, to);
-        return next.width < 1 ? [] : placeAt(now, id, next, holder);
+        return next.width < 1 ? [] : placeAt(now, id, next, node.element.parentId ?? now.page);
       });
     }
   };
@@ -387,7 +410,8 @@ export function DesignCanvas({
       return;
     }
     onSelect(node?.element.id ?? null);
-    if (node !== null && canEdit && !isLocked(tree, node.element.id)) beginMove(tree, node, from);
+    if (node !== null && canEdit && !isLocked(tree, node.element.id))
+      beginMove(node.element.id, from);
   };
 
   const endGesture = (event: PointerEvent<HTMLDivElement>) => {
@@ -446,7 +470,7 @@ export function DesignCanvas({
         else {
           const holder = holderAt(tree, start);
           const props = newText(tree, holder, start, isClick ? null : to.point);
-          setWriting({ id: null, holder, props });
+          setWriting({ id: null, holder, props, revision });
           onSelect(null);
         }
         onDrawn();
@@ -466,7 +490,7 @@ export function DesignCanvas({
   const write = (within: DesignTree, { element }: DesignNode) => {
     if (!canEdit || element.parentId === null || isLocked(within, element.id)) return;
     onSelect(element.id);
-    setWriting({ id: element.id, holder: element.parentId, props: element.props });
+    setWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
   };
 
   const draftElements =
@@ -494,10 +518,12 @@ export function DesignCanvas({
       : isLine
         ? sizeText.length(place.width)
         : sizeText.size({ width: place.width, height: place.height });
-  // A text that someone deletes while it is typed is gone.
-  const isWritten =
-    writing !== null && (writing.id === null || drawnTree?.nodes.has(writing.id) === true);
-  const written = isWritten && drawnTree !== null ? writingPlace(drawnTree, writing) : null;
+  // A text that someone deletes while it is typed is gone, and nothing is typed any more.
+  const isGone =
+    writing !== null && writing.id !== null && tree !== null && !tree.nodes.has(writing.id);
+  if (isGone) setWriting(null);
+  const written =
+    writing === null || isGone || drawnTree === null ? null : writingPlace(drawnTree, writing);
   return (
     // Focusable, so its keys work, and an application, so what is typed stays here.
     <div

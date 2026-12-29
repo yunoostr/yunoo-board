@@ -167,14 +167,15 @@ const degreesTo = (from: DesignPoint, to: DesignPoint) =>
 
 const TURN_STEP = 0.1;
 const STRAIGHT_TURN_STEP = 15;
-/** The place once the pointer went from one point to another around its middle. */
+/** The place once the pointer went from one point to another around `middle`. */
 export function turnedPlace(
   place: DesignPlace,
+  middle: DesignPoint,
   from: DesignPoint,
   to: DesignPoint,
   straight: boolean,
 ): DesignPlace {
-  const angle = place.angle + degreesTo(place.middle, to) - degreesTo(place.middle, from);
+  const angle = place.angle + degreesTo(middle, to) - degreesTo(middle, from);
   const step = straight ? STRAIGHT_TURN_STEP : TURN_STEP;
   return { ...place, angle: Math.round(angle / step) * step };
 }
