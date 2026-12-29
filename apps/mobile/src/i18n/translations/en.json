@@ -15188,5 +15188,21 @@
     "No confirmation from ",
     ["machine"],
     ": the bot may already exist there. Check your bots before you try again."
-  ]
+  ],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Text cut: ", ["hidden"], " more character."],
+        "other": ["Text cut: ", ["hidden"], " more characters."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "A letter in this address looks like another one: it may not be the right person. It is shown with its code.",
+  "94b59f7f4693fc19": "Sent to the app, in its own words",
+  "d1bf20934acea2a7": "Also sent to the app, in its own words",
+  "1270c125b16d48bd": ["Show less of ", ["field"]],
+  "0f9d046324b36603": ["Show all of ", ["field"]],
+  "6bc7d41e095831d3": "Show all"
 }

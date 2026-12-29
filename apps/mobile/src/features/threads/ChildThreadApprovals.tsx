@@ -29,6 +29,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
         </T>
       </AppText>
       <PendingApprovalCard
+        environmentId={entry.thread.environmentId}
         canOperateThread={canRespond}
         approval={entry.approval}
         respondingApprovalId={responding ? entry.approval.requestId : null}
@@ -71,7 +72,11 @@ export function ChildThreadApprovals({
   maxHeight: DerivedValue<number>;
 }) {
   const approvals = useAtomValue(childThreadApprovalsAtom(threadRef));
-  const heightStyle = useAnimatedStyle(() => ({ maxHeight: Math.min(320, maxHeight.value / 2) }));
+  // What an app is sent is read before it is allowed: it gets the room it needs.
+  const tall = approvals.some(({ approval }) => approval.appCall);
+  const heightStyle = useAnimatedStyle(() => ({
+    maxHeight: tall ? maxHeight.value * 0.75 : Math.min(320, maxHeight.value / 2),
+  }));
   if (approvals.length === 0) return null;
   return (
     <Animated.View style={heightStyle} className="overflow-hidden">

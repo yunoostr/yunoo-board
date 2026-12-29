@@ -15543,5 +15543,21 @@
     "Keine Bestätigung von ",
     ["machine"],
     ": Der Bot existiert dort vielleicht schon. Sieh bei deinen Bots nach, bevor du es erneut versuchst."
-  ]
+  ],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Text gekürzt: noch ", ["hidden"], " Zeichen."],
+        "other": ["Text gekürzt: noch ", ["hidden"], " Zeichen."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "Ein Buchstabe in dieser Adresse sieht wie ein anderer aus: Es ist vielleicht nicht die richtige Person. Er wird mit seinem Code angezeigt.",
+  "94b59f7f4693fc19": "Wird an die App gesendet, in ihren eigenen Worten",
+  "d1bf20934acea2a7": "Wird auch an die App gesendet, in ihren eigenen Worten",
+  "1270c125b16d48bd": ["Weniger von ", ["field"], " anzeigen"],
+  "0f9d046324b36603": [["field"], " ganz anzeigen"],
+  "6bc7d41e095831d3": "Alles anzeigen"
 }

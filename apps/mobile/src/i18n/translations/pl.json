@@ -16753,5 +16753,23 @@
     "Brak potwierdzenia (",
     ["machine"],
     "): bot może już tam istnieć. Sprawdź swoje boty, zanim spróbujesz ponownie."
-  ]
+  ],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tekst skrócony: jeszcze ", ["hidden"], " znak."],
+        "few": ["Tekst skrócony: jeszcze ", ["hidden"], " znaki."],
+        "many": ["Tekst skrócony: jeszcze ", ["hidden"], " znaków."],
+        "other": ["Tekst skrócony: jeszcze ", ["hidden"], " znaku."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "Litera w tym adresie przypomina inną: to może nie być właściwa osoba. Jest pokazana ze swoim kodem.",
+  "94b59f7f4693fc19": "Wysyłane do aplikacji, jej własnymi słowami",
+  "d1bf20934acea2a7": "Wysyłane do aplikacji także to, jej własnymi słowami",
+  "1270c125b16d48bd": ["Pokaż mniej: ", ["field"]],
+  "0f9d046324b36603": ["Pokaż całość: ", ["field"]],
+  "6bc7d41e095831d3": "Pokaż całość"
 }

@@ -300,6 +300,10 @@
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"
     },
+    "./state/app-call-answer": {
+      "types": "./src/state/appCallAnswer.ts",
+      "default": "./src/state/appCallAnswer.ts"
+    },
     "./state/app-call-approval": {
       "types": "./src/state/appCallApproval.ts",
       "default": "./src/state/appCallApproval.ts"
