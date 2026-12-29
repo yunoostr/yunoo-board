@@ -84,6 +84,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.automationsInternetSubscribe
   | typeof WS_METHODS.automationsSubscribeProposals
   | typeof WS_METHODS.yunooIssuesSubscribe
+  | typeof WS_METHODS.designSubscribe
   | typeof WS_METHODS.linearSubscribeWorkspace
   | typeof WS_METHODS.workflowsSubscribe
   | typeof WS_METHODS.workflowsCounts

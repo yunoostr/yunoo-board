@@ -128,7 +128,7 @@ it.effect("connects catalog apps only, through one auth config, on Composio's ho
   const fake = new FakeComposio();
   return Effect.gen(function* () {
     const composio = yield* ComposioClient.ComposioClient;
-    for (const app of ["twitter", "supadata", "github", "unknown"]) {
+    for (const app of ["supadata", "github", "unknown"]) {
       const error = yield* Effect.flip(composio.connect(app));
       assert.strictEqual(error.reason, "not-connectable");
     }

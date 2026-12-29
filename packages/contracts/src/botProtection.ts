@@ -16,6 +16,9 @@ export const BOTS_SIGN_IN_INSTANCE_IDS: Readonly<Record<BotsAgent, ProviderInsta
   codex: ProviderInstanceId.make("yunoo-bots-codex"),
 };
 
+/** The same, for the one sign-in to GitHub all the bots share. */
+export const BOTS_GITHUB_SIGN_IN_INSTANCE_ID = ProviderInstanceId.make("yunoo-bots-github");
+
 /** `unknown`: protection is off, the agent is missing, or it did not answer. */
 export const BotsSignIn = Schema.Literals(["connected", "notConnected", "expired", "unknown"]);
 export type BotsSignIn = typeof BotsSignIn.Type;
@@ -36,6 +39,13 @@ export const BotProtectionState = Schema.Struct({
       bots: Schema.Array(ProtectedBot),
     }),
   ),
+  /** Bots start without it, but can't push, fetch or follow a pull request. */
+  gitHub: Schema.Struct({
+    signInInstanceId: ProviderInstanceId,
+    signIn: BotsSignIn,
+    /** The GitHub account, once connected. */
+    login: Schema.NullOr(Schema.String),
+  }),
   /** The bots that don't start under protection, whatever is signed in. */
   blocked: Schema.Array(
     Schema.Struct({

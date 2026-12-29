@@ -178,6 +178,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.include(botInstructions(task, [], [], { automationDraft: true }), "yunoo_automations");
       assert.notInclude(botInstructions(task, []), "<skill_draft>");
       assert.notInclude(botInstructions(task, []), "<projects>");
+      assert.notInclude(botInstructions(task, []), "<github>");
+      assert.include(botInstructions(task, [], [], { isProtected: true }), "<github>");
       assert.notInclude(prompt, "<shared_skills>");
       assert.notInclude(prompt, "<main_chat>");
       // Only the bot's main chat hands its work out to threads, without asking.

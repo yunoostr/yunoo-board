@@ -1,8 +1,10 @@
 import { isCompactionCommandMessage } from "@yunoo/contracts";
 import {
-  LIVE_ACTIVITY_ROW_ID,
-  type ThreadFeedEntry,
-} from "@yunoo/client-runtime/work-log/thread-feed";
+  RESTING_STATUS_ROW,
+  type LiveStatusFeedRow,
+  type ThreadWorkFold,
+} from "@yunoo/client-runtime/work-log/arrange-thread-feed";
+import type { ThreadFeedEntry } from "@yunoo/client-runtime/work-log/thread-feed";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { threadHasCaughtUpTo } from "@yunoo/client-runtime/state/threads";
 import { resolveUserMessageGrouping } from "@yunoo/client-runtime/user-message";
@@ -17,6 +19,8 @@ import type {
 export type PendingThreadFeedEntry = ThreadFeedEntry & {
   readonly pendingMessage?: QueuedThreadMessage;
   readonly acknowledged?: boolean;
+  /** The work that led to this reply. */
+  readonly workFold?: ThreadWorkFold;
 };
 
 // An acknowledged row stops being pending once the thread catches up to it,
@@ -41,19 +45,11 @@ export function selectPendingAcknowledgedMessages(
   );
 }
 
-/**
- * Holds the turn's fold slot while a sent message waits for its run, so the live "Working for"
- * row replaces it in place instead of being inserted.
- */
-export interface PendingFoldFeedEntry {
-  readonly type: "pending-fold";
-  readonly id: string;
-  readonly createdAt: string;
-  readonly messageId: string;
-}
+/** The conversation's last line, which can also speak for a sent message no run has picked up. */
+export type LiveStatusRow = LiveStatusFeedRow & { readonly sendingMessageId?: string };
 
 /** A row of the thread feed's list. */
-export type ThreadFeedRow = PendingThreadFeedEntry | PendingFoldFeedEntry;
+export type ThreadFeedRow = PendingThreadFeedEntry | LiveStatusRow;
 
 export type GroupedThreadFeedRow = ThreadFeedRow & {
   readonly userMessageGrouping: ReturnType<typeof resolveUserMessageGrouping>;
@@ -99,17 +95,17 @@ export function createThreadFeedGrouping() {
   };
 }
 
-export function appendPendingThreadMessages(
-  presentedFeed: ReadonlyArray<ThreadFeedEntry>,
+export function appendPendingThreadMessages<Row extends ThreadFeedRow>(
+  presentedFeed: ReadonlyArray<Row>,
   feed: ReadonlyArray<ThreadFeedEntry>,
   queuedMessages: ReadonlyArray<QueuedThreadMessage>,
-): ReadonlyArray<PendingThreadFeedEntry> {
+): ReadonlyArray<Row | PendingThreadFeedEntry> {
   if (queuedMessages.length === 0) return presentedFeed;
   const deliveredIds = new Set(
     feed.flatMap((entry) => (entry.type === "message" ? [entry.message.id] : [])),
   );
   return [
-    ...presentedFeed.map((entry): PendingThreadFeedEntry => {
+    ...presentedFeed.map((entry) => {
       const pendingMessage = queuedMessages.find(
         (message) => message.creation !== undefined && message.messageId === entry.id,
       );
@@ -151,59 +147,46 @@ export function appendAcceptedThreadMessages(
 ): ReadonlyArray<PendingThreadFeedEntry> {
   const accepted = creation === null ? acknowledged : [...acknowledged, creation];
   if (accepted.length === 0) return feed;
-  return appendPendingThreadMessages(feed, feed, accepted).map((entry) =>
+  return appendPendingThreadMessages<PendingThreadFeedEntry>(feed, feed, accepted).map((entry) =>
     entry.pendingMessage ? { ...entry, acknowledged: true } : entry,
   );
 }
 
 /**
- * Ends the feed with the rows a starting run will fill, while its last row is a sent message no
- * run has picked up: the fold slot and the live activity row, under the activity row's own key.
- * The run's rows then replace them in place instead of being inserted.
+ * Ends the feed with its live line when no run gave it one: what happens to a sent message no run
+ * has picked up, the worktree being set up, or a bot's face between turns. All of them take the
+ * place, and the key, of the line the run will fill.
  */
-export function createPendingTurnAppender() {
-  let fold: PendingFoldFeedEntry | null = null;
-  let activity: Extract<ThreadFeedEntry, { readonly type: "thinking" }> | null = null;
+export function createLiveStatusAppender() {
+  let sending: LiveStatusRow | null = null;
+  let preparing: LiveStatusRow | null = null;
   return (
-    feed: ReadonlyArray<PendingThreadFeedEntry>,
-    options: { readonly zen: boolean },
+    feed: ReadonlyArray<ThreadFeedRow>,
+    options: { readonly hasBot: boolean; readonly preparingWorktree: boolean },
     resolve: MessageResolver = m,
-  ): ReadonlyArray<PendingThreadFeedEntry | PendingFoldFeedEntry> => {
+  ): ReadonlyArray<ThreadFeedRow> => {
     const last = feed.at(-1);
+    if (last === undefined || feed.some((entry) => entry.type === "live-status")) return feed;
     if (
-      last?.type !== "message" ||
-      last.message.role !== "user" ||
-      last.pendingMessage === undefined ||
-      last.pendingMessage.creation !== undefined ||
-      isCompactionCommandMessage(last.message) ||
-      feed.some(
-        (entry) =>
-          (entry.type === "run-fold" && entry.workingSince !== undefined) ||
-          entry.type === "thinking",
-      )
+      last.type === "message" &&
+      last.message.role === "user" &&
+      last.pendingMessage !== undefined &&
+      last.pendingMessage.creation === undefined &&
+      !isCompactionCommandMessage(last.message)
     ) {
-      return feed;
+      const label = last.acknowledged ? resolve(msg("Starting…")) : resolve(msg("Sending…"));
+      if (sending?.sendingMessageId !== last.id || sending.activity?.label !== label) {
+        sending = { ...RESTING_STATUS_ROW, activity: { label }, sendingMessageId: last.id };
+      }
+      return [...feed, sending];
     }
-    const label = last.acknowledged ? resolve(msg("Starting…")) : resolve(msg("Sending…"));
-    if (activity?.createdAt !== last.createdAt || activity.label !== label) {
-      activity = {
-        type: "thinking",
-        id: LIVE_ACTIVITY_ROW_ID,
-        createdAt: last.createdAt,
-        runId: null,
-        label,
-      };
+    if (!options.hasBot) return feed;
+    if (!options.preparingWorktree) return [...feed, RESTING_STATUS_ROW];
+    const label = resolve(msg("Setting up worktree…"));
+    if (preparing?.activity?.label !== label) {
+      preparing = { ...RESTING_STATUS_ROW, activity: { label } };
     }
-    if (options.zen) return [...feed, activity];
-    if (fold?.messageId !== last.id) {
-      fold = {
-        type: "pending-fold",
-        id: `pending-fold:${last.id}`,
-        createdAt: last.createdAt,
-        messageId: last.id,
-      };
-    }
-    return [...feed, fold, activity];
+    return [...feed, preparing];
   };
 }
 

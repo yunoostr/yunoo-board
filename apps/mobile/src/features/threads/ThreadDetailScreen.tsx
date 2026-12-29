@@ -238,7 +238,6 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
-import { ThreadWorkingRow } from "./ThreadWorkingRow";
 import { BotHomeWorkRow } from "../bots/BotHomeWorkRow";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadTurnSubagents } from "./ThreadAgentsSheet";
@@ -1749,6 +1748,14 @@ function ThreadDetailBody(
                     contentPresentation={props.contentPresentation}
                     syncing={props.syncing}
                     threadTitle={props.selectedThread.title}
+                    botId={props.selectedThread.source.botId ?? null}
+                    awaitingUser={
+                      props.activePendingApproval !== null
+                        ? "approval"
+                        : props.activePendingUserInput !== null
+                          ? "input"
+                          : null
+                    }
                     latestRun={props.activityRun}
                     activeWorkStartedAt={props.activeWorkStartedAt}
                     runlessWorkActive={props.runlessWorkActive ?? false}
@@ -2154,21 +2161,6 @@ function ThreadDetailBody(
                   ) : (
                     <>
                       {props.draftMode ? null : <BotHomeWorkRow thread={props.selectedThread} />}
-                      {!props.draftMode &&
-                      props.activeWorkStartedAt !== null &&
-                      props.activePendingApproval === null &&
-                      props.activePendingUserInput === null ? (
-                        <ThreadWorkingRow
-                          environmentId={props.environmentId}
-                          thread={props.selectedThread}
-                          feed={props.selectedThreadFeed}
-                          startedAt={props.activeWorkStartedAt}
-                          serverConfig={props.serverConfig}
-                          canStop={props.canOperateThread && props.canStopThread}
-                          onStopThread={props.onStopThread}
-                          stopRequested={runStop !== null}
-                        />
-                      ) : null}
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}

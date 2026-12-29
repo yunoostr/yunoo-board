@@ -11,6 +11,8 @@
   "aeeabf2cdf4cabc9": "Agent starten",
   "c3190af064a382a4": "Vom Benutzer gestoppt",
   "0d152217ba893473": "Vom Anbieter gestoppt",
+  "f06ea865c020f48e": "Die Arbeit wurde gestoppt, weil der Server neu gestartet wurde.",
+  "dbb799c3a90dca4a": "Die Arbeit wurde gestoppt, weil der Server heruntergefahren wurde.",
   "85d9772349b69d25": "Verbindung wird hergestellt",
   "24356fad345e8d70": "Objekte werden gezählt",
   "e737c118a8c08369": "Objekte werden empfangen",
@@ -2971,6 +2973,8 @@
   "4f334daae8d6f5fd": "Dieser Browser kann den WebRTC-Stream des Geräts nicht empfangen.",
   "f1b60a28c714227b": "Dieser Browser kann den Android-Stream nicht decodieren (WebCodecs nicht verfügbar).",
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
+  "b23b0ab12fb065a9": "Diese Frage wurde bereits beantwortet.",
+  "bf4ef3248071d711": "Diese Frage wartet nicht mehr auf eine Antwort.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
   "43f8b64a91308514": "Git-URL",
@@ -3913,6 +3917,9 @@
   "e2927f34730718d0": "Unterbrechung angefordert",
   "bd4f319919f61b8c": "Lauf unterbrochen",
   "499d4cb718be8538": "Nutzungslimit erreicht",
+  "100183e87c4804c4": "Vorbereitung des Arbeitsbereichs fehlgeschlagen",
+  "1924d4ae441eeda0": "Zustellung der Antwort nicht bestätigt",
+  "8f902cf4bcc79908": "Arbeit fortgesetzt",
   "257edec5a125ff6e": "Anbieterfehler",
   "dd4c9171aa1932db": "Kontext übergeben",
   "93518930036bf744": "Thread geforkt",
@@ -12039,7 +12046,7 @@
   "071b8c1c6ac06f60": "Sende eine Nachricht, um abzulehnen und den Agenten umzulenken",
   "a3bbbf319e38df99": "Wähle oben eine Option",
   "f0974c4ebb196184": "Gib deine Antwort ein",
-  "5ab6871c01dee1db": "Gib deine eigene Antwort ein oder lass das Feld leer, um die ausgewählte Option zu verwenden",
+  "6537e5361e1a3b8b": "Oder antworte mit eigenen Worten",
   "dda50387fe076103": "Wähle oben ein Projekt, um einen Thread zu starten",
   "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
   "aa043d5d3cbc027c": "Vorgeschlagenen Prompt verwenden",
@@ -13549,6 +13556,23 @@
   "2e428efbedf8ca48": "Vorherige Runde",
   "97997b64983b4f64": "Nächste Runde",
   "570979af44ad1b2d": "Benutzernachricht",
+  "8127882f7c3499e4": "Der Arbeitsbereich konnte nicht vorbereitet werden.",
+  "ccfe28d433fd45e1": "Der Agent hat die Nachricht nicht erhalten.",
+  "b150e1209f088631": "Yunoo konnte deine Antwort nicht bestätigen.",
+  "352659bd08f0e96c": "Möglicherweise hat sie den Agenten nicht erreicht. Wenn die Arbeit nicht weitergeht, stoppe sie und gib deine Antwort in einer Nachricht.",
+  "cee8f362dea21749": "Der Agent hat die Nachricht möglicherweise schon erhalten. Prüfe, was bereits erledigt ist, bevor du erneut fragst.",
+  "9eed48a3c839f614": "Alles Obige bleibt erhalten.",
+  "270eda326d025891": "Der Agent konnte nicht starten.",
+  "3d2c6947e78e3511": "Die Nachricht ist zu lang.",
+  "dcc491762da46352": "Der Agent hat sie nicht erhalten. Kürze sie und sende sie erneut.",
+  "14c0cbb3e2ce388d": "Einige Aktionen wurden möglicherweise bereits ausgeführt: Prüfe sie, bevor du erneut fragst.",
+  "00cf11df248a5b30": "Die Arbeit wurde wegen eines Fehlers beendet.",
+  "a5f7dd80d97fed26": "Alles Obige bleibt erhalten. Einige Aktionen wurden möglicherweise bereits ausgeführt: Prüfe sie, bevor du erneut fragst.",
+  "a26bb6198c530a8c": "Während der Arbeit ist ein Fehler aufgetreten.",
+  "16a2f951f7665fe3": "Arbeit auf deinen Wunsch gestoppt",
+  "3ff74838baf5ae82": "Arbeit vom Anbieter gestoppt",
+  "589434ff20ec4bc5": "Arbeit vor dem Start gestoppt",
+  "e4f46012f240c38b": "Arbeit gestoppt",
   "f7e17fa98210e03d": "Dateien zum Anhängen ablegen",
   "05d9e1b5134052c8": "Zum Ende scrollen",
   "c9abb1f1d73b02f5": "Befehlsgenehmigung",
@@ -13562,6 +13586,7 @@
   "bc19acf16bc1916c": "Anfrage für App-Zugriff",
   "9c65d76ca030950f": "Wartet auf Genehmigung",
   "b7419ed1c775db7e": "Der Anbieterprozess ist beendet. Unterbrich den Lauf oder starte ihn neu, um zu antworten.",
+  "eaf3beb8101eccd9": "Nichts ausgewählt",
   "d7dd8bda8962c48f": "Eingefügter Text",
   "799ec087e40f686e": "Datei",
   "070389481f9e36c9": "Anhang wird gesendet",
@@ -13691,6 +13716,8 @@
     }
   ],
   "91aadfc843c600de": "Google-Konto bestätigen",
+  "a6d47df469ab9603": "Details ausblenden",
+  "9f633753d8a31220": "Details anzeigen",
   "a2aaca7ff8310186": "Chat öffnen",
   "3a02a2fef4bc8115": "Aktivität",
   "2e3883e61e916493": "Bild",
@@ -25537,19 +25564,28 @@
   "d9bbae9c095891a3": "Verbindung prüfen",
   "fc761c897452637a": "Was Ihre Bots tun können",
   "62c129c37a743b9e": "Schreiben",
-  "3af18e4767c8b47e": "Was Ihre Bots tun können werden",
-  "a270238312017011": [
-    "Um ",
+  "51b3fb5e9bc904a2": "Bevor Sie verbinden",
+  "4f7ed62079e62bf4": [
+    "Composio hat für ",
     {
       "i": 1,
       "v": "v"
     },
-    " zu verbinden, brauchen Sie eine eigene App, die Sie bei ",
+    " keine eigene App: Es braucht Ihre. Sie erstellen sie auf der Website von ",
     {
       "i": 2,
       "v": "v"
     },
-    " anlegen. Yunoo kann das noch nicht."
+    ", fügen ihre Codes hier ein und verbinden dann Ihr Konto. Rechnen Sie mit etwa zehn Minuten."
+  ],
+  "3af18e4767c8b47e": "Was Ihre Bots tun können werden",
+  "e82e26d27d6c26b0": [
+    "Braucht Ihre eigene ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-App, etwa zehn Minuten"
   ],
   "56a3cbd075436cae": [
     "Yunoo kann ",
@@ -25568,6 +25604,7 @@
   "752419dfcabfdebf": "Verbindung",
   "19136c85ca51bb7a": "Über Composio",
   "4becd79164b1033f": "In Yunoo",
+  "25f6548bb059cb8e": "Über Composio, mit Ihrer eigenen App",
   "e07f60e53b10008d": "Wohin die Daten gehen",
   "d79c6ae094b8088e": ["Über die Server von Composio, dann zu ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Direkt zu ", { "i": 1, "v": "v" }, "."],
@@ -25596,6 +25633,22 @@
   "7ffdac6a3cb79f02": "Schließen Sie es im Browser ab",
   "fc73a1b7a81a0aa6": "Composio wird gefragt, ob Sie fertig sind",
   "a93f44f6e6fec7c9": "Erneut öffnen",
+  "0641f6cc4d790114": [
+    "Wenn ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " einen Fehler anzeigt, statt um Ihre Zustimmung zu bitten, ist wahrscheinlich die Client ID oder die Rücksprungadresse falsch."
+  ],
+  "7859d98da1c23347": [
+    "Composio konnte ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nicht verbinden. Wenn Sie zugestimmt haben, ist wahrscheinlich das Client secret falsch: Kopieren Sie es erneut."
+  ],
   "fc1a663e4e087467": "Die Anmeldung konnte nicht abgebrochen werden. Versuchen Sie es erneut.",
   "a51671349f12b007": "Abgebrochen, aber Composio hat nicht geantwortet: Wenn Sie es im Browser trotzdem abschließen, wird das Konto verbunden, und kein Bot erhält es.",
   "45195b8a23b1ce46": "Abgebrochen, aber Composio hat nicht geantwortet: Wenn Sie es im Browser trotzdem abschließen, wird das Konto wieder verbunden.",
@@ -25608,6 +25661,7 @@
     },
     " nicht verbinden. Sie können neu beginnen."
   ],
+  "272b7a16efd349d0": "Codes ändern",
   "068e9c7ab3731e51": [
     {
       "i": 1,
@@ -25620,6 +25674,7 @@
   "1eb7a1558fd1087c": "Das Limit von Composio ist erreicht: Diese Liste ist möglicherweise nicht aktuell.",
   "324157100f7c34d8": "Composio antwortet nicht: Diese Liste ist möglicherweise nicht aktuell.",
   "f1455034c3e1204d": "Composio antwortet nicht, daher wurde Ihren Bots nichts entzogen. Versuchen Sie es erneut.",
+  "468be410e1c5517c": "Mit diesem Konto werden auch die Codes Ihrer App gelöscht. Prüfen Sie erneut, was Sie verlieren, bevor Sie bestätigen.",
   "3d546027d4f0d69c": "Die Bots, die dieses Konto nutzen, haben sich geändert. Prüfen Sie sie erneut, bevor Sie bestätigen.",
   "4154e8499dba3920": "Kein Bot nutzt dieses Konto.",
   "1a04dbd673096ad6": [
@@ -25659,6 +25714,81 @@
     },
     " führt Composio möglicherweise weiterhin unter den Diensten auf, denen Sie Zugriff gewährt haben: Dort können Sie es entfernen."
   ],
+  "b20aced047127771": [
+    "Mit Ihrem letzten ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-Konto werden auch die Codes Ihrer App bei Composio gelöscht: Um sich wieder zu verbinden, müssen Sie sie erneut einfügen."
+  ],
+  "2c98e97f51566164": [["label"], " einfügen"],
+  "fd421a11e5acb8cd": ["Das ist zweimal derselbe Code. Kopieren Sie ", ["label"], " erneut."],
+  "bac1679c01072315": "Adresse kopiert",
+  "b5d0749eb7ad2c12": "Adresse kopieren",
+  "2f07cd392188697e": "Die Adresse konnte nicht kopiert werden. Markieren Sie sie und kopieren Sie sie selbst.",
+  "d6441e1cc462d5d1": [
+    "Erstellen Sie eine App auf der Website von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", im Bereich für Entwickler."
+  ],
+  "5122c341c754a375": "Anleitung von Composio",
+  "6c36a9077f731544": [
+    "Erstellen Sie eine App im Entwicklerportal von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "e514331308b840d2": "Portal öffnen",
+  "84a003856d4abc51": "Wählen Sie in den Anmeldeeinstellungen „Read and write“ und den Typ „Web App“ und fügen Sie dann die Rücksprungadresse von Composio hinzu:",
+  "eba3e47ab958b0ed": "Fügen Sie in ihren Einstellungen die Rücksprungadresse von Composio hinzu:",
+  "8d053a924a58a270": [
+    "Ihre ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-App"
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio hat die Codes Ihrer ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-App noch: Sie müssen sie nicht erneut einfügen."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " möchte wissen, wer Zugriff anfragt: Erstellen Sie eine App auf Ihren Namen und fügen Sie dann ihre Codes ein."
+  ],
+  "712a2b7ac0c81d23": [
+    "Es wird gelesen, was ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verlangt"
+  ],
+  "661549e91ca9d974": [
+    "Was ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verlangt, konnte nicht gelesen werden."
+  ],
+  "ea82c9406afca477": "Andere Codes einfügen",
+  "25e09cab9ed66d30": "Kopieren Sie ihre Codes hierher.",
+  "e8805b0a1728fd00": "Composio bewahrt diese Codes auf, um Ihr Konto zu verbinden. Yunoo bewahrt sie nicht auf, und kein Bot sieht sie.",
   "e38e344d3e6c2a50": "Nachrichten und E-Mail",
   "db4e678f89a1d5d1": "Dokumente und Dateien",
   "d938f3fa5039d3b3": "Vertrieb und Kunden",
@@ -25675,6 +25805,16 @@
   "1a9e42f5c5cf1962": "Das Konto ist wieder verbunden, und Ihre Bots haben ihren Zugriff behalten.",
   "cc44173ff59dec0f": "Apps sind auf diesem Computer ausgeschaltet.",
   "c56c3389a69caa51": ["Yunoo kann ", ["name"], " noch nicht verbinden."],
+  "e14751185248a7c7": [
+    "Composio hat die Codes Ihrer ",
+    ["name"],
+    "-App nicht mehr. Fügen Sie sie erneut ein."
+  ],
+  "0187df066a7c447c": [
+    "Composio akzeptiert diese Codes nicht. Kopieren Sie sie erneut und vollständig aus Ihrer ",
+    ["name"],
+    "-App."
+  ],
   "45632f8265e765e3": "Dieses Konto wurde inzwischen neu verbunden oder getrennt.",
   "d7c606d24d4c2c54": "Ihre Tickets: lesen, erstellen, kommentieren",
   "62bde3cb0ea09086": "Ihre Repositorys, Pull Requests und Issues",

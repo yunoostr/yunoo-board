@@ -158,6 +158,7 @@ export const RPC_REQUIRED_SCOPES = {
   // It holds the words bots looked for.
   [WS_METHODS.appsHistory]: AuthSettingsWriteScope,
   [WS_METHODS.appsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.appsOwnApp]: AuthProvidersManageScope,
   // Holds the links that connect an account to this server.
   [WS_METHODS.appsSignIns]: AuthProvidersManageScope,
   // Whether a newer commit exists: a question to GitHub, for the owner.
@@ -179,6 +180,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.yunooIssuesList]: AuthOrchestrationReadScope,
   [WS_METHODS.yunooIssuesSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.yunooIssuesGet]: AuthOrchestrationReadScope,
+  [WS_METHODS.designSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsCounts]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsGet]: AuthOrchestrationReadScope,

@@ -14,6 +14,14 @@ export interface KnownApp {
 export const YUNOO_APPS = ["linear", "github", "jira"] as const;
 export type YunooApp = (typeof YUNOO_APPS)[number];
 
+/**
+ * Where someone creates an app of their own, for the providers that ask for one: Composio has none
+ * of its own there. Its catalog says so too, later than the page shows.
+ */
+export const DEVELOPER_PORTALS: ReadonlyMap<string, string> = new Map([
+  ["twitter", "https://console.x.com"],
+]);
+
 /** Shown first among the popular apps, before Composio's own ranking and without it. */
 export const POPULAR_APPS: ReadonlyArray<string> = [
   "googlecalendar",

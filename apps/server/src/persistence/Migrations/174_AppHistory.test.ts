@@ -7,11 +7,11 @@ import { runMigrations } from "../Migrations.ts";
 
 const layer = it.layer(NodeSqliteClient.layer({ filename: ":memory:" }));
 
-layer("173_AppHistory", (it) => {
+layer("174_AppHistory", (it) => {
   it.effect("keeps the calls there are, and cuts nothing", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 172 });
+      yield* runMigrations({ toMigrationInclusive: 173 });
       for (const [id, label, result] of [
         ["one", "facture", "ok"],
         ["two", null, "refused"],
@@ -25,7 +25,7 @@ layer("173_AppHistory", (it) => {
       }
       const calls = sql`SELECT * FROM app_calls ORDER BY call_id`;
       const before = yield* calls;
-      yield* runMigrations({ toMigrationInclusive: 173 });
+      yield* runMigrations({ toMigrationInclusive: 174 });
       assert.deepStrictEqual(
         yield* calls,
         before.map((call) => ({
