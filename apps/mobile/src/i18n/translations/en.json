@@ -10787,6 +10787,26 @@
   "96b2a252dde3ec7f": "For this time only. For the next ones, change the automation on a computer.",
   "3873edb6a2c785bc": "This is not what was approved earlier in this run. If you resume, the corrected step is done without asking for approval again.",
   "d8bf52041e4d5dde": ["maybe: ", ["line"]],
+  "00bdc3753b28a62e": "Its machine is not linked",
+  "6f60cf2e408b7b07": [["machine"], " is not linked"],
+  "3dbab5a4b894c88b": "Its machine is off",
+  "95cbe32b1799e0f1": [["machine"], " is off"],
+  "66bd5898a3ad733d": "On another machine",
+  "41472813772e2baa": ["on ", ["machine"]],
+  "78da83a29696629a": "Deleted bot",
+  "31489f1ab89318be": "No bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation"],
+        "other": [["count"], " automations"]
+      }
+    ]
+  ],
+  "e173facf157c9ad6": ["with ", ["bots"]],
+  "bc8499522e77eb2f": "Other automations",
   "8e4277cf7192b12d": "Something went wrong.",
   "09d8a44770921cd7": "The automations could not be paused",
   "3fa37f3ea0acee45": "Pause all automations?",
@@ -11313,6 +11333,10 @@
   "76fe679c98d24810": "Ask for my approval",
   "f6f79278fdb55128": "Two paths",
   "8392ba1f230c98b2": "A bot",
+  "ef5edd2b47698b04": "Waiting for your answer",
+  "188c4e93d9e671a7": [["name"], " is waiting for your answer"],
+  "b5152cef75404bae": "A step could not finish",
+  "a1a71c00e5f3236f": [["name"], " could not finish"],
   "3456a8c9209b6e0d": "Send a prompt",
   "2d23e3cbe98f810b": ["Wait ", ["duration"]],
   "a3589cb1706f3f89": "Run a workflow",
@@ -11994,6 +12018,7 @@
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Open the workflow's run",
   "72e7c6715f434c10": "See the automation",
+  "86e7d5254a4ccf15": ["See the automation ", ["automation"]],
   "9b3a47f376d19968": "The automation waits for your approval to go on.",
   "f1542f9c3b9e65a7": [["name"], " waits for your approval to go on."],
   "fad6916d0976b676": "and",

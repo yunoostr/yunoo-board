@@ -2,6 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import {
   linkableMachines,
   linkedEnvironmentNames,
+  linkTrouble,
   offersLinkedEnvironments,
 } from "@yunoo/client-runtime/link-request";
 import { createPeerLinkEnvironmentAtoms } from "@yunoo/client-runtime/state/peerLinks";
@@ -51,6 +52,34 @@ export function useLinkedEnvironments(
     () => linkedEnvironmentNames({ links: offered ? (links.data?.links ?? []) : [], environments }),
     [environments, links.data, offered],
   );
+}
+
+const LOOK_AGAIN_MS = 30_000;
+
+/**
+ * The machine `home` as `from` reaches it: its name when one is known, and what keeps `from` from
+ * it. Asks nothing about a machine's own.
+ */
+export function useLinkedMachine(from: EnvironmentId, home: EnvironmentId) {
+  const { environments } = useEnvironments();
+  const isFar = from !== home;
+  const isOffered = offersLinkedEnvironments(
+    environments.find(({ environmentId }) => environmentId === from)?.serverConfig,
+  );
+  const links = useEnvironmentQuery(
+    isFar && isOffered ? peerLinkEnvironment.list({ environmentId: from, input: {} }) : null,
+  );
+  const names = useLinkedEnvironments(isFar ? from : null, isFar ? [home] : []);
+  const label = environments.find(({ environmentId }) => environmentId === home)?.label;
+  const trouble = isFar ? linkTrouble(links.data?.links, home) : null;
+  const lookAgain = useEffectEvent(links.refresh);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a machine that comes back is not pushed, so one that is off or not linked is looked for again
+  useEffect(() => {
+    if (trouble === null) return;
+    const timer = setInterval(lookAgain, LOOK_AGAIN_MS);
+    return () => clearInterval(timer);
+  }, [trouble]);
+  return { name: label ?? names.get(home) ?? null, trouble };
 }
 
 /**

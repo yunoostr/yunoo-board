@@ -12,6 +12,7 @@ import {
   linkRequestFailureMessage,
   linkRequestTarget,
   linkRequestTargetName,
+  linkTrouble,
 } from "./linkRequest.ts";
 
 const item = {
@@ -138,6 +139,22 @@ describe("linkableMachines", () => {
       },
     ]);
   });
+});
+
+it("says what keeps a machine from one it links to, once the links are read", () => {
+  const [vps, box, old, gone] = ["vps", "box", "old", "gone"].map((id) => EnvironmentId.make(id));
+  const links = [
+    { environmentId: vps!, status: "reachable" as const },
+    { environmentId: box!, status: "unreachable" as const },
+    { environmentId: old!, status: "expired" as const },
+  ];
+  expect([vps, box, old, gone].map((id) => linkTrouble(links, id!))).toEqual([
+    null,
+    "off",
+    "unlinked",
+    "unlinked",
+  ]);
+  expect(linkTrouble(undefined, gone!)).toBeNull();
 });
 
 describe("linkRequestTarget", () => {

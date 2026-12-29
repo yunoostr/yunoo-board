@@ -19,6 +19,7 @@ import { makeRawThreadShell } from "../test-fixtures";
 import {
   buildBotDirectory,
   directoryBots,
+  knownBots,
   nextMoodExpiry,
   resolveBotLookup,
   threadsWithoutBot,
@@ -252,6 +253,26 @@ describe("buildBotDirectory", () => {
   it("lists no bot when there is none", () => {
     expect(directoryBots(directory([environment(atelier, null, null)]))).toEqual([]);
   });
+});
+
+it("knows the bots in the owner's order, and which machines say that a bot is gone", () => {
+  const known = knownBots([
+    environment(
+      atelier,
+      [arthur, romane, camille],
+      layout([camille], [{ name: "Shop", bots: [romane] }]),
+    ),
+    environment(portable, [hugo], null, true, true),
+    environment(EnvironmentId.make("silent"), null, null),
+  ]);
+  expect(known.entries.map((each) => `${each.environmentId} ${each.bot.name}`)).toEqual([
+    "atelier camille",
+    "atelier arthur",
+    "atelier romane",
+    "portable hugo",
+  ]);
+  // A list kept from another day does not say who was deleted since.
+  expect(known.read).toEqual([atelier]);
 });
 
 describe("a bot of the directory", () => {

@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createAutomationEnvironmentAtoms } from "@yunoo/client-runtime/state/automations";
+import {
+  type AutomationWaits,
+  heldAutomationRuns,
+  isSameHeldRuns,
+} from "@yunoo/client-runtime/state/automations-by-bot";
 import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
 import {
   createEnvironmentRpcCommand,
@@ -14,6 +19,7 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { useAutomationInbox } from "./automation-inbox";
 import { codeWorkflowCountAtom } from "./code-workflows";
 import { environmentIdsAtom, environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
@@ -107,6 +113,26 @@ const automationsAtom = Atom.make((get) =>
 /** The automations of every machine that is turned on, machine by machine. */
 export const useAutomations = (): ReadonlyArray<EnvironmentAutomations> =>
   useAtomValue(automationsAtom);
+
+/** The runs that wait for their owner, on the machines whose live list is read. */
+const heldRunsAtom = Atom.make((get): AutomationWaits["runs"] => {
+  return new Map(
+    get(automationsAtom).flatMap(({ environmentId, kind }) => {
+      if (kind !== "listed") return [];
+      const live = get(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+      const snapshot = AsyncResult.getOrElse(live, () => null);
+      return snapshot === null ? [] : [[environmentId, heldAutomationRuns(snapshot.runs)] as const];
+    }),
+  );
+}).pipe(
+  Atom.withEquality<AutomationWaits["runs"]>(isSameHeldRuns),
+  Atom.withLabel("mobile-automations-held-runs"),
+);
+
+/** What the automations of every machine wait for their owner on. */
+export function useAutomationWaits(): AutomationWaits {
+  return { inbox: useAutomationInbox().waiting, runs: useAtomValue(heldRunsAtom) };
+}
 
 /** The automations of one machine; null when this phone does not know it, or has it turned off. */
 export const useEnvironmentAutomations = (environmentId: EnvironmentId) =>
