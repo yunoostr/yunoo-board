@@ -696,6 +696,10 @@
       "types": "./src/work-log/arrangeThreadFeed.ts",
       "default": "./src/work-log/arrangeThreadFeed.ts"
     },
+    "./work-log/run-outcome": {
+      "types": "./src/work-log/runOutcome.ts",
+      "default": "./src/work-log/runOutcome.ts"
+    },
     "./work-log/presentation": {
       "types": "./src/work-log/presentation.ts",
       "default": "./src/work-log/presentation.ts"
@@ -719,6 +723,10 @@
     "./pull-request-link-input": {
       "types": "./src/pullRequestLinkInput.ts",
       "default": "./src/pullRequestLinkInput.ts"
+    },
+    "./reply-file-state": {
+      "types": "./src/replyFileState.ts",
+      "default": "./src/replyFileState.ts"
     },
     "./reply-deliverables": {
       "types": "./src/replyDeliverables.ts",

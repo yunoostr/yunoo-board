@@ -31,6 +31,8 @@ vi.mock("../../components/ui/AppText", () => ({
     <span data-role={props.accessibilityRole}>{props.children}</span>
   ),
 }));
+vi.mock("../../components/BotFace", () => ({ BotFace: () => null }));
+vi.mock("../../state/bot-directory", () => ({ useBot: () => null }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
 vi.mock("../../components/ui/ControlPill", () => ({ ControlPill: () => null }));
@@ -100,6 +102,7 @@ it("asks each question in large type, under the context they share, small and on
     root.render(
       <PendingUserInputCard
         environmentId={EnvironmentId.make("environment")}
+        botId={null}
         threadId={ThreadId.make("thread")}
         workspaceRoot={null}
         canOperateThread

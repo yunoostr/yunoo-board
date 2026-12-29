@@ -150,6 +150,10 @@ import sym_tool from "./android/tool.svg";
 import sym_x from "./android/x.svg";
 import sym_circle_x from "./android/circle-x.svg";
 import sym_circle_xfilled from "./android/circle-xfilled.svg";
+import sym_music from "./android/music.svg";
+import sym_movie from "./android/movie.svg";
+import sym_presentation from "./android/presentation.svg";
+import sym_table from "./android/table.svg";
 
 /** Android Tabler vector fallbacks for SF Symbol names used across mobile-nitro. */
 export const androidSymbolIcons: Record<string, ImageLoader> = {
@@ -254,6 +258,7 @@ export const androidSymbolIcons: Record<string, ImageLoader> = {
   minus: sym_minus,
   "minus.circle": sym_circle_minus,
   moon: sym_moon,
+  "music.note": sym_music,
   paintbrush: sym_palette,
   pause: sym_player_pause,
   pencil: sym_pencil,
@@ -269,6 +274,7 @@ export const androidSymbolIcons: Record<string, ImageLoader> = {
   "pin.slash": sym_pinned_off,
   play: sym_player_play,
   "play.fill": sym_player_play_filled,
+  "play.rectangle": sym_movie,
   plus: sym_plus,
   "plus.bubble": sym_message_plus,
   plusminus: sym_plus_minus,
@@ -276,6 +282,7 @@ export const androidSymbolIcons: Record<string, ImageLoader> = {
   "point.topleft.down.curvedto.point.bottomright.up": sym_git_merge,
   "qrcode.viewfinder": sym_qrcode,
   "questionmark.bubble": sym_message_circle_question,
+  "rectangle.on.rectangle": sym_presentation,
   "rectangle.portrait.and.arrow.right": sym_logout,
   safari: sym_external_link,
   "server.rack": sym_server,
@@ -296,6 +303,7 @@ export const androidSymbolIcons: Record<string, ImageLoader> = {
   stethoscope: sym_stethoscope,
   "stop.fill": sym_player_stop_filled,
   "sun.max": sym_sun,
+  tablecells: sym_table,
   tag: sym_tag,
   target: sym_target,
   terminal: sym_terminal2,
