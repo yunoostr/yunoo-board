@@ -1,5 +1,6 @@
 import type { Bot, WorktreeSetupSnapshot } from "@yunoo/contracts";
 import { waitingOnSubagentsLabel } from "@yunoo/client-runtime/state/subagentRuntime";
+import { liveStepLabel } from "@yunoo/client-runtime/work-log/live-status";
 import { ChevronRightIcon, Minimize2Icon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useEffect, useRef, useState } from "react";
@@ -14,7 +15,6 @@ import { Spinner } from "../ui/spinner";
 import { LIVE_WORK_KEY } from "./arrangeTimelineRows";
 import { useThreadWaitsOnBots } from "./BotMailWaiting";
 import { ProviderStartingIcon } from "./ProviderStartingIcon";
-import { liveStepLabel } from "./TimelineLiveStatusRow.logic";
 import { ActivityShimmerOverlay } from "./TimelineRowParts";
 import { TimelineRowActivityCtx, TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { ToolActivityIconView } from "./TimelineToolActivityIcon";

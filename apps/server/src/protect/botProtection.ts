@@ -1,5 +1,6 @@
 /** What a screen shows of protection: the bots' agents, their sign-in, and who can't start. */
 import {
+  BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
   BOTS_SIGN_IN_INSTANCE_IDS,
   type BotProtectionState,
   type BotStorageError,
@@ -51,6 +52,10 @@ const readBotProtection = Effect.fn("protect.readBotProtection")(function* () {
   const state: BotProtectionState = {
     isOn: on,
     agents,
+    gitHub: {
+      signInInstanceId: BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
+      ...(on ? yield* signIns.gitHub : { signIn: "unknown" as const, login: null }),
+    },
     blocked: ready.flatMap(({ id, name, blocked }) =>
       blocked === undefined
         ? []

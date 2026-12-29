@@ -14,6 +14,7 @@ import {
   runRanAfter,
   usageLimitBlockedRun,
 } from "@yunoo/shared/orchestrationV2ThreadError";
+import { isRetryableUnsentRun } from "@yunoo/shared/orchestrationV2ManualContinuation";
 import { isThreadQueued, threadIssueKeysEqual } from "@yunoo/contracts";
 import { findThreadQueueLoop } from "@yunoo/shared/threadQueue";
 import { canonicalizeGitCafePullRequestUrl } from "@yunoo/source-control-definitions/registry";
@@ -26,6 +27,8 @@ import {
 } from "../sourceControl/threadPullRequests.ts";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  QUESTION_ALREADY_ANSWERED_MESSAGE,
+  QUESTION_NO_LONGER_OPEN_MESSAGE,
   type ChatAttachment,
   CommandId,
   isCompactionCommandMessage,
@@ -63,6 +66,7 @@ import {
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2ModelSwitch,
   type OrchestrationV2Run,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadShellSnapshot,
@@ -917,6 +921,15 @@ const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
 export const QUEUED_TURN_START_GRACE_MS = 2 * 60 * 1_000;
 const RUNTIME_REQUEST_DELIVERY_FAILED_MESSAGE =
   "Yunoo could not confirm that your answer reached the agent. If the run stays stuck, stop it and try again.";
+
+/** A dismissed question resolves without answers, and an expired one never had any. */
+function closedQuestionMessage(
+  request: Pick<OrchestrationV2RuntimeRequest, "status" | "answers"> | undefined,
+): string {
+  return request?.status === "resolved" && request.answers !== undefined
+    ? QUESTION_ALREADY_ANSWERED_MESSAGE
+    : QUESTION_NO_LONGER_OPEN_MESSAGE;
+}
 
 function withoutPreparationResult(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "command_execution" }>,
@@ -8312,7 +8325,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.dispatchMode.type !== "start_immediately" ||
         source === undefined ||
         (source.status !== "interrupted" &&
-          !(source.status === "failed" && limited?.class === "usage_limit")) ||
+          !(source.status === "failed" && limited?.class === "usage_limit") &&
+          !isRetryableUnsentRun(source, projection)) ||
         latestExecutedRun(projection.runs)?.id !== source.id ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
@@ -12870,7 +12884,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Runtime request ${command.requestId} is ${runtimeRequest.status}.`,
+          cause:
+            runtimeRequest.kind === "user_input"
+              ? closedQuestionMessage(runtimeRequest)
+              : `Runtime request ${command.requestId} is ${runtimeRequest.status}.`,
         });
       }
       if (runtimeRequest.responseCapability.type === "not_resumable") {
@@ -13342,7 +13359,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "This question has already been answered.",
+          cause: closedQuestionMessage(request),
         });
       }
       if (request.kind !== "user_input" || request.responseCapability.type !== "message") {

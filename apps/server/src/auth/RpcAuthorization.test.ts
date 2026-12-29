@@ -59,6 +59,7 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.appsSignIn,
       WS_METHODS.appsCancelSignIn,
       WS_METHODS.appsDisconnect,
+      WS_METHODS.appsOwnApp,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthProvidersManageScope);
     }
@@ -88,6 +89,11 @@ describe("RPC authorization scopes", () => {
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
     }
+  });
+
+  it("lets who may only read watch a design, not change it", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.designSubscribe)).toBe(AuthOrchestrationReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.designApply)).toBe(AuthOrchestrationOperateScope);
   });
 
   it("separates passive terminal observation from operations that can change a shell", () => {

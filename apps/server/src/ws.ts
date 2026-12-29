@@ -177,6 +177,7 @@ import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
+import * as DesignFiles from "./design/DesignFiles.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
@@ -1991,6 +1992,7 @@ export const layerWsRpc = (
       const publicDoor = yield* PublicDoor.PublicDoor;
       const automationHistory = yield* AutomationHistory.AutomationHistory;
       const automationFix = yield* AutomationFix.AutomationFix;
+      const designFiles = yield* DesignFiles.DesignFiles;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
@@ -3340,6 +3342,7 @@ export const layerWsRpc = (
         [WS_METHODS.appsSignIn]: (input) => appSignIns.start(input),
         [WS_METHODS.appsCancelSignIn]: ({ id }) => appSignIns.cancel(id),
         [WS_METHODS.appsDisconnect]: (input) => appSignIns.disconnect(input),
+        [WS_METHODS.appsOwnApp]: ({ app }) => appSignIns.ownApp(app),
         [WS_METHODS.composioStatus]: () => composioConnection.status,
         [WS_METHODS.composioSetKey]: (input) => composioConnection.setKey(input),
         [WS_METHODS.composioDisconnect]: () => composioConnection.disconnect,
@@ -3458,6 +3461,8 @@ export const layerWsRpc = (
         [WS_METHODS.pushRegister]: (input) => pushDevices.register(currentSessionId, input),
         [WS_METHODS.pushUnregister]: (input) => pushDevices.unregister(currentSessionId, input),
         [WS_METHODS.pushSetKinds]: (input) => pushDevices.setKinds(currentSessionId, input),
+        [WS_METHODS.designSubscribe]: (input) => designFiles.events(input.target),
+        [WS_METHODS.designApply]: (input) => designFiles.apply(input, { type: "owner" }),
         [WS_METHODS.yunooIssuesList]: (input) =>
           yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),
         [WS_METHODS.yunooIssuesSubscribe]: (_input) => yunooIssues.events,
