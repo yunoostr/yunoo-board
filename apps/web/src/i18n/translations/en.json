@@ -20097,7 +20097,7 @@
   "95afbf76479b6ceb": "Agents reach HTTP MCP servers through Yunoo, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "889c35cc22f62748": "MCP gateway",
   "a9a30551ce8c448f": "Simlock device hosts",
-  "988ddba91e972876": "Show the apps your bots can use in the Atelier, next to their skills, and connect Composio. Still being built: new apps cannot be connected from there yet. Turned off, bots lose the app tools and the Composio key stays saved.",
+  "6ae92c50fe76f20d": "Show the apps your bots can use in the Atelier, next to their skills, and connect them through Composio. Still being built. Turned off, bots lose the app tools and the Composio key stays saved.",
   "587287703ea1df84": "Apps in the Atelier",
   "812caeae93029258": "On a Mac, clone new worktrees from a checkout cached in the Yunoo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
@@ -24938,6 +24938,7 @@
   "4f28246a9b6ab1cd": "And also create, change, send and delete",
   "b87887f78a0ff8b4": "Remove",
   "5909f13f3ca851ea": "Its file cannot be read: no access until it is repaired",
+  "5cf6311742b2c683": "Sign in with the same account: your bots keep their access.",
   "1b1515bee7b9b9fd": "This account asks for a new sign-in: until then, no bot can use it.",
   "7f10f258730cb2e6": "This account was disconnected: no bot can use it.",
   "44e00ea6bb6adace": [
@@ -25033,6 +25034,29 @@
   "d9bbae9c095891a3": "Check the connection",
   "fc761c897452637a": "What your bots can do",
   "62c129c37a743b9e": "Write",
+  "3af18e4767c8b47e": "What your bots will be able to do",
+  "a270238312017011": [
+    "Connecting ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " takes an app of your own, created at",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Yunoo cannot do it yet."
+  ],
+  "56a3cbd075436cae": [
+    "Yunoo cannot connect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " yet: it does not use a sign-in page."
+  ],
   "cab64f000d35c834": "With Read, your bots search and read, and change nothing. With Read and write, they also create, change, send and delete. A bot that is not in full access still asks you before each write.",
   "012373527df0cce5": [
     "Yunoo connects ",
@@ -25065,8 +25089,76 @@
   "ddf5806c85f90128": "Some of your apps may not show until this is fixed.",
   "2f4b6c75c17eaf79": "Reading your apps…",
   "ef86ca0fbfcce9d5": ["No app is named ", { "i": 1, "v": "v" }, " here."],
+  "1169c7b1e8bea9b6": "Disconnect…",
+  "321aabe084aaaa04": ["Disconnect ", ["name"], "…"],
+  "7ffdac6a3cb79f02": "Finish in your browser",
+  "fc73a1b7a81a0aa6": "Checking with Composio whether you finished",
+  "a93f44f6e6fec7c9": "Reopen",
+  "fc1a663e4e087467": "The sign-in could not be canceled. Try again.",
+  "a51671349f12b007": "Canceled, but Composio did not answer: if you finish in your browser anyway, the account will be connected, and no bot will have it.",
+  "45195b8a23b1ce46": "Canceled, but Composio did not answer: if you finish in your browser anyway, the account will be connected again.",
+  "415e00ff5ca3e018": "The sign-in was not finished. You can start again.",
+  "7ed04d6efc9ffa8c": [
+    "Composio could not connect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". You can start again."
+  ],
+  "068e9c7ab3731e51": [
+    "Connect ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "42a2449bcecc69d8": "Add an account",
+  "ff36948237583c00": "Composio settings",
   "1eb7a1558fd1087c": "Composio’s limit is reached: this list may be out of date.",
   "324157100f7c34d8": "Composio does not answer: this list may be out of date.",
+  "f1455034c3e1204d": "Composio does not answer, so nothing was taken away from your bots. Try again.",
+  "3d546027d4f0d69c": "The bots that use this account have changed. Read them again before confirming.",
+  "4154e8499dba3920": "No bot uses this account.",
+  "1a04dbd673096ad6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " loses access to this account."],
+        "other": [["names"], " lose access to this account."]
+      }
+    ]
+  ],
+  "d5fc1a05b5569b26": [
+    "Disconnect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "b7e8dde201437e0f": [
+    "Disconnect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " from ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "?"
+  ],
+  "5e78129986697905": [
+    "Yunoo deletes the connection at Composio. ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " may still list Composio among the services you allowed: you can remove it there."
+  ],
   "e38e344d3e6c2a50": "Messages and email",
   "db4e678f89a1d5d1": "Docs and files",
   "d938f3fa5039d3b3": "Sales and customers",
@@ -25075,8 +25167,15 @@
   "af4c0f3e47267303": "Calendar",
   "f5a6bc04a682471b": "AI and agents",
   "ecb107d506998f40": "Automations",
-  "5b811fe10c8da6b8": "Not available yet",
-  "1f9e6d36e77cde0e": "Connecting apps from the Atelier is still being built.",
+  "689baf309a6fc45a": "The sign-in page did not open",
+  "6573eecc76e8bb7a": "Your browser may have blocked it. Use “Reopen” on the app’s page.",
+  "a89d430ac7d6ed44": [["name"], " was not connected"],
+  "a9a3c898a288427d": "You had already finished signing in",
+  "439df7b1891176f0": "The account is connected, and no bot has it.",
+  "1a9e42f5c5cf1962": "The account is connected again, and your bots kept their access.",
+  "cc44173ff59dec0f": "Apps are turned off on this computer.",
+  "c56c3389a69caa51": ["Yunoo cannot connect ", ["name"], " yet."],
+  "45632f8265e765e3": "This account was connected again or disconnected in the meantime.",
   "d7c606d24d4c2c54": "Your tickets: read, create, comment",
   "62bde3cb0ea09086": "Your repositories, pull requests and issues",
   "54148eccb9b2ae8a": "Your teams’ tickets",
@@ -25097,7 +25196,14 @@
   "f5ee41cdeeaabead": "Read your files, components and styles",
   "8aca781c3e4660eb": "Read and publish posts",
   "adad8a8238f9841d": "Apps are turned off on this computer: a bot can only lose access.",
-  "dc3d97447a13e235": "This account is no longer connected.",
+  "231eddb21fce81e1": "This account was connected again or disconnected in the meantime: nothing was given.",
+  "d292311e2f4117b3": "Composio is not connected on this computer.",
+  "c26a8ece39c8f3ac": "Composio does not accept your key.",
+  "d5dc8348d3b985ee": "Your Composio key lacks a permission.",
+  "6b04156c1d459bb5": "Composio’s limit is reached. Try again later.",
+  "f0fcc9efd9f34a06": "Composio does not answer. Try again.",
+  "a684f31fec6cbb72": "The connection was cut: check your accounts before trying again.",
+  "0f6d03b1323bca27": "Something went wrong. Try again.",
   "4b35574a296d8848": "This bot no longer exists, or its file cannot be read.",
   "ab34f53be408bacc": "Composio does not answer, so nothing was given. Try again.",
   "22d04c5f5cde5529": "The connection was cut: check what your bots have.",

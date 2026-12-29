@@ -680,6 +680,14 @@
       "types": "./src/work-log/threadFeed.ts",
       "default": "./src/work-log/threadFeed.ts"
     },
+    "./work-log/live-status": {
+      "types": "./src/work-log/liveStatus.ts",
+      "default": "./src/work-log/liveStatus.ts"
+    },
+    "./work-log/arrange-thread-feed": {
+      "types": "./src/work-log/arrangeThreadFeed.ts",
+      "default": "./src/work-log/arrangeThreadFeed.ts"
+    },
     "./work-log/presentation": {
       "types": "./src/work-log/presentation.ts",
       "default": "./src/work-log/presentation.ts"
