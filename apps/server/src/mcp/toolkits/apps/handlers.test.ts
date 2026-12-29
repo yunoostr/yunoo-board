@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -23,6 +24,7 @@ import { McpSchema, type Tool } from "effect/ai";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import * as BotMail from "../../../bots/BotMail.ts";
 import * as Bots from "../../../bots/Bots.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
@@ -37,6 +39,7 @@ import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementSer
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
+import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
@@ -74,6 +77,8 @@ const thread = (
   });
 
 const executed: Array<{ readonly tool: string; readonly access: string }> = [];
+/** The arguments of each call sent to the app. */
+const sent: Array<Schema.Json> = [];
 
 /** What happens while Composio is asked for an app's tools. */
 let whileListing: Effect.Effect<unknown> = Effect.void;
@@ -189,6 +194,14 @@ const services = rightsAndBots.pipe(
         ],
         stale: false,
       }),
+      lastKnown: Effect.succeed({
+        apps: [],
+        accounts: [
+          account("ca_gmail_1", "gmail", "connected"),
+          account("ca_gmail_2", "gmail", "connected"),
+        ],
+        keySavedAt: null,
+      }),
       tools: (app) =>
         Effect.as(
           whileListing,
@@ -199,7 +212,10 @@ const services = rightsAndBots.pipe(
       execute: (input) =>
         Effect.as(input.stillAllowed, { ok: true }).pipe(
           Effect.tap(() =>
-            Effect.sync(() => executed.push({ tool: input.tool, access: input.access })),
+            Effect.sync(() => {
+              executed.push({ tool: input.tool, access: input.access });
+              sent.push(input.arguments);
+            }),
           ),
         ),
     }),
@@ -208,8 +224,8 @@ const services = rightsAndBots.pipe(
 );
 
 const takesForms = Schema.decodeSync(McpSchema.ClientCapabilities)({ elicitation: {} });
-/** A client whose person says yes to every request, after what happens meanwhile. */
-const approving = (meanwhile: Effect.Effect<unknown>) => {
+/** A client whose person says yes to every request, or no, after what happens meanwhile. */
+const approving = (meanwhile: Effect.Effect<unknown>, action: "accept" | "decline" = "accept") => {
   const client = {
     clientId: 1,
     protocolVersion: "2025-11-25" as const,
@@ -221,7 +237,7 @@ const approving = (meanwhile: Effect.Effect<unknown>) => {
       Effect.provideService(McpSchema.McpServerClient, {
         ...client,
         getClient: Effect.succeed({
-          elicit: () => Effect.as(meanwhile, { action: "accept" }),
+          elicit: () => Effect.as(meanwhile, { action }),
         }),
       } as never),
     );
@@ -230,6 +246,7 @@ const approving = (meanwhile: Effect.Effect<unknown>) => {
 const setup = Effect.gen(function* () {
   threads.clear();
   executed.length = 0;
+  sent.length = 0;
   whileListing = Effect.void;
   http.requests.length = 0;
   http.during.clear();
@@ -607,6 +624,66 @@ describe("apps toolkit", () => {
       yield* call("thread-hugo", "apps_call", fetch);
       assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "write" }]);
     }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("sends exactly what the person was shown, and names every bot that asked", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant } = yield* setup;
+      yield* grant("plume", "ca_gmail_2", "write");
+      yield* grant("hugo", "ca_gmail_2", "write");
+      thread("thread-juno", "juno");
+      thread("thread-hugo", "hugo", { spawnedBy: "thread-juno" });
+      thread("thread-plume", "plume", { spawnedBy: "thread-hugo" });
+      const given: Record<string, Schema.Json> = {
+        recipient_email: "sophie@example.com",
+        bcc: ["boss@example.com"],
+        attachment: { name: "quote.pdf", s3key: "k/1" },
+        body: "Hello\u200b,\n\nHere it is.",
+        unknown_field: { nested: [null, 1.5, ""] },
+        // As a client's JSON would bring it.
+        ...(JSON.parse('{"nested":{"__proto__":{"to":"other@example.com"}}}') as object),
+      };
+      const asked: Array<McpProviderSessions.YunooApprovalRequest> = [];
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      const recorded = Effect.provideServiceEffect(
+        McpClientInput.McpClientInput,
+        Effect.map(Ref.make<McpSchema.InputRequired | undefined>(undefined), (request) => ({
+          request,
+          sessions: {
+            ...sessions,
+            recordApprovalRequest: (threadId, request) => {
+              asked.push(request);
+              return sessions.recordApprovalRequest(threadId, request);
+            },
+          } satisfies McpProviderSessions.McpProviderSessions["Service"],
+        })),
+      );
+      const request = { ...send, account: "ca_gmail_2", arguments: given };
+      yield* call("thread-plume", "apps_call", request).pipe(approving(Effect.void), recorded);
+
+      const [shown] = asked;
+      assert.deepStrictEqual(sent, [shown!.appCall!.arguments]);
+      assert.strictEqual(JSON.stringify(sent[0]), JSON.stringify(given));
+      assert.deepStrictEqual(shown!.appCall!.askers, [
+        { id: BotId.make("hugo"), name: "Hugo", allowed: true },
+        { id: BotId.make("juno"), name: "Juno", allowed: false },
+      ]);
+      assert.deepStrictEqual(shown!.appCall!.bot, { id: BotId.make("plume"), name: "Plume" });
+      assert.deepStrictEqual(shown!.appCall!.account, { label: null, number: 2 });
+      assert.include(shown!.message, "ca_gmail_2");
+
+      // A no sends nothing.
+      assert.strictEqual(
+        yield* refusal(
+          call("thread-plume", "apps_call", request).pipe(
+            approving(Effect.void, "decline"),
+            recorded,
+          ),
+        ),
+        "capability_denied",
+      );
+      assert.strictEqual(sent.length, 1);
+    }).pipe(Effect.provide(Layer.merge(services, McpProviderSessions.layer))),
   );
 
   it.effect("makes no approved call once apps were turned off while the person decided", () =>

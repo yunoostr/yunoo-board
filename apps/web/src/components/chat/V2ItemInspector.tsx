@@ -32,6 +32,7 @@ import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
 import { Button } from "../ui/button";
 import ChatMarkdown from "../ChatMarkdown";
+import { AppCallCard } from "./AppCallCard";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { FileReadResult } from "./FileReadResult";
@@ -546,7 +547,11 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         />
       ) : null}
 
-      {item.type === "approval_request" ? <StructuredValue value={item.prompt} /> : null}
+      {item.type !== "approval_request" ? null : item.appCall ? (
+        <AppCallCard appCall={item.appCall} environmentId={props.environmentId} disabled />
+      ) : (
+        <StructuredValue value={item.prompt} />
+      )}
       {item.type === "user_input_request" ? (
         <StructuredValue
           value={item.questions

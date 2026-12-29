@@ -1,3 +1,4 @@
+import type { AppCallApproval } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
 
 // Texts longer than this go last, whole.
@@ -87,23 +88,19 @@ const nameOf = (name: string) => (/^[A-Za-z0-9_.-]+$/.test(name) ? name : quote(
 const isBlank = (value: Schema.Json) => value === null || value === "";
 
 /**
- * What the person approving an app call reads: who asks, then every argument on its own line with
- * its name, short ones and lists first, long texts last and whole, then the names of the empty
- * texts and nulls. Null when it is too much to read: the call is refused.
+ * The whole call in one text, for clients that do not read `appCall`; null when it is too much to
+ * read. An answer counts for every request of the thread with the same text, so two calls that
+ * differ in anything must never share it: nulls, empty texts, the tool and the account are named.
  */
-export const approvalText = (call: {
-  readonly asker: string | undefined;
-  readonly bot: string;
-  readonly tool: string;
-  readonly app: string;
-  readonly account: string | null;
-  readonly arguments: Readonly<Record<string, Schema.Json>>;
-}): string | null => {
-  const where = `${quote(call.app)}${call.account ? ` (${quote(call.account)})` : ""}`;
-  const head =
-    call.asker === undefined
-      ? `${quote(call.bot)} wants to use ${quote(call.tool)} on ${where}.`
-      : `${quote(call.asker)} asked ${quote(call.bot)} to use ${quote(call.tool)} on ${where}.`;
+export const approvalText = (call: AppCallApproval, accountId: string): string | null => {
+  const where = `${quote(call.app.name)}${call.account.label ? ` (${quote(call.account.label)})` : ""}`;
+  const bot = quote(call.bot.name);
+  const use = `use ${quote(call.tool.title)} on ${where}.`;
+  const askers = call.askers.map(({ name }) => quote(name)).join(", ");
+  const head = askers === "" ? `${bot} wants to ${use}` : `${askers} asked ${bot} to ${use}`;
+  const lacking = call.askers
+    .filter(({ allowed }) => !allowed)
+    .map(({ name }) => `${quote(name)} may not ${call.tool.kind} with this account.`);
   const entries = Object.entries(call.arguments);
   const filled = entries.filter(([, value]) => !isBlank(value));
   if (filled.length > MAX_FIELDS) return null;
@@ -111,12 +108,17 @@ export const approvalText = (call: {
     `${nameOf(name)}: ${render(value)}`;
   const long = ([, value]: readonly [string, Schema.Json]) =>
     typeof value === "string" && [...value].length > LONG_TEXT;
-  const blank = entries.filter(([, value]) => isBlank(value)).map(([name]) => nameOf(name));
+  const named = (title: string, blank: "" | null) => {
+    const names = entries.filter(([, value]) => value === blank).map(([name]) => nameOf(name));
+    return names.length === 0 ? [] : [`${title}: ${names.join(", ")}`];
+  };
   const text = [
-    head,
+    [head, ...lacking].join(" "),
     ...filled.filter((entry) => !long(entry)).map(line),
     ...filled.filter(long).map(line),
-    ...(blank.length === 0 ? [] : [`Empty: ${blank.join(", ")}`]),
+    ...named("Empty", ""),
+    ...named("Empty (null)", null),
+    `Tool: ${nameOf(call.tool.name)}. Account: ${nameOf(accountId)}.`,
   ].join("\n");
   return text.length > MAX_TEXT ? null : text;
 };

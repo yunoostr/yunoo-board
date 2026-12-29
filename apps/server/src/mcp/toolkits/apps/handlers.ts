@@ -9,7 +9,6 @@ import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import * as Bots from "../../../bots/Bots.ts";
 import { threadChain } from "../../../bots/threadChain.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
@@ -19,7 +18,7 @@ import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
-import { approvalText } from "./approvalText.ts";
+import { appCallRequest } from "./appCallRequest.ts";
 import { AppsToolkit } from "./tools.ts";
 
 type Rights = ReadonlyMap<string, AppAccess>;
@@ -174,14 +173,8 @@ const handlers = {
     Effect.gen(function* () {
       const composio = yield* ComposioClient.ComposioClient;
       const access = yield* BotAppAccess.BotAppAccess;
-      const bots = yield* Bots.Bots;
-      const nameOf = (botId: BotId) =>
-        bots.get(botId).pipe(
-          Effect.map((details) => details.name),
-          Effect.orElseSucceed(() => botId),
-        );
 
-      /** Where the call stands now: refused, or allowed with the bots up the chain who lack it. */
+      /** Where the call stands now: refused, or allowed, maybe once a person agrees. */
       const check = Effect.gen(function* () {
         const { threadId, botId, chain } = yield* botThread("apps_call");
         const entry = (yield* usable(chain.own)).find(
@@ -202,10 +195,7 @@ const handlers = {
           kind: tool?.kind ?? "write",
           label: labelOf(input.tool, input.arguments),
         } satisfies BotAppAccess.AppCall;
-        const blockers = chain.upstream.filter(
-          ({ rights }) => !BotAppAccess.allows(rights.get(entry.account.id), call.kind),
-        );
-        return { entry, tool, call, blockers, chain };
+        return { entry, tool, call, chain };
       });
 
       const first = yield* check;
@@ -214,7 +204,7 @@ const handlers = {
           Effect.flatMap((callId) => access.finish(callId, result)),
           Effect.ignore,
         );
-      const { entry, tool, call, blockers, chain } = first;
+      const { entry, tool, call, chain } = first;
       if (tool === undefined) {
         yield* trace("refused");
         return yield* refused(`${entry.account.app} has no tool ${input.tool} for you.`);
@@ -233,16 +223,15 @@ const handlers = {
         const hash = yield* digest
           .digest(Digest.sha256, new TextEncoder().encode(args))
           .pipe(Effect.orDie);
-        const message = approvalText({
-          asker: blockers[0] === undefined ? undefined : yield* nameOf(blockers[0].botId),
-          bot: yield* nameOf(call.botId),
-          tool: tool.title,
-          app: entry.account.app,
-          account: entry.account.label,
+        const request = yield* appCallRequest({
+          botId: call.botId,
+          upstream: chain.upstream,
+          account: entry.account,
+          tool,
           arguments: input.arguments,
         });
         // Nothing is asked that the person could not read in full.
-        if (message === null) {
+        if (request === null) {
           yield* trace("refused");
           return yield* refused(
             "This call has too much to show the person who allows it. Split it into smaller calls.",
@@ -251,7 +240,7 @@ const handlers = {
         const answer = yield* McpClientInput.askApproval({
           key: "app-call",
           state: `${entry.account.id}:${tool.name}:${Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("")}`,
-          message,
+          ...request,
         });
         if (answer !== "accepted") {
           if (answer !== "asked") yield* trace("refused");

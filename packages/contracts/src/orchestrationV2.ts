@@ -42,6 +42,7 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
+import { AppCallApproval } from "./apps.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
@@ -2420,6 +2421,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     fullAccessOverride: Schema.optional(ProviderApprovalFullAccessOverride),
     appName: Schema.optional(Schema.String),
     pushHooks: Schema.optional(ProviderApprovalPushHooks),
+    appCall: Schema.optional(AppCallApproval),
     options: Schema.optional(Schema.Array(ProviderApprovalOption)),
     projectRules: Schema.optional(ProviderApprovalProjectRules),
   }),
@@ -3508,6 +3510,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     fullAccessOverride: Schema.optional(ProviderApprovalFullAccessOverride),
     appName: Schema.optional(Schema.String),
     pushHooks: Schema.optional(ProviderApprovalPushHooks),
+    appCall: Schema.optional(AppCallApproval),
     options: Schema.optional(Schema.Array(ProviderApprovalOption)),
     projectRules: Schema.optional(ProviderApprovalProjectRules),
   }),

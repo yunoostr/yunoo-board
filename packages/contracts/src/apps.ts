@@ -81,6 +81,39 @@ export const AppAccount = Schema.Struct({
 });
 export type AppAccount = typeof AppAccount.Type;
 
+/**
+ * What an approval to use an app names, next to the item's `prompt`, which stays the whole question
+ * in one text. Clients word and lay out this; the names and arguments come from bots and apps, so
+ * nothing in them is trusted.
+ */
+export const AppCallApproval = Schema.Struct({
+  bot: Schema.Struct({ id: BotId, name: Schema.String }),
+  /** Every bot up the chain that asked for the call, the nearest first. */
+  askers: Schema.Array(
+    Schema.Struct({
+      id: BotId,
+      name: Schema.String,
+      /** Whether its own rights would allow the call. */
+      allowed: Schema.Boolean,
+    }),
+  ),
+  app: Schema.Struct({ slug: Schema.String, name: Schema.String }),
+  account: Schema.Struct({
+    label: Schema.NullOr(Schema.String),
+    /** Its rank among the app's accounts, from 1, when the label does not tell it apart. */
+    number: Schema.optionalKey(Schema.Number),
+  }),
+  tool: Schema.Struct({
+    /** Composio's name for it, such as `GMAIL_SEND_EMAIL`. */
+    name: Schema.String,
+    title: Schema.String,
+    kind: AppAccess,
+  }),
+  /** Exactly what is sent to the app. */
+  arguments: Schema.Record(Schema.String, Schema.Json),
+});
+export type AppCallApproval = typeof AppCallApproval.Type;
+
 export const AppAccounts = Schema.Struct({
   accounts: Schema.Array(AppAccount),
   /** With accounts, they are the last known ones. */

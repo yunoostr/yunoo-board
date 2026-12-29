@@ -225,6 +225,17 @@ of the same project finds them again. A call still running under an earlier key 
 the new one. Bots get the app tools only while `appsEnabled` is on and the key works, and a call
 that waited for a person's approval is refused if apps were turned off meanwhile.
 
+A bot that must ask first leaves its call with the request: `appCall` holds the arguments that will be
+sent, the account, the tool and the bots up the chain
+([`appCallRequest.ts`](../../apps/server/src/mcp/toolkits/apps/appCallRequest.ts)). Clients build the
+card from it, in their language, with `appCallCard` in
+[`appCallApproval.ts`](../../packages/client-runtime/src/state/appCallApproval.ts). Emails, events,
+Slack messages and Notion pages have their own layout, chosen by the exact name of the tool. A field a
+layout does not know, or whose value it does not expect, is listed under its own name: none is left
+out. Text from a bot or an app is shown as text, with its invisible and direction characters named.
+The message of the request says the same in English, for clients and providers that do not read
+`appCall`; a call too large for that message is refused.
+
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
 

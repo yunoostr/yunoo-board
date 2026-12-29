@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@yunoo/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type ProviderApprovalDecision,
+  type RuntimeRequestId,
+  type ScopedThreadRef,
+} from "@yunoo/contracts";
 import type { ChildThreadApproval } from "@yunoo/client-runtime/state/thread-requests";
 import {
   fullAccessOverrideExplanation,
@@ -11,9 +16,11 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
+import { cn } from "~/lib/utils";
 import { useEnvironmentScope } from "../../state/session";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { AppCallCard } from "./AppCallCard";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
@@ -26,6 +33,46 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { approval } = entry;
+  const answer = async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => {
+    if (!canRespond || responding) return;
+    setResponding(true);
+    setError(null);
+    const result = await respond({
+      environmentId: entry.thread.environmentId,
+      input: { threadId: entry.thread.threadId, requestId, decision },
+    });
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const failure = squashAtomCommandFailure(result);
+      setError(
+        failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`,
+      );
+    }
+    setResponding(false);
+    return result;
+  };
+  if (approval.appCall) {
+    return (
+      <section aria-label={gt`Approval from ${{ title: entry.title }}`}>
+        <p className="mb-2 text-xs font-medium">
+          <T>
+            Approval needed from <Var>{entry.title}</Var>
+          </T>
+        </p>
+        <AppCallCard
+          appCall={approval.appCall}
+          environmentId={entry.thread.environmentId}
+          disabled={!canRespond || responding}
+          onAnswer={(decision) => void answer(approval.requestId, decision)}
+          closed={
+            approval.responseCapability === "live" ? undefined : (
+              <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+            )
+          }
+          error={error}
+        />
+      </section>
+    );
+  }
   return (
     <section
       aria-label={gt`Approval from ${{ title: entry.title }}`}
@@ -63,25 +110,7 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           canRespond={approval.responseCapability === "live"}
           disabled={!canRespond}
           options={approval.options}
-          onRespondToApproval={async (requestId, decision) => {
-            if (!canRespond || responding) return;
-            setResponding(true);
-            setError(null);
-            const result = await respond({
-              environmentId: entry.thread.environmentId,
-              input: { threadId: entry.thread.threadId, requestId, decision },
-            });
-            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-              const failure = squashAtomCommandFailure(result);
-              setError(
-                failure instanceof Error
-                  ? failure.message
-                  : gt`Failed to submit approval decision.`,
-              );
-            }
-            setResponding(false);
-            return result;
-          }}
+          onRespondToApproval={answer}
         />
       </div>
       {error !== null ? (
@@ -97,7 +126,13 @@ export function ChildThreadApprovals({ threadRef }: { threadRef: ScopedThreadRef
   const approvals = useAtomValue(childThreadApprovalsAtom(threadRef));
   if (approvals.length === 0) return null;
   return (
-    <div className="mb-2 flex max-h-80 flex-col gap-2 overflow-auto">
+    <div
+      className={cn(
+        "mb-2 flex flex-col gap-2 overflow-auto",
+        // What an app is sent is read before it is allowed: it gets the room it needs.
+        approvals.some(({ approval }) => approval.appCall) ? "max-h-[60vh]" : "max-h-80",
+      )}
+    >
       {approvals.map((entry) => (
         <ChildApproval
           key={JSON.stringify([
