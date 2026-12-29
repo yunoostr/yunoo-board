@@ -203,7 +203,7 @@ export interface WorkflowRunGroups {
 }
 
 // An agent of the run that waits for an answer in its thread.
-const asksInThread = (run: WorkflowRunNode["run"]) =>
+export const asksInThread = (run: { readonly status: string; readonly detail: string | null }) =>
   run.status === "waiting" && (run.detail?.startsWith("asks ") ?? false);
 
 const needsPerson = (node: WorkflowRunNode): boolean =>

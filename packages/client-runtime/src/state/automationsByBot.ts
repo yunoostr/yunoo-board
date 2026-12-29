@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@yunoo/contracts";
 
-import type { CodeWorkflow } from "../workflows.ts";
+import { asksInThread, type CodeWorkflow } from "../workflows.ts";
 import { type EnvironmentAutomationItem, isAutomationItemWaiting } from "./automationInbox.ts";
 import type { EnvironmentAutomation } from "./automations.ts";
 import type { ShownBot } from "./shownBots.ts";
@@ -192,13 +192,22 @@ export const blockedRun = (
   inbox: ReadonlyArray<EnvironmentAutomationItem>,
 ) => openItems(entry, inbox).find((item) => item.kind === "runFailed");
 
-/** `inbox`: what automations tell their owner. Paused, it only calls for an approval. */
+/** Whether an agent of its last run asks something in its thread, which the inbox does not hold. */
+export const isAskingInThread = ({ lastRun }: EnvironmentAutomation["automation"]) =>
+  lastRun !== null && lastRun !== undefined && asksInThread(lastRun);
+
+/** `inbox`: what automations tell their owner. Paused, it only calls for an answer. */
 export function automationCall(
   entry: EnvironmentAutomation,
   inbox: ReadonlyArray<EnvironmentAutomationItem>,
 ): AutomationCall | null {
   const { automation } = entry;
-  if (openItems(entry, inbox).some(({ kind }) => kind === "approval")) return "input";
+  if (
+    isAskingInThread(automation) ||
+    openItems(entry, inbox).some(({ kind }) => kind === "approval")
+  ) {
+    return "input";
+  }
   const status = automation.lastRun?.status;
   const isWrong =
     blockedRun(entry, inbox) !== undefined ||

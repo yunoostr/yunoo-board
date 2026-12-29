@@ -1273,6 +1273,46 @@ it("says on the row that a failed step holds the run, in the words of its page",
   );
 });
 
+it("says on the heading and on the row that an agent asks in its thread", async () => {
+  seedByBot();
+  const paused = store.entries[2]!.automation.lastRun!;
+  const waiting = (id: string, detail: string, extra: object = {}) => ({
+    environmentId: mac,
+    automation: automation(id, `Task ${id}`, {
+      steps: ["bot"],
+      stepBots: [{ bot: "lea" }],
+      lastRun: { ...paused, status: "waiting", detail, runId: `run-${id}` },
+      ...extra,
+    }),
+  });
+  store.entries = [
+    waiting("q1", "asks review"),
+    waiting("q2", "asks review", { steps: ["bot", "issue"] }),
+    waiting("q3", "asks review", { enabled: false }),
+    waiting("q4", "agent review"),
+  ];
+  useAutomationListStore.setState({ collapsed: ["bot\nmac\nlea"] });
+  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
+  const heading = screen.getByRole("button", { name: /^Léa 4/ });
+  await expect.element(heading).toHaveAccessibleName(/Waiting for your answer/);
+  await heading.click();
+  await expect
+    .element(rowOf(screen, "Task q1").getByText("Léa is waiting for your answer"))
+    .toBeVisible();
+  await expect
+    .element(rowOf(screen, "Task q2").getByText("Waiting for your answer", { exact: true }))
+    .toBeVisible();
+  // As the heading, also once it is paused: its agent still waits.
+  await expect
+    .element(rowOf(screen, "Task q3").getByText("Léa is waiting for your answer"))
+    .toBeVisible();
+  await expect.element(rowOf(screen, "Task q4").getByText(/^Running since/)).toBeVisible();
+  await rowOf(screen, "Task q1").getByRole("button", { name: "See", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(screen.router?.state.location.pathname).toBe("/automations/mac/q1/runs/run-q1"),
+  );
+});
+
 it("says on a folded heading that workflow files wait to be allowed", async () => {
   seedByBot();
   useAutomationListStore.setState({ collapsed: ["none"] });
