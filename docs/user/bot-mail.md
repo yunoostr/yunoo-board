@@ -46,6 +46,17 @@ A task opened by mail can still ask you questions or request approvals. Those re
 
 ## Following the conversation
 
+In the web and desktop apps, a thread that asked other bots shows a panel over the message field while it waits:
+
+- **One line per bot** says what the bot is doing, then the first sentence of its reply. Click that line to read the whole reply, marked as written by the bot. Past four bots, one more line opens the others.
+- **A bot that needs you**, for an approval or an answer, is named at the top of the panel, with a link to its task.
+- **You can collapse it** to one line, and it stays that way after a restart, until a bot needs you. While the thread itself asks you a question or an approval, the panel holds on one line by itself, then opens again.
+- **It closes** when nothing more can come: every bot replied, or the last task was stopped, archived or deleted. A task that ended keeps its line for about 20 seconds, the time for its reply to arrive.
+
+In the conversation, one line where the bot wrote says who it asked (_I asked Thomas and Hugo_), then who replied. Open it to read the replies and open each bot's task. A reply to a request the thread no longer shows keeps its own card.
+
+Elsewhere:
+
 - A bot's **Activity** tab lists every message it sent or received, with its status (sent, waiting, answered, not delivered), and can be filtered by direction and type.
 - In the sidebar, a bot's thread that wrote to another bot shows **Waiting on** that bot until the answer comes.
 

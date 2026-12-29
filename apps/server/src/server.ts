@@ -102,6 +102,7 @@ import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts"
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import * as AppLogos from "./composio/AppLogos.ts";
+import * as AppSignIns from "./composio/AppSignIns.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as BotAppAccess from "./composio/BotAppAccess.ts";
 import * as RunAppData from "./composio/RunAppData.ts";
@@ -860,6 +861,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.mergeAll(
       SecretCheck.layer,
       AtelierApps.layer,
+      AppSignIns.layer,
       AppLogos.layer,
       ComposioConnection.layer,
     ).pipe(Layer.provide(layerComposio)),

@@ -216,6 +216,25 @@ const expectHelperPid = (stdout: string) => {
   return pid;
 };
 
+describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("terminal", () => {
+  const session = 'ps -o sid= -p "$1"';
+  it.effect("a command leaves the caller's session, and its terminal, unless told to keep it", () =>
+    Effect.gen(function* () {
+      const runner = yield* ProcessRunner.make();
+      const mine = (yield* runner.run({
+        command: "sh",
+        args: ["-c", session, "sh", String(process.pid)],
+      })).stdout.trim();
+      const sessionOf = (keepTerminal: boolean) =>
+        runner
+          .run({ command: "sh", args: ["-c", 'ps -o sid= -p "$$"'], keepTerminal })
+          .pipe(Effect.map((result) => result.stdout.trim()));
+      expect(yield* sessionOf(false)).not.toBe(mine);
+      expect(yield* sessionOf(true)).toBe(mine);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
 describe("ProcessRunner.layer", () => {
   // Forking the server for every git call stalls its event loop in proportion to its RSS.
   it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
