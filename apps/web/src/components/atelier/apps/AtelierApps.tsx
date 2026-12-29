@@ -26,8 +26,20 @@ interface AppListContext {
 function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { reconnect } = useAppEntryPoints();
+  const { connections } = useAppEntryPoints();
   const { app, environmentId } = props;
+  const open = () =>
+    void navigate({
+      to: "/atelier/apps/$slug",
+      params: { slug: app.slug },
+      search: { env: environmentId },
+    });
+  // Its page shows the wait; with several accounts lost, it is also where to choose one.
+  const reconnect = () => {
+    const [account, ...others] = app.connection?.lost ?? [];
+    if (account !== undefined && others.length === 0) connections?.signIn(app, account);
+    open();
+  };
   const { connection, yunoo } = app;
   const count = connection?.accounts ?? 0;
   const note =
@@ -69,7 +81,7 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
             size="sm"
             variant="outline"
             aria-label={gt`Reconnect ${{ name: app.name }}`}
-            onClick={() => reconnect(app.slug)}
+            onClick={reconnect}
           >
             <T context="an app">Reconnect</T>
           </Button>
@@ -98,13 +110,7 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
       description={app.description}
       stacks={lost !== null}
       trailing={trailing}
-      onOpen={() =>
-        void navigate({
-          to: "/atelier/apps/$slug",
-          params: { slug: app.slug },
-          search: { env: environmentId },
-        })
-      }
+      onOpen={open}
     />
   );
 }

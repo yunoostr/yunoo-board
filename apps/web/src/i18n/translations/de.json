@@ -11888,7 +11888,103 @@
   "3824d29c8e4a162a": ["Von ", ["name"], " geschrieben, nicht von dir"],
   "f09166916b051c7d": ["Aufgabe von ", ["name"], " öffnen"],
   "6f850a2d501c9b19": "Verknüpften Thread öffnen",
-  "cc955b466c8bc687": ["Warten auf die Antwort von ", ["name"]],
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Keine Antworten mehr zu erwarten",
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " von ", ["total"], " Antworten"],
+        "other": [["count"], " von ", ["total"], " Antworten"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Antwort erwartet"], "other": [["count"], " Antworten erwartet"] }
+    ]
+  ],
+  "ca1617e803595643": "Warten auf Bots",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " braucht Sie"], "other": [["names"], " brauchen Sie"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Ich warte auf ", ["names"]],
+  "5db288e4fb08ece9": ["Ich warte auf ", ["count"], " Bots"],
+  "2b5aead14cc337e1": ["Ich warte noch auf ", ["names"]],
+  "ee72ee04b1719f6c": ["Ich warte noch auf ", ["count"], " Bots"],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Noch ", ["count"], " Antwort erwartet"],
+        "other": ["Noch ", ["count"], " Antworten erwartet"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weiterer Bot hat geantwortet"],
+        "other": [["count"], " weitere Bots haben geantwortet"]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " weitere Anfrage"], "other": [["count"], " weitere Anfragen"] }
+    ]
+  ],
+  "07b62455020483b0": "Vor der Antwort gestoppt",
+  "3ba515343c0e5a36": "Diese Aufgabe wurde vor einer Antwort geschlossen",
+  "17f925b37b929c9f": "Wartet auf Ihre Zustimmung",
+  "4e6eeb790936d49e": "Stellt Ihnen eine Frage",
+  "9bb3271397ec7649": ["Beginnt bald: ", ["subject"]],
+  "91cbb611f89667db": "Die Aufgabe endete ohne Antwort",
+  "14b0d64e6a8b8f26": "Der Text dieser Antwort ist nicht mehr verfügbar",
+  "ec282b0a7e659c72": ["Ich habe ", ["count"], " Bots gefragt"],
+  "555e91a8f6abe251": ["Ich habe ", ["names"], " gefragt"],
+  "8c7a607308f2052a": [["count"], " Bots haben geantwortet"],
+  "a6eee2f176fb1758": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " hat geantwortet"], "other": [["names"], " haben geantwortet"] }
+    ]
+  ],
+  "955f2db752a0f42c": [["count"], " Bots haben nicht geantwortet"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " hat nicht geantwortet"],
+        "other": [["names"], " haben nicht geantwortet"]
+      }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " von ", ["count"], " Anfragen wurden beantwortet"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " hat geantwortet, ", ["silent"], " nicht"],
+        "other": [["names"], " haben geantwortet, ", ["silent"], " nicht"]
+      }
+    ]
+  ],
   "531322c965624581": ["Projekt ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
@@ -20410,7 +20506,7 @@
   "95afbf76479b6ceb": "Agenten erreichen HTTP-MCP-Server über Yunoo, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
   "889c35cc22f62748": "MCP-Gateway",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
-  "988ddba91e972876": "Zeigt im Atelier neben den Skills auch die Apps, die Ihre Bots nutzen können, und verbindet Composio. Noch im Aufbau: Neue Apps lassen sich dort noch nicht verbinden. Ausgeschaltet verlieren die Bots die App-Tools, der Composio-Schlüssel bleibt gespeichert.",
+  "6ae92c50fe76f20d": "Zeigt im Atelier neben den Skills auch die Apps, die Ihre Bots nutzen können, und verbindet sie über Composio. Noch im Aufbau. Ausgeschaltet verlieren die Bots die App-Tools, der Composio-Schlüssel bleibt gespeichert.",
   "587287703ea1df84": "Apps im Atelier",
   "812caeae93029258": "Auf einem Mac neue Worktrees aus einem im Yunoo-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
@@ -25342,6 +25438,7 @@
   "4f28246a9b6ab1cd": "Und auch erstellen, ändern, senden und löschen",
   "b87887f78a0ff8b4": "Entziehen",
   "5909f13f3ca851ea": "Seine Datei ist nicht lesbar: kein Zugriff, bis sie repariert ist",
+  "5cf6311742b2c683": "Melden Sie sich mit demselben Konto an: Ihre Bots behalten ihren Zugriff.",
   "1b1515bee7b9b9fd": "Dieses Konto verlangt eine neue Anmeldung: Bis dahin kann kein Bot es nutzen.",
   "7f10f258730cb2e6": "Dieses Konto wurde getrennt: Kein Bot kann es nutzen.",
   "44e00ea6bb6adace": [
@@ -25437,6 +25534,28 @@
   "d9bbae9c095891a3": "Verbindung prüfen",
   "fc761c897452637a": "Was Ihre Bots tun können",
   "62c129c37a743b9e": "Schreiben",
+  "3af18e4767c8b47e": "Was Ihre Bots tun können werden",
+  "a270238312017011": [
+    "Um ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " zu verbinden, brauchen Sie eine eigene App, die Sie bei ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " anlegen. Yunoo kann das noch nicht."
+  ],
+  "56a3cbd075436cae": [
+    "Yunoo kann ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " noch nicht verbinden: Diese App nutzt keine Anmeldeseite."
+  ],
   "cab64f000d35c834": "Mit Lesen suchen und lesen Ihre Bots, ohne etwas zu ändern. Mit Lesen und schreiben erstellen, ändern, senden und löschen sie auch. Ein Bot ohne Vollzugriff fragt Sie weiterhin vor jedem Schreiben.",
   "012373527df0cce5": [
     "Yunoo verbindet ",
@@ -25469,8 +25588,74 @@
   "ddf5806c85f90128": "Einige Ihrer Apps erscheinen möglicherweise erst, wenn das behoben ist.",
   "2f4b6c75c17eaf79": "Ihre Apps werden gelesen…",
   "ef86ca0fbfcce9d5": ["Hier heißt keine App ", { "i": 1, "v": "v" }, "."],
+  "1169c7b1e8bea9b6": "Trennen…",
+  "321aabe084aaaa04": [["name"], " trennen…"],
+  "7ffdac6a3cb79f02": "Schließen Sie es im Browser ab",
+  "fc73a1b7a81a0aa6": "Composio wird gefragt, ob Sie fertig sind",
+  "a93f44f6e6fec7c9": "Erneut öffnen",
+  "fc1a663e4e087467": "Die Anmeldung konnte nicht abgebrochen werden. Versuchen Sie es erneut.",
+  "a51671349f12b007": "Abgebrochen, aber Composio hat nicht geantwortet: Wenn Sie es im Browser trotzdem abschließen, wird das Konto verbunden, und kein Bot erhält es.",
+  "45195b8a23b1ce46": "Abgebrochen, aber Composio hat nicht geantwortet: Wenn Sie es im Browser trotzdem abschließen, wird das Konto wieder verbunden.",
+  "415e00ff5ca3e018": "Die Anmeldung wurde nicht abgeschlossen. Sie können neu beginnen.",
+  "7ed04d6efc9ffa8c": [
+    "Composio konnte ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nicht verbinden. Sie können neu beginnen."
+  ],
+  "068e9c7ab3731e51": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verbinden"
+  ],
+  "42a2449bcecc69d8": "Konto hinzufügen",
+  "ff36948237583c00": "Composio-Einstellungen",
   "1eb7a1558fd1087c": "Das Limit von Composio ist erreicht: Diese Liste ist möglicherweise nicht aktuell.",
   "324157100f7c34d8": "Composio antwortet nicht: Diese Liste ist möglicherweise nicht aktuell.",
+  "f1455034c3e1204d": "Composio antwortet nicht, daher wurde Ihren Bots nichts entzogen. Versuchen Sie es erneut.",
+  "3d546027d4f0d69c": "Die Bots, die dieses Konto nutzen, haben sich geändert. Prüfen Sie sie erneut, bevor Sie bestätigen.",
+  "4154e8499dba3920": "Kein Bot nutzt dieses Konto.",
+  "1a04dbd673096ad6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " verliert den Zugriff auf dieses Konto."],
+        "other": [["names"], " verlieren den Zugriff auf dieses Konto."]
+      }
+    ]
+  ],
+  "d5fc1a05b5569b26": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " trennen?"
+  ],
+  "b7e8dde201437e0f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " von ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " trennen?"
+  ],
+  "5e78129986697905": [
+    "Yunoo löscht die Verbindung bei Composio. ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " führt Composio möglicherweise weiterhin unter den Diensten auf, denen Sie Zugriff gewährt haben: Dort können Sie es entfernen."
+  ],
   "e38e344d3e6c2a50": "Nachrichten und E-Mail",
   "db4e678f89a1d5d1": "Dokumente und Dateien",
   "d938f3fa5039d3b3": "Vertrieb und Kunden",
@@ -25479,8 +25664,15 @@
   "af4c0f3e47267303": "Kalender",
   "f5a6bc04a682471b": "KI und Agenten",
   "ecb107d506998f40": "Automatisierungen",
-  "5b811fe10c8da6b8": "Noch nicht verfügbar",
-  "1f9e6d36e77cde0e": "Das Verbinden von Apps im Atelier ist noch im Aufbau.",
+  "689baf309a6fc45a": "Die Anmeldeseite wurde nicht geöffnet",
+  "6573eecc76e8bb7a": "Ihr Browser hat sie möglicherweise blockiert. Wählen Sie „Erneut öffnen“ auf der Seite der App.",
+  "a89d430ac7d6ed44": [["name"], " wurde nicht verbunden"],
+  "a9a3c898a288427d": "Sie hatten die Anmeldung bereits abgeschlossen",
+  "439df7b1891176f0": "Das Konto ist verbunden, und kein Bot hat es.",
+  "1a9e42f5c5cf1962": "Das Konto ist wieder verbunden, und Ihre Bots haben ihren Zugriff behalten.",
+  "cc44173ff59dec0f": "Apps sind auf diesem Computer ausgeschaltet.",
+  "c56c3389a69caa51": ["Yunoo kann ", ["name"], " noch nicht verbinden."],
+  "45632f8265e765e3": "Dieses Konto wurde inzwischen neu verbunden oder getrennt.",
   "d7c606d24d4c2c54": "Ihre Tickets: lesen, erstellen, kommentieren",
   "62bde3cb0ea09086": "Ihre Repositorys, Pull Requests und Issues",
   "54148eccb9b2ae8a": "Die Tickets Ihrer Teams",
@@ -25501,7 +25693,14 @@
   "f5ee41cdeeaabead": "Ihre Dateien, Komponenten und Stile lesen",
   "8aca781c3e4660eb": "Beiträge lesen und veröffentlichen",
   "adad8a8238f9841d": "Apps sind auf diesem Computer deaktiviert: Einem Bot kann der Zugriff nur entzogen werden.",
-  "dc3d97447a13e235": "Dieses Konto ist nicht mehr verbunden.",
+  "231eddb21fce81e1": "Dieses Konto wurde inzwischen neu verbunden oder getrennt: Es wurde nichts vergeben.",
+  "d292311e2f4117b3": "Composio ist auf diesem Computer nicht verbunden.",
+  "c26a8ece39c8f3ac": "Composio akzeptiert Ihren Schlüssel nicht.",
+  "d5dc8348d3b985ee": "Ihrem Composio-Schlüssel fehlt eine Berechtigung.",
+  "6b04156c1d459bb5": "Das Limit von Composio ist erreicht. Versuchen Sie es später erneut.",
+  "f0fcc9efd9f34a06": "Composio antwortet nicht. Versuchen Sie es erneut.",
+  "a684f31fec6cbb72": "Die Verbindung wurde unterbrochen: Prüfen Sie Ihre Konten, bevor Sie es erneut versuchen.",
+  "0f6d03b1323bca27": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
   "4b35574a296d8848": "Diesen Bot gibt es nicht mehr, oder seine Datei ist nicht lesbar.",
   "ab34f53be408bacc": "Composio antwortet nicht, daher wurde nichts vergeben. Versuchen Sie es erneut.",
   "22d04c5f5cde5529": "Die Verbindung wurde unterbrochen: Prüfen Sie, was Ihre Bots haben.",

@@ -1,5 +1,6 @@
 import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
-import { RunId } from "@yunoo/contracts";
+import { botMailIdFromThreadMessage, RunId } from "@yunoo/contracts";
+import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
 import { liveThoughtLine } from "@yunoo/client-runtime/work-log/presentation";
 import { workLogEntryIsToolLike, type TimelineEntry } from "../../session-logic";
@@ -33,6 +34,10 @@ export type ArrangeTimelineRowsInput = Pick<
 > & {
   /** The thread's bot, whose face stays on the last line between turns. */
   readonly botId: BotId | null;
+  /** What the thread asked other bots; null where their mail can't be read. */
+  readonly botMail: ThreadBotMail | null;
+  /** The message find has reached: it shows, even a reply its request's line stands for. */
+  readonly foundMessageId: string | null;
 };
 
 type MessageRow = Extract<MessagesTimelineRow, { kind: "message" }>;
@@ -208,6 +213,56 @@ function arrangeLiveTurn(
   ];
 }
 
+type BotRequestsRow = Extract<MessagesTimelineRow, { kind: "bot-requests" }>;
+
+/**
+ * Bots asked in a row share one line, where the first request left, and the reply to each request
+ * is read from that line instead of a message of its own. A reply whose line is not here (an older
+ * conversation, a part not loaded yet) stays a message.
+ */
+function arrangeBotRequests(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  { botMail: mail, foundMessageId }: ArrangeTimelineRowsInput,
+): MessagesTimelineRow[] {
+  const result: MessagesTimelineRow[] = [];
+  const asked = new Set<string>();
+  let line: { readonly index: number; readonly row: BotRequestsRow } | null = null;
+  for (const row of rows) {
+    if (row.kind === "bot-requests") {
+      const requests = row.requests.filter(
+        ({ messageId, type }) => type !== null || mail?.requestIds.has(messageId) === true,
+      );
+      if (requests.length === 0) continue;
+      for (const { messageId } of requests) asked.add(messageId);
+      if (line !== null && line.row.runId === row.runId) {
+        const joined: BotRequestsRow = {
+          ...line.row,
+          requests: [...line.row.requests, ...requests],
+        };
+        result[line.index] = joined;
+        line = { index: line.index, row: joined };
+      } else {
+        line = { index: result.length, row };
+        result.push(row);
+      }
+      continue;
+    }
+    if (!timelineRowIsWorkLog(row) && row.kind !== "viewed-images") line = null;
+    const replyId =
+      isUserMessage(row) && row.id !== foundMessageId ? botMailIdFromThreadMessage(row.id) : null;
+    const requestId = replyId === null ? undefined : mail?.requestByReply.get(replyId);
+    if (row.kind !== "message" || requestId === undefined || !asked.has(requestId)) {
+      result.push(row);
+      continue;
+    }
+    const item = row.projectedItem?.item;
+    if (item?.type === "user_message" && (item.freshContext || item.modelSwitch)) {
+      result.push({ ...row, shownWithRequest: true });
+    }
+  }
+  return result;
+}
+
 /** A reply's actions sit on a row of their own only while work follows it. */
 function mergeReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
   const merged: MessagesTimelineRow[] = [];
@@ -308,7 +363,7 @@ export function arrangeTimelineRows(
   input: ArrangeTimelineRowsInput,
 ): MessagesTimelineRow[] {
   if (rows.length === 0) return rows;
-  const arranged = attachFoldsToReplies(rows);
+  const arranged = arrangeBotRequests(attachFoldsToReplies(rows), input);
   if (input.isWorking) {
     const live = arrangeLiveTurn(arranged, input);
     joinWorkLog(live);

@@ -24,6 +24,8 @@ export interface ProcessRunInput {
   readonly timeout?: Duration.Input | undefined;
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly stdin?: string | undefined;
+  /** Stays on the caller's terminal, for a command that asks something there, as sudo does. */
+  readonly keepTerminal?: boolean | undefined;
   /** Receives every stdout chunk, including bytes beyond the buffered output limit. */
   readonly onStdoutChunk?: ((chunk: Uint8Array) => void) | undefined;
   /** Runs after successful spawn, before cancellation can interrupt acquisition. */
@@ -302,6 +304,8 @@ const runProcessCore = Effect.fn("processRunner.runProcessCore")(function* (
               extendEnv,
             }
           : {}),
+        // Effect detaches children on POSIX by default, away from the terminal.
+        ...(input.keepTerminal === true ? { detached: false } : {}),
         shell: spawnCommand.shell,
         forceKillAfter: FORCE_KILL_AFTER,
       }),

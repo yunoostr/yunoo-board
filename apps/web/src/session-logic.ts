@@ -26,7 +26,9 @@ import type { McpAppReference } from "@yunoo/shared/mcpApp";
 import {
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
+  sentBotMailFromToolItem,
   sentMessageFromToolItem,
+  type SentBotMail,
 } from "@yunoo/shared/toolOutput";
 import {
   contextCompactionLabel,
@@ -133,6 +135,14 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+    }
+  | {
+      /** Mail to another bot; the call that sent it is a "work" entry of its own. */
+      readonly id: string;
+      readonly kind: "bot-request";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly mail: SentBotMail;
     }
   | {
       readonly id: string;
@@ -766,6 +776,22 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       entry: projectedWorkEntry(row, input.resolve ?? m),
       ...attemptMetadata,
     });
+
+    const mail =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? sentBotMailFromToolItem(item)
+        : undefined;
+    if (mail !== undefined && mail.type !== "reply") {
+      entries.push({
+        id: `bot-request:${item.id}`,
+        kind: "bot-request",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        mail,
+        ...attemptMetadata,
+      });
+    }
 
     const mcpApp = item.type === "dynamic_tool" ? mcpAppFromToolItem(item) : undefined;
     if (mcpApp !== undefined) {

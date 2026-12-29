@@ -132,6 +132,7 @@ import * as AutomationRuns from "../src/automations/AutomationRuns.ts";
 import * as IssueWork from "../src/issues/IssueWork.ts";
 import * as BotMainThread from "../src/bots/BotMainThread.ts";
 import * as SkillDrafts from "../src/bots/SkillDrafts.ts";
+import * as AppSignIns from "../src/composio/AppSignIns.ts";
 import * as AtelierApps from "../src/composio/AtelierApps.ts";
 import * as ComposioConnection from "../src/composio/ComposioConnection.ts";
 import * as SkillGithub from "../src/bots/SkillGithub.ts";
@@ -1111,6 +1112,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(ComposioConnection.ComposioConnection)({}),
         Layer.mock(SkillSync.SkillSync)({}),
         Layer.mock(AtelierApps.AtelierApps)({}),
+        Layer.mock(AppSignIns.AppSignIns)({}),
         Layer.mock(SkillGithub.SkillGithub)({}),
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
         WorkspacePreviewRevisions.layer,

@@ -53,7 +53,7 @@ export function useAppAccess(environmentId: EnvironmentId, view: AtelierAppsView
         reason === "off"
           ? gt`Apps are turned off on this computer: a bot can only lose access.`
           : reason === "unknown-account"
-            ? gt`This account is no longer connected.`
+            ? gt`This account was connected again or disconnected in the meantime: nothing was given.`
             : reason === "unknown-bot"
               ? gt`This bot no longer exists, or its file cannot be read.`
               : reason === "unavailable"

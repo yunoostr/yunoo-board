@@ -292,6 +292,10 @@
       "types": "./src/state/botMail.ts",
       "default": "./src/state/botMail.ts"
     },
+    "./state/botRequests": {
+      "types": "./src/state/botRequests.ts",
+      "default": "./src/state/botRequests.ts"
+    },
     "./state/botStatus": {
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"

@@ -21,6 +21,7 @@ describe("liveThoughtLine", () => {
       "Use bold, both, 这是重点内容 and Read/Write.",
     ],
     ["Use foo**bar**baz now.", "Use foobarbaz now."],
+    ["**« Venez danser. »** Ça se lit de loin.", "« Venez danser. »"],
     [
       "Use **API**s, (**a note**) and **npm test**(ci) now.",
       "Use APIs, (a note) and npm test(ci) now.",

@@ -317,3 +317,16 @@ it.each([
     await expect.element(loading).not.toBeInTheDocument();
   } else await expect.element(loading).toBeVisible();
 });
+
+it("underlines the section of the bot's page that is open", async () => {
+  setup({});
+  await using screen = await render(botPage(hugo.id));
+  const line = (name: string) =>
+    getComputedStyle(screen.getByRole("tab", { name }).element()).borderBottomColor;
+  const none = "rgba(0, 0, 0, 0)";
+  await expect.poll(() => line("Automations")).not.toBe(none);
+  expect(line("Memory")).toBe(none);
+  await userEvent.click(screen.getByRole("tab", { name: "Memory" }));
+  await expect.poll(() => line("Memory")).not.toBe(none);
+  expect(line("Automations")).toBe(none);
+});
