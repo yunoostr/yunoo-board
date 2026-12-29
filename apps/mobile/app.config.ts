@@ -42,6 +42,17 @@ if (repoEnv.YUNOO_IOS_SIGNED_BUILD === "1" && !APPLE_TEAM_ID_PATTERN.test(appleT
   );
 }
 
+// A phone only takes updates published for the runtime version its build carries. The release job
+// computes it once (scripts/mobile-runtime-version.ts) and gives it to the build and to its updates.
+const runtimeVersion = repoEnv.YUNOO_MOBILE_RUNTIME_VERSION?.trim() || undefined;
+
+// eas.json sets YUNOO_MOBILE_STORE_BUILD on the testflight profile, so this runs before EAS builds anything.
+if (repoEnv.YUNOO_MOBILE_STORE_BUILD === "1" && !(runtimeVersion && easProjectId)) {
+  throw new Error(
+    "A store build needs YUNOO_MOBILE_RUNTIME_VERSION and YUNOO_EAS_PROJECT_ID, or no update could ever reach it. Start it with the Release mobile workflow. See docs/operations/03_release.md (Mobile).",
+  );
+}
+
 const personalTeamBundleIdentifier = repoEnv.YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
@@ -229,6 +240,16 @@ const config: ExpoConfig = {
   scheme: variant.scheme,
   // Release jobs write it into package.json through scripts/update-release-package-versions.ts.
   version,
+  ...(runtimeVersion ? { runtimeVersion } : {}),
+  updates:
+    runtimeVersion && easProjectId
+      ? {
+          url: `https://u.expo.dev/${easProjectId}`,
+          // The app opens with what it has; an update downloads behind it and runs from the next launch.
+          checkAutomatically: "ON_LOAD",
+          fallbackToCacheTimeout: 0,
+        }
+      : { enabled: false },
   orientation: "portrait",
   icon: variant.assets.appIcon,
   userInterfaceStyle: "automatic",
