@@ -1,5 +1,11 @@
 import {
+  BOT_TASK_ENDED_WITHOUT_REPLY,
   BotId,
+  type BotMessage,
+  BotMessageId,
+  botMailEndReplyId,
+  botMailThreadMessageId,
+  IsoDateTime,
   MessageId,
   NodeId,
   ProviderDriverKind,
@@ -10,8 +16,9 @@ import {
   TurnItemId,
   type OrchestrationV2TurnItemStatus,
 } from "@yunoo/contracts";
-import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
+import { threadBotMail, type ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
 import {
@@ -27,6 +34,7 @@ import {
   type MessagesTimelineRowsInput,
 } from "./MessagesTimeline.logic";
 
+const decodeIso = Schema.decodeSync(IsoDateTime);
 const BOT = BotId.make("colette");
 const at = (second: number) => new Date(Date.UTC(2026, 11, 29, 10, 0, second)).toISOString();
 
@@ -548,6 +556,56 @@ describe("what the agent asked other bots", () => {
         }),
       ),
     ).toContain("bot-mail:felix-reply");
+  });
+
+  it("hides only the reply the line shows when a bot replied twice", () => {
+    const thread = ThreadId.make("asker");
+    const task = ThreadId.make("task-felix");
+    const sent = (id: string, second: number, extra: Partial<BotMessage>): BotMessage => ({
+      id: BotMessageId.make(id),
+      type: "reply",
+      fromBotId: BotId.make("felix"),
+      fromThreadId: task,
+      toBotId: BotId.make("lea"),
+      toThreadId: thread,
+      subject: "The size",
+      body: "A3.",
+      links: {},
+      inReplyTo: BotMessageId.make("felix"),
+      exchangeId: BotMessageId.make("felix"),
+      createdAt: decodeIso(at(second)),
+      status: "delivered",
+      ...extra,
+    });
+    const request = sent("felix", 1, {
+      type: "question",
+      fromThreadId: thread,
+      toThreadId: task,
+      inReplyTo: null,
+      status: "answered",
+    });
+    const noticeId = botMailEndReplyId(request.id);
+    const notice = sent(noticeId, 10, {
+      body: `${BOT_TASK_ENDED_WITHOUT_REPLY.failed}\n\nI was measuring the window.`,
+    });
+    const rowsWith = (...replies: ReadonlyArray<BotMessage>) =>
+      shape(
+        arrange(
+          [
+            ...asked,
+            ...replies.map((reply, index) =>
+              message(botMailThreadMessageId(reply.id), "user", 10 + index, `run-${index + 2}`),
+            ),
+          ],
+          { botMail: threadBotMail([request, ...replies], thread) },
+        ),
+      ).filter((id) => id.startsWith("bot-mail:"));
+    const real = sent("real", 11, {});
+    expect(rowsWith(notice)).toEqual([]);
+    expect(rowsWith(notice, real)).toEqual([botMailThreadMessageId(notice.id)]);
+    expect(rowsWith(real, sent("later", 12, { body: "A2 works too." }))).toEqual([
+      "bot-mail:later",
+    ]);
   });
 
   it("keeps a reply whose request is not on screen, as in an older conversation", () => {

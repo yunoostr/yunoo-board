@@ -32,11 +32,13 @@ function repliesByRequest(messages: ReadonlyArray<BotMessage>) {
   return replies;
 }
 
-/** The reply to show for a request: the bot's own answer, else the server's notice. */
-function shownReply(replies: ReadonlyArray<BotMessage> | undefined): BotMessage | null {
-  const arrived = (replies ?? []).filter((reply) => reply.status !== "sent");
-  return arrived.find((reply) => !isEndedWithoutReply(reply)) ?? arrived[0] ?? null;
-}
+/** The bot's own answer, else the server's notice. */
+const preferredReply = (replies: ReadonlyArray<BotMessage>): BotMessage | null =>
+  replies.find((reply) => !isEndedWithoutReply(reply)) ?? replies[0] ?? null;
+
+/** The reply to show for a request, among those that arrived. */
+const shownReply = (replies: ReadonlyArray<BotMessage> | undefined): BotMessage | null =>
+  preferredReply((replies ?? []).filter((reply) => reply.status !== "sent"));
 
 /** The reply to a request the mail itself may no longer have. */
 export const replyToRequest = (
@@ -85,7 +87,7 @@ export function botRequestsFrom(
 export interface ThreadBotMail {
   /** The requests the mail still knows, or that a reply names. */
   readonly requestIds: ReadonlySet<string>;
-  /** The request each first reply answers. A later reply to it stays a message of its own. */
+  /** The request of each reply its line shows. Any other reply stays a message of its own. */
   readonly requestByReply: ReadonlyMap<string, string>;
 }
 
@@ -99,11 +101,15 @@ export function threadBotMail(
     ),
   );
   const requestByReply = new Map<string, string>();
-  for (const [requestId, [first]] of repliesByRequest(messages)) {
-    // An answered request leaves the mail in time, while the replies to it stay.
-    if (first === undefined || first.toThreadId !== threadId) continue;
-    requestIds.add(requestId);
-    requestByReply.set(first.id, requestId);
+  for (const [requestId, replies] of repliesByRequest(messages)) {
+    // A reply on its way enters the thread before it counts as arrived: the one the line is about
+    // to show must not appear as a message meanwhile.
+    for (const reply of [shownReply(replies), preferredReply(replies)]) {
+      if (reply === null || reply.toThreadId !== threadId) continue;
+      // An answered request leaves the mail in time, while the replies to it stay.
+      requestIds.add(requestId);
+      requestByReply.set(reply.id, requestId);
+    }
   }
   return { requestIds, requestByReply };
 }

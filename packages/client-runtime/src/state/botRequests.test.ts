@@ -112,6 +112,18 @@ describe("threadBotMail", () => {
     expect(mail.requestByReply.has("later")).toBe(false);
   });
 
+  it("shows a real answer from the request, and leaves the earlier notice its own message", () => {
+    const hidden = (...replies: ReadonlyArray<BotMessage>) => [
+      ...threadBotMail([ask("a", 0), ...replies], asker).requestByReply.keys(),
+    ];
+    const notice = endNotice("a", 1);
+    expect(hidden(notice)).toEqual([notice.id]);
+    expect(hidden(notice, answer("a", 5))).toEqual(["a-answer"]);
+    // On its way, the answer never shows as a message, and the notice stays on the line.
+    expect(hidden(notice, answer("a", 5, { status: "sent" }))).toEqual([notice.id, "a-answer"]);
+    expect(hidden(notice, answer("a", 5, { status: "dropped" }))).toEqual([notice.id]);
+  });
+
   it("knows a reply on its way, and changes only with the thread's own mail", () => {
     const before = threadBotMail([ask("a", 0)], asker);
     const other = ask("b", 0, { fromThreadId: ThreadId.make("other") });
