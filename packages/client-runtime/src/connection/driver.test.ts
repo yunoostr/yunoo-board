@@ -25,6 +25,7 @@ import {
   BearerConnectionTarget,
   ConnectionBlockedError,
   ConnectionTransientError,
+  PrimaryConnectionTarget,
   SshConnectionTarget,
   type PreparedConnection,
 } from "./model.ts";
@@ -129,6 +130,12 @@ describe("ConnectionDriver", () => {
       label: "Mac mini",
       connectionId: "bearer-1",
     });
+    const primary = new PrimaryConnectionTarget({
+      environmentId,
+      label: "Mac mini",
+      httpBaseUrl: "https://host.example.test",
+      wsBaseUrl: "wss://host.example.test",
+    });
     const entry: ConnectionCatalogEntry = {
       target,
       profile: Option.none(),
@@ -143,6 +150,8 @@ describe("ConnectionDriver", () => {
 
     const makeDriverLayer = (input: {
       readonly socketHeaders?: Readonly<Record<string, string>>;
+      /** The browser's own server, whose cookie no script can read. */
+      readonly cookie?: boolean;
       readonly fetchResponse: () => Promise<Response>;
     }) => {
       const fetchCalls: Array<string> = [];
@@ -152,8 +161,8 @@ describe("ConnectionDriver", () => {
         httpBaseUrl: "https://host.example.test",
         socketUrl: "wss://host.example.test/ws",
         ...(input.socketHeaders ? { socketHeaders: input.socketHeaders } : {}),
-        httpAuthorization: { _tag: "Bearer", token: "legacy-bearer-token" },
-        target,
+        httpAuthorization: input.cookie ? null : { _tag: "Bearer", token: "legacy-bearer-token" },
+        target: input.cookie ? primary : target,
       };
       const layer = ConnectionDriver.layer.pipe(
         Layer.provide(
@@ -172,6 +181,7 @@ describe("ConnectionDriver", () => {
               authorizeBearer: () => Effect.die("unused"),
               rememberCheckedDescriptor: () => Effect.void,
             }),
+            ConnectionCredentialStore.layerMemory(),
             FetchHttpClient.layer.pipe(
               Layer.provide(
                 Layer.succeed(FetchHttpClient.Fetch, (url) => {
@@ -266,6 +276,66 @@ describe("ConnectionDriver", () => {
         expect(fetchCalls).toEqual([]);
       }),
     );
+
+    const authInvalid = (body: object) => () =>
+      Promise.resolve(
+        Response.json(
+          {
+            _tag: "EnvironmentAuthInvalidError",
+            code: "auth_invalid",
+            traceId: "trace",
+            ...body,
+          },
+          { status: 401 },
+        ),
+      );
+    it.effect.each([
+      {
+        name: "a revoked session",
+        fetchResponse: authInvalid({
+          reason: "invalid_credential",
+          credentialFailureReason: "session_revoked",
+        }),
+        ended: true,
+      },
+      {
+        name: "an expired session",
+        fetchResponse: authInvalid({
+          reason: "invalid_credential",
+          credentialFailureReason: "session_expired",
+        }),
+        ended: true,
+      },
+      // The browser dropped the cookie, or a proxy did: the socket's own failure stands.
+      {
+        name: "a missing cookie",
+        fetchResponse: authInvalid({ reason: "missing_credential" }),
+        ended: false,
+      },
+      {
+        name: "a proxy's 401",
+        fetchResponse: () => Promise.resolve(new Response("<h1>Sign in</h1>", { status: 401 })),
+        ended: false,
+      },
+      {
+        name: "an outage",
+        fetchResponse: () => Promise.reject(new TypeError("Failed to fetch")),
+        ended: false,
+      },
+    ])("asks once why a cookie's socket was refused: $name", ({ fetchResponse, ended }) =>
+      Effect.gen(function* () {
+        const { layer, fetchCalls } = makeDriverLayer({ cookie: true, fetchResponse });
+
+        const error = yield* Effect.gen(function* () {
+          const driver = yield* ConnectionDriver.ConnectionDriver;
+          return yield* driver.connect({ ...entry, target: primary }, () => Effect.void);
+        }).pipe(Effect.scoped, Effect.provide(layer), Effect.flip);
+
+        if (ended) expect(error).toMatchObject({ reason: "authentication", hop: "server" });
+        else expect(error).toBe(transportFailure);
+        expect(fetchCalls).toEqual(["https://host.example.test/api/auth/websocket-ticket/rpc"]);
+      }),
+    );
   });
 
   describe("demo environment", () => {
@@ -287,11 +357,7 @@ describe("ConnectionDriver", () => {
           put: () => Effect.void,
           remove: () => Effect.void,
         }),
-        Layer.succeed(ConnectionCredentialStore.ConnectionCredentialStore, {
-          get: () => Effect.succeedNone,
-          put: () => Effect.void,
-          remove: () => Effect.void,
-        }),
+        ConnectionCredentialStore.layerMemory(),
         Layer.succeed(ClientCapabilities.PrimaryEnvironmentAuth, {
           bearerToken: Effect.succeedNone,
         }),
@@ -315,7 +381,7 @@ describe("ConnectionDriver", () => {
             DemoSession.layer,
           ),
         ),
-        Layer.provide(Layer.mergeAll(layerRemote, layerHttp)),
+        Layer.provide(Layer.mergeAll(layerRemote, layerHttp, layerStores)),
       );
       return { layer, requests, sockets };
     };

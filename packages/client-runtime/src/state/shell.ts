@@ -30,6 +30,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { observeServerTime } from "../clock.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import { connectionProjectionPhase, type PreparedConnection } from "../connection/model.ts";
+import { emptyWhileAccessEnded } from "../connection/endedAccess.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ConnectionWakeups from "../connection/wakeups.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
@@ -1292,7 +1293,7 @@ function shellStateChanges(environmentId: EnvironmentId) {
   return followStreamInEnvironment(
     environmentId,
     Stream.unwrap(makeEnvironmentShellState().pipe(Effect.map(SubscriptionRef.changes))),
-  );
+  ).pipe(emptyWhileAccessEnded(environmentId, EMPTY_SHELL_STATE));
 }
 
 export interface EnvironmentShellSummary {

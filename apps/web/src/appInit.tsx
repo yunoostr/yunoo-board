@@ -59,6 +59,7 @@ import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
 import { environmentShell } from "./state/shell";
 import { startSignOutCleanup } from "./state/signOutCleanup";
+import { startSignOutDetection } from "./state/signOutDetection";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { m } from "./i18n/messages";
@@ -259,6 +260,7 @@ export function startAppServices(): AppRouter {
   startBotPhotoCleanup();
   startSidebarBots();
   startSignOutCleanup();
+  startSignOutDetection(router);
   startEnvironmentThemeRepaint();
   startThemeBackground();
   startBrowserChromeThemeSync(router);

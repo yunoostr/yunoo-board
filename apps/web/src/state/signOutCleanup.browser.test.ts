@@ -1,10 +1,18 @@
 import { expect, it } from "@effect/vitest";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
-import type { EnvironmentRegistry } from "@yunoo/client-runtime/connection";
+import {
+  BearerConnectionCredential,
+  BearerConnectionProfile,
+  BearerConnectionRegistration,
+  BearerConnectionTarget,
+  EnvironmentRegistry,
+} from "@yunoo/client-runtime/connection";
 import { Persistence } from "@yunoo/client-runtime/platform";
-import { EnvironmentQueryStore } from "@yunoo/client-runtime/state/query-persistence";
-import { BotId, EnvironmentId } from "@yunoo/contracts";
+import { persistQuery } from "@yunoo/client-runtime/state/query-persistence";
+import { BotId, EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AtomRegistry } from "effect/reactivity";
 import { vi } from "vite-plus/test";
 
@@ -12,14 +20,17 @@ import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { useBrowserHistoryStore } from "../browserHistoryStore";
 import { useClosedViewStore } from "../closedViewStore";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { __resetServerAuthBootstrapForTests } from "../environments/primary/auth";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { SIGNED_OUT_STORAGE_KEY } from "../signedOut";
 import { primaryEnvironmentIdAtom, primarySignedOutAtom } from "./primaryEnvironment";
 import { startSignOutCleanup } from "./signOutCleanup";
+import { startSignOutDetection } from "./signOutDetection";
 
 const SERVER = EnvironmentId.make("signed-out-server");
 const LAPTOP = EnvironmentId.make("linked-laptop");
+const LAPTOP_HOST = "laptop.example.test";
 const REFS = {
   refs: [],
   isRepo: true,
@@ -63,13 +74,15 @@ const inDatabase = (key: string) => !key.startsWith("local ");
 const of = (environmentId: EnvironmentId) =>
   Effect.map(inventory, (keys) => keys.filter((key) => key.includes(environmentId)).toSorted());
 
+const keptQuery = persistQuery(Schema.String);
+
 /** An answer of the server, kept the way the app keeps it. */
 const keep = (environmentId: EnvironmentId) =>
   run(
     Effect.gen(function* () {
       const cache = yield* Persistence.EnvironmentCacheStore;
       yield* cache.saveVcsRefs(environmentId, "/work/secret", REFS);
-      yield* (yield* EnvironmentQueryStore)!.save(environmentId, "bots", "kept");
+      yield* keptQuery.save(environmentId, "bots", "kept");
       yield* Effect.promise(async () => {
         const signal = new AbortController().signal;
         const target = { environmentId, botId: BotId.make("ada"), updatedAt: String(++photos) };
@@ -92,30 +105,45 @@ const NOTED = /search-history|closed-views|pullRequests\.(list|detail|recent)/;
 const DRAFTS = '{"state":{"prompt":"unsent"},"version":0}';
 const SETTINGS = '{"language":"fr"}';
 
+/** What the server thinks of this browser: each socket is refused, and this says why. */
+let signedIn = false;
+let refusals: string[] = [];
+
 /** Holds back the answer that names the server. */
 let nameServer: Promise<void> | undefined;
 
-/** The app's own server answers `/api` signed out; no socket ever opens. */
+/** The app's own server answers `/api`, signed out unless told otherwise; no socket ever opens. */
 const signedOutServer = Effect.acquireRelease(
   Effect.sync(() => {
     const real = globalThis.fetch;
+    const RealSocket = globalThis.WebSocket;
+    vi.stubGlobal(
+      "WebSocket",
+      class extends RealSocket {
+        constructor() {
+          // Nothing listens there: the browser reports it as it reports a refused upgrade.
+          super("ws://127.0.0.1:1/");
+        }
+      },
+    );
     const json = async (body: object) => Response.json(body);
     vi.stubGlobal("fetch", ((input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href);
       if (url.pathname.startsWith("/.well-known/yunoo")) {
         return Promise.resolve(nameServer)
           .then(() => ({
-            environmentId: SERVER,
+            environmentId: url.hostname === LAPTOP_HOST ? LAPTOP : SERVER,
             label: "Server",
             platform: { os: "linux", arch: "x64" },
             serverVersion: "0.0.0-test",
+            orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
             capabilities: { repositoryIdentity: true },
           }))
           .then(json);
       }
       if (url.pathname.startsWith("/api/auth/session")) {
         return json({
-          authenticated: false,
+          authenticated: signedIn,
           auth: {
             policy: "loopback-browser",
             bootstrapMethods: ["one-time-token"],
@@ -123,6 +151,21 @@ const signedOutServer = Effect.acquireRelease(
             sessionCookieName: "yunoo_session",
           },
         });
+      }
+      if (url.pathname.startsWith("/api/auth/websocket-ticket")) {
+        refusals.push(url.pathname);
+        return Promise.resolve(
+          Response.json(
+            {
+              _tag: "EnvironmentAuthInvalidError",
+              code: "auth_invalid",
+              reason: "invalid_credential",
+              credentialFailureReason: "session_revoked",
+              traceId: "trace",
+            },
+            { status: 401 },
+          ),
+        );
       }
       return url.pathname.startsWith("/api/")
         ? Promise.reject(new TypeError("no server here"))
@@ -133,6 +176,9 @@ const signedOutServer = Effect.acquireRelease(
     Effect.sync(() => {
       vi.unstubAllGlobals();
       nameServer = undefined;
+      signedIn = false;
+      refusals = [];
+      __resetServerAuthBootstrapForTests();
       localStorage.clear();
       appAtomRegistry.set(primarySignedOutAtom, false);
     }),
@@ -199,14 +245,34 @@ const readHistory = Effect.promise(
     }),
 );
 
+/** The page would leave the test. */
+const reload = vi.fn();
+
+/** The app open on its real root route, signed in when it loaded. */
+const openTab = Effect.gen(function* () {
+  signedIn = true;
+  const { Route } = yield* Effect.promise(() => import("../routes/__root"));
+  const history = createMemoryHistory({ initialEntries: ["/"] });
+  const router = createRouter({ routeTree: Route, history });
+  yield* Effect.promise(() => router.load());
+  expect(appAtomRegistry.get(primarySignedOutAtom)).toBe(false);
+  return router;
+});
+const watch = (router: Parameters<typeof startSignOutDetection>[0]) =>
+  Effect.acquireRelease(
+    Effect.sync(() => startSignOutDetection(router)),
+    (stop) => Effect.sync(stop),
+  );
+
 const app = Effect.gen(function* () {
+  reload.mockClear();
   yield* signedOutServer;
   yield* Effect.acquireRelease(
     Effect.sync(() => appAtomRegistry.mount(connectionAtomRuntime)),
     (unmount) => Effect.sync(unmount),
   );
   yield* Effect.acquireRelease(
-    Effect.sync(() => startSignOutCleanup()),
+    Effect.sync(() => startSignOutCleanup(appAtomRegistry, reload)),
     (stop) => Effect.sync(stop),
   );
   localStorage.setItem("yunoo:composer-drafts:v1", DRAFTS);
@@ -323,5 +389,82 @@ it.live("a cleanup under way when the browser is paired again goes no further", 
     // The visits are emptied only once their database is open, which is after the pairing.
     expect(yield* settled).toContain("secret");
     expect(localStorage.getItem(SIGNED_OUT_STORAGE_KEY)).toBe(null);
+  }).pipe(Effect.scoped),
+);
+
+it.live("a tab left open learns that its access was revoked, and clears the account", () =>
+  Effect.gen(function* () {
+    const { check, lateWrites } = yield* app;
+    const router = yield* openTab;
+    signedIn = false;
+    yield* watch(router);
+    yield* serverNamed;
+    yield* check;
+    yield* lateWrites;
+    yield* check;
+    // Another tab pairs again: this one starts over instead of staying on the pairing page.
+    const tab = yield* otherTab;
+    expect(reload).not.toHaveBeenCalled();
+    tab.removeItem(SIGNED_OUT_STORAGE_KEY);
+    yield* handled(tab);
+    expect(reload).toHaveBeenCalledOnce();
+  }).pipe(Effect.scoped),
+);
+
+it.live("a refusal read after a new pairing signs nobody out, and is not asked in a loop", () =>
+  Effect.gen(function* () {
+    const { checkKept } = yield* app;
+    const router = yield* openTab;
+    const invalidate = vi.spyOn(router, "invalidate");
+    yield* watch(router);
+    yield* serverNamed;
+    yield* eventually(
+      Effect.map(inventory, () => refusals.length > 0),
+      true,
+    );
+    yield* checkKept;
+    // The refusal, and at most the one retry.
+    expect(refusals.length).toBeLessThanOrEqual(2);
+    expect(invalidate).not.toHaveBeenCalled();
+  }).pipe(Effect.scoped),
+);
+
+it.live("a linked machine that revokes this browser is forgotten, and stays listed", () =>
+  Effect.gen(function* () {
+    yield* app;
+    const own = yield* of(SERVER);
+    const base = { environmentId: LAPTOP, label: "Laptop", connectionId: `bearer:${LAPTOP_HOST}` };
+    yield* run(
+      Effect.flatMap(EnvironmentRegistry.EnvironmentRegistry, (registry) =>
+        registry.register(
+          new BearerConnectionRegistration({
+            target: new BearerConnectionTarget(base),
+            profile: new BearerConnectionProfile({
+              ...base,
+              httpBaseUrl: `https://${LAPTOP_HOST}`,
+              wsBaseUrl: `wss://${LAPTOP_HOST}`,
+            }),
+            credential: new BearerConnectionCredential({ token: "old-token" }),
+          }),
+        ),
+      ),
+    );
+    yield* eventually(of(LAPTOP), []);
+    // Its last answers, which the app's own cache, queries and images all refuse.
+    yield* keep(LAPTOP);
+    expect(yield* of(LAPTOP)).toEqual([]);
+    expect(yield* of(SERVER)).toEqual(own);
+    expect(localStorage.getItem("yunoo:composer-drafts:v1")).toBe(DRAFTS);
+    const listed = yield* run(
+      Effect.flatMap(EnvironmentRegistry.EnvironmentRegistry, (registry) =>
+        SubscriptionRef.get(registry.entries),
+      ),
+    );
+    expect(listed.has(LAPTOP)).toBe(true);
+    yield* run(
+      Effect.flatMap(EnvironmentRegistry.EnvironmentRegistry, (registry) =>
+        registry.remove(LAPTOP),
+      ),
+    );
   }).pipe(Effect.scoped),
 );

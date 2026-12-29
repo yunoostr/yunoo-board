@@ -363,6 +363,16 @@ export async function submitServerAuthCredential(credential: string): Promise<vo
   stripPairingTokenFromUrl();
 }
 
+/**
+ * Asks the server whether this browser is still signed in, once a connection was refused. When it
+ * is not, the auth gate forgets its earlier answer and asks again on the next route load.
+ */
+export async function isSignedOutNow(): Promise<boolean> {
+  if ((await fetchSessionState()).authenticated) return false;
+  resolvedAuthenticatedGateState = null;
+  return true;
+}
+
 export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGateState> {
   // Preserve explicit grant replacement across the auth-gate reload triggered by token removal.
   if (window.location.pathname.replace(/\/+$/, "") !== "/pair") {

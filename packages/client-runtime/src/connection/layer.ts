@@ -6,6 +6,8 @@ import * as ConnectionResolver from "./resolver.ts";
 import * as ConnectionDriver from "./driver.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import * as ConnectionOnboarding from "./onboarding.ts";
+import { withoutEndedAccess } from "./endedAccess.ts";
+import * as Persistence from "../platform/persistence.ts";
 import * as PlatformConnectionSource from "../platform/source.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
@@ -50,8 +52,14 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       );
     }).pipe(Effect.withSpan("clientRuntime.connection.application.start")),
   );
+  // Everything above reads and writes the platform's cache through this one.
+  const layerCache = Layer.effect(
+    Persistence.EnvironmentCacheStore,
+    Effect.map(Persistence.EnvironmentCacheStore, withoutEndedAccess),
+  );
   return layerConnectionStartup.pipe(
     Layer.provideMerge(layerConnectionServices),
+    Layer.provideMerge(layerCache),
     Layer.provideMerge(
       RemoteEnvironmentAuthorization.layerWithOptions(
         options.directWebSocketHeaders === true ? { directWebSocketHeaders: true } : {},

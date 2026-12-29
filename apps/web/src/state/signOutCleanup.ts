@@ -69,6 +69,7 @@ const signedOutOfAtom = Atom.make((get) =>
  */
 export function startSignOutCleanup(
   registry: AtomRegistry.AtomRegistry = appAtomRegistry,
+  reload: () => void = () => window.location.reload(),
 ): () => void {
   const clear = (environmentId: EnvironmentId, stillSignedOut: () => boolean) => {
     removeAccountKeys();
@@ -76,6 +77,15 @@ export function startSignOutCleanup(
     void runAtomCommand(registry, clearEnvironmentCache, { environmentId, stillSignedOut });
   };
   const onStorage = (event: StorageEvent) => {
+    // Another tab paired this browser again: this one leaves the pairing page too.
+    if (
+      event.key === SIGNED_OUT_STORAGE_KEY &&
+      event.newValue === null &&
+      registry.get(primarySignedOutAtom)
+    ) {
+      reload();
+      return;
+    }
     // The id comes from the other tab: this one may not have reached the server yet.
     const signedOutOf = event.key === SIGNED_OUT_STORAGE_KEY ? event.newValue : null;
     if (signedOutOf === null || signedOutOf === SIGNED_OUT_OF_UNKNOWN_SERVER) return;

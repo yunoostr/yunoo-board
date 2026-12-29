@@ -17,11 +17,13 @@ import type {
   PreparedConnection,
 } from "./model.ts";
 import { ConnectionTransientError } from "./model.ts";
-import { isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
+import { endedSessionCause, isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
+import * as ConnectionCredentialStore from "./credentialStore.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import {
   connectionRouteId,
   connectionRoutes,
+  credentialConnectionId,
   routeEntry,
   routeHttpBaseUrl,
   routeKeepsItsHost,
@@ -109,6 +111,15 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
   let firstTransient: ConnectionAttemptError | undefined;
   let blocked: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
+  const endedCredentials = new Set<string>();
+  // An incompatible server is the same server on every route, and so is one that ended the
+  // session of every credential saved for it.
+  const isFinal = (failure: ConnectionAttemptError) =>
+    failure.reason === "unsupported" ||
+    (endedSessionCause(failure) !== null &&
+      connectionRoutes(entry).every(({ target }) =>
+        endedCredentials.has(credentialConnectionId(connectionRouteId(target))),
+      ));
   // Each route gets its own scope so a half-open session closes before the next try.
   const attempt = Effect.fnUntraced(function* (route: ConnectionRoute) {
     const routeScope = yield* Scope.fork(attemptScope);
@@ -124,6 +135,8 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
       } else blocked ??= result.failure;
       if (isHostCredentialRefusal(result.failure))
         refusedRouteIds.push(connectionRouteId(route.target));
+      if (endedSessionCause(result.failure) !== null)
+        endedCredentials.add(credentialConnectionId(connectionRouteId(route.target)));
     }
     return result;
   });
@@ -150,8 +163,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     }
     const result = yield* attempt(route);
     if (result._tag === "Success") return { ...result.success, refusedRouteIds };
-    // An incompatible server is the same server on every route.
-    if (result.failure.reason === "unsupported") return yield* result.failure;
+    if (isFinal(result.failure)) return yield* result.failure;
   }
   while (silent.length > 0) {
     const { candidate, position, check } = yield* Effect.raceAllFirst(
@@ -168,7 +180,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     }
     const result = yield* attempt(candidate.route);
     if (result._tag === "Success") return { ...result.success, refusedRouteIds };
-    if (result.failure.reason === "unsupported") return yield* result.failure;
+    if (isFinal(result.failure)) return yield* result.failure;
   }
   stillSilent.sort((left, right) => left.index - right.index);
   for (const { route } of stillSilent) {
@@ -178,7 +190,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     if (transient !== undefined) break;
     const result = yield* attempt(route);
     if (result._tag === "Success") return { ...result.success, refusedRouteIds };
-    if (result.failure.reason === "unsupported") return yield* result.failure;
+    if (isFinal(result.failure)) return yield* result.failure;
     // A route that never answered cannot explain why a host that answered refused.
     if (blocked !== undefined) transient = undefined;
   }
@@ -219,6 +231,7 @@ export const make = Effect.gen(function* () {
   const resolver = yield* ConnectionResolver.ConnectionResolver;
   const sessions = yield* RpcSession.RpcSessionFactory;
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
+  const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const routeOrder = yield* ConnectionRouteOrder;
   const httpClient = yield* HttpClient.HttpClient;
   const demo = yield* Effect.serviceOption(DemoSession.DemoEnvironment);
@@ -271,16 +284,21 @@ export const make = Effect.gen(function* () {
       }),
     );
 
-  const probeDirectBearerHandshakeFailure = (
+  const diagnoseHandshakeFailure = (
     prepared: PreparedConnection,
-    bearerToken: string,
     transportError: ConnectionAttemptError,
-  ) =>
-    // Direct-header WebSockets skip /api/auth/websocket-ticket on the happy path, so
-    // an HTTP 401/403 upgrade rejection surfaces as a generic transport error until probed.
-    issueRemoteWebSocketTicket({
+  ) => {
+    // A WebSocket authorized by its own header, or by the browser's cookie, skips
+    // /api/auth/websocket-ticket on the happy path, so an HTTP 401/403 upgrade rejection
+    // surfaces as a generic transport error until probed. One probe per failed attempt, whose
+    // retry delay it follows.
+    const bearerToken = prepared.httpAuthorization?.token;
+    if (bearerToken === undefined) {
+      if (prepared.target._tag !== "PrimaryConnectionTarget") return Effect.fail(transportError);
+    } else if (prepared.socketHeaders === undefined) return Effect.fail(transportError);
+    return issueRemoteWebSocketTicket({
       httpBaseUrl: prepared.httpBaseUrl,
-      bearerToken,
+      ...(bearerToken === undefined ? {} : { bearerToken }),
       use: "rpc",
       timeoutMs: ROUTE_CHECK_TIMEOUT_MS,
     }).pipe(
@@ -288,15 +306,26 @@ export const make = Effect.gen(function* () {
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.matchEffect({
         onSuccess: () => Effect.fail(transportError),
-        onFailure: (mapped) =>
-          Effect.fail(
-            mapped._tag === "ConnectionBlockedError" &&
-              (mapped.reason === "authentication" || mapped.reason === "permission")
-              ? mapped
-              : transportError,
-          ),
+        onFailure: (mapped) => {
+          if (bearerToken === undefined) {
+            // Without a cookie the answer cannot tell a proxy that strips it from a sign-out.
+            return Effect.fail(endedSessionCause(mapped) === null ? transportError : mapped);
+          }
+          if (
+            mapped._tag !== "ConnectionBlockedError" ||
+            (mapped.reason !== "authentication" && mapped.reason !== "permission")
+          )
+            return Effect.fail(transportError);
+          return ConnectionCredentialStore.recordRefusal(
+            credentials,
+            credentialConnectionId(connectionRouteId(prepared.target)),
+            bearerToken,
+            mapped,
+          ).pipe(Effect.flatMap(Effect.fail));
+        },
       }),
     );
+  };
 
   const connect = Effect.fn("ConnectionDriver.connect")(function* (
     entry: ConnectionCatalogEntry,
@@ -320,10 +349,6 @@ export const make = Effect.gen(function* () {
       Effect.fnUntraced(function* (route) {
         yield* reportProgress({ stage: "preparing" });
         const prepared = yield* resolver.prepare(routeEntry(entry, route));
-        const directBearerToken =
-          prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Bearer"
-            ? prepared.httpAuthorization.token
-            : undefined;
         const session = yield* Effect.gen(function* () {
           yield* reportProgress({ stage: "opening", prepared });
           const opened = yield* sessions.connect(prepared);
@@ -332,12 +357,8 @@ export const make = Effect.gen(function* () {
           return opened;
         }).pipe(
           Effect.catchIf(
-            (error) =>
-              directBearerToken !== undefined &&
-              error._tag === "ConnectionTransientError" &&
-              error.reason === "transport",
-            (transportError) =>
-              probeDirectBearerHandshakeFailure(prepared, directBearerToken!, transportError),
+            (error) => error._tag === "ConnectionTransientError" && error.reason === "transport",
+            (transportError) => diagnoseHandshakeFailure(prepared, transportError),
           ),
         );
         return { prepared, session } satisfies RouteConnection;
