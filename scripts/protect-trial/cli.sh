@@ -314,32 +314,45 @@ check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | gr
 password=trial-password
 usermod -aG sudo trialowner && echo "trialowner:$password" | chpasswd
 asked=/home/trialowner/protect.out
-# `yunoo protect $1` in a terminal, where the password $2 is typed each time sudo asks, up to $3 times.
+# Waits until the terminal shows $1 for the $2th time, or notes that it didn't in time.
+shown() {
+  while [ "$(grep -o "$1" $asked | wc -l)" -lt "$2" ]; do
+    if [ "$(date +%s)" -ge "$until" ]; then
+      echo "Not shown within 30 seconds: $1 ($2)" >>/tmp/not-shown
+      return 1
+    fi
+    sleep 0.1
+  done
+  # As a person, who reads it first.
+  sleep 0.3
+}
+# `yunoo protect $1` in a terminal, for 30 seconds at most: Enter at the question $4, if any, then
+# the password $2 each time sudo asks, $3 times.
 in_terminal() {
   as_shell ": >$asked"
+  : >/tmp/not-shown
+  until=$(($(date +%s) + 30))
   {
-    for time in $(seq 1 "$3"); do
-      for _ in $(seq 1 600); do
-        [ "$(grep -o 'password for trialowner' $asked | wc -l)" -ge "$time" ] && break
-        sleep 0.1
+    if [ -z "${4-}" ] || { shown "$4" 1 && printf '\r'; }; then
+      for time in $(seq 1 "$3"); do
+        shown 'password for trialowner' "$time" && printf '%s\r' "$2" || break
       done
-      sleep 0.3
-      printf '%s\r' "$2"
-    done
-    for _ in $(seq 1 1200); do
-      grep -q 'TRIAL-2' $asked && break
-      sleep 0.1
-    done
-  } | as_shell "timeout 300 script -qfec '/usr/local/bin/node apps/server/src/bin.ts protect $1; echo TRIAL-\$((1 + 1))' $asked" >/dev/null 2>&1
-  out=$(cat $asked)
+      shown 'TRIAL-2' 1
+    fi
+  } | as_shell "timeout -k 5 30 script -qfec '/usr/local/bin/node apps/server/src/bin.ts protect $1; echo TRIAL-\$((1 + 1))' $asked" >/dev/null 2>&1
+  out=$(cat $asked /tmp/not-shown)
 }
+# Bots that won't start are on this account, so turning protection on asks a question first: what
+# is typed after it must still reach sudo, and stay hidden.
+question='Turn protection on anyway?'
 stand_ins trialowner
-in_terminal '' wrong 3
+in_terminal '' wrong-password 3 "$question"
 check "a refused password turns nothing on" "printf '%s' \"\$out\" | grep -q 'incorrect password' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
-in_terminal '' $password 1
-check "the password, asked once in the terminal, turns it on" "printf '%s' \"\$out\" | grep -q 'Protection is on' && [ \"\$(grep -o 'password for trialowner' $asked | wc -l)\" -eq 1 ] && as_owner status | grep -q 'This account can start them'"
+check "a password typed after a question stays hidden" "! printf '%s' \"\$out\" | grep -q 'wrong-password'"
+in_terminal '' $password 1 "$question"
+check "the password, asked once in the terminal, turns it on" "printf '%s' \"\$out\" | grep -q 'Protection is on' && ! printf '%s' \"\$out\" | grep -q $password && [ \"\$(grep -o 'password for trialowner' $asked | wc -l)\" -eq 1 ] && as_owner status | grep -q 'This account can start them'"
 kept=$(cat $state)
-in_terminal --off wrong 3
+in_terminal --off wrong-password 3
 check "a refused password leaves it on, and says so" "printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ \"\$(cat $state)\" = \"\$kept\" ] && as_owner status | grep -q 'This account can start them'"
 # Another command that changes protection meanwhile: the off stops after the password.
 flock /run/yunoo-protect.lock sleep 60 &
@@ -354,4 +367,4 @@ check "run again with the password, it goes off" "printf '%s' \"\$out\" | grep -
 yunoo --off --delete --yes --user trialowner >/dev/null
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 65 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 65 checks passed"; exit 1; fi
+if [ "$passed" -eq 66 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 66 checks passed"; exit 1; fi

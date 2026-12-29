@@ -13,7 +13,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
+import { Command, Flag, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import { FetchHttpClient } from "effect/http";
 
@@ -37,6 +37,7 @@ import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../prot
 import { makeSignIns } from "../protect/signIns.ts";
 import { asBots, protects, releaseTargets } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { confirm } from "./confirm.ts";
 import { loginCommand } from "./protectLogin.ts";
 
 const userError = (userMessage: string) =>
@@ -513,9 +514,7 @@ export const protectCommand = Command.make("protect", {
             );
           }
           yield* Console.log(report.join("\n"));
-          const erase = yield* Prompt.run(
-            Prompt.Confirm({ message: "Erase it anyway?", initial: false }),
-          ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+          const erase = yield* confirm("Erase it anyway?", false);
           if (!erase) return yield* Console.log("Nothing changed.");
         }
       }
@@ -618,9 +617,7 @@ export const protectCommand = Command.make("protect", {
       if (report.blocked.length > 0) {
         yield* Console.log(report.blocked.join("\n"));
         if (!flags.yes && process.stdin.isTTY && process.stdout.isTTY) {
-          const goesOn = yield* Prompt.run(
-            Prompt.Confirm({ message: "Turn protection on anyway?", initial: true }),
-          ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+          const goesOn = yield* confirm("Turn protection on anyway?", true);
           if (!goesOn) return yield* Console.log("Nothing changed.");
         }
       }
