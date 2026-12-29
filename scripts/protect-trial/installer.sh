@@ -134,6 +134,9 @@ again
 person_installs trialsudo 9.0.0 "$protect=n" "$setup=n"
 check "no leaves Yunoo installed, without protection" "said 'Skipped. Bots in full access can still use all your apps.' && unprotected trialsudo && works trialsudo"
 again
+person_installs trialsudo 9.0.0 "Finding your release...=" "$protect=n" "$setup=n"
+check "an Enter typed before the question doesn't answer it" "said 'Skipped. Bots in full access can still use all your apps.' && ! said '$sudo_asks' && ! said 'up ran' && unprotected trialsudo && works trialsudo"
+again
 person_installs trialsudo 9.0.0 "$protect=y" "$sudo_asks=wrong" "$sudo_asks=wrong" "$sudo_asks=wrong" "$setup=y"
 check "a refused password leaves Yunoo installed, says so and goes on" "said 'Protection did not go through. Yunoo is installed and works without it.' && said 'up ran as trialsudo' && unprotected trialsudo && works trialsudo"
 again
@@ -204,4 +207,4 @@ check "off leaves nothing of it" "unprotected yunoo && [ ! -e /var/lib/yunoo-bot
 kill "$service"
 rm -rf "$www"
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 22 ]; then echo "DONE installer $passed"; else echo "FAIL $passed of 22 checks passed"; exit 1; fi
+if [ "$passed" -eq 23 ]; then echo "DONE installer $passed"; else echo "FAIL $passed of 23 checks passed"; exit 1; fi

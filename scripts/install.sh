@@ -80,7 +80,7 @@ step "Finding your release..."
 # come from /dev/tty. Opening it fails without a controlling terminal (ssh without -t, CI), where
 # [ -r ] would still say yes. From the background (`&`, `timeout`), reading it would stop the script.
 can_ask() {
-  [ -t 1 ] && [ -t 2 ] && (: </dev/tty) 2>/dev/null || return 1
+  [ -t 1 ] && [ -t 2 ] && (: </dev/tty) 2>/dev/null && command -v stty >/dev/null 2>&1 || return 1
   [ -r "/proc/$$/stat" ] || return 0
   process="$(cat "/proc/$$/stat")"
   # Past the name in parentheses: state, parent, group, session, terminal, its foreground group.
@@ -88,7 +88,22 @@ can_ask() {
   set -- ${process##*) }
   [ "$3" = "$6" ]
 }
+# Throws away what was typed before a question shows: it can't be an answer to it. The terminal gives
+# what it holds without waiting for more, then is set back as it was, on Ctrl-C too.
+drop_typed() {
+  tty_state="$(stty -g </dev/tty 2>/dev/null)" || return 0
+  for signal in HUP INT TERM; do
+    # shellcheck disable=SC2064
+    trap "trap '' HUP INT TERM; stty '$tty_state' </dev/tty || :; trap - HUP INT TERM; kill -$signal $$" "$signal"
+  done
+  if stty -icanon min 0 time 0 </dev/tty 2>/dev/null; then
+    dd bs=4096 count=64 </dev/tty >/dev/null 2>&1 || :
+  fi
+  stty "$tty_state" </dev/tty 2>/dev/null || :
+  trap - HUP INT TERM
+}
 ask() {
+  drop_typed
   printf '  %s [Y/n] ' "$1" >&2
   answer=n
   read -r answer </dev/tty || answer=n
@@ -112,10 +127,13 @@ offer_protection() {
   if [ -n "${2:-}" ]; then help="$(runuser -u "$2" -- "$1" protect --help 2>/dev/null </dev/null || true)"
   else help="$("$1" protect --help 2>/dev/null </dev/null || true)"; fi
   case "$help" in *'Offered at install.'*) ;; *) return 0 ;; esac
-  protect_command='yunoo protect'
+  yunoo_command=yunoo
+  [ -z "${2:-}" ] || yunoo_command="$1"
+  protect_command="$yunoo_command protect${2:+ --user $2}"
+  protect_state="${yunoo_home}/userdata/protect.json"
   needs='It needs sudo once. '
   if [ -n "${2:-}" ]; then
-    protect_command="$1 protect --user $2"
+    protect_state="${yunoo_dir}/.yunoo/userdata/protect.json"
     needs=
   fi
   if [ -n "${YUNOO_NO_SETUP:-}" ] || ! can_ask; then
@@ -140,7 +158,11 @@ offer_protection() {
   "$1" protect ${2:+--user "$2"} </dev/tty || protected=$?
   trap - INT
   printf '\n' >&2
-  if [ "$protected" -ne 0 ]; then
+  if [ "$protected" -ne 0 ] && [ -f "$protect_state" ]; then
+    # Stopped once it was on, while it looked at what the bots are signed in to.
+    printf '  Protection is on. Run %s%s protect status%s%s to see what your bots still have to log in to.\n\n' \
+      "$bold" "$yunoo_command" "$reset" "${2:+, as $2,}" >&2
+  elif [ "$protected" -ne 0 ]; then
     printf '  Protection did not go through. Yunoo is installed and works without it.\n' >&2
     printf '  Run %s%s%s to try again%s.\n\n' "$bold" "$protect_command" "$reset" "${2:+, as root}" >&2
   fi
