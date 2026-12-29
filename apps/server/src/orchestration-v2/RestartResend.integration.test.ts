@@ -1,5 +1,4 @@
 import { assert, it } from "@effect/vitest";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
@@ -9,80 +8,21 @@ import {
   ScheduledTaskId,
   ThreadId,
 } from "@yunoo/contracts";
-import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ServerSettings from "../serverSettings.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as Orchestrator from "./Orchestrator.ts";
-import * as ProjectionStore from "./ProjectionStore.ts";
-import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryService.ts";
-import { type CapturedTurn, makeCapturingCodexAdapter } from "./testkit/CapturingCodexAdapter.ts";
 import { RESENT_PROMPT_NOTE } from "./RestartBackgroundNote.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import type { CapturedTurn } from "./testkit/CapturingCodexAdapter.ts";
+import { copyAsKilled, type Cut, layerServer } from "./testkit/KilledServer.ts";
 
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.1-codex" };
 const threadId = ThreadId.make("thread:resend");
-
-/** Where the server dies: before the provider has the prompt, or before its turn is recorded. */
-type Cut = "before-send" | "after-send";
-
-/** One run of the server on a database file. `reached` completes, and the server stalls, at `cut`. */
-const layerServer = (input: {
-  readonly databasePath: string;
-  readonly turns: Ref.Ref<ReadonlyArray<CapturedTurn>>;
-  readonly cut?: { readonly at: Cut; readonly reached: Deferred.Deferred<void> };
-}) => {
-  const layerDatabase = SqlitePersistence.layerFromPath(input.databasePath).pipe(
-    Layer.provide(NodeServices.layer),
-  );
-  const { cut } = input;
-  const stall =
-    cut === undefined
-      ? Effect.void
-      : Deferred.succeed(cut.reached, undefined).pipe(Effect.andThen(Effect.never));
-  const adapters = ProviderAdapterRegistry.layerFromAdapters([
-    makeCapturingCodexAdapter(input.turns, {
-      response: "Done.",
-      modelSelection,
-      ...(cut?.at === "after-send" ? { beforeTurnReported: stall } : {}),
-    }),
-  ]);
-  const settings = { continueThreadsAfterServerUpdate: true };
-  return ProviderRuntimeRecoveryService.layer.pipe(
-    Layer.provide(IdAllocator.layer),
-    Layer.provide(ServerSettings.layerTest(settings)),
-    Layer.provideMerge(
-      ProjectionStore.layer.pipe(Layer.provide(Layer.merge(layerDatabase, NodeCrypto.layerDigest))),
-    ),
-    Layer.provideMerge(
-      ProviderReplayHarness.layerWithRegistry({ name: "restart-resend" }, adapters, {
-        databaseLayer: layerDatabase,
-        runEffectWorker: false,
-        ...settings,
-        ...(cut?.at === "before-send"
-          ? {
-              // The first read of a running run is the check that comes before its prompt is sent.
-              wrapProjectionStore: (store) => ({
-                ...store,
-                getRun: (...args) =>
-                  Effect.tap(store.getRun(...args), (run) =>
-                    run?.status === "running" ? stall : Effect.void,
-                  ),
-              }),
-            }
-          : {}),
-      }),
-    ),
-  );
-};
 
 const senders = {
   agent: { createdBy: "agent", creationSource: "mcp" },
@@ -136,17 +76,16 @@ const promptsAcross = (sender: keyof typeof senders, text: string, cuts: Readonl
     let databasePath = path.join(directory, "state-0.sqlite");
     for (const [index, at] of cuts.entries()) {
       const reached = yield* Deferred.make<void>();
+      const stall = Deferred.succeed(reached, undefined).pipe(Effect.andThen(Effect.never));
       const killed = path.join(directory, `state-${index + 1}.sqlite`);
       yield* Effect.gen(function* () {
         if (index === 0) yield* send;
         yield* Effect.forkScoped(index === 0 ? work : boot);
         yield* Deferred.await(reached);
-        // Closing the layers still ends the sessions. A killed server leaves the files as they are now.
-        yield* fs.copyFile(databasePath, killed);
-        yield* fs.copyFile(`${databasePath}-wal`, `${killed}-wal`);
+        yield* copyAsKilled(databasePath, killed);
       }).pipe(
         Effect.scoped,
-        Effect.provide(layerServer({ databasePath, turns, cut: { at, reached } })),
+        Effect.provide(layerServer({ databasePath, modelSelection, turns, cut: { at, stall } })),
       );
       databasePath = killed;
     }
@@ -163,7 +102,7 @@ const promptsAcross = (sender: keyof typeof senders, text: string, cuts: Readonl
         prompts: (yield* Ref.get(turns)).map((turn) => turn.text),
         runs: projection.runs,
       };
-    }).pipe(Effect.provide(layerServer({ databasePath, turns })));
+    }).pipe(Effect.provide(layerServer({ databasePath, modelSelection, turns })));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 const noted = (prompts: ReadonlyArray<string>) =>

@@ -1,4 +1,5 @@
 import {
+  botMailIdFromThreadMessage,
   isDeliveredProviderTurn,
   type NodeId,
   type OrchestrationV2ConversationMessage,
@@ -136,18 +137,28 @@ export function cancelledRosterTaskWork(task: OrchestrationV2PendingBackgroundTa
   };
 }
 
-/** Nobody reviews an agent-sent or scheduled prompt, so a restart that cut its start sends it again. */
+/**
+ * Nobody reviews a prompt from an agent, a schedule or a bot's mail, so a restart that cut its start
+ * sends it again. The server's other prompts are left out: their sender repeats them itself, or they
+ * tell of something that may have changed since.
+ */
 export function isResentAfterRestart(
   message: Pick<
     OrchestrationV2ConversationMessage,
-    "createdBy" | "creationSource" | "scheduledTaskId" | "notification" | "delegatedCompletion"
+    | "id"
+    | "createdBy"
+    | "creationSource"
+    | "scheduledTaskId"
+    | "notification"
+    | "delegatedCompletion"
   >,
 ): boolean {
   return (
     message.notification === undefined &&
     message.delegatedCompletion === undefined &&
     (message.scheduledTaskId !== undefined ||
-      (message.createdBy !== "user" && message.creationSource === "mcp"))
+      (message.createdBy !== "user" &&
+        (message.creationSource === "mcp" || botMailIdFromThreadMessage(message.id) !== null)))
   );
 }
 
