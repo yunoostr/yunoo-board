@@ -104,6 +104,7 @@ import {
 } from "@yunoo/client-runtime/state/composer-dispatch";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import {
+  composerTrailingActions,
   resolveComposerSendPresentation,
   type ComposerSendPresentation,
 } from "./composerSendPresentation";
@@ -319,11 +320,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage.trim().length > 0 ||
     draftAttachments.length > 0 ||
     queuedEditAttachments.length > 0;
-  const showStopAction = !hasContent && props.canStopThread && queuedEdit === null;
   const onResumeQueue = props.onResumeQueue;
   const [resumingQueue, setResumingQueue] = useState(false);
   const showResumeAction =
-    !hasContent && !showStopAction && queuedEdit === null && onResumeQueue !== null;
+    !hasContent && !props.canStopThread && queuedEdit === null && onResumeQueue !== null;
   const handleResumeQueue = async () => {
     if (resumingQueue || onResumeQueue === null) return;
     setResumingQueue(true);
@@ -726,6 +726,53 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     </View>
   );
 
+  const trailingActions = (showsSend: boolean) =>
+    composerTrailingActions({
+      canStop: props.canStopThread,
+      canResume: onResumeQueue !== null,
+      hasContent,
+      editingQueuedMessage: queuedEdit !== null,
+      showsSend,
+    }).map((action) => {
+      const size = usesLargeControls ? "large" : "regular";
+      switch (action) {
+        case "stop":
+          return (
+            <ComposerActionButton
+              key={action}
+              size={size}
+              accessibilityLabel={gt`Stop agent`}
+              icon="stop.fill"
+              variant="danger"
+              disabled={!props.canOperateThread}
+              onPress={props.onStopThread}
+            />
+          );
+        case "resume":
+          return (
+            <ComposerActionButton
+              key={action}
+              size={size}
+              accessibilityLabel={gt`Resume thread`}
+              icon="play"
+              disabled={!props.canOperateThread || resumingQueue}
+              onPress={() => void handleResumeQueue()}
+            />
+          );
+        case "send":
+          return (
+            <SendActionButton
+              key={action}
+              size={size}
+              accessibilityLabel={sendBlockedReason ?? sendLabel}
+              presentation={sendPresentation}
+              disabled={!canSend}
+              onSend={handleSend}
+            />
+          );
+      }
+    });
+
   const compactBeforeSend =
     props.compactBeforeSend && !showResumeAction && queuedEdit === null
       ? props.compactBeforeSend
@@ -1076,32 +1123,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onStart={voiceInput.start}
                   onCancel={voiceInput.cancel}
                 />
-                {showStopAction ? (
-                  <ComposerActionButton
-                    size={usesLargeControls ? "large" : "regular"}
-                    accessibilityLabel={gt`Stop agent`}
-                    icon="stop.fill"
-                    variant="danger"
-                    disabled={!props.canOperateThread}
-                    onPress={props.onStopThread}
-                  />
-                ) : showResumeAction ? (
-                  <ComposerActionButton
-                    size={usesLargeControls ? "large" : "regular"}
-                    accessibilityLabel={gt`Resume thread`}
-                    icon="play"
-                    disabled={!props.canOperateThread || resumingQueue}
-                    onPress={() => void handleResumeQueue()}
-                  />
-                ) : (
-                  <SendActionButton
-                    size={usesLargeControls ? "large" : "regular"}
-                    accessibilityLabel={sendBlockedReason ?? sendLabel}
-                    presentation={sendPresentation}
-                    disabled={!canSend}
-                    onSend={handleSend}
-                  />
-                )}
+                {trailingActions(true)}
               </View>
             </ComposerDictationDraftContent>
           </View>
@@ -1147,32 +1169,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     onConfirm={voiceInput.stop}
                     onCancel={voiceInput.cancel}
                   />
-                  {showStopAction ? (
-                    <ComposerActionButton
-                      size={usesLargeControls ? "large" : "regular"}
-                      accessibilityLabel={gt`Stop agent`}
-                      icon="stop.fill"
-                      variant="danger"
-                      disabled={!props.canOperateThread}
-                      onPress={props.onStopThread}
-                    />
-                  ) : showResumeAction && voicePresentation.showsSend ? (
-                    <ComposerActionButton
-                      size={usesLargeControls ? "large" : "regular"}
-                      accessibilityLabel={gt`Resume thread`}
-                      icon="play"
-                      disabled={!props.canOperateThread || resumingQueue}
-                      onPress={() => void handleResumeQueue()}
-                    />
-                  ) : voicePresentation.showsSend ? (
-                    <SendActionButton
-                      size={usesLargeControls ? "large" : "regular"}
-                      accessibilityLabel={sendBlockedReason ?? sendLabel}
-                      presentation={sendPresentation}
-                      disabled={!canSend}
-                      onSend={handleSend}
-                    />
-                  ) : null}
+                  {trailingActions(voicePresentation.showsSend)}
                 </View>
               </ComposerToolbarRow>
             </ComposerDictationToolbar>
