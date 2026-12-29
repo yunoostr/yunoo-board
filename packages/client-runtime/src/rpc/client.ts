@@ -76,6 +76,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.botsLayoutSubscribe
   | typeof WS_METHODS.botsSkillLibraryChanges
   | typeof WS_METHODS.botMailSubscribe
+  | typeof WS_METHODS.appsSignIns
   | typeof WS_METHODS.composioStatus
   | typeof WS_METHODS.inboxSubscribe
   | typeof WS_METHODS.automationsInboxSubscribe

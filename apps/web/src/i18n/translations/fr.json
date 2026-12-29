@@ -20487,7 +20487,7 @@
   "95afbf76479b6ceb": "Les agents accèdent aux serveurs MCP HTTP via Yunoo, qui s'y connecte et garde la connexion hors de la configuration de l'agent. Les serveurs connectés ailleurs se reconnectent ici. Les fils ouverts basculent au redémarrage de leur agent.",
   "889c35cc22f62748": "Passerelle MCP",
   "a9a30551ce8c448f": "Hôtes d’appareils Simlock",
-  "988ddba91e972876": "Affiche dans l'Atelier les apps que vos bots peuvent utiliser, à côté de leurs skills, et permet de connecter Composio. Encore en chantier : on ne peut pas encore y connecter de nouvelles apps. Désactivé, les bots perdent les outils des apps et la clé Composio reste enregistrée.",
+  "6ae92c50fe76f20d": "Affiche dans l'Atelier les apps que vos bots peuvent utiliser, à côté de leurs skills, et permet de les connecter par Composio. Encore en chantier. Désactivé, les bots perdent les outils des apps et la clé Composio reste enregistrée.",
   "587287703ea1df84": "Apps dans l’Atelier",
   "812caeae93029258": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier Yunoo home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
@@ -25453,6 +25453,7 @@
   "4f28246a9b6ab1cd": "Et aussi créer, modifier, envoyer et supprimer",
   "b87887f78a0ff8b4": "Retirer",
   "5909f13f3ca851ea": "Son fichier est illisible : aucun accès tant qu’il n’est pas réparé",
+  "5cf6311742b2c683": "Connectez-vous avec le même compte : vos bots gardent leur accès.",
   "1b1515bee7b9b9fd": "Ce compte demande une nouvelle connexion : d’ici là, aucun bot ne peut l’utiliser.",
   "7f10f258730cb2e6": "Ce compte a été déconnecté : aucun bot ne peut l’utiliser.",
   "44e00ea6bb6adace": [
@@ -25549,6 +25550,28 @@
   "d9bbae9c095891a3": "Vérifier la connexion",
   "fc761c897452637a": "Ce que vos bots peuvent faire",
   "62c129c37a743b9e": "Écrire",
+  "3af18e4767c8b47e": "Ce que vos bots pourront faire",
+  "a270238312017011": [
+    "Connecter ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " demande votre propre app, créée chez ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Yunoo ne sait pas encore le faire."
+  ],
+  "56a3cbd075436cae": [
+    "Yunoo ne sait pas encore connecter ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " : cette app n’a pas de page de connexion."
+  ],
   "cab64f000d35c834": "Avec Lire, vos bots cherchent et lisent, sans rien changer. Avec Lire et écrire, ils peuvent aussi créer, modifier, envoyer et supprimer. Un bot qui n’est pas en accès complet vous demande toujours avant chaque écriture.",
   "012373527df0cce5": [
     "Yunoo connecte ",
@@ -25581,8 +25604,76 @@
   "ddf5806c85f90128": "Certaines de vos apps peuvent manquer tant que ce n’est pas réglé.",
   "2f4b6c75c17eaf79": "Lecture de vos apps…",
   "ef86ca0fbfcce9d5": ["Aucune app ne s’appelle ", { "i": 1, "v": "v" }, " ici."],
+  "1169c7b1e8bea9b6": "Déconnecter…",
+  "321aabe084aaaa04": ["Déconnecter ", ["name"], "…"],
+  "7ffdac6a3cb79f02": "Terminez dans votre navigateur",
+  "fc73a1b7a81a0aa6": "Yunoo demande à Composio si vous avez terminé",
+  "a93f44f6e6fec7c9": "Rouvrir",
+  "fc1a663e4e087467": "La connexion n’a pas pu être annulée. Réessayez.",
+  "a51671349f12b007": "Annulé, mais Composio n’a pas répondu : si vous terminez quand même dans votre navigateur, le compte sera connecté et aucun bot ne l’aura.",
+  "45195b8a23b1ce46": "Annulé, mais Composio n’a pas répondu : si vous terminez quand même dans votre navigateur, le compte sera reconnecté.",
+  "415e00ff5ca3e018": "La connexion n’a pas été terminée. Vous pouvez recommencer.",
+  "7ed04d6efc9ffa8c": [
+    "Composio n’a pas pu connecter ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Vous pouvez recommencer."
+  ],
+  "068e9c7ab3731e51": [
+    "Connecter ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "42a2449bcecc69d8": "Ajouter un compte",
+  "ff36948237583c00": "Réglages de Composio",
   "1eb7a1558fd1087c": "La limite de Composio est atteinte : cette liste n’est peut-être pas à jour.",
   "324157100f7c34d8": "Composio ne répond pas : cette liste n’est peut-être pas à jour.",
+  "f1455034c3e1204d": "Composio ne répond pas : rien n’a été retiré à vos bots. Réessayez.",
+  "3d546027d4f0d69c": "Les bots qui utilisent ce compte ont changé. Relisez-les avant de confirmer.",
+  "4154e8499dba3920": "Aucun bot n’utilise ce compte.",
+  "1a04dbd673096ad6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " perd l’accès à ce compte."],
+        "other": [["names"], " perdent l’accès à ce compte."]
+      }
+    ]
+  ],
+  "d5fc1a05b5569b26": [
+    "Déconnecter ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
+  "b7e8dde201437e0f": [
+    "Déconnecter ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ?"
+  ],
+  "5e78129986697905": [
+    "Yunoo supprime la connexion chez Composio. ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " peut encore afficher Composio parmi les services que vous avez autorisés : vous pouvez l’y retirer."
+  ],
   "e38e344d3e6c2a50": "Messages et e-mails",
   "db4e678f89a1d5d1": "Docs et fichiers",
   "d938f3fa5039d3b3": "Ventes et clients",
@@ -25591,8 +25682,15 @@
   "af4c0f3e47267303": "Agenda",
   "f5a6bc04a682471b": "IA et agents",
   "ecb107d506998f40": "Automatisations",
-  "5b811fe10c8da6b8": "Pas encore disponible",
-  "1f9e6d36e77cde0e": "La connexion des apps depuis l’Atelier est encore en construction.",
+  "689baf309a6fc45a": "La page de connexion ne s’est pas ouverte",
+  "6573eecc76e8bb7a": "Votre navigateur l’a peut-être bloquée. Utilisez « Rouvrir » sur la page de l’app.",
+  "a89d430ac7d6ed44": [["name"], " n’a pas été connecté"],
+  "a9a3c898a288427d": "Vous aviez déjà terminé la connexion",
+  "439df7b1891176f0": "Le compte est connecté, et aucun bot ne l’a.",
+  "1a9e42f5c5cf1962": "Le compte est reconnecté, et vos bots ont gardé leur accès.",
+  "cc44173ff59dec0f": "Les apps sont désactivées sur cet ordinateur.",
+  "c56c3389a69caa51": ["Yunoo ne sait pas encore connecter ", ["name"], "."],
+  "45632f8265e765e3": "Ce compte a été reconnecté ou déconnecté entre-temps.",
   "d7c606d24d4c2c54": "Vos tickets : lire, créer, commenter",
   "62bde3cb0ea09086": "Vos dépôts, pull requests et issues",
   "54148eccb9b2ae8a": "Les tickets de vos équipes",
@@ -25613,7 +25711,14 @@
   "f5ee41cdeeaabead": "Lire vos fichiers, composants et styles",
   "8aca781c3e4660eb": "Lire et publier des posts",
   "adad8a8238f9841d": "Les apps sont désactivées sur cet ordinateur : on peut seulement retirer un accès à un bot.",
-  "dc3d97447a13e235": "Ce compte n’est plus connecté.",
+  "231eddb21fce81e1": "Ce compte a été reconnecté ou déconnecté entre-temps : aucun accès n’a été donné.",
+  "d292311e2f4117b3": "Composio n’est pas connecté sur cet ordinateur.",
+  "c26a8ece39c8f3ac": "Composio n’accepte pas votre clé.",
+  "d5dc8348d3b985ee": "Il manque une autorisation à votre clé Composio.",
+  "6b04156c1d459bb5": "La limite de Composio est atteinte. Réessayez plus tard.",
+  "f0fcc9efd9f34a06": "Composio ne répond pas. Réessayez.",
+  "a684f31fec6cbb72": "La liaison a été coupée : vérifiez vos comptes avant de réessayer.",
+  "0f6d03b1323bca27": "Une erreur s’est produite. Réessayez.",
   "4b35574a296d8848": "Ce bot n’existe plus, ou son fichier est illisible.",
   "ab34f53be408bacc": "Composio ne répond pas, donc rien n’a été donné. Réessayez.",
   "22d04c5f5cde5529": "La connexion a été coupée : vérifiez ce qu’ont vos bots.",

@@ -65,9 +65,9 @@ it("says why a right gives nothing now", () => {
 });
 
 it("counts what Yunoo connects itself, which every bot has", () => {
-  expect(read([], [["linear", { state: "unchecked", accounts: 1, bots: "all" }]])).toEqual([
-    ["linear", null, "write", "unchecked"],
-  ]);
+  expect(
+    read([], [["linear", { state: "unchecked", accounts: 1, bots: "all", lost: [] }]]),
+  ).toEqual([["linear", null, "write", "unchecked"]]);
 });
 
 it("numbers accounts of the same name from the oldest, in whatever order they come", () => {
