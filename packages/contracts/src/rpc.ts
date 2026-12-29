@@ -22,7 +22,9 @@ import {
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
+  AppsDismissPauseInput,
   AppsStatus,
+  AppTroubles,
   AppSignIn,
   AppSignInInput,
 } from "./apps.ts";
@@ -957,6 +959,8 @@ export const WS_METHODS = {
   appsStatus: "apps.status",
   appsCut: "apps.cut",
   appsRestore: "apps.restore",
+  appsTroubles: "apps.troubles",
+  appsDismissPause: "apps.dismissPause",
   appsSignIns: "apps.signIns",
   appsSignIn: "apps.signIn",
   appsCancelSignIn: "apps.cancelSignIn",
@@ -3469,6 +3473,20 @@ const WsAppsRestoreRpc = Rpc.make(WS_METHODS.appsRestore, {
   error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
 });
 
+/** What stops bots from using their apps, then again each time that changes. */
+const WsAppsTroublesRpc = Rpc.make(WS_METHODS.appsTroubles, {
+  payload: Schema.Struct({}),
+  success: AppTroubles,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsAppsDismissPauseRpc = Rpc.make(WS_METHODS.appsDismissPause, {
+  payload: AppsDismissPauseInput,
+  success: Schema.Void,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
 const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
   payload: Schema.Struct({}),
   success: ComposioStatus,
@@ -4034,6 +4052,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsStatusRpc,
   WsAppsCutRpc,
   WsAppsRestoreRpc,
+  WsAppsTroublesRpc,
+  WsAppsDismissPauseRpc,
   WsAppsSignInsRpc,
   WsAppsSignInRpc,
   WsAppsCancelSignInRpc,

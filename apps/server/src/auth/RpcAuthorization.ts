@@ -166,6 +166,7 @@ export const RPC_REQUIRED_SCOPES = {
   // It holds the words bots looked for.
   [WS_METHODS.appsHistory]: AuthSettingsWriteScope,
   [WS_METHODS.appsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.appsTroubles]: AuthOrchestrationReadScope,
   [WS_METHODS.appsOwnApp]: AuthProvidersManageScope,
   // Holds the links that connect an account to this server.
   [WS_METHODS.appsSignIns]: AuthProvidersManageScope,

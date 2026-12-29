@@ -375,7 +375,8 @@ function Protected(props: {
         title={<T>Your apps are protected</T>}
         text={
           <T>
-            From their next turn, your bots use your apps with what you give them, nothing more.
+            From their next turn, your bots use your apps with what you give them, nothing more,
+            except for what they started before.
           </T>
         }
         actions={
@@ -489,7 +490,7 @@ export function ProtectDialog(props: {
     >
       <DialogPopup
         // One height for every step, so that nothing moves from one to the next.
-        className="h-[min(50rem,calc(100dvh-3rem))] sm:h-[min(44rem,calc(100dvh-2rem))] sm:max-w-[33.75rem]"
+        className="h-[min(50rem,calc(100dvh-3rem))] sm:h-[min(46rem,calc(100dvh-2rem))] sm:max-w-[33.75rem]"
         aria-label={gt`Protect my apps`}
         finalFocus={props.finalFocus}
       >

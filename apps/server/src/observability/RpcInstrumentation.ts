@@ -206,6 +206,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.appsStatus]: "apps",
   [WS_METHODS.appsCut]: "apps",
   [WS_METHODS.appsRestore]: "apps",
+  [WS_METHODS.appsTroubles]: "apps",
+  [WS_METHODS.appsDismissPause]: "apps",
   [WS_METHODS.appsSignIns]: "apps",
   [WS_METHODS.appsSignIn]: "apps",
   [WS_METHODS.appsCancelSignIn]: "apps",

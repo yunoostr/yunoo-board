@@ -202,6 +202,37 @@ describe("quietThreadAtom", () => {
   });
 });
 
+describe("messageReactionsAtom", () => {
+  it("holds through a stream and a new message, and follows a reaction", () => {
+    const ref = { environmentId: EnvironmentId.make("environment-1"), threadId: v2ThreadId };
+    const heart = { kind: "heart", author: { type: "user" }, reactedAt: "2026-06-20" } as const;
+    const reacted: OrchestrationV2ConversationMessage = {
+      ...assistantMessage,
+      id: MessageId.make("message-reacted"),
+      reactions: [heart],
+    };
+    const projection = withItem(assistant);
+    const state = (messages: ReadonlyArray<OrchestrationV2ConversationMessage>) =>
+      AsyncResult.success({
+        ...EMPTY_ENVIRONMENT_THREAD_STATE,
+        data: Option.some<OrchestrationV2ThreadProjection>({ ...projection, messages }),
+      });
+    const stateAtom = Atom.make(state([reacted, assistantMessage]));
+    const atom = createEnvironmentThreadDetailAtoms(() => stateAtom).messageReactionsAtom(ref);
+    const registry = AtomRegistry.make();
+    registry.mount(atom);
+    const first = registry.get(atom);
+    expect([...first]).toEqual([[reacted.id, [heart]]]);
+
+    registry.set(stateAtom, state([reacted, { ...assistantMessage, text: "Hello" }]));
+    expect(registry.get(atom)).toBe(first);
+
+    registry.set(stateAtom, state([{ ...reacted, reactions: [] }, assistantMessage]));
+    expect(registry.get(atom).size).toBe(0);
+    registry.dispose();
+  });
+});
+
 describe("timelineVisibleTurnItemsAtom", () => {
   const ref = { environmentId: EnvironmentId.make("environment-1"), threadId: v2ThreadId };
 

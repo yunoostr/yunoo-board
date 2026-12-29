@@ -567,7 +567,7 @@ export const protectCommand = Command.make("protect", {
               ]),
           "The bots use their own sign-in to Claude Code and Codex: `yunoo protect status` shows it, and `yunoo protect login claude` or `yunoo protect login codex` gives it.",
           "To push, fetch and follow pull requests, they need their own sign-in to GitHub: `yunoo protect login github`.",
-          `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. To move it now, stop its thread in Yunoo, with what it started.`,
+          `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. What it started before keeps ${target.owner}'s account until it ends or you stop it.`,
         ].join("\n"),
       );
     }),

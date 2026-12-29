@@ -87,11 +87,11 @@ export const ConnectName = (props: { readonly name: string; readonly isExpired: 
     </T>
   );
 
-/** A session opened before protection is only replaced at its next turn. */
+/** A session opened before protection is replaced at its next turn, not what it had started. */
 export const atWork = (
   <T>
-    A bot already at work moves to its hidden account at its next turn, or once you stop its task
-    and what it started.
+    A bot already at work moves to its hidden account at its next turn. What it started before keeps
+    your account until it ends or you stop it.
   </T>
 );
 
@@ -105,7 +105,7 @@ export function Row(props: {
   readonly state?: ReactNode;
 }) {
   return (
-    <li className="flex items-start gap-3 py-2.5 sm:py-3">
+    <li className="flex items-start gap-3 py-2 sm:py-3">
       <span
         aria-hidden
         className="flex h-5 w-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4"
