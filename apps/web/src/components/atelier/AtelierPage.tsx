@@ -64,7 +64,7 @@ import { SkillFromGithub } from "./SkillFromGithub";
 import { SkillWithBot } from "./SkillWithBot";
 import { AppEntryPoints } from "./apps/appEntryPoints";
 import { AppsBody } from "./apps/AppsBody";
-import { AppsNotice, OwnApps } from "./apps/AtelierApps";
+import { AppsNotice, OwnApps, PopularApps } from "./apps/AtelierApps";
 import { filterOwnApps, searchApps, usedBy } from "./apps/atelierApps.logic";
 import { useAppCategoryLabels } from "./apps/appCategories";
 import { useAppsShown, useAtelierApps } from "./apps/useAtelierApps";
@@ -447,6 +447,16 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
 
   let body: ReactNode;
   if (environmentId !== null && tab !== "skills" && forBot !== null) {
+    const appContext = { environmentId, bots: botsById, logos: apps.logos };
+    const has = ownApps.filter((app) => usedBy(app, forBot.id));
+    // The bot's sheet opens the Apps tab here to give it one: from an app's page, or once connected.
+    const toGive = ownApps.filter((app) => !usedBy(app, forBot.id));
+    const nothingToGive =
+      tab === "apps" &&
+      apps.ownLoaded &&
+      toGive.length === 0 &&
+      query.trim() === "" &&
+      !appsFiltered;
     body = (
       <>
         <BotSkills
@@ -455,13 +465,15 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           environmentId={environmentId}
           bots={botsById}
           apps={
-            <OwnApps
-              environmentId={environmentId}
-              bots={botsById}
-              logos={apps.logos}
-              title={<T>Their apps</T>}
-              apps={ownApps.filter((app) => usedBy(app, forBot.id))}
-            />
+            <>
+              <OwnApps {...appContext} title={<T>Their apps</T>} apps={has} />
+              {tab === "apps" ? (
+                <OwnApps {...appContext} title={<T>The other apps</T>} apps={toGive} />
+              ) : null}
+              {nothingToGive ? (
+                <PopularApps {...appContext} view={apps} onShowAll={() => open("popular")} />
+              ) : null}
+            </>
           }
           appsOnly={tab === "apps" || reconnect || skillsNotice !== null}
           showAllOthers={showAllOthers}
