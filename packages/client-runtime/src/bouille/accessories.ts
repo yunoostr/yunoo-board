@@ -3,12 +3,17 @@ import { INK } from "./drawing.ts";
 import { mix, unlessClose } from "./color.ts";
 import type { FormPose } from "./forms.ts";
 
+/** `tilt` in degrees. */
+type Place = { x: number; y: number; scale: number; tilt: number };
+
 /** A primitive of an object; `fine` ones are only drawn where they can be seen. */
 type ObjectShape = BouilleShape & { fine?: true };
 
 /** Shapes drawn together, in their own coordinates, over a rim in a dark shade of the bot. */
 type AccessoryObject = {
   transform?: string;
+  /** The same transform in numbers: the phone's SVG would parse the text again for every bot. */
+  place?: Place;
   rim?: { width: number; shapes: ReadonlyArray<BouilleShape> };
   shapes: ReadonlyArray<ObjectShape>;
 };
@@ -53,19 +58,22 @@ const circle = (cx: number, cy: number, r: number, fill?: string): BouilleShape 
 const fine = (shape: BouilleShape): ObjectShape => ({ ...shape, fine: true });
 const round = (value: number) => Math.round(value * 100) / 100;
 
-type Place = { x: number; y: number; scale: number; tilt: number };
 /** The width of the rim around an object, whatever the object's scale. */
 const RIM = 4;
 
 const placed = (
-  { x, y, scale, tilt }: Place,
+  at: Place,
   silhouette: ReadonlyArray<string>,
   shapes: ReadonlyArray<ObjectShape>,
-): AccessoryObject => ({
-  transform: `translate(${round(x)} ${round(y)}) rotate(${round(tilt)}) scale(${round(scale)})`,
-  rim: { width: round(RIM / scale), shapes: silhouette.map((d) => path(d)) },
-  shapes,
-});
+): AccessoryObject => {
+  const place = { x: round(at.x), y: round(at.y), scale: round(at.scale), tilt: round(at.tilt) };
+  return {
+    transform: `translate(${place.x} ${place.y}) rotate(${place.tilt}) scale(${place.scale})`,
+    place,
+    rim: { width: round(RIM / at.scale), shapes: silhouette.map((d) => path(d)) },
+    shapes,
+  };
+};
 
 const hardhat = (body: string, at: Place) => {
   const yellow = unlessClose(body, YELLOW, CREAM, 45);
@@ -188,6 +196,7 @@ const pencil = (at: Place) =>
 
 const magnifier = (x: number, y: number): AccessoryObject => ({
   transform: `translate(${x} ${y})`,
+  place: { x, y, scale: 1, tilt: 0 },
   rim: {
     width: 8.6,
     shapes: [
