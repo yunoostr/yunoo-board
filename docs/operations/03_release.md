@@ -140,7 +140,7 @@ Delete the release on GitHub, then delete its tag: `git push origin :refs/tags/v
 
 ## Mobile
 
-The mobile app goes out through EAS (Expo Application Services). The `testflight` profile in `apps/mobile/eas.json` builds the `preview` variant (Yunoo Preview, `dev.yunoo.app.preview`) for the stores, with the EAS `preview` environment's variables, and submits it to testers only: public App Store and Play Store releases are out of scope, and `dev.yunoo.app` stays free for them. The version comes from `apps/mobile/package.json`, which release jobs set through `scripts/update-release-package-versions.ts`. The mobile version is written at release time without the prerelease suffix, because the stores only take `X.Y.Z`: `0.9.0-beta.1` and `0.9.0` both ship as `0.9.0`. EAS increments the build number remotely (`appVersionSource: remote`).
+The mobile app goes out through EAS (Expo Application Services). The `testflight` profile in `apps/mobile/eas.json` builds the `production` variant (`dev.yunoo.app`) for the stores, with the EAS `production` environment's variables, and submits it to testers only (TestFlight, the Play internal track). It never submits a version for App Review or puts one on sale: the owner does that by hand in App Store Connect and the Play Console. The version comes from `apps/mobile/package.json`, which release jobs set through `scripts/update-release-package-versions.ts`. The mobile version is written at release time without the prerelease suffix, because the stores only take `X.Y.Z`: `0.9.0-beta.1` and `0.9.0` both ship as `0.9.0`. EAS increments the build number remotely (`appVersionSource: remote`).
 
 ### The mobile job
 
@@ -169,15 +169,15 @@ It runs in the `release` environment and reads these secrets. Set them as **`rel
 
 iOS also needs `APPLE_TEAM_ID`, the variable of the `release` environment the desktop release signs with. `eas build` loads `app.config.ts` once before it fetches the EAS variables, with only the step's environment and the profile's `env`, so the signed iOS check needs the Team ID on the runner as `YUNOO_APPLE_TEAM_ID`. Before `eas build`, `.github/scripts/release-mobile-build.sh` loads the config the same way with `expo config`, because eas-cli hides expo's error behind `expo config --json exited with non-zero code: 1`.
 
-And these variables of the EAS `preview` environment, which eas-cli loads on the runner (`sensitive` ones included, `secret` ones never):
+And these variables of the EAS `production` environment, which eas-cli loads on the runner (`sensitive` ones included, `secret` ones never). Before `eas build`, **Check the EAS production environment** lists them and fails naming any required one that is missing: `YUNOO_EAS_PROJECT_ID` on both platforms (without it the app cannot register for push), `YUNOO_APPLE_TEAM_ID` and `YUNOO_ASC_APP_ID` on iOS, `GOOGLE_SERVICES_JSON` on Android.
 
-| EAS variable                 | Visibility | Used for                                                                  |
-| ---------------------------- | ---------- | ------------------------------------------------------------------------- |
-| `YUNOO_EXPO_OWNER`           | sensitive  | `owner` in the app config; it must match the project's account            |
-| `YUNOO_EAS_PROJECT_ID`       | sensitive  | the project ID, also given as the GitHub secret above                     |
-| `YUNOO_APPLE_TEAM_ID`        | sensitive  | the signed iOS build check in `app.config.ts`                             |
-| `YUNOO_ASC_APP_ID`           | sensitive  | `ascAppId`, read with `eas env:exec` before the iOS submit                |
-| `GOOGLE_SERVICE_ACCOUNT_KEY` | secret     | builds on EAS only; the runner uses `GOOGLE_SERVICE_ACCOUNT_JSON` instead |
+| EAS variable                 | Visibility | Used for                                                                    |
+| ---------------------------- | ---------- | --------------------------------------------------------------------------- |
+| `YUNOO_EXPO_OWNER`           | sensitive  | `owner` in the app config; it must match the project's account              |
+| `YUNOO_EAS_PROJECT_ID`       | sensitive  | the project ID, also given as the GitHub secret above                       |
+| `YUNOO_APPLE_TEAM_ID`        | sensitive  | the signed iOS build check in `app.config.ts`                               |
+| `YUNOO_ASC_APP_ID`           | sensitive  | `ascAppId` of `dev.yunoo.app`, read before the iOS build and used to submit |
+| `GOOGLE_SERVICE_ACCOUNT_KEY` | secret     | builds on EAS only; the runner uses `GOOGLE_SERVICE_ACCOUNT_JSON` instead   |
 
 Without `EXPO_TOKEN`, each platform logs a `::warning::`, writes "not built" in the summary and passes. Android does the same without `GOOGLE_SERVICE_ACCOUNT_JSON`, so a release works while Google Play is not set up. With `EXPO_TOKEN`, iOS missing one of its other secrets (or Android missing `YUNOO_EAS_PROJECT_ID`) fails before anything is built. Before submitting, the job writes the keys to files under `RUNNER_TEMP` and fills `submit.testflight.ios` in its own checkout's `eas.json`: `ascAppId` from `YUNOO_ASC_APP_ID` (masked in the log), and `ascApiKeyPath`, `ascApiKeyId`, `ascApiKeyIssuerId` as `$ASC_API_KEY_PATH`, `$ASC_API_KEY_ID`, `$ASC_API_KEY_ISSUER_ID`. For Android it points `GOOGLE_SERVICE_ACCOUNT_KEY` at the key file. None of this is committed.
 
@@ -188,6 +188,7 @@ Reuse follows [reusing builds](#reusing-builds), with `WORKFLOW=.github/workflow
 A failed job ends with a red **Mobile ios** or **Mobile android** in the **Release mobile** run of that tag (`gh run list --workflow release-mobile.yml`), a `::error::` and a summary line saying that nothing new reached the store. It never touches the "main is red" issue of `main-alert.yml`; GitHub emails whoever published the release, as for any failed run they started. The cause is in the failed step:
 
 - **Check EAS credentials**: a secret of the `release` environment, or the `APPLE_TEAM_ID` variable, is missing; the error names it.
+- **Check the EAS production environment**: a variable is missing there, or `YUNOO_ASC_APP_ID` is not digits; the error names it.
 - **Build on EAS** or **Submit**: the EAS output, and the build's page on expo.dev.
 
 Retry with `gh run rerun <id> --failed`, which reruns only the platform that failed, or later with `gh workflow run release-mobile.yml --ref v<version> -f version=<version>`. Either way a build already submitted is not sent again, and a finished build whose submit failed is submitted without building again.
@@ -197,13 +198,13 @@ Public logs: the repository is public, and so are its Actions logs. eas-cli prin
 What the first real run must confirm, since none of it can be tried without the secrets:
 
 - iOS builds and submits without `GOOGLE_SERVICE_ACCOUNT_KEY` set: `@expo/eas-json` expands only the submitted platform's profile.
-- `eas env:exec preview` returns `YUNOO_ASC_APP_ID`, a `sensitive` variable, to the runner.
-- The iOS signing credentials already exist on EAS: `--non-interactive` cannot create them. The first `vp run eas:testflight:ios` from the owner's Mac does.
+- `eas env:list production --include-sensitive` returns `YUNOO_ASC_APP_ID`, a `sensitive` variable, to the runner.
+- The iOS signing credentials of `dev.yunoo.app`, `.sharing` and `.widgets` already exist on EAS: `--non-interactive` cannot create them. The first `vp run eas:testflight:ios` from the owner's Mac does.
 - Google accepted a first `.aab` uploaded by hand to the internal track; the API refuses an app that never had a release.
 
 Android push setup (`GOOGLE_SERVICES_JSON`):
 
-- The variable is a file variable in each EAS environment that builds Android: `development`, `preview` and `production` (the profiles in `apps/mobile/eas.json`; `testflight` uses `preview`). Create it in each one: `eas env:create --environment <name> --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret`.
+- The variable is a file variable in each EAS environment that builds Android: `development`, `preview` and `production` (the profiles in `apps/mobile/eas.json`; `testflight` uses `production`). Create it in each one: `eas env:create --environment <name> --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret`.
 - Before downloading `google-services.json`, the Firebase project must have the three Android apps `dev.yunoo.app.dev`, `dev.yunoo.app.preview` and `dev.yunoo.app`. Otherwise Gradle fails with `No matching client found for package name`.
 - `app.config.ts` reads the variable into `android.googleServicesFile`. Without it nothing changes, except that an Android build of the `production` profile on EAS stops with an error naming the variable.
 
@@ -227,7 +228,7 @@ Each command runs `eas build --profile testflight --auto-submit`, which submits 
 
 What the owner sets up first, in Expo, App Store Connect and the Play Console:
 
-- `YUNOO_APPLE_TEAM_ID` in the EAS `preview` environment. `app.config.ts` stops a signed iOS build without it.
+- `YUNOO_APPLE_TEAM_ID` in the EAS `production` environment. `app.config.ts` stops a signed iOS build without it.
 - Google Play: the app exists in the Play Console and its first `.aab` was uploaded by hand to the internal track, because Google refuses an API upload for an app that never had a release.
 - `GOOGLE_SERVICE_ACCOUNT_KEY`: the Play service account's JSON key. It is a secret file variable in EAS, and the submit profile reads its path as `serviceAccountKeyPath: "$GOOGLE_SERVICE_ACCOUNT_KEY"`. `eas submit` resolves that path on the machine that runs it, and EAS never sends a secret variable's value to your Mac, so a local run needs the variable set to the key file in the shell: `GOOGLE_SERVICE_ACCOUNT_KEY=/path/to/key.json vp run eas:testflight:android`. Without it the Android submit profile fails validation (`"serviceAccountKeyPath" is not allowed to be empty`) before anything is built.
 - App Store Connect: the app's Apple ID (`ascAppId`) is not in the repository, and eas-cli (28.5) cannot read it from a variable: `@expo/eas-json` only expands `$VAR` in `ascApiKeyPath`, `ascApiKeyId`, `ascApiKeyIssuerId` and `serviceAccountKeyPath`, then requires `ascAppId` to be digits. A local run is interactive: after the Apple login, eas-cli finds the App Store Connect app by its bundle identifier, or creates it with an internal TestFlight group, and takes the Team ID from that session. A run with `--non-interactive` needs `ascAppId`: the release job reads it from the EAS variable `YUNOO_ASC_APP_ID` and writes it into its own checkout's `eas.json` right before `eas submit`, never into a commit.
