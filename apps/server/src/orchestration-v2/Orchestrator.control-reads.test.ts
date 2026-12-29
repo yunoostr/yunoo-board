@@ -2,6 +2,7 @@ import * as NodeSqlite from "node:sqlite";
 
 import { assert, it } from "@effect/vitest";
 import {
+  BotId,
   CommandId,
   MessageId,
   EventId,
@@ -35,6 +36,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
@@ -3037,4 +3039,145 @@ it.effect("deletes a thread without reading its finished runs' history", () =>
     });
     assert.isNotNull((yield* projections.getThread(threadId)).deletedAt);
   }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each([
+  {
+    name: "keeps a task's question from a thread that lost its bot",
+    isOn: true,
+    hasBot: false,
+    wakes: 0,
+  },
+  {
+    name: "tells a protected bot's thread its task's question",
+    isOn: true,
+    hasBot: true,
+    wakes: 1,
+  },
+  {
+    name: "tells any thread its task's question with protection off",
+    isOn: false,
+    hasBot: false,
+    wakes: 1,
+  },
+])("$name", ({ isOn, hasBot, wakes }) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const reactor = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;
+    const eventSink = yield* EventSink.EventSinkV2;
+    const threadId = ThreadId.make("thread:lost-bot-question");
+    const options = {
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+    } as const;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-lost-bot"),
+      threadId,
+      projectId: ProjectId.make("project:lost-bot"),
+      title: "Parent",
+      ...options,
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+      botId: BotId.make("arthur"),
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-lost-bot"),
+      threadId,
+      messageId: MessageId.make("message:lost-bot"),
+      text: "Delegate the research",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const run = (yield* projections.getThreadProjection(threadId)).runs[0]!;
+    yield* orchestrator.dispatch({
+      type: "delegated_task.request",
+      commandId: CommandId.make("delegate-lost-bot"),
+      parentThreadId: threadId,
+      parentRunId: run.id,
+      parentNodeId: run.rootNodeId!,
+      task: "Research the sources",
+      ...options,
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    const task = (yield* projections.getThreadProjection(threadId)).subagents[0]!;
+    const childThreadId = task.childThreadId!;
+    const childRun = (yield* projections.getThreadRecords(childThreadId, ["runs"])).runs[0]!;
+    const now = yield* DateTime.now;
+    yield* eventSink.write({
+      events: [
+        {
+          id: EventId.make("event:lost-bot-run"),
+          type: "run.updated",
+          threadId,
+          runId: run.id,
+          occurredAt: now,
+          payload: { ...run, status: "completed", completedAt: now },
+        },
+      ],
+    });
+    if (!hasBot) {
+      yield* orchestrator.dispatch({
+        type: "thread.bot.set",
+        commandId: CommandId.make("lose-bot"),
+        threadId,
+        botId: null,
+      });
+    }
+    const question = {
+      id: EventId.make("event:lost-bot-question"),
+      type: "runtime-request.updated",
+      threadId: childThreadId,
+      runId: childRun.id,
+      occurredAt: now,
+      payload: {
+        id: RuntimeRequestId.make("request:lost-bot-question"),
+        nodeId: childRun.rootNodeId!,
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: now,
+        resolvedAt: null,
+      },
+    } satisfies OrchestrationV2DomainEvent;
+    yield* eventSink.write({ events: [question] });
+    yield* reactor.handle(question);
+
+    const parent = yield* projections.getThreadRecords(threadId, ["messages", "runs"]);
+    assert.lengthOf(
+      parent.messages.filter((message) => message.notification !== undefined),
+      wakes,
+    );
+    assert.lengthOf(parent.runs, 1 + wakes);
+    // It can still be read, and answered, on the task.
+    assert.equal(
+      (yield* projections.getRuntimeRequest(childThreadId, question.payload.id))?.status,
+      "pending",
+    );
+  }).pipe(
+    Effect.provide(
+      DelegatedTaskQuestionReactor.layer.pipe(
+        Layer.provideMerge(layerTest),
+        Layer.provide(
+          Layer.mock(BotAccount.BotAccount)({
+            bound: () => isOn,
+            runsAsOwner: () => false,
+            release: () => {},
+            launch: () => undefined,
+            isOn: Effect.succeed(isOn),
+          }),
+        ),
+      ),
+    ),
+  ),
 );

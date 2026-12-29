@@ -35,7 +35,9 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [color, setColor] = useState<(typeof YUNOO_COLORS)[number]>(YUNOO_COLORS[4]);
-  const [accessory, setAccessory] = useState<YunooAccessory>("magnifier");
+  const [accessory, setAccessory] = useState<YunooAccessory>(
+    () => YUNOO_ACCESSORIES[Math.floor(Math.random() * YUNOO_ACCESSORIES.length)]!,
+  );
   const [chosenEnvironmentId, setChosenEnvironmentId] = useState<EnvironmentId | null>(null);
   const [groupId, setGroupId] = useState<BotGroupId | null>(null);
   const [busy, setBusy] = useState(false);
