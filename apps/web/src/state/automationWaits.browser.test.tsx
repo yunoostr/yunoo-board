@@ -5,6 +5,8 @@ import {
   type WorkflowRun,
   type WorkflowRunsSnapshot,
 } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { expect, it } from "vite-plus/test";
 
@@ -54,6 +56,15 @@ function Probe() {
 it.each([
   ["on", true, AsyncResult.success(snapshot), "laptop: asks, blocked"],
   ["on, with no list yet", true, AsyncResult.initial<WorkflowRunsSnapshot>(true), ""],
+  // The last list it had is frozen: the runs that ask since are not in it.
+  [
+    "on, with a list that failed after it was read",
+    true,
+    AsyncResult.failureWithPrevious(Cause.die("gone"), {
+      previous: Option.some(AsyncResult.success(snapshot)),
+    }),
+    "",
+  ],
   ["off", false, AsyncResult.success(snapshot), ""],
 ])(
   "reads the runs that wait for their owner from the live list: automations %s",

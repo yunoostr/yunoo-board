@@ -120,8 +120,9 @@ const heldRunsAtom = Atom.make((get): AutomationWaits["runs"] => {
     get(automationsAtom).flatMap(({ environmentId, kind }) => {
       if (kind !== "listed") return [];
       const live = get(serverEnvironment.workflowsLive({ environmentId, input: {} }));
-      const snapshot = AsyncResult.getOrElse(live, () => null);
-      return snapshot === null ? [] : [[environmentId, heldAutomationRuns(snapshot.runs)] as const];
+      // A list that failed still has its last value, which misses what asks since.
+      if (!AsyncResult.isSuccess(live)) return [];
+      return [[environmentId, heldAutomationRuns(live.value.runs)] as const];
     }),
   );
 }).pipe(
