@@ -213,6 +213,16 @@ of the same project finds them again. A call still running under an earlier key 
 the new one. Bots get the app tools only while `appsEnabled` is on and the key works, and a call
 that waited for a person's approval is refused if apps were turned off meanwhile.
 
+A bot's calls are held to its own rights and to those of every bot that asked it to act
+([`threadChain.ts`](../../apps/server/src/bots/threadChain.ts)). A copy of a thread, a side chat and
+a delegated task keep those of the thread they come from. The same bots decide which workflow runs
+it reads ([`RunAppData.ts`](../../apps/server/src/composio/RunAppData.ts)): a run is withheld when a
+thread that fed one of its steps, or a step of a run it was invoked with, called an account one of
+them lacks. It is also withheld when that cannot be told: a step on another machine, a deleted
+thread, a run older than the kept trace of calls or, once bots have used an app here, one started by
+an outside call, and everything in the workflows' store. The bot then gets how the run went and a
+reason. A person, and a thread no bot is behind, read everything.
+
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
 

@@ -1,8 +1,15 @@
-import { OrchestratorMcpFailure } from "@yunoo/contracts";
+import {
+  OrchestratorMcpFailure,
+  type ThreadId,
+  type WorkflowQuestion,
+  type WorkflowRun,
+  type WorkflowStep,
+} from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
 import { AUTOMATION_PREFIX } from "../../../automations/Automations.ts";
+import * as RunAppData from "../../../composio/RunAppData.ts";
 import * as Workflows from "../../../workflows/Workflows.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -21,6 +28,100 @@ const ownerOnly = invalid(
 const isRead = (action: string): action is (typeof WORKFLOW_READ_ACTIONS)[number] =>
   (WORKFLOW_READ_ACTIONS as ReadonlyArray<string>).includes(action);
 
+const unchecked = (error: { readonly message: string }) =>
+  new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message });
+
+/** What the bot that calls may read of runs, or undefined for a caller who reads everything. */
+const readerOf = Effect.fn("workflow.readerOf")(function* (input: {
+  readonly callerThreadId?: ThreadId | undefined;
+}) {
+  const scope = yield* McpInvocationContext.McpInvocationContext;
+  const data = yield* RunAppData.RunAppData;
+  // Whether a bot is behind another machine's call is known there only.
+  if (scope.client?.linked === true) {
+    return yield* data.readerFor(null).pipe(Effect.mapError(unchecked));
+  }
+  const threadId = scope.thread?.threadId ?? input.callerThreadId;
+  return threadId === undefined
+    ? undefined
+    : yield* data.readerFor(threadId).pipe(Effect.mapError(unchecked));
+});
+
+const HIDDEN = "(withheld)";
+
+/** A run without what it received or wrote, nor what its workflow made of it. */
+const withoutData = (run: WorkflowRun, why: string): WorkflowRun => ({
+  runId: run.runId,
+  workflow: run.workflow,
+  version: run.version,
+  title: HIDDEN,
+  status: run.status,
+  detail: why,
+  result: null,
+  pauses: run.pauses,
+  retired: run.retired,
+  resumesAt: run.resumesAt,
+  parentRunId: run.parentRunId,
+  parentStep: null,
+  startedAt: run.startedAt,
+  updatedAt: run.updatedAt,
+  endedAt: run.endedAt,
+});
+
+const readableRuns = Effect.fn("workflow.readableRuns")(function* (
+  runs: ReadonlyArray<WorkflowRun>,
+  reader: RunAppData.RunReader | undefined,
+  /** The list was asked by a tag or a subject: to find a run there would tell it has it. */
+  bySubject: boolean,
+) {
+  if (reader === undefined) return runs;
+  const withheld = yield* reader
+    .withheld(runs.map(({ runId }) => runId))
+    .pipe(Effect.mapError(unchecked));
+  return runs.flatMap((run) => {
+    const why = withheld.get(run.runId);
+    return why === undefined ? [run] : bySubject ? [] : [withoutData(run, why)];
+  });
+});
+
+const readableQuestions = Effect.fn("workflow.readableQuestions")(function* (
+  questions: ReadonlyArray<WorkflowQuestion>,
+  reader: RunAppData.RunReader | undefined,
+) {
+  if (reader === undefined) return questions;
+  const withheld = yield* reader
+    .withheld([...new Set(questions.map(({ runId }) => runId))])
+    .pipe(Effect.mapError(unchecked));
+  return questions.map((question): WorkflowQuestion => {
+    const why = withheld.get(question.runId);
+    if (why === undefined) return question;
+    const { runId, askedAt, kind } = question;
+    return {
+      runId,
+      name: HIDDEN,
+      request: why,
+      ...(kind === undefined ? {} : { kind }),
+      askedAt,
+      thread: null,
+    };
+  });
+});
+
+/** One run with its steps, as the caller may read it. */
+const runFor = Effect.fn("workflow.runFor")(function* (
+  runId: string,
+  input: { readonly callerThreadId?: ThreadId | undefined },
+) {
+  const workflows = yield* Workflows.Workflows;
+  const reader = yield* readerOf(input);
+  // Judged after it is read: what an app gave meanwhile is not in it.
+  const found = yield* workflows.get(runId).pipe(Effect.mapError(refused));
+  if (reader === undefined) return found;
+  const why = (yield* reader.withheld([runId]).pipe(Effect.mapError(unchecked))).get(runId);
+  const steps: ReadonlyArray<WorkflowStep> = [];
+  return why === undefined ? found : { run: withoutData(found.run, why), steps };
+});
+
 export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
   yunoo_workflow: McpToolAccess.either(
     (input) => isRead(input.action),
@@ -28,15 +129,24 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
         if (input.action === "questions") {
+          const reader = yield* readerOf(input);
           const questions = yield* workflows.questions.pipe(Effect.mapError(refused));
           return {
-            questions:
+            questions: yield* readableQuestions(
               input.kind === undefined
                 ? questions
                 : questions.filter((question) => question.kind === input.kind),
+              reader,
+            ),
           };
         }
         if (input.action === "store") {
+          const reader = yield* readerOf(input);
+          const why =
+            reader === undefined
+              ? null
+              : yield* reader.storeWithheld.pipe(Effect.mapError(unchecked));
+          if (why !== null) return { entries: [], withheld: why };
           return {
             entries: yield* workflows.stored(input.key ?? "").pipe(Effect.mapError(refused)),
           };
@@ -44,20 +154,37 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
         if (input.action === "list") {
           const paged = input.limit !== undefined || input.before !== undefined;
           const limit = input.limit ?? 500;
-          const runs = yield* workflows
-            .list({
-              ...(input.status === undefined ? {} : { status: input.status }),
-              ...(input.tag === undefined ? {} : { tag: input.tag }),
-              ...(input.subject === undefined ? {} : { subject: input.subject }),
-              // One more than asked, to tell whether more follow.
-              ...(paged ? { limit: limit + 1 } : {}),
-              ...(input.before === undefined ? {} : { before: input.before }),
-            })
-            .pipe(Effect.mapError(refused));
-          return paged ? { runs: runs.slice(0, limit), more: runs.length > limit } : { runs };
+          const bySubject = input.tag !== undefined || input.subject !== undefined;
+          const reader = yield* readerOf(input);
+          const runs: Array<WorkflowRun> = [];
+          let before = input.before;
+          let read = 0;
+          let more = true;
+          // Runs left out are made up for by the next ones, so a page is only short at the end.
+          while (more && runs.length <= limit) {
+            const next: ReadonlyArray<WorkflowRun> = yield* workflows
+              .list({
+                ...(input.status === undefined ? {} : { status: input.status }),
+                ...(input.tag === undefined ? {} : { tag: input.tag }),
+                ...(input.subject === undefined ? {} : { subject: input.subject }),
+                // One more than asked, to tell whether more follow.
+                ...(paged ? { limit: limit + 1 } : {}),
+                ...(before === undefined ? {} : { before }),
+              })
+              .pipe(Effect.mapError(refused));
+            runs.push(...(yield* readableRuns(next, reader, bySubject)));
+            read += next.length;
+            before = next.at(-1)?.runId;
+            more = paged && next.length > limit;
+          }
+          return {
+            runs: paged ? runs.slice(0, limit) : runs,
+            ...(paged ? { more: runs.length > limit } : {}),
+            ...(runs.length < read ? { withheld: RunAppData.WITHHELD_UNSURE } : {}),
+          };
         }
         const runId = yield* required(input.runId, "runId");
-        return yield* workflows.get(runId).pipe(Effect.mapError(refused));
+        return yield* runFor(runId, input);
       }),
     ),
     McpToolAccess.writesOwnerWork("start or change workflow runs, or read hook paths", (input) =>
@@ -83,7 +210,7 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
           const { runId } = yield* workflows
             .start(name, input.input === undefined ? {} : input.input, { idempotencyKey })
             .pipe(Effect.mapError(refused));
-          return yield* workflows.get(runId).pipe(Effect.mapError(refused));
+          return yield* runFor(runId, input);
         }
         if (input.action === "signal") {
           const value = yield* required(input.value, "value");
@@ -133,7 +260,7 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
           const withdrawal = yield* workflows
             .withdraw(runId, wait, { by, reason: input.reason })
             .pipe(Effect.mapError(refused));
-          return { withdrawal, ...(yield* workflows.get(runId).pipe(Effect.mapError(refused))) };
+          return { withdrawal, ...(yield* runFor(runId, input)) };
         }
         if (input.action === "store_set" || input.action === "store_delete") {
           const key = yield* required(input.key, "key");
@@ -142,6 +269,10 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
           yield* (
             value === undefined ? workflows.storeDelete(key) : workflows.storeSet(key, value)
           ).pipe(Effect.mapError(refused));
+          // A bot is shown what it wrote, not the other keys that start the same.
+          if ((yield* readerOf(input)) !== undefined) {
+            return { entries: value === undefined ? [] : [{ key, value }] };
+          }
           return { entries: yield* workflows.stored(key).pipe(Effect.mapError(refused)) };
         }
         const runId = yield* required(input.runId, "runId");
@@ -150,7 +281,7 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
             ? workflows.resume(runId)
             : workflows.cancel(runId, input.reason)
         ).pipe(Effect.mapError(refused));
-        return yield* workflows.get(runId).pipe(Effect.mapError(refused));
+        return yield* runFor(runId, input);
       }),
     ),
   ),
