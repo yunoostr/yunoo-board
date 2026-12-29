@@ -628,6 +628,7 @@ function ComposioAppSections(props: {
   readonly access: ReturnType<typeof useAppAccess>;
 }) {
   const { access, app, environmentId, selected, view } = props;
+  const signIn = useSignInOf(app.slug);
   return (
     <>
       <AppsNotice view={view} />
@@ -642,7 +643,7 @@ function ComposioAppSections(props: {
           access={access}
         />
       )}
-      {app.needsOwnApp && selected === undefined ? (
+      {app.needsOwnApp && selected === undefined && !isUnderWay(signIn) ? (
         <section>
           <h2 className="mb-2 text-base font-semibold">
             <T>Before you connect</T>
@@ -734,6 +735,7 @@ function AppBody(props: {
   const { name, yunoo } = app;
   const access = useAppAccess(environmentId, view);
   const { connections } = useAppEntryPoints();
+  const signIn = useSignInOf(app.slug);
   const accounts = view.accounts.filter((account) => account.app === app.slug);
   // The account just connected is the one to show, once.
   const [arrived, setArrived] = useState<string | null>(null);
@@ -769,7 +771,7 @@ function AppBody(props: {
         {yunoo === null ? (
           <div className="basis-full empty:hidden">
             <SignInNote app={app} />
-            {accounts.length > 0 ? null : app.needsOwnApp ? (
+            {accounts.length > 0 || isUnderWay(signIn) ? null : app.needsOwnApp ? (
               <p className="text-sm text-muted-foreground">
                 <T>
                   Takes your own <Var>{name}</Var> app, about ten minutes

@@ -205,6 +205,14 @@ connected before that stays, and the person is told. Disconnecting names the bot
 account, and the server refuses when it knows another one, or when it cannot tell whether a new
 sign-in of that account is over. No right moves off an account while it is being disconnected.
 
+Composio has no app of its own at some providers, X for one: it then takes the person's. The client
+asks for what that takes (`apps.ownApp`), shows the return address, and sends the codes with the
+sign-in. The server gives them to Composio as an auth config and keeps only its id in
+`composio.json`, so a sign-in given up on does not ask for them again. They follow the key's rules:
+redacted on the way, never sent back, and left out of errors, whose cause is dropped because the
+request holds them. Other codes replace the former ones once no account uses those, and the last
+account to go takes them along.
+
 Clients never contact Composio. They ask the server for the catalog and the accounts
 ([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change
 settings, and get a reason such as `no-key` in place of Composio's own errors. The server also

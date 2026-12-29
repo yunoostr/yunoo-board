@@ -25,7 +25,7 @@ export function useConnectionErrorText() {
       case "codes-needed":
         return gt`Composio no longer has the codes of your ${{ name }} app. Paste them again.`;
       case "refused-codes":
-        return gt`Composio does not accept these codes. Copy both again from your ${{ name }} app, in full.`;
+        return gt`Composio does not accept these codes. Copy them again from your ${{ name }} app, in full.`;
       case "unknown-account":
         return gt`This account was connected again or disconnected in the meantime.`;
       case "no-key":

@@ -25434,19 +25434,28 @@
   "d9bbae9c095891a3": "Vérifier la connexion",
   "fc761c897452637a": "Ce que vos bots peuvent faire",
   "62c129c37a743b9e": "Écrire",
-  "3af18e4767c8b47e": "Ce que vos bots pourront faire",
-  "a270238312017011": [
-    "Connecter ",
+  "51b3fb5e9bc904a2": "Avant de connecter",
+  "4f7ed62079e62bf4": [
+    "Composio n’a pas sa propre app pour ",
     {
       "i": 1,
       "v": "v"
     },
-    " demande votre propre app, créée chez ",
+    " : il faut la vôtre. Vous la créez sur le site de ",
     {
       "i": 2,
       "v": "v"
     },
-    ". Yunoo ne sait pas encore le faire."
+    ", vous collez ses codes ici, puis vous connectez votre compte. Comptez une dizaine de minutes."
+  ],
+  "3af18e4767c8b47e": "Ce que vos bots pourront faire",
+  "e82e26d27d6c26b0": [
+    "Demande votre propre app ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", une dizaine de minutes"
   ],
   "56a3cbd075436cae": [
     "Yunoo ne sait pas encore connecter ",
@@ -25465,6 +25474,7 @@
   "752419dfcabfdebf": "Connexion",
   "19136c85ca51bb7a": "Par Composio",
   "4becd79164b1033f": "Dans Yunoo",
+  "25f6548bb059cb8e": "Par Composio, avec votre propre app",
   "e07f60e53b10008d": "Où passent les données",
   "d79c6ae094b8088e": ["Par les serveurs de Composio, puis chez ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Directement chez ", { "i": 1, "v": "v" }, "."],
@@ -25493,6 +25503,22 @@
   "7ffdac6a3cb79f02": "Terminez dans votre navigateur",
   "fc73a1b7a81a0aa6": "Yunoo demande à Composio si vous avez terminé",
   "a93f44f6e6fec7c9": "Rouvrir",
+  "0641f6cc4d790114": [
+    "Si ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " affiche une erreur au lieu de demander votre accord, le Client ID ou l’adresse de retour est sans doute faux."
+  ],
+  "7859d98da1c23347": [
+    "Composio n’a pas pu connecter ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Si vous avez donné votre accord, le Client secret est sans doute faux : recopiez celui-là."
+  ],
   "fc1a663e4e087467": "La connexion n’a pas pu être annulée. Réessayez.",
   "a51671349f12b007": "Annulé, mais Composio n’a pas répondu : si vous terminez quand même dans votre navigateur, le compte sera connecté et aucun bot ne l’aura.",
   "45195b8a23b1ce46": "Annulé, mais Composio n’a pas répondu : si vous terminez quand même dans votre navigateur, le compte sera reconnecté.",
@@ -25505,6 +25531,7 @@
     },
     ". Vous pouvez recommencer."
   ],
+  "272b7a16efd349d0": "Changer les codes",
   "068e9c7ab3731e51": [
     "Connecter ",
     {
@@ -25558,6 +25585,80 @@
     },
     " peut encore afficher Composio parmi les services que vous avez autorisés : vous pouvez l’y retirer."
   ],
+  "b20aced047127771": [
+    "Avec votre dernier compte ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", les codes de votre app sont aussi supprimés chez Composio : il faudra les recoller pour vous reconnecter."
+  ],
+  "2c98e97f51566164": ["Collez le ", ["label"]],
+  "fd421a11e5acb8cd": ["C’est deux fois le même code. Recopiez le ", ["label"], "."],
+  "bac1679c01072315": "Adresse copiée",
+  "b5d0749eb7ad2c12": "Copier l’adresse",
+  "2f07cd392188697e": "L’adresse n’a pas pu être copiée. Sélectionnez-la et copiez-la vous-même.",
+  "d6441e1cc462d5d1": [
+    "Créez une app sur le site de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", dans la partie réservée aux développeurs."
+  ],
+  "5122c341c754a375": "Le guide de Composio",
+  "6c36a9077f731544": [
+    "Créez une app sur le portail développeur de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "e514331308b840d2": "Ouvrir le portail",
+  "84a003856d4abc51": "Dans ses réglages de connexion, choisissez « Read and write » et le type « Web App », puis ajoutez l’adresse de retour de Composio :",
+  "eba3e47ab958b0ed": "Dans ses réglages, ajoutez l’adresse de retour de Composio :",
+  "8d053a924a58a270": [
+    "Votre app ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio a toujours les codes de votre app ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " : vous n’avez pas à les recoller."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " veut savoir qui demande l’accès : créez une app à votre nom, puis collez ses codes."
+  ],
+  "712a2b7ac0c81d23": [
+    "Lecture de ce que ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " demande"
+  ],
+  "661549e91ca9d974": [
+    "Ce que ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " demande n’a pas pu être lu."
+  ],
+  "ea82c9406afca477": "Coller d’autres codes",
+  "25e09cab9ed66d30": "Copiez ses codes ici.",
+  "e8805b0a1728fd00": "Composio garde ces codes pour connecter votre compte. Yunoo ne les garde pas, et aucun bot ne les voit.",
   "e38e344d3e6c2a50": "Messages et e-mails",
   "db4e678f89a1d5d1": "Docs et fichiers",
   "d938f3fa5039d3b3": "Ventes et clients",
@@ -25574,6 +25675,12 @@
   "1a9e42f5c5cf1962": "Le compte est reconnecté, et vos bots ont gardé leur accès.",
   "cc44173ff59dec0f": "Les apps sont désactivées sur cet ordinateur.",
   "c56c3389a69caa51": ["Yunoo ne sait pas encore connecter ", ["name"], "."],
+  "e14751185248a7c7": ["Composio n’a plus les codes de votre app ", ["name"], ". Recollez-les."],
+  "0187df066a7c447c": [
+    "Composio n’accepte pas ces codes. Recopiez-les en entier depuis votre app ",
+    ["name"],
+    "."
+  ],
   "45632f8265e765e3": "Ce compte a été reconnecté ou déconnecté entre-temps.",
   "d7c606d24d4c2c54": "Vos tickets : lire, créer, commenter",
   "62bde3cb0ea09086": "Vos dépôts, pull requests et issues",

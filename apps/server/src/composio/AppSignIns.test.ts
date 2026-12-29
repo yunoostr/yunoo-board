@@ -397,8 +397,18 @@ it.effect("connects through the person's own app, and asks for its codes once", 
     assert.deepStrictEqual(fake.linkedWith, ["ac_own1", "ac_own1", "ac_own1"]);
     yield* signIns.disconnect({ accountId: "ca_new2", confirmedBots: [] });
     assert.deepStrictEqual(configs(fake), [["ac_own1", "id", "s3cret"]]);
-    // They go with the last one.
+    // They go with the last one, and stay known when Composio could not delete them.
+    fake.before = (route) => {
+      fake.failure = route.startsWith("DELETE /auth_configs") ? { status: 503, code: 0 } : null;
+    };
     yield* signIns.disconnect({ accountId: "ca_new3", confirmedBots: [] });
+    assert.strictEqual((yield* signIns.ownApp("twitter")).ready, true);
+    fake.before = () => {};
+    fake.failure = null;
+    yield* signIns.start({ app: "twitter" });
+    status(fake, "ca_new4", "ACTIVE");
+    yield* pass("2 seconds");
+    yield* signIns.disconnect({ accountId: "ca_new4", confirmedBots: [] });
     assert.deepStrictEqual(configs(fake), []);
     assert.strictEqual((yield* signIns.ownApp("twitter")).ready, false);
   }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));

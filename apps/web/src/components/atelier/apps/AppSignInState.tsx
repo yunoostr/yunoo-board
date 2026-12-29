@@ -58,7 +58,7 @@ export function SignInNote(props: { readonly app: AtelierApp; readonly replaces?
         <CodesNote onChange={() => connections.correct(app, signIn)}>
           <T>
             If <Var>{app.name}</Var> shows an error instead of asking for your agreement, the Client
-            ID or the return address is wrong.
+            ID or the return address is probably wrong.
           </T>
         </CodesNote>
       );

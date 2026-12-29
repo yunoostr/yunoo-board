@@ -5,6 +5,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { cn } from "~/lib/utils";
 import { appEnvironment } from "~/state/apps";
 import { useEnvironmentQuery } from "~/state/query";
 import { SecretInput } from "../../settings/SecretInput";
@@ -28,7 +29,7 @@ const LINK =
 
 function PortalLink(props: { readonly href: string; readonly children: ReactNode }) {
   return (
-    <a href={props.href} target="_blank" rel="noreferrer" className={LINK}>
+    <a href={props.href} target="_blank" rel="noreferrer" className={cn(LINK, "whitespace-nowrap")}>
       {props.children}
       <ArrowUpRightIcon aria-hidden className="ms-1 inline size-3.5 text-muted-foreground" />
     </a>
@@ -250,7 +251,7 @@ export function OwnAppDialog(props: {
             ) : useGiven ? (
               <button
                 type="button"
-                className={`${LINK} w-fit text-sm`}
+                className={cn(LINK, "w-fit text-sm")}
                 onClick={() => setChanging(true)}
               >
                 <T>Paste other codes</T>

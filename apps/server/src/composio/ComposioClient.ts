@@ -986,19 +986,26 @@ const make = Effect.gen(function* () {
     return created.auth_config.id;
   });
 
-  /** Deletes a set of codes at Composio, unless an account still uses it. */
+  /** Deletes a set of codes at Composio, unless an account still uses it. Whether it is gone. */
   const removeOwnConfig = (authConfigId: string) =>
     readAll(RemoteAccount, "/connected_accounts", { user_ids: userId }).pipe(
       Effect.flatMap((remote) =>
         remote.some((account) => account.auth_config?.id === authConfigId)
-          ? Effect.void
+          ? Effect.succeed(false)
           : send(
               HttpClientRequest.delete(
                 `${BASE_URL}/auth_configs/${encodeURIComponent(authConfigId)}`,
               ),
-            ),
+            ).pipe(Effect.as(true)),
       ),
-      Effect.ignore({ log: true }),
+      Effect.catchTags({
+        ComposioError: (cause) =>
+          cause.reason === "not-found"
+            ? Effect.succeed(true)
+            : Effect.logWarning("Could not delete an app's codes at Composio.", { cause }).pipe(
+                Effect.as(false),
+              ),
+      }),
     );
 
   const setOwnConfig = (turn: number, app: string, authConfigId: string | undefined) =>
@@ -1013,8 +1020,9 @@ const make = Effect.gen(function* () {
     function* (app: string) {
       const given = saved.ownApps?.[app];
       if (given === undefined) return;
-      yield* setOwnConfig(keyTurn, app, undefined);
-      yield* removeOwnConfig(given);
+      const turn = keyTurn;
+      // Still there, they stay known, and the next account uses them.
+      if (yield* removeOwnConfig(given)) yield* setOwnConfig(turn, app, undefined);
     },
     // No account may start with these codes between the look and the deletion.
     connecting.withPermits(1),
