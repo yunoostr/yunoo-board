@@ -319,6 +319,14 @@ it("connects again what is missing, and says who can't work", async () => {
   await expect.element(button("Connect Codex")).toHaveFocus();
 });
 
+it("connects GitHub when only it is missing", async () => {
+  await using _screen = await show(withOff(signedIn({ gitHub: "notConnected" })));
+  await press("Connect GitHub");
+  await expect.element(title("Connect GitHub for your bots")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(button("Connect GitHub")).toHaveFocus();
+});
+
 it("never calls missing what didn't answer", async () => {
   await using screen = await show(withOff(signedIn({ claude: "unknown", codex: "checking" })));
   await expect.element(screen.getByText("Not checked")).toBeVisible();
