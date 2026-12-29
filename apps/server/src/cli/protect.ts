@@ -1,7 +1,10 @@
 // @effect-diagnostics nodeBuiltinImport:off -- the invoking account comes from the OS.
 import * as NodeOS from "node:os";
 
+import { Bot, BotId, ServerSettings } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { fromLenientJson } from "@yunoo/shared/schemaJson";
+import { compareSemverVersions } from "@yunoo/shared/semver";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -11,9 +14,15 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
+import { FetchHttpClient } from "effect/http";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { agentsToCheck, blockedFor } from "../protect/agentAccess.ts";
+import {
+  BOTS_AGENT_LIST,
+  BOTS_AGENT_NAMES,
+  lookupRelease,
+  stageRelease,
+} from "../protect/agentReleases.ts";
 import {
   botsAccountExists,
   decodeProtectState,
@@ -21,25 +30,31 @@ import {
   PROTECT_OFF_FILE,
   protectStateJson,
 } from "../protect/BotAccount.ts";
+import { installedVersion } from "../protect/BotAgents.ts";
+import { blockedBots, blockedText } from "../protect/botReadiness.ts";
 import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
+import { asBots, protects, releaseTargets } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 
 const userError = (userMessage: string) =>
   new CliError.UserError({ cause: userMessage, userMessage });
 
 const isUserError = Schema.is(CliError.UserError);
-const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Json));
-const isList = (value: Schema.Json): value is Schema.JsonArray => Array.isArray(value);
-/** Every `binaryPath` set in the settings: the agents Providers start. */
-const binaryPaths = (value: Schema.Json): ReadonlyArray<string> => {
-  if (value === null || typeof value !== "object") return [];
-  if (isList(value)) return value.flatMap(binaryPaths);
-  return Object.entries(value).flatMap(([key, item]) =>
-    key === "binaryPath" && typeof item === "string" && item.trim() !== ""
-      ? [item.trim()]
-      : binaryPaths(item),
-  );
-};
+const isBotId = Schema.is(BotId);
+const decodeSettings = Schema.decodeEffect(
+  fromLenientJson(
+    Schema.Struct({
+      providerInstances: ServerSettings.fields.providerInstances,
+      defaultModelSelection: ServerSettings.fields.defaultModelSelection,
+    }),
+  ),
+);
+const decodeBotName = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Struct({ name: Bot.fields.name })),
+);
+const decodeBotModel = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Struct({ model: Bot.fields.model })),
+);
 
 /** Who protection is for, and where that account's Yunoo keeps its state. */
 const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
@@ -57,8 +72,11 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
       );
     }
     const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel);
-    const env = yield* HostProcess.Environment;
-    return { owner: me.username, stateDir: Option.some(config.stateDir), env, root: false };
+    return {
+      owner: me.username,
+      dirs: Option.some({ state: config.stateDir, bots: config.botsDir }),
+      root: false,
+    };
   }
   // An administrator acts for the account Yunoo runs under, such as `yunoo` on a server.
   if (Option.isNone(flags.user)) {
@@ -73,29 +91,15 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
   const fields = Option.isSome(entry) ? entry.value.stdout.trim().split(":") : [];
   if (fields.length < 6) {
     // An account removed since: turning off still removes what protection made for it.
-    if (flags.off) {
-      return { owner, stateDir: Option.none<string>(), env: { PATH: "" }, root: true };
-    }
+    if (flags.off) return { owner, dirs: Option.none(), root: true };
     return yield* userError(
       `There is no account named ${owner}. Name the account Yunoo runs under, as \`id -un\` prints it there.`,
     );
   }
-  const shellPath = yield* runner
-    .run({
-      command: "runuser",
-      args: ["-l", owner, "-c", 'printf %s "$PATH"'],
-      timeout: "20 seconds",
-    })
-    .pipe(Effect.option);
-  const PATH =
-    Option.isSome(shellPath) && shellPath.value.code === 0 && shellPath.value.stdout !== ""
-      ? shellPath.value.stdout
-      : "/usr/local/bin:/usr/bin:/bin";
   const baseDir = Option.getOrElse(flags.baseDir, () => path.join(fields[5]!, ".yunoo"));
   return {
     owner,
-    stateDir: Option.some(path.join(baseDir, "userdata")),
-    env: { PATH },
+    dirs: Option.some({ state: path.join(baseDir, "userdata"), bots: path.join(baseDir, "bots") }),
     root: true,
   };
 });
@@ -129,18 +133,12 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
   const asSelf = <A, E extends { readonly message: string }>(effect: Effect.Effect<A, E>) =>
     effect.pipe(Effect.mapError((error) => userError(error.message)));
   return {
-    /** The start of a regular file, for its `#!` line; never more. */
-    head: (file: string) =>
-      target.root
-        ? asOwner('head -c 256 -- "$1"', [file]).pipe(Effect.option)
-        : Effect.scoped(
-            fs.open(file).pipe(
-              Effect.flatMap((handle) => handle.readAlloc(256)),
-              Effect.map((bytes) =>
-                Option.isSome(bytes) ? new TextDecoder().decode(bytes.value) : "",
-              ),
-            ),
-          ).pipe(Effect.option),
+    /** The names in a folder; none when it isn't there. */
+    list: (folder: string) =>
+      (target.root
+        ? asOwner('ls -1A -- "$1"', [folder]).pipe(Effect.map((names) => names.split("\n")))
+        : asSelf(fs.readDirectory(folder))
+      ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => [])),
     read: (file: string) =>
       target.root
         ? asOwner('cat -- "$1"', [file]).pipe(Effect.option)
@@ -162,34 +160,131 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
   };
 });
 
+type OwnerFiles = Effect.Success<ReturnType<typeof ownerFiles>>;
+
+/** What to say, before turning protection on, of the bots that won't start under it. */
+const blockedReport = Effect.fn("cli.protect.blockedReport")(function* (
+  files: OwnerFiles,
+  dirs: { readonly state: string; readonly bots: string },
+) {
+  const path = yield* Path.Path;
+  const bots = [];
+  const unread: Array<string> = [];
+  /** A file's text, `null` when there is none, nothing when it is there and can't be read. */
+  const saved = Effect.fnUntraced(function* (file: string) {
+    const text = yield* files.read(file);
+    if (Option.isSome(text)) return text;
+    const there = (yield* files.list(path.dirname(file))).includes(path.basename(file));
+    return there ? Option.none() : Option.some(null);
+  });
+  for (const id of (yield* files.list(dirs.bots)).toSorted()) {
+    if (!isBotId(id)) continue;
+    const profile = yield* files.read(path.join(dirs.bots, id, "bot.json"));
+    // A folder without a profile is no bot.
+    if (Option.isNone(profile)) continue;
+    const { name } = yield* decodeBotName(profile.value).pipe(
+      Effect.orElseSucceed(() => ({ name: id })),
+    );
+    const text = yield* saved(path.join(dirs.state, "bot-settings", `${id}.json`));
+    // Without settings a bot runs on the default model, as the server has it.
+    const model = yield* Effect.fromOption(text).pipe(
+      Effect.flatMap((json) =>
+        json === null
+          ? Effect.succeed(null)
+          : decodeBotModel(json).pipe(Effect.map((settings) => settings.model)),
+      ),
+      Effect.option,
+    );
+    if (Option.isSome(model)) bots.push({ id, name, model: model.value });
+    else unread.push(name);
+  }
+  const settings = yield* Effect.fromOption(
+    yield* saved(path.join(dirs.state, "settings.json")),
+  ).pipe(
+    Effect.flatMap((json) => decodeSettings(json ?? "{}")),
+    Effect.option,
+  );
+  if (Option.isNone(settings)) {
+    return bots.length === 0
+      ? []
+      : ["Your settings don't read, so which bots will start under protection isn't known."];
+  }
+  const blocked = blockedBots(bots, settings.value);
+  return [
+    ...(blocked.length === 0
+      ? []
+      : [
+          "These bots won't start while protection is on:",
+          ...blocked.map((bot) => `- ${bot.name}: ${blockedText(bot.blocked)}`),
+        ]),
+    ...unread.map((name) => `${name}'s settings don't read, so whether it will start isn't known.`),
+  ];
+});
+
+/**
+ * Downloads the agents bots will run into `folder`, where the machine doesn't have them or has
+ * older ones. Returns whether there is anything to install. It fails before anything changed.
+ */
+const downloadAgents = Effect.fn("cli.protect.downloadAgents")(function* (folder: string) {
+  const targets = yield* releaseTargets;
+  if (targets === undefined) {
+    return yield* userError(
+      "Claude Code and Codex are not published for this kind of machine, so nothing changed.",
+    );
+  }
+  let staged = false;
+  for (const agent of BOTS_AGENT_LIST) {
+    const name = BOTS_AGENT_NAMES[agent];
+    const installed = yield* installedVersion(agent);
+    yield* Effect.gen(function* () {
+      const release = yield* lookupRelease(agent, targets[agent]);
+      if (
+        Option.isSome(installed) &&
+        compareSemverVersions(release.version, installed.value) <= 0
+      ) {
+        return;
+      }
+      const size = release.bytes === null ? "" : ` (${Math.round(release.bytes / 1024 ** 2)} MB)`;
+      yield* Console.log(`Downloading ${name} ${release.version}${size} for the bots…`);
+      yield* stageRelease(release, folder);
+      staged = true;
+    }).pipe(
+      Effect.catchTags({
+        AgentReleaseError: (error) =>
+          Option.isSome(installed)
+            ? Effect.gen(function* () {
+                const fs = yield* FileSystem.FileSystem;
+                const path = yield* Path.Path;
+                yield* fs
+                  .remove(path.join(folder, agent), { recursive: true, force: true })
+                  .pipe(Effect.ignore);
+                yield* Console.log(`${error.reason} Bots keep ${name} ${installed.value}.`);
+              })
+            : userError(`${error.reason} Nothing changed: try again later.`),
+      }),
+    );
+  }
+  return staged;
+});
+
 /** The bots' chat folders that keep files off doesn't bring back, as the root script prints them. */
 const chatsKept = (out: string) =>
   [...out.matchAll(/^stays=(all|\d+)\t([^\n]+)$/gm)].map(([, count, folder]) =>
     count === "all" ? `- ${folder}: all of it` : `- ${folder}: ${count} file(s) or folder(s)`,
   );
 
-/** Runs the root script once: directly as root, else through one sudo password prompt. */
-const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
+/** Runs `command` as root: directly, or through sudo, which asks for the password on the terminal. */
+const asRoot = Effect.fn("cli.protect.asRoot")(function* (
   root: boolean,
-  action: "on" | "off" | "count",
   owner: string,
-  erase = false,
+  command: string,
+  args: ReadonlyArray<string>,
 ) {
   const runner = yield* ProcessRunner.make();
-  const script = [
-    "/bin/sh",
-    "-c",
-    ROOT_SCRIPT,
-    "yunoo-protect",
-    action,
-    owner,
-    ...(erase ? ["delete"] : []),
-  ];
   const result = yield* runner
     .run({
-      command: root ? script[0]! : "sudo",
-      args: root ? script.slice(1) : script,
-      // sudo asks for the password on the terminal; the person may take their time.
+      ...(root ? { command, args } : { command: "sudo", args: [command, ...args] }),
+      // The person may take their time.
       timeout: "10 minutes",
     })
     .pipe(Effect.mapError((error) => userError(`Could not run sudo: ${error.message}`)));
@@ -206,6 +301,24 @@ const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
     );
   }
   return yield* userError(stderr === "" ? "The change did not go through." : stderr);
+});
+
+/** Runs the root script once. */
+const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
+  root: boolean,
+  action: "on" | "off" | "count",
+  owner: string,
+  /** `delete` for off, the folder of agents to install for on. */
+  extra = "",
+) {
+  return yield* asRoot(root, owner, "/bin/sh", [
+    "-c",
+    ROOT_SCRIPT,
+    "yunoo-protect",
+    action,
+    owner,
+    ...(extra === "" ? [] : [extra]),
+  ]);
 });
 
 const statusCommand = Command.make("status", projectLocationFlags).pipe(
@@ -228,9 +341,8 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
       }
       const check = yield* runner
         .run({
-          command: "sudo",
           // As a launch does: a rule from an earlier Yunoo may not let it keep its descriptor.
-          args: ["-n", "-C", "6", "-u", state.value.account, "--", "/bin/true"],
+          ...asBots(state.value.account, "exit 0", [], { input: true }),
           timeout: "10 seconds",
         })
         .pipe(Effect.option);
@@ -239,8 +351,7 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
       const asides = works
         ? yield* runner
             .run({
-              command: "sudo",
-              args: ["-n", "-u", state.value.account, "--", "/bin/sh", "-c", BOT_ASIDES_SCRIPT],
+              ...asBots(state.value.account, BOT_ASIDES_SCRIPT, []),
               timeout: "1 minute",
             })
             .pipe(
@@ -252,6 +363,11 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
               Effect.orElseSucceed((): ReadonlyArray<string> => []),
             )
         : [];
+      const agents: Array<string> = [];
+      for (const agent of BOTS_AGENT_LIST) {
+        const version = yield* installedVersion(agent);
+        agents.push(`${BOTS_AGENT_NAMES[agent]} ${Option.getOrElse(version, () => "missing")}`);
+      }
       yield* Console.log(
         [
           `Protection is on since ${state.value.since}: bots' tasks run as ${state.value.account}.`,
@@ -261,6 +377,7 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
           works
             ? "This account can start them."
             : `This account can't start them as ${state.value.account}: run yunoo protect again.`,
+          `The bots' own agents: ${agents.join(", ")}.`,
           ...(asides.length === 0
             ? []
             : [
@@ -280,7 +397,9 @@ export const protectCommand = Command.make("protect", {
     Flag.withDefault(false),
   ),
   yes: Flag.Boolean("yes").pipe(
-    Flag.withDescription("With --off --delete, erase work the bots haven't pushed without asking."),
+    Flag.withDescription(
+      "Don't ask: turn on though some bots won't start, or, with --off --delete, erase work the bots haven't pushed.",
+    ),
     Flag.withDefault(false),
   ),
   delete: Flag.Boolean("delete").pipe(
@@ -300,13 +419,13 @@ export const protectCommand = Command.make("protect", {
     Effect.fn("cli.protect")(function* (flags) {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      if ((yield* HostProcess.Platform) !== "linux") {
+      if (!protects(yield* HostProcess.Platform)) {
         return yield* userError("Protection runs on Linux only for now.");
       }
       const target = yield* resolveTarget(flags);
       const files = yield* ownerFiles(target);
-      const stateFile = Option.map(target.stateDir, (dir) => path.join(dir, PROTECT_FILE));
-      const offFile = Option.map(target.stateDir, (dir) => path.join(dir, PROTECT_OFF_FILE));
+      const stateFile = Option.map(target.dirs, ({ state }) => path.join(state, PROTECT_FILE));
+      const offFile = Option.map(target.dirs, ({ state }) => path.join(state, PROTECT_OFF_FILE));
       if (flags.delete && !flags.off) {
         return yield* userError("--delete goes with --off: yunoo protect --off --delete.");
       }
@@ -370,8 +489,14 @@ export const protectCommand = Command.make("protect", {
           }
           yield* files.remove(stateFile.value);
         }
-        const out = yield* runAsRoot(target.root, "off", target.owner, flags.delete);
+        const out = yield* runAsRoot(
+          target.root,
+          "off",
+          target.owner,
+          flags.delete ? "delete" : "",
+        );
         const kept = [...out.matchAll(/^kept=(.+)$/gm)].map((match) => match[1]!);
+        const lost = [...out.matchAll(/^lost=(.+)$/gm)].map((match) => match[1]!);
         const unreturned = [...out.matchAll(/^unreturned=(.+)$/gm)].map(
           (match) => `- ${match[1]!}`,
         );
@@ -409,6 +534,9 @@ export const protectCommand = Command.make("protect", {
                   kept.length === 0
                     ? "Their account is signed out of Claude Code, Codex and GitHub."
                     : `These sign-ins of their account could not be removed: ${kept.join(", ")}.`,
+                  lost.length === 0
+                    ? "Their sign-ins to Claude Code and Codex, if they had any, wait where only an administrator can read them, and come back when you turn protection on again."
+                    : `These could not be kept for the next time, so the bots will sign in again: ${lost.join(", ")}.`,
                   `Until \`yunoo protect --off --delete\`, ${BOTS_HOME} keeps their conversations, their agents' settings and the rest of their files.`,
                 ]),
           ].join("\n"),
@@ -416,44 +544,18 @@ export const protectCommand = Command.make("protect", {
       }
 
       // Only --off goes on without the owner's account.
-      if (Option.isNone(stateFile) || Option.isNone(offFile) || Option.isNone(target.stateDir)) {
+      if (Option.isNone(stateFile) || Option.isNone(offFile) || Option.isNone(target.dirs)) {
         return yield* userError(`There is no account named ${target.owner}.`);
       }
-      // Nothing changes unless the bots' account can start the agents.
-      const settings = yield* files
-        .read(path.join(target.stateDir.value, "settings.json"))
-        .pipe(
-          Effect.flatMap((text) =>
-            Option.isSome(text) ? decodeJson(text.value).pipe(Effect.option) : Effect.succeedNone,
-          ),
-        );
-      const agents = yield* agentsToCheck(
-        target.env,
-        Option.isSome(settings) ? binaryPaths(settings.value) : [],
-      );
-      if (agents.length === 0) {
-        return yield* userError(
-          "Neither Claude Code nor Codex was found, so nothing changed. Install one where every account can run it, such as /usr/local/bin.",
-        );
-      }
-      const blocked: Array<string> = [];
-      for (const agent of agents) {
-        const at = yield* blockedFor(agent.path, target.env, files.head).pipe(
-          Effect.orElseSucceed(() => Option.some(agent.path)),
-        );
-        if (Option.isSome(at)) {
-          blocked.push(
-            `${agent.agent} (${agent.path}): the bots' account can't reach ${at.value}.`,
-          );
+      const report = yield* blockedReport(files, target.dirs.value);
+      if (report.length > 0) {
+        yield* Console.log(report.join("\n"));
+        if (!flags.yes && process.stdin.isTTY && process.stdout.isTTY) {
+          const goesOn = yield* Prompt.run(
+            Prompt.Confirm({ message: "Turn protection on anyway?", initial: true }),
+          ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+          if (!goesOn) return yield* Console.log("Nothing changed.");
         }
-      }
-      if (blocked.length > 0) {
-        return yield* userError(
-          [
-            ...blocked,
-            "Protection is not on, and nothing changed. Install the agents where every account can run them, such as /usr/local/bin.",
-          ].join("\n"),
-        );
       }
 
       // Run again while on, or after an off that didn't bring every chat back, it is the same
@@ -467,7 +569,28 @@ export const protectCommand = Command.make("protect", {
         ),
         Effect.map(Option.filter((state) => state.owner === target.owner)),
       );
-      const out = yield* runAsRoot(target.root, "on", target.owner);
+      const out = yield* Effect.scoped(
+        Effect.gen(function* () {
+          // Everything comes and is checked before the machine changes. Not /tmp, often in memory;
+          // open, for the owner to copy from when an administrator downloads.
+          const folder = yield* fs
+            .makeTempDirectoryScoped({ directory: "/var/tmp", prefix: "yunoo-agents-" })
+            .pipe(Effect.mapError((error) => userError(error.message)));
+          // An account that can't go on learns it before a long download.
+          yield* asRoot(target.root, target.owner, "/bin/true", []);
+          const staged = yield* downloadAgents(folder).pipe(
+            Effect.provide([FetchHttpClient.layer, ProcessRunner.layer]),
+          );
+          if (staged && target.root) {
+            const opened = yield* (yield* ProcessRunner.make())
+              .run({ command: "chmod", args: ["-R", "a+rX", folder], timeout: "1 minute" })
+              .pipe(Effect.mapError((error) => userError(error.message)));
+            if (opened.code !== 0) return yield* userError(opened.stderr.trim());
+          }
+          return yield* runAsRoot(target.root, "on", target.owner, staged ? folder : "");
+        }),
+      );
+      const unrestored = [...out.matchAll(/^unrestored=(.+)$/gm)].map((match) => match[1]!);
       const state = {
         account: BOTS_ACCOUNT,
         owner: target.owner,
@@ -481,6 +604,11 @@ export const protectCommand = Command.make("protect", {
       yield* Console.log(
         [
           `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
+          ...(unrestored.length === 0
+            ? []
+            : [
+                `These sign-ins kept from the last time could not be put back: ${unrestored.join(", ")}. The bots will have to sign in again.`,
+              ]),
           `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. To move it now, stop its thread in Yunoo, with what it started.`,
         ].join("\n"),
       );

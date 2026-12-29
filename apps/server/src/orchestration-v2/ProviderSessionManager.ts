@@ -642,12 +642,21 @@ export const layerWithOptions = (
         driver: string,
       ) {
         if (Option.isNone(botAccount)) return false;
+        const { instanceId } = input.modelSelection;
+        const instances =
+          input.runtimePolicy.botThread !== true || Option.isNone(serverSettings)
+            ? undefined
+            : yield* serverSettings.value.getSettings.pipe(
+                Effect.map((settings) => settings.providerInstances),
+                Effect.orElseSucceed(() => undefined),
+              );
         yield* botAccount.value
           .prepare({
             threadId: input.threadId,
             providerSessionId: input.providerSessionId,
             botThread: input.runtimePolicy.botThread === true,
             driver,
+            instance: instances?.[instanceId],
             cwd: input.runtimePolicy.cwd ?? null,
           })
           .pipe(Effect.mapError((error) => botAccountFailure(input, error)));

@@ -1927,8 +1927,11 @@ export const layerQueryRunner: Layer.Layer<
           ),
         },
       };
+      const isProtectedBot = Option.isSome(botAccount) && botAccount.value.bound(input.threadId);
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
-      const binaryPath = queryOptions.pathToClaudeCodeExecutable;
+      const binaryPath = isProtectedBot
+        ? BotAccount.botsProgram(CLAUDE_PROVIDER)
+        : queryOptions.pathToClaudeCodeExecutable;
       const launch =
         binaryPath === undefined || CLAUDE_SCRIPT_EXTENSIONS.some((ext) => binaryPath.endsWith(ext))
           ? undefined
@@ -1939,16 +1942,10 @@ export const layerQueryRunner: Layer.Layer<
               threadId: input.threadId,
               env: queryOptions.env,
             });
-      // The SDK runs a script or its own copy as the owner: a bot under protection never does.
-      if (
-        launch?.bot === undefined &&
-        Option.isSome(botAccount) &&
-        botAccount.value.bound(input.threadId)
-      ) {
+      // A bot under protection never runs Claude Code as the owner.
+      if (launch?.bot === undefined && isProtectedBot) {
         return yield* queryRunnerError(
-          new Error(
-            "Protection is on: a bot's Claude Code runs as a program under the bots' account. Set Claude Code's path in Providers.",
-          ),
+          new Error("Protection is on, but this bot's Claude Code would start as the owner."),
           "open",
         );
       }

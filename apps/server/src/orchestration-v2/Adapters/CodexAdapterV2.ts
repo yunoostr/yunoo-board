@@ -2162,7 +2162,10 @@ export const layerAppServerClientFactory: Layer.Layer<
           ...codexAppServerEnvironment(input.environment),
           ...(input.settings.homePath ? { CODEX_HOME: input.settings.homePath } : {}),
         };
-        const binaryPath = input.settings.binaryPath || "codex";
+        const isProtectedBot = Option.isSome(botAccount) && botAccount.value.bound(input.threadId);
+        const binaryPath = isProtectedBot
+          ? BotAccount.botsProgram(CODEX_PROVIDER)
+          : input.settings.binaryPath || "codex";
         const args = yield* resolveCodexAppServerArgs({
           binaryPath,
           launchArgs: resolveCodexLaunchArgs(input.settings.launchArgs, input.environment),
@@ -2176,7 +2179,7 @@ export const layerAppServerClientFactory: Layer.Layer<
           threadId: input.threadId,
         }).pipe(Effect.provideService(AgentScope, agentScope));
         // A bot under protection never runs Codex as the owner.
-        if (!bot && Option.isSome(botAccount) && botAccount.value.bound(input.threadId)) {
+        if (!bot && isProtectedBot) {
           return yield* new ProviderAdapter.ProviderAdapterOpenSessionError({
             driver: CODEX_PROVIDER,
             providerSessionId: input.providerSessionId,
@@ -2318,6 +2321,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
   adapterOptions: CodexAdapterV2Options,
 ) {
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
   // The elicitation handler shows yunoo's own requests and passes on the person's answer to each.
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
   const gatewaySignInRequired = (threadId: ThreadId, server: string) =>
@@ -2352,8 +2356,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     openSession: Effect.fn("CodexAdapterV2.openSession")(
       function* (input) {
         const scope = yield* Scope.Scope;
+        // Yunoo's own setup of Codex signs in as the owner: a bot under protection has its own.
+        const isProtectedBot = Option.isSome(botAccount) && botAccount.value.bound(input.threadId);
         const resolvedRuntime =
-          adapterOptions.resolveRuntime === undefined
+          adapterOptions.resolveRuntime === undefined || isProtectedBot
             ? undefined
             : yield* adapterOptions.resolveRuntime.pipe(
                 Effect.mapError(

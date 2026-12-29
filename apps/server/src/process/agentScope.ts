@@ -508,7 +508,6 @@ export const make = Effect.gen(function* () {
         : botAccount.value.launch({
             threadId,
             name,
-            command: resolved === null ? command : anchor(resolved),
             args,
             env,
           });

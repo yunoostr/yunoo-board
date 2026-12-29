@@ -28,14 +28,30 @@ echo private >/home/owner/private.txt && chmod 600 /home/owner/private.txt
 mkdir -p /home/owner/.yunoo/userdata && echo key >/home/owner/.yunoo/userdata/secret
 chmod 700 /home/owner/.yunoo/userdata && chown -R owner:owner /home/owner
 cp /work/agent.sh /usr/local/bin/agent.sh && chmod 755 /usr/local/bin/agent.sh
+# Stand-ins for the agents `yunoo protect` downloads, as it hands them over: $1 the folder, $2 the
+# agent, $3 its version, $4 what starting it does.
+stand_in() {
+  program=$([ "$2" = codex ] && echo bin/codex || echo claude)
+  mkdir -p "$(dirname "$1/$2/$3/$program")" && printf '#!/bin/sh\n%s\n' "$4" >"$1/$2/$3/$program" && chmod 755 "$1/$2/$3/$program"
+}
+stand_in /opt/agents claude 1.0.0 'echo 1.0.0'
+stand_in /opt/agents codex 1.0.0 'echo 1.0.0'
+stand_in /opt/broken claude 2.0.0 'echo "no such library" >&2; exit 1'
+stand_in /opt/newer claude 1.1.0 'echo 1.1.0'
+agents=/var/lib/yunoo-bots.agents
 # What sudo writes down for each command, to look for the secret in.
 echo 'Defaults logfile=/var/log/sudo.log' >/etc/sudoers.d/trial-log && chmod 440 /etc/sudoers.d/trial-log
 
+sh /work/root.sh on owner >/tmp/none.out 2>&1
+check "without agents to install, nothing goes on" "[ $? -ne 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $agents ]"
+sh /work/root.sh on owner /opt/broken >/tmp/broken.out 2>&1
+check "an agent that doesn't start here stops the activation, and says why" "[ $? -ne 0 ] && grep -q 'no such library' /tmp/broken.out"
+check "and leaves the machine as it was" "! id yunoo-bots >/dev/null 2>&1 && ! getent group yunoo-work >/dev/null && [ -z \"\$(ls -d /var/lib/yunoo-bots* /etc/sudoers.d/yunoo-protect 2>/dev/null)\" ]"
 if [ "$mode" = plain ]; then
   # A step that fails halfway: every earlier step is undone.
   mkdir -p /run/systemd/system
   printf '#!/bin/sh\nexit 1\n' >/usr/local/bin/loginctl && chmod +x /usr/local/bin/loginctl
-  sh /work/root.sh on owner >/dev/null 2>&1
+  sh /work/root.sh on owner /opt/agents >/dev/null 2>&1
   check "failure halfway exits non-zero" "[ $? -ne 0 ]"
   check "failure halfway leaves no account" "! id yunoo-bots >/dev/null 2>&1"
   check "failure halfway leaves no group" "! getent group yunoo-work >/dev/null"
@@ -44,19 +60,26 @@ if [ "$mode" = plain ]; then
   rm -f /usr/local/bin/loginctl && rmdir /run/systemd/system
 fi
 
-out=$(sh /work/root.sh on owner)
+out=$(sh /work/root.sh on owner /opt/agents)
 check "on succeeds" "[ $? -eq 0 ]"
 check "systemd detected as $mode" "[ \"$out\" = systemd=$([ $mode = systemd ] && echo yes || echo no) ]"
 check "account has no login shell" "getent passwd yunoo-bots | grep -q nologin"
 check "sudo rule lets owner run as bots only" "grep -qx 'owner ALL=(yunoo-bots) NOPASSWD: ALL' /etc/sudoers.d/yunoo-protect"
 check "owner still can't become root" "! su owner -s /bin/sh -c 'sudo -n true' 2>/dev/null"
-check "on again changes nothing" "sh /work/root.sh on owner >/dev/null"
-sh /work/root.sh on other >/tmp/other.out 2>&1
+check "on again changes nothing, with the agents already there" "sh /work/root.sh on owner >/dev/null"
+in_bots() { su yunoo-bots -s /bin/sh -c "$1"; }
+check "the bots' agents are the owner's to write and their group's to run" "[ \"\$(stat -c '%U %G %a' $agents)\" = 'owner yunoo-work 750' ] && [ \"\$(in_bots $agents/claude/current/claude)\" = 1.0.0 ] && [ \"\$(in_bots $agents/codex/current/bin/codex)\" = 1.0.0 ]"
+check "a bot can't change, replace or add one" "! in_bots 'cd $agents/claude && { echo x >>1.0.0/claude || rm -f current || mv 1.0.0 x || touch new; }' 2>/dev/null && [ \"\$(cat $agents/claude/1.0.0/claude)\" = \"\$(cat /opt/agents/claude/1.0.0/claude)\" ]"
+sh /work/root.sh on owner /opt/broken >/dev/null 2>&1
+check "one that doesn't start leaves the bots on the one they have" "[ $? -ne 0 ] && [ \"\$(readlink $agents/claude/current)\" = 1.0.0 ] && [ \"\$(ls -A $agents | tr '\n' ' ')\" = 'claude codex ' ]"
+sh /work/root.sh on owner /opt/newer >/dev/null
+check "a newer one takes its place, the earlier kept for the bots that run it" "[ \"\$(readlink $agents/claude/current)\" = 1.1.0 ] && [ -x $agents/claude/1.0.0/claude ] && [ \"\$(readlink $agents/codex/current)\" = 1.0.0 ]"
+sh /work/root.sh on other /opt/agents >/tmp/other.out 2>&1
 check "a second owner is refused" "[ $? -ne 0 ] && grep -q 'on for owner' /tmp/other.out"
 check "the first owner keeps the rule" "grep -q '^owner ' /etc/sudoers.d/yunoo-protect"
 flock /run/yunoo-protect.lock sleep 4 &
 sleep 1
-sh /work/root.sh on owner >/tmp/lock.out 2>&1
+sh /work/root.sh on owner /opt/agents >/tmp/lock.out 2>&1
 check "two activations at once: the second waits its turn" "[ $? -ne 0 ] && grep -q 'from another command' /tmp/lock.out"
 wait
 
@@ -123,7 +146,7 @@ if [ "$mode" = plain ]; then
   # A reactivation that fails leaves the protection already on as it was.
   mkdir -p /run/systemd/system
   printf '#!/bin/sh\nexit 1\n' >/usr/local/bin/loginctl && chmod +x /usr/local/bin/loginctl
-  sh /work/root.sh on owner >/dev/null 2>&1
+  sh /work/root.sh on owner /opt/agents >/dev/null 2>&1
   check "a failed reactivation exits non-zero" "[ $? -ne 0 ]"
   check "a failed reactivation keeps the account and its rule" "id yunoo-bots >/dev/null 2>&1 && [ -e /etc/sudoers.d/yunoo-protect ]"
   check "a failed reactivation keeps the owner's access" "su owner -s /bin/sh -c 'sudo -n -u yunoo-bots true'"
@@ -131,15 +154,15 @@ if [ "$mode" = plain ]; then
   printf '%s\n' "Defaults>yunoo-bots !requiretty, !use_pty" "owner ALL=(yunoo-bots) NOPASSWD: ALL" >/etc/sudoers.d/yunoo-protect
   cp /etc/sudoers.d/yunoo-protect /tmp/old-rule
   temps=$(ls /tmp | grep -c '^tmp\.')
-  sh /work/root.sh on owner >/dev/null 2>&1
+  sh /work/root.sh on owner /opt/agents >/dev/null 2>&1
   check "a failed replacement puts the earlier rule back" "[ $? -ne 0 ] && cmp -s /tmp/old-rule /etc/sudoers.d/yunoo-protect"
   check "a failed replacement leaves no temporary file" "[ \"\$(ls /tmp | grep -c '^tmp\\.')\" -eq $temps ]"
   rm -f /usr/local/bin/loginctl && rmdir /run/systemd/system
-  sh /work/root.sh on owner >/dev/null
+  sh /work/root.sh on owner /opt/agents >/dev/null
   check "a later activation replaces the earlier rule" "grep -q closefrom_override /etc/sudoers.d/yunoo-protect"
   # Without flock, nothing changes and the message says what to install.
   mv /usr/bin/flock /usr/bin/flock.away
-  sh /work/root.sh on owner >/tmp/flock.out 2>&1
+  sh /work/root.sh on owner /opt/agents >/tmp/flock.out 2>&1
   check "without flock, the activation says what to install" "[ $? -ne 0 ] && grep -q 'needs flock' /tmp/flock.out"
   mv /usr/bin/flock.away /usr/bin/flock
 fi
@@ -253,7 +276,6 @@ check "a copy set aside with work on no remote is kept, and said" "bring && grep
 given=/var/lib/yunoo-bots.given
 mine=/home/owner/.yunoo/bots/gojo
 chat=/var/lib/yunoo-bots/chats/0123456789ab/gojo
-in_bots() { su yunoo-bots -s /bin/sh -c "$1"; }
 note_bots_dir() { as_owner "umask 022 && mkdir -p $given/0123456789ab/gojo && echo /home/owner/.yunoo/bots >$given/0123456789ab/bots-dir && echo 'Be kind.' >$given/0123456789ab/gojo/SOUL.md"; }
 bring_chat() { as_owner "tar -cf - -C $mine/chat . | sudo -n -H -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/chat.sh)\" yunoo-chat $chat $1 $2"; }
 as_owner "mkdir -p $mine/chat $mine/memory && echo one >$mine/chat/plan.md && echo same >$mine/chat/same.md && echo note >$mine/memory/note.md && echo '{}' >$mine/bot.json && mkdir $mine/chat/store && echo 'ref: refs/heads/main' >$mine/chat/store/HEAD && echo mine >$mine/chat/store/config && chmod 700 /home/owner/.yunoo/bots"
@@ -273,7 +295,7 @@ memory=$(find $mine/memory $mine/bot.json -type f -exec sha256sum {} + | sha256s
 # Off: every process of the account stops, its connections go, its other files stay.
 running=$(pgrep -u yunoo-bots | tr '\n' ' ')
 home=/var/lib/yunoo-bots
-su yunoo-bots -s /bin/sh -c "echo kept >$home/keep && mkdir -p $home/.claude $home/.codex && echo t >$home/.claude/.credentials.json && echo t >$home/.codex/auth.json && echo t >$home/.git-credentials"
+su yunoo-bots -s /bin/sh -c "echo kept >$home/keep && mkdir -p $home/.claude $home/.codex && echo claude-sign-in >$home/.claude/.credentials.json && echo codex-sign-in >$home/.codex/auth.json && echo t >$home/.git-credentials && ln -s /etc/shadow $home/.claude.json"
 # A link the account made must not lead the deletion to another file.
 mkdir -p /etc/trial-gh/gh && echo root >/etc/trial-gh/gh/hosts.yml
 su yunoo-bots -s /bin/sh -c "ln -s /etc/trial-gh $home/.config"
@@ -290,16 +312,20 @@ check "off had bot processes to stop" "[ -n \"$running\" ]"
 check "off stops every bot process" "! alive $running"
 check "off removes the sudo rule" "[ ! -e /etc/sudoers.d/yunoo-protect ]"
 check "off signs the account out" "[ ! -e $home/.claude/.credentials.json ] && [ ! -e $home/.codex/auth.json ] && [ ! -e $home/.git-credentials ]"
+check "off keeps the agents' sign-ins where root alone reads" "[ \"\$(stat -c '%U %a' $home.signins)\" = 'root 700' ] && [ \"\$(cat $home.signins/.c* | sort | tr '\n' ' ')\" = 'claude-sign-in codex-sign-in ' ] && ! grep -q sign-in /tmp/off.out"
+check "but nothing a link of the account's leads to" "grep -qx 'lost=$home/.claude.json' /tmp/off.out && [ ! -L $home/.claude.json ] && [ -s /etc/shadow ]"
+check "off removes the bots' agents" "[ ! -e $agents ]"
 check "off deletes nothing through the account's links" "[ -e /etc/trial-gh/gh/hosts.yml ]"
 check "off keeps the account's other files" "[ -e $home/keep ]"
-sh /work/root.sh on other >/tmp/other.out 2>&1
+sh /work/root.sh on other /opt/agents >/tmp/other.out 2>&1
 check "another owner never gets those files" "[ $? -ne 0 ] && grep -q 'kept from owner' /tmp/other.out && ! id yunoo-bots >/dev/null 2>&1"
 # A home kept before owners were noted goes back to whoever turns protection on, and is noted.
 rm -f $home.owner
-sh /work/root.sh on owner >/dev/null
+sh /work/root.sh on owner /opt/agents >/dev/null
 check "a home kept without a note comes back, noted" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(cat $home.owner)\" = owner ]"
+check "and the bots' sign-ins are back, theirs alone" "[ \"\$(cat $home/.claude/.credentials.json $home/.codex/auth.json | tr '\n' ' ')\" = 'claude-sign-in codex-sign-in ' ] && [ \"\$(stat -c '%U %a' $home/.codex/auth.json)\" = 'yunoo-bots 600' ] && [ -z \"\$(ls -A $home.signins)\" ]"
 sh /work/root.sh off owner >/dev/null
-sh /work/root.sh on owner >/dev/null
+sh /work/root.sh on owner /opt/agents >/dev/null
 check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bots ]"
 # On again: the owner's folder is the newer one, and what the bots had is set aside, not erased.
 note_bots_dir
@@ -313,7 +339,7 @@ as_owner "rm $mine/chat && mv $mine/elsewhere $mine/chat"
 sh /work/root.sh off owner >/tmp/off.out
 check "and brings it back once it can, the account already gone" "! grep -q '^unreturned=' /tmp/off.out && grep -qx three $mine/chat/plan.md && [ \"\$(cat $mine/chat/plan.md.before-* | sort | tr '\n' ' ')\" = 'one two ' ] && [ ! -e $given ]"
 # Work set aside before any off brought it back: off keeps it while it can't, then brings it.
-sh /work/root.sh on owner >/dev/null
+sh /work/root.sh on owner /opt/agents >/dev/null
 note_bots_dir
 bring_chat third 20261229T120000Z && in_bots "echo unsaved >$chat/late.md" && bring_chat fourth 20261229T130000Z
 aside=$chat.aside-20261229T130000Z
@@ -324,14 +350,14 @@ as_owner "rm $mine/chat && mv $mine/elsewhere $mine/chat"
 sh /work/root.sh off owner >/tmp/off.out
 check "and brings it back apart once it can" "! grep -q '^unreturned=' /tmp/off.out && grep -q '^apart=$mine/chat/from-protection-' /tmp/off.out && grep -qx unsaved $mine/chat/from-protection-*/late.md && [ ! -e $given ]"
 # A bot removed since: said, and nothing left to wait for.
-sh /work/root.sh on owner >/dev/null
+sh /work/root.sh on owner /opt/agents >/dev/null
 note_bots_dir
 bring_chat fifth 20261229T140000Z && as_owner "mv $mine $mine.away"
 sh /work/root.sh off owner >/tmp/off.out
 sh /work/root.sh off owner >>/tmp/off.out
 check "a removed bot's chat is said to stay, and holds nothing up" "grep -qx \"\$(printf 'stays=all\t$chat')\" /tmp/off.out && ! grep -q '^unreturned=' /tmp/off.out"
 as_owner "mv $mine.away $mine"
-sh /work/root.sh on owner >/dev/null
+sh /work/root.sh on owner /opt/agents >/dev/null
 # Counted with the account already gone, as after an --off long before --off --delete.
 sh /work/root.sh off owner >/dev/null
 sh /work/root.sh count owner >/tmp/count.out
@@ -341,17 +367,19 @@ mv /usr/bin/flock /usr/bin/flock.away
 sh /work/root.sh off owner delete >/tmp/delete.out
 check "off goes without flock" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1"
 mv /usr/bin/flock.away /usr/bin/flock
-check "off with delete erases the account's files" "[ ! -e $home ] && [ ! -e $home.owner ]"
+check "off with delete erases the account's files, its sign-ins too" "[ ! -e $home ] && [ ! -e $home.owner ] && [ ! -e $home.signins ] && [ ! -e $agents ]"
 # A home made again starts a new note, whatever an older one said.
 echo other >$home.owner
-sh /work/root.sh on owner >/dev/null
+mkdir -m 700 $home.signins && echo other-sign-in >$home.signins/.codex_auth.json
+sh /work/root.sh on owner /opt/agents >/dev/null
 check "a home made again is noted for its new owner" "[ \"\$(cat $home.owner)\" = owner ]"
+check "and gets no sign-in kept from another" "[ ! -e $home/.codex/auth.json ] && [ ! -e $home.signins ]"
 sh /work/root.sh off owner delete >/dev/null
 # An owner whose account was removed since: off still undoes the protection made for it.
-useradd -m gone && sh /work/root.sh on gone >/dev/null && userdel -r gone 2>/dev/null
+useradd -m gone && sh /work/root.sh on gone /opt/agents >/dev/null && userdel -r gone 2>/dev/null
 sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 105 || echo 94)
+expected=$([ "$mode" = plain ] && echo 117 || echo 106)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

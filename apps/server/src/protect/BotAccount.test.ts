@@ -1,22 +1,22 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { ProviderDriverKind, type ProviderInstanceConfig } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { blockedFor as blockedForAgent } from "./agentAccess.ts";
 import * as BotAccount from "./BotAccount.ts";
 import { givenRoot, givenServerRoot } from "./botFolders.ts";
 import { BOTS_GIVEN } from "./scripts.ts";
 
 const runs: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }> = [];
 let sudoWorks = true;
+let missingAgent = false;
 const runner = Layer.succeed(
   ProcessRunner.ProcessRunner,
   ProcessRunner.ProcessRunner.of({
@@ -26,7 +26,9 @@ const runner = Layer.succeed(
         return {
           stdout: "",
           stderr: sudoWorks ? "" : "sudo: a password is required",
-          code: ChildProcessSpawner.ExitCode(sudoWorks ? 0 : 1),
+          code: ChildProcessSpawner.ExitCode(
+            !sudoWorks ? 1 : missingAgent && input.args.some((arg) => arg.includes("-x")) ? 3 : 0,
+          ),
           timedOut: false,
           stdoutTruncated: false,
           stderrTruncated: false,
@@ -92,7 +94,6 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       const launch = account.launch({
         threadId: "thread-1",
         name: "claude",
-        command: "/usr/local/bin/claude",
         args: ["--print"],
         env: {
           PATH: "/usr/bin:/bin",
@@ -118,11 +119,12 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       assert.deepStrictEqual(launch.env, {
         CLAUDE_CODE_TASK_LIST_ID: "secret-value",
         LANG: "fr_FR.UTF-8",
+        DISABLE_AUTOUPDATER: "1",
       });
-      // The launch script keeps those names alone, then starts the agent.
+      // The launch script keeps those names alone, then starts the bots' own agent.
       assert.deepStrictEqual(launch.args.slice(-3), [
-        "CLAUDE_CODE_TASK_LIST_ID LANG",
-        "/usr/local/bin/claude",
+        "CLAUDE_CODE_TASK_LIST_ID LANG DISABLE_AUTOUPDATER",
+        "/var/lib/yunoo-bots.agents/claude/current/claude",
         "--print",
       ]);
       assert.match(launch.unit, /^yunoo-bot-[0-9a-f]{12}-claude-[0-9a-f]{8}\.scope$/);
@@ -132,7 +134,6 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         account.launch({
           threadId: "thread-1",
           name: "terminal",
-          command: "bash",
           args: [],
           env: {},
         }),
@@ -457,7 +458,6 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         account.launch({
           threadId: "thread-1",
           name: "claude",
-          command: "claude",
           args: [],
           env: {},
         }),
@@ -465,46 +465,46 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
     }).pipe(Effect.provide(layer(false))),
   );
 
-  it.effect("finds where the bots' account can't reach an agent", () =>
+  it.effect("says why when the bots' own agent is missing, or their provider signs in", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      // Under /tmp, which every account may cross, unlike some systems' own temporary folders.
-      const base = yield* fs.makeTempDirectoryScoped({
-        directory: "/tmp",
-        prefix: "yunoo-protect-agent-",
-      });
-      yield* fs.chmod(base, 0o755);
-      const open = path.join(base, "open");
-      const home = path.join(base, "home");
-      for (const dir of [open, home]) yield* fs.makeDirectory(dir);
-      yield* fs.chmod(open, 0o755);
-      yield* fs.chmod(home, 0o750);
-      const agent = path.join(open, "claude");
-      yield* fs.writeFileString(agent, `#!${path.join(home, "node")}\n`);
-      yield* fs.chmod(agent, 0o755);
-      yield* fs.writeFileString(path.join(home, "node"), "");
-      yield* fs.chmod(path.join(home, "node"), 0o755);
-      const read: Array<string> = [];
-      const head = (file: string) =>
-        fs.readFileString(file).pipe(
-          Effect.map((text) => (read.push(file), text.slice(0, 256))),
-          Effect.option,
-        );
-      const blockedFor = (file: string, env: NodeJS.ProcessEnv) => blockedForAgent(file, env, head);
-      // Readable itself, but its interpreter lives in a home others can't enter.
-      assert.deepStrictEqual(yield* blockedFor(agent, {}), Option.some(yield* fs.realPath(home)));
-      // Only a regular file is read.
-      read.length = 0;
-      assert.deepStrictEqual(yield* blockedFor(open, {}), Option.some(yield* fs.realPath(open)));
-      assert.deepStrictEqual(read, []);
-      // An agent whose start can't be read is in the way, not let through.
-      const unreadable = yield* blockedForAgent(agent, {}, () => Effect.succeedNone);
-      assert.deepStrictEqual(unreadable, Option.some(yield* fs.realPath(agent)));
-      yield* fs.writeFileString(agent, "binary");
-      assert.deepStrictEqual(yield* blockedFor(agent, {}), Option.none());
-      yield* fs.chmod(agent, 0o750);
-      assert.deepStrictEqual(yield* blockedFor(agent, {}), Option.some(yield* fs.realPath(agent)));
-    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
+      const account = yield* BotAccount.BotAccount;
+      const prepare = (instance?: ProviderInstanceConfig) =>
+        account.prepare({
+          threadId: "thread-1",
+          providerSessionId: "session-thread-1",
+          botThread: true,
+          driver: "claudeAgent",
+          instance,
+          cwd: botsFolder,
+        });
+      const claude = { driver: ProviderDriverKind.make("claudeAgent") };
+      const key = { name: "ANTHROPIC_API_KEY", value: "sk-fake", sensitive: true };
+      const refused = yield* prepare({ ...claude, environment: [key] }).pipe(Effect.flip);
+      assert.include(refused.message, "ANTHROPIC_API_KEY");
+      assert.notInclude(refused.message, "sk-fake");
+      assert.isFalse(account.bound("thread-1"));
+      missingAgent = true;
+      const missing = yield* prepare().pipe(Effect.flip);
+      assert.include(missing.message, "Run `yunoo protect` again");
+      assert.isFalse(account.bound("thread-1"));
+      missingAgent = false;
+      yield* prepare({ ...claude, environment: [{ ...key, name: "MY_SETTING" }] });
+      assert.isTrue(account.bound("thread-1"));
+      // Whatever reached the launch, a sign-in or a folder of the owner's stays the owner's.
+      const launch = account.launch({
+        threadId: "thread-1",
+        name: "codex",
+        args: [],
+        env: {
+          OPENAI_API_KEY: "sk-fake",
+          CODEX_HOME: "/home/anna/.codex",
+          CLAUDE_CONFIG_DIR: "/home/anna/.claude",
+          CLAUDE_CODE_OAUTH_TOKEN: "sk-fake",
+          MY_SETTING: "1",
+        },
+      })!;
+      assert.deepStrictEqual(launch.env, { MY_SETTING: "1" });
+      assert.include(launch.args, "/var/lib/yunoo-bots.agents/codex/current/bin/codex");
+    }).pipe(Effect.provide(layer(true))),
   );
 });

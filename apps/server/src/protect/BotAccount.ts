@@ -16,12 +16,15 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import type { ProviderInstanceConfig } from "@yunoo/contracts";
 import type { ProviderAdapterV2BotFolders } from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerConfig from "../config.ts";
 import { give, givenRoot, givenServerRoot } from "./botFolders.ts";
 import { opensBotsFolder } from "./botsCommand.ts";
+import { blockedInstance, blockedText, isSignInVariable, runsProtected } from "./botReadiness.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
+  agentProgram,
   BOT_FILE_ARG,
   BOT_FILE_SLOTS,
   BOT_INPUT_FD,
@@ -35,8 +38,10 @@ import {
   BOTS_ACCOUNT,
   BOTS_GIVEN,
   BOTS_WORK,
+  type BotsAgent,
   inBotsHome,
 } from "./scripts.ts";
+import { asBots, protects } from "./system.ts";
 
 /** In the server's state folder: present while protection is on. */
 export const PROTECT_FILE = "protect.json";
@@ -58,8 +63,10 @@ export const protectStateJson = (state: ProtectState) => `${JSON.stringify(state
 const BOTS_DIR_NOTE = "bots-dir";
 
 /** Agents that switch account; anything else (terminals, the browser) stays the owner's. */
-const BOT_AGENTS = new Set(["claude", "codex"]);
-const BOT_DRIVERS = new Set(["claudeAgent", "codex"]);
+const isBotsAgent = (name: string): name is BotsAgent => name === "claude" || name === "codex";
+/** The program a protected bot on `driver` runs: the bots' own copy, never the owner's. */
+export const botsProgram = (driver: string) =>
+  agentProgram(driver === "codex" ? "codex" : "claude");
 // Set by the server for the bots' account, never passed from the owner's environment.
 const KEPT_FROM_BOTS_ACCOUNT = new Set([
   "HOME",
@@ -71,6 +78,9 @@ const KEPT_FROM_BOTS_ACCOUNT = new Set([
   "XDG_RUNTIME_DIR",
   "DBUS_SESSION_BUS_ADDRESS",
   "SSH_AUTH_SOCK",
+  // Folders of the owner's: the bots' agents keep theirs, with their sign-in, in their home.
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
 ]);
 
 export class BotAccountError extends Schema.TaggedError<BotAccountError>()("BotAccountError", {
@@ -104,6 +114,8 @@ export class BotAccount extends Context.Service<
       readonly providerSessionId: string;
       readonly botThread: boolean;
       readonly driver: string;
+      /** The provider instance's settings: one with a key or an address of the owner's is refused. */
+      readonly instance?: Pick<ProviderInstanceConfig, "driver" | "environment"> | undefined;
       /** The thread's folder: under protection, a bot's must be one of the bots'. */
       readonly cwd?: string | null;
     }) => Effect.Effect<void, BotAccountError>;
@@ -127,11 +139,13 @@ export class BotAccount extends Context.Service<
     readonly release: (providerSessionId: string, threadId?: string) => void;
     /** Whether protection is on for this server now. */
     readonly isOn: Effect.Effect<boolean>;
-    /** The agent's launch under the bots' account, or undefined when it runs as the owner. */
+    /**
+     * The launch of the bots' own copy of an agent under their account, or undefined when the
+     * agent runs as the owner.
+     */
     readonly launch: (input: {
       readonly threadId: string | undefined;
       readonly name: string;
-      readonly command: string;
       readonly args: ReadonlyArray<string>;
       readonly env: NodeJS.ProcessEnv | undefined;
     }) => BotLaunch | undefined;
@@ -275,17 +289,13 @@ export const botsAccountExists = (runner: ProcessRunner.ProcessRunner["Service"]
     Effect.orElseSucceed(() => false),
   );
 
-export const make = Effect.gen(function* () {
+/** What `yunoo protect` noted for the server whose state is in `stateDir`; none while it is off. */
+export const readProtectState = Effect.fn("BotAccount.readProtectState")(function* (
+  stateDir: string,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const runner = yield* ProcessRunner.ProcessRunner;
-  const platform = yield* HostProcess.Platform;
-  const hostEnvironment = yield* HostProcess.Environment;
-  const { stateDir, botsDir } = yield* ServerConfig.ServerConfig;
-  // Runs of this server only: another server on the machine may use the same account.
-  const prefix = `yunoo-bot-${NodeCrypto.createHash("sha256").update(stateDir).digest("hex").slice(0, 12)}-`;
-
-  const readState = fs.readFileString(path.join(stateDir, PROTECT_FILE)).pipe(
+  return yield* fs.readFileString(path.join(stateDir, PROTECT_FILE)).pipe(
     Effect.flatMap(decodeProtectState),
     Effect.asSome,
     Effect.catchTags({
@@ -301,48 +311,27 @@ export const make = Effect.gen(function* () {
         Effect.fail(new BotAccountError({ reason: "The protection state does not read." })),
     }),
   );
+});
+
+export const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const runner = yield* ProcessRunner.ProcessRunner;
+  const platform = yield* HostProcess.Platform;
+  const hostEnvironment = yield* HostProcess.Environment;
+  const { stateDir, botsDir } = yield* ServerConfig.ServerConfig;
+  // Runs of this server only: another server on the machine may use the same account.
+  const prefix = `yunoo-bot-${NodeCrypto.createHash("sha256").update(stateDir).digest("hex").slice(0, 12)}-`;
+
+  const readState = readProtectState(stateDir).pipe(
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, path),
+  );
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  // As a launch, keeping the descriptor values come on.
-  // `run`: the name its processes carry from the start, for BOT_STOP_SCRIPT once sudo is gone.
-  const asAccountArgs = (
-    state: ProtectState,
-    script: string,
-    args: ReadonlyArray<string>,
-    run?: string,
-  ) => [
-    "-n",
-    "-H",
-    "-C",
-    String(BOT_INPUT_FD + 1),
-    "-u",
-    state.account,
-    "--",
-    ...(run === undefined ? [] : ["/usr/bin/env", `YUNOO_BOT_RUN=${run}`]),
-    "/bin/sh",
-    "-c",
-    script,
-    "yunoo-bot",
-    ...args,
-  ];
   const asAccount = (state: ProtectState, script: string, args: ReadonlyArray<string>) =>
     runner
-      .run({
-        command: "sudo",
-        args: [
-          "-n",
-          "-H",
-          "-u",
-          state.account,
-          "--",
-          "/bin/sh",
-          "-c",
-          script,
-          "yunoo-bot",
-          ...args,
-        ],
-        timeout: "30 seconds",
-      })
+      .run({ ...asBots(state.account, script, args), timeout: "30 seconds" })
       .pipe(Effect.option);
 
   // A server that stopped without its runs leaves them to the next one, which kills them first.
@@ -502,21 +491,21 @@ export const make = Effect.gen(function* () {
               forceKillAfter: "2 seconds",
             },
           );
-          const receive = ChildProcess.make(
-            "sudo",
-            asAccountArgs(state.value, BOT_COPY_SCRIPT, [copy], run),
-            {
-              additionalFds: {
-                [`fd${BOT_INPUT_FD}` as const]: {
-                  type: "input" as const,
-                  stream: Stream.make(new TextEncoder().encode(input)),
-                },
+          const receiver = asBots(state.value.account, BOT_COPY_SCRIPT, [copy], {
+            input: true,
+            run,
+          });
+          const receive = ChildProcess.make(receiver.command, receiver.args, {
+            additionalFds: {
+              [`fd${BOT_INPUT_FD}` as const]: {
+                type: "input" as const,
+                stream: Stream.make(new TextEncoder().encode(input)),
               },
-              detached: false,
-              // sudo waits for the bots' side, which may never end: it is stopped by name after.
-              forceKillAfter: "2 seconds",
             },
-          );
+            detached: false,
+            // sudo waits for the bots' side, which may never end: it is stopped by name after.
+            forceKillAfter: "2 seconds",
+          });
           const handle = yield* spawner.spawn(pack.pipe(ChildProcess.pipeTo(receive)));
           return yield* handle.exitCode;
         }),
@@ -662,16 +651,13 @@ export const make = Effect.gen(function* () {
         });
         // 1: a file changed as it was read, and the archive holds it as it was then.
         if (packed.code !== 0 && packed.code !== 1) return false;
+        const receiver = asBots(account, BOT_CHAT_SCRIPT, [to, since, stamp], { run });
         const handle = yield* spawner.spawn(
-          ChildProcess.make(
-            "sudo",
-            asAccountArgs(state.value, BOT_CHAT_SCRIPT, [to, since, stamp], run),
-            {
-              stdin: fs.stream(archive),
-              detached: false,
-              forceKillAfter: "2 seconds",
-            },
-          ),
+          ChildProcess.make(receiver.command, receiver.args, {
+            stdin: fs.stream(archive),
+            detached: false,
+            forceKillAfter: "2 seconds",
+          }),
         );
         return (yield* handle.exitCode) === 0;
       }),
@@ -699,17 +685,24 @@ export const make = Effect.gen(function* () {
       providerSessionId,
       botThread,
       driver,
+      instance,
       cwd,
     }) {
-      const state = !botThread || platform !== "linux" ? Option.none() : yield* readState;
+      const state = !botThread || !protects(platform) ? Option.none() : yield* readState;
       if (Option.isNone(state)) {
         settle(threadId, providerSessionId, "owner");
         return;
       }
-      if (!BOT_DRIVERS.has(driver)) {
+      if (!runsProtected(driver)) {
         return yield* new BotAccountError({
           reason:
             "Protection is on: bots run under their own account on Claude Code and Codex only, for now.",
+        });
+      }
+      const blocked = instance === undefined ? undefined : blockedInstance(instance);
+      if (blocked !== undefined) {
+        return yield* new BotAccountError({
+          reason: `Protection is on and this bot can't start: ${blockedText(blocked)}. Choose another provider for it, or take that setting out of Providers.`,
         });
       }
       // The owner's folders are closed to the bots: a bot's thread opened in one, or in none (its
@@ -728,20 +721,19 @@ export const make = Effect.gen(function* () {
       }
       const check = yield* runner
         .run({
-          command: "sudo",
           // As a launch does: a rule from an earlier Yunoo may not let it keep its descriptor.
-          args: [
-            "-n",
-            "-C",
-            String(BOT_INPUT_FD + 1),
-            "-u",
-            state.value.account,
-            "--",
-            "/bin/true",
-          ],
+          ...asBots(state.value.account, '[ -x "$1" ] || exit 3', [botsProgram(driver)], {
+            input: true,
+          }),
           timeout: "10 seconds",
         })
         .pipe(Effect.option);
+      if (Option.isSome(check) && check.value.code === 3) {
+        return yield* new BotAccountError({
+          reason:
+            "Protection is on, but the bots' own Claude Code or Codex is missing, as when an earlier Yunoo turned it on. Run `yunoo protect` again.",
+        });
+      }
       if (Option.isNone(check) || check.value.code !== 0) {
         return yield* new BotAccountError({
           reason: `Protection is on, but this bot's task can't start as ${state.value.account}. Run \`yunoo protect status\`.`,
@@ -771,9 +763,9 @@ export const make = Effect.gen(function* () {
       Effect.map(Option.isSome),
       Effect.orElseSucceed(() => true),
     ),
-    launch: ({ threadId, name, command, args, env }) => {
+    launch: ({ threadId, name, args, env }) => {
       const state = threadId === undefined ? undefined : botsState(threadId);
-      if (state === undefined || threadId === undefined || !BOT_AGENTS.has(name)) return undefined;
+      if (state === undefined || threadId === undefined || !isBotsAgent(name)) return undefined;
       const unit = `${prefix}${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
       runs.set(unit, state);
       runByThread.set(threadId, unit);
@@ -789,33 +781,28 @@ export const make = Effect.gen(function* () {
           value !== undefined &&
           ENV_NAME.test(name) &&
           !KEPT_FROM_BOTS_ACCOUNT.has(name) &&
+          !isSignInVariable(name) &&
           (PASSED_AS_IS.has(name) || name.startsWith("LC_") || value !== hostEnvironment[name])
             ? [[name, value]]
             : [],
         ),
       );
-      const names = Object.keys(chosen);
+      // Yunoo updates the bots' agents: they can't write where theirs are.
+      if (name === "claude") chosen.DISABLE_AUTOUPDATER = "1";
       return {
-        command: "sudo",
-        args: [
-          "-n",
-          "-H",
-          "-C",
-          String(BOT_INPUT_FD + 1),
-          "-u",
+        ...asBots(
           state.account,
-          "--",
-          "/bin/sh",
-          "-c",
           BOT_LAUNCH_SCRIPT,
-          "yunoo-bot",
-          unit,
-          state.systemd ? "systemd" : "plain",
-          source.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-          names.join(" "),
-          command,
-          ...args,
-        ],
+          [
+            unit,
+            state.systemd ? "systemd" : "plain",
+            source.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+            Object.keys(chosen).join(" "),
+            agentProgram(name),
+            ...args,
+          ],
+          { input: true },
+        ),
         unit,
         env: chosen,
       };
