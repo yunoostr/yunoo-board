@@ -95,6 +95,7 @@ vi.mock(import("./servers/useAtelierServers"), async (original) => ({
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
+  useEnvironmentSessionAnswered: () => true,
   useEnvironmentScope: (_, scope) =>
     state.isOwner && (scope !== AuthProvidersManageScope || state.managesKey),
 }));

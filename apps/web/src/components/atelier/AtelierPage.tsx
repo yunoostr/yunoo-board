@@ -27,6 +27,7 @@ import { type ReactNode, useState } from "react";
 
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useBotsOf, useSkillDrafts, useSkillLibrary } from "~/state/bots";
+import { useEnvironmentSessionAnswered } from "~/state/session";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import {
   CatalogCategories,
@@ -355,6 +356,8 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const appsShown = useAppsShown(environmentId);
   const tab: AtelierTab = appsShown ? (props.search.tab ?? "all") : "skills";
   const apps = useAtelierApps(tab === "skills" ? null : environmentId);
+  // Without it, the page would first show as if it had no apps, then move to make room for them.
+  const answered = useEnvironmentSessionAnswered(environmentId);
   const byHand = useAtelierServers(appsShown ? environmentId : null, tab !== "skills");
   const library = useSkillLibrary(environmentId);
   // A skill added on disk shows when the window comes back, not only on the next visit.
@@ -447,10 +450,10 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           : sortedByName(skills.filter((skill) => skill.category === view));
 
   const ownApps = filterOwnApps(searchApps(apps.own, query), { ...filter, reconnect });
-  // They come after the apps, once those are all there: none pushes them down later.
-  const servers = apps.ownLoaded
-    ? filterServers(searchServers(byHand.servers, query), botsById, { ...filter, reconnect })
-    : [];
+  const servers = filterServers(searchServers(byHand.servers, query), botsById, {
+    ...filter,
+    reconnect,
+  });
   const appsFiltered = reconnect || filter.given !== filter.unused;
   const skillsNotice =
     tab === "apps" || library.data !== null ? null : library.error !== null ? (
@@ -461,8 +464,17 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
       </p>
     );
 
+  // Each of these goes above what is there already, so the lists show once all of them are in.
+  const reading = !apps.ownLoaded || (tab === "all" && library.data === null && !library.error);
+
   let body: ReactNode;
-  if (environmentId !== null && tab !== "skills" && forBot !== null) {
+  if (environmentId !== null && tab !== "skills" && view !== "unused" && reading) {
+    body = (
+      <p className="px-2 text-sm text-muted-foreground">
+        <T>Reading your apps…</T>
+      </p>
+    );
+  } else if (environmentId !== null && tab !== "skills" && forBot !== null) {
     const appContext = { environmentId, bots: botsById, logos: apps.logos };
     const has = ownApps.filter((app) => usedBy(app, forBot.id));
     // The bot's sheet opens the Apps tab here to give it one: from an app's page, or once connected.
@@ -618,157 +630,161 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
         />
       }
     >
-      <CatalogHeader
-        title={<T>Atelier</T>}
-        description={
-          appsShown ? (
-            <T>Connect your tools and give them to your bots.</T>
-          ) : (
-            <T>Give your skills to your bots.</T>
-          )
-        }
-        search={query}
-        onSearchChange={(q) => setSearch({ ...here, q })}
-        searchPlaceholder={appsShown ? gt`Search an app or a skill` : gt`Search a skill`}
-        {...(appsShown
-          ? {
-              tabs: {
-                label: gt`What the Atelier shows`,
-                value: tab,
-                options: [
-                  { value: "all" as const, label: gt({ context: "apps and skills" })`All` },
-                  { value: "apps" as const, label: gt`Apps` },
-                  { value: "skills" as const, label: gt`Skills` },
-                ],
-                onChange: openTab,
-              },
+      {environmentId !== null && !answered ? null : (
+        <>
+          <CatalogHeader
+            title={<T>Atelier</T>}
+            description={
+              appsShown ? (
+                <T>Connect your tools and give them to your bots.</T>
+              ) : (
+                <T>Give your skills to your bots.</T>
+              )
             }
-          : {})}
-        controls={
-          <>
-            <SkillFilterMenu
-              filter={filter}
-              onChange={setFilter}
-              sources={tab === "apps" ? [] : sources}
-              {...(tab === "skills"
-                ? {}
-                : {
-                    reconnect: {
-                      checked: reconnect,
-                      onChange: (checked: boolean) =>
-                        setSearch({ ...here, reconnect: checked ? true : undefined }),
-                    },
-                  })}
-              bots={bots}
-              environmentId={environmentId}
-              botId={forBot?.id ?? null}
-              onBot={(botId) =>
-                setSearch({
-                  ...(query === "" ? {} : { q: query }),
-                  ...(botId === null ? {} : { bot: botId }),
-                })
-              }
-            />
-            {environmentId === null ? null : (
-              <CatalogAddMenu
-                label={gt`Add`}
-                groups={[
-                  [
-                    {
-                      id: "with-bot",
-                      label: gt`Create with a bot`,
-                      icon: <MessagesSquareIcon />,
-                      onSelect: () => setAdding("with-bot"),
-                    },
-                    {
-                      id: "write",
-                      label: gt`Write a skill by hand`,
-                      icon: <PencilLineIcon />,
-                      onSelect: () =>
-                        setAdding({
-                          name: "",
-                          description: "",
-                          files: [{ path: "SKILL.md", content: "" }],
-                        }),
-                    },
-                    // On one bot, as the bot sheet's old dialog did: a skill written for it alone.
-                    ...(forBot === null
-                      ? []
-                      : [
-                          {
-                            id: "write-for-bot",
-                            label: gt`Write a skill for ${{ name: forBot.name }}`,
-                            icon: <BotIcon />,
-                            onSelect: () =>
-                              setAdding({
-                                name: "",
-                                description: "",
-                                files: [{ path: "SKILL.md", content: "" }],
-                                forBot: { id: forBot.id, name: forBot.name },
-                              }),
-                          },
-                        ]),
-                  ],
-                  [
-                    {
-                      id: "import",
-                      label: gt`Import a folder`,
-                      icon: <FolderInputIcon />,
-                      onSelect: () => setAdding("import"),
-                    },
-                    {
-                      id: "github",
-                      label: gt`From GitHub`,
-                      icon: <GitIcon />,
-                      onSelect: () => setAdding("github"),
-                    },
-                  ],
-                  appsShown
-                    ? [
+            search={query}
+            onSearchChange={(q) => setSearch({ ...here, q })}
+            searchPlaceholder={appsShown ? gt`Search an app or a skill` : gt`Search a skill`}
+            {...(appsShown
+              ? {
+                  tabs: {
+                    label: gt`What the Atelier shows`,
+                    value: tab,
+                    options: [
+                      { value: "all" as const, label: gt({ context: "apps and skills" })`All` },
+                      { value: "apps" as const, label: gt`Apps` },
+                      { value: "skills" as const, label: gt`Skills` },
+                    ],
+                    onChange: openTab,
+                  },
+                }
+              : {})}
+            controls={
+              <>
+                <SkillFilterMenu
+                  filter={filter}
+                  onChange={setFilter}
+                  sources={tab === "apps" ? [] : sources}
+                  {...(tab === "skills"
+                    ? {}
+                    : {
+                        reconnect: {
+                          checked: reconnect,
+                          onChange: (checked: boolean) =>
+                            setSearch({ ...here, reconnect: checked ? true : undefined }),
+                        },
+                      })}
+                  bots={bots}
+                  environmentId={environmentId}
+                  botId={forBot?.id ?? null}
+                  onBot={(botId) =>
+                    setSearch({
+                      ...(query === "" ? {} : { q: query }),
+                      ...(botId === null ? {} : { bot: botId }),
+                    })
+                  }
+                />
+                {environmentId === null ? null : (
+                  <CatalogAddMenu
+                    label={gt`Add`}
+                    groups={[
+                      [
                         {
-                          id: "connect-app",
-                          label: gt`Connect an app`,
-                          icon: <LayoutGridIcon />,
+                          id: "with-bot",
+                          label: gt`Create with a bot`,
+                          icon: <MessagesSquareIcon />,
+                          onSelect: () => setAdding("with-bot"),
+                        },
+                        {
+                          id: "write",
+                          label: gt`Write a skill by hand`,
+                          icon: <PencilLineIcon />,
                           onSelect: () =>
-                            void navigate({
-                              to: "/atelier",
-                              search: { env: environmentId, tab: "apps", view: "popular" },
+                            setAdding({
+                              name: "",
+                              description: "",
+                              files: [{ path: "SKILL.md", content: "" }],
                             }),
                         },
-                        ...(byHand.canAdd
-                          ? [
+                        // On one bot, as the bot sheet's old dialog did: a skill written for it alone.
+                        ...(forBot === null
+                          ? []
+                          : [
                               {
-                                id: "server",
-                                label: gt`Add a server by hand`,
-                                icon: <LinkIcon />,
-                                onSelect: () => setAdding("server"),
+                                id: "write-for-bot",
+                                label: gt`Write a skill for ${{ name: forBot.name }}`,
+                                icon: <BotIcon />,
+                                onSelect: () =>
+                                  setAdding({
+                                    name: "",
+                                    description: "",
+                                    files: [{ path: "SKILL.md", content: "" }],
+                                    forBot: { id: forBot.id, name: forBot.name },
+                                  }),
                               },
-                            ]
-                          : []),
-                      ]
-                    : [],
-                ]}
-              />
-            )}
-          </>
-        }
-      />
-      {environmentId === null || tab === "apps" ? null : (
-        <DraftsInProgress
-          environmentId={environmentId}
-          // A version a bot proposed for a skill is seen on that skill's page.
-          drafts={(drafts.data ?? []).filter((draft) => draft.merge === undefined)}
-          bots={botsById}
-          onResume={(botDraft) => setAdding({ botDraft })}
-        />
+                            ]),
+                      ],
+                      [
+                        {
+                          id: "import",
+                          label: gt`Import a folder`,
+                          icon: <FolderInputIcon />,
+                          onSelect: () => setAdding("import"),
+                        },
+                        {
+                          id: "github",
+                          label: gt`From GitHub`,
+                          icon: <GitIcon />,
+                          onSelect: () => setAdding("github"),
+                        },
+                      ],
+                      appsShown
+                        ? [
+                            {
+                              id: "connect-app",
+                              label: gt`Connect an app`,
+                              icon: <LayoutGridIcon />,
+                              onSelect: () =>
+                                void navigate({
+                                  to: "/atelier",
+                                  search: { env: environmentId, tab: "apps", view: "popular" },
+                                }),
+                            },
+                            ...(byHand.canAdd
+                              ? [
+                                  {
+                                    id: "server",
+                                    label: gt`Add a server by hand`,
+                                    icon: <LinkIcon />,
+                                    onSelect: () => setAdding("server"),
+                                  },
+                                ]
+                              : []),
+                          ]
+                        : [],
+                    ]}
+                  />
+                )}
+              </>
+            }
+          />
+          {environmentId === null || tab === "apps" ? null : (
+            <DraftsInProgress
+              environmentId={environmentId}
+              // A version a bot proposed for a skill is seen on that skill's page.
+              drafts={(drafts.data ?? []).filter((draft) => draft.merge === undefined)}
+              bots={botsById}
+              onResume={(botDraft) => setAdding({ botDraft })}
+            />
+          )}
+          <AppEntryPoints
+            environmentId={appsShown ? environmentId : null}
+            accounts={apps.accounts}
+            refreshAccounts={apps.refreshAccounts}
+          >
+            {body}
+          </AppEntryPoints>
+        </>
       )}
-      <AppEntryPoints
-        environmentId={appsShown ? environmentId : null}
-        accounts={apps.accounts}
-        refreshAccounts={apps.refreshAccounts}
-      >
-        {body}
-      </AppEntryPoints>
       {environmentId === null || adding === null ? null : adding === "github" ? (
         <SkillFromGithub
           environmentId={environmentId}

@@ -84,6 +84,13 @@ Yunoo signed in to through the MCP gateway. OpenCode 1.x gets
 them only when Yunoo starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't
 supported yet.
 
+### In the Atelier
+
+With **Settings → Labs → Apps in the Atelier** on, the servers of **Settings → Tools** also show in the Atelier,
+under **Your apps**, and one that no longer answers says so there. They are the same servers: a
+change in one place shows in the other. **Add → Add a server by hand** adds one from there. No bot
+has it until you choose some on its page, while one added from the settings goes to everyone.
+
 ### Try a server before you save it
 
 **Try** in the form connects to the address, or runs the command on the environment, and says how
