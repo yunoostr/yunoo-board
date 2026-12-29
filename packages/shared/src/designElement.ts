@@ -1,0 +1,99 @@
+/**
+ * What a change does to an element of a design file, worked out the same way by the client, which
+ * shows it at once, and by the server, which decides.
+ */
+import { DESIGN_ELEMENT_PROPS, type DesignElementType, type DesignProps } from "@yunoo/contracts";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
+
+type Json = DesignProps[string];
+type JsonObject = { readonly [key: string]: Json };
+
+const isObject = (value: Json | undefined): value is JsonObject =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const isDesignElementType = (type: string): type is DesignElementType =>
+  Object.hasOwn(DESIGN_ELEMENT_PROPS, type);
+
+const CONTAINERS: ReadonlyArray<string> = [
+  "page",
+  "frame",
+  "group",
+] satisfies ReadonlyArray<DesignElementType>;
+/** Whether an element of this type can hold others. One of an unknown type takes no new one. */
+export const holdsDesignElements = (type: string): boolean => CONTAINERS.includes(type);
+
+/**
+ * JSON Merge Patch (RFC 7396): `null` removes a setting, an object changes only the fields it
+ * names, anything else replaces. What the patch does not name stays, known here or not.
+ */
+const mergeDesignProps = (props: DesignProps, patch: DesignProps): DesignProps => {
+  const merged: Record<string, Json> = { ...props };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) delete merged[key];
+    else if (isObject(value)) {
+      const before = Object.hasOwn(props, key) ? props[key] : undefined;
+      merged[key] = mergeDesignProps(isObject(before) ? before : {}, value);
+    } else merged[key] = value;
+  }
+  return merged;
+};
+
+/** The settings that are maps of entries, checked one entry at a time. */
+const ENTRIES = ["fills", "strokes", "effects", "runs"];
+
+const decoders = new Map(
+  Object.entries(DESIGN_ELEMENT_PROPS).map(([type, schema]) => [
+    type,
+    Schema.decodeUnknownResult(schema as Schema.Codec<object, object>),
+  ]),
+);
+
+/** The first setting of `patch` that a value made of known settings only does not have. */
+const unknownSetting = (patch: JsonObject, known: object, path: string): string | null => {
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) continue;
+    const at = path === "" ? key : `${path}.${key}`;
+    const found = Object.hasOwn(known, key) ? (known as JsonObject)[key] : undefined;
+    if (found === undefined) return at;
+    if (isObject(value) && isObject(found)) {
+      const inside = unknownSetting(value, found, at);
+      if (inside !== null) return inside;
+    }
+  }
+  return null;
+};
+
+/**
+ * The settings after `patch`, or why it is refused. Only what the patch changes is checked: what
+ * is stored may come from a newer version, and stays as it is.
+ */
+export const patchDesignProps = (
+  type: string,
+  props: DesignProps,
+  patch: DesignProps,
+): Result.Result<DesignProps, string> => {
+  const decode = decoders.get(type);
+  if (decode === undefined) return Result.fail(`This version cannot change a "${type}".`);
+  const merged = mergeDesignProps(props, patch);
+  const changed: Record<string, Json> = {};
+  for (const key of Object.keys(patch)) {
+    if (!Object.hasOwn(merged, key)) continue;
+    const value = merged[key]!;
+    const entries = patch[key];
+    changed[key] =
+      ENTRIES.includes(key) && isObject(value) && isObject(entries)
+        ? Struct.pick(
+            value,
+            Object.keys(entries).filter((id) => Object.hasOwn(value, id)),
+          )
+        : value;
+  }
+  const known = decode(changed);
+  if (Result.isFailure(known)) return Result.fail(String(known.failure));
+  const unknown = unknownSetting(patch, known.success, "");
+  return unknown === null
+    ? Result.succeed(merged)
+    : Result.fail(`"${unknown}" is not a setting of a ${type}.`);
+};
