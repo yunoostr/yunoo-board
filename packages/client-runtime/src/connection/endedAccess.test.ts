@@ -48,6 +48,7 @@ import {
 import { endedSessionError } from "./errors.ts";
 import {
   BearerConnectionTarget,
+  ConnectionBlockedError,
   ConnectionTransientError,
   SshConnectionTarget,
   type SupervisorConnectionState,
@@ -83,6 +84,10 @@ const SSH_PAIRING = new SshConnectionRegistration({
   target: new SshConnectionTarget(sshBase),
   profile: new SshConnectionProfile({ ...sshBase, target: SSH_TARGET }),
   credential: new BearerConnectionCredential({ token: "old-token" }),
+});
+const SSH_PAIRING_NEW = new SshConnectionRegistration({
+  ...SSH_PAIRING,
+  credential: new BearerConnectionCredential({ token: "new-token" }),
 });
 
 const refusal = (body: object, status = 401) =>
@@ -618,6 +623,117 @@ describe("access ended by the server", () => {
         expect(disk.shells.has(LAPTOP)).toBe(true);
         expect(tokens(disk).toSorted()).toEqual(["lan-token", "new-token"]);
       }),
+  );
+
+  const withoutTokens = (disk: Disk, ...dropped: ReadonlyArray<string>) => {
+    disk.document = {
+      ...disk.document,
+      credentials: disk.document.credentials.filter(
+        ({ credential }) => !dropped.includes(credential.token),
+      ),
+    };
+  };
+  const LAN = "lan.example.test";
+
+  it.effect.each(["revoked first", "revoked last"])(
+    "forgets a machine whose other address has no token (%s)",
+    (order) =>
+      Effect.gen(function* () {
+        const pairings = [pairing("old-token"), pairing("lost-token", LAN)];
+        const disk = makeDisk(...(order === "revoked first" ? pairings : pairings.toReversed()));
+        withoutTokens(disk, "lost-token");
+        let clears = 0;
+        const app = launch(disk, accepting(), { beforeClear: Effect.sync(() => void clears++) });
+        yield* app.run((registry) =>
+          Effect.gen(function* () {
+            yield* until(registry, "blocked");
+            yield* settle;
+            expect(disk.shells.has(LAPTOP)).toBe(false);
+            expect(tokens(disk)).toEqual([""]);
+            // Blocked again: there is nothing left to forget, so nothing is written.
+            const forgotten = disk.document;
+            const retrying = yield* Effect.forkChild(until(registry, "connecting"));
+            yield* settle;
+            yield* registry.retryNow(LAPTOP);
+            yield* Fiber.join(retrying);
+            yield* until(registry, "blocked");
+            yield* settle;
+            expect(clears).toBe(1);
+            expect(disk.document).toBe(forgotten);
+          }),
+        );
+      }),
+  );
+
+  it.effect("forgets a machine whose SSH access had ended and cannot pair again", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk(pairing("lan-token", LAN), SSH_PAIRING);
+      disk.document = {
+        ...disk.document,
+        credentials: disk.document.credentials.map((saved) =>
+          saved.connectionId === SSH_PAIRING.target.connectionId
+            ? {
+                ...saved,
+                credential: new BearerConnectionCredential({
+                  token: "old-token",
+                  ended: "session_revoked",
+                }),
+              }
+            : saved,
+        ),
+      };
+      yield* launch(disk, accepting(), {
+        prepareSsh: () =>
+          Effect.fail(
+            new ConnectionBlockedError({ reason: "authentication", detail: "Pairing refused." }),
+          ),
+      }).run((registry) => until(registry, "blocked").pipe(Effect.andThen(settle)));
+      expect(disk.shells.has(LAPTOP)).toBe(false);
+      expect(tokens(disk)).toEqual(["", ""]);
+    }),
+  );
+
+  it.effect.each(["one token still good", "no token saved"])(
+    "a machine blocked for another reason keeps everything (%s)",
+    (saved) =>
+      Effect.gen(function* () {
+        const disk = makeDisk(pairing("old-token", LAN), SSH_PAIRING_NEW);
+        if (saved === "no token saved") withoutTokens(disk, "old-token", "new-token");
+        const before = tokens(disk).toSorted();
+        let clears = 0;
+        yield* launch(disk, accepting("new-token"), {
+          beforeClear: Effect.sync(() => void clears++),
+          prepareSsh: () =>
+            Effect.fail(
+              new ConnectionBlockedError({ reason: "configuration", detail: "Bad SSH config." }),
+            ),
+        }).run((registry) =>
+          Effect.gen(function* () {
+            yield* until(registry, "blocked");
+            yield* settle;
+            expect(isEnvironmentAccessEnded(LAPTOP)).toBe(false);
+          }),
+        );
+        expect(disk.shells.has(LAPTOP)).toBe(true);
+        expect(clears).toBe(0);
+        expect(tokens(disk).toSorted()).toEqual(before);
+      }),
+  );
+
+  it.effect("a machine that the platform provides keeps everything", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk();
+      yield* launch(disk, accepting()).run((registry) =>
+        Effect.gen(function* () {
+          yield* registry.reconcilePlatform([pairing("old-token")]);
+          yield* until(registry, "blocked");
+          yield* settle;
+          expect(isEnvironmentAccessEnded(LAPTOP)).toBe(false);
+        }),
+      );
+      expect(disk.shells.has(LAPTOP)).toBe(true);
+      expect(tokens(disk)).toEqual(["old-token"]);
+    }),
   );
 
   it.effect("an SSH machine that pairs again by itself loses nothing", () =>

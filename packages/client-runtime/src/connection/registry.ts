@@ -31,7 +31,6 @@ import * as ConnectionCredentialStore from "./credentialStore.ts";
 import * as ConnectionProfileStore from "./profileStore.ts";
 import * as Connectivity from "./connectivity.ts";
 import { setEnvironmentAccessEnded } from "./endedAccess.ts";
-import { endedSessionCause } from "./errors.ts";
 import type {
   ConnectionAttemptError,
   ConnectionTarget,
@@ -451,10 +450,11 @@ export const makeWithOptions = Effect.fn("EnvironmentRegistry.make")(function* (
                 return Effect.sync(() => setEnvironmentAccessEnded(environmentId, false));
               }
               if (state.phase !== "blocked") return Effect.void;
-              if (endedSessionCause(state.lastFailure) !== null) return endAccess(environmentId);
+              // Whatever the failure shown: it can be another address's, and hide the ended access.
+              const forget = endAccess(environmentId);
               return state.lastFailure?.reason === "unsupported"
-                ? setCompatibility(environmentId, state.lastFailure)
-                : Effect.void;
+                ? Effect.andThen(forget, setCompatibility(environmentId, state.lastFailure))
+                : forget;
             }),
             Effect.forkIn(scope),
           );
@@ -480,9 +480,12 @@ export const makeWithOptions = Effect.fn("EnvironmentRegistry.make")(function* (
         const ended = entry === undefined ? null : yield* endedCredentials(entry);
         if (ended === null) return;
         setEnvironmentAccessEnded(environmentId, true);
+        // The tokens go last, so without one the rest is already gone.
+        const withToken = ended.filter(([, credential]) => credential.token !== "");
+        if (withToken.length === 0) return;
         yield* cache.clear(environmentId);
         yield* Effect.forEach(
-          ended.filter(([, credential]) => credential.token !== ""),
+          withToken,
           ([connectionId, credential]) =>
             credentials.replace(
               connectionId,
