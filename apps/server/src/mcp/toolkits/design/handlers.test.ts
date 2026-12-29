@@ -1,0 +1,541 @@
+import { NodeHttpServer } from "@effect/platform-node";
+import { assert, it } from "@effect/vitest";
+import {
+  DesignElementId,
+  type DesignEvent,
+  type OrchestrationV2ThreadShell,
+} from "@yunoo/contracts";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+
+import * as DesignFiles from "../../../design/DesignFiles.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
+import * as McpHttpServer from "../../McpHttpServer.ts";
+import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
+import * as DesignGestures from "./DesignGestures.ts";
+import {
+  ask,
+  byHand,
+  drawPhoneScreen,
+  dragged,
+  inApp,
+  inFile,
+  layerWorld,
+  makeWorld,
+  painter,
+  phoneScreen,
+  registration,
+  scopeOf,
+  theFile,
+  threadId,
+} from "./designTools.testkit.ts";
+
+const TOOLS = ["list", "read", "look", "create", "update", "move", "delete"].map(
+  (name) => `design_${name}`,
+);
+const elementId = (id: string) => DesignElementId.make(id);
+
+/** Draws one element, and gives its id. */
+const drawn = (type: string, settings: Record<string, unknown> = {}, more = {}) =>
+  Effect.map(ask("design_create", { elements: [{ type, settings, ...more }] }), (answer) => {
+    assert.isFalse(answer.isError, answer.text);
+    return answer.data.created[0]!.id;
+  });
+
+it.effect("draws a phone screen as the user watches, each element saved on its own", () =>
+  Effect.gen(function* () {
+    const files = yield* DesignFiles.DesignFiles;
+    const events = yield* Queue.unbounded<DesignEvent>();
+    yield* files.events(inApp).pipe(
+      Stream.runForEach((event) => Queue.offer(events, event)),
+      Effect.forkScoped,
+    );
+    assert.equal((yield* Queue.take(events)).type, "snapshot");
+
+    const { ids } = yield* drawPhoneScreen;
+    const count = phoneScreen.flat().length;
+    assert.equal(count, 40);
+    const seen = yield* Effect.forEach(Array.from({ length: count }), () => Queue.take(events));
+    for (const event of seen) {
+      assert.equal(event.type, "changed");
+      if (event.type !== "changed") continue;
+      assert.deepStrictEqual(event.by, { type: "bot", botId: painter });
+      assert.lengthOf(
+        event.elements.filter(({ type }) => type !== "page"),
+        1,
+      );
+    }
+    const title = (yield* theFile).elements.find(({ props }) => props.name === "Title")!;
+    assert.equal(title.parentId, ids.get("phone"));
+    // Stored as the screen reads it, whatever the short forms.
+    assert.deepInclude(title.props, {
+      fills: { main: { order: "a0", kind: "solid", color: "#1d1b16" } },
+      runs: { main: { order: "a0", text: "Good morning" } },
+    });
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("reads one button again to change it, not the screen", () =>
+  Effect.gen(function* () {
+    const { answers, ids } = yield* drawPhoneScreen;
+    const button = ids.get("button")!;
+    const list = yield* ask("design_list", {});
+    const read = yield* ask("design_read", { id: button });
+    const updated = yield* ask("design_update", {
+      id: button,
+      version: read.data.version,
+      settings: { fill: "#b4502d" },
+    });
+    const look = yield* ask("design_look", { id: button });
+    const whole = yield* Effect.map(theFile, ({ elements }) => JSON.stringify(elements).length);
+    const sizes = {
+      "the file as stored": whole,
+      "all the design_create answers": answers.reduce((sum, { text }) => sum + text.length, 0),
+      design_list: list.text.length,
+      design_read: read.text.length,
+      design_update: updated.text.length,
+      design_look: look.text.length,
+    };
+    assert.equal(list.data.total, 41);
+    assert.isBelow(sizes.design_list, whole / 2);
+    assert.isBelow(sizes.design_read + sizes.design_update, 400);
+    assert.isBelow(sizes.design_look, 500);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect(
+  "the hand wins: a change made on an old version is refused, with what is there now",
+  () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const box = yield* drawn("rectangle", { name: "Box", x: 10, width: 50, height: 50 });
+      const other = yield* drawn("rectangle", { width: 5, height: 5 });
+      yield* dragged(box, 300);
+      for (const [tool, args] of [
+        ["design_update", { settings: { x: 20, fill: "#ff0000" } }],
+        ["design_move", { x: 20 }],
+        ["design_delete", {}],
+      ] as const) {
+        const refused = yield* ask(tool, { id: box, version: 1, ...args });
+        assert.isTrue(refused.isError);
+        assert.equal(refused.data.code, "changed");
+        assert.include(refused.data.message, "Nothing was changed");
+        assert.equal(refused.data.element.version, 2);
+        assert.equal(refused.data.element.settings.x, 300);
+      }
+      // Moved right before the bot's own change is saved, after the bot's version was checked.
+      world.beforeChange.run = Effect.orDie(dragged(box, 400));
+      const late = yield* ask("design_update", { id: box, version: 2, settings: { x: 20 } });
+      world.beforeChange.run = Effect.void;
+      assert.equal(late.data.code, "changed");
+      assert.equal(late.data.element.settings.x, 400);
+      assert.deepInclude((yield* inFile(box))?.props, { x: 400 });
+      // Another element is none of its business.
+      const free = yield* ask("design_update", { id: other, version: 1, settings: { x: 7 } });
+      assert.isFalse(free.isError);
+
+      yield* byHand({ type: "delete", id: elementId(box), expectedVersion: 3, seenRevision: 99 });
+      const gone = yield* ask("design_update", { id: box, version: 3, settings: { x: 20 } });
+      assert.equal(gone.data.code, "not_found");
+    }).pipe(Effect.provide(layerWorld(world)));
+  },
+);
+
+it.effect("a Stop ends the drawing between two elements, and what is drawn stays", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    let changes = 0;
+    // Asked for while the third is on its way: too late for the check at the start of the call.
+    world.beforeChange.run = Effect.sync(() => {
+      if (++changes === 3) world.stop("own");
+    });
+    const elements = Array.from({ length: 6 }, () => ({ type: "rectangle" }));
+    const answer = yield* ask("design_create", { elements });
+    assert.isTrue(answer.isError);
+    assert.lengthOf(answer.data.created, 2);
+    assert.include(answer.data.message, "The first 2 of 6 are drawn and stay");
+    assert.include(answer.data.message, "this work was stopped");
+    const shapes = (yield* theFile).elements.filter(({ type }) => type === "rectangle");
+    assert.sameMembers(
+      shapes.map(({ id }) => String(id)),
+      answer.data.created.map(({ id }) => id),
+    );
+    // A new run may go on, but not the call of the one before.
+    world.beforeChange.run = Effect.sync(() => world.put("own", { activeRunId: "run:2" as never }));
+    assert.include(
+      (yield* ask("design_create", { elements: [{ type: "star" }] })).data.message,
+      "stopped",
+    );
+    world.beforeChange.run = Effect.void;
+    assert.isFalse((yield* ask("design_create", { elements: [{ type: "star" }] })).isError);
+    // Once the run is over, the call is refused as it comes.
+    world.put("own", { activeRunId: null });
+    const over = yield* ask("design_create", { elements: [{ type: "star" }] });
+    assert.equal(over.data.code, "parent_not_active");
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect.each<{ readonly why: string; readonly element: object; readonly says: string }>([
+  {
+    why: "a page of its own",
+    element: { type: "html", settings: { html: "<p>Hi</p>" } },
+    says: '"html" is not a type of element. The types are page, frame,',
+  },
+  {
+    why: "a script",
+    element: { type: "rectangle", settings: { onClick: "alert(1)" } },
+    says: '"onClick" is not a setting of a rectangle. A rectangle takes: name, x, y,',
+  },
+  {
+    why: "free style",
+    element: { type: "rectangle", settings: { style: "background: url(https://a.test/x)" } },
+    says: '"style" is not a setting of a rectangle.',
+  },
+  {
+    why: "style in a font name",
+    element: { type: "text", settings: { fontFamily: "a; background: url(https://a.test/x)" } },
+    says: "fontFamily: expected the name of one font",
+  },
+  {
+    why: "style in the font of a run",
+    element: {
+      type: "text",
+      settings: { runs: { a: { order: "a0", text: "Hi", fontFamily: "a, url(//a.test)" } } },
+    },
+    says: "fontFamily: expected the name of one font",
+  },
+  {
+    why: "a remote image",
+    element: { type: "image", settings: { asset: "https://a.test/cat.png" } },
+    says: "only an image already in this file can be used",
+  },
+  {
+    why: "the image of another file",
+    element: {
+      type: "rectangle",
+      settings: {
+        fills: { a: { order: "a0", kind: "image", asset: "a".repeat(64), fit: "cover" } },
+      },
+    },
+    says: "only an image already in this file can be used",
+  },
+  {
+    why: "a color by name",
+    element: { type: "rectangle", settings: { fill: "red" } },
+    says: 'Element 2 of 2: fill: expected a color, as "#1a2b3c"',
+  },
+  {
+    why: "a setting of another type",
+    element: { type: "rectangle", settings: { text: "Hi" } },
+    says: '"text" is not a setting of a rectangle.',
+  },
+  {
+    why: "too large a number",
+    element: { type: "rectangle", settings: { width: 5_000_000 } },
+    says: "width: expected a value between 0 and 1000000",
+  },
+  {
+    why: "a text too long",
+    element: { type: "text", settings: { text: "a".repeat(100_001) } },
+    says: "runs.main.text: expected a value with a length of at most 100000",
+  },
+  {
+    why: "a parent that is not there",
+    element: { type: "rectangle", parent: "nowhere" },
+    says: 'parent "nowhere" is neither an element of this file nor the key of an earlier one',
+  },
+  {
+    why: "a parent that holds nothing",
+    element: { type: "rectangle", parent: "good" },
+    says: "a rectangle cannot hold other elements",
+  },
+])("refuses $why, in words a bot can act on, and draws nothing", ({ element, says }) =>
+  Effect.gen(function* () {
+    const refused = yield* ask("design_create", {
+      elements: [{ key: "good", type: "rectangle" }, element],
+    });
+    assert.isTrue(refused.isError);
+    assert.equal(refused.data.code, "invalid_request");
+    assert.include(refused.data.message, "Nothing was drawn. Element 2 of 2: ");
+    assert.include(refused.data.message, says);
+    assert.isBelow(refused.text.length, 800);
+    assert.equal((yield* theFile).revision, 0);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("an element past a limit of the file is refused with the limit", () =>
+  Effect.gen(function* () {
+    const id = yield* drawn("text", { text: "Hi" });
+    const run = (order: string) => ({ order, text: "a".repeat(99_000) });
+    const refused = yield* ask("design_update", {
+      id,
+      version: 1,
+      settings: { runs: { a: run("a1"), b: run("a2"), c: run("a3") } },
+    });
+    assert.equal(refused.data.code, "invalid_request");
+    assert.include(refused.data.message, "an element holds 262144 bytes at most");
+    // One that is long but fits is named, not poured into the bot's context.
+    yield* ask("design_update", { id, version: 1, settings: { runs: { a: run("a1") } } });
+    const read = yield* ask("design_read", { id });
+    assert.isBelow(read.text.length, 400);
+    assert.include(read.data.leftOut[0], "runs: ");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect.each<{
+  readonly why: string;
+  readonly thread?: string;
+  readonly change?: Partial<OrchestrationV2ThreadShell>;
+  readonly reads: boolean;
+}>([
+  { why: "a supervised thread", change: { runtimeMode: "approval-required" }, reads: true },
+  { why: "a thread that plans", change: { interactionMode: "plan" }, reads: true },
+  { why: "a project that is not the bot's", thread: "other", reads: false },
+  { why: "a thread without a bot", change: { botId: undefined as never }, reads: false },
+  {
+    why: "work from a linked environment",
+    change: { linkOrigin: { sessionId: "l", label: "Laptop", access: "full-access" } },
+    reads: false,
+  },
+])("changes nothing from $why", ({ thread = "own", change = {}, reads }) => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const id = yield* drawn("rectangle");
+    world.put(thread, change);
+    const list = yield* ask("design_list", {}, thread);
+    assert.equal(list.isError, !reads, list.text);
+    for (const [tool, args] of [
+      ["design_create", { elements: [{ type: "star" }] }],
+      ["design_update", { id, version: 1, settings: { x: 1 } }],
+      ["design_move", { id, version: 1, x: 1 }],
+      ["design_delete", { id, version: 1 }],
+    ] as const) {
+      const refused = yield* ask(tool, args, thread);
+      assert.isTrue(refused.isError, tool);
+      assert.equal(refused.data.code, "capability_denied", refused.text);
+    }
+    assert.equal((yield* theFile).revision, 1);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("a right lost while a change waits for its turn stops it", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    world.beforeChange.run = Effect.sync(() => world.put("own", { interactionMode: "plan" }));
+    const refused = yield* ask("design_create", { elements: [{ type: "star" }] });
+    assert.equal(refused.data.code, "capability_denied");
+    assert.equal((yield* theFile).revision, 0);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("refuses every tool while Design is off, even called by name", () =>
+  Effect.gen(function* () {
+    const refused = yield* ask("design_list", {});
+    assert.equal(refused.data.code, "capability_denied");
+    assert.include(refused.data.message, "turned off");
+  }).pipe(Effect.provide(layerWorld(makeWorld(), false))),
+);
+
+it.effect.each([{ designEnabled: true }, { designEnabled: false }])(
+  "is offered to a bot's agent when Design is on, and not otherwise: $designEnabled",
+  ({ designEnabled }) =>
+    Effect.gen(function* () {
+      const world = makeWorld();
+      const { design: _, ...bot } = scopeOf("own");
+      const person = { ...bot, capabilities: new Set(["orchestration"] as const) };
+      const server = McpHttpServer.layerMcpTransport(registration).pipe(
+        Layer.provide(
+          Layer.mock(McpSessionRegistry.McpSessionRegistry)({
+            resolve: (token) => Effect.succeed(token === "bot" ? bot : person),
+          }),
+        ),
+        Layer.provide(ServerSettings.layerTest({ designEnabled })),
+        Layer.provide(layerWorld(world, designEnabled)),
+      );
+      yield* HttpRouter.serve(server, { disableListenLog: true, disableLogger: true }).pipe(
+        Layer.build,
+      );
+      const http = yield* HttpClient.HttpClient;
+      const listed = Effect.fnUntraced(function* (token: string) {
+        const post = (body: string, headers = {}) =>
+          http.post("/mcp", {
+            headers: {
+              accept: "application/json, text/event-stream",
+              authorization: `Bearer ${token}`,
+              ...headers,
+            },
+            body: HttpBody.text(body, "application/json"),
+          });
+        const initialized = yield* post(
+          `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"bot","version":"1"}}}`,
+        );
+        const text = yield* (yield* post(
+          `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`,
+          {
+            "mcp-session-id": initialized.headers["mcp-session-id"]!,
+            "mcp-protocol-version": "2025-06-18",
+          },
+        )).text;
+        return TOOLS.filter((name) => text.includes(`"${name}"`));
+      });
+      assert.deepStrictEqual(yield* listed("bot"), designEnabled ? TOOLS : []);
+      assert.deepStrictEqual(yield* listed("person"), []);
+    }).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("deletes what a frame holds only when the bot has seen all of it", () =>
+  Effect.gen(function* () {
+    const frame = yield* drawn("frame", { name: "Menu" });
+    yield* drawn("text", { text: "One" }, { parent: frame });
+    const unseen = yield* ask("design_delete", { id: frame, version: 1 });
+    assert.include(unseen.data.message, "it holds 1 other, which would go with it");
+    const { code } = unseen.data.element.holds;
+    // The user draws in it meanwhile, which leaves the frame at its version.
+    yield* byHand({
+      type: "create",
+      id: elementId("by-hand"),
+      parentId: elementId(frame),
+      order: "a5",
+      elementType: "star",
+      props: {},
+    });
+    const refused = yield* ask("design_delete", { id: frame, version: 1, code });
+    assert.equal(refused.data.code, "changed");
+    assert.isDefined(yield* inFile("by-hand"));
+    const now = refused.data.element.holds.code;
+    const deleted = yield* ask("design_delete", { id: frame, version: 1, code: now });
+    assert.equal(deleted.data.deleted, 3);
+    assert.lengthOf((yield* theFile).elements, 1);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("moves an element into another and under a sibling, even where two share a key", () =>
+  Effect.gen(function* () {
+    const frame = yield* drawn("frame");
+    const page = (yield* inFile(frame))!.parentId!;
+    for (const id of ["one", "two"]) {
+      yield* byHand({
+        type: "create",
+        id: elementId(id),
+        parentId: elementId(frame),
+        order: "a5",
+        elementType: "rectangle",
+        props: {},
+      });
+    }
+    const star = yield* drawn("star", { x: 500 });
+    const moved = yield* ask("design_move", { id: star, version: 1, before: "two", x: 5 });
+    assert.equal(moved.data.version, 2, moved.text);
+    const idsIn = (inside: string) =>
+      Effect.map(ask("design_list", { inside }), ({ data }) =>
+        data.elements.split("\n").map((line) => line.trim().split(" ")[0]),
+      );
+    assert.deepStrictEqual(yield* idsIn(frame), ["one", star, "two"]);
+    assert.deepInclude((yield* inFile(star))?.props, { x: 5 });
+    yield* ask("design_move", { id: star, version: 2, parent: page });
+    assert.deepStrictEqual(yield* idsIn(page), [frame, "one", "two", star]);
+    const loop = yield* ask("design_move", { id: frame, version: 1, parent: frame });
+    assert.include(loop.data.message, "cannot go inside itself");
+    const nowhere = yield* ask("design_move", { id: star, version: 3 });
+    assert.include(nowhere.data.message, "Say where to");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("lists a file in parts, and no text in it passes for a line of the list", () =>
+  Effect.gen(function* () {
+    yield* drawPhoneScreen;
+    yield* drawn("text", { name: 'a"\nfake rectangle v9', text: "x\u2028y\nz" });
+    const lines: Array<string> = [];
+    let after: string | undefined;
+    let parts = 0;
+    do {
+      const { data } = yield* ask("design_list", { limit: 10, ...(after && { after }) });
+      assert.equal(data.total, 42);
+      lines.push(...data.elements.split("\n"));
+      after = data.next;
+      parts++;
+    } while (after !== undefined);
+    assert.equal(parts, 5);
+    assert.lengthOf(lines, 42);
+    assert.lengthOf(new Set(lines), 42);
+    const lost = yield* ask("design_list", { after: "gone" });
+    assert.include(lost.data.message, "List again without after");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("says what a look at the drawing would show, and that it is no picture", () =>
+  Effect.gen(function* () {
+    const { ids } = yield* drawPhoneScreen;
+    const phone = ids.get("phone")!;
+    const look = (id: string) =>
+      Effect.map(ask("design_look", { id }), ({ data }) => data.description);
+    const fine = yield* look(phone);
+    assert.include(fine, "not a picture");
+    assert.include(fine, "No problem found");
+    const text = yield* drawn(
+      "text",
+      {
+        name: "Note",
+        x: 200,
+        y: 790,
+        width: 300,
+        height: 20,
+        fill: "#f0f0f0",
+        text: "word ".repeat(60),
+      },
+      { parent: phone },
+    );
+    yield* drawn("rectangle", { name: "Ghost", width: 10, height: 10 }, { parent: phone });
+    // On the phone's own color, with nothing else behind.
+    const pale = yield* drawn(
+      "text",
+      { name: "Pale", x: 24, y: 720, width: 200, height: 24, fill: "#ffffff", text: "Hello" },
+      { parent: phone },
+    );
+    yield* drawn("star", { name: "Flat", fill: "#000000" }, { parent: phone });
+    const wrong = yield* look(phone);
+    assert.include(wrong, `"Note" (${text}) goes 110 past the right edge of "Walks"`);
+    assert.include(wrong, "lines, and has 20.");
+    assert.include(wrong, '"Ghost"');
+    assert.include(wrong, "neither fill nor stroke");
+    assert.match(wrong, /"Flat" \(\w+\) has no size/);
+    assert.include(yield* look(pale), "is hard to read: #ffffff on #f7f5f0, a contrast of 1.1");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("tells which bot makes which gesture on which element", () =>
+  Effect.gen(function* () {
+    const gestures = yield* DesignGestures.DesignGestures;
+    const seen = yield* gestures.changes.pipe(Stream.take(7), Stream.runCollect, Effect.forkScoped);
+    yield* Effect.yieldNow;
+    const box = yield* drawn("rectangle");
+    const text = yield* drawn("text", { text: "Hi" });
+    yield* ask("design_read", { id: box });
+    yield* ask("design_update", { id: text, version: 1, settings: { text: "Hello" } });
+    yield* ask("design_update", { id: box, version: 1, settings: { x: 4 } });
+    yield* ask("design_update", { id: box, version: 1, settings: { x: 9 } });
+    yield* ask("design_update", { id: box, version: 2, settings: { fill: "#000000" } });
+    yield* ask("design_delete", { id: box, version: 3 });
+    const all = [...(yield* Fiber.join(seen))];
+    assert.deepStrictEqual(
+      all.map(({ elementId, gesture }) => [String(elementId), gesture]),
+      [
+        [box, "draw"],
+        [text, "write"],
+        [box, "point"],
+        [text, "write"],
+        [box, "move"],
+        [box, "grab"],
+        [box, "grab"],
+      ],
+    );
+    for (const gesture of all) {
+      assert.equal(gesture.botId, painter);
+      assert.equal(gesture.threadId, threadId("own"));
+    }
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
+);

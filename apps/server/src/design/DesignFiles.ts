@@ -71,10 +71,12 @@ export class DesignFiles extends Context.Service<
       caller: DesignCaller,
     ) => Effect.Effect<DesignFile, DesignError>;
     /** The one way a file changes: by hand, by a bot, by an undo. */
-    readonly apply: (
+    readonly apply: <E = never>(
       input: DesignApplyInput,
       caller: DesignCaller,
-    ) => Effect.Effect<DesignApplyResult, DesignError>;
+      /** Asked once the change's turn has come, right before it is made: a failure stops it. */
+      stillAllowed?: Effect.Effect<void, E>,
+    ) => Effect.Effect<DesignApplyResult, DesignError | E>;
     /** The whole file first, then each change. */
     readonly events: (target: DesignTarget) => Stream.Stream<DesignEvent, DesignError>;
     /** Gives the file of a thread that got a project to it; deletes that of a deleted thread. */
@@ -610,9 +612,10 @@ const make = Effect.gen(function* () {
         AND element_id IN (SELECT value FROM json_each(${toJson(ids)}))
     `.pipe(Effect.flatMap(decodeElements));
 
-  const apply = Effect.fn("DesignFiles.apply")(function* (
+  const apply = Effect.fn("DesignFiles.apply")(function* <E = never>(
     input: DesignApplyInput,
     caller: DesignCaller,
+    stillAllowed: Effect.Effect<void, E> = Effect.void,
   ) {
     const owner = yield* resolve(input.target, caller, true);
     if (designPropsBytes({ operations: input.operations }) > DESIGN_LIMITS.batchBytes) {
@@ -621,10 +624,20 @@ const make = Effect.gen(function* () {
     const by: DesignActor =
       caller.type === "bot" ? { type: "bot", botId: caller.botId } : { type: "owner" };
     yield* settleOwner(input.target, owner);
+    // A bot may have lost its rights, or its thread its project, while it waited for its turn.
+    const checkAgain =
+      caller.type === "owner"
+        ? Effect.void
+        : resolve(input.target, caller, true).pipe(
+            Effect.filterOrFail(
+              (now) => digestOf(now) === digestOf(owner),
+              () => refuse("conflict", "This thread's design file is now another one."),
+            ),
+          );
     // Whoever asked may leave: the batch is then saved and told, or neither.
-    const { result } = yield* storageOrRefusal(
-      sql.withTransaction(applyBatch(owner, input, by)),
-    ).pipe(
+    const { result } = yield* checkAgain.pipe(
+      Effect.andThen(stillAllowed),
+      Effect.andThen(storageOrRefusal(sql.withTransaction(applyBatch(owner, input, by)))),
       Effect.tap(({ notice }) => (notice === null ? Effect.void : PubSub.publish(notices, notice))),
       Effect.uninterruptible,
       writes.withPermits(1),

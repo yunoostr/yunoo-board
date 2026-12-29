@@ -1,0 +1,499 @@
+import {
+  type BotId,
+  type DesignElement,
+  DesignElementId,
+  type DesignError,
+  type DesignOperation,
+  type DesignProps,
+  type OrchestrationV2ThreadShell,
+} from "@yunoo/contracts";
+import { holdsDesignElements } from "@yunoo/shared/designElement";
+import { placeDesignElements } from "@yunoo/shared/designOrder";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Random from "effect/Random";
+import * as Result from "effect/Result";
+
+import * as DesignFiles from "../../../design/DesignFiles.ts";
+import { restartStopRequested } from "../../../orchestration-v2/RestartContinuation.ts";
+import * as McpToolAccess from "../../McpToolAccess.ts";
+import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
+import { assetsIn, fromBotSettings, isObject, toBotSettings } from "./botSettings.ts";
+import { describeDesign } from "./describeDesign.ts";
+import * as DesignGestures from "./DesignGestures.ts";
+import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts";
+import { DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
+
+/** Longer settings are named, not shown. */
+const MAX_SETTINGS_CHARACTERS = 40_000;
+
+const refuse = (code: DesignToolFailure["code"], message: string) =>
+  new DesignToolFailure({ code, message });
+
+const elementForBot = (tree: DesignTree, element: DesignElement) => {
+  const all = Object.entries(toBotSettings(element.props)).map(([setting, value]) => ({
+    setting,
+    value,
+    length: JSON.stringify(value).length,
+  }));
+  // The longest go first, until the rest fits.
+  let total = all.reduce((sum, { length }) => sum + length, 0);
+  const leftOut = new Map<string, string>();
+  for (const { setting, length } of all.toSorted((one, other) => other.length - one.length)) {
+    if (total <= MAX_SETTINGS_CHARACTERS) break;
+    leftOut.set(setting, `${setting}: ${length} characters`);
+    total -= length;
+  }
+  const holds = tree.insideOf(element.id);
+  return {
+    id: element.id,
+    type: element.type,
+    version: element.version,
+    parent: element.parentId,
+    settings: Object.fromEntries(
+      all.flatMap(({ setting, value }) => (leftOut.has(setting) ? [] : [[setting, value]])),
+    ),
+    ...(leftOut.size > 0 && { leftOut: [...leftOut.values()] }),
+    ...(holds !== undefined && { holds }),
+  };
+};
+
+const notFound = (id: string) =>
+  refuse(
+    "not_found",
+    `There is no element ${quoted(id, 64)} in this file: it was deleted, or the id is wrong. See what is there with design_list.`,
+  );
+
+const changed = (tree: DesignTree, element: DesignElement) =>
+  new DesignToolFailure({
+    code: "changed",
+    message:
+      "Nothing was changed: this element is no longer at the version you gave. Here it is as it is now. Keep what was done since, and decide again from there.",
+    element: elementForBot(tree, element),
+  });
+
+/** What the design file refused, for the bot that asked. */
+const refusedByFile = (error: DesignError) => {
+  switch (error.reason) {
+    case "off":
+    case "not-allowed":
+      return refuse("capability_denied", error.message);
+    case "not-found":
+      return refuse("not_found", error.message);
+    case "invalid":
+    case "batch-reused":
+      return refuse("invalid_request", error.message);
+    case "conflict":
+      return refuse(
+        "changed",
+        "Nothing was changed: something around this element changed at the same moment. Read it again with design_read, or its surroundings with design_list, then decide again.",
+      );
+    case "newer-format":
+      return refuse("orchestration_error", error.message);
+    case "storage":
+      return refuse(
+        "orchestration_error",
+        `${error.message} Nothing was changed. Try once more, then tell the user.`,
+      );
+  }
+};
+
+type BotShell = OrchestrationV2ThreadShell & { readonly botId: BotId };
+
+const isBotShell = (shell: OrchestrationV2ThreadShell | undefined): shell is BotShell =>
+  shell?.botId !== undefined;
+
+/** The calling bot, with the one file it may reach: that of its own thread, or of its project. */
+const botAtWork = Effect.fn("design.botAtWork")(function* () {
+  const { caller: shell, scope, threads } = yield* loadCaller();
+  if (!isBotShell(shell) || !scope.capabilities.has("bot-memory")) {
+    return yield* refuse("capability_denied", "Only a bot's task can draw in a design.");
+  }
+  const files = yield* DesignFiles.DesignFiles;
+  const gestures = yield* DesignGestures.DesignGestures;
+  const target = { type: "thread", threadId: shell.id } as const;
+  const caller = { type: "bot", botId: shell.botId, threadId: shell.id } as const;
+
+  const stopped = refuse(
+    "capability_denied",
+    "Nothing was changed: this work was stopped. What is already drawn stays. Do not go on.",
+  );
+  const services = yield* Effect.context<Effect.Services<ReturnType<typeof loadCaller>>>();
+  /** Read when nothing else can write any more, so no change comes after a Stop. */
+  const stillWorking = Effect.gen(function* () {
+    const now = yield* loadCaller();
+    yield* assertLiveCaller(now);
+    const runId = now.caller?.activeRunId ?? null;
+    if (now.caller === undefined || runId !== shell.activeRunId) return yield* stopped;
+    if (runId === null) return;
+    const { runs } = yield* threads
+      .getThreadRecords(shell.id, ["runs"], { runIds: [runId] })
+      .pipe(Effect.mapError(unavailable));
+    const run = runs.find(({ id }) => id === runId);
+    if (run === undefined) return yield* stopped;
+    const isStopping = yield* restartStopRequested(threads.getThreadRecords, now.caller, run).pipe(
+      Effect.mapError(unavailable),
+    );
+    if (isStopping) return yield* stopped;
+  }).pipe(Effect.provide(services));
+
+  const read = files.read(target, caller).pipe(
+    Effect.map(({ elements, revision }) => ({ elements, revision, tree: designTree(elements) })),
+    Effect.mapError(refusedByFile),
+  );
+
+  const refusalOf = Effect.fn("design.refusalOf")(function* (
+    id: DesignElementId,
+    error: DesignError,
+  ) {
+    if (error.reason !== "conflict") return yield* refusedByFile(error);
+    if (error.gone?.includes(id) === true) return yield* notFound(id);
+    if (error.elements?.some((element) => element.id === id) !== true) {
+      return yield* refusedByFile(error);
+    }
+    // Read again rather than taken from the refusal, to say what it holds too.
+    const { tree } = yield* read;
+    const element = tree.get(id);
+    return yield* element === undefined ? notFound(id) : changed(tree, element);
+  });
+
+  return {
+    read,
+    /** The element at the version the bot knows, or what it is now. */
+    readAt: Effect.fn("design.readAt")(function* (input: {
+      readonly id: string;
+      readonly version: number;
+    }) {
+      const file = yield* read;
+      const element = file.tree.get(input.id);
+      if (element === undefined) return yield* notFound(input.id);
+      if (element.version !== input.version) return yield* changed(file.tree, element);
+      return { ...file, element };
+    }),
+    apply: Effect.fn("design.apply")(function* (
+      id: DesignElementId,
+      operations: ReadonlyArray<DesignOperation>,
+      gesture: DesignGestures.DesignGesture["gesture"],
+    ) {
+      const result = yield* files
+        .apply({ target, batchId: yield* newId(24), operations }, caller, stillWorking)
+        .pipe(Effect.catchTags({ DesignError: (error) => refusalOf(id, error) }));
+      yield* made(id, gesture);
+      return result.versions[id] ?? 0;
+    }),
+    pointAt: (id: DesignElementId) => made(id, "point"),
+  };
+
+  function made(elementId: DesignElementId, gesture: DesignGestures.DesignGesture["gesture"]) {
+    return Effect.flatMap(DateTime.now, (at) =>
+      gestures.made({ botId: caller.botId, threadId: caller.threadId, elementId, gesture, at }),
+    );
+  }
+});
+
+const LETTERS = "abcdefghijklmnopqrstuvwxyz";
+/** Short, as a bot reads and writes it again and again. A letter comes first. */
+const newId = Effect.fn("design.newId")(function* (length: number) {
+  let id = "";
+  while (id.length < length) {
+    const characters = id === "" ? LETTERS : `${LETTERS}0123456789`;
+    id += characters.charAt(yield* Random.nextIntBetween(0, characters.length - 1));
+  }
+  return DesignElementId.make(id);
+});
+
+/**
+ * Where an element goes: on top of what `parent` holds, or right under `before`. With `before`
+ * alone, its parent is the one. `moves` makes room when the siblings there share one order key.
+ */
+const placeFor = (
+  tree: DesignTree,
+  type: string,
+  input: { readonly parent?: string | undefined; readonly before?: string | undefined },
+  self?: string,
+): Result.Result<
+  {
+    readonly parentId: DesignElementId | null;
+    readonly order: string;
+    readonly moves: ReadonlyArray<DesignOperation>;
+  },
+  DesignToolFailure
+> => {
+  const before = input.before === undefined ? undefined : tree.get(input.before);
+  if (input.before !== undefined && before === undefined)
+    return Result.fail(notFound(input.before));
+  let parentId: DesignElementId | null = null;
+  if (input.parent !== undefined) {
+    const parent = tree.get(input.parent);
+    if (parent === undefined) return Result.fail(notFound(input.parent));
+    if (type === "page") {
+      return Result.fail(refuse("invalid_request", "A page is not inside another element."));
+    }
+    if (!holdsDesignElements(parent.type)) {
+      return Result.fail(
+        refuse(
+          "invalid_request",
+          `A ${parent.type} cannot hold other elements: use a page, a frame or a group as parent.`,
+        ),
+      );
+    }
+    parentId = parent.id;
+  } else if (before !== undefined) parentId = before.parentId;
+  else if (type !== "page") parentId = tree.childrenOf(null)[0]?.id ?? null;
+  if (before !== undefined && before.parentId !== parentId) {
+    return Result.fail(
+      refuse("invalid_request", `"${before.id}" is not in "${parentId}": before names a sibling.`),
+    );
+  }
+  if (before !== undefined && before.id === self) {
+    return Result.fail(refuse("invalid_request", "An element cannot go under itself."));
+  }
+  const siblings = tree.childrenOf(parentId).filter(({ id }) => id !== self);
+  const index = before === undefined ? siblings.length : siblings.indexOf(before);
+  const { orders, moved } = placeDesignElements(siblings, index);
+  return Result.succeed({
+    parentId,
+    order: orders[0]!,
+    moves: moved.map(({ id, order }) => ({
+      type: "move",
+      id: DesignElementId.make(id),
+      expectedVersion: tree.get(id)!.version,
+      parentId,
+      order,
+    })),
+  });
+};
+
+const handlers = {
+  design_list: McpToolAccess.readsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { tree } = yield* (yield* botAtWork()).read;
+      if (input.inside !== undefined && tree.get(input.inside) === undefined) {
+        return yield* notFound(input.inside);
+      }
+      const listing = listDesign(tree, { ...input, limit: input.limit ?? LISTED });
+      if (listing === null) {
+        return yield* refuse(
+          "not_found",
+          "The element in after is no longer in this list. List again without after.",
+        );
+      }
+      return listing;
+    }),
+  ),
+  design_read: McpToolAccess.readsAsCaller(({ id }) =>
+    Effect.gen(function* () {
+      const bot = yield* botAtWork();
+      const { tree } = yield* bot.read;
+      const element = tree.get(id);
+      if (element === undefined) return yield* notFound(id);
+      yield* bot.pointAt(element.id);
+      return elementForBot(tree, element);
+    }),
+  ),
+  design_look: McpToolAccess.readsAsCaller(({ id }) =>
+    Effect.gen(function* () {
+      const bot = yield* botAtWork();
+      const { tree } = yield* bot.read;
+      const element = tree.get(id);
+      if (element === undefined) return yield* notFound(id);
+      yield* bot.pointAt(element.id);
+      return { description: describeDesign(tree, element) };
+    }),
+  ),
+  design_create: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const bot = yield* botAtWork();
+      const { elements: there, tree } = yield* bot.read;
+      const total = input.elements.length;
+      const nameOf = (at: number) => {
+        const { key } = input.elements[at]!;
+        return `Element ${at + 1} of ${total}${key === undefined ? "" : ` (${quoted(key)})`}`;
+      };
+
+      // What is wrong whatever happens meanwhile is refused before anything is drawn.
+      const assets = assetsIn(there);
+      const typeOf = new Map<string, string>();
+      const stored: Array<DesignProps> = [];
+      for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
+        const wrong = (message: string) =>
+          refuse("invalid_request", `Nothing was drawn. ${nameOf(at)}: ${message}`);
+        const props = fromBotSettings(type, {}, settings ?? {}, assets);
+        if (Result.isFailure(props)) return yield* wrong(props.failure);
+        stored.push(props.success);
+        for (const [argument, named] of [
+          ["parent", parent] as const,
+          ["before", before] as const,
+        ]) {
+          if (named === undefined || typeOf.has(named) || tree.get(named) !== undefined) continue;
+          return yield* wrong(
+            `${argument} ${quoted(named, 64)} is neither an element of this file nor the key of an earlier one in this call.`,
+          );
+        }
+        const holder =
+          parent === undefined ? undefined : (typeOf.get(parent) ?? tree.get(parent)?.type);
+        if (holder !== undefined && !holdsDesignElements(holder)) {
+          return yield* wrong(
+            `a ${holder} cannot hold other elements. Its parent is a page, a frame or a group.`,
+          );
+        }
+        if (key !== undefined) {
+          if (typeOf.has(key) || tree.get(key) !== undefined) {
+            return yield* wrong(`the key ${quoted(key, 64)} is already taken.`);
+          }
+          typeOf.set(key, type);
+        }
+      }
+
+      const idOf = new Map<string, DesignElementId>();
+      const created: Array<{ key?: string; id: string; version: number }> = [];
+      for (const [at, { type, key, parent, before }] of input.elements.entries()) {
+        const draw = Effect.gen(function* () {
+          // Read again each time: someone else draws too.
+          const now = at === 0 ? tree : (yield* bot.read).tree;
+          const place = yield* Effect.fromResult(
+            placeFor(now, type, {
+              parent: parent === undefined ? undefined : (idOf.get(parent) ?? parent),
+              before: before === undefined ? undefined : (idOf.get(before) ?? before),
+            }),
+          );
+          const id = yield* newId(8);
+          const version = yield* bot.apply(
+            id,
+            [
+              {
+                type: "create",
+                id,
+                parentId: place.parentId,
+                order: place.order,
+                elementType: type,
+                props: stored[at]!,
+              },
+              ...place.moves,
+            ],
+            type === "text" ? "write" : "draw",
+          );
+          if (key !== undefined) idOf.set(key, id);
+          created.push({ ...(key !== undefined && { key }), id, version });
+        });
+        yield* draw.pipe(
+          Effect.mapError((error) =>
+            created.length === 0
+              ? error
+              : new DesignToolFailure({
+                  code: error._tag === "DesignToolFailure" ? error.code : "capability_denied",
+                  message: `The first ${created.length} of ${total} are drawn and stay, with the ids in created. ${nameOf(at)} was refused, and nothing after it was drawn: ${error.message}`,
+                  created: [...created],
+                }),
+          ),
+        );
+      }
+      return { created };
+    }),
+  ),
+  design_update: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const bot = yield* botAtWork();
+      const { element, elements } = yield* bot.readAt(input);
+      const props = fromBotSettings(
+        element.type,
+        element.props,
+        input.settings,
+        assetsIn(elements),
+      );
+      if (Result.isFailure(props)) {
+        return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
+      }
+      const settings = Object.keys(props.success);
+      if (settings.length === 0) {
+        return yield* refuse("invalid_request", "Name at least one setting to change.");
+      }
+      const version = yield* bot.apply(
+        element.id,
+        [
+          {
+            type: "update",
+            id: element.id,
+            expectedVersion: input.version,
+            props: props.success,
+          },
+        ],
+        isObject(props.success.runs)
+          ? "write"
+          : settings.every((setting) => setting === "x" || setting === "y")
+            ? "move"
+            : "grab",
+      );
+      return { version };
+    }),
+  ),
+  design_move: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const bot = yield* botAtWork();
+      const { element, elements, tree } = yield* bot.readAt(input);
+      const { x, y, parent, before } = input;
+      const operations: Array<DesignOperation> = [];
+      if (parent !== undefined || before !== undefined) {
+        const place = yield* Effect.fromResult(
+          placeFor(tree, element.type, { parent, before }, element.id),
+        );
+        operations.push(
+          {
+            type: "move",
+            id: element.id,
+            expectedVersion: input.version,
+            parentId: place.parentId,
+            order: place.order,
+          },
+          ...place.moves,
+        );
+      }
+      if (x !== undefined || y !== undefined) {
+        const settings = { ...(x !== undefined && { x }), ...(y !== undefined && { y }) };
+        const props = fromBotSettings(element.type, element.props, settings, assetsIn(elements));
+        if (Result.isFailure(props)) {
+          return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
+        }
+        operations.push({
+          type: "update",
+          id: element.id,
+          expectedVersion: input.version,
+          props: props.success,
+        });
+      }
+      if (operations.length === 0) {
+        return yield* refuse("invalid_request", "Say where to: x, y, parent or before.");
+      }
+      return { version: yield* bot.apply(element.id, operations, "move") };
+    }),
+  ),
+  design_delete: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const bot = yield* botAtWork();
+      const { element, tree, revision } = yield* bot.readAt(input);
+      const holds = tree.insideOf(element.id);
+      if (holds !== undefined && holds.code !== input.code) {
+        return yield* new DesignToolFailure({
+          code: input.code === undefined ? "invalid_request" : "changed",
+          message: `Nothing was deleted: it holds ${holds.count} other${holds.count === 1 ? "" : "s"}, which ${input.code === undefined ? "would go with it" : "changed since you read them"}. See them with design_list, then give their code if they must all go.`,
+          element: elementForBot(tree, element),
+        });
+      }
+      yield* bot.apply(
+        element.id,
+        [
+          {
+            type: "delete",
+            id: element.id,
+            expectedVersion: input.version,
+            seenRevision: revision,
+          },
+        ],
+        "grab",
+      );
+      return { deleted: 1 + (holds?.count ?? 0) };
+    }),
+  ),
+} satisfies McpToolAccess.Handlers<typeof DesignToolkit.tools>;
+
+export const layer = McpToolAccess.toLayer(DesignToolkit, handlers);
