@@ -677,6 +677,41 @@ export function installFakeEnvironment(
   };
 }
 
+/** Sends the app a new state of the environment's threads, as the server does when they change. */
+export function updateThreads(next: ReadonlyArray<FakeThread>): void {
+  threads = next;
+  publishSnapshots();
+  for (const thread of next) {
+    const subscriber = threadSubscribers.get(thread.id);
+    if (subscriber === undefined) continue;
+    Effect.runSync(
+      Queue.offerAll(subscriber, [
+        { kind: "snapshot", snapshotSequence: sequence, projection: projectionOf(thread) },
+        { kind: "synchronized" },
+      ]),
+    );
+  }
+}
+
+/** Answers a subscription with `first`, then with what `push` sends, until disposed. */
+export function serveStream<A>(method: string, first: () => ReadonlyArray<A>) {
+  const queues = new Set<Queue.Queue<A>>();
+  const answer = answerRpc(method, () =>
+    subscribe<A>(first(), (queue) => {
+      queues.add(queue);
+      return () => {
+        queues.delete(queue);
+      };
+    }),
+  );
+  return {
+    push: (event: A) => {
+      for (const queue of queues) Effect.runSync(Queue.offer(queue, event));
+    },
+    [Symbol.dispose]: () => answer[Symbol.dispose](),
+  };
+}
+
 /** Answers the oldest unanswered command with the server's rejection. */
 export async function rejectPendingCommand(message: string): Promise<void> {
   const pending = pendingDispatches.shift();

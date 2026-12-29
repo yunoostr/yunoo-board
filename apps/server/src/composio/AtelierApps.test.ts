@@ -361,7 +361,11 @@ const giving = (
     Layer.provideMerge(BotAppAccess.layer),
     Layer.provide(
       Layer.mergeAll(
-        Layer.mock(ComposioClient.ComposioClient)({ connected: () => true, ...composio }),
+        Layer.mock(ComposioClient.ComposioClient)({
+          connected: () => true,
+          successors: (accountId) => Effect.succeed([accountId]),
+          ...composio,
+        }),
         ServerSettings.layerTest({ appsEnabled }),
         Layer.mock(Bots.Bots)({
           list: Effect.sync(() => ({ bots: [bot(LEA), bot(HUGO)], broken: [] }) as never),
