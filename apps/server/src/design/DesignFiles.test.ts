@@ -1194,6 +1194,44 @@ it.effect("names what was drawn before versions were kept", () =>
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("lets a person restore over what is locked, and gives a version its locks back", () => {
+  const world = makeWorld();
+  world.put("one", { botId: painter });
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const byBot = (expectedVersion: number) =>
+      change(
+        files,
+        target,
+        [{ type: "update", id: id("inside"), expectedVersion, props: { name: "by a bot" } }],
+        asPainter("one"),
+      );
+    yield* change(files, target, [
+      add("card", page, "frame", { locked: true }),
+      add("inside", "card"),
+    ]);
+    const locked = yield* drawing(files, target);
+    assert.equal(yield* reasonOf(byBot(1)), "not-allowed");
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [
+      { type: "update", id: id("card"), expectedVersion: 1, props: { locked: null } },
+    ]);
+    yield* byBot(1);
+    const open = yield* drawing(files, target);
+    const [drawnByBot, , first] = yield* versionsOf(files, target);
+
+    const { revision } = yield* files.read(target, owner);
+    yield* restore(files, target, first!, revision);
+    assert.deepStrictEqual(yield* drawing(files, target), locked);
+    // The lock is back, for the bot that drew in there a moment ago too.
+    assert.equal(yield* reasonOf(byBot(3)), "not-allowed");
+    yield* restore(files, target, drawnByBot!, revision + 1);
+    assert.deepStrictEqual(yield* drawing(files, target), open);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
 it.effect("keeps a project's versions when a thread's pages join it", () => {
   const world = makeWorld();
   return Effect.gen(function* () {

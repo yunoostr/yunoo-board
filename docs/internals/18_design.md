@@ -68,6 +68,10 @@ set a moment ago counts. A bot sets no lock either, so each lock is a person's. 
 or change a parent that holds a locked element, and drawing next to one may give it another order key
 as long as its place does not change.
 
+Restoring a version is a person's: `restoreVersion` and `copyVersion` have no bot caller, and no tool
+may give them one. So a person can restore over what is locked, and a version comes back with the
+locks it had.
+
 A bot reads and changes the files of its own projects and of its own thread. Work that came through a
 peer link gets neither.
 
