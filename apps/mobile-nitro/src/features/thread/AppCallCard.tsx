@@ -50,7 +50,11 @@ function CallText({ text }: { readonly text: AppCallText }) {
             </Text>
           ) : null}
           <Pressable
-            onPress={() => setOpen(!open)}
+            onPress={() => {
+              // The buttons under the text move with it.
+              appCallCardMoved();
+              setOpen(!open);
+            }}
             layout={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
           >
             <Text fontSize={14} fontWeight="medium" color={theme.primaryText}>

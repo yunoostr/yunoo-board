@@ -86,7 +86,11 @@ function CallText({ text, name }: { readonly text: AppCallText; readonly name: s
             accessibilityLabel={
               open ? gt`Show less of ${{ field: name }}` : gt`Show all of ${{ field: name }}`
             }
-            onPress={() => setOpen(!open)}
+            onPress={() => {
+              // The buttons under the text move with it.
+              appCallCardMoved();
+              setOpen(!open);
+            }}
             className="min-h-11 justify-center active:opacity-60"
           >
             <Text className="font-yunoo-medium text-sm text-primary-text">

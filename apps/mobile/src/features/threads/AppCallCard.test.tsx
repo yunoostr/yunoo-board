@@ -158,6 +158,26 @@ it("says how much of a long text is cut, and opens it whole", async () => {
   expect(card.text()).not.toContain("Text cut");
 });
 
+it("ignores the second tap of a double tap that opens or shortens a text", async () => {
+  using card = show(email({ body: "word ".repeat(600) }), { result: { _tag: "Success" } });
+  const toggle = (label: string) =>
+    card.press(
+      card
+        .buttons()
+        .find((button) => button.textContent === label)!
+        .getAttribute("aria-label")!,
+    );
+  await toggle("Show all");
+  await card.press("Send");
+  vi.advanceTimersByTime(1000);
+  await toggle("Show less");
+  await card.press("Send");
+  expect(card.onRespond).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1000);
+  await card.press("Send");
+  expect(card.onRespond.mock.calls).toEqual([["request", "accept"]]);
+});
+
 it("warns about an address with a letter that passes for another", () => {
   using card = show(email({ recipient_email: "s\u043ephie@example.com" }));
   expect(card.text()).toContain("U+043E");
