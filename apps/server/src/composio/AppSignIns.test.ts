@@ -403,14 +403,15 @@ it.effect("connects through the person's own app, and asks for its codes once", 
     fake.before = (route) => {
       fake.failure = route.startsWith("DELETE /auth_configs") ? { status: 503, code: 0 } : null;
     };
-    yield* signIns.disconnect({ accountId: "ca_new3", confirmedBots: [] });
+    const last = { confirmedBots: [], confirmedCodes: true };
+    yield* signIns.disconnect({ accountId: "ca_new3", ...last });
     assert.strictEqual((yield* signIns.ownApp("twitter")).ready, true);
     fake.before = () => {};
     fake.failure = null;
     yield* signIns.start({ app: "twitter" });
     // Even when it goes before the server saw it connected.
     status(fake, "ca_new4", "ACTIVE");
-    yield* signIns.disconnect({ accountId: "ca_new4", confirmedBots: [] });
+    yield* signIns.disconnect({ accountId: "ca_new4", ...last });
     assert.deepStrictEqual(configs(fake), []);
     assert.strictEqual((yield* signIns.ownApp("twitter")).ready, false);
   }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
@@ -458,6 +459,8 @@ const connectWithCodes = Effect.fn(function* (fake: FakeComposio, given: string)
   yield* pass("2 seconds");
   return id;
 });
+const onX = (fake: FakeComposio) =>
+  fake.accounts.filter(({ toolkit }) => toolkit.slug === "twitter");
 const readAgain = Effect.gen(function* () {
   const client = yield* ComposioClient.ComposioClient;
   return { accounts: yield* client.check(KEY), apps: yield* client.checkApps(KEY) };
@@ -474,13 +477,17 @@ it.effect("never deletes codes it did not give to Composio", () => {
   fake.accounts = [{ ...elsewhere("ca_mine", "ac_elsewhere"), user_id: "env-a" }];
   return Effect.gen(function* () {
     const signIns = yield* AppSignIns.AppSignIns;
-    // Codes given here, and never used: they go, but not those of the account.
+    // Codes given here, and never used: nobody is told that they go, so they stay as well.
     const { id } = yield* signIns.start({ app: "twitter", codes: codes("id", "s3cret") });
     yield* signIns.cancel(id);
     assert.strictEqual(yield* promised, undefined);
     yield* signIns.disconnect({ accountId: "ca_mine", confirmedBots: [] });
     assert.deepStrictEqual(fake.accounts, []);
-    assert.deepStrictEqual(configs(fake), [["ac_elsewhere", "id", "theirs"]]);
+    assert.deepStrictEqual(configs(fake), [
+      ["ac_elsewhere", "id", "theirs"],
+      ["ac_own1", "id", "s3cret"],
+    ]);
+    assert.strictEqual((yield* signIns.ownApp("twitter")).ready, true);
   }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
 });
 
@@ -529,7 +536,7 @@ it.effect.each([
     status(fake, id, "ACTIVE");
     yield* pass("2 seconds");
     assert.strictEqual(yield* promised, id);
-    yield* signIns.disconnect({ accountId: id, confirmedBots: [] });
+    yield* signIns.disconnect({ accountId: id, confirmedBots: [], confirmedCodes: true });
     assert.deepStrictEqual(configs(fake), []);
   }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
 });
@@ -553,10 +560,102 @@ it.effect("deletes former codes with the last account that uses them, after a re
       yield* client.forget;
       yield* client.adopt(KEY, yield* readAgain);
       assert.strictEqual(yield* promised, second);
-      yield* signIns.disconnect({ accountId: second!, confirmedBots: [] });
+      yield* signIns.disconnect({ accountId: second!, confirmedBots: [], confirmedCodes: true });
       assert.deepStrictEqual(configs(fake), []);
     }).pipe(Effect.provide(server()));
   }).pipe(Effect.provide(lasting(fake)));
+});
+
+it.effect("says that the codes go while a new sign-in to their only account is under way", () => {
+  const fake = composio();
+  return Effect.gen(function* () {
+    const signIns = yield* AppSignIns.AppSignIns;
+    const access = yield* BotAppAccess.BotAppAccess;
+    const id = yield* connectWithCodes(fake, "s3cret");
+    yield* access.set(LEA, id, "read");
+    status(fake, id, "EXPIRED");
+    const again = yield* signIns.start({ app: "twitter", replaces: id });
+    assert.strictEqual(yield* promised, id);
+    // A page that did not say it is asked to, before anything changes.
+    const untold = yield* signIns.disconnect({ accountId: id, confirmedBots: [LEA] });
+    const bots = [{ id: LEA, access: "read" as const }];
+    assert.deepStrictEqual(untold, { _tag: "confirm", bots, codesGo: true });
+    assert.deepStrictEqual(yield* rights, [[LEA, id, "read"]]);
+    assert.deepInclude(yield* now, [again.id, "waiting"]);
+    assert.deepStrictEqual(fake.deleted, []);
+
+    const told = { accountId: id, confirmedBots: [LEA], confirmedCodes: true };
+    assert.deepStrictEqual(yield* signIns.disconnect(told), { _tag: "disconnected" });
+    assert.deepStrictEqual(onX(fake), []);
+    assert.deepStrictEqual(configs(fake), []);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});
+
+/** Composio does not say who uses the codes, until it is `back`. */
+const silentOnUsers = (fake: FakeComposio) => {
+  fake.before = (route) => {
+    fake.failure = route === "GET /connected_accounts" ? { status: 503, code: 0 } : null;
+  };
+  return () => {
+    fake.before = () => {};
+    fake.failure = null;
+  };
+};
+
+it.effect("asks again when the page could not say that the codes go", () => {
+  const fake = composio();
+  return Effect.gen(function* () {
+    const signIns = yield* AppSignIns.AppSignIns;
+    const id = yield* connectWithCodes(fake, "s3cret");
+    const back = silentOnUsers(fake);
+    assert.strictEqual((yield* signIns.ownApp("twitter")).codesGoWith, undefined);
+    back();
+    const disconnect = signIns.disconnect({ accountId: id, confirmedBots: [] });
+    assert.deepStrictEqual(yield* disconnect, { _tag: "confirm", bots: [], codesGo: true });
+    assert.deepStrictEqual(fake.deleted, []);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});
+
+it.effect.each([["the same key"], ["a key given again"]])(
+  "disconnects without the codes when Composio says nothing of them, with %s",
+  ([key]) => {
+    const fake = composio();
+    return Effect.gen(function* () {
+      const signIns = yield* AppSignIns.AppSignIns;
+      const id = yield* connectWithCodes(fake, "s3cret");
+      if (key === "a key given again") {
+        const client = yield* ComposioClient.ComposioClient;
+        yield* client.forget;
+        yield* client.adopt(KEY, yield* readAgain);
+      }
+      const back = silentOnUsers(fake);
+      // Composio answers again as soon as the account is gone.
+      const { before } = fake;
+      fake.before = (route) => (route.startsWith("DELETE") ? back() : before(route));
+      const disconnect = signIns.disconnect({ accountId: id, confirmedBots: [] });
+      assert.deepStrictEqual(yield* disconnect, { _tag: "disconnected" });
+      assert.deepStrictEqual(onX(fake), []);
+      assert.deepStrictEqual(configs(fake), [["ac_own1", "id", "s3cret"]]);
+      // Still known: they serve the next account, and are not asked for.
+      assert.strictEqual((yield* signIns.ownApp("twitter")).ready, true);
+      yield* signIns.start({ app: "twitter" });
+      assert.strictEqual(fake.linkedWith.at(-1), "ac_own1");
+    }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+  },
+);
+
+it.effect("says that the codes go, whoever still uses former ones", () => {
+  const fake = composio();
+  return Effect.gen(function* () {
+    const signIns = yield* AppSignIns.AppSignIns;
+    const first = yield* connectWithCodes(fake, "former");
+    fake.accounts.push(elsewhere("ca_other", "ac_own1"));
+    const second = yield* connectWithCodes(fake, "new");
+    yield* signIns.disconnect({ accountId: first, confirmedBots: [] });
+    assert.strictEqual(yield* promised, second);
+    yield* signIns.disconnect({ accountId: second, confirmedBots: [], confirmedCodes: true });
+    assert.deepStrictEqual(configs(fake), [["ac_own1", "id", "former"]]);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
 });
 
 it.effect("asks for the codes again once they are gone from Composio", () => {

@@ -49,6 +49,9 @@ export function DisconnectAppDialog(props: {
   const accountName = appAccountName(account.id, [...others, account]);
   const accountText = useAppAccountText()(accountName ?? account);
   const [bots, setBots] = useState<ReadonlyArray<AppAccountBot>>(account.bots);
+  // The server's word when it asks again: the page may not have known, or not have had an answer.
+  const [codesAsked, setCodesAsked] = useState(false);
+  const codesGo = codesAsked || (!ownApp.isPending && ownApp.data?.codesGoWith === account.id);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const names = new Intl.ListFormat(locale, { type: "conjunction" }).format(
@@ -59,7 +62,11 @@ export function DisconnectAppDialog(props: {
     setNotice(null);
     const result = await disconnect({
       environmentId: props.environmentId,
-      input: { accountId: account.id, confirmedBots: bots.map((bot) => bot.id) },
+      input: {
+        accountId: account.id,
+        confirmedBots: bots.map((bot) => bot.id),
+        ...(codesGo ? { confirmedCodes: true } : {}),
+      },
     });
     setRunning(false);
     props.onChanged();
@@ -72,8 +79,12 @@ export function DisconnectAppDialog(props: {
       );
     } else if (result.value._tag === "confirm") {
       setBots(result.value.bots);
+      const isNew = result.value.codesGo === true && !codesGo;
+      if (isNew) setCodesAsked(true);
       setNotice(
-        gt`The bots that use this account have changed. Read them again before confirming.`,
+        isNew
+          ? gt`The codes of your app go with this account too. Read again what you lose before confirming.`
+          : gt`The bots that use this account have changed. Read them again before confirming.`,
       );
     } else {
       props.onClose();
@@ -116,7 +127,7 @@ export function DisconnectAppDialog(props: {
               among the services you allowed: you can remove it there.
             </T>
           </p>
-          {!ownApp.isPending && ownApp.data?.codesGoWith === account.id ? (
+          {codesGo ? (
             <p className="text-sm text-muted-foreground">
               <T>
                 With your last <Var>{name}</Var> account, the codes of your app are deleted from

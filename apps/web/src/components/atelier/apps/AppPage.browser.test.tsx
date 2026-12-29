@@ -505,6 +505,45 @@ it("says that the codes go with an account only when the server says they do", a
   }
 });
 
+it("asks again, saying that the codes go too, when only the server knew it", async () => {
+  const account: AppAccount = {
+    ...gmail("ca_1", { bots: [{ id: lea, access: "read" }] }),
+    app: "twitter",
+  };
+  await using screen = await open([account], "twitter");
+  state.ownApp = ownApp(true);
+  await userEvent.click(screen.getByRole("button", { name: "More" }).first());
+  await userEvent.click(page.getByRole("menuitem", { name: "Disconnect…" }));
+  const dialog = page.getByRole("alertdialog");
+  const gone = dialog.getByText(/the codes of your app are deleted/);
+  const confirm = dialog.getByRole("button", { name: "Disconnect" });
+  await expect.element(confirm).toBeEnabled();
+  await expect.element(gone).not.toBeInTheDocument();
+  state.disconnected = { _tag: "confirm", bots: account.bots, codesGo: true };
+  await userEvent.click(confirm);
+  await expect.element(gone).toBeVisible();
+  const notice = dialog.getByRole("alert");
+  await expect.element(notice).toMatchTextContent(/codes of your app go with this account too/);
+  await expect.element(notice).not.toMatchTextContent(/bots .* have changed/);
+  // Then a bot was given it: the notice is about bots, and the codes stay said.
+  state.disconnected = {
+    _tag: "confirm",
+    bots: [...account.bots, { id: hugo, access: "read" }],
+    codesGo: true,
+  };
+  await userEvent.click(confirm);
+  await expect.element(notice).toMatchTextContent(/bots that use this account have changed/);
+  await expect.element(gone).toBeVisible();
+  state.disconnected = { _tag: "disconnected" };
+  await userEvent.click(confirm);
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(state.changes).toEqual([
+    { accountId: "ca_1", confirmedBots: [lea] },
+    { accountId: "ca_1", confirmedBots: [lea], confirmedCodes: true },
+    { accountId: "ca_1", confirmedBots: [lea, hugo], confirmedCodes: true },
+  ]);
+});
+
 it("names the accounts to disconnect as their tabs do", async () => {
   // Listed newest first: the numbers follow the tabs, not the list.
   await using screen = await open([

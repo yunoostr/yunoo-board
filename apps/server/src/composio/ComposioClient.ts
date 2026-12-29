@@ -212,8 +212,15 @@ export class ComposioClient extends Context.Service<
      * gone. One that anything else at Composio uses, or may use, stays, and stays known.
      */
     readonly forgetOwnApp: (app: string, lastAccountId: string) => Effect.Effect<void>;
-    /** Whether `forgetOwnApp` would delete the codes this account uses, as far as Composio says. */
-    readonly codesGoWith: (app: string, accountId: string) => Effect.Effect<boolean>;
+    /**
+     * Whether `forgetOwnApp` would delete the codes this account uses, once the accounts `leaving`
+     * with it are gone. False as well when Composio does not say.
+     */
+    readonly codesGoWith: (
+      app: string,
+      accountId: string,
+      leaving: ReadonlyArray<string>,
+    ) => Effect.Effect<boolean>;
     /** The sign-ins not over yet, those a stopped server left included. */
     readonly pending: Effect.Effect<ReadonlyArray<PendingSignIn>>;
     /** One of this environment's accounts as Composio has it now; none when it is not there. */
@@ -239,8 +246,14 @@ export class ComposioClient extends Context.Service<
      * the new one. It can be done again after a failure or a stop.
      */
     readonly takeOver: (entry: PendingSignIn) => Effect.Effect<void, ComposioError>;
-    /** Deletes one of this environment's accounts, read again at Composio first. */
-    readonly disconnect: (accountId: string) => Effect.Effect<void, ComposioError>;
+    /**
+     * Deletes one of this environment's accounts, read again at Composio first. The sets of codes
+     * given before the one in use go once unused, unless it `keepsCodes`.
+     */
+    readonly disconnect: (
+      accountId: string,
+      options?: { readonly keepsCodes: boolean },
+    ) => Effect.Effect<void, ComposioError>;
     /** An app's tools a bot may ever call, read once a day. Never Composio's own or code-running ones. */
     readonly tools: (app: string) => Effect.Effect<ReadonlyArray<ComposioTool>, ComposioError>;
     /**
@@ -850,7 +863,10 @@ const make = Effect.gen(function* () {
       HttpClientRequest.delete(`${BASE_URL}/connected_accounts/${encodeURIComponent(accountId)}`),
     ).pipe(Effect.asVoid);
 
-  const disconnect = Effect.fn("ComposioClient.disconnect")(function* (accountId: string) {
+  const disconnect = Effect.fn("ComposioClient.disconnect")(function* (
+    accountId: string,
+    options?: { readonly keepsCodes: boolean },
+  ) {
     const remote = yield* ours(accountId).pipe(
       Effect.tap(() => remove(accountId)),
       Effect.catchIf(
@@ -862,12 +878,20 @@ const make = Effect.gen(function* () {
       ...current,
       accounts: current.accounts.filter((account) => account.id !== accountId),
     }));
-    // Codes given before the ones in use now: nothing else deletes them.
     const app = remote?.toolkit.slug;
-    if (app === undefined || saved.ownConfigs?.[app] === undefined) return;
-    yield* connecting.withPermits(1)(
-      cleanOwnConfigs(app, { spared: saved.ownApps?.[app], besides: accountId }),
-    );
+    const made = app === undefined ? undefined : saved.ownConfigs?.[app];
+    if (app === undefined || made === undefined) return;
+    // After a change of key, which codes are in use is only known from the account.
+    const inUse = saved.ownApps?.[app] ?? remote?.auth_config?.id;
+    if (options?.keepsCodes === true) {
+      if (inUse === undefined || !made.includes(inUse)) return;
+      return yield* save((current) => ({
+        ...current,
+        ownApps: { [app]: inUse, ...current.ownApps },
+      }));
+    }
+    // Codes given before the ones in use now: nothing else deletes them.
+    yield* connecting.withPermits(1)(cleanOwnConfigs(app, { spared: inUse, besides: [accountId] }));
   });
 
   /** Gives a name to an account that has none; fails only when it is worth trying again. */
@@ -1087,10 +1111,10 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Whether no account of the whole Composio project uses a set of codes, `besides` one that goes:
+   * Whether no account of the whole Composio project uses a set of codes, `besides` those that go:
    * those of other environments and shared ones, which Composio leaves out by default, count too.
    */
-  const isUnused = (authConfigId: string, besides: string | undefined) =>
+  const isUnused = (authConfigId: string, besides: ReadonlyArray<string>) =>
     read(
       page(Schema.Struct({ id: Schema.String })),
       HttpClientRequest.get(`${BASE_URL}/connected_accounts`, {
@@ -1098,7 +1122,8 @@ const make = Effect.gen(function* () {
       }),
     ).pipe(
       Effect.map(
-        (users) => users.next_cursor === null && users.items.every(({ id }) => id === besides),
+        (users) =>
+          users.next_cursor === null && users.items.every(({ id }) => besides.includes(id)),
       ),
     );
 
@@ -1131,12 +1156,12 @@ const make = Effect.gen(function* () {
    */
   const cleanOwnConfigs = Effect.fn("ComposioClient.cleanOwnConfigs")(function* (
     app: string,
-    options: { readonly spared?: string | undefined; readonly besides?: string | undefined },
+    options: { readonly spared?: string | undefined; readonly besides?: ReadonlyArray<string> },
   ) {
     const turn = keyTurn;
     for (const id of saved.ownConfigs?.[app] ?? []) {
       if (id === options.spared) continue;
-      const isGone = yield* isUnused(id, options.besides).pipe(
+      const isGone = yield* isUnused(id, options.besides ?? []).pipe(
         Effect.tap((unused) =>
           unused
             ? send(
@@ -1166,17 +1191,16 @@ const make = Effect.gen(function* () {
   ) {
     if (saved.ownConfigs?.[app] === undefined) return;
     // No account may start with these codes between the look and the deletion.
-    yield* connecting.withPermits(1)(cleanOwnConfigs(app, { besides: lastAccountId }));
+    yield* connecting.withPermits(1)(cleanOwnConfigs(app, { besides: [lastAccountId] }));
   });
 
   const codesGoWith = Effect.fn("ComposioClient.codesGoWith")(
-    function* (app: string, accountId: string) {
+    function* (app: string, accountId: string, leaving: ReadonlyArray<string>) {
       const made = saved.ownConfigs?.[app] ?? [];
       if (made.length === 0) return false;
       const used = (yield* ours(accountId)).auth_config?.id;
       if (used === undefined || !made.includes(used)) return false;
-      const unused = yield* Effect.forEach(made, (id) => isUnused(id, accountId));
-      return unused.every(Boolean);
+      return yield* isUnused(used, [accountId, ...leaving]);
     },
     Effect.orElseSucceed(() => false),
   );

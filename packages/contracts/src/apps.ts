@@ -245,13 +245,18 @@ export const AppDisconnectInput = Schema.Struct({
   accountId: AppAccountId,
   /** The bots the person was told lose this account. */
   confirmedBots: Schema.Array(BotId),
+  /** The person was told that the codes of their own app go too: without it, they stay. */
+  confirmedCodes: Schema.optionalKey(Schema.Boolean),
 });
 export type AppDisconnectInput = typeof AppDisconnectInput.Type;
 
 export const AppDisconnectResult = Schema.Union([
   Schema.TaggedStruct("disconnected", {}),
-  /** Nothing changed: a bot the person was not told about has this account. */
-  Schema.TaggedStruct("confirm", { bots: Schema.Array(AppAccountBot) }),
+  /** Nothing changed: the person was not told of one of these bots, or that the codes go too. */
+  Schema.TaggedStruct("confirm", {
+    bots: Schema.Array(AppAccountBot),
+    codesGo: Schema.optionalKey(Schema.Boolean),
+  }),
 ]);
 export type AppDisconnectResult = typeof AppDisconnectResult.Type;
 
