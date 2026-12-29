@@ -29,6 +29,7 @@ import {
   turnItemNeedsDetailFetch,
 } from "@yunoo/client-runtime/work-log/item-detail";
 import { claudeSkillInvocation } from "@yunoo/shared/toolActivity";
+import { providerFailureMessage } from "@yunoo/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -541,7 +542,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       >
         {!warning ? (
           <p className="ms-7 whitespace-pre-wrap break-words py-1 text-sm leading-relaxed text-foreground/80">
-            {item.failure.message}
+            {providerFailureMessage(item.failure, m)}
           </p>
         ) : null}
         {verificationUrl !== undefined ? (

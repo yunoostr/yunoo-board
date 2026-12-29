@@ -13,8 +13,8 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 rm -rf /opt/yunoo-trial && cp -a "$src" /opt/yunoo-trial && chmod -R a+rX /opt/yunoo-trial
 [ "$node" -ef /usr/local/bin/node ] || install -m 0755 "$node" /usr/local/bin/node
 # A stand-in for Claude Code: says which account it runs as, where, and the variables it got,
-# then changes a file as an agent would.
-printf '#!/bin/sh\necho "account=$(id -un) folder=$(pwd)"\necho "variables=$(env | cut -d= -f1 | sort | tr "\\\\n" " ")"\necho agent-work >agent.txt 2>/dev/null\nexit 0\n' >/usr/local/bin/claude && chmod 755 /usr/local/bin/claude
+# then changes a file as an agent would, and reads each file it is given, which it must not change.
+printf '#!/bin/sh\necho "account=$(id -un) folder=$(pwd)"\necho "variables=$(env | cut -d= -f1 | sort | tr "\\\\n" " ")"\necho agent-work >agent.txt 2>/dev/null\nfor file do cat "$file"; echo changed >>"$file" && echo "wrote $file"; done 2>&1\nexit 0\n' >/usr/local/bin/claude && chmod 755 /usr/local/bin/claude
 for account in trialowner trialgone; do id "$account" >/dev/null 2>&1 || useradd -m -s /bin/sh "$account"; done
 chmod 750 /home/trialowner
 cd /opt/yunoo-trial
@@ -114,6 +114,38 @@ check "a bot's task starts in a worktree of the bots' copy, its agent there as t
 check "the agent gets Yunoo's variables and none of the owner's" "printf '%s' \"\$out\" | grep -q 'TRIAL_SET_BY_YUNOO' && ! printf '%s' \"\$out\" | grep -q 'XDG_CONFIG_HOME\|SUDO_USER'"
 check "its change shows in a status Yunoo runs there" "server git \"\$tree2 status --porcelain\" | grep -q 'agent.txt'"
 runuser -u yunoo-bots -- sh -c "git -C ${tree2%-tasks/*}.git worktree remove --force $tree2 && git -C ${tree2%-tasks/*}.git branch -q -D trial-task"
+# A bot's main chat, through the server's own code: before protection it wrote a note; under
+# protection it answers in its folder there and finds that note; off again, all of it is back.
+bot=/home/trialowner/.yunoo/bots/gojo
+as_shell "mkdir -p $bot/chat $bot/memory && echo 'Be kind.' >$bot/SOUL.md && echo '- the note' >$bot/MEMORY.md && echo 'blue notebook' >$bot/memory/n.md && echo '{}' >$bot/bot.json && echo before >$bot/chat/before.txt"
+kept=$(find $bot -type f ! -path '*/chat/*' -exec sha256sum {} + | sort)
+out=$(server chat gojo)
+chat=$(printf '%s' "$out" | sed -n 's/^ok //p')
+check "a protected bot answers in its main chat, in a folder of the bots'" "[ -n \"\$chat\" ] && printf '%s' \"\$out\" | grep -qx \"account=yunoo-bots folder=\$chat\" && runuser -u yunoo-bots -- grep -qx before \$chat/before.txt"
+check "and finds its instructions and its memory from before" "printf '%s' \"\$out\" | grep -qx 'Be kind.' && printf '%s' \"\$out\" | grep -qx 'blue notebook'"
+check "without being able to change them" "! printf '%s' \"\$out\" | grep -q '^wrote' && [ \"\$(find $bot -type f ! -path '*/chat/*' -exec sha256sum {} + | sort)\" = \"$kept\" ]"
+as_shell "echo 'green notebook' >$bot/memory/n2.md && rm $bot/memory/n.md"
+out=$(server chat gojo)
+check "its next turn has the memory as it is now, and no note taken away" "printf '%s' \"\$out\" | grep -qx 'green notebook' && ! printf '%s' \"\$out\" | grep -qx 'blue notebook'"
+runuser -u yunoo-bots -- sh -c "echo bots-own >$chat/own.txt"
+yunoo --user trialowner >/dev/null
+out=$(server chat gojo)
+check "turning protection on again while it is on leaves the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt"
+# An off cut short at the password, then on again: the same activation goes on.
+out=$(as_owner --off)
+check "an off without the password changes nothing for the bots' files" "printf '%s' \"\$out\" | grep -q 'needs your password' && [ ! -e $state ] && id yunoo-bots >/dev/null 2>&1"
+yunoo --user trialowner >/dev/null
+out=$(server chat gojo)
+check "and on again after it keeps the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt && [ -z \"\$(runuser -u yunoo-bots -- sh -c 'ls -d $chat.aside-* 2>/dev/null')\" ]"
+# A skill's trial: in the bots' copy, reading the draft; nothing changes in the owner's folder.
+as_shell "mkdir -p $bot/skill-drafts/d1 && echo 'draft skill' >$bot/skill-drafts/d1/SKILL.md && echo mine >$repo2/untracked.txt"
+sums() { (cd $repo2 && find . ! -name . -printf '%p %m %u %s %T@\n' | sort; git --no-optional-locks -c safe.directory=$repo2 -C $repo2 status --porcelain) | sha256sum; }
+before=$(sums)
+out=$(server task "$repo2 $bot/skill-drafts/d1")
+tree2=$(printf '%s' "$out" | sed -n 's/^ok //p')
+check "a skill's trial reads its draft and works in the bots' copy" "printf '%s' \"\$out\" | grep -qx 'draft skill' && runuser -u yunoo-bots -- test -e \$tree2/agent.txt"
+check "and the owner's folder has not changed" "[ \"\$(sums)\" = \"$before\" ] && [ ! -e $repo2/agent.txt ]"
+runuser -u yunoo-bots -- sh -c "git -C ${tree2%-tasks/*}.git worktree remove --force $tree2 && git -C ${tree2%-tasks/*}.git branch -q -D trial-task"
 # A copy set aside, as an update that failed leaves it: status says where and how big.
 runuser -u yunoo-bots -- sh -c "mkdir ${work%.git}-aside-2026-12-24T00-00-00-000Z.git && head -c 3000000 /dev/zero >${work%.git}-aside-2026-12-24T00-00-00-000Z.git/kept"
 out=$(as_owner status)
@@ -122,8 +154,22 @@ runuser -u yunoo-bots -- rm -rf "${work%.git}-aside-2026-12-24T00-00-00-000Z.git
 runuser -u yunoo-bots -- sh -c "git -C $work worktree remove --force $tree && git -C $work branch -q -D t1"
 out=$(yunoo --off --user trialowner)
 check "off turns it off and signs the bots out" "printf '%s' \"\$out\" | grep -q 'signed out' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+check "what it wrote in its chat is back in the owner's folder" "grep -qx agent-work $bot/chat/agent.txt && grep -qx before $bot/chat/before.txt && [ \"\$(stat -c %U $bot/chat/agent.txt)\" = trialowner ]"
+check "and its memory is still there" "grep -qx 'green notebook' $bot/memory/n2.md && [ ! -e /var/lib/yunoo-bots.given ]"
 out=$(as_owner status)
 check "status then says it is off" "printf '%s' \"\$out\" | grep -q 'Protection is off'"
+# A chat that can't come back, then on again, a turn, and off with delete: its work is not lost.
+yunoo --user trialowner >/dev/null
+server chat gojo >/dev/null
+runuser -u yunoo-bots -- sh -c "echo unsaved >$chat/late.md"
+as_shell "mv $bot/chat $bot/away && ln -s $bot/away $bot/chat"
+out=$(yunoo --off --delete --yes --user trialowner)
+check "off with delete says which chat can't come back, and erases nothing" "printf '%s' \"\$out\" | grep -qx -- '- $chat' && grep -qx unsaved $chat/late.md"
+as_shell "rm $bot/chat && mv $bot/away $bot/chat"
+yunoo --user trialowner >/dev/null
+server chat gojo >/dev/null
+out=$(yunoo --off --delete --yes --user trialowner)
+check "and brings its work back once it can, before it erases" "printf '%s' \"\$out\" | grep -q 'are gone' && grep -qx unsaved $bot/chat/late.md && [ ! -e /var/lib/yunoo-bots ]"
 yunoo --user trialowner >/dev/null
 out=$(yunoo --off --delete --user trialowner)
 check "off with delete erases the bots' files" "printf '%s' \"\$out\" | grep -q 'are gone' && [ ! -e /var/lib/yunoo-bots ]"
@@ -132,4 +178,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 24 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 24 checks passed"; exit 1; fi
+if [ "$passed" -eq 37 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 37 checks passed"; exit 1; fi

@@ -588,6 +588,8 @@ export class Bots extends Context.Service<
       readonly projectRoot: string | null;
       /** The bot's projects: a skill only one of them holds still reaches every thread. */
       readonly projectRoots: ReadonlyArray<string>;
+      /** The thread runs under the bots' account, whose agent finds none of the home's skills. */
+      readonly homeClosed?: boolean;
       /** The thread asking: a draft's trial gets the draft over every version of its name. */
       readonly threadId?: ThreadId;
       /** The thread that gets them for a turn: `skillsGiven` says it since. */
@@ -1828,6 +1830,7 @@ const make = Effect.gen(function* () {
     agent,
     projectRoot,
     projectRoots,
+    homeClosed = false,
     threadId,
     givenTo,
   }: Parameters<Bots["Service"]["skillPlan"]>[0]) {
@@ -1850,6 +1853,7 @@ const make = Effect.gen(function* () {
       botSkills: bot.skills,
       projectRoot: root,
       library: located,
+      homeClosed,
       ...(tried === undefined ? {} : { draft: { name: tried.name, path: draftSkillFile(tried) } }),
     });
     const plan = {

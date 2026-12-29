@@ -57,6 +57,12 @@ export function useAvailableSettingsSearchItems() {
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.settledThreadDeletion === true,
     ) === true;
+  const hasAppsEnvironment =
+    environments.some(
+      (environment) =>
+        environment.connection.phase === "connected" &&
+        environment.serverConfig?.environment.capabilities.apps === true,
+    ) === true;
   const hasTextGeneratorsEnvironment =
     environments.some(
       (environment) =>
@@ -89,6 +95,7 @@ export function useAvailableSettingsSearchItems() {
     hasSettledThreadDeletion,
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
+    hasAppsEnvironment,
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,

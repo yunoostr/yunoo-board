@@ -18,6 +18,7 @@ import {
   userInputRequestQuestions,
 } from "@yunoo/client-runtime/work-log/user-input";
 import * as Haptics from "expo-haptics";
+import { providerFailureMessage } from "@yunoo/client-runtime/errors";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { Image } from "expo-image";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
@@ -1148,7 +1149,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           </View>
           {!warning ? (
             <Text selectable className="ml-7 text-sm text-foreground">
-              {failureItem.failure.message}
+              {providerFailureMessage(failureItem.failure, messages)}
             </Text>
           ) : null}
           {failureItem.failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE &&

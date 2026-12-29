@@ -121,7 +121,10 @@ function threadSettledSinceMs(
     : Math.max(settledAtMs, DateTime.toEpochMillis(thread.updatedAt));
 }
 
-/** Wall time that went by at once: the clock was corrected, or the machine was asleep or off. */
+/**
+ * Wall time that went by at once: the clock was corrected, or the server was off. Sleep is one on
+ * Linux only for sure: elsewhere the monotonic clock can go on during it.
+ */
 const ClockJump = Schema.Struct({
   /** What the clock said when a pass noticed. */
   atMs: Schema.Number,

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
+import { errorDisplayMessage, providerFailureMessage } from "@yunoo/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -979,7 +979,7 @@ function ErrorRow(props: { readonly row: ThreadFeedActivity }) {
       </View>
       {warning ? null : (
         <Text fontSize={14} color={theme.foreground} layout={{ marginLeft: 26 }}>
-          {item.failure.message}
+          {providerFailureMessage(item.failure, m)}
         </Text>
       )}
     </Pressable>

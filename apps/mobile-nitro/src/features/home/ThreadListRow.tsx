@@ -1,3 +1,4 @@
+import { providerFailureMessage } from "@yunoo/client-runtime/errors";
 import { formatModelSlugName } from "@yunoo/shared/model";
 import { toServerClock } from "@yunoo/client-runtime/clock";
 import { offersLinkedEnvironments } from "@yunoo/client-runtime/link-request";
@@ -713,9 +714,13 @@ function threadCardError(
   status: ThreadListV2Status,
   theme: Theme,
   tone: ThreadRowTone,
+  m: MessageResolver,
 ) {
   const rawStatus = resolveThreadListV2Status(thread);
-  const text = thread.runtime?.lastError;
+  const error = thread.runtime?.lastError;
+  const text = error
+    ? providerFailureMessage({ code: thread.runtime?.lastErrorCode, message: error }, m)
+    : null;
   return (rawStatus === "failed" || rawStatus === "limited") && text
     ? {
         text,
@@ -854,7 +859,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
           </>
         ) : undefined
       }
-      error={threadCardError(thread, card.status, theme, tone)}
+      error={threadCardError(thread, card.status, theme, tone, m)}
       belowTitle={
         context.searchMatch === undefined ? undefined : (
           <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
@@ -946,7 +951,7 @@ function defaultThreadCard(
   const fadeStyle = card.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE;
   const project = context.project;
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
-  const error = threadCardError(thread, card.status, theme, tone);
+  const error = threadCardError(thread, card.status, theme, tone, m);
   return (
     <>
       <View layout={TOP_ROW_LAYOUT}>

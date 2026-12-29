@@ -1,5 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  APP_CATEGORIES,
+  type AppCategory,
   type Bot,
   type BotId,
   type EnvironmentId,
@@ -60,9 +62,30 @@ import { type SkillDraft, SkillEditor } from "./SkillEditor";
 import { GitIcon } from "../Icons";
 import { SkillFromGithub } from "./SkillFromGithub";
 import { SkillWithBot } from "./SkillWithBot";
+import { AppsBody } from "./apps/AppsBody";
+import { AppsNotice, OwnApps } from "./apps/AtelierApps";
+import { filterOwnApps, searchApps, usedBy } from "./apps/atelierApps.logic";
+import { useAppCategoryLabels } from "./apps/appCategories";
+import { useAppsShown, useAtelierApps } from "./apps/useAtelierApps";
 import { useGiveSkill } from "./useGiveSkill";
 
-export type AtelierView = "used" | "unused" | SkillCategory;
+export type AtelierView = "used" | "unused" | "popular" | SkillCategory | AppCategory;
+
+/** What the Atelier shows, once it has apps; both when the address names none. */
+export type AtelierTab = "all" | "apps" | "skills";
+
+const isSkillCategory = (value: AtelierView): value is SkillCategory =>
+  SKILL_CATEGORIES.some((id) => id === value);
+const isAppCategory = (value: AtelierView): value is AppCategory =>
+  APP_CATEGORIES.some((id) => id === value);
+
+/** The view the address asks for, when the open tab has it. */
+const viewIn = (tab: AtelierTab, view: AtelierView | undefined): AtelierView | undefined =>
+  view !== undefined &&
+  ((tab !== "apps" && (view === "used" || view === "unused" || isSkillCategory(view))) ||
+    (tab !== "skills" && (view === "popular" || isAppCategory(view))))
+    ? view
+    : undefined;
 
 export interface AtelierSearch {
   readonly q?: string | undefined;
@@ -74,13 +97,19 @@ export interface AtelierSearch {
   readonly show?: "given" | "unused" | undefined;
   /** Origins, comma-separated. */
   readonly source?: string | undefined;
+  /** Only where the Atelier has apps. */
+  readonly tab?: "apps" | "skills" | undefined;
+  /** Only the apps whose connection no longer works. */
+  readonly reconnect?: true | undefined;
 }
 
-/** What the address keeps from one view of the Atelier to the next: the computer and the filter. */
+/** What the address keeps from one view to the next: the computer, the tab and the filter. */
 const kept = (search: AtelierSearch): AtelierSearch => ({
   ...(search.env === undefined ? {} : { env: search.env }),
   ...(search.show === undefined ? {} : { show: search.show }),
   ...(search.source === undefined ? {} : { source: search.source }),
+  ...(search.tab === undefined ? {} : { tab: search.tab }),
+  ...(search.reconnect === undefined ? {} : { reconnect: search.reconnect }),
 });
 
 const filterOf = (search: AtelierSearch): SkillFilter => ({
@@ -107,6 +136,11 @@ function SkillFilterMenu(props: {
   readonly environmentId: EnvironmentId | null;
   readonly botId: BotId | null;
   readonly onBot: (botId: BotId | null) => void;
+  /** Where the Atelier has apps: whether only those to reconnect show. */
+  readonly reconnect?: {
+    readonly checked: boolean;
+    readonly onChange: (checked: boolean) => void;
+  };
 }) {
   const gt = useGT();
   const sourceLabels = useSourceLabels();
@@ -122,7 +156,11 @@ function SkillFilterMenu(props: {
       <PopoverTrigger
         render={
           <Button
-            variant={isFiltered(filter) || props.botId !== null ? "secondary" : "ghost"}
+            variant={
+              isFiltered(filter) || props.botId !== null || props.reconnect?.checked === true
+                ? "secondary"
+                : "ghost"
+            }
             size="icon-lg"
             aria-label={gt`Filters`}
           />
@@ -142,9 +180,14 @@ function SkillFilterMenu(props: {
             {option(gt`Given to no bot`, filter.unused, (unused) =>
               props.onChange({ ...filter, unused }),
             )}
-            <div className="mt-3 mb-1 text-xs font-medium text-muted-foreground">
-              <T>Source</T>
-            </div>
+            {props.reconnect === undefined
+              ? null
+              : option(gt`To reconnect`, props.reconnect.checked, props.reconnect.onChange)}
+            {props.reconnect !== undefined && props.sources.length === 0 ? null : (
+              <div className="mt-3 mb-1 text-xs font-medium text-muted-foreground">
+                {props.reconnect === undefined ? <T>Source</T> : <T>Source of the skills</T>}
+              </div>
+            )}
             {props.sources.map((source) =>
               option(sourceLabels[source], filter.sources.includes(source), (checked) =>
                 props.onChange({
@@ -188,6 +231,10 @@ function BotSkills(props: {
   readonly skills: ReadonlyArray<SkillLibraryEntry>;
   readonly environmentId: EnvironmentId | null;
   readonly bots: ReadonlyMap<string, Bot>;
+  /** The apps the bot has, above its skills; absent where the Atelier has no apps. */
+  readonly apps?: ReactNode;
+  /** The Apps tab leaves the skills out. */
+  readonly appsOnly?: boolean;
   readonly showAllOthers: boolean;
   readonly onShowAllOthers: () => void;
   readonly onClose: () => void;
@@ -274,10 +321,13 @@ function BotSkills(props: {
           {error}
         </p>
       )}
-      <CatalogSection title={<T>Their skills</T>} count={has.length}>
-        <CatalogColumns>{has.map(row)}</CatalogColumns>
-      </CatalogSection>
-      {others.length > 0 ? (
+      {props.apps}
+      {props.appsOnly === true ? null : (
+        <CatalogSection title={<T>Their skills</T>} count={has.length}>
+          <CatalogColumns>{has.map(row)}</CatalogColumns>
+        </CatalogSection>
+      )}
+      {others.length > 0 && props.appsOnly !== true ? (
         <CatalogSection
           title={<T>The other skills</T>}
           count={others.length}
@@ -294,7 +344,11 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const gt = useGT();
   const navigate = useNavigate();
   const categoryLabels = useCategoryLabels();
+  const appCategoryLabels = useAppCategoryLabels();
   const { environmentId, connected } = useAtelierEnvironment(props.search.env);
+  const appsShown = useAppsShown(environmentId);
+  const tab: AtelierTab = appsShown ? (props.search.tab ?? "all") : "skills";
+  const apps = useAtelierApps(tab === "skills" ? null : environmentId);
   const library = useSkillLibrary(environmentId);
   // A skill added on disk shows when the window comes back, not only on the next visit.
   useLiveRefresh(environmentId === null ? null : library.refresh, { intervalMs: null });
@@ -306,7 +360,8 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   >(null);
   const drafts = useSkillDrafts(environmentId);
   const query = props.search.q ?? "";
-  const view = props.search.view;
+  const view = viewIn(tab, props.search.view);
+  const reconnect = tab !== "skills" && props.search.reconnect === true;
   const forBot = bots.find((bot) => bot.id === props.search.bot) ?? null;
 
   const botsById = new Map(bots.map((bot) => [bot.id, bot]));
@@ -324,12 +379,28 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
     ...(forBot === null ? {} : { bot: forBot.id }),
     ...(query === "" ? {} : { q: query }),
   };
+  /** The search, the bot and, where the tab has it, the open view stay. */
+  const openTab = (next: AtelierTab) => {
+    const nextView = viewIn(next, view);
+    void navigate({
+      to: "/atelier",
+      search: {
+        ...kept(props.search),
+        ...here,
+        view: nextView,
+        tab: next === "all" ? undefined : next,
+      },
+      replace: true,
+    });
+  };
   const setFilter = (next: SkillFilter) =>
     void navigate({
       to: "/atelier",
       search: {
         ...(props.search.env === undefined ? {} : { env: props.search.env }),
         ...here,
+        ...(props.search.tab === undefined ? {} : { tab: props.search.tab }),
+        ...(props.search.reconnect === undefined ? {} : { reconnect: props.search.reconnect }),
         ...filterSearch(next),
       },
       replace: true,
@@ -346,9 +417,13 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
       ? gt`Most used`
       : view === "unused"
         ? gt`Given to no bot`
-        : view === undefined
-          ? undefined
-          : categoryLabels[view];
+        : view === "popular"
+          ? gt`Popular apps`
+          : view === undefined
+            ? undefined
+            : isSkillCategory(view)
+              ? categoryLabels[view]
+              : appCategoryLabels[view];
   const viewSkills =
     view === "used"
       ? used
@@ -358,8 +433,63 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           ? []
           : sortedByName(skills.filter((skill) => skill.category === view));
 
+  const ownApps = filterOwnApps(searchApps(apps.own, query), { ...filter, reconnect });
+  const appsFiltered = reconnect || filter.given !== filter.unused;
+  const skillsNotice =
+    tab === "apps" || library.data !== null ? null : library.error !== null ? (
+      <p className="px-2 text-sm text-destructive-foreground">{library.error}</p>
+    ) : (
+      <p className="px-2 text-sm text-muted-foreground">
+        <T>Reading the skills…</T>
+      </p>
+    );
+
   let body: ReactNode;
-  if (environmentId === null) {
+  if (environmentId !== null && tab !== "skills" && forBot !== null) {
+    body = (
+      <>
+        <BotSkills
+          bot={forBot}
+          skills={skills}
+          environmentId={environmentId}
+          bots={botsById}
+          apps={
+            <OwnApps
+              environmentId={environmentId}
+              bots={botsById}
+              logos={apps.logos}
+              title={<T>Their apps</T>}
+              apps={ownApps.filter((app) => usedBy(app, forBot.id))}
+            />
+          }
+          appsOnly={tab === "apps" || reconnect || skillsNotice !== null}
+          showAllOthers={showAllOthers}
+          onShowAllOthers={() => setShowAllOthers(true)}
+          onClose={() => setSearch(query === "" ? {} : { q: query })}
+        />
+        {reconnect ? null : skillsNotice}
+        <AppsNotice view={apps} />
+      </>
+    );
+  } else if (environmentId !== null && tab !== "skills" && view !== "unused") {
+    body = (
+      <AppsBody
+        environmentId={environmentId}
+        bots={botsById}
+        apps={apps}
+        own={ownApps}
+        // Nothing to give or to reconnect in an app that is not connected.
+        others={appsFiltered ? [] : searchApps(apps.others, query)}
+        skills={tab === "apps" ? null : reconnect ? [] : skills}
+        skillRows={rows}
+        skillsNotice={reconnect ? null : skillsNotice}
+        search={query.trim()}
+        filtered={appsFiltered}
+        view={view}
+        onOpen={open}
+      />
+    );
+  } else if (environmentId === null) {
     body = (
       <p className="px-2 text-sm text-muted-foreground">
         <T>No computer is connected.</T>
@@ -452,16 +582,45 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
     >
       <CatalogHeader
         title={<T>Atelier</T>}
-        description={<T>Give your skills to your bots.</T>}
+        description={
+          appsShown ? (
+            <T>Connect your tools and give them to your bots.</T>
+          ) : (
+            <T>Give your skills to your bots.</T>
+          )
+        }
         search={query}
         onSearchChange={(q) => setSearch({ ...here, q })}
-        searchPlaceholder={gt`Search a skill`}
+        searchPlaceholder={appsShown ? gt`Search an app or a skill` : gt`Search a skill`}
+        {...(appsShown
+          ? {
+              tabs: {
+                label: gt`What the Atelier shows`,
+                value: tab,
+                options: [
+                  { value: "all" as const, label: gt({ context: "apps and skills" })`All` },
+                  { value: "apps" as const, label: gt`Apps` },
+                  { value: "skills" as const, label: gt`Skills` },
+                ],
+                onChange: openTab,
+              },
+            }
+          : {})}
         controls={
           <>
             <SkillFilterMenu
               filter={filter}
               onChange={setFilter}
-              sources={sources}
+              sources={tab === "apps" ? [] : sources}
+              {...(tab === "skills"
+                ? {}
+                : {
+                    reconnect: {
+                      checked: reconnect,
+                      onChange: (checked: boolean) =>
+                        setSearch({ ...here, reconnect: checked ? true : undefined }),
+                    },
+                  })}
               bots={bots}
               environmentId={environmentId}
               botId={forBot?.id ?? null}
@@ -532,7 +691,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           </>
         }
       />
-      {environmentId === null ? null : (
+      {environmentId === null || tab === "apps" ? null : (
         <DraftsInProgress
           environmentId={environmentId}
           // A version a bot proposed for a skill is seen on that skill's page.
@@ -673,4 +832,8 @@ export function AtelierBreadcrumb(props: {
 }
 
 export const isAtelierView = (value: unknown): value is AtelierView =>
-  value === "used" || value === "unused" || SKILL_CATEGORIES.some((id) => id === value);
+  value === "used" ||
+  value === "unused" ||
+  value === "popular" ||
+  SKILL_CATEGORIES.some((id) => id === value) ||
+  APP_CATEGORIES.some((id) => id === value);

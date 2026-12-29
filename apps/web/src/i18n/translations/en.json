@@ -8785,10 +8785,16 @@
   "7bfe6d72241ff293": "Filters",
   "8b837b6677b7f11b": "Given to a bot",
   "57100d5190a25d5d": "Given to no bot",
+  "2464708a1f48967b": "To reconnect",
   "ba250f5d29b4e6f9": ["Written for ", ["name"]],
   "7464ee9e2bc32568": "Most used",
+  "27f7f13ca486125e": "Popular apps",
   "81bcabfc3450cf51": "Atelier breadcrumb",
+  "9ce9ed0fe1bd032e": "Search an app or a skill",
   "9d40334d5855c751": "Search a skill",
+  "77012cd2f125fca8": "What the Atelier shows",
+  "549a59d72a25fcb7": "All",
+  "62d108a1c0910cf0": "Apps",
   "25197516bf749b63": "Create with a bot",
   "d7715e5da50c6184": "Write a skill by hand",
   "17cbe8c6de5fa470": ["Write a skill for ", ["name"]],
@@ -8797,12 +8803,14 @@
   "98d0201859e56ec5": "Skills in progress",
   "85dce58cc95211df": "Show",
   "c317fa79a76d4963": "Source",
+  "37183e995de4fbd5": "Source of the skills",
   "4247e939405e707a": "What a bot has",
   "d5b1363fe2637879": "All bots",
   "0762498c370df2ee": "Their skills",
   "308799282d90848b": "The other skills",
   "4f30e398c456ae43": "No computer is connected.",
   "e33cc030fe668516": "Reading the skills…",
+  "60a6f1be00413083": "Their apps",
   "e22e8a1dda9750b8": "No skill on this machine yet.",
   "8226de43090dfb4c": "No skill matches.",
   "dbd3ef8b36ad1390": "Results",
@@ -8810,6 +8818,7 @@
   "a182596cb2df6f45": "Given to no bot",
   "3b23e39a43de1d91": "Categories",
   "f5267ba5cb1f9e77": "Atelier",
+  "7795632e043be080": "Connect your tools and give them to your bots.",
   "93118d58f9baf240": "Give your skills to your bots.",
   "99b5581db9761fe1": [
     "In progress with ",
@@ -19864,6 +19873,8 @@
   "95afbf76479b6ceb": "Agents reach HTTP MCP servers through Yunoo, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "889c35cc22f62748": "MCP gateway",
   "a9a30551ce8c448f": "Simlock device hosts",
+  "3e2417cada7254be": "Show the apps your bots can use in the Atelier, next to their skills. Still being built: apps can be browsed, not connected from there yet.",
+  "587287703ea1df84": "Apps in the Atelier",
   "812caeae93029258": "On a Mac, clone new worktrees from a checkout cached in the Yunoo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
   "bff0033ea41eb38e": [
@@ -23533,6 +23544,7 @@
   "5100b41c18d510a4": "beta link another machine vps peer agents work there delegate",
   "7e4e0b984dd8e00d": "beta tab autocomplete predict next message claude codex ghost text",
   "68cb5aca87d53d1d": "beta mcp server gateway sign in oauth token claude codex connector proxy",
+  "794e5be76209192e": "beta apps atelier composio connect gmail slack notion bots tools",
   "6c09c8eca7fa5da8": "Simlock device hosts (alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "53893f6abff70b43": "beta fast worktree checkout clone apfs copy-on-write cache macos speed",
@@ -24626,6 +24638,97 @@
   "819c3ca502415a0b": "The local environment is disabled.",
   "79183ccad52902e4": "Terminal input",
   "44d5235a44eca3e1": "Terminal scrollback",
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " app"],
+        "other": [["count"], " apps"]
+      }
+    ]
+  ],
+  "de7f446026fe37da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " skill"],
+        "other": [["count"], " skills"]
+      }
+    ]
+  ],
+  "f826b9d78798409e": "To connect",
+  "2a6fa46fe792cd77": "No app matches.",
+  "af2f2af4b5658423": "No app or skill matches.",
+  "75f7682c3b2c3f0a": "Reading the catalog…",
+  "fadb3248ef893897": "Popular apps",
+  "e88dbde7d614267a": "Your most used skills",
+  "fa28317c61e214ad": ["needs your own ", ["name"], " app"],
+  "bd8e18f81183ac2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " workspace"],
+        "other": [["count"], " workspaces"]
+      }
+    ]
+  ],
+  "27190b910883fdc9": "Connection expired",
+  "adf6c19cfc8965e8": "Connection stopped",
+  "ccfabe1fc3b7ab55": "Connection to check",
+  "3ed27cce30802721": ["Reconnect ", ["name"]],
+  "49cd85918328bcee": [["count"], " and more"],
+  "0bef5cc13b500084": "Connect Composio",
+  "3bff0a2cfb1c981a": "Change the key",
+  "d4a989229aeed8e3": "Reconnect",
+  "58a56cb3f0905132": "Show more",
+  "cd8174d063da0b41": "Your apps",
+  "1ffad035a097bd3c": [
+    "More than ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " apps with Composio"
+  ],
+  "9b44283f13cef621": "Composio does not accept your key",
+  "467ea4af51911dc0": "Your Composio key lacks a permission",
+  "0a3d5f66260de68b": "and all the others, with one key.",
+  "ddf5806c85f90128": "Some of your apps may not show until this is fixed.",
+  "2f4b6c75c17eaf79": "Reading your apps…",
+  "1eb7a1558fd1087c": "Composio’s limit is reached: this list may be out of date.",
+  "324157100f7c34d8": "Composio does not answer: this list may be out of date.",
+  "e38e344d3e6c2a50": "Messages and email",
+  "db4e678f89a1d5d1": "Docs and files",
+  "d938f3fa5039d3b3": "Sales and customers",
+  "1566a97199c6e914": "Marketing",
+  "3803eb075e76c371": "Finance",
+  "af4c0f3e47267303": "Calendar",
+  "f5a6bc04a682471b": "AI and agents",
+  "ecb107d506998f40": "Automations",
+  "5b811fe10c8da6b8": "Not available yet",
+  "1f9e6d36e77cde0e": "Connecting apps from the Atelier is still being built.",
+  "d7c606d24d4c2c54": "Your tickets: read, create, comment",
+  "62bde3cb0ea09086": "Your repositories, pull requests and issues",
+  "54148eccb9b2ae8a": "Your teams’ tickets",
+  "7df53d18d13296de": "Read, sort and write your email",
+  "82558e13586dfa87": "Read and write in your channels",
+  "f43e7e18c4a8f512": "Your contacts, companies and deals",
+  "1a901ef3518455ec": "Search, read and organize your files",
+  "71e5ad3449d0d518": "Google Calendar",
+  "2e74296ef9a98982": "See when you are free, schedule meetings",
+  "a2d1ab2a4cb8718d": "Search, read and write pages",
+  "fee4e229a6ab8285": "Read and update spreadsheets",
+  "acc06d13e558bb59": "Tables, queries and migrations",
+  "5cc5f4961c5e1b3c": "Write, comment on and summarize documents",
+  "092410fa2cd37d95": "Bases, tables and records",
+  "5ffb21ff9a4c63df": "Projects, tasks and due dates",
+  "a4e153276ab04af8": "Read and write in your Teams channels",
+  "7c76d9a3933f5feb": "Accounts, contacts and opportunities",
+  "f5ee41cdeeaabead": "Read your files, components and styles",
+  "8aca781c3e4660eb": "Read and publish posts",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "This browser cannot draw slides.",
   "687612b219717474": "Preview limited to presentations with 1 to 500 slides.",
@@ -25178,5 +25281,6 @@
   "b78caf7208c153bf": "Failed: usage limit reached",
   "74314e937c421c09": "Not started",
   "5e0ee7808bdc1b74": "A thread's state is the dot before its title. A thread back from a snooze, or with a change still to sync, says so in place of its time. With the time hidden, that stays at the end of the top line.",
-  "33db9717f03232b4": "Unread"
+  "33db9717f03232b4": "Unread",
+  "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder."
 }

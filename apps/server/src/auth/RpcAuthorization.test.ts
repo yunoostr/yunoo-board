@@ -47,6 +47,8 @@ describe("RPC authorization scopes", () => {
 
   it("keeps the skill drafts, which hold what the owner asked for, to the owner", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.botsSkillDrafts)).toBe(AuthSettingsWriteScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.appsCatalog)).toBe(AuthSettingsWriteScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.appsAccounts)).toBe(AuthSettingsWriteScope);
   });
 
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
