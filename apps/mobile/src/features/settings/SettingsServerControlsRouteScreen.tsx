@@ -1,7 +1,7 @@
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
-import { AuthSettingsWriteScope } from "@yunoo/contracts";
+import { type EnvironmentId, AuthSettingsWriteScope } from "@yunoo/contracts";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -35,15 +35,23 @@ import { ConnectedWorktreeUsage } from "./components/WorktreeUsageSection";
 import { SettingsProjectOverridesSection } from "./components/SettingsProjectOverridesSection";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { useSettingsWriter } from "./useSettingsWriter";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { serverEnvironment } from "../../state/server";
 import {
+  deletionsAfterClear,
   managedSettingReason,
   planMobileScopedSettingsClear,
   planMobileScopedSettingsPatch,
   resolveMobileSettingsTargets,
   uniformMobileSetting,
+  withCurrentSettings,
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import {
+  SettledThreadDeletionSection,
+  useConfirmSettledThreadDeletion,
+} from "./SettledThreadDeletionSection";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
 import { supportsSharedSettingsSync } from "@yunoo/client-runtime/state/shared-settings";
 
@@ -64,6 +72,7 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "enableAgentBrowserAccess",
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
+    "settledThreadDeleteAfterDays",
   ],
   "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
   worktrees: [
@@ -149,6 +158,9 @@ const AUTO_SETTLE_SETTING_KEYS: ReadonlySet<string> = new Set([
   "autoResumeLimitedThreads",
   "snoozeLimitedThreads",
 ]);
+
+const readCurrentSettings = (environmentId: EnvironmentId) =>
+  appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
 
 function planServerSettingsWrites(
   targets: readonly ScopedMobileSettingsTarget[],
@@ -237,7 +249,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       )
     )
       return;
-    const writes = planServerSettingsWrites(targets, projectSelected, patch);
+    const writes = planServerSettingsWrites(
+      withCurrentSettings(targets, readCurrentSettings),
+      projectSelected,
+      patch,
+    );
     if (writes.length === 0) return;
     writeInFlight.current = true;
     setPendingTargets(targets);
@@ -253,7 +269,13 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       if (queued?.key === targetsKey) write({ ...patch, ...queued.patch });
     });
   };
-  const clearProjectOverrides = () => {
+  const confirmDeletion = useConfirmSettledThreadDeletion();
+  const clearProjectOverrides = async () => {
+    // Without its own value a project follows its machine, whose delay may delete threads at once.
+    const isConfirmed =
+      props.page !== "threads" ||
+      (await confirmDeletion(deletionsAfterClear(targets)).catch(() => false));
+    if (!isConfirmed) return;
     if (
       writeInFlight.current ||
       !targets.every((target) =>
@@ -261,7 +283,10 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       )
     )
       return;
-    const writes = planMobileScopedSettingsClear(targets, PAGE_PROJECT_KEYS[props.page]);
+    const writes = planMobileScopedSettingsClear(
+      withCurrentSettings(targets, readCurrentSettings),
+      PAGE_PROJECT_KEYS[props.page],
+    );
     if (writes.length === 0) return;
     writeInFlight.current = true;
     setPendingTargets(targets);
@@ -320,7 +345,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 )}
                 pending={pendingWrites > 0}
                 disabled={!canWriteSettings}
-                onClear={clearProjectOverrides}
+                onClear={() => void clearProjectOverrides()}
               />
             ) : null}
             {props.page === "threads" ? (
@@ -409,6 +434,12 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 </SettingsSection>
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />
+                <SettledThreadDeletionSection
+                  targets={displayTargets}
+                  disabled={disabled}
+                  mixedLabel={<MixedValuesLabel projectSelected={projectSelected} />}
+                  write={write}
+                />
               </>
             ) : null}
 

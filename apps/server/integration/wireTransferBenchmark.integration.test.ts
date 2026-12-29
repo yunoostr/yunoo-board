@@ -131,6 +131,8 @@ import * as AutomationRuns from "../src/automations/AutomationRuns.ts";
 import * as IssueWork from "../src/issues/IssueWork.ts";
 import * as BotMainThread from "../src/bots/BotMainThread.ts";
 import * as SkillDrafts from "../src/bots/SkillDrafts.ts";
+import * as AtelierApps from "../src/composio/AtelierApps.ts";
+import * as ComposioConnection from "../src/composio/ComposioConnection.ts";
 import * as SkillGithub from "../src/bots/SkillGithub.ts";
 import * as SkillSync from "../src/bots/SkillSync.ts";
 import * as YunooIssues from "../src/issues/YunooIssues.ts";
@@ -209,6 +211,7 @@ import * as SourceControlDiscovery from "../src/sourceControl/SourceControlDisco
 import * as SourceControlRepositoryService from "../src/sourceControl/SourceControlRepositoryService.ts";
 import * as SourceControlSignIn from "../src/sourceControl/SourceControlSignIn.ts";
 import * as StorageCleanup from "../src/storageCleanup.ts";
+import * as SettledThreadDeletion from "../src/orchestration-v2/SettledThreadDeletion.ts";
 import * as WorktreeUsage from "../src/worktreeUsage.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGenerators from "../src/textGeneration/TextGenerators.ts";
@@ -1102,7 +1105,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(IssueWork.IssueWork)({}),
         Layer.mock(BotMainThread.BotMainThread)({}),
         Layer.mock(SkillDrafts.SkillDrafts)({ discardAll: () => Effect.void }),
+        Layer.mock(ComposioConnection.ComposioConnection)({}),
         Layer.mock(SkillSync.SkillSync)({}),
+        Layer.mock(AtelierApps.AtelierApps)({}),
         Layer.mock(SkillGithub.SkillGithub)({}),
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
         WorkspacePreviewRevisions.layer,
@@ -1421,6 +1426,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(SourceControlSignIn.SourceControlSignIn)({}),
         Layer.mock(StorageCleanup.StorageCleanup)({}),
         Layer.mock(WorktreeUsage.WorktreeUsage)({}),
+        Layer.mock(SettledThreadDeletion.SettledThreadDeletion)({}),
         Layer.mock(DatabaseStorage.DatabaseStorage)({}),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
         Layer.mock(ThreadSearch.ThreadSearch)({}),

@@ -4532,3 +4532,153 @@ describe("unsent work guard", () => {
     );
   });
 });
+
+describe("the check for work that exists only here", () => {
+  const inspect = Effect.fnUntraced(function* (
+    fixture: Effect.Success<ReturnType<typeof cleanupFixture>>,
+    copy: Partial<StorageCleanup.ThreadWorkingCopy> = {},
+  ) {
+    const unsentWork = yield* fixture.service.unsentWorkInspector;
+    return yield* unsentWork({
+      worktreePath: fixture.worktree,
+      branch: "feature",
+      projectId: ProjectId.make("project-1"),
+      projectRoot: fixture.repo,
+      ...copy,
+    });
+  });
+  const commit = Effect.fnUntraced(function* (
+    { fs, command }: Effect.Success<ReturnType<typeof cleanupFixture>>,
+    cwd: string,
+  ) {
+    yield* fs.writeFileString(`${cwd}/tracked.txt`, "new work\n");
+    yield* command(cwd, ["commit", "-am", "work"]);
+  });
+
+  it.live("passes a clean worktree whose commits landed, and says when that changes", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        const work = yield* inspect(fixture);
+        expect(work.reason).toBeNull();
+        expect(yield* work.recheck).toBeNull();
+        yield* fixture.fs.writeFileString(`${fixture.worktree}/new.txt`, "late\n");
+        expect(yield* work.recheck).toBe("has uncommitted changes (1 file)");
+        yield* fixture.fs.remove(`${fixture.worktree}/new.txt`);
+        yield* commit(fixture, fixture.worktree);
+        expect(yield* work.recheck).toBe("commit changed since check");
+      }),
+    ),
+  );
+
+  it.live("keeps a worktree outside the managed folder with commits that are not sent", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        const outside = `${yield* fixture.fs.realPath(yield* fixture.fs.makeTempDirectoryScoped())}/outside`;
+        yield* fixture.command(fixture.repo, ["worktree", "add", "-b", "outside", outside]);
+        yield* commit(fixture, outside);
+        const copy = { worktreePath: outside, branch: "outside" };
+        expect((yield* inspect(fixture, copy)).reason).toBe(
+          "has commits that are not merged or pushed",
+        );
+        yield* fixture.command(fixture.repo, ["merge", "--ff-only", "outside"]);
+        expect((yield* inspect(fixture, copy)).reason).toBeNull();
+      }),
+    ),
+  );
+
+  it.live("keeps the thread's own branch when the worktree moved to another", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        const { command, repo, worktree } = fixture;
+        yield* command(repo, ["branch", "own"]);
+        const other = `${worktree}-own`;
+        yield* command(repo, ["worktree", "add", other, "own"]);
+        yield* commit(fixture, other);
+        yield* command(repo, ["worktree", "remove", other]);
+        expect((yield* inspect(fixture, { branch: "own" })).reason).toBe(
+          "has commits that are not merged or pushed",
+        );
+      }),
+    ),
+  );
+
+  it.live("goes by the branch once the worktree is removed", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        const { command, fs, repo, worktree } = fixture;
+        yield* commit(fixture, worktree);
+        yield* fs.rename(worktree, `${worktree}-unmounted`);
+        // Git still counts on it, as when its disk is not there.
+        expect((yield* inspect(fixture)).reason).toBe("worktree is missing");
+        yield* fs.rename(`${worktree}-unmounted`, worktree);
+        yield* command(repo, ["worktree", "remove", worktree]);
+        expect((yield* inspect(fixture)).reason).toBe("has commits that are not merged or pushed");
+        yield* command(repo, ["merge", "--ff-only", "feature"]);
+        const work = yield* inspect(fixture);
+        expect(work.reason).toBeNull();
+        expect(yield* work.recheck).toBeNull();
+        yield* fs.makeDirectory(worktree);
+        expect(yield* work.recheck).toBe("worktree came back since check");
+      }),
+    ),
+  );
+
+  it.live("keeps what Git cannot answer for", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        const plain = yield* fixture.fs.realPath(yield* fixture.fs.makeTempDirectoryScoped());
+        expect((yield* inspect(fixture, { worktreePath: plain })).reason).toContain(
+          "could not be checked",
+        );
+      }),
+    ),
+  );
+
+  it.live("keeps a No project folder until it holds no files", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        const scratchRoot = `${fixture.config.baseDir}/scratch`;
+        const folder = `${scratchRoot}/quiet-otter`;
+        const copy = { worktreePath: folder, branch: null, projectRoot: scratchRoot };
+        yield* fixture.fs.makeDirectory(folder, { recursive: true });
+        yield* fixture.fs.writeFileString(`${folder}/notes.md`, "scratch\n");
+        expect((yield* inspect(fixture, copy)).reason).toBe("has local files (notes.md)");
+        yield* fixture.fs.remove(folder, { recursive: true });
+        expect((yield* inspect(fixture, copy)).reason).toBeNull();
+      }),
+    ),
+  );
+
+  it.live("checks every repository of a task folder", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        const { command, repo, worktree } = fixture;
+        const second = `${worktree}-second`;
+        yield* command(repo, ["worktree", "add", "-b", "second", second]);
+        fixture.setTaskFolders({
+          find: () =>
+            Effect.succeed({
+              root: fixture.config.worktreesDir,
+              projectId: ProjectId.make("project-1"),
+              projectRoot: repo,
+              anchor: repo,
+              projectPath: worktree,
+              projectIsWorktree: true,
+              repositories: [{ repositoryPath: repo, worktreePath: second, name: "second" }],
+            }),
+          remove: () => Effect.succeed({ removed: [], kept: [] }),
+        });
+        expect((yield* inspect(fixture)).reason).toBeNull();
+        yield* fixture.fs.writeFileString(`${second}/new.txt`, "work\n");
+        expect((yield* inspect(fixture)).reason).toBe("has uncommitted changes (1 file)");
+      }),
+    ),
+  );
+});

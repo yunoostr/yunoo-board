@@ -84,7 +84,7 @@ describe("searchSettings", () => {
 
   it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
     for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
+      const navPaths = settingsNavGroups(false, enabled, false).flatMap((group) => group.paths);
       const searchPaths = searchSettings(
         "mcp",
         filterAvailableSettingsSearchItems({
@@ -99,6 +99,31 @@ describe("searchSettings", () => {
       expect(navPaths.includes("/settings/tools")).toBe(enabled);
       expect(searchPaths.includes("/settings/tools")).toBe(enabled);
     }
+  });
+
+  it("shows the Composio page in nav and search only when an environment has apps on", () => {
+    for (const enabled of [false, true]) {
+      const connections = settingsNavGroups(true, true, enabled).find((group) =>
+        group.paths.includes("/settings/connections"),
+      );
+      const searchPaths = searchSettings(
+        "composio",
+        filterAvailableSettingsSearchItems({
+          hasEnvironment: true,
+          hasProviderSettingsEnvironment: true,
+          canManageLocalBackend: false,
+          isWslSettingsRowVisible: false,
+          hasThreadAutoSettlement: false,
+          hasAppsEnvironment: true,
+          hasComposioEnvironment: enabled,
+        }),
+      ).map((item) => item.to);
+      expect(connections?.paths[0]).toBe(enabled ? "/settings/composio" : "/settings/connections");
+      expect(searchPaths.includes("/settings/composio")).toBe(enabled);
+      // The switch itself is always there to find.
+      expect(searchPaths).toContain("/settings/labs");
+    }
+    expect(settingsNavGroups(true, false, true)).toBe(settingsNavGroups(true, false, true));
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {
@@ -164,9 +189,11 @@ describe("searchSettings", () => {
       hasPrimaryEnvironment: true,
       hasPeerLinkHost: true,
       hasFastWorktreeCheckoutEnvironment: true,
+      hasAppsEnvironment: true,
       hasTextGeneratorsEnvironment: true,
       hasSecretProvidersEnvironment: true,
       hasMcpGatewayEnvironment: true,
+      hasComposioEnvironment: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = labsItems

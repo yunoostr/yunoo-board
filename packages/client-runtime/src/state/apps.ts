@@ -1,0 +1,31 @@
+import { WS_METHODS } from "@yunoo/contracts";
+import { Atom } from "effect/reactivity";
+
+import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { composioKeyRevision } from "./composioKeyRevision.ts";
+import { createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+
+const CATALOG_KEPT_MS = 30 * 60_000;
+
+/** The apps bots can use, for a server with the `apps` capability. */
+export function createAppEnvironmentAtoms<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+) {
+  return {
+    /** Thousands of apps in one answer, searched here: kept rather than read at each visit. */
+    catalog: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:apps:catalog",
+      tag: WS_METHODS.appsCatalog,
+      staleTimeMs: CATALOG_KEPT_MS,
+      idleTtlMs: CATALOG_KEPT_MS,
+      refreshTrigger: ({ environmentId }) => composioKeyRevision(environmentId),
+    }),
+    /** What is connected, read on every visit: a connection expires on its own. */
+    accounts: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:apps:accounts",
+      tag: WS_METHODS.appsAccounts,
+      staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) => composioKeyRevision(environmentId),
+    }),
+  };
+}

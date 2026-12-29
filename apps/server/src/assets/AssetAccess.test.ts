@@ -39,6 +39,7 @@ import * as YunooProjectFileLoader from "../project/YunooProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { assetFileResponse, layerAssetRoute } from "../http.ts";
 import { ASSET_ROUTE_PREFIX, issueAssetUrl, readMcpAppHtml, resolveAsset } from "./AssetAccess.ts";
+import * as AppLogos from "../composio/AppLogos.ts";
 import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { symlinksSupported } from "@yunoo/shared/testing/symlinks";
@@ -179,6 +180,12 @@ const layerTest = Layer.mergeAll(
     Layer.provide(YunooProjectFileLoader.layer),
   ),
   NativeAppIconResolver.layer.pipe(Layer.provide(layerConfig)),
+  Layer.mock(AppLogos.AppLogos)({
+    read: (slug) =>
+      Effect.succeed(
+        slug === "notion" ? { bytes: Uint8Array.of(1, 2, 3), mimeType: "image/png" } : null,
+      ),
+  }),
   AssetSigner.layer.pipe(
     Layer.provideMerge(ServerSecretStore.layer.pipe(Layer.provide(layerConfig))),
   ),
@@ -201,6 +208,23 @@ describe("AssetAccess", () => {
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     );
   });
+
+  it.effect("serves every app's logo from one URL, by the app's slug", () =>
+    Effect.gen(function* () {
+      const { relativeUrl } = yield* issueAssetUrl({ resource: { _tag: "app-logos" } });
+      expect((yield* issueAssetUrl({ resource: { _tag: "app-logos" } })).relativeUrl).toBe(
+        relativeUrl,
+      );
+      const token = relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/")[0]!;
+      expect(yield* resolveAsset(token, "notion")).toEqual({
+        kind: "bytes",
+        bytes: Uint8Array.of(1, 2, 3),
+        mimeType: "image/png",
+      });
+      expect(yield* resolveAsset(token, "not-an-app")).toBeNull();
+      expect(yield* resolveAsset(`${token}x`, "notion")).toBeNull();
+    }).pipe(Effect.provide(layerTest)),
+  );
 
   it.effect("serves an image a tool returned inline from the stored item", () =>
     Effect.gen(function* () {

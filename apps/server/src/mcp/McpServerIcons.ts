@@ -23,7 +23,7 @@ const FOUND_TTL_MS = 6 * 60 * 60_000;
 const MISSING_TTL_MS = 10 * 60_000;
 
 /** Reads at most `limit` bytes; undefined past it. */
-const readCapped = <E>(body: Stream.Stream<Uint8Array, E>, limit: number) =>
+export const readCapped = <E>(body: Stream.Stream<Uint8Array, E>, limit: number) =>
   Effect.suspend(() => {
     const chunks: Array<Uint8Array> = [];
     let size = 0;

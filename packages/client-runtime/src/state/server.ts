@@ -1191,6 +1191,10 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverSubscribeWorktreeUsage,
       idleTtlMs: 0,
     }),
+    countSettledThreads: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:count-settled-threads",
+      tag: WS_METHODS.serverCountSettledThreads,
+    }),
     measureWorktrees: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:measure-worktrees",
       tag: WS_METHODS.serverMeasureWorktrees,

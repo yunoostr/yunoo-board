@@ -9854,10 +9854,16 @@
   "7bfe6d72241ff293": "Filtry",
   "8b837b6677b7f11b": "Przydzielone botowi",
   "57100d5190a25d5d": "Nieprzydzielone żadnemu botowi",
+  "2464708a1f48967b": "Do ponownego połączenia",
   "ba250f5d29b4e6f9": ["Napisany dla: ", ["name"]],
   "7464ee9e2bc32568": "Najczęściej używane",
+  "27f7f13ca486125e": "Popularne aplikacje",
   "81bcabfc3450cf51": "Ścieżka nawigacji Atelier",
+  "9ce9ed0fe1bd032e": "Szukaj aplikacji lub skilla",
   "9d40334d5855c751": "Szukaj skilla",
+  "77012cd2f125fca8": "Co pokazuje Atelier",
+  "549a59d72a25fcb7": "Wszystko",
+  "62d108a1c0910cf0": "Aplikacje",
   "25197516bf749b63": "Utwórz z botem",
   "d7715e5da50c6184": "Napisz skill ręcznie",
   "17cbe8c6de5fa470": ["Napisz skill dla ", ["name"]],
@@ -9866,12 +9872,14 @@
   "98d0201859e56ec5": "Skille w toku",
   "85dce58cc95211df": "Pokaż",
   "c317fa79a76d4963": "Źródło",
+  "37183e995de4fbd5": "Źródło skilli",
   "4247e939405e707a": "Co ma bot",
   "d5b1363fe2637879": "Wszystkie boty",
   "0762498c370df2ee": "Jego skille",
   "308799282d90848b": "Pozostałe skille",
   "4f30e398c456ae43": "Żaden komputer nie jest połączony.",
   "e33cc030fe668516": "Wczytywanie skilli…",
+  "60a6f1be00413083": "Jego aplikacje",
   "e22e8a1dda9750b8": "Na tym komputerze nie ma jeszcze skilli.",
   "8226de43090dfb4c": "Żaden skill nie pasuje.",
   "dbd3ef8b36ad1390": "Wyniki",
@@ -9879,6 +9887,7 @@
   "a182596cb2df6f45": "Nieprzydzielone żadnemu botowi",
   "3b23e39a43de1d91": "Kategorie",
   "f5267ba5cb1f9e77": "Atelier",
+  "7795632e043be080": "Połącz swoje narzędzia i przekaż je swoim botom.",
   "93118d58f9baf240": "Przekaż swoje skille swoim botom.",
   "99b5581db9761fe1": [
     "W toku z ",
@@ -15128,6 +15137,17 @@
   "fdf333d770d205eb": "Nie udało się sforkować tej odpowiedzi.",
   "9c6f5ea8d239c0b5": "Fork został utworzony, ale jego dane wątku nie dotarły do tego klienta. Połącz się ponownie i spróbuj otworzyć go z paska bocznego.",
   "073385b60f0e5c2c": "Limity użycia są niedostępne dla tego dostawcy",
+  "4b600395ccdec9fc": "Połączenie",
+  "851798a4c85015c2": "Sprawdzanie",
+  "2e72a16278d8b469": "Stan nieznany",
+  "c6591079f0389327": "Odczytywanie stanu połączenia.",
+  "fd239f2d1b2fed21": "Co przechodzi przez Composio",
+  "170f82117aec25cf": "Sprawdzanie",
+  "4b26782dfa4c6308": "Połączono",
+  "5ec48577c15465c9": "Composio nie odpowiada",
+  "b062b361b9407816": "Klucz odrzucony",
+  "0f157a9e19c86a01": "Klucz bez wymaganych uprawnień",
+  "606ca9562c0e94fc": "Nie można odczytać klucza",
   "98d972592024c01a": "Nie udało się otworzyć linku",
   "66c2203e8ec53f5e": "Nie udało się dodać backendu",
   "54012076139dd46f": "Nie udało się dodać backendu.",
@@ -20494,6 +20514,104 @@
   "ee07cdc25d1562d0": "Zaktualizuj Codex",
   "c4e68ca143d1cb28": "Zmień konto",
   "d356add77d113720": "Rozłącz",
+  "b02fc2f6eb31e3b3": "Połącz Composio",
+  "45fa4b024c20c3e3": "Otwórz Atelier",
+  "4c97bfea6ee5dd32": "Gdy bot używa aplikacji, żądanie przechodzi przez serwery Composio, które przechowują historię wywołań.",
+  "275595605f910ad6": "Co przechowują",
+  "2421096a011ec2e8": [
+    "Liczone przez Yunoo. Limit zależy od Twojego planu Composio:",
+    " ",
+    { "t": "a", "i": 1, "c": "zobacz plany" },
+    "."
+  ],
+  "c543e53f7fef2e1e": "Rozłączyć Composio?",
+  "b4bd6f26f8ec8ed0": "Twoje konta pozostają w Composio: Yunoo ich nie usuwa. Z kluczem do tego samego konta każdy bot odzyska swoje prawa.",
+  "b792783fce6eeb0d": [
+    { "i": 1, "v": "v" },
+    ": brak potwierdzenia. Sprawdź stan na tej stronie, zanim spróbujesz ponownie."
+  ],
+  "dcf0f35b04ad3cab": "Ten klucz zaczyna się od ck_: to klucz Composio Connect. Użyj klucza projektu, który zaczyna się od ak_. W Composio otwórz Settings, a potem API Keys w swoim projekcie.",
+  "1decbcc7f343f267": "Composio nie rozpoznaje tego klucza. Skopiuj go ponownie w całości.",
+  "90703cc8c5adcf1f": "Ten klucz nie pozwala Yunoo odczytać Twoich aplikacji. W Composio utwórz klucz ze wszystkimi uprawnieniami.",
+  "532f44ced0dde09a": "Composio nie przyjmuje na razie więcej żądań z tego konta. Klucz nie został zapisany. Spróbuj ponownie później.",
+  "78287aa1dc85a35a": "Composio nie mogło teraz sprawdzić klucza. Nie został on zapisany. Spróbuj ponownie za chwilę.",
+  "1f52622e1fe1cfa2": [
+    "Inny program na ",
+    ["environment"],
+    " blokuje plik klucza. Klucz nie został zapisany. Spróbuj ponownie za chwilę."
+  ],
+  "1b1edf544e93cbdc": [
+    "Aplikacje są wyłączone na ",
+    ["environment"],
+    ". Włącz je w Ustawieniach, w sekcji Laboratorium."
+  ],
+  "0434e104eb96eb74": [
+    "Połączenie z ",
+    ["environment"],
+    " zostało przerwane przed odpowiedzią. Klucz mógł zostać zapisany: pokaże to strona Composio w Ustawieniach."
+  ],
+  "dab088bd658b337e": [
+    ["environment"],
+    ": nie udało się zapisać klucza. Spróbuj ponownie za chwilę."
+  ],
+  "77716ff0f99dc7b0": "Klucz Composio",
+  "8541d93f8ab7c7fa": "Nowy klucz jest zapisany",
+  "ee416b0c4d278551": "Został zapisany tuż przed anulowaniem. Aby zmienić go ponownie, otwórz stronę Composio w Ustawieniach.",
+  "c2de6095ad341024": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Twoje ", ["count"], " aplikacje już tu są"],
+        "many": ["Twoich ", ["count"], " aplikacji już tu jest"],
+        "one": "Twoja aplikacja już tu jest",
+        "other": ["Twoich ", ["count"], " aplikacji już tu jest"]
+      }
+    ]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " konta wymagają ponownego zalogowania."],
+        "many": [["count"], " kont wymaga ponownego zalogowania."],
+        "one": "Jedno konto wymaga ponownego zalogowania.",
+        "other": [["count"], " kont wymaga ponownego zalogowania."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Połącz swoje aplikacje z Composio",
+  "906771fc585fd056": "Composio łączy aplikacje, których używasz. Każde konto łączysz raz, a potem wybierasz tutaj, co każdy bot może z nim robić.",
+  "21d103a467ef8eb6": "Otwórz Composio",
+  "4224fabe44f12483": "Mam już klucz",
+  "5f6e2379f5bd959d": [
+    "Gdy bot używa aplikacji, żądanie przechodzi przez serwery Composio.",
+    " ",
+    { "t": "a", "i": 1, "c": "Co przechowują" }
+  ],
+  "c9b77ffc7186c53a": "Wklej swój klucz",
+  "455a77ab1f521d53": "W Composio otwórz Settings, potem API Keys w swoim projekcie i utwórz klucz.",
+  "8aba8292cc8d169a": "Sprawdzanie zostało zatrzymane. Nic się nie zmieniło.",
+  "ab7bc7f495bf34d0": [
+    "Pozostaje na ",
+    { "i": 1, "v": "v" },
+    " i nigdy nie jest przekazywany botowi."
+  ],
+  "dd00e63bf44b60a3": "Sprawdź",
+  "a0c5f54cc093aa81": "Otwórz Composio ponownie",
+  "2f5b0dd1448e31dd": "Sprawdzanie",
+  "d267bba9c9162f63": "Yunoo pyta Composio, jakie aplikacje otwiera ten klucz.",
+  "eccbadd589bc08f7": "Niektóre boty tracą swoje aplikacje",
+  "df60d309d2fb4432": "Ten klucz nie otwiera wszystkich kont, których mogą używać Twoje boty. Z nim te boty stracą dostęp do niektórych swoich aplikacji:",
+  "f0f08dc6c281b256": "Nic się jeszcze nie zmieniło. Ich prawa pozostają w Yunoo: klucz, który otwiera te konta, przywróci je.",
+  "6169cf49de489c6d": "Użyj tego klucza mimo to",
+  "e2c1a36e91eabeea": "Composio jest połączone",
+  "36d84c72c7f9fd4b": "Teraz połącz pierwszą aplikację, a potem wybierz, które boty mogą jej używać.",
+  "f44118034771f02f": "Boty, którym na to pozwolono, mogą ich używać.",
+  "7565f78d897da9a7": "Żaden bot nie ma jeszcze do nich dostępu.",
+  "e0091de2b974fb0e": "Połącz pierwszą aplikację",
+  "0f312eb7beea8a07": "Zobacz moje aplikacje",
   "ad6392ce4488c5dc": "Użyj istniejącego CLI",
   "4de11659532e840c": "Niepowodzenie",
   "1bd6cbce8aeaade3": "Nie sprawdzono",
@@ -21742,6 +21860,8 @@
   "95afbf76479b6ceb": "Agenci łączą się z serwerami HTTP MCP przez Yunoo, który się na nich loguje i trzyma logowanie poza konfiguracją agenta. Serwery zalogowane gdzie indziej logują się tu ponownie. Otwarte wątki przełączają się po ponownym uruchomieniu agenta.",
   "889c35cc22f62748": "Brama MCP",
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
+  "988ddba91e972876": "Pokazuje w Atelier aplikacje, których mogą używać Twoje boty, obok ich skilli, i pozwala połączyć Composio. Wciąż w budowie: nowych aplikacji nie można jeszcze stamtąd połączyć. Po wyłączeniu boty tracą narzędzia aplikacji, a klucz Composio pozostaje zapisany.",
+  "587287703ea1df84": "Aplikacje w Atelier",
   "812caeae93029258": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego Yunoo, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
   "eaa192350a5a77de": "Szybki checkout worktree",
   "bff0033ea41eb38e": [
@@ -23432,6 +23552,40 @@
   "2cbe9321e5d8acd4": "Automatyczne dokańczanie nieaktywnych wątków",
   "388f38e8ab00ab3f": "Zostawiaj wątki z pull requestem",
   "b30df6c651944a20": "Automatyczne dokańczanie scalonych wątków",
+  "027ca1f14774361b": "Usuwać automatycznie dokończone wątki?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Usuwać dokończone wątki po ", ["count"], " dniach?"],
+        "many": ["Usuwać dokończone wątki po ", ["count"], " dniach?"],
+        "one": ["Usuwać dokończone wątki po ", ["count"], " dniu?"],
+        "other": ["Usuwać dokończone wątki po ", ["count"], " dnia?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Żaden wątek nie zostanie usunięty od razu.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątki zostaną usunięte od razu."],
+        "many": [["count"], " wątków zostanie usuniętych od razu."],
+        "one": [["count"], " wątek zostanie usunięty od razu."],
+        "other": [["count"], " wątku zostanie usunięte od razu."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Potem każdy wątek jest usuwany, gdy tyle czasu pozostaje dokończony. Usuniętych wątków nie można odzyskać.",
+  "fc5ec44f21b286c8": "Usuwaj automatycznie",
+  "2720cb865209d41a": "Nie udało się policzyć wątków do usunięcia. Spróbuj ponownie.",
+  "536cc3fdf4d76317": "Usuwaj dokończone wątki po",
+  "9a555f034f09785f": "Wątki są usuwane na zawsze, nawet gdy aplikacje są zamknięte. Czas liczy się, gdy komputer jest włączony. Zachowywane są wątki przypięte, nadal używane oraz te z otwartym pull requestem lub niewysłaną pracą.",
+  "8d2eaeb622bbf1d6": "Zresetuj usuwanie dokończonych wątków do domyślnego",
+  "b7aab3ed65ec3a78": "Liczenie wątków…",
+  "7491cc58f654e0eb": "usuń zamknięte dokończone stare wątki automatycznie dni czyszczenie trwale",
   "0b9bf3c26e587da8": "Wznawianie po limitach użycia",
   "f969738f6417c716": "Uśpij do resetu limitów",
   "d5110e041bd41b25": "Opcje uśpienia",
@@ -25524,6 +25678,7 @@
   "5100b41c18d510a4": "beta link inna maszyna vps peer agenci praca tam deleguj",
   "7e4e0b984dd8e00d": "beta tab autouzupełnianie przewiduj następną wiadomość claude codex tekst widmo",
   "68cb5aca87d53d1d": "beta mcp serwer brama gateway logowanie oauth token claude codex konektor proxy",
+  "794e5be76209192e": "beta aplikacje atelier composio połącz gmail slack notion boty narzędzia",
   "6c09c8eca7fa5da8": "Host urządzeń Simlock (alfa)",
   "f64cfb78d6194173": "beta alfa simlock callstack symulator emulator ios android pula dzierżawa brama",
   "53893f6abff70b43": "beta szybki worktree checkout klon apfs copy-on-write pamięć podręczna macos szybkość",
@@ -25662,6 +25817,8 @@
   "4bfcc5874edbfbc4": "Równoważenie obciążenia",
   "71d313d6073a3f20": "automatyczne maszyna środowisko zasoby cpu pamięć pojemność preferencja waga współdzielone projekty",
   "27c0cd860622936f": "Udostępnianie pull requestów",
+  "83842e5b2c69636a": "Połączenie z Composio",
+  "a4e03367bbb48e1a": "composio klucz api połącz rozłącz zmień aplikacje gmail slack notion boty",
   "f820aa6f07a35735": "Dostawcy sekretów",
   "59dec694d3e79544": "1password sejf poświadczenia klucz api",
   "1530004d22f67c92": "Dodaj dostawcę sekretów",
@@ -26747,6 +26904,142 @@
   "819c3ca502415a0b": "Lokalne środowisko jest wyłączone.",
   "79183ccad52902e4": "Wejście terminala",
   "44d5235a44eca3e1": "Historia przewijania terminala",
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " aplikacje"],
+        "many": [["count"], " aplikacji"],
+        "one": [["count"], " aplikacja"],
+        "other": [["count"], " aplikacji"]
+      }
+    ]
+  ],
+  "91fbac7408bab7f2": "Połącz Composio, aby Twoje boty mogły używać Twoich aplikacji.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    ": nie udało się odczytać pliku klucza, więc Twoje boty nie mogą używać Twoich aplikacji. Wprowadź klucz ponownie."
+  ],
+  "1bde046c8481f671": "Composio nie akceptuje już tego klucza: Twoje boty nie będą mogły używać Twoich aplikacji, dopóki go nie zmienisz.",
+  "dd242cf1e23711da": "Composio nie pozwala temu kluczowi odczytać Twoich aplikacji. Zmień go na klucz ze wszystkimi uprawnieniami.",
+  "b7a5b4174361ed7a": "Yunoo nie może teraz odczytać Twoich aplikacji. Ponawia próbę co 30 sekund.",
+  "a37254d52dfdb71b": "Yunoo pyta Composio o Twoje aplikacje.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "Żadna aplikacja nie jest jeszcze połączona.",
+  "a6c371ad97cf5869": ["Klucz zapisany na ", ["environment"], ": ", ["date"], "."],
+  "07cd6a6a5744818e": ["Inne aplikacje: ", ["count"]],
+  "737dcb057e9bdc07": "Wywołania Twoich botów w tym miesiącu",
+  "2402c1bfe66c792c": "Nie udało się policzyć",
+  "5c0aefa204348c14": "Twoje boty nie będą już używać aplikacji przez Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["apps"], " znikną z Atelier i z narzędzi Twoich botów."],
+        "many": [["apps"], " zniknie z Atelier i z narzędzi Twoich botów."],
+        "one": [["apps"], " zniknie z Atelier i z narzędzi Twoich botów."],
+        "other": [["apps"], " zniknie z Atelier i z narzędzi Twoich botów."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Łączy Twoje aplikacje z Yunoo: Gmail, Slack, Notion i wiele innych.",
+  "11b54e2c9bdc1ab5": "Połącz środowisko, aby zarządzać jego kluczem Composio.",
+  "05689d04e09876da": [
+    "Aplikacje są wyłączone na ",
+    { "i": 1, "v": "v" },
+    ". Włącz je w sekcji",
+    " ",
+    { "t": "Link", "i": 2, "c": "Laboratorium" },
+    "."
+  ],
+  "0d553ed502334a60": "Zmień klucz",
+  "de7f446026fe37da": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " skille"],
+        "many": [["count"], " skilli"],
+        "one": [["count"], " skill"],
+        "other": [["count"], " skilla"]
+      }
+    ]
+  ],
+  "f826b9d78798409e": "Do połączenia",
+  "2a6fa46fe792cd77": "Żadna aplikacja nie pasuje.",
+  "af2f2af4b5658423": "Żadna aplikacja ani skill nie pasuje.",
+  "75f7682c3b2c3f0a": "Wczytywanie katalogu…",
+  "fadb3248ef893897": "Popularne aplikacje",
+  "e88dbde7d614267a": "Twoje najczęściej używane skille",
+  "fa28317c61e214ad": ["wymaga własnej aplikacji ", ["name"]],
+  "bd8e18f81183ac2f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " przestrzenie"],
+        "many": [["count"], " przestrzeni"],
+        "one": [["count"], " przestrzeń"],
+        "other": [["count"], " przestrzeni"]
+      }
+    ]
+  ],
+  "27190b910883fdc9": "Połączenie wygasło",
+  "adf6c19cfc8965e8": "Połączenie zatrzymane",
+  "ccfabe1fc3b7ab55": "Połączenie do sprawdzenia",
+  "3ed27cce30802721": ["Połącz ponownie ", ["name"]],
+  "49cd85918328bcee": [["count"], " i więcej"],
+  "0bef5cc13b500084": "Połącz Composio",
+  "3bff0a2cfb1c981a": "Zmień klucz",
+  "d4a989229aeed8e3": "Połącz ponownie",
+  "58a56cb3f0905132": "Pokaż więcej",
+  "cd8174d063da0b41": "Twoje aplikacje",
+  "1ffad035a097bd3c": [
+    "Ponad ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aplikacji z Composio"
+  ],
+  "9b44283f13cef621": "Composio nie akceptuje Twojego klucza",
+  "467ea4af51911dc0": "Twojemu kluczowi Composio brakuje uprawnienia",
+  "0a3d5f66260de68b": "i wszystkie pozostałe, z jednym kluczem.",
+  "ddf5806c85f90128": "Niektóre aplikacje mogą się nie pojawiać, dopóki to nie zostanie naprawione.",
+  "2f4b6c75c17eaf79": "Wczytywanie aplikacji…",
+  "1eb7a1558fd1087c": "Osiągnięto limit Composio: ta lista może być nieaktualna.",
+  "324157100f7c34d8": "Composio nie odpowiada: ta lista może być nieaktualna.",
+  "e38e344d3e6c2a50": "Wiadomości i e-mail",
+  "db4e678f89a1d5d1": "Dokumenty i pliki",
+  "d938f3fa5039d3b3": "Sprzedaż i klienci",
+  "1566a97199c6e914": "Marketing",
+  "3803eb075e76c371": "Finanse",
+  "af4c0f3e47267303": "Kalendarz",
+  "f5a6bc04a682471b": "AI i agenci",
+  "ecb107d506998f40": "Automatyzacje",
+  "5b811fe10c8da6b8": "Jeszcze niedostępne",
+  "1f9e6d36e77cde0e": "Łączenie aplikacji z poziomu Atelier jest jeszcze w budowie.",
+  "d7c606d24d4c2c54": "Twoje zgłoszenia: czytanie, tworzenie, komentowanie",
+  "62bde3cb0ea09086": "Twoje repozytoria, pull requesty i zgłoszenia",
+  "54148eccb9b2ae8a": "Zgłoszenia Twoich zespołów",
+  "7df53d18d13296de": "Czytanie, porządkowanie i pisanie e-maili",
+  "82558e13586dfa87": "Czytanie i pisanie na Twoich kanałach",
+  "f43e7e18c4a8f512": "Twoje kontakty, firmy i transakcje",
+  "1a901ef3518455ec": "Szukanie, czytanie i porządkowanie plików",
+  "71e5ad3449d0d518": "Kalendarz Google",
+  "2e74296ef9a98982": "Sprawdzanie wolnych terminów, planowanie spotkań",
+  "a2d1ab2a4cb8718d": "Szukanie, czytanie i pisanie stron",
+  "fee4e229a6ab8285": "Czytanie i aktualizowanie arkuszy",
+  "acc06d13e558bb59": "Tabele, zapytania i migracje",
+  "5cc5f4961c5e1b3c": "Pisanie, komentowanie i streszczanie dokumentów",
+  "092410fa2cd37d95": "Bazy, tabele i rekordy",
+  "5ffb21ff9a4c63df": "Projekty, zadania i terminy",
+  "a4e153276ab04af8": "Czytanie i pisanie na Twoich kanałach Teams",
+  "7c76d9a3933f5feb": "Konta, kontakty i szanse sprzedaży",
+  "f5ee41cdeeaabead": "Odczyt plików, komponentów i stylów",
+  "8aca781c3e4660eb": "Czytanie i publikowanie postów",
   "b10c32722fb81062": ["Slajd ", ["number"]],
   "d27c0abf15356201": "Ta przeglądarka nie potrafi rysować slajdów.",
   "687612b219717474": "Podgląd ograniczony do prezentacji od 1 do 500 slajdów.",

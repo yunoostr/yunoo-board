@@ -2672,6 +2672,7 @@
   "113b1ebbf6d4e2c6": "Dagar innan automatisk markering som klar",
   "9a835a956650e76e": "Namngivning av worktree-grenar",
   "bb45f1f3e73b1a88": "Blandat",
+  "9a555f034f09785f": "Trådar tas bort för gott, även när dina appar är stängda. Tiden räknas när datorn är på. Trådar som är fästa, fortfarande används eller har en öppen pull request eller arbete som inte skickats behålls.",
   "17e45d6cdbbb63c0": [
     "Använd ",
     ["short"],
@@ -2688,6 +2689,7 @@
   "44ee1be42114cad0": ["Använd ", ["prefix"], " följt av ärendets id och en kort beskrivning."],
   "4852645639b5285a": "Spara instruktioner",
   "2766377be360c044": "Kunde inte spara inställningarna",
+  "536cc3fdf4d76317": "Ta bort klara trådar efter",
   "1a4a8e845b1c3a17": "Välj ett projekt med en utcheckning i en ansluten miljö.",
   "fcfd9931dae568c4": "Anslut en miljö för att ändra dess inställningar.",
   "7baeba88b961ec4c": "Inställning för hela miljön. Välj Alla projekt för att ändra den.",
@@ -7577,6 +7579,32 @@
   "bc5b3e98befaf0e5": ["Miljön ", ["environmentId"], " är offline."],
   "a73d2c3ed489108b": ["Miljön ", ["environmentId"], " är blockerad."],
   "c1600e511e771dce": ["Miljön ", ["environmentId"], " är inte ansluten."],
+  "f9f3f5a213e56730": "Aldrig",
+  "027ca1f14774361b": "Ta bort klara trådar automatiskt?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta bort klara trådar efter ", ["count"], " dag?"],
+        "other": ["Ta bort klara trådar efter ", ["count"], " dagar?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Ingen tråd tas bort direkt.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd tas bort direkt."],
+        "other": [["count"], " trådar tas bort direkt."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Därefter tas varje tråd bort när den har varit klar så länge. Borttagna trådar kan inte återställas.",
+  "fc5ec44f21b286c8": "Ta bort automatiskt",
+  "2720cb865209d41a": "Det gick inte att räkna trådarna som skulle tas bort. Försök igen.",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -13393,6 +13421,7 @@
   "5b391681a87cebb2": "åtkomst",
   "42fe2a15ae1a545c": "förhandsvisningswebbläsare",
   "04999b7c7a17727c": "klar",
+  "5d505dd46f6e4654": "ta bort klara trådar",
   "fdd539ba2fe4dd04": "snooza",
   "c574c9ec59fa6145": "användningsgränser",
   "0fd8b9a4441ca901": "återuppta automatiskt",

@@ -97,6 +97,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverGetStorageCleanupReport]: AuthOrchestrationReadScope,
   [WS_METHODS.serverSubscribeWorktreeUsage]: AuthOrchestrationReadScope,
   [WS_METHODS.serverMeasureWorktrees]: AuthOrchestrationReadScope,
+  [WS_METHODS.serverCountSettledThreads]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetDatabaseStorage]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetSettings]: AuthOrchestrationReadScope,
   [WS_METHODS.toolsList]: AuthOrchestrationReadScope,
@@ -149,6 +150,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.botsSkillLibrary]: AuthOrchestrationReadScope,
   // Each draft carries the sentence it started from: only the owner reads the list.
   [WS_METHODS.botsSkillDrafts]: AuthSettingsWriteScope,
+  // What the owner connected and which bots may use it.
+  [WS_METHODS.appsCatalog]: AuthSettingsWriteScope,
+  [WS_METHODS.appsAccounts]: AuthSettingsWriteScope,
   // Whether a newer commit exists: a question to GitHub, for the owner.
   [WS_METHODS.botsGithubUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncState]: AuthOrchestrationReadScope,
@@ -158,6 +162,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.botsSkillLibraryChanges]: AuthOrchestrationReadScope,
   [WS_METHODS.botsLayoutSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.botMailSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.composioStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.inboxList]: AuthOrchestrationReadScope,
   [WS_METHODS.inboxSubscribe]: AuthOrchestrationReadScope,
   // A notification carries what the inbox shows, so a phone needs the inbox's own scope.

@@ -1,3 +1,4 @@
+import type { SettledThreadDeletionTarget } from "@yunoo/client-runtime/state/settled-thread-deletion";
 import {
   isManagedSettingPath,
   isNullableProjectSettingsOverride,
@@ -67,6 +68,26 @@ export function resolveMobileSettingsTargets(
   });
 }
 
+/**
+ * The same targets with the settings of now. A project's settings are written whole, so a plan made
+ * from those on screen before a question would undo what changed while it was open.
+ */
+export function withCurrentSettings(
+  targets: readonly ScopedMobileSettingsTarget[],
+  read: (environmentId: EnvironmentId) => ServerSettings | null,
+): readonly ScopedMobileSettingsTarget[] {
+  return targets.map((target) => {
+    const settings = read(target.environment.environmentId);
+    if (settings === null) return target;
+    const { environment, projectId } = target;
+    return {
+      environment: { ...environment, serverConfig: { ...environment.serverConfig, settings } },
+      projectId,
+      ...resolveProjectSettings(settings, projectId),
+    };
+  });
+}
+
 export function planMobileScopedSettingsPatch(
   targets: readonly ScopedMobileSettingsTarget[],
   projectSelected: boolean,
@@ -116,6 +137,23 @@ export function uniformMobileSetting<K extends keyof ServerSettings>(
   if (!reference) return null;
   const value = reference.settings[key];
   return targets.every((target) => target.settings[key] === value) ? value : null;
+}
+
+/** The machine delays that projects with a delay of their own fall back to when it is cleared. */
+export function deletionsAfterClear(
+  targets: readonly ScopedMobileSettingsTarget[],
+): readonly SettledThreadDeletionTarget[] {
+  return targets.flatMap(({ environment, projectId, sources }) =>
+    sources.settledThreadDeleteAfterDays === "project"
+      ? [
+          {
+            environmentId: environment.environmentId,
+            projectId,
+            afterDays: environment.serverConfig.settings.settledThreadDeleteAfterDays,
+          },
+        ]
+      : [],
+  );
 }
 
 export function planMobileScopedSettingsClear(

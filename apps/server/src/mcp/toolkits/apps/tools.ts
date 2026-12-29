@@ -8,6 +8,7 @@ import * as Bots from "../../../bots/Bots.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const dependencies = [
@@ -18,6 +19,7 @@ const dependencies = [
   BotMail.BotMail,
   Bots.Bots,
   Digest.Digest,
+  ServerSettings.ServerSettingsService,
 ];
 
 const Access = Schema.Literals(["read", "write"]);

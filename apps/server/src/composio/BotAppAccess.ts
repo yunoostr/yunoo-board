@@ -38,8 +38,9 @@ export class BotAppAccessError extends Schema.TaggedError<BotAppAccessError>()(
   }
 }
 
-// The history keeps a month.
-const HISTORY = Duration.days(30);
+// The history keeps a month: its longest, and a day for a change of clock, so the calls of the month
+// in progress are all there on its last day.
+const HISTORY = Duration.days(32);
 const FOLLOW_RETRY = "5 seconds";
 
 /**
@@ -66,6 +67,8 @@ export class BotAppAccess extends Context.Service<
       ReadonlyArray<{ readonly app: string; readonly count: number }>,
       BotAppAccessError
     >;
+    /** How many calls bots made since `millis`, the refused ones left out. */
+    readonly callsSince: (millis: number) => Effect.Effect<number, BotAppAccessError>;
   }
 >()("yunoo/composio/BotAppAccess") {}
 
@@ -216,7 +219,17 @@ const make = Effect.gen(function* () {
       SELECT app, COUNT(*) AS count FROM app_calls WHERE thread_id = ${threadId} GROUP BY app
     `.pipe(Effect.flatMap(decodeCalls), Effect.mapError(failed));
 
-  return BotAppAccess.of({ of, set, begin, finish, callsIn });
+  const callsSince = (millis: number) =>
+    sql`
+      SELECT 'all' AS app, COUNT(*) AS count FROM app_calls
+      WHERE started_at >= ${DateTime.formatIso(DateTime.makeUnsafe(millis))} AND result <> 'refused'
+    `.pipe(
+      Effect.flatMap(decodeCalls),
+      Effect.map((rows) => rows[0]?.count ?? 0),
+      Effect.mapError(failed),
+    );
+
+  return BotAppAccess.of({ of, set, begin, finish, callsIn, callsSince });
 });
 
 export const layer = Layer.effect(BotAppAccess, make);

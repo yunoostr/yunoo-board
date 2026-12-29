@@ -2808,6 +2808,7 @@
   "113b1ebbf6d4e2c6": "Dni przed automatycznym dokańczaniem",
   "9a835a956650e76e": "Nazewnictwo gałęzi worktree",
   "bb45f1f3e73b1a88": "Mieszane",
+  "9a555f034f09785f": "Wątki są usuwane na zawsze, nawet gdy aplikacje są zamknięte. Czas liczy się, gdy komputer jest włączony. Zachowywane są wątki przypięte, nadal używane oraz te z otwartym pull requestem lub niewysłaną pracą.",
   "17e45d6cdbbb63c0": [
     "Użyj ",
     ["short"],
@@ -2824,6 +2825,7 @@
   "44ee1be42114cad0": ["Użyj ", ["prefix"], ", po którym nastąpi ID zgłoszenia i krótki opis."],
   "4852645639b5285a": "Zapisz instrukcje",
   "2766377be360c044": "Nie udało się zapisać ustawień",
+  "536cc3fdf4d76317": "Usuwaj dokończone wątki po",
   "1a4a8e845b1c3a17": "Wybierz projekt z checkoutem na połączonym środowisku.",
   "fcfd9931dae568c4": "Connect an environment to change its settings.",
   "7baeba88b961ec4c": "Ustawienie dla całego środowiska. Wybierz Wszystkie projekty, aby je zmienić.",
@@ -8386,6 +8388,36 @@
   "bc5b3e98befaf0e5": ["Środowisko ", ["environmentId"], " jest offline."],
   "a73d2c3ed489108b": ["Środowisko ", ["environmentId"], " jest zablokowane."],
   "c1600e511e771dce": ["Środowisko ", ["environmentId"], " nie jest połączone."],
+  "f9f3f5a213e56730": "Nigdy",
+  "027ca1f14774361b": "Usuwać automatycznie dokończone wątki?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Usuwać dokończone wątki po ", ["count"], " dniach?"],
+        "many": ["Usuwać dokończone wątki po ", ["count"], " dniach?"],
+        "one": ["Usuwać dokończone wątki po ", ["count"], " dniu?"],
+        "other": ["Usuwać dokończone wątki po ", ["count"], " dnia?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Żaden wątek nie zostanie usunięty od razu.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątki zostaną usunięte od razu."],
+        "many": [["count"], " wątków zostanie usuniętych od razu."],
+        "one": [["count"], " wątek zostanie usunięty od razu."],
+        "other": [["count"], " wątku zostanie usunięte od razu."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Potem każdy wątek jest usuwany, gdy tyle czasu pozostaje dokończony. Usuniętych wątków nie można odzyskać.",
+  "fc5ec44f21b286c8": "Usuwaj automatycznie",
+  "2720cb865209d41a": "Nie udało się policzyć wątków do usunięcia. Spróbuj ponownie.",
   "7d58eea9b7b3617b": "Nie udało się zsynchronizować danych środowiska.",
   "1f18ce565b54190e": [
     [
@@ -14661,6 +14693,7 @@
   "5b391681a87cebb2": "dostęp",
   "42fe2a15ae1a545c": "przeglądarka podglądu",
   "04999b7c7a17727c": "dokańczanie",
+  "5d505dd46f6e4654": "usuwanie dokończonych wątków",
   "fdd539ba2fe4dd04": "uśpij",
   "c574c9ec59fa6145": "limity użycia",
   "0fd8b9a4441ca901": "automatyczne wznawianie",

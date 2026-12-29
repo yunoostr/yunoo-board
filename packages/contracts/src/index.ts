@@ -68,6 +68,8 @@ export * from "./previewCapture.ts";
 export * from "./usage.ts";
 export * from "./scheduledTask.ts";
 export * from "./bots.ts";
+export * from "./apps.ts";
+export * from "./composio.ts";
 export * from "./inbox.ts";
 export * from "./push.ts";
 export * from "./issues.ts";

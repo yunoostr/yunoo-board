@@ -2692,6 +2692,7 @@
   "113b1ebbf6d4e2c6": "Dias antes de concluir automaticamente",
   "9a835a956650e76e": "Nomes de branch dos worktrees",
   "bb45f1f3e73b1a88": "Misto",
+  "9a555f034f09785f": "As threads são excluídas de vez, mesmo com os seus apps fechados. O prazo conta enquanto a máquina está ligada. Threads fixadas, ainda em uso ou com pull request aberto ou trabalho não enviado são mantidas.",
   "17e45d6cdbbb63c0": [
     "Use ",
     ["short"],
@@ -2708,6 +2709,7 @@
   "44ee1be42114cad0": ["Use ", ["prefix"], " seguido do ID da issue e de uma descrição curta."],
   "4852645639b5285a": "Salvar instruções",
   "2766377be360c044": "Não foi possível salvar as configurações",
+  "536cc3fdf4d76317": "Excluir threads concluídas após",
   "1a4a8e845b1c3a17": "Selecione um projeto com checkout em um ambiente conectado.",
   "fcfd9931dae568c4": "Conecte um ambiente para alterar as configurações dele.",
   "7baeba88b961ec4c": "Configuração do ambiente inteiro. Selecione Todos os projetos para alterá-la.",
@@ -7627,6 +7629,32 @@
   "bc5b3e98befaf0e5": ["O ambiente ", ["environmentId"], " está offline."],
   "a73d2c3ed489108b": ["O ambiente ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["O ambiente ", ["environmentId"], " não está conectado."],
+  "f9f3f5a213e56730": "Nunca",
+  "027ca1f14774361b": "Excluir threads concluídas automaticamente?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Excluir threads concluídas após ", ["count"], " dia?"],
+        "other": ["Excluir threads concluídas após ", ["count"], " dias?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Nenhuma thread será excluída imediatamente.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread será excluída imediatamente."],
+        "other": [["count"], " threads serão excluídas imediatamente."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Depois disso, cada thread é excluída quando estiver concluída há esse tempo. Threads excluídas não podem ser recuperadas.",
+  "fc5ec44f21b286c8": "Excluir automaticamente",
+  "2720cb865209d41a": "Não foi possível contar as threads que seriam excluídas. Tente novamente.",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [
@@ -13493,6 +13521,7 @@
   "5b391681a87cebb2": "acesso",
   "42fe2a15ae1a545c": "navegador de pré-visualização",
   "04999b7c7a17727c": "concluir",
+  "5d505dd46f6e4654": "excluir threads concluídas",
   "fdd539ba2fe4dd04": "adiar",
   "c574c9ec59fa6145": "limites de uso",
   "0fd8b9a4441ca901": "retomada automática",

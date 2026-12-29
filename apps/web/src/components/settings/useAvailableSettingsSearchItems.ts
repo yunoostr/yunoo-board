@@ -5,7 +5,11 @@ import { AuthEnvironmentMaintainScope } from "@yunoo/contracts";
 import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { desktopWslStateAtom } from "~/state/desktopWslState";
-import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
+import {
+  type EnvironmentPresentation,
+  useEnvironments,
+  usePrimaryEnvironmentId,
+} from "~/state/environments";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
@@ -32,6 +36,29 @@ export function useHasMcpGatewayEnvironment() {
   );
 }
 
+/** Whether the server manages a Composio key and has apps turned on. */
+export const managesComposio = (environment: Pick<EnvironmentPresentation, "serverConfig">) =>
+  environment.serverConfig?.environment.capabilities.composioKey === true &&
+  environment.serverConfig.settings.appsEnabled;
+
+/**
+ * Whether the Composio page has nothing to show. Not while an environment has yet to report its
+ * settings, nor while the list is still empty, which it is for a moment as the app opens.
+ */
+export const hidesComposio = (
+  environments: ReadonlyArray<Pick<EnvironmentPresentation, "serverConfig">>,
+) =>
+  environments.length > 0 &&
+  environments.every(
+    (environment) => environment.serverConfig !== null && !managesComposio(environment),
+  );
+
+/** Any environment with apps turned on in Labs; gates the Composio page, nav and search. */
+export function useHasComposioEnvironment() {
+  const { environments } = useEnvironments();
+  return environments.some(managesComposio);
+}
+
 export function useAvailableSettingsSearchItems() {
   const { environments } = useEnvironments();
   // Explicit booleans keep flags out of the filter cache so environment updates do not rebuild the list.
@@ -51,6 +78,18 @@ export function useAvailableSettingsSearchItems() {
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.fastWorktreeCheckout === true,
     ) === true;
+  const hasSettledThreadDeletion =
+    environments.some(
+      (environment) =>
+        environment.connection.phase === "connected" &&
+        environment.serverConfig?.environment.capabilities.settledThreadDeletion === true,
+    ) === true;
+  const hasAppsEnvironment =
+    environments.some(
+      (environment) =>
+        environment.connection.phase === "connected" &&
+        environment.serverConfig?.environment.capabilities.apps === true,
+    ) === true;
   const hasTextGeneratorsEnvironment =
     environments.some(
       (environment) =>
@@ -59,6 +98,7 @@ export function useAvailableSettingsSearchItems() {
     ) === true;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
   const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
+  const hasComposioEnvironment = useHasComposioEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -80,11 +120,14 @@ export function useAvailableSettingsSearchItems() {
     canManageLocalBackend,
     isWslSettingsRowVisible: wslSettingsRowVisible,
     hasThreadAutoSettlement,
+    hasSettledThreadDeletion,
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
+    hasAppsEnvironment,
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
     hasMcpGatewayEnvironment,
+    hasComposioEnvironment,
   });
 }

@@ -1,3 +1,4 @@
+import { AppAccounts, AppsCatalog, AppsError } from "./apps.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -6,6 +7,12 @@ import {
   OrchestrationV2SearchThreadsResult,
 } from "./orchestrationV2.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
+import {
+  ComposioKeyError,
+  ComposioSetKeyInput,
+  ComposioSetKeyResult,
+  ComposioStatus,
+} from "./composio.ts";
 import {
   AgentMcpServers,
   AgentToolsList,
@@ -426,6 +433,9 @@ import {
   WorktreeUsage,
   DatabaseReclaimError,
   DatabaseStorageStatus,
+  SettledThreadCount,
+  SettledThreadCountError,
+  SettledThreadCountInput,
   ServerSettings,
   ServerSettingsError,
   ServerSettingsUpdateResult,
@@ -778,6 +788,7 @@ export const WS_METHODS = {
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverSubscribeWorktreeUsage: "server.subscribeWorktreeUsage",
   serverMeasureWorktrees: "server.measureWorktrees",
+  serverCountSettledThreads: "server.countSettledThreads",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
@@ -899,7 +910,12 @@ export const WS_METHODS = {
   botsReadSkillFiles: "bots.readSkillFiles",
   botsSaveSkill: "bots.saveSkill",
   botsSkillDrafts: "bots.skillDrafts",
+  appsCatalog: "apps.catalog",
+  appsAccounts: "apps.accounts",
   botsStartSkillDraft: "bots.startSkillDraft",
+  composioStatus: "composio.status",
+  composioSetKey: "composio.setKey",
+  composioDisconnect: "composio.disconnect",
   botsMergeSkill: "bots.mergeSkill",
   botsGithubPreview: "bots.githubPreview",
   botsGithubInstall: "bots.githubInstall",
@@ -1251,6 +1267,12 @@ const WsServerMeasureWorktreesRpc = Rpc.make(WS_METHODS.serverMeasureWorktrees, 
   payload: Schema.Struct({}),
   success: Schema.Void,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerCountSettledThreadsRpc = Rpc.make(WS_METHODS.serverCountSettledThreads, {
+  payload: SettledThreadCountInput,
+  success: SettledThreadCount,
+  error: Schema.Union([SettledThreadCountError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStorage, {
@@ -3259,6 +3281,37 @@ const WsBotsSkillDraftsRpc = Rpc.make(WS_METHODS.botsSkillDrafts, {
   error: BotRpcError,
 });
 
+const WsAppsCatalogRpc = Rpc.make(WS_METHODS.appsCatalog, {
+  payload: Schema.Struct({}),
+  success: AppsCatalog,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsAppsAccountsRpc = Rpc.make(WS_METHODS.appsAccounts, {
+  payload: Schema.Struct({}),
+  success: AppAccounts,
+  error: Schema.Union([AppsError, EnvironmentAuthorizationError]),
+});
+
+const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
+  payload: Schema.Struct({}),
+  success: ComposioStatus,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsComposioSetKeyRpc = Rpc.make(WS_METHODS.composioSetKey, {
+  payload: ComposioSetKeyInput,
+  success: ComposioSetKeyResult,
+  error: Schema.Union([ComposioKeyError, EnvironmentAuthorizationError]),
+});
+
+const WsComposioDisconnectRpc = Rpc.make(WS_METHODS.composioDisconnect, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: Schema.Union([ComposioKeyError, EnvironmentAuthorizationError]),
+});
+
 const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
   payload: SkillDraftStartInput,
   success: SkillDraft,
@@ -3664,6 +3717,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetStorageCleanupReportRpc,
   WsServerSubscribeWorktreeUsageRpc,
   WsServerMeasureWorktreesRpc,
+  WsServerCountSettledThreadsRpc,
   WsServerGetDatabaseStorageRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
@@ -3774,7 +3828,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsReadSkillFilesRpc,
   WsBotsSaveSkillRpc,
   WsBotsSkillDraftsRpc,
+  WsAppsCatalogRpc,
+  WsAppsAccountsRpc,
   WsBotsStartSkillDraftRpc,
+  WsComposioStatusRpc,
+  WsComposioSetKeyRpc,
+  WsComposioDisconnectRpc,
   WsBotsMergeSkillRpc,
   WsBotsGithubPreviewRpc,
   WsBotsGithubInstallRpc,

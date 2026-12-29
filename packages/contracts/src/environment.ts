@@ -103,6 +103,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Sent by macOS servers, which honor the fastWorktreeCheckout setting. */
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   threadAutoSettlementScope: Schema.optionalKey(Schema.Boolean),
+  /** Deletes settled threads after a delay, and counts those a delay would delete at once. */
+  settledThreadDeletion: Schema.optionalKey(Schema.Boolean),
   threadRestartContinuation: Schema.optionalKey(Schema.Boolean),
   projectSettingsOverrides: Schema.optionalKey(Schema.Boolean),
   /** Hide the switch when absent; older servers silently drop per-project provider patches. */
@@ -232,6 +234,10 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   automationTaskEdits: Schema.optionalKey(Schema.Boolean),
   /** Tells what publishing an automation gives up, and gives up no more than was agreed to. */
   automationPublishLoss: Schema.optionalKey(Schema.Boolean),
+  /** Answers `apps.catalog` and `apps.accounts`, and serves app logos; has `appsEnabled`. */
+  apps: Schema.optionalKey(Schema.Boolean),
+  /** Answers `composio.status`, `composio.setKey` and `composio.disconnect`; has `appsEnabled`. */
+  composioKey: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });
