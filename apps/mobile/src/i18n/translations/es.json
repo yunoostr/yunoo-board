@@ -13246,7 +13246,6 @@
   "82d19e72f239570e": "No hay hilos coincidentes",
   "499860ca38e0c4e4": "Privacidad",
   "3da77fec4cf68ab5": "Asistencia",
-  "18040c4f55f3b533": "Versión",
   "89607fc089432360": ["¿Borrar la caché de ", ["environment"], "?"],
   "439396cf73bd66d6": "Esto quita los hilos sin conexión, los metadatos del servidor y las ramas en caché de este entorno. La conexión guardada y las credenciales se mantienen.",
   "8c213eeb0e2cd68e": "Borrar caché",
@@ -15308,5 +15307,8 @@
     ". Falta o ha caducado, por eso este bot no puede trabajar. Ejecuta ",
     ["command"],
     " en la máquina donde funciona Yunoo y vuelve a enviar tu mensaje."
-  ]
+  ],
+  "cafd27a84718a7ad": "Hay una actualización lista. Cierra Yunoo por completo y vuelve a abrirlo para usarla.",
+  "a145bd84864d0f2f": "Actualización",
+  "0821e76afb490d3d": "Versión instalada"
 }

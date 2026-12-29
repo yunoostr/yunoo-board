@@ -13128,7 +13128,6 @@
   "82d19e72f239570e": "Inga matchande trådar",
   "499860ca38e0c4e4": "Integritet",
   "3da77fec4cf68ab5": "Support",
-  "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Rensa cache för ", ["environment"], "?"],
   "439396cf73bd66d6": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
   "8c213eeb0e2cd68e": "Rensa cache",
@@ -15164,5 +15163,8 @@
     ". Den saknas eller har gått ut, så den här boten kan inte arbeta. Kör ",
     ["command"],
     " på datorn där Yunoo körs och skicka sedan ditt meddelande igen."
-  ]
+  ],
+  "cafd27a84718a7ad": "En uppdatering är klar. Stäng Yunoo helt och öppna det igen för att använda den.",
+  "a145bd84864d0f2f": "Uppdatering",
+  "0821e76afb490d3d": "Installerad version"
 }

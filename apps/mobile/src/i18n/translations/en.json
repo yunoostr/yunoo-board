@@ -13026,7 +13026,6 @@
   "82d19e72f239570e": "No matching threads",
   "499860ca38e0c4e4": "Privacy",
   "3da77fec4cf68ab5": "Support",
-  "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Clear cache for ", ["environment"], "?"],
   "439396cf73bd66d6": "This removes offline threads, server metadata, and cached branches for this environment. The saved connection and credentials stay intact.",
   "8c213eeb0e2cd68e": "Clear Cache",
@@ -15026,5 +15025,8 @@
     ". It is missing or has expired, so this bot can't work. Run ",
     ["command"],
     " on the machine Yunoo runs on, then send your message again."
-  ]
+  ],
+  "cafd27a84718a7ad": "An update is ready. Close Yunoo completely, then open it again to use it.",
+  "a145bd84864d0f2f": "Update",
+  "0821e76afb490d3d": "Installed build"
 }

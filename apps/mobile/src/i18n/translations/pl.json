@@ -14391,7 +14391,6 @@
   "82d19e72f239570e": "Brak pasujących wątków",
   "499860ca38e0c4e4": "Prywatność",
   "3da77fec4cf68ab5": "Pomoc",
-  "18040c4f55f3b533": "Wersja",
   "89607fc089432360": ["Wyczyścić pamięć podręczną ", ["environment"], "?"],
   "439396cf73bd66d6": "Usuwa to wątki offline, metadane serwera i zapisane w pamięci podręcznej gałęzie dla tego środowiska. Zachowane połączenie i dane uwierzytelniające pozostają nienaruszone.",
   "8c213eeb0e2cd68e": "Wyczyść pamięć podręczną",
@@ -16591,5 +16590,8 @@
     ". Brakuje go lub wygasło, dlatego ten bot nie może pracować. Uruchom ",
     ["command"],
     " na komputerze, na którym działa Yunoo, a potem wyślij wiadomość ponownie."
-  ]
+  ],
+  "cafd27a84718a7ad": "Aktualizacja jest gotowa. Zamknij całkowicie Yunoo, a potem otwórz ponownie, aby z niej skorzystać.",
+  "a145bd84864d0f2f": "Aktualizacja",
+  "0821e76afb490d3d": "Zainstalowana wersja"
 }

@@ -73,11 +73,13 @@ function describeFormat<A, I>(name: string, schema: Schema.Codec<A, I>) {
         // JSON turns Infinity into null, which no version writes nor reads.
         const written = samples
           .map((sample) => Schema.encodeSync(json)(sample))
-          .filter((text) => Exit.isSuccess(Schema.decodeUnknownExit(json)(text)));
+          .filter((text) => Exit.isSuccess(Schema.decodeExit(json)(text)));
         expect(written.length).toBeGreaterThan(100);
         for (const file of baselines(name)) {
-          const older = SchemaRepresentation.fromJsonSchemaDocument(readBaseline(file));
-          const read = Schema.decodeUnknownExit(Schema.fromJsonString(older));
+          const older = SchemaRepresentation.fromJsonSchemaDocument(
+            readBaseline(file),
+          ) as Schema.Codec<Schema.Json, Schema.Json>;
+          const read = Schema.decodeExit(Schema.fromJsonString(older));
           const refused = written.map((text) => read(text)).find(Exit.isFailure);
           expect(refused && String(refused.cause), `${file} cannot read what this app saves`).toBe(
             undefined,
