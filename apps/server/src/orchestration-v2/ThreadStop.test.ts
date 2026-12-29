@@ -61,6 +61,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import { pendingStoppedDelegatedTasks } from "./RestartBackgroundNote.ts";
+import * as RestartContinuation from "./RestartContinuation.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadQueue from "./ThreadQueue.ts";
@@ -1120,6 +1121,54 @@ it.effect("a run Stop reached cannot delegate or start a watch, even after it en
       });
     }
     assert.deepEqual((yield* threadState(threadId)).watched, [4]);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a Stop of background work alone is written on the finished turn the shell names", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:stop-background-subagent");
+    yield* createWatchingThread(threadId, 1);
+    yield* send(threadId, "work", "start_immediately");
+    const { runs, providerThreads } = yield* orchestrator.getThreadProjection(threadId);
+    const run = runs[0]!;
+    const now = yield* DateTime.now;
+    const event = { threadId, occurredAt: now } as const;
+    yield* projections.apply({
+      ...event,
+      id: EventId.make("event:stop-background-subagent:pending"),
+      type: "provider-thread.updated",
+      payload: {
+        ...providerThreads[0]!,
+        pendingBackgroundTasks: [{ taskId: "subagent", kind: "subagent" }],
+      },
+    });
+    yield* projections.apply({
+      ...event,
+      id: EventId.make("event:stop-background-subagent:completed"),
+      type: "run.updated",
+      payload: { ...run, status: "completed", startedAt: now, completedAt: now },
+    });
+    const isStopped = RestartContinuation.restartStopRequested(
+      projections.getThreadRecords,
+      (yield* projections.getThreadRecords(threadId, [])).thread,
+      run,
+    );
+    const before = yield* orchestrator.getThreadShell(threadId);
+    assert.isNull(before?.activeRunId);
+    assert.deepInclude(before?.pendingBackgroundTasks?.[0], { kind: "subagent" });
+    assert.isFalse(yield* isStopped);
+
+    yield* orchestrator.dispatch({
+      type: "thread.stop",
+      commandId: CommandId.make("command:stop-background-subagent"),
+      threadId,
+    });
+    assert.isTrue(yield* isStopped);
+    const after = yield* orchestrator.getThreadShell(threadId);
+    assert.isNull(after?.activeRunId);
+    assert.equal(after?.latestRunId, run.id);
   }).pipe(Effect.provide(layerTest)),
 );
 
