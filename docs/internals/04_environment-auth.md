@@ -356,10 +356,13 @@ The command that turns it on and off is hidden until the screens ship.
   taken for proof: Yunoo says that GitHub no longer takes the key only once GitHub refuses it to
   Yunoo itself, and only when it is the one the bots were given. For that, `bot-github-keys.json`
   in the owner's state folder, out of the bots' reach, holds a hash of each key given and not
-  known to have ended, never the key. When the key found is another one, or there is none, or no
-  record, Yunoo says that one may still work, and which page of GitHub ends it. After a browser
-  sign-in "GitHub CLI" stays in the account's authorized applications: it is shared with the
-  owner's own gh, so revoking it there signs that one out too. Pushed work stays.
+  known to have ended, never the key. A token is noted before the bots' account gets it, and not
+  given when that fails; if the sign-in then fails, the note goes only when GitHub refuses the
+  token to Yunoo. A browser sign-in's key is noted as gh reports it, or as an unknown one. When
+  the key found is another one, or there is none, or no record, Yunoo says that one may still
+  work, and which page of GitHub ends it. After a browser sign-in "GitHub CLI" stays in the
+  account's authorized applications: it is shared with the owner's own gh, so revoking it there
+  signs that one out too. Pushed work stays.
 - **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the
   agent says so (`auth status`, `login status`), which can't tell that a sign-in no longer works. A
   turn the service refuses for it marks the sign-in files as expired (`bot-sign-ins-expired.json`),

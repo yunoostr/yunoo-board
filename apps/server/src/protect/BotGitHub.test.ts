@@ -72,7 +72,35 @@ const world = Effect.gen(function* () {
     Effect.map((said) => (KEYS.test(said) ? said.trim() : "")),
   );
   const hosts = all.path.join(all.home, ".config/gh/hosts.yml");
-  return { ...all, auth, repository, sh, signIn, giveToken, userStatus, end, cut, key, hosts };
+  const record = all.fs.readFileString(all.path.join(all.stateDir, "bot-github-keys.json"));
+  /** Runs `signingIn` while its key leaves the bots' account as soon as gh keeps it there. */
+  const losing = <A, E, R>(signingIn: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const gh = all.path.join(all.bin, "gh");
+      const kept = all.path.join(all.root, "kept");
+      yield* all.fs.makeDirectory(kept);
+      yield* all.fs.rename(gh, `${kept}/gh`);
+      const script = `#!/bin/sh\n"${kept}/gh" "$@" || exit\n[ "$2" != login ] || rm -f "${hosts}"\n`;
+      yield* all.fs.writeFileString(gh, script, { mode: 0o755 });
+      const done = yield* signingIn;
+      yield* all.fs.rename(`${kept}/gh`, gh);
+      return done;
+    });
+  return {
+    ...all,
+    auth,
+    repository,
+    sh,
+    signIn,
+    giveToken,
+    userStatus,
+    end,
+    cut,
+    key,
+    hosts,
+    record,
+    losing,
+  };
 });
 
 const COMMIT = "git commit -q --allow-empty -m work";
@@ -150,7 +178,7 @@ it.live("signs the bots in with the browser, and an open thread out at once", ()
 
 it.live("takes a token for chosen repositories, and has GitHub revoke it", () =>
   Effect.gen(function* () {
-    const { auth, commands, giveToken, key, signIns, userStatus } = yield* world;
+    const { auth, commands, giveToken, key, record, signIns, userStatus } = yield* world;
     const wrongKind = yield* Effect.flip(giveToken("ghp_FAKEKEY"));
     assert.include(wrongKind.message, "starts with github_pat_");
     assert.notInclude(JSON.stringify(wrongKind), "FAKEKEY");
@@ -160,6 +188,7 @@ it.live("takes a token for chosen repositories, and has GitHub revoke it", () =>
     const refused = yield* giveToken(DEAD_TOKEN);
     assert.equal(refused.phase, "failed");
     assert.include(refused.message, "GitHub refused this token");
+    assert.equal(yield* record, '{"keys":[]}');
     assert.equal(yield* key, "");
 
     const taken = yield* giveToken(`${TOKEN}\n`);
@@ -229,6 +258,43 @@ it.live("nor when it was deleted from the bots' account", () =>
     assert.equal(yield* userStatus(TOKEN), 200);
     assert.include(message, "may still work");
     assert.include(message, TOKENS);
+  }).pipe(Effect.scoped, provided),
+);
+
+it.live("nor when a token was gone before the sign-in ended", () =>
+  Effect.gen(function* () {
+    const { auth, giveToken, losing, signIn, userStatus } = yield* world;
+    assert.equal((yield* losing(giveToken(TOKEN))).phase, "failed");
+    assert.equal((yield* signIn).phase, "succeeded");
+    const { message } = yield* auth.logout(Effect.void);
+    assert.equal(yield* userStatus(TOKEN), 200);
+    assert.notInclude(message, ENDED);
+    assert.include(message, "may still work");
+    assert.include(message, TOKENS);
+  }).pipe(Effect.scoped, provided),
+);
+
+it.live("nor when a browser sign-in's key was", () =>
+  Effect.gen(function* () {
+    const { auth, losing, signIn } = yield* world;
+    assert.equal((yield* losing(signIn)).phase, "failed");
+    assert.equal((yield* signIn).phase, "succeeded");
+    const { message } = yield* auth.logout(Effect.void);
+    assert.notInclude(message, ENDED);
+    assert.include(message, "may still work");
+    assert.include(message, APPLICATIONS);
+  }).pipe(Effect.scoped, provided),
+);
+
+it.live("gives no token it can't note", () =>
+  Effect.gen(function* () {
+    const { commands, fs, giveToken, key, path, stateDir } = yield* world;
+    yield* fs.makeDirectory(path.join(stateDir, "bot-github-keys.json.new"));
+    const { phase, message } = yield* giveToken(TOKEN);
+    assert.equal(phase, "failed");
+    assert.include(message, "did not give it to the bots");
+    assert.isFalse(commands.some((command) => command.includes("yunoo-bot token ")));
+    assert.equal(yield* key, "");
   }).pipe(Effect.scoped, provided),
 );
 

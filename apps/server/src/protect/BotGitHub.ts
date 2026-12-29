@@ -126,6 +126,8 @@ const decodeKeyRecord = Schema.decodeEffect(KeyRecord);
 const encodeKeyRecord = Schema.encodeEffect(KeyRecord);
 /** In the owner's state folder, where bots can't write. */
 export const GITHUB_KEYS_FILE = "bot-github-keys.json";
+/** Stands for a key of a browser sign-in that was gone before Yunoo could note it. */
+const UNSEEN: GivenKey = { sha256: "unseen", kind: "account" };
 /** Stands for a record that can't be read: a key of either kind may have been given. */
 const UNREADABLE: ReadonlyArray<GivenKey> = [
   { sha256: "unreadable", kind: "account" },
@@ -148,13 +150,17 @@ export const makeGitHubKeys = <E1, E2>(file: {
     ),
     Effect.orElseSucceed(() => UNREADABLE),
   ),
-  // Left as it was, it only makes Yunoo say less than it could.
+  /** Whether it did. */
   write: (keys: ReadonlyArray<GivenKey>) =>
-    encodeKeyRecord({ keys }).pipe(Effect.flatMap(file.write), Effect.ignore),
+    encodeKeyRecord({ keys }).pipe(
+      Effect.flatMap(file.write),
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    ),
 });
 interface GitHubKeys {
   readonly read: Effect.Effect<ReadonlyArray<GivenKey>>;
-  readonly write: (keys: ReadonlyArray<GivenKey>) => Effect.Effect<void>;
+  readonly write: (keys: ReadonlyArray<GivenKey>) => Effect.Effect<boolean>;
 }
 
 /** gh gives a browser sign-in's keys this start. */
@@ -310,6 +316,9 @@ export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (opt
     if (others.length < given.length && (yield* isEnded)) yield* keys.write(others);
   });
 
+  const note = (given: GivenKey) =>
+    keys.read.pipe(Effect.flatMap((before) => keys.write([...without(before, given), given])));
+
   const signIn = Effect.fnUntraced(function* (
     how: "web" | "token",
     context: ProviderAuthFlow.ProviderAuthFlowContext,
@@ -344,12 +353,10 @@ export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (opt
           Stream.decodeText(),
           Stream.splitLines,
           Stream.runForEach((line) => {
-            const key = /^given (\S+)$/.exec(line)?.[1];
+            const key = /^given (\S*)$/.exec(line)?.[1];
             if (key === undefined) return Effect.sync(() => void (said = line));
-            const given = givenKey(token ?? key);
-            return keys.read.pipe(
-              Effect.flatMap((before) => keys.write([...without(before, given), given])),
-            );
+            if (token !== undefined) return Effect.void;
+            return note(key === "" ? UNSEEN : givenKey(key));
           }),
         ),
         child.stderr.pipe(
@@ -414,7 +421,28 @@ export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (opt
             );
       },
     );
-    yield* signIn("token", context, yield* Deferred.await(submitted));
+    const token = yield* Deferred.await(submitted);
+    const given = givenKey(token);
+    // Before the bots' account has it: whatever happens there, Yunoo knows it was given.
+    if (!(yield* note(given))) {
+      return yield* failure(
+        "start",
+        "Yunoo could not save its note of this token, so it did not give it to the bots. Check that its folder can be written and that the disk is not full, then try again.",
+      );
+    }
+    yield* signIn("token", context, token).pipe(
+      // A mistyped or expired one casts no doubt; any other may still be used.
+      Effect.tapError(() =>
+        isRefused(token, 0).pipe(
+          Effect.provideService(HttpClient.HttpClient, http),
+          Effect.flatMap((isEnded) =>
+            isEnded
+              ? keys.read.pipe(Effect.flatMap((before) => keys.write(without(before, given))))
+              : Effect.void,
+          ),
+        ),
+      ),
+    );
   });
 
   const auth = yield* ProviderAuthFlow.make({
