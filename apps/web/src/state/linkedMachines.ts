@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { linkTrouble } from "@yunoo/client-runtime/link-request";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 import { useEffect, useEffectEvent } from "react";
@@ -55,16 +56,8 @@ export function useLinkedMachines(
   );
   const names = useLinkedEnvironments(isNeeded ? environmentId : null, ids[0]);
   const bots = useAtomValue(botsOfAtom(environmentIdsKey(ids)));
-  const off = new Set(
-    (links.data?.links ?? []).flatMap((link) =>
-      link.status === "unreachable" ? [link.environmentId] : [],
-    ),
-  );
-  const linked = links.data?.links.flatMap((link) =>
-    link.status === "expired" ? [] : [link.environmentId],
-  );
-  const isUnlinked = (id: EnvironmentId) => linked?.includes(id) === false;
-  const isAnyMissing = ids.some((id) => off.has(id) || isUnlinked(id));
+  const troubleOf = (id: EnvironmentId) => linkTrouble(links.data?.links, id);
+  const isAnyMissing = ids.some((id) => troubleOf(id) !== null);
   const lookAgain = useEffectEvent(links.refresh);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a machine that comes back is not pushed, so one that is off or not linked is looked for again
   useEffect(() => {
@@ -77,8 +70,8 @@ export function useLinkedMachines(
       id,
       {
         name: names.get(id) ?? null,
-        isOff: off.has(id),
-        isUnlinked: isUnlinked(id),
+        isOff: troubleOf(id) === "off",
+        isUnlinked: troubleOf(id) === "unlinked",
         bots: bots[at] ?? null,
       },
     ]),

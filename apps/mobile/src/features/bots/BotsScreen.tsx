@@ -18,6 +18,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useActiveNewTask } from "../../state/active-new-task";
+import { useCollapsedKeys } from "../../state/collapsed-keys";
 import { useBotDirectory } from "../../state/bot-directory";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { useEnvironmentScope } from "../../state/environment-scope";
@@ -43,7 +44,6 @@ import { EnvironmentScopeBar } from "./EnvironmentScopeBar";
 import { buildBotsListItems, type BotsListItem, WITHOUT_BOT_COLLAPSE_KEY } from "./bots-list.logic";
 import type { BotsProjectFilter } from "./useBotsProjectFilter";
 import { useBotsSearch } from "./useBotsSearch";
-import { useCollapsedBotGroups } from "./useCollapsedBotGroups";
 import {
   useWithoutBotRows,
   useWithoutBotSection,
@@ -76,7 +76,7 @@ export function BotsScreen(props: {
   const { environmentId: selection } = useEnvironmentScope();
   const directory = useBotDirectory(selection);
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
-  const { collapsed, toggle } = useCollapsedBotGroups();
+  const { collapsed, toggle } = useCollapsedKeys("botGroupsCollapsed");
   const nowMs = useNowMinuteMs();
   const [viewableKeys, setViewableKeys] = useState<ReadonlySet<string>>(new Set());
   const onViewableItemsChanged = (info: {

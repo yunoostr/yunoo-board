@@ -18,10 +18,7 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/automationInbox";
-import type {
-  EnvironmentAutomationRun,
-  KnownBots,
-} from "@yunoo/client-runtime/state/automations-by-bot";
+import type { AutomationWaits, KnownBots } from "@yunoo/client-runtime/state/automations-by-bot";
 import { type CodeWorkflow, codeWorkflows } from "@yunoo/client-runtime/workflows";
 import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
@@ -88,7 +85,7 @@ const store = vi.hoisted(() => ({
   /** What the inbox has of the automations. */
   inbox: [] as Array<EnvironmentAutomationItem>,
   /** The runs that wait for their owner. */
-  runs: [] as Array<EnvironmentAutomationRun>,
+  runs: new Map() as AutomationWaits["runs"],
 }));
 vi.mock(import("~/state/automations"), async (original) => ({
   ...(await original()),
@@ -213,7 +210,7 @@ const seed = () => {
   written.stopped = [];
   written.toAllow = [];
   store.inbox = [];
-  store.runs = [];
+  store.runs = new Map();
   written.review = null;
   written.cannotRead = false;
   store.proposals = [];
@@ -1323,10 +1320,8 @@ const newerRun = {
 const queued = { ...newerRun, status: "waiting", detail: "queue automation:w" };
 const working = { ...newerRun, status: "running", detail: null };
 const over = { ...newerRun, status: "completed", detail: null, endedAt: newerRun.startedAt };
-const heldRun = (runId: string, status: "waiting" | "paused", detail: string | null) => ({
-  environmentId: mac,
-  run: codeRun("automation:w", { runId, status, detail, resumesAt: null }),
-});
+const heldRun = (runId: string, status: "waiting" | "paused", detail: string | null) =>
+  new Map([[mac, [codeRun("automation:w", { runId, status, detail, resumesAt: null })]]]);
 
 it.each([
   ["asks", "queued", queued, "Waiting for your answer", "Léa is waiting for your answer"],
@@ -1360,11 +1355,10 @@ it.each([
       store.inbox = [{ environmentId: mac, item: { ...item, outcome: null } }];
       store.waiting = new Map([["mac/w", { itemId: "i", question: "Ship?", createdAt, count: 1 }]]);
     } else {
-      store.runs = [
+      store.runs =
         what === "asks"
           ? heldRun("run-older", "waiting", "asks study")
-          : heldRun("run-older", "paused", null),
-      ];
+          : heldRun("run-older", "paused", null);
     }
     useAutomationListStore.setState({ collapsed: ["bot\nmac\nlea"] });
     await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
@@ -1385,7 +1379,7 @@ it.each([
   },
 );
 
-it("keeps the button that mends an automation while a run of it waits", async () => {
+it("keeps what mends an automation while a run of it waits", async () => {
   seedByBot();
   const task = (id: string, name: string, extra: Partial<AutomationSummary>) => ({
     environmentId: mac,
@@ -1399,19 +1393,28 @@ it("keeps the button that mends an automation while a run of it waits", async ()
   store.entries = [
     task("w", "Cut off", { problem: "disconnected" }),
     task("w", "Broken", { cannotStart: "publish" }),
+    task("w", "Lost", { problem: "missingState" }),
     task("x", "Quiet", {}),
   ];
-  store.runs = [heldRun("run-older", "waiting", "asks study")];
+  store.runs = heldRun("run-older", "waiting", "asks study");
   await using screen = await render(<AutomationsPage search={{}} />);
-  for (const name of ["Cut off", "Broken"]) {
-    await expect
-      .element(rowOf(screen, name).getByText("Léa is waiting for your answer"))
-      .toBeVisible();
-  }
+  await expect
+    .element(rowOf(screen, "Cut off").getByText("Léa is waiting for your answer"))
+    .toBeVisible();
   await expect
     .element(rowOf(screen, "Cut off").getByRole("button", { name: "Reconnect" }))
     .toBeVisible();
   await expect.element(rowOf(screen, "Broken").getByText("Cannot start")).toBeVisible();
+  // Only the line says what to do.
+  await expect
+    .element(rowOf(screen, "Broken").getByText("Publish it again to put it back to work"))
+    .toBeVisible();
+  await expect
+    .element(rowOf(screen, "Lost").getByText("The state it watches no longer exists"))
+    .toBeVisible();
+  await expect
+    .element(rowOf(screen, "Lost").getByRole("button", { name: "See", exact: true }))
+    .toBeVisible();
   // No run of this one waits.
   await expect.element(rowOf(screen, "Quiet").getByText(/^Running since/)).toBeVisible();
 });
