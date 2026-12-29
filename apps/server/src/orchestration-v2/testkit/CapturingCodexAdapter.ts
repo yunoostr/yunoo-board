@@ -47,6 +47,8 @@ export const makeCapturingCodexAdapter = (
      * The turn fails with what this returns.
      */
     readonly holdTurn?: Effect.Effect<void | OrchestrationV2ProviderFailure>;
+    /** Runs once the provider has the prompt, before it reports the turn. */
+    readonly beforeTurnReported?: Effect.Effect<void>;
   },
 ) =>
   ({
@@ -200,6 +202,7 @@ export const makeCapturingCodexAdapter = (
                   text: turnInput.message.text,
                 },
               ]);
+              yield* options.beforeTurnReported ?? Effect.void;
               if (options.holdTurn !== undefined) {
                 // Ends the turn later, as a live provider does; startTurn returns now.
                 // Until then the turn is running, so Stop and steering can target it.

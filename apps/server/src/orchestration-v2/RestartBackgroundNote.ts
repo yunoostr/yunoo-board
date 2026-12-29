@@ -136,6 +136,25 @@ export function cancelledRosterTaskWork(task: OrchestrationV2PendingBackgroundTa
   };
 }
 
+/** Nobody reviews an agent-sent or scheduled prompt, so a restart that cut its start sends it again. */
+export function isResentAfterRestart(
+  message: Pick<
+    OrchestrationV2ConversationMessage,
+    "createdBy" | "creationSource" | "scheduledTaskId" | "notification" | "delegatedCompletion"
+  >,
+): boolean {
+  return (
+    message.notification === undefined &&
+    message.delegatedCompletion === undefined &&
+    (message.scheduledTaskId !== undefined ||
+      (message.createdBy !== "user" && message.creationSource === "mcp"))
+  );
+}
+
+/** Follows a prompt sent again when nothing tells whether the provider got it the first time. */
+export const RESENT_PROMPT_NOTE =
+  "[yunoo: the server stopped while it was sending you this prompt, so you may already have started on it. First check what is already done, then do only what is left.]";
+
 const MAX_NOTE_ENTRIES = 10;
 
 /** Why background work stopped: a yunoo server restart, or the provider process exiting under a live server. */

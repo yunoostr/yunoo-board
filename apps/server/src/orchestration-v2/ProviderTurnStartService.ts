@@ -94,6 +94,8 @@ import {
   pendingRestartCancelledBackgroundWork,
   stoppedRunIdsOnProviderThread,
   pendingStoppedDelegatedTasks,
+  isResentAfterRestart,
+  RESENT_PROMPT_NOTE,
   restartCancelledBackgroundWorkNote,
   stoppedDelegatedTasksNote,
 } from "./RestartBackgroundNote.ts";
@@ -1445,9 +1447,14 @@ export const layer: Layer.Layer<
       const goalCommand = goalDriver && parseGoalCommand(providerMessage) !== null;
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
       const userText =
-        run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
+        goalCommand || isProviderCommand(providerMessage)
           ? messageText
-          : `${messageText}\n\n${outputInstructions(run.outputSchema)}`;
+          : [
+              messageText,
+              ...(run.outputSchema === undefined ? [] : [outputInstructions(run.outputSchema)]),
+              // Only recovery hands back an attempt whose prompt was already being sent.
+              ...(attempt.sendStartedAt === undefined ? [] : [RESENT_PROMPT_NOTE]),
+            ].join("\n\n");
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.
       const noteContinuation = isRestartNoteContinuation(
         run,
@@ -2929,6 +2936,31 @@ export const layer: Layer.Layer<
       const deliverySession = carriesPendingContext
         ? makeDeliverySession(session, startWithHandoffs)
         : session;
+      // Committed before the provider can get the prompt, so a restart knows it may have.
+      const recordSendStarted = Effect.fn("ProviderTurnStartService.recordSendStarted")(
+        function* () {
+          const sendStartedAt = yield* DateTime.now;
+          const { committed } = yield* eventSink.writeIfRunCurrent({
+            threadId: run.threadId,
+            runId: run.id,
+            activeAttemptId: attempt.id,
+            expectedStatus: "running",
+            events: [
+              {
+                id: yield* idAllocator.allocate.event({ threadId: run.threadId }),
+                type: "run-attempt.updated",
+                threadId: run.threadId,
+                runId: run.id,
+                nodeId: rootNode.id,
+                providerInstanceId: run.providerInstanceId,
+                occurredAt: sendStartedAt,
+                payload: { ...runningAttempt, sendStartedAt },
+              },
+            ],
+          });
+          return committed;
+        },
+      );
       return runExecution.startRootRun({
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,
@@ -2963,6 +2995,7 @@ export const layer: Layer.Layer<
             sameNativeThread &&
             !acceptedAttempts.some((source) => source.nativeThreadId !== undefined)),
         shouldStartProviderTurn: runControls.shouldStartProviderTurn,
+        ...(isResentAfterRestart(message) ? { recordSendStarted } : {}),
         shouldFinalizeRun: runControls.shouldFinalizeRun,
         hasUnpairedRunInterruptRequest: runControls.hasUnpairedRunInterruptRequest,
         loadRunInterruptReason: runControls.loadRunInterruptReason,
