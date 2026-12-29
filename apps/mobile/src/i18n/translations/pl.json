@@ -16579,5 +16579,12 @@
   "5bf87d7339d9c0b0": "Nie ma innego wątku, na który można czekać.",
   "02709d3597c31452": "Brak pasujących wątków.",
   "2eb296cec14ac2f3": "Połączenie zostało przerwane, zanim nadeszła odpowiedź. Nic nie zostanie wysłane ponownie samo: sprawdź wątek, gdy połączenie wróci.",
-  "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze."
+  "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze.",
+  "5a60cd98a5797211": [
+    "Przy włączonej ochronie boty używają własnego logowania do ",
+    ["agent"],
+    ". Brakuje go lub wygasło, dlatego ten bot nie może pracować. Uruchom ",
+    ["command"],
+    " na komputerze, na którym działa Yunoo, a potem wyślij wiadomość ponownie."
+  ]
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { BOUILLE_STATES } from "./drawing.ts";
 import {
   type BouilleEnv,
   type BouilleNode,
@@ -299,6 +300,38 @@ describe("with a body that bends", () => {
     calm.engine.update(calm.node, { size: 80, state: "error" });
     calm.advance(1000);
     expect(calm.node.pose).toBeNull();
+  });
+
+  it("runs nothing off-screen, in a hidden window or under reduced motion, whatever the mood", () => {
+    const stops: Record<string, (w: ReturnType<typeof setup>) => void> = {
+      "off-screen": ({ world, node }) => world.visibility.get(node.root)?.(false),
+      hidden: ({ world }) => {
+        world.hidden = true;
+        world.changes.forEach((l) => l());
+      },
+      reduced: ({ world }) => {
+        world.reduced = true;
+        world.changes.forEach((l) => l());
+      },
+    };
+    for (const [why, stop] of Object.entries(stops)) {
+      for (const size of [20, 36, 96]) {
+        for (const from of BOUILLE_STATES) {
+          for (const to of BOUILLE_STATES) {
+            const w = setup(size, from, BENDS);
+            w.advance(500);
+            stop(w);
+            w.advance(32);
+            const { frameCount, timerCount } = w.world;
+            w.engine.update(w.node, { size, state: to });
+            w.move(10, 10);
+            w.advance(10_000);
+            const ran = [w.world.frameCount - frameCount, w.world.timerCount - timerCount];
+            expect(ran, `${why} ${size} ${from} to ${to}`).toEqual([0, 0]);
+          }
+        }
+      }
+    }
   });
 
   it("asks for no frame from sixty working or idle bodies of the sidebar at rest", () => {

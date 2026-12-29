@@ -26071,6 +26071,13 @@
   "5e0ee7808bdc1b74": "L’état d’un fil est la pastille devant son titre. Un fil reporté qui revient, ou dont une modification reste à synchroniser, le dit à la place de son heure. Si l’heure est masquée, cela reste à la fin de la ligne du haut.",
   "33db9717f03232b4": "Non lu",
   "8e5fdb898b32945c": "Avec la protection, un bot travaille seulement dans sa propre copie d’un projet. Ce fil est ouvert dans un de vos dossiers : le bot n’a donc pas démarré. Pour continuer, ouvrez un nouveau fil avec ce bot dans le projet et choisissez un nouveau worktree : il travaille dans sa copie, et vos modifications non commitées restent dans votre dossier.",
+  "5a60cd98a5797211": [
+    "Avec la protection, les bots utilisent leur propre connexion à ",
+    ["agent"],
+    ". Elle manque ou a expiré : ce bot ne peut donc pas travailler. Lancez ",
+    ["command"],
+    " sur la machine où tourne Yunoo, puis renvoyez votre message."
+  ],
   "318d98cab551bdfc": "Masquer le travail",
   "3a0866c8e4334677": "Voir le travail",
   "3101d82c3f867428": "Lecture de fichiers",

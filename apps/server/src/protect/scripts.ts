@@ -26,6 +26,13 @@ export type BotsAgent = keyof typeof AGENT_PROGRAMS;
 /** What a protected bot's agent starts from: the launch script goes on from the version itself. */
 export const agentProgram = (agent: BotsAgent) =>
   `${BOTS_AGENTS}/${agent}/current/${AGENT_PROGRAMS[agent]}`;
+/** A long-lived token given instead of a sign-in, in the bots' home: only Claude Code takes one. */
+const CLAUDE_TOKEN = ".claude/yunoo-oauth-token";
+/** The files that change as each agent signs in or out. */
+const SIGN_IN_FILES: Readonly<Record<BotsAgent, ReadonlyArray<string>>> = {
+  claude: [".claude/.credentials.json", CLAUDE_TOKEN],
+  codex: [".codex/auth.json"],
+};
 /** Where root alone keeps the bots' sign-ins while protection is off. */
 const BOTS_SIGN_INS = `${BOTS_HOME}.signins`;
 export const inBotsHome = (folder: string) =>
@@ -60,6 +67,14 @@ names="$4"
 agent=$(realpath -e -- "$5") || { echo "The bots' agent $5 is missing: run yunoo protect again." >&2; exit 1; }
 shift 5
 set -- "$agent" "$@"
+# Read by the agent's own process: a value among arguments shows in the machine's process list.
+if [ -z "\${yunoo_signing_in-}" ] && [ "\${agent##*/}" = claude ] && [ -f "$HOME/${CLAUDE_TOKEN}" ]; then
+  set -- /bin/sh -c 'CLAUDE_CODE_OAUTH_TOKEN=$(cat "$1") || exit 1
+export CLAUDE_CODE_OAUTH_TOKEN
+shift
+exec "$@"' yunoo-agent "$HOME/${CLAUDE_TOKEN}" "$@"
+fi
+[ -z "\${yunoo_limit-}" ] || set -- timeout "$yunoo_limit" "$@"
 yunoo_cwd=""
 if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
   eval "$(cat <&${BOT_INPUT_FD})"
@@ -107,6 +122,43 @@ while [ "$count" -gt 0 ]; do
 done
 exec env -i "$@"
 `;
+
+/**
+ * As the bots' account, from sudo: a program of an agent's that signs it in or out, with the
+ * arguments BOT_LAUNCH_SCRIPT takes. It starts from their home, opens no browser, and never uses a
+ * token given earlier.
+ */
+export const BOT_SIGN_IN_SCRIPT = `cd || exit 1
+yunoo_signing_in=1
+yunoo_env_BROWSER=true
+yunoo_env_DISABLE_AUTOUPDATER=1
+${BOT_LAUNCH_SCRIPT}`;
+
+/**
+ * As the bots' account: prints a line that changes with the sign-in files of the agent `$1`, then
+ * runs what follows as BOT_LAUNCH_SCRIPT does, for half a minute at most: whether it is signed in.
+ */
+export const BOT_SIGN_IN_STATE_SCRIPT = `cd || exit 1
+case "$1" in
+${Object.entries(SIGN_IN_FILES)
+  .map(
+    ([agent, files]) =>
+      `  ${agent}) stamp=$(stat -c "%n %i %Y %s" ${files.join(" ")} 2>/dev/null) ;;`,
+  )
+  .join("\n")}
+esac
+printf '%s\\n' "$stamp" | tr '\\n' ' '
+echo
+shift
+yunoo_env_DISABLE_AUTOUPDATER=1
+yunoo_limit=30
+${BOT_LAUNCH_SCRIPT}`;
+
+/** As the bots' account: keeps the token on the standard input, or without `$1` forgets it. */
+export const BOT_TOKEN_SCRIPT = `cd || exit 1
+if [ -z "\${1-}" ]; then rm -f ${CLAUDE_TOKEN}; exit; fi
+umask 077
+mkdir -p .claude && cat >${CLAUDE_TOKEN}.new && mv -f ${CLAUDE_TOKEN}.new ${CLAUDE_TOKEN}`;
 
 /**
  * As the bots' account: kills the runs whose name starts with `$1` (scopes, then marked
@@ -450,7 +502,7 @@ const HOME_OWNER = `${BOTS_HOME}.owner`;
 /** Sign-ins the bots' account may hold, removed when protection goes off. */
 const SIGN_INS = [".config/gh/hosts.yml", ".git-credentials"];
 /** Those root keeps meanwhile, for the next time. `.claude.json` may hold a Console key. */
-const KEPT_SIGN_INS = [".claude/.credentials.json", ".claude.json", ".codex/auth.json"];
+const KEPT_SIGN_INS = [...Object.values(SIGN_IN_FILES).flat(), ".claude.json"];
 const SIGN_IN_MAX_BYTES = 32 * 1024 * 1024;
 
 /**
