@@ -1,4 +1,5 @@
 import type { Bot, WorktreeSetupSnapshot } from "@yunoo/contracts";
+import { waitingOnSubagentsLabel } from "@yunoo/client-runtime/state/subagentRuntime";
 import { ChevronRightIcon, Minimize2Icon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useEffect, useRef, useState } from "react";
@@ -38,7 +39,8 @@ export function LiveStatusTimelineRow({ row }: { row: LiveStatusRow }) {
   if (row.activity === null) {
     return <RestingFace bot={bot} loaded={loaded} />;
   }
-  return <LiveLine row={row} activity={row.activity} bot={bot} />;
+  // Keyed so one thread's phrase is not held over the next thread's.
+  return <LiveLine key={ctx.routeThreadKey} row={row} activity={row.activity} bot={bot} />;
 }
 
 function RestingFace({ bot, loaded }: { bot: Bot | undefined; loaded: boolean }) {
@@ -105,7 +107,9 @@ function LiveLine({
           ? null
           : gt({ context: "the agent is writing its reply" })`Writing`
         : activity.ended
-          ? gt`Working...`
+          ? activity.waitingOn
+            ? waitingOnSubagentsLabel(activity.waitingOn, m)
+            : gt`Working...`
           : gt`Thinking`);
   const steadyNews = useSteadyPhrase(news);
   const phrase = stateLabel ?? steadyNews;

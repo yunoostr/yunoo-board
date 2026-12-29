@@ -1,5 +1,6 @@
 import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
 import { RunId } from "@yunoo/contracts";
+import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
 import { liveThoughtLine } from "@yunoo/client-runtime/work-log/presentation";
 import { workLogEntryIsToolLike, type TimelineEntry } from "../../session-logic";
 import {
@@ -157,6 +158,16 @@ function mergeSubagents(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimel
   return merged;
 }
 
+/** The latest run's subagents that outlive its turn. */
+function runningSubagents({ latestRun, timelineEntries }: ArrangeTimelineRowsInput): number {
+  return timelineEntries.filter(
+    (entry) =>
+      entry.kind === "event" &&
+      entry.projectedItem.item.runId === latestRun?.runId &&
+      isLiveSubagentTurnItem(entry.projectedItem.item),
+  ).length;
+}
+
 function arrangeLiveTurn(
   rows: ReadonlyArray<MessagesTimelineRow>,
   input: ArrangeTimelineRowsInput,
@@ -190,7 +201,7 @@ function arrangeLiveTurn(
           : preview !== null
             ? { thought: preview }
             : input.latestRun?.turnEnded === true
-              ? { ended: true }
+              ? { ended: true, waitingOn: runningSubagents(input) }
               : liveActivity(input.timelineEntries, input.toolCallVisibility !== "hideAll"),
       workExpanded: hasWork ? expanded : null,
     },
@@ -281,7 +292,7 @@ function markLatestReply(rows: MessagesTimelineRow[]) {
 /** The work log draws its rows as one block, whose joints moved with the rows. */
 function joinWorkLog(rows: MessagesTimelineRow[]) {
   for (const [index, row] of rows.entries()) {
-    const continues = timelineRowIsWorkLog(row) && timelineRowIsWorkLog(rows[index - 1]);
+    const continues = timelineRowIsWorkLog(row) && timelineRowIsWorkLog(rows[index + 1]);
     if ((row.continuesWorkLog ?? false) === continues) continue;
     const { continuesWorkLog: _, ...rest } = row;
     rows[index] = continues ? { ...rest, continuesWorkLog: true } : rest;

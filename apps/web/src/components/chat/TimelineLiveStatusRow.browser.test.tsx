@@ -221,6 +221,31 @@ describe("the last line of a conversation", () => {
     expect(face(screen.container)).toBeNull();
   });
 
+  it("waits for the subagents that outlive the turn, and drops its phrase with the thread", async () => {
+    const base = props(true);
+    const running = subagent("Read the requests", "running", null);
+    await using screen = await render(
+      <MessagesTimeline
+        {...base}
+        latestRun={{ ...base.latestRun!, turnEnded: true }}
+        botId={BOT}
+        timelineEntries={[ask, running, message("reply", "assistant", "I will tell you.")]}
+      />,
+    );
+    await expect.element(screen.getByText("Waiting on a subagent").first()).toBeVisible();
+
+    await screen.rerender(
+      <MessagesTimeline
+        {...props(true)}
+        botId={BOT}
+        timelineEntries={[ask, thought("t1", "I look at the requests.")]}
+      />,
+    );
+    const line = liveLines(screen.container)[0]!.textContent;
+    expect(line).toContain("I look at the requests");
+    expect(line).not.toContain("Waiting on a subagent");
+  });
+
   it("moves nothing when the reader asked for less motion", async () => {
     await cdp().send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: "reduce" }],

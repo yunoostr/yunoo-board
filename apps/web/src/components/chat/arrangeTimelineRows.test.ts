@@ -1,4 +1,16 @@
-import { BotId, MessageId, RunId, RuntimeRequestId, ThreadId, TurnItemId } from "@yunoo/contracts";
+import {
+  BotId,
+  MessageId,
+  NodeId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  TurnItemId,
+  type OrchestrationV2TurnItemStatus,
+} from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
 import {
@@ -67,6 +79,50 @@ const thought = (id: string, second: number, runId: string, detail: string, fini
     detail,
     toolLifecycleStatus: finished ? "completed" : "inProgress",
   });
+
+const subagent = (
+  id: string,
+  second: number,
+  runId: string,
+  status: OrchestrationV2TurnItemStatus,
+): TimelineEntry => {
+  const time = DateTime.makeUnsafe(at(second));
+  return {
+    id,
+    kind: "event",
+    createdAt: at(second),
+    projectedItem: {
+      position: second,
+      visibility: "local",
+      sourceThreadId: ThreadId.make("thread-1"),
+      sourceItemId: TurnItemId.make(id),
+      item: {
+        id: TurnItemId.make(id),
+        type: "subagent",
+        threadId: ThreadId.make("thread-1"),
+        runId: RunId.make(runId),
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: second,
+        status,
+        title: id,
+        startedAt: time,
+        completedAt: null,
+        updatedAt: time,
+        subagentId: NodeId.make(id),
+        origin: "provider_native",
+        driver: ProviderDriverKind.make("claudeAgent"),
+        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+        childThreadId: null,
+        prompt: id,
+        result: null,
+      },
+    },
+  };
+};
 
 function arrange(
   timelineEntries: TimelineEntry[],
@@ -267,6 +323,29 @@ describe("what the last line says", () => {
     expect(rows.at(-1)).toMatchObject({ kind: "live-status", activity: { ended: true } });
   });
 
+  it("counts the subagents that outlive the turn", () => {
+    const rows = arrange(
+      [
+        ask,
+        subagent("requests", 1, "run-1", "running"),
+        subagent("evenings", 2, "run-1", "completed"),
+        message("reply", "assistant", 3, "run-1"),
+      ],
+      {
+        ...live("run-1"),
+        latestRun: {
+          runId: RunId.make("run-1"),
+          status: "running",
+          startedAt: at(0),
+          completedAt: null,
+          turnEnded: true,
+        },
+      },
+    );
+    const last = rows.at(-1);
+    expect(last?.kind === "live-status" && last.activity).toEqual({ ended: true, waitingOn: 1 });
+  });
+
   it("reads the newest title of a titled thought", () => {
     expect(
       shortThought("**Reading the plan**\n\nSome text.\n\n**Comparing dates**\n\nMore", false),
@@ -301,6 +380,41 @@ describe("a finished turn", () => {
     const opened = rows.slice(2);
     expect(opened.map(({ id }) => id)).toEqual(["first", "note", "second"]);
     expect(opened.every((row) => row.foldRunId === "run-1")).toBe(true);
+  });
+
+  it("keeps a failed subagent in sight, with the ones beside it", () => {
+    const rows = arrange(
+      [
+        message("ask", "user", 0, "run-1"),
+        work("first", 1, "run-1"),
+        subagent("requests", 2, "run-1", "completed"),
+        subagent("evenings", 2, "run-1", "failed"),
+        work("second", 3, "run-1"),
+        message("reply", "assistant", 4, "run-1"),
+      ],
+      settled("run-1"),
+    );
+    expect(rows.map(({ id }) => id)).toEqual(["ask", "requests", "reply"]);
+    expect(rows[1]).toMatchObject({
+      subagents: [{ item: { id: "requests" } }, { item: { id: "evenings" } }],
+    });
+    expect(rows[2]).toMatchObject({ workFold: { runId: "run-1" } });
+  });
+
+  it("joins the work's rows to the one that follows, not the one before", () => {
+    const rows = arrange(
+      [
+        message("ask", "user", 0, "run-1"),
+        work("first", 1, "run-1"),
+        work("failed", 2, "run-1", { tone: "error", sourceActivityKind: "runtime.error" }),
+        message("reply", "assistant", 4, "run-1"),
+      ],
+      { ...settled("run-1"), expandedRunIds: new Set([RunId.make("run-1")]) },
+    );
+    expect(rows.slice(2).map((row) => [row.id, row.continuesWorkLog ?? false])).toEqual([
+      ["first", true],
+      ["failed", false],
+    ]);
   });
 
   it("keeps each turn's work with its own reply", () => {
