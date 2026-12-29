@@ -141,6 +141,7 @@ import {
 } from "effect/http";
 import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
+import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
@@ -1988,6 +1989,7 @@ export const layerWsRpc = (
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
       const skillDrafts = yield* SkillDrafts.SkillDrafts;
+      const atelierApps = yield* AtelierApps.AtelierApps;
       const skillSync = yield* SkillSync.SkillSync;
       const skillGithub = yield* SkillGithub.SkillGithub;
       const workflows = yield* Workflows.Workflows;
@@ -3320,6 +3322,8 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
         [WS_METHODS.botsSkillDrafts]: () => bots.skillDrafts,
+        [WS_METHODS.appsCatalog]: () => atelierApps.catalog,
+        [WS_METHODS.appsAccounts]: () => atelierApps.accounts,
         [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
         [WS_METHODS.botsGithubPreview]: (input) => skillGithub.preview(input.address, input.ref),
         [WS_METHODS.botsGithubInstall]: (input) =>
@@ -4353,6 +4357,7 @@ export const layerWsRpc = (
               input.resource._tag === "native-app-icon" ||
               input.resource._tag === "environment-theme-background" ||
               input.resource._tag === "bot-avatar" ||
+              input.resource._tag === "app-logos" ||
               input.resource._tag === "tool-output-image" ||
               input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
               // A network path is served only from the thread's project, looked up below.

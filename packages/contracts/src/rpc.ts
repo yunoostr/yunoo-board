@@ -1,3 +1,4 @@
+import { AppAccounts, AppsCatalog, AppsError } from "./apps.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -899,6 +900,8 @@ export const WS_METHODS = {
   botsReadSkillFiles: "bots.readSkillFiles",
   botsSaveSkill: "bots.saveSkill",
   botsSkillDrafts: "bots.skillDrafts",
+  appsCatalog: "apps.catalog",
+  appsAccounts: "apps.accounts",
   botsStartSkillDraft: "bots.startSkillDraft",
   botsMergeSkill: "bots.mergeSkill",
   botsGithubPreview: "bots.githubPreview",
@@ -3259,6 +3262,18 @@ const WsBotsSkillDraftsRpc = Rpc.make(WS_METHODS.botsSkillDrafts, {
   error: BotRpcError,
 });
 
+const WsAppsCatalogRpc = Rpc.make(WS_METHODS.appsCatalog, {
+  payload: Schema.Struct({}),
+  success: AppsCatalog,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsAppsAccountsRpc = Rpc.make(WS_METHODS.appsAccounts, {
+  payload: Schema.Struct({}),
+  success: AppAccounts,
+  error: Schema.Union([AppsError, EnvironmentAuthorizationError]),
+});
+
 const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
   payload: SkillDraftStartInput,
   success: SkillDraft,
@@ -3774,6 +3789,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsReadSkillFilesRpc,
   WsBotsSaveSkillRpc,
   WsBotsSkillDraftsRpc,
+  WsAppsCatalogRpc,
+  WsAppsAccountsRpc,
   WsBotsStartSkillDraftRpc,
   WsBotsMergeSkillRpc,
   WsBotsGithubPreviewRpc,

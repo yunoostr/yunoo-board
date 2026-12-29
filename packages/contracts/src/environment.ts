@@ -232,6 +232,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   automationTaskEdits: Schema.optionalKey(Schema.Boolean),
   /** Tells what publishing an automation gives up, and gives up no more than was agreed to. */
   automationPublishLoss: Schema.optionalKey(Schema.Boolean),
+  /** Answers `apps.catalog` and `apps.accounts`, and serves app logos; has `appsEnabled`. */
+  apps: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

@@ -150,7 +150,7 @@ export function CatalogHeader<Value extends string>(props: {
 /** A titled block of rows; "See all" shows when the block holds only part of its list. */
 export function CatalogSection(props: {
   readonly title: ReactNode;
-  readonly count?: number;
+  readonly count?: ReactNode;
   readonly onShowAll?: () => void;
   readonly children: ReactNode;
 }) {

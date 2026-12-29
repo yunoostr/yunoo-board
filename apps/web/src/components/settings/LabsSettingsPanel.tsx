@@ -20,6 +20,7 @@ export function LabsSettingsPanel() {
         <LinkedEnvironmentsRow />
         <PromptSuggestionsRow />
         <McpGatewayRow />
+        <AtelierAppsRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
       </SettingsSection>
@@ -219,6 +220,40 @@ function SimlockHostsRow() {
             updateSettings({ simlockDeviceHostsEnabled: Boolean(checked) })
           }
           aria-label={gt`Simlock device hosts`}
+        />
+      }
+    />
+  );
+}
+
+/** Only servers that know apps have the setting: the row shows where all the selected ones do. */
+function AtelierAppsRow() {
+  const searchableSetting = useSearchableSetting();
+  const { scope, connectedEnvironments } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  if (
+    scope.kind === "project" ||
+    scope.kind === "checkout" ||
+    connectedEnvironments.length === 0 ||
+    connectedEnvironments.some(
+      (environment) => environment.serverConfig?.environment.capabilities.apps !== true,
+    )
+  )
+    return null;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("atelier-apps-beta")}
+      settingKeys={["appsEnabled"]}
+      description={gt`Show the apps your bots can use in the Atelier, next to their skills. Still being built: apps can be browsed, not connected from there yet.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["appsEnabled"]}
+          checked={settings.appsEnabled}
+          onCheckedChange={(checked) => updateSettings({ appsEnabled: Boolean(checked) })}
+          aria-label={gt`Apps in the Atelier`}
         />
       }
     />

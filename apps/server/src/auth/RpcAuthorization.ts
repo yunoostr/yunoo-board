@@ -149,6 +149,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.botsSkillLibrary]: AuthOrchestrationReadScope,
   // Each draft carries the sentence it started from: only the owner reads the list.
   [WS_METHODS.botsSkillDrafts]: AuthSettingsWriteScope,
+  // What the owner connected and which bots may use it.
+  [WS_METHODS.appsCatalog]: AuthSettingsWriteScope,
+  [WS_METHODS.appsAccounts]: AuthSettingsWriteScope,
   // Whether a newer commit exists: a question to GitHub, for the owner.
   [WS_METHODS.botsGithubUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncState]: AuthOrchestrationReadScope,
