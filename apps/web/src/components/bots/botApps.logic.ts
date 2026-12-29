@@ -1,4 +1,5 @@
 import type { AppAccess, AppAccount, BotId } from "@yunoo/contracts";
+import { type AppAccountName, appAccountName, appAccountOrder } from "@yunoo/shared/appAccountName";
 
 import { type AtelierApp, usedBy } from "../atelier/apps/atelierApps.logic";
 
@@ -7,7 +8,7 @@ export interface BotApp {
   readonly key: string;
   readonly app: AtelierApp;
   /** Which account it is, when the app has several. */
-  readonly account: { readonly label: string | null; readonly number: number } | null;
+  readonly account: AppAccountName | null;
   readonly access: AppAccess;
   /** Why the bot cannot use it now, whatever its level. */
   readonly blocked: "expired" | "stopped" | "unchecked" | "waiting" | null;
@@ -33,15 +34,17 @@ export function botApps(
           },
         ];
       }
-      const accounts = view.accounts.filter((account) => account.app === app.slug);
-      return accounts.flatMap((account, index) => {
+      const accounts = view.accounts
+        .filter((account) => account.app === app.slug)
+        .toSorted(appAccountOrder);
+      return accounts.flatMap((account) => {
         const right = account.bots.find((bot) => bot.id === botId);
         if (right === undefined) return [];
         return [
           {
             key: account.id,
             app,
-            account: accounts.length < 2 ? null : { label: account.label, number: index + 1 },
+            account: accounts.length < 2 ? null : appAccountName(account.id, accounts),
             access: right.access,
             blocked:
               account.status !== "connected"

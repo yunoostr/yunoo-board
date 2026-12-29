@@ -309,6 +309,15 @@ it("shows for one bot the apps it has, then those it can be given", async () => 
   await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
 });
 
+it.each(["q=notion", "reconnect=true"])(
+  "says that no app matches for one bot with %s, rather than an empty page",
+  async (narrowing) => {
+    await using screen = await open({}, `/atelier?bot=lea&tab=apps&${narrowing}`);
+    await expect.element(screen.getByText("No app matches.")).toBeVisible();
+    await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
+  },
+);
+
 it("shows what to connect for one bot when no other app is connected", async () => {
   await using screen = await open({}, "/atelier?bot=lea&tab=apps");
   await expect.element(screen.getByText("Popular apps")).toBeVisible();

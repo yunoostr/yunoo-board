@@ -148,6 +148,31 @@ it("shows each app of the bot with its level, those of every bot among them", as
     .toHaveTextContent("LinearRead and write");
 });
 
+it("tells two accounts of the same name apart, as the app's page does", async () => {
+  const [first] = gmail([]).accounts;
+  const team = { ...first!, label: "team@example.com" };
+  await using screen = await open({
+    accounts: {
+      accounts: [
+        {
+          ...team,
+          id: "a2",
+          connectedAt: "2026-12-12T09:00:00.000Z",
+          bots: [{ id: lea, access: "write" }],
+        },
+        { ...team, bots: [{ id: lea, access: "read" }] },
+      ],
+    },
+  });
+  await expect.element(screen.getByText("team@example.com (2)")).toBeVisible();
+  expect(
+    screen
+      .getByRole("listitem")
+      .elements()
+      .map((line) => line.textContent),
+  ).toEqual(["Gmail team@example.com (1)Read", "Gmail team@example.com (2)Read and write"]);
+});
+
 it("says in a sentence that a bot has no app, and opens the Atelier on this bot", async () => {
   await using screen = await open({
     accounts: gmail([{ id: BotId.make("hugo"), access: "read" }]),

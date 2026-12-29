@@ -451,12 +451,8 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
     const has = ownApps.filter((app) => usedBy(app, forBot.id));
     // The bot's sheet opens the Apps tab here to give it one: from an app's page, or once connected.
     const toGive = ownApps.filter((app) => !usedBy(app, forBot.id));
-    const nothingToGive =
-      tab === "apps" &&
-      apps.ownLoaded &&
-      toGive.length === 0 &&
-      query.trim() === "" &&
-      !appsFiltered;
+    const narrowed = query.trim() !== "" || appsFiltered;
+    const loaded = tab === "apps" && apps.ownLoaded;
     body = (
       <>
         <BotSkills
@@ -470,7 +466,12 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
               {tab === "apps" ? (
                 <OwnApps {...appContext} title={<T>The other apps</T>} apps={toGive} />
               ) : null}
-              {nothingToGive ? (
+              {loaded && narrowed && ownApps.length === 0 ? (
+                <p className="px-2 text-sm text-muted-foreground">
+                  <T>No app matches.</T>
+                </p>
+              ) : null}
+              {loaded && !narrowed && toGive.length === 0 ? (
                 <PopularApps {...appContext} view={apps} onShowAll={() => open("popular")} />
               ) : null}
             </>

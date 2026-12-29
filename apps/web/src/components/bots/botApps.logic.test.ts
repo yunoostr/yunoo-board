@@ -69,3 +69,27 @@ it("counts what Yunoo connects itself, which every bot has", () => {
     ["linear", null, "write", "unchecked"],
   ]);
 });
+
+it("numbers accounts of the same name from the oldest, in whatever order they come", () => {
+  const right = (access: "read" | "write") => ({ bots: [{ id: lea, access }] });
+  const newestFirst = [
+    account("a1", "gmail", { connectedAt: "2026-12-20T09:00:00.000Z", ...right("read") }),
+    account("a2", "gmail", {
+      label: "team@example.com",
+      connectedAt: "2026-12-12T09:00:00.000Z",
+      ...right("write"),
+    }),
+    account("a3", "gmail", {
+      label: "lea@example.com",
+      connectedAt: "2026-12-08T09:00:00.000Z",
+      ...right("read"),
+    }),
+    account("a4", "gmail", { label: "team@example.com", ...right("read") }),
+  ];
+  expect(read(newestFirst, [])).toEqual([
+    ["a4", { label: "team@example.com", number: 1 }, "read", null],
+    ["a3", { label: "lea@example.com" }, "read", null],
+    ["a2", { label: "team@example.com", number: 3 }, "write", null],
+    ["a1", { label: null, number: 4 }, "read", null],
+  ]);
+});

@@ -9,6 +9,7 @@ import { issueTrackerEnvironment } from "~/state/issueTrackers";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { sourceControlEnvironment } from "~/state/sourceControl";
+import { useAppAccountText } from "../atelier/apps/appAccountText";
 import { AppLogo } from "../atelier/apps/AppLogo";
 import { useAppsShown, useAtelierApps } from "../atelier/apps/useAtelierApps";
 import { Button } from "../ui/button";
@@ -18,10 +19,9 @@ import { type BotApp, botApps } from "./botApps.logic";
 const LINE_CLASS = "flex min-h-[34px] flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground";
 
 function AppLine(props: { readonly entry: BotApp; readonly logos: string | null }) {
-  const gt = useGT();
+  const accountText = useAppAccountText();
   const { account, app, access, blocked } = props.entry;
-  const accountName =
-    account === null ? null : (account.label ?? gt`Account ${{ number: account.number }}`);
+  const accountName = account === null ? null : accountText(account);
   return (
     <li className="flex min-h-[34px] items-center gap-3">
       <span className="shrink-0">

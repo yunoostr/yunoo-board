@@ -32,6 +32,7 @@ import {
   type WriteAbility,
   writeAbilities,
 } from "./appActions.logic";
+import { useAppAccountText } from "./appAccountText";
 import { useAppCategoryLabels } from "./appCategories";
 import { AppEntryPoints, useAppEntryPoints } from "./appEntryPoints";
 import { AppLogo } from "./AppLogo";
@@ -295,6 +296,7 @@ function MyBots(props: {
   readonly access: ReturnType<typeof useAppAccess>;
 }) {
   const gt = useGT();
+  const accountText = useAppAccountText();
   const { accounts, selected } = props;
   const list = (account: AppAccount) => (
     <AccountBots
@@ -330,16 +332,11 @@ function MyBots(props: {
           aria-label={gt`Accounts`}
           className="flex gap-6 overflow-x-auto border-b [scrollbar-width:none]"
         >
-          {accounts.map((account, index) => {
+          {accounts.map((account) => {
             const name = appAccountName(account.id, accounts);
-            const number = name?.number ?? index + 1;
             return (
               <Tabs.Tab key={account.id} value={account.id} className={TAB_CLASS}>
-                {name?.label == null
-                  ? gt`Account ${{ number }}`
-                  : name.number === undefined
-                    ? name.label
-                    : `${name.label} (${number})`}
+                {name === null ? null : accountText(name)}
               </Tabs.Tab>
             );
           })}
