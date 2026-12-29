@@ -4,8 +4,11 @@ import {
   pausedTogetherIn,
 } from "@yunoo/client-runtime/state/automations";
 import {
+  automationBots,
   automationsByBot,
+  blockedRun,
   filterAutomationsByBot,
+  findBot,
 } from "@yunoo/client-runtime/state/automations-by-bot";
 import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
 import type {
@@ -41,6 +44,7 @@ import {
 } from "~/state/automations";
 import { useEnvironmentBots, useKnownBots } from "~/state/bots";
 import { useCodeWorkflows, useStoppedWorkflowEnvironmentIds } from "~/state/codeWorkflows";
+import { useAutomationInbox } from "~/state/inbox";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { useEnvironmentScopeDenied } from "~/state/session";
@@ -49,7 +53,7 @@ import { IssueGlyph } from "../issue/issuePresentation";
 import { AnyBot, useStepBots } from "./AutomationBotStep";
 import { useQueueFullText, useReleasingText } from "./automationHeld";
 import { ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
-import { useOpening } from "./automationRunText";
+import { useFailureText, useOpening } from "./automationRunText";
 import { servicePresentation, useServicesAt } from "./automationStepText";
 import { AutomationsByBotList, type UnderHeading } from "./AutomationsByBotList";
 import { AutomationTemplates } from "./automationTemplates";
@@ -233,6 +237,8 @@ function AutomationState(props: {
   readonly automation: AutomationSummary;
   /** How many approvals it waits on; the oldest opens first. */
   readonly waiting: number;
+  /** A step that failed holds a run of it. */
+  readonly isBlocked: boolean;
   readonly mayAnswer: boolean;
   readonly onReply: () => void;
   readonly onReconnect: () => void;
@@ -273,7 +279,10 @@ function AutomationState(props: {
     );
   }
   // Stopped on an error, it does not look as if it works: the run is a click away.
-  if (automation.lastRun?.status === "stopped" && automation.lastRun.runId !== undefined) {
+  if (
+    (props.isBlocked && !isPaused(automation)) ||
+    (automation.lastRun?.status === "stopped" && automation.lastRun.runId !== undefined)
+  ) {
     return (
       <Button variant="outline" size="sm" onClick={props.onSee}>
         <T>See</T>
@@ -301,6 +310,24 @@ function AutomationState(props: {
 const isWrong = (run: AutomationSummary["lastRun"] | null) =>
   run?.status === "stopped" || run?.status === "unfinished";
 
+/** That a step holds a run until its owner does something, as the page of the automation says it. */
+function useBlockedText(entry: EnvironmentAutomation) {
+  const gt = useGT();
+  const known = useKnownBots();
+  const failure = useFailureText();
+  return ({ about, onTrigger }: NonNullable<ReturnType<typeof blockedRun>>) => {
+    if (onTrigger === true) return failure.unreadTrigger(about?.name ?? null);
+    const [first, ...others] = automationBots(entry) ?? [];
+    const { steps = [] } = entry.automation;
+    // The step is one bot's for sure only when it has no other kind of step, and no other bot.
+    if (first === undefined || others.length > 0 || steps.some((step) => step !== "bot")) {
+      return gt`A step could not finish`;
+    }
+    const found = findBot(known, first);
+    return gt`${{ name: found.state === "known" ? found.bot.name : gt`A bot` }} could not finish`;
+  };
+}
+
 /** The one line under its name: what it waits on, how its last run went, or when it runs next. */
 function useAutomationLine() {
   const gt = useGT();
@@ -309,7 +336,12 @@ function useAutomationLine() {
   const queueFull = useQueueFullText();
   const opening = useOpening();
   const withheld = useWithheldText();
-  return (automation: AutomationSummary, approval: WaitingApproval | undefined): ReactNode => {
+  return (
+    automation: AutomationSummary,
+    approval: WaitingApproval | undefined,
+    /** What holds a run of it, in words. */
+    blocked: string | null,
+  ): ReactNode => {
     if (approval !== undefined) {
       const { questionFrom } = approval;
       const question = withheld(approval.question);
@@ -385,6 +417,7 @@ function useAutomationLine() {
       const pausedAt = automation.pausedAt ?? null;
       return pausedAt === null ? gt`Paused` : gt`Paused since ${{ when: when.past(pausedAt) }}`;
     }
+    if (blocked !== null) return warning(blocked);
     const run = automation.lastRun ?? null;
     if (automation.enabled && (automation.heldStarts ?? 0) > 0 && !isWrong(run)) {
       return releasing.line(automation);
@@ -446,6 +479,10 @@ export function AutomationRow(props: {
   const { approval, under } = props;
   const { environmentId, automation } = props.entry;
   const steps = automation.steps ?? [];
+  const blocked = blockedRun(props.entry, useAutomationInbox().waiting);
+  const blockedText = useBlockedText(props.entry);
+  // A later run can be at work while that one waits: the line is about the later one.
+  const isAtWork = ["running", "waiting"].includes(automation.lastRun?.status ?? "");
   const mayAnswer = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   return (
     <CatalogRow
@@ -459,7 +496,11 @@ export function AutomationRow(props: {
       name={under?.name ?? automation.name}
       fullName={automation.name}
       note={props.machine}
-      description={line(automation, approval)}
+      description={line(
+        automation,
+        approval,
+        blocked === undefined || isAtWork ? null : blockedText(blocked),
+      )}
       trailing={
         <span className="flex items-center gap-8">
           <StepApps
@@ -471,6 +512,7 @@ export function AutomationRow(props: {
             <AutomationState
               automation={automation}
               waiting={approval?.count ?? 0}
+              isBlocked={blocked !== undefined}
               mayAnswer={mayAnswer}
               onReply={() =>
                 void navigate({
@@ -490,7 +532,7 @@ export function AutomationRow(props: {
                   params: {
                     environmentId,
                     automationId: automation.id,
-                    runId: automation.lastRun?.runId ?? "",
+                    runId: blocked?.runId ?? automation.lastRun?.runId ?? "",
                   },
                 })
               }
@@ -766,7 +808,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         list={filterAutomationsByBot(byBot, isShown)}
         code={code}
         files={fileRows}
-        waiting={waiting}
+        stoppedFiles={withFiles.flatMap((each) => (each.isAllowed ? [] : [each.environmentId]))}
         isSeveral={isSeveral}
         isSearching={words !== "" || props.search.id !== undefined}
         labelOf={labelOf}

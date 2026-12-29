@@ -6,7 +6,7 @@ import {
   type AutomationsByBot,
   type AutomationSection,
   callsOnce,
-  codeWorkflowCall,
+  codeWorkflowCalls,
   findBot,
   type FoundBot,
   nameUnderBot,
@@ -20,9 +20,10 @@ import type { ReactNode } from "react";
 
 import { useAutomationListStore } from "~/automationListStore";
 import { cn } from "~/lib/utils";
-import type { WaitingApproval } from "~/state/automations";
 import { useKnownBots } from "~/state/bots";
+import { useWorkflowFilesToAllow } from "~/state/codeWorkflows";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
+import { useAutomationInbox } from "~/state/inbox";
 import { useLinkedMachines } from "~/state/linkedMachines";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { CatalogSection } from "../catalog/Catalog";
@@ -234,7 +235,8 @@ export function AutomationsByBotList(props: {
   readonly code: ReadonlyArray<ListedCode>;
   /** The lines of the workflow files, which may turn out to be nothing. */
   readonly files: ReactNode;
-  readonly waiting: ReadonlyMap<string, WaitingApproval>;
+  /** The machines of those that are stopped until a person allows them. */
+  readonly stoppedFiles: ReadonlyArray<EnvironmentId>;
   readonly isSeveral: boolean;
   /** Every section is open: a result is never behind a folded one. */
   readonly isSearching: boolean;
@@ -250,6 +252,8 @@ export function AutomationsByBotList(props: {
   const known = useKnownBots();
   const primary = usePrimaryEnvironmentId();
   const { collapsed, toggle } = useAutomationListStore();
+  const inbox = useAutomationInbox().waiting;
+  const toAllow = useWorkflowFilesToAllow();
   const { code, isSeveral, labelOf } = props;
   const { rest, sections } = props.list;
   const shown: ReadonlyArray<AutomationSection> =
@@ -293,13 +297,12 @@ export function AutomationsByBotList(props: {
                 section={section}
                 count={section.entries.length + ownCode.length}
                 calls={callsOnce([
-                  ...section.entries.map(({ automation, environmentId }) =>
-                    automationCall(
-                      automation,
-                      props.waiting.has(`${environmentId}/${automation.id}`),
-                    ),
-                  ),
-                  ...ownCode.map((each) => codeWorkflowCall(each.code)),
+                  ...section.entries.map((entry) => automationCall(entry, inbox)),
+                  ...ownCode.flatMap((each) => codeWorkflowCalls(each.code)),
+                  // They wait for a person's yes, which is an answer too.
+                  section.kind === "none" && props.stoppedFiles.some((id) => toAllow.includes(id))
+                    ? "input"
+                    : null,
                 ])}
                 isOpen={isOpen}
                 onToggle={props.isSearching ? null : () => toggle(section.key)}

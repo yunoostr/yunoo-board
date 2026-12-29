@@ -1,6 +1,7 @@
-import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
+import type { EnvironmentId } from "@yunoo/contracts";
 
-import { type CodeWorkflow, workflowRunAsking } from "../workflows.ts";
+import type { CodeWorkflow } from "../workflows.ts";
+import { type EnvironmentAutomationItem, isAutomationItemWaiting } from "./automationInbox.ts";
 import type { EnvironmentAutomation } from "./automations.ts";
 import type { ShownBot } from "./shownBots.ts";
 
@@ -170,14 +171,37 @@ export type AutomationCall = "input" | "failed";
 /** The problems that last until the owner does something; the others pass by themselves. */
 const LASTING_PROBLEMS = ["disconnected", "missingTool", "missingState", "missingLabel"];
 
-/** `waits`: it waits for an approval. Paused, it calls for nobody but for that. */
+const openItems = (
+  { automation, environmentId }: EnvironmentAutomation,
+  inbox: ReadonlyArray<EnvironmentAutomationItem>,
+) =>
+  inbox.flatMap((each) =>
+    each.environmentId === environmentId &&
+    each.item.automationId === automation.id &&
+    isAutomationItemWaiting(each.item)
+      ? [each.item]
+      : [],
+  );
+
+/**
+ * What the inbox says of a run of it that a failed step blocks, until its owner does something. The
+ * run itself is only paused, as one that tries again by itself is.
+ */
+export const blockedRun = (
+  entry: EnvironmentAutomation,
+  inbox: ReadonlyArray<EnvironmentAutomationItem>,
+) => openItems(entry, inbox).find((item) => item.kind === "runFailed");
+
+/** `inbox`: what automations tell their owner. Paused, it only calls for an approval. */
 export function automationCall(
-  automation: AutomationSummary,
-  waits: boolean,
+  entry: EnvironmentAutomation,
+  inbox: ReadonlyArray<EnvironmentAutomationItem>,
 ): AutomationCall | null {
-  if (waits) return "input";
+  const { automation } = entry;
+  if (openItems(entry, inbox).some(({ kind }) => kind === "approval")) return "input";
   const status = automation.lastRun?.status;
   const isWrong =
+    blockedRun(entry, inbox) !== undefined ||
     automation.cannotStart !== undefined ||
     status === "stopped" ||
     status === "unfinished" ||
@@ -186,10 +210,11 @@ export function automationCall(
   return isWrong && !isPaused ? "failed" : null;
 }
 
-export function codeWorkflowCall({ needsYou, workflow }: CodeWorkflow): AutomationCall | null {
-  if (needsYou !== null) return workflowRunAsking(needsYou) === undefined ? "failed" : "input";
-  return workflow.hasProblem === true || workflow.isFileGone === true ? "failed" : null;
-}
+export const codeWorkflowCalls = ({
+  calls,
+  workflow,
+}: CodeWorkflow): ReadonlyArray<AutomationCall> =>
+  workflow.hasProblem === true || workflow.isFileGone === true ? [...calls, "failed"] : calls;
 
 /** Each once, what waits for an answer first. */
 export const callsOnce = (

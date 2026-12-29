@@ -1,8 +1,10 @@
 import {
   AutomationId,
+  type AutomationInboxItem,
   type AutomationSummary,
   BotId,
   type EnvironmentId,
+  type WorkflowQuestion,
   type WorkflowRun,
 } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -13,7 +15,7 @@ import {
   automationCall,
   automationsByBot,
   callsOnce,
-  codeWorkflowCall,
+  codeWorkflowCalls,
   filterAutomationsByBot,
   type KnownBots,
   nameUnderBot,
@@ -153,64 +155,165 @@ it.each([
   expect(nameUnderBot(name, "Hugo", "fr")).toBe(shown);
 });
 
-const run = (status: string) => ({
+/** A run's status as the engine gives it, in the summary of its automation. */
+const run = (status: WorkflowRun["status"] | "unfinished", detail: string | null = null) => ({
   status,
   startedAt: "2026-12-20T09:00:00.000Z",
   endedAt: null,
+  detail,
+});
+const base = {
+  id: "i",
+  automationId: AutomationId.make("a"),
+  automationName: "a",
+  runId: "r",
+  step: "close",
+  createdAt: "2026-12-20T09:00:00.000Z",
+};
+/** What the inbox gets once a step has used up its tries, or another one cannot help. */
+const failedRun = (doneAt: string | null = null): AutomationInboxItem => ({
+  ...base,
+  kind: "runFailed",
+  stepTitle: "Close it",
+  tries: 1,
+  failure: { code: "missingItem", fixable: true },
+  doneAt,
+});
+const approval = (outcome: "approved" | null): AutomationInboxItem => ({
+  ...base,
+  kind: "approval",
+  question: "Close it?",
+  approveLabel: "Yes",
+  refuseLabel: "No",
+  deadline: null,
+  outcome,
+  doneAt: null,
+});
+
+it.each<
+  [
+    string,
+    Partial<AutomationSummary>,
+    ReadonlyArray<AutomationInboxItem>,
+    "input" | "failed" | null,
+  ]
+>([
+  ["waits for an approval", { lastRun: run("waiting") }, [approval(null)], "input"],
+  ["waits while paused", { enabled: false }, [approval(null)], "input"],
+  ["was approved", { lastRun: run("running") }, [approval("approved")], null],
+  ["blocked on a step", { lastRun: run("paused") }, [failedRun()], "failed"],
+  // An older run stays blocked while the newest goes on.
+  ["blocked before", { lastRun: run("running") }, [failedRun()], "failed"],
+  ["both", { lastRun: run("paused") }, [failedRun(), approval(null)], "input"],
+  // The engine tells the inbox only once it no longer tries by itself.
+  ["tries again by itself", { lastRun: run("paused") }, [], null],
+  ["was tried again", { lastRun: run("running") }, [failedRun("2026-12-20T10:00:00.000Z")], null],
+  ["at work", { lastRun: run("running") }, [], null],
+  ["waits for an agent", { lastRun: run("waiting", "agent review") }, [], null],
+  ["stopped on an error", { lastRun: run("stopped") }, [], "failed"],
+  ["left unfinished", { lastRun: run("unfinished") }, [], "failed"],
+  ["cannot start", { cannotStart: "publish" }, [], "failed"],
+  ["lost its account", { problem: "disconnected" }, [], "failed"],
+  ["service silent for now", { problem: "unavailable" }, [], null],
+  ["paused after an error", { enabled: false, lastRun: run("stopped") }, [], null],
+  ["paused with a blocked run", { enabled: false, lastRun: run("paused") }, [failedRun()], null],
+  ["went well", { lastRun: run("completed") }, [], null],
+])("calls for its owner or not: %s", (_name, extra, items, call) => {
+  const inbox = items.map((item) => ({ environmentId: mac, item }));
+  expect(automationCall(on(mac, "a", extra), inbox)).toBe(call);
+  // Two machines can have an automation of one id.
+  if (items.length > 0) expect(automationCall(on(vps, "a"), inbox)).toBeNull();
+});
+
+const codeRun = (
+  runId: string,
+  status: WorkflowRun["status"],
+  extra: Partial<WorkflowRun> = {},
+): WorkflowRun => ({
+  runId,
+  workflow: "w",
+  version: 1,
+  title: "w",
+  status,
   detail: null,
+  result: null,
+  pauses: status === "paused" ? 1 : 0,
+  retired: false,
+  resumesAt: null,
+  parentRunId: null,
+  parentStep: null,
+  startedAt: "2026-12-20T09:00:00.000Z",
+  updatedAt: "2026-12-20T09:00:00.000Z",
+  endedAt: null,
+  ...extra,
+});
+const child = { workflow: "other", parentRunId: "r", parentStep: "call" };
+const again = { resumesAt: "2026-12-20T10:00:00.000Z", startedAt: "2026-12-20T09:30:00.000Z" };
+const question = (runId: string): WorkflowQuestion => ({
+  runId,
+  name: "ship",
+  request: { title: "Ship?" },
+  askedAt: "2026-12-20T09:00:00.000Z",
+  thread: null,
 });
 
-it.each<[string, Partial<AutomationSummary>, boolean, "input" | "failed" | null]>([
-  ["waits for an approval", { lastRun: run("stopped") }, true, "input"],
-  ["waits while paused", { enabled: false }, true, "input"],
-  ["stopped on an error", { lastRun: run("stopped") }, false, "failed"],
-  ["left unfinished", { lastRun: run("unfinished") }, false, "failed"],
-  ["cannot start", { cannotStart: "publish" }, false, "failed"],
-  ["lost its account", { problem: "disconnected" }, false, "failed"],
-  ["service silent for now", { problem: "unavailable" }, false, null],
-  ["paused after an error", { enabled: false, lastRun: run("stopped") }, false, null],
-  ["went well", { lastRun: run("completed") }, false, null],
-])("calls for its owner or not: %s", (_name, extra, waits, call) => {
-  expect(automationCall(automation("a", extra), waits)).toBe(call);
+it.each<
+  [
+    string,
+    ReadonlyArray<WorkflowRun>,
+    ReadonlyArray<WorkflowQuestion>,
+    ReadonlyArray<"input" | "failed">,
+  ]
+>([
+  ["asks a question", [codeRun("r", "waiting")], [question("r")], ["input"]],
+  [
+    "its agent asks in its thread",
+    [codeRun("r", "waiting", { detail: "asks review" })],
+    [],
+    ["input"],
+  ],
+  [
+    "one it started asks in its thread",
+    [codeRun("r", "waiting"), codeRun("c", "waiting", { ...child, detail: "asks review" })],
+    [],
+    ["input"],
+  ],
+  ["blocked on a step", [codeRun("r", "paused")], [], ["failed"]],
+  [
+    "one it started is blocked",
+    [codeRun("r", "waiting"), codeRun("c", "paused", child)],
+    [],
+    ["failed"],
+  ],
+  ["tries again by itself", [codeRun("r", "paused", again)], [], []],
+  [
+    "blocked before one that tries again",
+    [codeRun("n", "paused", again), codeRun("r", "paused")],
+    [],
+    ["failed"],
+  ],
+  [
+    "one blocked, one that asks",
+    [codeRun("n", "waiting"), codeRun("r", "paused")],
+    [question("n")],
+    ["input", "failed"],
+  ],
+  ["at work", [codeRun("r", "running")], [], []],
+  ["its agent works", [codeRun("r", "waiting", { detail: "agent review" })], [], []],
+  ["sleeps", [codeRun("r", "waiting", { detail: "sleep 1h" })], [], []],
+])("says what a workflow written in code calls for: %s", (_name, runs, questions, calls) => {
+  const workflows = ["w", "other"].map((name) => ({ name, version: 1, triggers: [] }));
+  const listed = codeWorkflows({ workflows, runs, questions });
+  const own = listed.find(({ workflow }) => workflow.name === "w")!;
+  expect(callsOnce(codeWorkflowCalls(own))).toEqual(calls);
 });
 
-it("says what a workflow written in code calls for", () => {
-  const codeRun = (workflow: string, status: WorkflowRun["status"]): WorkflowRun => ({
-    runId: workflow,
-    workflow,
-    version: 1,
-    title: workflow,
-    status,
-    detail: null,
-    result: null,
-    pauses: 0,
-    retired: false,
-    resumesAt: null,
-    parentRunId: null,
-    parentStep: null,
-    startedAt: "2026-12-20T09:00:00.000Z",
-    updatedAt: "2026-12-20T09:00:00.000Z",
-    endedAt: null,
+it("says that the file of a workflow has a problem", () => {
+  const [broken] = codeWorkflows({
+    workflows: [{ name: "w", version: 1, triggers: [], hasProblem: true }],
+    runs: [],
+    questions: [],
   });
-  const listed = codeWorkflows({
-    workflows: ["asks", "broken", "fine", "paused"].map((name) => ({
-      name,
-      version: 1,
-      triggers: [],
-      ...(name === "broken" ? { hasProblem: true } : {}),
-    })),
-    runs: [codeRun("asks", "waiting"), codeRun("paused", "paused")],
-    questions: [
-      {
-        runId: "asks",
-        name: "ship",
-        request: { title: "Ship?" },
-        askedAt: "2026-12-20T09:00:00.000Z",
-        thread: null,
-      },
-    ],
-  });
-  const calls = listed.map(codeWorkflowCall);
-  expect(calls).toEqual(["input", "failed", null, "failed"]);
-  expect(callsOnce(calls.toReversed())).toEqual(["input", "failed"]);
+  expect(codeWorkflowCalls(broken!)).toEqual(["failed"]);
+  expect(callsOnce(["failed", null, "input", "failed"])).toEqual(["input", "failed"]);
 });

@@ -17,6 +17,7 @@ import {
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/automationInbox";
 import type { KnownBots } from "@yunoo/client-runtime/state/automations-by-bot";
 import { type CodeWorkflow, codeWorkflows } from "@yunoo/client-runtime/workflows";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -81,6 +82,12 @@ const store = vi.hoisted(() => ({
   /** The bots known here, and what the machines that run automations say of the linked ones. */
   bots: { entries: [], read: [] } as KnownBots,
   linked: new Map<string, LinkedMachine>(),
+  /** What the inbox has of the automations. */
+  inbox: [] as Array<EnvironmentAutomationItem>,
+}));
+vi.mock(import("~/state/inbox"), async (original) => ({
+  ...(await original()),
+  useAutomationInbox: () => ({ waiting: store.inbox, done: [], loaded: true }),
 }));
 
 vi.mock(import("~/state/automations"), async (original) => ({
@@ -102,6 +109,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
 const written = vi.hoisted(() => ({
   code: [] as Array<EnvironmentCodeWorkflows>,
   stopped: [] as Array<EnvironmentId>,
+  toAllow: [] as Array<EnvironmentId>,
   review: null as Partial<WorkflowFilesReview> | null,
   cannotRead: false,
 }));
@@ -109,6 +117,7 @@ vi.mock(import("~/state/codeWorkflows"), async (original) => ({
   ...(await original()),
   useCodeWorkflows: () => written.code,
   useStoppedWorkflowEnvironmentIds: () => written.stopped,
+  useWorkflowFilesToAllow: () => written.toAllow,
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
@@ -201,6 +210,8 @@ async function narrowDesktop() {
 const seed = () => {
   written.code = [];
   written.stopped = [];
+  written.toAllow = [];
+  store.inbox = [];
   written.review = null;
   written.cannotRead = false;
   store.proposals = [];
@@ -1080,9 +1091,10 @@ const seedByBot = () => {
     of("b3", "Léa : notes", {
       stepBots: [{ bot: "lea" }],
       lastRun: {
-        status: "stopped",
+        // How the engine leaves a run whose step failed.
+        status: "paused",
         startedAt: "2026-12-20T09:00:00.000Z",
-        endedAt: "2026-12-20T09:01:00.000Z",
+        endedAt: null,
         detail: null,
         runId: "run-b3",
       },
@@ -1092,12 +1104,7 @@ const seedByBot = () => {
     of("b6", "Veille", { stepBots: [{ bot: "gone" }] }),
     of("b7", "Sonnette", { steps: ["notify"], stepBots: [] }, vps),
   ];
-  store.waiting = new Map([
-    [
-      "mac/b3",
-      { itemId: "i", question: "Envoyer ?", createdAt: "2026-12-20T09:00:00.000Z", count: 1 },
-    ],
-  ]);
+  store.waiting = new Map();
 };
 const headings = (screen: Awaited<ReturnType<typeof render>>) =>
   screen
@@ -1144,8 +1151,32 @@ it("lists each automation once, under its first bot, whose name its title leaves
   );
 });
 
+const inboxItem = {
+  id: "i",
+  automationId: AutomationId.make("b3"),
+  automationName: "Léa : notes",
+  runId: "run-b3",
+  step: "s1",
+  createdAt: "2026-12-20T09:00:00.000Z",
+  doneAt: null,
+};
+
 it("folds a section with the keyboard, says what waits behind it, and stays folded", async () => {
   seedByBot();
+  store.inbox = [
+    {
+      environmentId: mac,
+      item: {
+        ...inboxItem,
+        kind: "approval",
+        question: "Envoyer ?",
+        approveLabel: "Oui",
+        refuseLabel: "Non",
+        deadline: null,
+        outcome: null,
+      },
+    },
+  ];
   await using _viewport = await narrowDesktop();
   await using screen = await render(<AutomationsPage search={{}} />);
   const heading = screen.getByRole("button", { name: /^Léa 1/ });
@@ -1156,11 +1187,102 @@ it("folds a section with the keyboard, says what waits behind it, and stays fold
   await expect.element(heading).toHaveAttribute("aria-expanded", "false");
   await expect.element(rowOf(screen, "Léa : notes")).not.toBeInTheDocument();
   await expect.element(heading).toHaveAccessibleName("Léa 1 automation Waiting for your answer");
-  store.waiting = new Map();
-  await screen.rerender(<AutomationsPage key="again" search={{}} />);
+  store.inbox = [
+    {
+      environmentId: mac,
+      item: {
+        ...inboxItem,
+        kind: "runFailed",
+        stepTitle: "Envoyer",
+        tries: 3,
+        failure: { code: "failed" },
+      },
+    },
+  ];
+  await screen.rerender(<AutomationsPage key="failed" search={{}} />);
   await expect.element(heading).toHaveAccessibleName("Léa 1 automation Failed");
+  // Its run tries again by itself: nobody has anything to do.
+  store.inbox = [];
+  await screen.rerender(<AutomationsPage key="again" search={{}} />);
+  await expect.element(heading).toHaveAccessibleName("Léa 1 automation");
   await expect.element(rowOf(screen, "Relire")).toBeVisible();
   expect(window.localStorage.getItem("yunoo:automation-list:v1")).toContain("lea");
+});
+
+it("says on the row that a failed step holds the run, in the words of its page", async () => {
+  seedByBot();
+  const failed = (id: string, extra: object = {}) => ({
+    environmentId: mac,
+    item: {
+      ...inboxItem,
+      automationId: AutomationId.make(id),
+      runId: `run-${id}`,
+      kind: "runFailed" as const,
+      stepTitle: "",
+      tries: 3,
+      failure: { code: "failed" },
+      ...extra,
+    },
+  });
+  const paused = store.entries[2]!.automation.lastRun!;
+  const lastRun = (id: string, status = "paused") => ({ ...paused, status, runId: `run-${id}` });
+  store.entries = [
+    ...store.entries.filter(({ automation: { id } }) => id === "b3"),
+    ...[
+      automation("r1", "Relire", {
+        steps: ["bot", "issue"],
+        stepBots: [{ bot: "lea" }],
+        lastRun: lastRun("r1"),
+      }),
+      automation("r2", "Trier", { stepBots: [{ bot: "lea" }], lastRun: lastRun("r2") }),
+      automation("r3", "Ranger", { stepBots: [{ bot: "lea" }], lastRun: lastRun("r3") }),
+      automation("r4", "Envoyer", {
+        stepBots: [{ bot: "lea" }],
+        lastRun: lastRun("r4", "running"),
+      }),
+      automation("r5", "Classer", {
+        stepBots: [{ bot: "lea" }],
+        lastRun: lastRun("r5", "running"),
+      }),
+    ].map((each) => ({ environmentId: mac, automation: each })),
+  ];
+  store.inbox = [
+    failed("b3"),
+    failed("r1"),
+    failed("r2", { onTrigger: true, about: { name: "YB-1", url: "https://linear.app/x/YB-1" } }),
+    failed("r5", { runId: "run-before" }),
+  ];
+  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
+  await expect
+    .element(rowOf(screen, "Léa : notes").getByText("Léa could not finish"))
+    .toBeVisible();
+  await expect.element(rowOf(screen, "Relire").getByText("A step could not finish")).toBeVisible();
+  await expect
+    .element(rowOf(screen, "Trier").getByText("The description of YB-1 could not be read."))
+    .toBeVisible();
+  // One that tries again by itself, and one at work, go on.
+  for (const name of ["Ranger", "Envoyer"]) {
+    await expect.element(rowOf(screen, name).getByText(/^Running since/)).toBeVisible();
+    await expect.element(rowOf(screen, name).getByText("Active")).toBeVisible();
+  }
+  // One at work after another that is blocked: the line tells the first, See opens the second.
+  await expect.element(rowOf(screen, "Classer").getByText(/^Running since/)).toBeVisible();
+  await rowOf(screen, "Classer").getByRole("button", { name: "See", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(screen.router?.state.location.pathname).toBe("/automations/mac/r5/runs/run-before"),
+  );
+});
+
+it("says on a folded heading that workflow files wait to be allowed", async () => {
+  seedByBot();
+  useAutomationListStore.setState({ collapsed: ["none"] });
+  written.stopped = [vps];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  const heading = screen.getByRole("button", { name: /^No bot/ });
+  await expect.element(heading).toHaveAccessibleName("No bot 1 automation");
+  written.toAllow = [vps];
+  await screen.rerender(<AutomationsPage key="files" search={{}} />);
+  await expect.element(heading).toHaveAccessibleName("No bot 1 automation Waiting for your answer");
 });
 
 it("opens a folded section while a search finds something in it, by the whole name", async () => {
