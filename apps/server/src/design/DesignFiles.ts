@@ -13,6 +13,7 @@ import {
   type DesignElementId,
   DesignError,
   type DesignEvent,
+  type DesignOperation,
   DesignProps,
   type DesignTarget,
   type OrchestrationV2ThreadShell,
@@ -44,10 +45,15 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
+  designLockOver,
   type DesignNode,
+  type DesignPlan,
   designPropsBytes,
   designPropsToRead,
+  type DesignRefusal,
   firstDesignPage,
+  keepsDesignRank,
+  lockedForBots,
   planDesignBatch,
 } from "./designBatch.ts";
 
@@ -71,10 +77,12 @@ export class DesignFiles extends Context.Service<
       caller: DesignCaller,
     ) => Effect.Effect<DesignFile, DesignError>;
     /** The one way a file changes: by hand, by a bot, by an undo. */
-    readonly apply: (
+    readonly apply: <E = never>(
       input: DesignApplyInput,
       caller: DesignCaller,
-    ) => Effect.Effect<DesignApplyResult, DesignError>;
+      /** Asked once the change's turn has come, right before it is made: a failure stops it. */
+      stillAllowed?: Effect.Effect<void, E>,
+    ) => Effect.Effect<DesignApplyResult, DesignError | E>;
     /** The whole file first, then each change. */
     readonly events: (target: DesignTarget) => Stream.Stream<DesignEvent, DesignError>;
     /** Gives the file of a thread that got a project to it; deletes that of a deleted thread. */
@@ -435,6 +443,46 @@ const make = Effect.gen(function* () {
     `;
   });
 
+  /** What the user locked is out of a bot's reach, whatever version the bot read. */
+  const checkLocks = Effect.fn("DesignFiles.checkLocks")(function* (
+    fileId: string,
+    nodes: ReadonlyMap<string, DesignNode>,
+    operations: ReadonlyArray<DesignOperation>,
+    planned: Result.Result<DesignPlan, DesignRefusal>,
+  ) {
+    const rows = yield* sql<{ readonly id: string }>`
+      SELECT element_id AS "id" FROM design_elements
+      WHERE file_id = ${fileId} AND json_extract(props_json, '$.locked') = 1
+    `;
+    const locked = new Set(rows.map(({ id }) => id));
+    const isLocked = (id: string) => locked.has(id);
+    const after = Result.isSuccess(planned)
+      ? new Map(planned.success.nodes.map((node) => [node.id, node]))
+      : undefined;
+    // A neighbour may get another key, as long as it stays where it is.
+    const isRekeyed = (operation: DesignOperation) =>
+      operation.type === "move" &&
+      isLocked(operation.id) &&
+      nodes.get(operation.id)?.parentId === operation.parentId &&
+      (after === undefined || keepsDesignRank(operation.id, nodes, after, isLocked));
+    const rekeyed = new Set<string>(operations.filter(isRekeyed).map(({ id }) => id));
+    const named = operations.flatMap((operation) => [
+      ...(isRekeyed(operation) ? [] : [operation.id]),
+      ...("parentId" in operation && operation.parentId !== null ? [operation.parentId] : []),
+    ]);
+    // A deletion reaches all that an element holds.
+    const reached = Result.match(planned, {
+      onSuccess: (plan) => plan.nodes.map(({ id }) => id),
+      onFailure: (refusal) => (refusal.reason === "conflict" ? refusal.ids : []),
+    }).filter((id) => !rekeyed.has(id));
+    const lock = designLockOver([...named, ...reached], (id) => nodes.get(id), isLocked);
+    if (lock !== undefined) return yield* refuse("not-allowed", lockedForBots(lock));
+    const locks = operations.some(
+      (operation) => "props" in operation && Object.hasOwn(operation.props, "locked"),
+    );
+    if (locks) return yield* refuse("not-allowed", "Only the user locks and unlocks an element.");
+  });
+
   const applyBatch = Effect.fn("DesignFiles.applyBatch")(function* (
     owner: Owner,
     input: DesignApplyInput,
@@ -511,6 +559,7 @@ const make = Effect.gen(function* () {
     for (const row of propsRows) props.set(row.id, yield* decodeProps(row.props));
 
     const planned = planDesignBatch({ nodes, props, operations, revision, now });
+    if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, planned);
     if (Result.isFailure(planned)) {
       const refusal = planned.failure;
       if (refusal.reason === "invalid") return yield* refuse("invalid", refusal.message);
@@ -610,9 +659,10 @@ const make = Effect.gen(function* () {
         AND element_id IN (SELECT value FROM json_each(${toJson(ids)}))
     `.pipe(Effect.flatMap(decodeElements));
 
-  const apply = Effect.fn("DesignFiles.apply")(function* (
+  const apply = Effect.fn("DesignFiles.apply")(function* <E = never>(
     input: DesignApplyInput,
     caller: DesignCaller,
+    stillAllowed: Effect.Effect<void, E> = Effect.void,
   ) {
     const owner = yield* resolve(input.target, caller, true);
     if (designPropsBytes({ operations: input.operations }) > DESIGN_LIMITS.batchBytes) {
@@ -621,10 +671,20 @@ const make = Effect.gen(function* () {
     const by: DesignActor =
       caller.type === "bot" ? { type: "bot", botId: caller.botId } : { type: "owner" };
     yield* settleOwner(input.target, owner);
+    // A bot may have lost its rights, or its thread its project, while it waited for its turn.
+    const checkAgain =
+      caller.type === "owner"
+        ? Effect.void
+        : resolve(input.target, caller, true).pipe(
+            Effect.filterOrFail(
+              (now) => digestOf(now) === digestOf(owner),
+              () => refuse("conflict", "This thread's design file is now another one."),
+            ),
+          );
     // Whoever asked may leave: the batch is then saved and told, or neither.
-    const { result } = yield* storageOrRefusal(
-      sql.withTransaction(applyBatch(owner, input, by)),
-    ).pipe(
+    const { result } = yield* checkAgain.pipe(
+      Effect.andThen(stillAllowed),
+      Effect.andThen(storageOrRefusal(sql.withTransaction(applyBatch(owner, input, by)))),
       Effect.tap(({ notice }) => (notice === null ? Effect.void : PubSub.publish(notices, notice))),
       Effect.uninterruptible,
       writes.withPermits(1),

@@ -189,6 +189,8 @@ export interface McpInvocationScope {
   readonly threadGroups?: boolean;
   /** True while automations run here; `/mcp` reads it per request. Unset is off. */
   readonly automations?: boolean;
+  /** True while Design is on here; `/mcp` reads it per request. Unset is off. */
+  readonly design?: boolean;
   /**
    * The origin this `/mcp` request reached, e.g. a Tailscale address. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
@@ -261,6 +263,14 @@ export const hiddenUnlessBotThreadWithAutomations = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.automations === true;
+};
+
+/** `McpSchema.EnabledWhen` for the design tools: a bot's thread, while Design is on. */
+export const hiddenUnlessBotThreadWithDesign = (): boolean => {
+  if (!hiddenUnlessBotThread()) return false;
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.design === true;
 };
 
 /** Whether this server reaches the user's apps (Composio works here); false until wired. */
