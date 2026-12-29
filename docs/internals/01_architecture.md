@@ -88,6 +88,19 @@ provider cannot roll back its conversation, reject the revert before touching th
 Thread settlement is server-owned. Clients render persisted settlement state rather than deriving it
 from local clocks or PR caches.
 
+## Worktree cleanup
+
+[StorageCleanup](../../apps/server/src/storageCleanup.ts) never deletes work that exists only on this
+machine. Every rule goes through `unsentWorkReason`, and any doubt keeps the worktree.
+
+- Commits left on no branch are read from the worktree's own HEAD log. A commit replaced by an amend
+  or a rebase does not count, nor does one whose branch was deleted, one left during a rebase, or
+  one Git already expired from the log. Undoing a commit to redo it on no branch does count.
+- A removal stopped partway is finished only when nothing but deletions changed since. A file someone
+  deletes by hand in a half-deleted worktree looks like one of those.
+- Some worktrees stay out of caution: a pull request head this repository never fetched, a
+  half-deleted submodule, or a disk that does not record when folders were created.
+
 ## Desktop process isolation
 
 Native modules never load on the Electron main process startup path. Native capabilities that can

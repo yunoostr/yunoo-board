@@ -2885,6 +2885,7 @@ describe("storage cleanup reports and local file policies", () => {
         yield* command(worktree, ["checkout", "--detach"]);
         yield* fs.writeFileString(`${worktree}/tracked.txt`, "unpushed\n");
         yield* command(worktree, ["commit", "-am", "unpushed"]);
+        const unpushed = (yield* command(worktree, ["rev-parse", "HEAD"])).stdout.trim();
         expect((yield* service.runNow).entries[0]).toMatchObject({ outcome: "kept" });
         yield* command(worktree, ["checkout", "--detach", "main"]);
         yield* command(worktree, ["-c", "sequence.editor=echo break >>", "rebase", "-i", "--root"]);
@@ -2902,6 +2903,8 @@ describe("storage cleanup reports and local file policies", () => {
         yield* command(worktree, ["bisect", "start"]);
         expect((yield* service.runNow).entries[0]).toMatchObject({ outcome: "kept" });
         yield* command(worktree, ["bisect", "reset"]);
+        expect((yield* service.runNow).entries[0]).toMatchObject({ outcome: "kept" });
+        yield* command(worktree, ["branch", "saved", unpushed]);
         expect((yield* service.runNow).entries[0]).toMatchObject({ outcome: "removed" });
       }),
     ),
@@ -3553,6 +3556,102 @@ describe("unsent work guard", () => {
     ),
   );
 
+  const LEFT = "Has earlier commits on no branch that are not merged or pushed";
+  it.effect.each([
+    ["left by a switch", LEFT],
+    ["left by a reset", LEFT],
+    ["left by a reset, then a switch", LEFT],
+    ["left, then put on a branch", null],
+    ["left, then tagged", null],
+    ["amended, then merged", null],
+    ["rebased, then merged", null],
+    ["reset on its branch", null],
+  ] as const)("a commit made on no branch and %s: %s", ([state, reason]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("inactive");
+        const { repo, worktree, command } = fixture;
+        yield* addRemote(fixture);
+        if (state !== "reset on its branch") yield* command(worktree, ["checkout", "--detach"]);
+        const made = yield* commit(fixture, "made here");
+        if (state.startsWith("amended"))
+          yield* command(worktree, ["commit", "--amend", "-m", "amended"]);
+        if (state.startsWith("rebased")) {
+          yield* command(repo, ["commit", "--allow-empty", "-m", "newer base"]);
+          yield* command(worktree, ["rebase", "main"]);
+        }
+        if (state.includes("merged")) {
+          const replaced = yield* headOf(fixture);
+          expect(replaced).not.toBe(made);
+          yield* command(repo, ["merge", "--ff-only", replaced]);
+          yield* command(repo, ["push", "origin", "main"]);
+        }
+        if (state.includes("reset")) yield* command(worktree, ["reset", "--hard", "HEAD~1"]);
+        if (state !== "left by a reset" && state !== "reset on its branch")
+          yield* command(worktree, ["checkout", "feature"]);
+        if (state.endsWith("on a branch")) yield* command(repo, ["branch", "kept", made]);
+        if (state.endsWith("tagged")) yield* command(repo, ["tag", "kept", made]);
+        expect(yield* outcomeOf(fixture)).toMatchObject(
+          reason === null ? { outcome: "removed" } : { outcome: "kept", reason },
+        );
+      }),
+    ),
+  );
+
+  it.effect.each([
+    ["merged", "removed"],
+    ["open", "kept"],
+  ] as const)(
+    "a review copy that left the head of another %s pull request is %s",
+    ([state, outcome]) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* ruleFixture("merged");
+          const { repo, worktree, command } = fixture;
+          const { second } = yield* squashMerged(fixture);
+          // Another pull request, fetched by commit the way a review checkout is.
+          yield* command(repo, ["checkout", "-b", "other", "main~1"]);
+          yield* command(repo, ["commit", "--allow-empty", "-m", "other"]);
+          const other = (yield* command(repo, ["rev-parse", "HEAD"])).stdout.trim();
+          yield* command(repo, ["checkout", "main"]);
+          yield* command(worktree, ["checkout", "--detach", other]);
+          yield* command(worktree, ["checkout", "--detach", second]);
+          yield* command(repo, ["branch", "-D", "other"]);
+          useThread(fixture, "merged", "yunoo/review");
+          fixture.setBranchPullRequests({
+            work: pullRequest(second),
+            other: pullRequest(other, { number: 8, headRef: "other", state }),
+          });
+          yield* command(repo, ["branch", "-D", "feature"]);
+          expect(yield* outcomeOf(fixture)).toMatchObject(
+            outcome === "kept" ? { outcome, reason: LEFT } : { outcome },
+          );
+        }),
+      ),
+  );
+
+  it.effect.each(["missing", "empty", "garbled"] as const)(
+    "keeps a copy whose log of earlier commits is %s",
+    (state) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* ruleFixture("inactive");
+          const { fs, worktree, command } = fixture;
+          const adminDir = (yield* command(worktree, [
+            "rev-parse",
+            "--absolute-git-dir",
+          ])).stdout.trim();
+          const log = `${adminDir}/logs/HEAD`;
+          if (state === "missing") yield* fs.remove(log);
+          else yield* fs.writeFileString(log, state === "empty" ? "" : "not a log\n");
+          expect(yield* outcomeOf(fixture)).toEqual({
+            outcome: "kept",
+            reason: expect.stringMatching(/^Could not (read which|check that its) commits/),
+          });
+        }),
+      ),
+  );
+
   it.effect("leaves a stash made in the copy in the repository", () =>
     runCleanupTest(
       Effect.gen(function* () {
@@ -3575,6 +3674,10 @@ describe("unsent work guard", () => {
     ["a terminal", "Open terminal"],
     ["another branch on the same commit", "Repository or branch changed since check"],
     ["its commit gone from the remote", UNSENT],
+    [
+      "a commit made on no branch and left",
+      "Has earlier commits on no branch that are not merged or pushed",
+    ],
   ] as const)("reads everything again under the lock: %s keeps the copy", ([change, reason]) =>
     runCleanupTest(
       Effect.gen(function* () {
@@ -3588,7 +3691,11 @@ describe("unsent work guard", () => {
         }
         const run = yield* fixture.service.runNow.pipe(Effect.forkChild);
         yield* Deferred.await(fixture.measuring);
-        if (change.startsWith("a commit")) {
+        if (change.startsWith("a commit made")) {
+          yield* command(worktree, ["checkout", "--detach"]);
+          yield* commit(fixture, "late");
+          yield* command(worktree, ["checkout", "feature"]);
+        } else if (change.startsWith("a commit")) {
           yield* commit(fixture, "late");
           yield* command(worktree, ["push", "origin", "feature"]);
         } else if (change === "a terminal")

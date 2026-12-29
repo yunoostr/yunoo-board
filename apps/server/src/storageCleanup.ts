@@ -98,6 +98,7 @@ const RemovalNote = Schema.fromJsonString(
 );
 const decodeRemovalNote = Schema.decodeUnknownEffect(RemovalNote);
 const encodeRemovalNote = Schema.encodeEffect(RemovalNote);
+const REFLOG_LINE = /^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) [^\t]*(?:\t(.*))?$/;
 // pnpm 11 writes this file as JSON, older versions as YAML.
 const decodePnpmModulesManifest = Schema.decodeUnknownEffect(
   Schema.Struct({
@@ -1317,6 +1318,37 @@ const make = Effect.gen(function* () {
       );
   });
 
+  /**
+   * Commits this checkout left while on no branch, by a switch or a reset, that no branch, tag or
+   * remote holds: only its own log still names them. An amend or a rebase replaces a commit
+   * instead of leaving it. Null when the log cannot be read.
+   */
+  const leftCommits = Effect.fn("StorageCleanup.leftCommits")(function* (cwd: string) {
+    const adminDir = yield* worktreeAdminDir(cwd);
+    const log = yield* fs.readFileString(path.join(adminDir, "logs", "HEAD"));
+    const lines = log.split("\n").filter((line) => line !== "");
+    if (lines.length === 0) return null;
+    let detached = !(yield* fs.readFileString(path.join(adminDir, "HEAD"))).startsWith("ref:");
+    const left = new Set<string>();
+    for (const line of lines.toReversed()) {
+      const [, from, to, message = ""] = REFLOG_LINE.exec(line) ?? [];
+      if (from === undefined) return null;
+      // Git names the branch a switch leaves, or the full commit when there was none.
+      const switched = /^checkout: moving from (\S+) to /.exec(message)?.[1];
+      if (switched !== undefined) detached = /^[0-9a-f]{40,64}$/.test(switched);
+      if (detached && from !== to && (switched !== undefined || message.startsWith("reset: ")))
+        left.add(from);
+    }
+    if (left.size === 0) return [];
+    const unheld = yield* git.execute({
+      operation: "StorageCleanup.leftCommits",
+      cwd,
+      args: ["rev-list", ...left, "--not", "HEAD", "--branches", "--tags", "--remotes"],
+      maxOutputBytes: 16 * 1024 * 1024,
+    });
+    return unheld.stdout.split("\n").filter((commit) => left.has(commit));
+  });
+
   // A folder made again at the same path can reuse the inode, so its birth time counts too.
   const folderIdentity = (folder: string) =>
     fs
@@ -1628,40 +1660,54 @@ const make = Effect.gen(function* () {
       }
       return false;
     });
+    /** Whether a commit is on a remote, landed, or in a merged pull request. */
+    const commitSent = Effect.fn("StorageCleanup.commitSent")(function* (
+      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
+      commit: string,
+    ) {
+      const cwd = checkout.worktreePath;
+      const pushed = yield* git.execute({
+        operation: "StorageCleanup.checkoutPushed",
+        cwd,
+        args: [
+          "for-each-ref",
+          "--count=1",
+          "--format=%(refname)",
+          "--contains",
+          commit,
+          "refs/remotes",
+        ],
+      });
+      if (pushed.stdout.trim() !== "" || mergedCommits.has(commit)) return true;
+      const landing = yield* landingBranch(checkout.repositoryPath);
+      if (landing.ref !== null) {
+        if (yield* landedOn(cwd, commit, landing.ref)) return true;
+        if (
+          landing.branch !== null &&
+          (yield* mergedPullRequestHolds(cwd, checkout.repositoryPath, commit, landing))
+        )
+          return true;
+      }
+      return false;
+    });
     /**
-     * The one guard on commits, whatever rule wants the checkout gone: why the commit it is on may
-     * exist only on this machine, or null once it is on a remote, landed, or in a merged pull
-     * request. Git or the host not answering is a reason too.
+     * The one guard on commits, whatever rule wants the checkout gone: why the commit it is on, or
+     * one it left on no branch, may exist only on this machine. Null once all are safe elsewhere.
+     * Git or the host not answering is a reason too.
      */
     const unsentWorkReason = Effect.fn("StorageCleanup.unsentWorkReason")(
       function* (
         checkout: { readonly worktreePath: string; readonly repositoryPath: string },
         commit: string,
       ) {
-        const cwd = checkout.worktreePath;
-        const pushed = yield* git.execute({
-          operation: "StorageCleanup.checkoutPushed",
-          cwd,
-          args: [
-            "for-each-ref",
-            "--count=1",
-            "--format=%(refname)",
-            "--contains",
-            commit,
-            "refs/remotes",
-          ],
-        });
-        if (pushed.stdout.trim() !== "" || mergedCommits.has(commit)) return null;
-        const landing = yield* landingBranch(checkout.repositoryPath);
-        if (landing.ref !== null) {
-          if (yield* landedOn(cwd, commit, landing.ref)) return null;
-          if (
-            landing.branch !== null &&
-            (yield* mergedPullRequestHolds(cwd, checkout.repositoryPath, commit, landing))
-          )
-            return null;
-        }
-        return "has commits that are not merged or pushed";
+        if (!(yield* commitSent(checkout, commit)))
+          return "has commits that are not merged or pushed";
+        const left = yield* leftCommits(checkout.worktreePath);
+        if (left === null) return "could not read which commits it was on before";
+        for (const earlier of left)
+          if (!(yield* commitSent(checkout, earlier)))
+            return "has earlier commits on no branch that are not merged or pushed";
+        return null;
       },
       Effect.catch((error) =>
         Effect.succeed(
