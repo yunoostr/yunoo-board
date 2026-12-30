@@ -127,7 +127,6 @@ vi.mock("../features/threads/MessageActions", () => ({
   MessageReactionPill: () => null,
 }));
 vi.mock("../features/threads/MessageQuote", () => ({ MessageQuote: () => null }));
-vi.mock("../new-design/chat/ChatEmpty", () => ({ ChatEmpty: () => null }));
 vi.mock("../components/PierreEntryIcon", () => ({ PierreEntryIcon: () => null }));
 vi.mock("../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
