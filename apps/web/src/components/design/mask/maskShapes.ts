@@ -1,5 +1,5 @@
 /** Cuts elements along one of them, and gives them back whole. */
-import type { DesignOperation } from "@yunoo/contracts";
+import type { DesignOperation, DesignProps } from "@yunoo/contracts";
 import { maskShapeOf } from "@yunoo/shared/designMask";
 
 import { asOneBatch, canHoldTogether, holdTogether, movable, outermost } from "../designArrange";
@@ -11,7 +11,10 @@ type Ids = ReadonlyArray<string>;
 /** The one in front that can cut, whatever a mask it was in before says. */
 const shapeAmong = (nodes: ReadonlyArray<DesignNode>) =>
   maskShapeOf(
-    nodes.map(({ element }) => ({ ...element, props: { ...element.props, cuts: false } })),
+    nodes.map(({ element }) => {
+      const props: DesignProps = { ...element.props, cuts: false };
+      return { ...element, props };
+    }),
   );
 
 /** Whether one of them can cut the others, and a hand may change them all. */
