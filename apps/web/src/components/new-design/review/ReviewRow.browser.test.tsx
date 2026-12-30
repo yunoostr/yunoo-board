@@ -140,7 +140,9 @@ async function open({ locale = "en", stacked = false, checks = detail.checks } =
   shown.detail = { ...detail, checks };
   shown.stack = stacked ? stack : null;
   await page.viewport(1500, 800);
-  const screen = await render(
+  command.mockReset();
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  const ui = (onBack?: () => void) => (
     <AppFrameContext value={FRAME}>
       <SidebarProvider>
         <div data-testid="panel" style={{ width: 1400, height: 700 }}>
@@ -158,12 +160,13 @@ async function open({ locale = "en", stacked = false, checks = detail.checks } =
               isDesktop: false,
             })}
             onClose={() => undefined}
+            {...(onBack ? { onBack } : {})}
           />
         </div>
       </SidebarProvider>
-    </AppFrameContext>,
-    { locale },
+    </AppFrameContext>
   );
+  const screen = await render(ui(), { locale });
   const panel = screen.getByTestId("panel").element() as HTMLElement;
   const row = panel.querySelector("[data-slot=nd-tab-row]")!.parentElement!
     .parentElement as HTMLElement;
@@ -185,6 +188,8 @@ async function open({ locale = "en", stacked = false, checks = detail.checks } =
       });
     },
     buttons,
+    panel,
+    showBack: () => screen.rerender(ui(() => undefined)),
     [Symbol.asyncDispose]: () => screen[Symbol.asyncDispose](),
   };
 }
@@ -265,4 +270,54 @@ it("opens the stack under the menu when the row has no room for it", async () =>
   expect(opened.top).toBeLessThan(under.bottom + 24);
   expect(opened.left).toBeLessThan(under.right);
   expect(opened.right).toBeGreaterThan(under.left);
+});
+
+const passing = [{ name: "Tests", status: "success" as const, description: null, url: null }];
+
+it.each(
+  ["en", "fr", "de", "ru"].flatMap((locale) => [
+    { locale, action: "enable-auto-merge", checks: detail.checks },
+    { locale, action: "merge", checks: passing },
+  ]),
+)("takes both clicks at the same place ($locale, $action)", async ({ locale, action, checks }) => {
+  for (const width of [1400, 719, 586, 420, 352]) {
+    await using view = await open({ locale, checks, stacked: true });
+    await view.resize(width);
+    const merge = view.buttons().at(-3)!;
+    const box = merge.getBoundingClientRect();
+    const around = view.panel.getBoundingClientRect();
+    const place = {
+      position: { x: box.left + 10 - around.left, y: box.top + box.height / 2 - around.top },
+    };
+    const sent = () =>
+      command.mock.calls.flatMap(([call]) => (call?.input?.action ? [call.input.action] : []));
+    const resting = merge.getAttribute("aria-label");
+    await view.screen.getByTestId("panel").click(place);
+    await vi.waitFor(() => expect(merge.getAttribute("aria-label")).not.toBe(resting));
+    expect(sent()).toEqual([]);
+    expectWhole(merge, view.row);
+    await view.screen.getByTestId("panel").click(place);
+    await vi.waitFor(() => expect(sent()).toEqual([action]));
+  }
+});
+
+it("measures again when the way back comes into a row that was just wide enough", async () => {
+  await using view = await open({ stacked: true });
+  await view.resize(1400);
+  const [tabs, end] = view.row.children;
+  const free = end!.getBoundingClientRect().left - tabs!.getBoundingClientRect().right;
+  const merge = view.screen.getByRole("button", { name: "Auto-merge (squash and merge)" });
+  // From narrow, so that the long text comes back only once the last width is measured: a measure
+  // still to come would hide a missing one.
+  await view.resize(480);
+  await expect.element(merge.getByText("Auto-merge (squash and merge)")).not.toBeVisible();
+  await view.resize(Math.ceil(1400 - free) + 6);
+  await expect.element(merge.getByText("Auto-merge (squash and merge)")).toBeVisible();
+
+  await view.showBack();
+  await expect
+    .element(view.screen.getByRole("button", { name: "Back to pull requests" }))
+    .toBeVisible();
+  await expect.element(merge.getByText("Auto-merge", { exact: true })).toBeVisible();
+  for (const button of view.buttons().slice(-3)) expectWhole(button, view.row);
 });

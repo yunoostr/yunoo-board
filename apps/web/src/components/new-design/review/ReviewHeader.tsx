@@ -35,7 +35,10 @@ export function ReviewHeader<Tab extends string>({
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a rest timer still pending when the row unmounts must not load for a closed panel
   useEffect(() => () => clearTimeout(rest.current), []);
   const rowRef = useRef<HTMLDivElement>(null);
-  const { attribute, parts } = useReviewRowFit(rowRef);
+  const { attribute, parts } = useReviewRowFit(
+    rowRef,
+    `${onBack !== undefined} ${onClose !== undefined}`,
+  );
   return (
     <div
       ref={rowRef}

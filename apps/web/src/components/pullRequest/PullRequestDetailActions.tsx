@@ -199,12 +199,47 @@ export function PullRequestResolveConflictsButton({
   );
 }
 
-/** A button's words, as long as its header has room for them. */
-function RowLabel({ long, short = long }: { readonly long: string; readonly short?: string }) {
+interface Words {
+  readonly long: string;
+  readonly short: string;
+}
+
+function WordsCell({ words, className }: { readonly words: Words; readonly className?: string }) {
   return (
-    <span className="@max-[30rem]/pr-header:hidden group-data-[without~=text]/review-row:hidden">
-      <span className="group-data-[without~=long]/review-row:hidden">{long}</span>
-      <span className="hidden group-data-[without~=long]/review-row:inline">{short}</span>
+    <span className={cn("col-start-1 row-start-1 whitespace-nowrap", className)}>
+      <span className="group-data-[without~=long]/review-row:hidden">{words.long}</span>
+      <span className="hidden group-data-[without~=long]/review-row:inline">{words.short}</span>
+    </span>
+  );
+}
+
+/**
+ * A button's words, as long as its header has room for them. The button never gets narrower while
+ * it says something else, so a second click at the same place is still on it.
+ */
+function RowLabel({
+  long,
+  short = long,
+  now = null,
+  confirm = null,
+}: {
+  readonly long: string;
+  readonly short?: string;
+  /** What it says for a moment instead. */
+  readonly now?: Words | null;
+  /** What it says after a first click: the row keeps room for it, and so does not change then. */
+  readonly confirm?: Words | null;
+}) {
+  return (
+    <span className="inline-grid @max-[30rem]/pr-header:hidden group-data-[without~=text]/review-row:hidden">
+      <WordsCell words={{ long, short }} {...(now === null ? {} : { className: "invisible" })} />
+      {confirm === null ? null : (
+        <WordsCell
+          words={confirm}
+          className="invisible hidden group-data-measuring/review-row:block"
+        />
+      )}
+      {now === null ? null : <WordsCell words={now} />}
     </span>
   );
 }
@@ -246,6 +281,8 @@ export function PullRequestPrimaryAction({
   const actionPending = pendingAction !== null;
   const shortAutoMergeLabel = gt({ context: "short, on a small button" })`Auto-merge`;
   const shortConfirmLabel = gt({ context: "short, on a small button" })`Confirm?`;
+  const confirmMerge = { long: gt`Confirm merge?`, short: shortConfirmLabel };
+  const confirmAutoMerge = { long: gt`Confirm auto-merge?`, short: shortConfirmLabel };
   return (
     <>
       {autoMergeArmed && primaryAction !== "auto-merge-armed" ? (
@@ -313,13 +350,18 @@ export function PullRequestPrimaryAction({
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
                 )}
                 {inRow ? (
-                  pendingAction === "enable-auto-merge" ? (
-                    <RowLabel long={gt`Enabling...`} />
-                  ) : inlineConfirm.isArmed("enable-auto-merge") ? (
-                    <RowLabel long={gt`Confirm auto-merge?`} short={shortConfirmLabel} />
-                  ) : (
-                    <RowLabel long={pendingAutoMergeLabel} short={shortAutoMergeLabel} />
-                  )
+                  <RowLabel
+                    long={pendingAutoMergeLabel}
+                    short={shortAutoMergeLabel}
+                    confirm={confirmAutoMerge}
+                    now={
+                      pendingAction === "enable-auto-merge"
+                        ? { long: gt`Enabling...`, short: gt`Enabling...` }
+                        : inlineConfirm.isArmed("enable-auto-merge")
+                          ? confirmAutoMerge
+                          : null
+                    }
+                  />
                 ) : (
                   <AnimatedWidth className="@max-[30rem]/pr-header:hidden">
                     <span className="grid">
@@ -385,16 +427,18 @@ export function PullRequestPrimaryAction({
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
                 )}
                 {inRow ? (
-                  pendingAction === "merge" ? (
-                    <RowLabel long={gt`Merging...`} />
-                  ) : inlineConfirm.isArmed("merge") ? (
-                    <RowLabel long={gt`Confirm merge?`} short={shortConfirmLabel} />
-                  ) : (
-                    <RowLabel
-                      long={selectedMergeMethodLabel}
-                      short={resolve(PULL_REQUEST_MERGE_METHOD_LABELS.merge)}
-                    />
-                  )
+                  <RowLabel
+                    long={selectedMergeMethodLabel}
+                    short={resolve(PULL_REQUEST_MERGE_METHOD_LABELS.merge)}
+                    confirm={confirmMerge}
+                    now={
+                      pendingAction === "merge"
+                        ? { long: gt`Merging...`, short: gt`Merging...` }
+                        : inlineConfirm.isArmed("merge")
+                          ? confirmMerge
+                          : null
+                    }
+                  />
                 ) : (
                   <AnimatedWidth className="@max-[30rem]/pr-header:hidden">
                     <span className="grid">
