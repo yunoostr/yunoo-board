@@ -28,7 +28,8 @@ import type { TextFont } from "../fonts/designFonts";
 import { DesignFontField } from "../fonts/DesignFontField";
 import { fontUses, nearestWeight } from "../fonts/fontsOfText";
 import { type DesignTextSetting, textSetting, textSettingPatch } from "../designText";
-import { DesignSection, DesignSelect, useShare } from "./DesignStyleParts";
+import { TextStyleField } from "../library/TextStyleField";
+import { DesignSection, type DesignSectionProps, DesignSelect, useShare } from "./DesignStyleParts";
 
 /** What was typed, when the file takes it. */
 const readWithin = (minimum: number, maximum: number) => (text: string) => {
@@ -50,13 +51,16 @@ const readSpacing = readShareWithin(-10, 100);
  */
 export function DesignTextFields({
   props,
+  isStyle = false,
   disabled,
   onSet,
   onFont,
 }: {
   readonly props: DesignProps;
+  /** They are those of a saved style, which has no words, no lines and no box. */
+  readonly isStyle?: boolean;
   readonly disabled: boolean;
-  readonly onSet: (props: DesignProps) => void;
+  readonly onSet: DesignSectionProps["onSet"];
   /** Returns false when the text is gone, or can no longer be changed. */
   readonly onFont: (font: TextFont) => boolean;
 }) {
@@ -103,6 +107,7 @@ export function DesignTextFields({
   return (
     <DesignSection title={gt`Text`} isEmpty={false}>
       <div className="grid grid-cols-2 gap-2">
+        {isStyle ? null : <TextStyleField props={props} disabled={disabled} onSet={onSet} />}
         <DesignFontField props={props} disabled={disabled} onFont={onFont} />
         <DesignSelect
           label={gt`Weight of the letters`}
@@ -137,20 +142,22 @@ export function DesignTextFields({
           disabled={disabled}
           onCommit={(value) => set("letterSpacing", value)}
         />
-        <IconChoices
-          label={gt`Alignment of the text`}
-          value={typeof align === "string" ? align : "start"}
-          choices={[
-            ["start", TextAlignStartIcon, gt`Text on the left`],
-            ["center", TextAlignCenterIcon, gt`Text in the center`],
-            ["end", TextAlignEndIcon, gt`Text on the right`],
-            ["justify", TextAlignJustifyIcon, gt`Justified text`],
-          ]}
-          disabled={disabled}
-          onChoose={(next) =>
-            onSet({ align: next === undefined || next === "start" ? null : next })
-          }
-        />
+        {isStyle ? null : (
+          <IconChoices
+            label={gt`Alignment of the text`}
+            value={typeof align === "string" ? align : "start"}
+            choices={[
+              ["start", TextAlignStartIcon, gt`Text on the left`],
+              ["center", TextAlignCenterIcon, gt`Text in the center`],
+              ["end", TextAlignEndIcon, gt`Text on the right`],
+              ["justify", TextAlignJustifyIcon, gt`Justified text`],
+            ]}
+            disabled={disabled}
+            onChoose={(next) =>
+              onSet({ align: next === undefined || next === "start" ? null : next })
+            }
+          />
+        )}
         <IconChoices
           label={gt`Capital letters`}
           value={wordOf("transform")}
@@ -174,30 +181,34 @@ export function DesignTextFields({
           disabled={disabled}
           onChoose={(next) => set("decoration", next ?? "none")}
         />
-        <IconChoices
-          label={gt({ context: "bullets or numbers before each line of a text" })`List`}
-          value={typeof list === "string" ? list : "none"}
-          choices={[
-            ["bullet", ListIcon, gt`Bulleted list`],
-            ["number", ListOrderedIcon, gt`Numbered list`],
-          ]}
-          canBeNone
-          disabled={disabled}
-          onChoose={(next) => onSet({ list: next ?? null })}
-        />
-        <div className="col-span-2">
-          <DesignSelect
-            label={gt`Size of the text box`}
-            value={grow === "width" || grow === "height" ? grow : "none"}
-            choices={[
-              { value: "width", label: gt`Fits its content` },
-              { value: "height", label: gt`Fixed width` },
-              { value: "none", label: gt`Fixed size` },
-            ]}
-            disabled={disabled}
-            onChoose={(next) => onSet({ grow: next })}
-          />
-        </div>
+        {isStyle ? null : (
+          <>
+            <IconChoices
+              label={gt({ context: "bullets or numbers before each line of a text" })`List`}
+              value={typeof list === "string" ? list : "none"}
+              choices={[
+                ["bullet", ListIcon, gt`Bulleted list`],
+                ["number", ListOrderedIcon, gt`Numbered list`],
+              ]}
+              canBeNone
+              disabled={disabled}
+              onChoose={(next) => onSet({ list: next ?? null })}
+            />
+            <div className="col-span-2">
+              <DesignSelect
+                label={gt`Size of the text box`}
+                value={grow === "width" || grow === "height" ? grow : "none"}
+                choices={[
+                  { value: "width", label: gt`Fits its content` },
+                  { value: "height", label: gt`Fixed width` },
+                  { value: "none", label: gt`Fixed size` },
+                ]}
+                disabled={disabled}
+                onChoose={(next) => onSet({ grow: next })}
+              />
+            </div>
+          </>
+        )}
       </div>
     </DesignSection>
   );

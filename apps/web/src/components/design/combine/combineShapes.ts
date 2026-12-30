@@ -97,3 +97,27 @@ export function flatten(
     deleteOf(element, seenRevision),
   ]);
 }
+
+/** What `operations` draw, with a path in the place of each combination, for a server that knows none. */
+export function drawnAlone(tree: DesignTree, operations: Operations): Operations {
+  if (!operations.some((each) => each.type === "create" && each.elementType === "combination")) {
+    return operations;
+  }
+  const { nodes } = treeAfter(tree, operations);
+  const inside = new Set<string>();
+  const enter = ({ children }: DesignNode) => {
+    for (const child of children) {
+      inside.add(child.element.id);
+      enter(child);
+    }
+  };
+  for (const node of nodes.values()) if (node.combined !== undefined) enter(node);
+  return operations.flatMap((operation) => {
+    if (operation.type !== "create") return [operation];
+    if (inside.has(operation.id)) return [];
+    const path = nodes.get(operation.id)?.combined?.node.element;
+    return [
+      path === undefined ? operation : { ...operation, elementType: path.type, props: path.props },
+    ];
+  });
+}

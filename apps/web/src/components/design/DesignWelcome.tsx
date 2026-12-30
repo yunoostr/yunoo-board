@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import type { DesignElement, EnvironmentId } from "@yunoo/contracts";
+import { isSavedDesign } from "@yunoo/shared/designLibrary";
 import { msg, T, useGT, useMessages } from "gt-react";
 import {
   ImageUpIcon,
@@ -57,7 +58,9 @@ export function DesignWelcome({
   canvas,
 }: DesignWelcomeProps) {
   const conversation = use(DesignConversationContext);
-  const isEmpty = [...elements.values()].every(({ type }) => type === "page");
+  const isEmpty = [...elements.values()].every(
+    ({ type }) => type === "page" || isSavedDesign(type),
+  );
   // Once something was drawn, taking it away again does not bring the question back.
   const [hasEnded, setHasEnded] = useState<boolean | null>(null);
   if (!isLoaded) return null;

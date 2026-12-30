@@ -4,12 +4,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { fileOf, treeOf } from "../../../../test/designFile";
 import { holdTogether, resizeAll, turnAll, ungroup } from "../designArrange";
+import { copyDesign, pasteDesign } from "../designClipboard";
 import { nodesAt, outlinePlace, pickedNode } from "../designTree";
 import { asDrawn, nodeAt } from "./combinedNode";
 import {
   canCombine,
   combine,
   combinedEachWay,
+  drawnAlone,
   flatten,
   flattenProblem,
   previewed,
@@ -155,4 +157,19 @@ describe("flattening", () => {
     expect(flattenProblem(nodeOf(many))).toBe("failed");
     expect(nodeOf(many).outline).toMatchObject(circle);
   });
+});
+
+it("is copied whole, and put down as a path where the server knows no combination", () => {
+  const tree = treeOf(cut);
+  const copied = copyDesign(tree, cut, ["one"])!;
+  // An app from before would show it as nothing.
+  expect(copied.format).toBe(4);
+  const elsewhere = fileOf();
+  const { operations, ids } = pasteDesign(treeOf(elsewhere), copied, { x: 500, y: 500 });
+  const whole = after(elsewhere, operations);
+  expect(nodeOf(whole, ids[0]).children).toHaveLength(2);
+  const alone = after(elsewhere, drawnAlone(treeOf(elsewhere), operations));
+  expect([...alone.values()].map(({ type }) => type)).toEqual(["page", "path"]);
+  expect(nodeOf(alone, ids[0]).box).toEqual(nodeOf(whole, ids[0]).combined!.node.box);
+  expect(drawnAlone(tree, [])).toEqual([]);
 });

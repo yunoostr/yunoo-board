@@ -7,8 +7,9 @@ import type { DesignElement } from "@yunoo/contracts";
 import { isDesignGroup } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
-import { isObject, missingFonts } from "./botSettings.ts";
+import { missingFonts } from "./botSettings.ts";
 import { boxOf, type DesignTree, quoted, shown, sizeShown, textOf } from "./designTree.ts";
+import { isObject } from "./json.ts";
 import { withEstimate } from "./textSizes.ts";
 
 const MAX_PROBLEMS = 20;

@@ -293,6 +293,10 @@ back, what they have in common, or what an odd number of them cover.
   `DESIGN_LIMITS.combinedCrossings`, nothing is worked out: the shapes are shown one over the other and
   the panel says so. The same happens when the library fails. The library is slowest with the same
   curve many times over, so sides that lie on each other count too.
+- **The first of them takes the file to format 4**, after 3 for components. A client that asks for less
+  gets a path in the place of each (`withoutCombinations`). So does a server without the
+  `designCombine` capability when a copy is put down there (`drawnAlone`), and the panel does not
+  offer to combine.
 - **Flattening writes that same path in the file** in the place of the combination, so nothing moves on
   screen.
 
@@ -531,6 +535,33 @@ same element share a row.
 - **Answers do not follow a thread's pages into its project**: its earlier versions do not either.
 - **While "Before" is on the canvas nothing can be drawn**, as with a version of the history.
 - **A server without `designCommentWork`** is not asked, and shows nothing.
+
+## What is saved for a whole file
+
+A file may name colors and text styles, which its elements then follow. The rules are in
+[`designLibrary.ts`](../../packages/shared/src/designLibrary.ts), the screen in
+[`library/`](../../apps/web/src/components/design/library).
+
+- **A saved color or style is an element** of type `color` or `text-style`, on a shelf (`library`) in
+  place of a page. So batches, versions, undo and the journal hold for it as for any other.
+- **What follows one keeps its own value beside the link** (`colorId` next to `color`, `textStyle`
+  next to the settings of the letters). The value is only the last one known: read elements through
+  `resolveDesign`, as `designTree` does, before drawing, measuring or describing them.
+- **A change of a value ends the link.** `patchDesignProps` does it for a color, on the server as on
+  the screen, and `rewrite` for the settings of a text. A patch that keeps a link names it again.
+- **Deleting one moves it to a second shelf** (`library-kept`), which nothing lists. What followed it
+  still does, in light and in dark frames alike.
+- **A frame shows the light or the dark values** (`colorMode`), and what it holds does as it does. A
+  color without a dark value has the light one everywhere.
+- **The first of them takes the file to format 2.** A client that asks for less (`format` in
+  `subscribe` and `readVersion`) gets the drawing with its values and no shelf, and may look at it
+  only. A server from before opens the file, shows the last values known, and refuses to change it.
+- **Elsewhere, only the look goes along.** A copy pasted into a file that does not have what it
+  follows takes the values. A copy that follows nothing keeps format 1, for an app from before.
+- **A bot names them** (`savedStyles.ts`): `design_list` gives the names, a color or `textStyle` may
+  be one, and an answer says the name where an element follows it.
+- **Code has a variable for each saved color** (`codeColors.ts`), written on the outermost tag and
+  again on a frame that shows the other value. In every other export a color is its value.
 
 ## What a bot draws with
 

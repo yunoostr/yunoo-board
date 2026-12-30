@@ -97,18 +97,43 @@ const unknownSetting = (patch: JsonObject, known: object, path: string): string 
 };
 
 /**
- * The settings after `patch`, or why it is refused. Only what the patch changes is checked: what
- * is stored may come from a newer version, and stays as it is. `isKept` is for settings that the file
+ * The entries of `patch`, where another color that does not say what it follows follows nothing. The
+ * color it had would be drawn otherwise, whoever changes it and however old their app is.
+ */
+const withoutStaleLinks = (entries: JsonObject): JsonObject =>
+  Object.fromEntries(
+    Object.entries(entries).map(([key, value]) => [
+      key,
+      isObject(value)
+        ? {
+            ...withoutStaleLinks(value),
+            ...("color" in value && !("colorId" in value) && { colorId: null }),
+          }
+        : value,
+    ]),
+  );
+
+/**
+ * The settings after `asked`, or why it is refused. Only what it changes is checked: what is
+ * stored may come from a newer version, and stays as it is. `isKept` is for settings that the file
  * had before: a path that cannot be read comes back with the rest of its version.
  */
 export const patchDesignProps = (
   type: string,
   props: DesignProps,
-  patch: DesignProps,
+  asked: DesignProps,
   isKept = false,
 ): Result.Result<DesignProps, string> => {
   const decode = decoders.get(type);
   if (decode === undefined) return Result.fail(`This version cannot change a "${type}".`);
+  const patch = isKept
+    ? asked
+    : Object.fromEntries(
+        Object.entries(asked).map(([key, value]) => [
+          key,
+          ENTRIES.includes(key) && isObject(value) ? withoutStaleLinks(value) : value,
+        ]),
+      );
   const merged = mergeDesignProps(props, patch);
   const changed: Record<string, Json> = {};
   for (const key of Object.keys(patch)) {

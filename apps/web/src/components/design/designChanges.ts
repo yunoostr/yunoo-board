@@ -11,6 +11,7 @@ import {
 } from "@yunoo/contracts";
 import { isDesignGroup, patchDesignProps } from "@yunoo/shared/designElement";
 import { autoLayoutOf, stretchedSides, unstretched } from "@yunoo/shared/designLayout";
+import { textStyleSettings } from "@yunoo/shared/designLibrary";
 import { type DesignSibling, placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
@@ -355,9 +356,20 @@ export function retype(
   return Object.keys(runs).length === 0 ? [] : rewrite(tree, node, { runs });
 }
 
+/** A text that says one thing otherwise than its style leaves it, and keeps the rest of its look. */
+const withoutStyle = (props: DesignProps, patch: DesignProps): DesignProps => {
+  const settings = textStyleSettings(props);
+  const isLeaving =
+    typeof props.textStyle === "string" &&
+    !("textStyle" in patch) &&
+    Object.keys(patch).some((key) => key in settings);
+  return isLeaving ? { ...settings, ...patch, textStyle: null } : patch;
+};
+
 /** Other settings of a text, with the size it then takes. Its first line starts where it did. */
-export function rewrite(tree: DesignTree, node: DesignNode, patch: DesignProps): Operations {
+export function rewrite(tree: DesignTree, node: DesignNode, change: DesignProps): Operations {
   const { id, props, parentId } = node.element;
+  const patch = withoutStyle(props, change);
   const place = placeOf(tree, node);
   const written = Result.getOrElse(patchDesignProps("text", props, patch), () => props);
   const { grow } = written;

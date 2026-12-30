@@ -119,6 +119,28 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       }),
     ),
   ],
+  combinations: [
+    board("combinations"),
+    element("a", "combination", "combinations", {
+      ...at(20, 20, 120, 120),
+      operation: "subtract",
+      rotation: 20,
+      fills: { base: gradient("linear", { x: 0, y: 0 }, { x: 1, y: 1 }, ["#ff8800", "#5522cc"]) },
+      strokes: stroke("#112233", 3),
+    }),
+    element("sun", "ellipse", "a", { ...at(0, 0, 120, 120), fills: fill("#00ff00") }),
+    element("wave", "rectangle", "a", { ...at(-10, 60, 90, 30), rotation: 12, radius: round(8) }),
+    // One inside another, with a hole.
+    element("bb", "combination", "combinations", {
+      operation: "exclude",
+      fills: fill("#1c7a5a"),
+      effects: { base: shadow("a0", 4, 6, 8, "#00000060") },
+    }),
+    element("star", "star", "bb", at(170, 40, 110, 110)),
+    element("in", "combination", "bb", { operation: "unite" }),
+    element("one", "ellipse", "in", at(200, 70, 30, 40)),
+    element("two", "ellipse", "in", at(215, 80, 35, 30)),
+  ],
   // Lines of whole pixels: a file and a page round the others apart.
   lists: [
     board("lists", at(20, 20, 300, 260)),

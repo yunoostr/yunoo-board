@@ -1,8 +1,9 @@
 import type { DesignElement, DesignOperation } from "@yunoo/contracts";
 import { isDesignGroup } from "@yunoo/shared/designElement";
+import { designColorMode } from "@yunoo/shared/designLibrary";
 import { useGT } from "gt-react";
 import { MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, use } from "react";
 
 import { DesignLayoutFields, DesignSizingMenu } from "./autolayout/DesignLayoutFields";
 import { cornerTo, rewrite, sizeTo, updateOf } from "./designChanges";
@@ -11,12 +12,14 @@ import { cornerIn, plainAngle } from "./designGeometry";
 import { type DesignNode, type DesignTree, layoutAround } from "./designTree";
 import { DesignImageFields } from "./images/DesignImageFields";
 import type { DesignImages } from "./images/useDesignImages";
+import { ColorModeChoice } from "./library/ColorModeChoice";
+import { DesignLibraryContext } from "./library/designLibrary";
 import { DesignCornerFields } from "./style/DesignCornerFields";
 import { DesignEffectFields } from "./style/DesignEffectFields";
 import { DesignFillFields } from "./style/DesignFillFields";
 import { DesignLayerFields } from "./style/DesignLayerFields";
 import { DesignStrokeFields } from "./style/DesignStrokeFields";
-import type { DesignSectionProps } from "./style/DesignStyleParts";
+import { DesignSection, type DesignSectionProps } from "./style/DesignStyleParts";
 import type { WriteWithFont } from "./fonts/useFontWriter";
 import { DesignTextFields } from "./style/DesignTextFields";
 
@@ -42,6 +45,35 @@ const STROKED = new Set([
   "line",
   "image",
 ]);
+
+/** Whether a frame shows the saved colors as light or as dark. Nothing in a file that has none. */
+function FrameColorsField({
+  tree,
+  element,
+  disabled,
+  onSet,
+}: Pick<DesignSectionProps, "disabled" | "onSet"> & {
+  readonly tree: DesignTree;
+  readonly element: DesignElement;
+}) {
+  const gt = useGT();
+  const library = use(DesignLibraryContext);
+  const { colorMode } = element.props;
+  if (library === null || (library.colors.length === 0 && colorMode === undefined)) return null;
+  const elements = { get: (id: string) => tree.nodes.get(id)?.element };
+  const around = designColorMode(elements, element.parentId);
+  const title = gt`Colors of the frame`;
+  return (
+    <DesignSection title={title} isEmpty={false}>
+      <ColorModeChoice
+        label={title}
+        mode={designColorMode(elements, element.id)}
+        disabled={disabled}
+        onChoose={(mode) => onSet({ colorMode: mode === around ? null : mode })}
+      />
+    </DesignSection>
+  );
+}
 
 /** The settings of the selected element. The place and the size of a group are in `DesignBoxFields`. */
 export function DesignElementFields({
@@ -160,12 +192,13 @@ export function DesignElementFields({
           onChange={onChange}
         />
       ) : null}
+      {type === "frame" ? <FrameColorsField tree={tree} {...section} element={element} /> : null}
       <DesignLayerFields element={element} disabled={disabled} onSet={onSet} />
       {type === "text" ? (
         <DesignTextFields
           props={props}
           disabled={disabled}
-          onSet={(patch) => onChange(rewrite(tree, node, patch))}
+          onSet={(patch, also = []) => onChange([...also, ...rewrite(tree, node, patch)])}
           onFont={(font) => onFont(element.id, font)}
         />
       ) : null}

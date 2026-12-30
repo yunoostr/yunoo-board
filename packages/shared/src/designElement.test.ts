@@ -40,6 +40,29 @@ describe("patchDesignProps", () => {
     });
   });
 
+  it("ends the link of a color that changes, unless the change says what it follows", () => {
+    const clay = { ...solid, colorId: "clay" };
+    const color = "#000000";
+    const fillsAfter = (base: object, patch: object) =>
+      Result.getOrThrow(patched("rectangle", { fills: { base } }, { fills: { base: patch } }))
+        .fills;
+    expect(fillsAfter(clay, { color })).toEqual({ base: { ...solid, color } });
+    expect(fillsAfter(clay, { opacity: 0.5 })).toEqual({ base: { ...clay, opacity: 0.5 } });
+    expect(fillsAfter(clay, { color, colorId: "sand" })).toEqual({
+      base: { ...solid, color, colorId: "sand" },
+    });
+    const gradient = (stop: object) => ({
+      order: "a0",
+      kind: "linear",
+      from: { x: 0, y: 0 },
+      to: { x: 1, y: 1 },
+      stops: { a: { at: 0, ...stop } },
+    });
+    expect(
+      fillsAfter(gradient({ color: "#ffffff", colorId: "clay" }), { stops: { a: { color } } }),
+    ).toEqual({ base: gradient({ color }) });
+  });
+
   it.each([
     ["a setting of no element", "rectangle", { onclick: "x" }],
     ["a setting of another type", "ellipse", { corners: { topLeft: 1 } }],
