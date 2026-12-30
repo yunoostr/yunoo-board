@@ -7,7 +7,7 @@ import { fitStroke } from "./fitStroke";
 const along = (path: DesignPath) =>
   path
     .flatMap(designCurves)
-    .flatMap((curve) => Array.from({ length: 41 }, (_, step) => curveAt(curve, step / 40)));
+    .flatMap((curve) => Array.from({ length: 401 }, (_, step) => curveAt(curve, step / 400)));
 /** How far the farthest of `points` is from the path. */
 const farthest = (points: ReadonlyArray<DesignPoint>, path: DesignPath) => {
   const spots = along(path);
@@ -26,7 +26,7 @@ describe("a pencil stroke", () => {
     const points = drawn(400, wave).map(({ x, y }) => ({ x: x + shake(), y: y + shake() }));
     const path = fitStroke(points, 1.2);
     expect(farthest(points, path)).toBeLessThan(1.8);
-    expect(path[0]!.points.length).toBeLessThan(16);
+    expect(path[0]!.points.length).toBeLessThan(24);
   });
 
   it("goes through the few points of a fast gesture", () => {

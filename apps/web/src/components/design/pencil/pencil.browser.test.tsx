@@ -42,7 +42,7 @@ it("follows a fast hand, and leaves a smooth line that the pen corrects", async 
   const { x, y } = line.props as { x: number; y: number };
   const spots = path
     .flatMap(designCurves)
-    .flatMap((curve) => Array.from({ length: 41 }, (_, step) => curveAt(curve, step / 40)));
+    .flatMap((curve) => Array.from({ length: 401 }, (_, step) => curveAt(curve, step / 400)));
   const off = gesture.map(([left, top]) =>
     Math.min(...spots.map((spot) => Math.hypot(spot.x + x - left, spot.y + y - top))),
   );
