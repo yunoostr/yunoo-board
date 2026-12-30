@@ -44,7 +44,7 @@ const openedAtom = Atom.make((get) => {
 );
 
 /** The spaces of the open page; none until its machine said enough to tell. */
-function spacesOfPlace(get: Atom.Context, place: OpenedPlace): ReadonlyArray<SpaceRef> {
+function spacesOfPlace(get: Atom.AtomContext, place: OpenedPlace): ReadonlyArray<SpaceRef> {
   const { environmentId } = place;
   if (!get(areSpacesKnownAtom(environmentId))) return [];
   const view = get(spaceViewAtom);

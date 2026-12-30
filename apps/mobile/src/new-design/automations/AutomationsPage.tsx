@@ -441,7 +441,9 @@ function Lists(props: { readonly machines: ReadonlyArray<EnvironmentAutomations>
     isInOpenSpace(view, spaceRefOfBot(view, environmentId, proposal.botId)),
   );
   const isHere = useIsInboxEntryHere();
-  const waiting = useAutomationInbox().waiting.filter(isHere);
+  const waiting = useAutomationInbox().waiting.filter((entry) =>
+    isHere({ ...entry, source: "automation" }),
+  );
   const listed = machines.flatMap((machine) => (machine.kind === "listed" ? [machine] : []));
   const labelOf = (id: EnvironmentId) =>
     isNamed ? (machines.find(({ environmentId }) => environmentId === id)?.label ?? null) : null;
