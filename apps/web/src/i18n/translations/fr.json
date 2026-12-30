@@ -5536,6 +5536,7 @@
   "81cddad25a0e45f4": "Un chemin de l’archive est trop long pour l’aperçu.",
   "a8d5b9d8311f2ff6": "L’archive décompressée dépasse la taille ou le taux de compression autorisés pour l’aperçu.",
   "3f88500d7601f8a7": "Ce fichier nécessite un mot de passe.",
+  "ee8d0f4b925f4ec4": "Ce fichier est dans le dossier des bots protégés, et la protection est désactivée ou incomplète. Réactivez-la pour lire le fichier.",
   "92b38d7625968c1e": "Mot de passe incorrect. Réessayez.",
   "8ef0298ad4b4bc51": "L’aperçu ne peut pas ouvrir les fichiers utilisant ce chiffrement.",
   "87d593f7d18f1d57": "Ce n’est pas une archive ZIP lisible.",

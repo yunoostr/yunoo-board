@@ -116,11 +116,26 @@ export class WorkspaceBinaryFileError extends Schema.TaggedError<WorkspaceBinary
   }
 }
 
+/** The bots' account may not be used: protection is off, or its rule is gone. Their files stay. */
+export class WorkspaceBotsFolderClosedError extends Schema.TaggedError<WorkspaceBotsFolderClosedError>()(
+  "WorkspaceBotsFolderClosedError",
+  {
+    workspaceRoot: Schema.String,
+    relativePath: Schema.String,
+    resolvedPath: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Yunoo reads '${this.resolvedPath}' as the protected bots, and this machine doesn't let it now: protection is off or incomplete. Turn it on again to read the file.`;
+  }
+}
+
 export const WorkspaceFileSystemError = Schema.Union([
   WorkspaceFileSystemOperationError,
   WorkspaceFilePathEscapeError,
   WorkspacePathNotFileError,
   WorkspaceBinaryFileError,
+  WorkspaceBotsFolderClosedError,
 ]);
 export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
 
@@ -470,6 +485,13 @@ export const make = Effect.gen(function* () {
       });
     }
     const answer = Buffer.concat(chunks);
+    if (result.code !== 0 && answer.length === 0 && /^sudo:/m.test(result.stderr)) {
+      return yield* new WorkspaceBotsFolderClosedError({
+        workspaceRoot: input.cwd,
+        relativePath: input.relativePath,
+        resolvedPath: path.resolve(input.cwd, file),
+      });
+    }
     const newline = answer.indexOf("\n");
     const size = Number(answer.toString("latin1", 0, Math.max(newline, 0)));
     if (result.code !== 0 || newline < 0 || !Number.isInteger(size)) {

@@ -1243,6 +1243,111 @@ it.effect.each([
   },
 );
 
+const severalRepositories = Layer.mock(TaskFolders.TaskFolders)({
+  plan: () =>
+    Effect.succeed({
+      projectId,
+      projectRoot: project.workspaceRoot,
+      projectIsRepository: false,
+      anchor: project.workspaceRoot,
+      repositories: [],
+      trackedRepositories: ["api", "web"],
+      laysOutFolder: false,
+    }),
+});
+
+describe("a protected bot's task that can't have its worktree", () => {
+  type Trees = Pick<
+    BotAccount.BotAccount["Service"],
+    "refreshCopy" | "addWorktree" | "removeWorktree"
+  >;
+  const start = (trees: Partial<Trees>, options: HarnessOptions = {}) => {
+    const harness = makeHarness({
+      botAccount: Layer.mock(BotAccount.BotAccount)({
+        bound: () => false,
+        runsAsOwner: () => false,
+        release: () => {},
+        launch: () => undefined,
+        isOn: Effect.succeed(true),
+        ...trees,
+      }),
+      ...options,
+    });
+    const launched = ThreadLaunch.ThreadLaunchService.pipe(
+      Effect.flatMap((launches) =>
+        launches.launch({
+          ...launchInput({
+            command: "bot-tree",
+            thread: "bot-tree",
+            message: "Fix the parser",
+            workspace: { type: "worktree", baseRef: "main", branch: "fix" },
+          }),
+          botId: BotId.make("bot-1"),
+        }),
+      ),
+    );
+    return { harness, launched };
+  };
+
+  it.effect("refuses a project with several repositories, before it copies anything", () => {
+    const { harness, launched } = start(
+      { refreshCopy: () => Effect.die("no copy is made") },
+      { taskFolders: severalRepositories },
+    );
+    return Effect.gen(function* () {
+      const settled = yield* preparationSettled((yield* launched).threadId);
+      assert.equal(settled.runs[0]?.status, "failed");
+      assert.include(
+        settled.turnItems.map((item) => (item.type === "error" ? item.failure.message : "")).join(),
+        "works in one repository",
+      );
+      assert.isNull(settled.thread.worktreePath);
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  it.effect("cleans up in the bots' copy only, and starts on the same branch next time", () => {
+    const copy = BotAccount.copyPath(projectId);
+    const path = `${BotAccount.tasksFolder(copy)}/bot-tree`;
+    const steps: Array<string> = [];
+    const { harness, launched } = start({
+      refreshCopy: () => Effect.succeed({ path: copy, made: false, addressCleaned: false }),
+      addWorktree: (input) =>
+        Effect.suspend(() => {
+          steps.push(`add ${input.path} ${input.branch}`);
+          return steps.length === 1
+            ? Effect.fail(new BotAccount.BotAccountError({ reason: "no space left" }))
+            : Effect.void;
+        }),
+      removeWorktree: (input) =>
+        Effect.sync(() => void steps.push(`remove ${input.path} of ${input.copy}`)),
+    });
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const { threadId, projection } = yield* launched;
+      assert.equal((yield* preparationSettled(threadId)).runs[0]?.status, "failed");
+      yield* launches.retryPreparation({
+        commandId: CommandId.make("again"),
+        threadId,
+        runId: projection.runs[0]!.id,
+      });
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      yield* threads.streamStoredEventsFrom({ threadId }).pipe(
+        Stream.filter((stored) => stored.commandId === "again:release"),
+        Stream.runHead,
+      );
+      const { thread } = yield* threads.getThreadProjection(threadId);
+      assert.deepStrictEqual([thread.worktreePath, thread.branch], [path, "fix"]);
+      assert.deepStrictEqual(steps, [
+        `add ${path} fix`,
+        `remove ${path} of ${copy}`,
+        `add ${path} fix`,
+      ]);
+      assert.equal(harness.removeWorktree.mock.calls.length, 0);
+      assert.equal(harness.deleteLocalBranch.mock.calls.length, 0);
+    }).pipe(Effect.provide(harness.layer));
+  });
+});
+
 describe("where a bot's new thread works under protection", () => {
   const copy = BotAccount.copyPath(projectId);
   const parentTree = `${BotAccount.tasksFolder(copy)}/parent`;
@@ -1366,6 +1471,12 @@ describe("where a bot's new thread works under protection", () => {
       name: "a folder without Git",
       asked: {},
       options: { isGitRepository: () => Effect.succeed(false) },
+      why: "isn't a single Git repository",
+    },
+    {
+      name: "a project with several repositories",
+      asked: {},
+      options: { taskFolders: severalRepositories },
       why: "isn't a single Git repository",
     },
     {

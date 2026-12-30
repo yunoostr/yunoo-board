@@ -201,7 +201,7 @@ export const gitIn = Effect.fn("VcsProcess.gitIn")(function* (
     LANGUAGE: "C",
     ...serverGitConfigEnv(process.env, platform),
   };
-  const { asBots: _, ...run } = yield* placeCommand({
+  const { replaced: _, ...run } = yield* placeCommand({
     command: "git",
     args: ["-C", folder, ...args],
     cwd: process.cwd(),
@@ -304,7 +304,7 @@ export const make = Effect.gen(function* () {
         command: placed.command,
         args: placed.args,
         cwd: placed.cwd,
-        ...(input.spawnCwd !== undefined && !placed.asBots ? { spawnCwd: input.spawnCwd } : {}),
+        ...(input.spawnCwd !== undefined && !placed.replaced ? { spawnCwd: input.spawnCwd } : {}),
         ...(input.stdin !== undefined ? { stdin: input.stdin } : {}),
         ...(input.onStdoutChunk !== undefined ? { onStdoutChunk: input.onStdoutChunk } : {}),
         ...(input.onSpawn !== undefined ? { onSpawn: input.onSpawn } : {}),

@@ -5568,6 +5568,7 @@
   "81cddad25a0e45f4": "Ein Pfad im Archiv ist zu lang für die Vorschau.",
   "a8d5b9d8311f2ff6": "Das entpackte Archiv überschreitet das Größen- oder Kompressionslimit der Vorschau.",
   "3f88500d7601f8a7": "Diese Datei erfordert ein Passwort.",
+  "ee8d0f4b925f4ec4": "Diese Datei liegt im Ordner der geschützten Bots, und der Schutz ist ausgeschaltet oder unvollständig. Schalten Sie ihn wieder ein, um die Datei zu lesen.",
   "92b38d7625968c1e": "Falsches Passwort. Versuche es erneut.",
   "8ef0298ad4b4bc51": "Die Vorschau kann diese Verschlüsselung nicht öffnen.",
   "87d593f7d18f1d57": "Dies ist kein lesbares ZIP-Archiv.",

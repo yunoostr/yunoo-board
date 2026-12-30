@@ -1186,6 +1186,7 @@ function projectFileFailureContext(
   readonly resolvedWorkspaceRoot?: string;
   readonly operation?: ProjectFileOperation;
   readonly operationPath?: string;
+  readonly botsFolder?: boolean;
 } {
   switch (error._tag) {
     case "WorkspacePathOutsideRootError":
@@ -1206,6 +1207,14 @@ function projectFileFailureContext(
       };
     case "WorkspacePathNotFileError":
       return { failure: "path_not_file", resolvedPath: error.resolvedPath };
+    case "WorkspaceBotsFolderClosedError":
+      return {
+        failure: "operation_failed",
+        resolvedPath: error.resolvedPath,
+        operation: "open",
+        operationPath: error.resolvedPath,
+        botsFolder: true,
+      };
     case "WorkspaceBinaryFileError":
       return { failure: "binary_file", resolvedPath: error.resolvedPath };
     default:

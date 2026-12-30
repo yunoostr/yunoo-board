@@ -5494,6 +5494,7 @@
   "81cddad25a0e45f4": "En sökväg i arkivet är för lång för att förhandsvisas.",
   "a8d5b9d8311f2ff6": "Det uppackade arkivet överskrider gränsen för förhandsvisningens storlek eller komprimeringsgrad.",
   "3f88500d7601f8a7": "Den här filen kräver ett lösenord.",
+  "ee8d0f4b925f4ec4": "Den här filen ligger i de skyddade botarnas mapp, och skyddet är avstängt eller ofullständigt. Slå på det igen för att läsa filen.",
   "92b38d7625968c1e": "Fel lösenord. Försök igen.",
   "8ef0298ad4b4bc51": "Förhandsvisningen kan inte öppna filer med den här krypteringen.",
   "87d593f7d18f1d57": "Det här är inget läsbart ZIP-arkiv.",

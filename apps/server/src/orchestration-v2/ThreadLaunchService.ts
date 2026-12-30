@@ -1489,47 +1489,56 @@ const make = Effect.gen(function* () {
             const removedBranch = createdBranch;
             const removedTaskFolder = createdTaskFolder;
             const remove = Effect.suspend(
-              (): Effect.Effect<void, GitCommandError | TaskFolderError> =>
-                removedTaskFolder === null
-                  ? git
-                      .removeWorktree({
-                        cwd: project.workspaceRoot,
-                        path: removedPath,
-                        force: true,
-                      })
-                      .pipe(
-                        Effect.andThen(
-                          removedBranch === null
-                            ? Effect.void
-                            : git
-                                .deleteLocalBranch({
-                                  cwd: project.workspaceRoot,
-                                  refName: removedBranch,
-                                  force: true,
-                                })
-                                .pipe(Effect.ignoreCause({ log: true })),
+              (): Effect.Effect<
+                void,
+                GitCommandError | TaskFolderError | BotAccount.BotAccountError
+              > =>
+                // In the bots' copy: a branch of the owner's may have the same name.
+                Option.isSome(bots)
+                  ? bots.value.removeWorktree({
+                      copy: BotAccount.copyPath(project.id),
+                      path: removedPath,
+                    })
+                  : removedTaskFolder === null
+                    ? git
+                        .removeWorktree({
+                          cwd: project.workspaceRoot,
+                          path: removedPath,
+                          force: true,
+                        })
+                        .pipe(
+                          Effect.andThen(
+                            removedBranch === null
+                              ? Effect.void
+                              : git
+                                  .deleteLocalBranch({
+                                    cwd: project.workspaceRoot,
+                                    refName: removedBranch,
+                                    force: true,
+                                  })
+                                  .pipe(Effect.ignoreCause({ log: true })),
+                          ),
+                        )
+                    : taskFolders
+                        .remove({
+                          root: removedTaskFolder,
+                          force: true,
+                          forget: true,
+                          projectCommands: projectCommandsNow,
+                          deleteBranch: removedBranch ?? undefined,
+                        })
+                        .pipe(
+                          Effect.flatMap(({ kept }) =>
+                            kept.length === 0
+                              ? Effect.void
+                              : Effect.fail(
+                                  new TaskFolderError({
+                                    operation: "remove",
+                                    detail: `Kept ${kept.map((entry) => entry.path).join(", ")}.`,
+                                  }),
+                                ),
+                          ),
                         ),
-                      )
-                  : taskFolders
-                      .remove({
-                        root: removedTaskFolder,
-                        force: true,
-                        forget: true,
-                        projectCommands: projectCommandsNow,
-                        deleteBranch: removedBranch ?? undefined,
-                      })
-                      .pipe(
-                        Effect.flatMap(({ kept }) =>
-                          kept.length === 0
-                            ? Effect.void
-                            : Effect.fail(
-                                new TaskFolderError({
-                                  operation: "remove",
-                                  detail: `Kept ${kept.map((entry) => entry.path).join(", ")}.`,
-                                }),
-                              ),
-                        ),
-                      ),
             );
             yield* Effect.gen(function* () {
               // An explicit launch can bind a repository inside a task folder during setup.

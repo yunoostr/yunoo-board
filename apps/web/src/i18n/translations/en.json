@@ -5428,6 +5428,7 @@
   "81cddad25a0e45f4": "An archive path is too long to preview.",
   "a8d5b9d8311f2ff6": "The expanded archive exceeds the preview size or compression ratio limit.",
   "3f88500d7601f8a7": "This file requires a password.",
+  "ee8d0f4b925f4ec4": "This file is in the protected bots' folder, and protection is off or incomplete. Turn it on again to read the file.",
   "92b38d7625968c1e": "Incorrect password. Try again.",
   "8ef0298ad4b4bc51": "This file uses encryption that the preview cannot open.",
   "87d593f7d18f1d57": "This is not a readable ZIP archive.",

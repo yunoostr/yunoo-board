@@ -1632,7 +1632,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
         );
-        const executable = placed.asBots ? placed.command : gitExecutable;
+        const executable = placed.replaced ? placed.command : gitExecutable;
         const child = yield* commandSpawner
           .spawn(
             ChildProcess.make(executable, placed.args, {

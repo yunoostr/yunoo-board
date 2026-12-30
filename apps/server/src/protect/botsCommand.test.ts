@@ -16,24 +16,37 @@ import {
   opensBotsFolder,
   ownersFolder,
   placeCommand,
+  refusesGit,
 } from "./botsCommand.ts";
+import { BOTS_HOME } from "./scripts.ts";
 
 const copy = "/var/lib/yunoo-bots/work/p1-abc.git";
 const BOTS_ID = 4242;
 
-/** On Linux, with a bots' account that owns `theirs`, each an entry of its own. */
+/**
+ * On Linux, with a bots' account that owns `theirs`, each an entry of its own. It is known by its
+ * `home` when there is one, by the machine's accounts otherwise.
+ */
 const withBots =
-  (theirs: ReadonlyArray<string>) =>
+  (theirs: ReadonlyArray<string>, { home = false }: { readonly home?: boolean } = {}) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       return yield* effect.pipe(
         Effect.provideService(HostProcess.Platform, "linux"),
         Effect.provideService(LookAt, async (file) => {
+          if (file === BOTS_HOME) {
+            return home
+              ? { uid: BOTS_ID, gid: BOTS_ID, mode: 0o40711, kind: "folder" as const }
+              : undefined;
+          }
           const info = await NodeFSP.lstat(file).catch(() => undefined);
           return (
             info && {
               uid: theirs.includes(file) ? BOTS_ID : info.uid,
+              gid: info.gid,
+              // Everyone may enter the folders above a test's own, wherever it runs.
+              mode: file.includes("yunoo-bots-command-") ? info.mode : 0o40755,
               kind: info.isSymbolicLink() ? "link" : info.isDirectory() ? "folder" : "other",
             }
           );
@@ -45,7 +58,7 @@ const withBots =
             readFileString: (file, encoding) =>
               file === "/etc/passwd"
                 ? Effect.succeed(
-                    `root:x:0:0::/root:/bin/sh\nyunoo-bots:x:${BOTS_ID}:${BOTS_ID}::/:/x`,
+                    `root:x:0:0::/root:/bin/sh\n${home ? "" : `yunoo-bots:x:${BOTS_ID}:${BOTS_ID}::/:/x`}`,
                   )
                 : fs.readFileString(file, encoding),
           }),
@@ -67,7 +80,7 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
         cwd: copy,
         env: { GIT_OPTIONAL_LOCKS: "0", GIT_TRACE2_EVENT: "/tmp/x", API_KEY: "kept-out" },
       });
-      assert.isTrue(inTheirs.asBots);
+      assert.isTrue(inTheirs.replaced);
       assert.deepStrictEqual(
         [inTheirs.command, inTheirs.cwd, ...inTheirs.args.slice(-4)],
         ["sudo", "/", copy, "GIT_OPTIONAL_LOCKS=0", "git", "status"],
@@ -133,7 +146,7 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
 
       const started = yield* place(["status"], at("link/src"));
       assert.deepStrictEqual(started, {
-        asBots: false,
+        replaced: false,
         command: "git",
         args: ["status"],
         cwd: at("project/src"),
@@ -171,7 +184,7 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
       const bots = withBots([at("their-link"), at("theirs")]);
       const asBots = (cwd: string) =>
         placeCommand({ command: "git", args: ["status"], cwd }).pipe(
-          Effect.map((placed) => placed.asBots),
+          Effect.map((placed) => placed.replaced),
           bots,
         );
       assert.isFalse(yield* asBots(at("project")));
@@ -187,13 +200,83 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
       assert.isFalse(yield* isBotsFolder(at("theirs/out")).pipe(bots));
       assert.isFalse(yield* isBotsFolder(at("project")).pipe(bots));
 
-      // An owner's program starts at the folder's real path, or not at all.
+      // An owner's program starts in the folder, whose real path git gets, or not at all.
       yield* fs.symlink(at("project"), at("link"));
       assert.deepStrictEqual(
         yield* ownersFolder(at("link")).pipe(bots),
         Option.some(at("project")),
       );
       assert.isTrue(Option.isNone(yield* ownersFolder(at("their-link")).pipe(bots)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("knows their files by the owner of their home, once their account is gone", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* makeFolder;
+      yield* fs.makeDirectory(`${root}/theirs`);
+      const bots = withBots([`${root}/theirs`], { home: true });
+      assert.isTrue(yield* isBotsFolder(`${root}/theirs`).pipe(bots));
+      assert.isFalse(yield* isBotsFolder(root).pipe(bots));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("doesn't run git where the bots may have written what git obeys", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* makeFolder;
+      const project = `${root}/project`;
+      const config = `${project}/.git/config`;
+      const hook = `${project}/.git/hooks/pre-commit`;
+      const tree = `${root}/tree`;
+      yield* fs.makeDirectory(`${project}/.git/hooks`, { recursive: true });
+      yield* fs.makeDirectory(`${project}/.git/worktrees/tree`, { recursive: true });
+      yield* fs.makeDirectory(tree);
+      yield* fs.writeFileString(config, "");
+      yield* fs.writeFileString(hook, "");
+      yield* fs.writeFileString(`${tree}/.git`, `gitdir: ${project}/.git/worktrees/tree\n`);
+      yield* fs.writeFileString(`${project}/.git/worktrees/tree/commondir`, "../..\n");
+      const folders = [
+        root,
+        project,
+        tree,
+        `${project}/.git`,
+        `${project}/.git/hooks`,
+        `${project}/.git/worktrees`,
+        `${project}/.git/worktrees/tree`,
+      ];
+      for (const folder of folders) yield* fs.chmod(folder, 0o755);
+      yield* fs.chmod(config, 0o644);
+      yield* fs.chmod(hook, 0o755);
+      const refusal = (cwd: string, theirs: ReadonlyArray<string> = [], home = true) =>
+        refusesGit(cwd).pipe(withBots(theirs, { home }));
+
+      assert.isUndefined(yield* refusal(project));
+      assert.isUndefined(yield* refusal(tree));
+      // Theirs, or open to them; a worktree obeys its repository.
+      assert.include(yield* refusal(project, [hook]), hook);
+      assert.include(yield* refusal(tree, [config]), config);
+      yield* fs.chmod(config, 0o666);
+      assert.include(yield* refusal(project), config);
+      assert.include(yield* refusal(tree), config);
+      // Git starts nowhere, and the command that does says why.
+      const place = (command: string) =>
+        placeCommand({ command, args: ["status"], cwd: project }).pipe(
+          withBots([], { home: true }),
+        );
+      const git = yield* place("git");
+      assert.deepStrictEqual([git.replaced, git.command, git.cwd], [true, "/bin/sh", "/"]);
+      assert.include(git.args.at(-1), config);
+      assert.isFalse((yield* place("ls")).replaced);
+      // Without their home on the machine, there is nothing to look for.
+      assert.isUndefined(yield* refusal(project, [], false));
+      // Nor is there when they can't enter the folder it is in.
+      yield* fs.chmod(project, 0o700);
+      assert.isUndefined(yield* refusal(project));
+      yield* fs.chmod(project, 0o755);
+      yield* fs.chmod(config, 0o644);
+      yield* fs.chmod(`${project}/.git`, 0o777);
+      assert.isDefined(yield* refusal(project));
     }).pipe(Effect.scoped),
   );
 });

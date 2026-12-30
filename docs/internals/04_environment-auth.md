@@ -489,7 +489,9 @@ The command that turns it on and off is hidden until the screens ship.
   copy git can't count all through counts as holding work for `--off --delete` too. A failed write of what was sent is
   logged, and the next update then sends everything. `--off` keeps the copies; `--off --delete`
   first counts that same work, as the bots' id even once the account is gone, and erases them only after a yes in a terminal or
-  `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); so does the trial of a skill draft, which never works in the owner's folder. A bot's thread
+  `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); so does the trial of a skill draft, which never works in the owner's folder. One that can't be made
+  leaves neither folder nor branch, and a launch that fails later removes both, in the copy only: the
+  same branch works next time. A bot's thread
   whose folder isn't the bots' (a worktree of the owner's, a thread made before protection, a skill
   draft being written) doesn't start. The failed turn carries the code
   `yunoo_bot_owners_folder`, which clients put in their own words (`providerFailureMessage`): start
@@ -531,19 +533,23 @@ The command that turns it on and off is hidden until the screens ship.
   `GIT_WORK_TREE` and `GIT_COMMON_DIR` name, at the repository git finds from there, and at that
   one's own when it is a worktree. A path that doesn't exist is decided on its nearest folder that
   does. On Linux, the command then gets the paths that were looked at, without a link: one that
-  leads elsewhere meanwhile changes nothing. Whether protection is on doesn't
+  leads elsewhere meanwhile changes nothing. Their account's id is the owner of
+  `/var/lib/yunoo-bots`, which stays once the account is gone. Whether protection is on doesn't
   matter: there a command never runs as the owner, and without protection sudo refuses it. It
   gets an empty environment but git's settings and the language, and no terminal, so a
   repository's own configuration and hooks run nothing as the owner. Yunoo pushes nothing from
   there and says to ask the bot, signed in as itself. Git's refusal of a folder another account
-  owns (`safe.directory`) is never turned off either.
+  owns (`safe.directory`) is never turned off either. In a repository of the owner's, git doesn't
+  run, and says which file, when the bots own or can reach and write its settings or its hooks: it
+  runs the programs they name.
   Git started by any other means in the server or its packages is listed with its reason in
   `vcs/gitLaunches.test.ts`, which fails on a new one. The owner's other programs don't start in
   these folders (`ownersFolder`): no setup script, terminal, editor or agent of the owner's, nor its
   look for a project's skills; a title or a commit message is written from an empty folder.
 - **Reading a bots' file** for the app or a page (`BOT_READ_SCRIPT`, `BOT_READ_NAMED_SCRIPT`) runs as
   their account, on the file once it is open: a regular one, inside the thread's folder for the app,
-  and never a hidden file of their home nor one of their sign-ins under another name.
+  and never a hidden file of their home nor one of their sign-ins under another name. Once protection
+  is off, nobody reads as them: the app says so and to turn it on again.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its

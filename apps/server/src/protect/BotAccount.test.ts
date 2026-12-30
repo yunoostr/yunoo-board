@@ -21,6 +21,7 @@ import { BOTS_GIVEN } from "./scripts.ts";
 const runs: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }> = [];
 let sudoWorks = true;
 let missingAgent = false;
+let branchTaken = false;
 let answered = "";
 const runner = Layer.succeed(
   ProcessRunner.ProcessRunner,
@@ -32,7 +33,11 @@ const runner = Layer.succeed(
           stdout: answered,
           stderr: sudoWorks ? "" : "sudo: a password is required",
           code: ChildProcessSpawner.ExitCode(
-            !sudoWorks ? 1 : missingAgent && input.args.some((arg) => arg.includes("-x")) ? 3 : 0,
+            !sudoWorks
+              ? 1
+              : (missingAgent && input.args.some((arg) => arg.includes("-x"))) || branchTaken
+                ? 3
+                : 0,
           ),
           timedOut: false,
           stdoutTruncated: false,
@@ -470,6 +475,37 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       assert.include((yield* Effect.flip(account.commitOf(asked))).message, "could not be read");
       sudoWorks = true;
     }).pipe(Effect.provide(layer(true))),
+  );
+
+  it.effect(
+    "makes and removes a task's worktree as the bots, and says when a branch is taken",
+    () =>
+      Effect.gen(function* () {
+        const account = yield* BotAccount.BotAccount;
+        const copy = "/var/lib/yunoo-bots/work/p1-abc.git";
+        const tree = { copy, path: botsFolder };
+        sudoWorks = true;
+        yield* account.addWorktree({ ...tree, branch: "fix", base: "main" });
+        assert.deepStrictEqual(runs.at(-1)?.args.slice(-4), [copy, botsFolder, "fix", "main"]);
+        yield* account.removeWorktree(tree);
+        const { command, args } = runs.at(-1)!;
+        assert.deepStrictEqual(
+          [command, args.slice(0, 5), args.slice(-2)],
+          ["sudo", ["-n", "-H", "-u", "yunoo-bots", "--"], [copy, botsFolder]],
+        );
+        branchTaken = true;
+        const taken = yield* Effect.flip(
+          account.addWorktree({ ...tree, branch: "fix", base: "main" }),
+        );
+        branchTaken = false;
+        assert.include(taken.message, 'already have a branch "fix"');
+        sudoWorks = false;
+        assert.include(
+          (yield* Effect.flip(account.removeWorktree(tree))).message,
+          "could not be removed",
+        );
+        sudoWorks = true;
+      }).pipe(Effect.provide(layer(true))),
   );
 
   it.effect("leaves every thread to the owner while protection is off", () =>
