@@ -125,6 +125,7 @@
   "202963f8f7fc9a31": "La revue se chargera dès que l’environnement sera prêt.",
   "4e478743842def88": "Le terminal se chargera dès que l’environnement sera prêt.",
   "6e3f9193be85bbba": "Reconnectez l’environnement pour charger l’aperçu.",
+  "98b28d934fd1a647": "Dossier",
   "58eb132e69179c66": "Reconnectez l’environnement pour charger la revue.",
   "07c684feedd0abad": "Reconnectez l’environnement pour charger le terminal.",
   "b93991e0f6be998a": ["L’app continue de réessayer automatiquement. ", ["error"]],
@@ -204,6 +205,7 @@
   "1ca703499cf01b7f": ["Ordinateur (", ["device"], ")"],
   "fde4e843d123ffe2": "Fermer l’onglet",
   "8c3395dd66ff7d44": "Ouvrir sur cet appareil",
+  "a8d39781b92fd4bd": "Ces réglages se changent sur l’ordinateur.",
   "6e5333e2ae0c75fd": "Apparence",
   "c445252646fde1d5": ["Zoom (", ["percent"], " %)"],
   "ff9b619c19ecf1ff": "Fenêtre d’affichage",
@@ -1326,6 +1328,7 @@
       }
     ]
   ],
+  "d8a872aed5a52ea8": "Descendre",
   "dcd869ab1f995672": "Plus de filtres",
   "dd4fa45481f39c2a": "Choisir l’environnement des pull requests",
   "851c8209ec0023a3": [
@@ -4035,6 +4038,7 @@
     " ou une version ultérieure."
   ],
   "71c5c59d780cc21a": "La transcription vocale a échoué.",
+  "faf53ed8965c84d2": "Aucun bot dans ce groupe. Restez appuyé sur un bot pour l’y mettre.",
   "d5c3087874b4aaba": "Impossible d’envoyer la réponse",
   "a39bd5adbd093b60": "Vous attendent",
   "d468c34ed4d4c170": ["demandé ", ["time"]],
@@ -4829,6 +4833,7 @@
   "df4fdf30955a7955": "Compactage avant l’expiration du cache…",
   "01072a167f10eb08": "Compactage…",
   "12b3db91163b92aa": "Rédaction",
+  "ca8185da6ef730cc": "Ce groupe n’existe plus.",
   "3df0b29e0cfed1a8": "Travail en cours...",
   "cd7b04b6cf312a8e": "Compacté automatiquement avant l’expiration du cache",
   "29996e99c60908c9": "Contexte compacté avant l’envoi",
@@ -7576,6 +7581,7 @@
     " ». Vous pouvez continuer sur cette branche ou créer une branche de fonctionnalité et y lancer la même action."
   ],
   "cf48122cc0de72b7": ["Commiter et pousser sur ", ["branch"]],
+  "0a07c96499e4491c": "Monter",
   "c6a62a801b7b9054": "Pousser sur la branche par défaut ?",
   "01717a8c21b9b8f8": [
     "Cette action va pousser les commits locaux sur « ",
@@ -7662,6 +7668,7 @@
   "bc86cf0cd66c5dc5": ["Vous avez répondu à ", ["from"], " et ", ["to"]],
   "ae7ed64369b99125": ["Vous avez approuvé le plan de ", ["identifier"]],
   "f6a84a00e31b7501": ["Vous avez laissé ", ["bot"], " lancer la commande"],
+  "1aa24fe1a4446086": "Supprimer",
   "cf89a14042533823": "Vous avez refusé la commande",
   "a3caac912400e2e8": ["Vous avez laissé ", ["to"], " lire le message envoyé par ", ["from"]],
   "16732b1aa1f1ddf5": ["Vous avez arrêté ", ["from"], " et ", ["to"]],
@@ -7684,6 +7691,7 @@
   "c16daa997ef15f38": "Merger",
   "1f06ea7badad6844": [["to"], " peut lire le message envoyé par ", ["from"], " ?"],
   "2f6f3aad6dbbac9c": "Oui, laisser continuer",
+  "e0817aa107ea1d3d": "L’équipe",
   "12ebc88b678d7a97": "Les tickets de cet hôte ne peuvent pas encore être consultés.",
   "bee6095ec0820dd2": "Non connecté. Ajoutez votre clé d’API personnelle pour lister ses tickets.",
   "6c9e9697e0097edd": "Non connecté. Ajoutez votre jeton d’API pour lister ses tickets.",
@@ -8143,6 +8151,7 @@
   "78ae0b1006dcefe8": "Aucun projet trouvé",
   "f5fc4bc69775b43d": "L’environnement connecté n’a signalé aucun projet.",
   "7c2012f984145017": "Créez une tâche pour démarrer un nouvel environnement de code dans l’un de vos projets connectés.",
+  "056c9c7fef40c25b": "Impossible de déplacer le groupe",
   "693b52d94887fcc3": "L’accès au micro est nécessaire pour la saisie vocale. Autorisez-le dans les paramètres de votre navigateur ou de votre système, puis réessayez.",
   "32797e6594b78e39": "La transcription vocale n’est pas encore terminée. Réessayez dans un instant.",
   "e0296e22375fb2af": "La transcription vocale n’est pas disponible pour cette langue.",
@@ -10496,6 +10505,7 @@
   "aa738d5fa6a52e05": "Cette connexion ne peut pas modifier les pièces jointes.",
   "887ada5ce3e05577": "Retirez les pièces jointes de la zone de saisie avant de modifier ce message.",
   "3326a14ee3ac5341": "Ajouter à la discussion",
+  "263a68303cccdf1c": ["Actions pour ", ["name"]],
   "e3c66e03f487e479": "Copier l’URL",
   "bfea4e1c08096661": "Enregistrement de la vidéo…",
   "185e40f146327a75": "Enregistrement de l’image…",
@@ -10978,6 +10988,7 @@
   "ef1f8206321b1c8a": "Cette version ne sait pas montrer une partie de cette automatisation. Publiez-la sur un ordinateur, où vous pouvez la voir.",
   "e40493d791423d3e": ["Elle n'a pas été publiée : ", ["problem"]],
   "73a678084fb841c7": "Elle n'a pas été publiée : ceux qui peuvent appeler son adresse ont changé entre-temps. Regardez ce que publier y change, puis publiez.",
+  "271a68d16e86b149": "Supprimer le groupe",
   "feeed967137bc08c": "Rien n’a été publié : il y aurait plus de départs abandonnés que ce qui vous a été annoncé. Regardez, puis publiez.",
   "8085c92047ea56db": "Aucune réponse n'est arrivée : elle a peut-être été publiée. Fermez cette feuille et regardez son état avant de réessayer.",
   "db6dc83cb327adf2": "Elle a peut-être été publiée : l'ordinateur n'a pas pu tout enregistrer. Fermez cette feuille et regardez son état avant de réessayer.",
@@ -11454,6 +11465,7 @@
   "26bdf82b119a691c": ["ignoré, plus assigné à ", ["person"]],
   "4189ee4e1669e5b6": "une exécution en attente n'a pas pu être arrêtée, elle peut encore démarrer",
   "0f4c5cc657e7547e": ["mise en pause par ", ["bot"]],
+  "3f47bedb2de9accf": "Fermer les consignes",
   "d1662f802f09036b": [
     "mise en pause toute seule : elle s'est lancée ",
     ["count"],
@@ -12338,6 +12350,7 @@
   ],
   "018519580335ba61": "Rechercher des bots et des fils",
   "da26d922c7e1895b": ["Forcer l’arrêt de ", ["name"]],
+  "17440eeedfb3057d": ["Actions du groupe ", ["name"]],
   "52df2c66071357de": "Filtrer les fils par projet",
   "e0b74d6b4e32d3af": "Réinitialiser les filtres de fils",
   "6bec74bca6af9f44": "Où ça tourne",
@@ -13213,6 +13226,7 @@
     },
     ", les requêtes utilisent donc ici votre propre identifiant GitHub et sa limite de débit plus basse."
   ],
+  "bfe26ebd9eb97d4f": "Par défaut",
   "09ac9dd6becaf880": [
     "Installer sur ",
     {
@@ -13429,6 +13443,7 @@
   "1aa522c85e766100": "Clé d’API de lecture à voix haute",
   "c15ce71d3ff93003": "Impossible d’enregistrer la clé d’API.",
   "0f1e41a02b11074e": "Supprimer la clé d’API partagée",
+  "ba6e653daf78d633": "Renommer",
   "822380c2ff0a8309": ["Supprimer la clé ", ["company"], " ?"],
   "2f23198e53411826": [
     "Toutes les personnes qui utilisent ",
@@ -14136,6 +14151,7 @@
   "dc00611d101531f3": "Monter et Descendre réordonnent dans cette section. Les autres actions déplacent entre les sections.",
   "667bf02685203ecc": "Fermer l’organisation des fils",
   "7f26d39b2e4645a9": "Chargement",
+  "d0eedf579999f51a": "Ce bot n’a pas encore de consignes.",
   "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
   "aa485acaeb072b16": "Faites glisser pour réordonner, épingler ou clore. Les modifications sont enregistrées au dépôt.",
   "f23bdd9e60895d3b": ["Ouvrir le sous-agent ", ["label"]],
@@ -14270,6 +14286,7 @@
   "41205c2f80ac7c09": "Impossible de reprendre le fil",
   "d775066d1e25943a": "Impossible de restaurer le brouillon",
   "db82c5675ea4fa29": "Impossible d’arrêter l’agent",
+  "b24368adedb14af5": "Fils en même temps",
   "d034ec1ac1e1d7ae": "Masqué",
   "d4c37d2d4ca7393d": "Indisponible",
   "03db396549005c5a": "Appareil photo",
@@ -14435,6 +14452,7 @@
       }
     ]
   ],
+  "81d3e8e9465f9560": "Seul le groupe disparaît. Ses bots restent, sans groupe.",
   "5ddd049321f44c54": "Réduit les fils reportés.",
   "bae3401c359f4e86": "Développe les fils reportés.",
   "9a70900ce98fb00e": [
@@ -14520,6 +14538,7 @@
   ],
   "e7588632064e0364": "Copié",
   "83be7aade7ff6360": "Connecté",
+  "a40f9933996c1d26": "Impossible de supprimer le groupe",
   "ec21b232e0eacd4a": "Se connecter",
   "fb0dd04bced1d557": "Afficher moins",
   "44ac2acedecb3119": "Afficher le script complet",
@@ -14666,6 +14685,7 @@
     ]
   ],
   "d0fa717d49d42313": "Masquer l’e-mail du compte",
+  "ee8c23487236f379": "Fusionne seul",
   "9028c87074e02483": "Afficher l’e-mail du compte",
   "15e5138588b1ae1d": [
     {
@@ -15398,6 +15418,7 @@
     ]
   ],
   "d81c69eb6b513185": "Workflow",
+  "962dcafb202cce68": ["Supprimer le groupe ", ["name"], " ?"],
   "9f0a4ad5bc143426": [["organization"], " les garde arrêtées."],
   "e5d9c771846d7332": "écrit en code",
   "e59de754be1a0f64": "Les fichiers de workflow n’ont pas pu être lus",
@@ -15481,6 +15502,7 @@
   "b6413f018e34bc0b": "Il ne partira pas tout seul : il est clos.",
   "8801581702bc8a3f": ["« ", ["title"], " » attend votre réponse."],
   "cb80ed10c0faa80e": ["Il ne partira pas tant que « ", ["title"], " » est en échec."],
+  "db5fa716cda5760c": ["Écrire à ", ["name"]],
   "c871d8c84550df37": "Période",
   "c6ae124a277303a4": ["Il ne partira pas tout seul : « ", ["title"], " » a été supprimé."],
   "503ca4f9310e3a9c": [
@@ -15610,6 +15632,7 @@
   "718a9a9a65b95543": "objet",
   "254ffc778dcedd5d": "Lire",
   "0ddd7a5471dc6676": "pièce jointe",
+  "b4b11d8d1f2d31cd": "Consignes",
   "d41ded17b6e901f1": "Message",
   "5480604f3866a658": "message",
   "4f06608410c84593": "Titre",

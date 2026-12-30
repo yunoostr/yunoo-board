@@ -121,6 +121,7 @@
   "202963f8f7fc9a31": "Granskningen läses in så snart miljön är klar.",
   "4e478743842def88": "Terminalen läses in så snart miljön är klar.",
   "6e3f9193be85bbba": "Anslut miljön igen för att läsa in förhandsvisningen.",
+  "98b28d934fd1a647": "Mapp",
   "58eb132e69179c66": "Anslut miljön igen för att läsa in granskningen.",
   "07c684feedd0abad": "Anslut miljön igen för att läsa in terminalen.",
   "b93991e0f6be998a": ["Appen fortsätter att försöka automatiskt. ", ["error"]],
@@ -200,6 +201,7 @@
   "1ca703499cf01b7f": ["Dator (", ["device"], ")"],
   "fde4e843d123ffe2": "Stäng flik",
   "8c3395dd66ff7d44": "Öppna på den här enheten",
+  "a8d39781b92fd4bd": "De här inställningarna ändras på datorn.",
   "6e5333e2ae0c75fd": "Utseende",
   "c445252646fde1d5": ["Zoom (", ["percent"], " %)"],
   "ff9b619c19ecf1ff": "Visningsyta",
@@ -1305,6 +1307,7 @@
       }
     ]
   ],
+  "d8a872aed5a52ea8": "Flytta ned",
   "dcd869ab1f995672": "Fler filter",
   "dd4fa45481f39c2a": "Välj miljö för pull requests",
   "851c8209ec0023a3": [
@@ -3982,6 +3985,7 @@
     " eller senare."
   ],
   "71c5c59d780cc21a": "Rösttranskriberingen misslyckades.",
+  "faf53ed8965c84d2": "Ingen bot i gruppen än. Håll in en bot för att lägga den här.",
   "d5c3087874b4aaba": "Kunde inte skicka svaret",
   "a39bd5adbd093b60": "Behöver dig",
   "d468c34ed4d4c170": ["frågade ", ["time"]],
@@ -4763,6 +4767,7 @@
   "df4fdf30955a7955": "Komprimerar innan cachen går ut…",
   "01072a167f10eb08": "Komprimerar…",
   "12b3db91163b92aa": "Skriver",
+  "ca8185da6ef730cc": "Gruppen finns inte längre.",
   "3df0b29e0cfed1a8": "Arbetar...",
   "cd7b04b6cf312a8e": "Komprimerades automatiskt innan cachen gick ut",
   "29996e99c60908c9": "Kontexten komprimerades före sändning",
@@ -7486,6 +7491,7 @@
     "”. Du kan fortsätta på den här grenen eller skapa en funktionsgren och köra samma åtgärd där."
   ],
   "cf48122cc0de72b7": ["Committa och pusha till ", ["branch"]],
+  "0a07c96499e4491c": "Flytta upp",
   "c6a62a801b7b9054": "Pusha till standardgrenen?",
   "01717a8c21b9b8f8": [
     "Den här åtgärden pushar lokala commits på ”",
@@ -7568,6 +7574,7 @@
   "bc86cf0cd66c5dc5": ["You answered ", ["from"], " and ", ["to"]],
   "ae7ed64369b99125": ["You approved the plan for ", ["identifier"]],
   "f6a84a00e31b7501": ["You let ", ["bot"], " run the command"],
+  "1aa24fe1a4446086": "Ta bort",
   "cf89a14042533823": "You refused the command",
   "a3caac912400e2e8": ["You let ", ["to"], " read the message sent by ", ["from"]],
   "16732b1aa1f1ddf5": ["You stopped ", ["from"], " and ", ["to"]],
@@ -7590,6 +7597,7 @@
   "c16daa997ef15f38": "Merga",
   "1f06ea7badad6844": ["Can ", ["to"], " read the message sent by ", ["from"], "?"],
   "2f6f3aad6dbbac9c": "Yes, let it continue",
+  "e0817aa107ea1d3d": "Teamet",
   "12ebc88b678d7a97": "Det går inte att bläddra bland ärenden för den här värden än.",
   "bee6095ec0820dd2": "Inte ansluten. Lägg till din personliga API-nyckel för att lista dess ärenden.",
   "6c9e9697e0097edd": "Inte ansluten. Lägg till din API-token för att lista dess ärenden.",
@@ -8045,6 +8053,7 @@
   "78ae0b1006dcefe8": "Inga projekt hittades",
   "f5fc4bc69775b43d": "Den anslutna miljön rapporterade inga projekt.",
   "7c2012f984145017": "Skapa en uppgift för att starta en ny kodkörning i ett av dina anslutna projekt.",
+  "056c9c7fef40c25b": "Det gick inte att flytta gruppen",
   "693b52d94887fcc3": "Mikrofonåtkomst krävs för röstinmatning. Tillåt åtkomst i webbläsarens eller systemets inställningar och försök igen.",
   "32797e6594b78e39": "Rösttranskriberingen håller fortfarande på att slutföras. Försök igen snart.",
   "e0296e22375fb2af": "Rösttranskribering är inte tillgänglig för det här språket.",
@@ -10378,6 +10387,7 @@
   "aa738d5fa6a52e05": "Den här anslutningen kan inte ändra bilagor.",
   "887ada5ce3e05577": "Ta bort bilagor från inmatningsfältet innan du redigerar meddelandet.",
   "3326a14ee3ac5341": "Lägg till i chatten",
+  "263a68303cccdf1c": ["Åtgärder för ", ["name"]],
   "e3c66e03f487e479": "Kopiera URL",
   "bfea4e1c08096661": "Sparar videon…",
   "185e40f146327a75": "Sparar bilden…",
@@ -10856,6 +10866,7 @@
   "ef1f8206321b1c8a": "Den här versionen kan inte visa en del av den här automatiseringen. Publicera den på en dator, där du kan se den.",
   "e40493d791423d3e": ["Den publicerades inte: ", ["problem"]],
   "73a678084fb841c7": "Den publicerades inte: vem som kan anropa dess adress har ändrats under tiden. Titta på vad publiceringen gör med den och publicera sedan.",
+  "271a68d16e86b149": "Ta bort grupp",
   "feeed967137bc08c": "Den publicerades inte: mer skulle tas bort än vad du fick veta. Titta på det och publicera sedan.",
   "8085c92047ea56db": "Inget svar kom: den kan ha publicerats. Stäng det här och titta på dess läge innan du försöker igen.",
   "db6dc83cb327adf2": "Den kan ha publicerats: datorn kunde inte spara allt. Stäng det här och titta på dess läge innan du försöker igen.",
@@ -11318,6 +11329,7 @@
   "26bdf82b119a691c": ["ignorerades, inte längre tilldelat ", ["person"]],
   "4189ee4e1669e5b6": "en väntande körning kunde inte stoppas, den kan fortfarande starta",
   "0f4c5cc657e7547e": ["pausad av ", ["bot"]],
+  "3f47bedb2de9accf": "Stäng instruktionerna",
   "d1662f802f09036b": ["pausades av sig själv: den startade ", ["count"], " gånger på en timme"],
   "3d12fc39d6c08088": [
     [
@@ -12181,6 +12193,7 @@
   ],
   "018519580335ba61": "Search bots and threads",
   "da26d922c7e1895b": ["Tvångsstoppa ", ["name"]],
+  "17440eeedfb3057d": ["Åtgärder för gruppen ", ["name"]],
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
   "6bec74bca6af9f44": "Var det körs",
@@ -13033,6 +13046,7 @@
     },
     ", så begäranden här använder din egen GitHub-inloggning och dess lägre gräns."
   ],
+  "bfe26ebd9eb97d4f": "Standard",
   "09ac9dd6becaf880": [
     "Installera på ",
     {
@@ -13249,6 +13263,7 @@
   "1aa522c85e766100": "API-nyckel för uppläsning",
   "c15ce71d3ff93003": "Det gick inte att spara API-nyckeln.",
   "0f1e41a02b11074e": "Ta bort delad API-nyckel",
+  "ba6e653daf78d633": "Byt namn",
   "822380c2ff0a8309": ["Ta bort nyckeln för ", ["company"], "?"],
   "2f23198e53411826": [
     "Alla som använder ",
@@ -13956,6 +13971,7 @@
   "dc00611d101531f3": "Flytta upp och Flytta ned ändrar ordning inom avsnittet. Andra åtgärder flyttar mellan avsnitt.",
   "667bf02685203ecc": "Stäng ordna trådar",
   "7f26d39b2e4645a9": "Läser in",
+  "d0eedf579999f51a": "Den här boten har inga instruktioner än.",
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
   "aa485acaeb072b16": "Dra för att ändra ordning, fästa eller markera som klar. Ändringarna sparas när du släpper.",
   "f23bdd9e60895d3b": ["Öppna subagenten ", ["label"]],
@@ -14090,6 +14106,7 @@
   "41205c2f80ac7c09": "Kunde inte återuppta tråden",
   "d775066d1e25943a": "Kunde inte återställa utkastet",
   "db82c5675ea4fa29": "Det gick inte att stoppa agenten",
+  "b24368adedb14af5": "Trådar samtidigt",
   "d034ec1ac1e1d7ae": "Dold",
   "d4c37d2d4ca7393d": "Inte tillgänglig",
   "03db396549005c5a": "Kamera",
@@ -14247,6 +14264,7 @@
       }
     ]
   ],
+  "81d3e8e9465f9560": "Bara gruppen försvinner. Botarna finns kvar, utan grupp.",
   "5ddd049321f44c54": "Fäller ihop de snoozade trådarna.",
   "bae3401c359f4e86": "Fäller ut de snoozade trådarna.",
   "9a70900ce98fb00e": [
@@ -14332,6 +14350,7 @@
   ],
   "e7588632064e0364": "Kopierat",
   "83be7aade7ff6360": "Inloggad",
+  "a40f9933996c1d26": "Det gick inte att ta bort gruppen",
   "ec21b232e0eacd4a": "Logga in",
   "fb0dd04bced1d557": "Visa mindre",
   "44ac2acedecb3119": "Visa hela skriptet",
@@ -14478,6 +14497,7 @@
     ]
   ],
   "d0fa717d49d42313": "Dölj kontots e-postadress",
+  "ee8c23487236f379": "Slår ihop på egen hand",
   "9028c87074e02483": "Visa kontots e-postadress",
   "15e5138588b1ae1d": [
     {
@@ -15189,6 +15209,7 @@
     ]
   ],
   "d81c69eb6b513185": "Arbetsflöde",
+  "962dcafb202cce68": ["Ta bort gruppen ", ["name"], "?"],
   "9f0a4ad5bc143426": [["organization"], " håller dem avstängda."],
   "e5d9c771846d7332": "skrivet i kod",
   "e59de754be1a0f64": "Arbetsflödesfilerna kunde inte läsas",
@@ -15263,6 +15284,7 @@
   "b6413f018e34bc0b": "Den startar inte av sig själv: den är markerad som klar.",
   "8801581702bc8a3f": ["”", ["title"], "” väntar på ditt svar."],
   "cb80ed10c0faa80e": ["Den startar inte så länge ”", ["title"], "” är misslyckad."],
+  "db5fa716cda5760c": ["Skriv till ", ["name"]],
   "c871d8c84550df37": "Period",
   "c6ae124a277303a4": ["Den startar inte av sig själv: ”", ["title"], "” har tagits bort."],
   "503ca4f9310e3a9c": [
@@ -15398,6 +15420,7 @@
   "718a9a9a65b95543": "ämne",
   "254ffc778dcedd5d": "Läsa",
   "0ddd7a5471dc6676": "bilaga",
+  "b4b11d8d1f2d31cd": "Instruktioner",
   "d41ded17b6e901f1": "Meddelande",
   "5480604f3866a658": "meddelande",
   "4f06608410c84593": "Titel",

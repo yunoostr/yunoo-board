@@ -121,6 +121,7 @@
   "202963f8f7fc9a31": "A revisão vai carregar assim que o ambiente estiver pronto.",
   "4e478743842def88": "O terminal vai carregar assim que o ambiente estiver pronto.",
   "6e3f9193be85bbba": "Reconecte o ambiente para carregar a pré-visualização.",
+  "98b28d934fd1a647": "Pasta",
   "58eb132e69179c66": "Reconecte o ambiente para carregar a revisão.",
   "07c684feedd0abad": "Reconecte o ambiente para carregar o terminal.",
   "b93991e0f6be998a": ["O app continuará tentando automaticamente. ", ["error"]],
@@ -200,6 +201,7 @@
   "1ca703499cf01b7f": ["Desktop (", ["device"], ")"],
   "fde4e843d123ffe2": "Fechar aba",
   "8c3395dd66ff7d44": "Abrir neste dispositivo",
+  "a8d39781b92fd4bd": "Estas configurações são alteradas no computador.",
   "6e5333e2ae0c75fd": "Aparência",
   "c445252646fde1d5": ["Zoom (", ["percent"], "%)"],
   "ff9b619c19ecf1ff": "Viewport",
@@ -1319,6 +1321,7 @@
       }
     ]
   ],
+  "d8a872aed5a52ea8": "Mover para baixo",
   "dcd869ab1f995672": "Mais filtros",
   "dd4fa45481f39c2a": "Escolher ambiente dos pull requests",
   "851c8209ec0023a3": [
@@ -4017,6 +4020,7 @@
     " ou posterior."
   ],
   "71c5c59d780cc21a": "A transcrição de voz falhou.",
+  "faf53ed8965c84d2": "Ainda não há bots neste grupo. Mantenha um bot pressionado para colocá-lo aqui.",
   "d5c3087874b4aaba": "Não foi possível enviar a resposta",
   "a39bd5adbd093b60": "Precisam de você",
   "d468c34ed4d4c170": ["perguntou ", ["time"]],
@@ -4803,6 +4807,7 @@
   "df4fdf30955a7955": "Compactando antes de o cache expirar…",
   "01072a167f10eb08": "Compactando…",
   "12b3db91163b92aa": "Escrevendo",
+  "ca8185da6ef730cc": "Este grupo não existe mais.",
   "3df0b29e0cfed1a8": "Trabalhando...",
   "cd7b04b6cf312a8e": "Compactado automaticamente antes de o cache expirar",
   "29996e99c60908c9": "Contexto compactado antes do envio",
@@ -7528,6 +7533,7 @@
     "\". Você pode continuar neste branch ou criar um branch de feature e executar a mesma ação nele."
   ],
   "cf48122cc0de72b7": ["Commit e push em ", ["branch"]],
+  "0a07c96499e4491c": "Mover para cima",
   "c6a62a801b7b9054": "Fazer push no branch padrão?",
   "01717a8c21b9b8f8": [
     "Esta ação vai fazer push dos commits locais em \"",
@@ -7614,6 +7620,7 @@
   "bc86cf0cd66c5dc5": ["You answered ", ["from"], " and ", ["to"]],
   "ae7ed64369b99125": ["You approved the plan for ", ["identifier"]],
   "f6a84a00e31b7501": ["You let ", ["bot"], " run the command"],
+  "1aa24fe1a4446086": "Excluir",
   "cf89a14042533823": "You refused the command",
   "a3caac912400e2e8": ["You let ", ["to"], " read the message sent by ", ["from"]],
   "16732b1aa1f1ddf5": ["You stopped ", ["from"], " and ", ["to"]],
@@ -7636,6 +7643,7 @@
   "c16daa997ef15f38": "Merge",
   "1f06ea7badad6844": ["Can ", ["to"], " read the message sent by ", ["from"], "?"],
   "2f6f3aad6dbbac9c": "Yes, let it continue",
+  "e0817aa107ea1d3d": "A equipe",
   "12ebc88b678d7a97": "Ainda não é possível navegar pelas issues deste host.",
   "bee6095ec0820dd2": "Não conectado. Adicione sua chave de API pessoal para listar as issues.",
   "6c9e9697e0097edd": "Não conectado. Adicione seu token de API para listar as issues.",
@@ -8107,6 +8115,7 @@
   "78ae0b1006dcefe8": "Nenhum projeto encontrado",
   "f5fc4bc69775b43d": "O ambiente conectado não informou nenhum projeto.",
   "7c2012f984145017": "Crie uma tarefa para iniciar um novo runtime de programação em um dos seus projetos conectados.",
+  "056c9c7fef40c25b": "Não foi possível mover o grupo",
   "693b52d94887fcc3": "É necessário acesso ao microfone para a entrada de voz. Permita o acesso nas configurações do navegador ou do sistema e tente novamente.",
   "32797e6594b78e39": "A transcrição de voz ainda está terminando. Tente novamente em instantes.",
   "e0296e22375fb2af": "A transcrição de voz não está disponível para este idioma.",
@@ -10444,6 +10453,7 @@
   "aa738d5fa6a52e05": "Esta conexão não pode alterar anexos.",
   "887ada5ce3e05577": "Remova os anexos do editor de mensagens antes de editar esta mensagem.",
   "3326a14ee3ac5341": "Adicionar ao chat",
+  "263a68303cccdf1c": ["Ações de ", ["name"]],
   "e3c66e03f487e479": "Copiar URL",
   "bfea4e1c08096661": "Salvando vídeo…",
   "185e40f146327a75": "Salvando imagem…",
@@ -10926,6 +10936,7 @@
   "ef1f8206321b1c8a": "Esta versão não consegue mostrar uma parte desta automação. Publique-a em um computador, onde você pode vê-la.",
   "e40493d791423d3e": ["Ela não foi publicada: ", ["problem"]],
   "73a678084fb841c7": "Ela não foi publicada: quem pode chamar o endereço dela mudou nesse meio-tempo. Veja o que publicar muda nele e depois publique.",
+  "271a68d16e86b149": "Excluir grupo",
   "feeed967137bc08c": "Não foi publicada: mais seria descartado do que o informado. Confira e depois publique.",
   "8085c92047ea56db": "Nenhuma resposta chegou: ela pode ter sido publicada. Feche isto e veja o estado dela antes de tentar de novo.",
   "db6dc83cb327adf2": "Ela pode ter sido publicada: o computador não conseguiu salvar tudo. Feche isto e veja o estado dela antes de tentar de novo.",
@@ -11394,6 +11405,7 @@
   "26bdf82b119a691c": ["ignorado, não está mais atribuído a ", ["person"]],
   "4189ee4e1669e5b6": "não foi possível parar uma execução em espera, ela ainda pode começar",
   "0f4c5cc657e7547e": ["pausada por ", ["bot"]],
+  "3f47bedb2de9accf": "Fechar as instruções",
   "d1662f802f09036b": ["pausada sozinha: foi iniciada ", ["count"], " vezes em uma hora"],
   "3d12fc39d6c08088": [
     [
@@ -12284,6 +12296,7 @@
   ],
   "018519580335ba61": "Search bots and threads",
   "da26d922c7e1895b": ["Forçar parada de ", ["name"]],
+  "17440eeedfb3057d": ["Ações do grupo ", ["name"]],
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
   "6bec74bca6af9f44": "Onde é executado",
@@ -13145,6 +13158,7 @@
     },
     ", então as requisições aqui usam seu próprio login do GitHub e o limite de requisições menor dele."
   ],
+  "bfe26ebd9eb97d4f": "Padrão",
   "09ac9dd6becaf880": [
     "Instalar em ",
     {
@@ -13361,6 +13375,7 @@
   "1aa522c85e766100": "Chave de API de leitura em voz alta",
   "c15ce71d3ff93003": "Não foi possível salvar a chave de API.",
   "0f1e41a02b11074e": "Remover chave de API compartilhada",
+  "ba6e653daf78d633": "Renomear",
   "822380c2ff0a8309": ["Remover a chave da ", ["company"], "?"],
   "2f23198e53411826": [
     "Todos que usam ",
@@ -14067,6 +14082,7 @@
   "dc00611d101531f3": "Mover para cima e Mover para baixo reordenam dentro desta seção. As outras ações movem entre seções.",
   "667bf02685203ecc": "Fechar organização de threads",
   "7f26d39b2e4645a9": "Carregando",
+  "d0eedf579999f51a": "Este bot ainda não tem instruções.",
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "aa485acaeb072b16": "Arraste para reordenar, fixar ou concluir. As alterações são salvas quando você solta.",
   "f23bdd9e60895d3b": ["Abrir subagente ", ["label"]],
@@ -14209,6 +14225,7 @@
   "41205c2f80ac7c09": "Não foi possível retomar a thread",
   "d775066d1e25943a": "Não foi possível restaurar o rascunho",
   "db82c5675ea4fa29": "Não foi possível parar o agente",
+  "b24368adedb14af5": "Threads ao mesmo tempo",
   "d034ec1ac1e1d7ae": "Oculto",
   "d4c37d2d4ca7393d": "Indisponível",
   "03db396549005c5a": "Câmera",
@@ -14369,6 +14386,7 @@
       }
     ]
   ],
+  "81d3e8e9465f9560": "Só o grupo desaparece. Os bots continuam, sem grupo.",
   "5ddd049321f44c54": "Recolhe as threads adiadas.",
   "bae3401c359f4e86": "Expande as threads adiadas.",
   "9a70900ce98fb00e": [
@@ -14454,6 +14472,7 @@
   ],
   "e7588632064e0364": "Copiado",
   "83be7aade7ff6360": "Conectado",
+  "a40f9933996c1d26": "Não foi possível excluir o grupo",
   "ec21b232e0eacd4a": "Entrar",
   "fb0dd04bced1d557": "Mostrar menos",
   "44ac2acedecb3119": "Mostrar script completo",
@@ -14608,6 +14627,7 @@
     ]
   ],
   "d0fa717d49d42313": "Ocultar e-mail da conta",
+  "ee8c23487236f379": "Faz merge sozinho",
   "9028c87074e02483": "Mostrar e-mail da conta",
   "15e5138588b1ae1d": [
     {
@@ -15328,6 +15348,7 @@
     ]
   ],
   "d81c69eb6b513185": "Workflow",
+  "962dcafb202cce68": ["Excluir o grupo ", ["name"], "?"],
   "9f0a4ad5bc143426": [["organization"], " as mantém desligadas."],
   "e5d9c771846d7332": "escrito em código",
   "e59de754be1a0f64": "Não foi possível ler os arquivos de workflow",
@@ -15415,6 +15436,7 @@
   "b6413f018e34bc0b": "Ela não vai começar sozinha: está concluída.",
   "8801581702bc8a3f": ["“", ["title"], "” aguarda a sua resposta."],
   "cb80ed10c0faa80e": ["Ela não vai começar enquanto “", ["title"], "” estiver com falha."],
+  "db5fa716cda5760c": ["Escrever para ", ["name"]],
   "c871d8c84550df37": "Período",
   "c6ae124a277303a4": ["Ela não vai começar sozinha: “", ["title"], "” foi excluída."],
   "503ca4f9310e3a9c": [
@@ -15544,6 +15566,7 @@
   "718a9a9a65b95543": "assunto",
   "254ffc778dcedd5d": "Ler",
   "0ddd7a5471dc6676": "anexo",
+  "b4b11d8d1f2d31cd": "Instruções",
   "d41ded17b6e901f1": "Mensagem",
   "5480604f3866a658": "mensagem",
   "4f06608410c84593": "Título",

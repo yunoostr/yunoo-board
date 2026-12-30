@@ -121,6 +121,7 @@
   "202963f8f7fc9a31": "The review will load as soon as the environment is ready.",
   "4e478743842def88": "The terminal will load as soon as the environment is ready.",
   "6e3f9193be85bbba": "Reconnect the environment to load the preview.",
+  "98b28d934fd1a647": "Folder",
   "58eb132e69179c66": "Reconnect the environment to load the review.",
   "07c684feedd0abad": "Reconnect the environment to load the terminal.",
   "b93991e0f6be998a": ["The app will keep retrying automatically. ", ["error"]],
@@ -200,6 +201,7 @@
   "1ca703499cf01b7f": ["Desktop (", ["device"], ")"],
   "fde4e843d123ffe2": "Close tab",
   "8c3395dd66ff7d44": "Open on this device",
+  "a8d39781b92fd4bd": "These settings are changed on the desktop.",
   "6e5333e2ae0c75fd": "Appearance",
   "c445252646fde1d5": ["Zoom (", ["percent"], "%)"],
   "ff9b619c19ecf1ff": "Viewport",
@@ -1313,6 +1315,7 @@
       }
     ]
   ],
+  "d8a872aed5a52ea8": "Move down",
   "dcd869ab1f995672": "More filters",
   "dd4fa45481f39c2a": "Choose pull request environment",
   "851c8209ec0023a3": [
@@ -3969,6 +3972,7 @@
     " or later."
   ],
   "71c5c59d780cc21a": "Voice transcription failed.",
+  "faf53ed8965c84d2": "No bot in this group yet. Hold a bot to put it here.",
   "d5c3087874b4aaba": "Could not send the answer",
   "a39bd5adbd093b60": "Needs you",
   "d468c34ed4d4c170": ["asked ", ["time"]],
@@ -4725,6 +4729,7 @@
   "df4fdf30955a7955": "Compacting before the cache expires…",
   "01072a167f10eb08": "Compacting…",
   "12b3db91163b92aa": "Writing",
+  "ca8185da6ef730cc": "This group no longer exists.",
   "3df0b29e0cfed1a8": "Working...",
   "cd7b04b6cf312a8e": "Auto-compacted before cache expiry",
   "29996e99c60908c9": "Context compacted before sending",
@@ -7421,6 +7426,7 @@
     "\". You can continue on this branch or create a feature branch and run the same action there."
   ],
   "cf48122cc0de72b7": ["Commit & push to ", ["branch"]],
+  "0a07c96499e4491c": "Move up",
   "c6a62a801b7b9054": "Push to default branch?",
   "01717a8c21b9b8f8": [
     "This action will push local commits on \"",
@@ -7503,6 +7509,7 @@
   "bc86cf0cd66c5dc5": ["You answered ", ["from"], " and ", ["to"]],
   "ae7ed64369b99125": ["You approved the plan for ", ["identifier"]],
   "f6a84a00e31b7501": ["You let ", ["bot"], " run the command"],
+  "1aa24fe1a4446086": "Delete",
   "cf89a14042533823": "You refused the command",
   "a3caac912400e2e8": ["You let ", ["to"], " read the message sent by ", ["from"]],
   "16732b1aa1f1ddf5": ["You stopped ", ["from"], " and ", ["to"]],
@@ -7525,6 +7532,7 @@
   "c16daa997ef15f38": "Merge",
   "1f06ea7badad6844": ["Can ", ["to"], " read the message sent by ", ["from"], "?"],
   "2f6f3aad6dbbac9c": "Yes, let it continue",
+  "e0817aa107ea1d3d": "The team",
   "12ebc88b678d7a97": "Issues cannot be browsed for this host yet.",
   "bee6095ec0820dd2": "Not connected. Add your personal API key to list its issues.",
   "6c9e9697e0097edd": "Not connected. Add your API token to list its issues.",
@@ -7966,6 +7974,7 @@
   "78ae0b1006dcefe8": "No projects found",
   "f5fc4bc69775b43d": "The connected environment did not report any projects.",
   "7c2012f984145017": "Create a task to start a new coding runtime in one of your connected projects.",
+  "056c9c7fef40c25b": "Could not move the group",
   "693b52d94887fcc3": "Microphone access is required for voice input. Allow access in your browser or system settings and try again.",
   "32797e6594b78e39": "Voice transcription is still finishing. Try again shortly.",
   "e0296e22375fb2af": "Voice transcription is not available for this language.",
@@ -10286,6 +10295,7 @@
   "aa738d5fa6a52e05": "This connection cannot change attachments.",
   "887ada5ce3e05577": "Remove attachments from the composer before editing this message.",
   "3326a14ee3ac5341": "Add to chat",
+  "263a68303cccdf1c": ["Actions for ", ["name"]],
   "e3c66e03f487e479": "Copy URL",
   "bfea4e1c08096661": "Saving video…",
   "185e40f146327a75": "Saving image…",
@@ -10765,6 +10775,7 @@
   "ef1f8206321b1c8a": "A part of this automation is one this version cannot show. Publish it on a computer, where you can see it.",
   "e40493d791423d3e": ["It was not published: ", ["problem"]],
   "73a678084fb841c7": "It was not published: who can call its address changed meanwhile. Look at what publishing does to it, then publish.",
+  "271a68d16e86b149": "Delete group",
   "feeed967137bc08c": "It was not published: more would be dropped than what you were told. Look at it, then publish.",
   "8085c92047ea56db": "No answer came: it may have been published. Close this and look at its state before you try again.",
   "db6dc83cb327adf2": "It may have been published: the computer could not save everything. Close this and look at its state before you try again.",
@@ -11212,6 +11223,7 @@
   "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
   "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
   "0f4c5cc657e7547e": ["paused by ", ["bot"]],
+  "3f47bedb2de9accf": "Close instructions",
   "d1662f802f09036b": ["paused by itself: it started ", ["count"], " times in an hour"],
   "3d12fc39d6c08088": [
     [
@@ -12074,6 +12086,7 @@
   ],
   "018519580335ba61": "Search bots and threads",
   "da26d922c7e1895b": ["Force stop ", ["name"]],
+  "17440eeedfb3057d": ["Actions for the group ", ["name"]],
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
   "6bec74bca6af9f44": "Where it runs",
@@ -12930,6 +12943,7 @@
     },
     ", so requests here use your own GitHub login and its lower rate limit."
   ],
+  "bfe26ebd9eb97d4f": "Default",
   "09ac9dd6becaf880": [
     "Install on ",
     {
@@ -13147,6 +13161,7 @@
   "1aa522c85e766100": "Read-aloud API key",
   "c15ce71d3ff93003": "Could not save the API key.",
   "0f1e41a02b11074e": "Remove shared API key",
+  "ba6e653daf78d633": "Rename",
   "822380c2ff0a8309": ["Remove the ", ["company"], " key?"],
   "2f23198e53411826": [
     "Everyone using ",
@@ -13845,6 +13860,7 @@
   "dc00611d101531f3": "Move up and Move down reorder within this section. Other actions move between sections.",
   "667bf02685203ecc": "Close arrange threads",
   "7f26d39b2e4645a9": "Loading",
+  "d0eedf579999f51a": "This bot has no instructions yet.",
   "b655b62eded46c1a": "Could not load older threads. Retry",
   "aa485acaeb072b16": "Drag to reorder, pin, or settle. Changes save when you drop.",
   "f23bdd9e60895d3b": ["Open subagent ", ["label"]],
@@ -13979,6 +13995,7 @@
   "41205c2f80ac7c09": "Could not resume thread",
   "d775066d1e25943a": "Could not restore draft",
   "db82c5675ea4fa29": "Could not stop the agent",
+  "b24368adedb14af5": "Threads at once",
   "d034ec1ac1e1d7ae": "Hidden",
   "d4c37d2d4ca7393d": "Unavailable",
   "03db396549005c5a": "Camera",
@@ -14137,6 +14154,7 @@
       }
     ]
   ],
+  "81d3e8e9465f9560": "Only the group goes away. Its bots stay, without a group.",
   "5ddd049321f44c54": "Collapses the snoozed threads.",
   "bae3401c359f4e86": "Expands the snoozed threads.",
   "9a70900ce98fb00e": [
@@ -14222,6 +14240,7 @@
   ],
   "e7588632064e0364": "Copied",
   "83be7aade7ff6360": "Signed in",
+  "a40f9933996c1d26": "Could not delete the group",
   "ec21b232e0eacd4a": "Sign in",
   "fb0dd04bced1d557": "Show less",
   "44ac2acedecb3119": "Show full script",
@@ -14368,6 +14387,7 @@
     ]
   ],
   "d0fa717d49d42313": "Hide account email",
+  "ee8c23487236f379": "Merges alone",
   "9028c87074e02483": "Reveal account email",
   "15e5138588b1ae1d": [
     {
@@ -15052,6 +15072,7 @@
     ]
   ],
   "d81c69eb6b513185": "Workflow",
+  "962dcafb202cce68": ["Delete the group ", ["name"], "?"],
   "9f0a4ad5bc143426": [["organization"], " keeps them off."],
   "e5d9c771846d7332": "written in code",
   "e59de754be1a0f64": "The workflow files could not be read",
@@ -15126,6 +15147,7 @@
   "b6413f018e34bc0b": "It will not start by itself: it is settled.",
   "8801581702bc8a3f": ["“", ["title"], "” is waiting for your answer."],
   "cb80ed10c0faa80e": ["It will not start until “", ["title"], "” recovers from its failure."],
+  "db5fa716cda5760c": ["Write to ", ["name"]],
   "c871d8c84550df37": "Period",
   "c6ae124a277303a4": ["It will not start by itself: “", ["title"], "” was deleted."],
   "503ca4f9310e3a9c": [
@@ -15247,6 +15269,7 @@
   "718a9a9a65b95543": "subject",
   "254ffc778dcedd5d": "Read",
   "0ddd7a5471dc6676": "attachment",
+  "b4b11d8d1f2d31cd": "Instructions",
   "d41ded17b6e901f1": "Message",
   "5480604f3866a658": "message",
   "4f06608410c84593": "Title",
