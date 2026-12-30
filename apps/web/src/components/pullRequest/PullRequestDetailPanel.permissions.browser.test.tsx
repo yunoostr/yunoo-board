@@ -1,4 +1,5 @@
 import * as Cause from "effect/Cause";
+import type { ReactElement } from "react";
 import { AsyncResult } from "effect/reactivity";
 import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@yunoo/client-runtime/state/pull-requests";
 import { scopedProjectKey } from "@yunoo/client-runtime/environment";
@@ -95,6 +96,8 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { pullRequestEnvironment } from "~/state/pullRequests";
+import { AppFrameContext } from "../new-design/appFrameSlots";
+import { SidebarProvider } from "../ui/sidebar";
 import { useGuideRunStore } from "./guide/guideRunStore";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
 
@@ -462,4 +465,80 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
     activityAtom,
     expect.objectContaining({ refresh: false }),
   );
+});
+
+const inFrame = (content: ReactElement) => (
+  <AppFrameContext
+    value={{ topRow: null, tools: null, page: null, list: null, setListTitle: () => undefined }}
+  >
+    <SidebarProvider>{content}</SidebarProvider>
+  </AppFrameContext>
+);
+
+const everythingAllowed: PullRequestDetailView = {
+  ...detail,
+  headSha: "shown-head",
+  mergeability: "mergeable",
+  mergeCapabilities: { merge: true, squash: true, rebase: false },
+  capabilities: {
+    ...detail.capabilities,
+    actions: ["merge", "close", "draft", "ready", "enable-auto-merge"],
+    mergeMethods: ["merge", "squash"],
+    review: { ...detail.capabilities.review, verdicts: ["approve"] },
+  },
+  viewerPermissions: {
+    ...detail.viewerPermissions,
+    actions: ["merge", "close", "draft", "ready", "enable-auto-merge"],
+    verdicts: ["approve"],
+  },
+};
+
+/** The names in the open menus, without their hints and shortcuts. */
+const menuNames = () =>
+  [...document.querySelectorAll("[role^=menuitem]")].map(
+    (item) => item.getAttribute("aria-label") ?? item.textContent,
+  );
+
+it("keeps every action of the menu in the new design", async () => {
+  setup();
+  shown.detail = everythingAllowed;
+  const names = async (framed: boolean) => {
+    await using screen = await render(framed ? inFrame(panel()) : panel());
+    await screen.getByRole("button", { name: "More pull request actions" }).click();
+    await expect.element(page.getByRole("menuitem", { name: /^Copy link|^More/ })).toBeVisible();
+    if (framed) {
+      await page.getByRole("menuitem", { name: "More actions" }).click();
+      await expect.element(page.getByRole("menuitem", { name: /^Copy link/ })).toBeVisible();
+    }
+    return menuNames();
+  };
+  const renamed = new Map([["Enable auto-merge", "Merge once everything is green"]]);
+  const current = (await names(false)).map((name) =>
+    (renamed.get(name) ?? name).replace(/^Ask a question/, "Ask a bot"),
+  );
+  const framed = await names(true);
+  expect(current.length).toBeGreaterThan(8);
+  expect(current.filter((name) => !framed.includes(name))).toEqual([]);
+});
+
+it("merges from the new design's header after the same confirmation", async () => {
+  setup();
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  shown.detail = everythingAllowed;
+  await using screen = await render(inFrame(panel()));
+  const actions = () =>
+    command.mock.calls.flatMap(([call]) =>
+      call?.input?.action === undefined
+        ? []
+        : [[call.input.action, call.input.mergeMethod, call.input.expectedHeadSha]],
+    );
+  await screen
+    .getByRole("button", { name: /^(Squash and merge|Create a merge commit|Merge)/ })
+    .click();
+  expect(actions()).toEqual([]);
+  await screen.getByRole("button", { name: "Confirm merge?" }).click();
+  await vi.waitFor(() => expect(actions()).toHaveLength(1));
+  expect(actions()[0]?.[0]).toBe("merge");
+  expect(actions()[0]?.[2]).toBe("shown-head");
+  await expect.element(screen.getByRole("button", { name: "Give my opinion" })).toBeVisible();
 });
