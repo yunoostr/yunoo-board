@@ -7,6 +7,15 @@ import { useSkillLibrary } from "~/state/bots";
 import { Button } from "../ui/button";
 import { SettingsRow } from "./settingsLayout";
 
+/** The skills a bot has: those written for it, then those it was given. */
+export function useBotSkillNames(environmentId: EnvironmentId, bot: Bot) {
+  const library = useSkillLibrary(environmentId).data ?? [];
+  const own = library
+    .filter((skill) => skill.versions.some((version) => version.botId === bot.id))
+    .map((skill) => skill.name);
+  return { own, given: bot.skills.filter((name) => !own.includes(name)) };
+}
+
 /**
  * The bot's skills at a glance, its own with a lock; they are given and taken off in the Atelier,
  * which opens on this bot.
@@ -14,12 +23,8 @@ import { SettingsRow } from "./settingsLayout";
 export function BotSkillsRow(props: { environmentId: EnvironmentId; bot: Bot }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const library = useSkillLibrary(props.environmentId).data ?? [];
   const { bot } = props;
-  const own = library
-    .filter((skill) => skill.versions.some((version) => version.botId === bot.id))
-    .map((skill) => skill.name);
-  const given = bot.skills.filter((name) => !own.includes(name));
+  const { own, given } = useBotSkillNames(props.environmentId, bot);
   const count = own.length + given.length;
   return (
     <SettingsRow

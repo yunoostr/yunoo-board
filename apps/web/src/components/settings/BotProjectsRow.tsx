@@ -43,7 +43,8 @@ import {
 import { BotFieldError, type BotSave } from "./BotFieldError";
 import { SettingsRow } from "./settingsLayout";
 
-function AddFolderDialog(props: {
+/** Adds a folder of the bot's machine as a project, and gives it to the bot. */
+export function AddFolderDialog(props: {
   environmentId: EnvironmentId;
   bot: Bot;
   save: BotSave;
@@ -149,7 +150,13 @@ function AddFolderDialog(props: {
   );
 }
 
-export function BotProjectsRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotSave }) {
+export function BotProjectsRow(props: {
+  environmentId: EnvironmentId;
+  bot: Bot;
+  save: BotSave;
+  /** For a caller in a popover, which would cover the dialog: it opens `AddFolderDialog` itself. */
+  onAddFolder?: () => void;
+}) {
   const gt = useGT();
   const [error, setError] = useState<string | null>(null);
   const [folderOpen, setFolderOpen] = useState(false);
@@ -197,7 +204,7 @@ export function BotProjectsRow(props: { environmentId: EnvironmentId; bot: Bot; 
               )}
             </MenuGroup>
             <MenuSeparator />
-            <MenuItem disabled={!canAdd} onClick={() => setFolderOpen(true)}>
+            <MenuItem disabled={!canAdd} onClick={props.onAddFolder ?? (() => setFolderOpen(true))}>
               <FolderPlusIcon />
               {gt`Add folder…`}
             </MenuItem>

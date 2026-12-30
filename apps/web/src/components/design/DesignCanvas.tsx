@@ -1,6 +1,6 @@
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
-import { isDesignCopy } from "@yunoo/shared/designCopies";
+import { holdsDesignStates, isDesignComponent, isDesignCopy } from "@yunoo/shared/designCopies";
 import { useGT } from "gt-react";
 import {
   createElement,
@@ -784,12 +784,22 @@ export function DesignCanvas({
     region === null
       ? []
       : top.filter((node) => touches(region, node.ink) || isSelected.has(node.element.id));
+  // The states of a component have their names inside its frame.
+  const statesIn = (node: DesignNode): ReadonlyArray<DesignNode> =>
+    drawnTree === null || node.element.props.hidden === true || !holdsDesignStates(node.element)
+      ? []
+      : node.children
+          .filter(({ element }) => isDesignComponent(element))
+          .map((state) => ({ ...state, box: boxAt(PAGE_SPACE, placeOf(drawnTree, state)) }));
   const named =
     region === null
       ? []
-      : shown.filter(
-          ({ element, box }) => element.type === "frame" && box.width * region.zoom >= NAMED_WIDTH,
-        );
+      : shown
+          .flatMap((node) => [node, ...statesIn(node)])
+          .filter(
+            ({ element, box }) =>
+              element.type === "frame" && box.width * region.zoom >= NAMED_WIDTH,
+          );
   // What is locked stays where it is, so the box a hand takes is around the others.
   const held = drawnTree === null ? [] : movable(drawnTree, shownIds);
   const place =
