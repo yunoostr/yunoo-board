@@ -4,6 +4,7 @@ import { Pressable } from "react-native";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { AppText } from "./AppText";
 import { cn } from "../../lib/cn";
+import { useInFramePage } from "../../new-design/frame/new-frame-context";
 
 export interface ButtonProps {
   readonly label: string;
@@ -28,8 +29,16 @@ const TONE_CLASS_NAMES = {
   text: ["bg-transparent", "text-primary-text"],
 } as const;
 
+/** In a page of the new design, where blue is only for links: black for the main answer, no color for a text one. */
+const FRAME_TONE_CLASS_NAMES = {
+  ...TONE_CLASS_NAMES,
+  primary: TONE_CLASS_NAMES.contrast,
+  text: ["bg-transparent", "text-foreground"],
+} as const;
+
 export function Button(props: ButtonProps) {
-  const [containerClassName, labelClassName] = TONE_CLASS_NAMES[props.tone ?? "secondary"];
+  const toneClassNames = useInFramePage() ? FRAME_TONE_CLASS_NAMES : TONE_CLASS_NAMES;
+  const [containerClassName, labelClassName] = toneClassNames[props.tone ?? "secondary"];
   const disabled = Boolean(props.disabled || props.loading);
   return (
     <Pressable

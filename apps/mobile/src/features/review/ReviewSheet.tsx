@@ -9,7 +9,14 @@ import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { ReviewSectionItem } from "./reviewModel";
 import { useReviewHeaderPresentation } from "./useReviewHeaderPresentation";
 import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
-import { type Ref, type ReactElement, useImperativeHandle, useRef, useState } from "react";
+import {
+  type Ref,
+  type ReactElement,
+  type ReactNode,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { Pressable, ScrollView, type NativeSyntheticEvent, StyleSheet, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,6 +31,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   ContentBand,
   ContentStatus,
+  type ContentStatusProps,
   contentStatusContainerStyle,
 } from "../../components/ui/ContentBand";
 import { PaneListItem } from "../../components/ui/PaneListItem";
@@ -58,11 +66,22 @@ import { resolveReviewAvailability } from "./reviewAvailability";
 import { resolveSelectedReviewFileId } from "./reviewPaneSelection";
 import { buildReviewSectionMenu } from "./review-section-menu";
 import { reportShowcaseSceneRendered } from "../showcase/showcaseRenderSignal";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import {
+  ReviewNote,
+  ReviewSelectionBar,
+  ReviewState,
+  ReviewTitle,
+  useReviewSectionName,
+} from "../../new-design/git/ReviewParts";
+import { NdEmptyState } from "../../new-design/NdEmptyState";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import type { useHideTestFilesPreference } from "../pull-requests/usePullRequestFileFilter";
 
 function ReviewHeader(
   props: Parameters<typeof useReviewHeaderPresentation>[0] & {
+    /** The new design's own title. */
+    readonly titleContent: ReactElement | undefined;
     readonly sectionMenu: ReturnType<typeof buildReviewSectionMenu>;
     readonly showSectionToolbar: boolean;
     readonly showChangedFilesToggle: boolean;
@@ -89,6 +108,7 @@ function ReviewHeader(
   return (
     <AppBar
       title={presentation.title}
+      titleContent={props.titleContent}
       subtitle={presentation.subtitle}
       onBack={props.onReturnToThread}
       hideBottomBorder
@@ -194,6 +214,9 @@ function ReviewHeader(
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 
 const ReviewNotice = function ReviewNotice(props: { readonly notice: string }) {
+  const gt = useGT();
+  const newFrame = useNewFrame();
+  if (newFrame) return <ReviewNote title={gt`Partial diff`} detail={props.notice} />;
   return (
     <ContentBand tone="warning">
       <Text className="text-xs font-yunoo-bold uppercase text-warning-foreground">
@@ -204,14 +227,42 @@ const ReviewNotice = function ReviewNotice(props: { readonly notice: string }) {
   );
 };
 
+/** In place of the diff: it loads, or there is none. */
+function ReviewStatus(props: ContentStatusProps) {
+  return useNewFrame() ? <ReviewState {...props} /> : <ContentStatus {...props} />;
+}
+
+/** The patch as text, under why it is shown so. */
+function RawPatchBand(props: { readonly detail: ReactNode; readonly children: ReactNode }) {
+  return useNewFrame() ? (
+    <ReviewNote detail={props.detail}>{props.children}</ReviewNote>
+  ) : (
+    <ContentBand spacing="roomy">
+      <Text className="text-xs leading-normal text-foreground-muted">{props.detail}</Text>
+      {props.children}
+    </ContentBand>
+  );
+}
+
 function ReviewSelectionActionBar(props: {
   readonly bottomInset: number;
   readonly title: string | null;
   readonly onOpenComment: (() => void) | null;
   readonly onClear: () => void;
 }) {
+  const newFrame = useNewFrame();
   if (!props.title) {
     return null;
+  }
+
+  if (newFrame) {
+    return (
+      <ReviewSelectionBar
+        title={props.title}
+        onOpenComment={props.onOpenComment}
+        onClear={props.onClear}
+      />
+    );
   }
 
   const content = (
@@ -407,6 +458,7 @@ type ReviewSheetProps = StaticScreenProps<{
 
 export function ReviewSheet(props: ReviewSheetProps) {
   const gt = useGT();
+  const newFrame = useNewFrame();
   const reduceMotion = useReduceMotionEnabled();
   const { nativeReviewDiffStyle } = useAppearanceCodeSurface();
   const { panes } = useWorkspacePaneState();
@@ -651,12 +703,16 @@ export function ReviewSheet(props: ReviewSheetProps) {
 
     if (error) {
       children.push(
-        <ContentBand key="review-error">
-          <Text className="text-sm font-yunoo-bold text-foreground">
-            <T>Review unavailable</T>
-          </Text>
-          <Text className="text-xs leading-normal text-foreground-muted">{error}</Text>
-        </ContentBand>,
+        newFrame ? (
+          <ReviewNote key="review-error" title={gt`Review unavailable`} detail={error} />
+        ) : (
+          <ContentBand key="review-error">
+            <Text className="text-sm font-yunoo-bold text-foreground">
+              <T>Review unavailable</T>
+            </Text>
+            <Text className="text-xs leading-normal text-foreground-muted">{error}</Text>
+          </ContentBand>
+        ),
       );
     }
 
@@ -665,29 +721,42 @@ export function ReviewSheet(props: ReviewSheetProps) {
     }
 
     if (selectedSection?.unlistedRepositories) {
+      const unlisted = (
+        <T>
+          This turn's changes in <Var>{selectedSection.unlistedRepositories.join(", ")}</Var> cannot
+          be listed.
+        </T>
+      );
       children.push(
-        <ContentBand key="review-unlisted-repositories">
-          <Text className="text-xs leading-normal text-foreground-muted">
-            <T>
-              This turn's changes in <Var>{selectedSection.unlistedRepositories.join(", ")}</Var>{" "}
-              cannot be listed.
-            </T>
-          </Text>
-        </ContentBand>,
+        newFrame ? (
+          <ReviewNote key="review-unlisted-repositories" detail={unlisted} />
+        ) : (
+          <ContentBand key="review-unlisted-repositories">
+            <Text className="text-xs leading-normal text-foreground-muted">{unlisted}</Text>
+          </ContentBand>
+        ),
       );
     }
 
     if (allFilesHidden) {
       children.push(
-        <EmptyState
-          key="review-tests-hidden"
-          title={gt`Only test files changed`}
-          detail={gt`Test files are hidden from this review.`}
-          action={
-            <Button label={gt`Show test files`} tone="contrast" onPress={fileFilter.showAll} />
-          }
-          variant="plain"
-        />,
+        newFrame ? (
+          <View key="review-tests-hidden" style={{ paddingVertical: 48 }}>
+            <NdEmptyState action={{ label: gt`Show test files`, onPress: fileFilter.showAll }}>
+              {gt`Only test files changed`}
+            </NdEmptyState>
+          </View>
+        ) : (
+          <EmptyState
+            key="review-tests-hidden"
+            title={gt`Only test files changed`}
+            detail={gt`Test files are hidden from this review.`}
+            action={
+              <Button label={gt`Show test files`} tone="contrast" onPress={fileFilter.showAll} />
+            }
+            variant="plain"
+          />
+        ),
       );
     }
 
@@ -697,10 +766,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
 
     return <>{children}</>;
   })();
-  const headerSubtitle = [
-    selectedRepository?.name,
-    headerDiffSummary.additions,
-    headerDiffSummary.deletions,
+  const commentCount =
     pendingReviewCommentCount > 0
       ? gt`${plural(
           { count: pendingReviewCommentCount },
@@ -709,11 +775,17 @@ export function ReviewSheet(props: ReviewSheetProps) {
             other: gtPart`${{ count: pendingReviewCommentCount }} comments`,
           },
         )}`
-      : null,
+      : null;
+  const headerSubtitle = [
+    selectedRepository?.name,
+    headerDiffSummary.additions,
+    headerDiffSummary.deletions,
+    commentCount,
   ]
     .filter(Boolean)
     .join(" · ");
   const headerTitleText = selectedSection?.title ?? gt`Review changes`;
+  const sectionName = useReviewSectionName(selectedSection);
 
   return (
     <>
@@ -729,6 +801,17 @@ export function ReviewSheet(props: ReviewSheetProps) {
         title={headerTitleText}
         subtitle={headerSubtitle}
         androidSubtitle={androidHeaderSubtitle}
+        titleContent={
+          newFrame ? (
+            <ReviewTitle
+              title={sectionName}
+              repository={selectedRepository?.name}
+              additions={headerDiffSummary.additions}
+              deletions={headerDiffSummary.deletions}
+              comments={commentCount}
+            />
+          ) : undefined
+        }
         selectedThreadCwd={selectedThreadCwd}
         sectionMenu={sectionMenu}
         selectedSection={selectedSection}
@@ -768,9 +851,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
             !allFilesHidden ? (
             <View
               className="flex-1"
-              style={{
-                backgroundColor: nativeBridge.theme.background,
-              }}
+              // The new page keeps its one background around the diff.
+              style={newFrame ? undefined : { backgroundColor: nativeBridge.theme.background }}
             >
               <View
                 className="min-w-0 flex-1"
@@ -784,7 +866,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
                     testID="review-native-diff-view"
                     loadingFallback={
                       <View style={contentStatusContainerStyle}>
-                        <ContentStatus loading detail={gt`Loading diff…`} />
+                        <ReviewStatus loading detail={gt`Loading diff…`} />
                       </View>
                     }
                     refreshing={
@@ -845,40 +927,34 @@ export function ReviewSheet(props: ReviewSheetProps) {
               {listHeader}
               {!selectedSection ? (
                 error ? null : (
-                  <ContentStatus
+                  <ReviewStatus
                     title={gt`No review diffs`}
                     detail={gt`This thread has no ready turn diffs and the worktree diff is empty.`}
                   />
                 )
               ) : error && selectedSection.diff === null ? null : isFallbackLoadingStatus ? (
-                <ContentStatus loading detail={gt`Loading diff…`} />
+                <ReviewStatus loading detail={gt`Loading diff…`} />
               ) : parsedDiff.kind === "empty" ? (
-                <ContentStatus
+                <ReviewStatus
                   title={gt`No changes`}
                   detail={selectedSection.subtitle ?? gt`This diff is empty.`}
                 />
               ) : parsedDiff.kind === "raw" ? (
-                <ContentBand spacing="roomy">
-                  <Text className="text-xs leading-normal text-foreground-muted">
-                    {parsedDiff.reason}
-                  </Text>
+                <RawPatchBand detail={parsedDiff.reason}>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={false}>
                     <Text selectable className="font-mono text-xs leading-relaxed text-foreground">
                       {parsedDiff.text}
                     </Text>
                   </ScrollView>
-                </ContentBand>
+                </RawPatchBand>
               ) : parsedDiff.kind === "files" && !allFilesHidden ? (
-                <ContentBand spacing="roomy">
-                  <Text className="text-xs leading-normal text-foreground-muted">
-                    <T>Native diff view unavailable. Showing the raw patch.</T>
-                  </Text>
+                <RawPatchBand detail={<T>Native diff view unavailable. Showing the raw patch.</T>}>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={false}>
                     <Text selectable className="font-mono text-xs leading-relaxed text-foreground">
                       {selectedSection?.diff ?? ""}
                     </Text>
                   </ScrollView>
-                </ContentBand>
+                </RawPatchBand>
               ) : null}
             </ScrollView>
           )}

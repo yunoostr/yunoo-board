@@ -30,6 +30,7 @@ const options = {
     "PullRequestReviewers",
     "Bot",
     "InboxItem",
+    "ListInboxDecided",
     "Settings",
     "SettingsAppearance",
     "GitOverview",
@@ -76,6 +77,13 @@ const page = (state: State) => ({
 });
 
 describe("selectWorkspaceDetail", () => {
+  it("goes back to the decisions taken from a conversation opened on one of them", () => {
+    const decided = push(home(), "ListInboxDecided");
+    const onItem = { ...threadA, params: { ...threadA.params, inboxItemId: "i" } };
+    expect(page(select(decided, onItem)).names).toEqual(["Home", "ListInboxDecided", "Thread"]);
+    expect(page(select(decided, threadA)).names).toEqual(["Home", "Thread"]);
+  });
+
   it("swaps the open thread in place instead of pushing another", () => {
     const first = select(home(), threadA);
     const second = select(first, threadB);

@@ -361,6 +361,8 @@ export interface ThreadDetailScreenProps {
   readonly missingWorkspace?: ReturnType<typeof useMissingWorkspace>;
   /** The decision the thread waits on, at the end of the feed. */
   readonly inboxDecision?: React.ReactNode;
+  /** What became of the request the thread was opened on, while it asks nothing else. */
+  readonly settledRequest?: React.ReactNode;
   readonly offersSideChat: boolean;
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
@@ -1451,6 +1453,7 @@ function ThreadDetailBody(
       props.selectedThreadQueueCount === 0,
     onCorrectPlan: () => composerEditorRef.current?.focus(),
     onSendCommand: props.onSendCommand,
+    settled: props.settledRequest,
     writing: composing,
     listRef,
     topInset: navigationHeaderHeight,

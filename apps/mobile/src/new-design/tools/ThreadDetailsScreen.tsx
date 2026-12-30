@@ -56,6 +56,7 @@ export function ThreadDetailsScreen(_props: ThreadDetailsScreenProps) {
         className="flex-1 bg-nd-canvas"
         contentContainerStyle={{
           flexGrow: 1,
+          paddingTop: 8,
           paddingBottom: Math.max(insets.bottom, 10) + 8,
         }}
       >

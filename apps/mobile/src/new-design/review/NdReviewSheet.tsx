@@ -14,6 +14,7 @@ import {
   type PullRequestReviewParams,
 } from "../../features/pull-requests/usePullRequestReviewForm";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
+import { HideSystemBar } from "../HideSystemBar";
 import { ND } from "../metrics";
 import { NdIconButton, TITLE_MAX_SCALE } from "../NdHeader";
 import { NdPill } from "../NdPill";
@@ -77,6 +78,7 @@ export function NdReviewSheet({ params }: { readonly params: PullRequestReviewPa
           className="flex-row items-center"
           style={{ minHeight: 60, paddingTop: 12, paddingLeft: ND.gutter, paddingRight: 10 }}
         >
+          <HideSystemBar />
           <NdText
             size="title"
             accessibilityRole="header"

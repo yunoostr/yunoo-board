@@ -19,15 +19,15 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useThreadShell } from "../../state/entities";
 import { useInboxItemForThread } from "../../state/inbox";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ND } from "../metrics";
-import { NdFade } from "../NdFade";
-import { NdIcon } from "../NdIcon";
 import { NdText, useNewDesignTextStyle } from "../NdText";
 import { FoldedAnswers } from "./AnswerButton";
+import { AnswersPanel, SettledPanel } from "./AnswersPanel";
 import { answersRoom } from "./answersRoom";
 import { ApprovalAnswers } from "./ApprovalAnswers";
 import { ApprovalBubble } from "./ApprovalBubble";
@@ -68,6 +68,8 @@ export interface ThreadRequestsInput {
   readonly takesPlanAnswer: boolean;
   readonly onCorrectPlan: () => void;
   readonly onSendCommand: (text: string) => Promise<string | null>;
+  /** What became of the request the thread was opened on, if it was settled by then. */
+  readonly settled: ReactNode;
   /** The person writes in the message field. */
   readonly writing: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
@@ -204,6 +206,11 @@ export function useThreadRequests(input: ThreadRequestsInput): {
     writing: input.writing,
   });
 
+  // Once it asked something here, the person knows how that ended.
+  const threadKey = scopedThreadKey(environmentId, thread.id);
+  const [askedThread, setAskedThread] = useState<string | null>(null);
+  if (requestId !== null && askedThread !== threadKey) setAskedThread(threadKey);
+
   if (!enabled) return { bubble: null, answers: null, onMoved: reading.look };
 
   const step = asked !== null && steps?.requestId === asked.requestId ? steps.step : 0;
@@ -329,20 +336,10 @@ export function useThreadRequests(input: ThreadRequestsInput): {
   return {
     bubble: null,
     answers:
-      closed === null ? null : (
-        <AnswersPanel>
-          <View
-            accessible
-            accessibilityLiveRegion="polite"
-            className="flex-row items-center gap-3"
-            style={{ paddingHorizontal: ND.bubbleGutter + 8 }}
-          >
-            <NdIcon name="checkmark" size={20} tintColorClassName="accent-nd-muted" />
-            <NdText size="secondary" className="min-w-0 flex-1 text-nd-muted">
-              {closed}
-            </NdText>
-          </View>
-        </AnswersPanel>
+      closed !== null ? (
+        <SettledPanel>{closed}</SettledPanel>
+      ) : input.writing || askedThread === threadKey ? null : (
+        input.settled
       ),
     onMoved: reading.look,
   };
@@ -372,23 +369,5 @@ function AnswersScroll(props: {
     >
       {props.children}
     </Animated.ScrollView>
-  );
-}
-
-/** On the page's own color, which the conversation fades into, just over the message field. */
-function AnswersPanel(props: { readonly bottom?: number; readonly children: ReactNode }) {
-  return (
-    <View>
-      <View pointerEvents="none" style={{ height: ND.chatFade.bottom }}>
-        <NdFade edge="bottom" over="chat" />
-      </View>
-      <View
-        className="gap-2 bg-nd-canvas"
-        // The message field fades what is over it: the answers stay clear of that.
-        style={{ paddingTop: 4, paddingBottom: props.bottom ?? ND.chatFade.bottom }}
-      >
-        {props.children}
-      </View>
-    </View>
   );
 }

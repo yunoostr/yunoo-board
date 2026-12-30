@@ -57,7 +57,8 @@ function BotThreadRow(props: {
 /** A bot's threads: its main conversation, the recent ones, the older ones, then its groups. */
 export function BotThreadsList(props: {
   readonly entry: DirectoryBot;
-  readonly openThreadId: ThreadId;
+  /** Null where no thread is open behind the list. */
+  readonly openThreadId: ThreadId | null;
   readonly onOpenMain: () => void;
   readonly onOpen: (thread: EnvironmentThreadShell) => void;
   readonly onOpenArchive: () => void;

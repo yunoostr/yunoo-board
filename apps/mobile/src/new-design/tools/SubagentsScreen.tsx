@@ -29,6 +29,7 @@ import { useThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { HideSystemBar } from "../HideSystemBar";
 import { ND } from "../metrics";
 import { NdEmptyState } from "../NdEmptyState";
 import { NdRow, NdSectionTitle } from "../NdRow";
@@ -60,6 +61,7 @@ export function SubagentsSheet(target: AgentsTarget) {
   const gt = useGT();
   return (
     <View collapsable={false} className="flex-1 bg-nd-sheet" style={{ paddingTop: 26 }}>
+      <HideSystemBar />
       <NdText
         size="title"
         accessibilityRole="header"

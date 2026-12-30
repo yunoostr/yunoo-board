@@ -9,6 +9,7 @@ import type { ChangedFiles } from "../../features/pull-requests/useChangedFiles"
 import { fileDirectory } from "../../features/pull-requests/pullRequestFileSections";
 import { useChangedFileLabel } from "../../features/pull-requests/useChangedFileLabel";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { HideSystemBar } from "../HideSystemBar";
 import { ND } from "../metrics";
 import { NdIconButton, TITLE_MAX_SCALE } from "../NdHeader";
 import { NdRow } from "../NdRow";
@@ -36,6 +37,7 @@ export function NdFilesSheet(props: {
   }
   return (
     <View collapsable={false} className="flex-1 bg-nd-sheet">
+      <HideSystemBar />
       <View
         className="flex-row items-center"
         style={{ minHeight: 60, paddingTop: 12, paddingLeft: ND.gutter, paddingRight: 10 }}
