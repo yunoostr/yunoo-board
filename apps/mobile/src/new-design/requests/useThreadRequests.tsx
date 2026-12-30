@@ -26,13 +26,13 @@ import { NdText } from "../NdText";
 import { FoldedAnswers } from "./AnswerButton";
 import { ApprovalAnswers } from "./ApprovalAnswers";
 import { ApprovalBubble } from "./ApprovalBubble";
-import type { AnswerBlock, ApprovalRequest } from "./approvalRequest";
+import { type AnswerBlock, type ApprovalRequest, shownOf } from "./approvalRequest";
 import { PlanAnswers } from "./PlanAnswers";
 import { QuestionAnswers, type QuestionAnswersProps } from "./QuestionAnswers";
 import { QuestionBubbles } from "./QuestionBubbles";
 import { type ShownRequest, type UntakenAnswer, useClosedElsewhere } from "./useClosedElsewhere";
 import { useReading } from "./useReading";
-import { waitingPlanId } from "./waitingPlan";
+import { waitingPlan } from "./waitingPlan";
 
 export interface ThreadRequestsInput {
   /** Off, nothing is read and nothing comes out: the cards of the current design ask instead. */
@@ -159,21 +159,23 @@ export function useThreadRequests(input: ThreadRequestsInput): {
   // Other decisions of the inbox, such as a plan of an issue, bring their own buttons.
   const inboxAsks =
     inboxItem !== null && inboxItem.kind !== "question" && inboxItem.kind !== "approval";
-  const planId =
+  const plan =
     enabled && requestId === null && !inboxAsks && blocked === null && input.takesPlanAnswer
-      ? waitingPlanId(input.feed)
+      ? waitingPlan(input.feed)
       : null;
+  const planId = plan?.id ?? null;
+  const shown = request === null ? null : shownOf(request);
 
   const reading = useReading({
     target:
-      request !== null
-        ? { id: request.approval.requestId }
-        : planId !== null
+      shown !== null
+        ? { id: shown }
+        : plan !== null
           ? {
-              id: `plan:${planId}`,
+              id: JSON.stringify(plan),
               startsAt: (list) => {
                 const index = list.data.findIndex((row) =>
-                  threadFeedEntryMatchesSource(row, planId),
+                  threadFeedEntryMatchesSource(row, plan.id),
                 );
                 return index < 0 ? null : list.positionAtIndex(index);
               },
@@ -184,12 +186,12 @@ export function useThreadRequests(input: ThreadRequestsInput): {
     bottomInset: input.bottomInset,
   });
 
-  const shown: ShownRequest | null =
+  const current: ShownRequest | null =
     requestId === null || threadRef === null
       ? null
       : { requestId, threadRef: child === null ? threadRef : child.thread };
   const closed = useClosedElsewhere({
-    current: shown,
+    current,
     answering: input.respondingApprovalId ?? input.respondingUserInputId ?? answeringChild,
     notTaken,
     writing: input.writing,
@@ -262,9 +264,10 @@ export function useThreadRequests(input: ThreadRequestsInput): {
     return {
       bubble: (
         <ApprovalBubble
-          key={request.approval.requestId}
+          key={shown}
           request={request}
           onLayout={reading.onTextLayout}
+          onDrawing={reading.onDrawing}
         />
       ),
       answers: (

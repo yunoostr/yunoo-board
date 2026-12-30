@@ -7,6 +7,13 @@ import type {
   RuntimeRequestId,
 } from "@yunoo/contracts";
 
+/**
+ * All that is shown of a request. The text can arrive after the request does, under the same id:
+ * nobody is asked to allow one text for having read another.
+ */
+export const shownOf = (request: ApprovalRequest): string =>
+  JSON.stringify([request.approval, request.subAgent, request.folder, request.machine]);
+
 /** This person may not answer from here, or the machine is not there to hear it. */
 export type AnswerBlock = "denied" | "offline";
 

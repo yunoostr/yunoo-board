@@ -1,17 +1,35 @@
 import type { LegendListRef } from "@legendapp/list/react-native";
-import { type RefObject, useRef, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { LayoutChangeEvent } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 
-import { nextReading, type Reading, type ReadingView, readOnBy } from "./reading";
+import {
+  isRead,
+  isTooFast,
+  NOTHING_SEEN,
+  type ReadingView,
+  readOnBy,
+  type Seen,
+  seeMore,
+} from "./reading";
 
 /** A request whose text has to be read before it can be allowed. */
 export interface ReadingTarget {
-  /** Changes with the text: another text starts unread. */
+  /** All that is shown of it, so that another text under the same request starts unread. */
   readonly id: string;
   /** The row of the conversation it starts at. Left out for a text in the footer. */
   readonly startsAt?: (list: ReturnType<LegendListRef["getState"]>) => number | null;
 }
+
+/** The list counts a new height some frames after the text got it. */
+const SETTLE_MS = 120;
 
 /**
  * Follows the conversation to know how much of a request has been on screen. The text ends where
@@ -27,15 +45,18 @@ export function useReading(props: {
 }) {
   const { target, listRef } = props;
   const id = target?.id ?? null;
-  const [state, setState] = useState<{ readonly id: string | null; readonly reading: Reading }>({
-    id: null,
-    reading: "unread",
-  });
-  const reading = state.id === id ? state.reading : "unread";
+  const [readId, setReadId] = useState<string | null>(null);
   const height = useRef<{ readonly id: string; readonly points: number } | null>(null);
+  const progress = useRef<{ readonly id: string; readonly seen: Seen } | null>(null);
+  const last = useRef<{ readonly scroll: number; readonly at: number } | null>(null);
   const placed = useRef<string | null>(null);
+  /** The texts of the request that are not all drawn yet. */
+  const drawing = useRef(0);
+  const settledAt = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestLook = useRef<() => void>(() => {});
 
-  const view = (): ReadingView | null => {
+  const view = (): (ReadingView & { readonly scroll: number }) | null => {
     const list = listRef.current?.getState();
     if (!list || target === null) return null;
     const bottom = props.bottomInset.get();
@@ -51,6 +72,7 @@ export function useReading(props: {
       height: Number.isFinite(points) ? points : 0,
       room: list.scrollLength - props.topInset - bottom,
       below: Math.max(0, list.distanceFromEnd),
+      scroll: list.scroll,
     };
   };
 
@@ -60,33 +82,84 @@ export function useReading(props: {
     void list.scrollToOffset({ offset: list.getState().scroll + points, animated });
   };
 
+  const seenSoFar = () =>
+    progress.current !== null && progress.current.id === id ? progress.current.seen : NOTHING_SEEN;
+
+  const lookLater = () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = setTimeout(() => latestLook.current(), SETTLE_MS);
+  };
+
   /** Call it whenever the conversation or the text moves. */
   const look = () => {
     const now = view();
     if (now === null || id === null || now.height <= 0) return;
-    const next = nextReading(reading, now);
-    if (next !== reading) setState({ id, reading: next });
+    const at = performance.now();
+    const from = last.current;
+    last.current = { scroll: now.scroll, at };
     // Someone at the end of the conversation when a long text comes is shown its beginning. The
     // others stay on what they are reading.
-    if (next === "unread" && now.below <= 1 && placed.current !== id) {
+    if (now.below <= 1 && placed.current !== id && seeMore(seenSoFar(), now).upTo === 0) {
       placed.current = id;
-      scrollBy(readOnBy("unread", now), false);
+      scrollBy(readOnBy(NOTHING_SEEN, now), false);
+      lookLater();
+      return;
     }
+    if (
+      at < settledAt.current ||
+      (from !== null && isTooFast(now.scroll - from.scroll, at - from.at, now.room))
+    ) {
+      lookLater();
+      return;
+    }
+    const seen = seeMore(seenSoFar(), now);
+    progress.current = { id, seen };
+    if (isRead(seen) && drawing.current === 0) setReadId(id);
+  };
+
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- gives the timer that measures the native list what is asked now
+  useLayoutEffect(() => {
+    latestLook.current = look;
+  }, [look]);
+  const startLooking = useEffectEvent(lookLater);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- measures the native list for a new text, which may come without moving it
+  useEffect(() => {
+    if (id !== null) startLooking();
+  }, [id]);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- clears the pending look when the thread closes
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const settle = () => {
+    settledAt.current = performance.now() + SETTLE_MS;
+    lookLater();
   };
 
   return {
     /** All of it was on screen, from its beginning to its end. */
-    read: reading === "read",
+    read: id !== null && readId === id,
     look,
     readOn: () => {
       const now = view();
-      if (now !== null) scrollBy(readOnBy(reading, now), true);
+      if (now !== null) scrollBy(readOnBy(seenSoFar(), now), true);
     },
     onTextLayout: (event: LayoutChangeEvent) => {
       if (id === null) return;
       height.current = { id, points: event.nativeEvent.layout.height };
-      // The list counts the new height of its footer after this event.
+      settle();
       requestAnimationFrame(look);
+    },
+    /** Keeps the request unread until what it returns is called: some of its text is not drawn. */
+    onDrawing: () => {
+      drawing.current += 1;
+      return () => {
+        drawing.current -= 1;
+        settle();
+      };
     },
   };
 }

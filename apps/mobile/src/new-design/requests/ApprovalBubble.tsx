@@ -20,7 +20,11 @@ import { RequestBubble, RequestFact, RequestWarning } from "./RequestBubble";
 import { useApprovalWords } from "./useApprovalWords";
 
 /** A repository's own scripts, in the order a push runs them. */
-function PushHooks({ pushHooks }: { readonly pushHooks: ProviderApprovalPushHooks }) {
+function PushHooks(props: {
+  readonly pushHooks: ProviderApprovalPushHooks;
+  readonly onDrawing: () => () => void;
+}) {
+  const { pushHooks, onDrawing } = props;
   const gt = useGT();
   const m = useMessages();
   const [branch, ...hooks] = pushHooksApprovalRows(pushHooks, m);
@@ -28,7 +32,7 @@ function PushHooks({ pushHooks }: { readonly pushHooks: ProviderApprovalPushHook
     <>
       {branch === undefined ? null : (
         <RequestFact label={branch.label}>
-          <ExactText text={branch.code} />
+          <ExactText text={branch.code} onDrawing={onDrawing} />
         </RequestFact>
       )}
       {hooks.map((hook, index) => (
@@ -37,7 +41,7 @@ function PushHooks({ pushHooks }: { readonly pushHooks: ProviderApprovalPushHook
           key={index}
           label={`${index + 1}. ${hook.label}${hook.name ? `, ${hook.name}` : ""}`}
         >
-          <ExactText text={hook.code} />
+          <ExactText text={hook.code} onDrawing={onDrawing} />
         </RequestFact>
       ))}
       <RequestFact label={gt({ context: "who wrote some scripts" })`Written by`}>
@@ -47,10 +51,15 @@ function PushHooks({ pushHooks }: { readonly pushHooks: ProviderApprovalPushHook
   );
 }
 
-/** All an approval lets through: who asks, the exact text and who wrote it, where, and why. */
+/**
+ * All an approval lets through: who asks, the exact text and who wrote it, where, and why. What it
+ * shows is named by `shownOf`: add there what is added here.
+ */
 export function ApprovalBubble(props: {
   readonly request: ApprovalRequest;
   readonly onLayout: (event: LayoutChangeEvent) => void;
+  /** Called while some of the text is not drawn; what it returns, once all of it is. */
+  readonly onDrawing: () => () => void;
 }) {
   const { approval, botId, environmentId, subAgent } = props.request;
   const gt = useGT();
@@ -103,13 +112,17 @@ export function ApprovalBubble(props: {
               </RequestFact>
             ) : null}
             {approval.pushHooks !== undefined ? (
-              <PushHooks pushHooks={approval.pushHooks} />
+              <PushHooks pushHooks={approval.pushHooks} onDrawing={props.onDrawing} />
             ) : approval.detail ? (
               <RequestFact label={words.text}>
-                <ExactText text={approval.detail} />
+                <ExactText text={approval.detail} onDrawing={props.onDrawing} />
               </RequestFact>
             ) : (
-              <RequestWarning>{gt`The agent does not say what it would do.`}</RequestWarning>
+              <RequestWarning>
+                {approval.detailPending
+                  ? gt`The text of this request has not arrived yet.`
+                  : gt`The agent does not say what it would do.`}
+              </RequestWarning>
             )}
             <RequestFact label={gt({ context: "the folder and machine of an action" })`Where`}>
               {where}

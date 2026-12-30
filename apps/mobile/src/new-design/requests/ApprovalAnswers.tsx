@@ -1,7 +1,7 @@
 import { appCallCard } from "@yunoo/client-runtime/state/app-call-approval";
 import type { ProviderApprovalDecision, ProviderApprovalOption } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { cn } from "../../lib/cn";
@@ -12,7 +12,7 @@ import { ND } from "../metrics";
 import { NdText } from "../NdText";
 import { useLargeText } from "../useLargeText";
 import { AnswerButton, AnswerNote, OfflineNote, QuietButton } from "./AnswerButton";
-import type { ApprovalRequest } from "./approvalRequest";
+import { type ApprovalRequest, shownOf } from "./approvalRequest";
 import { useAnswerGuard } from "./useAnswerGuard";
 import { useApprovalWords } from "./useApprovalWords";
 
@@ -42,10 +42,20 @@ export function ApprovalAnswers(props: {
   const words = useApprovalWords(approval.requestKind, bot);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [choosing, setChoosing] = useState(false);
   const stacked = useLargeText();
   const live = approval.responseCapability === "live";
-  const guarded = useAnswerGuard(`${approval.requestId}:${read}:${choosing}:${live}`);
+  // Nobody allows what they cannot read yet.
+  const pending = approval.detailPending === true;
+  const shown = JSON.stringify([shownOf(request), request.projectRules]);
+  // What was shown when the choice was opened: it is about that alone.
+  const [choosingFor, setChoosing] = useState<string | null>(null);
+  const choosing = choosingFor === shown;
+  const guarded = useAnswerGuard(`${read}:${choosing}:${shown}`);
+  const onScreen = useRef(shown);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- tells an answer that waits for its sheet to close what is asked by then
+  useLayoutEffect(() => {
+    onScreen.current = shown;
+  }, [shown]);
 
   const answer = async (decision: ProviderApprovalDecision) => {
     if (sending) return;
@@ -84,11 +94,15 @@ export function ApprovalAnswers(props: {
       { decision: "decline", label: "" },
     ];
   // An app is allowed one call at a time.
-  const more = card === null ? offered : [];
+  const more = card === null && !pending ? offered : [];
   const longer = more.flatMap(({ decision, label }) =>
     isLonger(decision) ? [{ decision, label }] : [],
   );
-  if (request.projectRules !== null && !longer.some((each) => each.decision === "acceptAlways")) {
+  if (
+    !pending &&
+    request.projectRules !== null &&
+    !longer.some((each) => each.decision === "acceptAlways")
+  ) {
     longer.push({ decision: "acceptAlways", label: "" });
   }
   const others = more.filter(({ decision }) => decision === "cancel");
@@ -116,7 +130,7 @@ export function ApprovalAnswers(props: {
             onPress={() => guarded(() => void answer("decline"))}
           />
         ) : null}
-        {!read ? (
+        {pending ? null : !read ? (
           <AnswerButton
             half={!stacked}
             strong
@@ -143,7 +157,7 @@ export function ApprovalAnswers(props: {
             <QuietButton
               label={gt`Allow for longer`}
               disabled={disabled || !read}
-              onPress={() => guarded(() => setChoosing(true))}
+              onPress={() => guarded(() => setChoosing(shown))}
             />
           )}
           {others.map((option) => (
@@ -157,11 +171,13 @@ export function ApprovalAnswers(props: {
         </View>
       )}
       {choosing ? (
-        <ChatSheet onClosed={() => setChoosing(false)}>
+        <ChatSheet onClosed={() => setChoosing(null)}>
           <LongerPage
             choices={longer}
             rules={request.projectRules}
-            onAllow={(decision) => void answer(decision)}
+            onAllow={(decision) => {
+              if (onScreen.current === shown) void answer(decision);
+            }}
           />
         </ChatSheet>
       ) : null}

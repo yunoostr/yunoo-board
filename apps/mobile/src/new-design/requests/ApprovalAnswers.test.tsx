@@ -144,3 +144,35 @@ it("takes no answer while the machine is away", async () => {
   expect(button("Allow")!.disabled).toBe(true);
   expect(button("Refuse")!.disabled).toBe(true);
 });
+
+it("offers nothing but a refusal until the text has arrived, then starts over", async () => {
+  const { detail: _detail, ...bare } = request.approval;
+  const options = [
+    { decision: "accept" as const, label: "Yes" },
+    { decision: "acceptForSession" as const, label: "Yes, all session" },
+    { decision: "decline" as const, label: "No" },
+  ];
+  const projectRules = { rules: ["Bash(npm run glaze)"], file: "settings.json" };
+  await show(true, { approval: { ...bare, options, detailPending: true }, projectRules });
+  expect([...container.querySelectorAll("button")].map((each) => each.textContent)).toEqual([
+    "Refuse",
+  ]);
+
+  clock.at = 5_000;
+  await show(true, { approval: { ...request.approval, options }, projectRules });
+  clock.at = 5_200;
+  await press("Allow");
+  expect(answers).toEqual([]);
+  clock.at = 6_000;
+  await press("Allow");
+  expect(answers).toEqual(["accept"]);
+});
+
+it("does not take a press for a text that has just changed", async () => {
+  await show(true);
+  clock.at = 5_000;
+  await show(true, { approval: { ...request.approval, detail: "rm -rf kiln" } });
+  clock.at = 5_100;
+  await press("Allow");
+  expect(answers).toEqual([]);
+});
