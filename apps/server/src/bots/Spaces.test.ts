@@ -358,9 +358,8 @@ const repair = Effect.fnUntraced(function* (...servers: ReadonlyArray<Server>) {
     if (repairs.length === 0) return changes;
     for (const each of repairs) {
       const { spaces } = servers.find(({ environmentId }) => environmentId === each.environmentId)!;
-      yield* Effect.asVoid(
-        each.kind === "update" ? spaces.update(each.input) : spaces.remove(each.input),
-      );
+      if (each.kind === "delete") yield* spaces.remove(each.input);
+      else yield* spaces.update(each.input);
       changes += 1;
     }
   }
