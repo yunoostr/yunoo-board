@@ -46,7 +46,7 @@ import { useNowMinuteMs } from "../../lib/clock";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import type { DirectoryBot } from "../../state/bot-directory.logic";
+import { type DirectoryBot, isSelected } from "../../state/bot-directory.logic";
 import { useCollapsedKeys } from "../../state/collapsed-keys";
 import { environmentThreadShells } from "../../state/threads";
 import type { FrameHeaderItem } from "../frame/header-items";

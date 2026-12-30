@@ -224,11 +224,19 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
   ]);
   const added = botsByMachine(editable, chosen, before);
   const removed = botsByMachine(editable, before, chosen);
+  const changed = [
+    ...chosen.filter((bot) => !includesBot(before, bot)),
+    ...before.filter((bot) => !includesBot(chosen, bot)),
+  ];
+  // A machine that went away since would miss its part of the change without a word.
+  const canSave =
+    (edited?.parts ?? editable).some((part) => editable.includes(part)) &&
+    changed.every((bot) => editable.includes(bot.environmentId));
   const dirty =
     name !== (edited?.name ?? "") ||
     color !== firstColor ||
     icon !== (edited?.icon ?? null) ||
-    added.size + removed.size > 0;
+    changed.length > 0;
   const leave = useDiscardGuard({
     dirty,
     busy,
@@ -554,7 +562,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
             className="flex-1"
             label={edited === null ? gt`Create the space` : gt`Save`}
             busy={busy}
-            disabled={!(edited?.parts ?? editable).some((part) => editable.includes(part))}
+            disabled={!canSave}
             onPress={() => void submit()}
           />
         </NdPageActions>
