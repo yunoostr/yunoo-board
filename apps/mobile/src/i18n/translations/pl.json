@@ -15961,6 +15961,27 @@
   "627b14be9aa10437": "Urządzenie nie mogło zapisać Twoich widoków. Spróbuj ponownie.",
   "90ad2e9842897efe": "Wątki",
   "f90f0350d232b28f": "Filtruj wątki",
+  "e2550d1d5f21fd6c": "Kod",
+  "e20083daac436e39": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Change request ", ["number"]],
+        "mr": ["Merge request ", ["number"]],
+        "other": ["Pull request ", ["number"]]
+      }
+    ]
+  ],
+  "19fdff6f58e677ea": "Wątek",
+  "4eccce24d176abfa": "Kroki",
+  "d2153eefca9f01ef": [["done"], " z ", ["total"]],
+  "ec8bd8dccd18e0aa": "Rozmowa",
+  "db3180a1cd871a1a": ["Zapełniona w ", ["percent"], "%"],
+  "44ef16f15cee8fc2": "Folder projektu",
+  "bb77273c9d27e75e": "Podgląd strony",
+  "b68d04119bf115ec": "Działa",
+  "6bec74bca6af9f44": "Gdzie to działa",
   "f1f93588e6aae8ba": "Opcje listy wątków",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Back to More",
@@ -17045,6 +17066,13 @@
   "c5effbc2bdaea80a": "Wyznacz cel",
   "d5fbc6604810f799": "Polecenie",
   "6d094f19f872ffda": "Narzędzia",
+  "ba58854bab834273": [
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+  ],
+  "c23b62f4c46b4f1c": "Urządzenie",
+  "9a471246c0b75e69": "Subagenty",
+  "5bd3a6003b025c1c": "Pytanie boczne",
+  "0cc910c0da110ccc": "Zadaj kolejne",
   "8f468062f6352423": "Dzisiaj",
   "aa4bfa668f913721": "Zareaguj",
   "880a3c84c0fa36ee": "Zacytuj fragment",

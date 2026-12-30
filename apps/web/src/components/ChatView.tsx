@@ -129,6 +129,7 @@ import {
   deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
   deriveLatestThreadRun,
+  findLatestTaskList,
   presentProviderStarting,
   pendingProviderStartup,
   deriveThreadStructureRuntime,
@@ -206,7 +207,6 @@ import {
   derivePhase,
   deriveActiveWorkStartedAt,
   deriveCanInterruptRunningThread,
-  findLatestTaskList,
   type TimelineEntry,
 } from "../session-logic";
 import { findRevertCheckpoint } from "@yunoo/client-runtime/state/thread-checkpoints";

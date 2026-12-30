@@ -14506,6 +14506,27 @@
   "627b14be9aa10437": "The device could not save your views. Try again.",
   "90ad2e9842897efe": "Threads",
   "f90f0350d232b28f": "Filter threads",
+  "e2550d1d5f21fd6c": "The code",
+  "e20083daac436e39": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Change request ", ["number"]],
+        "mr": ["Merge request ", ["number"]],
+        "other": ["Pull request ", ["number"]]
+      }
+    ]
+  ],
+  "19fdff6f58e677ea": "The thread",
+  "4eccce24d176abfa": "Steps",
+  "d2153eefca9f01ef": [["done"], " of ", ["total"]],
+  "ec8bd8dccd18e0aa": "Conversation",
+  "db3180a1cd871a1a": [["percent"], "% full"],
+  "44ef16f15cee8fc2": "Project folder",
+  "bb77273c9d27e75e": "Site preview",
+  "b68d04119bf115ec": "Running",
+  "6bec74bca6af9f44": "Where it runs",
   "f1f93588e6aae8ba": "Thread list options",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Back to More",
@@ -15423,6 +15444,13 @@
   "c5effbc2bdaea80a": "Give it a goal",
   "d5fbc6604810f799": "A command",
   "6d094f19f872ffda": "Tools",
+  "ba58854bab834273": [
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+  ],
+  "c23b62f4c46b4f1c": "Device",
+  "9a471246c0b75e69": "Subagents",
+  "5bd3a6003b025c1c": "Side question",
+  "0cc910c0da110ccc": "Ask another",
   "8f468062f6352423": "Today",
   "aa4bfa668f913721": "React",
   "880a3c84c0fa36ee": "Quote a passage",

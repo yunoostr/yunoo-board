@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FormSheet } from "react-native-screens";
@@ -9,6 +9,7 @@ import { BottomSheetContext } from "../components/ui/BottomSheetContext";
 import { ND } from "./metrics";
 import { NdIconButton, TITLE_MAX_SCALE } from "./NdHeader";
 import { NdText } from "./NdText";
+import { sheetLeft, sheetOpened } from "./open-sheets";
 
 export type NdSheetProps = {
   readonly open: boolean;
@@ -32,16 +33,29 @@ export type NdSheetProps = {
  */
 export function NdSheet(props: NdSheetProps) {
   const containerStyle = useResolveClassNames("bg-nd-sheet");
+  const { open, onClosed } = props;
+  const [sheet] = useState(() => ({}));
+  const close = useEffectEvent(() => props.onClose());
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- lets a notification close the sheet, which it knows nothing about
+  useEffect(() => {
+    if (open) sheetOpened(sheet, () => close());
+  }, [open, sheet]);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a sheet unmounted while open never says it left
+  useEffect(() => () => sheetLeft(sheet), [sheet]);
+  const left = () => {
+    sheetLeft(sheet);
+    onClosed?.();
+  };
   return (
     <FormSheet
-      isOpen={props.open}
+      isOpen={open}
       detents="fitToContents"
       preferredCornerRadius={ND.sheetRadius}
       nativeContainerStyle={containerStyle}
-      onDismiss={props.onClosed}
+      onDismiss={left}
       onNativeDismiss={() => {
         props.onClose();
-        props.onClosed?.();
+        left();
       }}
     >
       <BottomSheetContext value>

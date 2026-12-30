@@ -36,6 +36,8 @@ provides it as `useNewFrame()`; iPads, unfolded foldables and split windows keep
   `useInFramePage()`, not `useNewFrame()`, to ask whether a component is drawn on it.
 - Swipe back stays UIKit's. A page with a `usePreventRemove` guard keeps its gesture on: UIKit
   refuses the swipe and reports it, and the guard answers as it does for the back button.
+- An open `NdSheet` belongs to its page, not to the stack. What opens a page from outside, such as a
+  notification, awaits `closeOpenSheets()` first.
 - Switching the setting, or unfolding, moves a list between "selected tab" and "route" through
   [`convertFrame`](../../apps/mobile/src/new-design/frame/frame-routes.ts); other routes keep their key.
 

@@ -1,9 +1,10 @@
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { FormSheetProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
 
 import { NdSheet } from "./NdSheet";
+import { closeOpenSheets } from "./open-sheets";
 
 const native = vi.hoisted((): { sheet: FormSheetProps | null } => ({ sheet: null }));
 const Box = vi.hoisted(() => (props: { readonly children?: ReactNode }) => props.children);
@@ -56,5 +57,34 @@ it("tells the owner of a sheet who closed it, and once it is gone", async () => 
   expect(native.sheet?.isOpen).toBe(false);
   await leave("onDismiss");
   expect(calls).toEqual(["closed"]);
+  await act(async () => root.unmount());
+});
+
+it("closes an open sheet for a page opened from outside, which then waits for it to be gone", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  function Pages() {
+    const [open, setOpen] = useState(true);
+    return (
+      <NdSheet open={open} onClose={() => setOpen(false)}>
+        Pages
+      </NdSheet>
+    );
+  }
+  expect(closeOpenSheets()).toBeNull();
+  await act(async () => root.render(<Pages />));
+
+  let gone = false;
+  await act(async () => {
+    void closeOpenSheets()?.then(() => {
+      gone = true;
+    });
+  });
+  expect(native.sheet?.isOpen).toBe(false);
+  expect(gone).toBe(false);
+
+  await act(async () => Reflect.apply(native.sheet!.onDismiss!, undefined, [{ nativeEvent: {} }]));
+  expect(gone).toBe(true);
+  expect(closeOpenSheets()).toBeNull();
   await act(async () => root.unmount());
 });

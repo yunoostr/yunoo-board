@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
-import { type TaskListPlan } from "../../session-logic";
+import type { TaskListPlan } from "@yunoo/client-runtime/state/thread-execution";
 import { Button } from "../ui/button";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 

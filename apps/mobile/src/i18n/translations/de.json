@@ -14812,6 +14812,27 @@
   "627b14be9aa10437": "Das Gerät konnte deine Ansichten nicht speichern. Versuche es erneut.",
   "90ad2e9842897efe": "Threads",
   "f90f0350d232b28f": "Threads filtern",
+  "e2550d1d5f21fd6c": "Der Code",
+  "e20083daac436e39": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Change Request ", ["number"]],
+        "mr": ["Merge Request ", ["number"]],
+        "other": ["Pull Request ", ["number"]]
+      }
+    ]
+  ],
+  "19fdff6f58e677ea": "Der Thread",
+  "4eccce24d176abfa": "Schritte",
+  "d2153eefca9f01ef": [["done"], " von ", ["total"]],
+  "ec8bd8dccd18e0aa": "Unterhaltung",
+  "db3180a1cd871a1a": ["Zu ", ["percent"], " % voll"],
+  "44ef16f15cee8fc2": "Projektordner",
+  "bb77273c9d27e75e": "Website-Vorschau",
+  "b68d04119bf115ec": "Läuft",
+  "6bec74bca6af9f44": "Wo es läuft",
   "f1f93588e6aae8ba": "Optionen für Thread-Liste",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Back to More",
@@ -15801,6 +15822,13 @@
   "c5effbc2bdaea80a": "Ein Ziel geben",
   "d5fbc6604810f799": "Einen Befehl",
   "6d094f19f872ffda": "Werkzeuge",
+  "ba58854bab834273": [
+    ["term", "select", { "cr": "Change Request", "mr": "Merge Request", "other": "Pull Request" }]
+  ],
+  "c23b62f4c46b4f1c": "Gerät",
+  "9a471246c0b75e69": "Subagenten",
+  "5bd3a6003b025c1c": "Nebenfrage",
+  "0cc910c0da110ccc": "Weitere stellen",
   "8f468062f6352423": "Heute",
   "aa4bfa668f913721": "Reagieren",
   "880a3c84c0fa36ee": "Passage zitieren",
