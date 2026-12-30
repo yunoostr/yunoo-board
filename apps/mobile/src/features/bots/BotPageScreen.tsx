@@ -42,13 +42,15 @@ import { NewTaskFlowProvider } from "../threads/new-task-flow-provider";
 import { botTaskFlowKey } from "../threads/new-task-flow-state";
 import { ReadOnlyComposerBar } from "../threads/ReadOnlyComposerBar";
 import { ThreadScreenHost } from "../threads/ThreadScreenHost";
+import { BotProfile } from "../../new-design/bot/BotProfile";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { type ThreadGroupActions, useThreadGroupActions } from "../threads/useThreadGroupActions";
 import { BotTaskComposer } from "./BotTaskComposer";
 import { EnvironmentBadge } from "./BotRows";
 import { BotTaskGroups } from "./BotTaskGroups";
 import { BotTaskReadOnlyRow, BotTaskRow } from "./BotTaskRow";
 import { botMainThread, settleSyncHandoff, type SyncHandoff } from "./bot-home.logic";
-import { botPageTasks, shownBotThreads, TASK_PAGE_SIZE } from "./bot-page.logic";
+import { botPageTasks, showsBotThreads, shownBotThreads, TASK_PAGE_SIZE } from "./bot-page.logic";
 import { botFaceIsStale } from "./bots-list.logic";
 import { useBotTaskList } from "./useBotTaskList";
 import {
@@ -62,9 +64,11 @@ export type BotPageParams = {
   readonly environmentId: string;
   readonly botId: string;
   /** Opens with the keyboard up on the composer, as when a chat was just started with this bot. */
-  readonly focusComposer?: boolean;
+  readonly focusComposer?: boolean | undefined;
   /** Opened by a tap on the bot: once its machine has synced, the bot's chat, if any, takes the page's place. */
   readonly openChat?: boolean;
+  /** In the new design a bot opens on its profile, and its threads are a page of their own. */
+  readonly view?: "threads" | undefined;
 };
 
 const FACE_SIZE = 96;
@@ -502,6 +506,22 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
     useAtomValue(botEnvironment.setPicture.permissionAtom(environmentId)) &&
     lookup.status === "found" &&
     !lookup.entry.offline;
+  const openEdit = () =>
+    navigation.navigate("EditBot", {
+      environmentId: route.params.environmentId,
+      botId: route.params.botId,
+    });
+  const newFrame = useNewFrame();
+  if (newFrame && lookup.status === "found" && !showsBotThreads(route.params)) {
+    return (
+      <BotProfile
+        key={`${environmentId}:${route.params.botId}`}
+        entry={lookup.entry}
+        onEdit={canEdit ? openEdit : null}
+        onBack={goBack}
+      />
+    );
+  }
   const header = (
     <AppBar
       title={lookup.status === "found" ? lookup.entry.bot.name : ""}
@@ -514,11 +534,7 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
                   context: "button, changes a bot's name, role and face",
                 })`Edit`,
                 icon: "pencil",
-                onPress: () =>
-                  navigation.navigate("EditBot", {
-                    environmentId: route.params.environmentId,
-                    botId: route.params.botId,
-                  }),
+                onPress: openEdit,
               },
             ],
           }

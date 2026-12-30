@@ -55,6 +55,25 @@ describe("frameTabNavigationState", () => {
   });
 });
 
+describe("the team", () => {
+  const team = { key: "team", name: "ListTeam" };
+  const bot = { key: "bot", name: "Bot" };
+
+  it("stays under the bot it opened", () => {
+    expect(isWorkspaceListRoute("ListTeam")).toBe(true);
+    expect(listRouteUnder([home, team], "Bot")).toBe(team);
+    expect(listRouteUnder([home], "Bot")).toBeUndefined();
+  });
+
+  it("goes back to the bots in the current design, which has no such page", () => {
+    expect(convertFrame([home, team, bot], "inbox", false)).toEqual({
+      routes: [home, bot],
+      tab: "bots",
+    });
+    expect(convertFrame([home, team, settings], "bots", false).tab).toBe("more");
+  });
+});
+
 describe("convertFrame", () => {
   it("leaves an open thread alone in both directions", () => {
     const routes = [home, thread];
