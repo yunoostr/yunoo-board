@@ -711,7 +711,7 @@ around what it holds, not with its own box.
 
 ## On the phone
 
-The mobile app shows designs and does not change them. It has no renderer of its own: `DesignShape`
+The mobile app shows designs, comments on them, and does not change them. It has no renderer of its own: `DesignShape`
 draws there too, in a WebView, built by
 [`generate-design-view.mts`](../../apps/mobile/scripts/generate-design-view.mts) from
 [`design/phone`](../../apps/web/src/components/design/phone) when Metro starts. Keep that folder's
@@ -733,6 +733,11 @@ imports to Design itself and the shared packages: one `~/lib/utils` brings the w
   rest of the machine's cache.
 - **A file of a newer format is not shown.** The server sends one without what the client cannot
   draw, which is enough to look at beside the editor, and a wrong screen on its own.
+- **Comments are the same as on the computer**: their store and their message are in
+  [`designComments.ts`](../../packages/client-runtime/src/state/designComments.ts), and each client
+  keeps its own unsent ones. The page says which element a finger pressed, with a longer reach than a
+  mouse has. The phone hands the message to its outbox, which sends it once the machine answers, even
+  after a restart. They go to the bot of the thread that the design was opened from.
 
 ## A bot's hand on the canvas
 

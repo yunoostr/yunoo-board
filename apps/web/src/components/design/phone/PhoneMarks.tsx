@@ -1,6 +1,6 @@
 import { pointOfShare } from "../designGeometry";
-import { placedOnScreen, zoomed } from "../DesignSelection";
 import { type DesignTree, outlinePlace } from "../designTree";
+import { placedOnScreen, zoomed } from "../onScreen";
 import type { PhoneMarks as Marks } from "./phoneHost";
 
 /** The blue of the computer's canvas, which reads on every drawing. */
