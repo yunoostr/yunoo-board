@@ -20,12 +20,14 @@ export function ProjectPlaces({
   readonly onPlace: (projectKey: string) => void;
 }) {
   if (projects.length === 0) return null;
+  const last = projects.filter((project) => project.isScratch);
+  const listed = [...projects.filter((project) => !project.isScratch), ...last];
   return (
     <>
       <PageListHeading>
         <T>Projects</T>
       </PageListHeading>
-      {projects.map((project) => {
+      {listed.map((project) => {
         const key = pullRequestProjectKey(project);
         return (
           <PageListItem
@@ -35,7 +37,7 @@ export function ProjectPlaces({
             selected={place === key}
             onSelect={() => onPlace(key)}
           >
-            {project.title}
+            {project.isScratch ? <T>No project</T> : project.title}
           </PageListItem>
         );
       })}

@@ -3,7 +3,7 @@ import { Trash2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "../../ui/button";
-import { Toggle, ToggleGroup } from "../../ui/toggle-group";
+import { Segments } from "../Segments";
 
 /** What the reader thinks of the pull request: a verdict, a word if they like, and the host it goes to. */
 export function OpinionForm<Verdict extends string>({
@@ -39,23 +39,18 @@ export function OpinionForm<Verdict extends string>({
   const chosen = verdicts.find((verdict) => verdict.value === value);
   return (
     <div className="flex flex-col gap-3 text-nd-body">
-      {verdicts.length > 1 ? (
-        <ToggleGroup
-          aria-label={gt`Review verdict`}
-          className="w-full *:flex-auto"
-          disabled={pending}
-          value={value === null ? [] : [value]}
-          onValueChange={(next) => {
-            const picked = verdicts.find((verdict) => verdict.value === next[0]);
-            if (picked !== undefined) onValueChange(picked.value);
-          }}
-        >
-          {verdicts.map((verdict) => (
-            <Toggle key={verdict.value} value={verdict.value}>
-              {verdict.label}
-            </Toggle>
-          ))}
-        </ToggleGroup>
+      {verdicts.length > 1 && value !== null ? (
+        <div className="flex">
+          <Segments
+            tight
+            label={gt`Review verdict`}
+            value={value}
+            options={verdicts}
+            onValueChange={(next) => {
+              if (!pending) onValueChange(next);
+            }}
+          />
+        </div>
       ) : null}
       {field}
       {remarkCount > 0 ? (
