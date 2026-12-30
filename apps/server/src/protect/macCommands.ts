@@ -46,7 +46,7 @@ realpath() (
 stat() (
   follow=
   [ "$1" != -Lc ] || follow=-L
-  format=$(printf '%s' "$2" | sed 's/%n/%N/g; s/%Y/%m/g; s/%s/%z/g; s/%U/%Su/g')
+  format=$(printf '%s' "$2" | sed 's/%n/%N/g; s/%Y/%m/g; s/%s/%z/g; s/%U/%Su/g; s/%G/%Sg/g')
   shift 2
   [ "$1" != -- ] || shift
   # The file that is open, whatever its name leads to since.

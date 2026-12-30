@@ -126,5 +126,14 @@ out=$(server window)
 check "a wrong password changes nothing" "says '^failed .*password was incorrect' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $rule ] && [ ! -e $state ]"
 cp /tmp/window.ts $window
 
+# The bots' folder gone, by hand or otherwise, the rest still goes, without the variable.
+out=$(yunoo)
+sudo -n rm -rf $bots
+unset YUNOO_PROTECT_MACOS_TRIAL
+out=$(yunoo --off --delete --yes)
+check "off takes the rest away when the bots' folder is gone" "nothing && [ ! -e $state ] && ! dscl . -read /Groups/yunoo-work >/dev/null 2>&1"
+out=$(yunoo --off)
+check "and then there is nothing to turn off" "says \"isn't available on macOS yet\""
+
 # Every check has to have run: this number changes with each one added or removed.
-[ "$passed" -eq 25 ] && echo "DONE $passed" || { echo "FAIL $passed of 25 checks passed"; exit 1; }
+[ "$passed" -eq 27 ] && echo "DONE $passed" || { echo "FAIL $passed of 27 checks passed"; exit 1; }

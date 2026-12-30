@@ -26,7 +26,13 @@ import {
 } from "../protect/BotAccount.ts";
 import { installedVersion } from "../protect/BotAgents.ts";
 import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
-import { chatsKept, deactivate, leaveGitHub, offReport } from "../protect/deactivation.ts";
+import {
+  chatsKept,
+  deactivate,
+  isLeftOnMac,
+  leaveGitHub,
+  offReport,
+} from "../protect/deactivation.ts";
 import { PERL } from "../protect/macLaunch.ts";
 import {
   BOT_ASIDES_SCRIPT,
@@ -38,7 +44,7 @@ import {
   ROOT_SCRIPT,
 } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
-import { asBots, holdsProtection, offersProtection } from "../protect/system.ts";
+import { asBots, offersProtection } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { confirm } from "./confirm.ts";
 import { loginCommand, logoutCommand } from "./protectLogin.ts";
@@ -444,8 +450,8 @@ export const protectCommand = Command.make("protect", {
       // Turned on in a trial, it can still be turned off.
       const isLeft =
         flags.off &&
-        holdsProtection(yield* HostProcess.Platform) &&
-        (yield* fs.exists(BOTS_HOME).pipe(Effect.orElseSucceed(() => false)));
+        (yield* HostProcess.Platform) === "darwin" &&
+        (yield* isLeftOnMac(yield* ProcessRunner.make()));
       if (!isOffered && !isLeft) {
         return yield* userError(
           onMac

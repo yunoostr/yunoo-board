@@ -153,6 +153,19 @@ for after in 0.2 0.5 1 2; do
   check "off cut at ${after}s is finished by the next" "[ $? -eq 0 ] && nothing_left && no_files || { cat /tmp/cut.out; false; }"
 done
 
+# Cut short over files kept from before: they still are the first person's bots'.
+root on "$person" /opt/mac >/dev/null 2>&1
+in_bots "echo kept >$bots/keep"
+root off "$person" >/dev/null
+mkdir -p /opt/cuts
+printf '#!/bin/sh\nkill -KILL $PPID\n' >/opt/cuts/chown
+chmod 755 /opt/cuts/chown
+PATH=/opt/cuts:$clean /bin/sh /opt/work/root.sh on "$person" /opt/mac >/dev/null 2>&1
+check "an activation cut short leaves the account without its folder, closed already" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(stat -c %a $bots)\" = 700 ] && [ \"\$(stat -c %U $bots)\" != yunoo-bots ]"
+root on nobody /opt/mac >/tmp/other.out 2>&1
+check "and is finished by its owner alone" "[ $? -ne 0 ] && grep -q 'kept from $person' /tmp/other.out && [ ! -e $rule ] && root on '$person' /opt/mac >/dev/null 2>&1 && [ \"\$(stat -c %U $bots/keep)\" = yunoo-bots ]"
+root off "$person" delete >/dev/null
+
 root on "$person" /opt/mac >/tmp/on.out 2>&1
 check "on succeeds" "[ $? -eq 0 ] || { cat /tmp/on.out; false; }"
 job || exit 1
@@ -292,7 +305,7 @@ sed -e "s#/var/lib/yunoo-bots#$bots#g" \
   -e '/^# From a real terminal/,/^stop yunoo-bot-abc-claude-77777777.scope/d' \
   -e 's#^secret=FAKE#alive() { for p in "$@"; do case "$(ps -o state= -p "$p" 2>/dev/null)" in "" | Z*) ;; *) return 0 ;; esac; done; return 1; }\
 &#' \
-  -e 's#^expected=.*#expected=115#' \
+  -e 's#^expected=.*#expected=116#' \
   "$here/trial.sh" >/opt/work/trial.sh
 sed -e 's#/home/owner#/Users/owner#g' -e '2i\
 PATH=/opt/shims:$PATH' "$here/agent.sh" >/opt/work/agent.sh
@@ -302,6 +315,6 @@ sh /opt/work/trial.sh mac 2>&1 | tee /tmp/trial.out
 ! grep -q '^FAIL' /tmp/trial.out && grep -q '^DONE' /tmp/trial.out || failed=1
 
 # Every check above ran: this number changes with each one added or removed.
-[ "$mac" -eq 57 ] || { echo "FAIL $mac checks passed of macOS's own"; failed=1; }
+[ "$mac" -eq 59 ] || { echo "FAIL $mac checks passed of macOS's own"; failed=1; }
 [ "$failed" -eq 0 ] && echo "DONE mac $mac"
 exit $failed
