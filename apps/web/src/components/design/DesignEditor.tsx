@@ -117,6 +117,7 @@ import {
   visibleRect,
   zoomedAt,
 } from "./designView";
+import { DesignWelcome } from "./DesignWelcome";
 import { uprightAround } from "./designGeometry";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
@@ -555,6 +556,7 @@ export function DesignEditor({
   };
   return (
     <div
+      data-design-panel
       className="@container/design flex min-h-0 flex-1 flex-col"
       data-owns-undo
       data-own-shortcuts={OWN_SHORTCUTS}
@@ -700,11 +702,15 @@ export function DesignEditor({
           <p role="status" className="sr-only">
             {chosen.length > 1 ? gt`Selected: ${{ elements: severalText }}` : null}
           </p>
-          {canEdit && top.length === 0 && tool === "select" ? (
-            <p className="pointer-events-none absolute inset-x-6 top-1/2 text-center text-muted-foreground text-sm">
-              <T>Nothing on this page yet. Draw a frame or pick a format.</T>
-            </p>
-          ) : null}
+          <DesignWelcome
+            environmentId={environmentId}
+            elements={elements}
+            isLoaded={page !== null}
+            canEdit={canEdit}
+            isPageEmpty={top.length === 0 && !isLooking}
+            isDrawing={tool !== "select" && tool !== "hand"}
+            canvas={canvas}
+          />
           <div className="pointer-events-none absolute inset-x-2 bottom-4 flex flex-col items-center gap-2">
             {isAdding && canEdit ? (
               <div className="popup-surface pointer-events-auto flex items-center gap-2 rounded-xl py-1 ps-3 pe-1 text-xs">

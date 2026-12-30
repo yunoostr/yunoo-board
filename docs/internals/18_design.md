@@ -200,6 +200,24 @@ Each window keeps its own history, in memory, for as long as the app is open
   refused again it leaves it, or nothing before it could be undone.
 - **Undoing is a change like any other**, and what it did is the step to redo.
 
+### An empty file
+
+`DesignWelcome` is all an empty canvas shows: a question and starting points while the file has no
+element, a few words on an empty page otherwise. It leaves with the first element and stays away
+while the panel is open, even when that element is deleted.
+
+- **There is one composer, and it moves.** `useComposerPlace` keeps it in one DOM node that goes from
+  the conversation to the welcome and back, so the draft, the attachments, the focus and the send are
+  the same ones. Do not render a second one. It moves only when the panel covers the conversation;
+  beside it, the starting points fill the composer where it is.
+- **A drawing does not take the box from under someone who writes.** When the first element comes
+  while the box holds something to send (a text, a file, an answer to a bot), one of its menus is open
+  or a request is on its way, the question goes and the box stays in place until that is sent or they
+  go on to something else in Design. A menu stands elsewhere on the page: `ComposerLane` knows it by
+  the React events it hands up, so do not list menus. A refused request is shown with its reason.
+- **A starting point sends nothing, and its words name Design.** A bot that also writes code could
+  build the screen instead of drawing it.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
