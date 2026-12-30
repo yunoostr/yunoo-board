@@ -1,0 +1,49 @@
+import { createContext, use, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+/** The new frame's places that a page fills from inside its own tree. Null until they mount. */
+export interface AppFrameSlots {
+  /** Above the panel, from its left edge: a thread's tabs, or a page's header. */
+  readonly topRow: HTMLElement | null;
+  /** The end of the top row: the open page's tools. */
+  readonly tools: HTMLElement | null;
+  /** Everything under the top row beside the icon column: Settings and Usage cover it. */
+  readonly page: HTMLElement | null;
+}
+
+export const AppFrameContext = createContext<AppFrameSlots | null>(null);
+
+/** The new frame around this view, or null in the current design. */
+export function useAppFrame() {
+  return use(AppFrameContext);
+}
+
+/** One panel of the new frame. Phones have no frame around it. */
+export const FRAME_PANEL_CLASS =
+  "overflow-hidden bg-nd-panel md:rounded-nd-panel md:border md:border-nd-line";
+
+/** A page that draws several panels itself, on the frame's canvas. */
+export const FRAMED_PANELS_CLASS = "h-auto min-h-0 overflow-visible bg-transparent md:h-auto";
+
+function FrameSlot({
+  name,
+  children,
+}: {
+  readonly name: keyof AppFrameSlots;
+  readonly children: ReactNode;
+}) {
+  const frame = useAppFrame();
+  if (frame === null) return children;
+  const slot = frame[name];
+  return slot === null ? null : createPortal(children, slot);
+}
+
+/** Puts a page's header in the new frame's top row. In the current design it stays in place. */
+export function FrameTopRow({ children }: { readonly children: ReactNode }) {
+  return <FrameSlot name="topRow">{children}</FrameSlot>;
+}
+
+/** Puts a page's tools at the end of the new frame's top row. */
+export function FrameTools({ children }: { readonly children: ReactNode }) {
+  return <FrameSlot name="tools">{children}</FrameSlot>;
+}

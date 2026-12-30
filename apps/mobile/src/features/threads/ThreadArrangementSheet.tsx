@@ -1,5 +1,5 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
-import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
+import { OutsideFrameSurface } from "../../new-design/frame/OutsideFrameSurface";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomValue } from "@effect/atom-react";

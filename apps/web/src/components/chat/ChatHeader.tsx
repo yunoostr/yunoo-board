@@ -55,6 +55,7 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { useAppFrame } from "../new-design/appFrameSlots";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -148,6 +149,9 @@ export const ChatHeader = memo(function ChatHeader({
 }: ChatHeaderProps) {
   const gt = useGT();
   const navigate = useNavigate();
+  // The panel controls lie over the header's end. The new frame gives them a place of their own.
+  const framed = useAppFrame() !== null;
+  const controlsInset = framed ? undefined : rightPanelOpen ? "pr-10" : "pr-24";
   const {
     bot: homeBot,
     tab: botTab,
@@ -370,7 +374,7 @@ export const ChatHeader = memo(function ChatHeader({
       <div
         className={cn(
           "@container/header-actions flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-          rightPanelOpen ? "pr-10" : "pr-24",
+          controlsInset,
         )}
         onContextMenu={handleHeaderContextMenu}
       >
@@ -434,10 +438,7 @@ export const ChatHeader = memo(function ChatHeader({
   return (
     <div
       ref={breadcrumbContainerRef}
-      className={cn(
-        "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        rightPanelOpen ? "pr-10" : "pr-24",
-      )}
+      className={cn("flex min-w-0 flex-1 items-center gap-2 sm:gap-3", controlsInset)}
       onContextMenu={handleHeaderContextMenu}
     >
       <WorkspaceBreadcrumb

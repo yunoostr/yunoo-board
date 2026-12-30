@@ -4,7 +4,7 @@ import { Platform, View } from "react-native";
 import { FormSheet, ScreenStack } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
 
-import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
+import { OutsideFrameSurface } from "../../new-design/frame/OutsideFrameSurface";
 import { nativeHeaderScrollEdgeEffects } from "../../native/StackHeader";
 import { formSheetDetents } from "../../native/sheet-surface";
 import { NativeHeader, NativeScreen } from "../../native/ThemedScreenStack";
