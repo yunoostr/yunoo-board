@@ -96,6 +96,10 @@ function startClientAppearance(): void {
     if (previous?.htmlPreviewWidth !== settings.htmlPreviewWidth) {
       root.dataset.htmlPreviewWidth = settings.htmlPreviewWidth;
     }
+    if ((previous?.newDesignEnabled ?? false) !== settings.newDesignEnabled) {
+      root.toggleAttribute("data-new-design", settings.newDesignEnabled);
+      syncBrowserChromeTheme();
+    }
     if (previous?.appearanceContrast !== settings.appearanceContrast) {
       applyAppearanceContrast(root, settings.appearanceContrast);
     }
