@@ -643,6 +643,16 @@ it.effect("a one-time task is removed once its turn completes", () =>
       yield* Deferred.succeed(ended, undefined);
       yield* Fiber.join(gone);
       assert.lengthOf((yield* service.list()).tasks, 0);
+
+      // One a bot makes is where the bot is, and stays there when the bot changes it later.
+      yield* sql`INSERT INTO space_bots VALUES ('hugo', 'kiln')`;
+      const byHugo = { botId: BotId.make("hugo") };
+      const made = { ...settings, id: ScheduledTaskId.make("task:hugo"), enabled: false };
+      yield* service.upsert(made, byHugo);
+      assert.deepStrictEqual(yield* spaces, [{ space: "kiln" }]);
+      yield* sql`UPDATE space_bots SET space_id = 'shop'`;
+      yield* service.upsert({ ...made, title: "Renamed" }, byHugo);
+      assert.deepStrictEqual(yield* spaces, [{ space: "kiln" }]);
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
