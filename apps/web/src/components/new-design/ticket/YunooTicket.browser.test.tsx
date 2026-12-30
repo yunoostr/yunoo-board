@@ -173,6 +173,6 @@ it("saves the title when the field is left, and says when it was not saved", asy
   state.update.mockResolvedValueOnce(AsyncResult.failure(Cause.fail("Offline")));
   await userEvent.fill(title, "Count the places");
   await userEvent.keyboard("{Enter}");
-  await expect.element(screen.getByRole("alert")).toHaveTextContent("Not saved.");
+  await expect.element(screen.getByRole("alert")).toMatchTextContent("Not saved.");
   await expect.element(title).toHaveValue("Count the places");
 });
