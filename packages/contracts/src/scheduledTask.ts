@@ -11,7 +11,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { BotId } from "./bots.ts";
+import { BotId, SpaceId } from "./bots.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import {
   OrchestrationV2Actor,
@@ -334,6 +334,8 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   threadMode: Schema.optional(ScheduledTaskThreadMode),
   /** Omitted: keep the stored bot, so a client that predates bots cannot clear it. Null: no bot. */
   botId: Schema.optional(Schema.NullOr(BotId)),
+  /** The space a new task is made in, for one without a bot. Omitted: the default one, or the stored one. */
+  spaceId: Schema.optional(SpaceId),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
