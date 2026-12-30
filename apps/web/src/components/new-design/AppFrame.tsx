@@ -1,6 +1,8 @@
 import { useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -25,11 +27,12 @@ import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
 import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
-import { AppFrameContext } from "./appFrameSlots";
+import { AppFrameContext, FrameList } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
 import { PageRail } from "./PageRail";
 import { SpaceFormDialog } from "./spaces/SpaceForm";
 import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
+import { railPageOf } from "./railPage";
 
 // Kept in step with --nd-rail-width, --nd-sidebar-width and --nd-gap in new-design.css.
 const RAIL_WIDTH = 52;
@@ -156,6 +159,10 @@ function BarPanel({
   );
 }
 
+const AutomationsBar = lazy(() =>
+  import("./automations/AutomationsBar").then((module) => ({ default: module.AutomationsBar })),
+);
+
 /** The new design's window: the icon column, the bar, the top row and the panels under it. */
 export function AppFrame({ children }: { readonly children: ReactNode }) {
   const gt = useGT();
@@ -239,6 +246,13 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
                     onResetWidth={resetSidebarWidth}
                     style={windowControlsInsetStyle}
                   />
+                  {railPageOf(pathname) === "automations" ? (
+                    <FrameList title={gt`Automations`}>
+                      <Suspense fallback={null}>
+                        <AutomationsBar />
+                      </Suspense>
+                    </FrameList>
+                  ) : null}
                   {children}
                 </div>
                 <div

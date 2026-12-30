@@ -4,6 +4,7 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   type Automation,
+  AUTOMATION_TRIGGER_ID,
   AutomationConflictError,
   AutomationGraphError,
   AutomationId,
@@ -37,9 +38,13 @@ import {
   WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { AutomationHeader, AutomationPanels } from "../new-design/automations/AutomationPanels";
+import { Panel } from "../new-design/Panel";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotThreadLink, ownRightsIn, type StepBots, useStepBots } from "./AutomationBotStep";
 import type { CardMark } from "./AutomationCanvas";
+import { drawnOrder } from "./automationCanvas.logic";
 import { Editor } from "./AutomationEditor";
 import { useLostText, useReadPublishLoss } from "./automationHeld";
 import { AutomationHistory } from "./AutomationHistory";
@@ -67,7 +72,7 @@ const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
 const isGone = Schema.is(AutomationNotFoundError);
 
-/** The trail to the page, with the name of what is reviewed. */
+/** The trail to the page, with the name of what is reviewed; in the new design, its own row. */
 function Trail(props: {
   readonly environmentId: EnvironmentId;
   readonly automationId: string;
@@ -78,6 +83,31 @@ function Trail(props: {
 }) {
   const gt = useGT();
   const { automationId, environmentId } = props;
+  if (useAppFrame() !== null) {
+    return (
+      <>
+        <h2 className="flex min-w-0 font-semibold">
+          {props.name === null ? (
+            <WorkspaceBreadcrumbText>{props.current}</WorkspaceBreadcrumbText>
+          ) : (
+            <Link
+              to="/automations/$environmentId/$automationId"
+              params={{ environmentId, automationId }}
+              className="min-w-0 hover:text-foreground"
+            >
+              <WorkspaceBreadcrumbText>{props.name}</WorkspaceBreadcrumbText>
+            </Link>
+          )}
+        </h2>
+        {props.name === null ? null : (
+          <span className="flex min-w-0 text-nd-text-muted">
+            <WorkspaceBreadcrumbText>{props.current}</WorkspaceBreadcrumbText>
+          </span>
+        )}
+        <div className="ms-auto flex shrink-0 items-center gap-1 md:hidden">{props.children}</div>
+      </>
+    );
+  }
   return (
     <WorkspacePageHeader electron={isElectron} className="relative bg-background">
       <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
@@ -166,6 +196,7 @@ function ChangeReview(
   const navigate = useNavigate();
   const { automation, automationId, bots, environmentId, proposal, showHistory } = props;
   const { graph } = proposal;
+  const framed = useAppFrame() !== null;
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} })).data;
   const services = listed?.services;
   const summary = listed?.automations.find((each) => each.id === automation.id);
@@ -347,73 +378,98 @@ function ChangeReview(
       )}
     </span>
   ) : null;
-  return (
-    <>
-      <Trail
-        environmentId={environmentId}
-        automationId={automationId}
-        name={automation.name}
-        current={gt`Change proposed by ${{ name }}`}
-      >
-        {showReview && open === null && !showHistory ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              select("");
-              setShowReview(true);
-            }}
-          >
-            <ProposalBot bots={bots} botId={proposal.botId} size={18} />
-            <span className="max-lg:sr-only">{gt`${{ name }}'s proposal`}</span>
-          </Button>
-        )}
+  const trail = (
+    <Trail
+      environmentId={environmentId}
+      automationId={automationId}
+      name={automation.name}
+      current={gt`Change proposed by ${{ name }}`}
+    >
+      {showReview && open === null && !showHistory ? null : (
         <Button
           variant="ghost"
           size="sm"
-          aria-pressed={showHistory}
-          onClick={() => props.onHistory(!showHistory)}
+          onClick={() => {
+            select("");
+            setShowReview(true);
+          }}
         >
-          <HistoryIcon />
-          <span className="max-md:sr-only">
-            <T>History</T>
-          </span>
+          <ProposalBot bots={bots} botId={proposal.botId} size={18} />
+          <span className="max-lg:sr-only">{gt`${{ name }}'s proposal`}</span>
         </Button>
-      </Trail>
+      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-pressed={showHistory}
+        onClick={() => props.onHistory(!showHistory)}
+      >
+        <HistoryIcon />
+        <span className="max-md:sr-only">
+          <T>History</T>
+        </span>
+      </Button>
+    </Trail>
+  );
+  const canvas = (
+    <ProposalCanvas
+      {...shown}
+      selected={showHistory ? null : open}
+      marks={marks}
+      onSelect={select}
+    />
+  );
+  const side = showHistory ? (
+    <AutomationHistory
+      environmentId={environmentId}
+      automationId={automationId}
+      onClose={() => props.onHistory(false)}
+    />
+  ) : open !== null ? (
+    <ProposalStepPanel {...shown} selected={open} onClose={() => setSelected(null)} />
+  ) : showReview || framed ? (
+    <AutomationReviewPanel
+      environmentId={environmentId}
+      proposal={proposal}
+      change={change}
+      services={services}
+      bots={bots}
+      mayWrite={mayWrite}
+      busy={busy}
+      applying={applying}
+      held={held}
+      error={error}
+      onSelect={select}
+      onAccept={() => void decide(true)}
+      onRefuse={() => void decide(false)}
+      onSettled={props.onSettled}
+      onClose={() => setShowReview(false)}
+    />
+  ) : null;
+  if (framed) {
+    return (
+      <AutomationPanels
+        tab={showHistory ? "runs" : open === null ? "proposal" : "step"}
+        tabs={["proposal", "step", "runs"]}
+        onTab={(tab) => {
+          if (tab === "runs") return props.onHistory(true);
+          select(tab === "step" ? (open ?? drawnOrder(graph)[1] ?? AUTOMATION_TRIGGER_ID) : "");
+          setShowReview(true);
+        }}
+        isSideOpen={showHistory || open !== null || showReview}
+        header={trail}
+        side={side}
+      >
+        <div className="relative flex min-h-0 flex-1">{canvas}</div>
+      </AutomationPanels>
+    );
+  }
+  return (
+    <>
+      {trail}
       <div className="relative flex min-h-0 flex-1">
-        <ProposalCanvas
-          {...shown}
-          selected={showHistory ? null : open}
-          marks={marks}
-          onSelect={select}
-        />
-        {showHistory ? (
-          <AutomationHistory
-            environmentId={environmentId}
-            automationId={automationId}
-            onClose={() => props.onHistory(false)}
-          />
-        ) : open !== null ? (
-          <ProposalStepPanel {...shown} selected={open} onClose={() => setSelected(null)} />
-        ) : showReview ? (
-          <AutomationReviewPanel
-            environmentId={environmentId}
-            proposal={proposal}
-            change={change}
-            services={services}
-            bots={bots}
-            mayWrite={mayWrite}
-            busy={busy}
-            applying={applying}
-            held={held}
-            error={error}
-            onSelect={select}
-            onAccept={() => void decide(true)}
-            onRefuse={() => void decide(false)}
-            onSettled={props.onSettled}
-            onClose={() => setShowReview(false)}
-          />
-        ) : null}
+        {canvas}
+        {side}
       </div>
     </>
   );
@@ -489,21 +545,37 @@ function OpenedProposal(props: ProposalPageProps) {
       replace
     />
   );
-  const message = (said: string, action: ReactNode) => (
-    <>
-      <Trail
-        environmentId={environmentId}
-        automationId={automationId}
-        name={null}
-        current={seen?.name ?? gt`A proposal`}
-      />
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-        <p role="status" className="text-sm text-muted-foreground">
-          {said}
-        </p>
-        {action}
-      </div>
-    </>
+  const framed = useAppFrame() !== null;
+  const trail = (
+    <Trail
+      environmentId={environmentId}
+      automationId={automationId}
+      name={null}
+      current={seen?.name ?? gt`A proposal`}
+    />
+  );
+  const inPanel = (content: ReactNode) =>
+    framed ? (
+      <Panel className="flex-1 max-md:rounded-none max-md:border-0">{content}</Panel>
+    ) : (
+      content
+    );
+  const message = (said: string, action: ReactNode) =>
+    inPanel(
+      <>
+        {framed ? <AutomationHeader>{trail}</AutomationHeader> : trail}
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+          <p role="status" className="text-sm text-muted-foreground">
+            {said}
+          </p>
+          {action}
+        </div>
+      </>,
+    );
+  const loading = inPanel(
+    <div className="flex flex-1 items-center justify-center">
+      <Spinner size="lg" tone="muted" />
+    </div>,
   );
   const toList = (
     <Button size="sm" variant="outline" render={<Link to="/automations" />}>
@@ -539,25 +611,21 @@ function OpenedProposal(props: ProposalPageProps) {
           );
     }
     if (opened === null) {
-      return failed || list.error !== null ? (
-        message(
-          gt`This proposal could not be read.`,
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              list.refresh();
-              void fetchFresh(true);
-            }}
-          >
-            <T>Try again</T>
-          </Button>,
-        )
-      ) : (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner size="lg" tone="muted" />
-        </div>
-      );
+      return failed || list.error !== null
+        ? message(
+            gt`This proposal could not be read.`,
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                list.refresh();
+                void fetchFresh(true);
+              }}
+            >
+              <T>Try again</T>
+            </Button>,
+          )
+        : loading;
     }
     const { proposal, generation } = opened;
     if (proposal.automation !== null) {
@@ -579,11 +647,7 @@ function OpenedProposal(props: ProposalPageProps) {
     }
     // Its canvas needs to know which services its projects use: opened before, it would name none.
     if (services.data === null && services.error === null) {
-      return (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner size="lg" tone="muted" />
-        </div>
-      );
+      return loading;
     }
     return (
       <Editor
@@ -615,8 +679,13 @@ function OpenedProposal(props: ProposalPageProps) {
     <SidebarInset
       {...workspaceAreaProps("automation-proposal", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+      panels
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">{body}</div>
+      {framed ? (
+        body
+      ) : (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">{body}</div>
+      )}
     </SidebarInset>
   );
 }
