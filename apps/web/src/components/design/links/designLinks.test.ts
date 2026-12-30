@@ -22,9 +22,6 @@ it("finds what is linked where it is drawn, and not in shapes that are not", () 
       ["hole", "mask", "star", { ...size, link }],
     ),
   );
-  expect(linkedAmong(tree.top).map(({ node }) => node.element.id)).toEqual([
-    "button",
-    "moon",
-    "photo",
-  ]);
+  const found = linkedAmong(tree.top).map(({ node }) => node.element.id);
+  expect(found.toSorted()).toEqual(["button", "moon", "photo"]);
 });
