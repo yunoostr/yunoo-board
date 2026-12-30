@@ -183,6 +183,8 @@ export function withKind(path: DesignPath, at: PenPoint, kind: PenKind): DesignP
         : lengthOf(minus(next, now)) * REACH;
   const handles = [into, out].filter((handle) => handle !== null);
   const [back, forth] = [toward(before, into), toward(after, out)];
+  // Between points at its own place, there is no way for handles to go.
+  if (handles.length === 0 && back === 0 && forth === 0) return path;
   const both =
     handles.length > 0
       ? handles.reduce((sum, handle) => sum + lengthOf(minus(handle, now)), 0) / handles.length

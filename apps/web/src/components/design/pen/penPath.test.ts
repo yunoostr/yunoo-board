@@ -101,6 +101,12 @@ describe("the handles of a point", () => {
     const [first] = withKind(path, at(0), "free")[0]!.points;
     expect(first).toMatchObject({ in: null, out: { x: 10, y: 0 } });
   });
+
+  it("stay as they are between two points at the same place", () => {
+    const path = pathOf("M0,0L5,5L5,5L5,5L9,0");
+    expect(withKind(path, at(2), "equal")).toEqual(path);
+    expect(withKind(path, at(2), "free")).toEqual(path);
+  });
 });
 
 describe("the points of a path", () => {

@@ -271,6 +271,29 @@ describe("the points of a path under the pointer", () => {
     const after = treeOf(withDesignOperations(moved, step.operations));
     expectAt(pointsOnPage(after, "path")[1], 160, 60);
   });
+
+  it.each(["path", "group", "frame"])("stay when the %s was locked meanwhile", (locked) => {
+    const inside = (isLocked: boolean) => {
+      const more = (id: string) => (isLocked && id === locked ? { locked: true } : {});
+      return fileOf(
+        ["frame", "page", "frame", { x: 0, y: 0, width: 200, height: 200, ...more("frame") }],
+        ["group", "frame", "group", more("group")],
+        ["path", "group", "path", { x: 0, y: 0, data: "M0,0L50,50L90,0", ...more("path") }],
+      );
+    };
+    const before = inside(false);
+    const states: ReadonlyArray<PenState> = [editing(before, "path"), { type: "draw", id: "path" }];
+    for (const state of states) {
+      const from = state.type === "edit" ? aim(50, 50) : aim(120, 60);
+      const press = penPress(treeOf(before), state, from, {
+        zoom: 1,
+        isMouse: true,
+        newId: "new",
+      })!;
+      expect(press(treeOf(before), aim(60, 80), false)).not.toBeNull();
+      expect(press(treeOf(inside(true)), aim(60, 80), false)).toBeNull();
+    }
+  });
 });
 
 describe("penStateIn", () => {
@@ -290,6 +313,22 @@ describe("penStateIn", () => {
     expect(penStateIn(treeOf(locked), edit, ["path"], "select")).toBeNull();
     const closed = fileOf(["path", "page", "path", { data: "M0,0L50,50L90,0Z" }]);
     expect(penStateIn(treeOf(closed), draw, ["path"], "pen")).toBeNull();
+  });
+
+  it("leaves a first point on its page", () => {
+    const pen = hand(fileOf());
+    pen.click(10, 10);
+    const state = pen.state();
+    const other = { ...treeOf(fileOf()), page: "other" };
+    expect(penStateIn(treeOf(fileOf()), state, [], "pen")).toBe(state);
+    expect(penStateIn(other, state, [], "pen")).toBeNull();
+    // Nor does a second point go to a page that came during its press.
+    const press = penPress(treeOf(fileOf()), state, aim(50, 50), {
+      zoom: 1,
+      isMouse: true,
+      newId: "new",
+    })!;
+    expect(press(other, aim(50, 50), true)).toBeNull();
   });
 
   it("keeps the chosen point through an undo, not among other points", () => {

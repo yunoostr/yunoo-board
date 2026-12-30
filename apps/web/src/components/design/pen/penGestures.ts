@@ -32,7 +32,7 @@ import {
 /** What the pen is at. */
 export type PenState =
   /** A first point, on the page. Alone it draws nothing, so the file does not have it yet. */
-  | { readonly type: "start"; readonly point: DesignPathPoint }
+  | { readonly type: "start"; readonly point: DesignPathPoint; readonly page: string }
   /** The next press goes on from the last point of this path. */
   | { readonly type: "draw"; readonly id: string }
   /** The points of this path are corrected. */
@@ -57,7 +57,7 @@ export interface PenAim {
   /** Control or Command, for the smallest steps. */
   readonly free: boolean;
 }
-/** Null once someone else changed the path: nothing is put over their points. */
+/** Null once someone else changed or locked the path: nothing is put over their points. */
 export type PenPress = (tree: DesignTree, aim: PenAim, isClick: boolean) => PenStep | null;
 
 export interface PenView {
@@ -75,10 +75,12 @@ const stepOf = ({ zoom }: PenView, { free }: PenAim) =>
 const distance = (one: DesignPoint, other: DesignPoint) =>
   Math.hypot(one.x - other.x, one.y - other.y);
 
-/** The points of a path, unless they are no longer `data`. */
+/** The points of a path, unless they are no longer `data` or it takes no change any more. */
 const pathWith = (tree: DesignTree, id: string, data: string): DesignPath | null => {
   const element = tree.nodes.get(id)?.element;
-  return element === undefined || element.props.data !== data ? null : pathShape(element).path;
+  return element === undefined || element.props.data !== data || isLocked(tree, id)
+    ? null
+    : pathShape(element).path;
 };
 const dataOf = (tree: DesignTree, id: string) => {
   const data = tree.nodes.get(id)?.element.props.data;
@@ -112,7 +114,7 @@ export function penStateIn(
   tool: string,
 ): PenState | null {
   if (state === null) return null;
-  if (state.type === "start") return tool === "pen" ? state : null;
+  if (state.type === "start") return tool === "pen" && state.page === tree.page ? state : null;
   const { id } = state;
   const node = tree.nodes.get(id);
   const isOnly = selectedIds.length === 1 && selectedIds[0] === id;
@@ -177,7 +179,11 @@ export function penPress(
     const first = lineEndAt(from.point, from.point, false, stepOf(view, from));
     return (_, aim, isClick) => ({
       operations: [],
-      state: { type: "start", point: { ...cornerAt(first), out: pulled(first, aim, isClick) } },
+      state: {
+        type: "start",
+        point: { ...cornerAt(first), out: pulled(first, aim, isClick) },
+        page: tree.page,
+      },
     });
   }
   if (state.type === "edit") return correct(tree, state, from, view);
@@ -189,15 +195,14 @@ export function penPress(
   if (state.type === "start") {
     if (end !== null) return () => ({ operations: [], state });
     const begun: DesignPath = [{ points: [state.point], closed: false }];
-    return (now, aim, isClick) => ({
-      operations: drawPath(
-        now,
-        holderAt(now, state.point),
-        view.newId,
-        withNext(begun, next, pulled(next, aim, isClick)),
-      ).operations,
-      state: { type: "draw", id: view.newId },
-    });
+    return (now, aim, isClick) => {
+      if (now.page !== state.page) return null;
+      const drawn = withNext(begun, next, pulled(next, aim, isClick));
+      return {
+        operations: drawPath(now, holderAt(now, state.point), view.newId, drawn).operations,
+        state: { type: "draw", id: view.newId },
+      };
+    };
   }
   const { id } = state;
   const data = dataOf(tree, id);

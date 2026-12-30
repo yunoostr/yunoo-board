@@ -152,7 +152,7 @@ export function usePen({
     if (first === undefined) return;
     const onPage = (place: DesignPoint) => ontoPage(spaceOf(tree, state.id), place);
     const point = { ...cornerAt(onPage(first)), out: first.out && onPage(first.out) };
-    deleteWhole(state.id, { type: "start", point });
+    deleteWhole(state.id, { type: "start", point, page: tree.page });
   };
 
   return {
@@ -208,8 +208,9 @@ export function usePen({
     keyAction: (key: string): (() => void) | null => {
       if (state === null && tool !== "pen") return null;
       if (key === "Escape" || key === "Enter") return leave;
-      if (state === null || (key !== "Delete" && key !== "Backspace")) return null;
-      return state.type === "edit" ? removePoint : stepBack;
+      if (key !== "Delete" && key !== "Backspace") return null;
+      // With nothing left to take back, it is still not for the element that is selected.
+      return state?.type === "edit" ? removePoint : stepBack;
     },
   };
 }

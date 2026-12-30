@@ -236,3 +236,41 @@ it("does not open the points of a locked path", async () => {
   expect(isAtWork()).toBe(false);
   await expect.element(button("Edit the points")).toBeDisabled();
 });
+
+it("takes back what the pen drew, never the element that is selected", async () => {
+  await using pen = await open(["box", "page", "rectangle", { x: 0, y: 0, width: 20, height: 20 }]);
+  pen.click(10, 10);
+  await expect.poll(() => document.querySelector("[data-design-selection]")).not.toBeNull();
+  await userEvent.keyboard("p");
+  pen.click(-40, -40);
+  await expect.poll(isAtWork).toBe(true);
+  await userEvent.keyboard("{Backspace}");
+  await expect.poll(isAtWork).toBe(false);
+  await userEvent.keyboard("{Backspace}{Backspace}{Delete}");
+  expect(pen.sent).toEqual([]);
+  await expect.element(page.getByText("Click for a corner, drag for a curve")).toBeVisible();
+});
+
+it("starts a gesture after the number that was being typed", async () => {
+  await using pen = await open(wave);
+  pen.doubleClick(30, 20);
+  await expect.element(button("Done")).toBeVisible();
+  pen.click(30, 20);
+  await page.getByRole("textbox", { name: "Vertical position of the point" }).fill("40");
+  // No Enter: the press on another point takes the number first.
+  pen.drag([60, 0], [70, 10]);
+  await expect.poll(pen.data).toBe("M0,0C10,0 20,40 30,40C40,40 60,10 70,10");
+  expect(pen.sent).toHaveLength(2);
+});
+
+it("draws on after the size that was being typed", async () => {
+  await using pen = await open();
+  await userEvent.keyboard("p");
+  pen.click(0, 0);
+  pen.click(40, 40);
+  await expect.poll(pen.data).toBe("M0,0L40,40");
+  await page.getByRole("textbox", { name: "Width", exact: true }).fill("80");
+  pen.click(80, 90);
+  await expect.poll(pen.data).toBe("M0,0L80,40L80,90");
+  expect(pen.sent).toHaveLength(3);
+});
