@@ -3488,7 +3488,6 @@
   "50a7302620702fd1": "Skickar feedback till OpenAI...",
   "56b08973f1be2a25": "Feedback skickad till OpenAI",
   "46192a8d0101dc1d": ["Tråd-ID: ", ["feedbackId"]],
-  "f401263313450c8f": ["Ny tråd med ", ["name"]],
   "dd07bcf545851ad4": "Kunde inte skicka feedback till OpenAI",
   "b194c0c461e28712": ["Feedback skickad till OpenAI.\n\nTråd-ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Kunde inte skicka feedback till OpenAI.\n\n", ["errorMessage"]],
