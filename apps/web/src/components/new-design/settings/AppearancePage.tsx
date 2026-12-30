@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { useCustomThemes } from "../../../hooks/useCustomThemes";
 import { useTheme } from "../../../hooks/useTheme";
-import { getThemeDefinition } from "../../../themes/registry";
+import { getThemeDefinition } from "../../../themePalette";
 import { AdvancedSettings } from "../../settings/AdvancedSettings";
 import {
   ChatWidthRow,
