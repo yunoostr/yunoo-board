@@ -1,4 +1,5 @@
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
 import { type EnvironmentId, AuthSettingsWriteScope } from "@yunoo/contracts";
@@ -198,6 +199,7 @@ export function SettingsEnvironmentMaintenanceRouteScreen() {
 
 function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   const gt = useGT();
+  const newFrame = useNewFrame();
   const m = useMessages();
   const environmentMenu = useSettingsEnvironmentMenu();
   const insets = useSafeAreaInsets();
@@ -351,7 +353,8 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             {props.page === "threads" ? (
               <>
                 <SettingsSection
-                  title={gt`Default workspace`}
+                  // The new design has spaces, which a workspace would be taken for.
+                  title={newFrame ? gt`Default working copy` : gt`Default workspace`}
                   footer={managed("defaultThreadEnvMode")}
                   trailing={
                     pendingWrites === 0 && isMixed("defaultThreadEnvMode") ? (
@@ -365,7 +368,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     <SettingsChoiceRow
                       key={choice.mode ?? "inherit"}
                       label={m(choice.label)}
-                      description={m(choice.description)}
+                      description={
+                        newFrame && choice.mode === "local"
+                          ? gt`Start new threads in the existing working copy.`
+                          : m(choice.description)
+                      }
                       selected={
                         !isMixed("defaultThreadEnvMode") &&
                         uniform("defaultThreadEnvMode") === choice.mode

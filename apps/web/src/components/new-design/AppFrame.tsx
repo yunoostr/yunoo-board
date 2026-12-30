@@ -28,8 +28,9 @@ import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
 import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
-import { AppFrameContext, FrameList } from "./appFrameSlots";
+import { AppFrameContext, FrameList, type ListTitle } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
+import { NewDesignNotice } from "./NewDesignNotice";
 import { PageRail } from "./PageRail";
 import { railPageOf } from "./railPage";
 import { SpaceFormDialog } from "./spaces/SpaceForm";
@@ -130,7 +131,7 @@ function BarPanel({
   readonly onResetWidth: () => void;
 }) {
   const gt = useGT();
-  const { isMobile } = useSidebar();
+  const { isMobile, state } = useSidebar();
   const content = (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <div
@@ -139,6 +140,8 @@ function BarPanel({
           listTitle !== null && "invisible absolute inset-0",
         )}
       >
+        {/* The faces of a folded bar have no room for it: it waits for the bar. */}
+        {isMobile || state === "expanded" ? <NewDesignNotice /> : null}
         <BotBar />
       </div>
       <div
@@ -189,7 +192,8 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
   const [coverRow, setCoverRow] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);
-  const [listTitle, setListTitle] = useState<string | null>(null);
+  const [named, setListTitle] = useState<ListTitle | null>(null);
+  const listTitle = named?.title ?? null;
   const pathname = useLocation({ select: (location) => location.pathname });
   // Settings and Usage cover the bar and the panel; the page under them stays mounted.
   const covered = isAppModalPage(pathname);

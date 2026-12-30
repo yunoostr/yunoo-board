@@ -20,6 +20,9 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentPresentations } from "~/state/presentation";
+import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { projectEnvironment } from "~/state/projects";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 
@@ -93,6 +96,18 @@ export function createScratchProjectActions(input: {
 
   return { scratchWorkspaceRootFor, scratchEnvironmentId, openScratchProject, startScratchThread };
 }
+
+/** The same actions outside React: the environments are read when one of them runs. */
+export const scratchProjectActionsNow = (handleNewThread: NewThreadHandler) =>
+  createScratchProjectActions({
+    environments: () =>
+      [...appAtomRegistry.get(environmentPresentations.presentationsAtom)].map(
+        ([environmentId, presentation]) => ({ ...presentation, environmentId }),
+      ),
+    primaryEnvironmentId: () => appAtomRegistry.get(primaryEnvironmentIdAtom),
+    registry: appAtomRegistry,
+    handleNewThread,
+  });
 
 export function useScratchProject() {
   const { environments } = useEnvironments();

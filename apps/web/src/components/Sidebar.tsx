@@ -64,7 +64,7 @@ import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@yunoo/client-runtime/state/models";
-import { isInOpenSpace } from "@yunoo/client-runtime/state/open-space";
+import { isDraftInOpenSpace, isInOpenSpace } from "@yunoo/client-runtime/state/open-space";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
@@ -163,6 +163,7 @@ import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
+import { startNewMessage } from "../hooks/startNewMessage";
 import { useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
@@ -1723,6 +1724,7 @@ export default function Sidebar({
     scopedProjectKeys,
     routeDraftIdForRows,
     draftTerminalLabels,
+    spaces,
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
@@ -2395,6 +2397,7 @@ export default function Sidebar({
       !Object.entries(store.draftThreadsByThreadKey).some(
         ([draftKey, session]) =>
           session.promotedTo == null &&
+          isDraftInOpenSpace(spaces, session.environmentId, session.botId) &&
           (scopedProjectKeys === null ||
             scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)) &&
           (draftTerminalLabel(session, draftTerminalLabels) !== null ||
@@ -3829,6 +3832,11 @@ export default function Sidebar({
     : null;
 
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
+    if (botBar !== undefined && event?.shiftKey !== true) {
+      if (isMobile) setOpenMobile(false);
+      void startNewMessage(handleNewThread);
+      return;
+    }
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
       shiftKey: event?.shiftKey ?? false,
       // The folder sidebar's header button always opens the picker.

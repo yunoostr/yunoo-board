@@ -1,6 +1,7 @@
 import { type SpaceRef, spaceView } from "@yunoo/client-runtime/state/open-space";
 import { shownSpaces } from "@yunoo/client-runtime/state/spaces";
 import { type Bot, type BotId, EnvironmentId, SpaceId, type SpaceImage } from "@yunoo/contracts";
+import { useLocation } from "@tanstack/react-router";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -167,7 +168,20 @@ vi.mock(import("~/state/bots"), async (importOriginal) => {
     notes: [],
     nobody: false,
   });
-  return { ...(await importOriginal()), useSidebarBots: bots, readSidebarBots: bots };
+  return {
+    ...(await importOriginal()),
+    useSidebarBots: bots,
+    readSidebarBots: bots,
+    useEnvironmentBots: () => ({ entries: bots().entries, loaded: true, answered: [ENV] }),
+    useBotCreation: () => ({
+      options: [{ environmentId: ENV, label: "This Mac", canCreate: true }],
+      environmentId: ENV,
+      environmentLabel: "This Mac",
+      showChoice: false,
+      showEnvironment: false,
+    }),
+    useSkillLibrary: () => ({ data: [], error: null }) as never,
+  };
 });
 vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -188,6 +202,7 @@ import { spaceKey } from "@yunoo/client-runtime/state/open-space";
 import { useSpaceStore } from "~/spaceStore";
 import { SharedTooltipProvider } from "../../ui/shared-tooltip";
 import { SidebarProvider } from "../../ui/sidebar";
+import { NewBot } from "../bot/NewBot";
 import { WaitingElsewhere } from "./EmptySpace";
 import { SpaceFormDialog } from "./SpaceForm";
 import { useSpaceFormStore } from "./spaceFormStore";
@@ -216,7 +231,7 @@ function MoveBot({
   );
 }
 
-const screenOf = (extra: React.ReactNode = null) =>
+const screenOf = (extra: React.ReactNode = null, router = "/inbox") =>
   render(
     <SidebarProvider>
       <SharedTooltipProvider>
@@ -225,7 +240,7 @@ const screenOf = (extra: React.ReactNode = null) =>
         {extra}
       </SharedTooltipProvider>
     </SidebarProvider>,
-    { router: "/inbox" },
+    { router },
   );
 
 const setUp = async () => {
@@ -272,6 +287,23 @@ it("changes space from the keyboard, and back to all of them", async () => {
   await switcher.click();
   await page.getByTestId("space-all").click();
   expect(useSpaceStore.getState().open).toBeNull();
+});
+
+it("keeps the bot being made, and its page, in the space chosen", async () => {
+  await setUp();
+  // As in the app, the page and its draft go when the address changes.
+  const NewBotRoute = () =>
+    useLocation().pathname === "/bots/new" ? <NewBot role="" color="#38a8f5" /> : null;
+  await using screen = await screenOf(<NewBotRoute />, "/bots/new");
+  const name = screen.getByRole("textbox", { name: "Name" });
+  await name.fill("Lola");
+  await switcher.click();
+  await page.getByTestId(`space-${SHOP}`).click();
+  await expect.poll(() => useSpaceStore.getState().open).toEqual(inShop);
+  // Leaving the page would only show once the router has moved.
+  await screen.router!.load();
+  expect(screen.router!.state.location.pathname).toBe("/bots/new");
+  await expect.element(name).toHaveValue("Lola");
 });
 
 it("says what waits elsewhere, and goes to every space", async () => {

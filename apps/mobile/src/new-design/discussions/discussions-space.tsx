@@ -1,4 +1,5 @@
 import {
+  isDraftInOpenSpace,
   isInOpenSpace,
   type ListedSpace,
   sameSpace,
@@ -40,9 +41,10 @@ export function useDiscussionsSpace(searching = false) {
     nameOf: (space: ListedSpace) =>
       spaceLabel(view, spaceRefOf(space), machineLabels) ?? space.name,
     isThreadHere: (thread: EnvironmentThreadShell) => isInOpenSpace(view, refOfThread(thread)),
-    /** A draft says of no space that it is its own before it is sent: it shows in each. */
     isPendingHere: ({ environmentId, ...task }: PendingNewTask) => {
-      if (task.kind === "draft") return true;
+      if (task.kind === "draft") {
+        return isDraftInOpenSpace(view, environmentId, task.draft.project?.botId);
+      }
       const { botId, spaceId } = task.creation;
       const source = {
         ...(botId === undefined ? {} : { botId }),

@@ -88,6 +88,7 @@ import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { DraftProjectControl } from "./chat/DraftProjectPicker";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
+import { useNewDesign } from "~/hooks/useNewDesign";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import { cn } from "~/lib/utils";
 
@@ -780,7 +781,10 @@ export const BranchToolbar = memo(function BranchToolbar({
     canPickEnvironment: hasMultipleEnvironments,
   });
   const [attachStrip, labelsOverflow] = useLabelsOverflow();
-  const newLayout = useNewComposerLayout();
+  const newComposerLayout = useNewComposerLayout();
+  const newDesign = useNewDesign();
+  // In a small window too: the new design's tabs do not name the open thread's project.
+  const newLayout = newComposerLayout || (newDesign && isServerThread);
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
   if (!activeProject) return null;

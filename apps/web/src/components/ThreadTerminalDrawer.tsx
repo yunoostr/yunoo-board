@@ -1640,7 +1640,10 @@ export default function ThreadTerminalDrawer({
   const terminalArea = workspaceAreaProps("terminal", 5, gt`Terminal`);
   const isPanel = mode === "panel";
   // The new design gives the drawer a panel of its own, with a tab per terminal on top.
-  const framed = useAppFrame() !== null && !isPanel;
+  const inAppFrame = useAppFrame() !== null;
+  const framed = inAppFrame && !isPanel;
+  // In the side panel the tools have a row of their own, off the first lines of the terminal.
+  const toolRow = inAppFrame && isPanel;
   const [advancedTypography] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
     false,
@@ -2011,8 +2014,21 @@ export default function ThreadTerminalDrawer({
       {terminalTabs}
 
       {!hasTerminalSidebar && !framed && (
-        <div className="pointer-events-none absolute right-2 top-2 z-20">
-          <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
+        <div
+          className={
+            toolRow
+              ? "flex h-10 shrink-0 items-center justify-end border-b border-nd-line px-1.5"
+              : "pointer-events-none absolute right-2 top-2 z-20"
+          }
+        >
+          <div
+            className={cn(
+              "inline-flex items-center",
+              toolRow
+                ? "gap-1.5 text-nd-text-muted [&>div]:hidden"
+                : "pointer-events-auto overflow-hidden rounded-md border border-border/80 bg-background shadow-xs",
+            )}
+          >
             <TerminalActionButton
               disabled={!canOperateTerminal}
               className={`p-1 text-foreground/90 transition-colors ${
@@ -2065,7 +2081,7 @@ export default function ThreadTerminalDrawer({
           className={cn(
             "flex h-full min-h-0 bg-(--terminal-background)",
             hasTerminalSidebar && "gap-1.5",
-            framed && "px-3 pt-3",
+            (framed || toolRow) && "px-3 pt-3",
           )}
         >
           <div className="min-w-0 flex-1">

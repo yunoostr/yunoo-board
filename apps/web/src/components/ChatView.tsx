@@ -270,6 +270,7 @@ import { useClosedElsewhere } from "./new-design/requests/useClosedElsewhere";
 import { isOpenPlan, type PlanRef, waitingPlan } from "./new-design/requests/waitingPlan";
 import { NewThreadTeam, useShowsNewThreadTeam } from "./chat/NewThreadTeam";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
+import { useNewDesign } from "../hooks/useNewDesign";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
@@ -2178,6 +2179,7 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
+  const newDesign = useNewDesign();
   const newComposerLayout = useNewComposerLayout();
   const planToAccept =
     newComposerLayout && phase !== "running" && phase !== "connecting"
@@ -2201,7 +2203,7 @@ export default function ChatView(props: ChatViewProps) {
     !embedded &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip || newComposerLayout,
+      persistInActiveThreads: settings.persistComposerContextStrip || newDesign,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       isGitRepo,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,

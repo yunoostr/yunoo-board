@@ -1170,7 +1170,6 @@
   "784b49560c5d717d": "Noch keine Projekte",
   "bfd590e7fcb7bb5b": "Reviewer",
   "331454758e2521c6": "Neues Projekt hinzufügen",
-  "371f506c5e3c4b21": "Das neue Design kommt Bildschirm für Bildschirm. Bildschirme, die noch nicht fertig sind, behalten ihr jetziges Aussehen. Diese Einstellung gilt nur für dieses Gerät.",
   "63c57b7d07576ea9": "Ohne Projekt starten",
   "fb17f286078b53e1": "Keine passenden Projekte",
   "494dc2579df043ac": "Versuch einen anderen Projektnamen oder Arbeitsbereichspfad.",
@@ -8068,6 +8067,7 @@
   ],
   "c8d546b7a4352f76": "Committen & pushen",
   "8606cf0257c46069": ["Committen, pushen & ", ["shortLabel"]],
+  "1573bb630cdd7303": "Um zum vorherigen Design zurückzukehren, öffne die Einstellungen und dann Labs.",
   "f6aa056be674d440": [
     [
       "kind",
@@ -8572,6 +8572,7 @@
       }
     ]
   ],
+  "90ded90b447e4ff6": "Schalte es aus, um zum vorherigen Design zurückzukehren. Tablets behalten es vorerst. Diese Einstellung gilt nur für dieses Gerät.",
   "7df4770ed2f899a2": [
     [
       "count",
@@ -11749,6 +11750,7 @@
   "c8e9b81a8a11c9a7": "Ihr Entwurf enthält Änderungen, die noch nicht laufen. Veröffentlichen Sie sie an einem Computer, wo Sie sie sehen können.",
   "ef1f8206321b1c8a": "Einen Teil dieser Automatisierung kann diese Version nicht anzeigen. Veröffentlichen Sie sie an einem Computer, wo Sie ihn sehen können.",
   "e40493d791423d3e": ["Sie wurde nicht veröffentlicht: ", ["problem"]],
+  "3fd4804ec017f3b8": "Tippe oben in einer Unterhaltung auf den Namen eines Bots, um seine Threads zu sehen.",
   "73a678084fb841c7": "Sie wurde nicht veröffentlicht: Wer ihre Adresse aufrufen kann, hat sich inzwischen geändert. Sehen Sie nach, was das Veröffentlichen daran ändert, und veröffentlichen Sie dann.",
   "feeed967137bc08c": "Es wurde nicht veröffentlicht: Es würde mehr verworfen, als dir gesagt wurde. Sieh es dir an und veröffentliche dann.",
   "8085c92047ea56db": "Es kam keine Antwort: Sie wurde vielleicht veröffentlicht. Schließen Sie dies und sehen Sie sich ihren Stand an, bevor Sie es erneut versuchen.",
@@ -14693,6 +14695,7 @@
     ["size"],
     " herunter und verwendet es als Transkriptionsmodell."
   ],
+  "95377dd5b198fab4": "Yunoo hat ein neues Design",
   "75aebd806f505fd2": "Das Modell konnte nicht heruntergeladen werden",
   "32b1b55f149302af": "Nicht verbunden",
   "2a1064967909956d": "Das Modell konnte nicht ausgewählt werden",
@@ -15599,6 +15602,7 @@
   "76381aba1fa60acd": "Versuch erneut, diesen Thread zu kopieren.",
   "6125b915fce2819e": "Alle",
   "af3dbe476ba2e1a2": "Bereich erstellen",
+  "40526a144d050f14": "Halte einen Bot, einen Thread oder eine Nachricht gedrückt, um alles zu sehen, was du damit tun kannst.",
   "3f2c947ba5cd21d9": "Öffnet den Thread. Nach links wischen zum Archivieren.",
   "b67ca26ec08e7fed": ["Befehl, geschrieben von ", ["name"]],
   "efa198520bc8e843": "Öffnet den Thread. Nach links wischen für Archivieren und Zurückstellen.",
@@ -16296,6 +16300,7 @@
   "dc702d4d869058ac": [["name"], " konnte nicht hinzugefügt werden"],
   "649cf2b56d20bc6c": "Repositorys erscheinen hier, sobald dieser Thread sie ändert.",
   "4aa7c0dc860510a2": "Ändern",
+  "3715a97afab5d4ef": "Zieh diese Liste zum Suchen nach unten.",
   "712008dc3d24f18f": "Dieser Thread hat noch keine Repository-Worktrees.",
   "c40dd083ef2241c1": "Weniger anzeigen",
   "97979066245a093e": [["count"], " weitere anzeigen"],
@@ -16778,6 +16783,7 @@
   "fcc33dabec2335ed": "Jetzt starten",
   "036aa8adeba0fac7": "Wieder einreihen",
   "31e8f90ffa80ae62": "Atelier",
+  "6342109d65055c7b": "Neue Threads in der bestehenden Arbeitskopie starten.",
   "beb47892b0e5f336": "Ändern",
   "50fb32d957ddb309": "Wartet auf",
   "e788d438eef235f5": "Speichern und erlauben",
@@ -16832,6 +16838,7 @@
   "07d4b886035cc07a": [["bot"], " möchte einen E-Mail-Entwurf schreiben"],
   "1169c7b1e8bea9b6": "Trennen…",
   "6298c6af418e025a": "Zur vorherigen Version zurück",
+  "c427591ea0359182": "Standard-Arbeitskopie",
   "ed41afae9fddd257": [["bot"], " möchte einen E-Mail-Entwurf senden"],
   "e5e10344227aae4a": [
     "Yunoo kann nicht zeigen, was in diesem Entwurf steht und an wen er geht. Lies ihn in ",

@@ -149,7 +149,9 @@ const Row = memo(function Row({
       >
         <PullRequestStateGlyph state={entry.state} isDraft={entry.isDraft} />
         <SharedTooltipTrigger
-          render={<ListRowCell className="relative z-10 w-11 truncate text-nd-text-faint" />}
+          render={
+            <ListRowCell className="relative z-10 w-11 truncate text-nd-text-faint @max-md:w-auto" />
+          }
           label={about}
         >
           {entry.number}
@@ -195,9 +197,11 @@ const Row = memo(function Row({
           </span>
         ) : null}
         {environmentLabel === undefined ? null : (
-          <ListRowCell className="max-w-28 truncate max-lg:hidden">{environmentLabel}</ListRowCell>
+          <ListRowCell className="max-w-28 truncate @max-3xl:hidden">
+            {environmentLabel}
+          </ListRowCell>
         )}
-        <ListRowCell className="flex w-42 items-center gap-1.5 max-md:hidden">
+        <ListRowCell className="flex w-42 items-center gap-1.5 @max-2xl:hidden">
           <span className="truncate">{missing === null ? "" : missingLabels[missing]}</span>
           {entry.checksState === undefined ? null : (
             // The label says it already: the mark opens the checks one by one.
@@ -213,7 +217,7 @@ const Row = memo(function Row({
             </span>
           )}
         </ListRowCell>
-        <span className="relative z-10 flex w-21 shrink-0 justify-end text-xs max-md:hidden">
+        <span className="relative z-10 flex w-21 shrink-0 justify-end text-xs @max-md:hidden">
           <PullRequestChangeBreakdownStat
             environmentId={entry.environmentId}
             reference={reference}
@@ -288,7 +292,7 @@ export function PullRequestList({
   };
   return (
     <PullRequestSpeedModeProvider>
-      <div className={cn(sweepingKeys.size > 0 && "**:pointer-events-none")}>
+      <div className={cn("@container", sweepingKeys.size > 0 && "**:pointer-events-none")}>
         {shownGroups.map((group) => (
           <ListGroup
             key={group.key}

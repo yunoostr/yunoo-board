@@ -1,7 +1,19 @@
-import { createContext, use, useLayoutEffect, type ReactNode } from "react";
+import {
+  createContext,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  use,
+  useLayoutEffect,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { HiddenThreadContext } from "../chat/backgroundThread";
+
+/** The name one page gives its list. A new object each time, so a page only clears its own. */
+export interface ListTitle {
+  readonly title: string;
+}
 
 /** The new frame's places that a page fills from inside its own tree. Null until they mount. */
 export interface AppFrameSlots {
@@ -16,7 +28,7 @@ export interface AppFrameSlots {
   /** The bar's panel, while a page shows its own list there. */
   readonly list: HTMLElement | null;
   /** Names the open page above its list, which takes the bot bar's place. Null gives it back. */
-  readonly setListTitle: (title: string | null) => void;
+  readonly setListTitle: Dispatch<SetStateAction<ListTitle | null>>;
 }
 
 export const AppFrameContext = createContext<AppFrameSlots | null>(null);
@@ -87,8 +99,10 @@ export function FrameList({
   // Before the first paint, so the bot bar never shows through a page that has its own list.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the frame is above the page that names itself
   useLayoutEffect(() => {
-    setListTitle?.(title);
-    return () => setListTitle?.(null);
+    const named = { title };
+    setListTitle?.(named);
+    // The next page can name its list before this one leaves.
+    return () => setListTitle?.((current) => (current === named ? null : current));
   }, [setListTitle, title]);
   return <FrameSlot name="list">{children}</FrameSlot>;
 }

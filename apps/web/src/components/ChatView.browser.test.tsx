@@ -814,7 +814,8 @@ it("a delegated thread names its source by the environment's current name in bot
   });
 
   await expect.element(page.getByText("Subagent of")).toBeVisible();
+  await page.getByRole("tab", { name: /Thread thread-delegated/ }).hover();
   await expect
-    .element(page.getByText(/^From /), { timeout: 5_000 })
-    .toHaveTextContent("From Render scenarios");
+    .element(page.getByText(/Started by an agent on Render scenarios through a linked/).first())
+    .toBeVisible();
 });

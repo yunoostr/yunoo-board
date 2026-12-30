@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { DraftsInProgress, useBotSkills } from "../../atelier/AtelierPage";
 import { AppEntryPoints } from "../../atelier/apps/appEntryPoints";
 import { AppRows, AppsNotice, useCatalogCount } from "../../atelier/apps/AtelierApps";
-import { searchApps, usedBy } from "../../atelier/apps/atelierApps.logic";
+import { pausedApps, searchApps, usedBy } from "../../atelier/apps/atelierApps.logic";
 import { AppsPausedLine } from "../../atelier/apps/AppTrouble";
 import type { AtelierSearch } from "../../atelier/atelierSearch";
 import { givenToNone, mostUsed, sortedByName } from "../../atelier/atelierSkills.logic";
@@ -329,7 +329,7 @@ function Place({ page }: { readonly page: OpenPage }) {
   const appCount = shownApps.length + servers.length;
   return (
     <>
-      {mine ? <AppsPausedLine apps={apps.own} /> : null}
+      {mine && pausedApps(apps.own).length > 0 ? <AppsPausedLine apps={apps.own} /> : null}
       {appCount === 0 ? null : (
         <Shelf title={<T>Apps</T>} count={appCount}>
           <AppRows key={view ?? "mine"} {...context} apps={shownApps} servers={servers} />

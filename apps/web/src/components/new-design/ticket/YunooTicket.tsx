@@ -421,7 +421,14 @@ function Activity({ issue, environmentId, bots }: TicketProps) {
   const creator = nameOf(issue.createdBy);
   return (
     <TicketTimeline data-testid="yunoo-issue-timeline">
-      {event("created", creator, gt`${{ actor: creator }} created the issue`, issue.createdAt)}
+      {event(
+        "created",
+        creator,
+        issue.createdBy.type === "owner"
+          ? gt`You created the issue`
+          : gt`${{ actor: creator }} created the issue`,
+        issue.createdAt,
+      )}
       {issueTimeline(detail.data.comments, detail.data.activity).map((item) => {
         if (item.kind === "activity") {
           const { actor, text } = describe(item.entry);

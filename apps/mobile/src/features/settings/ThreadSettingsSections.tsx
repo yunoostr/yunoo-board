@@ -64,7 +64,7 @@ export function SettingsLabsRouteScreen() {
             />
           </SettingsSection>
           <SettingsNote className="text-sm text-foreground-muted">
-            {gt`The new design arrives screen by screen. Screens that are not ready keep their current look. This setting is for this device only.`}
+            {gt`Turn it off to go back to the previous design. Tablets keep that one for now. This setting is for this device only.`}
           </SettingsNote>
         </View>
         <View className="gap-3">

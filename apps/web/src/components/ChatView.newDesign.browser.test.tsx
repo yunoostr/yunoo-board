@@ -134,3 +134,61 @@ it("starts a thread with the bot picked from the faces, however many there are",
   await userEvent.keyboard("Glaze ten bowls{Enter}");
   await vi.waitFor(() => expect(launched).toMatchObject([{ botId: "extra-31" }]));
 });
+
+/** The colors on the page in a box, from what is really painted. */
+async function colorsIn(box: { left: number; top: number; width: number; height: number }) {
+  const image = new Image();
+  image.src = `data:image/png;base64,${await page.screenshot({ base64: true, save: false })}`;
+  await image.decode();
+  const canvas = new OffscreenCanvas(box.width, box.height);
+  const context = canvas.getContext("2d")!;
+  context.drawImage(image, -box.left, -box.top);
+  const { data } = context.getImageData(0, 0, box.width, box.height);
+  const colors = new Set<string>();
+  for (let at = 0; at < data.length; at += 4) colors.add(data.subarray(at, at + 3).join());
+  return colors.size;
+}
+
+it.each([
+  ["light", 1440],
+  ["light", 700],
+  ["dark", 1440],
+  ["dark", 700],
+] as const)("shows nothing of the conversation below the field (%s, %i)", async (theme, width) => {
+  await page.viewport(width, 800);
+  __setClientSettingsForTests(NEW_DESIGN);
+  const cleanup = new AsyncDisposableStack();
+  await using _cleanup = cleanup;
+  const team = serveBotTeam();
+  cleanup.use(installFakeEnvironment(team.threads(), { acceptCommands: true }));
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${ASKER}`] }),
+  );
+  await router.load();
+  cleanup.use(await render(<AppRoot router={router} />, { router: false }));
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  // The app's first page sets it; the colors and sizes only exist under it.
+  document.documentElement.toggleAttribute("data-new-design", true);
+  cleanup.defer(() => document.documentElement.removeAttribute("data-new-design"));
+  const { classList } = document.documentElement;
+  const wasDark = classList.contains("dark");
+  cleanup.defer(() => void classList.toggle("dark", wasDark));
+  classList.toggle("dark", theme === "dark");
+
+  team.say("long", "The kiln heats slowly, we watch the color of the bowls. ".repeat(200));
+  const timeline = document.querySelector(".messages-timeline-scroll")!;
+  await expect.poll(() => timeline.scrollHeight).toBeGreaterThan(1600);
+  const card = document.querySelector("[data-composer-card]")!;
+  // Lines are 22 px high, so one of these steps puts words in each gap.
+  for (const step of [0, 7, 14]) {
+    await userEvent.wheel(timeline, { delta: { y: -(step === 0 ? 400 : 7) } });
+    await expect.element(page.getByRole("button", { name: "Scroll to end" })).toBeVisible();
+    const field = card.getBoundingClientRect();
+    const row = card.nextElementSibling!.getBoundingClientRect();
+    const left = Math.ceil(field.left);
+    const below = { left, top: Math.ceil(row.bottom), width: Math.floor(field.width), height: 18 };
+    expect(await colorsIn(below)).toBe(1);
+    const corner = { left, top: Math.floor(field.bottom) - 3, width: 3, height: 3 };
+    expect(await colorsIn(corner)).toBe(1);
+  }
+});

@@ -1,5 +1,11 @@
 import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@yunoo/contracts";
-import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@yunoo/contracts/settings";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  type ClientSettings,
+  ClientSettingsSchema,
+} from "@yunoo/contracts/settings";
+import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const persistenceMocks = vi.hoisted(() => ({
@@ -23,6 +29,14 @@ import {
   prepareModelPreferencesPatch,
 } from "./useSettings";
 import { applyServerSettingsPatch } from "@yunoo/shared/serverSettings";
+
+const decodeSettings = Schema.decodeSync(ClientSettingsSchema);
+const encodeSettings = Schema.encodeSync(ClientSettingsSchema);
+const OldSettingsSchema = Schema.Struct(
+  Struct.omit(ClientSettingsSchema.fields, ["newDesignNoticePending"]),
+);
+const decodeOldSettings = Schema.decodeSync(OldSettingsSchema);
+const encodeOldSettings = Schema.encodeSync(OldSettingsSchema);
 
 beforeEach(() => {
   persistenceMocks.getClientSettings.mockReset().mockResolvedValue(null);
@@ -110,6 +124,52 @@ describe("client settings hydration", () => {
     await hydration;
     await expect(persisted).resolves.toEqual({ ...savedSettings, wordWrap: false });
     expect(persistenceMocks.getClientSettings).toHaveBeenCalledOnce();
+  });
+});
+
+describe("new design by default", () => {
+  // Whole settings, saved by a version that knows every one but the note.
+  const savedByOldVersion = (settings: ClientSettings) =>
+    decodeSettings(encodeOldSettings(decodeOldSettings(encodeSettings(settings))));
+
+  it("is on for a new install, with nothing to announce", async () => {
+    await ensureClientSettingsHydrated();
+    expect(getClientSettings()).toMatchObject({
+      newDesignEnabled: true,
+      newDesignNoticePending: false,
+    });
+    expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
+  });
+
+  it("is on after an update from settings that never held it, and says so once", async () => {
+    persistenceMocks.getClientSettings.mockResolvedValue(decodeSettings({}));
+    await ensureClientSettingsHydrated();
+    const settings = getClientSettings();
+    expect(settings).toMatchObject({ newDesignEnabled: true, newDesignNoticePending: true });
+    await vi.waitFor(() =>
+      expect(persistenceMocks.setClientSettings).toHaveBeenCalledWith(settings),
+    );
+    expect(migrateClientSettings(settings)).toBeNull();
+  });
+
+  // regression: an older version saved any setting, and the next start turned the new design back on
+  it("stays off once turned off, even after an older version saved the settings", async () => {
+    let stored: ClientSettings = DEFAULT_CLIENT_SETTINGS;
+    persistenceMocks.getClientSettings.mockImplementation(async () => stored);
+    persistenceMocks.setClientSettings.mockImplementation(async (settings) => {
+      stored = settings;
+    });
+    await ensureClientSettingsHydrated();
+    await persistClientSettingsPatch({ newDesignEnabled: false });
+    expect(stored.newDesignEnabled).toBe(false);
+
+    stored = savedByOldVersion({ ...stored, wordWrap: false });
+    expect("newDesignNoticePending" in stored).toBe(false);
+    __resetClientSettingsPersistenceForTests();
+    await ensureClientSettingsHydrated();
+    expect(getClientSettings()).toMatchObject({ newDesignEnabled: false, wordWrap: false });
+    await vi.waitFor(() => expect(stored.newDesignNoticePending).toBe(true));
+    expect(stored.newDesignEnabled).toBe(false);
   });
 });
 

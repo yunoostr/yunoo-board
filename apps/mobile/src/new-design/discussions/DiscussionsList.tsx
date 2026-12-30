@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import type { ThreadSelectionState } from "@yunoo/client-runtime/state/thread-selection";
 import * as Haptics from "expo-haptics";
+import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -48,6 +49,7 @@ import { useStableCallback } from "../../lib/useStableCallback";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { type DirectoryBot, isSelected } from "../../state/bot-directory.logic";
 import { useCollapsedKeys } from "../../state/collapsed-keys";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentThreadShells } from "../../state/threads";
 import type { FrameHeaderItem } from "../frame/header-items";
 import { useFrameScrollToTop } from "../frame/scroll-to-top";
@@ -69,6 +71,7 @@ import {
   MachinePressureRow,
   MachinePressureSheet,
 } from "./MachineNotices";
+import { NewDesignNote } from "./NewDesignNote";
 import { SearchRow, useSearchRowHeight } from "./SearchRow";
 
 /** Room between the last row and the fade above the bottom icons. */
@@ -158,7 +161,11 @@ export function DiscussionsList(props: {
   const away = useDisconnectedEnvironments(
     space.environments.filter(({ environmentId }) => isSelected(selection, environmentId)),
   );
+  const preferences = useAtomValue(mobilePreferencesAtom);
   const items = discussionItems({
+    // The splash waits for the preferences, so the note is there from the first frame or never.
+    newDesignNote:
+      AsyncResult.isSuccess(preferences) && preferences.value.newDesignNoticeSeen !== true,
     items: titled
       ? itemsBySpace(directory, collapsed, section)
       : buildBotsListItems(directory, collapsed, section, search),
@@ -346,6 +353,7 @@ export function DiscussionsList(props: {
     }
   };
   const renderItem = ({ item }: { readonly item: DiscussionItem }) => {
+    if (item.type === "new-design") return <NewDesignNote />;
     if (item.type === "space") {
       return <DiscussionsSpace space={item.space} name={space.nameOf(item.space)} />;
     }

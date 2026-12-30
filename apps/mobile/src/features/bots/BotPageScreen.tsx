@@ -108,6 +108,7 @@ function Header(props: {
   readonly onNewTask: (() => void) | null;
 }) {
   const gt = useGT();
+  const newFrame = useNewFrame();
   const navigation = useNavigation();
   const { entry } = props;
   const stale = botFaceIsStale(entry);
@@ -133,21 +134,23 @@ function Header(props: {
         {role === "" ? null : <Text className="text-lg text-foreground-muted">{role}</Text>}
         <EnvironmentBadge environmentId={entry.environmentId} label={entry.environmentLabel} />
       </View>
-      <View className="mt-4 w-full flex-row gap-3">
-        {props.onNewTask === null ? null : (
-          <HeaderAction icon="bubble.left" label={gt`New task`} onPress={props.onNewTask} />
-        )}
-        <HeaderAction
-          icon="folder"
-          label={gt`Projects`}
-          onPress={() => navigation.navigate("BotProjects", params)}
-        />
-        <HeaderAction
-          icon="brain"
-          label={gt`Memory`}
-          onPress={() => navigation.navigate("BotMemory", params)}
-        />
-      </View>
+      {newFrame ? null : (
+        <View className="mt-4 w-full flex-row gap-3">
+          {props.onNewTask === null ? null : (
+            <HeaderAction icon="bubble.left" label={gt`New task`} onPress={props.onNewTask} />
+          )}
+          <HeaderAction
+            icon="folder"
+            label={gt`Projects`}
+            onPress={() => navigation.navigate("BotProjects", params)}
+          />
+          <HeaderAction
+            icon="brain"
+            label={gt`Memory`}
+            onPress={() => navigation.navigate("BotMemory", params)}
+          />
+        </View>
+      )}
     </View>
   );
 }

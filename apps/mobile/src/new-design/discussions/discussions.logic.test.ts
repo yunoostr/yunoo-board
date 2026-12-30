@@ -55,15 +55,27 @@ describe("discussionItems", () => {
     { type: "bot", key: "bot:colette", bot: entry() } as BotsListItem,
   ];
   const keys = (changes: Partial<Parameters<typeof discussionItems>[0]>) =>
-    discussionItems({ items, pressure: false, away: [], searching: false, ...changes }).map(
-      (item) => item.key,
-    );
+    discussionItems({
+      items,
+      newDesignNote: false,
+      pressure: false,
+      away: [],
+      searching: false,
+      ...changes,
+    }).map((item) => item.key);
 
   it("puts what is wrong with the machines above the bots", () => {
     expect(keys({ pressure: true, away: [machine("a"), machine("b")] })).toEqual([
       "pressure",
       "away:a",
       "away:b",
+      "bot:colette",
+    ]);
+  });
+  it("puts the note on the new design first", () => {
+    expect(keys({ newDesignNote: true, pressure: true })).toEqual([
+      "new-design",
+      "pressure",
       "bot:colette",
     ]);
   });
@@ -74,9 +86,9 @@ describe("discussionItems", () => {
     ]);
   });
   it("shows only the results of a search", () => {
-    expect(keys({ pressure: true, away: [machine("a")], searching: true })).toEqual([
-      "bot:colette",
-    ]);
+    expect(
+      keys({ newDesignNote: true, pressure: true, away: [machine("a")], searching: true }),
+    ).toEqual(["bot:colette"]);
   });
 });
 

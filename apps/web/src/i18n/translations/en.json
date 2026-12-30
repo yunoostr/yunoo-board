@@ -375,6 +375,7 @@
   ],
   "56bee13ecd65205d": "Stored securely, never shown to the agent",
   "ea32e2d22bf90295": ["Could not move ", ["bot"]],
+  "69de2db31a20d79f": "You created the issue",
   "8e204ff0a93b163a": "Kept out of chat, in a private file this agent's commands can read for 24 hours",
   "a378af4be3c2c500": "Kept out of chat, in private files this agent's commands can read for 24 hours",
   "a5d0450a81e31cfa": "Paste the secret",
@@ -3082,6 +3083,7 @@
   "874f580f14f98712": "No local commits to push.",
   "b13035c4c3e6ccae": ["Push & create ", ["shortLabel"]],
   "1c62465168172651": "Sync branch",
+  "49cab5ed2c3ee8b9": ["You set the priority from ", ["from"], " to ", ["to"]],
   "a4cec41b7334e4c0": "Branch has diverged from upstream. Rebase/merge first.",
   "ffc50cdf55ade72c": "Pull",
   "773c05ddfc6e1fd3": "Branch is up to date. No action needed.",
@@ -3488,6 +3490,7 @@
   "768276567a03861e": "Settle",
   "9d8419ae066f8832": "Reorder",
   "a0e3354bdf2fe7d5": "Pin",
+  "95377dd5b198fab4": "Yunoo has a new design",
   "08a29ac62ed7b44d": "Unpin",
   "912fa18b4e5bb780": "Unsettle",
   "1fd83569bffef27c": "Unsnooze",
@@ -4903,6 +4906,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "You stopped working on the issue",
   "3513ebe78553861d": [
     [
       "status",
@@ -6233,6 +6237,7 @@
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Local checkout",
   "b1c1e5a7e24221a9": ["Previous worktree (", ["branch"], ")"],
+  "d637b939e1249cd1": "cancelled",
   "f21a2cf51b1d4f5b": "Previous worktree",
   "08313078e159e90b": "Select ref",
   "f652df7b3176c9d3": ["From ", ["branch"], " (remote)"],
@@ -9280,6 +9285,7 @@
   "5ff40664b9522eb2": "Give to another bot",
   "da538f16f19de0d3": "Loading…",
   "dacf6177fe6548f3": "Modify",
+  "2575292e5421160f": "You started working on the issue",
   "b67f7e6a8a77ed20": "This skill is no longer on this computer. Its bots still have it on.",
   "b7821f48d0e9e7fb": "Take it off its bots",
   "55988449bff9f444": "My bots",
@@ -10435,6 +10441,7 @@
   "ee15df402a63a275": "contains",
   "07e0163c5757d171": "is empty",
   "1e92bdc886648508": "is not empty",
+  "1573bb630cdd7303": "To go back to the previous design, open Settings, then Labs.",
   "e003621b1aa1efb3": "is more than",
   "98215a85bc0a2ad9": "is less than",
   "7e940ef8b0c7957f": "The message",
@@ -11693,6 +11700,7 @@
   "48fc82312af79518": "This bot",
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
+  "7c30aee2c98a6a52": "You unlinked the pull request",
   "15803be23a4fc975": "New bot",
   "5ae89ef9f46cbcc1": "Its shape",
   "2ead875d3f75b2fc": "Its color",
@@ -13351,6 +13359,7 @@
   "e5a415ec6e6134ad": "Queued",
   "f138564b2bda6c10": "Waiting",
   "3016661cafa0b0f7": "Done",
+  "d94846f6fe581c5c": "To search, open the command palette.",
   "af202eef507795c9": "Failed",
   "360765e3facc6595": "Stopped",
   "3b533ffe8f8e843e": "Reverted",
@@ -14410,6 +14419,7 @@
   "277c54422507ab47": "None",
   "23ff609ac6345c85": ["Managed by ", ["owner"], "."],
   "0c3df6a672267e1c": "Tools update automatically on this host when needed.",
+  "260036d355ae21b7": "You linked a pull request",
   "05f89c8c6ec39a3f": "Running",
   "1e3375e17e0b0704": "Required",
   "a7f7db481296601d": "Installed",
@@ -15170,6 +15180,7 @@
   "d51b02cd94876e40": "A bot wrote this title",
   "502fd68ed19de45f": "Written by a bot",
   "21c538ce28683a88": "This title comes from the issue",
+  "4719b347dca59d5d": "waiting",
   "58c84806dbbffab6": "This request may need more than what is shown here.",
   "b20da05fdf0522ff": "From the issue",
   "581cfe30d122d904": "This title comes from the pull request",
@@ -16302,6 +16313,7 @@
   "c677c4eeee78cf78": "This prompt had hidden characters, it may be malicious",
   "19abc2b1ac4dbf6e": "Prompt added from a link",
   "eaf174bab9eb655f": "Read it before you send.",
+  "824ddf8bd1854cbf": "completed",
   "41fe38af8bdc565f": "Linked prompt ready",
   "714402c8d99aa6d8": "This thread already has a draft. Replace it with the linked prompt?",
   "dde8a7d665e59257": "Replace draft",
@@ -17314,6 +17326,7 @@
     ["number"],
     " not found"
   ],
+  "d9d7546620cfd7e4": "failed",
   "5f9284ed52ff7256": [
     "It may be an issue rather than a ",
     [
@@ -19404,6 +19417,7 @@
     ["environment"],
     " will lose access."
   ],
+  "ff4a34170ba9c77e": "Sent",
   "636c62695431ec29": [
     "Anyone with dictation access to ",
     ["environment"],
@@ -20214,6 +20228,7 @@
   "aa32886149a65e0e": "default",
   "9eb4c2de6252d332": "Icon",
   "95634e58e3d06733": ["Remove ", ["route"], " route?"],
+  "9a4f2fc08b459744": "Neutral colors, thin lines and no shadows. Turn it off to go back to the previous design.",
   "3403172ce10beda5": ["Remove ", ["route"], " route?\n", ["address"]],
   "2f45714dd2e114a0": ["Routes to ", ["environment"], ", preferred first"],
   "e0714695efb14842": "found automatically",
@@ -20754,6 +20769,7 @@
   "cfa7556099f8be8f": "Composer: Workspace",
   "2ba9d34961bf8a86": "Composer: Previous Worktree",
   "a4de092c36888183": "Composer: Branch",
+  "b50c784eb3b5e2c1": "idle",
   "1dfac1ff9d18080f": "Chat: New",
   "ea0324bb5ddefc34": "Chat: New Local",
   "a12ba346e38de964": "Chat: New Without Project",
@@ -20833,7 +20849,6 @@
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "6125b915fce2819e": "All",
   "43ec299bda6d5bd7": "New design",
-  "fa9ee7ef8f4dee9a": "Neutral colors, thin lines and no shadows. Still being built: only part of the app has it.",
   "0dfa2a3bd427f136": "beta redesign look style neutral colors interface",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "d15c3375b72fa1de": "Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.",
@@ -20988,6 +21003,7 @@
   "bb486e5e3f188b25": "Linked one way",
   "84612fadbee54841": "Linked",
   "aa7197da5137502b": ["Could not link back: ", ["reason"]],
+  "5f94e66c687d5d4d": "Right-click a tab for everything you can do with its thread.",
   "a9787085b681a2a1": [
     [
       "count",
@@ -21221,6 +21237,7 @@
   "6de4a258acc08eba": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while Yunoo is open.",
   "8f3543ce0f2efc8f": "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
   "ef17f1556922239b": "Notifications are unavailable in this browser. Sound only is still available.",
+  "db56a8404ab100ed": "pending",
   "9ee6f063bf6f5ed6": "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
   "492e983fffbd2d95": "Thread notifications",
   "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
@@ -22387,6 +22404,7 @@
   "6e6233b42c10bd09": "This environment runs an older Yunoo. Update it to schedule a one-time task, or pick another schedule.",
   "99799e968e7056d2": "Checkout path is required",
   "cab08d42617e77cc": "Enter the path of the checkout to run in.",
+  "e3dc27dd2d2d2214": "running",
   "cd00cc7ea97fd2aa": "Save the changes?",
   "e762366777a1fde3": "Save the changes",
   "e9cb2528597b7ea5": "Could not save scheduled task",
@@ -22511,6 +22529,7 @@
   "a6163bffd6001d73": "Add a 1Password provider",
   "bb3d45845cb2f870": "Personal",
   "bfea440b9c1f4c9d": "Save changes",
+  "86d773e94ab81bce": ["You changed the assignee from ", ["from"], " to ", ["to"]],
   "8fce5b783b71ed3f": [
     "Provider variables on ",
     {
@@ -22807,6 +22826,7 @@
   "b9f28d29b2d048d5": "Confirm terminal closing",
   "55c1f1fbda09abfe": ["Project: ", ["project"]],
   "d270fb0473096c24": "Reset quit shortcut behavior to default",
+  "c6a99272a5ede4a0": "A bot's threads are tabs above the conversation. When there are more, an arrow beside them lists the rest.",
   "3d5b9f9cfd475dd8": "Quit shortcut behavior",
   "5800d26cbadde60a": "Display",
   "62510e88066336b3": "Reset language to default",
@@ -23175,6 +23195,7 @@
   "cb332e8a6e430232": ["Move ", ["item"]],
   "195f45e34fcbb18e": "Icon only",
   "410063bc7b926619": "Icon and name",
+  "f4503925630e06eb": "interrupted",
   "52fa0ad99edc7294": "See all",
   "7d87cf28496f22d7": "One line",
   "c47dc3908b63dd1e": "Wrap to two lines",
@@ -27248,6 +27269,7 @@
   "7fe0f23700686df6": ["Something is wrong with the workflow files on ", ["machine"], "."],
   "5a6059f27f9b3d7d": "This connection cannot allow workflow files. Use a client that can use the terminal.",
   "8bb9e26cd9a19417": "Stopped until you allow them. Some of their runs may be unfinished.",
+  "98d8f03a14da148f": ["To search, press ", ["shortcut"], "."],
   "b68e5c453ec7ffe5": "Stopped until you allow them.",
   "691cc270a8f2a672": [
     [
@@ -27528,6 +27550,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["These threads would wait for each other: ", ["threads"], "."],
   "7fe5aba70155eded": "Done",
+  "c811546ae4bb15db": ["You moved the issue from ", ["from"], " to ", ["to"]],
   "9102cb28311fb590": "In review",
   "f12df4b987296293": "Stopped",
   "ee97df78d0ea255d": "Replied",

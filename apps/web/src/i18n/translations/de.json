@@ -410,6 +410,7 @@
   ],
   "56bee13ecd65205d": "Sicher gespeichert, dem Agenten nie angezeigt",
   "ea32e2d22bf90295": [["bot"], " konnte nicht verschoben werden"],
+  "69de2db31a20d79f": "Du hast das Issue erstellt",
   "8e204ff0a93b163a": "Nicht im Chat, sondern in einer privaten Datei, die die Befehle dieses Agenten 24 Stunden lang lesen können",
   "a378af4be3c2c500": "Nicht im Chat, sondern in privaten Dateien, die die Befehle dieses Agenten 24 Stunden lang lesen können",
   "a5d0450a81e31cfa": "Geheimnis einfügen",
@@ -3183,6 +3184,7 @@
   "874f580f14f98712": "Keine lokalen Commits zum Pushen.",
   "b13035c4c3e6ccae": ["Pushen & ", ["shortLabel"], " erstellen"],
   "1c62465168172651": "Branch synchronisieren",
+  "49cab5ed2c3ee8b9": ["Du hast die Priorität von ", ["from"], " auf ", ["to"], " gesetzt"],
   "a4cec41b7334e4c0": "Der Branch ist vom Upstream abgewichen. Zuerst rebasen/mergen.",
   "ffc50cdf55ade72c": "Pullen",
   "773c05ddfc6e1fd3": "Der Branch ist auf dem neuesten Stand. Keine Aktion nötig.",
@@ -3597,6 +3599,7 @@
   "768276567a03861e": "Erledigen",
   "9d8419ae066f8832": "Neu anordnen",
   "a0e3354bdf2fe7d5": "Anheften",
+  "95377dd5b198fab4": "Yunoo hat ein neues Design",
   "08a29ac62ed7b44d": "Loslösen",
   "912fa18b4e5bb780": "Erledigt aufheben",
   "1fd83569bffef27c": "Zurückstellen aufheben",
@@ -5050,6 +5053,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "Du hast die Arbeit am Issue beendet",
   "3513ebe78553861d": [
     [
       "status",
@@ -6406,6 +6410,7 @@
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Lokaler Checkout",
   "b1c1e5a7e24221a9": ["Vorheriger Worktree (", ["branch"], ")"],
+  "d637b939e1249cd1": "abgebrochen",
   "f21a2cf51b1d4f5b": "Vorheriger Worktree",
   "08313078e159e90b": "Ref auswählen",
   "f652df7b3176c9d3": ["Von ", ["branch"], " (Remote)"],
@@ -9483,6 +9488,7 @@
   "5ff40664b9522eb2": "Einem weiteren Bot geben",
   "da538f16f19de0d3": "Wird geladen…",
   "dacf6177fe6548f3": "Bearbeiten",
+  "2575292e5421160f": "Du hast mit der Arbeit am Issue begonnen",
   "b67f7e6a8a77ed20": "Dieser Skill ist nicht mehr auf diesem Computer. Seine Bots haben ihn noch aktiviert.",
   "b7821f48d0e9e7fb": "Von seinen Bots entfernen",
   "55988449bff9f444": "Meine Bots",
@@ -10687,6 +10693,7 @@
   "ee15df402a63a275": "enthält",
   "07e0163c5757d171": "ist leer",
   "1e92bdc886648508": "ist nicht leer",
+  "1573bb630cdd7303": "Um zum vorherigen Design zurückzukehren, öffne die Einstellungen und dann Labs.",
   "e003621b1aa1efb3": "ist größer als",
   "98215a85bc0a2ad9": "ist kleiner als",
   "7e940ef8b0c7957f": "Die Nachricht",
@@ -12018,6 +12025,7 @@
   "48fc82312af79518": "Dieser Bot",
   "c2c167358f4f235e": "Bot erstellen",
   "12e31d2d0bf2d466": [["name"], " erstellen"],
+  "7c30aee2c98a6a52": "Du hast die Verknüpfung zum Pull Request entfernt",
   "15803be23a4fc975": "Neuer Bot",
   "5ae89ef9f46cbcc1": "Seine Form",
   "2ead875d3f75b2fc": "Seine Farbe",
@@ -13763,6 +13771,7 @@
   "e5a415ec6e6134ad": "Eingereiht",
   "f138564b2bda6c10": "Wartet",
   "3016661cafa0b0f7": "Fertig",
+  "d94846f6fe581c5c": "Öffne zum Suchen die Befehlspalette.",
   "af202eef507795c9": "Fehlgeschlagen",
   "360765e3facc6595": "Gestoppt",
   "3b533ffe8f8e843e": "Zurückgesetzt",
@@ -14850,6 +14859,7 @@
   "277c54422507ab47": "Keine",
   "23ff609ac6345c85": ["Verwaltet von ", ["owner"], "."],
   "0c3df6a672267e1c": "Tools werden auf diesem Host bei Bedarf automatisch aktualisiert.",
+  "260036d355ae21b7": "Du hast einen Pull Request verknüpft",
   "05f89c8c6ec39a3f": "Aktiv",
   "1e3375e17e0b0704": "Erforderlich",
   "a7f7db481296601d": "Installiert",
@@ -15645,6 +15655,7 @@
   "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
   "502fd68ed19de45f": "Von einem Bot geschrieben",
   "21c538ce28683a88": "Dieser Titel stammt aus dem Ticket",
+  "4719b347dca59d5d": "wartet",
   "58c84806dbbffab6": "Diese Anfrage braucht vielleicht mehr, als hier gezeigt wird.",
   "b20da05fdf0522ff": "Aus dem Ticket",
   "581cfe30d122d904": "Dieser Titel stammt aus dem Pull Request",
@@ -16811,6 +16822,7 @@
   "c677c4eeee78cf78": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
   "19abc2b1ac4dbf6e": "Prompt aus einem Link hinzugefügt",
   "eaf174bab9eb655f": "Lies ihn, bevor du sendest.",
+  "824ddf8bd1854cbf": "abgeschlossen",
   "41fe38af8bdc565f": "Verlinkter Prompt bereit",
   "714402c8d99aa6d8": "Dieser Thread hat bereits einen Entwurf. Durch den verlinkten Prompt ersetzen?",
   "dde8a7d665e59257": "Entwurf ersetzen",
@@ -17749,6 +17761,7 @@
       }
     ]
   ],
+  "d9d7546620cfd7e4": "fehlgeschlagen",
   "5f9284ed52ff7256": [
     [
       "term",
@@ -19845,6 +19858,7 @@
     ["environment"],
     " für Diktat nutzen, verlieren den Zugriff."
   ],
+  "ff4a34170ba9c77e": "Gesendet",
   "636c62695431ec29": [
     "Alle mit Diktat-Zugriff auf ",
     ["environment"],
@@ -20677,6 +20691,7 @@
   "aa32886149a65e0e": "Standard",
   "9eb4c2de6252d332": "Symbol",
   "95634e58e3d06733": ["Route ", ["route"], " entfernen?"],
+  "9a4f2fc08b459744": "Neutrale Farben, feine Linien und keine Schatten. Schalte es aus, um zum vorherigen Design zurückzukehren.",
   "3403172ce10beda5": ["Route ", ["route"], " entfernen?\n", ["address"]],
   "2f45714dd2e114a0": ["Routen zu ", ["environment"], ", bevorzugte zuerst"],
   "e0714695efb14842": "automatisch gefunden",
@@ -21222,6 +21237,7 @@
   "cfa7556099f8be8f": "Eingabefeld: Arbeitsbereich",
   "2ba9d34961bf8a86": "Eingabefeld: Vorheriger Worktree",
   "a4de092c36888183": "Eingabefeld: Branch",
+  "b50c784eb3b5e2c1": "inaktiv",
   "1dfac1ff9d18080f": "Chat: Neu",
   "ea0324bb5ddefc34": "Chat: Neu lokal",
   "a12ba346e38de964": "Chat: Neu ohne Projekt",
@@ -21301,7 +21317,6 @@
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "6125b915fce2819e": "Alle",
   "43ec299bda6d5bd7": "Neues Design",
-  "fa9ee7ef8f4dee9a": "Neutrale Farben, feine Linien und keine Schatten. Noch im Aufbau: Nur ein Teil der App nutzt es.",
   "0dfa2a3bd427f136": "Beta Neugestaltung Aussehen Stil neutrale Farben Oberfläche",
   "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
   "d15c3375b72fa1de": "Ordner-Threads in zwei Zeilen anzeigen: der Titel, darunter die Elemente, die du in „Darstellung“ auf der Thread-Karte der Seitenleiste platzierst.",
@@ -21453,6 +21468,7 @@
   "bb486e5e3f188b25": "In eine Richtung verknüpft",
   "84612fadbee54841": "Verknüpft",
   "aa7197da5137502b": ["Zurückverknüpfen fehlgeschlagen: ", ["reason"]],
+  "5f94e66c687d5d4d": "Klicke mit der rechten Maustaste auf einen Tab, um alles zu sehen, was du mit seinem Thread tun kannst.",
   "a9787085b681a2a1": [
     [
       "count",
@@ -21689,6 +21705,7 @@
   "6de4a258acc08eba": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange Yunoo geöffnet ist.",
   "8f3543ce0f2efc8f": "Benachrichtigungen erfordern einen unterstützten Browser über HTTPS oder die Desktop-App. Nur Ton ist weiterhin verfügbar.",
   "ef17f1556922239b": "Benachrichtigungen sind in diesem Browser nicht verfügbar. Nur Ton ist weiterhin verfügbar.",
+  "db56a8404ab100ed": "ausstehend",
   "9ee6f063bf6f5ed6": "Erlaube Benachrichtigungen in deinen Browser- oder Systemeinstellungen und wähle diese Option dann erneut. Nur Ton ist weiterhin verfügbar.",
   "492e983fffbd2d95": "Thread-Benachrichtigungen",
   "09b131a81b2a523b": "Die Anmeldung bei OpenRouter konnte nicht gestartet werden. Versuche es erneut.",
@@ -22869,6 +22886,7 @@
   "6e6233b42c10bd09": "Diese Umgebung verwendet eine ältere Version von Yunoo. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "99799e968e7056d2": "Checkout-Pfad ist erforderlich",
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
+  "e3dc27dd2d2d2214": "läuft",
   "cd00cc7ea97fd2aa": "Änderungen speichern?",
   "e762366777a1fde3": "Änderungen speichern",
   "e9cb2528597b7ea5": "Geplante Aufgabe konnte nicht gespeichert werden",
@@ -22993,6 +23011,7 @@
   "a6163bffd6001d73": "1Password-Anbieter hinzufügen",
   "bb3d45845cb2f870": "Persönlich",
   "bfea440b9c1f4c9d": "Änderungen speichern",
+  "86d773e94ab81bce": ["Du hast die Zuweisung von ", ["from"], " zu ", ["to"], " geändert"],
   "8fce5b783b71ed3f": [
     "Anbietervariablen auf ",
     {
@@ -23297,6 +23316,7 @@
   "b9f28d29b2d048d5": "Schließen von Terminals bestätigen",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "d270fb0473096c24": "Beenden per Tastenkürzel auf Standard zurücksetzen",
+  "c6a99272a5ede4a0": "Die Threads eines Bots sind Tabs über der Unterhaltung. Gibt es weitere, listet ein Pfeil daneben sie auf.",
   "3d5b9f9cfd475dd8": "Beenden per Tastenkürzel",
   "5800d26cbadde60a": "Anzeige",
   "62510e88066336b3": "Sprache auf Standard zurücksetzen",
@@ -23665,6 +23685,7 @@
   "cb332e8a6e430232": [["item"], " verschieben"],
   "195f45e34fcbb18e": "Nur Symbol",
   "410063bc7b926619": "Symbol und Name",
+  "f4503925630e06eb": "unterbrochen",
   "52fa0ad99edc7294": "Alle anzeigen",
   "7d87cf28496f22d7": "Eine Zeile",
   "c47dc3908b63dd1e": "Auf zwei Zeilen umbrechen",
@@ -27818,6 +27839,7 @@
   "7fe0f23700686df6": ["Mit den Workflow-Dateien auf ", ["machine"], " stimmt etwas nicht."],
   "5a6059f27f9b3d7d": "Über diese Verbindung lassen sich keine Workflow-Dateien erlauben. Verwende einen Client, der das Terminal verwenden darf.",
   "8bb9e26cd9a19417": "Angehalten, bis du sie erlaubst. Einige ihrer Durchläufe sind möglicherweise nicht abgeschlossen.",
+  "98d8f03a14da148f": ["Drücke zum Suchen ", ["shortcut"], "."],
   "b68e5c453ec7ffe5": "Angehalten, bis du sie erlaubst.",
   "691cc270a8f2a672": [
     [
@@ -28143,6 +28165,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["Diese Threads würden aufeinander warten: ", ["threads"], "."],
   "7fe5aba70155eded": "Fertig",
+  "c811546ae4bb15db": ["Du hast das Issue von ", ["from"], " nach ", ["to"], " verschoben"],
   "9102cb28311fb590": "Im Review",
   "f12df4b987296293": "Gestoppt",
   "ee97df78d0ea255d": "Hat geantwortet",

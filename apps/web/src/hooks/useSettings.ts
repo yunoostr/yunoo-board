@@ -99,16 +99,17 @@ function getClientSettingsSnapshot(): ClientSettings {
 }
 
 /**
- * Settings saved before the sidebar had two modes still carry `sidebarBotThreadsInListEnabled`: this
- * start is an update, not a new install. Every update lands on the bots mode, says so once, and drops
- * the old key. Null when there is nothing to migrate.
+ * Brings settings saved by an older version up to this one, null when there is nothing to do. The
+ * old sidebar key means the bots mode and its notice; no `newDesignNoticePending` means the new
+ * design is still to announce. Whether that design is on is never changed here.
  */
 export function migrateClientSettings(settings: ClientSettings): ClientSettings | null {
-  if (settings.sidebarBotThreadsInListEnabled === undefined) return null;
+  const oldSidebar = settings.sidebarBotThreadsInListEnabled !== undefined;
+  if (!oldSidebar && settings.newDesignNoticePending !== undefined) return null;
   return {
     ...Struct.omit(settings, ["sidebarBotThreadsInListEnabled"]),
-    sidebarMode: "bots",
-    sidebarModeNoticePending: true,
+    ...(oldSidebar && { sidebarMode: "bots" as const, sidebarModeNoticePending: true }),
+    newDesignNoticePending: settings.newDesignNoticePending ?? true,
   };
 }
 

@@ -1134,7 +1134,6 @@
   "784b49560c5d717d": "Inga projekt ännu",
   "bfd590e7fcb7bb5b": "Granskare",
   "331454758e2521c6": "Lägg till nytt projekt",
-  "371f506c5e3c4b21": "Den nya designen kommer skärm för skärm. Skärmar som inte är klara behåller sitt nuvarande utseende. Inställningen gäller bara den här enheten.",
   "63c57b7d07576ea9": "Starta utan projekt",
   "fb17f286078b53e1": "Inga matchande projekt",
   "494dc2579df043ac": "Prova ett annat projektnamn eller en annan sökväg till arbetsytan.",
@@ -8006,6 +8005,7 @@
   ],
   "c8d546b7a4352f76": "Committa och pusha",
   "8606cf0257c46069": ["Committa, pusha och ", ["shortLabel"]],
+  "1573bb630cdd7303": "Öppna Inställningar och sedan Labs för att gå tillbaka till den tidigare designen.",
   "f6aa056be674d440": [
     [
       "kind",
@@ -8502,6 +8502,7 @@
       }
     ]
   ],
+  "90ded90b447e4ff6": "Stäng av den för att gå tillbaka till den tidigare designen. Surfplattor behåller den tills vidare. Inställningen gäller bara den här enheten.",
   "7df4770ed2f899a2": [
     [
       "count",
@@ -11630,6 +11631,7 @@
   "c8e9b81a8a11c9a7": "Utkastet har ändringar som inte körs än. Publicera den på en dator, där du kan se dem.",
   "ef1f8206321b1c8a": "Den här versionen kan inte visa en del av den här automatiseringen. Publicera den på en dator, där du kan se den.",
   "e40493d791423d3e": ["Den publicerades inte: ", ["problem"]],
+  "3fd4804ec017f3b8": "Tryck på en bots namn högst upp i en konversation för att se dess trådar.",
   "73a678084fb841c7": "Den publicerades inte: vem som kan anropa dess adress har ändrats under tiden. Titta på vad publiceringen gör med den och publicera sedan.",
   "feeed967137bc08c": "Den publicerades inte: mer skulle tas bort än vad du fick veta. Titta på det och publicera sedan.",
   "8085c92047ea56db": "Inget svar kom: den kan ha publicerats. Stäng det här och titta på dess läge innan du försöker igen.",
@@ -14487,6 +14489,7 @@
     ["size"],
     " och använder den som transkriberingsmodell."
   ],
+  "95377dd5b198fab4": "Yunoo har en ny design",
   "75aebd806f505fd2": "Kunde inte ladda ned modellen",
   "32b1b55f149302af": "Inte ansluten",
   "2a1064967909956d": "Kunde inte välja modellen",
@@ -15362,6 +15365,7 @@
   "76381aba1fa60acd": "Försök kopiera tråden igen.",
   "6125b915fce2819e": "Alla",
   "af3dbe476ba2e1a2": "Skapa utrymmet",
+  "40526a144d050f14": "Håll fingret på en bot, en tråd eller ett meddelande för att se allt du kan göra.",
   "3f2c947ba5cd21d9": "Öppnar tråden. Svep åt vänster för att arkivera.",
   "b67ca26ec08e7fed": ["Kommando, skrivet av ", ["name"]],
   "efa198520bc8e843": "Öppnar tråden. Svep åt vänster för arkiverings- och snooze-åtgärder.",
@@ -16056,6 +16060,7 @@
   "dc702d4d869058ac": ["Det gick inte att lägga till ", ["name"]],
   "649cf2b56d20bc6c": "Repon visas här när den här tråden ändrar dem.",
   "4aa7c0dc860510a2": "Byt",
+  "3715a97afab5d4ef": "Dra ned den här listan för att söka.",
   "712008dc3d24f18f": "Den här tråden har inga repo-worktrees än.",
   "c40dd083ef2241c1": "Visa färre",
   "97979066245a093e": ["Visa ", ["count"], " till"],
@@ -16514,6 +16519,7 @@
   "fcc33dabec2335ed": "Starta nu",
   "036aa8adeba0fac7": "Lägg tillbaka i kön",
   "31e8f90ffa80ae62": "Atelier",
+  "6342109d65055c7b": "Starta nya trådar i den befintliga arbetskopian.",
   "beb47892b0e5f336": "Ändra",
   "50fb32d957ddb309": "Väntar på",
   "e788d438eef235f5": "Spara och tillåt",
@@ -16568,6 +16574,7 @@
   "07d4b886035cc07a": [["bot"], " vill skriva ett mejlutkast"],
   "1169c7b1e8bea9b6": "Koppla från…",
   "6298c6af418e025a": "Gå tillbaka till versionen innan",
+  "c427591ea0359182": "Standardarbetskopia",
   "ed41afae9fddd257": [["bot"], " vill skicka ett mejlutkast"],
   "e5e10344227aae4a": [
     "Yunoo kan inte visa vad utkastet säger eller vem det går till. Läs det i ",

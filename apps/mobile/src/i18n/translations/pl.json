@@ -1247,7 +1247,6 @@
   "784b49560c5d717d": "Brak projektów",
   "bfd590e7fcb7bb5b": "Recenzenci",
   "331454758e2521c6": "Dodaj nowy projekt",
-  "371f506c5e3c4b21": "Nowy wygląd pojawia się ekran po ekranie. Ekrany, które nie są gotowe, zachowują obecny wygląd. To ustawienie dotyczy tylko tego urządzenia.",
   "63c57b7d07576ea9": "Rozpocznij bez projektu",
   "fb17f286078b53e1": "Brak pasujących projektów",
   "494dc2579df043ac": "Spróbuj innej nazwy projektu lub ścieżki obszaru roboczego.",
@@ -8874,6 +8873,7 @@
   ],
   "c8d546b7a4352f76": "Commit i push",
   "8606cf0257c46069": ["Commit, push i ", ["shortLabel"]],
+  "1573bb630cdd7303": "Aby wrócić do poprzedniego wyglądu, otwórz Ustawienia, a potem Labs.",
   "f6aa056be674d440": [
     [
       "kind",
@@ -9411,6 +9411,7 @@
       }
     ]
   ],
+  "90ded90b447e4ff6": "Wyłącz, aby wrócić do poprzedniego wyglądu. Tablety na razie go zachowują. To ustawienie dotyczy tylko tego urządzenia.",
   "7df4770ed2f899a2": [
     [
       "count",
@@ -12785,6 +12786,7 @@
   "c8e9b81a8a11c9a7": "Jej szkic zawiera zmiany, które jeszcze nie działają. Opublikuj ją na komputerze, gdzie możesz je zobaczyć.",
   "ef1f8206321b1c8a": "Ta wersja nie potrafi pokazać części tej automatyzacji. Opublikuj ją na komputerze, gdzie można ją zobaczyć.",
   "e40493d791423d3e": ["Nie opublikowano jej: ", ["problem"]],
+  "3fd4804ec017f3b8": "Dotknij nazwy bota u góry rozmowy, aby zobaczyć jego wątki.",
   "73a678084fb841c7": "Nie opublikowano jej: w międzyczasie zmieniło się to, kto może wywołać jej adres. Sprawdź, co zmieni publikacja, a potem opublikuj.",
   "feeed967137bc08c": "Nie opublikowano: odrzucono by więcej, niż podano. Sprawdź to, a potem opublikuj.",
   "8085c92047ea56db": "Nie nadeszła odpowiedź: mogła zostać opublikowana. Zamknij to i sprawdź jej stan, zanim spróbujesz ponownie.",
@@ -15844,6 +15846,7 @@
     ["size"],
     " i użyje tego jako swojego modelu transkrypcji."
   ],
+  "95377dd5b198fab4": "Yunoo ma nowy wygląd",
   "75aebd806f505fd2": "Nie udało się pobrać modelu",
   "32b1b55f149302af": "Niepołączony",
   "2a1064967909956d": "Nie udało się wybrać modelu",
@@ -16774,6 +16777,7 @@
   "76381aba1fa60acd": "Spróbuj skopiować ten wątek ponownie.",
   "6125b915fce2819e": "Wszystko",
   "af3dbe476ba2e1a2": "Utwórz przestrzeń",
+  "40526a144d050f14": "Przytrzymaj bota, wątek lub wiadomość, aby zobaczyć wszystko, co możesz z nimi zrobić.",
   "3f2c947ba5cd21d9": "Otwiera wątek. Przesuń w lewo, aby zarchiwizować.",
   "b67ca26ec08e7fed": ["Polecenie, autor: ", ["name"]],
   "efa198520bc8e843": "Otwiera wątek. Przesuń w lewo, aby zarchiwizować lub uśpić.",
@@ -17524,6 +17528,7 @@
   "dc702d4d869058ac": ["Nie udało się dodać ", ["name"]],
   "649cf2b56d20bc6c": "Repozytoria pojawią się tutaj, gdy ten wątek je zmieni.",
   "4aa7c0dc860510a2": "Zmień",
+  "3715a97afab5d4ef": "Aby wyszukać, pociągnij tę listę w dół.",
   "712008dc3d24f18f": "Ten wątek nie ma jeszcze worktree repozytoriów.",
   "c40dd083ef2241c1": "Pokaż mniej",
   "97979066245a093e": ["Pokaż jeszcze ", ["count"]],
@@ -18064,6 +18069,7 @@
   "fcc33dabec2335ed": "Uruchom teraz",
   "036aa8adeba0fac7": "Przywróć do kolejki",
   "31e8f90ffa80ae62": "Atelier",
+  "6342109d65055c7b": "Rozpoczynaj nowe wątki w istniejącej kopii roboczej.",
   "beb47892b0e5f336": "Zmień",
   "50fb32d957ddb309": "Czeka na",
   "e788d438eef235f5": "Zapisz i zezwól",
@@ -18118,6 +18124,7 @@
   "07d4b886035cc07a": [["bot"], " chce napisać wersję roboczą e-maila"],
   "1169c7b1e8bea9b6": "Rozłącz…",
   "6298c6af418e025a": "Wróć do poprzedniej wersji",
+  "c427591ea0359182": "Domyślna kopia robocza",
   "ed41afae9fddd257": [["bot"], " chce wysłać wersję roboczą e-maila"],
   "e5e10344227aae4a": [
     "Yunoo nie może pokazać, co zawiera ta wersja robocza ani do kogo trafi. Przeczytaj ją w ",

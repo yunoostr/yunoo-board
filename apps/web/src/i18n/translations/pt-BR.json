@@ -405,6 +405,7 @@
   ],
   "56bee13ecd65205d": "Armazenado com segurança, nunca mostrado ao agente",
   "ea32e2d22bf90295": ["Não foi possível mover ", ["bot"]],
+  "69de2db31a20d79f": "Você criou a issue",
   "8e204ff0a93b163a": "Fora do chat, em um arquivo privado que os comandos deste agente podem ler por 24 horas",
   "a378af4be3c2c500": "Fora do chat, em arquivos privados que os comandos deste agente podem ler por 24 horas",
   "a5d0450a81e31cfa": "Cole o segredo",
@@ -3145,6 +3146,7 @@
   "874f580f14f98712": "Nenhum commit local para enviar.",
   "b13035c4c3e6ccae": ["Push e criar ", ["shortLabel"]],
   "1c62465168172651": "Sincronizar branch",
+  "49cab5ed2c3ee8b9": ["Você mudou a prioridade de ", ["from"], " para ", ["to"]],
   "a4cec41b7334e4c0": "O branch divergiu do upstream. Faça rebase/merge primeiro.",
   "ffc50cdf55ade72c": "Fazer pull",
   "773c05ddfc6e1fd3": "O branch está atualizado. Nenhuma ação necessária.",
@@ -3571,6 +3573,7 @@
   "768276567a03861e": "Concluir",
   "9d8419ae066f8832": "Reordenar",
   "a0e3354bdf2fe7d5": "Fixar",
+  "95377dd5b198fab4": "O Yunoo tem um novo design",
   "08a29ac62ed7b44d": "Desafixar",
   "912fa18b4e5bb780": "Reabrir",
   "1fd83569bffef27c": "Cancelar adiamento",
@@ -5004,6 +5007,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "Você parou de trabalhar na issue",
   "3513ebe78553861d": [
     [
       "status",
@@ -6353,6 +6357,7 @@
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Checkout local",
   "b1c1e5a7e24221a9": ["Worktree anterior (", ["branch"], ")"],
+  "d637b939e1249cd1": "cancelada",
   "f21a2cf51b1d4f5b": "Worktree anterior",
   "08313078e159e90b": "Selecionar ref",
   "f652df7b3176c9d3": ["A partir de ", ["branch"], " (remoto)"],
@@ -9455,6 +9460,7 @@
   "5ff40664b9522eb2": "Dar a outro bot",
   "da538f16f19de0d3": "Carregando…",
   "dacf6177fe6548f3": "Modificar",
+  "2575292e5421160f": "Você começou a trabalhar na issue",
   "b67f7e6a8a77ed20": "Este skill não está mais neste computador. Seus bots ainda o têm ativado.",
   "b7821f48d0e9e7fb": "Remover dos bots",
   "55988449bff9f444": "Meus bots",
@@ -10633,6 +10639,7 @@
   "ee15df402a63a275": "contém",
   "07e0163c5757d171": "está vazio",
   "1e92bdc886648508": "não está vazio",
+  "1573bb630cdd7303": "Para voltar ao design anterior, abra Configurações e depois Labs.",
   "e003621b1aa1efb3": "é maior que",
   "98215a85bc0a2ad9": "é menor que",
   "7e940ef8b0c7957f": "A mensagem",
@@ -11917,6 +11924,7 @@
   "48fc82312af79518": "Este bot",
   "c2c167358f4f235e": "Criar o bot",
   "12e31d2d0bf2d466": ["Criar ", ["name"]],
+  "7c30aee2c98a6a52": "Você desvinculou a pull request",
   "15803be23a4fc975": "Novo bot",
   "5ae89ef9f46cbcc1": "A forma dele",
   "2ead875d3f75b2fc": "A cor dele",
@@ -13606,6 +13614,7 @@
   "e5a415ec6e6134ad": "Na fila",
   "f138564b2bda6c10": "Aguardando",
   "3016661cafa0b0f7": "Concluído",
+  "d94846f6fe581c5c": "Para buscar, abra a paleta de comandos.",
   "af202eef507795c9": "Com falha",
   "360765e3facc6595": "Parado",
   "3b533ffe8f8e843e": "Revertido",
@@ -14690,6 +14699,7 @@
   "277c54422507ab47": "Nenhuma",
   "23ff609ac6345c85": ["Gerenciado por ", ["owner"], "."],
   "0c3df6a672267e1c": "As ferramentas são atualizadas automaticamente neste host quando necessário.",
+  "260036d355ae21b7": "Você vinculou uma pull request",
   "05f89c8c6ec39a3f": "Em execução",
   "1e3375e17e0b0704": "Exigida",
   "a7f7db481296601d": "Instaladas",
@@ -15473,6 +15483,7 @@
   "d51b02cd94876e40": "Este título foi escrito por um bot",
   "502fd68ed19de45f": "Escrito por um bot",
   "21c538ce28683a88": "Este título vem da issue",
+  "4719b347dca59d5d": "em espera",
   "58c84806dbbffab6": "Este pedido pode exigir mais do que é mostrado aqui.",
   "b20da05fdf0522ff": "Da issue",
   "581cfe30d122d904": "Este título vem do pull request",
@@ -16628,6 +16639,7 @@
   "c677c4eeee78cf78": "Este prompt tinha caracteres ocultos e pode ser malicioso",
   "19abc2b1ac4dbf6e": "Prompt adicionado a partir de um link",
   "eaf174bab9eb655f": "Leia antes de enviar.",
+  "824ddf8bd1854cbf": "concluída",
   "41fe38af8bdc565f": "Prompt do link pronto",
   "714402c8d99aa6d8": "Esta thread já tem um rascunho. Substituí-lo pelo prompt do link?",
   "dde8a7d665e59257": "Substituir rascunho",
@@ -17623,6 +17635,7 @@
       }
     ]
   ],
+  "d9d7546620cfd7e4": "com falha",
   "5f9284ed52ff7256": [
     "Pode ser uma issue em vez de ",
     [
@@ -19724,6 +19737,7 @@
     ["environment"],
     " perderão o acesso."
   ],
+  "ff4a34170ba9c77e": "Enviados",
   "636c62695431ec29": [
     "Qualquer pessoa com acesso ao ditado em ",
     ["environment"],
@@ -20546,6 +20560,7 @@
   "aa32886149a65e0e": "padrão",
   "9eb4c2de6252d332": "Ícone",
   "95634e58e3d06733": ["Remover a rota ", ["route"], "?"],
+  "9a4f2fc08b459744": "Cores neutras, linhas finas e sem sombras. Desative para voltar ao design anterior.",
   "3403172ce10beda5": ["Remover a rota ", ["route"], "?\n", ["address"]],
   "2f45714dd2e114a0": ["Rotas para ", ["environment"], ", preferida primeiro"],
   "e0714695efb14842": "encontrada automaticamente",
@@ -21087,6 +21102,7 @@
   "cfa7556099f8be8f": "Editor: workspace",
   "2ba9d34961bf8a86": "Editor: worktree anterior",
   "a4de092c36888183": "Editor: branch",
+  "b50c784eb3b5e2c1": "inativa",
   "1dfac1ff9d18080f": "Chat: novo",
   "ea0324bb5ddefc34": "Chat: novo local",
   "a12ba346e38de964": "Chat: novo sem projeto",
@@ -21166,7 +21182,6 @@
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
   "6125b915fce2819e": "Tudo",
   "43ec299bda6d5bd7": "Novo design",
-  "fa9ee7ef8f4dee9a": "Cores neutras, linhas finas e sem sombras. Ainda em construção: só parte do app o usa.",
   "0dfa2a3bd427f136": "beta redesign aparência estilo cores neutras interface",
   "ccc1e5c173b087a2": "Barra lateral sem graça (agrupar por projeto)",
   "d15c3375b72fa1de": "Mostra as threads das pastas em duas linhas: o título e, abaixo, os itens que você coloca no cartão de thread da barra lateral em Aparência.",
@@ -21324,6 +21339,7 @@
   "bb486e5e3f188b25": "Vinculada em um sentido",
   "84612fadbee54841": "Vinculada",
   "aa7197da5137502b": ["Não foi possível vincular de volta: ", ["reason"]],
+  "5f94e66c687d5d4d": "Clique com o botão direito em uma aba para ver tudo o que você pode fazer com a thread dela.",
   "a9787085b681a2a1": [
     [
       "count",
@@ -21561,6 +21577,7 @@
   "6de4a258acc08eba": "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o Yunoo está aberto.",
   "8f3543ce0f2efc8f": "As notificações exigem um navegador compatível via HTTPS ou o app desktop. A opção só som continua disponível.",
   "ef17f1556922239b": "As notificações não estão disponíveis neste navegador. A opção só som continua disponível.",
+  "db56a8404ab100ed": "pendente",
   "9ee6f063bf6f5ed6": "Permita notificações nas configurações do navegador ou do sistema e escolha esta opção novamente. A opção só som continua disponível.",
   "492e983fffbd2d95": "Notificações de threads",
   "09b131a81b2a523b": "Não foi possível iniciar o login com o OpenRouter. Tente novamente.",
@@ -22731,6 +22748,7 @@
   "6e6233b42c10bd09": "Este ambiente roda uma versão antiga do Yunoo. Atualize-o para agendar uma tarefa única ou escolha outro agendamento.",
   "99799e968e7056d2": "O caminho do checkout é obrigatório",
   "cab08d42617e77cc": "Informe o caminho do checkout em que executar.",
+  "e3dc27dd2d2d2214": "em andamento",
   "cd00cc7ea97fd2aa": "Salvar as alterações?",
   "e762366777a1fde3": "Salvar as alterações",
   "e9cb2528597b7ea5": "Não foi possível salvar a tarefa agendada",
@@ -22855,6 +22873,7 @@
   "a6163bffd6001d73": "Adicionar um provedor 1Password",
   "bb3d45845cb2f870": "Pessoal",
   "bfea440b9c1f4c9d": "Salvar alterações",
+  "86d773e94ab81bce": ["Você mudou o responsável de ", ["from"], " para ", ["to"]],
   "8fce5b783b71ed3f": [
     "As variáveis de provedor em ",
     {
@@ -23167,6 +23186,7 @@
   "b9f28d29b2d048d5": "Confirmar o fechamento de terminais",
   "55c1f1fbda09abfe": ["Projeto: ", ["project"]],
   "d270fb0473096c24": "Redefinir o comportamento do atalho de saída para o padrão",
+  "c6a99272a5ede4a0": "As threads de um bot são abas acima da conversa. Se houver mais, uma seta ao lado lista as demais.",
   "3d5b9f9cfd475dd8": "Comportamento do atalho de saída",
   "5800d26cbadde60a": "Exibição",
   "62510e88066336b3": "Redefinir o idioma para o padrão",
@@ -23535,6 +23555,7 @@
   "cb332e8a6e430232": ["Mover ", ["item"]],
   "195f45e34fcbb18e": "Só ícone",
   "410063bc7b926619": "Ícone e nome",
+  "f4503925630e06eb": "interrompida",
   "52fa0ad99edc7294": "Ver tudo",
   "7d87cf28496f22d7": "Uma linha",
   "c47dc3908b63dd1e": "Quebrar em duas linhas",
@@ -27673,6 +27694,7 @@
   "7fe0f23700686df6": ["Há algo errado com os arquivos de workflow em ", ["machine"], "."],
   "5a6059f27f9b3d7d": "Esta conexão não pode permitir arquivos de workflow. Use um cliente que possa usar o terminal.",
   "8bb9e26cd9a19417": "Parados até que você os permita. Algumas de suas execuções podem estar inacabadas.",
+  "98d8f03a14da148f": ["Para buscar, pressione ", ["shortcut"], "."],
   "b68e5c453ec7ffe5": "Parados até que você os permita.",
   "691cc270a8f2a672": [
     [
@@ -27992,6 +28014,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["Estas threads esperariam umas pelas outras: ", ["threads"], "."],
   "7fe5aba70155eded": "Concluído",
+  "c811546ae4bb15db": ["Você moveu a issue de ", ["from"], " para ", ["to"]],
   "9102cb28311fb590": "Em revisão",
   "f12df4b987296293": "Parado",
   "ee97df78d0ea255d": "Respondeu",

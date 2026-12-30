@@ -1,8 +1,10 @@
 import { StrictMode } from "react";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@yunoo/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
+import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
@@ -13,6 +15,9 @@ vi.mock(import("~/state/query"), async (original) => ({
   ...(await original()),
   useEnvironmentQuery: () => ({ data: null, error: null }) as never,
 }));
+// What this file describes is the previous design's.
+__setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: false });
+
 const threadB: ScopedThreadRef = {
   environmentId: EnvironmentId.make("environment"),
   threadId: ThreadId.make("thread-b"),

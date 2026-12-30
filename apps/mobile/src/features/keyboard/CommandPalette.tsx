@@ -63,6 +63,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "../../state/server";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
 import { pickTriageEnvironment } from "../triage/triageTarget";
@@ -317,6 +318,7 @@ export function CommandPalette(props: {
       ),
     [search.matches],
   );
+  const newFrame = useNewFrame();
   const items = useMemo(() => {
     const actions: CommandPaletteItem[] = [
       {
@@ -347,22 +349,26 @@ export function CommandPalette(props: {
         searchTerms: ["theme", "colors", "dark", "light"],
         run: () => openSettings(navigation, "SettingsAppearance"),
       },
-      {
-        key: "threadRows",
-        kind: "action",
-        title: gt`Thread rows`,
-        searchTerms: [
-          "customize",
-          "layout",
-          "sidebar",
-          "card",
-          "branch",
-          "worktree",
-          "environment",
-          "row height",
-        ],
-        run: () => openSettings(navigation, "SettingsThreadRows"),
-      },
+      ...(newFrame
+        ? []
+        : ([
+            {
+              key: "threadRows",
+              kind: "action",
+              title: gt`Thread rows`,
+              searchTerms: [
+                "customize",
+                "layout",
+                "sidebar",
+                "card",
+                "branch",
+                "worktree",
+                "environment",
+                "row height",
+              ],
+              run: () => openSettings(navigation, "SettingsThreadRows"),
+            },
+          ] satisfies CommandPaletteItem[])),
       {
         key: "environments",
         kind: "action",
@@ -547,6 +553,7 @@ export function CommandPalette(props: {
     );
     return [...actions, ...projectItems, ...threadItems];
   }, [
+    newFrame,
     selectTab,
     activeThread,
     activeThreadRef,

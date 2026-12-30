@@ -19,21 +19,37 @@ export function useYunooIssueActivityText(bots: ReadonlyArray<Bot>) {
   const nameOf = useActorName(bots);
   const sentence = ({ change, actor: author }: YunooIssueActivity): string => {
     const actor = nameOf(author);
+    // Whole sentences for "You": in many languages the verb changes with it.
+    const isOwner = author.type === "owner";
     switch (change.field) {
       case "status":
-        return gt`${{ actor }} moved the issue from ${{ from: labels.status[change.from] }} to ${{ to: labels.status[change.to] }}`;
+        return isOwner
+          ? gt`You moved the issue from ${{ from: labels.status[change.from] }} to ${{ to: labels.status[change.to] }}`
+          : gt`${{ actor }} moved the issue from ${{ from: labels.status[change.from] }} to ${{ to: labels.status[change.to] }}`;
       case "priority":
-        return gt`${{ actor }} set the priority from ${{ from: labels.priority[change.from] }} to ${{ to: labels.priority[change.to] }}`;
+        return isOwner
+          ? gt`You set the priority from ${{ from: labels.priority[change.from] }} to ${{ to: labels.priority[change.to] }}`
+          : gt`${{ actor }} set the priority from ${{ from: labels.priority[change.from] }} to ${{ to: labels.priority[change.to] }}`;
       case "assignee":
-        return gt`${{ actor }} changed the assignee from ${{ from: nameOf(change.from, false) }} to ${{ to: nameOf(change.to, false) }}`;
+        return isOwner
+          ? gt`You changed the assignee from ${{ from: nameOf(change.from, false) }} to ${{ to: nameOf(change.to, false) }}`
+          : gt`${{ actor }} changed the assignee from ${{ from: nameOf(change.from, false) }} to ${{ to: nameOf(change.to, false) }}`;
       case "pullRequestUrl":
         return change.to === null
-          ? gt`${{ actor }} unlinked the pull request`
-          : gt`${{ actor }} linked a pull request`;
+          ? isOwner
+            ? gt`You unlinked the pull request`
+            : gt`${{ actor }} unlinked the pull request`
+          : isOwner
+            ? gt`You linked a pull request`
+            : gt`${{ actor }} linked a pull request`;
       case "task":
         return change.state === "started"
-          ? gt`${{ actor }} started working on the issue`
-          : gt`${{ actor }} stopped working on the issue`;
+          ? isOwner
+            ? gt`You started working on the issue`
+            : gt`${{ actor }} started working on the issue`
+          : isOwner
+            ? gt`You stopped working on the issue`
+            : gt`${{ actor }} stopped working on the issue`;
     }
   };
   return (item: YunooIssueActivity) => ({ actor: nameOf(item.actor), text: sentence(item) });

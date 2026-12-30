@@ -16,7 +16,7 @@ function Design() {
 }
 
 it("keeps the design of this load when the setting changes, and offers a reload", async () => {
-  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: false });
   using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
   await using screen = await render(
     <SettingsScopeProvider search={{}} onChange={() => {}} deviceOnly>

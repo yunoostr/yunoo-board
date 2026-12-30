@@ -57,7 +57,7 @@ export const issueHasBot = (item: IssueListItem, linked: ReadonlyMap<string, Lin
 
 function RowProject({ project }: { readonly project: EnvironmentProject | undefined }) {
   return (
-    <ListRowCell className="flex w-28 min-w-0 items-center gap-2 max-lg:hidden">
+    <ListRowCell className="flex w-28 min-w-0 items-center gap-2 @max-2xl:hidden">
       {project === undefined ? null : (
         <>
           <ProjectFavicon project={project} className="size-4.5 rounded-sm" />
@@ -240,40 +240,44 @@ export function IssueList({
       botsOfEnvironment(bots, environmentId),
     ]),
   );
-  return groupByStatus(items, statusOf).map(({ status, rows }) => (
-    <ListGroup
-      key={status}
-      mark={<YunooIssueStatusIcon status={status} />}
-      title={labels.status[status]}
-      count={rows.length}
-      more={more}
-    >
-      {rows.map((item) =>
-        item.kind === "yunoo" ? (
-          <YunooRow
-            key={`yunoo:${environmentKey(item.issue.environmentId, item.issue.id)}`}
-            issue={item.issue}
-            bots={botsBy.get(item.issue.environmentId) ?? NO_BOTS}
-            project={byKey.get(projectKeyOf(item))}
-            byCreation={byCreation}
-            showEnvironment={environmentLabels !== null}
-          />
-        ) : (
-          <TrackerRow
-            key={`${item.row.environmentId}:${issueEntryKey(item.row)}`}
-            entry={item.row}
-            linked={linkedBots.get(threadIssueKeyOf(item.row))}
-            project={byKey.get(projectKeyOf(item))}
-            byCreation={byCreation}
-            selected={item.row === selected}
-            environmentLabel={environmentLabels?.get(item.row.environmentId)}
-            onSelect={onSelect}
-            onIntent={onIntent}
-          />
-        ),
-      )}
-    </ListGroup>
-  ));
+  return (
+    <div className="@container">
+      {groupByStatus(items, statusOf).map(({ status, rows }) => (
+        <ListGroup
+          key={status}
+          mark={<YunooIssueStatusIcon status={status} />}
+          title={labels.status[status]}
+          count={rows.length}
+          more={more}
+        >
+          {rows.map((item) =>
+            item.kind === "yunoo" ? (
+              <YunooRow
+                key={`yunoo:${environmentKey(item.issue.environmentId, item.issue.id)}`}
+                issue={item.issue}
+                bots={botsBy.get(item.issue.environmentId) ?? NO_BOTS}
+                project={byKey.get(projectKeyOf(item))}
+                byCreation={byCreation}
+                showEnvironment={environmentLabels !== null}
+              />
+            ) : (
+              <TrackerRow
+                key={`${item.row.environmentId}:${issueEntryKey(item.row)}`}
+                entry={item.row}
+                linked={linkedBots.get(threadIssueKeyOf(item.row))}
+                project={byKey.get(projectKeyOf(item))}
+                byCreation={byCreation}
+                selected={item.row === selected}
+                environmentLabel={environmentLabels?.get(item.row.environmentId)}
+                onSelect={onSelect}
+                onIntent={onIntent}
+              />
+            ),
+          )}
+        </ListGroup>
+      ))}
+    </div>
+  );
 }
 
 const NO_BOTS: ReadonlyArray<Bot> = [];

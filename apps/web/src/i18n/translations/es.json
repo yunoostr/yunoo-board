@@ -405,6 +405,7 @@
   ],
   "56bee13ecd65205d": "Guardado de forma segura, nunca se muestra al agente",
   "ea32e2d22bf90295": ["No se pudo mover ", ["bot"]],
+  "69de2db31a20d79f": "Tú creaste la incidencia",
   "8e204ff0a93b163a": "Fuera del chat, en un archivo privado que los comandos de este agente pueden leer durante 24 horas",
   "a378af4be3c2c500": "Fuera del chat, en archivos privados que los comandos de este agente pueden leer durante 24 horas",
   "a5d0450a81e31cfa": "Pega el secreto",
@@ -3167,6 +3168,7 @@
   "874f580f14f98712": "No hay commits locales para hacer push.",
   "b13035c4c3e6ccae": ["Push y crear ", ["shortLabel"]],
   "1c62465168172651": "Sincronizar rama",
+  "49cab5ed2c3ee8b9": ["Tú cambiaste la prioridad de ", ["from"], " a ", ["to"]],
   "a4cec41b7334e4c0": "La rama ha divergido de upstream. Haz rebase o merge primero.",
   "ffc50cdf55ade72c": "Hacer pull",
   "773c05ddfc6e1fd3": "La rama está actualizada. No hace falta hacer nada.",
@@ -3581,6 +3583,7 @@
   "768276567a03861e": "Resolver",
   "9d8419ae066f8832": "Reordenar",
   "a0e3354bdf2fe7d5": "Fijar",
+  "95377dd5b198fab4": "Yunoo tiene un nuevo diseño",
   "08a29ac62ed7b44d": "Desfijar",
   "912fa18b4e5bb780": "Quitar de resueltos",
   "1fd83569bffef27c": "Cancelar posposición",
@@ -5014,6 +5017,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "Tú dejaste de trabajar en la incidencia",
   "3513ebe78553861d": [
     [
       "status",
@@ -6369,6 +6373,7 @@
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Checkout local",
   "b1c1e5a7e24221a9": ["Worktree anterior (", ["branch"], ")"],
+  "d637b939e1249cd1": "cancelado",
   "f21a2cf51b1d4f5b": "Worktree anterior",
   "08313078e159e90b": "Seleccionar ref",
   "f652df7b3176c9d3": ["Desde ", ["branch"], " (remota)"],
@@ -9420,6 +9425,7 @@
   "5ff40664b9522eb2": "Dar a otro bot",
   "da538f16f19de0d3": "Cargando…",
   "dacf6177fe6548f3": "Modificar",
+  "2575292e5421160f": "Tú empezaste a trabajar en la incidencia",
   "b67f7e6a8a77ed20": "Este skill ya no está en este ordenador. Sus bots aún lo tienen activado.",
   "b7821f48d0e9e7fb": "Quitárselo a sus bots",
   "55988449bff9f444": "Mis bots",
@@ -10593,6 +10599,7 @@
   "ee15df402a63a275": "contiene",
   "07e0163c5757d171": "está vacío",
   "1e92bdc886648508": "no está vacío",
+  "1573bb630cdd7303": "Para volver al diseño anterior, abre Ajustes y luego Experimentos.",
   "e003621b1aa1efb3": "es mayor que",
   "98215a85bc0a2ad9": "es menor que",
   "7e940ef8b0c7957f": "El mensaje",
@@ -11881,6 +11888,7 @@
   "48fc82312af79518": "Este bot",
   "c2c167358f4f235e": "Crear el bot",
   "12e31d2d0bf2d466": ["Crear ", ["name"]],
+  "7c30aee2c98a6a52": "Tú desvinculaste la pull request",
   "15803be23a4fc975": "Nuevo bot",
   "5ae89ef9f46cbcc1": "Su forma",
   "2ead875d3f75b2fc": "Su color",
@@ -13571,6 +13579,7 @@
   "e5a415ec6e6134ad": "En cola",
   "f138564b2bda6c10": "Esperando",
   "3016661cafa0b0f7": "Terminado",
+  "d94846f6fe581c5c": "Para buscar, abre la paleta de comandos.",
   "af202eef507795c9": "Falló",
   "360765e3facc6595": "Detenido",
   "3b533ffe8f8e843e": "Revertido",
@@ -14665,6 +14674,7 @@
   "277c54422507ab47": "Ninguna",
   "23ff609ac6345c85": ["Gestionado por ", ["owner"], "."],
   "0c3df6a672267e1c": "Las herramientas se actualizan automáticamente en este host cuando hace falta.",
+  "260036d355ae21b7": "Tú vinculaste una pull request",
   "05f89c8c6ec39a3f": "En ejecución",
   "1e3375e17e0b0704": "Requerida",
   "a7f7db481296601d": "Instaladas",
@@ -15432,6 +15442,7 @@
   "d51b02cd94876e40": "Este título lo ha escrito un bot",
   "502fd68ed19de45f": "Escrito por un bot",
   "21c538ce28683a88": "Este título viene de la incidencia",
+  "4719b347dca59d5d": "en espera",
   "58c84806dbbffab6": "Esta solicitud puede necesitar más de lo que se muestra aquí.",
   "b20da05fdf0522ff": "De la incidencia",
   "581cfe30d122d904": "Este título viene de la pull request",
@@ -16599,6 +16610,7 @@
   "c677c4eeee78cf78": "Este prompt tenía caracteres ocultos; puede ser malicioso",
   "19abc2b1ac4dbf6e": "Prompt añadido desde un enlace",
   "eaf174bab9eb655f": "Léelo antes de enviarlo.",
+  "824ddf8bd1854cbf": "completado",
   "41fe38af8bdc565f": "Prompt enlazado listo",
   "714402c8d99aa6d8": "Este hilo ya tiene un borrador. ¿Reemplazarlo por el prompt enlazado?",
   "dde8a7d665e59257": "Reemplazar borrador",
@@ -17589,6 +17601,7 @@
     " #",
     ["number"]
   ],
+  "d9d7546620cfd7e4": "fallido",
   "5f9284ed52ff7256": [
     "Puede que sea una issue y no una ",
     [
@@ -19702,6 +19715,7 @@
     ["environment"],
     " perderán el acceso."
   ],
+  "ff4a34170ba9c77e": "Enviados",
   "636c62695431ec29": [
     "Cualquiera con acceso al dictado en ",
     ["environment"],
@@ -20524,6 +20538,7 @@
   "aa32886149a65e0e": "predeterminado",
   "9eb4c2de6252d332": "Icono",
   "95634e58e3d06733": ["¿Quitar la ruta ", ["route"], "?"],
+  "9a4f2fc08b459744": "Colores neutros, líneas finas y sin sombras. Desactívalo para volver al diseño anterior.",
   "3403172ce10beda5": ["¿Quitar la ruta ", ["route"], "?\n", ["address"]],
   "2f45714dd2e114a0": ["Rutas a ", ["environment"], ", la preferida primero"],
   "e0714695efb14842": "encontrada automáticamente",
@@ -21065,6 +21080,7 @@
   "cfa7556099f8be8f": "Cuadro de mensaje: espacio de trabajo",
   "2ba9d34961bf8a86": "Cuadro de mensaje: worktree anterior",
   "a4de092c36888183": "Cuadro de mensaje: rama",
+  "b50c784eb3b5e2c1": "inactivo",
   "1dfac1ff9d18080f": "Chat: nuevo",
   "ea0324bb5ddefc34": "Chat: nuevo local",
   "a12ba346e38de964": "Chat: nuevo sin proyecto",
@@ -21144,7 +21160,6 @@
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "6125b915fce2819e": "Todo",
   "43ec299bda6d5bd7": "Nuevo diseño",
-  "fa9ee7ef8f4dee9a": "Colores neutros, líneas finas y sin sombras. Aún en construcción: solo parte de la app lo usa.",
   "0dfa2a3bd427f136": "beta rediseño aspecto estilo colores neutros interfaz",
   "ccc1e5c173b087a2": "Barra lateral simple (agrupar por proyecto)",
   "d15c3375b72fa1de": "Muestra los hilos de las carpetas en dos líneas: el título y, debajo, los elementos que colocas en la tarjeta de hilo de la barra lateral en Apariencia.",
@@ -21310,6 +21325,7 @@
   "bb486e5e3f188b25": "Vinculada en un sentido",
   "84612fadbee54841": "Vinculada",
   "aa7197da5137502b": ["No se pudo vincular de vuelta: ", ["reason"]],
+  "5f94e66c687d5d4d": "Haz clic derecho en una pestaña para ver todo lo que puedes hacer con su hilo.",
   "a9787085b681a2a1": [
     [
       "count",
@@ -21554,6 +21570,7 @@
   "6de4a258acc08eba": "Alertas del sistema cuando un hilo termina, falla o necesita una respuesta o aprobación. Se aplica a este dispositivo mientras Yunoo está abierto.",
   "8f3543ce0f2efc8f": "Las notificaciones requieren un navegador compatible con HTTPS, o la app de escritorio. Solo sonido sigue disponible.",
   "ef17f1556922239b": "Las notificaciones no están disponibles en este navegador. Solo sonido sigue disponible.",
+  "db56a8404ab100ed": "pendiente",
   "9ee6f063bf6f5ed6": "Permite las notificaciones en los ajustes del navegador o del sistema y vuelve a elegir esta opción. Solo sonido sigue disponible.",
   "492e983fffbd2d95": "Notificaciones de hilos",
   "09b131a81b2a523b": "No se pudo iniciar sesión con OpenRouter. Inténtalo de nuevo.",
@@ -22735,6 +22752,7 @@
   "6e6233b42c10bd09": "Este entorno ejecuta una versión antigua de Yunoo. Actualízalo para programar una tarea única o elige otra programación.",
   "99799e968e7056d2": "Se requiere la ruta del checkout",
   "cab08d42617e77cc": "Introduce la ruta del checkout donde ejecutar.",
+  "e3dc27dd2d2d2214": "en curso",
   "cd00cc7ea97fd2aa": "¿Guardar los cambios?",
   "e762366777a1fde3": "Guardar los cambios",
   "e9cb2528597b7ea5": "No se pudo guardar la tarea programada",
@@ -22859,6 +22877,7 @@
   "a6163bffd6001d73": "Añadir un proveedor de 1Password",
   "bb3d45845cb2f870": "Personal",
   "bfea440b9c1f4c9d": "Guardar cambios",
+  "86d773e94ab81bce": ["Tú cambiaste el asignado de ", ["from"], " a ", ["to"]],
   "8fce5b783b71ed3f": [
     "Las variables de proveedor de ",
     {
@@ -23171,6 +23190,7 @@
   "b9f28d29b2d048d5": "Confirmar el cierre de terminales",
   "55c1f1fbda09abfe": ["Proyecto: ", ["project"]],
   "d270fb0473096c24": "Restablecer el comportamiento del atajo para salir al valor predeterminado",
+  "c6a99272a5ede4a0": "Los hilos de un bot son pestañas encima de la conversación. Si hay más, una flecha al lado muestra el resto.",
   "3d5b9f9cfd475dd8": "Comportamiento del atajo para salir",
   "5800d26cbadde60a": "Pantalla",
   "62510e88066336b3": "Restablecer el idioma al valor predeterminado",
@@ -23539,6 +23559,7 @@
   "cb332e8a6e430232": ["Mover ", ["item"]],
   "195f45e34fcbb18e": "Solo icono",
   "410063bc7b926619": "Icono y nombre",
+  "f4503925630e06eb": "interrumpido",
   "52fa0ad99edc7294": "Ver todo",
   "7d87cf28496f22d7": "Una línea",
   "c47dc3908b63dd1e": "Ajustar a dos líneas",
@@ -27694,6 +27715,7 @@
   "7fe0f23700686df6": ["Algo falla en los archivos de flujos de trabajo en ", ["machine"], "."],
   "5a6059f27f9b3d7d": "Esta conexión no puede permitir archivos de flujos de trabajo. Usa un cliente que pueda usar el terminal.",
   "8bb9e26cd9a19417": "Detenidos hasta que los permitas. Puede que algunas de sus ejecuciones no hayan terminado.",
+  "98d8f03a14da148f": ["Para buscar, pulsa ", ["shortcut"], "."],
   "b68e5c453ec7ffe5": "Detenidos hasta que los permitas.",
   "691cc270a8f2a672": [
     [
@@ -28000,6 +28022,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["Estos hilos se esperarían unos a otros: ", ["threads"], "."],
   "7fe5aba70155eded": "Terminado",
+  "c811546ae4bb15db": ["Tú moviste la incidencia de ", ["from"], " a ", ["to"]],
   "9102cb28311fb590": "En revisión",
   "f12df4b987296293": "Detenido",
   "ee97df78d0ea255d": "Ha respondido",

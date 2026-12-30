@@ -307,6 +307,8 @@ function ThreadRouteButton(props: {
   readonly busy?: boolean;
 }) {
   const busy = props.busy === true;
+  const newFrame = useNewFrame();
+  const secondary = props.tone === "secondary";
   return (
     <Pressable
       accessibilityRole="button"
@@ -315,11 +317,22 @@ function ThreadRouteButton(props: {
       onPress={props.onPress}
       className={cn(
         "min-h-[44px] flex-1 flex-row items-center justify-center gap-2 rounded-full px-3 active:opacity-70 android:min-h-[48px]",
-        props.tone === "primary" ? "bg-primary" : "border border-foreground/15",
+        newFrame
+          ? secondary
+            ? "bg-nd-fill"
+            : "bg-nd-strong"
+          : secondary
+            ? "border border-foreground/15"
+            : "bg-primary",
         busy && "opacity-55",
       )}
     >
-      {busy ? <AppActivityIndicator size={14} colorClassName="accent-primary-foreground" /> : null}
+      {busy ? (
+        <AppActivityIndicator
+          size={14}
+          colorClassName={newFrame ? "accent-nd-strong-text" : "accent-primary-foreground"}
+        />
+      ) : null}
       {/* Large text sizes shrink the label rather than clip it, so both buttons keep their width. */}
       <Text
         textRole="footnote"
@@ -328,7 +341,13 @@ function ThreadRouteButton(props: {
         minimumFontScale={0.7}
         className={cn(
           "shrink font-yunoo-bold",
-          props.tone === "primary" ? "text-primary-foreground" : "text-foreground",
+          newFrame
+            ? secondary
+              ? "text-nd-fill-text"
+              : "text-nd-strong-text"
+            : secondary
+              ? "text-foreground"
+              : "text-primary-foreground",
         )}
       >
         {props.label}
