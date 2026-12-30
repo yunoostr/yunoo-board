@@ -8,7 +8,7 @@ import type { PullRequestDetail, PullRequestMergeMethod } from "@yunoo/contracts
 import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages, select, part, plural } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { composerPullRequests } from "../../state/pull-requests";
@@ -27,6 +27,7 @@ import { pullRequestStackMerge, singlePullRequestMergeAllowed } from "./pullRequ
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestAction } from "./usePullRequestAction";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
+import { usePullRequestSending } from "./usePullRequestSending";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import type { PullRequestStackState } from "./usePullRequestStack";
@@ -54,8 +55,7 @@ export function usePullRequestMerge(props: {
   const refreshDetail = useAtomRefresh(composerPullRequests.detail(target));
   const refreshActivity = useAtomRefresh(composerPullRequests.activity(target));
   const [selectedMethod, setSelectedMethod] = useState<PullRequestMergeMethod | null>(null);
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
+  const { busy, begin, end } = usePullRequestSending(props.params, "merge");
   const methods = allowedMergeMethods(pr);
   const method = resolveMergeMethod(
     pr,
@@ -174,13 +174,11 @@ export function usePullRequestMerge(props: {
 
   const perform = async (action: MergeAction, shownHeadSha: string | undefined) => {
     if (
-      pending.current ||
       (action !== "disable-auto-merge" && !method) ||
-      (action === "merge" ? !canMerge : !canAutoMerge)
+      (action === "merge" ? !canMerge : !canAutoMerge) ||
+      !begin()
     )
       return;
-    pending.current = true;
-    setBusy(true);
     const response = await runAction({
       ...target,
       input: {
@@ -235,8 +233,7 @@ export function usePullRequestMerge(props: {
     if (!AsyncResult.isSuccess(response)) refreshDetail();
     refreshActivity();
     stack.refresh();
-    pending.current = false;
-    setBusy(false);
+    end(null);
     if (AsyncResult.isFailure(response)) {
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(

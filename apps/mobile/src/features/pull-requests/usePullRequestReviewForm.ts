@@ -10,7 +10,6 @@ import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/s
 import type { PullRequestReviewVerdict } from "@yunoo/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg, useGT } from "gt-react-native";
-import { useRef, useState } from "react";
 
 import { m as resolveMessage } from "../../i18n/messages";
 import { composerPullRequests } from "../../state/pull-requests";
@@ -20,6 +19,7 @@ import { usePullRequestCompletions } from "./usePullRequestCompletions";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
+import { usePullRequestSending } from "./usePullRequestSending";
 
 export type PullRequestReviewParams = PullRequestParams & {
   readonly mode: "review" | "comment";
@@ -27,35 +27,30 @@ export type PullRequestReviewParams = PullRequestParams & {
   readonly reviewedHeadSha?: string | undefined;
 };
 
-function useActionSubmission(params: PullRequestParams) {
+function useActionSubmission(params: PullRequestReviewParams) {
   const navigation = useNavigation();
   const gt = useGT();
   const refreshDetail = useAtomRefresh(composerPullRequests.detail(pullRequestTarget(params)));
   const refreshActivity = useAtomRefresh(composerPullRequests.activity(pullRequestTarget(params)));
-  const pending = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, begin, end } = usePullRequestSending(params, params.mode);
   const submit = async (operation: () => Promise<void>) => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setError(null);
+    if (!begin()) return;
     const result = await settlePromise(async () => {
       await operation();
       refreshDetail();
       refreshActivity();
       if (navigation.isFocused()) navigation.goBack();
     });
-    pending.current = false;
-    setBusy(false);
-    if (AsyncResult.isFailure(result)) {
-      const cause = squashAtomCommandFailure(result);
-      setError(
-        cause instanceof Error
-          ? (errorDisplayMessage(cause, resolveMessage) ?? cause.message)
-          : gt`The provider could not complete this action. Try again.`,
-      );
+    if (AsyncResult.isSuccess(result)) {
+      end(null);
+      return;
     }
+    const cause = squashAtomCommandFailure(result);
+    end(
+      cause instanceof Error
+        ? (errorDisplayMessage(cause, resolveMessage) ?? cause.message)
+        : gt`The provider could not complete this action. Try again.`,
+    );
   };
   return { busy, error, submit };
 }

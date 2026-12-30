@@ -84,15 +84,26 @@ export function MergeSheet(props: {
   const gt = useGT();
   const m = useMessages();
   const { open, pr, merge } = props;
-  // The head it was opened on: what the person read is what is merged.
-  const first = (): Step => (merge.canMerge && merge.status === null ? "merge" : "auto");
-  const [session, setSession] = useState(() => ({ open, step: first(), headSha: pr.headSha }));
-  if (open !== session.open)
-    setSession(
-      open ? { open, step: first(), headSha: pr.headSha } : (current) => ({ ...current, open }),
-    );
+  const first: Step = merge.canMerge && merge.status === null ? "merge" : "auto";
+  // The heads it was opened on: what the person read is what is merged.
+  const opened = () => ({
+    open,
+    step: first,
+    headSha: pr.headSha,
+    layers: merge.scope?.heads ?? null,
+  });
+  const [session, setSession] = useState(opened);
+  if (open !== session.open) setSession(open ? opened() : (current) => ({ ...current, open }));
   const [methodFor, setMethodFor] = useState<Step>("merge");
-  const { step, headSha } = session;
+  const { step, headSha, layers } = session;
+  const moved =
+    pr.headSha !== headSha ||
+    (layers !== null &&
+      layers.some(
+        (seen) =>
+          merge.scope?.heads.find((layer) => layer.number === seen.number)?.headSha !==
+          seen.headSha,
+      ));
   const goTo = (next: Step) => setSession((current) => ({ ...current, step: next }));
   const points = usePointsBeforeMerge(props);
 
@@ -106,7 +117,7 @@ export function MergeSheet(props: {
       ? gt`It has already been merged.`
       : pr.state === "closed"
         ? gt`It has already been closed.`
-        : pr.headSha !== headSha
+        : moved
           ? gt`The branch changed while this was open. Look at the changes before merging.`
           : allowed
             ? null
