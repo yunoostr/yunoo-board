@@ -14,35 +14,54 @@ export interface TeamSection {
   readonly bots: ReadonlyArray<DirectoryBot>;
 }
 
+/** The bots of one machine, or of one of its spaces. */
+export interface TeamBlock {
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly machine: string | null;
+  readonly sections: ReadonlyArray<TeamSection>;
+}
+
 /**
- * Each machine's groups in the owner's order, the empty ones too since a bot can be put in them,
- * then its bots in none.
+ * For each block, its groups in the owner's order, the empty ones too since a bot can be put in
+ * them, then its bots in none. A machine can have several blocks.
  */
-export function teamSections(directory: BotDirectory): ReadonlyArray<TeamSection> {
+export function teamBlocks(directory: BotDirectory): ReadonlyArray<TeamBlock> {
   const several = directory.blocks.length > 1;
-  return directory.blocks.flatMap((block) => {
+  const blocksOf = new Map<EnvironmentId, number>();
+  return directory.blocks.map((block) => {
     const { environmentId } = block;
-    const about = { environmentId, machine: several ? block.label : null };
-    return [
-      ...block.groups.map((group) => ({
-        ...about,
-        key: `${environmentId}:${group.id}`,
-        group: { id: group.id, name: group.name },
-        titled: true,
-        bots: group.bots,
-      })),
-      ...(block.ungrouped.length === 0
-        ? []
-        : [
-            {
-              ...about,
-              key: `${environmentId}:none`,
-              group: null,
-              titled: several || block.groups.length > 0,
-              bots: block.ungrouped,
-            },
-          ]),
-    ];
+    const place = blocksOf.get(environmentId) ?? 0;
+    blocksOf.set(environmentId, place + 1);
+    const key = `${environmentId}:${place}`;
+    const machine = several ? block.label : null;
+    return {
+      key,
+      environmentId,
+      machine,
+      sections: [
+        ...block.groups.map((group) => ({
+          key: `${key}:${group.id}`,
+          environmentId,
+          machine,
+          group: { id: group.id, name: group.name },
+          titled: true,
+          bots: group.bots,
+        })),
+        ...(block.ungrouped.length === 0
+          ? []
+          : [
+              {
+                key: `${key}:none`,
+                environmentId,
+                machine,
+                group: null,
+                titled: several || block.groups.length > 0,
+                bots: block.ungrouped,
+              },
+            ]),
+      ],
+    };
   });
 }
 

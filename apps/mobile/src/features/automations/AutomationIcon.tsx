@@ -17,7 +17,7 @@ import { useResolveClassNames } from "uniwind";
 import { SourceControlIcon } from "../projects/SourceControlIcon";
 
 /** The marks of the trackers that are no git host; Linear's in its own violet, as on the web. */
-const TRACKER_ICONS: Readonly<Record<string, SourceControlIconArtwork>> = {
+export const TRACKER_ICONS: Readonly<Record<string, SourceControlIconArtwork>> = {
   linear: {
     viewBox: "0 0 100 100",
     paths: [

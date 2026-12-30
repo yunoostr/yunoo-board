@@ -26,7 +26,7 @@ import { NdBotRow, NdRow, NdSectionTitle } from "../NdRow";
 import { NdSheet } from "../NdSheet";
 import { NdText } from "../NdText";
 import { useSheetChoice } from "../useSheetChoice";
-import { type TeamSection, teamSections } from "./team.logic";
+import { teamBlocks, type TeamSection } from "./team.logic";
 import { useBotGroupEdits } from "./useBotGroupEdits";
 
 function TeamRow(props: {
@@ -177,8 +177,8 @@ export function TeamScreen() {
   const [group, setGroup] = useState<{ readonly of: TeamGroupRef; readonly open: boolean } | null>(
     null,
   );
-  const sections = teamSections(directory);
-  const several = directory.blocks.length > 1;
+  const blocks = teamBlocks(directory);
+  const isEmpty = blocks.every(({ sections }) => sections.length === 0);
 
   const heading = (section: TeamSection) => {
     if (!section.titled) return null;
@@ -223,53 +223,48 @@ export function TeamScreen() {
         }}
       >
         {away.length === 0 ? null : <AwayMachinesRow machines={away} />}
-        {directory.blocks.map((block) => (
-          <View key={block.environmentId}>
-            {sections
-              .filter((section) => section.environmentId === block.environmentId)
-              .map((section) => (
-                <View key={section.key}>
-                  {heading(section)}
-                  {section.bots.length === 0 ? (
-                    <NdText
-                      size="secondary"
-                      className="text-nd-muted"
-                      style={{ paddingHorizontal: ND.gutter, paddingVertical: 8 }}
-                    >
-                      {gt`No bot in this group yet. Hold a bot to put it here.`}
-                    </NdText>
-                  ) : (
-                    section.bots.map((entry) => (
-                      <TeamRow
-                        key={entry.bot.id}
-                        entry={entry}
-                        onOpen={() =>
-                          selectDetail({
-                            name: "Bot",
-                            params: {
-                              environmentId: String(entry.environmentId),
-                              botId: String(entry.bot.id),
-                            },
-                          })
-                        }
-                        onMenu={() => {
-                          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                          setMenu({ entry, open: true });
-                        }}
-                      />
-                    ))
-                  )}
-                </View>
-              ))}
-            {sections.length > 0 ? (
-              <NewGroupRow
-                environmentId={block.environmentId}
-                machine={several ? block.label : null}
-              />
-            ) : null}
+        {blocks.map((block) => (
+          <View key={block.key}>
+            {block.sections.map((section) => (
+              <View key={section.key}>
+                {heading(section)}
+                {section.bots.length === 0 ? (
+                  <NdText
+                    size="secondary"
+                    className="text-nd-muted"
+                    style={{ paddingHorizontal: ND.gutter, paddingVertical: 8 }}
+                  >
+                    {gt`No bot in this group yet. Hold a bot to put it here.`}
+                  </NdText>
+                ) : (
+                  section.bots.map((entry) => (
+                    <TeamRow
+                      key={entry.bot.id}
+                      entry={entry}
+                      onOpen={() =>
+                        selectDetail({
+                          name: "Bot",
+                          params: {
+                            environmentId: String(entry.environmentId),
+                            botId: String(entry.bot.id),
+                          },
+                        })
+                      }
+                      onMenu={() => {
+                        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        setMenu({ entry, open: true });
+                      }}
+                    />
+                  ))
+                )}
+              </View>
+            ))}
+            {isEmpty ? null : (
+              <NewGroupRow environmentId={block.environmentId} machine={block.machine} />
+            )}
           </View>
         ))}
-        {sections.length > 0 ? null : directory.loading ? (
+        {!isEmpty ? null : directory.loading ? (
           <View className="flex-1 justify-center">
             <AppActivityIndicator colorClassName="accent-nd-muted" />
           </View>

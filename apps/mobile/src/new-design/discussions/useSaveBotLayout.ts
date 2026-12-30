@@ -1,14 +1,13 @@
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { isLostTransportCause } from "@yunoo/client-runtime/rpc";
-import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import type { BotLayout, EnvironmentId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
-import { appAtomRegistry } from "../../state/atom-registry";
-import { botEnvironment, shownBotsAtom } from "../../state/bots";
+import { type BotLayoutChange, changeBotLayout } from "../../state/bot-layout-changes";
+import { botEnvironment } from "../../state/bots";
 import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -44,32 +43,27 @@ export function promptBotGroupName(request: {
 
 /**
  * Saves a change to the order and groups of a machine's bots, and says when it could not. The
- * change starts from the order as it is then, and returns null when nothing is left to change.
+ * change starts from the order as it is once those asked before it are saved, and returns null when
+ * nothing is left to change.
  */
 export function useSaveBotLayout(environmentId: EnvironmentId) {
   const setLayout = useAtomCommand(botEnvironment.setLayout, { reportFailure: false });
-  const save = async (
-    failureTitle: string,
-    change: (layout: BotLayout, bots: ReadonlyArray<ShownBot>) => BotLayout | null,
-  ) => {
-    // Read again now: the order may have changed on the computer since the sheet opened.
-    const { live, bots, layout } = appAtomRegistry.get(shownBotsAtom(environmentId));
-    if (!live || bots === null || layout === null) {
-      Dialog.alert(failureTitle, m(msg("Check the connection and try again.")));
-      return;
-    }
-    const next = change(layout, bots);
-    if (next === null) return;
-    const result = await setLayout({ environmentId, input: next });
-    if (result._tag === "Success") return;
-    Dialog.alert(
-      failureTitle,
-      // The server may have applied it: only the list tells, once it is back.
-      isLostTransportCause(result.cause)
-        ? m(ENVIRONMENT_REQUEST_INTERRUPTED)
-        : (errorDisplayMessage(Cause.squash(result.cause), m) ??
-            m(msg("Check the connection and try again."))),
-    );
+  return (failureTitle: string, change: BotLayoutChange) => {
+    const send = async (next: BotLayout) => {
+      const result = await setLayout({ environmentId, input: next });
+      if (result._tag === "Success") return result.value;
+      Dialog.alert(
+        failureTitle,
+        // The server may have applied it: only the list tells, once it is back.
+        isLostTransportCause(result.cause)
+          ? m(ENVIRONMENT_REQUEST_INTERRUPTED)
+          : (errorDisplayMessage(Cause.squash(result.cause), m) ??
+              m(msg("Check the connection and try again."))),
+      );
+      return null;
+    };
+    void changeBotLayout(environmentId, change, send).then((live) => {
+      if (!live) Dialog.alert(failureTitle, m(msg("Check the connection and try again.")));
+    });
   };
-  return (...args: Parameters<typeof save>) => void save(...args);
 }

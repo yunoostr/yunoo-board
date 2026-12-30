@@ -2,7 +2,7 @@ import { BotGroupId, BotId, type BotLayout, EnvironmentId } from "@yunoo/contrac
 import { describe, expect, it } from "vite-plus/test";
 
 import type { BotDirectory, DirectoryBlock } from "../../state/bot-directory.logic";
-import { stepBotGroup, teamSections } from "./team.logic";
+import { stepBotGroup, teamBlocks } from "./team.logic";
 
 const design = BotGroupId.make("design");
 const launch = BotGroupId.make("launch");
@@ -23,7 +23,9 @@ const directory = (...blocks: ReadonlyArray<DirectoryBlock>): BotDirectory => ({
 // The sections only carry the bots along.
 const bots = [{}] as unknown as DirectoryBlock["ungrouped"];
 
-describe("teamSections", () => {
+const teamSections = (shown: BotDirectory) => teamBlocks(shown).flatMap(({ sections }) => sections);
+
+describe("teamBlocks", () => {
   it("lists the groups, an empty one too, before the bots in none", () => {
     const sections = teamSections(
       directory(
@@ -53,6 +55,18 @@ describe("teamSections", () => {
     expect(sections.map(({ machine, titled }) => [machine, titled])).toEqual([
       ["atelier", true],
       ["vps", true],
+    ]);
+  });
+
+  it("keeps two blocks of one machine apart", () => {
+    const groups = (id: BotGroupId) => ({ groups: [{ id, name: "Design", bots: [] }] });
+    const blocks = teamBlocks(
+      directory(block("atelier", groups(design)), block("atelier", groups(launch))),
+    );
+    expect(new Set(blocks.map(({ key }) => key)).size).toBe(2);
+    expect(blocks.map(({ sections }) => sections.map(({ group }) => group?.id))).toEqual([
+      [design],
+      [launch],
     ]);
   });
 });

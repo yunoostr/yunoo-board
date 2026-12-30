@@ -1,10 +1,5 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  isManagedSettingPath,
-  type McpGatewayServer,
-  type McpServerConfig,
-} from "@yunoo/contracts";
+import { AuthSettingsWriteScope, type EnvironmentId, isManagedSettingPath } from "@yunoo/contracts";
+import { type AtelierServer, mcpServerLabel } from "@yunoo/client-runtime/atelier/servers";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
 
@@ -12,38 +7,13 @@ import { useManagedPolicy } from "~/state/managedPolicy";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope, useEnvironmentSessionAnswered } from "~/state/session";
-import { mcpServerLabel } from "../../settings/McpServerDialog";
 import { useMcpServerAccessKnown } from "../../settings/useMcpServerTry";
 
-export interface AtelierServer {
-  /** The key it is saved under, by which agents know it. */
-  readonly name: string;
-  /** The name it shows. */
-  readonly label: string;
-  readonly config: McpServerConfig;
-  /** What the environment found on asking it; undefined until it has, and when it could not. */
-  readonly status: McpGatewayServer | undefined;
-}
-
-export type ServerState =
-  | "off"
-  /** Agents start its command themselves: only a try tells whether it answers. */
-  | "command"
-  | "checking"
-  | "unchecked"
-  | "unreachable"
-  | "sign-in"
-  | "ready";
-
-/** How a server is, for one that is slow or gone to say so without holding the others back. */
-export function serverState(server: AtelierServer, checking: boolean): ServerState {
-  if (!server.config.enabled) return "off";
-  if (server.config.transport.type === "stdio") return "command";
-  if (server.status === undefined) return checking ? "checking" : "unchecked";
-  if (server.status.unavailable === "insecure-address") return "unchecked";
-  if (server.status.signIn === "unreachable" || server.status.silent === true) return "unreachable";
-  return server.status.signIn === "signed-out" ? "sign-in" : "ready";
-}
+export {
+  type AtelierServer,
+  type ServerState,
+  serverState,
+} from "@yunoo/client-runtime/atelier/servers";
 
 /**
  * The servers added by hand to an environment: the same ones as in its settings, and no copy. With
