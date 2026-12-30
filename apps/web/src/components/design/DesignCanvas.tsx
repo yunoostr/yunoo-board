@@ -791,6 +791,7 @@ export function DesignCanvas({
             onSelect={(adds) => onSelect(chosen(node.element.id, adds || isAdding))}
           />
         ))}
+        {draft?.guides == null ? null : <DesignGuideLines guides={draft.guides} />}
         {place === null || bounds === null || region === null || writing !== null ? null : (
           <>
             {selected.length < 2 || drawnTree === null ? null : (
@@ -830,7 +831,6 @@ export function DesignCanvas({
             </div>
           </>
         )}
-        {draft?.guides == null ? null : <DesignGuideLines guides={draft.guides} />}
         {area === undefined ? null : (
           <div
             data-design-area
