@@ -98,6 +98,15 @@ stand_in() {
 stand_in /opt/mac claude/1.0.0/claude 'echo 1.0.0'
 stand_in /opt/mac codex/1.0.0/bin/codex 'echo 1.0.0'
 job() { launchctl print system/org.yunoo.bots >/dev/null 2>&1; }
+# Waits up to $1 seconds until the bots run nothing named $2, and says how long that took.
+ended_within() {
+  /usr/bin/perl -MTime::HiRes=time,sleep -e 'my ($most, $name) = @ARGV; my $from = time;
+    while (`pgrep -u yunoo-bots -f "$name"`) {
+      if (time - $from > $most) { print "still there after ${most}s\n", `ps -axo user,pid,ppid,pgid,stat,wchan,etime,command | grep "^yunoo-bots" | cut -c1-150`; exit 1 }
+      sleep 0.05;
+    }
+    printf "(ended after %.1fs)\n", time - $from' "$1" "$2"
+}
 nothing_left() {
   ! id yunoo-bots >/dev/null 2>&1 && ! dscl . -read /Users/yunoo-bots >/dev/null 2>&1 &&
     ! dscl . -read /Groups/yunoo-work >/dev/null 2>&1 && ! job && [ ! -e "$rule" ] && [ ! -e "$socket" ]
@@ -197,8 +206,22 @@ as_person 'as-bots /bin/sh -c "sleep 311 & sleep 312"' &
 sleep 1
 asked=$(pgrep -f 'as-bots|PF_UNIX' -U "$person" | tr '\n' ' ')
 [ -z "$asked" ] || kill -KILL $asked
-sleep 4
-check "a command ends with what asked for it" "! pgrep -u yunoo-bots -f 'sleep 31[12]'"
+ended_within 10 'sleep 31[12]'
+check "a command ends with what asked for it" "[ $? -eq 0 ]"
+wait
+# Many, killed as they start or later, with a part that doesn't end when asked to.
+for one in $(seq 1 30); do
+  as_person 'as-bots /bin/sh -c "(trap \"\" TERM; exec sleep 313) & sleep 314"' >/dev/null 2>&1 &
+  [ $((one % 10)) -ne 0 ] || sleep 0.3
+done
+for try in $(seq 1 50); do
+  pgrep -f 'as-bots|PF_UNIX' >/dev/null || break
+  asked=$(pgrep -f 'as-bots|PF_UNIX' -U "$person" | tr '\n' ' ')
+  [ -z "$asked" ] || kill -KILL $asked
+  sleep 0.1
+done
+ended_within 10 'sleep 31[34]'
+check "and thirty do, even what ignores being asked to" "[ $? -eq 0 ]"
 wait
 as_person 'RUN=yunoo-bot-hid-claude-1.scope as-bots /bin/sh -c "env -i /bin/sleep 321 & env -i /bin/sh -c \"sleep 322; :\"" >/dev/null 2>&1' &
 as_person 'RUN=yunoo-bot-other-claude-1.scope as-bots /bin/sleep 323' >/dev/null 2>&1 &

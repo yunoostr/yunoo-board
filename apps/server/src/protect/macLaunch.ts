@@ -91,6 +91,7 @@ if (!$pid) {
 $0 = "${MAC_RUN_NAME} $run" if $run ne "";
 close($_) for ($in, $fromOut, $fromErr, $takes ? $values : ());
 my $feeder = fork;
+if (!defined($feeder)) { kill "KILL", $pid, -$pid; exit 1 }
 if (!$feeder) {
   close($out);
   close($err);
@@ -101,10 +102,7 @@ if (!$feeder) {
     close($to);
     delete $to{$kind};
   }
-  # The owner's side is gone.
-  kill "TERM", -$pid;
-  sleep 2;
-  kill "KILL", -$pid;
+  # The owner's side is gone, which this end says.
   POSIX::_exit(0);
 }
 close($toIn);
@@ -112,8 +110,16 @@ close($toValues) if $takes;
 my %from = (1 => $out, 2 => $err);
 my $status;
 my $heard = 1;
+my $gone = 0;
+my $told = time;
 $SIG{CHLD} = sub { };
-while (!defined($status) || $heard) {
+while (!$gone && (!defined($status) || $heard)) {
+  $gone = 1 if waitpid($feeder, POSIX::WNOHANG()) == $feeder;
+  # Told nothing, once a second: that fails too when the owner's side is gone.
+  if (time != $told) {
+    $told = time;
+    put(\\*STDOUT, pack("aN", 1, 0)) or $gone = 1;
+  }
   if (!defined($status)) {
     my $ended = waitpid($pid, POSIX::WNOHANG());
     $status = $? if $ended == $pid;
@@ -129,8 +135,19 @@ while (!defined($status) || $heard) {
     next if !defined($read) && $!{EINTR};
     if (!$read) { delete $from{$kind}; next }
     $heard = 1;
-    put(\\*STDOUT, pack("aN", $kind, $read) . $data);
+    put(\\*STDOUT, pack("aN", $kind, $read) . $data) or $gone = 1;
   }
+}
+if ($gone) {
+  # Its group, or itself when it has none yet. Then whatever is left of it two seconds later.
+  kill("TERM", -$pid) or defined($status) or kill("TERM", $pid);
+  for (1 .. 20) {
+    $status = $? if !defined($status) && waitpid($pid, POSIX::WNOHANG()) == $pid;
+    last if defined($status) && !kill(0, -$pid);
+    select(undef, undef, undef, 0.1);
+  }
+  kill "KILL", -$pid;
+  POSIX::_exit(0);
 }
 kill "KILL", $feeder;
 my $code = $status & 127 ? 128 + ($status & 127) : $status >> 8;
