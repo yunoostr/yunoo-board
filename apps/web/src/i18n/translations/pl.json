@@ -28597,6 +28597,62 @@
   "8a87fc86137536a5": "Arkusze",
   "397d7cee615a9376": [["count"], "+ stron"],
   "36e79f10e316305e": "Podgląd ograniczony do 1000 stron.",
+  "3f39d5614fc29e5c": "Nazwa i rola",
+  "b4b11d8d1f2d31cd": "Instrukcje",
+  "385fee75ed0e2bdd": "Brak instrukcji",
+  "b46c1d6559582f92": [
+    "Instrukcje bota ",
+    ["name"],
+    " zmieniły się po napisaniu tych, które nie są jeszcze zapisane."
+  ],
+  "b0b01a06cfc1e903": "Zapisz moje",
+  "a77d6a1cad3375ff": "Odrzuć moje",
+  "4758874def11cefc": "Twój tekst jest przechowywany na tym urządzeniu.",
+  "6625c89f59260552": "Zapisywane podczas pisania",
+  "f11017be00dbb8d8": "Gotowe",
+  "db624e4c2f729589": "Zmień twarz",
+  "420495e182c8f41c": ["Napisz do ", ["name"]],
+  "a6787b198213fb0a": "Między botami",
+  "4be2eaa3e69a4120": "Nie znaleziono bota",
+  "bccdf22bdb40394c": "Ten bot już nie istnieje.",
+  "c8ea069de101f324": "Jego automatyzacje",
+  "52fa0ad99edc7294": "Zobacz wszystkie",
+  "f7865dddd59c0226": [
+    ["name"],
+    " nie ma jeszcze automatyzacji. Najpierw dodaj projekt do ",
+    ["name"],
+    "."
+  ],
+  "a640192218074bd4": "Jego wątki",
+  "e4e64718a2cc74fe": [["name"], " nie ma jeszcze wątków."],
+  "297bf49265733b20": "Co zapamiętał",
+  "827851add10b1619": ["To, czego uczy się ", ["name"], ", jest tu przechowywane między wątkami."],
+  "ee8c23487236f379": "Scala samodzielnie",
+  "0a07c96499e4491c": "Przenieś w górę",
+  "d8a872aed5a52ea8": "Przenieś w dół",
+  "271a68d16e86b149": "Usuń grupę",
+  "3a9dbd3b67d08aec": "Grupy",
+  "9ebac55c9058b7f1": "Twoja kolejność",
+  "ad51f5a0e1c05799": "Ostatnia aktywność",
+  "84ed16104494ab0a": "Nazwa",
+  "f401263313450c8f": ["Nowy wątek z ", ["name"]],
+  "056cc44f5c652291": "Boty do pokazania",
+  "7a5bb786adb17731": "Wszystkie",
+  "3c03937ce8b839f3": "W tej grupie nie ma jeszcze bota. Przeciągnij go tutaj lub kliknij bota prawym przyciskiem.",
+  "310e5cc01a662fa2": "Żaden bot teraz nie pracuje.",
+  "4ed78309732af487": "Żaden bot na Ciebie nie czeka.",
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątki"],
+        "many": [["count"], " wątków"],
+        "one": [["count"], " wątek"],
+        "other": [["count"], " wątków"]
+      }
+    ]
+  ],
   "54be3592ceac7c09": [
     [
       "total",

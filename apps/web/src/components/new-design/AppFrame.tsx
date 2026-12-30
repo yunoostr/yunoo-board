@@ -23,6 +23,7 @@ import {
 import { BackgroundThreadAnnouncer } from "../BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
+import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
 import { AppFrameContext } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
@@ -48,7 +49,14 @@ function centerWindowButtons(row: HTMLElement) {
   };
 }
 
-function TopRowStart({ title }: { readonly title: string | null }) {
+function TopRowStart({
+  title,
+  foldable,
+}: {
+  readonly title: string | null;
+  /** The bar's panel shows under this title, so it can be folded and opened again. */
+  readonly foldable: boolean;
+}) {
   const { state, isMobile } = useSidebar();
   return (
     <div
@@ -59,7 +67,8 @@ function TopRowStart({ title }: { readonly title: string | null }) {
       )}
     >
       {title === null ? null : (
-        <h1 className="truncate px-1 text-nd-body font-semibold text-nd-text max-md:order-last">
+        // On a phone's width a page's tabs need the room: they say where one is.
+        <h1 className="truncate px-1 text-nd-body font-semibold text-nd-text max-md:order-last max-sm:group-has-data-[slot=nd-tab-row]/top-row:sr-only">
           {title}
         </h1>
       )}
@@ -68,11 +77,19 @@ function TopRowStart({ title }: { readonly title: string | null }) {
         <div className="flex items-center max-md:hidden">
           <BotBarActions />
         </div>
+      ) : foldable && isElectron ? (
+        <div className="flex items-center max-md:hidden">
+          <HistoryNavigationButton direction="back" />
+          <HistoryNavigationButton direction="forward" />
+        </div>
       ) : null}
       {/* Mounted on every page: it also carries the app's shortcuts. */}
       <SidebarControl
         showSidebar
-        className={cn("pointer-events-auto static z-auto h-auto", title !== null && "md:hidden")}
+        className={cn(
+          "pointer-events-auto static z-auto h-auto",
+          title !== null && !(foldable && state === "collapsed") && "md:hidden",
+        )}
       />
     </div>
   );
@@ -80,13 +97,38 @@ function TopRowStart({ title }: { readonly title: string | null }) {
 
 /** The bar's panel, beside the icon column. A small window opens both from the side. */
 function BarPanel({
+  listTitle,
+  setList,
   onResetWidth,
   ...props
 }: Pick<ComponentProps<typeof Sidebar>, "resizable" | "style"> & {
+  /** The open page's name, while it shows its own list here in place of the bots. */
+  readonly listTitle: string | null;
+  readonly setList: (list: HTMLElement | null) => void;
   readonly onResetWidth: () => void;
 }) {
   const gt = useGT();
   const { isMobile } = useSidebar();
+  const content = (
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          listTitle !== null && "invisible absolute inset-0",
+        )}
+      >
+        <BotBar />
+      </div>
+      <div
+        ref={setList}
+        data-frame-list
+        className={cn(
+          "scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto p-2 [scrollbar-width:none]",
+          listTitle === null && "hidden",
+        )}
+      />
+    </div>
+  );
   return (
     <Sidebar
       side="left"
@@ -95,19 +137,17 @@ function BarPanel({
       data-app-sidebar=""
       {...workspaceAreaProps("sidebar", 0)}
       role="navigation"
-      aria-label={gt`Threads`}
+      aria-label={listTitle ?? gt`Threads`}
       className="[--sidebar-row-active:var(--nd-selected-in-panel)] [--sidebar-row-selected:var(--nd-selected-in-panel)] [--sidebar:var(--nd-panel)]"
       {...props}
     >
       {isMobile ? (
         <div className="flex min-h-0 flex-1">
           <PageRail className="pt-(--workspace-topbar-height)" />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <BotBar />
-          </div>
+          {content}
         </div>
       ) : (
-        <BotBar />
+        content
       )}
       <SidebarRail onDoubleClick={onResetWidth} />
     </Sidebar>
@@ -121,10 +161,12 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
   const [topRow, setTopRow] = useState<HTMLElement | null>(null);
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
+  const [list, setList] = useState<HTMLElement | null>(null);
+  const [listTitle, setListTitle] = useState<string | null>(null);
   const pathname = useLocation({ select: (location) => location.pathname });
   // Settings and Usage cover the bar and the panel; the page under them stays mounted.
   const covered = isAppModalPage(pathname);
-  const title = covered ? (pathname === "/usage" ? gt`Usage` : gt`Settings`) : null;
+  const title = covered ? (pathname === "/usage" ? gt`Usage` : gt`Settings`) : listTitle;
   const {
     panelAnimationsSuppressed,
     macosButtonsShown,
@@ -139,7 +181,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
-      <AppFrameContext value={{ topRow, tools, page }}>
+      <AppFrameContext value={{ topRow, tools, page, list, setListTitle }}>
         <SidebarProvider
           className={cn(
             "h-dvh! min-h-0!",
@@ -163,11 +205,11 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
             <div
               ref={rowRef}
               className={cn(
-                "relative z-30 mt-(--workspace-controls-top) flex h-(--workspace-topbar-height) shrink-0 items-center pr-2 wco:pr-(--workspace-native-controls-inset)",
+                "group/top-row relative z-30 mt-(--workspace-controls-top) flex h-(--workspace-topbar-height) shrink-0 items-center pr-2 wco:pr-(--workspace-native-controls-inset)",
                 isElectron && "drag-region",
               )}
             >
-              <TopRowStart title={title} />
+              <TopRowStart title={title} foldable={!covered} />
               <div
                 ref={setTopRow}
                 data-frame-top-row
@@ -187,6 +229,8 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
               <div className="relative flex min-h-0 min-w-0 flex-1 md:pr-2 md:pb-2">
                 <div className={cn("flex min-w-0 flex-1", covered && "invisible")}>
                   <BarPanel
+                    listTitle={listTitle}
+                    setList={setList}
                     resizable={resizable}
                     onResetWidth={resetSidebarWidth}
                     style={windowControlsInsetStyle}

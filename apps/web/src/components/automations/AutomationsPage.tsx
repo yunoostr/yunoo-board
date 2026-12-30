@@ -86,9 +86,10 @@ const isPaused = (automation: AutomationSummary) =>
   !automation.enabled && automation.publishedVersion !== null;
 
 /** What starts it, as the icon on the left of its row: the logo of the service it watches. */
-function TriggerIcon(props: {
+export function TriggerIcon(props: {
   readonly trigger: string | null | undefined;
   readonly service: string | undefined;
+  readonly className?: string;
 }) {
   const Icon =
     props.service !== undefined
@@ -113,6 +114,7 @@ function TriggerIcon(props: {
         "flex size-9 items-center justify-center rounded-lg border [&_svg]:size-4.5",
         // A service's logo in the text's colour; a plain kind of trigger in the muted one.
         props.service === undefined ? "text-muted-foreground" : "text-foreground",
+        props.className,
       )}
     >
       <Icon />
@@ -314,7 +316,7 @@ const isWrong = (run: AutomationSummary["lastRun"] | null) =>
   run?.status === "stopped" || run?.status === "unfinished";
 
 /** What a run of it waits for its owner on, as the page of the automation says it. */
-function useHoldText(entry: EnvironmentAutomation) {
+export function useHoldText(entry: EnvironmentAutomation) {
   const gt = useGT();
   const known = useKnownBots();
   const failure = useFailureText();
@@ -335,7 +337,7 @@ function useHoldText(entry: EnvironmentAutomation) {
 }
 
 /** The one line under its name: what it waits on, how its last run went, or when it runs next. */
-function useAutomationLine() {
+export function useAutomationLine() {
   const gt = useGT();
   const when = useWhen();
   const releasing = useReleasingText();
