@@ -11,13 +11,15 @@ import { useSidebarMobile } from "../ui/sidebar";
 
 const dismiss = () => void persistClientSettingsPatch({ newDesignNoticePending: false });
 
-/** Said once after the update that turned the new design on: where things went, and the way back. */
+/** Said once after the update that brought the new design: where things went, and the way back. */
 export function NewDesignNotice() {
   const gt = useGT();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const headingId = useId();
-  const pending = useClientSettings((settings) => settings.newDesignNoticePending === true);
+  const pending = useClientSettings(
+    (settings) => settings.newDesignEnabled && settings.newDesignNoticePending === true,
+  );
   const shortcut = shortcutLabelForCommand(
     useAtomValue(primaryServerKeybindingsAtom),
     "commandPalette.toggle",

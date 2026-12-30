@@ -11,8 +11,12 @@ import {
 import { SidebarProvider } from "../ui/sidebar";
 import { NewDesignNotice } from "./NewDesignNotice";
 
-function open(newDesignNoticePending: boolean) {
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignNoticePending });
+function open(newDesignNoticePending: boolean, newDesignEnabled = true) {
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    newDesignEnabled,
+    newDesignNoticePending,
+  });
   return render(
     <SidebarProvider>
       <NewDesignNotice />
@@ -45,5 +49,11 @@ it("leads to the setting that brings the previous design back", async () => {
 it("says nothing to a new install", async () => {
   using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
   await using screen = await open(false);
+  await expect.element(screen.getByRole("region")).not.toBeInTheDocument();
+});
+
+it("says nothing to someone who turned the new design off", async () => {
+  using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
+  await using screen = await open(true, false);
   await expect.element(screen.getByRole("region")).not.toBeInTheDocument();
 });

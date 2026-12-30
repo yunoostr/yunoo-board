@@ -98,25 +98,18 @@ function getClientSettingsSnapshot(): ClientSettings {
   return clientSettingsSnapshot;
 }
 
-/** What a version before the sidebar modes, or before the new design was the default, left behind. */
-function outdatedClientSettings(settings: ClientSettings) {
-  return {
-    sidebar: settings.sidebarBotThreadsInListEnabled !== undefined,
-    design: settings.newDesignNoticePending === undefined,
-  };
-}
-
 /**
- * Brings settings saved by an older version up to this one, or returns null when there is nothing to
- * do. An `off` for the new design saved then is that version's default, not a choice.
+ * Brings settings saved by an older version up to this one, null when there is nothing to do. The
+ * old sidebar key means the bots mode and its notice; no `newDesignNoticePending` means the new
+ * design is still to announce. Whether that design is on is never changed here.
  */
 export function migrateClientSettings(settings: ClientSettings): ClientSettings | null {
-  const outdated = outdatedClientSettings(settings);
-  if (!outdated.sidebar && !outdated.design) return null;
+  const oldSidebar = settings.sidebarBotThreadsInListEnabled !== undefined;
+  if (!oldSidebar && settings.newDesignNoticePending !== undefined) return null;
   return {
     ...Struct.omit(settings, ["sidebarBotThreadsInListEnabled"]),
-    ...(outdated.sidebar && { sidebarMode: "bots" as const, sidebarModeNoticePending: true }),
-    ...(outdated.design && { newDesignEnabled: true, newDesignNoticePending: true }),
+    ...(oldSidebar && { sidebarMode: "bots" as const, sidebarModeNoticePending: true }),
+    newDesignNoticePending: settings.newDesignNoticePending ?? true,
   };
 }
 
@@ -227,25 +220,18 @@ function refreshClientSettingsFromOtherTab(): void {
   void enqueueClientSettingsPersistence(async () => {
     const persistedSettings = await ensureLocalApi().persistence.getClientSettings();
     if (!persistedSettings) return;
-    const outdated = outdatedClientSettings(persistedSettings);
-    if (!outdated.sidebar && !outdated.design) {
+    if (persistedSettings.sidebarBotThreadsInListEnabled === undefined) {
       replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
       return;
     }
-    // A tab still on an old version dropped the choices it does not know: this tab's win, and go
-    // back to storage without the old key.
+    // A tab still on the old version wrote the old key, and dropped the sidebar mode it does not
+    // know: this tab's mode wins, and goes back to storage without the old key.
     const current = getClientSettingsSnapshot();
     const repaired: ClientSettings = {
       ...DEFAULT_CLIENT_SETTINGS,
       ...Struct.omit(persistedSettings, ["sidebarBotThreadsInListEnabled"]),
-      ...(outdated.sidebar && {
-        sidebarMode: current.sidebarMode,
-        sidebarModeNoticePending: current.sidebarModeNoticePending,
-      }),
-      ...(outdated.design && {
-        newDesignEnabled: current.newDesignEnabled,
-        newDesignNoticePending: current.newDesignNoticePending ?? false,
-      }),
+      sidebarMode: current.sidebarMode,
+      sidebarModeNoticePending: current.sidebarModeNoticePending,
     };
     replaceClientSettingsSnapshot(repaired);
     await defaultClientSettingsPersistence(repaired);

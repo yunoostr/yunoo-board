@@ -597,8 +597,8 @@ export const ClientSettingsSchema = Schema.Struct({
   proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   newDesignEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  // Whether the new design still has to say once where things went. Absent from settings saved before
-  // it was on by default, so its presence tells an update from a new install.
+  // Whether the new design still has to say once where things went. Absent from settings saved by a
+  // version that does not know it: an update, not a new install.
   newDesignNoticePending: Schema.optionalKey(Schema.Boolean),
   boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   boringSidebarMultilineRows: Schema.Boolean.pipe(
