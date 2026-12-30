@@ -59,15 +59,12 @@ function Row(props: { label: ReactNode; hint?: ReactNode; value: ReactNode }) {
   );
 }
 
-export function InboxPullRequestDetail(props: {
-  item: InboxPullRequestReadyItem;
-  environmentId: EnvironmentId;
-  bot: Bot | undefined;
-  primaryLabel: string | null;
+/** A ready pull request as its host has it now, and its merge. Both designs use it. */
+export function useInboxPullRequest(props: {
+  readonly item: InboxPullRequestReadyItem;
+  readonly environmentId: EnvironmentId;
 }) {
   const { item, environmentId } = props;
-  const gt = useGT();
-  const m = useMessages();
   const reference = internPullRequestReference(
     pullRequestPanelReference({ ...item.pullRequest, projectId: item.projectId }),
   );
@@ -77,7 +74,6 @@ export function InboxPullRequestDetail(props: {
     (entry) => entry.item.type === "assistant_message",
   );
   const botSummary = (useAssistantMessageText(threadRef, lastReply?.item.id) ?? "").trim();
-  const openPrLink = useOpenPrLink();
   const lastSelectedMergeMethod = useUiStateStore((state) => state.pullRequestMergeMethod);
   const resolveProjectDefaultMergeMethod = usePullRequestDefaultMergeMethodResolver(
     environmentId,
@@ -119,17 +115,61 @@ export function InboxPullRequestDetail(props: {
     detail === null
       ? 0
       : pullRequestConversationThreads(detail).filter((thread) => !thread.isResolved).length;
+
+  const merge = async () => {
+    setConfirming(false);
+    await perform("merge");
+  };
+
+  return {
+    actionPending,
+    additions,
+    botSummary,
+    canMerge,
+    changed,
+    changedFiles,
+    confirming,
+    deletions,
+    detail,
+    merge,
+    mergeMethod,
+    setConfirming,
+    unresolved,
+  };
+}
+
+export function InboxPullRequestDetail(props: {
+  item: InboxPullRequestReadyItem;
+  environmentId: EnvironmentId;
+  bot: Bot | undefined;
+  primaryLabel: string | null;
+}) {
+  const { item } = props;
+  const { pullRequest } = item;
+  const gt = useGT();
+  const m = useMessages();
+  const openPrLink = useOpenPrLink();
+  const {
+    actionPending,
+    additions,
+    botSummary,
+    canMerge,
+    changed,
+    changedFiles,
+    confirming,
+    deletions,
+    detail,
+    merge,
+    mergeMethod,
+    setConfirming,
+    unresolved,
+  } = useInboxPullRequest(props);
   const review =
     pullRequest.reviewDecision === null
       ? null
       : reviewDecisionPresentation(pullRequest.reviewDecision);
 
   const startMerge = () => setConfirming(true);
-
-  const merge = async () => {
-    setConfirming(false);
-    await perform("merge");
-  };
 
   return (
     <>

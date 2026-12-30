@@ -136,6 +136,11 @@ export const InboxApprovalItem = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   runtimeMode: RuntimeMode,
   options: Schema.Array(ProviderApprovalOption),
+  /**
+   * Set until the request's text has reached the server, which an agent that says nothing never
+   * sets: until then the request can be refused but not allowed.
+   */
+  detailPending: Schema.optionalKey(Schema.Literal(true)),
   /** Set when a bot asks to use an app; `command` is the same in one text. */
   appCall: Schema.optionalKey(AppCallApproval),
   /** Set when the thread can always allow this request in its project; see `ProviderApprovalProjectRules`. */

@@ -12,6 +12,7 @@ import {
   SOURCE_CONTROL_MEDIA_ASSET,
   ThreadId,
   TurnItemId,
+  SpaceImage,
 } from "@yunoo/contracts";
 import { PROJECT_FAVICON_FALLBACK_MARKER } from "@yunoo/shared/projectFavicon";
 import { readImageDimensions } from "@yunoo/shared/imageDimensions";
@@ -257,6 +258,29 @@ describe("AssetAccess", () => {
       // The name asked for is not the one that is read.
       const served = yield* resolveAsset(token, "../../settings.json");
       expect(served).toEqual({ kind: "file", path: `${stateDir}/design-assets/${asset}.png` });
+      if (served?.kind !== "file") return;
+      const { headers } = yield* assetFileResponse(served);
+      expect(headers["content-type"]).toBe("image/png");
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("serves the picture of a space under a URL that names it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const hash = "b".repeat(64);
+      const { relativeUrl } = yield* issueAssetUrl({
+        resource: { _tag: "space-image", image: SpaceImage.make(`${hash}.png`) },
+      });
+      const [token, fileName] = relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/");
+      expect(fileName).toBe(`v${hash}-space.png`);
+      expect(yield* resolveAsset(token!, fileName!)).toBeNull();
+      yield* fs.makeDirectory(`${stateDir}/space-images`, { recursive: true });
+      yield* fs.writeFile(`${stateDir}/space-images/${hash}.png`, screenshotPng);
+      // The name asked for is not the one that is read.
+      const served = yield* resolveAsset(token!, "../../settings.json");
+      expect(served).toEqual({ kind: "file", path: `${stateDir}/space-images/${hash}.png` });
       if (served?.kind !== "file") return;
       const { headers } = yield* assetFileResponse(served);
       expect(headers["content-type"]).toBe("image/png");

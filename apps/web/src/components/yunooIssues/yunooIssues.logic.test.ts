@@ -10,20 +10,22 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  DEFAULT_YUNOO_ISSUE_VIEWS,
   type EnvironmentYunooIssue,
+  issueTimeline,
+  issuesForListFilters,
+  parseLabels,
+  safePullRequestUrl,
+  stopsBotTask,
+} from "@yunoo/client-runtime/yunoo-issues";
+import {
+  DEFAULT_YUNOO_ISSUE_VIEWS,
   NO_YUNOO_ISSUE_FILTERS,
   findEnvironmentIssue,
   groupIssuesByStatus,
   hasSeveralIssueEnvironments,
   issueMatchesFilters,
-  issueTimeline,
-  issuesForListFilters,
   legacyYunooIssueTarget,
-  parseLabels,
-  safePullRequestUrl,
   sameYunooIssueFilters,
-  stopsBotTask,
 } from "./yunooIssues.logic";
 
 const decodeIssueId = Schema.decodeSync(YunooIssueId);

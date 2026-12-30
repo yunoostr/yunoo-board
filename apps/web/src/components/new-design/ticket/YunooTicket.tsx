@@ -7,6 +7,13 @@ import {
 } from "@yunoo/client-runtime/state/issues";
 import { botThreads } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
+import {
+  issueTimeline,
+  parseLabels,
+  safePullRequestUrl,
+  YUNOO_ISSUE_PRIORITY_ORDER,
+  YUNOO_ISSUE_STATUSES,
+} from "@yunoo/client-runtime/yunoo-issues";
 import type {
   Bot,
   EnvironmentId,
@@ -47,13 +54,6 @@ import { useYunooIssueEditing } from "../../yunooIssues/useYunooIssueEditing";
 import { useYunooIssueLabels } from "../../yunooIssues/useYunooIssueLabels";
 import { YunooIssueAssigneeMenu } from "../../yunooIssues/YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "../../yunooIssues/YunooIssueIcons";
-import {
-  issueTimeline,
-  parseLabels,
-  safePullRequestUrl,
-  YUNOO_ISSUE_PRIORITY_ORDER,
-  YUNOO_ISSUE_STATUSES,
-} from "../../yunooIssues/yunooIssues.logic";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { CommentField } from "./CommentField";
 import { pullRequestAddressName, splitActor } from "./ticket.logic";

@@ -45,7 +45,7 @@ const STATUS_ACTIONS: readonly PullRequestAction[] = [
   "reopen",
   "revert",
 ];
-const CHECK_PRIORITY = {
+export const CHECK_PRIORITY = {
   failure: 0,
   "action-required": 1,
   pending: 2,
