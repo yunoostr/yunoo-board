@@ -10,7 +10,6 @@
   "5c9546c1890c92e4": "Settings",
   "037a4916bf2b0460": ["Could not decode the local connection catalog: ", ["cause"]],
   "10120b5d944f12a4": ["Could not encode the local connection catalog: ", ["cause"]],
-  "24476ec1947a8583": "Everything",
   "cca73d77b4caa2c8": ["Could not load the local connection catalog: ", ["cause"]],
   "170a1b2663000416": ["Could not save the local connection catalog: ", ["cause"]],
   "3d57efc5e941cd4b": "Threads",
@@ -256,6 +255,7 @@
   "4ade356cf0d939f4": "Browser viewer could not start. Reconnect to try again.",
   "b26522cdfeb6586e": "This app could not start the browser viewer. Reconnect to try again. If it keeps happening, update the app.",
   "4e88f26ae597d49b": "Browser viewer stopped. Reconnect to try again.",
+  "83fbf4b40de57692": "7 days",
   "59cdc22ed3bd6bde": "Accept",
   "c79c264491fe6fdf": "Username",
   "87b0b4cbe64e9021": "Password",
@@ -301,7 +301,6 @@
   "fce66601871797c5": "Preview",
   "fa845d24c3cb96c3": "Source",
   "2986641f41a54a69": "Disable word wrap",
-  "c8a123ec7e3693d5": "What it does without asking",
   "cd5b9b44450869c0": "Enable word wrap",
   "ee361b7450085f83": "Copy preview",
   "537ec701af9e7cd6": "Copy contents",
@@ -346,6 +345,7 @@
   "2155bbe204e58369": "This folder is empty",
   "98e41f32da95fc81": "No matching files",
   "a4594ce1af1da600": "This folder has more entries than can be listed.",
+  "3adbdb7115b605a7": ["from ", ["since"], " to ", ["until"]],
   "421f8e0c86477b36": "Showing the first matches. Refine the search to narrow them.",
   "3e7ac644de5ef747": "Search files",
   "54b1dcb4f1e09e57": "Loading PDF...",
@@ -479,7 +479,6 @@
   "988b9a7158aeaf53": "No threads in this environment",
   "ab2bc227a65b87d3": "Choose another environment or create a new task.",
   "2451a27fb2dd15e8": "No threads yet",
-  "160faaad37d816f1": "Share",
   "d9f2653c30769c69": "Create a task to start a new coding session.",
   "8b479a8cc85ec5d8": "Search threads",
   "3d7bbc303ccd2dd1": "More actions",
@@ -505,6 +504,7 @@
     ["free"],
     " left where Yunoo keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
+  "8cac834ea48e3bdc": "24 hours",
   "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
   "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
   "8331636ba4228be0": [["agent"], " (shared)"],
@@ -651,6 +651,7 @@
   "e45dcf348dd8213e": "This connection cannot change threads.",
   "00fd39155f15d018": "This environment's server does not support settling yet. Update the server to use Settle.",
   "1bc98082547bea7b": "This thread is working. Interrupt it first, then try again.",
+  "7ceb1fc9eee4d1a7": "Closed",
   "d1d4186f433d5161": "Could not restore snooze",
   "62665fcc9d0035d5": "Could not undo unpin",
   "462b43405ff77a6b": "Could not undo settle",
@@ -685,6 +686,7 @@
   "9ade536105186bfc": "This environment's server does not support pinning yet. Update the server to use Pin.",
   "621572aad5273a78": "The thread could not be pinned.",
   "c677590697eb04bc": "Could not unpin thread",
+  "24476ec1947a8583": "Everything",
   "3dbe265bc0385cb2": "The thread could not be unpinned.",
   "0e92865e18bc4a40": "Could not update auto-settle",
   "c773f8ffc9995bd7": "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
@@ -693,7 +695,6 @@
   "576d1af7592d38b6": "This environment's server does not support title regeneration yet. Update the server to regenerate thread titles.",
   "c5f3c59f030f5efb": "The thread title could not be regenerated.",
   "8b6b79702f5776bd": "Rename thread",
-  "063c9f2f28824a78": "No",
   "792ceb7d959184e5": "Rename",
   "7bbe0419bcc804fa": "Could not rename thread",
   "b96257e741d2d341": "Thread title cannot be empty.",
@@ -850,6 +851,7 @@
       }
     ]
   ],
+  "ee05afef10050397": "Folder",
   "665b0fefb5dad10b": [
     [
       "count",
@@ -1137,7 +1139,6 @@
   "14bbcad4e392e8f7": ["Creates ", ["path"], " on ", ["environment"]],
   "7c3adb711cde1998": ["Creates ", ["path"]],
   "3a406f232980d076": ["Goes in ", ["path"], " on ", ["environment"]],
-  "16affa3058cbd366": "Draft",
   "aff931ed5de6d89b": ["Goes in ", ["path"]],
   "49220c6d90bbe648": ["Create private repository on ", ["provider"]],
   "83415d81aad5dbb9": "Creating…",
@@ -1296,7 +1297,6 @@
   "5d330bbc9723eef1": "Environment",
   "db75c621532c2eac": "State",
   "1a855e24dac40594": "Involvement",
-  "a1e1ea84c3e2f563": "Message",
   "7bfe6d72241ff293": "Filters",
   "94420f8b8513354b": [
     [
@@ -1409,7 +1409,6 @@
   "bcdbd67c1aa33eca": "Closed",
   "5fff69737b24d87d": "Draft",
   "bcd1d2e96d012db8": "Resolve conflicts to merge",
-  "7ceb1fc9eee4d1a7": "Closed",
   "3a7df0ca9bdb9d71": [
     "Auto-merge pending (",
     [
@@ -1584,6 +1583,7 @@
   "b18de8ccd6aeb49f": ["reviewing ", ["sha"]],
   "138b1600461284c3": "Summary",
   "4b2a03ff6edb3323": "Comment",
+  "c5effbc2bdaea80a": "Give it a goal",
   "8a8c007a40e085a1": "Summary required to request changes…",
   "06c06a503c83530f": "Summarize your review…",
   "527e1f51d9197bb0": "Write a comment…",
@@ -1728,6 +1728,7 @@
       }
     ]
   ],
+  "16affa3058cbd366": "Draft",
   "eb481dd84d147c71": [
     [
       "count",
@@ -1742,6 +1743,7 @@
   "99cbd8bf436ad5dd": "Show in activity",
   "11cbde252e47d425": "Resolved or dismissed",
   "b8a8a3eef202d4c7": "Oldest",
+  "e0ae24df1184bb07": "Count in",
   "536afa69113b3cdc": "PRs Requesting My Review",
   "263bd7018f7790f3": "Add an environment in Settings to browse its pull requests.",
   "d289eb0bd431a35a": "Reconnect to load pull requests that aren't saved on this device.",
@@ -1763,6 +1765,7 @@
   ],
   "46662d828180d1bc": "Mark ready for review",
   "5a5b5cef22274c05": "Convert to draft",
+  "51a64b4681ded623": "Yes",
   "1b4dcafee2f07c18": [
     "Close ",
     [
@@ -1954,7 +1957,6 @@
       }
     ]
   ],
-  "c5effbc2bdaea80a": "Give it a goal",
   "8802e6b9ae8df7b9": [
     [
       "count",
@@ -2269,6 +2271,7 @@
   "c62674929e46b540": "MesloLGS NF",
   "91505e58f9c298f2": "Includes Nerd Font symbols",
   "ee87bc51004c46d0": "Text preview",
+  "2e144f7b0b0cd601": ["Restarts at ", ["time"]],
   "af6e57d78920b33c": "Chat messages, headings, and prose scale with this size and typeface.",
   "07b88f0e514ec75b": "Color scheme",
   "8892e553d5365d77": "Themes",
@@ -2292,7 +2295,6 @@
   "10cef7320fb0d0e9": "Unarchive",
   "da15b6249d6f5e8c": ["Unarchive ", ["title"]],
   "3f60320bf9dc8087": "Delete",
-  "d5fbc6604810f799": "A command",
   "bf9237df788d3b3c": "Sort by archived date",
   "d17f0d32825215a6": "Newest first",
   "fec209115d4b4c5c": "Oldest first",
@@ -2370,6 +2372,7 @@
   "004b2b37fbbf025e": ["Managed by ", ["organization"], "."],
   "a3cc06bd247aaa0a": "Updates come from source. Pull the latest changes and rebuild.",
   "513d89bb3dc1272b": ["Get help from ", ["organization"]],
+  "b129c2eb00d6eb05": "Create",
   "a98dd2820514f1f8": "Update queued",
   "5c9c90869136d851": "Update running",
   "d0f8d64ce6c3a96d": "Update succeeded",
@@ -2386,6 +2389,7 @@
   "20fb17df3ae85930": "Tap + to add one.",
   "6274c9c302ffafc6": "Sidebar",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
+  "17d64d2172a63d78": "A project file",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "1c1929d5704758d3": "Linked environments",
@@ -2550,13 +2554,21 @@
     ["product"],
     ". Update it to schedule a one-time task, or pick another schedule."
   ],
+  "9dd9369033578c3f": "If billed at full API rates",
   "a401b88ac0ef40f3": "Invalid filter",
   "29b296900c01419b": "Invalid webhook settings",
   "01df4954e6f6ed98": "Each dedupe key must contain a valid request placeholder. The coalesce window must be whole seconds from 10 to 3600, or blank.",
   "cc96c451cbd93a5f": "Incomplete task",
   "6b02d0bb48326582": "Add a name, prompt, project, model, valid schedule, and checkout path if needed.",
+  "b24830d3851c5dc7": [
+    "Tokens over time, ",
+    ["total"],
+    " in all, highest ",
+    ["amount"],
+    ", ",
+    ["day"]
+  ],
   "8291edd601f8134e": "Project unavailable",
-  "62c2e92fffafcb5d": "Its page",
   "064fe3bf831fc9ef": "Choose a project in this environment.",
   "cd00cc7ea97fd2aa": "Save the changes?",
   "aed7d9326b2354d5": "Could not save task",
@@ -2654,6 +2666,7 @@
   "edb858c509e59378": "Finished paragraphs",
   "4049cded13bd35e9": "Show each paragraph or code block as it completes.",
   "1a4ff27dba50d34c": "Use the repository's yunoo.json, or initialize recursively.",
+  "063c9f2f28824a78": "No",
   "4f2415e4e64f745b": "Recursive",
   "ce56f2b3158d3b23": "Initialize nested submodules too.",
   "6da640c1bb806b85": "Top level only",
@@ -2755,7 +2768,6 @@
   "cc219dda86f357ab": "Resume interrupted threads after an update or restart.",
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
   "6422aaf10e826a7a": "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
-  "6ed9420150382ef6": "Add to the message",
   "b35682794f0edef1": "Connections",
   "f31a9409e10172ef": "servers",
   "2dbf1c7e4745f022": "connections",
@@ -2765,13 +2777,13 @@
   "236a3358c0e50ed0": "General",
   "b7508c3a0ad5f520": "language",
   "5fe640082d58acf3": "locale",
-  "8f468062f6352423": "Today",
   "d6fd7f7303567e14": "project grouping",
   "4d9995da2f4bc2dc": "group projects",
   "691d33ebe4725a4e": "organization",
   "fd51645cde0e6cce": "working section",
   "92d59673ade785d3": "use last project",
   "f5de81fe9637381f": "new threads",
+  "43090dec66974ea1": ["Put ", ["name"], " in"],
   "188778c40233720d": "theme",
   "43d902dbe42420e5": "dark mode",
   "5f26aef235acd5f7": "light mode",
@@ -2792,6 +2804,7 @@
   "67a361bd7daa857e": "branch",
   "b2be01ab9cd39f49": "worktree",
   "b3fbb70881591bcc": "project name",
+  "62c2e92fffafcb5d": "Its page",
   "e4a4479ddf39a081": "environment",
   "49e19ccac406b144": "machine",
   "9bc8966d1eed635d": "pull request",
@@ -2817,6 +2830,7 @@
   "d10ff70f121a7296": "haptics",
   "b81bb062c27f461b": "streaming haptics",
   "a1c25237e923958d": "vibration",
+  "f404b7bd3f30377a": "Colors",
   "0a118e17be80ac33": "vibrate",
   "fabf341453338782": "Keyboard",
   "962bf4b27886035b": "return key",
@@ -2831,6 +2845,7 @@
   "5d74dca3617f2818": "on-device",
   "c2e01983b55f8e79": "provider accounts",
   "d29aa6295b2ed960": "sign in",
+  "31267e9436f284dd": "Checks failed",
   "7575ab5ac39016f6": "auth",
   "c51b91f33e09ec5c": "default workspace",
   "732ee0e54c1a3a7a": "default permissions",
@@ -2865,8 +2880,8 @@
   "65be55ab7a5695a0": "Labs",
   "6200e29a6517a89e": "beta",
   "d8869422c5aa73ba": "boring sidebar",
-  "05e6a703450263b7": "Mention",
   "389e6062b31e2e28": "group by project",
+  "8f468062f6352423": "Today",
   "d9de4536f5f3e2f0": "project folders",
   "90e1ef609e516583": "linked environments",
   "ff10e831e3611536": "fast worktree checkout",
@@ -3015,7 +3030,6 @@
   "165f1cc0e76420b5": "Transcription unavailable",
   "5f6a1e43c1257d01": "Send finished recordings to this environment.",
   "5a1f61c9b646f88c": ["Send microphone audio to ", ["environment"], "?"],
-  "bb5fa793e6bb64b1": ["Restarts on ", ["date"]],
   "bc2aada34c7782ff": [
     "Finished recordings will be sent to ",
     ["destination"],
@@ -3148,9 +3162,18 @@
   "5b811fe10c8da6b8": "Not available yet",
   "eef2e73fa6620cea": "pinned by the markdown fork",
   "5da8957fc626070a": ["vendored in ", ["module"]],
+  "0be14e6419162307": "Ready to review",
   "eb98e651a49c646d": "bundled native library",
   "ef54905141390481": "bundled on Android",
   "6ab64ac5ef3524e8": "Scanned QR code did not contain a pairing URL.",
+  "401be300f211a8ed": [
+    "Cost over time, ",
+    ["total"],
+    " in all, highest ",
+    ["amount"],
+    ", ",
+    ["day"]
+  ],
   "7437bb452487e077": [["branch"], " · from origin"],
   "dacb40d170b2af7d": "Every day",
   "d1a4bc08377537c4": "Weekdays",
@@ -3345,7 +3368,6 @@
   "1569c234ac53787a": "Start a fresh session",
   "a1959ad320a84f28": "Commands",
   "3625049ca3119da9": "Skills",
-  "6d094f19f872ffda": "Tools",
   "f7ac5250636f5042": "Mentions",
   "1dababaacd5f2de7": "Pull requests are unavailable for this project.",
   "0da821c9ea7d44c7": "No matching pull requests.",
@@ -3370,7 +3392,6 @@
   "ef6e33947cebd566": "Only someone who can run agents on this machine can move it or decline.",
   "4a60f0faf05b4ef1": "Machine",
   "172369da3b8a662e": "Not linked yet",
-  "d6e962af98accf31": ["on ", ["day"]],
   "4fe8a3bf8d87dc66": [
     "This device may not create a link on ",
     ["machine"],
@@ -3394,6 +3415,7 @@
   "3b9e74970ae903b3": ["Link ", ["target"], " to this environment"],
   "6f9afd26b0a99540": "Choose machine…",
   "426f839dd0edd25a": "Review link…",
+  "e1e1855d69212bbc": [["used"], "%"],
   "5dd5998c57655c2e": "Decline",
   "ffc390b5a7237de4": "Only a session that manages access here can answer this.",
   "d6ea3e6e3cae3dbb": "Link a machine",
@@ -3439,7 +3461,6 @@
   "7348d094f5e809cd": ["Open a link from ", ["server"], "?"],
   "ff2021d221bfa4f0": "Open",
   "f068d785016c5b55": ["Send this message from ", ["server"], "?"],
-  "cc5583b723e2be95": "Requests to bots",
   "da213f610a6cea88": "Send",
   "2d10c9b81f008e9c": ["Save a file from ", ["server"], "?"],
   "727ac32a020068ba": "Save",
@@ -3474,6 +3495,7 @@
   "b0869ddd3f0cf8c2": "This connection cannot read host files. Pair again with a new link to view it.",
   "bd07c6957afd1119": "Could not load subagent work.",
   "8deda35b623b297e": "Read only. These subagents cannot take messages.",
+  "254ffc778dcedd5d": "Read",
   "660d4592c4e9501d": "The provider has no record of which subagents this call started.",
   "91d4bb5c268624f3": "Refresh",
   "c2c58c0234355f79": "Subagent",
@@ -3552,8 +3574,8 @@
   "f0974c4ebb196184": "Type your answer",
   "3e6dabf84db3ba18": "Submit answers",
   "2e34de0062311a6e": "Submit answer",
+  "03db396549005c5a": "Camera",
   "2b5e43938bc6c7cf": "Dismiss question without answering",
-  "9dd9369033578c3f": "If billed at full API rates",
   "c6fddc4b4b84daae": "This connection cannot submit answers.",
   "2cbc00fbd0a5f4eb": "Stop workflow?",
   "db2eeccf47a34fa3": "Stop agent?",
@@ -3586,6 +3608,7 @@
   "baf64071cc2e04c5": "Sending a message keeps it here instead.",
   "99203222db28dd1c": "This copy is read-only.",
   "5d4b16777d8d0444": "Cancelling…",
+  "aa4bfa668f913721": "React",
   "7741c39a6118bd1b": "Keep it here",
   "be370e07948a1bd6": ["Open on ", ["machine"]],
   "a9c009ddc444e832": "Dismiss",
@@ -3652,7 +3675,6 @@
       }
     ]
   ],
-  "ac3f3da36f8f4889": ["Period, ", ["period"]],
   "7160327ea6c0726c": "Open in browser",
   "37cf0f199f9afac1": "Stop watching",
   "7d81dfc4935197f7": "Watch for changes",
@@ -3744,7 +3766,6 @@
   "cebc83d08a9ca1ac": "Output is no longer available.",
   "2a114c4f5385d50d": "Loading output…",
   "98766e54ad2d4470": "No output.",
-  "0f31682a17c49180": [["used"], "% used"],
   "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
   "1879b8ed43369156": "Usage limit reached.",
   "8657b4fbc05cc08e": "Verify Google account",
@@ -3754,6 +3775,7 @@
   "0cd7bc65f49511c7": "Plan saved to workspace",
   "63dd1b5421a581ed": "Could not save plan",
   "16f96e4020f1904a": "Proposed plan",
+  "ac3f3da36f8f4889": ["Period, ", ["period"]],
   "0a9329ecdd07ae0d": "Saving...",
   "fb2c2749f06161e4": "Save to workspace",
   "a9f9bb45dcc92624": "Save plan to workspace",
@@ -3845,6 +3867,7 @@
   "9e54267112d61252": "Other",
   "47405be6479f2642": "Thread",
   "4c363d865e9f082e": "Choose a project",
+  "8d19ceded1cd7695": "30 days",
   "5d3ec9d6b326fe06": "Could not start triage",
   "38f9abb166d8185b": [
     ["message"],
@@ -4022,11 +4045,11 @@
   "db1c267a8ced14b6": ["withdrawn by ", ["by"]],
   "7ac83c5d3de4625e": [["names"], " and ", ["count"], " more"],
   "2b2b26d531b9208f": [["count"], " in parallel"],
+  "1970cd29ad40ce0b": "Photo or file",
   "fcec2af28d2309e2": [["count"], " running"],
   "68bbd009a6d1b2d9": "Stopped",
   "e7306bac986e531e": "Skipped",
   "381cb077d77f652c": "Cancelled",
-  "50f91e76f526bd2d": "Put in a group",
   "5d89f2d97c963ea7": "Needs you",
   "583c6fd9e617f5b5": "Running",
   "0d1ccc6c6b96a0d4": "All",
@@ -4254,7 +4277,6 @@
       }
     ]
   ],
-  "a8912f4df4d6e4ca": "Edit",
   "0ca0aac1e87c7b75": "Clean",
   "12872ba12102e52f": [
     [
@@ -4432,6 +4454,7 @@
   "1dde5015333c008e": "reopened this",
   "5e7879b0689aad4c": ["added the ", ["label"], " label"],
   "9ab86e201b2ca9e1": "added a label",
+  "6ed9420150382ef6": "Add to the message",
   "37c363ef09a08a15": ["removed the ", ["label"], " label"],
   "01fbee32560fd36f": "removed a label",
   "c014d27805c34e8e": ["assigned ", ["person"]],
@@ -4465,7 +4488,6 @@
     ["source"],
     " it can reach."
   ],
-  "aa4bfa668f913721": "React",
   "4cc505ac3795d0e4": "Unreachable",
   "9734646e5b74dc5a": "Pairing code refused",
   "b85b2b5b53c9a874": "Another environment answered",
@@ -4589,6 +4611,7 @@
     " URL."
   ],
   "9ce864da2f04844a": "thumbs up",
+  "a1e1ea84c3e2f563": "Message",
   "2509339fe338e38f": "thumbs down",
   "4ab3f217246fe953": "laugh",
   "6b82a3a8c225b8ea": "hooray",
@@ -4625,6 +4648,7 @@
   "3b19d691f2c79ea8": [["names"], " reacted with rocket emoji"],
   "b54f5b24c2e54e66": [["names"], " reacted with eyes emoji"],
   "282ea8ade30077e7": "You",
+  "d6e962af98accf31": ["on ", ["day"]],
   "f9365a94ba556723": [
     [
       "count",
@@ -4640,7 +4664,6 @@
   "15dd6ee655517763": "Could not resume speech.",
   "49c0b3dbdb117aa1": "Text",
   "51e81f3498050b5e": "Document",
-  "8cac834ea48e3bdc": "24 hours",
   "d11e7e7945d53843": "Spreadsheet",
   "d9ee6bc55737dc8f": "Slides",
   "19a62b09a683d309": "Image",
@@ -4721,7 +4744,6 @@
   "4e3ba4e95c524061": "Connect to this environment to see its webhook URL.",
   "7f0e9cdaa3da0311": "Only this computer can call this address.",
   "37c44c4a7d92c39f": "Works wherever this environment's address is reachable, for example over Tailscale or your own proxy.",
-  "43090dec66974ea1": ["Put ", ["name"], " in"],
   "50bf2c8a1914d74d": "No longer registered on this server",
   "ff740b9a85183f7a": "Runs as part of other workflows",
   "3a22d6e521b377c5": "Started by hand",
@@ -4736,7 +4758,6 @@
   "f00677a25c67c859": "Cancelled",
   "ad45a833487361a1": ["Asks: ", ["question"], " and ", ["more"], " more"],
   "afbd60f79b703561": ["Asks: ", ["question"]],
-  "93d384ff0d947c17": [["share"], ", ", ["cost"]],
   "794853f6ca41f68e": "A step failed",
   "fad02ca165bc267f": "Running its own steps",
   "a341e665c0919cf8": [["step"], " is working"],
@@ -5528,6 +5549,7 @@
       }
     ]
   ],
+  "b34f7472d81d93cc": [["share"], ", ", ["tokens"], " tokens"],
   "fc262e20cab5e51e": [
     [
       "count",
@@ -5724,6 +5746,7 @@
   "4b8075216edb4c47": ["Asked ", ["bot"]],
   "d20700beb2747150": ["Sent a handoff to ", ["bot"]],
   "151c77a158b0e14a": ["Tried to write to ", ["bot"]],
+  "ad23526e5712d308": "Merged",
   "4de12cb1f016e827": [
     [
       "count",
@@ -7010,6 +7033,7 @@
       }
     ]
   ],
+  "bb5fa793e6bb64b1": ["Restarts on ", ["date"]],
   "9a2772060dcbd67b": [
     [
       "count",
@@ -7159,13 +7183,13 @@
   "1519e7e4a83d00bb": "Failed to connect. Reconnecting...",
   "279a88b41264b2ee": "Pull request routing preferences are unavailable on this client.",
   "6321741d2a855181": "This environment does not have a saved connection endpoint.",
-  "56762ad978d09226": ["Restarts on ", ["weekday"]],
   "d1e6755c9ba29266": [
     "That address claims to be ",
     ["host"],
     ", which is already saved. Add it as a route from that environment's settings instead."
   ],
   "dbd54874f8c4c135": "The route order must list every saved route once.",
+  "6d094f19f872ffda": "Tools",
   "35ae3cbd471897be": ["Connection profile ", ["connectionId"], " is not a bearer connection."],
   "da5aa1c1c5cb3638": ["Connection profile ", ["connectionId"], " is not an SSH connection."],
   "05d5d32d5a866e9e": "Tailscale HTTPS",
@@ -7179,7 +7203,6 @@
   "8bf1ca24166bd111": ["Device lease ended: ", ["reason"]],
   "6c373bba6ca49e44": "No video received from the device. Reconnect to try again.",
   "e52ff92016010426": "Could not receive the device stream. Reconnect to try again.",
-  "31267e9436f284dd": "Checks failed",
   "e742d2efbebae9a4": "Could not display the device stream. Reconnect to try again.",
   "73cfb218d47b7fb4": "Video decoder restarted.",
   "52b4d993806cfd39": ["This browser cannot decode ", ["codec"], "."],
@@ -7217,7 +7240,6 @@
   ],
   "34edf13e0fbde802": "Enter a project path.",
   "4959f93cc44b0b17": "Windows-style paths are only supported on Windows environments.",
-  "7d171d5388867ed9": "Shorten the history first",
   "f1d1686e9329c118": "Relative paths require an active project in this environment.",
   "52e0f2acd8eefc92": "Attached image",
   "a9406cb603a18154": "Attached images",
@@ -7622,6 +7644,7 @@
   "6b5f4968cdc321b8": [["count"], " stopped"],
   "b0ae5317e8dcfc58": [["count"], " idle"],
   "c9e7bc311a041f09": "Project",
+  "d5fbc6604810f799": "A command",
   "d842d00ea0b81447": "Branch",
   "b92ed6e2a1ff7185": "Worktree",
   "4e224d52b9ff3685": "Workspace",
@@ -7992,6 +8015,7 @@
   "72161971be7a78f6": "Running command",
   "0ab0a23e9ef2d537": "Failed command",
   "f1a5c9265c6696b0": "Declined command",
+  "160faaad37d816f1": "Share",
   "0e2fac3a29f00795": "Stopped command",
   "88a050751d858e0e": "Ran command",
   "c86bded629290a45": [
@@ -8452,6 +8476,7 @@
       }
     ]
   ],
+  "aa169391a555a9c8": "All models and settings",
   "a7e53d815b06c809": [
     [
       "status",
@@ -8844,7 +8869,6 @@
       }
     ]
   ],
-  "8d19ceded1cd7695": "30 days",
   "e9b63d6b3c0d76d8": [
     [
       "status",
@@ -9797,8 +9821,8 @@
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "m ", ["seconds"], "s"],
   "49be54dbb30869ff": [["hours"], "h ", ["seconds"], "s"],
   "a0617ef433010e57": "PR",
+  "5972b33c27e95001": [["tokens"], " tokens so far"],
   "bbb46141e6b2842e": "ID or link",
-  "ef607f3239315fe8": "Auto",
   "b6696b946a92478c": [["name"], " (setup, on settle)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (on settle)"],
@@ -9837,6 +9861,7 @@
   "754ba940c1d26125": "Thread no longer available",
   "fa3ff3772d3cb1ba": "Thread on another machine",
   "2a69e5a7c987613a": "Computer use",
+  "a8912f4df4d6e4ca": "Edit",
   "cade4b3919fbf44c": "Run JavaScript",
   "406c5498b85143cb": ["Skill: ", ["name"]],
   "0a8819ea096ec814": ["Searched ", ["query"], " in ", ["target"]],
@@ -10069,7 +10094,6 @@
   "6a8a218eb3d45efb": "The local file is unavailable. Attach it again.",
   "6201064c845571c1": "Reconnect to the environment and try again.",
   "7612080b5f5f187c": "Could not open attachment",
-  "0be14e6419162307": "Ready to review",
   "01b498bc46bc79d1": ["Preview ", ["name"]],
   "ff6670e91c97a037": "Opening attachment…",
   "41368b7c175d0079": "Open or share attachment",
@@ -10177,7 +10201,6 @@
   "351268d8c7a203d7": "This connection cannot upload attachments.",
   "8f4c4946ba647529": ["Upload failed for '", ["name"], "' (", ["status"], ")."],
   "6d25f6996ff2f18f": ["Upload failed for '", ["name"], "'."],
-  "2e144f7b0b0cd601": ["Restarts at ", ["time"]],
   "79da500ca91c35a5": ["Remove context items until there are at most ", ["max"], "."],
   "01a507dd2f1371f2": "This draft has too much context to send. Remove some context items and try again.",
   "b62a86a779ee0f28": "This context selection is too large to copy. Select fewer items.",
@@ -10829,7 +10852,6 @@
   "8d237c21512045de": "No",
   "a1812769763e4c69": "no answer in time",
   "7b469159372dea1a": "approved",
-  "8879e4ad81f04a01": "Could not change the bot's group",
   "2a733a608975922c": "refused",
   "8ac5c262769f895f": "its workflow was stopped",
   "eda956137ab71b36": "marked as already done",
@@ -10920,7 +10942,6 @@
       }
     ]
   ],
-  "e1e1855d69212bbc": [["used"], "%"],
   "e173facf157c9ad6": ["with ", ["bots"]],
   "bc8499522e77eb2f": "Other automations",
   "8e4277cf7192b12d": "Something went wrong.",
@@ -11053,6 +11074,7 @@
   "4d2b4f3dff0d6620": "No approval before this step showed which commit to merge: nothing was merged.",
   "c6e6f211b77e274d": "New commits came after the approval: nothing was merged.",
   "917faaa780c0f56d": "The step was tried again, and nothing more was written.",
+  "c8a123ec7e3693d5": "What it does without asking",
   "3dec8ff0a7b1181a": "This step comes from a newer version of Yunoo.",
   "b582aee5e4a31520": [
     "The link to ",
@@ -11098,7 +11120,6 @@
       }
     ]
   ],
-  "1970cd29ad40ce0b": "Photo or file",
   "a25c2b52c3a4ec3f": [
     [
       "count",
@@ -11173,7 +11194,6 @@
     ", which is off. The run goes on by itself once it is back."
   ],
   "defa206fa84fe475": ["Its bot may still be at work on ", ["machine"], ", which is off."],
-  "5972b33c27e95001": [["tokens"], " tokens so far"],
   "b231efb274a0b4f9": "What it is doing now may be done all the same.",
   "904661024c1100b4": "Stop this run",
   "e5edc6e20534ba24": "waiting for its turn",
@@ -11421,7 +11441,6 @@
     ["project"]
   ],
   "a261d1f326412f89": ["the repository ", ["repository"], " answers again for ", ["project"]],
-  "ad23526e5712d308": "Merged",
   "2834177aa234bcc2": ["the Jira project ", ["jiraProject"], " answers again for ", ["project"]],
   "abb69e091f6eb732": ["the team ", ["team"], " answers again for ", ["project"]],
   "acc5e99b66a970b8": [["project"], " can be read again"],
@@ -11578,7 +11597,6 @@
   "3999555e1ce0fb23": "When a service calls it",
   "66cf6a3ace4b27d5": "An address to call",
   "048e76a0c75fd865": "Not chosen yet",
-  "b01a8d479c211b0e": "A thread",
   "3595619162f4901e": "When I start it",
   "b7393f44d676a156": "By hand",
   "8d0e95300db259ca": [["zone"], " time"],
@@ -11702,7 +11720,6 @@
   "55c1f1fbda09abfe": ["Project: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
-  "5fc711215778be83": "Thread tools",
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
   "bc01799c74ac417d": "Create one here or on the desktop.",
@@ -11735,6 +11752,7 @@
       }
     ]
   ],
+  "56762ad978d09226": ["Restarts on ", ["weekday"]],
   "32dc30389e9c027a": ["Connected · ", ["machine"]],
   "eeba70de14aa52f4": ["Unreachable for ", ["elapsed"]],
   "5883004554464d02": "Close environments",
@@ -11763,7 +11781,6 @@
   "f2c62e9b748d6e95": "Model, instructions and skills: the default settings. You change them from the desktop.",
   "a0bf4bef606042fa": [["machine"], " is connecting."],
   "4af445824b34cb5e": "Close new chat",
-  "aa169391a555a9c8": "All models and settings",
   "863dfb9980315e7c": "With a bot",
   "7c3bf162baeac199": "Without a bot",
   "76b93e1b30d08cb9": "Open a thread",
@@ -11984,14 +12001,6 @@
   "3def8ad09982590d": "This file path is invalid.",
   "e2428d6c91729176": ["Open full-screen preview of ", ["name"]],
   "b9743b02c1cb496d": "The image could not be rendered.",
-  "401be300f211a8ed": [
-    "Cost over time, ",
-    ["total"],
-    " in all, highest ",
-    ["amount"],
-    ", ",
-    ["day"]
-  ],
   "d7b9e42894b5f221": "Preparing image preview...",
   "1ab7e046a358fe79": "Environment",
   "8ee720af9d54a762": "Preview unavailable",
@@ -12091,7 +12100,6 @@
   "b20061fb8f919359": ["labels will be replaced with: ", ["labels"]],
   "6e31d6ec2eb141db": ["gets these labels: ", ["labels"]],
   "27d44f16a712d3a9": "may be created",
-  "51a64b4681ded623": "Yes",
   "84651609c1744eb2": "will be created",
   "f0b65813aec60dc8": ["will be merged at commit ", ["commit"], ", and no later one"],
   "8c64acb67c8d85ce": "changes",
@@ -12111,7 +12119,6 @@
   "329d67fc77d64054": ["Yunoo could not check it: ", ["service"], " is not answering."],
   "1f4a649a55a78b9a": ["Yunoo could not check it on ", ["service"], "."],
   "4c2cd9cc5b2f23ed": "New issue",
-  "f404b7bd3f30377a": "Colors",
   "12bea37f6f90c141": ["New issue: ", ["title"]],
   "535943ddadd9ae9b": "A pull request not known yet",
   "cc599fc3fb66e427": "An issue not known yet",
@@ -12146,7 +12153,6 @@
   "72e7c6715f434c10": "See the automation",
   "86e7d5254a4ccf15": ["See the automation ", ["automation"]],
   "9b3a47f376d19968": "The automation waits for your approval to go on.",
-  "3adbdb7115b605a7": ["from ", ["since"], " to ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " waits for your approval to go on."],
   "fad6916d0976b676": "and",
   "4c1cbf09df577d5b": [
@@ -12196,9 +12202,9 @@
   "c9c000c7afae13bd": "You answered.",
   "9bd09744be886094": ["You answered: ", ["answer"]],
   "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
-  "ee05afef10050397": "Folder",
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
   "5a82e9a79fe278f7": "This message is put away.",
+  "7d171d5388867ed9": "Shorten the history first",
   "a831858152688f2d": "You put this message away.",
   "dbd3bc67fdd781d0": "You approved. The automation went on.",
   "4ee96ab2ed21fbcf": ["You chose “", ["choice"], "”. The automation went on."],
@@ -12472,7 +12478,6 @@
   "fc080539514cc277": "Search commands, projects, and threads",
   "dbc0288da29ce1d4": "Searching messages…",
   "7b073faf6d51f8a6": "In messages",
-  "83fbf4b40de57692": "7 days",
   "cf0225a9a4404255": "The sidebar couldn't be displayed",
   "861840a810a02123": "Hide sidebar",
   "41fc6175c37f316c": "Select an item",
@@ -12489,6 +12494,7 @@
   "8451b629b604f32b": [["width"], " points wide"],
   "47fdecb0b3a1d5c5": [["count"], "+"],
   "87528c382f69afd7": "Archives",
+  "8879e4ad81f04a01": "Could not change the bot's group",
   "a8183b4c369bcec9": [["connected"], " of ", ["linked"]],
   "1c6faaa57a854e32": ["version ", ["version"]],
   "f5e7433b460e2114": "Project not added",
@@ -12502,6 +12508,7 @@
   "e75032bff0f9f3e0": "Reference an issue or change request",
   "2533fb04e87ded96": "Searching...",
   "c697fb7652f28276": "No matching issues or change requests",
+  "5efaed67edc1073c": ["Already used at ", ["provider"]],
   "b89246c3b78c7d6e": "Open",
   "ba7bbbdfc8f0f5ed": "Closed",
   "73a35da5294f54d2": "Merged",
@@ -12711,6 +12718,7 @@
   "a7a9ea62d26dafec": ["Request review from ", ["login"], " team"],
   "1bad334541b79533": ["Remove review request from ", ["login"]],
   "8605ab45c828a00b": ["Request review from ", ["login"]],
+  "50f91e76f526bd2d": "Put in a group",
   "8dd3f8630dfd203c": [
     "Couldn't load this ",
     [
@@ -12729,6 +12737,7 @@
   "8d3770f150f0bcb4": "Requested",
   "fff1c3d17603f394": "This provider accepts a reviewer ID but cannot list candidates.",
   "bfafbe8a8ebfd36d": ["Copy base branch ", ["branch"]],
+  "c871d8c84550df37": "Period",
   "740484ce384a4e99": ["Copy head branch ", ["branch"]],
   "bdad1a43dd00bd8f": "Changes",
   "e92e5e418cebaf3e": "Diff options",
@@ -12923,7 +12932,6 @@
     " on its provider to see the full changes."
   ],
   "f6c74e8a09b35ab9": "Changes",
-  "71c476407dcb7e9d": "Skill or command",
   "ebb18a7a7d62c401": "Approved",
   "1fa0046331b64509": "Review",
   "e21086c6eecee99f": [
@@ -12945,7 +12953,6 @@
       }
     ]
   ],
-  "880a3c84c0fa36ee": "Quote a passage",
   "6d57d44e56da252c": [
     [
       "count",
@@ -13017,6 +13024,7 @@
   ],
   "f9e124abc0696b12": "Native diff view unavailable. Showing the raw patch.",
   "872ff6a35b52bd14": [["start"], " to ", ["end"]],
+  "5fc711215778be83": "Thread tools",
   "b0de4bd3441de464": "Review",
   "1dfec1c0298657df": "line",
   "c48d0a86cc82958b": "File preview exceeds the size limit. Counts include all changes.",
@@ -13109,6 +13117,7 @@
   "6914a3bab90407f8": "Delete the word timing model",
   "b505803356e13d70": "Download the word timing model",
   "c35628263e6e2ba7": "Speech API key",
+  "ca8b9ddbad0cbdbd": ["at ", ["hour"]],
   "c44bc64b55144f60": "Leave this empty to keep using the key already saved for dictation.",
   "1aa522c85e766100": "Read-aloud API key",
   "c15ce71d3ff93003": "Could not save the API key.",
@@ -13199,7 +13208,6 @@
   "50d79ea1c7d1128d": "Could not update the notifications on every machine. Try again.",
   "5446e5374cd0f737": "Search open-source licenses",
   "4a80e125de9c47ab": "Clear package search",
-  "f824145864474aa0": "90 days",
   "3b9f6d1b64931317": "Opens the project website",
   "52e489b7fd529344": "License notices are unavailable in this build.",
   "dfabc4c20ab78d41": "No licenses match that search.",
@@ -13306,6 +13314,7 @@
   "3df28e6504fad0c4": "Use the filter above to select a connected environment.",
   "5debd2174f396089": "Selected project checkouts use different values",
   "2e07ac73a545eb58": "Selected environments use different values",
+  "71c476407dcb7e9d": "Skill or command",
   "3c65f5fcf5915911": "Mixed",
   "373a91e6afc23b7b": [
     "Some settings are managed by ",
@@ -13332,6 +13341,7 @@
   "e72fc91d7b66d8a9": "No models match",
   "855412abbed9880e": "No transcription models",
   "bdd86981622f76e5": "Try another name or language.",
+  "880a3c84c0fa36ee": "Quote a passage",
   "53a5d4ef64195bf9": [["environment"], " has no models to list."],
   "dc16fc958b82f0b8": [
     "This connection can’t change settings on ",
@@ -13452,7 +13462,6 @@
       }
     ]
   ],
-  "b34f7472d81d93cc": [["share"], ", ", ["tokens"], " tokens"],
   "0bcb2ff59a02b896": [
     [
       "count",
@@ -13576,6 +13585,7 @@
     ]
   ],
   "ea7d559887bee188": "waiting for host state",
+  "ef607f3239315fe8": "Auto",
   "f6251d539d81d4bb": ["conflicts with ", ["branch"]],
   "80cef7d8c9f3f8c4": "has conflicts",
   "521e5094ccf2b3e2": [
@@ -13675,7 +13685,6 @@
   "c5b6a80a935c74f0": "React to this message",
   "01ec35fdbea477db": "Could not change the reaction",
   "199ae5bb54c090f5": "Done",
-  "b129c2eb00d6eb05": "Create",
   "f10aa55a563e2dc2": "Message actions",
   "3a0acd923aa1781c": ["Reactions: ", ["names"]],
   "20a2962d99f6f628": "Touch and hold the text to select it.",
@@ -13817,6 +13826,7 @@
   "67fcf7c0cfe9aba4": "Usage limits unavailable",
   "a4e5eb542d6e1711": "Attaching pasted text",
   "84f52e0e6608a31c": ["Next send keeps all ", ["tokens"], " tokens of history"],
+  "0f31682a17c49180": [["used"], "% used"],
   "1c9e3260a1638d53": ["Next send compacts ", ["tokens"], " tokens of history first"],
   "efecdbff3e0124d7": "Compacts first",
   "7ad36fe589384935": "Keeps the full history",
@@ -13946,7 +13956,6 @@
   "db82c5675ea4fa29": "Could not stop the agent",
   "d034ec1ac1e1d7ae": "Hidden",
   "d4c37d2d4ca7393d": "Unavailable",
-  "03db396549005c5a": "Camera",
   "ec8d146a2c411dc1": ["Show model: ", ["provider"], ", ", ["model"]],
   "b574088365d63a31": ["Hide model: ", ["provider"], ", ", ["model"]],
   "228a4d50a9bcd113": ["Remove from favorites: ", ["provider"], ", ", ["model"]],
@@ -14598,6 +14607,7 @@
   "4bc26e3e2f357d11": [["size"], " GiB"],
   "288deff2475e5b17": ["Issue trackers · ", ["environment"]],
   "3c6e7b02cb4c62de": "Prompt",
+  "b01a8d479c211b0e": "A thread",
   "640ef61ba6165793": ["Reorder ", ["item"]],
   "cad1b4daa85f3b10": "Filter settings environments and projects",
   "2cc08647bf57a097": [
@@ -14639,9 +14649,9 @@
       }
     ]
   ],
+  "05e6a703450263b7": "Mention",
   "d606b361f740ba74": "Files Git ignores, such as .env, go too.",
   "e9d6500acbb57a26": "Working copies",
-  "e0ae24df1184bb07": "Count in",
   "57318d5bb461172c": "No working copies",
   "cab781fab6aaf5f4": [
     [
@@ -14827,6 +14837,7 @@
     " at what is already done before you resume: resuming starts this step over in a new thread, and can do the same work a second time."
   ],
   "04f2b5819429b0c7": [["machine"], " restarted while the bot was at work"],
+  "f824145864474aa0": "90 days",
   "74842e39e1c36553": [["machine"], " has been out of reach for days"],
   "dedd3b37dbfd36d5": ["the bot’s thread is no longer on ", ["machine"]],
   "b9ad3aa45f6882e8": ["the bot’s thread on ", ["machine"], " went on without this run"],
@@ -15062,6 +15073,7 @@
   ],
   "407444342de3e1d0": "What the workflows ask could not be read. You can answer once it is.",
   "edba0d3120f30cf5": "Checking that this still waits for you…",
+  "93d384ff0d947c17": [["share"], ", ", ["cost"]],
   "1166af0fbb9e46c6": "This question no longer waits for you.",
   "fdbc62039b0f4f93": ["You answered “", ["choice"], "”. The workflow goes on."],
   "63efce655ee576e9": "Could not close the step",
@@ -15089,7 +15101,6 @@
   "b6413f018e34bc0b": "It will not start by itself: it is settled.",
   "8801581702bc8a3f": ["“", ["title"], "” is waiting for your answer."],
   "cb80ed10c0faa80e": ["It will not start until “", ["title"], "” recovers from its failure."],
-  "c871d8c84550df37": "Period",
   "c6ae124a277303a4": ["It will not start by itself: “", ["title"], "” was deleted."],
   "503ca4f9310e3a9c": [
     "It will not start by itself: the pull request of “",
@@ -15127,7 +15138,6 @@
       }
     ]
   ],
-  "5efaed67edc1073c": ["Already used at ", ["provider"]],
   "bb5a6fb7fa79fbdd": ["These threads would wait for each other: ", ["threads"], "."],
   "7fe5aba70155eded": "Done",
   "9102cb28311fb590": "In review",
@@ -15172,7 +15182,6 @@
   "fabbd6762d6c28c9": "Snoozed",
   "d709e596dea21f8d": "Pinned",
   "cc177b00eebef215": "Answer",
-  "36dbc1edd984c2c3": "New group",
   "4bb4b6aa1543da87": "See the failure",
   "f188695fee2dba31": "Open the thread",
   "be45d6b233901055": "The thread may not have started",
@@ -15199,7 +15208,6 @@
     " on the machine Yunoo runs on, then send your message again."
   ],
   "cafd27a84718a7ad": "An update is ready. Close Yunoo completely, then open it again to use it.",
-  "ca8b9ddbad0cbdbd": ["at ", ["hour"]],
   "a145bd84864d0f2f": "Update",
   "0821e76afb490d3d": "Installed build",
   "58ed033cca5d7eb0": "From",
@@ -15208,7 +15216,6 @@
   "9f174b73369abe15": "Bcc",
   "f585fd5328ae76b1": "Subject",
   "718a9a9a65b95543": "subject",
-  "254ffc778dcedd5d": "Read",
   "0ddd7a5471dc6676": "attachment",
   "d41ded17b6e901f1": "Message",
   "5480604f3866a658": "message",
@@ -15225,6 +15232,7 @@
   "ddcfd82d4e70c263": "Channel",
   "33c0029e6b9c6202": "Content",
   "dfef834c53cbf927": "content",
+  "36dbc1edd984c2c3": "New group",
   "cdac87c737cb21ef": [["bot"], " wants to send an email"],
   "07d4b886035cc07a": [["bot"], " wants to write an email draft"],
   "ed41afae9fddd257": [["bot"], " wants to send an email draft"],
@@ -15311,6 +15319,7 @@
   "8096494f881b8dc7": "For example: SEO expert",
   "5a07668005cc3788": "Shape",
   "5ae89ef9f46cbcc1": "Its shape",
+  "cc5583b723e2be95": "Requests to bots",
   "2ead875d3f75b2fc": "Its color",
   "bcbe3b62ac5463d6": "Its accessory",
   "784c52efde7ff425": [["color"], ", already worn by ", ["bots"]],
@@ -15329,7 +15338,6 @@
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
   "c8b6c7ca81ee7d34": "Round",
-  "cad42e9fe252c7c4": "Follow the phone",
   "52da9a8983508ef9": "Drop",
   "34d3f1ee989c0285": "Ears",
   "120a52be17038172": "Hand",
@@ -15344,14 +15352,6 @@
   "999952dc4d91d466": "Violet",
   "53bcd94d25d18606": "Meadow",
   "50d7b857e4735089": "Coral",
-  "b24830d3851c5dc7": [
-    "Tokens over time, ",
-    ["total"],
-    " in all, highest ",
-    ["amount"],
-    ", ",
-    ["day"]
-  ],
   "c5014b86cce31a6b": "Chalk",
   "cf766a60fd711ea9": "Lemon",
   "369f2a5a5db6d603": "Anise",
@@ -15387,7 +15387,6 @@
   "94b59f7f4693fc19": "Sent to the app, in its own words",
   "d1bf20934acea2a7": "Also sent to the app, in its own words",
   "1270c125b16d48bd": ["Show less of ", ["field"]],
-  "17d64d2172a63d78": "A project file",
   "0f9d046324b36603": ["Show all of ", ["field"]],
   "6bc7d41e095831d3": "Show all",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
@@ -15410,6 +15409,7 @@
   "f9a6b93b39382e26": "Working copies may remain",
   "f9284b338bba5caf": "The threads are deleted, but the machine did not confirm that it deletes their working copies.",
   "7eef5d348fb3fd2b": "Work that was never sent",
+  "cad42e9fe252c7c4": "Follow the phone",
   "bea1591c22dd3d01": "Changes or files that exist only there",
   "2e78c1764e7768c5": "A Git operation that was never finished",
   "b612247a8834d00c": "Still used by an agent, a terminal, a task or a project",
