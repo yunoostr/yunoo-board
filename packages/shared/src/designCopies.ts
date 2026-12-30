@@ -105,7 +105,18 @@ interface Template {
 }
 
 /** What a copy never has from its component: where it is, and what is said of that one alone. */
-const COMPONENT_ONLY = ["x", "y", "rotation", "hidden", "locked", "role", "preset", "part", "link"];
+const COMPONENT_ONLY = [
+  "x",
+  "y",
+  "rotation",
+  "hidden",
+  "locked",
+  "role",
+  "preset",
+  "part",
+  "link",
+  "track",
+];
 /** What says nothing of a part of a copy. */
 const FILE_ONLY = ["locked", "role", "part"];
 
