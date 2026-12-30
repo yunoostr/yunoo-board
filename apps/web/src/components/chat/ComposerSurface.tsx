@@ -1,12 +1,20 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, createContext, use, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "~/lib/utils";
+
+const ContextSlotContext = createContext<{
+  readonly slot: HTMLElement | null;
+  readonly setSlot: (slot: HTMLElement | null) => void;
+} | null>(null);
 
 function Shell({
   contextRow = false,
   className,
+  children,
   ...props
 }: ComponentProps<"div"> & { contextRow?: boolean }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div
       data-slot="composer-shell"
@@ -25,8 +33,15 @@ function Shell({
         className,
       )}
       {...props}
-    />
+    >
+      <ContextSlotContext value={{ slot, setSlot }}>{children}</ContextSlotContext>
+    </div>
   );
+}
+
+/** Where the composer takes the context row in, beside its own controls, instead of under the card. */
+function ContextSlot(props: ComponentProps<"div">) {
+  return <div ref={use(ContextSlotContext)?.setSlot} {...props} />;
 }
 
 const outlineClasses =
@@ -62,16 +77,19 @@ export function composerMainSurfaceClassName(className?: string) {
 
 /** A row under the card (environment, worktree, branch); the page color hides the timeline scrolling behind it. */
 function ContextStrip({ className, ...props }: ComponentProps<"div">) {
-  return (
+  const slot = use(ContextSlotContext)?.slot ?? null;
+  const strip = (
     <div
       data-slot="composer-context-strip"
       className={cn(
         "group/composer-context relative bg-background flex w-full items-center gap-2 overflow-x-clip px-2 pt-2 text-muted-foreground",
+        slot !== null && "p-0",
         className,
       )}
       {...props}
     />
   );
+  return slot === null ? strip : createPortal(strip, slot);
 }
 
-export const ComposerSurface = { Shell, Host, ContextStrip };
+export const ComposerSurface = { Shell, Host, ContextSlot, ContextStrip };

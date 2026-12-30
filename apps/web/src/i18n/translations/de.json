@@ -3379,6 +3379,7 @@
   "b4d05a8f69b520c7": "Nicht mehr in der Warteschlange",
   "bc5b3e98befaf0e5": ["Umgebung ", ["environmentId"], " ist offline."],
   "a73d2c3ed489108b": ["Umgebung ", ["environmentId"], " ist blockiert."],
+  "7b849d630fec0b1a": "Bot-Einstellungen",
   "c1600e511e771dce": ["Umgebung ", ["environmentId"], " ist nicht verbunden."],
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "a70213a92747bc79": [["count"], " arbeiten"],
@@ -10043,6 +10044,7 @@
     ["machine"],
     " fehlt. Installiere es dort und melde dich an."
   ],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " von ", ["count"], " in ", ["group"]],
   "342503407703390a": "Tailscale herunterladen",
   "01a33f6b1f628caf": [
     "Tailscale ist auf ",
@@ -10651,6 +10653,7 @@
     "“ verwerfen?\nSchließen Sie stattdessen das Fenster, um den Entwurf zu behalten: Er wartet in der Liste auf Sie."
   ],
   "bf24bfbe88aee6a2": [["name"], " konnte nicht gestoppt werden. Versuchen Sie es erneut."],
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " von ", ["count"]],
   "b82c005f21499706": [
     ["name"],
     " hat ihn inzwischen geändert: Der Entwurf wurde nicht verworfen."
@@ -11719,6 +11722,19 @@
   "8257030da7a4ad4e": "Modell",
   "affaa9baf4210546": "Standard",
   "4ebad3a0708124a9": "Skills",
+  "cd57bf61f8f39db7": ["Schreibe an ", ["name"]],
+  "edbadcca4a0c9770": "Screenshot",
+  "13fb13be78403e3a": "Screenshot konnte nicht erstellt werden",
+  "6ed9420150382ef6": "Zur Nachricht hinzufügen",
+  "52355e20b3a2d689": "Anhänge, Befehle und Skills",
+  "ba2c632df5626f08": "Datei oder Bild",
+  "ea79f0a030532a15": "Datei, Bild oder Ordner",
+  "dfcf0abcb402400b": "Screenshot",
+  "316b4f1fa8043be0": "Bot, Datei oder Thread",
+  "2c39ecfb36104766": "Befehl",
+  "87ae4fcc6a0d0cc2": "Skill",
+  "a2bd6994ca5a61ed": "Zu erreichendes Ziel",
+  "02965983a1e50dd2": "Abgelegte Nachrichten",
   "adfac3e40001bb46": "Noch keine Aufgaben",
   "796da1566fe7622c": "Aufgaben, an denen dieser Bot arbeitet, erscheinen hier.",
   "d253c334a4c485bf": "In Bearbeitung",
@@ -16430,6 +16446,7 @@
   "6d3317b4cf8f0db7": "Auschecken",
   "904fe8fd1930af4f": "Erneut öffnen",
   "7e9bfc5116140d9e": "Ohne Projekt verwenden",
+  "f401263313450c8f": ["Neuer Thread mit ", ["name"]],
   "27642c7640321f3b": "Der verlinkte Prompt konnte nicht geöffnet werden",
   "261991dd979b4b5a": "Der Prompt-Link konnte nicht kopiert werden",
   "c677c4eeee78cf78": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
@@ -20621,6 +20638,7 @@
   "31188371d185c25a": "Keine unterstützten Browser gefunden",
   "c34451bfdacbb0a5": "Verbinde dich mit einer Umgebung, um Cookies zu importieren",
   "c7bc4b65e857c63e": "Cookies und Cache löschen",
+  "8270275112a6c294": ["Seite von ", ["name"]],
   "78dd698804a59bd5": "Profil und Daten entfernen",
   "17167cfc58aefeb5": [
     "„",
@@ -28048,10 +28066,5 @@
   "159b2296d14d5928": "Chats",
   "e0817aa107ea1d3d": "Das Team",
   "d1c2b2f918ea6131": "Symbole der Spalte auswählen",
-  "8270275112a6c294": ["Seite von ", ["name"]],
-  "f401263313450c8f": ["Neuer Thread mit ", ["name"]],
-  "7b849d630fec0b1a": "Bot-Einstellungen",
-  "ddf2427f396f01c7": [["name"], ": ", ["position"], " von ", ["count"]],
-  "058277ae678aeac3": [["name"], ": ", ["position"], " von ", ["count"], " in ", ["group"]],
   "f12bbe46d1da71a2": "Gilt nach dem Neuladen."
 }
