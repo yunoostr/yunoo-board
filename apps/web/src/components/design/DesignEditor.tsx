@@ -1535,8 +1535,8 @@ export function DesignEditor({
                 <div
                   role="toolbar"
                   aria-label={gt`Tools`}
-                  // Closer together on a small phone, where every tool still has to fit.
-                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[30rem]/tools:gap-0.5 @max-[30rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[30rem]/tools:[&>button]:w-8 @max-[30rem]/tools:[&>button[aria-haspopup]]:w-6"
+                  // Closer together on a small phone or in a side panel, where every tool still has to fit.
+                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[30rem]/tools:gap-0.5 @max-[30rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[30rem]/tools:[&>button]:w-8 @max-[30rem]/tools:[&>button[aria-haspopup]]:w-6 @max-[21.5rem]/tools:gap-0 @max-[21.5rem]/tools:[&>button]:w-7"
                 >
                   <ToolButton
                     icon={MousePointer2Icon}
