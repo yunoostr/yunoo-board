@@ -90,3 +90,36 @@ it("shows a bot's call to an app as its card, and answers with it", async () => 
   });
   await expect.element(card.getByRole("alert")).toHaveTextContent("Child environment offline");
 });
+
+it("only refuses a request whose text has not arrived", async () => {
+  const thread = setup();
+  const requestId = RuntimeRequestId.make("early");
+  state.approvalsAtom = Atom.make<ReadonlyArray<ChildThreadApproval>>([
+    {
+      thread,
+      title: "Compile task",
+      approval: {
+        requestId,
+        requestKind: "command",
+        detailPending: true,
+        createdAt: "2026-11-01T00:00:00.000Z",
+        responseCapability: "live",
+      },
+    },
+  ]);
+  await using screen = await render(<ChildThreadApprovals threadRef={thread} />);
+  await expect
+    .element(screen.getByText("The text of this request has not arrived yet."))
+    .toBeVisible();
+  expect(
+    screen
+      .getByRole("button")
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual(["Decline"]);
+  await screen.getByRole("button", { name: "Decline" }).click();
+  expect(state.respond).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: { threadId: thread.threadId, requestId, decision: "decline" },
+  });
+});

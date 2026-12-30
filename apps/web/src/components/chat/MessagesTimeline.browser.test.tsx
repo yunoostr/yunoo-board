@@ -1949,6 +1949,41 @@ describe("compact reasoning math", () => {
   });
 });
 
+it("only refuses an approval whose text has not arrived", async () => {
+  setup();
+  const onRespondToApproval = vi.fn(async () => {});
+  const requestId = RuntimeRequestId.make("early");
+  await using screen = await renderElement(
+    <MessagesTimeline
+      {...baseProps()}
+      timelineEntries={[]}
+      pendingApprovals={[
+        {
+          requestId,
+          requestKind: "command",
+          createdAt: makeStreamingTimelineFixture().time(6),
+          detailPending: true,
+          responseCapability: "live",
+        },
+      ]}
+      canOperateThread
+      onRespondToApproval={onRespondToApproval}
+    />,
+  );
+  const card = screen.getByRole("group", { name: "Command approval" });
+  await expect
+    .element(card.getByText("The text of this request has not arrived yet."))
+    .toBeVisible();
+  expect(
+    card
+      .getByRole("button")
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual(["Decline"]);
+  await card.getByRole("button", { name: "Decline" }).click();
+  expect(onRespondToApproval).toHaveBeenCalledExactlyOnceWith(requestId, "decline");
+});
+
 it("shows an approval's characters that a screen would not draw, and the beginning and end of one too long to show", async () => {
   setup();
   const fixture = makeStreamingTimelineFixture();

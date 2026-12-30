@@ -1,8 +1,16 @@
 import type { ThreadPendingApproval } from "@yunoo/client-runtime/state/thread-requests";
-import { type AppCallApproval, BotId, EnvironmentId, RuntimeRequestId } from "@yunoo/contracts";
+import {
+  type AppCallApproval,
+  BotId,
+  EnvironmentId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@yunoo/contracts";
+import { Atom } from "effect/reactivity";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { DerivedValue } from "react-native-reanimated";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 vi.mock("gt-react-native", async (importOriginal) => {
@@ -27,7 +35,21 @@ vi.mock("../../state/bots", async () => {
   return { shownBotsAtom: () => none };
 });
 
+const child = vi.hoisted(() => ({ approvals: null as unknown, respond: vi.fn() }));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: ({ children }: { readonly children?: ReactNode }) => <div>{children}</div> },
+  useAnimatedStyle: () => ({}),
+}));
+vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
+vi.mock("../../state/threads", () => ({
+  childThreadApprovalsAtom: () => child.approvals,
+  threadEnvironment: {},
+}));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => child.respond }));
+
 import { cn } from "../../lib/cn";
+import { ChildThreadApprovals } from "./ChildThreadApprovals";
+import { AppCallCard } from "./AppCallCard";
 import { PendingApprovalCard } from "./PendingApprovalCard";
 
 const email = (args: AppCallApproval["arguments"]): AppCallApproval => ({
@@ -210,4 +232,99 @@ it("cannot be answered by who may not, nor once nobody waits for the answer", ()
   using gone = show(email({}), { live: false });
   expect(gone.buttons()).toEqual([]);
   expect(gone.text()).toContain("no longer available");
+});
+
+const early: ThreadPendingApproval = {
+  requestId: RuntimeRequestId.make("request"),
+  requestKind: "command",
+  createdAt: "2026-12-29T10:00:00.000Z",
+  detailPending: true,
+  responseCapability: "live",
+};
+const PENDING_TEXT = "The text of this request has not arrived yet.";
+
+it("only refuses a request whose text has not arrived", async () => {
+  const onRespond = vi.fn(async () => undefined);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const render = (approval: ThreadPendingApproval) =>
+    act(() =>
+      root.render(
+        <PendingApprovalCard
+          environmentId={EnvironmentId.make("environment")}
+          canOperateThread
+          approval={approval}
+          respondingApprovalId={null}
+          onRespond={onRespond}
+        />,
+      ),
+    );
+  const labels = () => [...container.querySelectorAll("button")].map((each) => each.textContent);
+  render(early);
+  expect(container.textContent).toContain(PENDING_TEXT);
+  expect(labels()).toEqual(["Decline"]);
+  await act(async () => container.querySelector("button")!.click());
+  expect(onRespond.mock.calls).toEqual([["request", "decline"]]);
+
+  const { detailPending: _detailPending, ...written } = early;
+  render({ ...written, detail: "npm test" });
+  expect(container.textContent).not.toContain(PENDING_TEXT);
+  expect(labels()).toEqual(["Allow once", "Allow session", "Decline"]);
+  act(() => root.unmount());
+});
+
+it("only refuses a child thread's request whose text has not arrived", async () => {
+  const thread = {
+    environmentId: EnvironmentId.make("environment"),
+    threadId: ThreadId.make("child"),
+  };
+  child.approvals = Atom.make([{ thread, title: "Compile task", approval: early }]);
+  child.respond.mockResolvedValue({ _tag: "Success" });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  act(() =>
+    root.render(
+      <ChildThreadApprovals
+        threadRef={thread}
+        maxHeight={{ value: 800 } as DerivedValue<number>}
+      />,
+    ),
+  );
+  expect(container.textContent).toContain(PENDING_TEXT);
+  const buttons = [...container.querySelectorAll("button")];
+  expect(buttons.map((each) => each.textContent)).toEqual(["Decline"]);
+  await act(async () => buttons[0]!.click());
+  expect(child.respond).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: { threadId: thread.threadId, requestId: early.requestId, decision: "decline" },
+  });
+  act(() => root.unmount());
+});
+
+it("ignores a tap that lands as what the app is sent changes", async () => {
+  vi.useFakeTimers({ toFake: ["performance"] });
+  const onAnswer = vi.fn(async () => true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const render = (subject: string) =>
+    act(() =>
+      root.render(
+        <AppCallCard
+          appCall={email({ subject })}
+          environmentId={EnvironmentId.make("environment")}
+          disabled={false}
+          onAnswer={onAnswer}
+        />,
+      ),
+    );
+  const send = () => act(async () => container.querySelector("button")!.click());
+  render("Quote");
+  vi.advanceTimersByTime(1000);
+  render("Another");
+  await send();
+  expect(onAnswer).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1000);
+  await send();
+  expect(onAnswer).toHaveBeenCalledOnce();
+  act(() => root.unmount());
 });

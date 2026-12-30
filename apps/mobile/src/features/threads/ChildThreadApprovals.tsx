@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@yunoo/contracts";
-import type { ChildThreadApproval } from "@yunoo/client-runtime/state/thread-requests";
+import {
+  canAnswerApproval,
+  type ChildThreadApproval,
+} from "@yunoo/client-runtime/state/thread-requests";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -34,7 +37,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
         approval={entry.approval}
         respondingApprovalId={responding ? entry.approval.requestId : null}
         onRespond={async (requestId, decision) => {
-          if (!canRespond || responding) return;
+          if (!canRespond || responding || !canAnswerApproval(entry.approval, decision)) return;
           setResponding(true);
           setError(null);
           const result = await respond({

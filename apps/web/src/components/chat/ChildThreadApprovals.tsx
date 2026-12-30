@@ -7,6 +7,7 @@ import {
 } from "@yunoo/contracts";
 import type { ChildThreadApproval } from "@yunoo/client-runtime/state/thread-requests";
 import {
+  canAnswerApproval,
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@yunoo/client-runtime/state/thread-requests";
@@ -34,7 +35,7 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const [error, setError] = useState<string | null>(null);
   const { approval } = entry;
   const answer = async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => {
-    if (!canRespond || responding) return;
+    if (!canRespond || responding || !canAnswerApproval(approval, decision)) return;
     setResponding(true);
     setError(null);
     const result = await respond({
@@ -88,6 +89,10 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
+      ) : approval.detailPending ? (
+        <p>
+          <T>The text of this request has not arrived yet.</T>
+        </p>
       ) : (
         <ApprovalText text={approval.detail || approval.requestKind} />
       )}
@@ -109,6 +114,7 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           isResponding={responding}
           canRespond={approval.responseCapability === "live"}
           disabled={!canRespond}
+          refuseOnly={approval.detailPending === true}
           options={approval.options}
           onRespondToApproval={answer}
         />

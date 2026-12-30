@@ -90,7 +90,9 @@ export function useInboxApproval(props: {
   readonly canAccept: boolean;
   readonly onSent: () => void;
 }) {
-  const { item, environmentId, canAccept } = props;
+  const { item, environmentId } = props;
+  // Nobody allows what they cannot read yet.
+  const canAccept = props.canAccept && item.detailPending !== true;
   const gt = useGT();
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
@@ -146,7 +148,8 @@ export function InboxApprovalDetail(props: {
   const { item, environmentId } = props;
   const gt = useGT();
   const m = useMessages();
-  const canAccept = props.primaryLabel !== null;
+  const detailPending = item.detailPending === true;
+  const canAccept = props.primaryLabel !== null && !detailPending;
   const { answer, answered, confirming, disabled, error, projectRules, setConfirming } =
     useInboxApproval({ ...props, canAccept });
   if (item.appCall !== undefined) {
@@ -168,19 +171,27 @@ export function InboxApprovalDetail(props: {
         <h3 className="text-sm font-medium">
           <T>Command</T>
         </h3>
-        <ApprovalText
-          text={item.command ?? item.requestKind}
-          className="rounded-lg border bg-muted/40 px-3 py-2"
-        />
+        {detailPending ? (
+          <p className="text-sm">
+            <T>The text of this request has not arrived yet.</T>
+          </p>
+        ) : (
+          <ApprovalText
+            text={item.command ?? item.requestKind}
+            className="rounded-lg border bg-muted/40 px-3 py-2"
+          />
+        )}
       </section>
       <dl className="grid gap-4 sm:grid-cols-2">
-        <Field label={gt`Why`}>
-          {item.reason ?? (
-            <span className="text-muted-foreground">
-              <T>The agent gave no reason.</T>
-            </span>
-          )}
-        </Field>
+        {detailPending ? null : (
+          <Field label={gt`Why`}>
+            {item.reason ?? (
+              <span className="text-muted-foreground">
+                <T>The agent gave no reason.</T>
+              </span>
+            )}
+          </Field>
+        )}
         <Field label={gt`Permission mode`}>{m(runtimeModeConfig[item.runtimeMode].label)}</Field>
         <Field label={gt`Worktree`}>
           {item.worktreePath === null ? (
@@ -196,8 +207,17 @@ export function InboxApprovalDetail(props: {
         </p>
       ) : (
         <InboxActions
+          shown={JSON.stringify([
+            item.requestId,
+            item.requestKind,
+            item.command,
+            item.reason,
+            item.projectRules,
+            item.worktreePath,
+            item.runtimeMode,
+          ])}
           primary={
-            props.primaryLabel === null
+            props.primaryLabel === null || detailPending
               ? null
               : { label: props.primaryLabel, onPress: () => void answer("accept") }
           }

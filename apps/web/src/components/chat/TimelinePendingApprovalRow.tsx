@@ -58,6 +58,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
+  const detailPending = approval.detailPending === true;
   if (approval.appCall) {
     return (
       <div className="py-1" data-v2-item-type="approval_request">
@@ -97,6 +98,10 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           <span className="block min-w-0 text-foreground select-text! wrap-anywhere">
             {m(PUSH_HOOKS_APPROVAL_QUESTION)}
           </span>
+        ) : detailPending ? (
+          <span className="block min-w-0 text-foreground wrap-anywhere">
+            <T>The text of this request has not arrived yet.</T>
+          </span>
         ) : (
           <ApprovalText
             text={approval.detail || m(presentation.label)}
@@ -127,6 +132,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
                     disabled={!canOperateThread}
                     isResponding={respondingRequestIds.includes(approval.requestId)}
                     canRespond={canRespond}
+                    refuseOnly={detailPending}
                     options={approval.options}
                     onRespondToApproval={onRespondToApproval}
                   />

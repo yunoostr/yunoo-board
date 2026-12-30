@@ -35,7 +35,8 @@ export interface PendingApprovalCardProps {
 export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const gt = useGT();
   const m = useMessages();
-  const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
+  const detailPending = props.approval.detailPending === true;
+  const allOptions: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
     { decision: "accept", label: gt`Allow once` },
     { decision: "acceptForSession", label: gt`Allow session` },
     {
@@ -43,6 +44,10 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
       label: gt({ context: "verb, rejects the approval request" })`Decline`,
     },
   ];
+  // Nobody allows what they cannot read yet.
+  const options = detailPending
+    ? allOptions.filter((option) => option.decision === "decline")
+    : allOptions;
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = props.approval.responseCapability === "live";
   const disabled = !canRespond || props.respondingApprovalId === props.approval.requestId;
@@ -96,6 +101,10 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
             </View>
           ))}
         </View>
+      ) : detailPending ? (
+        <Text className="font-sans text-sm leading-normal text-foreground-secondary">
+          <T>The text of this request has not arrived yet.</T>
+        </Text>
       ) : detail ? (
         <>
           <ApprovalTextScroll parts={detail.parts} />
