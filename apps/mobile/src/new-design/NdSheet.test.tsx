@@ -9,6 +9,7 @@ const native = vi.hoisted((): { sheet: FormSheetProps | null } => ({ sheet: null
 const Box = vi.hoisted(() => (props: { readonly children?: ReactNode }) => props.children);
 
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   ScrollView: Box,
   View: Box,
   useWindowDimensions: () => ({ height: 844 }),
@@ -19,6 +20,7 @@ vi.mock("react-native-screens", () => ({
     return props.children;
   },
 }));
+vi.mock("react-native-keyboard-controller", () => ({ useKeyboardState: () => 0 }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34 }),
 }));

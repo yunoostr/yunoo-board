@@ -1,6 +1,8 @@
 import { Platform, View } from "react-native";
 
 import { useResolveClassNames } from "uniwind";
+import { useRowForm } from "../../new-design/rows/row-form-context";
+import { RowFormChevron } from "../../new-design/rows/RowFormParts";
 import { SymbolView } from "./AppSymbol";
 import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
 import { RadioIndicator } from "./RadioIndicator";
@@ -13,6 +15,7 @@ export function ListRow(
     readonly selected?: boolean;
   },
 ) {
+  const rowForm = useRowForm();
   const rippleStyle = useResolveClassNames("bg-subtle-strong");
   return (
     <RowPressable
@@ -51,13 +54,17 @@ export function ListRow(
                 ) : null}
               </View>
             )}
-            <SymbolView
-              name="chevron.right"
-              size={16}
-              tintColorClassName="accent-chevron"
-              type="monochrome"
-              weight="semibold"
-            />
+            {rowForm ? (
+              <RowFormChevron />
+            ) : (
+              <SymbolView
+                name="chevron.right"
+                size={16}
+                tintColorClassName="accent-chevron"
+                type="monochrome"
+                weight="semibold"
+              />
+            )}
           </View>
         }
       />

@@ -32,6 +32,7 @@ import {
   resolveMobileSettingsTargets,
   uniformMobileSetting,
 } from "./settings-scoped-server";
+import { SettingsNote } from "./components/SettingsNote";
 
 export function SettingsLabsRouteScreen() {
   const gt = useGT();
@@ -62,9 +63,9 @@ export function SettingsLabsRouteScreen() {
               }}
             />
           </SettingsSection>
-          <Text className="px-2 text-sm text-foreground-muted">
+          <SettingsNote className="text-sm text-foreground-muted">
             {gt`The new design arrives screen by screen. Screens that are not ready keep their current look. This setting is for this device only.`}
-          </Text>
+          </SettingsNote>
         </View>
         <View className="gap-3">
           <SettingsSection title={gt`Sidebar`}>
@@ -77,9 +78,9 @@ export function SettingsLabsRouteScreen() {
               }}
             />
           </SettingsSection>
-          <Text className="px-2 text-sm text-foreground-muted">
+          <SettingsNote className="text-sm text-foreground-muted">
             {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
-          </Text>
+          </SettingsNote>
         </View>
         <MachineBetaSection
           title={gt`Linked environments`}
@@ -256,13 +257,13 @@ export function WorkingSectionSettings() {
           }}
         />
       </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
+      <SettingsNote className="text-sm text-foreground-muted">
         <T>
           Fold working and monitoring threads into a Working section. They return to the top of the
           list when they need you. While this is on, active threads are ordered by time and cannot
           be moved.
         </T>
-      </Text>
+      </SettingsNote>
     </View>
   );
 }
@@ -348,7 +349,7 @@ function MachineBetaSection({
           );
         })}
       </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">{description}</Text>
+      <SettingsNote className="text-sm text-foreground-muted">{description}</SettingsNote>
     </View>
   );
 }

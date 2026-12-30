@@ -28,7 +28,7 @@ const THEME_NAMES: Readonly<Record<string, string | Msg>> = {
   iris: msg({ context: "color theme name" })`Iris`,
 };
 
-function themeName(
+export function themeName(
   theme: { readonly id: string; readonly label: string },
   resolve: MessageResolver,
 ) {
@@ -47,9 +47,11 @@ const APPEARANCE_MODES: ReadonlyArray<{
 
 const previewPercentage = (value: number) => `${value * 100}%`;
 
-const PreviewOrb = memo(function PreviewOrb(props: {
+export const PreviewOrb = memo(function PreviewOrb(props: {
   readonly appearance: MobileThemeAppearance;
   readonly compact?: boolean;
+  /** Its size class, in place of the two sizes of the theme cards. */
+  readonly sizeClassName?: string;
   readonly themeId: MobileThemeId;
 }) {
   const idPrefix = useId().replaceAll(":", "");
@@ -72,7 +74,7 @@ const PreviewOrb = memo(function PreviewOrb(props: {
   );
   return (
     <View
-      className={`${props.compact ? "size-14" : "size-16"} overflow-hidden rounded-full border`}
+      className={`${props.sizeClassName ?? (props.compact ? "size-14" : "size-16")} overflow-hidden rounded-full border`}
       style={{
         borderColor:
           props.appearance === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.1)",
