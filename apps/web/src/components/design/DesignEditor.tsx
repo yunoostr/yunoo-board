@@ -223,6 +223,7 @@ export function DesignEditor({
     fonts,
     size,
     selectedId: selected?.element.id ?? null,
+    hasSeveral: chosen.length > 1,
     isLooking,
     onLeaveVersion: history?.onLeave,
     onSelect: (id) => setSelection([id]),

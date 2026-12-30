@@ -238,6 +238,8 @@ editor calls it at one place, `useDesignInMessages`.
   puts a `/` command ahead of it at the send, and drops the label for a command that takes none.
 - **A selection is told once.** Only a change of selection touches the message: a label that was taken
   away or sent does not come back by itself. Alone, a label is neither a draft nor a message.
+- **Several selected elements give no label.** One label would name a single element and pass for all
+  of them, so the one that is there leaves, even from a written message.
 - **An element just drawn waits for the server**, so its version is a real one.
 - **The record is read again at each send**, and a message about a deleted element, or one its reader
   could not open, stays in the composer and says why.

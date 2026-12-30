@@ -143,10 +143,10 @@ const open = async (first: Given = {}) => {
       }),
   };
 };
-const press = async (name: string) => {
+const press = async (name: string, modifiers: Array<"Shift"> = []) => {
   const place = () => document.querySelector(`[data-design-element="${name}"]`);
   await expect.poll(place).not.toBeNull();
-  await page.elementLocator(place()!).click({ force: true });
+  await page.elementLocator(place()!).click({ force: true, modifiers });
 };
 const background = () => page.getByRole("application").click({ position: { x: 6, y: 6 } });
 const selected = () =>
@@ -197,6 +197,22 @@ describe("selecting an element in Design", () => {
     await background();
     await expect.poll(selected).toBeUndefined();
     expect(screen.pointedAt()).toEqual(["home"]);
+  });
+
+  it("names none when several are selected, and one again when one is left", async () => {
+    await using screen = await open();
+    screen.write("is too dark");
+    await press("home");
+    await expect.poll(screen.pointedAt).toEqual(["home"]);
+    await press("cart", ["Shift"]);
+    await expect.poll(screen.pointedAt).toEqual([]);
+    expect(screen.draft()?.prompt).toBe("is too dark");
+    // News of the drawing do not touch what is written since.
+    screen.write("are too dark");
+    await screen.show({ saved: new Map(all()) });
+    expect(screen.draft()?.prompt).toBe("are too dark");
+    await press("home", ["Shift"]);
+    await expect.poll(screen.pointedAt).toEqual(["cart"]);
   });
 
   it("waits until the server has an element that was just drawn", async () => {

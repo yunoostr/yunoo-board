@@ -46,6 +46,23 @@ export function selectInDraft(
   };
 }
 
+/** A label names one element. Beside several it would pass for all of them, so it leaves. */
+export function selectSeveralInDraft({
+  prompt,
+}: DesignElementsInDraft): DesignElementsInDraft | null {
+  const known = collectComposerContextReferences(prompt).filter(
+    ({ kind }) => kind === "design-element",
+  );
+  const [first] = known;
+  if (first === undefined) return null;
+  const left = known.reduce(
+    (text, { contextId }) => removeInlineContextReference(text, contextId).prompt,
+    prompt,
+  );
+  // The line that was opened for the words after it goes too.
+  return { prompt: first.start === 0 ? left.replace(/^\n/, "") : left, designElements: [] };
+}
+
 /** The element leaves with its selection, unless the message says something about it. */
 export function deselectInDraft(
   { prompt, designElements }: DesignElementsInDraft,

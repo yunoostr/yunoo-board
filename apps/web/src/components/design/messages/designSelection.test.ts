@@ -5,7 +5,7 @@ import { designElementContextReference } from "~/lib/composerContextRecords";
 import { formatInlineContextReference } from "~/lib/composerContextReferences";
 
 import { designElementRecord } from "./designElementRecord";
-import { deselectInDraft, selectInDraft } from "./designSelection";
+import { deselectInDraft, selectInDraft, selectSeveralInDraft } from "./designSelection";
 
 const recordOf = (id: string, more: Partial<DesignElement> = {}) =>
   designElementRecord({
@@ -48,6 +48,18 @@ describe("a selection in Design", () => {
       prompt: `Make ${chip(cart)} blue, like was`,
       designElements: [cart],
     });
+  });
+
+  it.each(["", "is too dark", "- one\n- two", "/compact now"])(
+    "takes its chip out of %j when several are selected",
+    (prompt) => {
+      const draft = selectInDraft({ prompt, designElements: [] }, home);
+      expect(selectSeveralInDraft(draft)).toEqual({ prompt, designElements: [] });
+    },
+  );
+
+  it("does nothing to a message without a chip when several are selected", () => {
+    expect(selectSeveralInDraft({ prompt: "Hello", designElements: [] })).toBeNull();
   });
 
   it("leaves with its chip when nothing was said about it", () => {

@@ -13,7 +13,9 @@ import { designTree, placeOf } from "../designTree";
 import { type DesignSize, fitted, revealed } from "../designView";
 import { designElementRecord, isSameDesign } from "./designElementRecord";
 import { settleDesignElementRequest, useDesignElementRequest } from "./designElementRequest";
-import { deselectInDraft, selectInDraft } from "./designSelection";
+import { deselectInDraft, selectInDraft, selectSeveralInDraft } from "./designSelection";
+
+const SEVERAL = Symbol("several");
 
 export interface DesignInMessages {
   readonly design: DesignTarget;
@@ -32,6 +34,7 @@ export function useDesignInMessages({
   fonts,
   size,
   selectedId,
+  hasSeveral,
   isLooking,
   onLeaveVersion,
   onSelect,
@@ -44,7 +47,9 @@ export function useDesignInMessages({
   readonly elements: DesignElements;
   readonly fonts: number;
   readonly size: DesignSize | null;
+  /** Null for none, and for several. */
   readonly selectedId: string | null;
+  readonly hasSeveral: boolean;
   /** A version is shown in place of the present drawing. */
   readonly isLooking: boolean;
   readonly onLeaveVersion: (() => void) | undefined;
@@ -54,26 +59,30 @@ export function useDesignInMessages({
   const design = messages?.design ?? null;
   const draftTarget = messages?.draftTarget ?? null;
 
+  const selection = hasSeveral ? SEVERAL : selectedId;
   /** The selection the message has heard of: the same one is not put there twice. */
-  const told = useRef<string | null>(null);
+  const told = useRef<string | typeof SEVERAL | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the draft lives outside React, and an element just drawn is only put there once the server has saved it
   useEffect(() => {
-    if (design === null || draftTarget === null || isLooking || told.current === selectedId) return;
-    const element = selectedId === null ? null : file?.elements.get(selectedId);
+    if (design === null || draftTarget === null || isLooking || told.current === selection) return;
+    const element =
+      selection === null || selection === SEVERAL ? null : file?.elements.get(selection);
     if (element === undefined) return;
     const before = told.current;
-    told.current = selectedId;
+    told.current = selection;
     const store = useComposerDraftStore.getState();
     const { prompt = "", designElements = [] } = store.getComposerDraft(draftTarget) ?? {};
     const draft = { prompt, designElements };
     const next =
       element !== null
         ? selectInDraft(draft, designElementRecord({ environmentId, design, element }))
-        : before === null
-          ? null
-          : deselectInDraft(draft, before);
+        : selection === SEVERAL
+          ? selectSeveralInDraft(draft)
+          : before === null || before === SEVERAL
+            ? null
+            : deselectInDraft(draft, before);
     if (next !== null) store.setDesignElements(draftTarget, next.designElements, next.prompt);
-  }, [design, draftTarget, environmentId, file, isLooking, selectedId]);
+  }, [design, draftTarget, environmentId, file, isLooking, selection]);
 
   const request = useDesignElementRequest(
     messages === undefined ? "" : scopedThreadKey({ environmentId, threadId: messages.threadId }),
