@@ -79,6 +79,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverSubscribeWorktreeUsage]: "server",
   [WS_METHODS.serverMeasureWorktrees]: "server",
   [WS_METHODS.serverCountSettledThreads]: "server",
+  [WS_METHODS.serverThreadWorkingCopies]: "server",
+  [WS_METHODS.serverDeleteWorkingCopies]: "server",
   [WS_METHODS.serverGetDatabaseStorage]: "server",
   [WS_METHODS.serverReclaimDatabaseSpace]: "server",
   [WS_METHODS.peerLinksList]: "peerLinks",

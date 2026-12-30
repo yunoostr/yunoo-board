@@ -3935,6 +3935,10 @@ export const layerWsRpc = (
         [WS_METHODS.serverSubscribeWorktreeUsage]: () => worktreeUsage.changes,
         [WS_METHODS.serverMeasureWorktrees]: () => worktreeUsage.measure,
         [WS_METHODS.serverCountSettledThreads]: (input) => settledThreadDeletion.count(input),
+        [WS_METHODS.serverThreadWorkingCopies]: ({ threadIds }) =>
+          storageCleanup.workingCopiesOf(threadIds),
+        [WS_METHODS.serverDeleteWorkingCopies]: ({ threadIds }) =>
+          storageCleanup.deleteWorkingCopiesOf(threadIds),
         [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
         [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
         [WS_METHODS.peerLinksList]: (_input) =>

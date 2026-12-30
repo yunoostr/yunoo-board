@@ -471,7 +471,10 @@ import {
 } from "./providerUsageLimits.ts";
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
+  StorageCleanupError,
   StorageCleanupReport,
+  ThreadWorkingCopies,
+  ThreadWorkingCopiesInput,
   WorktreeUsage,
   DatabaseReclaimError,
   DatabaseStorageStatus,
@@ -839,6 +842,8 @@ export const WS_METHODS = {
   serverSubscribeWorktreeUsage: "server.subscribeWorktreeUsage",
   serverMeasureWorktrees: "server.measureWorktrees",
   serverCountSettledThreads: "server.countSettledThreads",
+  serverThreadWorkingCopies: "server.threadWorkingCopies",
+  serverDeleteWorkingCopies: "server.deleteWorkingCopies",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
@@ -1354,6 +1359,19 @@ const WsServerMeasureWorktreesRpc = Rpc.make(WS_METHODS.serverMeasureWorktrees, 
   payload: Schema.Struct({}),
   success: Schema.Void,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerThreadWorkingCopiesRpc = Rpc.make(WS_METHODS.serverThreadWorkingCopies, {
+  payload: ThreadWorkingCopiesInput,
+  success: ThreadWorkingCopies,
+  error: Schema.Union([StorageCleanupError, EnvironmentAuthorizationError]),
+});
+
+/** Asks the next cleanup, which starts now, for the copies of threads already deleted. */
+const WsServerDeleteWorkingCopiesRpc = Rpc.make(WS_METHODS.serverDeleteWorkingCopies, {
+  payload: ThreadWorkingCopiesInput,
+  success: Schema.Void,
+  error: Schema.Union([StorageCleanupError, EnvironmentAuthorizationError]),
 });
 
 const WsServerCountSettledThreadsRpc = Rpc.make(WS_METHODS.serverCountSettledThreads, {
@@ -3993,6 +4011,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerSubscribeWorktreeUsageRpc,
   WsServerMeasureWorktreesRpc,
   WsServerCountSettledThreadsRpc,
+  WsServerThreadWorkingCopiesRpc,
+  WsServerDeleteWorkingCopiesRpc,
   WsServerGetDatabaseStorageRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,

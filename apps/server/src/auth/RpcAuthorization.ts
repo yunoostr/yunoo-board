@@ -104,6 +104,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverSubscribeWorktreeUsage]: AuthOrchestrationReadScope,
   [WS_METHODS.serverMeasureWorktrees]: AuthOrchestrationReadScope,
   [WS_METHODS.serverCountSettledThreads]: AuthOrchestrationReadScope,
+  [WS_METHODS.serverThreadWorkingCopies]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetDatabaseStorage]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetSettings]: AuthOrchestrationReadScope,
   [WS_METHODS.toolsList]: AuthOrchestrationReadScope,
