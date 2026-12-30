@@ -18,9 +18,7 @@ import {
 import { useVisibleThreadShells } from "~/state/entities";
 import { findEnvironmentBot, hasSeveralEnvironments } from "../../bots/botAddress.logic";
 import { BotEnvironmentBadge } from "../../bots/BotEnvironment";
-import { type BotProfileTab, botActivityFeed, parseMemoryIndex } from "../../bots/botProfile.logic";
-import { ActivityTab, AutomationsTab, MemoryTab, TasksTab } from "../../bots/BotProfilePage";
-import { EditLookDialog } from "../../bots/EditLookDialog";
+import { type BotProfileTab, parseMemoryIndex } from "../../bots/botProfile.logic";
 import { useBotAutomations } from "../../bots/useBotAutomations";
 import { BotFieldError } from "../../settings/BotFieldError";
 import { BotDeleteDialog, useBotSettings } from "../../settings/BotSettingsPanel";
@@ -42,9 +40,15 @@ import { Panel } from "../Panel";
 import { RowTab, TabRow } from "../TabRow";
 import { listedBotThreads } from "../team/team.logic";
 import { useTabPanel } from "../useTabPanel";
+import { BotAutomations } from "./BotAutomations";
+import { BotExchanges } from "./BotExchanges";
+import { botExchanges } from "./botExchanges.logic";
 import { BotIdentityDialog } from "./BotIdentityDialog";
 import { botInstructionsKey } from "./BotInstructions";
+import { BotMemory } from "./BotMemory";
 import { BotProfile } from "./BotProfile";
+import { BotThreads } from "./BotThreads";
+import { FaceDialog } from "./FaceDialog";
 import { dropText } from "./keptText";
 
 const FACE_SIZE = 72;
@@ -134,7 +138,7 @@ function BotHeader(props: {
         </PageButton>
       </div>
       {dialog === "look" ? (
-        <EditLookDialog environmentId={environmentId} bot={bot} onClose={close} />
+        <FaceDialog environmentId={environmentId} bot={bot} onClose={close} />
       ) : dialog === "identity" ? (
         <BotIdentityDialog bot={bot} save={save} onClose={close} />
       ) : null}
@@ -158,6 +162,10 @@ function BotPageBody(props: {
   readonly environmentId: EnvironmentId;
   readonly bot: Bot;
   readonly tab: BotProfileTab;
+  /** The bots of its machine. */
+  readonly bots: ReadonlyArray<Bot>;
+  /** False while `bots` may still miss some. */
+  readonly loaded: boolean;
   readonly showEnvironment: boolean;
 }) {
   const gt = useGT();
@@ -175,7 +183,7 @@ function BotPageBody(props: {
   const notes = parseMemoryIndex(memory.data ?? "").toSorted((left, right) =>
     (right.date ?? "").localeCompare(left.date ?? ""),
   );
-  const feed = botActivityFeed(threads, useBotMail(environmentId), bot.id);
+  const feed = botExchanges(threads, useBotMail(environmentId), bot.id);
   const [note, setNote] = useState<BotMemoryPath | null>(null);
   const tabPanel = useTabPanel(tab);
   const onTab = (next: BotProfileTab, nextNote: BotMemoryPath | null = null) => {
@@ -201,20 +209,31 @@ function BotPageBody(props: {
         onTab={onTab}
       />
     ),
-    tasks: <TasksTab threads={listed} />,
-    activity: <ActivityTab bot={bot} environmentId={environmentId} threads={threads} />,
-    automations: <AutomationsTab environmentId={environmentId} bot={bot} />,
+    tasks: <BotThreads environmentId={environmentId} bot={bot} threads={listed} />,
+    activity: (
+      <BotExchanges
+        environmentId={environmentId}
+        bot={bot}
+        feed={feed}
+        bots={props.bots}
+        loaded={props.loaded}
+      />
+    ),
+    automations: <BotAutomations environmentId={environmentId} bot={bot} read={automations} />,
     memory: (
-      <MemoryTab
+      <BotMemory
         key={note ?? "all"}
         environmentId={environmentId}
-        botId={bot.id}
+        bot={bot}
+        memory={memory}
+        notes={notes}
+        folder={details.data?.folder ?? null}
         initialPath={note}
       />
     ),
   }[tab];
   return (
-    <div className="mx-auto w-full max-w-(--nd-page-width) p-8 max-md:p-4">
+    <div className="mx-auto flex w-full max-w-(--nd-page-width) flex-1 flex-col p-8 max-md:p-4">
       <BotHeader
         environmentId={environmentId}
         bot={bot}
@@ -229,7 +248,7 @@ function BotPageBody(props: {
           <RowTab value="tasks" count={listed.length} {...tabPanel.tab("tasks")}>
             {gt`Threads`}
           </RowTab>
-          <RowTab value="activity" count={feed.length} {...tabPanel.tab("activity")}>
+          <RowTab value="activity" count={feed.exchanges.length} {...tabPanel.tab("activity")}>
             {gt`Between bots`}
           </RowTab>
           <RowTab
@@ -252,7 +271,9 @@ function BotPageBody(props: {
           </RowTab>
         </TabRow>
       </div>
-      <div {...tabPanel.panel}>{content}</div>
+      <div {...tabPanel.panel} className="flex flex-1 flex-col">
+        {content}
+      </div>
     </div>
   );
 }
@@ -284,6 +305,10 @@ export function BotPage({
               bot={found.bot}
               environmentId={found.environmentId}
               tab={tab}
+              bots={entries.flatMap((entry) =>
+                entry.environmentId === found.environmentId ? [entry.bot] : [],
+              )}
+              loaded={loaded}
               showEnvironment={hasSeveralEnvironments(entries)}
             />
           ) : disconnected !== undefined ? (

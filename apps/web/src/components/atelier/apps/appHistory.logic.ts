@@ -71,14 +71,10 @@ export function joinHistory(latest: HistoryLines, older: HistoryLines | null): H
   };
 }
 
-export interface HistoryDay {
-  /** Midnight of that day, here. */
-  readonly start: number;
-  readonly calls: ReadonlyArray<AppHistoryCall>;
-}
-
-export function byDay(calls: ReadonlyArray<AppHistoryCall>): ReadonlyArray<HistoryDay> {
-  const days: Array<{ start: number; calls: Array<AppHistoryCall> }> = [];
+export function byDay<Row extends { readonly at: string }>(
+  calls: ReadonlyArray<Row>,
+): ReadonlyArray<{ readonly start: number; readonly calls: ReadonlyArray<Row> }> {
+  const days: Array<{ start: number; calls: Array<Row> }> = [];
   for (const call of calls) {
     const start = new Date(call.at).setHours(0, 0, 0, 0);
     const day = days.at(-1);

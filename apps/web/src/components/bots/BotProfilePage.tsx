@@ -49,6 +49,7 @@ import { BadgedPicture, Bouille } from "./Bouille";
 import { BotAutomationEditor } from "./BotAutomationEditor";
 import { EditLookButton } from "./EditLookButton";
 import { useBotAutomations, useCanAddBotAutomation } from "./useBotAutomations";
+import { useMailWords } from "./useMailWords";
 import {
   botActivityFeed,
   filterBotActivity,
@@ -258,7 +259,7 @@ function TaskGroup({
   );
 }
 
-export function TasksTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
+function TasksTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
   const { inProgress, done } = splitBotTasks(threads);
   if (threads.length === 0) {
     return (
@@ -282,7 +283,7 @@ export function TasksTab({ threads }: { readonly threads: ReadonlyArray<BotThrea
   );
 }
 
-export function AutomationsTab({
+function AutomationsTab({
   environmentId,
   bot,
 }: {
@@ -380,17 +381,14 @@ function MemoryFile(props: {
   );
 }
 
-export function MemoryTab({
+function MemoryTab({
   environmentId,
   botId,
-  initialPath = null,
 }: {
   readonly environmentId: EnvironmentId;
   readonly botId: BotId;
-  /** The note open at first, instead of the list. */
-  readonly initialPath?: BotMemoryPath | null;
 }) {
-  const [openPath, setOpenPath] = useState(initialPath);
+  const [openPath, setOpenPath] = useState<BotMemoryPath | null>(null);
   const shortDate = useShortDate();
   const index = useBotMemory(environmentId, botId, "MEMORY.md" as BotMemoryPath);
   if (openPath !== null) {
@@ -463,35 +461,13 @@ function MailRow({
   readonly botName: string;
   readonly environmentId: EnvironmentId | null;
 }) {
-  const gt = useGT();
   const navigate = useNavigate();
   const shortDateTime = useShortDateTime();
   const { message, state, threadId } = entry;
-  const label = {
-    "sent:question": gt`Sent a question to ${{ name: botName }}`,
-    "sent:handoff": gt`Sent a handoff to ${{ name: botName }}`,
-    "sent:reply": gt`Sent a reply to ${{ name: botName }}`,
-    "received:question": gt`Received a question from ${{ name: botName }}`,
-    "received:handoff": gt`Received a handoff from ${{ name: botName }}`,
-    "received:reply": gt`Received a reply from ${{ name: botName }}`,
-  }[`${entry.direction}:${entry.kind}`];
-  const stateLabel = {
-    sent: gt`Sent`,
-    waiting: gt`Waiting`,
-    answered: entry.kind === "reply" ? gt`Replied` : gt`Answered`,
-    held: gt`Waiting for you`,
-    dropped: gt`Not delivered`,
-  }[state];
-  const dropLabel =
-    message.dropReason === "loop"
-      ? gt`Refused: these bots wrote each other too many messages in an hour. You have nothing to do.`
-      : message.dropReason === "recipient-gone"
-        ? gt`The bot or the thread it was for no longer exists`
-        : message.dropReason === "sender-gone"
-          ? gt`The bot or the thread that sent it no longer exists`
-          : message.dropReason === "stopped"
-            ? gt`You had stopped this exchange`
-            : null;
+  const words = useMailWords();
+  const label = words.label(entry, botName);
+  const stateLabel = words.state(entry);
+  const dropLabel = words.dropped(message);
   const content = (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="truncate text-xs text-muted-foreground">{label}</span>
@@ -551,7 +527,7 @@ function ActivityFilter<Value extends string>(props: {
   );
 }
 
-export function ActivityTab(props: {
+function ActivityTab(props: {
   readonly bot: Bot;
   readonly environmentId: EnvironmentId;
   readonly threads: ReadonlyArray<BotThread>;

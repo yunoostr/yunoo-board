@@ -784,34 +784,86 @@ export function ScheduledTaskRowsSkeleton() {
   );
 }
 
-export function ScheduledTaskRow({
+/** Whether it runs, and when next. */
+export function ScheduledTaskNext({ task }: { readonly task: ScheduledTask }) {
+  const gt = useGT();
+  return (
+    <>
+      {task.blockedByPolicy !== undefined ? (
+        task.blockedByPolicy
+      ) : !task.enabled ? (
+        gt`Paused`
+      ) : task.schedule.type === "webhook" ? (
+        gt`Listening`
+      ) : task.nextRunAt ? (
+        <T>
+          Next run <ScheduledRelativeLabel value={task.nextRunAt} />
+        </T>
+      ) : (
+        gt`Not scheduled`
+      )}
+    </>
+  );
+}
+
+/** How its last run went, and what it leads to. */
+export function ScheduledTaskMarks({
   environmentId,
   task,
-  timeZone,
-  showBot = true,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly task: ScheduledTask;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const automationId = useAutomationOfTask()(environmentId, task.id);
+  return (
+    <>
+      {task.missedWhileOff === true ? (
+        <span className="text-warning-foreground">
+          {gt`The last planned time was missed: Yunoo was off`}
+        </span>
+      ) : task.lastRunStatus !== "never" ? (
+        <Badge variant={statusVariant(task.lastRunStatus)}>
+          {messages(RUN_STATUS_LABELS[task.lastRunStatus])}
+        </Badge>
+      ) : null}
+      {task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread" ? (
+        <ScheduledTaskThreadLink environmentId={environmentId} threadId={task.threadId} />
+      ) : null}
+      {automationId === undefined ? null : (
+        <Link
+          to="/automations/$environmentId/$automationId"
+          params={{ environmentId, automationId }}
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          <T>Open in Automations</T>
+        </Link>
+      )}
+      {task.lastRunError && task.missedWhileOff !== true ? (
+        <span className="text-destructive">{task.lastRunError}</span>
+      ) : null}
+    </>
+  );
+}
+
+/** Turns it on or off, runs it, edits it or deletes it. */
+export function ScheduledTaskControl({
+  environmentId,
+  task,
   onEdit,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask;
-  readonly timeZone: string | undefined;
-  /** False on the bot's own page, where its name would repeat the page. */
-  readonly showBot?: boolean;
   readonly onEdit: () => void;
 }) {
-  const messages = useMessages();
-  const bot = useEnvironmentBots().entries.find(
-    (entry) => entry.environmentId === environmentId && entry.bot.id === task.botId,
-  )?.bot;
-  const locale = useLocale();
   const gt = useGT();
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const [busy, setBusy] = useState(false);
   const [deliveriesOpen, setDeliveriesOpen] = useState(false);
   const isWebhook = task.schedule.type === "webhook";
-  const automationId = useAutomationOfTask()(environmentId, task.id);
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
   });
@@ -849,6 +901,81 @@ export function ScheduledTaskRow({
     }
   };
   return (
+    <div className="flex items-center gap-2">
+      <Switch
+        checked={task.enabled}
+        disabled={busy || !canOperate}
+        aria-label={gt`Enable ${{ title: task.title }}`}
+        onCheckedChange={() => void act("toggle")}
+      />
+      <Menu>
+        <MenuTrigger
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              disabled={busy || !canOperate}
+              aria-label={gt`Actions for ${{ title: task.title }}`}
+            />
+          }
+        >
+          <MoreHorizontalIcon className="size-4" />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          <MenuItem onClick={onEdit}>
+            <PencilIcon />
+            <T>Edit</T>
+          </MenuItem>
+          {isWebhook ? (
+            <MenuItem onClick={() => setDeliveriesOpen(true)}>
+              <InboxIcon />
+              <T>Deliveries</T>
+            </MenuItem>
+          ) : (
+            <MenuItem onClick={() => void act("run")}>
+              <PlayIcon />
+              <T>Run now</T>
+            </MenuItem>
+          )}
+          <MenuSeparator />
+          <MenuItem onClick={() => void act("delete")}>
+            <Trash2Icon />
+            <T context="verb, delete the scheduled task">Delete</T>
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+      {deliveriesOpen ? (
+        <WebhookDeliveriesDialog
+          environmentId={environmentId}
+          task={task}
+          onClose={() => setDeliveriesOpen(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function ScheduledTaskRow({
+  environmentId,
+  task,
+  timeZone,
+  showBot = true,
+  onEdit,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly task: ScheduledTask;
+  readonly timeZone: string | undefined;
+  /** False on the bot's own page, where its name would repeat the page. */
+  readonly showBot?: boolean;
+  readonly onEdit: () => void;
+}) {
+  const messages = useMessages();
+  const bot = useEnvironmentBots().entries.find(
+    (entry) => entry.environmentId === environmentId && entry.bot.id === task.botId,
+  )?.bot;
+  const locale = useLocale();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  return (
     <SettingsRow
       title={
         showBot && bot ? (
@@ -880,100 +1007,12 @@ export function ScheduledTaskRow({
               messages,
               locale,
             )}{" "}
-            ·{" "}
-            {task.blockedByPolicy !== undefined ? (
-              task.blockedByPolicy
-            ) : !task.enabled ? (
-              gt`Paused`
-            ) : isWebhook ? (
-              gt`Listening`
-            ) : task.nextRunAt ? (
-              <T>
-                Next run <ScheduledRelativeLabel value={task.nextRunAt} />
-              </T>
-            ) : (
-              gt`Not scheduled`
-            )}
+            · <ScheduledTaskNext task={task} />
           </span>
-          {task.missedWhileOff === true ? (
-            <span className="text-warning-foreground">
-              {gt`The last planned time was missed: Yunoo was off`}
-            </span>
-          ) : task.lastRunStatus !== "never" ? (
-            <Badge variant={statusVariant(task.lastRunStatus)}>
-              {messages(RUN_STATUS_LABELS[task.lastRunStatus])}
-            </Badge>
-          ) : null}
-          {task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread" ? (
-            <ScheduledTaskThreadLink environmentId={environmentId} threadId={task.threadId} />
-          ) : null}
-          {automationId === undefined ? null : (
-            <Link
-              to="/automations/$environmentId/$automationId"
-              params={{ environmentId, automationId }}
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              <T>Open in Automations</T>
-            </Link>
-          )}
-          {task.lastRunError && task.missedWhileOff !== true ? (
-            <span className="text-destructive">{task.lastRunError}</span>
-          ) : null}
+          <ScheduledTaskMarks environmentId={environmentId} task={task} />
         </div>
       }
-      control={
-        <div className="flex items-center gap-2">
-          <Switch
-            checked={task.enabled}
-            disabled={busy || !canOperate}
-            aria-label={gt`Enable ${{ title: task.title }}`}
-            onCheckedChange={() => void act("toggle")}
-          />
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  disabled={busy || !canOperate}
-                  aria-label={gt`Actions for ${{ title: task.title }}`}
-                />
-              }
-            >
-              <MoreHorizontalIcon className="size-4" />
-            </MenuTrigger>
-            <MenuPopup align="end">
-              <MenuItem onClick={onEdit}>
-                <PencilIcon />
-                <T>Edit</T>
-              </MenuItem>
-              {isWebhook ? (
-                <MenuItem onClick={() => setDeliveriesOpen(true)}>
-                  <InboxIcon />
-                  <T>Deliveries</T>
-                </MenuItem>
-              ) : (
-                <MenuItem onClick={() => void act("run")}>
-                  <PlayIcon />
-                  <T>Run now</T>
-                </MenuItem>
-              )}
-              <MenuSeparator />
-              <MenuItem onClick={() => void act("delete")}>
-                <Trash2Icon />
-                <T context="verb, delete the scheduled task">Delete</T>
-              </MenuItem>
-            </MenuPopup>
-          </Menu>
-          {deliveriesOpen ? (
-            <WebhookDeliveriesDialog
-              environmentId={environmentId}
-              task={task}
-              onClose={() => setDeliveriesOpen(false)}
-            />
-          ) : null}
-        </div>
-      }
+      control={<ScheduledTaskControl environmentId={environmentId} task={task} onEdit={onEdit} />}
     />
   );
 }

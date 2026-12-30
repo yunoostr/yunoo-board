@@ -48,7 +48,6 @@ import { BotEnvironmentBadge } from "../bots/BotEnvironment";
 import { BotGroupNameDialog } from "../bots/BotGroupNameDialog";
 import { BotDropList, BotLayoutDnd, UNGROUPED } from "../bots/BotLayoutDnd";
 import { FreeSpot } from "../bots/BotsEmptyState";
-import { DraftFace } from "../bots/DraftFace";
 import { hasSeveralEnvironments } from "../bots/botAddress.logic";
 import {
   BotThreadActionsContext,
@@ -66,6 +65,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarMobile } from "../ui/sidebar";
 import { BotBarRow } from "./BotBarRow";
 import { stepBotInLayout } from "./botBar.logic";
+import { FlatDraftFace } from "./FlatFace";
 
 const PROJECT_ITEM = "project:";
 const GROUP_ITEM = "group:";
@@ -478,7 +478,7 @@ export function BotBarList(props: BotBarListProps) {
             compact ? "h-12.5 justify-center" : "h-14.5 ps-3 pe-2.5",
           )}
         >
-          <DraftFace draft={draft} size={36} />
+          <FlatDraftFace draft={draft} mood="idle" size={36} />
           <span className={cn("flex min-w-0 flex-col gap-px", compact && "sr-only")}>
             <span className="truncate text-sm leading-5 font-semibold">
               {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}

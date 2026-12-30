@@ -77,6 +77,29 @@ function BotShapeChoice({
   );
 }
 
+/** What a color is called, with the bots of `team` that wear it, and the look of the first. */
+export function useWornColors(team: ReadonlyArray<Pick<Bot, "name" | "picture">>) {
+  const gt = useGT();
+  const locale = useLocale();
+  const names = useColorNames();
+  const wearers = team.flatMap(({ name, picture }) =>
+    picture.kind === "yunoo" ? [{ name, look: botLookOf(picture) }] : [],
+  );
+  return (color: BotLook["color"]) => {
+    const taken = wearers.filter((bot) => bot.look.color === color);
+    const bots = new Intl.ListFormat(locale, { type: "conjunction" }).format(
+      taken.map((bot) => bot.name),
+    );
+    return {
+      wearer: taken[0]?.look,
+      label:
+        taken.length === 0
+          ? names[color]
+          : gt`${{ color: names[color] }}, already worn by ${{ bots }}`,
+    };
+  };
+}
+
 /** A color another bot of `team` already has shows that bot, and can still be picked. */
 function BotColorChoice({
   look,
@@ -86,11 +109,7 @@ function BotColorChoice({
   team,
 }: ChoiceProps<BotLook["color"]> & { team: ReadonlyArray<Pick<Bot, "name" | "picture">> }) {
   const gt = useGT();
-  const locale = useLocale();
-  const names = useColorNames();
-  const wearers = team.flatMap(({ name, picture }) =>
-    picture.kind === "yunoo" ? [{ name, look: botLookOf(picture) }] : [],
-  );
+  const wornColor = useWornColors(team);
   return (
     <LookChoice
       title={gt`Its color`}
@@ -100,15 +119,7 @@ function BotColorChoice({
       onChange={onChange}
     >
       {BOT_COLORS.map((color) => {
-        const taken = wearers.filter((bot) => bot.look.color === color);
-        const [first] = taken;
-        const bots = new Intl.ListFormat(locale, { type: "conjunction" }).format(
-          taken.map((bot) => bot.name),
-        );
-        const label =
-          first === undefined
-            ? names[color]
-            : gt`${{ color: names[color] }}, already worn by ${{ bots }}`;
+        const { label, wearer } = wornColor(color);
         return (
           <Tooltip key={color}>
             <TooltipTrigger
@@ -124,9 +135,9 @@ function BotColorChoice({
                 className="size-6 rounded-full inset-shadow-sm ring-1 ring-black/10"
                 style={{ backgroundColor: color }}
               />
-              {first === undefined ? null : (
+              {wearer === undefined ? null : (
                 <span data-testid="color-wearer" className="absolute -end-0.5 bottom-0">
-                  <Bouille still {...first.look} state="idle" size={16} />
+                  <Bouille still {...wearer} state="idle" size={16} />
                 </span>
               )}
             </TooltipTrigger>
