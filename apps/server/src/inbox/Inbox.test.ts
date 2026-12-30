@@ -467,6 +467,33 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
   }).pipe(Effect.provide(layerInbox())),
 );
 
+it.effect("says when an approval's text has not arrived yet", () =>
+  Effect.gen(function* () {
+    const thread = yield* createThread("early", { botId: BotId.make("bea") });
+    yield* apply({
+      id: EventId.make("event:early"),
+      type: "runtime-request.updated",
+      threadId: thread.threadId,
+      occurredAt: at,
+      payload: request("early", "command"),
+    });
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    const listed = inbox.list.pipe(
+      Effect.map(({ items }) => items.find((item) => item.kind === "approval")),
+    );
+    const early = yield* listed;
+    assert.strictEqual(early?.command, null);
+    assert.strictEqual(early?.detailPending, true);
+
+    yield* askApproval(thread, "early");
+    yield* inbox.rebuild;
+    const written = yield* listed;
+    assert.strictEqual(written?.command, "rm -rf dist");
+    assert.strictEqual(written?.detailPending, undefined);
+  }).pipe(Effect.provide(layerInbox())),
+);
+
 it.effect("lists a ready pull request only once no bot works on it in any linked thread", () =>
   Effect.gen(function* () {
     const open = pullRequest(1, "passing");

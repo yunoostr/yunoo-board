@@ -284,6 +284,59 @@ it("never allows on a double click", async () => {
   await expect.element(title(screen)).toHaveTextContent("Marin wants to read a file");
 });
 
+it("waits for a request's text before offering to allow it", async () => {
+  const approval = fixtures.command as Extract<InboxItem, { kind: "approval" }>;
+  const again = (
+    <AppFrame>
+      <InboxPage />
+    </AppFrame>
+  );
+  seed({
+    items: [
+      {
+        ...approval,
+        command: null,
+        reason: null,
+        summary: "",
+        options: [],
+        projectRules: null,
+        detailPending: true,
+      },
+    ],
+  });
+  await using screen = await open();
+  const allow = screen.getByRole("button", { name: "Allow", exact: true });
+  const refuse = screen.getByRole("button", { name: "Refuse", exact: true });
+  await expect
+    .element(screen.getByText("The text of this request has not arrived yet."))
+    .toBeVisible();
+  await expect.element(refuse).toBeEnabled();
+  await expect.element(allow).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Other answers" }))
+    .not.toBeInTheDocument();
+  settle();
+
+  // A press that lands as the text arrives was not meant for it.
+  store.items = [approval];
+  await screen.rerender(again);
+  await expect.element(screen.getByLabelText("The exact text")).toMatchTextContent("vp run build");
+  await allow.click();
+  await refuse.click();
+  expect(answersSent()).toEqual([]);
+
+  // Nor one that lands as the text becomes another.
+  settle();
+  store.items = [{ ...approval, command: "rm -rf dist" }];
+  await screen.rerender(again);
+  await expect.element(screen.getByLabelText("The exact text")).toMatchTextContent("rm -rf dist");
+  await allow.click();
+  expect(answersSent()).toEqual([]);
+  settle();
+  await allow.click();
+  expect(answersSent()).toMatchObject([{ requestId: "r-ligne", decision: "accept" }]);
+});
+
 it("keeps the project's rules and the other answers behind their menu", async () => {
   seed({ items: [fixtures.command] });
   await using screen = await open();

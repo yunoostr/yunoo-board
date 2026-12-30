@@ -4,7 +4,7 @@ import { type Ref, useContext } from "react";
 
 import ChatMarkdown from "../../ChatMarkdown";
 import { InboxActionsHeld } from "../../inbox/InboxActions";
-import { useInboxIssuePlan } from "../../inbox/InboxIssuePlanDetail";
+import { useIssuePlanDecision } from "../../inbox/InboxIssuePlanDetail";
 import { AnswerField, type AnswerFieldHandle } from "../requests/AnswerField";
 import {
   AnswerButton,
@@ -60,14 +60,14 @@ export function PlanAnswers(props: {
   const { item, environmentId } = request;
   const gt = useGT();
   const held = useContext(InboxActionsHeld);
-  const plan = useInboxIssuePlan(request);
+  const plan = useIssuePlanDecision(item, environmentId, request.onSent);
   const disabled = plan.disabled || held;
   return (
     <>
       {request.canAccept ? (
         <RequestFooter>
           <RequestFooterSpace />
-          <AnswerButton variant="default" disabled={disabled} onAnswer={() => void plan.accept()}>
+          <AnswerButton variant="default" disabled={disabled} onAnswer={plan.accept}>
             {item.failed === true ? <T>Ask for a plan again</T> : <T>Accept the plan</T>}
           </AnswerButton>
         </RequestFooter>
@@ -78,7 +78,7 @@ export function PlanAnswers(props: {
         environmentId={environmentId}
         ownerKey={`inbox-plan:${environmentId}:${item.id}`}
         placeholder={gt`Or say what to change`}
-        initialText={plan.restoredText}
+        initialText={plan.restored}
         disabled={disabled}
         onSend={plan.requestChanges}
       />
