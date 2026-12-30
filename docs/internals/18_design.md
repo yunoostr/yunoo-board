@@ -591,6 +591,8 @@ screen of the computer in [`links/`](../../apps/web/src/components/design/links)
   the drawing and in the panel, `design_look` names it, and a tap in a trial says so and opens nothing.
 - **The link of a component is not that of its copies**: two buttons made from one rarely open the same
   screen. A link on a part of the component is in each copy.
+- **A copy that is a screen stays one when it is detached**: what opened it, and the page that starts
+  with it, name the new frame in the same change. A copy that goes back to its original keeps its link.
 - **What is copied together stays linked together.** Pasted elements, and a page taken from a version,
   open the new screens. A link to a screen that is not on the page it is put on is left out.
 - **A trial changes nothing and saves nothing.** It is drawn over the editor, which stays as it was

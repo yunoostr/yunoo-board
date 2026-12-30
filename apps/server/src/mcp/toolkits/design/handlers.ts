@@ -449,13 +449,24 @@ const handlers = {
         const { props: attached, added } = yield* bot
           .attach(settings ?? {})
           .pipe(Effect.mapError(({ message }) => wrong(message)));
-        const linksTo = designLinkOf(attached)?.to;
-        if (linksTo !== undefined && !linkable.has(linksTo) && tree.get(linksTo) === undefined) {
+        const start =
+          type === "page" && typeof attached.start === "string" ? attached.start : undefined;
+        for (const [setting, screen] of [
+          ["link.to", designLinkOf(attached)?.to] as const,
+          ["start", start] as const,
+        ]) {
+          if (screen === undefined || linkable.has(screen) || tree.get(screen) !== undefined) {
+            continue;
+          }
           return yield* wrong(
-            `link.to ${quoted(linksTo, 64)} is neither an element of this file nor a key of this call.`,
+            `${setting} ${quoted(screen, 64)} is neither an element of this file nor a key of this call.`,
           );
         }
-        const named = relinkedDesignProps(attached, (to) => linkable.get(to) ?? to);
+        const idOfScreen = (to: string) => linkable.get(to) ?? to;
+        const named = {
+          ...relinkedDesignProps(attached, idOfScreen),
+          ...(start !== undefined && { start: idOfScreen(start) }),
+        };
         for (const { asset } of added) assets.add(asset);
         const { width, height } = added[0] ?? {};
         const isSized = named.width !== undefined || named.height !== undefined;

@@ -63,6 +63,18 @@ it.effect("a bot links screens of one call, and is told of a link that opens not
       elements: [{ type: "ellipse", settings: { link: { to: "cellar" } } }],
     });
     assert.include(wrong.text, "neither an element of this file nor a key of this call");
+
+    // A page names its first screen before that one is drawn.
+    const more = yield* created([
+      { key: "shop", type: "page", settings: { name: "Shop", start: "door" } },
+      { ...screen("window"), parent: "shop" },
+      { ...screen("door"), parent: "shop" },
+    ]);
+    assert.equal((yield* inFile(more.get("shop")))?.props.start, more.get("door"));
+    const lost = yield* ask("design_create", {
+      elements: [{ type: "page", settings: { start: "cellar" } }],
+    });
+    assert.match(lost.text, /start \\?"cellar\\?" is neither an element of this file/);
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
