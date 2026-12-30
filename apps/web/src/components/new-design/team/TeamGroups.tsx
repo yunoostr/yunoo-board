@@ -154,15 +154,14 @@ function EnvironmentGroups(props: {
   readonly onNaming: (naming: GroupNaming) => void;
 }) {
   const gt = useGT();
-  const { environmentId, key, layout, loaded, space, status } = props.entry;
+  const { environmentId, isPart, key, layout, loaded, space, status } = props.entry;
   const label = useEnvironment(environmentId)?.label ?? gt`the server`;
+  const name = space === null ? label : isPart ? `${space.name} · ${label}` : space.name;
   const unavailable = status === "unsupported" || status === "failed";
   return (
     <>
       <PageListHeading>
-        {props.named
-          ? (space?.name ?? label)
-          : gt({ context: "groups of bots, a heading" })`Groups`}
+        {props.named ? name : gt({ context: "groups of bots, a heading" })`Groups`}
       </PageListHeading>
       {layout.groups.map((group, index) => {
         const selected =

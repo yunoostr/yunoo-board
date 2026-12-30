@@ -121,6 +121,20 @@ it("lists the open space, each of them under All, and saves the order of the who
   expect(turned.ungrouped.toSorted()).toEqual(["felix", "paul", "zoe"]);
   expect(turned.ungrouped.filter((id) => id !== "zoe")).toEqual(["felix", "paul"]);
 
+  // Two machines hold the same space: one list for each, with its name.
+  const other = EnvironmentId.make("other");
+  const held = servers([space("first", null), space("books", "Books")]).get(environmentId)!;
+  const both = new Map([environmentId, other].map((id) => [id, held] as const));
+  const parts = teamLayouts(spaceView(both, null), [
+    machine,
+    { ...machine, environmentId: other },
+  ]).filter((team) => team.space?.name === "Books");
+  expect(parts.map((team) => [team.environmentId, team.isPart])).toEqual([
+    [environmentId, true],
+    [other, true],
+  ]);
+  expect(new Set(parts.map(({ key }) => key)).size).toBe(2);
+
   const [alone] = teamLayouts(spaceView(servers([space("first", null)]), null), [machine]);
   expect([alone?.space, alone?.layout]).toEqual([null, machine.layout]);
 });

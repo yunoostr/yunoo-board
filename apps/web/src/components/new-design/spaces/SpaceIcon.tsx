@@ -43,7 +43,10 @@ export const spaceLetter = (name: string) => ([...name.trim()][0] ?? "A").toLoca
 export const SPACE_ICON_RADIUS = 0.28;
 
 interface SpaceIconProps {
-  readonly space: Pick<ListedSpace, "name" | "color" | "icon" | "image" | "environmentId">;
+  readonly space: Pick<
+    ListedSpace,
+    "name" | "color" | "icon" | "image" | "imageAt" | "environmentId"
+  >;
   /** Edge in px. */
   readonly size: number;
 }
@@ -58,7 +61,7 @@ export function SpaceIcon({ space, size }: SpaceIconProps) {
 }
 
 function LoadedImage({ image, ...props }: SpaceIconProps & { readonly image: SpaceImage }) {
-  const { environmentId } = props.space;
+  const environmentId = props.space.imageAt ?? props.space.environmentId;
   const url = useAtomValue(spaceImageUrlAtom({ environmentId, spaceImage: image }));
   // Its icon holds the place until the image is there.
   return url === null ? <SpaceMark {...props} /> : <SpacePicture url={url} size={props.size} />;

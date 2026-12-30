@@ -1,5 +1,5 @@
 import { moveBotInLayout } from "@yunoo/client-runtime/state/bots";
-import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
+import { type ListedSpace, spaceKey, spaceRefOf } from "@yunoo/client-runtime/state/open-space";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
 import {
   type BotGroup,
@@ -208,8 +208,8 @@ function SpaceTitle({ space }: { readonly space: ListedSpace }) {
   return (
     <div className="flex items-center border-b border-nd-line pe-5 max-md:pe-3">
       <SpaceHeading space={space} className="h-11 min-w-0 flex-1 px-5 text-nd-text max-md:px-3" />
-      {/* The first space of a machine has its name: once is enough. */}
-      {label === undefined || label === space.name ? null : (
+      {/* The first space of a machine has its name: once is enough. Several name theirs below. */}
+      {label === undefined || label === space.name || space.parts.length > 1 ? null : (
         <BotEnvironmentBadge environmentId={space.environmentId} />
       )}
     </div>
@@ -251,8 +251,8 @@ export function TeamPage() {
       ? chosen
       : null;
   // Several spaces have their title, which says their machine.
-  const titled = layouts.length > 1 && layouts.some(({ space }) => space !== null);
-  const several = layouts.length > 1 && !titled;
+  const spaceOf = ({ space }: TeamLayout) => space && spaceKey(spaceRefOf(space));
+  const titled = new Set(layouts.map(spaceOf)).size > 1;
   const teams = layouts.map((team) => {
     const bots = new Map(
       entries.flatMap((entry) =>
@@ -271,6 +271,19 @@ export function TeamPage() {
           (place.environmentId === team.environmentId && place.groupId === group?.id),
       ),
     };
+  });
+  const shownTeams = teams.flatMap(({ team, sections }) => {
+    const shownSections = sections.flatMap(({ group, bots }) => {
+      const shown = sortTeamBots(
+        bots.filter((entry) => isInTab(entry, tab)),
+        sort,
+        locale,
+      );
+      // An empty group stays in sight where a bot can be put in it.
+      return shown.length === 0 && (group === null || tab !== "all") ? [] : [{ group, shown }];
+    });
+    // A title over nothing says nothing: the list of spaces names the empty ones.
+    return shownSections.length === 0 ? [] : [{ team, shownSections }];
   });
   const total = teams.reduce((sum, team) => sum + team.total, 0);
   const inPlace = teams.flatMap(({ sections }) => sections.flatMap(({ bots }) => bots));
@@ -337,20 +350,9 @@ export function TeamPage() {
               <EmptyState title={gt`No bot in ${{ space: view.open.name }} yet.`} />
             )
           ) : (
-            teams.map(({ team, sections }) => {
-              const shownSections = sections.flatMap(({ group, bots }) => {
-                const shown = sortTeamBots(
-                  bots.filter((entry) => isInTab(entry, tab)),
-                  sort,
-                  locale,
-                );
-                // An empty group stays in sight where a bot can be put in it.
-                return shown.length === 0 && (group === null || tab !== "all")
-                  ? []
-                  : [{ group, shown }];
-              });
-              // A title over nothing says nothing: the list of spaces names the empty ones.
-              if (shownSections.length === 0) return null;
+            shownTeams.map(({ team, shownSections }, index) => {
+              const before = shownTeams[index - 1]?.team;
+              const isNamed = team.isPart || (layouts.length > 1 && team.space === null);
               return (
                 <BotLayoutDnd
                   key={team.key}
@@ -358,7 +360,12 @@ export function TeamPage() {
                   disabled={!team.loaded || !inOrder}
                   onChange={(layout) => change(team, layout)}
                 >
-                  {titled && team.space !== null ? <SpaceTitle space={team.space} /> : null}
+                  {/* One title for the bots of every machine in it. */}
+                  {titled &&
+                  team.space !== null &&
+                  (before === undefined || spaceOf(before) !== spaceOf(team)) ? (
+                    <SpaceTitle space={team.space} />
+                  ) : null}
                   {shownSections.map(({ group, shown }) => (
                     <section
                       key={group?.id ?? UNGROUPED}
@@ -366,11 +373,11 @@ export function TeamPage() {
                       data-testid={`team-section-${group?.id ?? UNGROUPED}`}
                     >
                       {/* A team without groups is one plain list. */}
-                      {group === null && team.layout.groups.length === 0 && !several ? null : (
+                      {group === null && team.layout.groups.length === 0 && !isNamed ? null : (
                         <SectionHeading
                           group={group}
                           count={shown.length}
-                          environmentId={several ? team.environmentId : null}
+                          environmentId={isNamed ? team.environmentId : null}
                         />
                       )}
                       <BotDropList

@@ -32,6 +32,8 @@ export interface TeamLayout extends MachineLayout {
   readonly key: string;
   /** Null while there is only one space. */
   readonly space: ListedSpace | null;
+  /** Other machines hold a part of the space too: this one has to be named. */
+  readonly isPart: boolean;
   /** The machine's order, to save, once this one became `layout`. */
   readonly whole: (layout: BotLayout) => BotLayout;
 }
@@ -46,12 +48,14 @@ export function teamLayouts(
       ...machine,
       key: machine.environmentId,
       space: null,
+      isPart: false,
       whole: (layout) => layout,
     }));
   }
   return botListsOfSpaces(view, machines).map((list) => ({
-    key: spaceKey(spaceRefOf(list.space)),
+    key: `${spaceKey(spaceRefOf(list.space))}:${list.environmentId}`,
     space: list.space,
+    isPart: list.space.parts.length > 1,
     environmentId: list.environmentId,
     layout: list.layout,
     loaded: list.loaded,

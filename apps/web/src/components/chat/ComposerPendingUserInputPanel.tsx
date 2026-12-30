@@ -76,18 +76,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   );
 });
 
-const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard({
-  prompt,
-  cwd,
-  threadRef,
-  disabled,
-  isResponding,
-  answers,
-  questionIndex,
-  onToggleOption,
-  onAdvance,
-  onDismiss,
-}: {
+interface PendingUserInputCardProps {
   prompt: PendingUserInput;
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
@@ -98,8 +87,19 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
-}) {
-  const gt = useGT();
+}
+
+/** An open question's card: its keys, its picks and where it stands. Both designs use it. */
+export function usePendingUserInputCard({
+  prompt,
+  threadRef,
+  disabled,
+  isResponding,
+  answers,
+  questionIndex,
+  onToggleOption,
+  onAdvance,
+}: Omit<PendingUserInputCardProps, "cwd" | "onDismiss">) {
   const botId = useThreadShell(threadRef)?.source.botId ?? null;
   const { bots } = useBotsOf(botId === null ? null : threadRef.environmentId);
   const bot = bots.find((candidate) => candidate.id === botId);
@@ -215,10 +215,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     return () => document.removeEventListener("keydown", handler);
   }, [activeQuestion, shortcutOptionCount]);
 
-  if (!activeQuestion) {
-    return null;
-  }
-
   const promptDirection = markdownProseDirection(
     prompt.questions
       .flatMap((question) => [
@@ -228,15 +224,59 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       ])
       .join(" "),
   );
-  const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
   // As in the inbox: the question in large type, the context before it small, once.
   const parts = userInputQuestionParts(prompt.questions);
-  const activePart = parts.questions.find((part) => part.id === activeQuestion.id);
-  const activeTitle = activePart?.title ?? activeQuestion.question;
+  const activePart = parts.questions.find((part) => part.id === activeQuestion?.id);
+  const activeTitle = activePart?.title ?? activeQuestion?.question ?? "";
   const activeContext = [parts.context, activePart?.context ?? null]
     .filter((text) => text !== null)
     .join("\n\n");
 
+  return {
+    activeContext,
+    activeQuestion,
+    activeTitle,
+    bot,
+    // A press picks at once, before the draft says so.
+    selected:
+      activeQuestion?.options.map(
+        (option, index) =>
+          (optimisticSingleSelect?.questionId === activeQuestion.id &&
+            optimisticSingleSelect.optionValue === (option.value ?? option.label)) ||
+          draftSelectedOptions?.[index] === true,
+      ) ?? [],
+    handleOptionSelection,
+    isCollapsed,
+    promptDirection,
+    responseDisabled,
+    setCollapsedQuestionId,
+    shortcuts: { count: shortcutOptionCount, prefix: shortcutBadgePrefix },
+  };
+}
+
+const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
+  props: PendingUserInputCardProps,
+) {
+  const { prompt, cwd, threadRef, disabled, isResponding, questionIndex, onDismiss } = props;
+  const gt = useGT();
+  const {
+    activeContext,
+    activeQuestion,
+    activeTitle,
+    bot,
+    selected,
+    handleOptionSelection,
+    isCollapsed,
+    promptDirection,
+    setCollapsedQuestionId,
+    shortcuts,
+  } = usePendingUserInputCard(props);
+
+  if (!activeQuestion) {
+    return null;
+  }
+
+  const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
   const face = (size: number) =>
     bot === undefined ? null : (
       <BotFace environmentId={threadRef.environmentId} bot={bot} size={size} state="waiting" />
@@ -249,7 +289,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       role="group"
       aria-label={markdownExcerpt(activeTitle)}
       className="relative"
-      data-pending-user-input-options={shortcutOptionCount > 0 ? shortcutOptionCount : undefined}
+      data-pending-user-input-options={shortcuts.count > 0 ? shortcuts.count : undefined}
       onOpenChange={(open) => {
         setCollapsedQuestionId(open ? null : activeQuestion.id);
       }}
@@ -317,17 +357,12 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             <QuestionOptions
               className="mt-3"
               question={activeQuestion}
-              selected={activeQuestion.options.map(
-                (option, index) =>
-                  (optimisticSingleSelect?.questionId === activeQuestion.id &&
-                    optimisticSingleSelect.optionValue === (option.value ?? option.label)) ||
-                  draftSelectedOptions?.[index] === true,
-              )}
+              selected={selected}
               disabled={disabled || isResponding}
               align={questionTextAlign}
               cwd={cwd}
               threadRef={threadRef}
-              shortcuts={{ count: shortcutOptionCount, prefix: shortcutBadgePrefix }}
+              shortcuts={shortcuts}
               onSelect={(optionValue) => handleOptionSelection(activeQuestion.id, optionValue)}
             />
           </div>

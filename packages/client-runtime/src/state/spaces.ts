@@ -23,9 +23,12 @@ import {
 } from "./runtime.ts";
 
 /** A space with the name to show. */
-export interface ShownSpace extends Omit<Space, "name" | "createdAt" | "updatedAt"> {
+export interface ShownSpace extends Omit<Space, "name"> {
   readonly name: string;
 }
+
+/** The one space of a server that has not sent any. It is no other server's, whatever its id. */
+export const UNSENT_SPACE_ID = SpaceId.make("default");
 
 /** The spaces of one server, and what tells the space of anything there. Never empty. */
 export interface ShownSpaces {
@@ -34,6 +37,8 @@ export interface ShownSpaces {
   readonly defaultId: SpaceId;
   /** Only the bots outside the default space. */
   readonly ofBot: ReadonlyMap<string, SpaceId>;
+  /** When each space it no longer has was deleted. */
+  readonly deleted: ReadonlyMap<string, string>;
 }
 
 /**
@@ -41,23 +46,24 @@ export interface ShownSpaces {
  * under its own name.
  */
 export function shownSpaces(list: SpaceList | null, serverName: string): ShownSpaces {
-  const spaces = (list?.spaces ?? []).map(
-    ({ createdAt: _createdAt, updatedAt: _updatedAt, ...space }): ShownSpace => ({
-      ...space,
-      name: space.name ?? serverName,
-    }),
-  );
+  const spaces = (list?.spaces ?? []).map((space): ShownSpace => ({
+    ...space,
+    name: space.name ?? serverName,
+  }));
   const first = spaces.find((space) => space.isDefault) ?? {
-    id: SpaceId.make("default"),
+    id: UNSENT_SPACE_ID,
     name: serverName,
     color: SPACE_COLORS[0],
     icon: null,
     isDefault: true,
+    createdAt: "",
+    updatedAt: "",
   };
   return {
     spaces: spaces.includes(first) ? spaces : [first, ...spaces],
     defaultId: first.id,
     ofBot: new Map(list?.bots.map(({ botId, spaceId }) => [botId, spaceId])),
+    deleted: new Map(list?.deleted?.map(({ id, deletedAt }) => [id, deletedAt])),
   };
 }
 

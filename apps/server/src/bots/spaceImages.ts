@@ -1,5 +1,6 @@
 // The pictures of the spaces, one file each, named by what is in it: a file never changes, so its
 // name tells every device whether the picture it kept is still the right one.
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- A picture is named by a synchronous digest.
 import * as NodeCrypto from "node:crypto";
 
 import {
