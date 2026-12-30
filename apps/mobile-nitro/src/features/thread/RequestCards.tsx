@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { approvalTextShown } from "@yunoo/client-runtime/state/approval-text-arrival";
 import { userInputQuestionParts } from "@yunoo/client-runtime/state/inbox";
 import { isPendingUserInputOptionSelected } from "@yunoo/client-runtime/state/pending-user-input";
 import {
@@ -15,7 +16,7 @@ import { buildPendingUserInputAnswers } from "@yunoo/client-runtime/state/pendin
 import type { ProviderApprovalOption, ScopedThreadRef } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { msg, plural, part as gtPart } from "gt-i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScrollView, ScrollViewContent, Text, TextInput, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
@@ -162,7 +163,13 @@ export function PendingApprovalCard(props: {
   const { approval } = props;
   const responding = useAtomValue(respondingRequestsAtom)[approval.requestId] === true;
   const [explanationOpen, setExplanationOpen] = useState(false);
-  const options: ReadonlyArray<ProviderApprovalOption> = approval.options ?? [
+  const { requestId, detailPending } = approval;
+  // Times when the text came on the screen: `respondToApproval` lets nobody allow it before, nor
+  // with a press that was meant for what the card showed without it.
+  useLayoutEffect(() => {
+    approvalTextShown({ requestId, ...(detailPending ? { detailPending } : {}) });
+  }, [requestId, detailPending]);
+  const allOptions: ReadonlyArray<ProviderApprovalOption> = approval.options ?? [
     { decision: "accept", label: m(msg("Allow once")) },
     { decision: "acceptForSession", label: m(msg("Allow session")) },
     {
@@ -170,6 +177,9 @@ export function PendingApprovalCard(props: {
       label: m(msg({ context: "verb, rejects the approval request" })`Decline`),
     },
   ];
+  const options = detailPending
+    ? allOptions.filter((option) => option.decision === "decline")
+    : allOptions;
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = approval.responseCapability === "live";
   if (approval.appCall) {
@@ -210,6 +220,10 @@ export function PendingApprovalCard(props: {
             </View>
           ))}
         </View>
+      ) : detailPending ? (
+        <Text fontSize={14} lineHeight={20} color={theme.secondary}>
+          {m(msg("The text of this request has not arrived yet."))}
+        </Text>
       ) : detail ? (
         <>
           <ApprovalTextScroll text={detailText(detail.parts)} />

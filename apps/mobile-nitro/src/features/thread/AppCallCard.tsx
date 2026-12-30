@@ -136,11 +136,13 @@ export function AppCallCard(props: {
   const card = appCallCard(props.appCall, m);
   const [answerOnce] = useState(appCallAnswers);
   const [answered, setAnswered] = useState(false);
-  // Tells the other cards on screen, for as long as this one is mounted, that it came or left and moved them
+  const shown = JSON.stringify(props.appCall);
+  // Tells every card on screen that this one came, left or shows something else, and moved them.
   useEffect(() => {
     appCallCardMoved();
     return appCallCardMoved;
-  }, []);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- what is sent changes the card under the finger
+  }, [shown]);
   const answer = async (decision: ProviderApprovalDecision) => {
     if (await answerOnce(() => props.onAnswer(decision))) setAnswered(true);
   };
