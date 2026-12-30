@@ -22,6 +22,7 @@ export function YunooIssueStatusIcon(props: {
   return (
     <svg
       aria-hidden
+      data-issue-status={status}
       viewBox="0 0 16 16"
       fill="none"
       className={cn("size-4 shrink-0", STATUS_COLOR[status], props.className)}

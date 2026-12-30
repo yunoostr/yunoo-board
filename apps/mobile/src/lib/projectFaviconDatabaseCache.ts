@@ -124,7 +124,12 @@ export async function downscaleProjectFavicon(
 }
 
 const decodeKeptPhoto = Schema.decodeOption(
-  Schema.fromJsonString(Schema.Struct({ botId: Schema.String, dataUrl: Schema.String })),
+  Schema.fromJsonString(
+    Schema.Union([
+      Schema.Struct({ botId: Schema.String, dataUrl: Schema.String }),
+      Schema.Struct({ spaceImage: Schema.String, dataUrl: Schema.String }),
+    ]),
+  ),
 );
 
 /** A kept photo that is no image would show a hole for good: without it, it downloads again. */

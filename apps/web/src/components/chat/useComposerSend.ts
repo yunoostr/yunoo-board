@@ -180,7 +180,7 @@ import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
 import { useBotsOf } from "~/state/bots";
-import { readSpaceToMakeIn } from "~/state/spaces";
+import { openSpaceNow } from "~/state/spaces";
 import { takeComposerBotMention } from "../../composer-bot-mentions";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
@@ -465,6 +465,8 @@ export function useComposerSend(input: ComposerSendInput) {
     },
     /** The plan this message accepts: the server refuses it once that plan no longer waits. */
     acceptedPlan?: PlanRef,
+    /** The space that was open when the user pressed send. */
+    spaceAtSend = openSpaceNow(),
   ) => {
     e?.preventDefault();
     // What the user pressed send on; uploads below can take a while, and a redirect must not
@@ -1523,6 +1525,7 @@ export function useComposerSend(input: ComposerSendInput) {
         targets: multipleTargets,
         sendSnapshot,
         createdAt: messageCreatedAt,
+        spaceId: spaceAtSend(environmentId),
         attachmentsPromise: turnAttachmentsPromise,
         usesAttachmentUploads: turnUsesAttachmentUploads,
         readFileBlockReason: () => readLiveAttachmentCapabilities().fileBlockReason,
@@ -1657,7 +1660,7 @@ export function useComposerSend(input: ComposerSendInput) {
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
       const sendGroup = draftSendGroup(draftThread?.group, environmentId);
-      const spaceId = readSpaceToMakeIn(environmentId);
+      const spaceId = spaceAtSend(environmentId);
       const bootstrap =
         isLocalDraftThread || baseBranchForWorktree
           ? {
@@ -2045,8 +2048,11 @@ export function useComposerSend(input: ComposerSendInput) {
     if (ready && draftReady) return onSendLatest(...args);
   };
   const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
-  const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
-    args[0]?.preventDefault();
+  const onSendWithRouting = async (...pressed: Parameters<typeof onSend>) => {
+    const [event, dispatchMode, intent, annotation, detached, plan, space = openSpaceNow()] =
+      pressed;
+    const args = [event, dispatchMode, intent, annotation, detached, plan, space] as const;
+    event?.preventDefault();
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
     if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);

@@ -16,6 +16,7 @@ import { botFaceIsStale } from "../../features/bots/bots-list.logic";
 import { useDisconnectedEnvironments } from "../../features/connection/useDisconnectedEnvironments";
 import { cn } from "../../lib/cn";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
+import { botMailEnvironment } from "../../state/bot-mail";
 import { botEnvironment } from "../../state/bots";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
@@ -28,6 +29,7 @@ import { ND } from "../metrics";
 import { NdPageActions, NdPill } from "../NdPill";
 import { NdRow } from "../NdRow";
 import { NdText } from "../NdText";
+import { botExchanges } from "./bot-exchanges.logic";
 import { botModelText } from "./bot-settings.logic";
 import { useBotAutomationCount } from "./useBotAutomationCount";
 
@@ -66,6 +68,7 @@ export function BotProfile(props: {
       ? botPageTasks(shells, environmentId, bot.id, entry.offline, bot.mainThreadId).length
       : null;
   const automations = useBotAutomationCount(environmentId, bot.id);
+  const mail = useEnvironmentQuery(botMailEnvironment.list({ environmentId, input: {} })).data;
   const memory = useEnvironmentQuery(
     botEnvironment.memory({ environmentId, input: { id: bot.id, path: MEMORY_INDEX } }),
   ).data;
@@ -138,6 +141,13 @@ export function BotProfile(props: {
           }
         />
         <NdRow
+          icon="bubble.left.and.bubble.right"
+          title={gt`Messages between bots`}
+          {...countText(mail === null ? null : botExchanges(mail, bot.id).length)}
+          chevron
+          onPress={() => navigation.navigate("BotExchanges", params)}
+        />
+        <NdRow
           icon="flowchart"
           title={gt`Automations`}
           {...countText(automations)}
@@ -149,7 +159,7 @@ export function BotProfile(props: {
           title={gt`Memory`}
           {...countText(memory === null ? null : parseMemoryIndex(memory).length)}
           chevron
-          onPress={() => navigation.navigate("BotMemory", params)}
+          onPress={() => navigation.navigate("BotMemoryPage", params)}
         />
         <NdRow
           icon="doc.text"

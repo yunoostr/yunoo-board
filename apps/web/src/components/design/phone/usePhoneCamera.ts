@@ -11,7 +11,7 @@ import {
   pointAt,
   visibleRect,
 } from "../designView";
-import { atRest, currentScreen, type PhoneView, released, zoomLimits } from "./phoneScreens";
+import { atRest, atRestNow, type PhoneView, released, zoomLimits } from "./phoneScreens";
 
 const ANIMATION = 260;
 /** A finger that moves less than this only pressed. */
@@ -46,6 +46,8 @@ export function usePhoneCamera({
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
+  /** Over the drawing, in pixels of the phone: what is in it does not grow with the zoom. */
+  const over = useRef<HTMLDivElement>(null);
   /** The part of the page that is drawn: more than is seen, so a movement finds it. */
   const [region, setRegion] = useState<DesignRect | null>(null);
   const camera = useRef<DesignCamera | null>(null);
@@ -67,6 +69,10 @@ export function usePhoneCamera({
     layer.style.transform = `translate(${x}px, ${y}px) scale(${next.zoom})`;
     // A layer of its own moves cheaply and stays blurred when enlarged, so it ends with the movement.
     layer.style.willChange = isMoving ? "transform" : "";
+    if (over.current !== null) {
+      over.current.style.transform = `translate(${x}px, ${y}px)`;
+      over.current.style.setProperty("--design-zoom", String(next.zoom));
+    }
     const seen = visibleRect(next, view.size);
     setRegion((known) =>
       known !== null && contains(known, seen)
@@ -99,8 +105,7 @@ export function usePhoneCamera({
     animation.current = requestAnimationFrame(step);
   };
 
-  const current = view === null ? null : currentScreen(view);
-  const rest = view === null || current === null ? null : atRest(current, view);
+  const rest = view === null ? null : atRestNow(view);
   /** What it is at rest on. A screen that is moved or resized takes the view along. */
   const resting = rest === null ? null : `${rest.x} ${rest.y} ${rest.zoom} ${view!.isTrying}`;
   const shown = view === null ? null : `${view.size.width} ${view.size.height}`;
@@ -246,6 +251,7 @@ export function usePhoneCamera({
   return {
     viewport,
     world,
+    over,
     region,
     rested,
     handlers: {

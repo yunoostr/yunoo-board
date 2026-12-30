@@ -6,6 +6,7 @@ import type {
   BotId,
   BotLayout,
   EnvironmentId,
+  SpaceId,
 } from "@yunoo/contracts";
 
 /** A connected environment New bot can offer, and whether this session may create a bot there. */
@@ -68,6 +69,8 @@ export interface NewBotRequest {
   readonly role: string;
   readonly picture: NonNullable<BotCreateInput["picture"]>;
   readonly group: { readonly id: BotGroupId; readonly name: string } | null;
+  /** The default one of the environment when absent. */
+  readonly spaceId?: SpaceId | undefined;
 }
 
 export type NewBotOutcome =
@@ -190,6 +193,7 @@ async function run(
       name,
       role: request.role,
       picture: request.picture,
+      ...(request.spaceId === undefined ? {} : { spaceId: request.spaceId }),
     });
     if (created.status === "failed") {
       if (!created.refused) {

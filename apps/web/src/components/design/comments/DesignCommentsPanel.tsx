@@ -8,7 +8,7 @@ import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 
-import type { DesignComment } from "./commentStore";
+import type { DesignComment } from "@yunoo/client-runtime/state/design-comments";
 import { PIN_CLASS } from "./DesignCommentPins";
 
 /** Why the comments cannot be sent from this thread. */

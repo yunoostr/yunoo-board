@@ -25,7 +25,7 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import { render } from "../../../../test/render";
 import { DesignEditor } from "../DesignEditor";
 import { ComposerDesignElementChip, SentDesignElementChip } from "./DesignElementChip";
-import { designElementRecord } from "./designElementRecord";
+import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
 
 type Elements = ReadonlyMap<string, DesignElement>;
 const server = vi.hoisted(() => ({ elements: null as unknown }));

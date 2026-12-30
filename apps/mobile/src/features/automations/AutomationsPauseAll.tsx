@@ -12,8 +12,13 @@ import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { automationEnvironment, readAutomationsHeld } from "../../state/automations";
+import {
+  automationEnvironment,
+  readAutomationsHeld,
+  useEnvironmentAutomations,
+} from "../../state/automations";
 import { useEnvironmentServerConfig } from "../../state/entities";
+import { useSpaceView } from "../../state/spaces";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 /** Pauses every automation of one machine, and turns back on those it paused. */
@@ -31,7 +36,11 @@ export function AutomationsPauseAll(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { automations, environmentId, machine } = props;
+  const { environmentId, machine } = props;
+  // The page may show one space only: pausing all, and undoing it, is for the whole machine.
+  const isOneSpace = useSpaceView().open !== null;
+  const whole = useEnvironmentAutomations(environmentId);
+  const automations = whole?.kind === "listed" ? whole.list.automations : props.automations;
   const canPause =
     useEnvironmentServerConfig(environmentId)?.environment.capabilities.automationsPauseAll ===
     true;
@@ -77,8 +86,11 @@ export function AutomationsPauseAll(props: {
         return;
       }
       Dialog.confirm({
-        title:
-          machine === undefined
+        title: isOneSpace
+          ? machine === undefined
+            ? gt`Pause all automations of every space?`
+            : gt`Pause all automations of every space on ${{ machines: machine }}?`
+          : machine === undefined
             ? gt`Pause all automations?`
             : gt`Pause all automations on ${{ machines: machine }}?`,
         message: pauseAllText(result.value.pausing, props.hasCode, m).join("\n\n"),
@@ -111,6 +123,11 @@ export function AutomationsPauseAll(props: {
           >
             {gt`${plural({ count: paused }, { one: part`${{ count: paused }} automation was paused with “Pause all”`, other: part`${{ count: paused }} automations were paused with “Pause all”` })}`}
           </Text>
+          {isOneSpace ? (
+            <Text textRole="footnote" className="text-foreground">
+              {gt`This is for every space.`}
+            </Text>
+          ) : null}
           <Text textRole="footnote" className="text-foreground">
             {gt`Those that were paused before stay paused. What came due in the meantime is not caught up.`}
           </Text>

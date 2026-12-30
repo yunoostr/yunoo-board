@@ -1241,6 +1241,7 @@ export function createThreadOutboxDelivery(): {
           : { worktreeRepositories: workspace.repositories }),
         worktreeBranchName: buildTemporaryWorktreeBranchName(randomHex),
         ...(creation.botId === undefined ? {} : { botId: creation.botId }),
+        ...(creation.spaceId === undefined ? {} : { spaceId: creation.spaceId }),
       }),
     });
     if (AsyncResult.isFailure(deliveryResult) && !hasAccess()) return;

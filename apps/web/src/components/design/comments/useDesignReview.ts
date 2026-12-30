@@ -1,4 +1,5 @@
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
+import { versionBeforeAll } from "@yunoo/client-runtime/state/design-comments";
 import {
   type AtomCommandResult,
   isAtomCommandOutcomeUnknown,
@@ -85,12 +86,7 @@ export function useDesignReview({
   const isOpen = wantsOpen && !isCovered && rows.length > 0 && design.elements !== null;
 
   const openRow = isOpen ? (rows.find((row) => reviewKey(row) === openKey) ?? null) : null;
-  // Before all of it: before the first change that still stands.
-  const first = rows.reduce<DesignCommentRow["before"]>(
-    (found, { before }) =>
-      before !== null && (found === null || before.revision < found.revision) ? before : found,
-    null,
-  );
+  const first = versionBeforeAll(rows);
   const isAsked = isOpen && wantsBefore && first !== null;
   const versionOf = (before: DesignCommentRow["before"]) =>
     before === null

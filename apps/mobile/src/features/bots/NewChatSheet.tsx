@@ -1,4 +1,4 @@
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { StackActions, useNavigation, useRoute } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,7 +10,8 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/cn";
 import { uuidv4 } from "../../lib/uuid";
-import { useBotDirectory } from "../../state/bot-directory";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { useNewChatDirectory, useNewChatScope } from "../../new-design/spaces/new-chat-space";
 import { directoryBots } from "../../state/bot-directory.logic";
 import {
   createNewTaskDraft,
@@ -66,12 +67,15 @@ function BotTile(props: { readonly tile: NewChatBotTile; readonly onPress: () =>
 export function NewChatSheet() {
   const gt = useGT();
   const navigation = useNavigation();
+  const newFrame = useNewFrame();
   const route = useRoute();
   const insets = useSafeAreaInsets();
   const selectDetail = useSelectWorkspaceDetail();
   const selection = useNewChatSelection(route.key);
   const { project, environment, agent, picked } = selection;
-  const tiles = newChatBotTiles(directoryBots(useBotDirectory(selection.scope)));
+  const scope = useNewChatScope();
+  const newBotAt = typeof scope === "string" ? scope : scope?.[0];
+  const tiles = newChatBotTiles(directoryBots(useNewChatDirectory()));
 
   const openBot = (tile: NewChatBotTile) => {
     selectDetail({
@@ -137,12 +141,12 @@ export function NewChatSheet() {
             accessibilityRole="button"
             accessibilityLabel={gt`New bot`}
             className="w-1/4 items-center gap-2 py-2 active:opacity-70"
-            onPress={() =>
-              navigation.navigate(
-                "NewBot",
-                selection.scope ? { environmentId: selection.scope } : {},
-              )
-            }
+            onPress={() => {
+              const params = newBotAt === undefined ? {} : { environmentId: newBotAt };
+              // A page cannot open over a sheet, so it takes its place.
+              if (newFrame) navigation.dispatch(StackActions.replace("NewBotPage", params));
+              else navigation.navigate("NewBot", params);
+            }}
           >
             <View
               className="items-center justify-center rounded-full border border-dashed border-border"

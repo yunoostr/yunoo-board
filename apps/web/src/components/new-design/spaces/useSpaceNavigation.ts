@@ -3,6 +3,7 @@ import {
   type SpaceRef,
   type SpaceView,
   botListsOfSpaces,
+  isInOpenSpace,
   sameSpace,
   spaceKey,
   spaceRefOf,
@@ -20,10 +21,14 @@ import {
   keepSpaceLists,
   readSpaceView,
   spaceRefOfShell,
-  startSpaceRepairs,
+  useAutomationSpaces,
+  useInboxSpaces,
   useSpaceView,
+  useWaitingEntries,
+  startSpaceRepairs,
 } from "~/state/spaces";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
+import { isPageEntry } from "../../inbox/inbox.logic";
 import {
   getMainAppThreadTarget,
   isAppModalPage,
@@ -33,6 +38,15 @@ import { type RailPage, railPageOf } from "../railPage";
 
 /** Pages that show the conversations, or that open over them: a space chosen there shows its own. */
 const OVER_THREADS: ReadonlySet<RailPage> = new Set(["threads", "usage", "settings"]);
+
+/** An automation's page, or the request the inbox shows: they can be in several spaces. */
+type ItemPlace =
+  | {
+      readonly kind: "automation";
+      readonly environmentId: EnvironmentId;
+      readonly automationId: string;
+    }
+  | { readonly kind: "inbox"; readonly environmentId: EnvironmentId; readonly id: string };
 
 /** What the open page belongs to: a thread, a draft's bot, or a bot's own page. */
 type RoutePlace =
@@ -65,8 +79,8 @@ function spaceOfPlace(view: SpaceView, place: RoutePlace | null): SpaceRef | nul
 }
 
 /**
- * Goes where an open thread or bot is: a link, a notification or a search can lead to another
- * space. A page that belongs to none, such as the inbox, leaves the space as it is.
+ * Goes where the open page is: a link, a notification or a search can lead to another space. A page
+ * that belongs to none, such as the list of issues, leaves the space as it is.
  */
 export function useFollowOpenedSpace() {
   const view = useSpaceView();
@@ -74,32 +88,61 @@ export function useFollowOpenedSpace() {
     select: (matches) => {
       const match = matches.at(-1);
       if (match === undefined || isAppModalPage(match.pathname)) return null;
-      const place = placeOfParams(match.params);
+      const params: Readonly<Partial<Record<string, string>>> = match.params;
+      const itemPlace = (): ItemPlace | null => {
+        if (params.environmentId !== undefined && params.automationId !== undefined) {
+          return {
+            kind: "automation",
+            environmentId: params.environmentId as EnvironmentId,
+            automationId: params.automationId,
+          };
+        }
+        if (match.routeId !== "/_chat/inbox") return null;
+        const { env, item } = match.search;
+        return env === undefined || item === undefined
+          ? null
+          : { kind: "inbox", environmentId: env as EnvironmentId, id: item };
+      };
+      const place = itemPlace() ?? placeOfParams(params);
       return place === null ? null : JSON.stringify(place);
     },
   });
-  const place = key === null ? null : (JSON.parse(key) as RoutePlace);
+  const place = key === null ? null : (JSON.parse(key) as RoutePlace | ItemPlace);
   // Drawn again when the thread arrives: a link can open before its server answers.
   const shell = useQuietThreadShell(place?.kind === "thread" ? place.threadRef : null);
-  const space = place?.kind === "thread" && shell === null ? null : spaceOfPlace(view, place);
-  const spaceId = space === null ? null : spaceKey(space);
+  const waiting = useWaitingEntries();
+  const spacesOfItem = useInboxSpaces(view);
+  const spacesOfAutomation = useAutomationSpaces(view);
+  const spacesOf = (): ReadonlyArray<SpaceRef> => {
+    if (place === null) return [];
+    if (place.kind === "automation") {
+      return spacesOfAutomation(place.environmentId, place.automationId);
+    }
+    if (place.kind === "inbox") {
+      const entry = waiting.find((candidate) => isPageEntry(candidate, place));
+      return entry === undefined ? [] : spacesOfItem(entry);
+    }
+    const space = place.kind === "thread" && shell === null ? null : spaceOfPlace(view, place);
+    return space === null ? [] : [space];
+  };
+  const spaces = spacesOf();
+  const spaceIds = spaces.map(spaceKey).join("\n");
   const followed = useRef<string | null>(null);
-  const follow = useStableCallback((key: string | null, spaceId: string | null) => {
+  const follow = useStableCallback((key: string | null, spaceIds: string) => {
     if (key === null) {
       followed.current = null;
       return;
     }
-    if (spaceId === null || space === null || place === null) return;
+    const [space] = spaces;
+    if (spaceIds === "" || space === undefined || place === null) return;
     if (place.kind === "thread") useSpaceStore.getState().readThread(space, place.threadRef);
     // Once per page: a bot moved while its thread is open does not take the person with it.
     if (followed.current === key) return;
     followed.current = key;
-    if (view.open !== null && !sameSpace(spaceRefOf(view.open), space)) {
-      useSpaceStore.getState().setOpen(space);
-    }
+    if (!isInOpenSpace(view, spaces)) useSpaceStore.getState().setOpen(space);
   });
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- opens the space of the thread that history, a link or a notification led to
-  useEffect(() => follow(key, spaceId), [follow, key, spaceId]);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- opens the space of the page that history, a link or a notification led to
+  useEffect(() => follow(key, spaceIds), [follow, key, spaceIds]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the servers' spaces on this device while the new design shows them
   useEffect(() => keepSpaceLists(), []);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- copies the latest version of a shared space to the servers that missed it
@@ -140,7 +183,13 @@ export function useSpaceNavigation() {
   const enter = (space: SpaceRef | null) => {
     useSpaceStore.getState().setOpen(space);
     const { matches, location } = router.state;
-    if (space === null || !OVER_THREADS.has(railPageOf(location.pathname))) return;
+    if (space === null) return;
+    const page = railPageOf(location.pathname);
+    // The automation that is open can be of the space left: its page shows the list of this one.
+    if (page === "automations" && location.pathname !== "/automations") {
+      void router.navigate({ to: "/automations" });
+    }
+    if (!OVER_THREADS.has(page)) return;
     const view = readSpaceView();
     const here = isAppModalPage(location.pathname)
       ? null

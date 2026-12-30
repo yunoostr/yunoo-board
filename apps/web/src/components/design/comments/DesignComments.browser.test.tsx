@@ -16,7 +16,7 @@ import "~/index.css";
 import { toastManager } from "~/components/ui/toast";
 import { render } from "../../../../test/render";
 import { DesignEditor } from "../DesignEditor";
-import type { SentComments } from "./commentStore";
+import type { SentComments } from "@yunoo/client-runtime/state/design-comments";
 
 interface Sent {
   readonly input: Pick<SentComments, "commandId" | "threadId"> & {

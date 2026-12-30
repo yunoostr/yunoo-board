@@ -32,6 +32,7 @@ import {
 } from "../state/environments";
 import { useThreadSearch } from "../state/queries";
 import { primaryServerProvidersAtom } from "../state/server";
+import { useSpaceNameOfThread } from "../state/spaces";
 import { threadEnvironment } from "../state/threads";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -129,6 +130,7 @@ function useThreadActionItems(input: {
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useProviderEntryByEnvironmentAndInstanceId();
   const { projectByKey } = useProjectLookups();
+  const spaceNameOf = useSpaceNameOfThread();
   return buildThreadActionItems(
     {
       threads,
@@ -140,6 +142,7 @@ function useThreadActionItems(input: {
         : {}),
       ...(activeThread ? { activeThread } : {}),
       projectByKey,
+      spaceNameOf,
       icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
       renderLeadingContent: (thread) => <ThreadRowLeadingStatus thread={thread} />,
       renderTrailingContent: (thread) => (
@@ -163,6 +166,7 @@ function useThreadActionItems(input: {
               projectEnvironmentLocationById.get(thread.environmentId)?.label ??
               gt({ context: "machine location" })`Remote`
             }
+            spaceName={spaceNameOf(thread)}
             branch={thread.branch}
             worktreePath={thread.worktreePath}
             isCurrent={

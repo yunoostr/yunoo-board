@@ -5,7 +5,3 @@ export function withoutTitle(text: string, title: string) {
     ? text.slice(heading[0].length)
     : text;
 }
-
-/** The index as it reads: its links name files, which open from the list beside it. */
-export const withoutNoteLinks = (index: string) =>
-  index.replace(/\[([^\]]+)\]\((?:\.?\/)?memory\/[^)\s]+\)/g, "$1");

@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { threadRuntimeIsActive } from "@yunoo/client-runtime/state/models";
+import { isInOpenSpace, spaceRefOfBot } from "@yunoo/client-runtime/state/open-space";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AUTOMATION_LIMITS,
@@ -22,6 +23,7 @@ import { automationEnvironment, useThreadProposals } from "~/state/automations";
 import { useBotsOf } from "~/state/bots";
 import { useQuietThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
+import { useSpaceView } from "~/state/spaces";
 import { environmentThreadDetails, threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
@@ -58,6 +60,10 @@ export function AutomationWithBot(props: {
   const m = useMessages();
   const { environmentId, onClose } = props;
   const { bots } = useBotsOf(environmentId);
+  const view = useSpaceView();
+  const here = bots.filter((bot) =>
+    isInOpenSpace(view, spaceRefOfBot(view, environmentId, bot.id)),
+  );
   const askBot = useAtomCommand(automationEnvironment.askBot, { reportFailure: false });
   const [asked, setAsked] = useState<AskedThread | null>(null);
   if (asked !== null) {
@@ -73,7 +79,8 @@ export function AutomationWithBot(props: {
   return (
     <AskBotDialog
       environmentId={environmentId}
-      bots={bots}
+      // What it makes shows where the bot is. A space without a bot borrows one.
+      bots={here.length > 0 ? here : bots}
       botId={null}
       title={<T>Create with a bot</T>}
       description={

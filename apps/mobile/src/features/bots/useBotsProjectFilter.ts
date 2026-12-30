@@ -4,6 +4,7 @@ import { useMessages } from "gt-react-native";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useThreadsWithoutBot } from "../../state/bot-directory";
+import { type EnvironmentSelection, isSelected } from "../../state/bot-directory.logic";
 import { useProjects } from "../../state/entities";
 import { useHomeListOptions } from "../home/home-list-options";
 import {
@@ -15,14 +16,18 @@ import {
 const NO_ENVIRONMENTS: ReadonlySet<EnvironmentId> = new Set();
 
 /** The project the threads without a bot are narrowed to, kept on the device like the old list's. */
-export function useBotsProjectFilter(environmentId: EnvironmentId | null) {
+export function useBotsProjectFilter(selection: EnvironmentSelection) {
   const m = useMessages();
   const projects = useProjects();
-  const threads = useThreadsWithoutBot(environmentId);
+  const threads = useThreadsWithoutBot(selection);
   // The environment bar owns the environment; only the project is read from the saved options.
   const { options, setSelectedProjectKey } = useHomeListOptions(NO_ENVIRONMENTS);
   const scopes = buildHomeProjectScopes(
-    { projects, environmentId, projectGroupingMode: options.projectGroupingMode },
+    {
+      projects: projects.filter((project) => isSelected(selection, project.environmentId)),
+      environmentId: null,
+      projectGroupingMode: options.projectGroupingMode,
+    },
     m,
   );
   const choices = pickableProjectGroups(

@@ -2,12 +2,13 @@ import type { SidebarMode } from "@yunoo/contracts/settings";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { useGT } from "gt-react";
-import { CheckIcon, CircleCheckIcon, ContrastIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { Bouille } from "../../bots/Bouille";
 import { ProjectMonogram } from "../../ProjectMonogram";
+import { ThreadDot } from "../../ThreadDot";
 import { useScopedSettings, useUpdateScopedSettings } from "../../settings/useScopedSettings";
 
 function Stroke({ className }: { readonly className: string }) {
@@ -47,11 +48,11 @@ function ThreadsPreview() {
         <Stroke className="w-14" />
       </span>
       <span className={cn(PREVIEW_ROW, PREVIEW_ROW_ON, "ms-3.5 h-7")}>
-        <ContrastIcon className="size-3.5 text-warning" />
+        <ThreadDot state={{ dot: "working", detail: null, connection: null }} label="" />
         <Stroke className="w-24" />
       </span>
       <span className={cn(PREVIEW_ROW, "ms-3.5 h-7")}>
-        <CircleCheckIcon className="size-3.5 text-nd-added" />
+        <ThreadDot state={{ dot: "done", detail: null, connection: null }} label="" />
         <Stroke className="w-18.5" />
       </span>
       <span className={cn(PREVIEW_ROW, "h-7")}>

@@ -6,6 +6,17 @@
 import { DesignAssetId, DesignElement, NonNegativeInt, PositiveInt } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 
+/** In shares of the sides of an element. */
+const Share = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
+
+/** Where a comment is on the drawing. */
+const DesignPhonePin = Schema.Struct({
+  id: Schema.String,
+  elementId: Schema.String,
+  at: Share,
+  number: PositiveInt,
+});
+
 /** From the app to the drawing. */
 export const DesignPhoneCommand = Schema.Union([
   /**
@@ -24,6 +35,14 @@ export const DesignPhoneCommand = Schema.Union([
     type: Schema.Literal("show"),
     pageId: Schema.NullOr(Schema.String),
     screenId: Schema.NullOr(Schema.String),
+  }),
+  /** What the app says about elements: the one that was pressed, and the comments that wait. */
+  Schema.Struct({
+    type: Schema.Literal("marks"),
+    selectedId: Schema.NullOr(Schema.String),
+    /** A comment is written on the selected one: it is shown large, and not its screen. */
+    isWriting: Schema.Boolean,
+    pins: Schema.Array(DesignPhonePin),
   }),
   /** Trying shows one screen as large as the phone, and nothing around it. */
   Schema.Struct({ type: Schema.Literal("try"), isTrying: Schema.Boolean }),
@@ -58,8 +77,13 @@ export const DesignPhoneNews = Schema.Union([
   }),
   /** The images and the fonts of what is shown that it does not have. */
   Schema.Struct({ type: Schema.Literal("wants"), assets: Schema.Array(DesignAssetId) }),
-  /** A press that moved nothing. */
-  Schema.Struct({ type: Schema.Literal("pressed") }),
+  /** A press that moved nothing, on an element or on nothing, and on the pin of a comment. */
+  Schema.Struct({
+    type: Schema.Literal("pressed"),
+    elementId: Schema.NullOr(Schema.String),
+    at: Share,
+    pinId: Schema.NullOr(Schema.String),
+  }),
   /** `isOver` when nothing can be shown any more. */
   Schema.Struct({
     type: Schema.Literal("failed"),

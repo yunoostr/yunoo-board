@@ -110,6 +110,8 @@ export function ThreadGestureRow(props: {
   /** When the row says it last moved, as an ISO date. */
   readonly timeAt: string;
   readonly showEnvironment: boolean;
+  /** What says where the thread is in place of its environment. */
+  readonly place?: string | null;
   /** A thread started from here belongs to no bot, so the menu does not offer one on this branch. */
   readonly hideNewThreadOnBranch?: boolean;
   /** Set by a list that shows thread groups: the menu then moves the thread between them. */
@@ -154,9 +156,8 @@ export function ThreadGestureRow(props: {
   const time = useTimeText(props.timeAt, now);
   const woke = !snoozed && !settled && resolveThreadListV2WokeAt(thread, { now: nowIso }) !== null;
   const labels = useSavedEnvironmentLabels();
-  const environmentLabel = props.showEnvironment
-    ? (labels.get(thread.environmentId) ?? null)
-    : null;
+  const environmentLabel =
+    props.place ?? (props.showEnvironment ? (labels.get(thread.environmentId) ?? null) : null);
   const info: ThreadGestureRowInfo = {
     time,
     projectTitle: project?.title ?? null,

@@ -20,6 +20,9 @@ const MOST_ENDS = 3;
 const AT_ONCE = 4;
 
 export type DesignShown = Extract<DesignPhoneNews, { type: "shown" }>;
+export type DesignPressed = Extract<DesignPhoneNews, { type: "pressed" }>;
+/** What is outlined, and where the comments are. */
+export type DesignMarks = Omit<Extract<DesignPhoneCommand, { type: "marks" }>, "type">;
 /** Where to go. Another object each time, to go there again. */
 export interface DesignPlace {
   readonly pageId: string | null;
@@ -31,11 +34,13 @@ type DesignWebViewProps = {
   readonly place: DesignPlace;
   /** One screen at a time, as large as the phone. */
   readonly isTrying?: boolean;
+  readonly marks?: DesignMarks;
   /** In base64, or null when it cannot be had for now. */
   readonly readFile: (asset: string) => Promise<string | null>;
   /** The server answers. Once it does again, the files that could not be had are read. */
   readonly canRead: boolean;
   readonly onShown: (shown: DesignShown) => void;
+  readonly onPressed?: (pressed: DesignPressed) => void;
   readonly onMissingFiles?: (count: number) => void;
   /** Nothing can be shown any more. */
   readonly onFailed: () => void;
@@ -58,9 +63,11 @@ function DesignPage({
   elements,
   place,
   isTrying = false,
+  marks,
   readFile,
   canRead,
   onShown,
+  onPressed,
   onMissingFiles,
   onFailed,
   onEnded,
@@ -117,6 +124,12 @@ function DesignPage({
   useEffect(() => {
     if (isStarted) draw(elements);
   }, [isStarted, elements]);
+  const marked = marks === undefined ? null : JSON.stringify({ type: "marks", ...marks });
+  const mark = useEffectEvent((command: string) => tell([command]));
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the same, for what is outlined over it
+  useEffect(() => {
+    if (isStarted && marked !== null) mark(marked);
+  }, [isStarted, marked]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a server that answers again has the files that were missing
   useEffect(() => {
     if (canRead) readMissing();
@@ -127,6 +140,7 @@ function DesignPage({
     if (news === null) return;
     if (news.type === "started") setIsStarted(true);
     else if (news.type === "shown") onShown(news);
+    else if (news.type === "pressed") onPressed?.(news);
     else if (news.type === "wants") {
       // Those of another page are asked for again when it is shown.
       missing.current.clear();

@@ -3,7 +3,7 @@ import type { EnvironmentWorkflowQuestion } from "@yunoo/client-runtime/state/co
 import type { EnvironmentInboxItem } from "@yunoo/client-runtime/state/inbox";
 
 /** A row of the inbox: a thread's decision, an automation's request, or a workflow's question. */
-type InboxPageEntry =
+export type InboxPageEntry =
   | (EnvironmentInboxItem & { readonly source: "thread" })
   | (EnvironmentAutomationItem & { readonly source: "automation" })
   | (EnvironmentWorkflowQuestion & { readonly source: "workflow" });

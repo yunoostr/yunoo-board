@@ -13,8 +13,8 @@ import { useResolveClassNames } from "uniwind";
 import { inboxBadgeLabel } from "../../features/inbox/inbox-badge";
 import { useSelectWorkspaceTab } from "../../features/layout/workspace/useSelectWorkspaceTab";
 import { cn } from "../../lib/cn";
-import { useInboxBadgeCount } from "../../state/inbox";
 import { useStartNewMessage } from "../new-message/useStartNewMessage";
+import { useOpenSpaceWaiting } from "../spaces/space-inbox";
 import { lineStroke } from "./line-stroke";
 import { PagesSheet } from "./PagesSheet";
 import { scrollFrameListToTop } from "./scroll-to-top";
@@ -65,7 +65,7 @@ export function BottomBar(props: { readonly selected: "bots" | "inbox" }) {
   const insets = useSafeAreaInsets();
   const selectTab = useSelectWorkspaceTab();
   const startNewMessage = useStartNewMessage();
-  const waiting = inboxBadgeLabel(useInboxBadgeCount());
+  const waiting = inboxBadgeLabel(useOpenSpaceWaiting());
   const [pagesOpen, setPagesOpen] = useState(false);
   // Its counts read whole lists, so they load with the first opening and then stay ready.
   const [pagesOpened, setPagesOpened] = useState(false);

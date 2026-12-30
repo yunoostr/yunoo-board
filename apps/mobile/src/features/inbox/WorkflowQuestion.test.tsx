@@ -71,6 +71,9 @@ vi.mock("@react-navigation/native", () => ({
   useNavigationState: () => null,
 }));
 vi.mock("../../state/bot-directory", () => ({ useBot: () => null }));
+vi.mock("../../state/spaces", () => ({
+  useSpaceView: () => ({ servers: new Map(), spaces: [], open: null }),
+}));
 vi.mock("../../state/automation-inbox", () => ({
   useAutomationInbox: () => ({ waiting: [], done: [], loaded: true }),
   useAutomationItem: () => null,
