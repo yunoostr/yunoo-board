@@ -18597,6 +18597,7 @@
   "784b49560c5d717d": "No projects yet",
   "7dba2e8402ab1450": "Add folder…",
   "80401603a8db0099": "The picture is larger than 2 MB.",
+  "df131db9261d633e": "Float device over chat",
   "18cbbfcdac8c0c40": "Bot settings",
   "233ea7dacf431bb0": ["Edit ", ["name"], "'s look"],
   "9ac9c5272035fcbd": "Only its face changes, not its role, its instructions or its threads.",
@@ -22685,6 +22686,7 @@
   "be82bbfef472ab44": "No settings found",
   "6dc60d2bf74253b3": "Show all navigation entries",
   "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"],
+  "b6242cb07c843a78": "Linked items",
   "e164e8883d084536": "Choose which links appear in the sidebar. Settings always stays visible. Saved on this device.",
   "7d79f3ae32610465": [
     {
@@ -24839,6 +24841,7 @@
     ]
   ],
   "4eee0e126aaba815": "Dismiss Woke notification",
+  "5bd3a6003b025c1c": "Side question",
   "2e39e8c8279662d7": "Wake thread now",
   "a8f30f631e2b010e": "Waiting to sync with its environment",
   "374dac09151d4578": "Pending",

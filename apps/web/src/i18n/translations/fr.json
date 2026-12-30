@@ -18964,6 +18964,7 @@
   "784b49560c5d717d": "Aucun projet pour l’instant",
   "7dba2e8402ab1450": "Ajouter un dossier…",
   "80401603a8db0099": "L’image dépasse 2 Mo.",
+  "df131db9261d633e": "Faire flotter l’appareil au-dessus de la discussion",
   "18cbbfcdac8c0c40": "Réglages du bot",
   "233ea7dacf431bb0": ["Modifier l'apparence de ", ["name"]],
   "9ac9c5272035fcbd": "Seule sa tête change, pas son rôle, ni ses instructions, ni ses fils.",
@@ -23157,6 +23158,7 @@
   "be82bbfef472ab44": "Aucun paramètre trouvé",
   "6dc60d2bf74253b3": "Afficher tous les éléments de navigation",
   "4ffc7bec32e0b867": ["Éléments de navigation : ", ["enabled"], " sur ", ["total"], " activés"],
+  "b6242cb07c843a78": "Éléments liés",
   "e164e8883d084536": "Choisissez les liens de la barre latérale. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
   "7d79f3ae32610465": [
     {
@@ -25378,6 +25380,7 @@
     ]
   ],
   "4eee0e126aaba815": "Ignorer la notification Réveillé",
+  "5bd3a6003b025c1c": "Question à part",
   "2e39e8c8279662d7": "Réveiller le fil maintenant",
   "a8f30f631e2b010e": "En attente de synchronisation avec son environnement",
   "374dac09151d4578": "En attente",

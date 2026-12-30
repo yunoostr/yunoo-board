@@ -19004,6 +19004,7 @@
   "784b49560c5d717d": "Noch keine Projekte",
   "7dba2e8402ab1450": "Ordner hinzufügen…",
   "80401603a8db0099": "Das Bild ist größer als 2 MB.",
+  "df131db9261d633e": "Gerät über dem Chat schweben lassen",
   "18cbbfcdac8c0c40": "Bot-Einstellungen",
   "233ea7dacf431bb0": ["Aussehen von ", ["name"], " bearbeiten"],
   "9ac9c5272035fcbd": "Nur sein Gesicht ändert sich, nicht seine Rolle, seine Anweisungen oder seine Threads.",
@@ -23161,6 +23162,7 @@
   "be82bbfef472ab44": "Keine Einstellungen gefunden",
   "6dc60d2bf74253b3": "Alle Navigationseinträge anzeigen",
   "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"],
+  "b6242cb07c843a78": "Verknüpfte Elemente",
   "e164e8883d084536": "Wähle die Links für die Seitenleiste. Einstellungen bleibt immer sichtbar. Auf diesem Gerät gespeichert.",
   "7d79f3ae32610465": [
     {
@@ -25371,6 +25373,7 @@
     ]
   ],
   "4eee0e126aaba815": "Aufgeweckt-Hinweis schließen",
+  "5bd3a6003b025c1c": "Zwischenfrage",
   "2e39e8c8279662d7": "Thread jetzt aufwecken",
   "a8f30f631e2b010e": "Wartet auf die Synchronisierung mit seiner Umgebung",
   "374dac09151d4578": "Ausstehend",

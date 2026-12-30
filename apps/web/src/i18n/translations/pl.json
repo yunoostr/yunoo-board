@@ -20398,6 +20398,7 @@
   "784b49560c5d717d": "Brak projektów",
   "7dba2e8402ab1450": "Dodaj folder…",
   "80401603a8db0099": "Obraz jest większy niż 2 MB.",
+  "df131db9261d633e": "Umieść urządzenie nad czatem",
   "18cbbfcdac8c0c40": "Ustawienia bota",
   "233ea7dacf431bb0": ["Edytuj wygląd: ", ["name"]],
   "9ac9c5272035fcbd": "Zmienia się tylko jego twarz, nie rola, instrukcje ani wątki.",
@@ -24692,6 +24693,7 @@
   "be82bbfef472ab44": "Nie znaleziono ustawień",
   "6dc60d2bf74253b3": "Pokaż wszystkie elementy nawigacji",
   "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
+  "b6242cb07c843a78": "Powiązane elementy",
   "e164e8883d084536": "Wybierz linki widoczne na pasku bocznym. Ustawienia są zawsze widoczne. Zapisano na tym urządzeniu.",
   "7d79f3ae32610465": [
     {
@@ -27022,6 +27024,7 @@
     ]
   ],
   "4eee0e126aaba815": "Ukryj powiadomienie o obudzeniu",
+  "5bd3a6003b025c1c": "Pytanie na boku",
   "2e39e8c8279662d7": "Obudź wątek teraz",
   "a8f30f631e2b010e": "Oczekiwanie na synchronizację ze swoim środowiskiem",
   "374dac09151d4578": "Oczekujące",

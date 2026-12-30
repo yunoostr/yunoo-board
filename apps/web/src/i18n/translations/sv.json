@@ -18737,6 +18737,7 @@
   "784b49560c5d717d": "Inga projekt ännu",
   "7dba2e8402ab1450": "Lägg till mapp…",
   "80401603a8db0099": "Bilden är större än 2 MB.",
+  "df131db9261d633e": "Låt enheten sväva över chatten",
   "18cbbfcdac8c0c40": "Botens inställningar",
   "233ea7dacf431bb0": ["Ändra utseendet för ", ["name"]],
   "9ac9c5272035fcbd": "Bara ansiktet ändras, inte rollen, instruktionerna eller trådarna.",
@@ -22843,6 +22844,7 @@
   "be82bbfef472ab44": "Inga inställningar hittades",
   "6dc60d2bf74253b3": "Visa alla navigeringsposter",
   "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"],
+  "b6242cb07c843a78": "Länkade objekt",
   "e164e8883d084536": "Välj länkarna i sidofältet. Inställningar visas alltid. Sparas på den här enheten.",
   "7d79f3ae32610465": [
     {
@@ -25037,6 +25039,7 @@
     ]
   ],
   "4eee0e126aaba815": "Stäng aviseringen Väckt",
+  "5bd3a6003b025c1c": "Sidofråga",
   "2e39e8c8279662d7": "Väck tråden nu",
   "a8f30f631e2b010e": "Väntar på synkronisering med sin miljö",
   "374dac09151d4578": "Väntar",
