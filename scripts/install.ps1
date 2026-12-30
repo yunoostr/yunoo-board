@@ -23,6 +23,11 @@ $binDir = if ($env:YUNOO_INSTALL_BIN_DIR) { $env:YUNOO_INSTALL_BIN_DIR } else { 
 # Absolute, so PATH never gets a folder that changes with the working directory.
 $binDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($binDir)
 
+# Only a first install says what doesn't exist here yet, not each update.
+$firstInstall = -not ((Test-Path -LiteralPath (Join-Path $yunooHome "userdata")) -or
+  (Test-Path -LiteralPath (Join-Path $yunooHome "runtime\launchers")) -or
+  (Test-Path -LiteralPath (Join-Path $binDir "yunoo.cmd")))
+
 function Fail([string] $message) {
   Write-Error "yunoo install: $message"
   exit 1
@@ -263,6 +268,9 @@ if (-not ((Test-Path $launchers) -and ((Get-Content $launchers) -contains $shimP
 }
 if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
 [Console]::Error.WriteLine("  ${green}Installed Yunoo $version$reset`n")
+if ($firstInstall) {
+  [Console]::Error.WriteLine("  Protecting your apps from your bots (yunoo protect) works on Linux only for now.`n")
+}
 if ($binDir.Contains(";")) {
   # PATH would split the folder at the `;`, so name the command in full instead.
   Write-Host "  Run ${bold}& '$($shim.Replace("'", "''"))'$reset to get started.`n"

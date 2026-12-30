@@ -332,6 +332,8 @@ out=$(turn 'git push origin HEAD:none')
 check "a bot without a sign-in to GitHub starts, can't push, and says why" "printf '%s' \"\$out\" | grep -q '^ok ' && printf '%s' \"\$out\" | grep -q 'yunoo protect login github'"
 login_github
 check "the browser signs the bots in to GitHub, once it said what they will be able to do" "printf '%s' \"\$out\" | sed '/TRIA-L123/,\$d' | grep -q 'read and write every repository' && printf '%s' \"\$out\" | grep -q 'The bots are signed in to GitHub'"
+out=$(as_owner status)
+check "status then says as which account" "printf '%s' \"\$out\" | grep -q 'GitHub connected as trial-bots\\.'"
 out=$(turn 'git commit -q --allow-empty -m bot && git push -q origin HEAD:by-ssh && git push -q https://github.com/trial/repo.git HEAD:by-https && git fetch -q origin && git log -1 --format="by %an <%ae>"; gh api user; git push git@gitlab.com:trial/repo.git HEAD:x')
 check "a bot pushes and fetches by ssh and https addresses, and gh works" "[ \"\$(git --git-dir=$hub/trial/repo.git for-each-ref --format='%(refname:short)' | tr '\n' ' ')\" = 'by-https by-ssh ' ] && printf '%s' \"\$out\" | grep -qx trial-bots"
 check "its commits carry the account's public name and noreply address" "printf '%s' \"\$out\" | grep -qx 'by Trial Bots <42+trial-bots@users.noreply.github.com>' && ! printf '%s' \"\$out\" | grep -q 'PRIVATE-MAIL\|owners@'"
@@ -520,4 +522,4 @@ rm -f /etc/polkit-1/rules.d/00-yunoo-trial.rules
 yunoo --off --delete --yes --user trialowner >/dev/null
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 90 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 90 checks passed"; exit 1; fi
+if [ "$passed" -eq 91 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 91 checks passed"; exit 1; fi

@@ -344,7 +344,8 @@ agent commands run as that user. What the server does close:
 With protection on, a bot's thread runs its agent under `yunoo-bots`, an account without login
 that can't read the owner's files nor the server's state. Threads without a bot stay the owner's.
 Settings → App protection turns it on and off, behind `appsEnabled`; an app of the Atelier offers to
-turn it on. The `yunoo protect` command does the same.
+turn it on. The `yunoo protect` command does the same. At a first install,
+[`install.sh`](../../scripts/install.sh) offers it.
 
 - **Turning it on** asks for one administrator step, once: it makes the account and its group, a
   sudo rule that only lets the owner run commands as that account (never as root), and with
@@ -360,6 +361,15 @@ turn it on. The `yunoo protect` command does the same.
   scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **At install**, `install.sh` offers it once, at a first install only: an update finds the data or
+  the command of an earlier one and says nothing. It asks when someone can answer (output on a
+  terminal, `/dev/tty` open, the script in the foreground), and otherwise names the command to run
+  later. The script is served from `main`, ahead of the releases it installs, so it offers
+  protection only when the help of the `yunoo` it installed says `Offered at install.`. As root on a
+  new server, the `yunoo` account it makes has no sudo: root then runs `yunoo protect --user yunoo`
+  itself, only for an account and a home made just now, before anything else runs there. It closes
+  that home to other accounts as soon as it is made, since some systems create it open. For an older
+  account it does neither. A failure or a refusal leaves Yunoo installed, and the script goes on.
 - **The owner's home folder** must be closed to other accounts, or the bots could read files there:
   turning protection on stops before it changes anything when any account can list it or go through
   it, and says which command closes it. Yunoo never changes that folder's rights itself. Opened
@@ -598,7 +608,7 @@ turn it on. The `yunoo protect` command does the same.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
 containers, with and without systemd, in its own CI workflow, which also runs the real
-`yunoo protect` command, and the app's way through polkit, on the throwaway runner.
+`yunoo protect` command, the app's way through polkit, then `install.sh`, on the throwaway runner.
 
 ### On macOS, in trial
 

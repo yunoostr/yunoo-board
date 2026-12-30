@@ -2,18 +2,24 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NetService from "@yunoo/shared/Net";
+import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
+import { ChildProcessSpawner } from "effect/process";
 import { afterEach, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import { serviceCommand } from "./service.ts";
+import { typeInTerminal } from "./typedTerminal.testkit.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -197,3 +203,74 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
     }),
   );
 });
+
+/** Runs `yunoo service protect` with `keys` typed; nothing runs on this machine, sudo refuses. */
+const protect = (keys: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-service-cli-test-" });
+    const unitPath = `${baseDir}/systemd/user/yunoo.service`;
+    vi.spyOn(BootService, "layer").mockReturnValue(
+      Layer.succeed(BootService.BootService, makeTestService({ ...status, unitPath }).service),
+    );
+    const modes = yield* typeInTerminal(keys);
+    /** Whether the terminal was given back, each time sudo was run. */
+    const sudo: Array<boolean> = [];
+    const spawner = ChildProcessSpawner.make((given) => {
+      const { command } = given as { readonly command: string };
+      if (command === "sudo") sudo.push(modes.at(-1) === false);
+      return Effect.succeed(
+        ChildProcessSpawner.makeHandle({
+          pid: ChildProcessSpawner.ProcessId(1),
+          exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(command === "sudo" ? 1 : 0)),
+          exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
+          isRunning: Effect.succeed(false),
+          kill: () => Effect.void,
+          unref: Effect.succeed(Effect.void),
+          stdin: Sink.drain,
+          stdout: Stream.encodeText(Stream.make("Id=ssh.service\nLoadState=loaded\n")),
+          stderr: Stream.empty,
+          all: Stream.empty,
+          getInputFd: () => Sink.drain,
+          getOutputFd: () => Stream.empty,
+        }),
+      );
+    });
+    const exit = yield* Command.runWith(serviceCommand, { version: packageJson.version })([
+      "protect",
+      "--base-dir",
+      baseDir,
+    ]).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.UserId, 1000),
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+      Effect.exit,
+    );
+    return { exit, modes, sudo, isWritten: yield* fs.exists(`${baseDir}/systemd`) };
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Layer.mergeAll(NodeServices.layer, NetService.layer, TestConsole.layer)),
+  );
+
+it.live("service protect gives the terminal back before sudo asks for the password", () =>
+  Effect.gen(function* () {
+    const { exit, sudo } = yield* protect(["y", "y"]);
+    expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toMatchObject({
+      _tag: "ServiceProtectionError",
+      exitCode: 1,
+    });
+    expect(sudo).toEqual([true]);
+  }),
+);
+
+it.live("service protect stops at Ctrl-C, without its next question", () =>
+  Effect.gen(function* () {
+    const { exit, modes, sudo, isWritten } = yield* protect(["\u0003", "y"]);
+    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    expect(modes).toEqual([true, false]);
+    expect(sudo).toEqual([]);
+    expect(isWritten).toBe(false);
+  }),
+);

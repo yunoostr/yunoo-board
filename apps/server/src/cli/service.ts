@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
+import { Command, Flag, GlobalFlag } from "effect/cli";
 import { FetchHttpClient } from "effect/http";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -19,6 +19,7 @@ import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../cloud/serviceP
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { confirmOrQuit } from "./confirm.ts";
 import { resolveEntryPath, resolveHostCliHint } from "./invocation.ts";
 
 export const layer = (config: ServerConfig.ServerConfig["Service"]) =>
@@ -394,7 +395,7 @@ const formatDropIns = (dropIns: ReadonlyArray<ServiceProtection.DropIn>) =>
   );
 
 const confirm = (yes: boolean, message: string) =>
-  yes ? Effect.succeed(true) : Prompt.run(Prompt.Confirm({ message, initial: false }));
+  yes ? Effect.succeed(true) : confirmOrQuit(message, false);
 
 const serviceProtectCommand = Command.make("protect", {
   ...projectLocationFlags,

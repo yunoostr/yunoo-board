@@ -11,8 +11,9 @@
 #   YUNOO_HOME              yunoo home directory (default: ~/.yunoo)
 #   YUNOO_INSTALL_BIN_DIR   where the `yunoo` command goes (default: ~/.local/bin)
 #   YUNOO_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
-#   YUNOO_NO_SETUP          set to any value to skip the question that runs `yunoo up` at the end
-#                            on Linux (it is also skipped when there is no terminal)
+#   YUNOO_NO_SETUP          set to any value to skip the questions at the end on Linux: whether to
+#                            protect your apps, and whether to run `yunoo up` (they are also skipped
+#                            when nobody can answer: no terminal, redirected output, background)
 #   YUNOO_CREATE_USER       set to 1 to create the yunoo user without asking when run as root on Linux
 #                            (without a terminal and without it, root gets the commands to run by hand)
 #   YUNOO_INSTALL_SCRIPT_URL  installer the yunoo user runs after root creates it
@@ -41,6 +42,12 @@ while [ "${bin_dir%/}" != "$bin_dir" ] && [ "$bin_dir" != / ]; do bin_dir="${bin
 # Absolute, so the PATH hint never adds a folder that changes with the working directory.
 case "$bin_dir" in /*) ;; *) bin_dir="$PWD/$bin_dir" ;; esac
 
+# Only a first install offers protection: an update keeps the choice made before, whatever it was.
+first_install=true
+for trace in "${yunoo_home}/userdata" "${yunoo_home}/runtime/launchers" "${bin_dir}/yunoo"; do
+  if [ -e "$trace" ] || [ -L "$trace" ]; then first_install=false; fi
+done
+
 fail() {
   printf '\nyunoo install: %s\n' "$1" >&2
   exit 1
@@ -68,6 +75,101 @@ if "$interactive"; then
   printf '%s\n' "$reset" >&2
 fi
 step "Finding your release..."
+
+# Whether a person can see a question and answer it. The script's stdin is the curl pipe, so answers
+# come from /dev/tty. Opening it fails without a controlling terminal (ssh without -t, CI), where
+# [ -r ] would still say yes. From the background (`&`, `timeout`), reading it would stop the script.
+can_ask() {
+  [ -t 1 ] && [ -t 2 ] && (: </dev/tty) 2>/dev/null && command -v stty >/dev/null 2>&1 || return 1
+  [ -r "/proc/$$/stat" ] || return 0
+  process="$(cat "/proc/$$/stat")"
+  # Past the name in parentheses: state, parent, group, session, terminal, its foreground group.
+  # shellcheck disable=SC2086
+  set -- ${process##*) }
+  [ "$3" = "$6" ]
+}
+# Throws away what was typed before a question shows: it can't be an answer to it. The terminal gives
+# what it holds without waiting for more, then is set back as it was, on Ctrl-C too.
+drop_typed() {
+  tty_state="$(stty -g </dev/tty 2>/dev/null)" || return 0
+  for signal in HUP INT TERM; do
+    # shellcheck disable=SC2064
+    trap "trap '' HUP INT TERM; stty '$tty_state' </dev/tty || :; trap - HUP INT TERM; kill -$signal $$" "$signal"
+  done
+  if stty -icanon min 0 time 0 </dev/tty 2>/dev/null; then
+    dd bs=4096 count=64 </dev/tty >/dev/null 2>&1 || :
+  fi
+  stty "$tty_state" </dev/tty 2>/dev/null || :
+  trap - HUP INT TERM
+}
+ask() {
+  drop_typed
+  printf '  %s [Y/n] ' "$1" >&2
+  answer=n
+  read -r answer </dev/tty || answer=n
+  printf '\n' >&2
+  case "$answer" in "" | [Yy] | [Yy][Ee][Ss]) return 0 ;; *) return 1 ;; esac
+}
+ask_setup() {
+  [ -z "${YUNOO_NO_SETUP:-}" ] && can_ask &&
+    ask 'Set up Yunoo on this server now? It installs the background service and pairs your apps.'
+}
+# Offers to run bots under an account of their own. $1 is the yunoo executable; $2, only as root,
+# the account it was just installed for. Whatever happens here, Yunoo stays installed.
+offer_protection() {
+  if "$interactive"; then printf '\r\033[2K' >&2; fi
+  if [ "$platform" != linux ]; then
+    printf '  Protecting your apps from your bots (yunoo protect) works on Linux only for now.\n\n' >&2
+    return 0
+  fi
+  # This script is newer than the releases it installs: only one whose help says so is offered.
+  # --help, as an older yunoo would take any other word for a folder to open.
+  if [ -n "${2:-}" ]; then help="$(runuser -u "$2" -- "$1" protect --help 2>/dev/null </dev/null || true)"
+  else help="$("$1" protect --help 2>/dev/null </dev/null || true)"; fi
+  case "$help" in *'Offered at install.'*) ;; *) return 0 ;; esac
+  yunoo_command=yunoo
+  [ -z "${2:-}" ] || yunoo_command="$1"
+  protect_command="$yunoo_command protect${2:+ --user $2}"
+  protect_state="${yunoo_home}/userdata/protect.json"
+  if [ -n "${2:-}" ]; then
+    protect_state="${yunoo_dir}/.yunoo/userdata/protect.json"
+  fi
+  if [ -n "${YUNOO_NO_SETUP:-}" ] || ! can_ask; then
+    printf '  Your apps are not protected: bots in Full access can use all of them.\n' >&2
+    printf '  Run %s%s%s to protect them%s.\n\n' "$bold" "$protect_command" "$reset" "${2:+, as root}" >&2
+    return 0
+  fi
+  # The same words as the app's own window, "Protect my apps" (ProtectDialog.tsx).
+  printf '  %sProtect my apps%s\n' "$bold" "$reset" >&2
+  printf '  %s\n' \
+    'Yunoo creates a hidden account for your bots on this server. You never have to open it.' \
+    'They keep your projects, but only use the apps you give them, even in Full access.' '' >&2
+  [ -n "${2:-}" ] || printf '  %s\n' "- You type this server's password once, if sudo asks for it." >&2
+  printf '  %s\n' \
+    '- You then connect Claude, Codex and GitHub for your bots. They all share that connection.' \
+    '- Your bots no longer use your SSH keys.' \
+    '- They share one account, so a bot can read the threads of the others.' >&2
+  printf '  - You can turn it off later with %s%s --off%s.\n\n' "$bold" "$protect_command" "$reset" >&2
+  if ! ask 'Protect my apps?'; then
+    printf '  Your apps are not protected: bots in Full access can use all of them.\n' >&2
+    printf '  Run %s%s%s to protect them later%s.\n\n' "$bold" "$protect_command" "$reset" "${2:+, as root}" >&2
+    return 0
+  fi
+  # Ctrl-C, at sudo's password for one, ends protection and not this script.
+  trap : INT
+  protected=0
+  "$1" protect ${2:+--user "$2"} </dev/tty || protected=$?
+  trap - INT
+  printf '\n' >&2
+  if [ "$protected" -ne 0 ] && [ -f "$protect_state" ]; then
+    # Stopped once it was on, while it looked at what the bots are signed in to.
+    printf '  Your apps are protected. Run %s%s protect status%s%s to see what to connect for your bots.\n\n' \
+      "$bold" "$yunoo_command" "$reset" "${2:+, as $2,}" >&2
+  elif [ "$protected" -ne 0 ]; then
+    printf '  Your apps are not protected. Yunoo is installed, and your bots work without it.\n' >&2
+    printf '  Run %s%s%s to try again%s.\n\n' "$bold" "$protect_command" "$reset" "${2:+, as root}" >&2
+  fi
+}
 
 # Sleeps 1, 2, then 4 s before retrying a 408, 429, 5xx, or network error. Not curl
 # --retry: older curl waits out any Retry-After, however long.
@@ -191,12 +293,8 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
   create_user=false
   if [ "${YUNOO_CREATE_USER:-}" = 1 ]; then
     create_user=true
-  elif (: </dev/tty) 2>/dev/null; then
-    printf '  Create a user named yunoo and install Yunoo there? [Y/n] ' >&2
-    answer=n
-    read -r answer </dev/tty || answer=n
-    printf '\n' >&2
-    case "$answer" in "" | [Yy] | [Yy][Ee][Ss]) create_user=true ;; esac
+  elif can_ask && ask 'Create a user named yunoo and install Yunoo there?'; then
+    create_user=true
   fi
   if ! "$create_user"; then
     printf '  To install it as another user, run:\n\n' >&2
@@ -212,13 +310,20 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
   for tool in useradd runuser loginctl; do
     command -v "$tool" >/dev/null 2>&1 || fail "${tool} is required to create the yunoo user; nothing was changed"
   done
+  # A home left by an earlier yunoo account may hold programs of its own: that is not a new one.
+  created=false
+  home_base="$(useradd -D 2>/dev/null | sed -n 's/^HOME=//p')"
   if id yunoo >/dev/null 2>&1; then
     printf '  Using the existing user yunoo.\n' >&2
   else
+    if [ -n "$home_base" ] && [ ! -e "${home_base}/yunoo" ]; then created=true; fi
     useradd --create-home --shell /bin/bash yunoo || fail "could not create the user yunoo"
   fi
   # As yunoo, so a link planted in its home cannot make root write elsewhere.
   yunoo_dir=~yunoo
+  # Some systems create it open to every account, and protection refuses a home the bots could read.
+  # Only the one made just now; if this fails, protection says how to close it.
+  if "$created"; then runuser -u yunoo -- chmod o-rwx "$yunoo_dir" || :; fi
   if [ -f /root/.ssh/authorized_keys ]; then
     runuser -u yunoo -- sh -c 'cd "$1" && { [ -e .ssh/authorized_keys ] || { umask 077 && mkdir -p .ssh && cat > .ssh/authorized_keys; }; }' \
       sh "$yunoo_dir" < /root/.ssh/authorized_keys || fail "could not copy root's SSH keys to yunoo"
@@ -235,13 +340,25 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
     fetch_script='wget -qO- "$YUNOO_INSTALL_SCRIPT_URL"'
   fi
   export YUNOO_INSTALL_SCRIPT_URL="$install_url"
-  relaunch() {
-    runuser -l yunoo "$@" -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL,YUNOO_NO_SETUP \
-      -c "${fetch_script} | sh"
+  # The yunoo user has no sudo, so root asks and turns protection on. Only for an account made just
+  # now, before anything else runs there: root never runs a program an older account could have changed.
+  export YUNOO_ROOT_ASKS=
+  if "$created"; then YUNOO_ROOT_ASKS=1; fi
+  # su(1)/runuser(1): a -c command has no controlling terminal; --pty gives it one.
+  as_yunoo() {
+    set -- -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL,YUNOO_NO_SETUP,YUNOO_ROOT_ASKS -c "$1"
+    if can_ask; then runuser -l yunoo --pty "$@" </dev/tty; else runuser -l yunoo "$@"; fi
   }
   status=0
-  # su(1)/runuser(1): a -c command has no controlling terminal; --pty gives it one.
-  if (: </dev/tty) 2>/dev/null; then relaunch --pty </dev/tty || status=$?; else relaunch || status=$?; fi
+  as_yunoo "${fetch_script} | sh" || status=$?
+  if "$created" && [ "$status" -eq 0 ]; then
+    offer_protection "${yunoo_dir}/.local/bin/yunoo" yunoo
+    if ask_setup; then
+      as_yunoo '"$HOME/.local/bin/yunoo" up' || status=$?
+    else
+      printf '  Connect as yunoo and run %s~/.local/bin/yunoo up%s.\n\n' "$bold" "$reset" >&2
+    fi
+  fi
   if ! "$yunoo_has_key"; then
     printf '  The yunoo user has no SSH key, because root has none in /root/.ssh/authorized_keys.\n' >&2
     printf '  Add a public key to %s/.ssh/authorized_keys, or run passwd yunoo, to connect as yunoo.\n\n' "$yunoo_dir" >&2
@@ -426,17 +543,10 @@ launchers="${yunoo_home}/runtime/launchers"
 grep -qxF "$launcher" "$launchers" 2>/dev/null || printf '%s\n' "$launcher" >> "$launchers"
 if "$interactive"; then printf '\r\033[2K' >&2; fi
 printf '  %sInstalled Yunoo %s%s\n\n' "$green" "$version" "$reset" >&2
-# The script's stdin is the curl pipe, so the answer and `yunoo up` read /dev/tty. Opening it
-# fails without a controlling terminal (ssh without -t, CI), where [ -r ] would still say yes.
-if [ "$platform" = linux ] && [ -z "${YUNOO_NO_SETUP:-}" ] && (: </dev/tty) 2>/dev/null; then
-  printf '  Set up Yunoo on this server now? It installs the background service and pairs your apps. [Y/n] ' >&2
-  answer=n
-  read -r answer </dev/tty || answer=n
-  printf '\n' >&2
-  case "$answer" in
-    "" | [Yy] | [Yy][Ee][Ss]) exec "${target_dir}/yunoo" up </dev/tty ;;
-  esac
-fi
+# Root, who ran this as the user it just made, asks what follows.
+[ -z "${YUNOO_ROOT_ASKS:-}" ] || exit 0
+if "$first_install"; then offer_protection "${target_dir}/yunoo"; fi
+if [ "$platform" = linux ] && ask_setup; then exec "${target_dir}/yunoo" up </dev/tty; fi
 # The folder a shell reads its startup file from: $1 when set and safe to paste, else $2 when
 # unset. A set but unsafe folder prints nothing, since the default would never be read.
 read_from() {

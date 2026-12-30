@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { ProviderDriverKind } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NetService from "@yunoo/shared/Net";
 import * as Deferred from "effect/Deferred";
@@ -20,6 +21,7 @@ import * as CliError from "effect/cli/CliError";
 import { ChildProcessSpawner } from "effect/process";
 
 import { cli } from "../binCli.ts";
+import { OFFERED_AT_INSTALL, usedBy } from "./protect.ts";
 
 interface Spawned {
   readonly command: string;
@@ -70,13 +72,23 @@ const STATE = `{"account":"yunoo-bots","owner":"me","systemd":true,"since":"2026
 const isUserError = Schema.is(CliError.UserError);
 const REFUSED = [1, "sudo: 3 incorrect password attempts"] as const;
 
+const layer = Layer.mergeAll(
+  NodeServices.layer,
+  NodeCrypto.layer,
+  NetService.layer,
+  TestConsole.layer,
+);
+
+/** A Yunoo folder of the test's own: without one, a command opens the folder of whoever runs it. */
+const makeBaseDir = Effect.acquireRelease(
+  Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-protect-cli-"))),
+  (dir) => Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
+);
+
 /** Runs `yunoo protect` over a Yunoo whose protection is on or off, and says what it left. */
 const protect = (args: ReadonlyArray<string>, isOn: boolean, answer: Answer) =>
   Effect.gen(function* () {
-    const baseDir = yield* Effect.acquireRelease(
-      Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-protect-cli-"))),
-      (dir) => Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
-    );
+    const baseDir = yield* makeBaseDir;
     const file = (name: string) => NodePath.join(baseDir, "userdata", name);
     NodeFS.mkdirSync(NodePath.join(baseDir, "userdata"));
     if (isOn) NodeFS.writeFileSync(file("protect.json"), STATE);
@@ -88,7 +100,7 @@ const protect = (args: ReadonlyArray<string>, isOn: boolean, answer: Answer) =>
       "--base-dir",
       baseDir,
     ]).pipe(
-      Effect.flip,
+      Effect.match({ onFailure: (error) => error, onSuccess: () => undefined }),
       // As Ctrl-C does: the command is stopped, and what it does then waited for.
       Effect.raceFirst(Deferred.await(interrupted).pipe(Effect.as("interrupted"))),
       Effect.provide(spawner(spawned, answer, interrupted)),
@@ -105,12 +117,7 @@ const protect = (args: ReadonlyArray<string>, isOn: boolean, answer: Answer) =>
       state: read("protect.json"),
       offState: read("protect.off.json"),
     };
-  }).pipe(
-    Effect.scoped,
-    Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, TestConsole.layer),
-    ),
-  );
+  }).pipe(Effect.scoped, Effect.provide(layer));
 
 // An administrator names an account instead, which other checks cover.
 const isRoot = HostProcess.UserId.defaultValue() === 0;
@@ -206,4 +213,64 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32" || isRoot)("yuno
       assert.equal(result.offState, STATE);
     }),
   );
+
+  it.effect.each([
+    { said: "in trial-bots", shown: "GitHub connected as trial-bots." },
+    { said: "out", shown: "GitHub not connected." },
+    { said: "refused", shown: "GitHub expired." },
+    { said: "missing", shown: "GitHub unknown (it did not answer, or GitHub CLI is missing)." },
+  ])("shows the bots' sign-in to GitHub in its status: $said", ({ said, shown }) =>
+    Effect.gen(function* () {
+      const { logged } = yield* protect(["status"], true, ({ args }) => [
+        0,
+        "",
+        args.includes("yunoo-bot") && args.includes("state") ? `${said}\n` : "",
+      ]);
+      assert.include(logged, "This account can start them.");
+      assert.include(logged, shown);
+    }),
+  );
+});
+
+const said = (args: ReadonlyArray<string>) =>
+  Command.runWith(cli, { version: "0.0.0" })(args).pipe(
+    Effect.andThen(TestConsole.logLines),
+    Effect.map((lines) => lines.join("\n")),
+  );
+
+describe("yunoo protect, to the installer and on other systems", () => {
+  it.effect("tells the installer it can be offered, on one line of its help", () =>
+    said(["protect", "--help"]).pipe(
+      Effect.map((help) => assert.include(help, OFFERED_AT_INSTALL)),
+      Effect.provide(layer),
+    ),
+  );
+
+  it.effect("says in its status that it runs on Linux only", () =>
+    makeBaseDir.pipe(
+      Effect.flatMap((baseDir) => said(["protect", "status", "--base-dir", baseDir])),
+      Effect.map((out) => assert.include(out, "Protection runs on Linux only for now")),
+      Effect.scoped,
+      Effect.provideService(HostProcess.Platform, "darwin"),
+      Effect.provide(layer),
+    ),
+  );
+
+  it("names the bots an agent is for only when it isn't for all of them", () => {
+    const claude = (name: string) => ({ name, driver: ProviderDriverKind.make("claudeAgent") });
+    const codex = (name: string) => ({ name, driver: ProviderDriverKind.make("codex") });
+    assert.equal(usedBy("codex", undefined), "");
+    assert.equal(usedBy("codex", []), "");
+    assert.equal(usedBy("claude", [claude("A")]), "");
+    assert.equal(usedBy("codex", [claude("A")]), "none of your bots uses it");
+    assert.equal(usedBy("codex", [claude("A"), codex("B")]), "only B uses it");
+    assert.equal(
+      usedBy("codex", [claude("A"), codex("Milo"), codex("Kiki")]),
+      "only Milo and Kiki use it",
+    );
+    assert.equal(
+      usedBy("codex", [claude("A"), ...["B", "C", "D", "E", "F"].map(codex)]),
+      "only B, C, D and 2 more use it",
+    );
+  });
 });

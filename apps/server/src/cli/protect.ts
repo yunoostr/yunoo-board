@@ -16,7 +16,7 @@ import { FetchHttpClient } from "effect/http";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { activatedState, makeStagingFolder, stageAgents } from "../protect/activation.ts";
-import { BOTS_AGENT_LIST, BOTS_AGENT_NAMES } from "../protect/agentReleases.ts";
+import { AGENT_DRIVERS, BOTS_AGENT_LIST, BOTS_AGENT_NAMES } from "../protect/agentReleases.ts";
 import {
   botsAccountExists,
   decodeProtectState,
@@ -31,6 +31,7 @@ import { PERL } from "../protect/macLaunch.ts";
 import {
   BOT_ASIDES_SCRIPT,
   BOTS_ACCOUNT,
+  type BotsAgent,
   BOTS_HOME,
   closeHomeCommand,
   onMac,
@@ -190,7 +191,8 @@ const savedText = Effect.fn("cli.protect.savedText")(function* (files: OwnerFile
 
 /**
  * What to say of the bots before turning protection on: `blocked`, those that won't start under
- * it, and `leftOut`, the settings of their providers they go without.
+ * it, and `leftOut`, the settings of their providers they go without. And each bot's name and
+ * agent under protection, nothing while one of them isn't known.
  */
 const botsReport = Effect.fn("cli.protect.botsReport")(function* (
   files: OwnerFiles,
@@ -233,6 +235,7 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
           ? []
           : ["Your settings don't read, so which bots will start under protection isn't known."],
       leftOut: [],
+      bots: undefined,
     };
   }
   const readiness = botReadiness(bots, settings.value);
@@ -258,6 +261,7 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
             "With protection, bots take only the model and idle compaction from Providers. These settings there don't apply to them:",
             ...leftOut,
           ],
+    bots: unread.length > 0 ? undefined : readiness.filter((bot) => bot.blocked === undefined),
   };
 });
 
@@ -317,6 +321,27 @@ const SIGN_IN_TEXT: Readonly<Record<BotsSignIn, string>> = {
   unknown: "did not answer",
 };
 
+/** Which bots use an agent, when not all of them do. */
+export const usedBy = (
+  agent: BotsAgent,
+  bots: ReadonlyArray<{ readonly name: string; readonly driver: string }> | undefined,
+) => {
+  if (bots === undefined || bots.length === 0) return "";
+  const names = bots.flatMap((bot) => (bot.driver === AGENT_DRIVERS[agent] ? [bot.name] : []));
+  if (names.length === bots.length) return "";
+  if (names.length === 0) return "none of your bots uses it";
+  if (names.length === 1) return `only ${names[0]} uses it`;
+  const more = names.length - 3;
+  return more > 0
+    ? `only ${names.slice(0, 3).join(", ")} and ${more} more use it`
+    : `only ${names.slice(0, -1).join(", ")} and ${names.at(-1)} use it`;
+};
+
+/** The installer offers protection only when the help of the yunoo it installed says this. */
+export const OFFERED_AT_INSTALL = "Offered at install.";
+
+const LINUX_ONLY = "Protection runs on Linux only for now";
+
 const statusCommand = Command.make("status", projectLocationFlags).pipe(
   Command.withDescription("Show whether bots run under their own account."),
   Command.withHandler(
@@ -329,6 +354,9 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
         .pipe(Effect.flatMap(decodeProtectState), Effect.option);
       const runner = yield* ProcessRunner.make();
       if (Option.isNone(state)) {
+        if (!(yield* offersProtection)) {
+          return yield* Console.log(`${LINUX_ONLY}: bots run under your account.`);
+        }
         return yield* Console.log(
           (yield* botsAccountExists(runner))
             ? `Protection is off for this Yunoo: bots run under your account. The account ${BOTS_ACCOUNT} exists on this machine, for another account or an earlier activation.`
@@ -383,6 +411,16 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
           signedIn.push(`${BOTS_AGENT_NAMES[agent]} ${SIGN_IN_TEXT[yield* signIns.state(agent)]}`);
         }
       }
+      if (works) {
+        const { signIn, login } = yield* signIns.gitHub;
+        signedIn.push(
+          signIn === "connected"
+            ? `GitHub connected as ${login}`
+            : signIn === "unknown"
+              ? "GitHub unknown (it did not answer, or GitHub CLI is missing)"
+              : `GitHub ${SIGN_IN_TEXT[signIn]}`,
+        );
+      }
       yield* Console.log(
         [
           `Protection is on since ${state.value.since}: bots' tasks run as ${state.value.account}.`,
@@ -433,9 +471,8 @@ export const protectCommand = Command.make("protect", {
   ),
 }).pipe(
   Command.withDescription(
-    "Run bots under an account of their own, which can't read your files or Yunoo's secrets.",
+    `Run bots under an account of their own, which can't read your files or Yunoo's secrets. ${OFFERED_AT_INSTALL}`,
   ),
-  Command.unlisted,
   Command.withHandler(
     Effect.fn("cli.protect")(function* (flags) {
       const fs = yield* FileSystem.FileSystem;
@@ -450,7 +487,7 @@ export const protectCommand = Command.make("protect", {
         return yield* userError(
           onMac
             ? "Protection isn't available on macOS yet. It runs on Linux only for now."
-            : "Protection runs on Linux only for now.",
+            : `${LINUX_ONLY}.`,
         );
       }
       const target = yield* resolveTarget(flags);
@@ -603,17 +640,43 @@ export const protectCommand = Command.make("protect", {
       const state = yield* activatedState(target.owner, out, earlier);
       yield* files.write(stateFile.value, protectStateJson(state));
       yield* files.remove(offFile.value).pipe(Effect.ignore);
+      const runner = yield* ProcessRunner.make();
+      const signIns = yield* makeSignIns(
+        target.dirs.value.state,
+        Effect.succeed(state.account),
+      ).pipe(Effect.provideService(ProcessRunner.ProcessRunner, runner));
+      const logins: Array<string> = [];
+      for (const agent of BOTS_AGENT_LIST) {
+        if ((yield* signIns.state(agent)) === "connected") continue;
+        const note = usedBy(agent, report.bots);
+        logins.push(
+          `  ${BOTS_AGENT_NAMES[agent].padEnd(13)}yunoo protect login ${agent}${note === "" ? "" : ` (${note})`}`,
+        );
+      }
+      if ((yield* signIns.gitHub).signIn !== "connected") {
+        logins.push(
+          `  ${"GitHub".padEnd(13)}yunoo protect login github (to push, fetch and follow pull requests)`,
+        );
+      }
       yield* Console.log(
         [
+          "Your apps are protected.",
           `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
           ...(unrestored.length === 0
             ? []
             : [
                 `These sign-ins kept from the last time could not be put back: ${unrestored.join(", ")}. The bots will have to sign in again.`,
               ]),
-          "The bots use their own sign-in to Claude Code and Codex: `yunoo protect status` shows it, and `yunoo protect login claude` or `yunoo protect login codex` gives it.",
-          "To push, fetch and follow pull requests, they need their own sign-in to GitHub: `yunoo protect login github`.",
           `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. What it started before keeps ${target.owner}'s account until it ends or you stop it.`,
+          ...(logins.length === 0
+            ? [
+                "Your bots are still connected to Claude Code, Codex and GitHub, with their own sign-in.",
+              ]
+            : [
+                "",
+                `Connect your bots${target.root ? `, as ${target.owner}` : ""}, one at a time:`,
+                ...logins,
+              ]),
         ].join("\n"),
       );
     }),
