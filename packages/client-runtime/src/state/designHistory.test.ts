@@ -153,6 +153,43 @@ describe("takeBackDesignStep", () => {
     expect(at(undone.after, "text").props).toEqual({ ...rest, ...runs("High tide at noon") });
   });
 
+  const fixedWidth = { grow: "height", width: 300, height: 40 };
+  const fixedSize = { grow: "none", width: 300, height: 90 };
+  const fits = { grow: "width", width: 120, height: 20 };
+  it.each([
+    // What the person had, what they chose, what a bot's words took away, and what comes back.
+    ["width to content", fixedWidth, fits, ["width", "height"], { grow: "height", width: 300 }],
+    ["size to content", fixedSize, fits, ["width", "height"], fixedSize],
+    // The same height before and after: it goes with the bot's words all the same.
+    ["size to width", fixedSize, { ...fixedWidth, height: 90 }, ["height"], fixedSize],
+    ["size to width, unsaid", { width: 300, height: 90 }, fixedWidth, ["height"], null],
+    ["content to width", fits, fixedWidth, ["height"], { grow: "width", width: 120 }],
+  ] as const)(
+    "gives back the size that goes with how a text grew: %s",
+    (_, was, is, gone, back_) => {
+      const runs = (text: string) => ({ runs: { base: { order: "a0", text } } });
+      const start = { x: 10, y: 20 };
+      const file: DesignElements = new Map([
+        ...FILE,
+        ["text", element("text", "page", { ...start, ...was, ...runs("Low tide") })],
+      ]);
+      const chosen = withDesignOperations(file, [update(file, "text", is)]);
+      const theirs = withDesignOperations(chosen, [
+        update(chosen, "text", {
+          ...runs("High tide at noon"),
+          ...Object.fromEntries(gone.map((side) => [side, null])),
+        }),
+      ]);
+      const undone = back(theirs, designStep(file, chosen));
+      expect(undone.isWhole).toBe(true);
+      expect(at(undone.after, "text").props).toEqual({
+        ...start,
+        ...(back_ ?? was),
+        ...runs("High tide at noon"),
+      });
+    },
+  );
+
   it("never puts an element half where it was", () => {
     const after = withDesignOperations(FILE, [update(FILE, "shape", { x: 0, width: 110 })]);
     const theirs = withDesignOperations(after, [update(after, "shape", { width: 400 })]);
