@@ -37,7 +37,12 @@ import * as ServerConfig from "../../config.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { type DesignCaller, DesignFiles } from "../DesignFiles.ts";
-import { amongAssets, assetsInUse, designAssetsFolder } from "./designAssetRows.ts";
+import {
+  amongAssets,
+  assetsInUse,
+  designAssetsFolder,
+  mendJoinedAssets,
+} from "./designAssetRows.ts";
 
 /** A file that no element, undo or version has named for this long is deleted. */
 const KEPT_UNUSED_DAYS = 30;
@@ -332,8 +337,14 @@ const make = Effect.gen(function* () {
       SELECT DISTINCT file_name AS "fileName" FROM design_assets
     `;
     const held = new Set(rows.map(({ fileName }) => fileName));
+    const alone = there.filter((fileName) => !held.has(fileName));
+    if (alone.length === 0) return;
+    // A design that names one may have lost its row, which can be put back. The file cannot.
+    const named = yield* assetsInUse(sql).pipe(NodeSqliteClient.readOnly);
+    const isNamed = (fileName: string) =>
+      !fileName.endsWith(".part") && named.has(path.parse(fileName).name);
     yield* Effect.forEach(
-      there.filter((fileName) => !held.has(fileName)),
+      alone.filter((fileName) => !isNamed(fileName)),
       (fileName) => fileSystem.remove(path.join(folder, fileName), { force: true }),
       { discard: true },
     );
@@ -347,6 +358,7 @@ const make = Effect.gen(function* () {
       ),
     );
   const sweep = Effect.gen(function* () {
+    yield* sql.withTransaction(mendJoinedAssets(sql));
     const rows = yield* sql<{ readonly fileId: string }>`
       SELECT DISTINCT file_id AS "fileId" FROM design_assets WHERE use = 'image'
     `;

@@ -160,6 +160,44 @@ describe("an image for a design", () => {
     expect(read(jpeg(400, 300, JFIF, camera(1))).text).not.toContain("Exif");
   });
 
+  it("keeps no small picture beside a photo, nor what follows its colors", () => {
+    const small = jpegPart(0xe0, "JFIF\0\u0001\u0002\u0001\0\u0048\0\u0048\u0004\u0004face");
+    const file = jpeg(400, 300, small, small, jpegPart(0xee, "Adobe\0d\0\0\0\0\u0001Paris"));
+    expect(read(file).bytes).toEqual(
+      jpeg(
+        400,
+        300,
+        jpegPart(0xe0, "JFIF\0\u0001\u0002\u0001\0\u0048\0\u0048\0\0"),
+        jpegPart(0xee, "Adobe\0d\0\0\0\0\u0001"),
+      ),
+    );
+    expect(read(jpeg(3, 2, jpegPart(0xe0, "JFIF\0"), jpegPart(0xee, "Adobe"))).bytes).toEqual(
+      jpeg(3, 2),
+    );
+  });
+
+  it("stops at a file made of too many parts", () => {
+    const many = (part: Uint8Array) => {
+      const parts = new Uint8Array(part.length * 60_000);
+      for (let at = 0; at < parts.length; at += part.length) parts.set(part, at);
+      return parts;
+    };
+    const joined = (...parts: ReadonlyArray<Uint8Array>) => new Uint8Array(Buffer.concat(parts));
+    const start = png(3, 2).subarray(0, 33);
+    const files = [
+      joined(start, many(pngPart("IDAT")), png(3, 2).subarray(33)),
+      joined(jpeg(3, 2).subarray(0, 2), many(jpegPart(0xfe, "")), jpeg(3, 2).subarray(2)),
+      joined(
+        gif(3, 2).subarray(0, 19),
+        many(bytesOf([0x21, 0xfe, 0])),
+        gifPicture(3, 2),
+        bytesOf([0x3b]),
+      ),
+      joined(webp(lossy(3, 2)), many(webpPart("junk", ""))),
+    ];
+    for (const file of files) expect(problem(file)).toBe("damaged");
+  });
+
   it("keeps nothing that comes after the picture", () => {
     const hidden = bytesOf("GPS 48.8584N");
     for (const file of [png(3, 2), jpeg(3, 2), gif(3, 2, gifPicture(3, 2))]) {
