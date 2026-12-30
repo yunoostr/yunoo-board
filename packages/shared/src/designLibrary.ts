@@ -211,6 +211,12 @@ export function unlinkedDesignProps(
   };
 }
 
-/** A drawing alone, for an app that does not know what is saved for the whole file. */
-export const drawnDesign = (elements: Elements): ReadonlyArray<DesignElement> =>
-  [...resolveDesign(elements).values()].filter(({ parentId }) => !isDesignShelf(parentId));
+/**
+ * A drawing alone, for an app that does not know what is saved for the whole file. Every element has
+ * the version of the file: one that follows a color changes with it, and an app that sees the version
+ * it already has keeps what it has.
+ */
+export const drawnDesign = (elements: Elements, revision: number): ReadonlyArray<DesignElement> =>
+  [...resolveDesign(elements).values()].flatMap((element) =>
+    isDesignShelf(element.parentId) ? [] : [{ ...element, version: revision }],
+  );

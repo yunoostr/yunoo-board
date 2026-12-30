@@ -1257,6 +1257,8 @@ it.effect("shows an older app the drawing alone, as it is seen", () =>
       assert.equal(event.format, 2);
       assert.equal(placeOf(event.elements, "clay"), undefined);
       const night = event.elements.find((element) => element.id === "night")!;
+      // An app keeps what it has of an element whose version it already knows.
+      assert.equal(night.version, event.revision);
       return (night.props.fills as typeof inClay.fills).base.color;
     });
     assert.equal(yield* seen, "#fdba74");

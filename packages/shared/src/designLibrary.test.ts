@@ -116,8 +116,13 @@ describe("resolveDesign", () => {
 });
 
 it("draws a file for an app that knows no library", () => {
-  const drawn = drawnDesign(file(page, clay, element("box", "frame", "page", following("clay"))));
+  const drawn = drawnDesign(
+    file(page, clay, element("box", "frame", "page", following("clay"))),
+    7,
+  );
   expect(drawn.map(({ id }) => String(id))).toEqual(["page", "box"]);
+  // Else the app would keep the box as it had it before the color changed.
+  expect(drawn.map(({ version }) => version)).toEqual([7, 7]);
   expect(colorOf(file(...drawn), "box")).toBe("#c2410c");
 });
 

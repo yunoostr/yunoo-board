@@ -1162,7 +1162,7 @@ const make = Effect.gen(function* () {
           snapshot({
             format: file.format,
             revision: input.revision,
-            elements: shownIn(input.format, file.format, elements),
+            elements: shownIn(input.format, { ...file, elements, revision: input.revision }),
           }),
         );
       }),
@@ -1247,13 +1247,9 @@ const make = Effect.gen(function* () {
     );
 
   /** A file for a client that reads up to `known`: past it, only the drawing, as it is seen. */
-  const shownIn = (
-    known: number | undefined,
-    format: number,
-    elements: ReadonlyArray<DesignElement>,
-  ) =>
+  const shownIn = (known: number | undefined, { format, revision, elements }: DesignFile) =>
     format > (known ?? FIRST_FORMAT)
-      ? drawnDesign(new Map(elements.map((element) => [element.id, element])))
+      ? drawnDesign(new Map(elements.map((element) => [element.id, element])), revision)
       : elements;
 
   const snapshot = (
@@ -1296,7 +1292,7 @@ const make = Effect.gen(function* () {
           yield* settleOwner(target, owner);
           const { file, elements, batches } = yield* load(owner);
           shown = file;
-          return snapshot({ ...file, elements: shownIn(known, file.format, elements) }, batches);
+          return snapshot({ ...file, elements: shownIn(known, { ...file, elements }) }, batches);
         });
         const moved = resolve(target, { type: "owner" }, false).pipe(
           Effect.flatMap((owner) => storage(readFile(owner))),
