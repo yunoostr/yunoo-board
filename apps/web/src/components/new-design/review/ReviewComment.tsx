@@ -1,6 +1,7 @@
 import type { EnvironmentId, PullRequestRef } from "@yunoo/contracts";
 import { msg, useGT } from "gt-react";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { create } from "zustand";
 
 import { m } from "~/i18n/messages";
 import { useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
@@ -76,6 +77,18 @@ export function ReviewComment(props: Omit<PullRequestCommentInput, "textareaRef"
     </div>
   );
 }
+
+/** The answers on their way, by draft. A remark that folds and opens again must not send twice. */
+const useSendingReplies = create<{ readonly keys: ReadonlySet<string> }>(() => ({
+  keys: new Set(),
+}));
+const setSendingReply = (key: string, sending: boolean) =>
+  useSendingReplies.setState(({ keys }) => {
+    const next = new Set(keys);
+    if (sending) next.add(key);
+    else next.delete(key);
+    return { keys: next };
+  });
 
 /** Where the unsent answer to a remark is kept, beside the pull request's own comment. */
 function replyDraftKey(reference: PullRequestRef, threadId: string): string {
@@ -154,7 +167,7 @@ function RemarkReply({
   const replyToThread = useAtomCommand(pullRequestEnvironment.replyToThread, {
     reportFailure: false,
   });
-  const [sending, setSending] = useState(false);
+  const sending = useSendingReplies((store) => store.keys.has(key));
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the field appears under the button that asked for it, and typing goes there
   useEffect(() => {
@@ -172,13 +185,13 @@ function RemarkReply({
   });
   const send = async (text: string) => {
     const trimmed = text.trim();
-    if (trimmed === "" || sending) return;
-    setSending(true);
+    if (trimmed === "" || useSendingReplies.getState().keys.has(key)) return;
+    setSendingReply(key, true);
     const result = await replyToThread({
       environmentId,
       input: { ...reference, threadId, body: trimmed },
     });
-    setSending(false);
+    setSendingReply(key, false);
     if (result._tag === "Failure") {
       toastManager.add({ type: "error", title: m(msg("Reply could not be posted")) });
       return;
@@ -199,6 +212,7 @@ function RemarkReply({
         speech.preparing || (body.trim() === "" && !speech.blocksSubmission) || sending
       }
       label={gt({ context: "noun, answer to a remark" })`Reply`}
+      submitLabel={gt({ context: "verb, answer a remark" })`Reply`}
       placeholder={gt`Write a reply`}
       completionScope={completionScope}
     />

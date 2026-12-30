@@ -10,6 +10,7 @@ import type { ServerFeatureStatus } from "@yunoo/client-runtime/state/runtime";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { render } from "../../../test/render";
 import type { LinearWorkspaceEntry, LinearWorkspaceTarget } from "~/state/linearWorkspace";
 
@@ -167,6 +168,11 @@ import { LinearIssuesView } from "./LinearIssuesView";
 const renderView = (
   onSelect: (issueId: string | undefined) => void,
   patch: Partial<typeof fake> = {},
+  ui = (
+    <SidebarProvider>
+      <LinearIssuesView selectedIssueId={undefined} onSelect={onSelect} />
+    </SidebarProvider>
+  ),
 ) => {
   localStorage.removeItem("yunoo.issues.linear");
   Object.assign(fake, {
@@ -180,11 +186,7 @@ const renderView = (
     writeSent: true,
     ...patch,
   });
-  return render(
-    <SidebarProvider>
-      <LinearIssuesView selectedIssueId={undefined} onSelect={onSelect} />
-    </SidebarProvider>,
-  );
+  return render(ui);
 };
 
 const rows = () =>
@@ -265,6 +267,35 @@ it("checks issues with x and Shift+click, then changes them all from the bar", a
 
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
+});
+
+it("changes only the issue open as a page, whatever is checked in the list under it", async () => {
+  const view = (issueId?: string) => (
+    <NewDesignFrame>
+      <LinearIssuesView
+        selectedIssueId={issueId}
+        onSelect={() => undefined}
+        tabSlot={document.body}
+      />
+    </NewDesignFrame>
+  );
+  await using screen = await renderView(() => undefined, {}, view());
+  await page.getByRole("button", { name: "All issues", exact: true }).click();
+  await userEvent.keyboard("jxjx");
+  await expect.element(page.getByText("2 issues selected")).toBeVisible();
+
+  await screen.rerender(view("iss_3"));
+  await expect.element(page.getByText("2 issues selected")).not.toBeVisible();
+  await userEvent.keyboard("p");
+  const urgent = page.getByRole("menuitemradio", { name: "Urgent" });
+  await expect.element(urgent).toBeInViewport();
+  await urgent.click();
+  expect(fake.writes).toEqual([{ issueIds: ["iss_3"], change: { priority: 1 } }]);
+
+  // X has no list to check in, and what was checked is still there on the way back.
+  await userEvent.keyboard("x");
+  await screen.rerender(view());
+  await expect.element(page.getByText("2 issues selected")).toBeVisible();
 });
 
 it("opens an issue's actions on a right click, each field in its own searchable menu", async () => {

@@ -503,8 +503,8 @@ function LinearWorkspaceIssues(props: {
     const inField = event.target instanceof Element && event.target.closest(OWNS_KEYS) !== null;
     if (event.key === "Escape") {
       if (inField || document.querySelector("[role=dialog], [role=menu]") !== null) return;
-      if (checked.length > 0) clearChecked();
-      else if (selected !== undefined) props.onSelect(undefined);
+      if (checked.length > 0 && !covered) clearChecked();
+      else if (covered || selected !== undefined) props.onSelect(undefined);
       else if (focusedId !== null) setFocusedId(null);
       else return;
       event.preventDefault();
@@ -512,6 +512,17 @@ function LinearWorkspaceIssues(props: {
     }
     if (inField || event.repeat) return;
     const field = LINEAR_ACTION_KEYS[event.key];
+    if (covered && (field !== undefined || event.key === "x")) {
+      // Nothing of the list shows, what is checked in it least of all: only the open issue changes.
+      if (!allowed || field === undefined || selected === undefined) return;
+      event.preventDefault();
+      openMenu({
+        issueIds: [selected.id],
+        field,
+        anchor: props.tabSlot ?? document.body,
+      });
+      return;
+    }
     if (allowed && (field !== undefined || event.key === "x")) {
       // An issue the list no longer shows is not acted on.
       const id =
@@ -566,7 +577,7 @@ function LinearWorkspaceIssues(props: {
       step(event.key === "j" ? 1 : -1);
     } else if (event.key === "Enter") {
       // A button outside the list (Filter, Display, a view) keeps its own Enter.
-      if (!inList) return;
+      if (!inList || covered) return;
       const focused = order.find((issue) => issue.id === focusedId);
       if (focused === undefined) return;
       event.preventDefault();

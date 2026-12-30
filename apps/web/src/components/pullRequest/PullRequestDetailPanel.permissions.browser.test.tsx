@@ -630,6 +630,33 @@ it("keeps a comment and an answer being written from one tab to another", async 
   await expect.element(comment).toHaveValue("");
 });
 
+it("sends an answer once, even when its field folds and opens again on the way", async () => {
+  setupReview();
+  const sent = Promise.withResolvers<{ _tag: string; value: undefined }>();
+  await using screen = await render(inFrame(panel()));
+  const toggle = screen.getByRole("button", { name: "Reply", exact: true }).first();
+  await toggle.click();
+  const answer = screen.getByRole("textbox", { name: "Reply" });
+  await userEvent.fill(answer, "Half an answer");
+  command.mockReturnValue(sent.promise);
+  const answers = () => sentInputs().filter((input) => input.threadId === "thread-1");
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await vi.waitFor(() => expect(answers()).toHaveLength(1));
+
+  await toggle.click();
+  await expect.element(answer).not.toBeInTheDocument();
+  await toggle.click();
+  // Still on its way: the field shows it and takes nothing more.
+  await expect.element(answer).toBeDisabled();
+  await expect.element(screen.getByRole("button", { name: "Posting comment" })).toBeDisabled();
+  answer.element().closest("form")?.requestSubmit();
+  expect(answers()).toHaveLength(1);
+
+  sent.resolve({ _tag: "Success", value: undefined });
+  await expect.element(answer).not.toBeInTheDocument();
+  expect(answers()).toHaveLength(1);
+});
+
 it("gives an opinion with a word, and takes a label off", async () => {
   setupReview();
   await using screen = await render(inFrame(panel()));

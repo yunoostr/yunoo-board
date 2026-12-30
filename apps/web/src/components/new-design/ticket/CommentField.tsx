@@ -21,6 +21,7 @@ export function CommentField({
   sending,
   submitDisabled,
   label,
+  submitLabel,
   placeholder,
   highlighted = false,
   options,
@@ -36,6 +37,8 @@ export function CommentField({
   readonly sending: boolean;
   readonly submitDisabled: boolean;
   readonly label: string;
+  /** What the button does, when it is not to comment. */
+  readonly submitLabel?: string;
   readonly placeholder: string;
   /** Marks a comment that only the team reads. */
   readonly highlighted?: boolean;
@@ -102,7 +105,9 @@ export function CommentField({
           type="submit"
           disabled={submitDisabled}
           aria-label={
-            sending ? gt`Posting comment` : gt({ context: "verb, posts the comment" })`Comment`
+            sending
+              ? gt`Posting comment`
+              : (submitLabel ?? gt({ context: "verb, posts the comment" })`Comment`)
           }
           className="flex size-8 shrink-0 items-center justify-center rounded-nd-row border border-nd-line-selected bg-nd-control text-nd-text outline-none enabled:cursor-pointer enabled:hover:bg-nd-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:text-nd-text-faint"
         >
