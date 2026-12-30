@@ -1,6 +1,7 @@
 import { T, useGT } from "gt-react";
 import {
   BringToFrontIcon,
+  CircleDashedIcon,
   ClipboardPasteIcon,
   ComponentIcon,
   CopyIcon,
@@ -53,6 +54,8 @@ export interface DesignActions {
   /** They can go into a group or a frame: the shapes of a combination cannot. */
   readonly canHold: boolean;
   readonly canUngroup: boolean;
+  /** Undefined for a server that knows no mask. */
+  readonly mask: { readonly isOn: boolean; readonly canTurn: boolean } | undefined;
   readonly isLocked: boolean;
   readonly isHidden: boolean;
   readonly onCopy: () => void;
@@ -61,6 +64,7 @@ export interface DesignActions {
   readonly onDelete: () => void;
   readonly onHold: (type: "group" | "frame") => void;
   readonly onUngroup: () => void;
+  readonly onMask: () => void;
   /** Null for a server that has no components. */
   readonly onMakeComponent: (() => void) | null;
   readonly canMakeComponent: boolean;
@@ -100,6 +104,13 @@ function ActionItems({ actions }: { readonly actions: DesignActions }) {
         <T>Put in a frame</T>
         <MenuShortcut>{shortcut("G", "Alt")}</MenuShortcut>
       </MenuItem>
+      {actions.mask === undefined ? null : (
+        <MenuItem disabled={!actions.mask.canTurn} onClick={actions.onMask}>
+          <CircleDashedIcon />
+          {actions.mask.isOn ? <T>Remove the mask</T> : <T>Use as a mask</T>}
+          <MenuShortcut>{shortcut("M", "Alt")}</MenuShortcut>
+        </MenuItem>
+      )}
       {actions.onMakeComponent === null ? null : (
         <MenuItem disabled={!actions.canMakeComponent} onClick={actions.onMakeComponent}>
           <ComponentIcon />

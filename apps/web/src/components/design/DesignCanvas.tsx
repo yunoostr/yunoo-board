@@ -110,9 +110,10 @@ import { roomUnderTracks } from "./tracks/designTracks";
 import type { PenPress, PenState } from "./pen/penGestures";
 import { PenOverlay } from "./pen/PenOverlay";
 import type { DesignPen } from "./pen/usePen";
+import { type DesignPencil, type PencilStroke, pencilStroke } from "./pencil/drawStroke";
 import { DesignGradientLine } from "./style/DesignGradientLine";
 
-export type DesignTool = "select" | "hand" | "pen" | "comment" | DesignDrawTool;
+export type DesignTool = "select" | "hand" | "pen" | "pencil" | "comment" | DesignDrawTool;
 /** `look` is for a drawing that takes no change: a click selects, and a drag moves the page. */
 type CanvasTool = DesignTool | "look";
 
@@ -170,7 +171,9 @@ type Gesture =
       readonly from: DesignPoint;
       readonly hasLeft: boolean;
       readonly press: PenPress;
-    };
+    }
+  /** The pencil follows the hand. */
+  | { readonly type: "pencil"; readonly stroke: PencilStroke };
 
 /** A text being typed. */
 interface Writing {
@@ -225,6 +228,7 @@ export interface DesignCanvasProps {
   /** An image was opened with a double click. */
   readonly onOpenImage?: () => void;
   readonly pen?: DesignPen;
+  readonly pencil?: DesignPencil;
   /** A press with the comment tool, on an element or on nothing. */
   readonly onPoint?: (elementId: string | null, point: DesignPoint) => void;
   /** What stands on the elements, wherever a gesture has them now, in the layer of screen pixels. */
@@ -263,6 +267,7 @@ export function DesignCanvas({
   crop = null,
   onOpenImage,
   pen,
+  pencil,
   onPoint,
   renderPins = null,
   renderSize,
@@ -388,6 +393,7 @@ export function DesignCanvas({
       ? []
       : nodesAt(tree.top, point, REACH / view.zoom, {
           isOpen: (id) => selectedIds.some((each) => isInside(tree, each, id)),
+          isChosen: (id) => selectedIds.includes(id),
         });
   const picked = (view: DesignCamera, event: PointerEvent | MouseEvent, point: DesignPoint) => {
     const label = event.target instanceof Element && event.target.closest("[data-design-label]");
@@ -555,6 +561,8 @@ export function DesignCanvas({
     }
     setDraft({ ids: current.ids, ...current.change(within, next) });
   };
+  const showStroke = (within: DesignTree, stroke: PencilStroke) =>
+    setDraft({ ids: [], operations: stroke.draw(within, false), guides: null });
   const areaTo = (within: DesignTree, { point: start, shift }: Aim, { point: end }: Aim) => {
     const rect = {
       x: Math.min(start.x, end.x),
@@ -630,6 +638,14 @@ export function DesignCanvas({
           ? { type: "touch", from: from.at }
           : { type: "pen", from: from.at, hasLeft: false, press };
       if (press !== null) showChange(from, now.tree);
+      return;
+    }
+    if (tool === "pencil") {
+      if (pencil === undefined) return;
+      const stroke = pencilStroke(from.point, { id: randomUUID(), zoom: view.zoom, pencil });
+      gesture.current = { type: "pencil", stroke };
+      onSelect([]);
+      showStroke(tree, stroke);
       return;
     }
     if (tool !== "select") {
@@ -717,6 +733,16 @@ export function DesignCanvas({
       camera.set(panned(view, at.x - current.from.x, at.y - current.from.y));
     } else if (current?.type === "pan") {
       camera.set(panned(view, at.x - before.x, at.y - before.y));
+    } else if (current?.type === "pencil") {
+      if (tree === null) return;
+      // A fast hand goes through several places between two frames.
+      const places = event.nativeEvent.getCoalescedEvents?.() ?? [];
+      const viewport = event.currentTarget;
+      current.stroke.add([
+        ...places.map((each) => pointAt(view, fromMiddle(viewport, each))),
+        next.point,
+      ]);
+      showStroke(tree, current.stroke);
     } else {
       showChange(next);
     }
@@ -739,6 +765,10 @@ export function DesignCanvas({
       if (current?.type === "pen") {
         const isClick = !current.hasLeft && distance(to.at, current.from) < SLIP;
         pen?.take(current.press(tree, to, isClick));
+      }
+      if (current?.type === "pencil") {
+        current.stroke.add([to.point]);
+        onChange(current.stroke.draw(tree, true), true);
       }
       if (current?.type === "write") {
         const start = pointAt(view, current.from);

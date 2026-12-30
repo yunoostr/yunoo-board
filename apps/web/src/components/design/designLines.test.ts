@@ -11,6 +11,7 @@ import { resize } from "./designChanges";
 import { copyDesign, pasteDesign } from "./designClipboard";
 import { lineEnds } from "./designGeometry";
 import { drawAttached, pullEnd } from "./designLines";
+import { mask } from "./mask/maskShapes";
 
 const FREE = { reach: 0, seen: { x: -5000, y: -5000, width: 10000, height: 10000 } };
 const box = (x: number, y: number, width = 100, height = 60) => ({ x, y, width, height });
@@ -233,6 +234,33 @@ describe("a line and combined shapes", () => {
     // Between two shapes that are one now, it is where it was.
     expect(goes(flat, "short")).toEqual(goes(combined, "short"));
   });
+});
+
+it("leaves a line on what a mask takes, the shape that cuts included", () => {
+  const file = fileOf(
+    ["photo", "page", "image", box(0, 0, 300, 200)],
+    ["round", "page", "ellipse", box(50, 50, 100, 100)],
+    ["b", "page", "rectangle", box(500, 70)],
+    ["fromPhoto", "page", "line", { from: "photo", to: "b" }],
+    ["fromShape", "page", "line", { from: "round", to: "b" }],
+  );
+  const cut = after(file, mask(treeOf(file), ["photo", "round"], "cut", 1));
+  expect(cut.get("round")!.parentId).toBe("cut");
+  for (const id of ["fromPhoto", "fromShape"]) expect(goes(cut, id)).toEqual(goes(file, id));
+});
+
+it("hangs a line on all of a mask, at the edge of its shape", () => {
+  const cut = fileOf(
+    ["cut", "page", "mask", {}],
+    ["photo", "cut", "image", box(0, 0, 300, 200)],
+    ["round", "cut", "ellipse", { ...box(50, 50, 100, 100), cuts: true }],
+    ["b", "page", "rectangle", box(500, 70)],
+  );
+  const drawing = { tool: "arrow", id: "new", regular: false } as const;
+  const ends = { from: { x: 100, y: 100 }, to: { x: 550, y: 100 } };
+  const drawn = after(cut, drawAttached(treeOf(cut), "page", { ...drawing, ...ends }));
+  expect(drawn.get("new")!.props).toMatchObject({ from: "cut", to: "b" });
+  expect(goes(drawn, "new")[0]).toEqual([150, 100]);
 });
 
 describe("drawing by hand", () => {

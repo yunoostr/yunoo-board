@@ -26,6 +26,7 @@ import {
   stretchedSides,
   unstretched,
 } from "@yunoo/shared/designLayout";
+import { maskShapeOf } from "@yunoo/shared/designMask";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
@@ -123,8 +124,11 @@ export const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
               width,
               height,
             };
-    const inside = held.length > 0 ? around(held) : { x: 0, y: 0, ...size };
-    const own = isDesignGroup(type) && size.width === 0 ? around([inside, NOTHING]) : size;
+    const all = held.length > 0 ? around(held) : { x: 0, y: 0, ...size };
+    const own = isDesignGroup(type) && size.width === 0 ? around([all, NOTHING]) : size;
+    // All that a mask shows is inside its shape.
+    const shape = type === "mask" ? maskShapeOf(children) : undefined;
+    const inside = shape === undefined || !isShown(shape) ? all : upright(shape);
     return { inside, own };
   }
   function uprightOf(element: DesignElement): DesignLayoutRect {

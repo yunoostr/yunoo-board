@@ -35,6 +35,7 @@ import {
   uprightAround,
 } from "./designGeometry";
 import { inkAround, shapePaints, strokesOf } from "./designPaint";
+import { type DesignMask, isInMask, maskOf, shownIn } from "./mask/maskNode";
 import { textRoom, textSize } from "./designText";
 import {
   boundsOf,
@@ -72,6 +73,8 @@ export interface DesignNode {
   readonly clips: boolean;
   /** What a combination draws in its place: one path, or a group when its shapes are not combined. */
   readonly combined?: CombinedNode;
+  /** What cuts all the rest of what a mask holds. */
+  readonly mask?: DesignMask;
 }
 
 export interface DesignTree {
@@ -111,7 +114,7 @@ const boxOf = (element: DesignElement, children: ReadonlyArray<DesignNode>): Des
       rotation,
     };
   }
-  if (type === "group") {
+  if (isDesignGroup(type)) {
     const held = boundsOf(holding(children).map(({ extent }) => extent));
     return {
       ...rect,
@@ -141,8 +144,10 @@ const outlineOf = (
   { type }: DesignElement,
   box: DesignBox,
   children: ReadonlyArray<DesignNode>,
+  mask: DesignMask | undefined,
 ): DesignBox => {
-  if (type !== "group" || children.length === 0) return box;
+  if (mask !== undefined) return outside(box, mask.bounds);
+  if (!isDesignGroup(type) || children.length === 0) return box;
   const edges = holding(children).map(({ outline }) => uprightAround(asPlace(outline)));
   return outside(box, boundsOf(edges)!);
 };
@@ -183,22 +188,25 @@ function makeNode(
   const isFrame = element.type === "frame";
   const clips =
     isFrame && element.props.overflow !== true && painted !== null && !contains(inside, painted);
+  const mask = element.type === "mask" ? maskOf(children) : undefined;
   const withInside = (rect: DesignRect | null) => {
+    if (mask !== undefined) return mask.bounds;
     if (rect === null || clips) return inside;
     // A group's own box says only what it turns around.
-    return element.type === "group" ? rect : boundsOf([inside, rect])!;
+    return isDesignGroup(element.type) ? rect : boundsOf([inside, rect])!;
   };
   /** In the element that holds this one. */
   const upright = (covered: DesignRect) => uprightAround(asPlace(outside(box, covered)));
   return {
     element,
     box,
-    outline: outlineOf(element, box, children),
+    outline: outlineOf(element, box, children, mask),
     children,
     extent: upright(withInside(held)),
     ink: upright(inkAround(element.type, element.props, withInside(painted))),
     ...(route?.curve !== undefined && { curve: route.curve }),
     clips,
+    ...(mask !== undefined && { mask }),
   };
 }
 
@@ -511,10 +519,10 @@ const hits = (node: DesignNode, point: DesignPoint, reach: number) => {
 };
 
 /**
- * What is under a point, from what the page holds to the element on top. `reach` is how far from a
- * thin or tiny element a click still counts, in units of the page. The shapes of a combination are found
- * where it shows, or anywhere once it `isOpen`: chosen, with the outlines of its shapes, or entered.
- * What `skips` says is seen through.
+ * What is under a point, from the page's own to the element on top. `reach`, in units of the page, is how
+ * far from a thin element a click counts. The shapes of a combination are found where it shows, or
+ * anywhere once it `isOpen`: chosen or entered. That of a mask is found once it `isChosen`. What `skips`
+ * says is seen through.
  */
 export function nodesAt(
   nodes: ReadonlyArray<DesignNode>,
@@ -522,22 +530,28 @@ export function nodesAt(
   reach: number,
   {
     isOpen = () => false,
+    isChosen = () => false,
     skips = () => false,
   }: {
     readonly isOpen?: (id: string) => boolean;
+    readonly isChosen?: (id: string) => boolean;
     readonly skips?: (node: DesignNode) => boolean;
   } = {},
 ): ReadonlyArray<DesignNode> {
   for (const node of nodes.toReversed()) {
     if (node.element.props.hidden === true || skips(node)) continue;
     const at = into(node.box, point);
+    const { mask } = node;
+    if (mask !== undefined && !isInMask(mask, at)) continue;
     const isHit = hits(node, point, reach);
     const drawn = node.combined?.node ?? node;
-    const isGroup = drawn.element.type === "group";
+    const isGroup = isDesignGroup(drawn.element.type);
     // The shapes of a combination that could not be made are there, as those of a group are.
     const hasMore = node.combined === undefined || isGroup ? !node.clips : isOpen(node.element.id);
     if (isHit || hasMore) {
-      const deeper = nodesAt(node.children, at, reach, { isOpen, skips });
+      const held =
+        mask === undefined || isChosen(mask.shape) ? node.children : shownIn(node.children, mask);
+      const deeper = nodesAt(held, at, reach, { isOpen, isChosen, skips });
       if (deeper.length > 0) return [node, ...deeper];
     }
     if (isHit && !isGroup) return [node];

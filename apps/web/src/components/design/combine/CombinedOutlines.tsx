@@ -4,16 +4,21 @@ import { ontoPage } from "../designGeometry";
 import { type DesignNode, type DesignTree, spaceOf } from "../designTree";
 import { areasOf } from "./combinedNode";
 
-/** The combination that is chosen, or the one that holds what is. */
+const hidesShapes = ({ combined, mask }: DesignNode) =>
+  combined !== undefined || mask !== undefined;
+/** The combination or the mask that is chosen, or the one that holds what is. */
 const around = (tree: DesignTree, nodes: ReadonlyArray<DesignNode>): DesignNode | null => {
   const [only, ...others] = nodes;
   if (only === undefined || others.length > 0) return null;
-  if (only.combined !== undefined) return only;
+  if (hidesShapes(only)) return only;
   const holder = tree.nodes.get(only.element.parentId ?? "");
-  return holder?.combined === undefined ? null : holder;
+  return holder === undefined || !hidesShapes(holder) ? null : holder;
 };
 
-/** The shapes of a combination, which the drawing itself does not show: thin lines at any zoom. */
+/**
+ * The shapes of a combination and the one of a mask, which the drawing itself does not show: thin
+ * lines at any zoom.
+ */
 export function CombinedOutlines({
   tree,
   selected,
@@ -24,8 +29,8 @@ export function CombinedOutlines({
   const node = around(tree, selected);
   if (node === null) return null;
   const space = spaceOf(tree, node.element.id);
-  const outlines = areasOf(node.children).map(({ path }) =>
-    writeDesignPath(mapDesignPath(path, (point) => ontoPage(space, point))),
+  const outlines = (node.mask === undefined ? areasOf(node.children) : [node.mask]).map(
+    ({ path }) => writeDesignPath(mapDesignPath(path, (point) => ontoPage(space, point))),
   );
   return (
     <svg

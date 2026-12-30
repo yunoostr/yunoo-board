@@ -11,6 +11,7 @@ import {
 import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { isAttachedLine } from "@yunoo/shared/designArrows";
 import { canHoldDesign } from "@yunoo/shared/designElement";
+import { designFormatOf } from "@yunoo/shared/designLibrary";
 import { isDesignNote } from "@yunoo/shared/designNotes";
 
 import { type DesignDrawing, draw, placeAll, updateOf } from "./designChanges";
@@ -56,9 +57,9 @@ function targetAt(tree: DesignTree, point: DesignPoint, other: DesignPoint): Des
       ? nodesAt(tree.top, point, REACH, { skips: (node) => isLine(node) || isWords(node) })
       : all;
   for (const path of [boxes, all]) {
-    // A copy is one thing: its parts are not in the file. So is a combination: its shapes are not seen.
+    // A copy is one thing: its parts are not in the file. So are a combination and a mask.
     const isWhole = ({ element }: DesignNode) =>
-      isDesignCopy(element) || element.type === "combination";
+      isDesignCopy(element) || designFormatOf(element.type) === 4;
     const node = path.find(isWhole) ?? path.at(-1);
     if (node === undefined || readCopyPart(node.element.id) !== null) continue;
     const { x, y } = shareOfPoint(placeOf(tree, node), other);
