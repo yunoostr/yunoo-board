@@ -81,6 +81,8 @@ import {
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
   WorkflowDoubtError,
+  type Space,
+  SpaceId,
 } from "@yunoo/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -230,6 +232,7 @@ import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as ServerConfigModule from "./config.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
+import * as Spaces from "./bots/Spaces.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
 import * as Automations from "./automations/Automations.ts";
@@ -1728,6 +1731,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
   Layer.mock(ThreadManagement.ThreadManagementService)({}),
   Layer.mock(Bots.Bots)({}),
+  Layer.mock(Spaces.Spaces)({}),
   BotAccountTestkit.layerOff,
   ProtectionSetupTestkit.layerTest(),
   Layer.mock(Inbox.Inbox)({}),
@@ -5163,6 +5167,113 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
     );
     assert.deepEqual(calls, []);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+const spaceWrites = [
+  WS_METHODS.spacesCreate,
+  WS_METHODS.spacesUpdate,
+  WS_METHODS.spacesReorder,
+  WS_METHODS.spacesDelete,
+] as const;
+const spaceTags = [WS_METHODS.spacesSubscribe, ...spaceWrites] as const;
+const spaceRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      (typeof spaceTags)[number]
+    > => !(spaceTags as ReadonlyArray<string>).includes(tag),
+  ),
+);
+const spaceNow: Space = {
+  id: SpaceId.make("shop"),
+  name: "Boutique",
+  color: "#3fb8a1",
+  icon: null,
+  isDefault: false,
+  createdAt: "2026-12-29T00:00:00.000Z",
+  updatedAt: "2026-12-29T00:00:00.000Z",
+};
+const makeSpacesClient = Effect.fn("test.makeSpacesClient")(function* (
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+  calls: Array<string>,
+) {
+  const list = { spaces: [spaceNow], bots: [] };
+  const called = <A>(name: string, answer: A) =>
+    Effect.sync(() => {
+      calls.push(name);
+      return answer;
+    });
+  const services = Layer.mergeAll(
+    layerUnusedConfigRpcServices,
+    Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+    Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+    Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+    Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+    Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+    Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+    Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+    Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+    Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+    Layer.mock(Spaces.Spaces)({
+      events: Stream.make(list),
+      create: () => called("create", spaceNow),
+      update: () => called("update", spaceNow),
+      reorder: () => called("reorder", list),
+      remove: () => called("remove", { movedBots: [] }),
+    }),
+  );
+  return yield* RpcTest.makeClient(spaceRpcs).pipe(
+    Effect.provide(
+      layerWsRpc(
+        {
+          sessionId: AuthSessionId.make("spaces-test"),
+          subject: "spaces-test",
+          method: "browser-session-cookie",
+          scopes: [...scopes],
+        },
+        yield* ServerBrowser.ServerBrowser,
+        () => Effect.void,
+        { secretReferences: true },
+      ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+    ),
+  );
+});
+
+it.effect.each(spaceWrites.map((method, index) => ({ method, index })))(
+  "a session that can only read sees the spaces, but $method is refused",
+  ({ index }) =>
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const ask = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
+        const client = yield* makeSpacesClient(scopes, calls);
+        const seen = yield* client[WS_METHODS.spacesSubscribe]({}).pipe(Stream.runCollect);
+        assert.deepEqual(
+          seen.map(({ spaces }) => spaces),
+          [[spaceNow]],
+        );
+        const id = spaceNow.id;
+        const writes = [
+          client[WS_METHODS.spacesCreate]({ name: "Four", color: "#3fb8a1", icon: null }).pipe(
+            Effect.asVoid,
+          ),
+          client[WS_METHODS.spacesUpdate]({ id, name: "Four", addBots: [BotId.make("hugo")] }).pipe(
+            Effect.asVoid,
+          ),
+          client[WS_METHODS.spacesReorder]({ ids: [id] }).pipe(Effect.asVoid),
+          client[WS_METHODS.spacesDelete]({ id }).pipe(Effect.asVoid),
+        ];
+        return yield* writes[index]!.pipe(
+          Effect.match({ onFailure: ({ _tag }) => _tag, onSuccess: () => "done" }),
+        );
+      });
+      const reads = [AuthOrchestrationReadScope, AuthOrchestrationOperateScope];
+      assert.equal(yield* ask(reads), "EnvironmentAuthorizationError");
+      assert.deepEqual(calls, []);
+      assert.equal(yield* ask([...reads, AuthSettingsWriteScope]), "done");
+      assert.lengthOf(calls, 1);
+    }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 
 const consentTags = [
