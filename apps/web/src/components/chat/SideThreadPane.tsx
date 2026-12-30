@@ -50,6 +50,7 @@ import { useOpenThreadFamily, useThreadLoadFailure } from "../ThreadRouteView";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadPopout } from "../../threadPopoutStore";
 import ChatView from "../ChatView";
+import { useAppFrame } from "../new-design/appFrameSlots";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -74,8 +75,12 @@ export function SubagentPaneHeader(props: {
   readonly onClose?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-2">
+    <div
+      className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-2"
+      data-view-tools
+    >
       {props.onBackToSubagents ? (
         <SharedTooltipTrigger
           render={
@@ -111,7 +116,8 @@ export function SubagentPaneHeader(props: {
           side="bottom"
         />
       ) : null}
-      {props.onClose ? (
+      {/* The new design closes a view from its tab. */}
+      {props.onClose && !framed ? (
         <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Close`} onClick={props.onClose}>
           <XIcon />
         </Button>
@@ -136,6 +142,7 @@ export default function SideThreadPane(props: {
   const { parentRef, surface } = props;
   const { threadId } = surface;
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const m = useMessages();
   const threadRef = scopeThreadRef(parentRef.environmentId, threadId);
   const poppedOut = useThreadPopout(threadRef) !== undefined;
@@ -341,12 +348,15 @@ export default function SideThreadPane(props: {
       className="flex h-full min-h-0 flex-col"
     >
       {isSideChat ? (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
+        <div
+          className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3"
+          data-view-tools
+        >
           <h2 className="min-w-0 flex-1 truncate text-xs font-medium">{title}</h2>
           <SharedTooltipTrigger
             render={
               <Button
-                variant="ghost"
+                variant={framed ? "outline" : "ghost"}
                 size="xs"
                 aria-disabled={!canAddToChat || undefined}
                 onClick={addToChat}
@@ -370,14 +380,16 @@ export default function SideThreadPane(props: {
           >
             <Trash2Icon />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Close side chat`}
-            onClick={props.onClose}
-          >
-            <XIcon />
-          </Button>
+          {framed ? null : (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={gt`Close side chat`}
+              onClick={props.onClose}
+            >
+              <XIcon />
+            </Button>
+          )}
         </div>
       ) : (
         <SubagentPaneHeader
