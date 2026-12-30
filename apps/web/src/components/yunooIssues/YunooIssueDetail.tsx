@@ -4,15 +4,12 @@ import type {
   ProjectId,
   YunooIssue,
   YunooIssueActivity,
-  YunooIssueActor,
   YunooIssueUpdateInput,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { useBlocker } from "@tanstack/react-router";
 import { ExternalLinkIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
-import { requestConfirmDialog } from "~/confirmDialog";
 import { useEnvironmentInbox } from "~/state/inbox";
 import { useYunooIssueDetail, yunooIssueEnvironment } from "~/state/yunooIssues";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -29,8 +26,9 @@ import { InboxIssuePlanDetail } from "../inbox/InboxIssuePlanDetail";
 import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssueBotWork } from "./YunooIssueBotWork";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
-import { useAutosavedText } from "./useAutosavedText";
 import { useConfirmYunooIssueStatus } from "./useConfirmYunooIssueStatus";
+import { useActorName, useYunooIssueActivityText } from "./useYunooIssueActivityText";
+import { useYunooIssueEditing } from "./useYunooIssueEditing";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import {
   YUNOO_ISSUE_PRIORITY_ORDER,
@@ -45,15 +43,6 @@ interface DetailProps {
   readonly environmentId: EnvironmentId;
   readonly bots: ReadonlyArray<Bot>;
   readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly title: string }>;
-}
-
-function useActorName(bots: ReadonlyArray<Bot>) {
-  const gt = useGT();
-  return (actor: YunooIssueActor | null, subject = true): string => {
-    if (actor === null) return gt`nobody`;
-    if (actor.type === "owner") return subject ? gt`You` : gt`Me`;
-    return bots.find((bot) => bot.id === actor.botId)?.name ?? gt`a deleted bot`;
-  };
 }
 
 function Property(props: { readonly label: string; readonly children: React.ReactNode }) {
@@ -231,29 +220,7 @@ function ActivityLine(props: {
   readonly item: YunooIssueActivity;
   readonly bots: ReadonlyArray<Bot>;
 }) {
-  const gt = useGT();
-  const labels = useYunooIssueLabels();
-  const nameOf = useActorName(props.bots);
-  const { change } = props.item;
-  const actor = nameOf(props.item.actor);
-  const text = (() => {
-    switch (change.field) {
-      case "status":
-        return gt`${{ actor }} moved the issue from ${{ from: labels.status[change.from] }} to ${{ to: labels.status[change.to] }}`;
-      case "priority":
-        return gt`${{ actor }} set the priority from ${{ from: labels.priority[change.from] }} to ${{ to: labels.priority[change.to] }}`;
-      case "assignee":
-        return gt`${{ actor }} changed the assignee from ${{ from: nameOf(change.from, false) }} to ${{ to: nameOf(change.to, false) }}`;
-      case "pullRequestUrl":
-        return change.to === null
-          ? gt`${{ actor }} unlinked the pull request`
-          : gt`${{ actor }} linked a pull request`;
-      case "task":
-        return change.state === "started"
-          ? gt`${{ actor }} started working on the issue`
-          : gt`${{ actor }} stopped working on the issue`;
-    }
-  })();
+  const text = useYunooIssueActivityText(props.bots)(props.item).text;
   return (
     <li className="flex items-baseline gap-2 text-xs text-muted-foreground">
       <span className="min-w-0 flex-1">{text}</span>
@@ -361,30 +328,8 @@ function Timeline(props: DetailProps) {
 export function YunooIssueDetail(props: DetailProps) {
   const gt = useGT();
   const { issue, bots } = props;
-  const update = useAtomCommand(yunooIssueEnvironment.update);
-  const patch = async (fields: Partial<YunooIssueUpdateInput>) => {
-    const result = await update({
-      environmentId: props.environmentId,
-      input: { id: issue.id, ...fields },
-    });
-    return result._tag === "Success";
-  };
-  const title = useAutosavedText(issue.title, async (text) =>
-    text.trim() === "" ? true : patch({ title: text.trim() }),
-  );
-  const description = useAutosavedText(issue.description, (text) => patch({ description: text }));
+  const { patch, title, description } = useYunooIssueEditing(props.environmentId, issue);
   const [editing, setEditing] = useState(false);
-  const unsaved = title.failed || description.failed;
-  // Leaving with text that never reached the server, by a link or by closing the tab, asks first.
-  useBlocker({
-    shouldBlockFn: async () =>
-      unsaved &&
-      !(await (requestConfirmDialog(
-        gt`Leave without saving? The changes to this issue that failed to save are lost.`,
-        { variant: "destructive" },
-      ) ?? Promise.resolve(false))),
-    enableBeforeUnload: () => unsaved,
-  });
   const { assignee } = issue;
   const assignedBot =
     assignee?.type === "bot" ? bots.find((bot) => bot.id === assignee.botId) : undefined;

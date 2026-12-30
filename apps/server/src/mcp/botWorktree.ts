@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import * as Bots from "../bots/Bots.ts";
 import type * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { localBotOf } from "./botSpaces.ts";
 
 /**
  * Where a bot's new thread in a project works, for `yunoo_thread_launch` and `create_threads`:
@@ -119,13 +120,6 @@ const protectedRefusal = (reason: string) =>
     code: "invalid_request",
     message: `${reason} Nothing was started.`,
   });
-
-/** The bot a thread works for, one of this environment's, if it has any. */
-const localBotOf = ({
-  botId,
-  originBot,
-}: Pick<OrchestrationV2ThreadShell, "botId" | "originBot">) =>
-  botId ?? (originBot?.linkSessionId === undefined ? originBot?.botId : undefined);
 
 /** Under protection a bot opens threads only in the projects its owner gave it. */
 export const requireBotsProject = Effect.fn("mcp.requireBotsProject")(function* (

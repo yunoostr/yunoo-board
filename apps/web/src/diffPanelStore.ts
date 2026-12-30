@@ -23,7 +23,12 @@ export interface ToolCallDiffTarget {
 
 export type DiffPanelSelection =
   | ({ kind: "tool-call" } & ToolCallDiffTarget)
-  | { kind: "branch"; baseRef: string | null }
+  | {
+      kind: "branch";
+      baseRef: string | null;
+      /** A file to bring into view, asked for by another view. */
+      reveal?: { readonly filePath: string; readonly requestId: number };
+    }
   | { kind: "unstaged" }
   | { kind: "commit"; sha: string; baseRef: string | null }
   | {
@@ -44,6 +49,8 @@ interface DiffPanelStoreState {
   /** A tracked repository the Git scopes read instead of the thread's folder. */
   gitRepositoryPathByThreadKey: Record<string, string>;
   selectGitScope: (ref: ScopedThreadRef, scope: "branch" | "unstaged") => void;
+  /** Shows the thread folder's branch changes, scrolled to this file. */
+  selectBranchFile: (ref: ScopedThreadRef, filePath: string) => void;
   selectBranchBaseRef: (ref: ScopedThreadRef, baseRef: string | null) => void;
   selectToolCall: (ref: ScopedThreadRef, target: ToolCallDiffTarget) => void;
   selectTurn: (ref: ScopedThreadRef, turnId: RunId, filePath?: string) => void;
@@ -102,6 +109,27 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
               previous?.kind === "branch" || previous?.kind === "commit"
                 ? { ...state.branchBaseRefByThreadKey, [threadKey]: previous.baseRef }
                 : state.branchBaseRefByThreadKey,
+          };
+        }),
+      selectBranchFile: (ref, filePath) =>
+        set((state) => {
+          const threadKey = scopedThreadKey(ref);
+          const previous = state.byThreadKey[threadKey];
+          const requestId = previous?.kind === "branch" ? (previous.reveal?.requestId ?? 0) : 0;
+          return {
+            byThreadKey: {
+              ...state.byThreadKey,
+              [threadKey]: {
+                kind: "branch",
+                baseRef: branchBaseRef(state, threadKey),
+                reveal: { filePath, requestId: requestId + 1 },
+              },
+            },
+            gitRepositoryPathByThreadKey: withGitRepositoryPath(
+              state.gitRepositoryPathByThreadKey,
+              threadKey,
+              null,
+            ),
           };
         }),
       selectBranchBaseRef: (ref, baseRef) =>

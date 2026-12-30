@@ -6424,6 +6424,7 @@ describe("orchestration v2 provider switching", () => {
               }),
               ServerSettings.layerTest({}),
               ServerConfig.layerTest(cwd, { prefix: name }),
+              SqlitePersistence.layerMemory,
             ),
           ),
           Layer.provide(NodeServices.layer),

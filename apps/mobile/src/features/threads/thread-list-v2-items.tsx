@@ -1090,6 +1090,11 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   );
 });
 
+/** The menu of a thread, for a caller that draws it itself. */
+export type ThreadRowMenu = Pick<ComponentProps<typeof Menu>, "actions"> & {
+  readonly onPressAction: (event: { readonly nativeEvent: { readonly event: string } }) => void;
+};
+
 export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly outline?: ThreadGroupRow | undefined;
   readonly thread: EnvironmentThreadShell;
@@ -1165,6 +1170,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
   /** A sample row in the layout editor: no swipe actions, context menu, or live lookups. */
   readonly preview?: boolean;
+  /** Draws the thread's menu alone, in place of the row, for a sheet that opened on it. */
+  readonly renderMenu?: (menu: ThreadRowMenu) => ReactElement;
   /** Draws the row's face in place of the thread list's own; swipe actions and menu stay. */
   readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
   /** What a screen reader says for the row, in place of the thread list's own. */
@@ -2377,6 +2384,15 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       </RowPressable>
     );
 
+  const shownMenuActions = triageOnly
+    ? menuActions.filter((action) => TRIAGE_MENU_ACTION_IDS.has(action.id ?? ""))
+    : menuActions;
+  if (props.renderMenu) {
+    return props.renderMenu({
+      actions: canSwipe ? shownMenuActions : [],
+      onPressAction: handleMenuAction,
+    });
+  }
   if (props.preview || selectionMode || !canSwipe)
     return <View style={rowAppearance.swipeContainerStyle}>{rowContent(() => {})}</View>;
 
@@ -2407,11 +2423,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         {(close) => (
           <Menu
             accessibilityLabel={rowAccessibilityLabel}
-            actions={
-              triageOnly
-                ? menuActions.filter((action) => TRIAGE_MENU_ACTION_IDS.has(action.id ?? ""))
-                : menuActions
-            }
+            actions={shownMenuActions}
             onPressAction={handleMenuAction}
             shouldOpenOnLongPress
           >
