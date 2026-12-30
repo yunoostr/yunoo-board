@@ -430,6 +430,7 @@
   "aa9d6b9fc5e5238a": "Issues vinculadas",
   "f6ee86dff72ea9ff": "Provedor",
   "bbb06b41a032f146": "Subagentes em execução",
+  "502c2928cca1b269": "Estados",
   "62d0b7045746d0a3": "Tempo e status",
   "064952735a6b1186": "Espaçador",
   "671bbeb40c37e051": "Adicionar fluxos de trabalho dinâmicos ao app móvel",
@@ -1671,6 +1672,18 @@
       }
     ]
   ],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia o mostra."],
+        "many": [["count"], " cópias o mostram."],
+        "other": [["count"], " cópias o mostram."]
+      }
+    ],
+    " Escolha o estado a mostrar no lugar. Os textos e as cores próprios das cópias ficam."
+  ],
   "901b600a8745a9c2": [
     [
       "count",
@@ -2768,6 +2781,7 @@
       }
     ]
   ],
+  "b1d9413eab17e251": "Normal",
   "9c707077ee352c90": [
     "Este cliente não é compatível com este servidor. Atualize o app ou use uma versão compatível para se conectar a ",
     ["host"],
@@ -5774,6 +5788,7 @@
   "c0ccdf04ac123a4d": "Listar issues",
   "7ecbb6ac7c1ff728": "Ler uma issue",
   "751a7c7e9d81ed38": "Abrir uma issue",
+  "26d8a32dad9a13ca": ["Nome do estado ", ["name"]],
   "73d61ab5913c6ed3": "Comentar em uma issue",
   "412acd7029956ab1": "Alterar o estado de uma issue",
   "565e362437d7ca22": "Vincular uma issue",
@@ -6615,6 +6630,7 @@
   "4ed38c1a6fa4aa3a": "Host do novo repositório",
   "7c3adb711cde1998": ["Cria ", ["path"]],
   "14bbcad4e392e8f7": ["Cria ", ["path"], " em ", ["environment"]],
+  "4c53e22e39267d0f": ["Estado ", ["number"]],
   "6eec45bef8f0e62d": ["Fica em ", ["root"]],
   "9866fe39429ead09": ["Fica em ", ["root"], " em ", ["environment"]],
   "640914bc91985c4c": "Repositório",
@@ -13405,6 +13421,7 @@
   "3b533ffe8f8e843e": "Revertido",
   "10646f7795b3c9a1": "Resolvido (nativo)",
   "51b1b6bc6e23c1e5": "Resolvido (portátil)",
+  "436c7c8ee0f0a482": "Adicionar um estado",
   "928638086d11a534": "Consumido",
   "7d547d8ad2bdb1a6": "Substituído",
   "63cba75f47f3e20a": "Ocioso",
@@ -22090,6 +22107,7 @@
   "f94c2d5136c941af": "A nova tentativa do monitor de recursos falhou.",
   "345fbffb71874948": "Monitor de recursos",
   "de88fdf186ec8b40": "Nativo",
+  "80fb0ccf30e8d63a": "Estado",
   "77232d220989c075": "Atualizar telemetria de recursos",
   "63465c1f505a3c48": "Amostragem a cada ...",
   "2239185717223c28": "CPU atual",
@@ -23172,6 +23190,7 @@
   "7f192f48583b5dd5": "O servidor do ambiente reserva dispositivos do seu gateway Simlock e os libera quando são fechados.",
   "911b93b1f5237e0a": ["Token de agente · ", ["label"]],
   "497919553714c876": "Token de agente",
+  "a88e9dc928e6208a": ["Excluir o estado “", ["name"], "”?"],
   "884e8ccb9b7453fb": "Dispositivos simultâneos",
   "39c1d8fd019489ba": "Minutos de reserva",
   "52b2b7d96f633199": "Uma reserva termina após os minutos de reserva, mesmo em uso.",
@@ -23784,6 +23803,7 @@
   "06488e13efb35ebc": "Local dos worktrees",
   "95e2dbc011342486": ["Diminuir ", ["label"]],
   "d3f2820b22c3cd5c": [["label"], " em dias"],
+  "3bfe1e8e2771791b": "Estado a mostrar no lugar",
   "878dfa56ffa95ed2": ["Aumentar ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Logs rotacionados",
@@ -24800,6 +24820,7 @@
   "e2bd6622a15d6312": "Interno",
   "81b35b19b8e893d1": "Externo",
   "953ff75054aa3843": "Adicionar um contorno",
+  "137adfe616a23567": ["Excluir o estado ", ["name"]],
   "805a79f662d6d88c": "Espessura do contorno",
   "d06db48cc9dcf4ed": "Estilo do contorno",
   "8e8aff17e712cdce": "Posição do contorno",
@@ -26526,6 +26547,17 @@
     " trabalham com acesso total: podem usar todos os seus apps, além do que você dá."
   ],
   "0bf3a3dfc7c35382": "O Yunoo tentou desativá-la e não conseguiu.",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " variante"],
+        "many": [["count"], " variantes"],
+        "other": [["count"], " variantes"]
+      }
+    ]
+  ],
   "edcdf53df360a8d2": "Ao desativá-la, ficou algo para verificar, como arquivos dos seus bots.",
   "85291fccd0218df8": [
     "Não foi possível remover por completo a conta dos bots. Para terminar, execute no terminal dele: ",

@@ -400,6 +400,7 @@
   "aa9d6b9fc5e5238a": "Linked issues",
   "f6ee86dff72ea9ff": "Provider",
   "bbb06b41a032f146": "Running subagents",
+  "502c2928cca1b269": "States",
   "62d0b7045746d0a3": "Time and status",
   "064952735a6b1186": "Spacer",
   "671bbeb40c37e051": "Add dynamic workflows to mobile",
@@ -1631,6 +1632,14 @@
       }
     ]
   ],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " copy shows it."], "other": [["count"], " copies show it."] }
+    ],
+    " Choose the state to show instead. Texts and colors of their own stay."
+  ],
   "901b600a8745a9c2": [
     [
       "count",
@@ -2728,6 +2737,7 @@
       }
     ]
   ],
+  "b1d9413eab17e251": "Normal",
   "9c707077ee352c90": [
     "This client is not supported by this server. Update your app or use a compatible release to connect to ",
     ["host"],
@@ -5670,6 +5680,7 @@
   "c0ccdf04ac123a4d": "List issues",
   "7ecbb6ac7c1ff728": "Read an issue",
   "751a7c7e9d81ed38": "File an issue",
+  "26d8a32dad9a13ca": ["Name of the state ", ["name"]],
   "73d61ab5913c6ed3": "Comment on an issue",
   "412acd7029956ab1": "Change an issue's state",
   "565e362437d7ca22": "Link an issue",
@@ -6493,6 +6504,7 @@
   "4ed38c1a6fa4aa3a": "Host for the new repository",
   "7c3adb711cde1998": ["Creates ", ["path"]],
   "14bbcad4e392e8f7": ["Creates ", ["path"], " on ", ["environment"]],
+  "4c53e22e39267d0f": ["State ", ["number"]],
   "6eec45bef8f0e62d": ["Goes in ", ["root"]],
   "9866fe39429ead09": ["Goes in ", ["root"], " on ", ["environment"]],
   "640914bc91985c4c": "Repository",
@@ -13158,6 +13170,7 @@
   "3b533ffe8f8e843e": "Reverted",
   "10646f7795b3c9a1": "Resolved (native)",
   "51b1b6bc6e23c1e5": "Resolved (portable)",
+  "436c7c8ee0f0a482": "Add a state",
   "928638086d11a534": "Consumed",
   "7d547d8ad2bdb1a6": "Superseded",
   "63cba75f47f3e20a": "Idle",
@@ -21759,6 +21772,7 @@
   "f94c2d5136c941af": "The resource monitor retry failed.",
   "345fbffb71874948": "Resource monitor",
   "de88fdf186ec8b40": "Native",
+  "80fb0ccf30e8d63a": "State",
   "77232d220989c075": "Refresh resource telemetry",
   "63465c1f505a3c48": "Sampling every ...",
   "2239185717223c28": "Current CPU",
@@ -22824,6 +22838,7 @@
   "7f192f48583b5dd5": "The environment's server leases devices from your Simlock gateway and releases them when they close.",
   "911b93b1f5237e0a": ["Agent token · ", ["label"]],
   "497919553714c876": "Agent token",
+  "a88e9dc928e6208a": ["Delete the state “", ["name"], "”?"],
   "884e8ccb9b7453fb": "Devices at once",
   "39c1d8fd019489ba": "Lease minutes",
   "52b2b7d96f633199": "A lease ends after the lease minutes even while in use.",
@@ -23436,6 +23451,7 @@
   "06488e13efb35ebc": "Worktree location",
   "95e2dbc011342486": ["Decrease ", ["label"]],
   "d3f2820b22c3cd5c": [["label"], " in days"],
+  "3bfe1e8e2771791b": "State to show instead",
   "878dfa56ffa95ed2": ["Increase ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotated logs",
@@ -24415,6 +24431,7 @@
   "e2bd6622a15d6312": "Inside",
   "81b35b19b8e893d1": "Outside",
   "953ff75054aa3843": "Add a stroke",
+  "137adfe616a23567": ["Delete the state ", ["name"]],
   "805a79f662d6d88c": "Width of the stroke",
   "d06db48cc9dcf4ed": "Style of the stroke",
   "8e8aff17e712cdce": "Place of the stroke",
@@ -26128,6 +26145,9 @@
     " work in Full access: they can use all your apps, beyond what you give them."
   ],
   "0bf3a3dfc7c35382": "Yunoo tried to turn it off and could not.",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " variant"], "other": [["count"], " variants"] }]
+  ],
   "edcdf53df360a8d2": "Turning it off left something to look at, such as files of your bots.",
   "85291fccd0218df8": [
     "The bots’ account could not be removed whole. To finish, run in its terminal:",

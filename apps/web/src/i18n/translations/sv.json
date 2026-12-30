@@ -425,6 +425,7 @@
   "aa9d6b9fc5e5238a": "Länkade ärenden",
   "f6ee86dff72ea9ff": "Leverantör",
   "bbb06b41a032f146": "Körande subagenter",
+  "502c2928cca1b269": "Tillstånd",
   "62d0b7045746d0a3": "Tid och status",
   "064952735a6b1186": "Mellanrum",
   "671bbeb40c37e051": "Lägg till dynamiska arbetsflöden i mobilappen",
@@ -1673,6 +1674,14 @@
       }
     ]
   ],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " kopia visar det."], "other": [["count"], " kopior visar det."] }
+    ],
+    " Välj tillståndet som ska visas i stället. Kopiornas egna texter och färger finns kvar."
+  ],
   "901b600a8745a9c2": [
     [
       "count",
@@ -2782,6 +2791,7 @@
       }
     ]
   ],
+  "b1d9413eab17e251": "Normal",
   "9c707077ee352c90": [
     "Den här klienten stöds inte av servern. Uppdatera appen eller använd en kompatibel version för att ansluta till ",
     ["host"],
@@ -5746,6 +5756,7 @@
   "c0ccdf04ac123a4d": "Lista ärenden",
   "7ecbb6ac7c1ff728": "Läs ett ärende",
   "751a7c7e9d81ed38": "Skapa ett ärende",
+  "26d8a32dad9a13ca": ["Namn på tillståndet ", ["name"]],
   "73d61ab5913c6ed3": "Kommentera ett ärende",
   "412acd7029956ab1": "Ändra status för ett ärende",
   "565e362437d7ca22": "Länka ett ärende",
@@ -6569,6 +6580,7 @@
   "4ed38c1a6fa4aa3a": "Värd för det nya repot",
   "7c3adb711cde1998": ["Skapar ", ["path"]],
   "14bbcad4e392e8f7": ["Skapar ", ["path"], " på ", ["environment"]],
+  "4c53e22e39267d0f": ["Tillstånd ", ["number"]],
   "6eec45bef8f0e62d": ["Hamnar i ", ["root"]],
   "9866fe39429ead09": ["Hamnar i ", ["root"], " på ", ["environment"]],
   "640914bc91985c4c": "Repo",
@@ -13303,6 +13315,7 @@
   "3b533ffe8f8e843e": "Återställd",
   "10646f7795b3c9a1": "Löst (inbyggt)",
   "51b1b6bc6e23c1e5": "Löst (portabelt)",
+  "436c7c8ee0f0a482": "Lägg till ett tillstånd",
   "928638086d11a534": "Förbrukad",
   "7d547d8ad2bdb1a6": "Ersatt",
   "63cba75f47f3e20a": "Inaktiv",
@@ -21904,6 +21917,7 @@
   "f94c2d5136c941af": "Nytt försök med resursövervakaren misslyckades.",
   "345fbffb71874948": "Resursövervakare",
   "de88fdf186ec8b40": "Inbyggd",
+  "80fb0ccf30e8d63a": "Tillstånd",
   "77232d220989c075": "Uppdatera resurstelemetri",
   "63465c1f505a3c48": "Samplar var ...",
   "2239185717223c28": "Aktuell CPU",
@@ -22988,6 +23002,7 @@
   "7f192f48583b5dd5": "Miljöns server hyr enheter från din Simlock-gateway och släpper dem när de stängs.",
   "911b93b1f5237e0a": ["Agenttoken · ", ["label"]],
   "497919553714c876": "Agenttoken",
+  "a88e9dc928e6208a": ["Ta bort tillståndet ”", ["name"], "”?"],
   "884e8ccb9b7453fb": "Samtidiga enheter",
   "39c1d8fd019489ba": "Hyrminuter",
   "52b2b7d96f633199": "En hyra upphör efter hyrminuterna även om enheten används.",
@@ -23600,6 +23615,7 @@
   "06488e13efb35ebc": "Plats för worktrees",
   "95e2dbc011342486": ["Minska ", ["label"]],
   "d3f2820b22c3cd5c": [["label"], " i dagar"],
+  "3bfe1e8e2771791b": "Tillstånd att visa i stället",
   "878dfa56ffa95ed2": ["Öka ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Roterade loggar",
@@ -24613,6 +24629,7 @@
   "e2bd6622a15d6312": "Inuti",
   "81b35b19b8e893d1": "Utanför",
   "953ff75054aa3843": "Lägg till en kontur",
+  "137adfe616a23567": ["Ta bort tillståndet ", ["name"]],
   "805a79f662d6d88c": "Konturens bredd",
   "d06db48cc9dcf4ed": "Konturens stil",
   "8e8aff17e712cdce": "Konturens plats",
@@ -26337,6 +26354,9 @@
     " arbetar med full åtkomst: de kan använda alla dina appar, utöver det du ger dem."
   ],
   "0bf3a3dfc7c35382": "Yunoo försökte stänga av det men kunde inte.",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " variant"], "other": [["count"], " varianter"] }]
+  ],
   "edcdf53df360a8d2": "När det stängdes av blev något kvar att titta på, till exempel filer från dina botar.",
   "85291fccd0218df8": [
     "Botarnas konto kunde inte tas bort helt. Kör det här i dess terminal för att bli klar: ",
