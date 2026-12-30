@@ -8574,12 +8574,6 @@
   "3b890173a6021412": "Uppdatera den här miljöns server för att ändra ordning på aktiva trådar.",
   "705d2c620bd5c963": "Tråden togs bort, men navigeringen misslyckades",
   "e7948a6f2bea1555": "Det gick inte att ångra arkiveringen",
-  "99a1e8b0fadf39c2": "Den här tråden är den enda som är länkad till den här worktree:n:",
-  "82c8341b89d7abbf": "Ta bort worktree:n också?",
-  "0ee960d023f87dd9": "Den här anslutningen kan inte längre ta bort worktrees.",
-  "e0cbb5c79ac6b295": "Det gick inte att ta bort worktree:n",
-  "3599d3336a5a308f": "Worktree:n togs bort, men Git-statusen kunde inte uppdateras",
-  "172d26ad9ab3c6e3": ["Kunde inte ta bort ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "Fäste 1 tråd",
   "f61766fb193b1c87": "Det gick inte att ångra lossningen",
   "94a54b6af4ff09a7": "Det gick inte att ångra markeringen som klar",
@@ -26421,13 +26415,45 @@
   "3ba901f36a7bda52": "Lagrets namn",
   "d472e3564037cbfc": "Filens färger",
   "213d93dfbe0d5344": "Exportera",
+  "2ffdbc31d20c9409": [
+    "Högst ",
+    ["count"],
+    " filer skapas åt gången. Markera färre element, eller en ram eller grupp som innehåller dem."
+  ],
+  "37a75ca8fe49dc6e": "Ritningar",
   "d3912a169d8fbb5a": "Förhandsvisning av exporten",
+  "4c2f0e92d19e2f5a": "Filer att exportera",
+  "99c6b5d64dc872d1": ["Förhandsvisning av ", ["name"]],
+  "787e4cd6d0820741": ["Sparas tillsammans i ", ["name"], "."],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Skala",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " tum"],
   "7564358f27f6aa67": "Bilden kunde inte skapas. Prova en mindre skala.",
   "38a9565c53f02086": "Filen kunde inte skapas. Försök igen.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Exportera ", ["count"], " fil"],
+        "other": ["Exportera ", ["count"], " filer"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Exporterad som ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil exporterad"],
+        "other": [["count"], " filer exporterade"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Ritningens storlek",
   "69e0d636a9f4f1b4": "Det här är för stort för en bild, även i 1×. Exportera som SVG eller markera en mindre del.",
   "aac880d486874081": [
     "Det här är för stort för en bild i ",
@@ -26436,20 +26462,38 @@
     ["largest"],
     "×."
   ],
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " markerat element är dolt och ger ingen fil."],
+        "other": [["count"], " markerade element är dolda och ger inga filer."]
+      }
+    ]
+  ],
   "7a373bac3a08e738": "En ram skär av en del av texten. Filen innehåller hela den texten, även den del du inte ser.",
   "f81d202c10796b34": "En SVG kan inte göra det som finns bakom ett element suddigt. Exportera en PNG för att behålla oskärpan.",
+  "0090bef1555908c8": "En PDF kan inte göra det som finns bakom ett element suddigt. Exportera en PNG för att behålla oskärpan.",
   "50d3631a8d7c9bd4": [
     "Vissa tecken använder den här enhetens egna typsnitt, som inte finns i filen: ",
     ["characters"],
     ". De kan se annorlunda ut på andra ställen."
   ],
+  "16ca495e6fbb6939": [
+    "Vissa tecken använder den här enhetens egna typsnitt: ",
+    ["characters"],
+    ". Deras rader hamnar i filen som bilder, som inte går att markera."
+  ],
   "b24901753a3dfb71": "Exportera",
-  "16ee8765ef78ae5c": "Ett element, en grupp eller en ram exporteras åt gången. Markera bara en sak.",
   "9c66be455ff0161d": "Markera något i ritningen för att exportera det.",
   "c1380dfdf785daaa": "Det här är dolt, så det finns inget att exportera.",
   "473eeef1e20fe572": "Genomskinlig bakgrund",
+  "41642b1927c87d6f": "Det här är för stort för en PDF i sin egen storlek. Välj ett papper.",
   "4bcfd7aa33541119": "Förhandsvisningen kunde inte skapas. Kontrollera anslutningen och försök igen.",
+  "be5356b9940e51e0": "En del av texten är en bild i PDF-filen och går inte att markera där.",
   "b61b3078d9cca2f0": "Exporterar …",
+  "e39f4a19d0363515": "Kod",
   "b10c32722fb81062": ["Bild ", ["number"]],
   "d27c0abf15356201": "Den här webbläsaren kan inte rita bilder.",
   "687612b219717474": "Förhandsvisningen är begränsad till presentationer med 1 till 500 bilder.",
@@ -26601,6 +26645,18 @@
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
   "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "460cdabfed9bdbaf": "Språk",
+  "f96b566329fc39c2": "Koden kunde inte kopieras",
+  "cf9b3f2f9b4b818a": "Koden har kopierats",
+  "c980ee20964df32b": "Koden behåller ritningens storlek på alla skärmar. Använd en ram med automatisk layout om den ska följa sidans bredd.",
+  "32252e89cc260047": "Koden följer sidans bredd, men en del av innehållet behåller sin bredd. På en smal skärm kan det sticka ut över kanten.",
+  "25c8d1368369d4f5": [
+    "Koden anger sina typsnitt men innehåller dem inte: ",
+    ["names"],
+    ". Lägg till dem på din sida."
+  ],
+  "6803ae536417f41c": "Koden är för lång för att kopieras. Exportera den som en fil.",
+  "ab434390e13eb566": "Det här innehåller något som inte kan skrivas som kod. Exportera en bild i stället.",
   "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
   "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
   "5910e3d8b2c6c044": [
@@ -27494,6 +27550,83 @@
   "31ddb4587f760f9f": "Bara formerna blir lager, i enfärgat: ingen text, bild, övertoning eller stilmall.",
   "6bf4dd9f99b4e969": "Platsen togs bort eller kan inte längre ändras. Klistra in den igen.",
   "b31ca6e9885f8e2c": "Platsen togs bort eller kan inte längre ändras. Lägg till bilden igen.",
+  "7eef5d348fb3fd2b": "Arbete som aldrig skickats",
+  "bea1591c22dd3d01": "Ändringar eller filer som bara finns där",
+  "2e78c1764e7768c5": "En Git-åtgärd som aldrig slutfördes",
+  "b612247a8834d00c": "Används fortfarande av en agent, en terminal, en uppgift eller ett projekt",
+  "40bab3e20661b755": "Yunoo kunde inte kontrollera att arbetet skickats",
+  "b136ec0a3ed6ece3": "En annan tråd använder den",
+  "72ecdbd88f180f31": "Yunoo skapade den inte",
+  "46d4c8b2d120af9e": "Den här anslutningen får inte ta bort den",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia tas också bort"],
+        "other": [["count"], " arbetskopior tas också bort"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "Arbetskopian tas också bort",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia kan också tas bort"],
+        "other": [["count"], " arbetskopior kan också tas bort"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "Arbetskopian kan också tas bort",
+  "72e3d1ea9a4f8dc2": "Tas också bort om en sista kontroll visar att allt har skickats, även filer som Git ignorerar, som .env.",
+  "6e533e9264ba31de": "Efter en sista kontroll av att allt arbete där har skickats. Filer som Git ignorerar, som .env, följer med.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta även bort ", ["count"], " arbetskopia"],
+        "other": ["Ta även bort ", ["count"], " arbetskopior"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Ta även bort arbetskopian",
+  "33858cc540928c01": "Allt arbete där har skickats. Filer som Git ignorerar, som .env, följer med.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia är kvar tills vidare"],
+        "other": [["count"], " arbetskopior är kvar tills vidare"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "Arbetskopian är kvar tills vidare",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia är kvar om du inte också tar bort den"],
+        "other": [["count"], " arbetskopior är kvar om du inte också tar bort dem"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
+  "25a02aff339f1fb5": "Ta bort med arbetskopior",
+  "2280f9324b5b06c6": "Ta bort med arbetskopian",
+  "5325b7fa30bd9095": "Konversationen flyttas till arkivet. Du kan ta tillbaka den från Inställningar.",
+  "28368f895c5805ce": "Arbetskopian är kvar: arkivering tar aldrig bort den. Dina rensningsregler kan ta bort den senare, när arbetet har skickats.",
+  "f923060d8823cedf": "Arbetskopian är kvar: arkivering tar aldrig bort den.",
+  "c883457c5acfa8cd": "Kontrollerar arbetskopiorna…",
+  "7777a2f74736df1e": "Kontrollerar arbetskopian…",
+  "6fb12439c6f337f7": "Ingen arbetskopia kvar",
+  "e1b2c6aecedfa653": "Den har redan tagits bort från den här datorn.",
+  "f9a6b93b39382e26": "Arbetskopior kan finnas kvar",
   "350ce1c3b7458610": "SVG-filens konturer är inte längre rundade",
   "ee2710fab078c50a": "I Design är konturernas ändar och hörn raka.",
   "e5602be20090b593": "SVG-filens övertoningar blev enfärgade",

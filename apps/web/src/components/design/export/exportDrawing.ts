@@ -255,3 +255,18 @@ export function drawingPage({ area, html, fontRules }: PreparedDrawing): string 
 }
 const xmlEscaped = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+/**
+ * What is worked out from a drawing, once. With photos in it that takes long, and the panel shows many
+ * drawings again each time one more is ready. It goes with the drawing, when the panel closes.
+ */
+export function oncePerDrawing<Made>(
+  make: (drawing: PreparedDrawing) => Made,
+): (drawing: PreparedDrawing) => Made {
+  const known = new WeakMap<PreparedDrawing, { readonly made: Made }>();
+  return (drawing) => {
+    const kept = known.get(drawing) ?? { made: make(drawing) };
+    known.set(drawing, kept);
+    return kept.made;
+  };
+}

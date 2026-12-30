@@ -8677,12 +8677,6 @@
   "3b890173a6021412": "Aktualisiere den Server dieser Umgebung, um aktive Threads umzusortieren.",
   "705d2c620bd5c963": "Thread gelöscht, aber die Navigation ist fehlgeschlagen",
   "e7948a6f2bea1555": "Archivieren konnte nicht rückgängig gemacht werden",
-  "99a1e8b0fadf39c2": "Dieser Thread ist der einzige, der mit diesem Worktree verknüpft ist:",
-  "82c8341b89d7abbf": "Den Worktree auch löschen?",
-  "0ee960d023f87dd9": "Diese Verbindung kann keine Worktrees mehr entfernen.",
-  "e0cbb5c79ac6b295": "Worktree konnte nicht gelöscht werden",
-  "3599d3336a5a308f": "Worktree gelöscht, aber der Git-Status konnte nicht aktualisiert werden",
-  "172d26ad9ab3c6e3": [["path"], " konnte nicht entfernt werden. ", ["message"]],
   "397b79de870fa784": "1 Thread angeheftet",
   "f61766fb193b1c87": "Loslösen konnte nicht rückgängig gemacht werden",
   "94a54b6af4ff09a7": "Erledigen konnte nicht rückgängig gemacht werden",
@@ -26770,13 +26764,45 @@
   "3ba901f36a7bda52": "Name der Ebene",
   "d472e3564037cbfc": "Farben der Datei",
   "213d93dfbe0d5344": "Exportieren",
+  "2ffdbc31d20c9409": [
+    "Es werden höchstens ",
+    ["count"],
+    " Dateien auf einmal erstellt. Wählen Sie weniger Elemente aus oder einen Rahmen oder eine Gruppe, die sie enthält."
+  ],
+  "37a75ca8fe49dc6e": "Zeichnungen",
   "d3912a169d8fbb5a": "Vorschau des Exports",
+  "4c2f0e92d19e2f5a": "Zu exportierende Dateien",
+  "99c6b5d64dc872d1": ["Vorschau von ", ["name"]],
+  "787e4cd6d0820741": ["Zusammen in ", ["name"], " gespeichert."],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Skalierung",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " Zoll"],
   "7564358f27f6aa67": "Das Bild konnte nicht erstellt werden. Versuche es mit einer kleineren Skalierung.",
   "38a9565c53f02086": "Die Datei konnte nicht erstellt werden. Versuche es noch einmal.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Datei exportieren"],
+        "other": [["count"], " Dateien exportieren"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Exportiert als ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Datei exportiert"],
+        "other": [["count"], " Dateien exportiert"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Größe der Zeichnung",
   "69e0d636a9f4f1b4": "Das ist selbst bei 1× zu groß für ein Bild. Exportiere es als SVG oder wähle einen kleineren Teil aus.",
   "aac880d486874081": [
     "Das ist bei ",
@@ -26785,20 +26811,38 @@
     ["largest"],
     "× passt es."
   ],
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ausgewähltes Element ist ausgeblendet und ergibt keine Datei."],
+        "other": [["count"], " ausgewählte Elemente sind ausgeblendet und ergeben keine Datei."]
+      }
+    ]
+  ],
   "7a373bac3a08e738": "Ein Rahmen schneidet einen Teil des Textes ab. Die Datei enthält diesen Text vollständig, auch den Teil, den du nicht siehst.",
   "f81d202c10796b34": "Eine SVG-Datei kann nicht weichzeichnen, was hinter einem Element liegt. Exportieren Sie ein PNG, um diese Unschärfe zu behalten.",
+  "0090bef1555908c8": "Eine PDF-Datei kann nicht weichzeichnen, was hinter einem Element liegt. Exportieren Sie ein PNG, um diese Unschärfe zu behalten.",
   "50d3631a8d7c9bd4": [
     "Einige Zeichen nutzen die Schriften dieses Geräts, die nicht in der Datei sind: ",
     ["characters"],
     ". Anderswo können sie anders aussehen."
   ],
+  "16ca495e6fbb6939": [
+    "Einige Zeichen nutzen die Schriften dieses Geräts: ",
+    ["characters"],
+    ". Ihre Zeilen kommen als Bilder in die Datei und lassen sich nicht auswählen."
+  ],
   "b24901753a3dfb71": "Exportieren",
-  "16ee8765ef78ae5c": "Es wird jeweils nur ein Element, eine Gruppe oder ein Rahmen exportiert. Wähle nur eines aus.",
   "9c66be455ff0161d": "Wähle etwas in der Zeichnung aus, um es zu exportieren.",
   "c1380dfdf785daaa": "Das ist ausgeblendet, es gibt also nichts zu exportieren.",
   "473eeef1e20fe572": "Transparenter Hintergrund",
+  "41642b1927c87d6f": "Das ist zu groß für eine PDF-Datei in der eigenen Größe. Wählen Sie ein Papierformat.",
   "4bcfd7aa33541119": "Die Vorschau konnte nicht erstellt werden. Prüfe deine Verbindung und versuche es noch einmal.",
+  "be5356b9940e51e0": "Ein Teil des Textes ist in der PDF-Datei ein Bild und lässt sich dort nicht auswählen.",
   "b61b3078d9cca2f0": "Wird exportiert …",
+  "e39f4a19d0363515": "Code",
   "b10c32722fb81062": ["Folie ", ["number"]],
   "d27c0abf15356201": "Dieser Browser kann keine Folien darstellen.",
   "687612b219717474": "Vorschau nur für Präsentationen mit 1 bis 500 Folien.",
@@ -26949,6 +26993,18 @@
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
   "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "460cdabfed9bdbaf": "Sprache",
+  "f96b566329fc39c2": "Der Code konnte nicht kopiert werden",
+  "cf9b3f2f9b4b818a": "Code kopiert",
+  "c980ee20964df32b": "Dieser Code behält auf jedem Bildschirm die Größe der Zeichnung. Damit er der Breite einer Seite folgt, verwenden Sie einen Rahmen mit automatischer Anordnung.",
+  "32252e89cc260047": "Dieser Code folgt der Breite einer Seite, aber manches darin behält seine Breite. Auf einem schmalen Bildschirm kann es über den Rand hinausragen.",
+  "25c8d1368369d4f5": [
+    "Der Code nennt seine Schriften, enthält sie aber nicht: ",
+    ["names"],
+    ". Fügen Sie sie Ihrer Seite hinzu."
+  ],
+  "6803ae536417f41c": "Dieser Code ist zu lang zum Kopieren. Exportieren Sie ihn als Datei.",
+  "ab434390e13eb566": "Das enthält etwas, das sich nicht als Code schreiben lässt. Exportieren Sie stattdessen ein Bild.",
   "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
   "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
   "5910e3d8b2c6c044": [
@@ -27877,6 +27933,83 @@
   "31ddb4587f760f9f": "Nur seine Formen werden zu Ebenen, in einfachen Farben: kein Text, Bild, Verlauf oder Stylesheet.",
   "6bf4dd9f99b4e969": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge sie noch einmal ein.",
   "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu.",
+  "7eef5d348fb3fd2b": "Arbeit, die nie gesendet wurde",
+  "bea1591c22dd3d01": "Änderungen oder Dateien, die es nur dort gibt",
+  "2e78c1764e7768c5": "Ein nie abgeschlossener Git-Vorgang",
+  "b612247a8834d00c": "Noch von einem Agenten, einem Terminal, einer Aufgabe oder einem Projekt verwendet",
+  "40bab3e20661b755": "Yunoo konnte nicht prüfen, ob die Arbeit gesendet wurde",
+  "b136ec0a3ed6ece3": "Ein anderer Thread verwendet sie",
+  "72ecdbd88f180f31": "Nicht von Yunoo erstellt",
+  "46d4c8b2d120af9e": "Diese Verbindung darf sie nicht löschen",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie wird auch gelöscht"],
+        "other": [["count"], " Arbeitskopien werden auch gelöscht"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "Die Arbeitskopie wird auch gelöscht",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie wird eventuell auch gelöscht"],
+        "other": [["count"], " Arbeitskopien werden eventuell auch gelöscht"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "Die Arbeitskopie wird eventuell auch gelöscht",
+  "72e3d1ea9a4f8dc2": "Wird auch gelöscht, wenn laut letzter Prüfung alle Arbeit gesendet wurde, samt von Git ignorierter Dateien wie .env.",
+  "6e533e9264ba31de": "Nach einer letzten Prüfung, dass alle Arbeit darin gesendet wurde. Von Git ignorierte Dateien wie .env werden mitgelöscht.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Auch ", ["count"], " Arbeitskopie löschen"],
+        "other": ["Auch ", ["count"], " Arbeitskopien löschen"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Auch die Arbeitskopie löschen",
+  "33858cc540928c01": "Alle Arbeit darin wurde gesendet. Von Git ignorierte Dateien wie .env werden mitgelöscht.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie bleibt vorerst"],
+        "other": [["count"], " Arbeitskopien bleiben vorerst"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "Die Arbeitskopie bleibt vorerst",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie bleibt, außer Sie löschen sie auch"],
+        "other": [["count"], " Arbeitskopien bleiben, außer Sie löschen sie auch"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "Die Arbeitskopie bleibt, außer Sie löschen sie auch",
+  "25a02aff339f1fb5": "Mit Arbeitskopien löschen",
+  "2280f9324b5b06c6": "Mit Arbeitskopie löschen",
+  "5325b7fa30bd9095": "Die Unterhaltung wandert ins Archiv. Sie können sie in den Einstellungen zurückholen.",
+  "28368f895c5805ce": "Die Arbeitskopie bleibt: Archivieren löscht sie nie. Ihre Bereinigungsregeln können sie später löschen, sobald ihre Arbeit gesendet ist.",
+  "f923060d8823cedf": "Die Arbeitskopie bleibt: Archivieren löscht sie nie.",
+  "c883457c5acfa8cd": "Arbeitskopien werden geprüft…",
+  "7777a2f74736df1e": "Arbeitskopie wird geprüft…",
+  "6fb12439c6f337f7": "Keine Arbeitskopie mehr vorhanden",
+  "e1b2c6aecedfa653": "Sie wurde bereits von diesem Rechner gelöscht.",
+  "f9a6b93b39382e26": "Arbeitskopien bleiben vielleicht erhalten",
   "350ce1c3b7458610": "Die Konturen des SVG sind nicht mehr abgerundet",
   "ee2710fab078c50a": "In Design sind die Enden und Ecken von Konturen gerade.",
   "e5602be20090b593": "Die Verläufe des SVG wurden zu einfachen Farben",

@@ -9552,12 +9552,6 @@
   "3b890173a6021412": "Zaktualizuj serwer tego środowiska, aby zmieniać kolejność aktywnych wątków.",
   "705d2c620bd5c963": "Wątek usunięty, ale nawigacja nie powiodła się",
   "e7948a6f2bea1555": "Nie udało się cofnąć archiwizacji",
-  "99a1e8b0fadf39c2": "Ten wątek jest jedynym powiązanym z tym worktree:",
-  "82c8341b89d7abbf": "Usunąć również worktree?",
-  "0ee960d023f87dd9": "To połączenie nie może już usuwać worktree.",
-  "e0cbb5c79ac6b295": "Nie udało się usunąć worktree",
-  "3599d3336a5a308f": "Worktree usunięty, ale odświeżenie statusu Gita nie powiodło się",
-  "172d26ad9ab3c6e3": ["Nie udało się usunąć ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "Przypięto 1 wątek",
   "f61766fb193b1c87": "Nie udało się cofnąć odpięcia",
   "94a54b6af4ff09a7": "Nie udało się cofnąć dokończenia",
@@ -28485,13 +28479,49 @@
   "3ba901f36a7bda52": "Nazwa warstwy",
   "d472e3564037cbfc": "Kolory pliku",
   "213d93dfbe0d5344": "Eksportuj",
+  "2ffdbc31d20c9409": [
+    "Jednocześnie powstaje najwyżej ",
+    ["count"],
+    " plików. Zaznacz mniej elementów albo ramkę lub grupę, która je zawiera."
+  ],
+  "37a75ca8fe49dc6e": "Rysunki",
   "d3912a169d8fbb5a": "Podgląd eksportu",
+  "4c2f0e92d19e2f5a": "Pliki do wyeksportowania",
+  "99c6b5d64dc872d1": ["Podgląd pliku ", ["name"]],
+  "787e4cd6d0820741": ["Zapisywane razem w pliku ", ["name"], "."],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Skala",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " cala"],
   "7564358f27f6aa67": "Nie udało się utworzyć obrazu. Spróbuj mniejszej skali.",
   "38a9565c53f02086": "Nie udało się utworzyć pliku. Spróbuj ponownie.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Eksportuj ", ["count"], " pliki"],
+        "many": ["Eksportuj ", ["count"], " plików"],
+        "one": ["Eksportuj ", ["count"], " plik"],
+        "other": ["Eksportuj ", ["count"], " pliku"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Wyeksportowano jako ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Wyeksportowano ", ["count"], " pliki"],
+        "many": ["Wyeksportowano ", ["count"], " plików"],
+        "one": ["Wyeksportowano ", ["count"], " plik"],
+        "other": ["Wyeksportowano ", ["count"], " pliku"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Rozmiar rysunku",
   "69e0d636a9f4f1b4": "To za duże na obraz, nawet w skali 1×. Wyeksportuj jako SVG albo zaznacz mniejszą część.",
   "aac880d486874081": [
     "To za duże na obraz w skali ",
@@ -28500,20 +28530,40 @@
     ["largest"],
     "×."
   ],
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " zaznaczone elementy są ukryte i nie dadzą plików."],
+        "many": [["count"], " zaznaczonych elementów jest ukrytych i nie da plików."],
+        "one": [["count"], " zaznaczony element jest ukryty i nie da pliku."],
+        "other": [["count"], " zaznaczonego elementu jest ukryte i nie da pliku."]
+      }
+    ]
+  ],
   "7a373bac3a08e738": "Ramka ucina część tekstu. Plik zawiera ten tekst w całości, także część, której nie widzisz.",
   "f81d202c10796b34": "SVG nie może rozmyć tego, co jest za elementem. Wyeksportuj PNG, aby zachować to rozmycie.",
+  "0090bef1555908c8": "PDF nie może rozmyć tego, co jest za elementem. Wyeksportuj PNG, aby zachować to rozmycie.",
   "50d3631a8d7c9bd4": [
     "Niektóre znaki używają czcionek tego urządzenia, których nie ma w pliku: ",
     ["characters"],
     ". Gdzie indziej mogą wyglądać inaczej."
   ],
+  "16ca495e6fbb6939": [
+    "Niektóre znaki używają czcionek tego urządzenia: ",
+    ["characters"],
+    ". Ich wiersze trafiają do pliku jako obrazy, których nie można zaznaczyć."
+  ],
   "b24901753a3dfb71": "Eksportuj",
-  "16ee8765ef78ae5c": "Jednocześnie można wyeksportować jeden element, grupę lub ramkę. Zaznacz tylko jedno.",
   "9c66be455ff0161d": "Zaznacz coś na rysunku, aby to wyeksportować.",
   "c1380dfdf785daaa": "To jest ukryte, więc nie ma czego eksportować.",
   "473eeef1e20fe572": "Przezroczyste tło",
+  "41642b1927c87d6f": "To za duże na PDF we własnym rozmiarze. Wybierz papier.",
   "4bcfd7aa33541119": "Nie udało się utworzyć podglądu. Sprawdź połączenie i spróbuj ponownie.",
+  "be5356b9940e51e0": "Część tekstu jest w pliku PDF obrazem i nie można jej tam zaznaczyć.",
   "b61b3078d9cca2f0": "Eksportowanie…",
+  "e39f4a19d0363515": "Kod",
   "b10c32722fb81062": ["Slajd ", ["number"]],
   "d27c0abf15356201": "Ta przeglądarka nie potrafi rysować slajdów.",
   "687612b219717474": "Podgląd ograniczony do prezentacji od 1 do 500 slajdów.",
@@ -28675,6 +28725,18 @@
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
   "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "460cdabfed9bdbaf": "Język",
+  "f96b566329fc39c2": "Nie udało się skopiować kodu",
+  "cf9b3f2f9b4b818a": "Skopiowano kod",
+  "c980ee20964df32b": "Ten kod zachowuje rozmiar rysunku na każdym ekranie. Aby dopasowywał się do szerokości strony, użyj ramki z układem automatycznym.",
+  "32252e89cc260047": "Ten kod dopasowuje się do szerokości strony, ale część zawartości zachowuje swoją szerokość. Na wąskim ekranie może wystawać poza krawędź.",
+  "25c8d1368369d4f5": [
+    "Kod podaje nazwy czcionek, ale ich nie zawiera: ",
+    ["names"],
+    ". Dodaj je do swojej strony."
+  ],
+  "6803ae536417f41c": "Ten kod jest zbyt długi, aby go skopiować. Wyeksportuj go do pliku.",
+  "ab434390e13eb566": "To zawiera coś, czego nie da się zapisać jako kod. Wyeksportuj zamiast tego obraz.",
   "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
   "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
   "5910e3d8b2c6c044": [
@@ -29682,6 +29744,93 @@
   "31ddb4587f760f9f": "Warstwami stają się tylko kształty w jednolitych kolorach: bez tekstu, obrazów, gradientów i arkuszy stylów.",
   "6bf4dd9f99b4e969": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Wklej ją ponownie.",
   "b31ca6e9885f8e2c": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Dodaj obraz ponownie.",
+  "7eef5d348fb3fd2b": "Niewysłana praca",
+  "bea1591c22dd3d01": "Zmiany lub pliki, które są tylko tam",
+  "2e78c1764e7768c5": "Niedokończona operacja Git",
+  "b612247a8834d00c": "Nadal używa jej agent, terminal, zadanie lub projekt",
+  "40bab3e20661b755": "Yunoo nie mógł sprawdzić, czy praca została wysłana",
+  "b136ec0a3ed6ece3": "Używa jej inny wątek",
+  "72ecdbd88f180f31": "Nie utworzył jej Yunoo",
+  "46d4c8b2d120af9e": "To połączenie nie może jej usunąć",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza też zostanie usunięta"],
+        "few": [["count"], " kopie robocze też zostaną usunięte"],
+        "many": [["count"], " kopii roboczych też zostanie usuniętych"],
+        "other": [["count"], " kopii roboczej też zostanie usunięte"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "Kopia robocza też zostanie usunięta",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza też może zostać usunięta"],
+        "few": [["count"], " kopie robocze też mogą zostać usunięte"],
+        "many": [["count"], " kopii roboczych też może zostać usuniętych"],
+        "other": [["count"], " kopii roboczej też może zostać usunięte"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "Kopia robocza też może zostać usunięta",
+  "72e3d1ea9a4f8dc2": "Też zostanie usunięta, jeśli ostatnie sprawdzenie wykaże, że wszystko wysłano, razem z plikami ignorowanymi przez Git, jak .env.",
+  "6e533e9264ba31de": "Po ostatnim sprawdzeniu, że cała praca została wysłana. Pliki ignorowane przez Git, takie jak .env, też znikną.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usuń też ", ["count"], " kopię roboczą"],
+        "few": ["Usuń też ", ["count"], " kopie robocze"],
+        "many": ["Usuń też ", ["count"], " kopii roboczych"],
+        "other": ["Usuń też ", ["count"], " kopii roboczej"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Usuń też kopię roboczą",
+  "33858cc540928c01": "Cała praca została wysłana. Pliki ignorowane przez Git, takie jak .env, też znikną.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza na razie zostaje"],
+        "few": [["count"], " kopie robocze na razie zostają"],
+        "many": [["count"], " kopii roboczych na razie zostaje"],
+        "other": [["count"], " kopii roboczej na razie zostaje"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "Kopia robocza na razie zostaje",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza zostanie, chyba że też ją usuniesz"],
+        "few": [["count"], " kopie robocze zostaną, chyba że też je usuniesz"],
+        "many": [["count"], " kopii roboczych zostanie, chyba że też je usuniesz"],
+        "other": [["count"], " kopii roboczej zostanie, chyba że też je usuniesz"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "Kopia robocza zostanie, chyba że też ją usuniesz",
+  "25a02aff339f1fb5": "Usuń z kopiami roboczymi",
+  "2280f9324b5b06c6": "Usuń z kopią roboczą",
+  "5325b7fa30bd9095": "Rozmowa trafi do archiwum. Możesz ją przywrócić w Ustawieniach.",
+  "28368f895c5805ce": "Kopia robocza zostaje: archiwizacja nigdy jej nie usuwa. Twoje reguły czyszczenia mogą ją usunąć później, gdy praca zostanie wysłana.",
+  "f923060d8823cedf": "Kopia robocza zostaje: archiwizacja nigdy jej nie usuwa.",
+  "c883457c5acfa8cd": "Sprawdzanie kopii roboczych…",
+  "7777a2f74736df1e": "Sprawdzanie kopii roboczej…",
+  "6fb12439c6f337f7": "Nie ma już kopii roboczej",
+  "e1b2c6aecedfa653": "Została już usunięta z tego komputera.",
+  "f9a6b93b39382e26": "Kopie robocze mogły zostać",
   "350ce1c3b7458610": "Obrysy z SVG nie są już zaokrąglone",
   "ee2710fab078c50a": "W Projekcie końce i narożniki obrysów są proste.",
   "e5602be20090b593": "Gradienty z SVG zmieniły się w jednolite kolory",
