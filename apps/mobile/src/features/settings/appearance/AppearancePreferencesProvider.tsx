@@ -401,6 +401,21 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
   );
 }
 
+/** Gives a part of the app its own values for the theme's colors, by class name and by value. */
+export function AppearanceThemeVariables(props: {
+  readonly variables: MobileThemeVariables;
+  readonly children: ReactNode;
+}) {
+  const { variables } = props;
+  const current = useAppearancePreferences();
+  const value = useMemo(() => ({ ...current, themeVariables: variables }), [current, variables]);
+  return (
+    <AppearancePreferencesContext.Provider value={value}>
+      <ScopedVariables variables={variables}>{props.children}</ScopedVariables>
+    </AppearancePreferencesContext.Provider>
+  );
+}
+
 export function useAppearancePreferences(): AppearancePreferencesContextValue {
   const context = use(AppearancePreferencesContext);
   if (!context) {
