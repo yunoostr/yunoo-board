@@ -10,6 +10,12 @@ import {
   isDesignElementType,
   patchDesignProps,
 } from "@yunoo/shared/designElement";
+import {
+  DESIGN_KEPT,
+  DESIGN_LIBRARY,
+  isDesignShelf,
+  isSavedDesign,
+} from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings, isDesignOrderKey } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
@@ -117,6 +123,14 @@ export const planDesignBatch = (input: {
       if (parentId !== null) invalid("A page is not inside another element.");
       return;
     }
+    if (isSavedDesign(type) !== isDesignShelf(parentId)) {
+      invalid(
+        isSavedDesign(type)
+          ? `A ${type} is saved for the whole file: it goes in "${DESIGN_LIBRARY}".`
+          : `A ${type} cannot go in "${parentId}".`,
+      );
+    }
+    if (isDesignShelf(parentId)) return;
     if (parentId === null) return invalid(`A ${type} goes on a page or into a frame or a group.`);
     const parent = live(parentId);
     if (parent === undefined) return invalid(`There is no element "${parentId}" in this file.`);
@@ -197,6 +211,7 @@ export const planDesignBatch = (input: {
     const { id } = operation;
     if (operation.type === "create") {
       const { elementType: type, parentId, order } = operation;
+      if (isDesignShelf(id)) invalid(`"${id}" cannot be the id of an element.`);
       if (nodes.has(id)) invalid(`"${id}" is already the id of an element.`);
       if (!isDesignElementType(type)) invalid(`"${type}" is not a type of element.`);
       checkOrder(order);
@@ -244,6 +259,8 @@ export const planDesignBatch = (input: {
         return;
       }
       case "delete":
+        // What follows a saved color or style still does: nothing changes its look.
+        if (node.parentId === DESIGN_LIBRARY) return put(id, { parentId: DESIGN_KEPT });
         for (const each of subtree(id)) put(each, { deletedAt: now, deletedWith: id });
     }
   };

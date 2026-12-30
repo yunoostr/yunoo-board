@@ -190,6 +190,7 @@ export function ThreadRouteView({
   }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
 
   let view: React.ReactNode = null;
+  let chatShown = false;
   let redirect: React.ReactNode = null;
   if (target.kind === "draft") {
     if (
@@ -201,6 +202,7 @@ export function ThreadRouteView({
       // A draft whose thread is already live and hidden (mid-promotion): never mount it.
       redirect = <Navigate to="/" replace />;
     } else if (draftSession) {
+      chatShown = true;
       view = (
         <ChatView
           key={target.draftId}
@@ -225,6 +227,7 @@ export function ThreadRouteView({
       );
     } else if (draftRedirect) {
       // Same slot and key as the server route renders, so the swap keeps this instance.
+      chatShown = true;
       view = (
         <ChatView
           key={target.draftId}
@@ -255,6 +258,7 @@ export function ThreadRouteView({
   } else if (poppedOut) {
     view = <PoppedOutThreadState threadRef={target.threadRef} />;
   } else if (renderState === "ready" || (renderState === "loading" && serverThreadShell !== null)) {
+    chatShown = true;
     view = (
       <ChatView
         key={nextHandoffKey?.key}
@@ -268,6 +272,7 @@ export function ThreadRouteView({
   return (
     <SidebarInset
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
+      panels={chatShown}
       inert={background}
     >
       <BackgroundThreadContext value={background}>

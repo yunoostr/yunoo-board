@@ -20,6 +20,25 @@ be on top. Never infer navigation intent from transition events (UIKit emits the
 appearances too). Settings pages beside the list share one native screen whose content swaps so
 navigating between settings does not pop/push the column or unmount its header.
 
+## The new design's frame
+
+With `newDesignEnabled` on, a phone without columns swaps its navigation for the one in
+[`new-design/frame`](../../apps/mobile/src/new-design/frame/). `AdaptiveWorkspaceLayout` decides once and
+provides it as `useNewFrame()`; iPads, unfolded foldables and split windows keep the current one.
+
+- `Home` holds two root tabs, Discussions and the Inbox. Every other list is a card over it:
+  Settings, `ListIssues` and `ListPullRequests`. A new page in the Pages sheet is one row in
+  [`frame-pages.ts`](../../apps/mobile/src/new-design/frame/frame-pages.ts).
+- Pages keep calling `AppBar`. On iOS the frame hides UIKit's bar and draws `PageHeader` from the
+  options `AppBar` sets; on Android `AppBar` renders it. Sheets and modals keep their own bar, so a
+  sheet drawn inside a page must sit in `OutsideFrameSurface`.
+- `FrameSurface` repaints the backgrounds of today's pages with the single canvas color. Use
+  `useInFramePage()`, not `useNewFrame()`, to ask whether a component is drawn on it.
+- Swipe back stays UIKit's. A page with a `usePreventRemove` guard keeps its gesture on: UIKit
+  refuses the swipe and reports it, and the guard answers as it does for the back button.
+- Switching the setting, or unfolding, moves a list between "selected tab" and "route" through
+  [`convertFrame`](../../apps/mobile/src/new-design/frame/frame-routes.ts); other routes keep their key.
+
 ## UIKit and `react-native-screens` fork constraints
 
 The [react-native-screens fork](../../apps/mobile/deps/README.md#react-native-screens) preserves native header

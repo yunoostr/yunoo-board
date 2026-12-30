@@ -11,7 +11,10 @@ import { type DesignChange, useLookedFor } from "./useLookedFor";
 
 /** Settings of the stops that change, by id. Null takes one away. */
 export type DesignStopsPatch = Readonly<
-  Record<string, { readonly at?: number; readonly color?: string } | null>
+  Record<
+    string,
+    { readonly at?: number; readonly color?: string; readonly colorId?: string } | null
+  >
 >;
 
 /** Half of what is held on the bar, in pixels: its ends stay on it. */

@@ -1,0 +1,206 @@
+/* The new design, painted only while `newDesignEnabled` is on: the page then carries
+   `data-new-design` (see appInit.tsx). Off, nothing in this file matches.
+
+   Four surfaces, three lines, three text grays. No shadow, no gradient. */
+
+html[data-new-design] {
+  /* Sizes. Text follows the interface font size, the frame does not. */
+  --nd-gap: 8px;
+  --nd-top-row-height: 40px;
+  --nd-rail-width: 52px;
+  --nd-sidebar-width: 272px;
+  --nd-sidebar-compact-width: 72px;
+  --nd-side-panel-width: 352px;
+  --nd-terminal-height: 252px;
+  --nd-reading-width: 768px;
+  --nd-page-width: 928px;
+  --nd-radius-panel: 12px;
+  --nd-radius-item: 10px;
+  --nd-radius-row: 9px;
+  --nd-radius-control: 7px;
+  --nd-control-height: 26px;
+
+  --control-radius: var(--nd-radius-control);
+}
+
+/* The standard colors, without the blue tint of the current ones. */
+html[data-new-design]:not([data-theme-id]) {
+  /* Behind the panels, a panel, a hovered row, a field or menu, the control in it. */
+  --nd-canvas: #f3f3f3;
+  --nd-panel: #fdfdfd;
+  --nd-hover: #f7f7f7;
+  --nd-raised: #f6f6f6;
+  --nd-control: #ececec;
+  /* The chosen item, on the canvas and inside a panel. */
+  --nd-selected: #ffffff;
+  --nd-selected-in-panel: #f1f1f1;
+  --nd-line: #e4e4e4;
+  --nd-line-input: #dedede;
+  --nd-line-selected: #d6d6d6;
+  --nd-text: #1c1c1c;
+  --nd-text-muted: #666666;
+  --nd-text-faint: #6e6e6e;
+  --nd-added: #1a7f4b;
+  --nd-removed: #c43c3c;
+  /* The count of what waits for the person. */
+  --nd-badge: #f5b83d;
+  --nd-badge-text: #1a1200;
+
+  @variant dark {
+    --nd-canvas: #0e0e0e;
+    --nd-panel: #141414;
+    --nd-hover: #191919;
+    --nd-raised: #1f1f1f;
+    --nd-control: #2c2c2c;
+    --nd-selected: #262626;
+    --nd-selected-in-panel: #262626;
+    --nd-line: #252525;
+    --nd-line-input: #2c2c2c;
+    --nd-line-selected: #383838;
+    --nd-text: #e2e2e2;
+    --nd-text-muted: #9c9c9c;
+    --nd-text-faint: #8c8c8c;
+    --nd-added: #4cc38a;
+    --nd-removed: #e5686b;
+  }
+
+  /* The app's own roles, so every current component takes these colors too. */
+  --background: var(--nd-panel);
+  --app-chrome-background: var(--nd-panel);
+  --surface-raised: var(--nd-raised);
+  --foreground: var(--nd-text);
+  --card: var(--nd-raised);
+  --popover: var(--nd-raised);
+  --primary: var(--nd-text);
+  --primary-foreground: var(--nd-panel);
+  --secondary: var(--nd-raised);
+  --muted: var(--nd-raised);
+  --muted-foreground: var(--nd-text-muted);
+  --placeholder: var(--nd-text-muted);
+  --secondary-label: var(--nd-text-muted);
+  --icon-muted: var(--nd-text-muted);
+  --message-surface: var(--nd-raised);
+  --accent: color-mix(in srgb, var(--nd-text) 7%, transparent);
+  --border: var(--nd-line);
+  --input: var(--nd-line-input);
+  --ring: var(--nd-text-muted);
+  --update-foreground: var(--nd-text);
+  --sidebar: var(--nd-canvas);
+  --sidebar-control-surface: var(--nd-control);
+  --sidebar-row-active: var(--nd-selected);
+  --sidebar-row-selected: var(--nd-selected);
+  --sidebar-border: var(--nd-line);
+}
+
+/* A chosen or imported theme keeps its own colors: the new design reads them from its roles. */
+html[data-new-design][data-theme-id] {
+  --nd-canvas: var(--sidebar);
+  --nd-panel: var(--background);
+  --nd-hover: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  --nd-raised: var(--popover);
+  --nd-control: color-mix(in srgb, var(--foreground) 9%, var(--popover));
+  --nd-selected: var(--sidebar-row-selected);
+  --nd-selected-in-panel: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  --nd-line: var(--border);
+  --nd-line-input: var(--input);
+  --nd-line-selected: color-mix(in srgb, var(--foreground) 14%, var(--border));
+  --nd-text: var(--foreground);
+  --nd-text-muted: var(--muted-foreground);
+  --nd-text-faint: var(--muted-foreground);
+  --nd-added: var(--success-foreground);
+  --nd-removed: var(--error-foreground);
+  --nd-badge: var(--warning);
+  --nd-badge-text: #1a1200;
+}
+
+/* bg-nd-panel, border-nd-line, text-nd-text-muted, rounded-nd-row... Lines and text go through the
+   contrast chosen in Settings, Appearance, like the app's other colors. */
+@theme inline {
+  --color-nd-canvas: var(--nd-canvas);
+  --color-nd-panel: var(--nd-panel);
+  --color-nd-hover: var(--nd-hover);
+  --color-nd-raised: var(--nd-raised);
+  --color-nd-control: var(--nd-control);
+  --color-nd-selected: var(--nd-selected);
+  --color-nd-selected-in-panel: var(--nd-selected-in-panel);
+  --color-nd-line: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--nd-line) var(--appearance-contrast-base), transparent),
+    var(--nd-text) var(--appearance-contrast-border-boost)
+  );
+  --color-nd-line-input: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--nd-line-input) var(--appearance-contrast-base), transparent),
+    var(--nd-text) var(--appearance-contrast-border-boost)
+  );
+  --color-nd-line-selected: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--nd-line-selected) var(--appearance-contrast-base), transparent),
+    var(--nd-text) var(--appearance-contrast-border-boost)
+  );
+  --color-nd-text: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--nd-text) var(--appearance-contrast-base), var(--nd-panel)),
+    var(--appearance-contrast-target) var(--appearance-contrast-boost)
+  );
+  --color-nd-text-muted: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--nd-text-muted) var(--appearance-contrast-base), var(--nd-panel)),
+    var(--appearance-contrast-target) var(--appearance-contrast-boost)
+  );
+  --color-nd-text-faint: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--nd-text-faint) var(--appearance-contrast-base), var(--nd-panel)),
+    var(--appearance-contrast-target) var(--appearance-contrast-boost)
+  );
+  /* The icon or the letter on the color of a space. */
+  --color-nd-space-mark: #fbeee3;
+  --color-nd-added: var(--nd-added);
+  --color-nd-removed: var(--nd-removed);
+  --color-nd-badge: var(--nd-badge);
+  --color-nd-badge-text: var(--nd-badge-text);
+  --radius-nd-panel: var(--nd-radius-panel);
+  --radius-nd-item: var(--nd-radius-item);
+  --radius-nd-row: var(--nd-radius-row);
+  --radius-nd-control: var(--nd-radius-control);
+  /* 13 on 20 and 12.5 on 20. The other sizes of the design are text-xs, text-sm and text-xl. */
+  --text-nd-body: 0.8125rem;
+  --text-nd-body--line-height: calc(20 / 13);
+  --text-nd-control: 0.78125rem;
+  --text-nd-control--line-height: calc(20 / 12.5);
+}
+
+/* No shadow: a 1px line sets things off. Tailwind builds box-shadow from these variables, so focus
+   rings stay, and so do the outlines a few controls draw with a shadow. */
+html[data-new-design]
+  :not([class*="shadow-[0_0_0_1px"], [class*="shadow-[0_0_0_3px"], [class*="shadow-[inset"]) {
+  &,
+  &::before,
+  &::after {
+    --tw-shadow: 0 0 #0000;
+    --tw-inset-shadow: 0 0 #0000;
+  }
+}
+
+/* Windows set box-shadow themselves (dialog-surface). */
+html[data-new-design]
+  :is(
+    [data-slot="dialog-popup"],
+    [data-slot="alert-dialog-popup"],
+    [data-slot="command-dialog-popup"]
+  ) {
+  box-shadow: none;
+}
+
+html[data-new-design]
+  :is(
+    [data-slot="menu-popup"],
+    [data-slot="select-popup"],
+    [data-slot="combobox-popup"],
+    [data-slot="autocomplete-popup"],
+    [data-slot="popover-popup"].rounded-lg,
+    [data-slot="preview-card-popup"]
+  ) {
+  border-color: var(--nd-line-selected);
+  border-radius: var(--nd-radius-panel);
+}

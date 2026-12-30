@@ -9,9 +9,10 @@ import {
   type DesignSizing,
   sizingOf,
 } from "@yunoo/shared/designLayout";
+import { isSavedDesign } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
-import { isObject } from "./botSettings.ts";
+import { isObject } from "./json.ts";
 
 export interface DesignInside {
   readonly count: number;
@@ -130,13 +131,23 @@ const line = (
 ) => {
   const { id, type, version, props } = element;
   const { x, y } = boxOf(element);
+  const isSaved = isSavedDesign(type);
+  const says = (value: DesignProps[string] | undefined, before = "") =>
+    typeof value === "string" || typeof value === "number"
+      ? `${before}${quoted(String(value)).slice(1, -1)}`
+      : undefined;
   return [
     `${" ".repeat(depth)}${id} ${quoted(type).slice(1, -1)}`,
     typeof props.name === "string" ? quoted(props.name) : undefined,
     `v${version}`,
     // Where its frame puts it, its x and y say nothing.
-    type === "page" || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
+    type === "page" || isSaved || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
     sizeShown(element, holder),
+    ...(type === "color" ? [says(props.light), says(props.dark, "dark ")] : []),
+    ...(type === "text-style"
+      ? [says(props.fontSize), says(props.fontFamily), says(props.fontWeight)]
+      : []),
+    says(props.colorMode),
     autoLayoutOf(element)?.direction,
     props.hidden === true ? "hidden" : undefined,
     props.locked === true ? "locked" : undefined,

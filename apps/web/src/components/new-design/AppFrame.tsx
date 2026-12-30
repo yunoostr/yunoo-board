@@ -1,0 +1,215 @@
+import { useLocation } from "@tanstack/react-router";
+import { useGT } from "gt-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+
+import { isElectron } from "../../env";
+import { observeResize } from "../../lib/observeResize";
+import { cn } from "../../lib/utils";
+import { workspaceAreaProps } from "../../lib/workspaceFocus";
+import { PanelAnimationSuppressionProvider } from "../../panelAnimations";
+import {
+  MACOS_TRAFFIC_LIGHTS_LEFT_INSET,
+  macosDesktopBridge,
+  SidebarControl,
+  useThreadSidebarFrame,
+} from "../AppSidebarLayout";
+import { BackgroundThreadAnnouncer } from "../BackgroundThreadAnnouncer";
+import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
+import { isAppModalPage } from "../sidebar/mainAppLocation";
+import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
+import { AppFrameContext } from "./appFrameSlots";
+import { BotBar, BotBarActions } from "./BotBar";
+import { PageRail } from "./PageRail";
+import { SpaceFormDialog } from "./spaces/SpaceForm";
+import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
+
+// Kept in step with --nd-rail-width, --nd-sidebar-width and --nd-gap in new-design.css.
+const RAIL_WIDTH = 52;
+const BAR_WIDTH = 272;
+const GAP = 8;
+/** The desktop app centers the macOS window buttons on a row this tall (DesktopWindow.ts). */
+const NATIVE_TITLEBAR_HEIGHT = 52;
+
+/** Centers the macOS window buttons on the top row, whatever its height at this window size. */
+function centerWindowButtons(row: HTMLElement) {
+  const setWindowButtonsOffset = macosDesktopBridge()?.setWindowButtonsOffset;
+  if (typeof setWindowButtonsOffset !== "function") return undefined;
+  const stop = observeResize([row], () => {
+    void setWindowButtonsOffset((row.offsetHeight - NATIVE_TITLEBAR_HEIGHT) / 2);
+  });
+  return () => {
+    stop();
+    void setWindowButtonsOffset(0);
+  };
+}
+
+function TopRowStart({ title }: { readonly title: string | null }) {
+  const { state, isMobile } = useSidebar();
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-1 pr-4 pl-(--nd-titlebar-start)",
+        // As wide as the icon column and the bar under it, so the tabs start on the panel's edge.
+        state === "expanded" && !isMobile && "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
+      )}
+    >
+      {title === null ? null : (
+        <h1 className="truncate px-1 text-nd-body font-semibold text-nd-text max-md:order-last">
+          {title}
+        </h1>
+      )}
+      <span className="flex-1" />
+      {title === null ? (
+        <div className="flex items-center max-md:hidden">
+          <BotBarActions />
+        </div>
+      ) : null}
+      {/* Mounted on every page: it also carries the app's shortcuts. */}
+      <SidebarControl
+        showSidebar
+        className={cn("pointer-events-auto static z-auto h-auto", title !== null && "md:hidden")}
+      />
+    </div>
+  );
+}
+
+/** The bar's panel, beside the icon column. A small window opens both from the side. */
+function BarPanel({
+  onResetWidth,
+  ...props
+}: Pick<ComponentProps<typeof Sidebar>, "resizable" | "style"> & {
+  readonly onResetWidth: () => void;
+}) {
+  const gt = useGT();
+  const { isMobile } = useSidebar();
+  return (
+    <Sidebar
+      side="left"
+      variant="panel"
+      collapsible="offcanvas"
+      data-app-sidebar=""
+      {...workspaceAreaProps("sidebar", 0)}
+      role="navigation"
+      aria-label={gt`Threads`}
+      className="[--sidebar-row-active:var(--nd-selected-in-panel)] [--sidebar-row-selected:var(--nd-selected-in-panel)] [--sidebar:var(--nd-panel)]"
+      {...props}
+    >
+      {isMobile ? (
+        <div className="flex min-h-0 flex-1">
+          <PageRail className="pt-(--workspace-topbar-height)" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <BotBar />
+          </div>
+        </div>
+      ) : (
+        <BotBar />
+      )}
+      <SidebarRail onDoubleClick={onResetWidth} />
+    </Sidebar>
+  );
+}
+
+/** The new design's window: the icon column, the bar, the top row and the panels under it. */
+export function AppFrame({ children }: { readonly children: ReactNode }) {
+  const gt = useGT();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [topRow, setTopRow] = useState<HTMLElement | null>(null);
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [page, setPage] = useState<HTMLElement | null>(null);
+  const pathname = useLocation({ select: (location) => location.pathname });
+  // Settings and Usage cover the bar and the panel; the page under them stays mounted.
+  const covered = isAppModalPage(pathname);
+  const title = covered ? (pathname === "/usage" ? gt`Usage` : gt`Settings`) : null;
+  const {
+    panelAnimationsSuppressed,
+    macosButtonsShown,
+    windowControlsInsetStyle,
+    resetSidebarWidth,
+    providerProps,
+    resizable,
+  } = useThreadSidebarFrame({ defaultWidth: BAR_WIDTH, reservedWidth: RAIL_WIDTH + GAP });
+
+  useFollowOpenedSpace();
+
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the native macOS window buttons centered on the top row
+  useEffect(() => (rowRef.current ? centerWindowButtons(rowRef.current) : undefined), []);
+
+  return (
+    <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
+      <AppFrameContext value={{ topRow, tools, page }}>
+        <SidebarProvider
+          className={cn(
+            "h-dvh! min-h-0!",
+            "md:[--workspace-topbar-height:var(--nd-top-row-height)] wco:[--workspace-topbar-height:max(var(--nd-top-row-height),env(titlebar-area-height,0px))]",
+            "[--nd-titlebar-start:--spacing(3.5)] wco:[--nd-titlebar-start:calc(env(titlebar-area-x,0px)+--spacing(3.5))]",
+          )}
+          {...providerProps}
+          style={
+            {
+              ...providerProps.style,
+              "--sidebar-offset-left": `${RAIL_WIDTH}px`,
+              // The top row already clears the window's buttons and the bar's.
+              "--workspace-titlebar-content-left": "0px",
+              ...(macosButtonsShown
+                ? { "--nd-titlebar-start": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
+                : {}),
+            } as CSSProperties
+          }
+        >
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-nd-canvas text-nd-text">
+            <div
+              ref={rowRef}
+              className={cn(
+                "relative z-30 mt-(--workspace-controls-top) flex h-(--workspace-topbar-height) shrink-0 items-center pr-2 wco:pr-(--workspace-native-controls-inset)",
+                isElectron && "drag-region",
+              )}
+            >
+              <TopRowStart title={title} />
+              <div
+                ref={setTopRow}
+                data-frame-top-row
+                className={cn(
+                  "flex h-full min-w-0 flex-1 items-center *:min-w-0 *:flex-1 *:border-0! *:bg-transparent! *:px-0!",
+                  covered && "hidden",
+                )}
+              />
+              <div
+                ref={setTools}
+                data-frame-tools
+                className={cn("ml-2 flex h-full shrink-0 items-center", covered && "hidden")}
+              />
+            </div>
+            <div className="flex min-h-0 flex-1">
+              <PageRail className="relative z-20 hidden md:flex" />
+              <div className="relative flex min-h-0 min-w-0 flex-1 md:pr-2 md:pb-2">
+                <div className={cn("flex min-w-0 flex-1", covered && "invisible")}>
+                  <BarPanel
+                    resizable={resizable}
+                    onResetWidth={resetSidebarWidth}
+                    style={windowControlsInsetStyle}
+                  />
+                  {children}
+                </div>
+                <div
+                  ref={setPage}
+                  data-frame-page
+                  className={cn("absolute inset-0 md:right-2 md:bottom-2", !covered && "hidden")}
+                />
+              </div>
+            </div>
+          </div>
+          <SpaceFormDialog />
+          <BackgroundThreadAnnouncer />
+          {isElectron ? <HistorySwipeNavigation /> : null}
+        </SidebarProvider>
+      </AppFrameContext>
+    </PanelAnimationSuppressionProvider>
+  );
+}
