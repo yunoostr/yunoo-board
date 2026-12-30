@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@yunoo/client-runtime/environment";
 import {
   type DesignElement,
   DesignElementId,
@@ -22,17 +22,20 @@ import { AppRoot } from "~/AppRoot";
 // The route loads both lazily; importing them here keeps their first transform out of the timeout.
 import "~/components/ChatView";
 import "./DesignPanel";
-import { DraftId } from "~/composerDraftStore";
+import { expandBotWait } from "~/botWaitPanelStore";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { ASKER, serveBotTeam } from "../../../test/botTeam";
 import {
   dispatchedCommands,
   ENVIRONMENT_ID,
   type FakeDriver,
   type FakeThread,
   installFakeEnvironment,
+  PROJECT_ID,
   rejectPendingCommand,
   serveStream,
   threadWithHistory,
@@ -112,6 +115,38 @@ function asking(thread: FakeThread): FakeThread {
   };
 }
 
+/** Léa's thread, over whose message field Marin's question stands. */
+function waitingTeam(requestId: string) {
+  expandBotWait({ environmentId: ENVIRONMENT_ID, threadId: ASKER });
+  const team = serveBotTeam();
+  team.ask({ marin: "Find a printer" });
+  team.say("said", "I asked the team.");
+  const ask = () =>
+    team.botAsks("marin", requestId, [
+      {
+        id: "q1",
+        header: "Question",
+        question: "Should the paper count?",
+        options: [
+          { label: "Yes", description: "Yes" },
+          { label: "No", description: "No" },
+        ],
+      },
+    ]);
+  return { threads: team.threads, ask, isAnswered: () => team.botAsks("marin", requestId, null) };
+}
+
+/** Opens the field for an answer of one's own. */
+async function writeToMarin(team: ReturnType<typeof waitingTeam>) {
+  team.ask();
+  await page.getByRole("button", { name: "Another answer" }).click();
+  const field = page.getByRole("textbox", { name: "Your answer for Marin" });
+  await expect.element(field).toHaveFocus();
+  expect(isInDesign()).toBe(true);
+  return field;
+}
+
+const isAnswer = (command: OrchestrationV2Command) => command.type === "runtime-request.respond";
 const isTurn = (command: OrchestrationV2Command) => JSON.stringify(command).includes('"text"');
 
 /** Opens a thread with its design, which covers the conversation unless `isBeside`. */
@@ -122,23 +157,44 @@ async function open(
     isBeside = false,
     isHeld = false,
     given = (thread) => thread,
+    team,
+    isNew = false,
+    hasContextStrip = false,
   }: {
     readonly elements?: ReadonlyArray<DesignElement>;
     readonly isBeside?: boolean;
     readonly isHeld?: boolean;
     readonly given?: (thread: FakeThread) => FakeThread;
+    /** Opens the thread that asked them, whatever `threadId` says. */
+    readonly team?: ReturnType<typeof waitingTeam>;
+    /** Opens a new conversation of the project instead, which waits for its first message. */
+    readonly isNew?: boolean;
+    /** Keeps the folder and the branch under the message field in a started thread. */
+    readonly hasContextStrip?: boolean;
   } = {},
 ) {
   await page.viewport(1600, 1000);
   await using stack = new AsyncDisposableStack();
-  const thread = given(threadWithHistory(threadId, 1));
-  const ref = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const threads = team?.threads() ?? [given(threadWithHistory(threadId, 1))];
+  const thread = threads[0]!;
+  const draftId = DraftId.make(`draft-${threadId}`);
+  const newId = ThreadId.make(`new-${threadId}`);
+  if (isNew) {
+    useComposerDraftStore
+      .getState()
+      .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+        threadId: newId,
+      });
+  }
+  const ref = scopeThreadRef(ENVIRONMENT_ID, isNew ? newId : thread.id);
   // The threads share a project, so its design would stay from one test to the next.
   stack.defer(() => appAtomRegistry.reset());
+  // Two tests can open the same thread, which keeps its panel as it was.
+  stack.defer(() => useRightPanelStore.getState().setMaximized(ref, false));
   stack.use(
-    installFakeEnvironment([thread], {
+    installFakeEnvironment(threads, {
       acceptCommands: true,
-      holdCommand: (command) => isHeld && isTurn(command),
+      holdCommand: (command) => isHeld && (isTurn(command) || isAnswer(command)),
     }),
   );
   const file = stack.use(
@@ -150,13 +206,22 @@ async function open(
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    persistComposerContextStrip: hasContextStrip,
   });
   const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+    createMemoryHistory({
+      initialEntries: [isNew ? `/draft/${draftId}` : `/${ENVIRONMENT_ID}/${thread.id}`],
+    }),
   );
   await router.load();
   stack.use(await render(<AppRoot router={router} />, { router: false }));
-  await expect.element(page.getByText(`Answer 0 for ${threadId}.`)).toBeVisible();
+  await expect
+    .element(
+      isNew
+        ? page.getByTestId("composer-editor")
+        : page.getByText(team ? "I asked the team." : `Answer 0 for ${threadId}.`),
+    )
+    .toBeVisible();
   useRightPanelStore.getState().open(ref, "design");
   if (!isBeside) useRightPanelStore.getState().setMaximized(ref, true);
   await expect.element(page.getByRole("application")).toBeVisible();
@@ -188,6 +253,31 @@ const composers = () => [...document.querySelectorAll("[data-chat-composer-stack
 const isInDesign = () => composers()[0]?.closest("[data-design-panel]") !== null;
 const editor = () => composers()[0]!.querySelector<HTMLElement>("[contenteditable=true]")!;
 const written = () => editor().innerText.replaceAll("\u00a0", " ").trim();
+/** Types once the box has moved, before anything else can happen on the page. */
+const typeOnceMoved = (text: string) =>
+  new Promise<void>((resolve) => {
+    const before = isInDesign();
+    const type = () => {
+      document.execCommand("insertText", false, text);
+      resolve();
+    };
+    const moves = new MutationObserver(() => {
+      if (isInDesign() === before) return;
+      moves.disconnect();
+      queueMicrotask(type);
+    });
+    moves.observe(document.body, { childList: true, subtree: true });
+  });
+/** Safari has no `moveBefore`. */
+function withoutMoveBefore() {
+  const { moveBefore } = Element.prototype;
+  Reflect.deleteProperty(Element.prototype, "moveBefore");
+  return {
+    [Symbol.dispose]: () => {
+      Element.prototype.moveBefore = moveBefore;
+    },
+  };
+}
 const turns = () => dispatchedCommands().filter(isTurn);
 
 it("sends what is asked in an empty design to the thread, once", async () => {
@@ -323,6 +413,65 @@ it("shows why a request was refused when a drawing came while it was sent", asyn
   expect(isInDesign()).toBe(true);
 });
 
+it("stays under an answer to a bot that waits, until it has gone", async () => {
+  const team = waitingTeam("wait-1");
+  await using design = await open(ASKER, { team, isHeld: true });
+  const field = await writeToMarin(team);
+  await userEvent.keyboard("Only for the la");
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  await userEvent.keyboard("rge one");
+  await expect.element(field).toHaveValue("Only for the large one");
+  expect(isInDesign()).toBe(true);
+
+  // An answer counts once its question has stood there for a moment.
+  const answers = () => dispatchedCommands().filter(isAnswer).length;
+  const send = async () => {
+    await userEvent.keyboard("{Enter}");
+    return answers();
+  };
+  await expect.poll(send).toBe(1);
+  await rejectPendingCommand("The provider is gone.");
+  await expect.element(page.getByText("The provider is gone.")).toBeVisible();
+  await expect.element(field).toHaveValue("Only for the large one");
+  expect(isInDesign()).toBe(true);
+
+  await field.click();
+  await expect.poll(send).toBe(2);
+  expect(isInDesign()).toBe(true);
+  team.isAnswered();
+  await expect.poll(isInDesign).toBe(false);
+});
+
+it("goes when the answer to a bot that waits is not begun", async () => {
+  const team = waitingTeam("wait-2");
+  await using design = await open(ASKER, { team });
+  await writeToMarin(team);
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  await expect.poll(isInDesign).toBe(false);
+});
+
+it.each([
+  { where: "a new conversation", given: { isNew: true } },
+  { where: "a thread that keeps its folder in sight", given: { hasContextStrip: true } },
+])("leaves an empty box in $where, whatever its menus are set to", async ({ given }) => {
+  await using design = await open(given.isNew ? "thread-first" : "thread-strip", given);
+  await expect.element(question).toBeVisible();
+  // The folder and the branch keep their choice in a field nobody sees.
+  const chosen = () =>
+    [...composers()[0]!.querySelectorAll("input")].filter(({ value }) => value !== "").length;
+  await expect.poll(chosen).toBeGreaterThan(0);
+  await userEvent.click(editor());
+  expect(isInDesign()).toBe(true);
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  await expect.poll(isInDesign).toBe(false);
+  design.change({ deleted: [frame.id] });
+  await expect.element(page.getByText(/^Nothing on this page yet/)).toBeVisible();
+  await expect.element(question).not.toBeInTheDocument();
+});
+
 it("stays out of the way of a text written on the canvas", async () => {
   await using _ = await open("thread-text");
   await expect.element(question).toBeVisible();
@@ -386,6 +535,41 @@ it("holds the box after it came in the middle of a sentence, until it goes back"
   design.coverConversation();
   await expect.element(page.getByText(/^Nothing on this page yet/)).toBeVisible();
   expect(isInDesign()).toBe(false);
+});
+
+it.each([
+  { what: "the caret", select: "", typed: "tle", text: "With a blue title" },
+  {
+    what: "the caret, in a browser that cannot move a focused element,",
+    isOldBrowser: true,
+    select: "",
+    typed: "tles",
+    text: "With a blue titles",
+  },
+  {
+    what: "a selection",
+    select: "{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}",
+    typed: "box",
+    text: "With a blbox",
+  },
+])("keeps $what for a key that comes as soon as the box has moved", async (back) => {
+  using _browser = back.isOldBrowser === true ? withoutMoveBefore() : null;
+  await using design = await open(`thread-fast-${back.typed}`, { isBeside: true });
+  await expect.element(question).toBeVisible();
+  await userEvent.click(editor());
+  await userEvent.keyboard("With a bl");
+  const isTypedInDesign = typeOnceMoved("ue ti");
+  design.coverConversation();
+  await isTypedInDesign;
+  expect(isInDesign()).toBe(true);
+  await expect.poll(written).toBe("With a blue ti");
+
+  if (back.select !== "") await userEvent.keyboard(back.select);
+  const isTypedBack = typeOnceMoved(back.typed);
+  design.showConversation();
+  await isTypedBack;
+  expect(isInDesign()).toBe(false);
+  await expect.poll(written).toBe(back.text);
 });
 
 it("asks nothing in a design that holds something", async () => {

@@ -122,7 +122,8 @@ while the panel is open, even when that element is deleted.
   while the box holds something to send (a text, a file, an answer to a bot), one of its menus is open
   or a request is on its way, the question goes and the box stays in place until that is sent or they
   go on to something else in Design. A menu stands elsewhere on the page: `ComposerLane` knows it by
-  the React events it hands up, so do not list menus. A refused request is shown with its reason.
+  the React events it hands up, so do not list menus. Any field over the message counts too, once it
+  has a text. A refused request is shown with its reason.
 - **A starting point sends nothing, and its words name Design.** A bot that also writes code could
   build the screen instead of drawing it.
 
