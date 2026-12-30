@@ -150,6 +150,39 @@ while the panel is open, even when that element is deleted.
 - **A color under a drag is shown and not sent.** Work out what is sent from the saved elements: the
   shown ones already have some of what the change adds.
 
+### Colors, gradients, strokes and effects
+
+[`designPaint.ts`](../../apps/web/src/components/design/designPaint.ts) turns the settings of an
+element into what the browser paints. The panel has one file for each section, in
+[`style/`](../../apps/web/src/components/design/style).
+
+- **What this version cannot paint is left out and kept.** The panel lists it with nothing to change.
+  An image fill, the stroke of a text, and the spread or the inside shadow of anything but a frame, a
+  rectangle or an ellipse are such cases.
+- **A gradient's points are shares of the box, and it is painted in units.** A linear one has its
+  colors at right angles to its line and a radial one is a circle, whatever the shape of the box. A
+  box is painted by CSS and a free shape by SVG: both must give the same picture. Between a clear and
+  a full color the two mix differently, so `svgStops` adds stops there.
+- **The blur of a shadow is twice the deviation of its Gaussian**, as in `box-shadow`. `drop-shadow`,
+  used for free shapes and text, takes the deviation itself. Three deviations out, nothing shows.
+- **Free shapes and text cast few shadows** (`castShadows`): the front ones, up to a total blur. Each
+  costs a pass over all it may cover, so more would freeze the page at a high zoom. They are one SVG
+  filter that starts from the shape alone: chained `drop-shadow()`s double the work at each step. The
+  panel says which ones are kept but not shown.
+- **A list may have order keys that are none of ours**, such as "1" and "2" from a bot. A place next
+  to one gives the whole list new keys (`placeDesignElements`).
+- **A node has two rectangles.** `extent` is what the element covers, for picking and framing. `ink`
+  adds what its strokes and effects paint around it, and decides what is out of view and what a frame
+  has to clip. A new effect that paints outside must grow `inkAround`.
+- **A setting names only itself** (`designEntries.ts`): one key of one entry, null to go back to what
+  a missing one means. What someone else did to another setting or entry stays.
+- **A slider shows with `onPreview` and saves once with `onSet`** (`useLookedFor`): a drag or a held
+  key is one change and one undo. When what holds it closes, by Escape too, the old value is back.
+- **The handles of a gradient are there while its settings are open.** A press on them does not close
+  the popup. The canvas captures the pointer, so the press is what tells, not the click. In a narrow
+  panel the settings cover the drawing: a button closes them and leaves the handles until the next
+  press elsewhere.
+
 ### Several elements
 
 What is selected is a list of ids. What acts on it is in
@@ -320,6 +353,12 @@ is exported around what it holds, not with its own box.
   what is transparent, nor the names or ids of layers. The name of the exported element is its title.
   A text cut in part is in it whole, and the panel says so. What another shape covers stays: the file
   is there to be edited.
+- **An SVG says everything CSS does, except a blur of what is behind** (`drawingSvg.ts`): gradients,
+  strokes, shadows and blurs are ordinary SVG, blends are a class. Other apps may not read the last
+  two. The panel says when a blur behind is lost. A blend does not reach through a frame that cuts
+  and has no fill of its own.
+- **Effects count in what shows**: a shadow or a blur makes the file larger, and what a frame cuts
+  away is still in the file while its shadow reaches back in.
 - **Lines of text are read from the browser**, which is the one that broke them (`textLayout.ts`).
   An SVG has each line at its place, as text that can still be selected.
 - **A file says which fonts it does not hold.** Only the default font comes with the app. For any

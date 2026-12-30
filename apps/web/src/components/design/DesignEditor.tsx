@@ -120,6 +120,7 @@ import {
 import { DesignWelcome } from "./DesignWelcome";
 import { uprightAround } from "./designGeometry";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
+import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 import { useDesignSize } from "./useDesignSize";
@@ -199,6 +200,10 @@ export function DesignEditor({
       : withDesignOperations(saved, [updateOf(previewed, preview.props)]);
   const pages = designChildren(elements, null);
   const page = pages.find(({ id }) => id === shownPageId) ?? pages[0] ?? null;
+  /** The fill whose settings are open, on this element: its gradient can be placed on the drawing. */
+  const [openFill, setOpenFill] = useState<{ readonly element: string; readonly id: string }>();
+  /** The settings in a bubble, where there is no room for the side panel. */
+  const [isBubbleOpen, setIsBubbleOpen] = useState(false);
   const fonts = useDesignFonts();
   const tree = page === null ? null : designTree(elements, page.id, fonts);
   const top = tree?.top ?? [];
@@ -209,6 +214,9 @@ export function DesignEditor({
   const changeable = tree === null ? [] : movable(tree, selectedIds);
   /** The selected element, when there is only one. */
   const selected = chosen.length === 1 ? chosen[0]! : null;
+  // Selected again later, it does not start with the handles of a gradient.
+  if (openFill !== undefined && openFill.element !== selected?.element.id) setOpenFill(undefined);
+  if (isBubbleOpen && chosen.length === 0) setIsBubbleOpen(false);
   const openLayers = useOpenLayers(tree, selected?.element.id ?? null);
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const isPast = history?.banner !== undefined;
@@ -474,18 +482,30 @@ export function DesignEditor({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const { target, currentTarget } = event;
-    // Popups are portals: React hands over their keys too.
-    if (!(target instanceof Node) || !currentTarget.contains(target)) return;
+    // Popups are portals: React hands over their keys too. What they changed is undone from there.
+    const isInPopup = !(target instanceof Node) || !currentTarget.contains(target);
     if (event.defaultPrevented || isEditableFocused(target)) return;
     const { altKey, ctrlKey, metaKey } = event;
     // Many keyboards write [ and ] with AltGr or Option.
     const isTyped = event.getModifierState("AltGraph") || (altKey && !ctrlKey && !metaKey);
     const isChord = (ctrlKey || metaKey) && !isTyped;
-    const run = isChord ? chordAction(event) : isTyped ? stackAction(event) : keyAction(event);
+    if (isInPopup && !isChord) return;
+    const run = isInPopup
+      ? turnAction(event)
+      : isChord
+        ? chordAction(event)
+        : isTyped
+          ? stackAction(event)
+          : keyAction(event);
     if (run === null) return;
     event.preventDefault();
     event.stopPropagation();
     run();
+  };
+  const turnAction = ({ key, shiftKey, altKey }: KeyboardEvent): (() => void) | null => {
+    const pressed = altKey ? "" : key.toLowerCase();
+    if (pressed === "z") return () => turn(shiftKey ? "redo" : "undo");
+    return pressed === "y" && !shiftKey ? () => turn("redo") : null;
   };
   const chordAction = (event: KeyboardEvent): (() => void) | null => {
     const { key, code, shiftKey, altKey, repeat } = event;
@@ -495,13 +515,13 @@ export function DesignEditor({
       const isFrame = !shiftKey && (pressed === "g" || code === "KeyG");
       return isFrame ? once(repeat, () => actions.onHold("frame")) : null;
     }
-    if (pressed === "z") return () => turn(shiftKey ? "redo" : "undo");
+    const turning = turnAction(event);
+    if (turning !== null) return turning;
     if (shiftKey) {
       if (pressed === "g") return once(repeat, actions.onUngroup);
       if (pressed === "l") return once(repeat, () => actions.onToggle("locked"));
       return pressed === "h" ? once(repeat, () => actions.onToggle("hidden")) : null;
     }
-    if (pressed === "y") return () => turn("redo");
     if (pressed === "g") return once(repeat, () => actions.onHold("group"));
     if (pressed === "d") return once(repeat, actions.onDuplicate);
     return pressed === "a"
@@ -534,13 +554,15 @@ export function DesignEditor({
   };
 
   const arranged = { tree: tree!, ids: selectedIds, disabled: !canChangeSelected };
-  const fields =
+  const fieldsOf = (placeOnDrawing?: (id: string) => ReactNode) =>
     tree === null || chosen.length === 0 ? null : (
       <div className="flex flex-col gap-3">
         <DesignAlignFields {...arranged} onChange={changeTogether} />
-        {selected === null || isDrawnToScale(chosen) ? (
+        {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
-        ) : (
+        ) : null}
+        {/* Colors and effects are those of one element: several show none, so none changes unseen. */}
+        {selected === null ? null : (
           <DesignElementFields
             tree={tree}
             node={selected}
@@ -551,6 +573,11 @@ export function DesignEditor({
               setPreview(props === null ? undefined : { id: selected.element.id, props })
             }
             onSet={setSettings}
+            fileColors={() => colorsIn(saved.values())}
+            onOpenFill={(id) =>
+              setOpenFill(id === null ? undefined : { element: selected.element.id, id })
+            }
+            placeOnDrawing={placeOnDrawing}
           />
         )}
       </div>
@@ -680,7 +707,10 @@ export function DesignEditor({
             canEdit={canEdit}
             size={size}
             onResize={setSize}
-            onSelect={setSelection}
+            onSelect={(ids) => {
+              setSelection(ids);
+              setOpenFill(undefined);
+            }}
             onChange={change}
             onMenu={(event) => {
               const { clientX, clientY, currentTarget } = event;
@@ -696,14 +726,22 @@ export function DesignEditor({
             onDrawn={() => setTool("select")}
             onWrite={write}
             frameName={frameName}
+            gradientId={openFill?.id ?? null}
             renderSize={({ width, height, count, isLine, isStill }) => {
               const size = isLine ? sizeText.length(width) : sizeText.size({ width, height });
               const text = count > 1 ? gt`${{ elements: severalText }}, ${{ size }}` : size;
               const label = <span className={DESIGN_SIZE_CLASS}>{text}</span>;
-              return fields === null || !isStill ? (
+              // Settings that are open stay so while a handle of their gradient is dragged.
+              return chosen.length === 0 || (!isStill && !isBubbleOpen) ? (
                 label
               ) : (
-                <Popover>
+                <Popover
+                  open={isBubbleOpen}
+                  onOpenChange={(open) => {
+                    setIsBubbleOpen(open);
+                    setOpenFill(undefined);
+                  }}
+                >
                   <PopoverTrigger
                     render={
                       <button
@@ -716,7 +754,24 @@ export function DesignEditor({
                   >
                     {label}
                   </PopoverTrigger>
-                  <PopoverPopup width="sm">{fields}</PopoverPopup>
+                  <PopoverPopup width="sm">
+                    {fieldsOf((id) => (
+                      <div className="px-3 pt-3">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => {
+                            setIsBubbleOpen(false);
+                            if (selected !== null)
+                              setOpenFill({ element: selected.element.id, id });
+                          }}
+                        >
+                          <T>Place on the drawing</T>
+                        </Button>
+                      </div>
+                    ))}
+                  </PopoverPopup>
                 </Popover>
               );
             }}
@@ -809,10 +864,10 @@ export function DesignEditor({
                       <ShapesIcon className="size-4 text-muted-foreground" />
                       {severalText}
                     </h2>
-                    {fields}
+                    {fieldsOf()}
                   </section>
                 ) : (
-                  <SelectedElement element={selected.element}>{fields}</SelectedElement>
+                  <SelectedElement element={selected.element}>{fieldsOf()}</SelectedElement>
                 )}
                 <DesignExport tree={tree} node={selected} isSeveral={selected === null} />
               </>

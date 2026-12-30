@@ -3,8 +3,10 @@ import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
 import type { CSSProperties } from "react";
 
-import { solidPaints } from "./designPaint";
+import { letterPaint } from "./designPaint";
 import { type DesignSize, rectOf } from "./designView";
+
+const NO_SIZE = { width: 0, height: 0 };
 
 type Json = DesignProps[string];
 type Settings = { readonly [key: string]: Json };
@@ -82,7 +84,8 @@ export function textStyle(props: DesignProps): CSSProperties {
     overflowWrap: "anywhere",
     // The same line breaks at every zoom.
     textRendering: "geometricPrecision",
-    color: solidPaints(props.fills).at(-1) ?? "#000000",
+    // While it is typed. A drawn text whose letters are cut out of its fills says so itself.
+    color: letterPaint(props.fills, NO_SIZE).color,
     ...saidStyle(props),
   };
 }

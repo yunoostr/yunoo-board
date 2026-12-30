@@ -34,8 +34,7 @@ import {
   spread,
   turnAll,
 } from "./designArrange";
-import { NumberField } from "./DesignElementFields";
-import { readLength, readNumber, SideLetter } from "./DesignFields";
+import { DesignNumberField, readLength, readNumber, SideLetter } from "./DesignFields";
 import { plainAngle } from "./designGeometry";
 import type { DesignTree } from "./designTree";
 
@@ -95,7 +94,7 @@ export function DesignAlignFields({ tree, ids, disabled, onChange }: ArrangeProp
           >
             <T context="gives elements the same space between them">Distribute</T>
           </Button>
-          <NumberField
+          <DesignNumberField
             label={
               axis === "x" ? gt`Horizontal space between them` : gt`Vertical space between them`
             }
@@ -156,7 +155,7 @@ export function DesignBoxFields({ tree, ids, disabled, onChange }: ArrangeProps)
     // Something else starts with fields of its own, never with what was being typed for this.
     <div key={ids.join(" ")} className="grid grid-cols-2 gap-2 text-sm">
       {(["x", "y"] as const).map((axis) => (
-        <NumberField
+        <DesignNumberField
           key={axis}
           label={axis === "x" ? gt`Horizontal position` : gt`Vertical position`}
           sign={axis.toUpperCase()}
@@ -167,7 +166,7 @@ export function DesignBoxFields({ tree, ids, disabled, onChange }: ArrangeProps)
         />
       ))}
       {(["width", "height"] as const).map((side) => (
-        <NumberField
+        <DesignNumberField
           key={side}
           label={side === "width" ? gt`Width` : gt`Height`}
           sign={<SideLetter side={side} />}
@@ -178,7 +177,7 @@ export function DesignBoxFields({ tree, ids, disabled, onChange }: ArrangeProps)
         />
       ))}
       {others.length > 0 ? null : (
-        <NumberField
+        <DesignNumberField
           label={gt`Rotation`}
           sign={<RotateCwIcon />}
           value={plainAngle(rotation)}

@@ -1,8 +1,7 @@
 /** Where the browser puts each line of a text: an SVG breaks no lines of its own. */
-import type { DesignElement } from "@yunoo/contracts";
-
-import { type DesignPaint, isClear, solidFills } from "../designPaint";
+import { type DesignPaint, isClear, letterPaint, letterPaints } from "../designPaint";
 import { type DesignRun, runsOf } from "../designText";
+import type { DesignNode } from "../designTree";
 import type { DesignRect } from "../designView";
 
 /** What is written in one go: on one line, with one look. */
@@ -19,7 +18,8 @@ export interface TextPiece {
     readonly italic: boolean;
     readonly letterSpacing: string;
   };
-  readonly paint: Pick<DesignPaint, "color" | "opacity">;
+  /** From back to front. Never none: what is not painted is no piece. */
+  readonly paints: ReadonlyArray<DesignPaint>;
   /** Where its letters are, in the text's own space. */
   readonly ink: DesignRect;
 }
@@ -85,7 +85,7 @@ const NO_TABS = /[^\t]+/g;
  * measured of each font.
  */
 export function textLayout(
-  { props }: DesignElement,
+  { element: { props }, box }: DesignNode,
   drawn: Element,
   ascents: Map<string, number>,
 ): TextLayout {
@@ -96,6 +96,9 @@ export function textLayout(
   // for one that leans.
   const pen = document.createElement("canvas").getContext("2d");
   const runs = runsOf(props);
+  const fills = letterPaints(props.fills, box);
+  // Letters cut out of a background have it under a color of their own too.
+  const under = letterPaint(props.fills, box).background === undefined ? [] : fills;
   /** Whether a word is under way: only its first letter is made a capital. */
   let isInWord = false;
   const recased = (text: string, transform: string) => {
@@ -122,10 +125,13 @@ export function textLayout(
     let ascent = ascents.get(key);
     if (ascent === undefined) ascents.set(key, (ascent = ascentOf(span)));
     const { color } = run.settings;
-    const paint =
-      typeof color === "string"
-        ? { color, opacity: 1 }
-        : (solidFills(props.fills).at(-1) ?? { color: "#000000", opacity: 1 });
+    const paints =
+      typeof color !== "string"
+        ? fills
+        : isClear(color, 1)
+          ? under
+          : [...under, { id: "own", color, opacity: 1 }];
+    if (paints.length === 0) return;
     const isItalic = fontStyle !== "normal";
     const isUnderlined = style.textDecorationLine !== "none";
     if (pen !== null) pen.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
@@ -137,7 +143,7 @@ export function textLayout(
           if (part.index > 0) isInWord = false;
           const rect = rectOf(from + part.index, from + part.index + part[0].length);
           const text = recased(part[0], style.textTransform);
-          if (text.trim() === "" || rect.width === 0 || isClear(paint)) continue;
+          if (text.trim() === "" || rect.width === 0) continue;
           const y = rect.top - corner.top;
           const letters = pen?.measureText(text);
           const above = letters?.actualBoundingBoxAscent ?? ascent;
@@ -156,7 +162,7 @@ export function textLayout(
               italic: isItalic,
               letterSpacing,
             },
-            paint,
+            paints,
             ink: {
               x: rect.left - corner.left - before,
               y: y + ascent - above,

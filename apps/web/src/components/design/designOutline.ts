@@ -59,15 +59,6 @@ export function outlinePath(node: DesignNode, thickness = 0): string {
     .join("");
 }
 
-const DASHES = { solid: undefined, dashed: [3, 2], dotted: [1, 1] } as const;
-export const outlineDashes = ({
-  style,
-  width,
-}: {
-  readonly style: keyof typeof DASHES;
-  readonly width: number;
-}) => DASHES[style]?.map((share) => share * width).join(" ");
-
 /** SVG's own: past it, a corner is cut instead of pointed. */
 const MITER_LIMIT = 4;
 const scaled = ({ x, y }: DesignPoint, by: number) => ({ x: x * by, y: y * by });

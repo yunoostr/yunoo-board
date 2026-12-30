@@ -19,6 +19,7 @@ import {
   turned,
   uprightAround,
 } from "./designGeometry";
+import { inkAround } from "./designPaint";
 import { textSize } from "./designText";
 import {
   boundsOf,
@@ -44,6 +45,8 @@ export interface DesignNode {
   readonly children: ReadonlyArray<DesignNode>;
   /** What it covers in the element that holds it, with what goes past its own edges. */
   readonly extent: DesignRect;
+  /** What is painted there: `extent` with strokes, shadows and blurs, which take no room. */
+  readonly ink: DesignRect;
   /** A frame that hides what goes past its edges. One that has nothing to hide does not say so. */
   readonly clips: boolean;
 }
@@ -111,17 +114,24 @@ function makeNode(element: DesignElement, children: ReadonlyArray<DesignNode>): 
   const box = boxOf(element, children);
   const inside = { x: 0, y: 0, width: box.width, height: box.height };
   const held = boundsOf(children.map(({ extent }) => extent));
-  const isPast = held !== null && !contains(inside, held);
-  const clips = isPast && element.type === "frame" && element.props.overflow !== true;
-  const isGroup = element.type === "group";
-  const covered =
-    held !== null && isGroup ? held : isPast && !clips ? boundsOf([inside, held])! : inside;
+  const painted = boundsOf(children.map(({ ink }) => ink));
+  const isFrame = element.type === "frame";
+  const clips =
+    isFrame && element.props.overflow !== true && painted !== null && !contains(inside, painted);
+  const withInside = (rect: DesignRect | null) => {
+    if (rect === null || clips) return inside;
+    // A group's own box says only what it turns around.
+    return element.type === "group" ? rect : boundsOf([inside, rect])!;
+  };
+  /** In the element that holds this one. */
+  const upright = (covered: DesignRect) => uprightAround(asPlace(outside(box, covered)));
   return {
     element,
     box,
     outline: outlineOf(element, box, children),
     children,
-    extent: uprightAround(asPlace(outside(box, covered))),
+    extent: upright(withInside(held)),
+    ink: upright(inkAround(element.type, element.props, withInside(painted))),
     clips,
   };
 }
