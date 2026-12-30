@@ -1,5 +1,4 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { PullRequestChangeBreakdown } from "@yunoo/contracts";
@@ -25,13 +24,13 @@ import { PullRequestDiffStats, PullRequestReadStatus } from "./PullRequestPresen
 import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
 import {
   pullRequestTarget,
-  usePullRequestDiff,
   type PullRequestDiffParams,
   type PullRequestParams,
 } from "./usePullRequestDiff";
-import { usePullRequestFileFilter } from "./usePullRequestFileFilter";
-import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
-import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { NdFilesSheet } from "../../new-design/review/NdFilesSheet";
+import { useChangedFileLabel } from "./useChangedFileLabel";
+import { useChangedFiles, type ChangedFiles } from "./useChangedFiles";
 import { requestPullRequestFileJump } from "./pullRequestFileJump";
 import { fileDirectory, groupByDirectory } from "./pullRequestFileSections";
 import type { MessageResolver } from "../../i18n/messages";
@@ -43,36 +42,6 @@ const BREAKDOWN_LABELS = {
   generated: msg({ context: "kind of changed file" })`Generated`,
   docs: msg({ context: "kind of changed file" })`Docs`,
 } satisfies Record<keyof NonNullable<PullRequestChangeBreakdown>, string | Msg>;
-
-function useChangedFiles(params: PullRequestDiffParams) {
-  const detail = useEnvironmentQuery(composerPullRequests.detail(pullRequestTarget(params)));
-  // A commit's diff is part of the pull request, so the PR's file counts and viewed state don't apply.
-  const pr = params.commit ? null : detail.data;
-  const terminology = sourceControlClients.get(
-    (detail.data ?? params.initialSummary)?.provider,
-  ).changeRequest;
-  const diff = usePullRequestDiff(params, terminology);
-  const viewed = usePullRequestFilesViewed(params, pr);
-  const reviewDraft = usePullRequestReviewDraft(params);
-  const filter = usePullRequestFileFilter(
-    diff.parsed,
-    viewed,
-    undefined,
-    reviewDraft.draft.comments.map((comment) => comment.path),
-  );
-  const parsed = filter.parsed;
-  return {
-    diff,
-    filter,
-    viewed,
-    pr,
-    terminology,
-    parsed,
-    loading: diff.isPending && parsed.kind === "empty" && !diff.error,
-  };
-}
-
-type ChangedFiles = ReturnType<typeof useChangedFiles>;
 
 function loadingRowCount(files: ChangedFiles) {
   return Math.min(files.pr?.changedFiles ?? 4, 6);
@@ -150,40 +119,11 @@ const FileRow = memo(function FileRow(props: {
   readonly onPress: (path: string) => void;
 }) {
   const { file } = props;
-  const gt = useGT();
-  const values = { path: file.path, additions: file.additions, deletions: file.deletions };
+  const label = useChangedFileLabel();
   return (
     <RowPressable
       accessibilityRole="button"
-      accessibilityLabel={
-        props.viewed
-          ? gt`View diff for ${{ path: values.path }}, ${plural(
-              { additions: values.additions },
-              {
-                one: part`${{ additions: values.additions }} addition`,
-                other: part`${{ additions: values.additions }} additions`,
-              },
-            )}, ${plural(
-              { deletions: values.deletions },
-              {
-                one: part`${{ deletions: values.deletions }} deletion`,
-                other: part`${{ deletions: values.deletions }} deletions`,
-              },
-            )}, viewed`
-          : gt`View diff for ${{ path: values.path }}, ${plural(
-              { additions: values.additions },
-              {
-                one: part`${{ additions: values.additions }} addition`,
-                other: part`${{ additions: values.additions }} additions`,
-              },
-            )}, ${plural(
-              { deletions: values.deletions },
-              {
-                one: part`${{ deletions: values.deletions }} deletion`,
-                other: part`${{ deletions: values.deletions }} deletions`,
-              },
-            )}`
-      }
+      accessibilityLabel={label(file, props.viewed)}
       onPress={() => props.onPress(file.path)}
       className="min-h-14 flex-row items-center gap-3 border-b border-border-subtle py-3 active:opacity-70"
     >
@@ -487,13 +427,31 @@ function DirectoryRow(props: {
 }
 
 /** The `PullRequestFiles` sheet: a changed-file picker presented over a file diff. */
-export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDiffParams>) {
-  const params = route.params;
+export function PullRequestFilesSheet({
+  route,
+}: StaticScreenProps<
+  PullRequestDiffParams & {
+    /** Opened from the pull request, not over a diff: the file takes the sheet's place. */
+    readonly opensPage?: boolean;
+  }
+>) {
+  const { opensPage, ...params } = route.params;
   const navigation = useNavigation();
   const gt = useGT();
   const m = useMessages();
   const files = useChangedFiles(params);
   const { diff, filter, viewed, parsed, loading } = files;
+  const newFrame = useNewFrame();
+  const openFile = (path: string) => {
+    if (opensPage) {
+      navigation.dispatch(StackActions.replace("PullRequestFile", { ...params, path }));
+      return;
+    }
+    requestPullRequestFileJump(navigation.getState()?.routes ?? [], path);
+    navigation.dispatch(
+      StackActions.popTo("PullRequestFile", { ...params, path, focus: undefined }),
+    );
+  };
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const [animationsReady, setAnimationsReady] = useState(false);
   const toggleDirectory = (directory: string) =>
@@ -502,6 +460,25 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
       if (!next.delete(directory)) next.add(directory);
       return next;
     });
+  if (newFrame)
+    return (
+      <NdFilesSheet
+        files={files}
+        onOpen={openFile}
+        onClose={() => navigation.goBack()}
+        notices={
+          <>
+            <PullRequestReadStatus
+              pending={false}
+              error={diff.error}
+              terminology={files.terminology}
+            />
+            <NoVisibleFiles files={files} />
+          </>
+        }
+        footer={<FilesFooter files={files} />}
+      />
+    );
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <SheetHeader
@@ -559,12 +536,7 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
                 <FileRow
                   file={item.file}
                   viewed={viewed.isViewed(item.file.path)}
-                  onPress={(path) => {
-                    requestPullRequestFileJump(navigation.getState()?.routes ?? [], path);
-                    navigation.dispatch(
-                      StackActions.popTo("PullRequestFile", { ...params, path, focus: undefined }),
-                    );
-                  }}
+                  onPress={openFile}
                 />
               )}
             </Animated.View>

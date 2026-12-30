@@ -2,6 +2,7 @@ import type { ProjectFaviconTarget } from "@yunoo/client-runtime/project-favicon
 import {
   createAssetEnvironmentAtoms,
   createBotPhotoUrlAtomFamily,
+  createSpaceImageUrlAtomFamily,
   createProjectFaviconUrlAtomFamily,
   projectFaviconResource,
 } from "@yunoo/client-runtime/state/assets";
@@ -39,6 +40,12 @@ export const projectFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
 });
 
 export const botPhotoUrlAtom = createBotPhotoUrlAtomFamily({
+  imageCache: projectFaviconCache,
+  createUrl: assetEnvironment.createUrl,
+  preparedConnection: environmentSession.preparedConnectionValueAtom,
+});
+
+export const spaceImageUrlAtom = createSpaceImageUrlAtomFamily({
   imageCache: projectFaviconCache,
   createUrl: assetEnvironment.createUrl,
   preparedConnection: environmentSession.preparedConnectionValueAtom,

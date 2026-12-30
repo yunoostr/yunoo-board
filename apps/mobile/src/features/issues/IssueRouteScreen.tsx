@@ -3,7 +3,6 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { issueEventSentence } from "@yunoo/client-runtime/issue-presentation";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { createIssueCommentPager } from "@yunoo/client-runtime/state/issues";
-import { visibleLinkedThreads } from "@yunoo/client-runtime/state/threads";
 import type {
   IssueComment,
   IssueCommentAudience,
@@ -42,12 +41,12 @@ import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { useEnvironmentServerConfig } from "../../state/entities";
 import { issueEnvironment, refreshIssueLists } from "../../state/issues";
 import { useEnvironmentQuery } from "../../state/query";
-import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { usePullToRefresh } from "../../state/use-pull-to-refresh";
+import { IssueBody } from "../../new-design/lists/IssueBody";
+import { useInFramePage } from "../../new-design/frame/new-frame-context";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspaceNavigation";
@@ -62,6 +61,7 @@ import { PullRequestSectionHeading } from "../pull-requests/PullRequestSectionHe
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { usePullRequestConnected } from "../pull-requests/usePullRequestConnected";
 import { IssueCommentComposer } from "./IssueCommentComposer";
+import { useIssueLinkedThreads, useOpenLinkedPullRequest } from "./issueLinks";
 import { issueIdentity, issueParamsKey, issueTarget, type IssueParams } from "./issueParams";
 import {
   IssueLabelPill,
@@ -251,9 +251,7 @@ function LinkedPullRequests(props: {
   readonly links: ReadonlyArray<IssueLinkedPullRequest>;
 }) {
   const gt = useGT();
-  const navigation = useNavigation();
-  // Only a git host's tracker shares its host with the change request it links.
-  const sameHost = sourceControlClients.find(props.params.tracker) !== undefined;
+  const open = useOpenLinkedPullRequest(props.params);
   return (
     <View className="gap-2">
       <PullRequestSectionHeading>
@@ -266,19 +264,7 @@ function LinkedPullRequests(props: {
             key={`${link.repository}#${link.number}`}
             accessibilityRole="button"
             accessibilityLabel={gt`${{ status: status.label }} pull request ${{ number: String(link.number) }}, ${{ title: link.title }}`}
-            onPress={() =>
-              sameHost
-                ? navigation.dispatch(
-                    StackActions.push("PullRequest", {
-                      environmentId: props.params.environmentId,
-                      projectId: props.params.projectId,
-                      repository: link.repository,
-                      number: link.number,
-                      ...(props.params.host ? { host: props.params.host } : {}),
-                    }),
-                  )
-                : void tryOpenExternalUrl(link.url)
-            }
+            onPress={() => open(link)}
             className="flex-row items-center gap-2 rounded-2xl bg-grouped-card p-3 active:opacity-70"
           >
             <SymbolView name={status.icon} size={15} tintColorClassName={status.tint} />
@@ -305,29 +291,7 @@ function LinkedPullRequests(props: {
 function LinkedThreads(props: { readonly params: IssueParams; readonly host: string }) {
   const gt = useGT();
   const openThread = useOpenThread();
-  const { environmentId, input } = issueTarget(props.params);
-  const listsThreads =
-    useEnvironmentServerConfig(environmentId)?.environment.capabilities.issueLinkedThreads === true;
-  const relations = useEnvironmentQuery(
-    listsThreads
-      ? issueEnvironment.linkedThreads({
-          environmentId,
-          input: { tracker: input.tracker, host: props.host, scope: input.scope, key: input.key },
-        })
-      : null,
-  );
-  const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
-  const hidingAnywhere = useAtomValue(environmentThreadShells.anyEnvironmentHidingAtom);
-  const loadedThreadRefs = useAtomValue(
-    environmentThreadShells.environmentThreadRefsAtom(environmentId),
-  );
-  const threads = visibleLinkedThreads(
-    relations.data?.threads ?? [],
-    environmentId,
-    loadedThreadRefs,
-    hiddenKeys,
-    hidingAnywhere,
-  );
+  const threads = useIssueLinkedThreads(props.params, props.host);
   if (threads.length === 0) return null;
   return (
     <View className="gap-2">
@@ -531,6 +495,7 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
     usesNativeWorkspaceColumns ? columnMetrics : screenMetrics,
   );
   const [composerFocused, setComposerFocused] = useState(false);
+  const inFrame = useInFramePage();
   const connected = usePullRequestConnected(params.environmentId);
   const detailAtom = issueEnvironment.detail(target);
   const detailQuery = useEnvironmentQuery(detailAtom);
@@ -606,6 +571,64 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
         ? CHAT_CONTENT_MAX_WIDTH
         : undefined;
   const url = issue?.url;
+  const activity = detail ? (
+    <>
+      <WorkflowRunsAbout
+        environmentId={issueTarget(params).environmentId}
+        item={{
+          subject: detail.url,
+          issue: {
+            ...issueTarget(params).input,
+            host: params.host ?? detail.host,
+          },
+        }}
+      />
+      <View className="gap-3">
+        <PullRequestSectionHeading>
+          {detail.commentCount > 0
+            ? gt`${plural(
+                { count: detail.commentCount },
+                {
+                  one: part`Activity · ${{ count: detail.commentCount }} comment`,
+                  other: part`Activity · ${{ count: detail.commentCount }} comments`,
+                },
+              )}`
+            : gt`Activity`}
+        </PullRequestSectionHeading>
+        {nextCursor !== null ? (
+          <Button
+            label={loadingOlder ? gt`Loading…` : gt`Load older comments`}
+            disabled={busy !== null || !canLoadOlder}
+            onPress={() => void loadOlder()}
+          />
+        ) : null}
+        {detail.commentsUnavailable ? (
+          <Text className="text-sm text-foreground-muted">
+            <T>Comments could not be loaded.</T>
+          </Text>
+        ) : timeline.length === 0 ? (
+          <Text className="text-sm text-foreground-muted">
+            <T>Nothing has happened here yet.</T>
+          </Text>
+        ) : null}
+        {timeline.map((item) => (
+          <View key={item.key}>{item.content}</View>
+        ))}
+      </View>
+    </>
+  ) : null;
+  const reactions =
+    detail?.reactions === undefined ? undefined : (
+      <IssueReactions
+        params={params}
+        reactions={detail.reactions}
+        canReact={access?.react === true}
+      />
+    );
+  const error =
+    mutationError ?? olderCommentsError ?? (detail && detailQuery.error ? detailQuery.error : null);
+  const loadFailure =
+    !detail && detailQuery.error && !detailQuery.isPending ? detailQuery.error : null;
   return (
     <PullRequestMarkdownRepository
       params={{
@@ -697,7 +720,7 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
               />
             }
             contentContainerStyle={{
-              paddingHorizontal: 16,
+              paddingHorizontal: inFrame ? 0 : 16,
               paddingTop: 8,
               paddingBottom: showComposer ? composerHeight + 16 : 24,
             }}
@@ -712,6 +735,22 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
               ) : (
                 <AppActivityIndicator className="my-12" colorClassName="accent-icon" />
               )
+            ) : inFrame ? (
+              <IssueBody
+                params={params}
+                issue={issue}
+                detail={detail}
+                access={access}
+                moving={busy === "state"}
+                onMove={moveTo}
+                onEditLabels={() => navigation.navigate("IssueLabels", identity)}
+                onEditAssignees={() => navigation.navigate("IssueAssignees", identity)}
+                reactions={reactions}
+                error={error}
+                loadFailure={loadFailure}
+              >
+                {activity}
+              </IssueBody>
             ) : (
               <View className="gap-5">
                 <IssueIdentity
@@ -739,64 +778,12 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                   )
                 ) : (
                   <>
-                    <PullRequestDescription
-                      markdown={detail.body}
-                      footer={
-                        detail.reactions !== undefined ? (
-                          <IssueReactions
-                            params={params}
-                            reactions={detail.reactions}
-                            canReact={access?.react === true}
-                          />
-                        ) : undefined
-                      }
-                    />
+                    <PullRequestDescription markdown={detail.body} footer={reactions} />
                     {detail.linkedPullRequests.length > 0 ? (
                       <LinkedPullRequests params={params} links={detail.linkedPullRequests} />
                     ) : null}
                     <LinkedThreads params={params} host={detail.host} />
-                    <WorkflowRunsAbout
-                      environmentId={issueTarget(params).environmentId}
-                      item={{
-                        subject: detail.url,
-                        issue: {
-                          ...issueTarget(params).input,
-                          host: params.host ?? detail.host,
-                        },
-                      }}
-                    />
-                    <View className="gap-3">
-                      <PullRequestSectionHeading>
-                        {detail.commentCount > 0
-                          ? gt`${plural(
-                              { count: detail.commentCount },
-                              {
-                                one: part`Activity · ${{ count: detail.commentCount }} comment`,
-                                other: part`Activity · ${{ count: detail.commentCount }} comments`,
-                              },
-                            )}`
-                          : gt`Activity`}
-                      </PullRequestSectionHeading>
-                      {nextCursor !== null ? (
-                        <Button
-                          label={loadingOlder ? gt`Loading…` : gt`Load older comments`}
-                          disabled={busy !== null || !canLoadOlder}
-                          onPress={() => void loadOlder()}
-                        />
-                      ) : null}
-                      {detail.commentsUnavailable ? (
-                        <Text className="text-sm text-foreground-muted">
-                          <T>Comments could not be loaded.</T>
-                        </Text>
-                      ) : timeline.length === 0 ? (
-                        <Text className="text-sm text-foreground-muted">
-                          <T>Nothing has happened here yet.</T>
-                        </Text>
-                      ) : null}
-                      {timeline.map((item) => (
-                        <View key={item.key}>{item.content}</View>
-                      ))}
-                    </View>
+                    {activity}
                   </>
                 )}
               </View>

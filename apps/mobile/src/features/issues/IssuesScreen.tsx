@@ -22,7 +22,15 @@ import type {
 } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
-import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  use,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { Keyboard, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -60,8 +68,9 @@ import {
   issueListFiltersAtom,
   issueSearchQuery,
 } from "./issueListFilters";
-import { issueViewMatches } from "./issueSavedViews";
-import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
+import type { PagedListView } from "../layout/workspace/paged-list-view";
+import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
+import { SavedViewsMenu, type SavedViewsMenuProps } from "../layout/workspace/SavedViewsMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
 const STATES = {
@@ -108,14 +117,29 @@ const rowKey = (item: EnvironmentIssueEntry) =>
     issueKey: item.key,
   });
 
+/** What a page needs to draw this list its own way. */
+export interface IssueListView extends PagedListView {
+  readonly entries: ReadonlyArray<EnvironmentIssueEntry>;
+  /** What could not be read. */
+  readonly notices: ReadonlyArray<string>;
+  readonly filters: PullRequestFilterMenu | null;
+  readonly savedViews: SavedViewsMenuProps<IssueSavedViewScope>;
+  readonly scopes: ReturnType<typeof issueFilterScopes>;
+  readonly answers: ReturnType<typeof useIssueList>["answers"];
+  readonly onSelect: (item: EnvironmentIssueEntry) => void;
+}
+
 export function IssuesScreen(
   props: {
     readonly sidebar?: boolean;
     readonly selectedIssueKey?: string | null;
     /** Places the list under a header of the caller's (the Android toolbar). */
     readonly renderFrame?: (filters: PullRequestFilterMenu | null, list: ReactNode) => ReactNode;
+    /** Draws the whole page from what this list holds; its filters and paging stay here. */
+    readonly Page?: ComponentType<{ readonly view: IssueListView }>;
   } = {},
 ) {
+  const { Page } = props;
   const gt = useGT();
   const messages = useMessages();
   const primaryColumn = use(NativePrimaryColumnContext);
@@ -267,7 +291,7 @@ export function IssuesScreen(
     assignee !== null;
   // The Android header's filter button opens every filter, as the pull request list's does.
   const headerMenu: PullRequestFilterMenu | null =
-    Platform.OS === "android"
+    Platform.OS === "android" || Page
       ? {
           actions: [
             {
@@ -320,6 +344,87 @@ export function IssuesScreen(
         }
       : null;
 
+  const savedViews: SavedViewsMenuProps<IssueSavedViewScope> = {
+    read: (preferences) => preferences.issueSavedViews,
+    write: (issueSavedViews) => ({ issueSavedViews }),
+    list: "issue",
+    suggestedName: involvement === "assigned" ? gt`Issues Assigned to Me` : "",
+    matches: issueViewMatches,
+    scope: {
+      query: tab.searchMode === "resting" ? "" : tab.query,
+      state,
+      involvement,
+      sort,
+      labels,
+      assignee,
+    },
+    onApply: (view) => {
+      setState(view.state);
+      setInvolvement(view.involvement);
+      setSort(view.sort);
+      setFilters({ labels: view.labels, assignee: view.assignee });
+      const viewQuery = view.query.trim();
+      workspace.dispatch(
+        viewQuery
+          ? { type: "search", tab: "issues" }
+          : { type: "cancel", tab: "issues", scrollToTop: true },
+      );
+      workspace.dispatch({ type: "query", tab: "issues", query: viewQuery });
+      scrollToTop();
+    },
+  };
+  const empty = {
+    title: list.error
+      ? gt`Couldn't load issues`
+      : connected.length > 0
+        ? query
+          ? gt`No results`
+          : gt`No matching issues`
+        : capable.length > 0
+          ? gt`Environment offline`
+          : environments.length > 0
+            ? gt`Issues unavailable`
+            : gt`Connect an environment`,
+    detail:
+      list.error ??
+      (connected.length > 0
+        ? gt`Issues from your environments' projects appear here.`
+        : capable.length > 0
+          ? gt`Reconnect to load issues.`
+          : environments.length > 0
+            ? gt`Update the environment's Yunoo server to browse issues.`
+            : gt`Add an environment in Settings to browse its issues.`),
+  };
+  const recordScroll = (offset: number) =>
+    workspace.recordScrollOffset("issues", Math.max(0, offset + contentTopInset));
+  if (Page)
+    return (
+      <Page
+        view={{
+          listRef,
+          entries,
+          notices,
+          filters: headerMenu,
+          savedViews,
+          scopes: filterScopes,
+          answers: list.answers,
+          onSelect: selectIssue,
+          loading: list.isPending && list.answers.length === 0,
+          refreshing: list.isPending && list.answers.length > 0,
+          onRefresh: list.refresh,
+          loadMore: (retry) => void loadMore(retry),
+          loadingMore,
+          loadMoreError: needsRetry ? (moreFailure ?? "") : null,
+          hasMore: continuable.length > 0,
+          empty,
+          contentTopInset,
+          initialScrollOffset,
+          recordScroll,
+          bottom: Math.max(bottomSafeArea, workspace.bottomClearance),
+        }}
+      />
+    );
+
   const content = (
     <View className={sidebar ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
       <LegendList
@@ -351,12 +456,7 @@ export function IssuesScreen(
         contentContainerStyle={{
           paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
-        onScroll={(event) => {
-          workspace.recordScrollOffset(
-            "issues",
-            Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
-          );
-        }}
+        onScroll={(event) => recordScroll(event.nativeEvent.contentOffset.y)}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
@@ -381,35 +481,7 @@ export function IssuesScreen(
                   : FILTER_ROW_STYLE
               }
             >
-              <SavedViewsMenu
-                read={(preferences) => preferences.issueSavedViews}
-                write={(issueSavedViews) => ({ issueSavedViews })}
-                list="issue"
-                suggestedName={involvement === "assigned" ? gt`Issues Assigned to Me` : ""}
-                matches={issueViewMatches}
-                scope={{
-                  query: tab.searchMode === "resting" ? "" : tab.query,
-                  state,
-                  involvement,
-                  sort,
-                  labels,
-                  assignee,
-                }}
-                onApply={(view) => {
-                  setState(view.state);
-                  setInvolvement(view.involvement);
-                  setSort(view.sort);
-                  setFilters({ labels: view.labels, assignee: view.assignee });
-                  const viewQuery = view.query.trim();
-                  workspace.dispatch(
-                    viewQuery
-                      ? { type: "search", tab: "issues" }
-                      : { type: "cancel", tab: "issues", scrollToTop: true },
-                  );
-                  workspace.dispatch({ type: "query", tab: "issues", query: viewQuery });
-                  scrollToTop();
-                }}
-              />
+              <SavedViewsMenu {...savedViews} />
               <ListFilterMenu
                 label={messages(STATES[state])}
                 active={state !== "open"}
@@ -516,32 +588,7 @@ export function IssuesScreen(
             </View>
           ) : (
             <View className="px-8 py-12">
-              <EmptyState
-                title={
-                  list.error
-                    ? gt`Couldn't load issues`
-                    : connected.length > 0
-                      ? query
-                        ? gt`No results`
-                        : gt`No matching issues`
-                      : capable.length > 0
-                        ? gt`Environment offline`
-                        : environments.length > 0
-                          ? gt`Issues unavailable`
-                          : gt`Connect an environment`
-                }
-                detail={
-                  list.error ??
-                  (connected.length > 0
-                    ? gt`Issues from your environments' projects appear here.`
-                    : capable.length > 0
-                      ? gt`Reconnect to load issues.`
-                      : environments.length > 0
-                        ? gt`Update the environment's Yunoo server to browse issues.`
-                        : gt`Add an environment in Settings to browse its issues.`)
-                }
-                variant="plain"
-              />
+              <EmptyState title={empty.title} detail={empty.detail} variant="plain" />
             </View>
           )
         }

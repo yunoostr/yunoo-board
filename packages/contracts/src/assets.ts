@@ -11,6 +11,7 @@ import { DesignAssetId, DesignTarget } from "./design.ts";
 import { ProjectFaviconPath } from "./project.ts";
 import { ToolActivityNativeAppReference } from "./providerRuntime.ts";
 import { EnvironmentThemeId } from "./server.ts";
+import { SpaceImage } from "./spaces.ts";
 
 const ASSET_PATH_MAX_LENGTH = 1024;
 
@@ -84,6 +85,8 @@ export const AssetResource = Schema.Union([
      */
     thumbnail: Schema.optionalKey(Schema.Literal(true)),
   }),
+  /** The picture of a space. Its URL names it, so a client keeps it without asking again. */
+  Schema.TaggedStruct("space-image", { image: SpaceImage }),
   /**
    * One URL for every app's logo: replace its last segment with the app's slug. The server fetches
    * them, so a client never contacts Composio.
