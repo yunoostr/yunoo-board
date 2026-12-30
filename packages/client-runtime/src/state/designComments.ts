@@ -70,7 +70,7 @@ const NOTHING: SavedComments = [];
 const NO_COMMENTS: FileComments = { comments: [], sending: null };
 
 /** Where the comments are written: at once, so nothing is lost when the app closes. */
-export interface CommentStorage {
+interface CommentStorage {
   /** Undefined when it cannot be read. */
   readonly read: () => string | null | undefined;
   /** Throws when it is full or refused: the comments then last as long as the app. */
