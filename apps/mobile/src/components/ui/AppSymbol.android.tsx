@@ -56,6 +56,7 @@ import IconDatabase from "@tabler/icons-react-native/IconDatabase";
 import IconDeviceDesktop from "@tabler/icons-react-native/IconDeviceDesktop";
 import IconDeviceLaptop from "@tabler/icons-react-native/IconDeviceLaptop";
 import IconDeviceMobile from "@tabler/icons-react-native/IconDeviceMobile";
+import IconDice5 from "@tabler/icons-react-native/IconDice5";
 import IconDots from "@tabler/icons-react-native/IconDots";
 import IconPlusMinus from "@tabler/icons-react-native/IconPlusMinus";
 import IconDotsVertical from "@tabler/icons-react-native/IconDotsVertical";
@@ -227,6 +228,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   desktopcomputer: IconDeviceDesktop,
   doc: IconFileText,
   "doc.on.doc": IconCopy,
+  dice: IconDice5,
   "doc.text": IconFileText,
   compass: IconCompass,
   "file.diff": IconFileDiff,

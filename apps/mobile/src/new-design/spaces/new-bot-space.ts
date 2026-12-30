@@ -1,9 +1,7 @@
-import { useGT } from "gt-react-native";
 import { type BotLayout, type EnvironmentId, SpaceId } from "@yunoo/contracts";
 import { botLayoutOfSpace } from "@yunoo/client-runtime/state/spaces";
 import { useState } from "react";
 
-import { SheetPickerRow } from "../../features/bots/SheetPickerRow";
 import { useSpaceView } from "../../state/spaces";
 
 /**
@@ -38,26 +36,4 @@ export function useNewBotSpace(environmentId: EnvironmentId | null) {
             choose: (id: string) => setChosen(SpaceId.make(id)),
           },
   };
-}
-
-/** The space among what a new bot starts with. */
-export function NewBotSpaceRow(props: {
-  readonly choice: NonNullable<ReturnType<typeof useNewBotSpace>["choice"]>;
-  readonly onChosen: () => void;
-}) {
-  const gt = useGT();
-  const { choice } = props;
-  return (
-    <SheetPickerRow
-      separated
-      icon="house"
-      label={gt({ context: "a set of bots" })`Space`}
-      value={choice.value}
-      actions={choice.actions}
-      onSelect={(id) => {
-        choice.choose(id);
-        props.onChosen();
-      }}
-    />
-  );
 }

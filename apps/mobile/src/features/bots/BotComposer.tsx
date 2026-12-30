@@ -1,9 +1,8 @@
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
-import { type BotLook, botLookOf, type BotLookParts, randomBotLook } from "@yunoo/shared/botLook";
+import type { BotLook, BotLookParts } from "@yunoo/shared/botLook";
 import { useGT } from "gt-react-native";
 import { type ReactNode, useRef } from "react";
 import {
-  AccessibilityInfo,
   Keyboard,
   type LayoutRectangle,
   type ScrollViewInstance,
@@ -18,9 +17,8 @@ import { Notice } from "../../components/ui/Notice";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useBarOverlap } from "../../components/ui/useBarInset";
 import { cn } from "../../lib/cn";
-import { useAccessoryNames } from "./accessoryNames";
 import { BotLookChoices } from "./BotLookChoices";
-import { useColorNames, useShapeNames } from "./lookNames";
+import { useLookShuffle } from "./useLookShuffle";
 
 /** Where the bot's face is drawn, with room for its hop. */
 export const COMPOSED_FACE_SIZE = 112;
@@ -105,32 +103,12 @@ export function BotComposer(props: {
   readonly children?: ReactNode;
 }) {
   const gt = useGT();
-  const shapeNames = useShapeNames();
-  const colorNames = useColorNames();
-  const accessoryNames = useAccessoryNames();
   const roleInput = useRef<TextInputInstance>(null);
   const { scroll, ...inView } = useFieldInView();
   const { locked, look, parts, team, submit } = props;
   const pointerEvents = locked ? "none" : "auto";
 
-  const shuffle = () => {
-    const next = randomBotLook({
-      current: look,
-      taken: team.flatMap(({ picture }) =>
-        picture.kind === "yunoo" ? [botLookOf(picture).color] : [],
-      ),
-      parts,
-      random: Math.random,
-    });
-    props.onLookChange(next);
-    AccessibilityInfo.announceForAccessibility(
-      [
-        ...(parts.shapes.length > 1 ? [shapeNames[next.shape]] : []),
-        colorNames[next.color],
-        accessoryNames[next.accessory],
-      ].join(", "),
-    );
-  };
+  const shuffle = useLookShuffle({ look, parts, team, onLookChange: props.onLookChange });
 
   return (
     <FullSheet

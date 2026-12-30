@@ -22,10 +22,10 @@ import { NdRow } from "../NdRow";
 import { NdText } from "../NdText";
 import { botModelText, folderName } from "./bot-settings.logic";
 
-interface BotSettingsParams {
+type BotSettingsParams = {
   readonly environmentId: string;
   readonly botId: string;
-}
+};
 
 function BotSettingsRows(props: {
   readonly environmentId: EnvironmentId;

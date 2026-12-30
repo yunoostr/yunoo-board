@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({
-  navigate: vi.fn(),
+  open: vi.fn(),
   view: undefined as SpaceView | undefined,
   machines: [
     { environmentId: "laptop", label: "Laptop", connectionState: "connected" },
@@ -33,7 +33,11 @@ vi.mock("react-native", () => {
   };
 });
 vi.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ navigate: fixture.navigate }),
+  StackActions: { replace: (name: string, params: object) => [name, params] },
+  useNavigation: () => ({
+    navigate: (name: string, params: object) => fixture.open([name, params]),
+    dispatch: fixture.open,
+  }),
   useRoute: () => ({ key: "sheet" }),
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -177,11 +181,11 @@ function offered(newFrame: boolean) {
 
 /** What "New bot" is opened with. */
 function newBotParams(newFrame: boolean) {
-  fixture.navigate.mockClear();
+  fixture.open.mockClear();
   show(newFrame, <NewChatSheet />, (shown) =>
     shown.querySelector<HTMLElement>('[aria-label="New bot"]')?.click(),
   );
-  return fixture.navigate.mock.calls;
+  return fixture.open.mock.lastCall?.[0];
 }
 
 beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
@@ -235,13 +239,13 @@ describe("a new chat, with a machine still saved by the current navigation", () 
 
   it("makes a new bot on the saved machine in the current navigation", () => {
     fixture.view = opened({ environmentId: studio, spaceId: "shop" });
-    expect(newBotParams(false)).toEqual([["NewBot", { environmentId: laptop }]]);
+    expect(newBotParams(false)).toEqual(["NewBot", { environmentId: laptop }]);
   });
 
   it("makes a new bot on the machine of the open space, or on any under All", () => {
     fixture.view = opened({ environmentId: studio, spaceId: "shop" });
-    expect(newBotParams(true)).toEqual([["NewBot", { environmentId: studio }]]);
+    expect(newBotParams(true)).toEqual(["NewBotPage", { environmentId: studio }]);
     fixture.view = opened(null);
-    expect(newBotParams(true)).toEqual([["NewBot", {}]]);
+    expect(newBotParams(true)).toEqual(["NewBotPage", {}]);
   });
 });

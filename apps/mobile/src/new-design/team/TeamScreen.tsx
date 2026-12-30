@@ -175,7 +175,6 @@ export function TeamScreen() {
   const [group, setGroup] = useState<{ readonly of: TeamGroupRef; readonly open: boolean } | null>(
     null,
   );
-  const newBotAt = typeof selection === "string" ? selection : selection?.[0];
   const blocks = teamBlocks(directory);
   const isEmpty = blocks.every(({ sections }) => sections.length === 0);
 
@@ -205,8 +204,8 @@ export function TeamScreen() {
             icon: "plus",
             onPress: () =>
               navigation.navigate(
-                "NewBot",
-                newBotAt === undefined ? undefined : { environmentId: String(newBotAt) },
+                "NewBotPage",
+                selection === null ? undefined : { environmentId: selection[0]! },
               ),
           },
         ]}

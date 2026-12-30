@@ -153,7 +153,10 @@ function TeamFaces(props: { readonly locked: boolean }) {
           large={large}
           disabled={props.locked}
           onPress={() =>
-            navigation.navigate("NewBot", environmentId === null ? {} : { environmentId })
+            navigation.navigate(
+              "NewBotPage",
+              selection === null ? undefined : { environmentId: selection[0]! },
+            )
           }
         >
           <View
