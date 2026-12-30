@@ -26222,13 +26222,45 @@
   "3ba901f36a7bda52": "Name of the layer",
   "d472e3564037cbfc": "Colors of the file",
   "213d93dfbe0d5344": "Export",
+  "2ffdbc31d20c9409": [
+    "Up to ",
+    ["count"],
+    " files are made at a time. Select fewer elements, or a frame or group that holds them."
+  ],
+  "37a75ca8fe49dc6e": "Drawings",
   "d3912a169d8fbb5a": "Preview of the export",
+  "4c2f0e92d19e2f5a": "Files to export",
+  "99c6b5d64dc872d1": ["Preview of ", ["name"]],
+  "787e4cd6d0820741": ["Saved together in ", ["name"], "."],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Scale",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " in"],
   "7564358f27f6aa67": "The image could not be made. Try a smaller scale.",
   "38a9565c53f02086": "The file could not be made. Try again.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Export ", ["count"], " file"],
+        "other": ["Export ", ["count"], " files"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Exported as ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file exported"],
+        "other": [["count"], " files exported"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Size of the drawing",
   "69e0d636a9f4f1b4": "This is too large for an image, even at 1×. Export it as SVG, or select a smaller part.",
   "aac880d486874081": [
     "This is too large for an image at ",
@@ -26237,19 +26269,36 @@
     ["largest"],
     "×."
   ],
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " selected element is hidden, and gives no file."],
+        "other": [["count"], " selected elements are hidden, and give no file."]
+      }
+    ]
+  ],
   "7a373bac3a08e738": "A frame cuts some of the text. The file holds that text in full, even the part you do not see.",
   "f81d202c10796b34": "An SVG cannot blur what is behind an element. Export a PNG to keep that blur.",
+  "0090bef1555908c8": "A PDF cannot blur what is behind an element. Export a PNG to keep that blur.",
   "50d3631a8d7c9bd4": [
     "Some characters use this device's own fonts, which are not in the file: ",
     ["characters"],
     ". They may look different elsewhere."
   ],
+  "16ca495e6fbb6939": [
+    "Some characters use this device's own fonts: ",
+    ["characters"],
+    ". Their lines go into the file as pictures, which cannot be selected."
+  ],
   "b24901753a3dfb71": "Export",
-  "16ee8765ef78ae5c": "One element, group or frame is exported at a time. Select only one.",
   "9c66be455ff0161d": "Select something in the drawing to export it.",
   "c1380dfdf785daaa": "This is hidden, so there is nothing to export.",
   "473eeef1e20fe572": "Transparent background",
+  "41642b1927c87d6f": "This is too large for a PDF of its own size. Choose a paper.",
   "4bcfd7aa33541119": "The preview could not be made. Check your connection, then try again.",
+  "be5356b9940e51e0": "Some of the text is a picture in the PDF, and cannot be selected there.",
   "b61b3078d9cca2f0": "Exporting…",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "This browser cannot draw slides.",

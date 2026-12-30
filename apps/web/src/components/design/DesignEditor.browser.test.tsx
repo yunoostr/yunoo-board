@@ -4,8 +4,9 @@ import {
   type DesignOperation,
   EnvironmentId,
 } from "@yunoo/contracts";
+import JSZip from "jszip";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { cdp, commands, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -876,19 +877,38 @@ describe("several elements", () => {
     ]);
   });
 
-  it("are not exported together: the export says so and makes no file", async () => {
-    await using _ = await open(LARGE);
-    await ready();
-    const several = page.getByText(/^One element, group or frame is exported at a time/);
-    const preview = page.getByRole("img", { name: "Preview of the export" });
-    await drawn("left").click({ force: true });
+  it("are exported in one file that holds them all, past what a browser saves at once", async () => {
+    const cards = Array.from({ length: 12 }, (_, index) =>
+      element(`card${index}`, "rectangle", "first", {
+        name: "Card",
+        x: index * 40,
+        y: 0,
+        width: 30,
+        height: 30,
+      }),
+    );
+    const many = new Map(
+      [elements.get("first")!, ...cards].map((each) => [each.id as string, each]),
+    );
+    await using _ = await open(LARGE, many);
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(12);
+    await drawn("card0").click({ force: true });
+    await press("{Control>}a{/Control}");
     await page.getByRole("button", { name: "Export" }).click();
-    await expect.element(preview).toBeVisible();
-    await drawn("right").click(shift);
-    await expect.element(several).toBeVisible();
-    await expect.element(preview).not.toBeInTheDocument();
-    await drawn("right").click(shift);
-    await expect.element(preview).toBeVisible();
+    await page.getByRole("button", { name: "PDF" }).click();
+    await expect.element(page.getByRole("img", { name: "Preview of Card 12.pdf" })).toBeVisible();
+    const saving = commands.savedFile();
+    await page.getByRole("button", { name: "Export 12 files" }).click();
+    const { name, base64 } = await saving;
+    expect(name).toBe("Drawings.zip");
+    const { files } = await JSZip.loadAsync(base64, { base64: true });
+    expect(Object.keys(files)).toEqual(
+      cards.map((_, index) => (index === 0 ? "Card.pdf" : `Card ${index + 1}.pdf`)),
+    );
+    for (const file of Object.values(files)) {
+      expect(await file.async("string")).toMatch(/^%PDF-/);
+    }
+    await expect.element(page.getByText("12 files exported")).toBeInTheDocument();
   });
 
   it("show no color and no effect, which are those of one element", async () => {

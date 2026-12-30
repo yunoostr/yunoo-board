@@ -28,7 +28,7 @@ import { observeResize } from "~/lib/observeResize";
 
 import { heldBy, updateOf } from "../designChanges";
 import { elementKind } from "../DesignShapeTools";
-import { textOf } from "../designText";
+import { layerName } from "../designText";
 import type { DesignNode, DesignTree } from "../designTree";
 import {
   layerRows,
@@ -108,12 +108,8 @@ export function DesignLayers({
   /** Goes up when a key moves something, so its row stays in view. */
   const [steps, setSteps] = useState(0);
 
-  const nameOf = ({ element }: DesignNode): string => {
-    const { type, props } = element;
-    if (typeof props.name === "string" && props.name !== "") return props.name;
-    const text = type === "text" ? textOf(props).trim().split("\n")[0]!.slice(0, 200) : "";
-    return text === "" ? messages(elementKind(element).label) : text;
-  };
+  const nameOf = ({ element }: DesignNode): string =>
+    layerName(element) ?? messages(elementKind(element).label);
   const isSearch = query !== null && query.trim() !== "";
   const rows = layerRows(tree, open, query ?? "", nameOf);
 

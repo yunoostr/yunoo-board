@@ -391,8 +391,9 @@ describe("the history of a design", () => {
     await button("Export").click();
     await button("SVG").click();
     const preview = page.getByRole("img", { name: "Preview of the export" });
-    await expect.poll(() => preview.element().getAttribute("src")).toContain("before");
-    expect(preview.element().getAttribute("src")).not.toContain("foreignObject");
+    const shown = () => preview.element().querySelector("image")!.getAttribute("href");
+    await expect.poll(shown).toContain("before");
+    expect(shown()).not.toContain("foreignObject");
     expect(server.sent).toEqual([]);
   });
 

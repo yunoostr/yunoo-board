@@ -1,4 +1,8 @@
 import { type DesignElement, DesignElementId } from "@yunoo/contracts";
+import cffFile from "katex/src/fonts/lib/Extra.otf?url";
+import ttfFile from "katex/dist/fonts/KaTeX_Main-Regular.ttf?url";
+import woffFile from "katex/dist/fonts/KaTeX_Main-Regular.woff?url";
+import woff2File from "katex/dist/fonts/KaTeX_Main-Regular.woff2?url";
 import tideFile from "@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff2?url";
 import { DESIGN_FONTS } from "@yunoo/shared/designFonts";
 import { createRef } from "react";
@@ -6,6 +10,7 @@ import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { openPdf } from "~/components/files/pdfDocument";
 import { render } from "../../../../test/render";
 import { importedFont } from "../fonts/designFonts";
 import { readImportedFont } from "../fonts/importedFonts";
@@ -18,6 +23,8 @@ import "../fonts/designFontFiles";
 import { drawingSvg } from "./drawingSvg";
 import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
+import { drawingPdf } from "./pdf/drawingPdf";
+import { type ExportPaper, sheetOf } from "./pdf/paper";
 
 type Props = DesignElement["props"];
 const element = (id: string, type: string, parentId: string, props: Props): DesignElement => ({
@@ -103,7 +110,8 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
         ...words("Fête du vent, dès 10 h", {
           fontFamily: name,
           fontSize: 20,
-          fontWeight: index % 2 === 0 ? 400 : heaviest,
+          // One of them has no bold, so the browser makes it.
+          fontWeight: index % 2 === 0 ? 400 : Math.max(700, heaviest),
         }),
       }),
     ),
@@ -138,6 +146,33 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
         base: gradient("linear", { x: 0, y: 0 }, { x: 0.5, y: 0 }, ["#0033ff", "#ff5a46"]),
       },
     }),
+  ],
+  arranged: [
+    board("arranged", {
+      ...at(20, 20, 300, 10),
+      sizing: { vertical: "hug" },
+      layout: {
+        mode: "row",
+        wrap: true,
+        gap: 10,
+        padding: { top: 16, right: 16, bottom: 16, left: 16 },
+      },
+    }),
+    element("a", "rectangle", "arranged", { ...at(200, 90, 60, 60), fills: fill("#0b5c5c") }),
+    element("bb", "text", "arranged", {
+      ...at(0, 0, 40, 20),
+      ...words("The path to the point is covered twice a day", {
+        grow: "height",
+        lineHeight: 1.25,
+      }),
+      sizing: { horizontal: "fill" },
+    }),
+    element("ccc", "star", "arranged", {
+      ...at(5, 5, 70, 50),
+      fills: fill("#ff5a46"),
+      rotation: 20,
+    }),
+    element("dddd", "rectangle", "arranged", { ...at(0, 0, 220, 30), fills: fill("#ffb400") }),
   ],
   imported: [
     board("imported", at(20, 20, 300, 160)),
@@ -682,6 +717,30 @@ function offShare(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   return (4 * off) / a.length;
 }
 
+/** The file as another reader than this browser's own shows it, with what can be copied from it. */
+async function readPdf(file: Blob, scale: number) {
+  const task = openPdf(await file.arrayBuffer());
+  const read = await task.promise;
+  const sheet = await read.getPage(1);
+  const viewport = sheet.getViewport({ scale });
+  const { width, height } = viewport;
+  const [, , right, top] = viewport.viewBox;
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  await sheet.render({ canvas, viewport }).promise;
+  const { items } = await sheet.getTextContent();
+  const { info } = await read.getMetadata();
+  const made = {
+    data: canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data,
+    text: items.map((item) => ("str" in item ? item.str : "")).join(" "),
+    title: "Title" in info ? info.Title : undefined,
+    size: { width: right!, height: top! },
+  };
+  await task.destroy();
+  return made;
+}
+const pdfOf = async (drawing: Awaited<ReturnType<typeof drawingOf>>, paper: ExportPaper = "own") =>
+  (await drawingPdf(drawing, sheetOf(drawing.size, paper))).file;
+
 const drawingOf = async (drawn: ReadonlyArray<DesignElement>, id: string) => {
   await keepPhoto();
   const { tree } = treeOf(drawn);
@@ -760,7 +819,13 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
   // Other shapes than CSS boxes, so a smoothed edge may be a little beside.
   const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);
   // And a line under or through a text has its exact thickness, where a page has whole pixels.
-  expect(offShare(shown, svg)).toBeLessThan(name === "letters" ? 0.02 : 0.005);
+  const most = name === "letters" ? 0.02 : 0.005;
+  expect(offShare(shown, svg)).toBeLessThan(most);
+  // Two pixels a unit, as in the shot: a point of a PDF is more than a unit.
+  const pdf = await readPdf(await pdfOf(drawing), (2 * 96) / 72);
+  expect(offShare(shown, pdf.data)).toBeLessThan(most);
+  const inPdf = pdf.text.toLowerCase().replace(/\s+/g, "");
+  if (name !== "layers") for (const { text } of words) expect(inPdf).toContain(text);
 });
 
 it("gives a text alone the size it has on the canvas, and room for letters that go past", async () => {
@@ -839,6 +904,89 @@ it("writes what someone typed as text, and nothing that runs or loads", async ()
   expect(written.join("").replaceAll(" ", "")).toBe(MARKUP.replaceAll(" ", ""));
   const addresses = file.querySelector("style")!.textContent.match(/url\((?!data:font)/g);
   expect(addresses).toBeNull();
+});
+
+it("makes a PDF of the paper that is asked for, with letters that can be copied and no picture of them", async () => {
+  const drawn = [
+    board("root", { name: "Poster (1) é", ...at(0, 0, 400, 200) }),
+    element("a", "text", "root", {
+      ...at(20, 20, 300, 60),
+      ...words("AVATAR ) Tj (office", { fontSize: 24 }),
+    }),
+  ];
+  const file = await readPdf(await pdfOf(await drawingOf(drawn, "root"), "a4"), 1);
+  // On its side, as the drawing is.
+  expect(file.size.width).toBeCloseTo(841.89, 1);
+  expect(file.size.height).toBeCloseTo(595.28, 1);
+  expect(file).toMatchObject({ title: "Poster (1) é", text: "AVATAR ) Tj (office" });
+  // The paper above the drawing, then the drawing.
+  const at4 = (y: number) =>
+    Array.from(file.data.slice((y * 841 + 400) * 4, (y * 841 + 400) * 4 + 3));
+  expect([at4(20), at4(400)]).toEqual([
+    [255, 255, 255],
+    [232, 241, 239],
+  ]);
+});
+
+it("puts a text that no font of the app can write into a PDF as a picture", async () => {
+  const drawing = await drawingOf(
+    [
+      board("root"),
+      element("a", "text", "root", {
+        ...at(20, 20, 200, 60),
+        ...words("潮 tide", { fontSize: 40 }),
+      }),
+    ],
+    "root",
+  );
+  const { file, hasTextPictures } = await drawingPdf(drawing, sheetOf(drawing.size, "own"));
+  expect(hasTextPictures).toBe(true);
+  const { data, text } = await readPdf(file, 96 / 72);
+  expect(text).toBe("");
+  let dark = 0;
+  for (let index = 0; index < data.length; index += 4) if (data[index]! < 100) dark++;
+  expect(dark).toBeGreaterThan(200);
+});
+
+/** Imports a font under `name`, and draws `said` with it. */
+async function writtenWith(name: string, address: string, said: string) {
+  const asset = [...name].map((letter) => letter.charCodeAt(0).toString(16)).join("");
+  const fontFile = { asset: asset.padEnd(64, "0"), lightest: 400, heaviest: 400 };
+  const font = importedFont(name, fontFile);
+  const bytes = await (await fetch(address)).arrayBuffer();
+  await readImportedFont(font, async () => ({ bytes, mimeType: "font/ttf" }));
+  const props = words(said, { fontFamily: name, fontFile, fontSize: 32 });
+  const text = element("a", "text", "root", { ...at(20, 20, 260, 60), ...props });
+  const drawing = await drawingOf([board("root"), text], "root");
+  expect(drawing.fonts).toMatchObject({ missing: [], strays: "" });
+  const { width, height } = drawing.size;
+  const pixelSize = { width: width * 2, height: height * 2 };
+  const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);
+  const readBack = async () => {
+    const { file, hasTextPictures } = await drawingPdf(drawing, sheetOf(drawing.size, "own"));
+    const { data, text } = await readPdf(file, (2 * 96) / 72);
+    return { text, hasTextPictures, off: offShare(svg, data) };
+  };
+  return { bytes, readBack };
+}
+it.each([
+  ["TTF", ttfFile, "Low tide, 15:40"],
+  ["OTF", cffFile, "____"],
+  ["WOFF", woffFile, "Low tide, 15:40"],
+  ["WOFF2", woff2File, "Low tide, 15:40"],
+])("writes with an imported %s into a PDF", async (kind, address, said) => {
+  const { off, ...written } = await (await writtenWith(kind, address, said)).readBack();
+  expect(written).toEqual({ text: said, hasTextPictures: false });
+  expect(off).toBeLessThan(0.005);
+});
+
+it("puts a text whose font only the browser can read into a PDF as a picture", async () => {
+  const { bytes, readBack } = await writtenWith("Odd", ttfFile, "Low tide");
+  // The browser and the drawing have it already.
+  new Uint8Array(bytes).fill(255, 12);
+  const { off, ...written } = await readBack();
+  expect(written).toEqual({ text: "", hasTextPictures: true });
+  expect(off).toBeLessThan(0.005);
 });
 
 const say = (id: string, parent: string, text: string, place: Props) =>
@@ -1023,6 +1171,49 @@ it("holds an image once in an SVG however often it is seen, and no address in ei
   const svg = drawingSvg(drawing);
   expect(svg.match(/data:image\/png;base64,/g)).toHaveLength(1);
   expect(`${svg}${drawingPage(drawing)}`).not.toContain("blob:");
+});
+
+it("puts a photo in a PDF as the file it is, unless its colors are its own or adjusted", async () => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 48 });
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#d04030";
+  context.fillRect(0, 0, 64, 48);
+  context.fillStyle = "#3050c0";
+  context.fillRect(0, 24, 64, 24);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg"));
+  const plain = new Uint8Array(await blob!.arrayBuffer());
+  const profile = new TextEncoder().encode("ICC_PROFILE\0\x01\x01none");
+  const own = [0xff, 0xe2, 0, profile.length + 2, ...profile];
+  const profiled = Uint8Array.from([...plain.subarray(0, 2), ...own, ...plain.subarray(2)]);
+  keepImage("shot", plain);
+  keepImage("profiled", profiled);
+  const image = (id: string, asset: string, more: Props = {}) =>
+    element(id, "image", "photos", { ...at(id.length * 70 - 60, 20, 64, 48), asset, ...more });
+  const readAll = async (...shown: ReadonlyArray<DesignElement>) => {
+    const drawing = await drawingOf([board("photos"), ...shown], "photos");
+    const pdf = await pdfOf(drawing);
+    const { width, height } = drawing.size;
+    const svg = await pixels(svgAddress(drawingSvg(drawing)), {
+      width: width * 2,
+      height: height * 2,
+    });
+    expect(offShare(svg, (await readPdf(pdf, (2 * 96) / 72)).data)).toBeLessThan(0.01);
+    const text = new TextDecoder("latin1").decode(await pdf.arrayBuffer());
+    return {
+      photos: text.match(/\/DCTDecode/g)?.length ?? 0,
+      isAsItWas: text.includes(new TextDecoder("latin1").decode(plain)),
+    };
+  };
+  expect(await readAll(image("a", "shot"), image("bb", "shot"))).toEqual({
+    photos: 1,
+    isAsItWas: true,
+  });
+  const bright = { adjust: { brightness: 0.3 } };
+  expect(await readAll(image("a", "shot", bright), image("bb", "shot", bright))).toEqual({
+    photos: 1,
+    isAsItWas: false,
+  });
+  expect(await readAll(image("a", "profiled"))).toEqual({ photos: 1, isAsItWas: false });
 });
 
 it("makes no file of a drawing whose image cannot be had", async () => {

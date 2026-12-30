@@ -305,6 +305,32 @@
       }
     },
     {
+      "name": "brotli",
+      "version": "2.2.0",
+      "license": "MIT AND Apache-2.0",
+      "sourceUrl": "https://github.com/devongovett/brotli.js",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) Devon Govett"]
+        },
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright 2013 Google Inc. All Rights Reserved."]
+        }
+      ]
+    },
+    {
+      "name": "dfa",
+      "version": "2.0.0",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/devongovett/dfa",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) Devon Govett"]
+      }
+    },
+    {
       "name": "pdfjs-dist",
       "version": "6.4.299",
       "license": "Apache-2.0",
