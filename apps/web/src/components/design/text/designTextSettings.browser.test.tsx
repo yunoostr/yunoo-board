@@ -115,6 +115,16 @@ it("says which fonts are missing", async () => {
     .toBeVisible();
 });
 
+it("says that a font could not be read when that is known later", async () => {
+  await using _ = await openText({ ...words("Hello"), fontFamily: "Fraunces" });
+  await expect.element(choices("Font")).toHaveTextContent("Fraunces");
+  const broken = new FontFace("Fraunces Variable", "url(/no-such-font.woff2)");
+  document.fonts.add(broken);
+  await broken.load().catch(() => {});
+  await expect.element(page.getByText(/^Fonts that could not be loaded: Fraunces\./)).toBeVisible();
+  document.fonts.delete(broken);
+});
+
 it("offers only the weights a font has", async () => {
   await using _ = await openText({ ...words("Low tide"), fontFamily: "Space Grotesk" });
   await choices("Weight of the letters").click();

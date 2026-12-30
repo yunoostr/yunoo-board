@@ -24,6 +24,7 @@ import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts
 import {
   assetsIn,
   fromBotSettings,
+  importedFontsIn,
   isObject,
   toBotSettings,
   withAttachments,
@@ -350,6 +351,7 @@ const handlers = {
 
       // What is wrong whatever happens meanwhile is refused before anything is drawn.
       const assets = new Set(assetsIn(there));
+      const fonts = importedFontsIn(there);
       const typeOf = new Map<string, string>();
       const stored: Array<DesignProps> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
@@ -368,6 +370,7 @@ const handlers = {
             ? { ...named, width, height }
             : named,
           assets,
+          fonts,
         );
         if (Result.isFailure(props)) return yield* wrong(props.failure);
         stored.push(props.success);
@@ -451,6 +454,7 @@ const handlers = {
         element.props,
         attached.props,
         new Set([...assetsIn(elements), ...attached.added.map(({ asset }) => asset)]),
+        importedFontsIn(elements),
       );
       if (Result.isFailure(props)) {
         return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
@@ -501,7 +505,13 @@ const handlers = {
       }
       if (x !== undefined || y !== undefined) {
         const settings = { ...(x !== undefined && { x }), ...(y !== undefined && { y }) };
-        const props = fromBotSettings(element.type, element.props, settings, assetsIn(elements));
+        const props = fromBotSettings(
+          element.type,
+          element.props,
+          settings,
+          assetsIn(elements),
+          importedFontsIn(elements),
+        );
         if (Result.isFailure(props)) {
           return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
         }

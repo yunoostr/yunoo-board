@@ -4,6 +4,7 @@ import {
   DesignElementId,
   type DesignEvent,
   type OrchestrationV2ThreadShell,
+  type DesignProps,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,6 +12,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
@@ -792,6 +794,58 @@ it.effect("writes with the fonts there are, and is told of one that is not", () 
       settings: { fontFamily: "Arial" },
     });
     assert.include(other.data.message, "fontFamily: expected one of Inter, Gabarito");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("writes with a font the user imported, by its name alone", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const asset = "a".repeat(64);
+    const fontFile = { asset, lightest: 100, heaviest: 850 };
+    const title = yield* drawn("text", { text: "Tide" });
+    yield* sql`
+      INSERT INTO design_assets (file_id, asset, use, file_name, mime_type, bytes, added_at)
+      SELECT file_id, ${asset}, 'font', 'tide.woff2', 'font/woff2', 9, '2026-01-01' FROM design_files
+    `;
+    yield* byHand({
+      type: "update",
+      id: elementId(title),
+      expectedVersion: 1,
+      props: { fontFamily: "Tide Sans", fontFile },
+    });
+    const { settings } = (yield* ask("design_read", { id: title })).data;
+    assert.strictEqual(settings.fontFamily, "Tide Sans");
+    assert.notProperty(settings, "fontFile");
+    assert.notInclude((yield* ask("design_look", { id: title })).text, "not there");
+
+    // For a whole text, and for one of its parts.
+    const note = yield* drawn("text", {
+      runs: {
+        one: { order: "a0", text: "High ", fontFamily: "tide sans" },
+        two: { order: "a1", text: "water", fontFamily: "Caveat" },
+      },
+    });
+    assert.deepInclude((yield* inFile(note))!.props.runs, {
+      one: { order: "a0", text: "High ", fontFamily: "Tide Sans", fontFile },
+      two: { order: "a1", text: "water", fontFamily: "Caveat" },
+    });
+    const change = (id: string, version: number, next: DesignProps) =>
+      ask("design_update", { id, version, settings: next });
+    // Another font takes the file away with it, and what is sent again changes nothing.
+    yield* change(title, 2, { fontFamily: "Tide Sans", fontSize: 30 });
+    assert.deepInclude((yield* inFile(title))!.props, { fontFile, fontSize: 30 });
+    yield* change(title, 3, { fontFamily: "Literata" });
+    assert.notProperty((yield* inFile(title))!.props, "fontFile");
+    yield* change(note, 1, { runs: { one: { fontFamily: null } } });
+    assert.deepEqual((yield* inFile(note))!.props.runs, {
+      one: { order: "a0", text: "High " },
+      two: { order: "a1", text: "water", fontFamily: "Caveat" },
+    });
+
+    for (const wrong of [{ fontFile }, { fontFile: null }, { runs: { x: { fontFile } } }]) {
+      const refused = yield* change(title, 4, wrong);
+      assert.include(refused.data.message, "fontFile: name the font as fontFamily");
+    }
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
