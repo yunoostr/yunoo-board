@@ -1,0 +1,191 @@
+import type {
+  AutomationSummary,
+  BotLayout,
+  EnvironmentId,
+  InboxItem,
+  OrchestrationV2ThreadShell,
+  SpaceId,
+} from "@yunoo/contracts";
+
+import {
+  botLayoutOfSpace,
+  type ShownSpace,
+  type ShownSpaces,
+  spaceOfBot,
+  spaceOfInboxItem,
+  spaceOfThread,
+  spacesOfAutomation,
+  withBotLayoutOfSpace,
+} from "./spaces.ts";
+
+/** Names a space: its id is only unique on one server. */
+export interface SpaceRef {
+  readonly environmentId: EnvironmentId;
+  readonly spaceId: SpaceId;
+}
+
+export interface ListedSpace extends ShownSpace {
+  readonly environmentId: EnvironmentId;
+}
+
+/** The spaces of every server this app knows, and the one the person is in. */
+export interface SpaceView {
+  /** By server, in the order of the servers, then in the owner's. */
+  readonly spaces: ReadonlyArray<ListedSpace>;
+  readonly servers: ReadonlyMap<EnvironmentId, ShownSpaces>;
+  /** Null: everything shows, as "All" is chosen or there is only one space. */
+  readonly open: ListedSpace | null;
+}
+
+export const spaceKey = (ref: SpaceRef) => `${ref.environmentId}\u0000${ref.spaceId}`;
+
+export const spaceRefOf = (space: ListedSpace): SpaceRef => ({
+  environmentId: space.environmentId,
+  spaceId: space.id,
+});
+
+export const sameSpace = (left: SpaceRef | null, right: SpaceRef | null) =>
+  left?.environmentId === right?.environmentId && left?.spaceId === right?.spaceId;
+
+/**
+ * What a choice kept on the device opens. A space deleted since gives way to the default one of its
+ * server, where its bots went; a server that is gone gives way to everything.
+ */
+export function spaceView(
+  servers: ReadonlyMap<EnvironmentId, ShownSpaces>,
+  chosen: SpaceRef | null,
+): SpaceView {
+  const spaces = [...servers].flatMap(([environmentId, server]) =>
+    server.spaces.map((space): ListedSpace => ({ ...space, environmentId })),
+  );
+  const there =
+    chosen === null || spaces.length < 2
+      ? []
+      : spaces.filter((space) => space.environmentId === chosen.environmentId);
+  return {
+    spaces,
+    servers,
+    open:
+      there.find((space) => space.id === chosen?.spaceId) ??
+      there.find((space) => space.isDefault) ??
+      null,
+  };
+}
+
+const only = (
+  view: SpaceView,
+  environmentId: EnvironmentId,
+  of: (server: ShownSpaces) => SpaceId,
+): SpaceRef | null => {
+  const server = view.servers.get(environmentId);
+  return server === undefined ? null : { environmentId, spaceId: of(server) };
+};
+
+/** The space of a bot, or null on a server that is not listed. */
+export const spaceRefOfBot = (view: SpaceView, environmentId: EnvironmentId, botId: string) =>
+  only(view, environmentId, (server) => spaceOfBot(server, botId));
+
+interface SpacedThread {
+  readonly environmentId: EnvironmentId;
+  readonly source: Pick<OrchestrationV2ThreadShell, "botId" | "originBot" | "spaceId">;
+}
+
+const saysNothing = ({ source }: SpacedThread) =>
+  source.botId === undefined && source.originBot === undefined && source.spaceId === undefined;
+
+/** A subagent's thread names no bot and no space: it is where the thread that started it is. */
+export function spaceRefOfThread<Thread extends SpacedThread>(
+  view: SpaceView,
+  thread: Thread,
+  parentOf: (thread: Thread) => Thread | null | undefined,
+): SpaceRef | null {
+  const seen = new Set<Thread>();
+  let at = thread;
+  while (saysNothing(at) && !seen.has(at)) {
+    seen.add(at);
+    at = parentOf(at) ?? at;
+  }
+  return only(view, at.environmentId, (server) => spaceOfThread(server, at.source));
+}
+
+export const spaceRefOfInboxItem = (
+  view: SpaceView,
+  environmentId: EnvironmentId,
+  item: Pick<InboxItem, "botId" | "originBotId" | "spaceId">,
+) => only(view, environmentId, (server) => spaceOfInboxItem(server, item));
+
+/** Every space an automation shows in: one per bot it wakes that is in another. */
+export const spaceRefsOfAutomation = (
+  view: SpaceView,
+  environmentId: EnvironmentId,
+  automation: Pick<AutomationSummary, "bots" | "spaceId">,
+): ReadonlyArray<SpaceRef> => {
+  const server = view.servers.get(environmentId);
+  return server === undefined
+    ? []
+    : spacesOfAutomation(server, automation).map((spaceId) => ({ environmentId, spaceId }));
+};
+
+/**
+ * Whether the open space shows what is in these spaces. The one filter of every page: `null`, for
+ * what no space could be told of, only shows under "All".
+ */
+export const isInOpenSpace = (
+  view: SpaceView,
+  of: SpaceRef | null | ReadonlyArray<SpaceRef>,
+): boolean => {
+  if (view.open === null) return true;
+  const open = spaceRefOf(view.open);
+  const refs = of === null ? [] : "spaceId" in of ? [of] : of;
+  return refs.some((ref) => sameSpace(ref, open));
+};
+
+/** One server's bots, as a list of bots shows them. */
+interface BotsOfServer {
+  readonly environmentId: EnvironmentId;
+  readonly layout: BotLayout;
+}
+
+export type BotsOfSpace<List extends BotsOfServer> = List & {
+  readonly space: ListedSpace;
+  readonly server: ShownSpaces;
+  /** The order of the whole server, which a change to `layout` is put back into. */
+  readonly whole: BotLayout;
+};
+
+/** The order to save for the whole server once the one its space shows became `layout`. */
+export const wholeBotLayout = (
+  list: Pick<BotsOfSpace<BotsOfServer>, "space" | "server" | "whole">,
+  layout: BotLayout,
+): BotLayout =>
+  list.server.spaces.length < 2
+    ? layout
+    : withBotLayoutOfSpace(list.whole, list.server, list.space.id, layout);
+
+/** The lists of bots to show: the open space's, or one per space under "All". */
+export function botListsOfSpaces<List extends BotsOfServer>(
+  view: SpaceView,
+  lists: ReadonlyArray<List>,
+): ReadonlyArray<BotsOfSpace<List>> {
+  return lists.flatMap((list) => {
+    const server = view.servers.get(list.environmentId);
+    if (server === undefined) return [];
+    const { layout } = list;
+    const bots = [...layout.ungrouped, ...layout.groups.flatMap((group) => group.botIds)].map(
+      (id) => ({ id }),
+    );
+    return view.spaces
+      .filter(
+        (space) =>
+          space.environmentId === list.environmentId && isInOpenSpace(view, spaceRefOf(space)),
+      )
+      .map((space) => ({
+        ...list,
+        space,
+        server,
+        whole: layout,
+        layout:
+          server.spaces.length < 2 ? layout : botLayoutOfSpace(bots, layout, server, space.id),
+      }));
+  });
+}
