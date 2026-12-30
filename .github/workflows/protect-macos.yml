@@ -6,7 +6,7 @@ name: Protect on macOS
 on:
   workflow_dispatch:
   push:
-    branches: [main, "yunoo/yb-490-*"]
+    branches: [main]
     paths: &paths
       - apps/server/src/protect/**
       - apps/server/src/cli/protect.ts
@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: protect-macos-${{ github.sha }}
+  group: protect-macos-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
