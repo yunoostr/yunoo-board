@@ -3817,7 +3817,7 @@ describe("what comes while a bot step's automation paused by itself", () => {
           const runs = yield* AutomationRuns.AutomationRuns;
           const pause =
             by === "a bot"
-              ? runs.pauseForBot(id, "Hugo")
+              ? runs.pauseForBot(id, { botId: BotId.make("hugo"), name: "Hugo" })
               : Effect.as(runs.setEnabled({ id, enabled: false }), true);
           issuesAt("2026-12-23T09:01:00.000Z", 0, 45);
           yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
@@ -3846,7 +3846,7 @@ describe("what comes while a bot step's automation paused by itself", () => {
         const runs = yield* AutomationRuns.AutomationRuns;
         issuesAt("2026-12-23T09:01:00.000Z", 0, 2);
         yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
-        assert.isFalse(yield* runs.pauseForBot(id, "Hugo"));
+        assert.isFalse(yield* runs.pauseForBot(id, { botId: BotId.make("hugo"), name: "Hugo" }));
         issuesAt("2026-12-23T09:04:30.000Z", 2, 2);
         yield* sweepFor("2026-12-23T09:05:00.000Z", 2);
         assert.strictEqual((yield* listed)?.heldStarts, 4);
