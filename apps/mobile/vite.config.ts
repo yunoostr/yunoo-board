@@ -14,6 +14,7 @@ const reactTests = [
   "src/components/Bouille.test.tsx",
   "src/new-design/NdRow.test.tsx",
   "src/new-design/NdSheet.test.tsx",
+  "src/new-design/inbox/InboxItemPage.test.tsx",
   "src/new-design/lists/newIssueDraft.test.tsx",
   "src/new-design/git/GitSheets.test.tsx",
   "src/new-design/review/PullRequestFoot.test.tsx",

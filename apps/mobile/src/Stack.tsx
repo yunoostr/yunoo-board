@@ -124,7 +124,7 @@ import { EditBotScreen } from "./features/bots/EditBotScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { NewChatAgentScreen } from "./features/bots/NewChatAgentScreen";
 import { NewChatSheet } from "./features/bots/NewChatSheet";
-import { InboxItemScreen } from "./features/inbox/InboxItemScreen";
+import { InboxItemRouteScreen } from "./new-design/inbox/InboxItemPage";
 import { PushNotificationOpener } from "./features/push/PushNotificationOpener";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
@@ -1087,7 +1087,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
 
     InboxItem: createNativeStackScreen({
-      screen: InboxItemScreen,
+      screen: InboxItemRouteScreen,
       linking: "inbox/:environmentId/:itemId",
       options: pageRoute({ duoMinimize: "never" }),
     }),
