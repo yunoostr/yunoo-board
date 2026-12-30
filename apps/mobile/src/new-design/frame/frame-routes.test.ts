@@ -5,6 +5,7 @@ import {
   frameTabNavigationState,
   isFrameRootTab,
   isWorkspaceListRoute,
+  listRouteUnder,
 } from "./frame-routes";
 
 const home = { key: "home", name: "Home" };
@@ -76,6 +77,17 @@ describe("convertFrame", () => {
     });
   });
 
+  it("goes back to the Inbox from the decisions already taken", () => {
+    const decided = { key: "decided", name: "ListInboxDecided" };
+    const item = { key: "item", name: "InboxItem" };
+    expect(convertFrame([home, decided, item], "bots", false)).toEqual({
+      routes: [home, item],
+      tab: "inbox",
+    });
+    expect(listRouteUnder([home, decided, item], "InboxItem")).toBe(decided);
+    expect(listRouteUnder([home, item], "InboxItem")).toBeUndefined();
+  });
+
   it("keeps the Settings page the switch is on, and gives More back when it goes off", () => {
     const routes = [home, settings, labs];
     expect(convertFrame(routes, "more", true)).toEqual({ routes, tab: "bots" });
@@ -96,8 +108,10 @@ describe("convertFrame", () => {
 });
 
 it("counts the new lists as lists, like Home and Settings", () => {
-  expect(["Home", "Settings", "ListIssues", "ListPullRequests"].every(isWorkspaceListRoute)).toBe(
-    true,
-  );
+  expect(
+    ["Home", "Settings", "ListIssues", "ListPullRequests", "ListInboxDecided"].every(
+      isWorkspaceListRoute,
+    ),
+  ).toBe(true);
   expect(["Issue", "PullRequest", "Thread", undefined].some(isWorkspaceListRoute)).toBe(false);
 });

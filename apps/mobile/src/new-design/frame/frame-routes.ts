@@ -12,6 +12,9 @@ const LIST_ROUTES = {
   pullRequests: "ListPullRequests",
 } as const satisfies Partial<Record<WorkspaceTab, string>>;
 
+/** The decisions already taken: a segment of the Inbox in the current design. */
+const INBOX_DECIDED_ROUTE = "ListInboxDecided";
+
 type ListTab = keyof typeof LIST_ROUTES;
 
 function isListTab(tab: WorkspaceTab | "settings"): tab is ListTab {
@@ -22,6 +25,7 @@ function isListTab(tab: WorkspaceTab | "settings"): tab is ListTab {
 const LIST_OF_PAGE: ReadonlyMap<string, string> = new Map([
   ["Issue", LIST_ROUTES.issues],
   ["PullRequest", LIST_ROUTES.pullRequests],
+  ["InboxItem", INBOX_DECIDED_ROUTE],
 ]);
 
 /** Whether a route is a list of the workspace, rather than a page opened from one. */
@@ -30,7 +34,8 @@ export function isWorkspaceListRoute(name: string | undefined): boolean {
     name === "Home" ||
     name === "Settings" ||
     name === LIST_ROUTES.issues ||
-    name === LIST_ROUTES.pullRequests
+    name === LIST_ROUTES.pullRequests ||
+    name === INBOX_DECIDED_ROUTE
   );
 }
 
@@ -95,13 +100,14 @@ export function convertFrame<Route extends RouteLike>(
   const list = (Object.keys(LIST_ROUTES) as ListTab[]).find((tab) =>
     routes.some((route) => route.name === LIST_ROUTES[tab]),
   );
-  if (list)
+  const decided = routes.some((route) => route.name === INBOX_DECIDED_ROUTE);
+  if (list || decided)
     return {
       routes: routes.filter(
         (route) =>
           !isWorkspaceListRoute(route.name) || route.name === "Home" || route.name === "Settings",
       ),
-      tab: routes.some((route) => route.name === "Settings") ? "more" : list,
+      tab: routes.some((route) => route.name === "Settings") ? "more" : (list ?? "inbox"),
     };
   return {
     routes,
