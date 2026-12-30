@@ -1,9 +1,12 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { isServerInOpenSpace } from "@yunoo/client-runtime/state/open-space";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 
+import { useDisconnectedEnvironments } from "~/state/bots";
+import { useSpaceView } from "~/state/spaces";
 import { AutomationWithBot, CreateMenu, MachineFilter } from "../../automations/AutomationsPage";
 import { useListedAutomations } from "../../automations/automationsListed";
 import { AutomationsUnread } from "../../automations/AutomationsUnread";
@@ -32,6 +35,14 @@ export function AutomationsBar() {
     only: null,
   });
   const groups = groupsOf(all.shown);
+  const view = useSpaceView();
+  const disconnected = useDisconnectedEnvironments();
+  // With no machine to read them from, having none of them is not known: no count, no empty list.
+  const away =
+    listed.places.length > 0
+      ? []
+      : disconnected.filter(({ environmentId: id }) => isServerInOpenSpace(view, id));
+  const isAway = away.length > 0;
   /** The machine whose bot is asked for an automation, while that window is open. */
   const [asking, setAsking] = useState<EnvironmentId | null>(null);
   const { automationId, environmentId } = useParams({ strict: false });
@@ -57,10 +68,13 @@ export function AutomationsBar() {
             label={gt`Automations to show`}
           >
             <RowTab value="all">{gt({ context: "every automation" })`All`}</RowTab>
-            <RowTab value="active" count={groups.active.length + all.code.length}>
+            <RowTab
+              value="active"
+              count={isAway ? undefined : groups.active.length + all.code.length}
+            >
               {gt({ context: "automations that are on" })`Active`}
             </RowTab>
-            <RowTab value="paused" count={groups.paused.length}>
+            <RowTab value="paused" count={isAway ? undefined : groups.paused.length}>
               {gt({ context: "automations that are paused" })`Paused`}
             </RowTab>
           </TabRow>
@@ -150,7 +164,11 @@ export function AutomationsBar() {
       <AutomationsList listed={listed} />
       {!isEmpty || listed.unread.length > 0 ? null : (
         <p role="status" className="px-2.5 py-2 text-nd-text-muted">
-          {!listed.loaded || !listed.isCodeRead ? (
+          {isAway ? (
+            away.map(({ environmentId: id, label }) => (
+              <span key={id} className="block">{gt`${{ label }} is disconnected.`}</span>
+            ))
+          ) : !listed.loaded || !listed.isCodeRead ? (
             <T>Reading the automations…</T>
           ) : entries.length === 0 && !listed.hasCode && listed.proposals.length === 0 ? (
             <T>Nothing runs yet</T>

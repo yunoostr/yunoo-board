@@ -13,6 +13,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { BotsListItem } from "../../features/bots/bots-list.logic";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
+import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 import {
   discussionItems,
   discussionLine,
@@ -20,6 +21,7 @@ import {
   itemsBySpace,
   putInGroup,
   sameDiscussion,
+  withBotTasks,
 } from "./discussions.logic";
 
 const decodeIso = Schema.decodeSync(IsoDateTime);
@@ -147,6 +149,35 @@ describe("itemsBySpace", () => {
       item.type === "space" ? item.space.name : item.type === "bot" ? item.bot.bot.name : item.type,
     );
     expect(drawn).toEqual(["pottery", "group", "felix", "books", "nour"]);
+  });
+
+  // regression: a draft started with a bot was counted and listed under "Threads without a bot"
+  it("puts what is not sent yet to a bot under the bots, above the threads without one", () => {
+    const task = (key: string, botId?: BotId) =>
+      ({ kind: "draft", key, draft: { project: { botId } } }) as PendingNewTask;
+    const drawn = (collapsed: boolean, pending: ReadonlyArray<PendingNewTask>) =>
+      withBotTasks({ ...noThreads, collapsed, pending }, (without) =>
+        itemsBySpace(
+          {
+            blocks: [block("pottery", [felix], [])],
+            showEnvironment: false,
+            loading: false,
+            silent: [],
+          },
+          new Set(),
+          without,
+        ),
+      ).map((item) => (item.type === "threads-header" ? `header ${item.count}` : item.key));
+    const [toFelix, toNobody] = [task("to-felix", felix.id), task("to-nobody")];
+    const bots = drawn(false, []);
+    expect(drawn(false, [toNobody, toFelix])).toEqual([
+      ...bots,
+      "pending:to-felix",
+      "header 1",
+      "pending:to-nobody",
+    ]);
+    expect(drawn(true, [toNobody, toFelix])).toEqual([...bots, "pending:to-felix", "header 1"]);
+    expect(drawn(false, [toFelix])).toEqual([...bots, "pending:to-felix"]);
   });
 
   it("gives a space that two machines hold one title, over the bots of both", () => {

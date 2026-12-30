@@ -88,6 +88,8 @@ const store = vi.hoisted(() => ({
   inbox: [] as Array<EnvironmentAutomationItem>,
   /** The runs that wait for their owner. */
   runs: new Map() as AutomationWaits["runs"],
+  /** The servers that do not answer. */
+  disconnected: [] as Array<{ readonly environmentId: EnvironmentId; readonly label: string }>,
 }));
 vi.mock(import("~/state/automations"), async (original) => ({
   ...(await original()),
@@ -132,6 +134,7 @@ vi.mock(import("~/state/bots"), async (original) => ({
     answered: store.environments,
   }),
   useKnownBots: () => store.bots,
+  useDisconnectedEnvironments: () => store.disconnected,
 }));
 vi.mock(import("~/state/linkedMachines"), async (original) => ({
   ...(await original()),
@@ -1593,6 +1596,22 @@ describe("in the new design", () => {
     await expect.element(list.getByRole("link")).toHaveAccessibleName(/^Rapport du lundi/);
     await userEvent.keyboard("{Escape}");
     await expect.element(list.getByRole("link", { name: /^Doublons/ })).toBeVisible();
+  });
+
+  // regression: the list said that nothing runs, and counted none, while no server answered
+  it("says which server is disconnected, not that nothing runs, when none answers", async () => {
+    using _none = { [Symbol.dispose]: () => void (store.disconnected = []) };
+    seedBar();
+    store.entries = [];
+    store.environments = [];
+    store.proposals = [];
+    store.disconnected = [{ environmentId: mac, label: "Mac" }];
+    await using _viewport = await narrowDesktop();
+    await using screen = await render(bar());
+    await expect.element(screen.getByText("Mac is disconnected.")).toBeVisible();
+    await expect.element(screen.getByText("Nothing runs yet")).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("tab", { name: "Active", exact: true })).toBeVisible();
+    await expect.element(screen.getByRole("tab", { name: "Paused", exact: true })).toBeVisible();
   });
 
   it("names one that can no longer be read, among the others", async () => {
