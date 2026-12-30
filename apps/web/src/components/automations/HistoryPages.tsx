@@ -1,5 +1,5 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useLocale } from "gt-react";
 import {
   CheckIcon,
   HistoryIcon,
@@ -12,8 +12,12 @@ import {
 import type { AsyncResult, Atom } from "effect/reactivity";
 import { Fragment, type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
+import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
 import { useEnvironmentQuery } from "~/state/query";
+import { parseTimestampDate } from "~/timestampFormat";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { ThreadDot } from "../ThreadDot";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import {
@@ -38,7 +42,22 @@ const LINE = "flex items-start gap-3 rounded-lg px-2 py-2 text-sm";
 
 function Mark(props: { readonly tone: LineTone }) {
   const gt = useGT();
-  const look = "mt-0.5 size-4 shrink-0";
+  const framed = useAppFrame() !== null;
+  const look = framed ? "mt-0.5 size-3.5 shrink-0" : "mt-0.5 size-4 shrink-0";
+  if (framed && (props.tone === "done" || props.tone === "failed")) {
+    return (
+      <span className="mt-0.5 flex shrink-0">
+        <ThreadDot
+          state={{ dot: props.tone, detail: null, connection: null }}
+          label={
+            props.tone === "done"
+              ? gt({ context: "how a run ended" })`Finished`
+              : gt({ context: "how a run ended" })`Failed`
+          }
+        />
+      </span>
+    );
+  }
   switch (props.tone) {
     case "done":
       return (
@@ -98,6 +117,15 @@ export function HistoryLines<Entry extends HistoryEntry>(props: {
   readonly lineOf: (entry: Entry) => HistoryLine;
 }) {
   const { day, time } = useMoments();
+  const framed = useAppFrame() !== null;
+  const locale = useLocale();
+  const shortDay = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+  const today = new Date(`${useNowMinute()}Z`).toDateString();
+  /** At the end of a line of the new design, which has no day over it: the hour today, else the day. */
+  const shortly = (iso: string) => {
+    const date = parseTimestampDate(iso);
+    return date === null || date.toDateString() === today ? time(iso) : shortDay.format(date);
+  };
   const days: Array<{ readonly title: string; readonly entries: Array<Entry> }> = [];
   for (const entry of props.entries) {
     const title = day(startOf(entry));
@@ -109,7 +137,7 @@ export function HistoryLines<Entry extends HistoryEntry>(props: {
     <>
       {days.map(({ title, entries: ofDay }) => (
         <section key={title} aria-label={title} className="flex flex-col">
-          {title === props.after ? null : (
+          {framed || title === props.after ? null : (
             <h3 className={cn("px-2 pt-5 pb-1.5 text-sm text-muted-foreground", PHRASE)}>
               {title}
             </h3>
@@ -117,13 +145,17 @@ export function HistoryLines<Entry extends HistoryEntry>(props: {
           <ul>
             {ofDay.map((entry) => {
               const { tone, text, link, isCurrent = false } = props.lineOf(entry);
-              const className = cn(LINE, tone === "nothing" && "text-muted-foreground");
+              const className = cn(
+                LINE,
+                framed && "gap-2 rounded-nd-row border border-transparent px-2 py-1.5",
+                tone === "nothing" && "text-muted-foreground",
+              );
               const children = (
                 <>
                   <Mark tone={tone} />
                   <span className="block min-w-0 flex-1 break-words">{text}</span>
                   <span className="mt-px shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {time(startOf(entry))}
+                    {framed ? shortly(startOf(entry)) : time(startOf(entry))}
                   </span>
                 </>
               );
@@ -140,6 +172,7 @@ export function HistoryLines<Entry extends HistoryEntry>(props: {
                       className,
                       "hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       isCurrent && "bg-accent",
+                      isCurrent && framed && "border-nd-line-selected bg-nd-selected-in-panel",
                     )}
                   >
                     {children}
@@ -289,9 +322,11 @@ export function HistoryPanel(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   return (
     <aside aria-label={gt`History`} className={SIDE_PANEL}>
-      <header className="flex items-start gap-3 px-5 pt-4 pb-2">
+      {/* Beside the steps of the new design, the tab says it. */}
+      <header className={cn("flex items-start gap-3 px-5 pt-4 pb-2", framed && "md:hidden")}>
         <span
           aria-hidden
           className="flex size-10 shrink-0 items-center justify-center rounded-lg border text-muted-foreground"
@@ -310,7 +345,12 @@ export function HistoryPanel(props: {
           <XIcon />
         </Button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-6 [&>section:first-child>h3]:pt-3">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-6 [&>section:first-child>h3]:pt-3",
+          framed && "px-2! pt-2",
+        )}
+      >
         {props.children}
       </div>
     </aside>

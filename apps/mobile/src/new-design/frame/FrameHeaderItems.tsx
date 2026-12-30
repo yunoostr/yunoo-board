@@ -71,7 +71,7 @@ function ControlFace(props: { readonly item: FrameHeaderButton | FrameHeaderMenu
   );
 }
 
-function FrameIconButton(props: {
+export function FrameIconButton(props: {
   readonly label: string;
   readonly onPress: () => void;
   readonly children: ReactNode;

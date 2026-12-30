@@ -44,8 +44,9 @@ it("presents a webview in the right panel sheet above the sheet, and its overlay
 });
 
 it("takes the webview off a page of the new frame that covers its thread", async () => {
+  const frame = { topRow: null, tools: null, page: null, list: null, setListTitle: () => {} };
   const slot = (framed: boolean, hidden: boolean) => (
-    <AppFrameContext value={framed ? { topRow: null, tools: null, page: null } : null}>
+    <AppFrameContext value={framed ? frame : null}>
       <HiddenThreadContext value={hidden}>
         <BrowserSurfaceSlot tabId="framed-tab" visible className="h-40 w-40" />
       </HiddenThreadContext>

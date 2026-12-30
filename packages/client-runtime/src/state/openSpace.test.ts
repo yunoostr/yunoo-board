@@ -14,6 +14,7 @@ import {
   spaceRefOfBot,
   spaceRefOfThread,
   spaceRefsOfAutomation,
+  spaceToMakeIn,
   spaceView,
   wholeBotLayout,
 } from "./openSpace.ts";
@@ -98,6 +99,15 @@ describe("what the open space shows", () => {
   });
 });
 
+describe("the space of what is made without a bot", () => {
+  it("is the open one on its server, unless it is the default one", () => {
+    expect(spaceToMakeIn(spaceView(servers, inShop), mac)).toBe(shop);
+    expect(spaceToMakeIn(spaceView(servers, inShop), vps)).toBeUndefined();
+    expect(spaceToMakeIn(spaceView(servers, inHome), mac)).toBeUndefined();
+    expect(spaceToMakeIn(spaceView(servers, null), mac)).toBeUndefined();
+  });
+});
+
 describe("the bots of the spaces", () => {
   const team = "team" as BotGroupId;
   const layout: BotLayout = {
@@ -125,6 +135,22 @@ describe("the bots of the spaces", () => {
     expect(
       [...saved.ungrouped, ...saved.groups.flatMap((group) => group.botIds)].toSorted(),
     ).toEqual([ines, nour, paul].toSorted());
+  });
+
+  it("gives a bot its place back once moved, the others arranged, and the move undone", () => {
+    const [ofHome] = botListsOfSpaces(spaceView(servers, inHome), lists);
+    const saved = wholeBotLayout(ofHome!, {
+      ungrouped: [],
+      groups: [{ id: team, name: "Team", botIds: [nour, ines] }],
+    });
+    const undone = new Map([[mac, shownSpaces({ ...list, bots: [] }, "Mac")]]);
+    const [after] = botListsOfSpaces(spaceView(undone, inHome), [
+      { environmentId: mac, layout: saved },
+    ]);
+    expect(after?.layout).toMatchObject({
+      ungrouped: [],
+      groups: [{ id: team, botIds: [paul, nour, ines] }],
+    });
   });
 
   it("leaves the order as it is on a server with one space", () => {

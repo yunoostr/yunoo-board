@@ -10,7 +10,6 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { m } from "../../i18n/messages";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
@@ -46,6 +45,7 @@ import {
   deviceMicrophoneOrder,
   localVoiceTranscriberAtom,
 } from "../voice-input/VoiceInputProvider";
+import { SettingsNote } from "./components/SettingsNote";
 
 type MicrophonePermission = "checking" | "granted" | "ask" | "denied";
 
@@ -339,7 +339,9 @@ export function SettingsVoiceRouteScreen() {
           />
         ) : null}
         {!grant && transcriber === null ? (
-          <Text className="px-2 text-sm text-foreground-muted">{m(UNAVAILABLE_EXPLANATION)}</Text>
+          <SettingsNote className="text-sm text-foreground-muted">
+            {m(UNAVAILABLE_EXPLANATION)}
+          </SettingsNote>
         ) : null}
         {permission === "ask" || permission === "denied" ? (
           <>
@@ -352,11 +354,11 @@ export function SettingsVoiceRouteScreen() {
                 }
               />
             </SettingsSection>
-            <Text className="px-2 text-sm text-foreground-muted">
+            <SettingsNote className="text-sm text-foreground-muted">
               {permission === "ask"
                 ? gt`Allow microphone access to record and to see your microphones.`
                 : gt`Turn on microphone access for ${{ product: "Yunoo" }} in Settings to use voice input.`}
-            </Text>
+            </SettingsNote>
           </>
         ) : null}
         <SettingsSection title={gt`Preferred order`}>
@@ -393,11 +395,11 @@ export function SettingsVoiceRouteScreen() {
             );
           })}
         </SettingsSection>
-        <Text className="px-2 text-sm text-foreground-muted">
+        <SettingsNote className="text-sm text-foreground-muted">
           {Platform.OS === "android"
             ? gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.`
             : gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`}
-        </Text>
+        </SettingsNote>
         <ReadAloudSection />
       </ScrollView>
     </SettingsScreen>

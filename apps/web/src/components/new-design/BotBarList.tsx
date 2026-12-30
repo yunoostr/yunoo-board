@@ -140,6 +140,10 @@ function useBotMenu(input: {
   const { start } = useStartBotThread();
   const changeSpace = useChangeSpaceItem();
   const { environmentId, layout } = input;
+  // Reads the layout when called: it may have changed while the menu was open.
+  const moveTo = useStableCallback((botId: BotId, groupId: BotGroupId | null) =>
+    input.onChange(moveBotInLayout(layout, botId, groupId, Number.POSITIVE_INFINITY)),
+  );
   return useStableCallback(
     async (
       _environmentId: EnvironmentId,
@@ -223,12 +227,10 @@ function useBotMenu(input: {
       } else if (choice === "new-group") {
         input.onNewGroup(botId);
       } else if (choice === "no-group") {
-        input.onChange(moveBotInLayout(layout, botId, null, Number.POSITIVE_INFINITY));
+        moveTo(botId, null);
       } else if (choice.startsWith(GROUP_ITEM)) {
         const target = BotGroupId.make(choice.slice(GROUP_ITEM.length));
-        if (target !== groupId) {
-          input.onChange(moveBotInLayout(layout, botId, target, Number.POSITIVE_INFINITY));
-        }
+        if (target !== groupId) moveTo(botId, target);
       } else if (choice.startsWith(PROJECT_ITEM)) {
         const projectId = ProjectId.make(choice.slice(PROJECT_ITEM.length));
         void updateBot({

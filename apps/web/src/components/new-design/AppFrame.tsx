@@ -1,6 +1,8 @@
 import { useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -24,9 +26,10 @@ import { BackgroundThreadAnnouncer } from "../BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
-import { AppFrameContext } from "./appFrameSlots";
+import { AppFrameContext, FrameList } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
 import { PageRail } from "./PageRail";
+import { railPageOf } from "./railPage";
 import { SpaceFormDialog } from "./spaces/SpaceForm";
 import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
 
@@ -50,7 +53,14 @@ function centerWindowButtons(row: HTMLElement) {
   };
 }
 
-function TopRowStart({ title }: { readonly title: string | null }) {
+function TopRowStart({
+  title,
+  foldable,
+}: {
+  readonly title: string | null;
+  /** The bar's panel shows under this title, so it can be folded and opened again. */
+  readonly foldable: boolean;
+}) {
   const { state, isMobile } = useSidebar();
   return (
     <div
@@ -74,7 +84,10 @@ function TopRowStart({ title }: { readonly title: string | null }) {
       {/* Mounted on every page: it also carries the app's shortcuts. */}
       <SidebarControl
         showSidebar
-        className={cn("pointer-events-auto static z-auto h-auto", title !== null && "md:hidden")}
+        className={cn(
+          "pointer-events-auto static z-auto h-auto",
+          title !== null && !(foldable && state === "collapsed") && "md:hidden",
+        )}
       />
     </div>
   );
@@ -82,13 +95,38 @@ function TopRowStart({ title }: { readonly title: string | null }) {
 
 /** The bar's panel, beside the icon column. A small window opens both from the side. */
 function BarPanel({
+  listTitle,
+  setList,
   onResetWidth,
   ...props
 }: Pick<ComponentProps<typeof Sidebar>, "resizable" | "style"> & {
+  /** The open page's name, while it shows its own list here in place of the bots. */
+  readonly listTitle: string | null;
+  readonly setList: (list: HTMLElement | null) => void;
   readonly onResetWidth: () => void;
 }) {
   const gt = useGT();
   const { isMobile } = useSidebar();
+  const content = (
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          listTitle !== null && "invisible absolute inset-0",
+        )}
+      >
+        <BotBar />
+      </div>
+      <div
+        ref={setList}
+        data-frame-list
+        className={cn(
+          "scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto p-2 [scrollbar-width:none]",
+          listTitle === null && "hidden",
+        )}
+      />
+    </div>
+  );
   return (
     <Sidebar
       side="left"
@@ -97,24 +135,26 @@ function BarPanel({
       data-app-sidebar=""
       {...workspaceAreaProps("sidebar", 0)}
       role="navigation"
-      aria-label={gt`Threads`}
+      aria-label={listTitle ?? gt`Threads`}
       className="[--sidebar-row-active:var(--nd-selected-in-panel)] [--sidebar-row-selected:var(--nd-selected-in-panel)] [--sidebar:var(--nd-panel)]"
       {...props}
     >
       {isMobile ? (
         <div className="flex min-h-0 flex-1">
           <PageRail className="pt-(--workspace-topbar-height)" />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <BotBar />
-          </div>
+          {content}
         </div>
       ) : (
-        <BotBar />
+        content
       )}
       <SidebarRail onDoubleClick={onResetWidth} />
     </Sidebar>
   );
 }
+
+const AutomationsBar = lazy(() =>
+  import("./automations/AutomationsBar").then((module) => ({ default: module.AutomationsBar })),
+);
 
 /** The new design's window: the icon column, the bar, the top row and the panels under it. */
 export function AppFrame({ children }: { readonly children: ReactNode }) {
@@ -123,10 +163,12 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
   const [topRow, setTopRow] = useState<HTMLElement | null>(null);
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
+  const [list, setList] = useState<HTMLElement | null>(null);
+  const [listTitle, setListTitle] = useState<string | null>(null);
   const pathname = useLocation({ select: (location) => location.pathname });
   // Settings and Usage cover the bar and the panel; the page under them stays mounted.
   const covered = isAppModalPage(pathname);
-  const title = covered ? (pathname === "/usage" ? gt`Usage` : gt`Settings`) : null;
+  const title = covered ? (pathname === "/usage" ? gt`Usage` : gt`Settings`) : listTitle;
   const {
     panelAnimationsSuppressed,
     macosButtonsShown,
@@ -143,7 +185,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
-      <AppFrameContext value={{ topRow, tools, page }}>
+      <AppFrameContext value={{ topRow, tools, page, list, setListTitle }}>
         <SidebarProvider
           className={cn(
             "h-dvh! min-h-0!",
@@ -171,7 +213,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
                 isElectron && "drag-region",
               )}
             >
-              <TopRowStart title={title} />
+              <TopRowStart title={title} foldable={!covered} />
               <div
                 ref={setTopRow}
                 data-frame-top-row
@@ -191,10 +233,19 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
               <div className="relative flex min-h-0 min-w-0 flex-1 md:pr-2 md:pb-2">
                 <div className={cn("flex min-w-0 flex-1", covered && "invisible")}>
                   <BarPanel
+                    listTitle={listTitle}
+                    setList={setList}
                     resizable={resizable}
                     onResetWidth={resetSidebarWidth}
                     style={windowControlsInsetStyle}
                   />
+                  {railPageOf(pathname) === "automations" ? (
+                    <FrameList title={gt`Automations`}>
+                      <Suspense fallback={null}>
+                        <AutomationsBar />
+                      </Suspense>
+                    </FrameList>
+                  ) : null}
                   {children}
                 </div>
                 <div

@@ -140,6 +140,12 @@ export const isInOpenSpace = (
   return refs.some((ref) => sameSpace(ref, open));
 };
 
+/** The space to note on what is made on this server without a bot; none for the default one. */
+export const spaceToMakeIn = (view: SpaceView, environmentId: EnvironmentId): SpaceId | undefined =>
+  view.open === null || view.open.isDefault || view.open.environmentId !== environmentId
+    ? undefined
+    : view.open.id;
+
 /** One server's bots, as a list of bots shows them. */
 interface BotsOfServer {
   readonly environmentId: EnvironmentId;
