@@ -1,6 +1,7 @@
 /** The elements of a page as the canvas draws, finds and places them. */
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { resolveDesign } from "@yunoo/shared/designLibrary";
 import {
   autoLayoutOf,
   type DesignLayoutRect,
@@ -213,11 +214,14 @@ const isSameRect = (one: DesignRect | undefined, other: DesignRect | undefined) 
     one.width === other.width &&
     one.height === other.height);
 
-/** `fonts` goes up when a font comes in: texts are then measured again. */
+/**
+ * What follows a saved color or text style has its values here. `fonts` goes up when a font comes in:
+ * texts are then measured again.
+ */
 export function designTree(elements: DesignElements, page: string, fonts: number): DesignTree {
   if (known.fonts !== fonts) known = nothingKnown(fonts);
   const held = new Map<string, Array<DesignElement>>();
-  for (const element of elements.values()) {
+  for (const element of resolveDesign(elements).values()) {
     if (element.parentId === null) continue;
     const siblings = held.get(element.parentId);
     if (siblings === undefined) held.set(element.parentId, [element]);

@@ -66,17 +66,23 @@ function SidePanel(props: Partial<RightPanelTabsProps>) {
 
 it("keeps the thread's details as the panel's first tab, beside the open views", async () => {
   const onShow = vi.fn();
+  const onCloseSurface = vi.fn();
   const details = { content: <p>What this thread changed</p>, onShow };
   await using screen = await render(<SidePanel details={details} />);
   const tab = page.getByRole("button", { name: "Details" });
   await expect.element(tab).toHaveAttribute("aria-pressed", "true");
   await expect.element(page.getByText("What this thread changed")).toBeVisible();
 
-  await screen.rerender(<SidePanel details={details} activeSurfaceId="diff" />);
+  await screen.rerender(
+    <SidePanel details={details} activeSurfaceId="diff" onCloseSurface={onCloseSurface} />,
+  );
   await expect.element(tab).toHaveAttribute("aria-pressed", "false");
   await expect.element(page.getByText("The view")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Changes", exact: true })).toBeVisible();
   await tab.click();
   expect(onShow).toHaveBeenCalledOnce();
+  await page.getByRole("button", { name: "Close Changes" }).click();
+  expect(onCloseSurface).toHaveBeenCalledOnce();
 });
 
 it("offers Design only while its setting is on", async () => {

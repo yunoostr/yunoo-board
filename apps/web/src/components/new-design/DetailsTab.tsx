@@ -22,7 +22,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 export function DetailsTab({ children, ...props }: ComponentProps<"div">) {
   return (
     <ScrollArea scrollFade className="min-h-0 flex-1">
-      <div data-thread-details-panel="tab" {...props}>
+      <div data-thread-details-panel="tab" className="[&_.font-medium]:font-normal" {...props}>
         {children}
       </div>
     </ScrollArea>

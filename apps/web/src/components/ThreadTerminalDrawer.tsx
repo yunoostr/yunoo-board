@@ -2065,6 +2065,7 @@ export default function ThreadTerminalDrawer({
           className={cn(
             "flex h-full min-h-0 bg-(--terminal-background)",
             hasTerminalSidebar && "gap-1.5",
+            framed && "px-3 pt-3",
           )}
         >
           <div className="min-w-0 flex-1">

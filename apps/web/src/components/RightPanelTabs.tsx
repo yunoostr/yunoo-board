@@ -670,6 +670,11 @@ function RightPanelEmptyState(props: {
   );
 }
 
+/** What the new design calls the Diff view. */
+const CHANGES_LABEL = msg({
+  context: "thread details item: version control changes",
+})`Changes`;
+
 function surfaceTitle(
   surface: RightPanelSurface,
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
@@ -1153,7 +1158,9 @@ function RightPanelTab(
   );
   const title =
     sideChatShell === null
-      ? props.title
+      ? framed && surface.kind === "diff"
+        ? messages(CHANGES_LABEL)
+        : props.title
       : sideChatShell.lineage.sideChat === true
         ? sideChatShell.title
         : formatSubagentDisplayTitle(sideChatShell.title);
@@ -1169,9 +1176,11 @@ function RightPanelTab(
           ? "needs input"
           : "running";
   const tabActivityState = sideChatState ?? subagentsTabState;
-  const content = (
-    <>
-      <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => onClose(surface)}>
+  // The new design's tabs are words: the icon only shows while it says something is happening.
+  const iconless = framed && !props.pending && tabActivityState === null;
+  const closeButton = (
+    <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => onClose(surface)}>
+      {iconless ? null : (
         <SurfaceIcon
           surface={surface}
           previewUrl={props.previewUrl}
@@ -1181,13 +1190,24 @@ function RightPanelTab(
           pullRequestStatusSeed={props.pullRequestStatusSeed}
           subagentsStatus={props.subagentsStatus}
         />
-        {props.pending ? (
-          <span
-            className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-current"
-            aria-hidden
-          />
-        ) : null}
-      </PanelTabCloseButton>
+      )}
+      {props.pending ? (
+        <span
+          className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-current"
+          aria-hidden
+        />
+      ) : null}
+    </PanelTabCloseButton>
+  );
+  const content = (
+    <>
+      {iconless ? (
+        <span className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center rounded-r-nd-control bg-linear-to-r from-transparent to-nd-selected-in-panel to-35% pr-1 pl-2 opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/tab:pointer-events-auto group-hover/tab:opacity-100">
+          {closeButton}
+        </span>
+      ) : (
+        closeButton
+      )}
       {audio === "none" || !audioRuntimeTabId ? null : (
         <SharedTooltipTrigger
           render={
@@ -1293,7 +1313,8 @@ function RightPanelTab(
       ref={setNodeRef}
       style={{ transform: translation, transition }}
       className={cn(
-        "cursor-pointer group/tab relative isolate flex max-w-36 shrink-0 items-center pr-2 pl-1.5",
+        "cursor-pointer group/tab relative isolate flex max-w-36 shrink-0 items-center",
+        iconless ? "px-2.5" : "pr-2 pl-1.5",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         framed
           ? cn("gap-1", panelTabClass({ active: props.active }))
@@ -1822,7 +1843,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                   aria-pressed={props.activeSurfaceId === null}
                   data-active-tab={props.activeSurfaceId === null}
                   className={cn(
-                    "shrink-0 cursor-pointer px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                    "shrink-0 cursor-pointer px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                     panelTabClass({ active: props.activeSurfaceId === null }),
                   )}
                   onClick={() => {
@@ -1966,7 +1987,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                           onClick={action.onClick}
                         >
                           <Icon />
-                          {messages(action.label)}
+                          {messages(
+                            framed && action.label === "Diff" ? CHANGES_LABEL : action.label,
+                          )}
                         </SurfaceMenuItem>
                       );
                     })}
