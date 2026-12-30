@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import type { EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 import { Profiler } from "react";
 import {
   EnvironmentId,
@@ -16,7 +17,6 @@ import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import { AppFrameContext } from "../new-design/appFrameSlots";
-import type { EnvironmentYunooIssue } from "../yunooIssues/yunooIssues.logic";
 
 const selectedIssue = {
   who: "all",
@@ -439,7 +439,7 @@ describe("IssuesPage sources", () => {
     async function renderFramed(search: Record<string, string>, onRender = () => {}) {
       const slots = { topRow: slot(), tools: slot(), list: slot(), page: slot() };
       state.search = search;
-      const frame = { ...slots, setListTitle: () => {} };
+      const frame = { ...slots, coverRow: null, setListTitle: () => {} };
       const view = () => (
         <RegistryContext value={state.registry}>
           <AppFrameContext value={frame}>

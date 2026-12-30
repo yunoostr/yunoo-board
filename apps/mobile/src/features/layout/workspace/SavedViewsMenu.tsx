@@ -19,15 +19,7 @@ import { ListFilterMenu } from "./ListFilterMenu";
 type SavedViewIdentity = typeof SavedViewIdentitySchema.Type;
 const EMPTY_SAVED_VIEWS: ReadonlyArray<never> = [];
 
-export function SavedViewsMenu<Scope extends object>({
-  read,
-  write,
-  list,
-  suggestedName,
-  scope,
-  matches,
-  onApply,
-}: {
+export interface SavedViewsMenuProps<Scope extends object> {
   read: (preferences: Preferences) => ReadonlyArray<Scope & SavedViewIdentity> | undefined;
   write: (views: ReadonlyArray<Scope & SavedViewIdentity>) => Partial<Preferences>;
   /** Picks whole translated sentences for this list; never inject it into copy. */
@@ -36,7 +28,18 @@ export function SavedViewsMenu<Scope extends object>({
   scope: Scope;
   matches: (view: Scope, scope: Scope) => boolean;
   onApply: (view: Scope & SavedViewIdentity) => Promise<void> | void;
-}) {
+}
+
+/** The saved views of a list as menu actions, whichever menu shows them. */
+export function useSavedViewsMenu<Scope extends object>({
+  read,
+  write,
+  list,
+  suggestedName,
+  scope,
+  matches,
+  onApply,
+}: SavedViewsMenuProps<Scope>) {
   type View = Scope & SavedViewIdentity;
   const gt = useGT();
   const messages = useMessages();
@@ -152,45 +155,45 @@ export function SavedViewsMenu<Scope extends object>({
       : []),
   ];
 
-  return (
-    <ListFilterMenu
-      label={
-        selectedView
-          ? `${selectedView.name}${modified ? " *" : ""}`
-          : gt({ context: "saved filter views menu" })`Views`
+  return {
+    label: selectedView
+      ? `${selectedView.name}${modified ? " *" : ""}`
+      : gt({ context: "saved filter views menu" })`Views`,
+    active: selectedView !== undefined,
+    accessibilityLabel: gt`${select(
+      { list },
+      {
+        pullRequest: "Saved pull request views",
+        other: "Saved issue views",
+      },
+    )}`,
+    actions: actions.map((action) => ({
+      ...action,
+      attributes: { ...action.attributes, disabled: !ready || busy },
+    })),
+    onSelect: (id: string) => {
+      if (!ready || busy) return;
+      const view = views.find((item) => `apply:${item.id}` === id);
+      if (view) {
+        void applyView(view);
+        return;
       }
-      active={selectedView !== undefined}
-      accessibilityLabel={gt`${select(
-        { list },
-        {
-          pullRequest: "Saved pull request views",
-          other: "Saved issue views",
-        },
-      )}`}
-      actions={actions.map((action) => ({
-        ...action,
-        attributes: { ...action.attributes, disabled: !ready || busy },
-      }))}
-      onSelect={(id) => {
-        if (!ready || busy) return;
-        const view = views.find((item) => `apply:${item.id}` === id);
-        if (view) {
-          void applyView(view);
-          return;
-        }
-        if (id === "save") editName();
-        else if (id === "rename" && selectedView) editName(selectedView);
-        else if (id === "update" && selectedView)
-          void persist((current) =>
-            current.map((item) => (item.id === selectedView.id ? { ...item, ...scope } : item)),
-          );
-        else if (id === "delete" && selectedView)
-          void persist((current) => current.filter((item) => item.id !== selectedView.id)).then(
-            (saved) => {
-              if (saved) setSelectedId(null);
-            },
-          );
-      }}
-    />
-  );
+      if (id === "save") editName();
+      else if (id === "rename" && selectedView) editName(selectedView);
+      else if (id === "update" && selectedView)
+        void persist((current) =>
+          current.map((item) => (item.id === selectedView.id ? { ...item, ...scope } : item)),
+        );
+      else if (id === "delete" && selectedView)
+        void persist((current) => current.filter((item) => item.id !== selectedView.id)).then(
+          (saved) => {
+            if (saved) setSelectedId(null);
+          },
+        );
+    },
+  };
+}
+
+export function SavedViewsMenu<Scope extends object>(props: SavedViewsMenuProps<Scope>) {
+  return <ListFilterMenu {...useSavedViewsMenu(props)} />;
 }

@@ -111,7 +111,7 @@ import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstra
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
 import { copyThreadReference } from "../lib/copyThreadReference";
-import { moveDraftToProject } from "../lib/moveDraftToProject";
+import { moveDraftToProject, openProjectDraftFrom } from "../lib/moveDraftToProject";
 import {
   queueWorkspaceFocusFromPalette,
   restoreWorkspaceFocusFromPalette,
@@ -682,13 +682,8 @@ function OpenCommandPaletteDialog(props: {
     }
     return true;
   };
-  const openProjectNewThread = (projectRef: ScopedProjectRef) => {
-    const group =
-      addProjectDraftId === null
-        ? undefined
-        : useComposerDraftStore.getState().getDraftSession(addProjectDraftId)?.group;
-    return group ? handleNewThread(projectRef, { group }) : handleNewThread(projectRef);
-  };
+  const openProjectNewThread = (projectRef: ScopedProjectRef) =>
+    openProjectDraftFrom(addProjectDraftId, projectRef, handleNewThread);
   const openSyncedProject = async (
     projectRef: ScopedProjectRef,
     project: EnvironmentProject | null,

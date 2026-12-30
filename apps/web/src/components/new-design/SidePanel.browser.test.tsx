@@ -11,7 +11,14 @@ import { AppFrameContext } from "./appFrameSlots";
 import { DeviceViewTools } from "./DeviceViewTools";
 import { TerminalTabs } from "./TerminalTabs";
 
-const frame = { topRow: null, tools: null, page: null, list: null, setListTitle: () => {} };
+const frame = {
+  topRow: null,
+  tools: null,
+  coverRow: null,
+  page: null,
+  list: null,
+  setListTitle: () => {},
+};
 const noop = () => {};
 
 function SidePanel(props: Partial<RightPanelTabsProps>) {

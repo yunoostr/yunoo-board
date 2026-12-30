@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { SkillPage } from "../components/atelier/SkillPage";
+import { useAppFrame } from "../components/new-design/appFrameSlots";
+import { NewSkillPage } from "../components/new-design/atelier/NewSkillPage";
 
 function SkillRoute() {
-  return <SkillPage name={Route.useParams().name} env={Route.useSearch().env} />;
+  const Page = useAppFrame() === null ? SkillPage : NewSkillPage;
+  return <Page name={Route.useParams().name} env={Route.useSearch().env} />;
 }
 
 export const Route = createFileRoute("/_chat/atelier/skills/$name")({

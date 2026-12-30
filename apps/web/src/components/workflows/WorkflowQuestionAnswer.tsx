@@ -31,26 +31,14 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
-/** What a workflow's question says, and the ways to answer it, wherever it is shown. */
-export function WorkflowQuestionAnswer(props: {
-  readonly environmentId: EnvironmentId;
-  readonly question: WorkflowQuestion;
-  readonly size?: "sm" | "default";
-  /**
-   * The view stays once the question has closed, and says here what became of an answer. Else a
-   * message over the page says it, except when the question stays open.
-   */
-  readonly outlivesQuestion?: boolean;
-  /** Its run is paused, so an answer is not all it needs to go on. */
-  readonly isPaused: boolean;
-  /** The question no longer waits: what it said stays, with no choice left to make. */
-  readonly isClosed?: boolean;
-  /** The server took the answer, and the person is still here. */
-  readonly onAnswered?: () => void;
-  /** Another way on, beside the reason. */
-  readonly aside?: ReactNode;
-}) {
-  const { environmentId, question, size = "sm" } = props;
+/** A workflow's question, its answers and what became of the one given. Both designs use it. */
+export function useWorkflowAnswer(
+  props: Pick<
+    Parameters<typeof WorkflowQuestionAnswer>[0],
+    "environmentId" | "question" | "outlivesQuestion" | "isClosed" | "onAnswered"
+  >,
+) {
+  const { environmentId, question } = props;
   const gt = useGT();
   const m = useMessages();
   const view = readWorkflowQuestion(question);
@@ -142,6 +130,56 @@ export function WorkflowQuestionAnswer(props: {
   // The question can close before the reply to its answer is here: that reply says what happened.
   const isOver = refusal?.isFinal === true || (props.isClosed === true && !busy);
   const canChoose = !isOver && !isDenied;
+  return {
+    busy,
+    canAnswer,
+    canChoose,
+    choose,
+    isDenied,
+    isOver,
+    reason,
+    reasonFor,
+    refusal,
+    setReason,
+    view,
+  };
+}
+
+/** What a workflow's question says, and the ways to answer it, wherever it is shown. */
+export function WorkflowQuestionAnswer(props: {
+  readonly environmentId: EnvironmentId;
+  readonly question: WorkflowQuestion;
+  readonly size?: "sm" | "default";
+  /**
+   * The view stays once the question has closed, and says here what became of an answer. Else a
+   * message over the page says it, except when the question stays open.
+   */
+  readonly outlivesQuestion?: boolean;
+  /** Its run is paused, so an answer is not all it needs to go on. */
+  readonly isPaused: boolean;
+  /** The question no longer waits: what it said stays, with no choice left to make. */
+  readonly isClosed?: boolean;
+  /** The server took the answer, and the person is still here. */
+  readonly onAnswered?: () => void;
+  /** Another way on, beside the reason. */
+  readonly aside?: ReactNode;
+}) {
+  const { size = "sm" } = props;
+  const gt = useGT();
+  const m = useMessages();
+  const {
+    busy,
+    canAnswer,
+    canChoose,
+    choose,
+    isDenied,
+    isOver,
+    reason,
+    reasonFor,
+    refusal,
+    setReason,
+    view,
+  } = useWorkflowAnswer(props);
   return (
     <>
       {view.body ? (
