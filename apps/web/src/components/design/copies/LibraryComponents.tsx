@@ -43,7 +43,7 @@ export function LibraryComponents({
   const fonts = useDesignFonts();
   /** Null while the search is closed. */
   const [query, setQuery] = useState<string | null>(null);
-  const { drawn } = useCombining(null, () => {
+  const drawn = useCombining(null, () => {
     const trees = new Map<string, DesignTree>();
     const isOver = combineTime(COMBINE_SLICE);
     const shown = componentsIn(elements).flatMap(({ element, name, states }) => {

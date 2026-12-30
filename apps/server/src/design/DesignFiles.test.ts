@@ -1284,7 +1284,7 @@ it.effect("shows an older app the drawing alone, as it is seen", () =>
 );
 
 it.effect(
-  "holds shapes that are combined, up to a limit, and shows an older app what they make",
+  "holds shapes that are combined, up to a limit, and gives an older app a group of them",
   () =>
     Effect.gen(function* () {
       const files = yield* boot;
@@ -1322,10 +1322,10 @@ it.effect(
       assert(seen?.type === "snapshot");
       assert.equal(seen.format, 4);
       assert.isFalse(seen.elements.some(({ type }) => type === "combination"));
-      assert.equal(placeOf(seen.elements, "left"), undefined);
+      assert.isDefined(placeOf(seen.elements, "left"));
       const both = seen.elements.find((element) => element.id === "both")!;
-      assert.equal(both.type, "path");
-      assert.deepInclude(both.props, { x: 0, y: 0, width: 15, height: 10 });
+      assert.equal(both.type, "group");
+      assert.notProperty(both.props, "fills");
     }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
@@ -1379,9 +1379,11 @@ it.effect("goes from components to combinations, and shows each app what it can 
       assert(seen?.type === "snapshot");
       assert.equal(seen.format, 4);
       const types = seen.elements.map(({ type }) => type).toSorted();
-      assert.deepEqual(types, ["frame", "frame", "frame", "frame", "page", "path", "path"]);
+      const frames = ["frame", "frame", "frame", "frame"];
+      const shapes = ["rectangle", "rectangle", "rectangle", "rectangle"];
+      assert.deepEqual(types, [...frames, "group", "group", "page", ...shapes]);
       const [ofCopy] = seen.elements.filter(({ parentId }) => parentId === "mug");
-      assert.deepInclude(ofCopy!.props, { width: 15, height: 10 });
+      assert.equal(ofCopy!.type, "group");
     }
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );

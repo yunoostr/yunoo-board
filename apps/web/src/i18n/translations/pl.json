@@ -14209,6 +14209,7 @@
     ]
   ],
   "0ac46648469c172c": ["Zajęto ", ["used"], " / ", ["total"], " (", ["percent"], "%)"],
+  "cc7145f2d0b4da13": "Niektóre kształty na tej stronie nie są jeszcze połączone.",
   "dad537d19fd2b20d": [["free"], " wolne z ", ["total"]],
   "db135655b9ec1f23": ["Zajęto ", ["percent"], "% · 1 dysk · ", ["name"]],
   "5e392fe6184a9cfd": ["Zajęto ", ["percent"], "%"],
@@ -17021,6 +17022,7 @@
   "2095109f28cf40e5": "Podgląd wideo niedostępny",
   "9fb98cdaf4b1fde3": "Wczytywanie wideo",
   "98ee8f5ba993e3fd": "Odtwórz wideo",
+  "268ec7e42e5e9e51": "Niektóre kształty na tej stronie nie są jeszcze połączone.",
   "0d28925bafe62ee3": "Otwórz oryginał",
   "9dbc2a4add6ed9b7": "Pobierz wideo",
   "19a6b04527769b10": "Brak ładunku data URL.",

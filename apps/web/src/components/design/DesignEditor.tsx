@@ -289,7 +289,7 @@ export function DesignEditor({
   /** The settings in a bubble, where there is no room for the side panel. */
   const [isBubbleOpen, setIsBubbleOpen] = useState(false);
   const fonts = useDesignFonts();
-  const { drawn: tree, isWorking: isCombining } = useCombining(page?.id ?? null, () =>
+  const tree = useCombining(page?.id ?? null, () =>
     page === null ? null : designTree(elements, page.id, fonts),
   );
   const top = tree?.top ?? [];
@@ -1219,7 +1219,7 @@ export function DesignEditor({
             focusAfter={canvas}
           />
           <DesignExportButton
-            tree={isCombining ? null : tree}
+            tree={tree}
             nodes={chosen}
             // The side panel has it already, where there is one.
             className={panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
@@ -1514,7 +1514,7 @@ export function DesignEditor({
                       {fieldsOf()}
                     </SelectedElement>
                   )}
-                  <DesignExport tree={isCombining ? null : tree} nodes={chosen} />
+                  <DesignExport tree={tree} nodes={chosen} />
                 </>
               )}
             </aside>

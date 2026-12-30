@@ -24,9 +24,7 @@ export function DesignElementPicture({
 }) {
   const fonts = useDesignFonts();
   const page = pageOf(elements, id);
-  const { drawn: tree } = useCombining(page, () =>
-    page === null ? null : designTree(elements, page, fonts),
-  );
+  const tree = useCombining(page, () => (page === null ? null : designTree(elements, page, fonts)));
   const node = tree?.nodes.get(id);
   // An older drawing has images that the canvas may not show.
   useLoadedImages(source, node === undefined ? null : tree);

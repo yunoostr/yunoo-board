@@ -8,8 +8,8 @@ it("draws again until nothing is left to combine, and once more for another page
   const goes = { one: 0, two: 0 };
   const draw = (name: "one" | "two") => ({ isPending: ++goes[name] < 4, name });
   function Page({ name }: { readonly name: "one" | "two" }) {
-    const { drawn, isWorking } = useCombining(name, () => draw(name));
-    return <p>{`${drawn.name} ${isWorking ? "working" : "done"}`}</p>;
+    const { isPending } = useCombining(name, () => draw(name));
+    return <p>{`${name} ${isPending ? "working" : "done"}`}</p>;
   }
   const screen = await render(<Page name="one" />);
   await expect.element(page.getByText("one done")).toBeVisible();

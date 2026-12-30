@@ -13191,6 +13191,7 @@
     ]
   ],
   "0ac46648469c172c": [["used"], " / ", ["total"], " belegt (", ["percent"], "%)"],
+  "cc7145f2d0b4da13": "Einige Formen dieser Seite sind noch nicht kombiniert.",
   "dad537d19fd2b20d": [["free"], " frei von ", ["total"]],
   "db135655b9ec1f23": [["percent"], "% belegt · 1 Festplatte · ", ["name"]],
   "5e392fe6184a9cfd": [["percent"], "% belegt"],
@@ -15943,6 +15944,7 @@
   "2095109f28cf40e5": "Videovorschau nicht verfügbar",
   "9fb98cdaf4b1fde3": "Video wird geladen",
   "98ee8f5ba993e3fd": "Video abspielen",
+  "268ec7e42e5e9e51": "Einige Formen dieser Seite sind noch nicht kombiniert.",
   "0d28925bafe62ee3": "Original öffnen",
   "9dbc2a4add6ed9b7": "Video herunterladen",
   "19a6b04527769b10": "Nutzdaten der Data-URL fehlen.",

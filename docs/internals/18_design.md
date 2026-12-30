@@ -289,20 +289,20 @@ back, what they have in common, or what an odd number of them cover.
   drawn larger with its shapes, and Ungroup gives them back as they were. The server gives it the edges
   of all its shapes, which is close enough for what a bot is told.
 - **It holds shapes only**, those `isCombinable` names. Their fill and stroke do not count.
-- **The time goes by how often the curves cross, and by how many long ones share a place**, not by how
-  many points there are. Past `DESIGN_LIMITS.combinedCrossings`, or a second of work (`isTangled`),
-  nothing is worked out: the shapes are drawn as they are, as in a group, and the panel says so
-  (`hasFailed`). The same happens when the library fails, and to a combination that holds such a one.
-  Sides that lie on each other count too.
+- **A combination that takes too long fails.** The library is patched to count its steps and give up past
+  `MOST_STEPS`, under a fifth of a second. Curves that lie on each other without the same ends need the
+  most. The shapes are then drawn as they are, as in a group, and the panel says so (`hasFailed`). So
+  does a combination that holds such a one.
 - **A page combines its shapes a slice at a time**, so that one with thousands of icons opens at once.
   Those that a slice has no time for are `isPending`: also drawn as they are, never kept, and worked out
-  at one of the next renders (`useCombining`). Nothing is exported or flattened before. The server does
-  the same for an older app, and answers others in between.
+  at one of the next renders (`useCombining`). Until then, the page is not exported and they are not
+  flattened.
+- **The server never combines anything.** An older app gets each combination as a group of its shapes
+  (`withoutCombinations`).
 - **Copies share the result** (`combineMemory`), and what it is written as.
 - **The first of them takes the file to format 4**, after 3 for components. A client that asks for less
-  gets a path in the place of each (`withoutCombinations`). So does a server without the
-  `designCombine` capability when a copy is put down there (`drawnAlone`), and the panel does not
-  offer to combine.
+  gets a group in the place of each. A server without the `designCombine` capability gets a path when a
+  copy is put down there (`drawnAlone`), and the panel does not offer to combine.
 - **A component may hold one, and one may hold no component.** Copies are expanded first, so each shows
   the combination, worked out once for all of them (`combineMemory`). A frame or a copy is no shape: the
   server refuses it in a combination. The path that flattening one leaves in a component has its name

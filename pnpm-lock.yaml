@@ -305,6 +305,7 @@ overrides:
   '@react-native-menu/menu': 2.0.0
   '@react-navigation/native-stack': 7.21.0
   dbus-next: 0.10.2
+  path-bool: 1.0.5
   node-pty: 1.2.0-beta.15
   '@vitest/browser': 5.1.2
   react-native-gesture-handler: 3.5.0
@@ -402,6 +403,7 @@ patchedDependencies:
   nitro-ui-navigation@0.4.0: 4ab6ddc4983fad20733146cc70e8f6a29839b64873be91fa9284657cbcf75e51
   nitro-ui-renderer@0.4.0: 1fbd031ac6626fa07560d3c2333394b7869a3eebb3dafea62a6bb71e53b59ade
   node-pty@1.2.0-beta.15: ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30
+  path-bool@1.0.5: 906366d7bcf3edd1fb2dcb8ac5878241eb2b5a5e1c510980811b46c8803980ac
   react-native-gesture-handler@3.5.0: 171379dd378f8f11e9187876dec2116e5cbf5f21cef6576cdde6956518324f98
   react-native-image-viewing@0.2.2: 33fa15c27a8814179b75b49b54004c7d2575e1a76db3988815d5c1253e04905a
   react-native-keyboard-controller@1.23.0: 2ed70ef8fcad54320fc4028dc81b1a4f9df88d5c5add79631462bdd4d24ab13b
@@ -2295,7 +2297,7 @@ importers:
         version: 2.0.1
       path-bool:
         specifier: 1.0.5
-        version: 1.0.5
+        version: 1.0.5(patch_hash=906366d7bcf3edd1fb2dcb8ac5878241eb2b5a5e1c510980811b46c8803980ac)
       property-information:
         specifier: ^7.2.0
         version: 7.2.0
@@ -25777,7 +25779,7 @@ snapshots:
       ansi-escapes: 4.3.2
       cross-spawn: 7.0.6
 
-  path-bool@1.0.5:
+  path-bool@1.0.5(patch_hash=906366d7bcf3edd1fb2dcb8ac5878241eb2b5a5e1c510980811b46c8803980ac):
     dependencies:
       gl-matrix: 3.4.4
 

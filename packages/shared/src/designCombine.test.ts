@@ -110,6 +110,12 @@ describe("combining shapes", () => {
       });
       return area("path", { data: `M${spots.join("L")}Z` });
     };
+    const rest = square(700, 600, 1_000);
+    const cut = area(
+      "combination",
+      {},
+      combine("subtract", area("ellipse", { width: 1_000, height: 1_000 }), rest),
+    );
     for (const shapes of [
       [zigzag(0), zigzag(13)],
       // One over the other, again and again.
@@ -117,6 +123,8 @@ describe("combining shapes", () => {
       Array.from({ length: 400 }, (_, row) => square(0, row / 10, 100)),
       // Hardly any of their sides cross, and they are all in the middle.
       [fan(600, 0), fan(600, 0.001)],
+      // The same curve, cut elsewhere: they cross nowhere, or everywhere.
+      [area("ellipse", { width: 1_000, height: 1_000 }), cut],
       Array.from({ length: 60 }, (_, at) =>
         area("ellipse", { x: at, y: at, width: 300 - 2 * at, height: 300 - 2 * at }),
       ),
@@ -140,101 +148,94 @@ describe("combining shapes", () => {
   });
 });
 
-describe("a file for an app that does not know combinations", () => {
-  const element = (
-    id: string,
-    parentId: string | null,
-    type: string,
-    props: DesignProps,
-    at = 0,
-  ) => ({
-    id: DesignElementId.make(id),
-    parentId: parentId === null ? null : DesignElementId.make(parentId),
-    order: `a${at}`,
-    type,
-    version: 3,
-    props,
+describe("combining many", () => {
+  const box = (x: number, more: DesignProps = {}) => ({
+    x,
+    y: x,
+    width: 100,
+    height: 100,
+    ...more,
   });
-  const side = (x: number) => ({ x, y: 0, width: 100, height: 100 });
-  const page = element("page", null, "page", {});
-  const drawnOf = (elements: Parameters<typeof withoutCombinations>[0]) =>
-    withoutCombinations(elements, combineMemory(), () => false).drawn;
   /** Out of time once it is asked `times` times. */
   const after = (times: number) => {
     let left = times;
     return () => left-- <= 0;
   };
+  const never = () => false;
+  const pair = (more: DesignProps = {}, front: DesignProps = {}) => [
+    { shape: { type: "ellipse", props: box(0, more) }, made: null },
+    { shape: { type: "rectangle", props: box(40, front) }, made: null },
+  ];
 
-  it("has a path in the place of each, and none of its shapes", () => {
-    const fills = { base: { order: "a0", kind: "solid", color: "#ff8800" } };
-    const beside = element("beside", "page", "rectangle", side(0), 1);
-    const drawn = drawnOf([
-      page,
-      // Listed in no order: `order` says which is at the back.
-      element("front", "outer", "rectangle", side(60), 2),
-      element("outer", "page", "combination", { operation: "subtract", fills, x: 10 }, 2),
-      element("inner", "outer", "combination", {}, 1),
-      element("one", "inner", "rectangle", side(0), 1),
-      element("two", "inner", "rectangle", side(100), 2),
-      beside,
+  it("works out once what has the same outlines, whatever the colors", () => {
+    const combineOnce = combineMemory();
+    const fills = (color: string) => ({ fills: { base: { order: "a0", kind: "solid", color } } });
+    const made = combineOnce(pair(), "unite", never);
+    const copies = ["#ff8800", "#0000ff"].flatMap((color) => [
+      combineOnce(pair(fills(color)), "unite", after(0)),
+      combineOnce(pair({}, fills(color)), "unite", after(0)),
     ]);
-    expect(drawn.map(({ id }) => id)).toEqual(["page", "outer", "beside"]);
-    expect(drawn[1]).toMatchObject({
-      type: "path",
-      version: 3,
-      props: { fills, x: 10, width: 200 },
-    });
-    expect(drawn[1]!.props).not.toHaveProperty("operation");
-    expect(drawn[2]).toBe(beside);
+    for (const copy of copies) expect(copy).toBe(made);
+    expect(combineOnce(pair({ width: 90 }), "unite", never)).not.toBe(made);
+    expect(combineOnce(pair(), "subtract", never).path).not.toEqual(made.path);
   });
 
-  it("has all the icons of a large page, in as many goes as they take", () => {
-    const icons = Array.from({ length: 1_500 }, (_, index) => [
-      element(`icon${index}`, "page", "combination", { operation: "subtract", x: index * 200 }),
-      element(`back${index}`, `icon${index}`, "ellipse", side(0), 0),
-      ...[1, 2, 3, 4].map((at) =>
-        element(`hole${index}-${at}`, `icon${index}`, "rectangle", side(at * 20), at),
-      ),
-    ]).flat();
-    const file = [page, ...icons];
-    const combine = combineMemory();
-    const first = withoutCombinations(file, combine, after(400));
-    expect(first.isPending).toBe(true);
-    const typeOf = (id: string) => first.drawn.find((each) => each.id === id)?.type;
-    // The first ones are done. The last ones are the shapes as they were, for now.
-    expect([typeOf("icon0"), typeOf("back0")]).toEqual(["path", undefined]);
-    expect([typeOf("icon1499"), typeOf("back1499")]).toEqual(["group", "ellipse"]);
-    let last = first;
-    for (let go = 0; go < 3; go++) last = withoutCombinations(file, combine, after(400));
-    expect(last.isPending).toBe(false);
-    expect(last.drawn).toHaveLength(1_501);
-    const [, one] = drawnOf([page, ...icons.slice(0, 6)]);
-    for (const { type, props } of last.drawn.slice(1)) {
-      expect({ type, props: { ...props, x: 0 } }).toEqual({ type: "path", props: one!.props });
-    }
-  });
-
-  it("leaves shapes that are too much to combine as they are, with their own looks", () => {
-    const many = Array.from({ length: 101 }, (_, index) =>
-      element(`s${index}`, "inner", "rectangle", side(index * 200), index),
-    );
-    const file = [
-      page,
-      element("outer", "page", "combination", { operation: "exclude", x: 5, opacity: 0.5 }),
-      element("inner", "outer", "combination", { y: 7 }, 1),
-      element("two", "outer", "rectangle", side(100), 2),
-      ...many,
+  it("does not keep what it had no time for, and says so of what holds it", () => {
+    const combineOnce = combineMemory();
+    const waiting = combineOnce(pair(), "unite", after(0));
+    expect(waiting).toMatchObject({ isPending: true, hasFailed: false });
+    const holding = (made: DesignCombined) => [
+      { shape: { type: "combination", props: {} }, made },
+      { shape: { type: "rectangle", props: box(80) }, made: null },
     ];
-    const { drawn, isPending } = withoutCombinations(file, combineMemory(), () => false);
-    expect(isPending).toBe(false);
-    expect(drawn).toHaveLength(file.length);
-    expect(drawn[1]).toMatchObject({ type: "group", props: { x: 5 } });
-    expect(drawn[1]!.props).not.toHaveProperty("opacity");
-    expect(drawn[2]).toMatchObject({ type: "group", props: { y: 7 } });
-    expect(drawn.slice(3)).toEqual(file.slice(3));
+    expect(combineOnce(holding(waiting), "unite", never).isPending).toBe(true);
+    const inner = combineOnce(pair(), "unite", after(1));
+    expect(inner).toMatchObject({ isPending: false, hasFailed: false });
+    expect(combineOnce(holding(inner), "unite", never).bounds).toMatchObject({ width: 180 });
   });
 
-  it("writes the outline of a combination once, for all its copies", () => {
+  it("fails for good with too many shapes, and with one that failed", () => {
+    const many = Array.from({ length: 101 }, (_, index) => ({
+      shape: { type: "rectangle", props: box(index * 200) },
+      made: null,
+    }));
+    const combineOnce = combineMemory();
+    const failed = combineOnce(many, "unite", never);
+    expect(failed).toMatchObject({ hasFailed: true, isPending: false });
+    const outer = [{ shape: { type: "combination", props: {} }, made: failed }, ...pair()];
+    expect(combineOnce(outer, "unite", never).hasFailed).toBe(true);
+  });
+});
+
+describe("what is drawn of a combination", () => {
+  const element = (id: string, type: string, props: DesignProps) => ({
+    id: DesignElementId.make(id),
+    parentId: DesignElementId.make("page"),
+    order: "a0",
+    type,
+    version: 3,
+    props,
+  });
+  const fills = { base: { order: "a0", kind: "solid", color: "#ff8800" } };
+
+  it("is a path with its looks", () => {
+    const one = element("one", "combination", { operation: "subtract", fills, x: 10 });
+    const drawn = combinedAs(one, combine("unite", square(0, 0), square(100, 0)));
+    expect(drawn).toMatchObject({ type: "path", version: 3, props: { fills, x: 10, width: 200 } });
+    expect(drawn.props).not.toHaveProperty("operation");
+  });
+
+  it("is a group with none of them when its shapes are left as they are", () => {
+    const one = element("one", "combination", { operation: "exclude", fills, opacity: 0.5, x: 10 });
+    const shape = element("shape", "rectangle", { fills });
+    const group = { ...one, type: "group", props: { x: 10 } };
+    const failed = { path: [], bounds: null, around: null, hasFailed: true, isPending: false };
+    expect(combinedAs(one, failed)).toEqual(group);
+    // An app that does not know combinations gets them that way.
+    expect(withoutCombinations([one, shape])).toEqual([group, shape]);
+  });
+
+  it("is written once for all the copies", () => {
     const made = combine("unite", square(0, 0), square(50, 50));
     const [{ points, closed }] = made.path as [DesignPath[number]];
     const read = vi.fn(() => points);
@@ -242,8 +243,7 @@ describe("a file for an app that does not know combinations", () => {
       get: read,
     });
     const counted = { ...made, path: [part] };
-    const copyAt = (x: number) =>
-      combinedAs(element(`c${x}`, "page", "combination", { x }), counted);
+    const copyAt = (x: number) => combinedAs(element(`c${x}`, "combination", { x }), counted);
     const first = copyAt(0);
     const before = read.mock.calls.length;
     expect(copyAt(1).props).toEqual({ ...first.props, x: 1 });
