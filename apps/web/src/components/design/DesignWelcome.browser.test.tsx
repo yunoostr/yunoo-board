@@ -572,6 +572,52 @@ it.each([
   await expect.poll(written).toBe(back.text);
 });
 
+it.each([
+  { what: "the caret", isOldBrowser: false, select: "", text: "Teal, like the sea" },
+  {
+    what: "a selection",
+    isOldBrowser: false,
+    select: "{Shift>}{ArrowLeft}{ArrowLeft}{/Shift}",
+    text: "Teal, ke the sea",
+  },
+  {
+    what: "the caret of an old browser",
+    isOldBrowser: true,
+    select: "",
+    text: "Teal, like the sea",
+  },
+])("keeps $what under a question, whose hint stays the same", async (move) => {
+  using _browser = move.isOldBrowser ? withoutMoveBefore() : null;
+  await using design = await open(`thread-hint-${move.what}`, { given: asking });
+  await expect.element(question).toBeVisible();
+  await userEvent.click(editor());
+  await userEvent.keyboard(`Teal, li${move.select}`);
+  design.showConversation();
+  await expect.poll(isInDesign).toBe(false);
+  await userEvent.keyboard("ke the");
+  await expect.poll(written).toBe(move.text.replace(" sea", ""));
+  design.coverConversation();
+  await expect.poll(isInDesign).toBe(true);
+  await userEvent.keyboard(" sea");
+  await expect.poll(written).toBe(move.text);
+});
+
+it("keeps the caret in the answer to a bot that waits when the box moves", async () => {
+  const team = waitingTeam("wait-move");
+  await using design = await open(ASKER, { team });
+  await expect.element(question).toBeVisible();
+  const field = await writeToMarin(team);
+  await userEvent.keyboard("Only it{ArrowLeft}{ArrowLeft}");
+  design.showConversation();
+  await expect.poll(isInDesign).toBe(false);
+  await userEvent.keyboard("if ");
+  await expect.element(field).toHaveValue("Only if it");
+  design.coverConversation();
+  await expect.poll(isInDesign).toBe(true);
+  await userEvent.keyboard("we need ");
+  await expect.element(field).toHaveValue("Only if we need it");
+});
+
 it("asks nothing in a design that holds something", async () => {
   await using _ = await open("thread-drawn", { elements: [emptyPage, frame] });
   await expect.poll(() => document.querySelector("[data-design-element]")).not.toBeNull();

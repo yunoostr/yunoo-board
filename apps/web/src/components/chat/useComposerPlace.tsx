@@ -48,8 +48,8 @@ export function ComposerLane({
 }
 
 /**
- * For a browser where a node that moves loses the focus and the selection. The focus alone would put
- * the caret at the start of the message until the editor corrects it: a key would write there.
+ * A node that moves loses its selection, and in some browsers the focus. The editor puts its own
+ * selection back late or not at all, and until then a key would write at the start of the message.
  */
 function readFocus(node: HTMLElement) {
   const focused = document.activeElement;
@@ -62,8 +62,7 @@ function readFocus(node: HTMLElement) {
     focusOffset = 0,
   } = selection ?? {};
   return () => {
-    if (document.activeElement !== document.body) return;
-    focused.focus({ preventScroll: true });
+    if (document.activeElement === document.body) focused.focus({ preventScroll: true });
     // A plain field keeps its own selection, and the page's is then outside it.
     if (
       document.activeElement === focused &&
@@ -95,13 +94,14 @@ function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerP
   const settle = () => {
     const to = slot ?? home;
     if (to === null || node.parentNode === to) return;
-    // Keeps the focus and the selection: the editor never knows that it moved.
+    const restoreFocus = readFocus(node);
+    // Keeps the focus. An editor that gets it back writes its selection once more a moment later,
+    // over one that was made in between.
     if (typeof to.moveBefore === "function" && to.isConnected && node.isConnected) {
       to.moveBefore(node, null);
-      return;
+    } else {
+      to.append(node);
     }
-    const restoreFocus = readFocus(node);
-    to.append(node);
     // Once React is done, as the place it comes to is no longer inert, and before any other key.
     if (restoreFocus !== null) queueMicrotask(restoreFocus);
   };
