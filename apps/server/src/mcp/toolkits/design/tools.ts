@@ -126,7 +126,7 @@ const DesignLookTool = reading(
 
 const DesignCreateTool = writing(
   Tool.make("design_create", {
-    description: `Draw elements in the Design file, one after the other; the user sees each appear. Types: page, frame and group, which hold others, rectangle, ellipse, line, polygon, star, path, text. Settings, all optional: name, x and y from the top left corner of what holds it, width, height, rotation, opacity, fill "#1a2b3c", stroke {color, width}, radius. Text: text, fontSize, fontWeight, fontFamily, align. Frame: layout {mode: row or column, gap, padding: {top, right, bottom, left}, align, justify}, which places what it holds. Line: end "arrow". Path: data, with M L C Z. A refusal lists every setting of the type.`,
+    description: `Draw elements in the Design file, one after the other; the user sees each appear. Types: page, frame and group, which hold others, rectangle, ellipse, line, polygon, star, path, text. Settings, all optional: name, x and y from the top left corner of what holds it, width, height, rotation, opacity, fill "#1a2b3c", stroke {color, width}, radius. Text: text, fontSize, fontWeight, fontFamily, align. Frame: layout {mode: row or column, gap, padding: {top, right, bottom, left}, align, justify}, which places what it holds. Line: end "arrow". Path: data, any d of SVG. A refusal lists every setting of the type.`,
     parameters: Schema.Struct({
       elements: Schema.Array(
         Schema.Struct({

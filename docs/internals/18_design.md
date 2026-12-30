@@ -183,6 +183,22 @@ element into what the browser paints. The panel has one file for each section, i
   panel the settings cover the drawing: a button closes them and leaves the handles until the next
   press elsewhere.
 
+### Paths
+
+A path keeps its curves in one text, `data`: absolute `M`, `L`, `C` and `Z` in the element's own box.
+[`designPath.ts`](../../packages/shared/src/designPath.ts) reads and writes it for the client and the
+server. Each `M` starts another part, and `fillRule` says whether one inside another is a hole.
+
+- **It is no list with ids, so it is never merged.** Points have no name to tell whose is whose. It
+  counts as a place: when someone else changed the points meanwhile, the batch is refused whole and
+  says so (`isRedrawn`), and an undo leaves the path as it is. A name or a color still goes on top.
+- **The server refuses `data` it cannot read**, with too many points or too far away. What is already
+  stored stays.
+- **Any path of SVG becomes ours with `designPathFromSvg`**: relative, shortened, quadratic curves and
+  arcs. `fittedDesignPath` then gives the box its curves cover and leaves every curve where it was.
+- **A file may give a path another box than its curves cover**, as an icon with room around it. What
+  is clicked, cut and framed goes by the curves (`pathShape`).
+
 ### The settings of a text
 
 - **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent
@@ -314,6 +330,8 @@ project, and take no other target. While Design is off they are not listed, and 
 - **Settings have short forms** (`fill`, `stroke`, `text`, `radius`) in
   [`botSettings.ts`](../../apps/server/src/mcp/toolkits/design/botSettings.ts). One is shown only when
   it says exactly what is stored. The file itself never holds them.
+- **A path is any path of SVG.** Its box is worked out from the curves unless the bot gives a size,
+  and a new size alone draws them larger, as under a hand.
 - **A bot cannot bring in a file or a style.** It may name only images its design file already uses,
   and a font only by its name.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or

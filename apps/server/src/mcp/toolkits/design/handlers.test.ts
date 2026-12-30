@@ -764,6 +764,54 @@ it.effect("says what a look at the drawing would show, and that it is no picture
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("draws a path from any path of SVG, in a box of its own", () =>
+  Effect.gen(function* () {
+    const read = (id: string) => Effect.map(ask("design_read", { id }), ({ data }) => data);
+    // A ring as icons have it: arcs, relative moves and a hole.
+    const ring = "M12 2a10 10 0 1 0 0 20a10 10 0 100-20zM8 12a4 4 0 118 0a4 4 0 01-8 0z";
+    const id = yield* drawn("path", { x: 100, y: 50, data: ring, fillRule: "evenodd" });
+    const { settings } = yield* read(id);
+    assert.deepInclude(settings, { x: 102, y: 52, width: 20, height: 20, fillRule: "evenodd" });
+    assert.match(String(settings.data), /^M10,0C[^Z]*ZM6,10C[^Z]*Z$/);
+
+    // Larger, its curves follow, as under a hand.
+    const { data: sized } = yield* ask("design_update", {
+      id,
+      version: 1,
+      settings: { width: 40, height: 60 },
+    });
+    assert.match(String((yield* read(id)).settings.data), /^M20,0C[^Z]*ZM12,30C[^Z]*Z$/);
+    // Other curves count from the corner it has, and give it another size.
+    yield* ask("design_update", {
+      id,
+      version: sized.version,
+      settings: { data: "M-10 0h20v30z" },
+    });
+    assert.deepInclude((yield* read(id)).settings, {
+      x: 92,
+      y: 52,
+      width: 20,
+      height: 30,
+      data: "M0,0L20,0L20,30Z",
+    });
+
+    // With a size, it is the box the bot says.
+    const icon = yield* drawn("path", { width: 24, height: 24, data: "M4 4L20 20" });
+    assert.deepInclude((yield* read(icon)).settings, { width: 24, height: 24, data: "M4,4L20,20" });
+    // As flat as a line, it is not without a size.
+    const flat = yield* drawn("path", { data: "M0 0H50", stroke: { color: "#000000", width: 2 } });
+    assert.notInclude((yield* ask("design_look", { id: flat })).text, "no size");
+
+    for (const data of ["L1 1", "M0 0L1 1<script>", "", "M0 0" + "L1 1".repeat(10_001)]) {
+      const refused = yield* ask("design_create", {
+        elements: [{ type: "path", settings: { data } }],
+      });
+      assert.isTrue(refused.isError);
+      assert.include(refused.data.message, "data: expected the d of an SVG path");
+    }
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("tells which bot makes which gesture on which element", () =>
   Effect.gen(function* () {
     const gestures = yield* DesignGestures.DesignGestures;

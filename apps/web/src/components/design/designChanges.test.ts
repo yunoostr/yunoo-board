@@ -2,7 +2,7 @@ import { withDesignOperations } from "@yunoo/client-runtime/state/design";
 import { describe, expect, it } from "vite-plus/test";
 
 import { at, fileOf, treeOf } from "../../../test/designFile";
-import { draw, placeAt, resize } from "./designChanges";
+import { draw, placeAt, resize, sizeTo } from "./designChanges";
 import {
   type DesignPlace,
   lineEndAt,
@@ -67,13 +67,33 @@ describe("resize", () => {
       "a",
       "page",
       "path",
-      { x: 0, y: 0, width: 10, height: 10, data: "M0 0L10,10-5.5C1 2 3 4 5 6Z" },
+      { x: 0, y: 0, width: 10, height: 10, data: "M0 0L10,10-5 5C1 2 3 4 5 6Z" },
     ]);
     const tree = treeOf(file);
     const operations = resize(tree, "a", { x: 1, y: 1 }, { x: 10, y: 20 }, false);
     expect(withDesignOperations(file, operations).get("a")!.props.data).toBe(
-      "M0 0L20,30 -11C3 4 9 8 15 12Z",
+      "M0 0L20,30 -10 15C2 6 6 12 10 18Z",
     );
+  });
+
+  it("only makes a path longer that is as flat as a line", () => {
+    const file = fileOf([
+      "a",
+      "page",
+      "path",
+      { x: 0, y: 5, width: 10, height: 0, data: "M0,0L10,0" },
+    ]);
+    const tree = treeOf(file);
+    const corner = resize(tree, "a", { x: 1, y: 1 }, { x: 10, y: 20 }, false);
+    expect(withDesignOperations(file, corner).get("a")!.props).toEqual({
+      x: 0,
+      y: 5,
+      width: 20,
+      height: 0,
+      data: "M0,0L20,0",
+    });
+    expect(resize(tree, "a", { x: 0, y: 1 }, { x: 0, y: 20 }, false)).toEqual([]);
+    expect(sizeTo(tree, tree.nodes.get("a")!, "height", 30)).toEqual([]);
   });
 });
 
