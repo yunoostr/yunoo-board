@@ -10,6 +10,8 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 
+import { DESIGN_COPY, expandDesignCopies, readCopyPart } from "./designCopies.ts";
+
 type Json = DesignProps[string];
 type Settings = { readonly [key: string]: Json };
 type Elements = ReadonlyMap<string, DesignElement>;
@@ -20,8 +22,9 @@ const isSettings = (value: Json | undefined): value is Settings =>
 /** Holds what the library lists. No element has this id. */
 export const DESIGN_LIBRARY = DesignElementId.make("library");
 /**
- * Holds what was deleted from the library. It is listed nowhere, and what followed it still does: a
- * drawing keeps its look, in light and in dark frames alike.
+ * Holds what was deleted and still shows: a saved color or text style, and a component that a copy
+ * shows, with all it holds. It is listed nowhere, and what followed it still does: a drawing keeps its
+ * look, in light and in dark frames alike.
  */
 export const DESIGN_KEPT = DesignElementId.make("library-kept");
 export const isDesignShelf = (id: string | null): boolean =>
@@ -31,7 +34,8 @@ const SAVED: ReadonlyArray<string> = ["color", "text-style"];
 /** Whether elements of this type stand on a shelf, and nowhere else. */
 export const isSavedDesign = (type: string): boolean => SAVED.includes(type);
 /** The format that a file needs to hold an element of this type. */
-export const designFormatOf = (type: string): number => (isSavedDesign(type) ? 2 : 1);
+export const designFormatOf = (type: string): number =>
+  type === DESIGN_COPY ? 3 : isSavedDesign(type) ? 2 : 1;
 
 export type DesignColorMode = "light" | "dark";
 
@@ -66,7 +70,7 @@ export function designColorMode(
   return "light";
 }
 
-const LISTS = ["fills", "strokes", "effects", "runs"];
+const LISTS = ["fills", "strokes", "effects", "runs", "overrides"];
 
 const links = new WeakMap<DesignElement, ReadonlyArray<string>>();
 /** The ids of what an element follows. */
@@ -131,13 +135,15 @@ const seenAs = new WeakMap<DesignElement, Resolved>();
 const resolvedFiles = new WeakMap<Elements, Elements>();
 
 /**
- * The elements as they are seen: each color and each text that follows a saved one has its value,
+ * The elements as they are seen: each copy with the parts of its component, and each color and each text that follows a saved one has its value,
  * and still says what it follows. An element keeps its object while nothing it follows changes, and
  * a file where nothing follows anything is given back as it is.
  */
-export function resolveDesign(elements: Elements): Elements {
-  const known = resolvedFiles.get(elements);
+export function resolveDesign(file: Elements): Elements {
+  const known = resolvedFiles.get(file);
   if (known !== undefined) return known;
+  // A copy takes the colors of the frame that it is in, not of the one that its component is in.
+  const elements = expandDesignCopies(file);
   let next: Map<string, DesignElement> | null = null;
   for (const [id, element] of elements) {
     const ids = designLinksOf(element);
@@ -162,7 +168,7 @@ export function resolveDesign(elements: Elements): Elements {
     next.set(id, now);
   }
   const all = next ?? elements;
-  resolvedFiles.set(elements, all);
+  resolvedFiles.set(file, all);
   // What is already as it is seen may be read again, by whoever only has that.
   resolvedFiles.set(all, all);
   return all;
@@ -211,12 +217,38 @@ export function unlinkedDesignProps(
   };
 }
 
+/** The id of a part of a copy as one that an element of a file may have: always the same one. */
+function plainId(id: string): DesignElementId {
+  if (readCopyPart(id) === null) return DesignElementId.make(id);
+  let [one, two] = [0xdeadbeef, 0x41c6ce57];
+  for (let at = 0; at < id.length; at++) {
+    const code = id.charCodeAt(at);
+    one = Math.imul(one ^ code, 2654435761);
+    two = Math.imul(two ^ code, 1597334677);
+  }
+  return DesignElementId.make(`part-${(one >>> 0).toString(36)}-${(two >>> 0).toString(36)}`);
+}
+
 /**
  * A drawing alone, for an app that does not know what is saved for the whole file. Every element has
  * the version of the file: one that follows a color changes with it, and an app that sees the version
  * it already has keeps what it has.
  */
-export const drawnDesign = (elements: Elements, revision: number): ReadonlyArray<DesignElement> =>
-  [...resolveDesign(elements).values()].flatMap((element) =>
-    isDesignShelf(element.parentId) ? [] : [{ ...element, version: revision }],
-  );
+export function drawnDesign(elements: Elements, revision: number): ReadonlyArray<DesignElement> {
+  const seen = resolveDesign(elements);
+  const onPages = new Map<string, boolean>();
+  const isOnPage = ({ id, parentId }: DesignElement): boolean => {
+    const known = onPages.get(id);
+    if (known !== undefined) return known;
+    const parent = parentId === null ? undefined : seen.get(parentId);
+    const isThere = parentId === null || (parent !== undefined && isOnPage(parent));
+    onPages.set(id, isThere);
+    return isThere;
+  };
+  return [...seen.values()].filter(isOnPage).map((element) => ({
+    ...element,
+    id: plainId(element.id),
+    parentId: element.parentId && plainId(element.parentId),
+    version: revision,
+  }));
+}
