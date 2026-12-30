@@ -83,8 +83,16 @@ async function open(hasComponents = true) {
   await expect.poll(() => drawn("mug")).not.toBeNull();
   return screen;
 }
-const drawn = (id: string) => document.querySelector<HTMLElement>(`[data-design-element="${id}"]`)!;
+/** On the page: the library draws the components too. */
+const drawn = (id: string) =>
+  document.querySelector<HTMLElement>(`[role="application"] [data-design-element="${id}"]`)!;
 const select = (id: string) => page.elementLocator(drawn(id)).click({ force: true });
+/** By its name: a press in a frame that holds something starts an area. */
+const selectFrame = async (id: string) => {
+  const label = () => document.querySelector(`[data-design-label="${id}"]`);
+  await page.elementLocator(label()!).click({ force: true });
+  await expect.poll(() => label()?.getAttribute("aria-pressed")).toBe("true");
+};
 const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const title = page.getByRole("textbox", { name: "Title", exact: true });
 
@@ -144,7 +152,7 @@ it("puts a copy down from the library, and refuses one inside its own original",
 
 it("says that the copies stay when their original is deleted, and puts it back", async () => {
   await using _ = await open();
-  await select("card");
+  await selectFrame("card");
   await userEvent.keyboard("{Delete}");
   await expect.element(page.getByText("The copies stay as they are")).toBeVisible();
   expect(drawn("card")).toBeNull();
@@ -157,7 +165,7 @@ it("says that the copies stay when their original is deleted, and puts it back",
 it("makes a component of what is selected, for a server that has them", async () => {
   {
     await using _ = await open();
-    await select("plain");
+    await selectFrame("plain");
     await userEvent.keyboard("{Control>}{Alt>}k{/Alt}{/Control}");
     await expect.poll(() => sent.mock.calls.length).toBe(1);
     expect(sent.mock.calls[0]![0]).toMatchObject([
@@ -165,7 +173,7 @@ it("makes a component of what is selected, for a server that has them", async ()
     ]);
   }
   await using _ = await open(false);
-  await select("plain");
+  await selectFrame("plain");
   await userEvent.keyboard("{Control>}{Alt>}k{/Alt}{/Control}");
   expect(sent.mock.calls).toHaveLength(0);
 });

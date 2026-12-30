@@ -1,5 +1,5 @@
 import { withDesignOperations } from "@yunoo/client-runtime/state/design";
-import { DesignElementId, type DesignOperation, type DesignProps } from "@yunoo/contracts";
+import { type DesignElementId, type DesignOperation, type DesignProps } from "@yunoo/contracts";
 import { expandDesignCopies } from "@yunoo/shared/designCopies";
 import { expect, it } from "vite-plus/test";
 
@@ -19,6 +19,8 @@ import {
   withSeenOperations,
 } from "./designCopies";
 
+/** The id of a part is no id of the file, and never leaves the screen. */
+const idOf = (id: string) => id as DesignElementId;
 const words = (text: string) => ({ runs: { base: { order: "a0", text } } });
 const box = { x: 0, y: 0, width: 100, height: 60 };
 const FILE = fileOf(
@@ -34,7 +36,7 @@ const FILE = fileOf(
 );
 const update = (id: string, props: DesignProps): DesignOperation => ({
   type: "update",
-  id: DesignElementId.make(id),
+  id: idOf(id),
   expectedVersion: 1,
   props,
 });
@@ -46,7 +48,7 @@ it("saves a change made in a copy as what the copy says, and leaves out what it 
   const operations = ownOperations(FILE, [
     update("mug/title", words("Mug")),
     update("mug/title", { x: 50 }),
-    { type: "delete", id: DesignElementId.make("mug/title"), expectedVersion: 1, seenRevision: 0 },
+    { type: "delete", id: idOf("mug/title"), expectedVersion: 1, seenRevision: 0 },
     update("sign", { x: 5 }),
   ]);
   expect(operations.map(({ type, id }) => [type, id])).toEqual([
@@ -108,7 +110,7 @@ it("detaches a copy into elements that look the same and follow nothing", () => 
 
 it("finds the original of a copy once it is deleted", () => {
   const after = withDesignOperations(FILE, [
-    { type: "delete", id: DesignElementId.make("card"), expectedVersion: 1, seenRevision: 0 },
+    { type: "delete", id: idOf("card"), expectedVersion: 1, seenRevision: 0 },
   ]);
   expect(originalOf(after, after.get("mug")!)).toMatchObject({ isDeleted: true });
   expect(componentsIn(after)).toEqual([]);

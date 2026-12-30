@@ -52,7 +52,7 @@ it.effect("a bot makes a component, shows it again by its name, and changes one 
     });
     const { data: list } = yield* ask("design_list", {});
     assert.match(list.elements, /component frame "Card"/);
-    assert.match(list.elements, /instance .*of "Card"/);
+    assert.match(list.elements, /instance "Card"/);
     assert.match((yield* ask("design_look", { id: mug })).data.description, /Mug/);
 
     // The component changes: the copy follows, and keeps its text.
