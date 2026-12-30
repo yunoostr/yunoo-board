@@ -1,7 +1,7 @@
 import type { Bot, EnvironmentId, SkillCategory } from "@yunoo/contracts";
 import { T } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
-import { createContext, type ReactNode } from "react";
+import { createContext, type ReactNode, useId } from "react";
 
 import { cn } from "~/lib/utils";
 import { CATEGORY_ICONS } from "../../atelier/skillCategories";
@@ -21,16 +21,20 @@ export function Shelf(props: {
   readonly onShowAll?: () => void;
   readonly children: ReactNode;
 }) {
+  const titleId = useId();
   return (
-    <section className="flex flex-col gap-2">
+    <section aria-labelledby={titleId} className="flex flex-col gap-2">
       <div className="flex items-baseline gap-2">
-        <h2 className="min-w-0 truncate font-medium">{props.title}</h2>
+        <h2 id={titleId} className="min-w-0 truncate font-medium">
+          {props.title}
+        </h2>
         {props.count === undefined ? null : (
           <span className="shrink-0 text-nd-text-faint tabular-nums">{props.count}</span>
         )}
         {props.onShowAll === undefined ? null : (
           <button
             type="button"
+            aria-describedby={titleId}
             onClick={props.onShowAll}
             className="ms-auto flex shrink-0 cursor-pointer items-center gap-1 rounded-md text-xs text-nd-text-faint outline-none hover:text-nd-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           >
