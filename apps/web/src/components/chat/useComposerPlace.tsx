@@ -85,6 +85,7 @@ function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerP
       return () => {
         document.removeEventListener("focusin", onElsewhere, true);
         document.removeEventListener("pointerdown", onElsewhere, true);
+        isInUse = false;
         slot = null;
         settle();
         onAwayChange(false);
@@ -92,7 +93,8 @@ function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerP
     },
     isInUse: () => isInUse,
     onUse: () => {
-      isInUse = true;
+      // Without a slot, nothing would say that they went elsewhere.
+      isInUse = slot !== null;
     },
   };
 }

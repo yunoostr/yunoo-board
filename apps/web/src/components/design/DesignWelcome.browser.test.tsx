@@ -165,6 +165,7 @@ async function open(
   return {
     [Symbol.asyncDispose]: () => app.disposeAsync(),
     showConversation: () => useRightPanelStore.getState().setMaximized(ref, false),
+    coverConversation: () => useRightPanelStore.getState().setMaximized(ref, true),
     change: (change: Partial<Extract<DesignEvent, { type: "changed" }>>) => {
       revision += 1;
       file.push({
@@ -341,6 +342,48 @@ it("leaves the composer in a conversation that is in sight", async () => {
   await starter(/^A poster/).click();
   await expect.poll(written).toBe("In Design, draw a poster or a logo:");
   expect(composers()).toHaveLength(1);
+});
+
+it.each([{ isSent: true }, { isSent: false }])(
+  "leaves for good beside the conversation, sent: $isSent",
+  async ({ isSent }) => {
+    await using design = await open(`thread-beside-${isSent}`, { isBeside: true });
+    await expect.element(question).toBeVisible();
+    await userEvent.click(editor());
+    await userEvent.keyboard(isSent ? "a bakery{Enter}" : "a bakery");
+    if (isSent) await expect.poll(() => turns().length).toBe(1);
+    design.change({ elements: [frame] });
+    await expect.element(question).not.toBeInTheDocument();
+    design.change({ deleted: [frame.id] });
+    await expect.element(page.getByText(/^Nothing on this page yet/)).toBeVisible();
+    await expect.element(question).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(editor());
+  },
+);
+
+it("holds the box after it came in the middle of a sentence, until it goes back", async () => {
+  await using design = await open("thread-across", { isBeside: true });
+  await expect.element(question).toBeVisible();
+  await userEvent.click(editor());
+  await userEvent.keyboard("With a bl");
+  design.coverConversation();
+  await expect.poll(isInDesign).toBe(true);
+  await expect.poll(() => document.activeElement).toBe(editor());
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  expect(isInDesign()).toBe(true);
+  await userEvent.keyboard("ue ti");
+
+  design.showConversation();
+  await expect.poll(isInDesign).toBe(false);
+  await expect.poll(() => document.activeElement).toBe(editor());
+  await userEvent.keyboard("tle");
+  expect(written()).toBe("With a blue title");
+  design.change({ deleted: [frame.id] });
+  await expect.element(page.getByText(/^Nothing on this page yet/)).toBeVisible();
+  design.coverConversation();
+  await expect.element(page.getByText(/^Nothing on this page yet/)).toBeVisible();
+  expect(isInDesign()).toBe(false);
 });
 
 it("asks nothing in a design that holds something", async () => {

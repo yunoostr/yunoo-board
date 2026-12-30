@@ -161,7 +161,9 @@ function DesignQuestion({
     const focused = document.activeElement;
     const isInComposer = composer?.contains(focused) === true;
     const isInMenu = !isInComposer && focused !== document.body;
-    if (!isComposerInUse() || !(hasUnsent || isSending || isInMenu)) {
+    const isHeld =
+      composerSlot !== null && isComposerInUse() && (hasUnsent || isSending || isInMenu);
+    if (!isHeld) {
       if (isInComposer) canvas.current?.focus({ preventScroll: true });
       onEnd();
       return;
