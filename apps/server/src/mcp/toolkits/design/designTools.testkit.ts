@@ -8,6 +8,9 @@ import {
   type DesignOperation,
   type DesignTarget,
   EnvironmentId,
+  MessageId,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
   type Project,
   ProjectId,
@@ -47,6 +50,8 @@ const owner: DesignFiles.DesignCaller = { type: "owner" };
 export const makeWorld = () => {
   const threads = new Map<ThreadId, OrchestrationV2ThreadShell>();
   const stopped = new Set<RunId>();
+  const runs: Array<Partial<OrchestrationV2Run>> = [];
+  const messages: Array<Partial<OrchestrationV2ConversationMessage>> = [];
   const put = (name: string, change: Partial<OrchestrationV2ThreadShell>) => {
     const id = threadId(name);
     const latestRunId = change.activeRunId ?? threads.get(id)?.latestRunId ?? runId(name);
@@ -62,6 +67,22 @@ export const makeWorld = () => {
   return {
     threads,
     put,
+    runs,
+    messages,
+    /** The next run of the thread, with the message that asked for it. */
+    turn: (
+      name: string,
+      message: Partial<OrchestrationV2ConversationMessage>,
+      run: Partial<OrchestrationV2Run> = {},
+    ) => {
+      const ordinal = runs.length + 1;
+      const id = RunId.make(`run:${name}:${ordinal}`);
+      const messageId = MessageId.make(`message:${name}:${ordinal}`);
+      runs.push({ id, ordinal, userMessageId: messageId, ...run });
+      messages.push({ id: messageId, runId: id, text: "", ...message });
+      put(name, { activeRunId: id });
+      return id;
+    },
     /** The bot's turn is over, and its background subagent goes on. */
     leaveInBackground: (name: string) =>
       put(name, {
@@ -122,13 +143,24 @@ const layerServices = (world: World, designEnabled: boolean) =>
             fields: ReadonlyArray<string>,
             filter: {
               readonly runIds?: ReadonlyArray<RunId>;
+              readonly messageIds?: ReadonlyArray<MessageId>;
+              readonly messageRunIds?: ReadonlyArray<RunId>;
               readonly turnItemRunIds?: ReadonlyArray<RunId>;
-            },
+            } = {},
           ) =>
             Effect.succeed({
-              runs: fields.includes("runs")
-                ? (filter.runIds ?? []).map((run) => ({ id: run }))
-                : [],
+              runs: !fields.includes("runs")
+                ? []
+                : filter.runIds === undefined
+                  ? world.runs
+                  : filter.runIds.map(
+                      (id) => world.runs.find((run) => run.id === id) ?? { id, userMessageId: id },
+                    ),
+              messages: world.messages.filter(
+                ({ id, runId }) =>
+                  filter.messageIds?.some((each) => each === id) === true ||
+                  filter.messageRunIds?.some((each) => each === runId) === true,
+              ),
               turnItems: (filter.turnItemRunIds ?? [])
                 .filter((run) => world.stopped.has(run))
                 .map((run) => ({ type: "run_interrupt_request", runId: run, status: "completed" })),
