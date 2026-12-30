@@ -35,13 +35,14 @@ function Fields({ fields }: { readonly fields: ReadonlyArray<AppCallField> }) {
 /** Everything a bot's call sends to an app: the account, each field, the texts, what is empty. */
 export function AppCallDetails({
   card,
-  author,
+  writer,
 }: {
   readonly card: AppCallCard;
-  /** Who wrote the texts it sends. */
-  readonly author: ReactNode;
+  /** The bot or the sub-agent that wrote the texts it sends, null when none is known. */
+  readonly writer: string | null;
 }) {
   const gt = useGT();
+  const author = writer === null ? gt`Written by the agent` : gt`Written by ${{ name: writer }}`;
   return (
     <>
       {card.warnings.map((warning) => (

@@ -77,7 +77,7 @@ export function ApprovalRequest(props: {
             )}
           </>
         ) : (
-          <AppCallDetails card={card} author={words.author} />
+          <AppCallDetails card={card} writer={botName} />
         )}
       </RequestCard>
       {decided !== null ? (
