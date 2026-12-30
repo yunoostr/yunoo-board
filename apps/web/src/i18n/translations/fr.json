@@ -26752,13 +26752,42 @@
   "3ba901f36a7bda52": "Nom du calque",
   "d472e3564037cbfc": "Couleurs du fichier",
   "213d93dfbe0d5344": "Exporter",
+  "2ffdbc31d20c9409": [
+    ["count"],
+    " fichiers au plus sont créés à la fois. Sélectionnez moins d’éléments, ou un cadre ou un groupe qui les contient."
+  ],
   "d3912a169d8fbb5a": "Aperçu de l’export",
+  "4c2f0e92d19e2f5a": "Fichiers à exporter",
+  "99c6b5d64dc872d1": ["Aperçu de ", ["name"]],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Échelle",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " po"],
   "7564358f27f6aa67": "L’image n’a pas pu être créée. Essayez une échelle plus petite.",
   "38a9565c53f02086": "Le fichier n’a pas pu être créé. Réessayez.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Exporter ", ["count"], " fichier"],
+        "other": ["Exporter ", ["count"], " fichiers"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Exporté sous le nom ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier exporté"],
+        "other": [["count"], " fichiers exportés"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Taille du dessin",
   "69e0d636a9f4f1b4": "C’est trop grand pour une image, même à 1×. Exportez en SVG, ou sélectionnez une partie plus petite.",
   "aac880d486874081": [
     "C’est trop grand pour une image à ",
@@ -26767,18 +26796,34 @@
     ["largest"],
     "×."
   ],
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " élément sélectionné est masqué et ne donne aucun fichier."],
+        "other": [["count"], " éléments sélectionnés sont masqués et ne donnent aucun fichier."]
+      }
+    ]
+  ],
   "7a373bac3a08e738": "Un cadre coupe une partie du texte. Le fichier contient ce texte en entier, même la partie que vous ne voyez pas.",
   "f81d202c10796b34": "Un SVG ne peut pas flouter ce qui est derrière un élément. Exportez un PNG pour garder ce flou.",
+  "0090bef1555908c8": "Un PDF ne peut pas flouter ce qui est derrière un élément. Exportez un PNG pour garder ce flou.",
   "50d3631a8d7c9bd4": [
     "Certains caractères utilisent les polices de cet appareil, absentes du fichier : ",
     ["characters"],
     ". Ils peuvent être différents ailleurs."
   ],
+  "16ca495e6fbb6939": [
+    "Certains caractères utilisent les polices de cet appareil : ",
+    ["characters"],
+    ". Leurs lignes sont des images dans le fichier : leur texte ne se sélectionne pas."
+  ],
   "b24901753a3dfb71": "Exporter",
-  "16ee8765ef78ae5c": "Un seul élément, groupe ou cadre s’exporte à la fois. N’en sélectionnez qu’un.",
   "9c66be455ff0161d": "Sélectionnez un élément du dessin pour l’exporter.",
   "c1380dfdf785daaa": "Cet élément est masqué : il n’y a rien à exporter.",
   "473eeef1e20fe572": "Fond transparent",
+  "41642b1927c87d6f": "C’est trop grand pour un PDF à sa propre taille. Choisissez un papier.",
   "4bcfd7aa33541119": "L’aperçu n’a pas pu être créé. Vérifiez votre connexion, puis réessayez.",
   "b61b3078d9cca2f0": "Export en cours…",
   "b10c32722fb81062": ["Diapositive ", ["number"]],

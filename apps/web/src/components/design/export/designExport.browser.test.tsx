@@ -77,7 +77,8 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
         ...words("Fête du vent, dès 10 h", {
           fontFamily: name,
           fontSize: 20,
-          fontWeight: index % 2 === 0 ? 400 : heaviest,
+          // One of them has no bold, so the browser makes it.
+          fontWeight: index % 2 === 0 ? 400 : Math.max(700, heaviest),
         }),
       }),
     ),
@@ -588,6 +589,7 @@ async function readPdf(file: Blob, scale: number) {
   const sheet = await read.getPage(1);
   const viewport = sheet.getViewport({ scale });
   const { width, height } = viewport;
+  const [, , right, top] = viewport.viewBox;
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
   await sheet.render({ canvas, viewport }).promise;
   const { items } = await sheet.getTextContent();
@@ -596,7 +598,7 @@ async function readPdf(file: Blob, scale: number) {
     data: canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data,
     text: items.map((item) => ("str" in item ? item.str : "")).join(" "),
     title: "Title" in info ? info.Title : undefined,
-    size: { width: viewport.rawDims.pageWidth, height: viewport.rawDims.pageHeight },
+    size: { width: right!, height: top! },
   };
   await task.destroy();
   return made;
@@ -781,7 +783,8 @@ it("makes a PDF of the paper that is asked for, with letters that can be copied 
   expect(file.size.height).toBeCloseTo(595.28, 1);
   expect(file).toMatchObject({ title: "Poster (1) é", text: "AVATAR ) Tj (office" });
   // The paper above the drawing, then the drawing.
-  const at4 = (y: number) => [...file.data.slice((y * 841 + 400) * 4, (y * 841 + 400) * 4 + 3)];
+  const at4 = (y: number) =>
+    Array.from(file.data.slice((y * 841 + 400) * 4, (y * 841 + 400) * 4 + 3));
   expect([at4(20), at4(400)]).toEqual([
     [255, 255, 255],
     [232, 241, 239],

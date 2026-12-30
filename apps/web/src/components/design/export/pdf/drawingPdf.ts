@@ -98,11 +98,12 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
         opacity: [numberIn(stop, "stop-opacity", 1)],
       };
     });
-    const shading = (colors: string, valueOf: (stop: (typeof stops)[number]) => number[]) => {
+    type Stop = (typeof stops)[number];
+    const shading = (colors: string, valueOf: (stop: Stop, next: Stop) => number[]) => {
       const all = [{ ...stops[0]!, at: 0 }, ...stops, { ...stops.at(-1)!, at: 1 }];
       const steps = all.slice(1).flatMap((to, index) => {
         const from = all[index]!;
-        const mix = `<</FunctionType 2/Domain[0 1]/N 1/C0[${nums(...valueOf(from))}]/C1[${nums(...valueOf(to))}]>>`;
+        const mix = `<</FunctionType 2/Domain[0 1]/N 1/C0[${nums(...valueOf(from, to))}]/C1[${nums(...valueOf(to, from))}]>>`;
         return to.at - from.at > 1e-6 ? [{ end: to.at, mix }] : [];
       });
       const ends = steps.slice(0, -1).map(({ end }) => end);
@@ -124,7 +125,10 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
       );
       return `${use("Shading", "S", made)} sh`;
     };
-    const color = shading("DeviceRGB", (stop) => stop.color);
+    // As in CSS, a clear color gives no tint to the one beside it.
+    const color = shading("DeviceRGB", (stop, next) =>
+      stop.opacity[0] === 0 ? next.color : stop.color,
+    );
     if (stops.every(({ opacity }) => opacity[0] === 1)) return color;
     const mask = await group(
       shading("DeviceGray", (stop) => stop.opacity),
@@ -143,10 +147,10 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
     if (color === "none") return "";
     return `${colorOf(element, "fill")}\n${outline}\nf${rule}`;
   };
-  const colorOf = (element: Element, name: "fill" | "stroke") => {
+  const colorOf = (element: Element, name: "fill" | "stroke", used = name) => {
     const color = nums(...rgbOf(element.getAttribute(name)!));
     const opacity = num(numberIn(element, `${name}-opacity`, 1));
-    return name === "fill"
+    return used === "fill"
       ? `${color} rg ${state(`/ca ${opacity}`)}`
       : `${color} RG ${state(`/CA ${opacity}`)}`;
   };
@@ -223,7 +227,13 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
       .filter((line) => line !== "");
     const shown = letters.show(laid, size, start);
     if (named(text, "fill") === null) {
-      return [colorOf(text, "fill"), shown, ...lines.map((line) => `${line}\nf`)].join("\n");
+      // A letter that is made bolder has a stroke as well.
+      return [
+        colorOf(text, "fill"),
+        colorOf(text, "fill", "stroke"),
+        shown,
+        ...lines.map((line) => `${line}\nf`),
+      ].join("\n");
     }
     // The outlines themselves cut the gradient, and clear letters over them are there to select.
     const outlines = laid.map(({ face, glyph, x, y }) => {

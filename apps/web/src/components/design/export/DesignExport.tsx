@@ -11,6 +11,7 @@ import { Switch } from "~/components/ui/switch";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { elementKind } from "../DesignShapeTools";
+import { layerName } from "../designText";
 import type { DesignNode, DesignTree } from "../designTree";
 import type { DesignSize } from "../designView";
 import { useDesignSize } from "../useDesignSize";
@@ -197,7 +198,7 @@ function FilesExport({
   const prepared = useExportDrawings(items, attempt);
   const names = exportFileNames(
     items.map(({ node: { element } }) => ({
-      name: typeof element.props.name === "string" ? element.props.name : null,
+      name: layerName(element),
       kind: messages(elementKind(element).label),
     })),
     format,

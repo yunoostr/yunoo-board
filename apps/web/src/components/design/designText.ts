@@ -51,6 +51,13 @@ export const textOf = (props: DesignProps) =>
     .map(({ text }) => text)
     .join("");
 
+/** What an element is called, or the first line of a text without a name. Null when neither says a thing. */
+export function layerName({ type, props }: Pick<DesignElement, "type" | "props">): string | null {
+  if (typeof props.name === "string" && props.name !== "") return props.name;
+  const text = type === "text" ? textOf(props).trim().split("\n")[0]!.slice(0, 200) : "";
+  return text === "" ? null : text;
+}
+
 /** A setting of a whole text, or null when its parts differ. */
 export function textSetting(props: DesignProps, name: DesignTextSetting): Json {
   const own = props[name] ?? UNSAID[name];

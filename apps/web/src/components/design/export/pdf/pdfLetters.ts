@@ -86,7 +86,7 @@ export function pdfLetters(file: PdfFile) {
         const { unitsPerEm, bbox } = face.font;
         const room = face.thicker + Math.max(0, face.lean) * unitsPerEm;
         const box = nums(bbox.minX - room, bbox.minY - room, bbox.maxX + room, bbox.maxY + room);
-        const outlines = [];
+        const outlines: Array<PdfRef> = [];
         for (const { outline, advance } of letters) {
           const thicker = face.thicker > 0 ? `${num(face.thicker)} w 1 j\n` : "";
           const paint = outline === "" ? "" : `${outline}\n${face.thicker > 0 ? "B" : "f"}`;
