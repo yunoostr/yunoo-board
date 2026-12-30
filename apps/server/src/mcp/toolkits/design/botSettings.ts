@@ -57,7 +57,7 @@ export const toBotSettings = (props: DesignProps, styles: SavedStyles): DesignPr
     if (label === undefined) delete named.textStyle;
     else named.textStyle = label;
   }
-  const { fills, strokes, runs: written, corners, ...rest } = named;
+  const { fills, strokes, runs: written, corners, part: _part, ...rest } = named;
   const runs = isObject(written)
     ? Object.fromEntries(
         Object.entries(written).map(([id, run]) => [
@@ -141,7 +141,7 @@ const shortFormOf = (stored: string) =>
 
 const settingsOf = (type: DesignElementType) =>
   Object.keys(DESIGN_ELEMENT_PROPS[type].fields).flatMap((setting) => {
-    if (setting === "locked" || setting === "fontFile") return [];
+    if (["locked", "fontFile", "part"].includes(setting)) return [];
     const short = shortFormOf(setting);
     return short === undefined ? [setting] : [`${short} (or ${setting})`];
   });
