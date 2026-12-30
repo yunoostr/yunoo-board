@@ -100,7 +100,8 @@ export function SpaceImage(props: {
 
 /** A space's image drawn large, sharper than the copy kept on this device once it answers. */
 export function LargeSpaceImage(props: { readonly space: PicturedSpace; readonly size: number }) {
-  const { image, imageAt = props.space.environmentId } = props.space;
+  const { image } = props.space;
+  const imageAt = props.space.imageAt ?? props.space.environmentId;
   const whole = useAssetUrl(
     image === undefined ? null : imageAt,
     image === undefined ? null : { _tag: "space-image", image },

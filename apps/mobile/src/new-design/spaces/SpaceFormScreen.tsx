@@ -584,9 +584,9 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
                   const ref = { environmentId, id: bot.id };
                   const checked = includesBot(chosen, ref);
                   // It leaves its machine's own space by joining another one.
-                  const stays =
-                    edited?.id === view.servers.get(environmentId)?.defaultId &&
-                    includesBot(before, ref);
+                  const editedId = edited?.id;
+                  const defaultId = view.servers.get(environmentId)?.defaultId;
+                  const stays = editedId === defaultId && includesBot(before, ref);
                   const at = spaceRefOfBot(view, environmentId, bot.id);
                   const now = view.spaces.find((space) => sameSpace(spaceRefOf(space), at));
                   return (
