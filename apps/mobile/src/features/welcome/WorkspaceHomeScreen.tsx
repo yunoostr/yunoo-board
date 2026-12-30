@@ -1,12 +1,13 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { WorkspaceRootScreen } from "../layout/workspace/WorkspaceRootScreen";
 import { WelcomeScreen } from "./WelcomeScreen";
 import { useShowsWelcome } from "./useShowsWelcome";
 
-export function WorkspaceHomeScreen() {
+/** `root` takes the place of the workspace's lists, for the new design. */
+export function WorkspaceHomeScreen(props: { readonly root?: ReactNode }) {
   const navigation = useNavigation();
   const environmentCount = useWorkspaceEnvironments().length;
   const previousCount = useRef(environmentCount);
@@ -22,5 +23,5 @@ export function WorkspaceHomeScreen() {
     previousCount.current = environmentCount;
   }, [environmentCount, navigation]);
 
-  return useShowsWelcome() ? <WelcomeScreen /> : <WorkspaceRootScreen />;
+  return useShowsWelcome() ? <WelcomeScreen /> : (props.root ?? <WorkspaceRootScreen />);
 }

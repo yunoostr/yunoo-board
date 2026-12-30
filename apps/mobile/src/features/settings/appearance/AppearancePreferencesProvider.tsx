@@ -91,7 +91,10 @@ interface AppearancePreferencesContextValue {
   readonly setMathRenderingEnabled: (value: boolean) => void;
 }
 
-const AppearancePreferencesContext = createContext<AppearancePreferencesContextValue | null>(null);
+/** Read it through the hooks below; the new design's frame overrides its colors for its pages. */
+export const AppearancePreferencesContext = createContext<AppearancePreferencesContextValue | null>(
+  null,
+);
 
 function storedPreferencesOf<E>(result: AsyncResult.AsyncResult<Preferences, E>) {
   return AsyncResult.isSuccess(result) ? result.value : null;
