@@ -1,6 +1,13 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, NonNegativeInt, PositiveInt, ProjectId, ThreadId } from "./baseSchemas.ts";
+import {
+  IsoDateTime,
+  MessageId,
+  NonNegativeInt,
+  PositiveInt,
+  ProjectId,
+  ThreadId,
+} from "./baseSchemas.ts";
 import { BotId } from "./bots.ts";
 
 /**
@@ -433,7 +440,8 @@ export const DesignVersion = Schema.Struct({
   /**
    * `drawn`: one request to a bot, or one series of changes by hand. `restored`: an older version
    * taken back. `copied`: one put on a page of its own. `joined`: the pages of a thread that got
-   * this project. `earlier`: what was drawn before versions were kept. Open text, for newer ones.
+   * this project. `undone`: what bots did about comments, taken back. `earlier`: what was drawn
+   * before versions were kept. Open text, for newer ones.
    */
   kind: Schema.String,
   by: DesignActor,
@@ -488,6 +496,65 @@ export const DesignCopyVersionInput = Schema.Struct({
   name: Schema.String.check(Schema.isMaxLength(200)),
 });
 export type DesignCopyVersionInput = typeof DesignCopyVersionInput.Type;
+
+/** An element that has comments, in the message that brought them. */
+export const DesignCommentedElement = Schema.Struct({
+  messageId: MessageId,
+  elementId: DesignElementId,
+});
+export type DesignCommentedElement = typeof DesignCommentedElement.Type;
+
+/** What the user asked about an element, and what the bot did about it. */
+export const DesignCommentRow = Schema.Struct({
+  ...DesignCommentedElement.fields,
+  threadId: ThreadId,
+  botId: BotId,
+  /** The words of each comment, as they were sent. */
+  comments: Schema.Array(Schema.String),
+  /** Null until the bot answered. */
+  answer: Schema.NullOr(Schema.String),
+  /**
+   * `none`: nothing was changed. `made`: changed. `undone`: changed, then taken back. `lost`: changed
+   * too long ago to be taken back. Open text, for newer ones.
+   */
+  state: Schema.String,
+  /** The file right before the changes that stand. Null when there are none, or it is forgotten. */
+  before: Schema.NullOr(Schema.Struct({ versionId: Schema.String, revision: PositiveInt })),
+});
+export type DesignCommentRow = typeof DesignCommentRow.Type;
+
+export const DesignCommentWorkInput = Schema.Struct({ target: DesignTarget });
+export type DesignCommentWorkInput = typeof DesignCommentWorkInput.Type;
+
+/** What bots did about the comments of a file and nobody kept yet, whole each time, oldest first. */
+export const DesignCommentWork = Schema.Struct({ rows: Schema.Array(DesignCommentRow) });
+export type DesignCommentWork = typeof DesignCommentWork.Type;
+
+const commentedElements = Schema.Array(DesignCommentedElement).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(1000),
+);
+
+/** Makes these elements what they were before the bot's changes, all in one batch. */
+export const DesignUndoCommentsInput = Schema.Struct({
+  target: DesignTarget,
+  batchId: Schema.String.check(Schema.isPattern(ID)),
+  elements: commentedElements,
+});
+export type DesignUndoCommentsInput = typeof DesignUndoCommentsInput.Type;
+
+export const DesignUndoCommentsResult = Schema.Struct({
+  /** Not taken back: someone changed the element since, or what it was is forgotten. */
+  left: Schema.Array(DesignCommentedElement),
+});
+export type DesignUndoCommentsResult = typeof DesignUndoCommentsResult.Type;
+
+/** Ends the review of these elements: their changes stay. */
+export const DesignKeepCommentsInput = Schema.Struct({
+  target: DesignTarget,
+  elements: commentedElements,
+});
+export type DesignKeepCommentsInput = typeof DesignKeepCommentsInput.Type;
 
 /** `grab` holds an element without moving it: to change its look, or to delete it. */
 export const DesignGestureKind = Schema.Literals(["point", "draw", "write", "move", "grab"]);
