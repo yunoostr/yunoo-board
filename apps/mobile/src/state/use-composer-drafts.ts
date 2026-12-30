@@ -65,7 +65,12 @@ import {
   abortComposerDraftOperations,
   abortComposerDraftOperationsWhere,
 } from "./composerDraftOperations";
-import { composerDraftPlaceWithoutBot } from "./composer-draft-place";
+import {
+  type ComposerDraftPlace,
+  type ComposerDraftProject,
+  composerDraftPlaceWithoutBot,
+  type ComposerDraftWorkspaceSelection,
+} from "./composer-draft-place";
 import {
   isNewTaskDraftKey,
   NEW_MESSAGE_DRAFT_KEY,
@@ -505,48 +510,12 @@ export interface ComposerDraft {
   readonly project?: ComposerDraftProject;
 }
 
-export interface ComposerDraftProject {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly createdAt: string;
-  /** The bot the task goes to, as on the web's draft thread. */
-  readonly botId?: BotId;
-  /** Where the task goes back to when its bot is taken away. */
-  readonly beforeBot?: ComposerDraftPlace;
-}
-
-/** The project and checkout chosen for a draft without a bot. */
-export interface ComposerDraftPlace {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
-}
-
 export interface ComposerDraftContent {
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
   readonly replyTo?: ResponseContextRecord;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly sourceShareId?: string;
-}
-
-export interface ComposerDraftWorkspaceSelection {
-  readonly mode: "local" | "worktree";
-  readonly branch: string | null;
-  readonly worktreePath: string | null;
-  readonly startFromOrigin?: boolean;
-  readonly pullRequestReference?: string;
-  /**
-   * Local mode chosen before refs named the current branch. It is never cleared when refs load:
-   * a local task runs on the checkout, so the draft keeps following it (a later checkout change
-   * included) until the user picks a branch, rather than pinning the first name refs reported.
-   */
-  readonly followsCurrentCheckout?: boolean;
-  /**
-   * Tracked repositories a new worktree takes, by path. Absent until the user chooses, so the
-   * server's default applies.
-   */
-  readonly repositories?: ReadonlyArray<string>;
 }
 
 export type ComposerDraftSettingsUpdate = Pick<
@@ -802,6 +771,7 @@ function withComposerDraft(
 }
 
 export { isNewTaskDraftKey, newTaskDraftKey } from "./new-task-draft-key";
+export type { ComposerDraftWorkspaceSelection } from "./composer-draft-place";
 
 function newDraftId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
