@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import type { DesignPlace } from "./designGeometry";
 import { textOf, textStyle } from "./designText";
+import { DesignListLines } from "./text/DesignListLines";
+import { listItems } from "./text/designLists";
 import { useUnsentText } from "./useUnsentText";
 
 /**
@@ -32,6 +34,7 @@ export function DesignTextEditor({
   }, []);
   const style = textStyle(props);
   const isGrowing = props.grow === "width";
+  const items = listItems(props, [{ id: "typed", order: "a0", text, settings: {} }]);
   return (
     <div
       data-design-control
@@ -48,8 +51,12 @@ export function DesignTextEditor({
       }}
     >
       <div aria-hidden className="invisible" style={style}>
-        {/* A last empty line takes its room too. */}
-        {`${text}\u200b`}
+        {items === null ? (
+          // A last empty line takes its room too.
+          `${text}\u200b`
+        ) : (
+          <DesignListLines items={items} hidesText />
+        )}
       </div>
       <textarea
         ref={typing}
@@ -59,6 +66,11 @@ export function DesignTextEditor({
         spellCheck={false}
         onChange={(event) => setText(event.target.value)}
         {...field}
+        // The browser scrolls to a new line before the field has grown for it. Letters of some fonts go
+        // past their line, so a part of that would stay, and move the words off where they are drawn.
+        onScroll={(event) => {
+          event.currentTarget.scrollTop = 0;
+        }}
         onBlur={(event) => onDone(event.target.value, isEscaped.current ? "key" : "left")}
         onKeyDown={(event) => {
           event.stopPropagation();
@@ -68,7 +80,7 @@ export function DesignTextEditor({
           event.currentTarget.blur();
         }}
         className="absolute inset-0 size-full resize-none select-text overflow-hidden bg-transparent p-0 outline-none"
-        style={style}
+        style={{ ...style, paddingInlineStart: items?.[0]?.style.marginInlineStart }}
       />
     </div>
   );

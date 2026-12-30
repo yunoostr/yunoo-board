@@ -1,5 +1,5 @@
-import "@fontsource-variable/inter";
 import { type DesignElement, DesignElementId } from "@yunoo/contracts";
+import { DESIGN_FONTS } from "@yunoo/shared/designFonts";
 import { createRef } from "react";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -10,6 +10,7 @@ import { DesignCanvas } from "../DesignCanvas";
 import { designCamera } from "../designCameras";
 import { designTree } from "../designTree";
 import type { DesignPoint, DesignRect, DesignSize } from "../designView";
+import "../fonts/designFontFiles";
 import { drawingSvg } from "./drawingSvg";
 import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
@@ -65,6 +66,50 @@ const shadow = (order: string, x: number, y: number, blur: number, color: string
   ...more,
 });
 const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
+  fonts: [
+    board("fonts", at(20, 20, 300, 260)),
+    ...DESIGN_FONTS.map(({ name, heaviest }, index) =>
+      element(`f${index}`, "text", "fonts", {
+        ...at(16, 10 + index * 30, 270, 26),
+        ...words("Fête du vent, dès 10 h", {
+          fontFamily: name,
+          fontSize: 20,
+          fontWeight: index % 2 === 0 ? 400 : heaviest,
+        }),
+      }),
+    ),
+  ],
+  // Lines of whole pixels: a file and a page round the others apart.
+  lists: [
+    board("lists", at(20, 20, 300, 260)),
+    element("a", "text", "lists", {
+      ...at(16, 12, 180, 100),
+      ...words("Boots\nA coat for the wind that comes in from the sea\n\nWater", {
+        list: "bullet",
+        fontSize: 15,
+      }),
+    }),
+    element("bb", "text", "lists", {
+      ...at(16, 110, 260, 80),
+      runs: {
+        one: { order: "a0", text: "Leave\nWalk to the ", color: "#ff5a46" },
+        two: { order: "a1", text: "point", fontSize: 25, fontWeight: 800 },
+        three: { order: "a2", text: "\nCome back" },
+      },
+      fills: fill("#1c2b4a"),
+      list: "number",
+      letterSpacing: 0.05,
+      fontFamily: "JetBrains Mono",
+      fontSize: 15,
+    }),
+    element("ccc", "text", "lists", {
+      ...at(16, 190, 260, 70),
+      ...words("Two\ncolors", { list: "bullet", fontSize: 30, fontWeight: 800 }),
+      fills: {
+        base: gradient("linear", { x: 0, y: 0 }, { x: 0.5, y: 0 }, ["#0033ff", "#ff5a46"]),
+      },
+    }),
+  ],
   boxes: [
     board("boxes", { corners: { topLeft: 24, topRight: 0, bottomRight: 60, bottomLeft: 8 } }),
     element("a", "rectangle", "boxes", {
@@ -454,7 +499,7 @@ function wordsIn(root: Element, corner: DesignPoint, scale: number): ReadonlyArr
   while (letters.nextNode()) {
     const node = letters.currentNode as Text;
     if (node.parentElement!.closest("style, title") !== null) continue;
-    for (const { 0: text, index } of node.data.matchAll(/\S+/g)) {
+    for (const { 0: text, index } of node.data.matchAll(/[^\s\u200b]+/g)) {
       const range = document.createRange();
       range.setStart(node, index);
       range.setEnd(node, index + text.length);
@@ -512,7 +557,9 @@ const drawingOf = (drawn: ReadonlyArray<DesignElement>, id: string) => {
 
 const ALL_DRAWINGS = { ...DRAWINGS, ...IMAGE_ONLY };
 it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async (name) => {
-  await document.fonts.load('16px "Inter Variable"', "abc");
+  await Promise.all(
+    DESIGN_FONTS.map(({ face }) => document.fonts.load(`16px "${face}"`, "abcê•1")),
+  );
   await page.viewport(1000, 800);
   const { elements, tree } = treeOf(ALL_DRAWINGS[name]!);
   const drawing = await drawingOf(ALL_DRAWINGS[name]!, name);
@@ -561,7 +608,9 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
   const corner = { x: paperAt.x + (from.x + area.x) * 2, y: paperAt.y + (from.y + area.y) * 2 };
   const words = wordsIn(drawnAt, corner, 2);
   for (const file of [drawingPage(drawing), drawingSvg(drawing)]) {
-    expectSameWords(wordsOfFile(file), words);
+    // The page draws the markers of a list itself, and an SVG writes them.
+    const written = wordsOfFile(file).filter(({ text }) => !/^(•|\d+\.)$/.test(text));
+    expectSameWords(written, words);
   }
   const pixelSize = { width: size.width * 2, height: size.height * 2 };
   const shown = await pixels(`data:image/png;base64,${shot}`, pixelSize, {
@@ -768,6 +817,23 @@ it("holds no transparent part and no layer name but that of the file", async () 
   expect(svg).not.toMatch(/Clear|secret/i);
 });
 
+it("puts no line under the marker of a list, as the page does not", async () => {
+  const list = words("Boots", { list: "bullet", decoration: "underline" });
+  const drawing = await drawingOf(
+    [element("a", "text", "page", { ...at(0, 0, 90, 20), ...list })],
+    "a",
+  );
+  const file = new DOMParser().parseFromString(drawingSvg(drawing), "image/svg+xml");
+  const lines = [...file.querySelectorAll("text")].map((each) => [
+    each.textContent,
+    each.getAttribute("text-decoration"),
+  ]);
+  expect(lines).toEqual([
+    ["•", null],
+    ["Boots", "underline"],
+  ]);
+});
+
 it("leaves out what is hidden, and says which fonts the file does not hold", async () => {
   const drawing = await drawingOf(
     [
@@ -790,7 +856,6 @@ it("leaves out what is hidden, and says which fonts the file does not hold", asy
   expect(svg).toContain("Tide");
   for (const file of [svg, drawingPage(drawing)]) expect(file).not.toMatch(/Secret|Deep/);
   expect(drawing.fonts).toMatchObject({
-    named: ["No Such Font"],
     missing: ["No Such Font"],
     strays: "潮",
   });

@@ -26379,16 +26379,6 @@
     ["largest"],
     "×."
   ],
-  "065ad4c39a1fcae4": [
-    "Typsnitt som inte finns i filen: ",
-    ["names"],
-    ". Där de inte är installerade ser texten annorlunda ut."
-  ],
-  "2753c392d7fbe3e2": [
-    "Typsnitt som saknas på den här enheten: ",
-    ["names"],
-    ". Bilden visar texten i ett annat typsnitt, precis som ritningen här."
-  ],
   "7a373bac3a08e738": "En ram skär av en del av texten. Filen innehåller hela den texten, även den del du inte ser.",
   "f81d202c10796b34": "En SVG kan inte göra det som finns bakom ett element suddigt. Exportera en PNG för att behålla oskärpan.",
   "50d3631a8d7c9bd4": [
@@ -27308,5 +27298,22 @@
   "81c1a833278ad4c2": "Det du har gett dem finns kvar noterat: ”Återställ” gör allt som förut.",
   "886e8d64e0ab703d": "Det som redan har skickats går inte att ta tillbaka: appen kan ändå göra det. Linear, GitHub och Jira, som Yunoo ansluter själv, skärs inte av, och inte heller servrar som lagts till för hand.",
   "8ad88dedaecb9e57": "Återställa dina appar?",
-  "e4b4471c9ecd7012": "Det som nekades under avbrottet skickas inte av sig självt."
+  "e4b4471c9ecd7012": "Det som nekades under avbrottet skickas inte av sig självt.",
+  "91afa5eec8d50264": [
+    "Typsnitt som saknas: ",
+    ["names"],
+    ". Deras text är i Inter i filen, precis som på ritningen."
+  ],
+  "3741468b0dd10165": [["font"], " kunde inte läsas in"],
+  "34a4b294e52df6f4": "Texten behåller sitt typsnitt. Kontrollera anslutningen och välj det igen.",
+  "04d6fb8cbeb10b67": "Typsnitt",
+  "cb5f2101a3d2bc1c": ["Typsnitt som saknas: ", ["names"], ". Deras text visas i Inter."],
+  "146af122d335c63e": [
+    "Typsnitt som inte kunde läsas in: ",
+    ["names"],
+    ". Deras text kan visas i Inter tills du laddar om Yunoo."
+  ],
+  "56429643f7a29309": "Lista",
+  "ddca30cbd8fd6ce8": "Punktlista",
+  "80420869800efa4f": "Numrerad lista"
 }

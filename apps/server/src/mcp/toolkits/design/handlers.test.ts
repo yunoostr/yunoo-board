@@ -198,7 +198,7 @@ it.effect.each<{ readonly why: string; readonly element: object; readonly says: 
   {
     why: "style in a font name",
     element: { type: "text", settings: { fontFamily: "a; background: url(https://a.test/x)" } },
-    says: "fontFamily: expected the name of one font",
+    says: "fontFamily: expected one of Inter, Gabarito",
   },
   {
     why: "style in the font of a run",
@@ -206,7 +206,12 @@ it.effect.each<{ readonly why: string; readonly element: object; readonly says: 
       type: "text",
       settings: { runs: { a: { order: "a0", text: "Hi", fontFamily: "a, url(//a.test)" } } },
     },
-    says: "fontFamily: expected the name of one font",
+    says: "fontFamily: expected one of Inter, Gabarito",
+  },
+  {
+    why: "a font that is not there",
+    element: { type: "text", settings: { fontFamily: "Helvetica" } },
+    says: "fontFamily: expected one of Inter, Gabarito",
   },
   {
     why: "a remote image",
@@ -761,6 +766,32 @@ it.effect("says what a look at the drawing would show, and that it is no picture
     assert.include(wrong, "neither fill nor stroke");
     assert.match(wrong, /"Flat" \(\w+\) has no size/);
     assert.include(yield* look(pale), "is hard to read: #ffffff on #f7f5f0, a contrast of 1.1");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("writes with the fonts there are, and is told of one that is not", () =>
+  Effect.gen(function* () {
+    const text = yield* drawn("text", { text: "Hi", fontFamily: "literata", list: "bullet" });
+    assert.include((yield* inFile(text))!.props, { fontFamily: "literata", list: "bullet" });
+    // Written by hand, or by an older version.
+    yield* byHand({
+      type: "update",
+      id: elementId(text),
+      expectedVersion: 1,
+      props: { fontFamily: "Helvetica" },
+    });
+    const { data } = yield* ask("design_look", { id: text });
+    assert.include(data.description, 'names a font that is not there, "Helvetica"');
+    // What the element has already may be sent again with the rest.
+    const again = { fontFamily: "Helvetica", fontSize: 20 };
+    const kept = yield* ask("design_update", { id: text, version: 2, settings: again });
+    assert.isFalse(kept.isError, kept.text);
+    const other = yield* ask("design_update", {
+      id: text,
+      version: 3,
+      settings: { fontFamily: "Arial" },
+    });
+    assert.include(other.data.message, "fontFamily: expected one of Inter, Gabarito");
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
