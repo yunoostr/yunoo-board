@@ -16,7 +16,7 @@ import {
 } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { ImageIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { useSidebarBots } from "~/state/bots";
@@ -104,9 +104,11 @@ function nameProblem(
 
 function SpaceFields({
   form,
+  stepBackRef,
   onClose,
 }: {
   readonly form: SpaceForm;
+  readonly stepBackRef: RefObject<(() => void) | null>;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -259,6 +261,7 @@ function SpaceFields({
   if (choosingImage) {
     return (
       <SpaceImageSteps
+        stepBackRef={stepBackRef}
         onKeep={(kept) => {
           setImage(kept);
           setChoosingImage(false);
@@ -466,10 +469,21 @@ export function SpaceFormDialog() {
   const form = useSpaceFormStore((state) => state.form);
   const show = useSpaceFormStore((state) => state.show);
   const close = () => show(null);
+  const stepBackRef = useRef<(() => void) | null>(null);
   return (
-    <Dialog open={form !== null} onOpenChange={(open) => (open ? undefined : close())}>
+    <Dialog
+      open={form !== null}
+      onOpenChange={(open, { reason }) => {
+        if (open) return;
+        // Closing would lose all that was typed for a step of the image.
+        if (reason === "escape-key" && stepBackRef.current !== null) stepBackRef.current();
+        else close();
+      }}
+    >
       <DialogPopup showCloseButton={false} className="max-w-104">
-        {form === null ? null : <SpaceFields form={form} onClose={close} />}
+        {form === null ? null : (
+          <SpaceFields form={form} stepBackRef={stepBackRef} onClose={close} />
+        )}
       </DialogPopup>
     </Dialog>
   );

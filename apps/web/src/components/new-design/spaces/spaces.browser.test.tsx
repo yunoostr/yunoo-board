@@ -453,10 +453,13 @@ it("changes nothing for a file that is no image, nor for a step back", async () 
   await expect.element(page.getByRole("alert")).toHaveTextContent("This image is too large.");
   await userEvent.upload(file, await redAndBlue("image/webp"));
   await expect.element(stage).toHaveFocus();
-  // One step at a time, and the window stays with what was typed.
+  // One step at a time, and the window stays with what was typed. A click on the title takes the
+  // focus out of the step, to the window itself.
+  await page.getByRole("heading", { name: "Place the image" }).click();
   await userEvent.keyboard("{Escape}");
   await expect.element(button("Browse my files")).toBeVisible();
-  await button("Back").click();
+  await page.getByRole("heading", { name: "Choose an image" }).click();
+  await userEvent.keyboard("{Escape}");
   await expect.element(name).toHaveValue("Books");
   await expect.element(button("Import an image")).toBeVisible();
   await button("Save").click();
