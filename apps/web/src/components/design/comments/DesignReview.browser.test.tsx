@@ -19,6 +19,7 @@ import "~/index.css";
 import { DraftId } from "~/composerDraftStore";
 import { act, render } from "../../../../test/render";
 import { DesignPanel } from "../DesignPanel";
+import { keepImage } from "../images/imageFiles";
 import { addComment } from "./commentStore";
 
 const server = vi.hoisted(() => ({
@@ -45,6 +46,15 @@ vi.mock("~/state/design", () => ({
     apply: "apply",
     undoComments: "undo",
     keepComments: "keep",
+  },
+}));
+vi.mock("~/state/assets", async (original) => ({
+  ...(await original<object>()),
+  assetEnvironment: {
+    createUrl: ({ input }: { input: { resource: { asset: string } } }) => {
+      server.asked.add(`image:${input.resource.asset}`);
+      throw new Error("Not there yet.");
+    },
   },
 }));
 vi.mock("~/state/query", async (original) => ({
@@ -233,6 +243,35 @@ describe("the answers to comments on a design", () => {
     await panel().getByRole("button", { name: "Close the answers" }).click();
     await button("2 answers to your comments").click();
     await expect.element(panel().getByText("Sora has not answered yet.")).toBeVisible();
+  });
+
+  it("show the image that was there before, which the present drawing no longer has", async () => {
+    const picture = (asset: string) =>
+      element("photo", "image", "home", { x: 20, y: 20, width: 80, height: 40, asset });
+    await using _ = await open([row("photo")], {
+      given: () => {
+        server.file = fileOf(9, picture("now"));
+        server.past = fileOf(4, picture("then"));
+      },
+    });
+    await button("1 answer to your comments").click();
+    await rowOf("About photo").click();
+    await expect.poll(() => [...server.asked]).toContain("image:then");
+    const urls: Array<string> = [];
+    for (const asset of ["then", "now"]) {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 80, height: 40 });
+      canvas.getContext("2d")!.fillRect(0, 0, asset === "then" ? 40 : 80, 40);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
+      const bytes = new Uint8Array(await blob!.arrayBuffer());
+      await act(() => void urls.push(keepImage(asset, bytes)!.url));
+    }
+    const pictures = () =>
+      [
+        ...panel()
+          .element()
+          .querySelectorAll<HTMLElement>('[data-design-element="photo"] > [style*="url"]'),
+      ].map(({ style }) => style.backgroundImage);
+    await expect.poll(pictures).toEqual(urls.map((url) => `url("${url}")`));
   });
 
   it("compare the whole drawing with the one before, which takes no change", async () => {

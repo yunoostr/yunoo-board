@@ -116,6 +116,8 @@ export function useDesignReview({
   const past = isAsked ? whole.data : null;
   return {
     rows,
+    /** Where the images of its drawings are. */
+    source: { environmentId, target },
     /** The present drawing, whatever is on the canvas. */
     present,
     isOpen,

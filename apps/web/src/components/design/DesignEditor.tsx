@@ -132,6 +132,8 @@ import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 import { useDesignSize } from "./useDesignSize";
+import { useImageCrop } from "./images/DesignImageCrop";
+import { type DesignPagePlace, useDesignImages } from "./images/useDesignImages";
 import { DesignExport, DesignExportButton } from "./export/DesignExport";
 
 export interface DesignEditorProps {
@@ -194,6 +196,7 @@ export function DesignEditor({
   review,
 }: DesignEditorProps) {
   const gt = useGT();
+  const target = messages?.design;
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<DesignSize | null>(null);
   const [tool, setTool] = useState<DesignTool>("select");
@@ -392,14 +395,50 @@ export function DesignEditor({
   const deleteSelected = () => {
     if (tree !== null) changeTogether(deleteAll(tree, selectedIds, revision));
   };
-  const paste = (copied: CopiedDesign) => {
+  /** On the page that is open, or at `place`, for a copy that had to wait for its images. */
+  const putDown = (copied: CopiedDesign, place?: DesignPagePlace) => {
     if (tree === null || !canEdit) return;
-    const { operations, ids, rect } = pasteDesign(tree, copied, camera?.get() ?? MIDDLE);
-    if (!change(operations)) return;
+    const isHere = place === undefined || place.page === tree.page;
+    const on = isHere ? tree : designTree(saved, place.page, fonts);
+    const { operations, ids, rect } = pasteDesign(on, copied, place?.at ?? camera?.get() ?? MIDDLE);
+    if (!change(operations) || !isHere || (place !== undefined && isBusy())) return;
     setSelection(ids);
     setTool("select");
     move((view, within) => revealed(view, rect, within));
   };
+  const source = target === undefined ? null : { environmentId, target };
+  const crop = useImageCrop({
+    tree,
+    selectedId: selected?.element.id ?? null,
+    canEdit: canChangeSelected,
+    camera,
+    onChange: change,
+    onDone: focusCanvas,
+  });
+  /**
+   * Whether the hands are on something else by the time an image is there: words being written, here
+   * or in the conversation, a crop or a path. Selecting the image would end it, or take its keys.
+   */
+  const isBusy = () => isEditableFocused() || crop.open !== null || pen.state !== null;
+  const images = useDesignImages({
+    source,
+    tree,
+    saved,
+    selected,
+    canEdit,
+    camera,
+    canvas,
+    change,
+    onSelect: (ids) => {
+      if (isBusy()) return;
+      setSelection(ids);
+      setTool("select");
+      focusCanvas();
+    },
+    onBrought: putDown,
+    onCrop: crop.start,
+  });
+  const { paste } = images;
   const copySelected = (isCut = false) =>
     tree === null
       ? null
@@ -408,6 +447,7 @@ export function DesignEditor({
           saved,
           isCut ? changeable.map(({ element }) => element.id) : selectedIds,
           isCut,
+          source ?? undefined,
         );
   const actions: DesignActions = {
     canEdit,
@@ -474,7 +514,10 @@ export function DesignEditor({
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     if (!isForDrawing(event)) return;
     const copied = readCopied(event.clipboardData.getData(DESIGN_CLIPBOARD));
-    if (copied === null) return;
+    if (copied === null) {
+      if (images.pasteFiles(event)) event.preventDefault();
+      return;
+    }
     event.preventDefault();
     paste(copied);
   };
@@ -548,6 +591,7 @@ export function DesignEditor({
     // Popups are portals: React hands over their keys too. What they changed is undone from there.
     const isInPopup = !(target instanceof Node) || !currentTarget.contains(target);
     if (event.defaultPrevented || isEditableFocused(target)) return;
+    if (!isInPopup && crop.open?.onKey(event) === true) return;
     const { altKey, ctrlKey, metaKey } = event;
     // Many keyboards write [ and ] with AltGr or Option.
     const isTyped = event.getModifierState("AltGraph") || (altKey && !ctrlKey && !metaKey);
@@ -664,6 +708,7 @@ export function DesignEditor({
               setOpenFill(id === null ? undefined : { element: selected.element.id, id })
             }
             placeOnDrawing={placeOnDrawing}
+            images={images.fields}
           />
         )}
       </div>
@@ -778,7 +823,10 @@ export function DesignEditor({
         <aside className="@min-[60rem]/design:flex hidden w-58 shrink-0 flex-col border-border border-e">
           <DesignPages {...pagesProps} />
         </aside>
-        <div className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50">
+        <div
+          className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50"
+          {...images.dropProps}
+        >
           {history?.banner}
           <DesignCanvas
             key={page?.id ?? "loading"}
@@ -789,7 +837,9 @@ export function DesignEditor({
             revision={file?.revision ?? 0}
             selectedIds={selectedIds}
             isAdding={isAdding}
-            tool={isLooking ? "look" : tool}
+            tool={isLooking ? "look" : crop.open === null ? tool : "hand"}
+            crop={crop.open}
+            onOpenImage={crop.start}
             canEdit={canEdit}
             size={size}
             onResize={setSize}
@@ -866,6 +916,7 @@ export function DesignEditor({
               );
             }}
           />
+          {images.status}
           <DesignContextMenu
             at={menuAt}
             actions={actions}
@@ -885,7 +936,7 @@ export function DesignEditor({
             canvas={canvas}
           />
           {isPast ? null : reminder}
-          <div className="pointer-events-none absolute inset-x-2 bottom-4 flex flex-col items-center gap-2">
+          <div className="@container/tools pointer-events-none absolute inset-x-2 bottom-4 flex flex-col items-center gap-2">
             {isAdding && canEdit ? (
               <div className="popup-surface pointer-events-auto flex items-center gap-2 rounded-xl py-1 ps-3 pe-1 text-xs">
                 <T>Tap each element to select</T>
@@ -894,10 +945,12 @@ export function DesignEditor({
                 </Button>
               </div>
             ) : null}
-            {canEdit && (tool === "pen" || pen.state !== null) ? (
+            {crop.open === null && canEdit && (tool === "pen" || pen.state !== null) ? (
               <PenBar pen={pen} onUsed={focusCanvas} />
             ) : null}
-            {isPast ? null : reviewBar !== null ? (
+            {crop.open !== null ? (
+              crop.open.bar
+            ) : isPast ? null : reviewBar !== null ? (
               reviewBar
             ) : noChange !== null ? (
               <p className="popup-surface rounded-xl px-3 py-2 text-center text-muted-foreground text-xs">
@@ -907,7 +960,8 @@ export function DesignEditor({
               <div
                 role="toolbar"
                 aria-label={gt`Tools`}
-                className="popup-surface pointer-events-auto flex items-center gap-1 rounded-xl p-1"
+                // Closer together on a small phone, where every tool still has to fit.
+                className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[28rem]/tools:gap-0.5 @max-[28rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[28rem]/tools:[&>button]:w-8 @max-[28rem]/tools:[&>button[aria-haspopup]]:w-6"
               >
                 <ToolButton
                   icon={MousePointer2Icon}
@@ -950,6 +1004,7 @@ export function DesignEditor({
                   disabled={!canEdit}
                   onClick={() => chooseTool("text")}
                 />
+                {images.tool}
                 {hasCommentTool ? (
                   <>
                     <Separator orientation="vertical" className="mx-1 h-5" />

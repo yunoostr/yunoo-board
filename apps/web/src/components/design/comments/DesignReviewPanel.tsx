@@ -147,14 +147,14 @@ function Compared({ review, id }: { readonly review: DesignReview; readonly id: 
             <Spinner />
           </div>
         ) : (
-          <DesignElementPicture elements={past.elements} id={id} />
+          <DesignElementPicture source={review.source} elements={past.elements} id={id} />
         )}
         <figcaption className="text-muted-foreground text-xs">
           <T context="the drawing as it was, beside the one after">Before</T>
         </figcaption>
       </figure>
       <figure className="flex w-full flex-col gap-1">
-        <DesignElementPicture elements={review.present} id={id} />
+        <DesignElementPicture source={review.source} elements={review.present} id={id} />
         <figcaption className="text-muted-foreground text-xs">
           <T context="the drawing as it is now, beside the one before">After</T>
         </figcaption>

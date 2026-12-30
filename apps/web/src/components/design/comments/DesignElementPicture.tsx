@@ -6,15 +6,18 @@ import { uprightAround } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
 import { designTree, isInside, outlinePlace } from "../designTree";
 import { fitted } from "../designView";
+import { type DesignImageSource, useLoadedImages } from "../images/imageFiles";
 import { useDesignFonts } from "../useDesignFonts";
 
 const SIZE = { width: 192, height: 104 };
 
 /** An element where it stands in a drawing, small: what is around it says what it is seen on. */
 export function DesignElementPicture({
+  source,
   elements,
   id,
 }: {
+  readonly source: DesignImageSource;
   readonly elements: DesignElements;
   readonly id: string;
 }) {
@@ -22,6 +25,8 @@ export function DesignElementPicture({
   const page = pageOf(elements, id);
   const tree = page === null ? null : designTree(elements, page, fonts);
   const node = tree?.nodes.get(id);
+  // An older drawing has images that the canvas may not show.
+  useLoadedImages(source, node === undefined ? null : tree);
   if (tree === null || node === undefined) {
     return (
       <p

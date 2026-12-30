@@ -1,7 +1,7 @@
 /** Where the browser puts each line of a text: an SVG breaks no lines of its own. */
 import type { DesignProps } from "@yunoo/contracts";
 
-import { type DesignPaint, isClear, letterPaint, letterPaints } from "../designPaint";
+import { type DesignColorPaint, isClear, letterPaint, letterPaints } from "../designPaint";
 import { type DesignRun, runsOf } from "../designText";
 import type { DesignNode } from "../designTree";
 import { listItems, MARKER_SPACE } from "../text/designLists";
@@ -24,7 +24,7 @@ export interface TextPiece {
     readonly letterSpacing: string;
   };
   /** From back to front. Never none: what is not painted is no piece. */
-  readonly paints: ReadonlyArray<DesignPaint>;
+  readonly paints: ReadonlyArray<DesignColorPaint>;
   /** Where its letters are, in the text's own space. */
   readonly ink: DesignRect;
 }
