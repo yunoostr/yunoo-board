@@ -1,0 +1,345 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { LegendListRef } from "@legendapp/list/react-native";
+import type { PendingUserInputDraftAnswer } from "@yunoo/client-runtime/state/pending-user-input";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
+import type { ApprovalResponder } from "@yunoo/client-runtime/state/thread-requests";
+import {
+  type PendingApproval,
+  type PendingUserInput,
+  type ThreadFeedEntry,
+  threadFeedEntryMatchesSource,
+} from "@yunoo/client-runtime/work-log/thread-feed";
+import type { RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
+import { useGT } from "gt-react-native";
+import { type ReactNode, type RefObject, useState } from "react";
+import { Keyboard, View } from "react-native";
+import type { DerivedValue, SharedValue } from "react-native-reanimated";
+
+import { useThreadShell } from "../../state/entities";
+import { useInboxItemForThread } from "../../state/inbox";
+import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { ND } from "../metrics";
+import { NdFade } from "../NdFade";
+import { NdIcon } from "../NdIcon";
+import { NdText } from "../NdText";
+import { FoldedAnswers } from "./AnswerButton";
+import { ApprovalAnswers } from "./ApprovalAnswers";
+import { ApprovalBubble } from "./ApprovalBubble";
+import type { AnswerBlock, ApprovalRequest } from "./approvalRequest";
+import { PlanAnswers } from "./PlanAnswers";
+import { QuestionAnswers, type QuestionAnswersProps } from "./QuestionAnswers";
+import { QuestionBubbles } from "./QuestionBubbles";
+import { type ShownRequest, useClosedElsewhere } from "./useClosedElsewhere";
+import { useReading } from "./useReading";
+import { waitingPlanId } from "./waitingPlan";
+
+export interface ThreadRequestsInput {
+  /** Off, nothing is read and nothing comes out: the cards of the current design ask instead. */
+  readonly enabled: boolean;
+  readonly thread: EnvironmentThreadShell;
+  /** Null until the thread reached the server. */
+  readonly threadRef: ScopedThreadRef | null;
+  readonly feed: ReadonlyArray<ThreadFeedEntry>;
+  /** The folder the thread works in, and its project's own. */
+  readonly folder: string | null;
+  readonly projectFolder: string | null;
+  readonly machine: string | null;
+  readonly blocked: AnswerBlock | null;
+  readonly approvals: ReadonlyArray<PendingApproval>;
+  readonly onRespondToApproval: ApprovalResponder;
+  readonly respondingApprovalId: RuntimeRequestId | null;
+  readonly question: PendingUserInput | null;
+  readonly questionDrafts: Readonly<Record<string, PendingUserInputDraftAnswer>>;
+  readonly questionComplete: boolean;
+  readonly respondingUserInputId: RuntimeRequestId | null;
+  readonly onSelectOption: QuestionAnswersProps["onSelectOption"];
+  readonly onChangeCustomAnswer: QuestionAnswersProps["onChangeCustomAnswer"];
+  readonly onSubmitQuestion: () => Promise<unknown>;
+  readonly onDismissQuestion: () => Promise<unknown>;
+  readonly onQuestionFocusChange: (focused: boolean) => void;
+  readonly onStop: () => void;
+  /** The thread rests and takes a message: a plan can be accepted or corrected. */
+  readonly takesPlanAnswer: boolean;
+  readonly onCorrectPlan: () => void;
+  readonly onSendCommand: (text: string) => Promise<string | null>;
+  /** The person writes in the message field. */
+  readonly writing: boolean;
+  readonly listRef: RefObject<LegendListRef | null>;
+  readonly topInset: number;
+  readonly bottomInset: SharedValue<number>;
+  readonly room: DerivedValue<number>;
+  /** Under a question, whose own field takes the place of the message field. */
+  readonly fieldInset: number;
+}
+
+/**
+ * What a thread waits for from the person, one request at a time: its whole text at the end of the
+ * conversation, and its answers over the message field.
+ */
+export function useThreadRequests(input: ThreadRequestsInput): {
+  readonly bubble: ReactNode;
+  readonly answers: ReactNode;
+  /** Call it whenever the conversation moves. */
+  readonly onMoved: () => void;
+} {
+  const { enabled, thread, threadRef, question, blocked } = input;
+  const { environmentId } = thread;
+  const botId = thread.source.botId ?? null;
+  const gt = useGT();
+  const childApprovals = useAtomValue(childThreadApprovalsAtom(enabled ? threadRef : null));
+  const inboxItem = useInboxItemForThread(enabled ? environmentId : null, thread.id)?.item ?? null;
+  const respondToChild = useAtomCommand(threadEnvironment.respondToApproval, {
+    reportFailure: false,
+  });
+  const [answeringChild, setAnsweringChild] = useState<RuntimeRequestId | null>(null);
+  const [steps, setSteps] = useState<{
+    readonly requestId: RuntimeRequestId;
+    readonly step: number;
+  } | null>(null);
+
+  // A question holds the message field, so it goes first.
+  const asked = enabled ? question : null;
+  const own = enabled && asked === null ? (input.approvals[0] ?? null) : null;
+  const child = asked === null && own === null ? (childApprovals[0] ?? null) : null;
+  const childShell = useThreadShell(child?.thread ?? null);
+
+  const ownRequest: ApprovalRequest | null =
+    own === null
+      ? null
+      : {
+          approval: own,
+          environmentId,
+          botId,
+          subAgent: null,
+          folder: input.folder,
+          machine: input.machine,
+          projectRules:
+            inboxItem?.kind === "approval" && inboxItem.requestId === own.requestId
+              ? inboxItem.projectRules
+              : null,
+          blocked,
+          respond: async (requestId, decision) =>
+            (await input.onRespondToApproval(requestId, decision))?._tag === "Success",
+        };
+  const childRequest: ApprovalRequest | null =
+    child === null
+      ? null
+      : {
+          approval: child.approval,
+          environmentId: child.thread.environmentId,
+          botId,
+          subAgent: child.title,
+          folder:
+            childShell === null
+              ? null
+              : (childShell.worktreePath ??
+                (childShell.projectId === thread.projectId ? input.projectFolder : null)),
+          machine: input.machine,
+          projectRules: null,
+          blocked,
+          respond: async (requestId, decision) => {
+            setAnsweringChild(requestId);
+            const result = await respondToChild({
+              environmentId: child.thread.environmentId,
+              input: { threadId: child.thread.threadId, requestId, decision },
+            });
+            return result._tag === "Success";
+          },
+        };
+  const request = ownRequest ?? childRequest;
+  const requestId = asked?.requestId ?? request?.approval.requestId ?? null;
+  // Other decisions of the inbox, such as a plan of an issue, bring their own buttons.
+  const inboxAsks =
+    inboxItem !== null && inboxItem.kind !== "question" && inboxItem.kind !== "approval";
+  const planId =
+    enabled && requestId === null && !inboxAsks && blocked === null && input.takesPlanAnswer
+      ? waitingPlanId(input.feed)
+      : null;
+
+  const reading = useReading({
+    target:
+      request !== null
+        ? { id: request.approval.requestId }
+        : planId !== null
+          ? {
+              id: `plan:${planId}`,
+              startsAt: (list) => {
+                const index = list.data.findIndex((row) =>
+                  threadFeedEntryMatchesSource(row, planId),
+                );
+                return index < 0 ? null : list.positionAtIndex(index);
+              },
+            }
+          : null,
+    listRef: input.listRef,
+    topInset: input.topInset,
+    bottomInset: input.bottomInset,
+  });
+
+  const shown: ShownRequest | null =
+    requestId === null || threadRef === null
+      ? null
+      : { requestId, threadRef: child === null ? threadRef : child.thread };
+  const closed = useClosedElsewhere({
+    current: shown,
+    answering: input.respondingApprovalId ?? input.respondingUserInputId ?? answeringChild,
+    writing: input.writing,
+  });
+
+  if (!enabled) return { bubble: null, answers: null, onMoved: reading.look };
+
+  const step = asked !== null && steps?.requestId === asked.requestId ? steps.step : 0;
+  const waiting = (question === null ? 0 : 1) + input.approvals.length + childApprovals.length;
+  const next =
+    waiting < 2 ? null : (
+      <View
+        className="flex-row items-center justify-between gap-3"
+        style={{ paddingHorizontal: ND.bubbleGutter + 6 }}
+      >
+        <NdText size="secondary" className="min-w-0 flex-1 text-nd-muted">
+          {gt`Another request next`}
+        </NdText>
+        <NdText size="secondary" className="shrink-0 tabular-nums text-nd-muted">
+          {gt`${{ step: 1 }} of ${{ total: waiting }}`}
+        </NdText>
+      </View>
+    );
+
+  if (asked !== null) {
+    return {
+      bubble: (
+        <QuestionBubbles
+          questions={asked.questions}
+          step={step}
+          drafts={input.questionDrafts}
+          environmentId={environmentId}
+          threadId={thread.id}
+          workspaceRoot={input.folder}
+        />
+      ),
+      answers: (
+        <AnswersPanel bottom={input.fieldInset}>
+          {next}
+          <QuestionAnswers
+            key={asked.requestId}
+            request={asked}
+            environmentId={environmentId}
+            threadId={thread.id}
+            botId={botId}
+            workspaceRoot={input.folder}
+            machine={input.machine}
+            blocked={blocked}
+            responding={input.respondingUserInputId === asked.requestId}
+            drafts={input.questionDrafts}
+            complete={input.questionComplete}
+            step={step}
+            onStep={(step) => setSteps({ requestId: asked.requestId, step })}
+            room={input.room}
+            onSelectOption={input.onSelectOption}
+            onChangeCustomAnswer={input.onChangeCustomAnswer}
+            onSubmit={input.onSubmitQuestion}
+            onDismiss={input.onDismissQuestion}
+            onStop={input.onStop}
+            onInputFocusChange={input.onQuestionFocusChange}
+          />
+        </AnswersPanel>
+      ),
+      onMoved: reading.look,
+    };
+  }
+  if (request !== null) {
+    // Only a thread's own request hears what is written, and only from some providers.
+    const refusesByWriting = own?.supportsFeedback === true && input.writing;
+    return {
+      bubble: (
+        <ApprovalBubble
+          key={request.approval.requestId}
+          request={request}
+          onLayout={reading.onTextLayout}
+        />
+      ),
+      answers: (
+        <AnswersPanel>
+          {next}
+          <View style={{ paddingHorizontal: ND.bubbleGutter }}>
+            {refusesByWriting ? (
+              <FoldedAnswers onUnfold={() => Keyboard.dismiss()}>
+                {gt`Your message refuses, and says why`}
+              </FoldedAnswers>
+            ) : (
+              <ApprovalAnswers
+                key={request.approval.requestId}
+                request={request}
+                read={reading.read}
+                onReadOn={reading.readOn}
+                onStop={input.onStop}
+              />
+            )}
+          </View>
+        </AnswersPanel>
+      ),
+      onMoved: reading.look,
+    };
+  }
+  if (planId !== null) {
+    return {
+      bubble: null,
+      answers: (
+        <AnswersPanel>
+          <View style={{ paddingHorizontal: ND.bubbleGutter }}>
+            <PlanAnswers
+              key={planId}
+              environmentId={environmentId}
+              botId={botId}
+              read={reading.read}
+              writing={input.writing}
+              onReadOn={reading.readOn}
+              onCorrect={input.onCorrectPlan}
+              onAccept={input.onSendCommand}
+            />
+          </View>
+        </AnswersPanel>
+      ),
+      onMoved: reading.look,
+    };
+  }
+  return {
+    bubble: null,
+    answers:
+      closed === null ? null : (
+        <AnswersPanel>
+          <View
+            accessible
+            accessibilityLiveRegion="polite"
+            className="flex-row items-center gap-3"
+            style={{ paddingHorizontal: ND.bubbleGutter + 8 }}
+          >
+            <NdIcon name="checkmark" size={20} tintColorClassName="accent-nd-muted" />
+            <NdText size="secondary" className="min-w-0 flex-1 text-nd-muted">
+              {closed}
+            </NdText>
+          </View>
+        </AnswersPanel>
+      ),
+    onMoved: reading.look,
+  };
+}
+
+/** On the page's own color, which the conversation fades into, just over the message field. */
+function AnswersPanel(props: { readonly bottom?: number; readonly children: ReactNode }) {
+  return (
+    <View>
+      <View pointerEvents="none" style={{ height: ND.chatFade.bottom }}>
+        <NdFade edge="bottom" over="chat" />
+      </View>
+      <View
+        className="gap-2 bg-nd-canvas"
+        // The message field fades what is over it: the answers stay clear of that.
+        style={{ paddingTop: 4, paddingBottom: props.bottom ?? ND.chatFade.bottom }}
+      >
+        {props.children}
+      </View>
+    </View>
+  );
+}
