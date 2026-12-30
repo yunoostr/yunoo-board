@@ -60,7 +60,23 @@ readlink() (
 # Its numbers come without the spaces it puts before them.
 wc() { command wc "$@" | tr -d ' '; }
 # Plain files as they are: no attributes of macOS's own, sent beside them as hidden files.
-tar() { LC_ALL=en_US.UTF-8 command tar ${MAC_TAR_FLAGS.join(" ")} "$@"; }
+tar() {
+  case " $* " in
+    # It takes an archive cut short, or none, for a whole one: the end has to be there.
+    *" -xf - "*) LC_ALL=en_US.UTF-8 ${PERL} -e '$SIG{PIPE} = "IGNORE";
+open(my $tar, "|-", "/usr/bin/tar", @ARGV) or exit 1;
+my ($end, $goes) = ("", 1);
+while (sysread(STDIN, my $part, 65536)) {
+  $end = substr($end . $part, -1024);
+  for (my $at = 0; $goes && $at < length($part);) {
+    my $wrote = syswrite($tar, $part, length($part) - $at, $at);
+    $goes = defined($wrote) and $at += $wrote;
+  }
+}
+exit(close($tar) && $end eq "\\0" x 1024 ? 0 : 1)' -- ${MAC_TAR_FLAGS.join(" ")} "$@" ;;
+    *) LC_ALL=en_US.UTF-8 command tar ${MAC_TAR_FLAGS.join(" ")} "$@" ;;
+  esac
+}
 `;
 
 /** For the root script alone: accounts, groups and rights. */

@@ -18,6 +18,7 @@ import {
 } from "./scripts.ts";
 
 const runsScripts = HostProcess.Platform.defaultValue() !== "win32";
+const isMac = HostProcess.Platform.defaultValue() === "darwin";
 const STAMP = "20261229T101500Z";
 let root = "";
 let bots = "";
@@ -106,7 +107,12 @@ describe.skipIf(!runsScripts)("a bot's chat folder, back to the owner's", () => 
     assert.strictEqual(read(`${owners}/${"n".repeat(240)}`), "the bot's");
     assert.strictEqual(read(`${owners}/${"é".repeat(120)}`), "the bot's");
     const kept = files(owners).filter((name) => name.includes(".before-"));
-    assert.deepStrictEqual(kept, [`file.before-${STAMP}`, `${"n".repeat(200)}.before-${STAMP}`]);
+    // macOS writes an accent apart from its letter, which is then what the name keeps.
+    const accents = isMac ? "e".repeat(67) : "file";
+    assert.deepStrictEqual(kept, [
+      `${accents}.before-${STAMP}`,
+      `${"n".repeat(200)}.before-${STAMP}`,
+    ]);
     for (const name of kept) assert.strictEqual(read(`${owners}/${name}`), "the owner's");
   });
 
@@ -248,7 +254,7 @@ describe.skipIf(!runsScripts)("a bot's chat folder, back to the owner's", () => 
     for (const archive of [
       tar(["ok", ".git"]),
       tar(["ok", "link"]),
-      tar(["-P", "--transform=s,^ok,../out,", "ok"]),
+      tar(["-P", ...(isMac ? ["-s", ",^ok,../out,"] : ["--transform=s,^ok,../out,"]), "ok"]),
       tar(["ok"]).subarray(0, 700),
       Buffer.alloc(0),
     ]) {

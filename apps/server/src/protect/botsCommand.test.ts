@@ -24,16 +24,22 @@ const copy = "/var/lib/yunoo-bots/work/p1-abc.git";
 const BOTS_ID = 4242;
 
 /**
- * On Linux, with a bots' account that owns `theirs`, each an entry of its own. It is known by its
+ * On Linux unless said, with a bots' account that owns `theirs`, each an entry of its own. It is known by its
  * `home` when there is one, by the machine's accounts otherwise.
  */
 const withBots =
-  (theirs: ReadonlyArray<string>, { home = false }: { readonly home?: boolean } = {}) =>
+  (
+    theirs: ReadonlyArray<string>,
+    {
+      home = false,
+      platform = "linux",
+    }: { readonly home?: boolean; readonly platform?: NodeJS.Platform } = {},
+  ) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       return yield* effect.pipe(
-        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provideService(HostProcess.Platform, platform),
         Effect.provideService(LookAt, async (file) => {
           if (file === BOTS_HOME) {
             return home
@@ -218,6 +224,31 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
       const bots = withBots([`${root}/theirs`], { home: true });
       assert.isTrue(yield* isBotsFolder(`${root}/theirs`).pipe(bots));
       assert.isFalse(yield* isBotsFolder(root).pipe(bots));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("on a Mac, runs commands as they are written until bots have a home there", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* makeFolder;
+      yield* fs.makeDirectory(`${root}/project`);
+      yield* fs.makeDirectory(`${root}/theirs`);
+      yield* fs.symlink(`${root}/project`, `${root}/link`);
+      const place = (home: boolean, folder: string) =>
+        placeCommand({ command: "git", args: ["-C", folder, "status"], cwd: `${root}/link` }).pipe(
+          withBots([`${root}/theirs`], { home, platform: "darwin" }),
+        );
+      const before = yield* place(false, `${root}/link`);
+      assert.deepStrictEqual(
+        [before.asBots, before.cwd, before.args],
+        [false, `${root}/link`, ["-C", `${root}/link`, "status"]],
+      );
+      const since = yield* place(true, `${root}/link`);
+      assert.deepStrictEqual(
+        [since.asBots, since.cwd, since.args],
+        [false, `${root}/project`, ["-C", `${root}/project`, "status"]],
+      );
+      assert.isTrue((yield* place(true, `${root}/theirs`)).asBots);
     }).pipe(Effect.scoped),
   );
 

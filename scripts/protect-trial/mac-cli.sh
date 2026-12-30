@@ -18,8 +18,8 @@ agents=$bots.agents
 state=$HOME/.yunoo/userdata/protect.json
 rule=/Library/LaunchDaemons/org.yunoo.bots.plist
 yunoo() { node apps/server/src/bin.ts protect "$@" 2>&1; }
-server() { node apps/server/scripts/protect-trial-server.ts "$1" "$HOME/.yunoo" $2 2>&1; }
-in_bots() { sudo -n -H -u yunoo-bots /bin/sh -c "cd /; $1"; }
+server() { node apps/server/scripts/protect-trial-server.ts "$1" "$HOME/.yunoo" ${2-} 2>&1; }
+in_bots() { (cd / && sudo -n -H -u yunoo-bots /bin/sh -c "$1"); }
 says() { printf '%s\n' "$out" | grep -q -- "$1"; }
 nothing() { ! id yunoo-bots >/dev/null 2>&1 && [ -z "$(ls -d $bots* $rule /var/tmp/yunoo-agents-* 2>/dev/null)" ]; }
 chmod o-rwx "$HOME"
@@ -78,9 +78,9 @@ rm -rf /tmp/who && mkdir -m 1777 /tmp/who
 copy=${tree%-tasks/*}.git
 in_bots "mkdir -p ~/hooks && printf '#!/bin/sh\nid -un >\"\$(mktemp /tmp/who/XXXXXX)\"\n' >~/hooks/who && chmod 755 ~/hooks/who && cp ~/hooks/who ~/hooks/pre-commit && git -C $copy config core.hooksPath ~/hooks && git -C $copy config core.fsmonitor ~/hooks/who"
 ran() {
-  rm -f /tmp/who/*
+  sudo -n rm -f /tmp/who/*
   out=$(server "$1" "$2")
-  [ -n "$(ls /tmp/who)" ] && [ "$(cat /tmp/who/* | sort -u)" = yunoo-bots ]
+  [ -n "$(ls /tmp/who)" ] && [ "$(sudo -n cat /tmp/who/* | sort -u)" = yunoo-bots ]
 }
 check "git in the bots' folders starts their programs as the bots only" "ran git '$tree status --porcelain' && ran git '$tree -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m bot'"
 upper=$(printf '%s' "$tree" | sed 's#/yunoo-bots/#/YUNOO-Bots/#')
