@@ -147,7 +147,15 @@ export function placeAll(
     const box = boxAt(spaceOf(tree, holder), place);
     // Compared as it would be written now, so rounding alone changes nothing.
     const before = boxAt(spaceOf(tree, element.parentId), placeOf(tree, node));
-    const changed = PLACE_SETTINGS.filter((setting) => box[setting] !== before[setting]);
+    // The size of a text that grew is measured: the file may have another one, or none, which would
+    // count once it grows in another way.
+    const isFixed = (setting: (typeof PLACE_SETTINGS)[number]) =>
+      "grow" in more &&
+      (setting === "width" || setting === "height") &&
+      box[setting] !== element.props[setting];
+    const changed = PLACE_SETTINGS.filter(
+      (setting) => box[setting] !== before[setting] || isFixed(setting),
+    );
     const props = {
       ...Object.fromEntries(changed.map((setting) => [setting, box[setting]])),
       ...more,

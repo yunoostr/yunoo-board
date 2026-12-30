@@ -711,6 +711,26 @@ describe("the settings of a text", () => {
     expect(last()).toEqual({ grow: "height", height: 20 });
   });
 
+  it.each([
+    ["an old width", { width: 30, height: 90 }],
+    ["no width", {}],
+  ])("keep the box that is seen when the file has %s", async (_name, stale) => {
+    await using _ = await select({ ...stale, grow: "width" });
+    const seen = {
+      width: Number((field("Width").element() as HTMLInputElement).value),
+      height: Number((field("Height").element() as HTMLInputElement).value),
+    };
+    expect(seen.width).toBeGreaterThan(50);
+    expect(seen.height).toBe(20);
+    await choose("Size of the text box", "Fixed width");
+    expect(last()).toEqual({ grow: "height", ...seen });
+    await choose("Size of the text box", "Fixed size");
+    expect(last()).toEqual({ grow: "none", ...seen });
+    // A height that is typed fixes the width too.
+    await commit("Height", "45");
+    expect(last()).toEqual({ grow: "none", width: seen.width, height: 45 });
+  });
+
   it("make a box that fits its text larger with the letters, in the same change", async () => {
     await using _ = await select({ width: 64, height: 20, grow: "width" });
     await commit("Size of the letters", "32");
