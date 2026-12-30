@@ -258,6 +258,11 @@ import type { OrchestrationV2ProviderSession } from "@yunoo/contracts";
 import { voiceInputBlocksSubmission } from "@yunoo/client-runtime/voice-input";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 import { MessageActionsProvider } from "./MessageActions";
+import { useChatDesign } from "../../new-design/chat/chatContext";
+import { ChatDesign } from "../../new-design/chat/ChatDesign";
+import { ChatHeaderFade } from "../../new-design/chat/ChatFade";
+import { ChatMessageSheet } from "../../new-design/chat/ChatMessageSheet";
+import { ChatWaitLine, ChatWaitSheet, ChatWaitWatch } from "../../new-design/chat/ChatWait";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
@@ -468,12 +473,14 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {
     Record<string, BackgroundWorkStopRequest | undefined>
   >({});
   return (
-    <ThreadDetailBody
-      key={scopedThreadKey(props.environmentId, props.selectedThread.id)}
-      {...props}
-      statusRequests={statusRequests}
-      setStatusRequests={setStatusRequests}
-    />
+    <ChatDesign>
+      <ThreadDetailBody
+        key={scopedThreadKey(props.environmentId, props.selectedThread.id)}
+        {...props}
+        statusRequests={statusRequests}
+        setStatusRequests={setStatusRequests}
+      />
+    </ChatDesign>
   );
 }
 
@@ -487,6 +494,9 @@ function ThreadDetailBody(
 ) {
   const gt = useGT();
   const messages = useMessages();
+  const chat = useChatDesign();
+  const [waitsForBots, setWaitsForBots] = useState(false);
+  const [waitSheetOpen, setWaitSheetOpen] = useState(false);
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs();
@@ -1283,22 +1293,24 @@ function ThreadDetailBody(
     !machineOffline &&
     !heldInQueue &&
     props.activePendingApproval === null;
-  const waitPanel = props.draftMode ? null : (
-    <BotWaitPanel
-      threadRef={scopeThreadRef(props.environmentId, props.selectedThread.id)}
-      workspaceRoot={props.threadCwd}
-      yieldsTo={
-        props.activePendingApproval?.requestId ??
-        activeUserInputRequestId ??
-        (childAsks ? "child" : null)
-      }
-      detached={!waitPanelJoined}
-      composing={composing}
-      keyboardVisible={isKeyboardVisible}
-      room={waitPanelRoom}
-      onInputFocusChange={handleOwnedInputFocusChange}
-    />
-  );
+  const waitRef = scopeThreadRef(props.environmentId, props.selectedThread.id);
+  const waitPanel =
+    props.draftMode || chat !== null ? null : (
+      <BotWaitPanel
+        threadRef={waitRef}
+        workspaceRoot={props.threadCwd}
+        yieldsTo={
+          props.activePendingApproval?.requestId ??
+          activeUserInputRequestId ??
+          (childAsks ? "child" : null)
+        }
+        detached={!waitPanelJoined}
+        composing={composing}
+        keyboardVisible={isKeyboardVisible}
+        room={waitPanelRoom}
+        onInputFocusChange={handleOwnedInputFocusChange}
+      />
+    );
   // The usage panel stacks with the composer and any approval card, so it gets
   // whatever room they leave below the header. Measured only while it is open
   // so typing in the composer does not re-render the screen.
@@ -1746,6 +1758,7 @@ function ThreadDetailBody(
 
   return (
     <MessageActionsProvider
+      ChatMenu={chat === null ? undefined : ChatMessageSheet}
       threadRef={props.selectedThreadDetailRef}
       canReact={canReact}
       canReplyToResponses={canReply}
@@ -1756,8 +1769,12 @@ function ThreadDetailBody(
       touchedRef={messageTouchedRef}
       topInset={navigationHeaderHeight}
       bottomInset={composerBottomInset}
+      botId={props.selectedThread.source.botId ?? null}
     >
       <View className="flex-1" onLayout={handleScreenLayout}>
+        {chat !== null && !props.draftMode ? (
+          <ChatWaitWatch threadRef={waitRef} onChange={setWaitsForBots} />
+        ) : null}
         <ThreadViewEffects threadRef={props.selectedThreadDetailRef} />
         {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
         {props.draftMode ? (
@@ -1817,6 +1834,16 @@ function ThreadDetailBody(
                           {props.inboxDecision}
                         </>
                       }
+                      {...(waitsForBots
+                        ? {
+                            waitLine: (
+                              <ChatWaitLine
+                                threadRef={waitRef}
+                                onOpen={() => setWaitSheetOpen(true)}
+                              />
+                            ),
+                          }
+                        : {})}
                       worktreeSetup={props.worktreeSetup}
                       preparingWorktree={
                         props.creationState?.kind === "preparing" &&
@@ -1899,6 +1926,9 @@ function ThreadDetailBody(
           <View className="flex-1" />
         )}
 
+        {chat !== null && showContent && !props.draftMode ? (
+          <ChatHeaderFade height={navigationHeaderHeight} />
+        ) : null}
         {showContent ? (
           <ThreadBrowserFloat
             key={selectedThreadKey}
@@ -2280,7 +2310,9 @@ function ThreadDetailBody(
                               ? props.activePendingApproval.supportsFeedback
                                 ? gt`Send feedback to decline this request`
                                 : gt`Send a message to decline and redirect the agent`
-                              : gt`Ask anything`)
+                              : chat !== null
+                                ? gt({ context: "noun, where one writes a message" })`Message`
+                                : gt`Ask anything`)
                           }
                           contentMaxWidth={contentMaxWidth}
                           draftControls={props.draftMode?.controls(draftViewportHeight)}
@@ -2370,6 +2402,13 @@ function ThreadDetailBody(
               </Animated.View>
             </ComposerPopoverHost>
           </KeyboardStickyView>
+        ) : null}
+        {waitSheetOpen ? (
+          <ChatWaitSheet
+            threadRef={waitRef}
+            workspaceRoot={props.threadCwd}
+            onClosed={() => setWaitSheetOpen(false)}
+          />
         ) : null}
         {goalSheetOpen ? (
           <ThreadGoalSheet

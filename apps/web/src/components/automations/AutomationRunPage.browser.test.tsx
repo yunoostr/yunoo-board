@@ -30,6 +30,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { render, type Screen } from "../../../test/render";
 
 const atelier: ReadonlyArray<EnvironmentProject> = [
@@ -2384,4 +2385,51 @@ it("says in the history that the description of what started a run could not be 
   await expect
     .element(history.getByText("VEL-50: its description could not be read"))
     .toBeVisible();
+});
+
+it("in the new design, colours the path the run took and greys the other", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", [...approved, step("say", { result: { commented: true } })]);
+  server.pages = { "": { entries: [line("run-1", at(23, 17, 15))], next: null } };
+  await using screen = await render(
+    <NewDesignFrame>
+      <RoutedRun />
+    </NewDesignFrame>,
+  );
+  await expect.element(card(screen, /Poser les questions.*Done/)).toBeVisible();
+  const other = card(screen, /Ranger l'issue/);
+  expect(getComputedStyle(other.element().firstElementChild!).opacity).toBe("0.4");
+  const links = [...document.querySelectorAll("[data-link]")];
+  expect(links.map((link) => link.getAttribute("data-link")).toSorted()).toEqual([
+    "done",
+    "done",
+    "none",
+  ]);
+  const colours = new Set(links.map((link) => getComputedStyle(link).color));
+  expect(colours.size).toBe(2);
+  // Its runs show beside until a step is chosen.
+  await expect
+    .element(screen.getByRole("tab", { name: "Runs" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(screen.getByRole("complementary", { name: "History" }).getByRole("link"))
+    .toHaveAttribute("aria-current", "true");
+  await userEvent.click(other);
+  await expect.element(panel().getByText("This run did not go through this step")).toBeVisible();
+});
+
+it("in the new design, opens the step a run stopped on, to resume it", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn(lostAccount);
+  server.connected = true;
+  await using screen = await render(
+    <NewDesignFrame>
+      <RoutedRun />
+    </NewDesignFrame>,
+  );
+  await expect
+    .element(screen.getByRole("tab", { name: "Step" }))
+    .toHaveAttribute("aria-selected", "true");
+  await userEvent.click(panel().getByRole("button", { name: "Resume at this step" }));
+  await vi.waitFor(() => expect(server.asked.map(({ what }) => what)).toEqual(["resume"]));
 });

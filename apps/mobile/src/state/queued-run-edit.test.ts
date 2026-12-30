@@ -17,6 +17,7 @@ import { appAtomRegistry } from "./atom-registry";
 import {
   beginQueuedRunEdit,
   getQueuedRunEdit,
+  isComposerDraftOpen,
   queuedEditDraftKey,
   resolveQueuedEditPayload,
   type QueuedRunEdit,
@@ -136,6 +137,22 @@ describe("beginQueuedRunEdit", () => {
     expect(getComposerDraftSnapshot(threadKey).text).toBe("");
     expect(getComposerDraftSnapshot(queuedEditDraftKey(threadKey, runId)).text).toBe("");
     expect(appAtomRegistry.get(threadComposerErrorsAtom)[threadKey]?.message).toBeUndefined();
+  });
+
+  it("closes the edit's draft when its run starts, so a late model pick cannot reach the thread", () => {
+    const threadKey = "env-exit:thread-late-pick";
+    const runId = RunId.make("run-1");
+    const draftKey = queuedEditDraftKey(threadKey, runId);
+    const runs = Atom.make<ReadonlyArray<{ readonly id: RunId; readonly status: string }> | null>([
+      { id: runId, status: "queued" },
+    ]);
+    beginQueuedRunEdit(threadKey, edit([]), runs);
+    expect(isComposerDraftOpen(threadKey, draftKey)).toBe(true);
+
+    appAtomRegistry.set(runs, [{ id: runId, status: "running" }]);
+
+    expect(isComposerDraftOpen(threadKey, draftKey)).toBe(false);
+    expect(isComposerDraftOpen(threadKey, threadKey)).toBe(true);
   });
 
   it("recovers changed text into an empty thread draft", async () => {
