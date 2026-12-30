@@ -19,6 +19,8 @@ const reactTests = [
   "src/features/inbox/WorkflowQuestion.test.tsx",
   "src/features/threads/AppCallCard.test.tsx",
   "src/features/threads/PendingUserInputCard.test.tsx",
+  "src/features/threads/ThreadQueueControl.test.tsx",
+  "src/features/threads/BotWaitPanel.test.tsx",
   "src/state/thread-inbox-decision.test.tsx",
   "src/features/automations/AutomationsScreen.test.tsx",
   "src/features/automations/AutomationRunNow.test.tsx",

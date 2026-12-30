@@ -15183,6 +15183,88 @@
     ]
   ],
   "01e0d41be6d964b8": "Les fichiers de workflow ne sont pas mis en pause : ils s’arrêtent depuis leur propre page.",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " a besoin de vous"], "other": [["names"], " ont besoin de vous"] }
+    ]
+  ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " ne répond plus"], "other": [["names"], " ne répondent plus"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["J’attends ", ["names"]],
+  "5db288e4fb08ece9": ["J’attends ", ["count"], " bots"],
+  "2b5aead14cc337e1": ["J’attends encore ", ["names"]],
+  "ee72ee04b1719f6c": ["J’attends encore ", ["count"], " bots"],
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " réponse sur ", ["total"]],
+        "other": [["count"], " réponses sur ", ["total"]]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " réponse attendue"], "other": [["count"], " réponses attendues"] }
+    ]
+  ],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Encore ", ["count"], " réponse attendue"],
+        "other": ["Encore ", ["count"], " réponses attendues"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " autre bot a répondu"],
+        "other": [["count"], " autres bots ont répondu"]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " autre demande"], "other": [["count"], " autres demandes"] }
+    ]
+  ],
+  "4d7d4a6112f85310": "Répondu",
+  "07b62455020483b0": "Arrêté avant d’avoir répondu",
+  "3ba515343c0e5a36": "Cette tâche a été fermée avant une réponse",
+  "17f925b37b929c9f": "Attend votre accord",
+  "4e6eeb790936d49e": "Vous pose une question",
+  "9bb3271397ec7649": ["Commence bientôt : ", ["subject"]],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pas de nouvelle depuis ", ["count"], " min"],
+        "other": ["Pas de nouvelle depuis ", ["count"], " min"]
+      }
+    ]
+  ],
+  "c80cc4f1a88177d6": [["name"], " n’a plus à répondre"],
+  "93c8f1b882c278b7": [["name"], " a donné des nouvelles entre-temps"],
+  "60f2681ac069c95e": [["name"], " n’a pas été relancé"],
+  "9048022a56d6109e": "Rien n’a été envoyé",
   "695f89bf972df339": "Les automatisations sont arrêtées",
   "d07e0c35775f1e89": "Rien ne démarre tant que vous ne les relancez pas. Ce qui devait partir entre-temps n’est pas rattrapé.",
   "7575262873ed33c2": "Lecture de ce qui reprendrait…",
@@ -15583,5 +15665,22 @@
   "d1bf20934acea2a7": "Envoyé aussi à l’app, avec ses propres mots",
   "1270c125b16d48bd": ["Réduire ", ["field"]],
   "0f9d046324b36603": ["Tout afficher : ", ["field"]],
-  "6bc7d41e095831d3": "Tout afficher"
+  "6bc7d41e095831d3": "Tout afficher",
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Plus aucune réponse à attendre",
+  "f09166916b051c7d": ["Ouvrir la tâche de ", ["name"]],
+  "3824d29c8e4a162a": ["Écrit par ", ["name"], ", pas par vous"],
+  "6f850a2d501c9b19": "Ouvrir le fil lié",
+  "99b73cdaef7928d7": [["name"], " n’est pas arrêté : sa réponse arrivera ici, même tard"],
+  "ee9d759f5a1d54a6": "Relancer",
+  "7a65a09c427902de": ["Relance de ", ["name"], " en cours"],
+  "42c173252dd453b3": "Continuer sans",
+  "8f80085ed15f035d": ["Continuer sans ", ["name"]],
+  "88ac0b8ff5a06eac": ["Votre réponse à ", ["name"]],
+  "0efe255f0b681e79": ["Envoyer la réponse à ", ["name"]],
+  "5df4ae7aee07f400": "Question suivante",
+  "709c1330fdb69056": "Autre réponse",
+  "b81daff902d87761": "Question précédente",
+  "2809aeaf6482b9b8": "Votre réponse",
+  "a26d6014a02d2283": "Revenir aux réponses proposées"
 }
