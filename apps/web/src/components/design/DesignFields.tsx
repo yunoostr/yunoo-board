@@ -140,6 +140,7 @@ export function DesignNumberField({
   show = shownNumber,
   disabled,
   onCommit,
+  end,
 }: {
   readonly label: string;
   readonly sign?: ReactNode;
@@ -149,6 +150,8 @@ export function DesignNumberField({
   readonly show?: (value: number) => string;
   readonly disabled: boolean;
   readonly onCommit: (value: number) => void;
+  /** After the number, in its field. */
+  readonly end?: ReactNode;
 }) {
   const gt = useGT();
   const text = value === null ? "" : show(value);
@@ -173,6 +176,7 @@ export function DesignNumberField({
           if (typed !== null && show(typed) !== text) onCommit(typed);
         }}
       />
+      {end}
     </InputGroup>
   );
 }
