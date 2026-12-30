@@ -10,6 +10,7 @@ import {
   type SpaceDeleteResult,
   type SpaceError,
   SpaceId,
+  SpaceImage,
   type SpaceList,
   SpaceNotFoundError,
   SpaceRejectedError,
@@ -30,11 +31,19 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
+import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Bots from "./Bots.ts";
+import { type CheckedSpaceImage, checkSpaceImage, makeSpaceImageFiles } from "./spaceImages.ts";
 
 const decodeSpaces = Schema.decodeUnknownEffect(
-  Schema.Array(Space.mapFields((fields) => ({ ...fields, isDefault: Schema.BooleanFromBit }))),
+  Schema.Array(
+    Space.mapFields((fields) => ({
+      ...fields,
+      image: Schema.NullOr(SpaceImage),
+      isDefault: Schema.BooleanFromBit,
+    })),
+  ),
 );
 const decodeSpaceBots = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ botId: BotId, spaceId: SpaceId })),
@@ -77,13 +86,20 @@ const make = Effect.gen(function* () {
   const changes = yield* PubSub.unbounded<SpaceList>();
   // One change at a time, told before the next one: what is read last is what was sent last.
   const lock = yield* Semaphore.make(1);
+  const images = yield* makeSpaceImageFiles((yield* ServerConfig.ServerConfig).stateDir);
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
   const spaces = sql`
-    SELECT space_id AS "id", name, color, icon, is_default AS "isDefault",
+    SELECT space_id AS "id", name, color, icon, image, is_default AS "isDefault",
       created_at AS "createdAt", updated_at AS "updatedAt"
     FROM spaces ORDER BY position, created_at, space_id
-  `.pipe(Effect.flatMap(decodeSpaces), Effect.mapError(readFailed));
+  `.pipe(
+    Effect.flatMap(decodeSpaces),
+    Effect.map((rows) =>
+      rows.map(({ image, ...space }): Space => (image === null ? space : { ...space, image })),
+    ),
+    Effect.mapError(readFailed),
+  );
 
   const list: Spaces["Service"]["list"] = Effect.gen(function* () {
     const rows = yield* sql`
@@ -99,7 +115,11 @@ const make = Effect.gen(function* () {
         Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }),
         Effect.tap(() =>
           list.pipe(
-            Effect.flatMap((next) => PubSub.publish(changes, next)),
+            Effect.tap((next) => PubSub.publish(changes, next)),
+            // Under the lock, so never between a picture's file and the space that shows it.
+            Effect.flatMap(({ spaces }) =>
+              images.sweep(new Set(spaces.flatMap(({ image }) => image ?? []))),
+            ),
             // It is saved: devices that miss it read it when they connect again.
             Effect.ignoreCause({ log: true }),
           ),
@@ -143,8 +163,13 @@ const make = Effect.gen(function* () {
     }
   });
 
+  /** Written before the space that shows it: one that names no file would show a hole. */
+  const keepImage = (image: CheckedSpaceImage) =>
+    images.write(image).pipe(Effect.mapError(writeFailed));
+
   const create: Spaces["Service"]["create"] = Effect.fn("Spaces.create")(function* (input) {
     const server = yield* serverName;
+    const image = input.image === undefined ? undefined : yield* checkSpaceImage(input.image);
     return yield* changing(
       Effect.gen(function* () {
         const all = yield* spaces;
@@ -156,13 +181,15 @@ const make = Effect.gen(function* () {
           name: input.name,
           color: input.color,
           icon: input.icon,
+          ...(image === undefined ? {} : { image: image.name }),
           isDefault: false,
           createdAt: now,
           updatedAt: now,
         };
+        if (image !== undefined) yield* keepImage(image);
         yield* sql`
-          INSERT INTO spaces (space_id, name, color, icon, position, created_at, updated_at)
-          SELECT ${space.id}, ${space.name}, ${space.color}, ${space.icon},
+          INSERT INTO spaces (space_id, name, color, icon, image, position, created_at, updated_at)
+          SELECT ${space.id}, ${space.name}, ${space.color}, ${space.icon}, ${space.image ?? null},
             COALESCE(MAX(position), 0) + 1, ${now}, ${now}
           FROM spaces
         `;
@@ -174,9 +201,11 @@ const make = Effect.gen(function* () {
 
   const update: Spaces["Service"]["update"] = Effect.fn("Spaces.update")(function* (input) {
     const server = yield* serverName;
+    const image = input.image == null ? undefined : yield* checkSpaceImage(input.image);
     return yield* changing(
       Effect.gen(function* () {
         const { all, space } = yield* found(input.id);
+        const { image: before, ...bare } = space;
         if (input.name === null && !space.isDefault) {
           return yield* new SpaceRejectedError({ reason: "name-missing" });
         }
@@ -190,17 +219,21 @@ const make = Effect.gen(function* () {
         }
         const color = input.color ?? space.color;
         const icon = input.icon === undefined ? space.icon : input.icon;
-        const isSame = name === space.name && color === space.color && icon === space.icon;
+        const shown = input.image === undefined ? before : image?.name;
+        const isSame =
+          name === space.name && color === space.color && icon === space.icon && shown === before;
+        if (image !== undefined) yield* keepImage(image);
         const next: Space = {
-          ...space,
+          ...bare,
           name,
           color,
           icon,
+          ...(shown === undefined ? {} : { image: shown }),
           updatedAt: isSame ? space.updatedAt : yield* nowIso,
         };
         yield* sql`
           UPDATE spaces SET name = ${name}, color = ${color}, icon = ${icon},
-            updated_at = ${next.updatedAt}
+            image = ${shown ?? null}, updated_at = ${next.updatedAt}
           WHERE space_id = ${space.id}
         `;
         // Only from here: a bot another device moved elsewhere meanwhile stays there.

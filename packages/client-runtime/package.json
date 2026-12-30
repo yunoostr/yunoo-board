@@ -472,6 +472,10 @@
       "types": "./src/state/models.ts",
       "default": "./src/state/models.ts"
     },
+    "./state/open-space": {
+      "types": "./src/state/openSpace.ts",
+      "default": "./src/state/openSpace.ts"
+    },
     "./state/orchestration": {
       "types": "./src/state/orchestration.ts",
       "default": "./src/state/orchestration.ts"
@@ -943,6 +947,18 @@
     "./issue-list": {
       "types": "./src/issueList.ts",
       "default": "./src/issueList.ts"
+    },
+    "./list-groups": {
+      "types": "./src/listGroups.ts",
+      "default": "./src/listGroups.ts"
+    },
+    "./new-issue-destinations": {
+      "types": "./src/newIssueDestinations.ts",
+      "default": "./src/newIssueDestinations.ts"
+    },
+    "./yunoo-issues": {
+      "types": "./src/yunooIssues.ts",
+      "default": "./src/yunooIssues.ts"
     },
     "./pull-request-query": {
       "types": "./src/pullRequestQuery.ts",

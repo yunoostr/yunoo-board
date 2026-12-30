@@ -27,6 +27,8 @@ function isListTab(tab: WorkspaceTab | "settings"): tab is ListTab {
 /** The list that holds a page, for the pages that have one. */
 const LIST_OF_PAGE: ReadonlyMap<string, string> = new Map([
   ["Issue", LIST_ROUTES.issues],
+  ["YunooIssue", LIST_ROUTES.issues],
+  ["NewIssue", LIST_ROUTES.issues],
   ["PullRequest", LIST_ROUTES.pullRequests],
   ["InboxItem", INBOX_DECIDED_ROUTE],
   ["Bot", TEAM_ROUTE],

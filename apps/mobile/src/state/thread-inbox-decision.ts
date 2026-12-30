@@ -30,9 +30,16 @@ export interface AnsweredInboxDecision {
 export function useThreadInboxDecision(
   environmentId: EnvironmentId | null,
   threadId: ThreadId | null,
+  /** The thread shows its own questions and approvals itself: only the other decisions stand here. */
+  threadAsks = false,
 ) {
   const waiting = useInboxItemForThread(environmentId, threadId);
-  const pending = waiting !== null && inboxDecisionCoversItem(waiting.item) ? waiting : null;
+  const pending =
+    waiting !== null &&
+    inboxDecisionCoversItem(waiting.item) &&
+    !(threadAsks && requestIdOf(waiting.item) !== null)
+      ? waiting
+      : null;
   const [heldState, setHeld] = useState<EnvironmentInboxItem | null>(null);
   const [answeredState, setAnswered] = useState<AnsweredInboxDecision | null>(null);
   const sent = useAtomValue(sentDecisionsAtom);

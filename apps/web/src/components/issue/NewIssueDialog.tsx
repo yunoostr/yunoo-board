@@ -42,9 +42,9 @@ import {
   YUNOO_ISSUE_PRIORITY_ORDER,
   YUNOO_ISSUE_STATUSES,
   assigneeBots,
-  botsOfEnvironment,
   parseLabels,
-} from "../yunooIssues/yunooIssues.logic";
+} from "@yunoo/client-runtime/yunoo-issues";
+import { botsOfEnvironment } from "../yunooIssues/yunooIssues.logic";
 import { issueStatePresentation, issueTrackerPresentation } from "./issuePresentation";
 import { ChoicePill, LabelsPill, TypedLabelsPill, type ChoiceGroup } from "./NewIssuePills";
 import {
@@ -52,7 +52,7 @@ import {
   chosenDestination,
   trackerDestinationKey,
   type TrackerDestination,
-} from "./newIssue.logic";
+} from "@yunoo/client-runtime/new-issue-destinations";
 
 // Sentinels no tracker can produce: a state is a name and an assignee a login, neither starts with "@@".
 const UNASSIGNED = "@@unassigned";
