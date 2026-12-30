@@ -187,11 +187,11 @@ it("writes a text as a saved style until one of its letters' settings is chosen"
   const sizeOf = () => getComputedStyle(drawn("note").querySelector("div")!).fontSize;
   await expect.poll(sizeOf).toBe("40px");
   await userEvent.keyboard("{Escape}");
+  // While it closes, the settings of the style have a field of the same name.
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 
   await select("note");
-  // That of the style may still be closing.
-  const panel = page.getByRole("region", { name: "Style", exact: true });
-  await panel.getByRole("textbox", { name: "Size of the letters" }).fill("30");
+  await page.getByRole("textbox", { name: "Size of the letters" }).fill("30");
   await userEvent.keyboard("{Enter}");
   await expect.element(styles).toHaveTextContent("No saved style");
   await expect.poll(sizeOf).toBe("30px");
