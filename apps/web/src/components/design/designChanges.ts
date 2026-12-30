@@ -247,7 +247,8 @@ const solid = (color: string): DesignProps => ({ base: { order: "a0", kind: "sol
 export const FRAME_FILLS = solid("#ffffff");
 const SHAPE_FILLS = solid("#d4d4d4");
 /** Read on white paper. The page itself is light or dark, so what is put right on it is between. */
-const inkOn = (tree: DesignTree, holder: string) => (holder === tree.page ? "#808080" : "#171717");
+export const inkOn = (tree: DesignTree, holder: string) =>
+  holder === tree.page ? "#808080" : "#171717";
 
 /** The sides of what a click draws, without a drag. */
 const CLICKED_SIDE = 100;
