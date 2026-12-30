@@ -11,7 +11,7 @@ import { macAsBots } from "./macLaunch.ts";
 import { BOT_INPUT_FD, BOTS_PATH, type BotsAgent, onMac } from "./scripts.ts";
 
 /** Whether anyone can turn protection on on this system. */
-export const protects = (platform: NodeJS.Platform) => platform === "linux";
+const protects = (platform: NodeJS.Platform) => platform === "linux";
 
 /** Whether protection holds on this system once it is on, a trial's included. */
 export const holdsProtection = (platform: NodeJS.Platform) =>

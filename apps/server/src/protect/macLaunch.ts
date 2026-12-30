@@ -12,7 +12,7 @@ export const MAC_JOB_FILE = `/Library/LaunchDaemons/${MAC_JOB}.plist`;
 /** What the process that starts a run is called in the list of them, before the run's name. */
 export const MAC_RUN_NAME = "yunoo-bot-run";
 /** Made by launchd as it reads that file, for the owner alone to write to. */
-export const MAC_SOCKET = "/private/var/run/yunoo-bots.sock";
+const MAC_SOCKET = "/private/var/run/yunoo-bots.sock";
 
 /**
  * What launchd starts, as the bots, for each connection: it reads the program to run from there, so
