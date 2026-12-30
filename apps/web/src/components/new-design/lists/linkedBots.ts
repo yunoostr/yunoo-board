@@ -21,7 +21,7 @@ interface LinkedBots {
 
 type Thread = Parameters<typeof threadPullRequestsOf>[0] & {
   readonly environmentId: EnvironmentId;
-  readonly botId?: BotId | null | undefined;
+  readonly source: { readonly botId?: BotId | undefined };
   readonly updatedAt: string;
   readonly issues?: ReadonlyArray<Parameters<typeof threadIssueKeyOf>[0]> | undefined;
 };
@@ -37,11 +37,12 @@ export function linkBots(
   const issues = new Map<string, LinkedBot>();
   const pullRequests = new Map<string, LinkedBot>();
   const withBot = threads
-    .filter((thread) => thread.botId != null)
+    .filter((thread) => thread.source.botId !== undefined)
     .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   for (const thread of withBot) {
     const linked = bots.find(
-      (entry) => entry.environmentId === thread.environmentId && entry.bot.id === thread.botId,
+      (entry) =>
+        entry.environmentId === thread.environmentId && entry.bot.id === thread.source.botId,
     );
     if (linked === undefined) continue;
     for (const link of thread.issues ?? []) {
@@ -72,7 +73,7 @@ function sameLinks(left: LinkedBots["issues"], right: LinkedBots["issues"]): boo
  * Reads every thread, those the tag filter hides included, but changes only with a link: a thread
  * that writes must not draw the whole list again.
  */
-export const linkedBotsAtom = Atom.make((get): LinkedBots =>
+const linkedBotsAtom = Atom.make((get): LinkedBots =>
   linkBots(get(environmentThreadShells.threadShellsAtom), get(environmentBotsAtom).entries),
 ).pipe(
   Atom.withEquality<LinkedBots>(

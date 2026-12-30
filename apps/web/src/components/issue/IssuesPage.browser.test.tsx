@@ -496,17 +496,21 @@ describe("IssuesPage sources", () => {
         },
       ];
       await using screen = await renderFramed({ who: "all", status: "open" });
-      await expect.element(page.getByRole("button", { name: "All issues 3+" })).toBeInTheDocument();
-      await page.getByRole("button", { name: /^boutique/ }).click();
+      await expect
+        .element(page.getByRole("button", { name: /^All issues ?3\+$/ }))
+        .toBeInTheDocument();
+      await page.getByRole("button", { name: /boutique/ }).click();
       expect(lastSearch()).toMatchObject({ hideProjects: [["env-1", "project-1"]] });
       await screen.follow(lastSearch());
       await expect.element(page.getByText("Sell clay")).toBeInTheDocument();
       expect(page.getByText("Hand this to a bot").elements()).toHaveLength(0);
       await expect
-        .element(page.getByRole("button", { name: "boutique 1+" }))
+        .element(page.getByRole("button", { name: /boutique ?1\+$/ }))
         .toHaveAttribute("aria-current", "true");
-      await expect.element(page.getByRole("button", { name: "All issues 3+" })).toBeInTheDocument();
-      await page.getByRole("button", { name: "All issues 3+" }).click();
+      await expect
+        .element(page.getByRole("button", { name: /^All issues ?3\+$/ }))
+        .toBeInTheDocument();
+      await page.getByRole("button", { name: /^All issues ?3\+$/ }).click();
       expect(lastSearch()).not.toHaveProperty("hideProjects");
     });
 
@@ -536,7 +540,12 @@ describe("IssuesPage sources", () => {
         ReadonlyArray<object>
       >;
       const link = { tracker: "github", host: "github.com", scope: "owner/repo", key: "7" };
-      const thread = { environmentId, id: "thread-1", botId: "felix", updatedAt: "2026-10-01" };
+      const thread = {
+        environmentId,
+        id: "thread-1",
+        source: { botId: "felix" },
+        updatedAt: "2026-10-01",
+      };
       setupState.registry.set(shells, [thread]);
       const onRender = vi.fn();
       await using _ = await renderFramed({ who: "all", status: "open" }, onRender);
