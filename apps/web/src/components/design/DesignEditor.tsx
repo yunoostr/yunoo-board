@@ -447,8 +447,8 @@ export function DesignEditor({
   return (
     <div
       data-design-panel
-      className="@container/design flex min-h-0 flex-1 flex-col"
       data-owns-undo
+      className="@container/design flex min-h-0 flex-1 flex-col"
       onKeyDown={onKeyDown}
       onCopy={onCopy}
       onCut={onCopy}
