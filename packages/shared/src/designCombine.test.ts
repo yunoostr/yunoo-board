@@ -1,10 +1,10 @@
 import { type DesignCombineOperation, DesignElementId, type DesignProps } from "@yunoo/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  combineBudget,
+  combinedAs,
   combineDesignAreas,
-  combineDesignShapes,
+  combineMemory,
   designAreaOf,
   type DesignCombined,
   withoutCombinations,
@@ -102,16 +102,41 @@ describe("combining shapes", () => {
       );
       return area("path", { data: `M0,0${spots.join("")}Z` });
     };
+    const fan = (count: number, turn: number) => {
+      const spots = Array.from({ length: count }, (_, index) => {
+        const angle = (index * Math.PI * 2) / count + turn;
+        const out = index % 2 === 0 ? 5 : 100;
+        return `${100 + out * Math.cos(angle)},${100 + out * Math.sin(angle)}`;
+      });
+      return area("path", { data: `M${spots.join("L")}Z` });
+    };
     for (const shapes of [
       [zigzag(0), zigzag(13)],
       // One over the other, again and again.
       Array.from({ length: 100 }, () => area("ellipse", { width: 60, height: 60 })),
-      Array.from({ length: 101 }, (_, index) => square(index * 200, 0)),
+      Array.from({ length: 400 }, (_, row) => square(0, row / 10, 100)),
+      // Hardly any of their sides cross, and they are all in the middle.
+      [fan(600, 0), fan(600, 0.001)],
+      Array.from({ length: 60 }, (_, at) =>
+        area("ellipse", { x: at, y: at, width: 300 - 2 * at, height: 300 - 2 * at }),
+      ),
     ]) {
-      const { path, hasFailed } = combine("unite", ...shapes);
-      expect(hasFailed).toBe(true);
-      expect(path).toHaveLength(shapes.length);
+      expect(combine("unite", ...shapes)).toMatchObject({ hasFailed: true, isPending: false });
     }
+  });
+
+  it("combines icons, letters and patterns that a person draws", () => {
+    const rings = Array.from({ length: 12 }, (_, at) =>
+      area("ellipse", { x: at * 10, y: at * 10, width: 300 - at * 20, height: 300 - at * 20 }),
+    );
+    expect(combine("exclude", ...rings).path).toHaveLength(12);
+    const holes = Array.from({ length: 90 }, (_, at) =>
+      square(10 + (at % 10) * 20, 10 + Math.floor(at / 10) * 20, 10),
+    );
+    expect(combine("subtract", square(0, 0, 300), ...holes).path).toHaveLength(91);
+    const burst = (rotation: number) =>
+      area("star", { width: 200, height: 200, points: 30, innerRadius: 0.5, rotation });
+    expect(combine("unite", burst(0), burst(3)).hasFailed).toBe(false);
   });
 });
 
@@ -132,11 +157,18 @@ describe("a file for an app that does not know combinations", () => {
   });
   const side = (x: number) => ({ x, y: 0, width: 100, height: 100 });
   const page = element("page", null, "page", {});
+  const drawnOf = (elements: Parameters<typeof withoutCombinations>[0]) =>
+    withoutCombinations(elements, combineMemory(), () => false).drawn;
+  /** Out of time once it is asked `times` times. */
+  const after = (times: number) => {
+    let left = times;
+    return () => left-- <= 0;
+  };
 
   it("has a path in the place of each, and none of its shapes", () => {
     const fills = { base: { order: "a0", kind: "solid", color: "#ff8800" } };
     const beside = element("beside", "page", "rectangle", side(0), 1);
-    const drawn = withoutCombinations([
+    const drawn = drawnOf([
       page,
       // Listed in no order: `order` says which is at the back.
       element("front", "outer", "rectangle", side(60), 2),
@@ -156,53 +188,65 @@ describe("a file for an app that does not know combinations", () => {
     expect(drawn[2]).toBe(beside);
   });
 
-  it("is made in good time, however many there are", () => {
-    const many = Array.from({ length: 2_000 }, (_, index) => [
-      element(`c${index}`, "page", "combination", {}),
-      element(`a${index}`, `c${index}`, "ellipse", side(0), 1),
-      element(`b${index}`, `c${index}`, "ellipse", side(50), 2),
+  it("has all the icons of a large page, in as many goes as they take", () => {
+    const icons = Array.from({ length: 1_500 }, (_, index) => [
+      element(`icon${index}`, "page", "combination", { operation: "subtract", x: index * 200 }),
+      element(`back${index}`, `icon${index}`, "ellipse", side(0), 0),
+      ...[1, 2, 3, 4].map((at) =>
+        element(`hole${index}-${at}`, `icon${index}`, "rectangle", side(at * 20), at),
+      ),
     ]).flat();
-    const drawn = withoutCombinations([page, ...many]);
-    expect(drawn).toHaveLength(2_001);
-    // Past the budget, the two shapes are one path that is not combined.
-    expect(drawn.at(-1)!.props).toMatchObject({ fillRule: "nonzero", width: 150 });
-    expect(drawn[1]!.props).toMatchObject({ fillRule: "evenodd", width: 150 });
+    const file = [page, ...icons];
+    const combine = combineMemory();
+    const first = withoutCombinations(file, combine, after(400));
+    expect(first.isPending).toBe(true);
+    const typeOf = (id: string) => first.drawn.find((each) => each.id === id)?.type;
+    // The first ones are done. The last ones are the shapes as they were, for now.
+    expect([typeOf("icon0"), typeOf("back0")]).toEqual(["path", undefined]);
+    expect([typeOf("icon1499"), typeOf("back1499")]).toEqual(["group", "ellipse"]);
+    let last = first;
+    for (let go = 0; go < 3; go++) last = withoutCombinations(file, combine, after(400));
+    expect(last.isPending).toBe(false);
+    expect(last.drawn).toHaveLength(1_501);
+    const [, one] = drawnOf([page, ...icons.slice(0, 6)]);
+    for (const { type, props } of last.drawn.slice(1)) {
+      expect({ type, props: { ...props, x: 0 } }).toEqual({ type: "path", props: one!.props });
+    }
   });
 
-  it("spends one budget on a whole file, whatever its combinations are made of", () => {
-    // Wide curves, one over the other: hardly any of them cross, and all have to be compared.
-    const wide = Array.from(
-      { length: 80 },
-      (_, row) => `M0,${4 * row}C300,${4 * row + 1} 600,${4 * row + 1} 900,${4 * row}Z`,
-    ).join("");
-    const many = Array.from({ length: 1_000 }, (_, index) => [
-      element(`c${index}`, "page", "combination", {}),
-      element(`p${index}`, `c${index}`, "path", { data: wide }),
-    ]).flat();
-    const drawn = withoutCombinations([page, ...many]);
-    expect(drawn).toHaveLength(1_001);
-    expect(drawn[1]!.props.fillRule).toBe("evenodd");
-    expect(drawn.at(-1)!.props.fillRule).toBe("nonzero");
+  it("leaves shapes that are too much to combine as they are, with their own looks", () => {
+    const many = Array.from({ length: 101 }, (_, index) =>
+      element(`s${index}`, "inner", "rectangle", side(index * 200), index),
+    );
+    const file = [
+      page,
+      element("outer", "page", "combination", { operation: "exclude", x: 5, opacity: 0.5 }),
+      element("inner", "outer", "combination", { y: 7 }, 1),
+      element("two", "outer", "rectangle", side(100), 2),
+      ...many,
+    ];
+    const { drawn, isPending } = withoutCombinations(file, combineMemory(), () => false);
+    expect(isPending).toBe(false);
+    expect(drawn).toHaveLength(file.length);
+    expect(drawn[1]).toMatchObject({ type: "group", props: { x: 5 } });
+    expect(drawn[1]!.props).not.toHaveProperty("opacity");
+    expect(drawn[2]).toMatchObject({ type: "group", props: { y: 7 } });
+    expect(drawn.slice(3)).toEqual(file.slice(3));
   });
 
-  it("carries only so many points from a combination to the one around it", () => {
-    const budget = combineBudget("file");
-    const made = combine("unite", square(0, 0));
-    const whole = { ...made, path: Array.from({ length: 9_000 }, () => made.path[0]!) };
-    const inside = { shape: { type: "combination", props: {} }, made: whole };
-    // Too many to combine, and still all there.
-    const first = combineDesignShapes([inside], "unite", budget);
-    expect(first).toMatchObject({ hasFailed: true, bounds: made.bounds });
-    combineDesignShapes([inside], "unite", budget);
-    const third = combineDesignShapes([inside], "unite", budget);
-    expect(third).toMatchObject({ hasFailed: true, path: [] });
-  });
-
-  it("counts nothing once the budget is spent", () => {
-    const budget = { ...combineBudget("file"), crossings: 0 };
-    const { work } = budget;
-    const [made] = combineDesignAreas([square(0, 0), square(50, 50)], ["unite"], budget);
-    expect(made!.hasFailed).toBe(true);
-    expect(budget.work).toBe(work);
+  it("writes the outline of a combination once, for all its copies", () => {
+    const made = combine("unite", square(0, 0), square(50, 50));
+    const [{ points, closed }] = made.path as [DesignPath[number]];
+    const read = vi.fn(() => points);
+    const part: DesignPath[number] = Object.defineProperty({ points, closed }, "points", {
+      get: read,
+    });
+    const counted = { ...made, path: [part] };
+    const copyAt = (x: number) =>
+      combinedAs(element(`c${x}`, "page", "combination", { x }), counted);
+    const first = copyAt(0);
+    const before = read.mock.calls.length;
+    expect(copyAt(1).props).toEqual({ ...first.props, x: 1 });
+    expect(read).toHaveBeenCalledTimes(before);
   });
 });

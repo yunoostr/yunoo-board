@@ -5,7 +5,12 @@ import {
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
-import { combineDesignAreas, type DesignCombined } from "@yunoo/shared/designCombine";
+import {
+  combineDesignShapes,
+  COMBINED_LOOKS,
+  type DesignCombined,
+  isCombined,
+} from "@yunoo/shared/designCombine";
 import { isDesignComponent } from "@yunoo/shared/designCopies";
 import { isCombinable } from "@yunoo/shared/designElement";
 import * as Struct from "effect/Struct";
@@ -13,7 +18,7 @@ import * as Struct from "effect/Struct";
 import { asOneBatch, holdTogether, movable, outermost, treeAfter } from "../designArrange";
 import { createAll, deleteOf, heldBy } from "../designChanges";
 import { type DesignNode, type DesignTree, isInside } from "../designTree";
-import { areasOf } from "./combinedNode";
+import { heldIn } from "./combinedNode";
 
 type Operations = ReadonlyArray<DesignOperation>;
 type Ids = ReadonlyArray<string>;
@@ -31,9 +36,6 @@ export function canCombine(tree: DesignTree, ids: Ids): boolean {
   );
 }
 
-/** What a combination takes from the shape at the back, the one that others are taken out of. */
-const LOOKS = ["fills", "strokes", "effects", "opacity", "blend"] as const;
-
 /** Puts shapes into a new combination that takes their place, each where it is. */
 export function combine(
   tree: DesignTree,
@@ -45,7 +47,7 @@ export function combine(
   if (back === undefined || !canCombine(tree, ids)) return [];
   const looks: DesignProps = Struct.pick(
     back.element.props,
-    LOOKS.filter((setting) => Object.hasOwn(back.element.props, setting)),
+    COMBINED_LOOKS.filter((setting) => Object.hasOwn(back.element.props, setting)),
   );
   return holdTogether(
     tree,
@@ -56,8 +58,8 @@ export function combine(
 }
 
 /** What a combination would be with each operation, in their order. */
-export const combinedEachWay = ({ children }: DesignNode): ReadonlyArray<DesignCombined> =>
-  combineDesignAreas(areasOf(children), COMBINE_OPERATIONS);
+export const combinedEachWay = (node: DesignNode): ReadonlyArray<DesignCombined> =>
+  combineDesignShapes(heldIn(node), COMBINE_OPERATIONS);
 
 /** What the chosen shapes would be together, as a combination that is not there yet. */
 export function previewed(tree: DesignTree, ids: Ids): DesignNode | null {
@@ -69,9 +71,12 @@ export function previewed(tree: DesignTree, ids: Ids): DesignNode | null {
 const pointsIn = ({ path }: DesignCombined) =>
   path.reduce((sum, { points }) => sum + points.length, 0);
 
-/** Why a combination cannot be turned into a path: it could not be worked out, or shows nothing. */
-export function flattenProblem({ combined }: DesignNode): "failed" | "empty" | "large" | null {
+/** Why a combination cannot be turned into a path: it is not worked out, or shows nothing. */
+export function flattenProblem({
+  combined,
+}: DesignNode): "failed" | "pending" | "empty" | "large" | null {
   if (combined === undefined || combined.result.hasFailed) return "failed";
+  if (combined.result.isPending) return "pending";
   if (combined.result.bounds === null) return "empty";
   const { data } = combined.node.element.props;
   return typeof data !== "string" ||
@@ -109,7 +114,8 @@ export function drawnAlone(tree: DesignTree, operations: Operations): Operations
   if (!operations.some((each) => each.type === "create" && each.elementType === "combination")) {
     return operations;
   }
-  const { nodes } = treeAfter(tree, operations);
+  // However long it takes: what is sent stays as it is.
+  const { nodes } = treeAfter(tree, operations, () => false);
   const inside = new Set<string>();
   const enter = ({ children }: DesignNode) => {
     for (const child of children) {
@@ -117,13 +123,17 @@ export function drawnAlone(tree: DesignTree, operations: Operations): Operations
       enter(child);
     }
   };
-  for (const node of nodes.values()) if (node.combined !== undefined) enter(node);
+  for (const node of nodes.values()) {
+    if (node.combined !== undefined && isCombined(node.combined.result)) enter(node);
+  }
   return operations.flatMap((operation): Operations => {
     if (operation.type !== "create") return [operation];
     if (inside.has(operation.id)) return [];
-    const path = nodes.get(operation.id)?.combined?.node.element;
+    const drawn = nodes.get(operation.id)?.combined?.node.element;
     return [
-      path === undefined ? operation : { ...operation, elementType: path.type, props: path.props },
+      drawn === undefined
+        ? operation
+        : { ...operation, elementType: drawn.type, props: drawn.props },
     ];
   });
 }

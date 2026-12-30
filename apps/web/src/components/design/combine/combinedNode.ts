@@ -1,14 +1,15 @@
 /** What a combination looks like: a path, drawn in the place of the shapes it holds. */
-import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import type { DesignElement } from "@yunoo/contracts";
 import {
   combinationBox,
-  combineBudget,
-  combinedPath,
+  combinedAs,
+  type CombinedShape,
   combineMemory,
   combineOperationOf,
   type DesignArea,
   designAreaOf,
   type DesignCombined,
+  isCombined,
 } from "@yunoo/shared/designCombine";
 
 import {
@@ -25,7 +26,10 @@ import type { DesignNode } from "../designTree";
 import type { DesignRect } from "../designView";
 
 export interface CombinedNode {
-  /** The path, as if it was in the file: under the same id, and beside the same elements. */
+  /**
+   * The path, as if it was in the file: under the same id, and beside the same elements. A group when
+   * the shapes are not combined.
+   */
   readonly node: DesignNode;
   readonly result: DesignCombined;
 }
@@ -34,34 +38,34 @@ export interface CombinedNode {
 export const areasOf = (held: ReadonlyArray<DesignNode>): ReadonlyArray<DesignArea> =>
   held.flatMap(({ element, combined }) => designAreaOf(element, combined?.result ?? null) ?? []);
 
-let budget = combineBudget("page");
-/** What the combinations of one page may take in all, so that one with too many still opens. */
-export const renewCombineBudget = () => {
-  budget = combineBudget("page");
-};
-
 /** They are combined again only when one of them changes. */
 const combineShapes = combineMemory();
-const combined = (props: DesignProps, held: ReadonlyArray<DesignNode>): DesignCombined =>
-  combineShapes(
-    held.map((node) => ({ shape: node.element, made: node.combined?.result ?? null })),
-    combineOperationOf(props),
-    budget,
-  );
+/** The shapes of a combination, with what those that are one too make. */
+export const heldIn = ({ children }: Pick<DesignNode, "children">): ReadonlyArray<CombinedShape> =>
+  children.map((node) => ({ shape: node.element, made: node.combined?.result ?? null }));
 
 const NOTHING: DesignRect = { x: 0, y: 0, width: 0, height: 0 };
 
-/** `makeNode` is that of the tree, for the path; `outside` puts what is inside a box beside it. */
+/**
+ * `makeNode` is that of the tree, for what is drawn; `outside` puts what is inside a box beside it.
+ * `isOver` says when there is no time left to combine shapes in this go.
+ */
 export function combinedNode(
   element: DesignElement,
   children: ReadonlyArray<DesignNode>,
-  makeNode: (path: DesignElement) => DesignNode,
+  makeNode: (drawn: DesignElement, children: ReadonlyArray<DesignNode>) => DesignNode,
   outside: (box: DesignBox, rect: DesignRect) => DesignBox,
+  isOver: () => boolean,
 ): DesignNode {
-  const result = combined(element.props, children);
+  const result = combineShapes(heldIn({ children }), combineOperationOf(element.props), isOver);
+  const drawn = combinedAs(element, result);
+  if (!isCombined(result)) {
+    const node = makeNode(drawn, children);
+    return { ...node, element, combined: { node, result } };
+  }
   const around = result.around ?? NOTHING;
   const box = combinationBox(element.props, result);
-  const node = makeNode(combinedPath(element, result));
+  const node = makeNode(drawn, []);
   // Shapes that leave nothing can still be found where they are.
   const outline = result.bounds === null ? outside(box, around) : node.box;
   const seen = result.bounds === null ? uprightAround(placeIn(PAGE_SPACE, outline)) : null;
@@ -94,9 +98,9 @@ export function nodeAt(node: DesignNode, box: DesignBox): DesignNode {
   return { ...node, box, combined: { ...node.combined, node: { ...drawn, box: at } } };
 }
 
-/** With a path in the place of each combination, for what only knows how to draw. */
+/** With what each combination draws in its place, for what only knows how to draw. */
 export function asDrawn(node: DesignNode): DesignNode {
-  if (node.combined !== undefined) return node.combined.node;
+  if (node.combined !== undefined) return asDrawn(node.combined.node);
   const children = node.children.map(asDrawn);
   return children.every((child, index) => child === node.children[index])
     ? node

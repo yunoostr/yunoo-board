@@ -67,6 +67,7 @@ import { useDesignCommenting } from "./comments/useDesignCommenting";
 import type { DesignReview } from "./comments/useDesignReview";
 import { CombineFields } from "./combine/CombineFields";
 import { drawnAlone } from "./combine/combineShapes";
+import { useCombining } from "./combine/useCombining";
 import {
   type DesignCopyActions,
   DesignCopyFields,
@@ -281,7 +282,9 @@ export function DesignEditor({
   /** The settings in a bubble, where there is no room for the side panel. */
   const [isBubbleOpen, setIsBubbleOpen] = useState(false);
   const fonts = useDesignFonts();
-  const tree = page === null ? null : designTree(elements, page.id, fonts);
+  const { drawn: tree, isWorking: isCombining } = useCombining(page?.id ?? null, () =>
+    page === null ? null : designTree(elements, page.id, fonts),
+  );
   const top = tree?.top ?? [];
   const extents = top.map(({ extent }) => extent);
   const frameCount = top.filter(({ element }) => element.type === "frame").length;
@@ -1161,7 +1164,7 @@ export function DesignEditor({
             focusAfter={canvas}
           />
           <DesignExportButton
-            tree={tree}
+            tree={isCombining ? null : tree}
             nodes={chosen}
             // The side panel has it already, where there is one.
             className={panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
@@ -1424,7 +1427,7 @@ export function DesignEditor({
                       {fieldsOf()}
                     </SelectedElement>
                   )}
-                  <DesignExport tree={tree} nodes={chosen} />
+                  <DesignExport tree={isCombining ? null : tree} nodes={chosen} />
                 </>
               )}
             </aside>

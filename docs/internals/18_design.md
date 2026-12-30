@@ -282,20 +282,23 @@ back, what they have in common, or what an odd number of them cover.
 - **What the shapes make is never in the file.** It would be wrong as soon as someone else, a bot or an
   undo changed one of them. Each side works it out from the shapes, and the screen keeps it until one
   of them changes.
-- **It is drawn as a path** (`combinedPath`): `node.combined.node` is that path, under the id of the
+- **It is drawn as a path** (`combinedAs`): `node.combined.node` is that path, under the id of the
   combination. The canvas, clicks and outlines read it, and an export gets it from `asDrawn`. Nothing
   that draws knows of combinations.
 - **For the rest it is a group** (`isDesignGroup`): its own box only says what it turns around, it is
   drawn larger with its shapes, and Ungroup gives them back as they were. The server gives it the edges
   of all its shapes, which is close enough for what a bot is told.
 - **It holds shapes only**, those `isCombinable` names. Their fill and stroke do not count.
-- **The time goes by how often the curves cross**, not by how many points there are. Past
-  `DESIGN_LIMITS.combinedCrossings`, nothing is worked out: the shapes are shown one over the other and
-  the panel says so. The same happens when the library fails. The library is slowest with the same
-  curve many times over, so sides that lie on each other count too.
-- **A file and a page have a budget for all their combinations** (`combineBudget`): crossings, pairs of
-  curves compared and points read. What comes after it is spent is shown as it is, one over the other,
-  and what holds more points than are left loses some.
+- **The time goes by how often the curves cross, and by how many long ones share a place**, not by how
+  many points there are. Past `DESIGN_LIMITS.combinedCrossings`, or a second of work (`isTangled`),
+  nothing is worked out: the shapes are drawn as they are, as in a group, and the panel says so
+  (`hasFailed`). The same happens when the library fails, and to a combination that holds such a one.
+  Sides that lie on each other count too.
+- **A page combines its shapes a slice at a time**, so that one with thousands of icons opens at once.
+  Those that a slice has no time for are `isPending`: also drawn as they are, never kept, and worked out
+  at one of the next renders (`useCombining`). Nothing is exported or flattened before. The server does
+  the same for an older app, and answers others in between.
+- **Copies share the result** (`combineMemory`), and what it is written as.
 - **The first of them takes the file to format 4**, after 3 for components. A client that asks for less
   gets a path in the place of each (`withoutCombinations`). So does a server without the
   `designCombine` capability when a copy is put down there (`drawnAlone`), and the panel does not

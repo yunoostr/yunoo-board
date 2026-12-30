@@ -9,17 +9,12 @@ import {
   isLaidOutWithin,
   layOutDesign,
 } from "@yunoo/shared/designLayout";
+import { combineTime } from "@yunoo/shared/designCombine";
 import { isDesignGroup } from "@yunoo/shared/designElement";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 import { shapeCorners } from "@yunoo/shared/designShapes";
 
-import {
-  type CombinedNode,
-  combinedNode,
-  nodeAt,
-  renewCombineBudget,
-} from "./combine/combinedNode";
-
+import { type CombinedNode, combinedNode, nodeAt } from "./combine/combinedNode";
 import {
   type DesignBox,
   type DesignPlace,
@@ -78,6 +73,8 @@ export interface DesignTree {
   /** What the page itself holds, from back to front. */
   readonly top: ReadonlyArray<DesignNode>;
   readonly nodes: ReadonlyMap<string, DesignNode>;
+  /** Some combinations were left for another go, which has the others already. */
+  readonly isPending: boolean;
 }
 
 const numberOr = (value: DesignProps[string] | undefined, other: number) =>
@@ -141,9 +138,16 @@ function makeNode(
   element: DesignElement,
   children: ReadonlyArray<DesignNode>,
   given: DesignRect | undefined,
+  isOver: () => boolean,
 ): DesignNode {
   if (element.type === "combination") {
-    return combinedNode(element, children, (path) => makeNode(path, [], undefined), outside);
+    return combinedNode(
+      element,
+      children,
+      (drawn, held) => makeNode(drawn, held, undefined, isOver),
+      outside,
+      isOver,
+    );
   }
   const box =
     given === undefined
@@ -213,6 +217,8 @@ const nothingKnown = (fonts: number): KnownNodes => ({
   put: new WeakMap(),
 });
 let known = nothingKnown(0);
+/** In milliseconds, what combining shapes may take of one go: the page answers in between. */
+export const COMBINE_SLICE = 80;
 
 const isSameRect = (one: DesignRect | undefined, other: DesignRect | undefined) =>
   one === other ||
@@ -225,11 +231,15 @@ const isSameRect = (one: DesignRect | undefined, other: DesignRect | undefined) 
 
 /**
  * What follows a saved color or text style has its values here. `fonts` goes up when a font comes in:
- * texts are then measured again.
+ * texts are then measured again. Past what `isOver` says, shapes are left for another go to combine.
  */
-export function designTree(elements: DesignElements, page: string, fonts: number): DesignTree {
+export function designTree(
+  elements: DesignElements,
+  page: string,
+  fonts: number,
+  isOver: () => boolean = combineTime(COMBINE_SLICE),
+): DesignTree {
   if (known.fonts !== fonts) known = nothingKnown(fonts);
-  renewCombineBudget();
   const held = new Map<string, Array<DesignElement>>();
   for (const element of resolveDesign(elements).values()) {
     if (element.parentId === null) continue;
@@ -296,11 +306,14 @@ export function designTree(elements: DesignElements, page: string, fonts: number
     ) {
       return before.node;
     }
-    const node = makeNode(element, children, given);
-    known.nodes.set(element, { node, given });
+    const node = makeNode(element, children, given, isOver);
+    if (node.combined?.result.isPending === true) isPending = true;
+    else known.nodes.set(element, { node, given });
     return node;
   };
-  return { page, fonts, top: childrenOf(page).map((element) => nodeOf(element, undefined)), nodes };
+  let isPending = false;
+  const top = childrenOf(page).map((element) => nodeOf(element, undefined));
+  return { page, fonts, top, nodes, isPending };
 }
 
 /** The layout of what holds an element, when that decides where it is. */

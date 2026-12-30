@@ -129,8 +129,8 @@ export const holdsLocked = (nodes: Nodes): boolean =>
   );
 
 /** The elements with a change, to work out what comes after it in the same batch. */
-export const treeAfter = (tree: DesignTree, operations: Operations) =>
-  designTree(withDesignOperations(elementsOf(tree), operations), tree.page, tree.fonts);
+export const treeAfter = (tree: DesignTree, operations: Operations, isOver?: () => boolean) =>
+  designTree(withDesignOperations(elementsOf(tree), operations), tree.page, tree.fonts, isOver);
 const elementsOf = (tree: DesignTree): DesignElements =>
   new Map([...tree.nodes].map(([id, { element }]) => [id, element]));
 /** One batch names the version each element had before it, whatever its operations do in turn. */

@@ -70,6 +70,8 @@ export function CombineFields({
     empty: gt`Nothing is left of these shapes this way. They are still in the layers.`,
     large: gt`The result has too many points to become one path.`,
   };
+  // Another go has it in a moment.
+  const note = problem === null || problem === "pending" ? null : notes[problem];
   return (
     <DesignSection title={gt({ context: "makes one shape of several" })`Combine`} isEmpty={false}>
       <div
@@ -112,7 +114,7 @@ export function CombineFields({
             size="sm"
             variant="outline"
             disabled={disabled || problem !== null}
-            aria-describedby={problem === null ? undefined : hint}
+            aria-describedby={note === null ? undefined : hint}
             onClick={() => {
               const id = randomUUID();
               if (onChange(flatten(tree, combination, id, revision))) onSelect(id);
@@ -120,9 +122,9 @@ export function CombineFields({
           >
             <T>Flatten into one path</T>
           </Button>
-          {problem === null ? null : (
+          {note === null ? null : (
             <p id={hint} role="status" className="text-muted-foreground text-xs">
-              {notes[problem]}
+              {note}
             </p>
           )}
         </>
