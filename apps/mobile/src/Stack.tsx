@@ -58,6 +58,8 @@ import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { DevicesScreen } from "./new-design/tools/DevicesScreen";
+import { SubagentsScreen } from "./new-design/tools/SubagentsScreen";
 import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
@@ -233,6 +235,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   NewTaskRepositories: msg("Repositories"),
   AddProject: msg("Add project"),
   ThreadDetails: msg("Details"),
+  ThreadDevices: msg({ context: "screen title" })`Devices`,
+  ThreadSubagents: msg("Subagents"),
   ThreadFiles: msg("Files"),
   Automations: msg("Automations"),
   Automation: msg("Automation"),
@@ -776,6 +780,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ThreadDetails: createNativeStackScreen({
       screen: ThreadDetailsScreen,
+      options: pageRoute(),
+    }),
+    ThreadDevices: createNativeStackScreen({
+      screen: DevicesScreen,
+      options: pageRoute(),
+    }),
+    ThreadSubagents: createNativeStackScreen({
+      screen: SubagentsScreen,
       options: pageRoute(),
     }),
     ThreadReview: createNativeStackScreen({

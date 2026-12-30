@@ -38,6 +38,9 @@ provides it as `useNewFrame()`; iPads, unfolded foldables and split windows keep
 - [`new-design/threads`](../../apps/mobile/src/new-design/threads/) is the sheet that opens from a bot's name
   above a conversation: its threads, and the actions of one. Those come from the thread list's row
   (`renderMenu`), so an action added to its menu shows here too, under "More" unless given a place.
+- [`new-design/tools`](../../apps/mobile/src/new-design/tools/) holds a thread's tools. The browser, a
+  device, files, subagents and side questions keep their route and their state; only what is drawn
+  around them changes, so a command added to today's menu of one must be added to its sheet too.
 - `FrameSurface` repaints the backgrounds of today's pages with the single canvas color. Use
   `useInFramePage()`, not `useNewFrame()`, to ask whether a component is drawn on it.
 - Swipe back stays UIKit's. A page with a `usePreventRemove` guard keeps its gesture on: UIKit

@@ -148,6 +148,7 @@
   "f3eaa973466fdb02": ["Otwórz ", ["app"]],
   "f26da703ea1d3843": "Brak dostępnych limitów subskrypcji.",
   "37666f923f5c0a7b": ["Według stanu na ", ["time"]],
+  "95e4678282943419": ["Zlecone przez: ", ["name"]],
   "49cdbde045bf626b": ["Dotknij, aby połączyć w ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -226,6 +227,7 @@
   "02149a5e94cf92b9": "To urządzenie nie może otwierać stron localhost",
   "01e9eeba94f16e47": [["reason"], " Nadal możesz używać przesyłanej przeglądarki dla tej karty."],
   "b6359402cd7b387d": ["Zaktualizuj Yunoo na ", ["environment"]],
+  "c04ab4ae0ebd437f": ["Możesz czytać, odpowiada mu ", ["name"], "."],
   "75468727bc97f171": ["Brak połączenia z ", ["environment"]],
   "ef0966762e0bc8a2": ["Nie można połączyć się z ", ["host"]],
   "56b8256f3d7da648": [
@@ -570,6 +572,7 @@
   "79c1175191d93fb9": "Praca przez większość czasu czeka na wolny procesor, więc agenci i kompilacje działają wolno.",
   "a6932d527b6e3772": "Praca przez większość czasu czeka na odczyty i zapisy dysku, więc agenci działają wolno.",
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
+  "c3bf543753e735a2": "Włączone",
   "c1063e828b48acfd": "Nie udało się wymusić zatrzymania agenta",
   "64fc680292b5ee66": "Wymusić zatrzymanie agenta?",
   "55ea72d3bd6f2b84": ["Wymuszone zatrzymanie kończy procesy ", ["name"], " i jego turę."],
@@ -629,6 +632,7 @@
   "a23adc330fb9a3a3": "Pokaż mniej",
   "9b51a3499fc09585": "Niestandardowe…",
   "9f6b439458af058c": "Łączenie",
+  "7e89fdd6c3982ed6": "Wyczyść dane strony",
   "6709f3d2bb833134": "Łączenie ponownie",
   "7ca97056e5a14fad": "Offline",
   "eaea9892f463184a": "Zatwierdzenie",
@@ -1740,6 +1744,7 @@
   "8a23ffa6c47b6760": "Dopasowało się więcej recenzentów, niż zwrócił dostawca. Pisz dalej, aby zawęzić.",
   "d07aa654ac2eba29": ["Nie udało się zażądać przeglądu od ", ["logins"]],
   "98ced62dbdb883bc": ["Nie udało się usunąć żądania przeglądu od ", ["logins"]],
+  "353a02c12a7d83aa": "Obróć",
   "b5bb030441c94d6d": "Szukaj recenzentów",
   "63a0b11525d6e945": "Tap someone to request a review. Tap a requested reviewer to remove the request. Changes are sent when you close this screen.",
   "6a3d338a50a81918": [
@@ -2708,6 +2713,7 @@
   "cd00cc7ea97fd2aa": "Zapisać zmiany?",
   "aed7d9326b2354d5": "Nie udało się zapisać zadania",
   "11a4cfb3a6ce7527": "To zadanie zmieniło się od czasu jego otwarcia. Otwórz je ponownie, aby zacząć od bieżącej wersji.",
+  "26c2b3f1a0eb84d8": "Powiększenie",
   "39ca41c35271387c": "O konkretnej godzinie",
   "c762ca23f1fbabe1": "Jednorazowo",
   "6fc1033f8bf7f4ed": "Interwał",
@@ -3604,6 +3610,7 @@
   "39b198b273068df8": "Łączenie…",
   "27c5912abdd81aef": "Użyj tego połączenia",
   "b99a1372e730f8ce": "Połącz",
+  "06b6618cfc2df6a5": "Czeka na Twoją odpowiedź",
   "f5416717675d12c3": "Połączono",
   "5d012fd36123ffc3": "Wyświetlanie tego, co odczytano wcześniej.",
   "91dd9851247de1ac": "to środowisko",
@@ -4416,6 +4423,7 @@
   "f585190f86076b05": "Przełączanie gałęzi",
   "b1c9b9106ce7b55e": "Tworzenie gałęzi",
   "adabf86532bb7991": "Tworzenie worktree",
+  "cbd20cdd926366ef": "Strona na pełnym ekranie",
   "33acdacef7e0371e": "Pobieranie najnowszych zmian",
   "629d11d746318d75": "Już aktualne",
   "2376abb5040f2fe6": ["Pobrano najnowsze na ", ["branch"]],
@@ -4501,6 +4509,7 @@
   "2a91e070e09c10f2": "Commit, gałęzie, repozytoria",
   "0bd50ddaa62021e1": "Commit, pliki, gałęzie",
   "ef6c2af031bc1d5c": "Jej adres zostanie usunięty: jego wywołania nie będą już uruchamiać tego zadania.",
+  "d6ae5db426fd09c0": [["name"], " pracuje dalej"],
   "f69af1154a023063": [
     [
       "count",
@@ -5116,6 +5125,7 @@
     ["title"],
     "”, więc Twoja nie została przyjęta."
   ],
+  "249412e964ea456b": "Aplikacje",
   "23eaf78cac5dfe48": [
     "Pytanie „",
     ["title"],
@@ -5125,6 +5135,7 @@
   "4eb868e7a22f2530": "Uruchomienie poszło już dalej, więc nie zostało stąd wznowione. Oto jego obecny stan.",
   "425b7fcd586082d5": "Uruchomienie poszło już dalej, więc nie zostało zatrzymane. Oto jego obecny stan.",
   "714fc58594f960e9": [["seconds"], "s"],
+  "6b9ab51094f324c6": "Wszystko, co uruchomił ten wątek, zostanie zatrzymane.",
   "449bdf8b5897d197": [
     [
       "count",
@@ -5137,6 +5148,7 @@
       }
     ]
   ],
+  "0ae929721e843825": "W tle",
   "a0ab6f156dfbd7cf": [
     [
       "count",
@@ -6843,6 +6855,7 @@
       }
     ]
   ],
+  "da40b3b52a1803dc": [["percent"], "%"],
   "5ae22d360954ed5e": [
     [
       "count",
@@ -7951,6 +7964,7 @@
   "19525502f7f9d83d": "Przyczyna",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Próby",
+  "6c2d7560f06ab8b3": "Pełny ekran",
   "5f9328ee267bd6f3": "Następna próba",
   "d9f6965d342cec70": "Wersja aplikacji",
   "575601234743a0b1": "Wersja hosta",
@@ -8025,6 +8039,7 @@
   "ef14eca641b5417e": "Zdalny link",
   "8e52844c1ee827e5": ["Połączenie z ", ["host"], " nieoczekiwanie nie powiodło się."],
   "29896686c8f8f380": [["host"], " nie odpowiedział podczas konfigurowania połączenia."],
+  "08b275f7263bac07": "Usuń",
   "9d272cd97e977ff6": [["host"], " nie odpowiedział na kontrolę stanu połączenia."],
   "c63bfb2f7f4a1b8e": "Zaktualizuj go na tej maszynie:",
   "b34c1fe3c964583c": "Zaktualizuj tę aplikację, aby się połączyć.",
@@ -8071,6 +8086,7 @@
   "f1b60a28c714227b": "Ta przeglądarka nie potrafi dekodować strumienia Androida (WebCodecs niedostępne).",
   "65dacd78e64ee408": "Ta przeglądarka nie potrafi dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
   "b23b0ab12fb065a9": "Na to pytanie już udzielono odpowiedzi.",
+  "5d5e32bab0351f9c": "Widok",
   "cf08e690c050c0af": "Nie udało się przesłać odpowiedzi użytkownika.",
   "23461ee9ffbb6b52": "Nie udało się zamknąć pytania.",
   "bf4ef3248071d711": "To pytanie nie czeka już na odpowiedź.",
@@ -8091,6 +8107,7 @@
   "52e0f2acd8eefc92": "Załączony obraz",
   "a9406cb603a18154": "Załączone obrazy",
   "d18a37db2d462005": ["Plik: ", ["name"]],
+  "a0106a0f0aa21f10": "Zatrzymać pracę w tle?",
   "9de35f14a75f98a8": "Masz kontrolę",
   "643c9b87c32198a6": "Agent ma kontrolę",
   "d7e20b83b8345d80": "Inny widz ma kontrolę",
@@ -8393,6 +8410,7 @@
   "a4620bf76d66be52": "Zezwól",
   "d8862eb1da694925": ["Approve the plan for ", ["identifier"], "?"],
   "a677482890c3c918": "Approve plan",
+  "3440480e47f82d75": ["Od ", ["time"]],
   "8725e217466cba54": ["Plan ", ["identifier"], " again?"],
   "38e2fdb2b5a886e6": "Plan again",
   "e9540e22ad17755c": ["Merge PR #", ["number"], "?"],
@@ -10838,6 +10856,7 @@
     ["environment"],
     "; jego użycie jest wykluczone z sum."
   ],
+  "42f0c38823c34e82": "Zatrzymaj wszystko",
   "c0866aaf188ceac1": [["hour"], " dziś"],
   "0104ebdbc1ec7df1": [["hour"], " wczoraj"],
   "d940d01c67aba38b": "Ogółem",
@@ -10959,10 +10978,12 @@
   "9803dfd08a05cafe": "Zmień rozmiar przeglądarki podglądu",
   "f8f2d030df0575d0": "Wykonaj skrypt w przeglądarce podglądu",
   "66cfa2b205f47297": "Czekaj na stronę podglądu",
+  "5c2acdc1f47dc69e": "Brak urządzeń",
   "4ee5dc198fa1142b": "Ustaw wygląd przeglądarki podglądu",
   "0449dbaf4b856fcd": "Rozpocznij nagrywanie przeglądarki podglądu",
   "7eaa841d81fefcf1": "Zatrzymaj nagrywanie przeglądarki podglądu",
   "f2e60853b738f9df": "Wyświetl listę symulatorów i emulatorów",
+  "bed25acad8251bea": "Pokaż przyciski",
   "e302d19ce54a659b": "Otwórz urządzenie w panelu Device",
   "23556f5bd5185c9e": "Wykonaj zrzut ekranu urządzenia",
   "0cc9f1ce3cd262ed": "Zamknij urządzenie",
@@ -11111,6 +11132,7 @@
   "614b0a0f5533606c": "Ten komentarz sprawiłby, że wiadomość byłaby za długa, by ją wysłać. Skróć komentarz albo szkic.",
   "b9cf50b7e7b1bc54": "Kopiowanie kontekstu…",
   "b0e384c4d238a8ab": "Ustawienia modelu i rozumowania",
+  "77a49dcfc2f4883a": ["Z „", ["title"], "”"],
   "e56ad0fd25259308": "Serwer",
   "ad68fc61081a248e": "VM w chmurze",
   "4d1054ac404cc03d": "Linux/WSL",
@@ -11130,6 +11152,7 @@
   "aed763efb0a6d555": "Nowy wątek",
   "469b1233ac1c6d4a": "Nie udało się wyrenderować pliku PDF. Może być uszkodzony.",
   "9de0dde24bbc51d1": ["Serwer zwrócił HTTP ", ["statusCode"], "."],
+  "3e4816560683d582": [["path"], ", zmieniony"],
   "15cff37c4f70a6d9": ["Favicon projektu ", ["projectTitle"]],
   "5faec3ddac1f17be": "Nie udało się wyświetlić tego ekranu",
   "2a1bb6d6e945a5e9": "Skopiuj szczegóły",
@@ -11153,6 +11176,7 @@
   "2e144f7b0b0cd601": ["Odnowienie o ", ["time"]],
   "79da500ca91c35a5": ["Usuń elementy kontekstu, aż będzie ich co najwyżej ", ["max"], "."],
   "01a507dd2f1371f2": "Ten szkic ma za dużo kontekstu, by go wysłać. Usuń niektóre elementy kontekstu i spróbuj ponownie.",
+  "03a4dc9fc9fa7159": ["Oddaj sterowanie: ", ["name"]],
   "b62a86a779ee0f28": "To zaznaczenie kontekstu jest zbyt duże, by je skopiować. Wybierz mniej elementów.",
   "9fbedce24b1cdb36": "Usuń niektóre elementy kontekstu ze szkicu przed wklejeniem kolejnych.",
   "33daf35a0a576a16": "Osiągnięto limit załączników",
@@ -11836,6 +11860,7 @@
   "dda9fdfd76d93cca": ["Działa od ", ["elapsed"], "s"],
   "1e9683e8ced34c3f": "Przejdź w górę",
   "7396d44bd1e6a2d7": "Wyczyść wyszukiwanie",
+  "26ae99e654c28a70": "Ta maszyna",
   "bb48cde32e9806cb": "Zamknij inspektor",
   "5f8a3e7eb86b1879": "Zamknij wyszukiwanie",
   "cf980ee0edaa713d": "PDF",
@@ -11888,6 +11913,7 @@
   "5af19b64bf0eed53": ["To, co miało napisać w ", ["item"], ", nie zostanie napisane."],
   "a5c79fa017421746": ["Kolejne kroki nie użyją odpowiedzi: ", ["bots"], "."],
   "ddb516565b974616": "Zatrzymać to uruchomienie tutaj?",
+  "8f7dd5627ea7c742": "Wyłączone",
   "afded0b0129f26f9": "Zatrzymanego uruchomienia nie można wznowić.",
   "c1baf750607109fa": "Zatrzymaj tutaj",
   "7b0aa21dde485b57": "Otwórz",
@@ -11925,6 +11951,7 @@
     " ostatnich."
   ],
   "1634284963571239": "Historia",
+  "8728f37be33dc4e0": "Wczytaj wszystko ponownie",
   "525d322b7d640dc7": "Jeszcze się nie uruchomiła. Każde uruchomienie pojawi się tutaj wraz z tym, co zrobiła.",
   "d2c89b16f1170cdf": "Ten serwer jest starszy niż ta aplikacja. Jego automatyzacje nadal działają, ale nie można ich tu pokazać.",
   "c79932c3d6dad2a4": "Ten serwer jest starszy niż ta aplikacja. Jego automatyzacji nie można tu pokazać.",
@@ -11993,6 +12020,7 @@
     ["service"],
     ": na razie nie odpowiada. Spróbuj ponownie za chwilę."
   ],
+  "223219559b97be07": "Nie udało się uruchomić urządzenia",
   "c27d05d617effc4e": [
     "Nie udało się odczytać ",
     ["service"],
@@ -13054,6 +13082,7 @@
   "5ed58f4bd714f5b2": "Nie udało się zapisać zadania do skrzynki nadawczej.",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
+  "29366d44a888b615": "Tekst",
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "5fc711215778be83": "Narzędzia wątku",
   "b508164f8a738e08": "No bots to show for now.",
@@ -13914,6 +13943,7 @@
     ]
   ],
   "d771ac9f7be68c82": "Pomocnicy AI",
+  "01e96a72dab3a639": "Ukryj przyciski",
   "ad03131bb7d27eb4": "Zwiń opis",
   "da1a1a1b707bd671": "Rozwiń opis",
   "85308c9317c0d751": "Nie podano opisu.",
@@ -14100,6 +14130,18 @@
   "ad14937d0c6903d6": "Edytuj",
   "67be8dbe33272c02": "Dostawca nie mógł ukończyć tej akcji. Spróbuj ponownie.",
   "fa14a558fc13996b": "Podsumowanie przeglądu",
+  "751e90c6939d8dee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " karta"],
+        "few": [["count"], " karty"],
+        "many": [["count"], " kart"],
+        "other": [["count"], " karty"]
+      }
+    ]
+  ],
   "ea4c5dfc0f3a3e2a": "Gałąź zmieniła się od czasu napisania komentarza. Wybierz jej bieżący wiersz przed wysłaniem.",
   "697f0f771b311982": "Nie udało się zaktualizować tego żądania przeglądu. Spróbuj ponownie.",
   "05753ca3b1acbbab": "Zamknij żądanie przeglądu",
@@ -15323,6 +15365,7 @@
   "bd1803359fc85c16": "Nie udało się otworzyć załącznika.",
   "3b3e92c2b7d50036": "Użyj szablonu",
   "e67d305ddecc3b56": ["Użyj szablonu ", ["name"]],
+  "38e774d2674d1c72": "Niestandardowy",
   "de47f523169f904e": "Wybierz źródło cytatu",
   "5d8e9eaa0b66771c": "Ten tekst pojawia się więcej niż raz. Wybierz zaznaczony fragment.",
   "24c1aec317862a40": ["Wystąpienie ", ["index"], " z ", ["count"]],
@@ -15361,6 +15404,7 @@
   "7304ce075cc49112": "Odtwórz audio",
   "470e06009bb38fb8": "Niedostępne · dotknij odtwórz, aby ponowić",
   "ffa8fb0b937b12d6": "Czeka na Państwa zgodę",
+  "4c46a693318f169a": "Nie odpowiada",
   "5ac770360f34f528": "Pisanie odpowiedzi",
   "b3aaece85b792759": "Obraz Markdown",
   "280c97ea2a4db41e": "Ładowanie obrazu…",
@@ -15878,6 +15922,7 @@
     "% puli"
   ],
   "427c46cf712e8cb6": "Kredyty resetu",
+  "2ed2773a0d970c72": "zmieniony",
   "79846f578813afa9": "Ukryj etykietę konta",
   "405bf172f0f71621": "Odkryj etykietę konta",
   "fd121a8a212b5242": "To połączenie nie może zarządzać kontami dostawców.",
@@ -15956,6 +16001,7 @@
   "90a904efa41ed1d8": "Otwórz ustawienia mikrofonu",
   "7b24d6356be51736": "Rozpocznij dyktowanie",
   "28e0e9951a3121ab": [["status"], ", dyktowanie do ", ["destination"]],
+  "c911c6714e926e70": "Rozmiar strony",
   "26fd3bee79115f93": "Pokazuje kontrolki dyktowania",
   "c43ff42b3f7fabea": "Ukrywa kontrolki dyktowania",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
@@ -16084,6 +16130,7 @@
   "895ce63c150664bc": "Fragmenty są ukryte, dopóki przewodnik nie zostanie przepisany dla bieżącego head.",
   "00e01016036ec853": "Uwagi o tym punkcie",
   "8a79c29136eccfc5": "Pytania do rozważenia",
+  "e876a08ce67b5a5c": "Zmień nazwę",
   "b626be04f15c5cbd": ["Otwórz ", ["path"], " w wierszu ", ["line"], " w pełnym diffie"],
   "a28a72ca7a62c2a7": "Nie udało się uruchomić przewodnika przeglądu.",
   "74676ac4a7cd9524": "Prefiks gałęzi",
@@ -16592,6 +16639,7 @@
   "17f925b37b929c9f": "Czeka na Twoją zgodę",
   "4e6eeb790936d49e": "Zadaje Ci pytanie",
   "9bb3271397ec7649": ["Wkrótce się zacznie: ", ["subject"]],
+  "9b9a9492ce08730d": "Możesz czytać, ale nie przyjmuje wiadomości.",
   "e81c7d1533a10403": [
     [
       "count",
@@ -17051,6 +17099,7 @@
   "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
   "6f850a2d501c9b19": "Otwórz powiązany wątek",
   "99b73cdaef7928d7": [["name"], " nie zostaje zatrzymany: późna odpowiedź i tak tu dotrze"],
+  "53c9e82abaa07634": "Otwórz na tym telefonie",
   "ee9d759f5a1d54a6": "Wznów",
   "7a65a09c427902de": ["Wznawianie: ", ["name"]],
   "42c173252dd453b3": "Kontynuuj bez niego",

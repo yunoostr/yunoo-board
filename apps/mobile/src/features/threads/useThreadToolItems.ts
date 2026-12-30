@@ -7,6 +7,7 @@ import { Keyboard } from "react-native";
 import { useAtomValue } from "@effect/atom-react";
 
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { serverEnvironment } from "../../state/server";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { useThreadServerBrowserTabCount } from "../../state/preview";
@@ -37,6 +38,7 @@ export function useThreadToolItems(props: {
   const gt = useGT();
   const navigation = useNavigation();
   const openInspector = useOpenThreadInspector();
+  const newFrame = useNewFrame();
   const settings = useReadAloudSettings();
   const speech = useSyncExternalStore(
     readAloudController.subscribe,
@@ -84,7 +86,7 @@ export function useThreadToolItems(props: {
                 })
               )
                 return;
-              navigation.navigate("ThreadDevicePreview", thread);
+              navigation.navigate(newFrame ? "ThreadDevices" : "ThreadDevicePreview", thread);
             },
           }
         : null,

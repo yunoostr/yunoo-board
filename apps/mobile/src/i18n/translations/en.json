@@ -148,6 +148,7 @@
   "f3eaa973466fdb02": ["Open ", ["app"]],
   "f26da703ea1d3843": "No subscription limits available.",
   "37666f923f5c0a7b": ["As of ", ["time"]],
+  "95e4678282943419": ["Asked by ", ["name"]],
   "49cdbde045bf626b": ["Tap to connect in ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -222,6 +223,7 @@
   "02149a5e94cf92b9": "This device can't open localhost pages",
   "01e9eeba94f16e47": [["reason"], " You can still use the streamed browser for this tab."],
   "b6359402cd7b387d": ["Update Yunoo on ", ["environment"]],
+  "c04ab4ae0ebd437f": ["You can read along, ", ["name"], " answers it."],
   "75468727bc97f171": ["Not connected to ", ["environment"]],
   "ef0966762e0bc8a2": ["Can't reach ", ["host"]],
   "56b8256f3d7da648": [
@@ -511,6 +513,7 @@
   "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
   "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
   "8331636ba4228be0": [["agent"], " (shared)"],
+  "c3bf543753e735a2": "On",
   "c1063e828b48acfd": "Could not force stop the agent",
   "64fc680292b5ee66": "Force stop the agent?",
   "55ea72d3bd6f2b84": ["Force stop kills ", ["name"], "'s processes and ends its turn."],
@@ -566,6 +569,7 @@
   "a23adc330fb9a3a3": "Show less",
   "9b51a3499fc09585": "Custom…",
   "9f6b439458af058c": "Connecting",
+  "7e89fdd6c3982ed6": "Clear site data",
   "6709f3d2bb833134": "Reconnecting",
   "7ca97056e5a14fad": "Offline",
   "eaea9892f463184a": "Approval",
@@ -1627,6 +1631,7 @@
   "8a23ffa6c47b6760": "More reviewers match than the provider returned. Keep typing to narrow it down.",
   "d07aa654ac2eba29": ["Couldn't request a review from ", ["logins"]],
   "98ced62dbdb883bc": ["Couldn't remove the review request from ", ["logins"]],
+  "353a02c12a7d83aa": "Rotate",
   "b5bb030441c94d6d": "Search reviewers",
   "63a0b11525d6e945": "Tap someone to request a review. Tap a requested reviewer to remove the request. Changes are sent when you close this screen.",
   "6a3d338a50a81918": [
@@ -2567,6 +2572,7 @@
   "cd00cc7ea97fd2aa": "Save the changes?",
   "aed7d9326b2354d5": "Could not save task",
   "11a4cfb3a6ce7527": "This task changed since you opened it. Open it again to start from its current version.",
+  "26c2b3f1a0eb84d8": "Zoom",
   "39ca41c35271387c": "At a time",
   "c762ca23f1fbabe1": "Once",
   "6fc1033f8bf7f4ed": "Interval",
@@ -3434,6 +3440,7 @@
   "39b198b273068df8": "Linking…",
   "27c5912abdd81aef": "Use this link",
   "b99a1372e730f8ce": "Link",
+  "06b6618cfc2df6a5": "Waits for your answer",
   "f5416717675d12c3": "Linked",
   "5d012fd36123ffc3": "Showing what was read before.",
   "91dd9851247de1ac": "this environment",
@@ -4225,6 +4232,7 @@
   "f585190f86076b05": "Switching branch",
   "b1c9b9106ce7b55e": "Creating branch",
   "adabf86532bb7991": "Creating worktree",
+  "cbd20cdd926366ef": "Full screen page",
   "33acdacef7e0371e": "Pulling latest changes",
   "629d11d746318d75": "Already up to date",
   "2376abb5040f2fe6": ["Pulled latest on ", ["branch"]],
@@ -4308,6 +4316,7 @@
   "2a91e070e09c10f2": "Commit, branches, repositories",
   "0bd50ddaa62021e1": "Commit, files, branches",
   "ef6c2af031bc1d5c": "Its address will be deleted: calls to it will no longer start this task.",
+  "d6ae5db426fd09c0": [["name"], " keeps working"],
   "f69af1154a023063": [
     [
       "count",
@@ -4859,6 +4868,7 @@
   ],
   "10256428c985af64": "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself. If you resume it, it goes on from where it was, and a step that was cut off is done again from its beginning. You can also stop it.",
   "1d4e445866a39eca": ["Another answer to “", ["title"], "” was already taken, so yours was not."],
+  "249412e964ea456b": "Apps",
   "23eaf78cac5dfe48": [
     "The question “",
     ["title"],
@@ -4868,6 +4878,7 @@
   "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
   "425b7fcd586082d5": "The run had already moved on, so it was not stopped. This is where it is now.",
   "714fc58594f960e9": [["seconds"], "s"],
+  "6b9ab51094f324c6": "Everything this thread is running stops.",
   "449bdf8b5897d197": [
     [
       "count",
@@ -4878,6 +4889,7 @@
       }
     ]
   ],
+  "0ae929721e843825": "In the background",
   "a0ab6f156dfbd7cf": [
     [
       "count",
@@ -6304,6 +6316,7 @@
       }
     ]
   ],
+  "da40b3b52a1803dc": [["percent"], "%"],
   "5ae22d360954ed5e": [
     [
       "count",
@@ -7111,6 +7124,7 @@
   "19525502f7f9d83d": "Cause",
   "142615b813f083e3": "HTTP status",
   "5097e97ca9105f0b": "Attempts",
+  "6c2d7560f06ab8b3": "Full screen",
   "5f9328ee267bd6f3": "Next retry",
   "d9f6965d342cec70": "App version",
   "575601234743a0b1": "Host version",
@@ -7183,6 +7197,7 @@
   "ef14eca641b5417e": "Remote link",
   "8e52844c1ee827e5": [["host"], " connection failed unexpectedly."],
   "29896686c8f8f380": [["host"], " did not respond during connection setup."],
+  "08b275f7263bac07": "Delete",
   "9d272cd97e977ff6": [["host"], " did not respond to a connection health check."],
   "c63bfb2f7f4a1b8e": "Update it on that machine:",
   "b34c1fe3c964583c": "Update this app to connect.",
@@ -7213,6 +7228,7 @@
   "f1b60a28c714227b": "This browser cannot decode the Android stream (WebCodecs unavailable).",
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
   "b23b0ab12fb065a9": "This question has already been answered.",
+  "5d5e32bab0351f9c": "View",
   "cf08e690c050c0af": "Failed to submit user input.",
   "23461ee9ffbb6b52": "Failed to dismiss the question.",
   "bf4ef3248071d711": "This question is no longer waiting for an answer.",
@@ -7233,6 +7249,7 @@
   "52e0f2acd8eefc92": "Attached image",
   "a9406cb603a18154": "Attached images",
   "d18a37db2d462005": ["File: ", ["name"]],
+  "a0106a0f0aa21f10": "Stop background work?",
   "9de35f14a75f98a8": "You have control",
   "643c9b87c32198a6": "Agent has control",
   "d7e20b83b8345d80": "Another viewer has control",
@@ -7519,6 +7536,7 @@
   "a4620bf76d66be52": "Allow",
   "d8862eb1da694925": ["Approve the plan for ", ["identifier"], "?"],
   "a677482890c3c918": "Approve plan",
+  "3440480e47f82d75": ["For ", ["time"]],
   "8725e217466cba54": ["Plan ", ["identifier"], " again?"],
   "38e2fdb2b5a886e6": "Plan again",
   "e9540e22ad17755c": ["Merge PR #", ["number"], "?"],
@@ -9884,6 +9902,7 @@
     ["environment"],
     "; its usage is excluded from totals."
   ],
+  "42f0c38823c34e82": "Stop everything",
   "c0866aaf188ceac1": [["hour"], " today"],
   "0104ebdbc1ec7df1": [["hour"], " yesterday"],
   "d940d01c67aba38b": "Overall",
@@ -10001,10 +10020,12 @@
   "9803dfd08a05cafe": "Resize the preview browser",
   "f8f2d030df0575d0": "Evaluate script in the preview browser",
   "66cfa2b205f47297": "Wait for the preview page",
+  "5c2acdc1f47dc69e": "No devices here",
   "4ee5dc198fa1142b": "Set preview browser appearance",
   "0449dbaf4b856fcd": "Start recording the preview browser",
   "7eaa841d81fefcf1": "Stop recording the preview browser",
   "f2e60853b738f9df": "List simulators and emulators",
+  "bed25acad8251bea": "Show buttons",
   "e302d19ce54a659b": "Open a device in the Device panel",
   "23556f5bd5185c9e": "Take a screenshot of the device",
   "0cc9f1ce3cd262ed": "Close a device",
@@ -10151,6 +10172,7 @@
   "614b0a0f5533606c": "This comment would make the message too long to send. Shorten the comment or draft.",
   "b9cf50b7e7b1bc54": "Copying context…",
   "b0e384c4d238a8ab": "Model and reasoning settings",
+  "77a49dcfc2f4883a": ["From “", ["title"], "”"],
   "e56ad0fd25259308": "Server",
   "ad68fc61081a248e": "Cloud VM",
   "4d1054ac404cc03d": "Linux/WSL",
@@ -10170,6 +10192,7 @@
   "aed763efb0a6d555": "New thread",
   "469b1233ac1c6d4a": "The PDF could not be rendered. It may be damaged.",
   "9de0dde24bbc51d1": ["The server returned HTTP ", ["statusCode"], "."],
+  "3e4816560683d582": [["path"], ", modified"],
   "15cff37c4f70a6d9": [["projectTitle"], " favicon"],
   "5faec3ddac1f17be": "This screen couldn't be displayed",
   "2a1bb6d6e945a5e9": "Copy details",
@@ -10193,6 +10216,7 @@
   "2e144f7b0b0cd601": ["Restarts at ", ["time"]],
   "79da500ca91c35a5": ["Remove context items until there are at most ", ["max"], "."],
   "01a507dd2f1371f2": "This draft has too much context to send. Remove some context items and try again.",
+  "03a4dc9fc9fa7159": ["Give control back to ", ["name"]],
   "b62a86a779ee0f28": "This context selection is too large to copy. Select fewer items.",
   "9fbedce24b1cdb36": "Remove some context items from the draft before pasting more.",
   "33daf35a0a576a16": "Attachment limit reached",
@@ -10668,6 +10692,7 @@
   "dda9fdfd76d93cca": ["Running for ", ["elapsed"], "s"],
   "1e9683e8ced34c3f": "Navigate up",
   "7396d44bd1e6a2d7": "Clear search",
+  "26ae99e654c28a70": "This machine",
   "bb48cde32e9806cb": "Close inspector",
   "5f8a3e7eb86b1879": "Close search",
   "cf980ee0edaa713d": "PDF",
@@ -10717,6 +10742,7 @@
   "5af19b64bf0eed53": ["What it was going to write on ", ["item"], " is not written."],
   "a5c79fa017421746": ["The steps after it do not use what ", ["bots"], " answered."],
   "ddb516565b974616": "Stop this run here?",
+  "8f7dd5627ea7c742": "Off",
   "afded0b0129f26f9": "A stopped run cannot be resumed.",
   "c1baf750607109fa": "Stop here",
   "7b0aa21dde485b57": "Open",
@@ -10752,6 +10778,7 @@
     " are kept."
   ],
   "1634284963571239": "History",
+  "8728f37be33dc4e0": "Reload everything",
   "525d322b7d640dc7": "It has not started yet. Each time it does, it shows here with what it did.",
   "d2c89b16f1170cdf": "This server is older than this app. Its automations keep running, but they cannot be shown here.",
   "c79932c3d6dad2a4": "This server is older than this app. Its automations cannot be shown here.",
@@ -10813,6 +10840,7 @@
     ["service"],
     " could not be read: it is not answering for now. Try again in a moment."
   ],
+  "223219559b97be07": "Could not start the device",
   "c27d05d617effc4e": [["service"], " could not be read: it asks to wait. Try again in a moment."],
   "200ee7a555911594": ["What it would write could not be read: ", ["problem"]],
   "cc49a75fe1df20da": "It is paused: turn it on first.",
@@ -11727,6 +11755,7 @@
   "5ed58f4bd714f5b2": "The task could not be saved to the outbox.",
   "55c1f1fbda09abfe": ["Project: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
+  "29366d44a888b615": "Text",
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "5fc711215778be83": "Thread tools",
   "b508164f8a738e08": "No bots to show for now.",
@@ -12566,6 +12595,7 @@
     " agent actions"
   ],
   "d771ac9f7be68c82": "AI helpers",
+  "01e96a72dab3a639": "Hide buttons",
   "ad03131bb7d27eb4": "Collapse description",
   "da1a1a1b707bd671": "Expand description",
   "85308c9317c0d751": "No description provided.",
@@ -12738,6 +12768,9 @@
   "ad14937d0c6903d6": "Edit",
   "67be8dbe33272c02": "The provider could not complete this action. Try again.",
   "fa14a558fc13996b": "Review summary",
+  "751e90c6939d8dee": [
+    ["count", "plural", { "one": [["count"], " tab"], "other": [["count"], " tabs"] }]
+  ],
   "ea4c5dfc0f3a3e2a": "The branch changed since you wrote a comment. Choose its current line before submitting.",
   "697f0f771b311982": "Couldn't update this review request. Try again.",
   "05753ca3b1acbbab": "Close request review",
@@ -13911,6 +13944,7 @@
   "bd1803359fc85c16": "The attachment could not be opened.",
   "3b3e92c2b7d50036": "Use template",
   "e67d305ddecc3b56": ["Use ", ["name"], " template"],
+  "38e774d2674d1c72": "Custom",
   "de47f523169f904e": "Choose quote source",
   "5d8e9eaa0b66771c": "This text appears more than once. Choose the passage you selected.",
   "24c1aec317862a40": ["Occurrence ", ["index"], " of ", ["count"]],
@@ -13949,6 +13983,7 @@
   "7304ce075cc49112": "Play audio",
   "470e06009bb38fb8": "Unavailable · tap play to retry",
   "ffa8fb0b937b12d6": "Waiting for your approval",
+  "4c46a693318f169a": "Not responding",
   "5ac770360f34f528": "Writing the reply",
   "b3aaece85b792759": "Markdown image",
   "280c97ea2a4db41e": "Loading image…",
@@ -14424,6 +14459,7 @@
     "% of the pool"
   ],
   "427c46cf712e8cb6": "Reset credits",
+  "2ed2773a0d970c72": "modified",
   "79846f578813afa9": "Hide account label",
   "405bf172f0f71621": "Reveal account label",
   "fd121a8a212b5242": "This connection cannot manage provider accounts.",
@@ -14496,6 +14532,7 @@
   "90a904efa41ed1d8": "Open microphone settings",
   "7b24d6356be51736": "Start dictation",
   "28e0e9951a3121ab": [["status"], ", dictating into ", ["destination"]],
+  "c911c6714e926e70": "Page size",
   "26fd3bee79115f93": "Shows dictation controls",
   "c43ff42b3f7fabea": "Hides dictation controls",
   "6cd19936ba9f9f89": "Retry dictation",
@@ -14624,6 +14661,7 @@
   "895ce63c150664bc": "Excerpts are hidden until the guide is rewritten for the current head.",
   "00e01016036ec853": "Notes on this stop",
   "8a79c29136eccfc5": "Questions to consider",
+  "e876a08ce67b5a5c": "Rename",
   "b626be04f15c5cbd": ["Open ", ["path"], " at line ", ["line"], " in full diff"],
   "a28a72ca7a62c2a7": "Could not start the review guide.",
   "74676ac4a7cd9524": "Branch prefix",
@@ -15019,6 +15057,7 @@
   "17f925b37b929c9f": "Waits for your approval",
   "4e6eeb790936d49e": "Asks you a question",
   "9bb3271397ec7649": ["Starts soon: ", ["subject"]],
+  "9b9a9492ce08730d": "You can read along, it takes no messages.",
   "e81c7d1533a10403": [
     [
       "count",
@@ -15434,6 +15473,7 @@
   "3824d29c8e4a162a": ["Written by ", ["name"], ", not by you"],
   "6f850a2d501c9b19": "Open linked thread",
   "99b73cdaef7928d7": [["name"], " is not stopped: a late reply will still arrive here"],
+  "53c9e82abaa07634": "Open on this phone",
   "ee9d759f5a1d54a6": "Relaunch",
   "7a65a09c427902de": ["Relaunching ", ["name"]],
   "42c173252dd453b3": "Continue without",
