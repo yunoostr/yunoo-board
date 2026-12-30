@@ -9,7 +9,6 @@ import type {
   SpaceId,
 } from "@yunoo/contracts";
 
-import type { EnvironmentAppTrouble } from "./appTroubles.ts";
 import {
   botLayoutOfSpace,
   type ShownSpace,
@@ -183,18 +182,6 @@ export function spaceRefsOfAutomationItem(
   if (refs.length > 0) return refs;
   const home = defaultSpaceRef(view, environmentId);
   return home === null ? [] : [home];
-}
-
-/** An app that stops working shows where the bots that use it are; a plan used up, everywhere. */
-export function spaceRefsOfAppTrouble(
-  view: SpaceView,
-  { environmentId, item }: EnvironmentAppTrouble,
-): ReadonlyArray<SpaceRef> {
-  const refs =
-    item.kind === "lost"
-      ? item.lost.bots.flatMap((bot) => spaceRefOfBot(view, environmentId, bot) ?? [])
-      : [];
-  return refs.length > 0 ? refs : everySpaceOf(view, environmentId);
 }
 
 interface ProjectRef {

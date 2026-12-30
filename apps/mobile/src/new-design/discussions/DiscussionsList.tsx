@@ -336,7 +336,11 @@ export function DiscussionsList(props: {
       case "empty":
         return (
           <DiscussionsNote
-            title={gt`No bots yet.`}
+            title={
+              space.view.open === null
+                ? gt`No bots yet.`
+                : gt`No bot in ${{ space: space.view.open.name }} yet.`
+            }
             detail={gt`Create one here or on the desktop.`}
           />
         );

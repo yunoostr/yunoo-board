@@ -18,6 +18,7 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import {
   type AutomationListResult,
+  type AutomationProposalSummary,
   type AutomationSummary,
   type EnvironmentId,
   WS_METHODS,
@@ -172,6 +173,25 @@ const heldRunsAtom = Atom.make((get): AutomationWaits["runs"] => {
 export function useAutomationWaits(): AutomationWaits {
   return { inbox: useAutomationInbox().waiting, runs: useAtomValue(heldRunsAtom) };
 }
+
+export interface EnvironmentAutomationProposal {
+  readonly environmentId: EnvironmentId;
+  readonly proposal: AutomationProposalSummary;
+}
+
+const proposalsAtom = Atom.make((get): ReadonlyArray<EnvironmentAutomationProposal> =>
+  get(automationsAtom).flatMap(({ environmentId, kind }) => {
+    if (kind !== "listed") return [];
+    const list = get(automationEnvironment.proposals({ environmentId, input: {} }));
+    return (AsyncResult.getOrElse(list, () => null)?.proposals ?? []).map((proposal) => ({
+      environmentId,
+      proposal,
+    }));
+  }),
+).pipe(Atom.withLabel("mobile-automation-proposals"));
+
+/** What bots prepared for their owner to decide on, over every machine. */
+export const useAutomationProposals = () => useAtomValue(proposalsAtom);
 
 /** The automations of one machine; null when this phone does not know it, or has it turned off. */
 export const useEnvironmentAutomations = (environmentId: EnvironmentId) =>
