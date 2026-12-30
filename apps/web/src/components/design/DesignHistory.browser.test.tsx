@@ -375,6 +375,23 @@ describe("the history of a design", () => {
     expect(server.sent).toEqual([]);
   });
 
+  it("selects in a version, and exports it as it was", async () => {
+    await using _ = await open(1150, () => {
+      server.file = withShapes(fileOf(9, "new"), "now");
+      server.past.set("request", withShapes(fileOf(5, "old"), "before"));
+    });
+    await button("History").click();
+    await button(/Draw the home screen/).click();
+    await expect.poll(frames).toContain("old");
+    await drawn("words").click({ force: true });
+    await button("Export").click();
+    await button("SVG").click();
+    const preview = page.getByRole("img", { name: "Preview of the export" });
+    await expect.poll(() => preview.element().getAttribute("src")).toContain("before");
+    expect(preview.element().getAttribute("src")).not.toContain("foreignObject");
+    expect(server.sent).toEqual([]);
+  });
+
   it("sends the text being typed before a version takes its place", async () => {
     await using _ = await open(1150, () => {
       server.file = withShapes(fileOf(9, "new"), "now");

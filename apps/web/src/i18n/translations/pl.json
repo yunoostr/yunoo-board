@@ -28249,6 +28249,44 @@
   "11df87d172b810ef": ["Zablokuj ", ["name"]],
   "8b03cb50b35c5a36": ["Ukryj ", ["name"]],
   "3ba901f36a7bda52": "Nazwa warstwy",
+  "213d93dfbe0d5344": "Eksportuj",
+  "d3912a169d8fbb5a": "Podgląd eksportu",
+  "6ef73e9e77062285": "Format",
+  "ad8eae2f56c869c7": "Skala",
+  "f5b941c80affa265": [["size"], " px"],
+  "7564358f27f6aa67": "Nie udało się utworzyć obrazu. Spróbuj mniejszej skali.",
+  "38a9565c53f02086": "Nie udało się utworzyć pliku. Spróbuj ponownie.",
+  "9e9b1fbd35fa129a": ["Wyeksportowano jako ", ["name"]],
+  "69e0d636a9f4f1b4": "To za duże na obraz, nawet w skali 1×. Wyeksportuj jako SVG albo zaznacz mniejszą część.",
+  "aac880d486874081": [
+    "To za duże na obraz w skali ",
+    ["scale"],
+    "×. Mieści się do ",
+    ["largest"],
+    "×."
+  ],
+  "065ad4c39a1fcae4": [
+    "Czcionki, których nie ma w pliku: ",
+    ["names"],
+    ". Tam, gdzie nie są zainstalowane, tekst będzie wyglądał inaczej."
+  ],
+  "2753c392d7fbe3e2": [
+    "Czcionki, których nie ma na tym urządzeniu: ",
+    ["names"],
+    ". Obraz pokazuje tekst inną czcionką, tak jak rysunek tutaj."
+  ],
+  "7a373bac3a08e738": "Ramka ucina część tekstu. Plik zawiera ten tekst w całości, także część, której nie widzisz.",
+  "50d3631a8d7c9bd4": [
+    "Niektóre znaki używają czcionek tego urządzenia, których nie ma w pliku: ",
+    ["characters"],
+    ". Gdzie indziej mogą wyglądać inaczej."
+  ],
+  "b24901753a3dfb71": "Eksportuj",
+  "9c66be455ff0161d": "Zaznacz coś na rysunku, aby to wyeksportować.",
+  "c1380dfdf785daaa": "To jest ukryte, więc nie ma czego eksportować.",
+  "473eeef1e20fe572": "Przezroczyste tło",
+  "4bcfd7aa33541119": "Nie udało się utworzyć podglądu. Sprawdź połączenie i spróbuj ponownie.",
+  "b61b3078d9cca2f0": "Eksportowanie…",
   "b10c32722fb81062": ["Slajd ", ["number"]],
   "d27c0abf15356201": "Ta przeglądarka nie potrafi rysować slajdów.",
   "687612b219717474": "Podgląd ograniczony do prezentacji od 1 do 500 slajdów.",

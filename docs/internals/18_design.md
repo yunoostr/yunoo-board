@@ -101,8 +101,8 @@ The canvas is plain HTML and CSS, in
   editor another `design` whose `change` does nothing. It remembers the last present revision the
   person saw, and restoring sends that one, however much was drawn since. The version stays shown
   until the restored file is here, so what it replaces does not flash.
-  From the press on a version, `canEdit` is false and the canvas has only the hand, since a change
-  begun then could no longer be sent. What was being typed is sent first, and the version waits until
+  From the press on a version, `canEdit` is false and the canvas has only the tool that looks: it
+  selects, to read or export, and drags the view. A change begun then could no longer be sent. What was being typed is sent first, and the version waits until
   that is saved.
 - **A field can go away while someone types in it**: a click on the canvas changes the selection
   before the browser takes the focus, and React drops the `blur` of what it removes. The canvas takes
@@ -198,6 +198,34 @@ under the pages. What is in front comes first, the reverse of the order keys.
 - **What gets selected always has its row**: what holds it opens (`useOpenLayers`). A search shows
   everything it finds and leaves what was open as it was. Nothing is arranged in a search, since rows
   between two others may be missing.
+
+## Exporting
+
+[`export/`](../../apps/web/src/components/design/export) makes a PNG or an SVG of the selected
+element, in the browser and from what is shown: an old version exports that version, and someone who
+may only read can export too. Nothing is sent to the server.
+
+- **A PNG is drawn by the canvas's own component.** `DesignShape` is rendered apart, written as HTML
+  in an SVG `foreignObject`, and the browser paints that at the chosen scale. Do not draw shapes a
+  second time here. A test compares each family of elements with a screenshot of the canvas.
+- **An image drawn that way loads nothing and inherits nothing**: fonts go in it as `data:`, and the
+  few rules of the app that `DesignShape` counts on are in `RULES`. A class added to `DesignShape`
+  has to be added there, or the comparison fails.
+- **An SVG is built from the elements, node by node** (`drawingSvg.ts`), never from HTML or a string.
+  A name or a text can therefore only be text. The file has no script, no link and no address other
+  than its own fonts.
+- **An SVG holds only what shows** (`drawingInk.ts`): not what every frame around it cuts away, nor
+  what is transparent, nor the names or ids of layers. The name of the exported element is its title.
+  A text cut in part is in it whole, and the panel says so. What another shape covers stays: the file
+  is there to be edited.
+- **Lines of text are read from the browser**, which is the one that broke them (`textLayout.ts`).
+  An SVG has each line at its place, as text that can still be selected.
+- **A file says which fonts it does not hold.** Only the default font comes with the app. For any
+  other, or for characters it does not have, the panel says so before the export.
+- **The size is that of what shows**, not of the box: outlines, letters and what goes past a frame
+  that does not cut are in it. Hidden elements are not, in either file.
+- **Limits are checked before painting** (`exportFile.ts`). A browser gives an empty image past its
+  own, so one pixel is read back too.
 
 ## A bot's hand on the canvas
 
