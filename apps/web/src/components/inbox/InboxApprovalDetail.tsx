@@ -18,6 +18,7 @@ import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { AppCallCard } from "../chat/AppCallCard";
 import { ApprovalText } from "../chat/ApprovalText";
+import { useApprovalTextGuard } from "../chat/useApprovalTextGuard";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import {
   AlertDialog,
@@ -150,8 +151,19 @@ export function InboxApprovalDetail(props: {
   const m = useMessages();
   const detailPending = item.detailPending === true;
   const canAccept = props.primaryLabel !== null && !detailPending;
-  const { answer, answered, confirming, disabled, error, projectRules, setConfirming } =
-    useInboxApproval({ ...props, canAccept });
+  const isMeant = useApprovalTextGuard(item);
+  const {
+    answer: send,
+    answered,
+    confirming,
+    disabled,
+    error,
+    projectRules,
+    setConfirming,
+  } = useInboxApproval({ ...props, canAccept });
+  const answer = async (decision: ProviderApprovalDecision) => {
+    if (isMeant(decision)) await send(decision);
+  };
   if (item.appCall !== undefined) {
     return (
       <AppCallCard

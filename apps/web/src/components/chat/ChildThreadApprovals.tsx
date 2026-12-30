@@ -7,7 +7,6 @@ import {
 } from "@yunoo/contracts";
 import type { ChildThreadApproval } from "@yunoo/client-runtime/state/thread-requests";
 import {
-  canAnswerApproval,
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@yunoo/client-runtime/state/thread-requests";
@@ -25,6 +24,7 @@ import { AppCallCard } from "./AppCallCard";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
+import { useApprovalTextGuard } from "./useApprovalTextGuard";
 
 export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
@@ -34,8 +34,9 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { approval } = entry;
+  const isMeant = useApprovalTextGuard(approval);
   const answer = async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => {
-    if (!canRespond || responding || !canAnswerApproval(approval, decision)) return;
+    if (!canRespond || responding || !isMeant(decision)) return;
     setResponding(true);
     setError(null);
     const result = await respond({

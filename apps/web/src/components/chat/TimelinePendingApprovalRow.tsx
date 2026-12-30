@@ -4,6 +4,7 @@ import {
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@yunoo/client-runtime/state/thread-requests";
+import type { ProviderApprovalDecision, RuntimeRequestId } from "@yunoo/contracts";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
@@ -16,6 +17,7 @@ import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { ToolActivityIconView, type WorkEntryIconName } from "./TimelineToolActivityIcon";
 import { TimelineRowCtx } from "./timelineRowContext";
+import { useApprovalTextGuard } from "./useApprovalTextGuard";
 import { WorkLogRow } from "./WorkLog";
 
 const APPROVAL_PRESENTATION = {
@@ -52,6 +54,11 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
 }) {
   const { respondingRequestIds, canOperateThread, onRespondToApproval, activeThreadEnvironmentId } =
     use(TimelineRowCtx);
+  const isMeant = useApprovalTextGuard(approval);
+  const respond =
+    onRespondToApproval &&
+    (async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) =>
+      isMeant(decision) ? onRespondToApproval(requestId, decision) : undefined);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // yunoo's own question reads as the app asking: a plain sentence, then what it names.
@@ -66,10 +73,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           appCall={approval.appCall}
           environmentId={activeThreadEnvironmentId}
           disabled={!canOperateThread || respondingRequestIds.includes(approval.requestId)}
-          onAnswer={
-            onRespondToApproval &&
-            ((decision) => void onRespondToApproval(approval.requestId, decision))
-          }
+          onAnswer={respond && ((decision) => void respond(approval.requestId, decision))}
           closed={
             canRespond ? undefined : (
               <T>Provider process is gone. Interrupt or restart the run to respond.</T>
@@ -125,7 +129,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
                 <ShieldIcon aria-hidden className="size-3 shrink-0" />
                 <T>Waiting for approval</T>
               </span>
-              {onRespondToApproval ? (
+              {respond ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <ComposerPendingApprovalActions
                     requestId={approval.requestId}
@@ -134,7 +138,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
                     canRespond={canRespond}
                     refuseOnly={detailPending}
                     options={approval.options}
-                    onRespondToApproval={onRespondToApproval}
+                    onRespondToApproval={respond}
                   />
                 </div>
               ) : null}

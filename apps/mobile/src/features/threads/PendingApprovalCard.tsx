@@ -20,6 +20,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import type { PendingApproval } from "@yunoo/client-runtime/work-log/thread-feed";
 import { AppCallCard } from "./AppCallCard";
+import { useApprovalTextGuard } from "./useApprovalTextGuard";
 
 export interface PendingApprovalCardProps {
   readonly environmentId: EnvironmentId;
@@ -35,6 +36,9 @@ export interface PendingApprovalCardProps {
 export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const gt = useGT();
   const m = useMessages();
+  const isMeant = useApprovalTextGuard(props.approval);
+  const respond = async (decision: ProviderApprovalDecision) =>
+    isMeant(decision) ? props.onRespond(props.approval.requestId, decision) : undefined;
   const detailPending = props.approval.detailPending === true;
   const allOptions: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
     { decision: "accept", label: gt`Allow once` },
@@ -63,9 +67,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         appCall={props.approval.appCall}
         environmentId={props.environmentId}
         disabled={disabled || !props.canOperateThread}
-        onAnswer={async (decision) =>
-          (await props.onRespond(props.approval.requestId, decision))?._tag === "Success"
-        }
+        onAnswer={async (decision) => (await respond(decision))?._tag === "Success"}
         closed={
           canRespond ? undefined : (
             <T>
@@ -169,7 +171,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
                   : "secondary"
             }
             disabled={disabled || !props.canOperateThread}
-            onPress={() => void props.onRespond(props.approval.requestId, option.decision)}
+            onPress={() => void respond(option.decision)}
             fullWidth
           />
         ))}

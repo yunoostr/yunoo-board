@@ -243,7 +243,8 @@ const early: ThreadPendingApproval = {
 };
 const PENDING_TEXT = "The text of this request has not arrived yet.";
 
-it("only refuses a request whose text has not arrived", async () => {
+it("only refuses a request whose text has not arrived, and allows it a moment after it has", async () => {
+  vi.useFakeTimers({ toFake: ["performance"] });
   const onRespond = vi.fn(async () => undefined);
   const container = document.createElement("div");
   const root = createRoot(container);
@@ -270,15 +271,27 @@ it("only refuses a request whose text has not arrived", async () => {
   render({ ...written, detail: "npm test" });
   expect(container.textContent).not.toContain(PENDING_TEXT);
   expect(labels()).toEqual(["Allow once", "Allow session", "Decline"]);
+  // "Allow once" takes the place "Decline" had.
+  await act(async () => container.querySelector("button")!.click());
+  expect(onRespond.mock.calls).toEqual([["request", "decline"]]);
+  vi.advanceTimersByTime(500);
+  await act(async () => container.querySelector("button")!.click());
+  expect(onRespond.mock.calls).toEqual([
+    ["request", "decline"],
+    ["request", "accept"],
+  ]);
   act(() => root.unmount());
 });
 
 it("only refuses a child thread's request whose text has not arrived", async () => {
+  const requestId = RuntimeRequestId.make("child-request");
   const thread = {
     environmentId: EnvironmentId.make("environment"),
     threadId: ThreadId.make("child"),
   };
-  child.approvals = Atom.make([{ thread, title: "Compile task", approval: early }]);
+  child.approvals = Atom.make([
+    { thread, title: "Compile task", approval: { ...early, requestId } },
+  ]);
   child.respond.mockResolvedValue({ _tag: "Success" });
   const container = document.createElement("div");
   const root = createRoot(container);
@@ -296,7 +309,7 @@ it("only refuses a child thread's request whose text has not arrived", async () 
   await act(async () => buttons[0]!.click());
   expect(child.respond).toHaveBeenCalledExactlyOnceWith({
     environmentId: thread.environmentId,
-    input: { threadId: thread.threadId, requestId: early.requestId, decision: "decline" },
+    input: { threadId: thread.threadId, requestId, decision: "decline" },
   });
   act(() => root.unmount());
 });

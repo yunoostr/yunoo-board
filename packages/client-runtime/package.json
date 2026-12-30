@@ -324,6 +324,10 @@
       "types": "./src/state/appCallAnswer.ts",
       "default": "./src/state/appCallAnswer.ts"
     },
+    "./state/approval-text-arrival": {
+      "types": "./src/state/approvalTextArrival.ts",
+      "default": "./src/state/approvalTextArrival.ts"
+    },
     "./state/app-call-approval": {
       "types": "./src/state/appCallApproval.ts",
       "default": "./src/state/appCallApproval.ts"

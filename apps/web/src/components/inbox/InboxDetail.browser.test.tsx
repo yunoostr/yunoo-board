@@ -315,7 +315,7 @@ it("only refuses an approval it does not know how to accept, with rules or for a
   expect(app.getByRole("button", { name: "Send" }).elements()).toEqual([]);
 });
 
-it("only refuses an approval whose text has not arrived, and lets Y wait once it has", async () => {
+it("only refuses an approval whose text has not arrived, and allows it a moment after it has", async () => {
   using now = vi.spyOn(Date, "now").mockReturnValue(0);
   const { appCall: _appCall, ...command } = appApproval as Extract<InboxItem, { kind: "approval" }>;
   const early = {
@@ -335,13 +335,20 @@ it("only refuses an approval whose text has not arrived, and lets Y wait once it
   await userEvent.keyboard("y");
   expect(respond).not.toHaveBeenCalled();
 
+  using clock = vi.spyOn(performance, "now").mockReturnValue(1_000_000);
   const { detailPending: _detailPending, ...written } = { ...early, command: "npm test" };
   await screen.rerender(detail(written));
   await expect.element(screen.getByText("npm test", { exact: true })).toBeVisible();
+  const allow = screen.getByRole("button", { name: "Allow", exact: true });
+  await userEvent.keyboard("y");
+  (allow.element() as HTMLElement).click();
+  expect(respond).not.toHaveBeenCalled();
+  // Y waits on its own clock too.
+  clock.mockReturnValue(1_000_500);
   await userEvent.keyboard("y");
   expect(respond).not.toHaveBeenCalled();
   now.mockReturnValue(2000);
-  await userEvent.keyboard("y");
+  (allow.element() as HTMLElement).click();
   expect(respond).toHaveBeenCalledExactlyOnceWith({
     environmentId: "env",
     input: { threadId: "t6", requestId: "r6", decision: "accept" },
