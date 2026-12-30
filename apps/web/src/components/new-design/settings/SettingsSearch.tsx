@@ -38,7 +38,10 @@ export function SettingsSearch({ pathname }: { readonly pathname: string }) {
     highlight,
   } = useSettingsSearch({
     pathname,
-    onShortcut: () => setOpen(true),
+    onShortcut: () => {
+      pickedRef.current = false;
+      setOpen(true);
+    },
     onPick: () => {
       pickedRef.current = true;
       setOpen(false);
@@ -67,11 +70,7 @@ export function SettingsSearch({ pathname }: { readonly pathname: string }) {
         width="md"
         aria-label={gt`Search settings`}
         initialFocus={inputRef}
-        finalFocus={() => {
-          const picked = pickedRef.current;
-          pickedRef.current = false;
-          return !picked;
-        }}
+        finalFocus={() => !pickedRef.current}
       >
         <div className="flex h-10 items-center gap-2 border-b border-nd-line px-3">
           <SearchIcon aria-hidden className="size-4 shrink-0 text-nd-text-muted" />
