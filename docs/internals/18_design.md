@@ -50,6 +50,28 @@ background, and nothing is recorded while Design is off.
 - **An older server that writes to the file knows no versions.** What it drew is named with the next
   change (`earlier`).
 
+## The files beside a design
+
+An element never holds an image, only its `asset`: the SHA-256 of a file kept beside the design.
+[`DesignAssets.ts`](../../apps/server/src/design/assets/DesignAssets.ts) keeps those files in
+`design-assets` in the state folder, once each, and `design_assets` says which design holds which.
+
+- **A file has a use, and each use its own check** (`CHECKS`). What the bytes say decides, never the
+  name or the announced type. Sizes are read from the headers, before anything is decoded.
+- **An image is written again from the parts that draw it**
+  ([`designImage.ts`](../../packages/shared/src/designImage.ts)). When and where a photo was taken is
+  left out with its thumbnail, and an animation keeps its first picture. The browser runs the same
+  code to say at once what is wrong; the server's answer is the one that counts.
+- **Every setting that names a file is called `asset`.** `apply` finds them by that name and refuses
+  one that the design does not hold.
+- **A file is read through a signed asset URL**, made only for who may read that design.
+- **What is of no use is deleted after 30 days.** Elements, deleted ones and the journal all count as
+  uses, so an undo or an old version finds its images. `apply` clears the wait in its own transaction,
+  so a sweep cannot delete what was just placed. Only images are swept: another use decides for itself.
+- **A server from before these files moves a thread's pages without them.** The journal tells which
+  thread joined which project, so `mendJoinedAssets` copies what is missing before any row is moved or
+  deleted. And no file leaves the disk while an element of any design names it.
+
 ## Whose file it is
 
 A project has one file, shared by its threads. All threads without a project share one hidden scratch
@@ -393,6 +415,30 @@ editor calls it at one place, `useDesignInMessages`.
 - **The `designInMessages` capability** says that the server knows the record. An older one would hand
   the bot a label without its element.
 
+## Comments on elements
+
+With the comment tool, each press on an element leaves a comment there. All of them go to the thread's
+bot as one message, so it is one job.
+[`design/comments`](../../apps/web/src/components/design/comments) holds the screen, and the server's
+half is [`commentedElements.ts`](../../apps/server/src/design/comments/commentedElements.ts).
+
+- **A comment that was not sent is a draft.** It stays on the device that wrote it, and never goes in
+  the design file. Its pin stands at a share of its element's box, so it follows the element.
+- **The message holds one `design-element` record for each comment**, with a `commentId`. The bot
+  reads each comment after the marker of its element, as the user's own words.
+- **What is sent is saved before it leaves**, whole, with its command id. After a lost answer, a closed
+  app or a restart of the server, that same command goes again, and the server does a command once.
+  Until the answer, its comments cannot change.
+- **It always waits in the queue.** Steered into a job that runs, the comments would join work that has
+  no limit.
+- **The server holds the bot to the commented elements** and what they hold: `DesignFiles.apply`
+  refuses the rest and names what is open. The limit is read from the message that started the turn. A
+  turn that only goes on with earlier work, after a wake or a restart, has the limit of that work: of
+  the turn it names, else of the last one that ran, compactions left out.
+- **The limit is the job's.** A message steered into a job without comments, another thread that the
+  bot opens, or the turn that another bot's answer starts, does not have it.
+- **A server without `designComments` gets no comment tool**: it would not hold the bot to them.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
@@ -413,8 +459,9 @@ project, and take no other target. While Design is off they are not listed, and 
   it says exactly what is stored. The file itself never holds them.
 - **A path is any path of SVG.** Its box is worked out from the curves unless the bot gives a size,
   and a new size alone draws them larger, as under a hand.
-- **A bot cannot bring in a file or a style.** It may name only images its design file already uses,
-  and a font only by the name of one that comes with Yunoo.
+- **A bot brings in no address and no style.** It may name an image its design file already uses, or
+  one attached to its own conversation (`attachment`), and a font only by the name of one that comes
+  with Yunoo.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
   the element. A revision would not do: the bot also learns newer ones from its other calls, without
   seeing what they changed.

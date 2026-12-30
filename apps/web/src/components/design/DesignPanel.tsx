@@ -166,6 +166,7 @@ function OpenDesign({
                 button: <DesignHistoryButton history={history} />,
                 isLooking: history.looking !== null,
                 onLeave: () => history.lookAt(null),
+                onClose: () => history.toggle(false),
                 banner:
                   history.isPast && history.looking !== null ? (
                     <DesignHistoryBanner version={history.looking} />

@@ -94,7 +94,7 @@ import { PenOverlay } from "./pen/PenOverlay";
 import type { DesignPen } from "./pen/usePen";
 import { DesignGradientLine } from "./style/DesignGradientLine";
 
-export type DesignTool = "select" | "hand" | "pen" | DesignDrawTool;
+export type DesignTool = "select" | "hand" | "pen" | "comment" | DesignDrawTool;
 /** `look` is for a drawing that takes no change: a click selects, and a drag moves the page. */
 type CanvasTool = DesignTool | "look";
 
@@ -201,6 +201,10 @@ export interface DesignCanvasProps {
   /** The fill of the selected element whose gradient is being placed. */
   readonly gradientId?: string | null;
   readonly pen?: DesignPen;
+  /** A press with the comment tool, on an element or on nothing. */
+  readonly onPoint?: (elementId: string | null, point: DesignPoint) => void;
+  /** What stands on the elements, wherever a gesture has them now, in the layer of screen pixels. */
+  readonly renderPins?: ((tree: DesignTree) => ReactNode) | null;
   /** Wraps the size shown under what is selected. */
   readonly renderSize: (
     selected: DesignSize & {
@@ -232,6 +236,8 @@ export function DesignCanvas({
   frameName,
   gradientId = null,
   pen,
+  onPoint,
+  renderPins = null,
   renderSize,
 }: DesignCanvasProps) {
   const gt = useGT();
@@ -569,7 +575,7 @@ export function DesignCanvas({
       return;
     }
     if (tree === null) return;
-    if (tool === "look") {
+    if (tool === "look" || tool === "comment") {
       gesture.current = { type: "touch", from: from.at };
       return;
     }
@@ -676,7 +682,9 @@ export function DesignCanvas({
     const current = gesture.current;
     if (view !== null && tree !== null && pointers.current.has(event.pointerId)) {
       const to = aimOf(view, event);
-      if (current?.type === "touch" || (current?.type === "area" && !current.hasLeft)) {
+      if (current?.type === "touch" && tool === "comment") {
+        onPoint?.(picked(view, event, to.point)?.element.id ?? null, to.point);
+      } else if (current?.type === "touch" || (current?.type === "area" && !current.hasLeft)) {
         onSelect(chosen(picked(view, event, to.point)?.element.id ?? null, to.shift || isAdding));
       }
       if (current?.type === "area" && current.hasLeft) {
@@ -972,6 +980,7 @@ export function DesignCanvas({
             isStill={draft === undefined}
           />
         )}
+        {drawnTree === null || writing !== null ? null : renderPins?.(drawnTree)}
         <DesignCursors />
       </div>
     </div>

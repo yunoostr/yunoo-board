@@ -51,6 +51,12 @@ import { scratchFolderRoot } from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { mendJoinedAssets, moveDesignAssets, useDesignAssets } from "./assets/designAssetRows.ts";
+import {
+  outsideComments,
+  outsideCommentsForBots,
+  readCommentedElements,
+} from "./comments/commentedElements.ts";
 import {
   designLockOver,
   type DesignNode,
@@ -119,6 +125,16 @@ export class DesignFiles extends Context.Service<
     readonly copyVersion: (
       input: DesignCopyVersionInput,
     ) => Effect.Effect<DesignApplyResult, DesignError>;
+    /**
+     * For what is kept beside a file: runs `work` with the file's id once the caller may read it, or
+     * change it. No design changes or moves meanwhile.
+     */
+    readonly besideFile: <A, E, R>(
+      target: DesignTarget,
+      caller: DesignCaller,
+      writing: boolean,
+      work: (fileId: string) => Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, DesignError | E, R>;
     /** Gives the file of a thread that got a project to it; deletes that of a deleted thread. */
     readonly settleThread: (threadId: ThreadId) => Effect.Effect<void, DesignError>;
     /** Settles every thread that has a file, then each one as it moves or is deleted. */
@@ -431,6 +447,9 @@ const make = Effect.gen(function* () {
             SET file_id = ${file.fileId}, revision = ${revision}, before_json = '{}'
             WHERE file_id = ${source.fileId}
           `;
+          // Before they move: a project it joined earlier may still lack some of them.
+          yield* mendJoinedAssets(sql, source.fileId);
+          yield* moveDesignAssets(sql, source.fileId, file.fileId);
           yield* coverEarlierDesign(sql, file.fileId, file.revision);
           const actorJson = encodeActor({ type: "owner" });
           yield* sql`
@@ -544,6 +563,16 @@ const make = Effect.gen(function* () {
     } satisfies DesignWork;
   });
 
+  /** The only elements that a bot's present work may change. Null for any that are not locked. */
+  const commentedFor = Effect.fn("DesignFiles.commentedFor")(function* (caller: DesignCaller) {
+    if (caller.type === "owner") return null;
+    const shell = yield* readShell(caller.threadId);
+    const runId = shell?.activeRunId ?? shell?.latestRunId ?? null;
+    return runId === null
+      ? null
+      : yield* storage(readCommentedElements(threads, caller.threadId, runId));
+  });
+
   /** What the user locked is out of a bot's reach, whatever version the bot read. */
   const checkLocks = Effect.fn("DesignFiles.checkLocks")(function* (
     fileId: string,
@@ -599,6 +628,8 @@ const make = Effect.gen(function* () {
     >;
     /** For operations the caller did not write: what changed after this revision is not undone. */
     readonly seenRevision?: number;
+    /** The work answers comments on these elements, and changes nothing else. */
+    readonly commented?: ReadonlySet<string> | null;
   }
 
   const applyBatch = Effect.fn("DesignFiles.applyBatch")(function* <E, R>(
@@ -661,6 +692,11 @@ const make = Effect.gen(function* () {
       return { result: { revision: file.revision, versions: {} }, notice: null };
     }
 
+    const missing = yield* useDesignAssets(sql, file.fileId, operations);
+    if (missing !== undefined) {
+      return yield* refuse("invalid", `This design does not hold the file "${missing}".`);
+    }
+
     const creating = operations.flatMap((operation) =>
       operation.type === "create" ? operation.id : [],
     );
@@ -684,6 +720,16 @@ const make = Effect.gen(function* () {
     const isKept = work.kind !== "drawn";
     const drawn = planDesignBatch({ nodes, props, operations, revision, now, isKept });
     if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, drawn);
+    if (batch.commented != null) {
+      const after = Result.isSuccess(drawn)
+        ? new Map(drawn.success.nodes.map((node) => [node.id, node]))
+        : undefined;
+      const { commented } = batch;
+      const outside = outsideComments({ nodes, operations, after, commented });
+      if (outside !== undefined) {
+        return yield* refuse("not-allowed", outsideCommentsForBots(outside, commented));
+      }
+    }
     const unseen =
       seenRevision === undefined || Result.isFailure(drawn)
         ? []
@@ -826,12 +872,14 @@ const make = Effect.gen(function* () {
             ),
           );
     const work = yield* workOf(caller);
+    const commented = yield* commentedFor(caller);
     const { batchId, operations } = input;
     return yield* save(
       owner,
       {
         batchId,
         asked: { by, operations },
+        commented,
         plan: () => Effect.succeed({ work, operations }),
       },
       by,
@@ -852,6 +900,20 @@ const make = Effect.gen(function* () {
       Effect.map(({ result }) => result),
       Effect.uninterruptible,
       writes.withPermits(1),
+    );
+
+  const besideFile: DesignFiles["Service"]["besideFile"] = (target, caller, writing, work) =>
+    resolve(target, caller, writing).pipe(
+      Effect.tap((owner) => settleOwner(target, owner)),
+      // Asked again in its turn: a thread may have left its project meanwhile.
+      Effect.andThen(
+        resolve(target, caller, writing).pipe(
+          Effect.flatMap((owner) => storage(readFile(owner))),
+          Effect.flatMap(({ fileId }) => work(fileId)),
+          Effect.uninterruptible,
+          writes.withPermits(1),
+        ),
+      ),
     );
 
   const versions = Effect.fn("DesignFiles.versions")(function* (target: DesignTarget) {
@@ -1080,9 +1142,18 @@ const make = Effect.gen(function* () {
       if (thread.deletedAt === null) return;
       yield* storage(
         sql.withTransaction(
-          Effect.forEach(
-            ["design_elements", "design_changes", "design_versions", "design_files"],
-            (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
+          Effect.andThen(
+            mendJoinedAssets(sql, file.fileId),
+            Effect.forEach(
+              [
+                "design_elements",
+                "design_changes",
+                "design_versions",
+                "design_assets",
+                "design_files",
+              ],
+              (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
+            ),
           ),
         ),
       );
@@ -1140,6 +1211,7 @@ const make = Effect.gen(function* () {
     readVersion,
     restoreVersion,
     copyVersion,
+    besideFile,
     settleThread,
     start,
   });
