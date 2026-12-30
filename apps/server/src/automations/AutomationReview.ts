@@ -210,7 +210,12 @@ const make = Effect.gen(function* () {
             first: Effect.gen(function* () {
               const row = yield* asSeen(input);
               if (row.automation === null) {
-                yield* automations.adopt({ id, name: row.name, graph: row.graph });
+                yield* automations.adopt({
+                  id,
+                  name: row.name,
+                  graph: row.graph,
+                  botId: row.botId,
+                });
               } else {
                 const graph = yield* Rows.encodeGraph(row.graph);
                 const name = Rows.givenName(row);
@@ -252,7 +257,12 @@ const make = Effect.gen(function* () {
             if (row.automation !== null) {
               return yield* new AutomationConflictError({ what: "proposal" });
             }
-            yield* automations.adopt({ id: row.id, name: row.name, graph: row.graph });
+            yield* automations.adopt({
+              id: row.id,
+              name: row.name,
+              graph: row.graph,
+              botId: row.botId,
+            });
             yield* stored(Rows.endProposal(row, "kept", input.stamp));
           }),
         );
@@ -286,7 +296,12 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           for (const row of yield* stored(Rows.allProposals(botId))) {
             if (row.automation !== null) continue;
-            yield* automations.adopt({ id: row.id, name: row.name, graph: row.graph });
+            yield* automations.adopt({
+              id: row.id,
+              name: row.name,
+              graph: row.graph,
+              botId: row.botId,
+            });
             yield* stored(Rows.endProposal(row, "kept", null));
           }
           yield* sql`
