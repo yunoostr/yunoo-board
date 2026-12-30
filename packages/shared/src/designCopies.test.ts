@@ -318,3 +318,19 @@ describe("the states of a component", () => {
     expect(staying.size).toBe(7);
   });
 });
+
+it("leaves the link of a component out of its copies, which have those of its parts and their own", () => {
+  const link = (to: string) => ({ link: { to } });
+  const seen = expandDesignCopies(
+    file(
+      page,
+      { ...card, props: { ...card.props, ...link("one") } },
+      { ...title, props: { ...title.props, ...link("two") } },
+      copy("plain", "card", "page"),
+      copy("linked", "card", "page", link("three")),
+    ),
+  );
+  expect(seen.get("plain")!.props.link).toBeUndefined();
+  expect(seen.get("linked")!.props.link).toEqual({ to: "three" });
+  expect(seen.get("plain/title")!.props.link).toEqual({ to: "two" });
+});

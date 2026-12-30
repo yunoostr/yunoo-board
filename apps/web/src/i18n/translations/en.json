@@ -307,6 +307,7 @@
       }
     ]
   ],
+  "917d41b30449d842": "What left the page is in the history.",
   "8627a289f40dea43": [
     [
       "count",
@@ -2728,6 +2729,7 @@
       }
     ]
   ],
+  "dcada85726c8bf08": "Keep",
   "7b7048dd26546035": [
     [
       "count",
@@ -2971,6 +2973,7 @@
     ["status"],
     "."
   ],
+  "2232fa96c6e79249": "Your request was not sent",
   "9457c6afcbccb4fb": [
     "Remote environment endpoint ",
     ["url"],
@@ -3154,6 +3157,7 @@
     ["branch"],
     "\". You can continue on this branch or create a feature branch and run the same action there."
   ],
+  "b12dcbefd1207cca": "Trial",
   "3e12875cfcd4c782": ["Push to ", ["branch"]],
   "f4f6ceda3c10578f": ["Commit, push & create ", ["shortLabel"], " from default branch?"],
   "4680723b6d1db669": [
@@ -3370,6 +3374,7 @@
   "7648cd8201317d85": "Failed",
   "914c456caa0095e0": ["Loading ", ["provider"], " plugins"],
   "51922e4821d3a5fd": ["Starting ", ["provider"], " MCP servers"],
+  "f45c69c2c1532a94": "Duration of the transition",
   "c357fbf49a743a2a": ["Loading ", ["provider"], " hooks"],
   "9fe662d0d3580421": ["Loading ", ["provider"], " rules and skills"],
   "40672ba298cf084b": ["Resuming ", ["provider"], " session"],
@@ -3428,6 +3433,7 @@
       }
     ]
   ],
+  "7163adf2bddeb6fa": [["value"], " ms"],
   "e9f7bbee69f6ff6b": [["items"], " and ", ["last"]],
   "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
   "6c9cb181dee397d3": ["Waiting · ", ["label"]],
@@ -3898,6 +3904,7 @@
   "78c7ab410041fdc3": "You stopped this response",
   "5adf4a9b90f2f182": ["Worked for ", ["duration"]],
   "29b81a372276b911": "Worked",
+  "1998f9a5338d33f6": "Screen to open",
   "dcfb78b72269e855": ["Continued for ", ["duration"]],
   "5ede12d8455e7071": "Earlier work",
   "01a5a4203bb508e0": ["Running ", ["program"]],
@@ -5514,6 +5521,7 @@
   "380b52407948a23a": "Start, update, and stop tasks.",
   "87ae4fcc6a0d0cc2": "Skill",
   "1a1d465c97518165": "Change environment settings",
+  "36e4678d098cd9b4": "Transition",
   "246548713fddbef9": "Edit environment preferences and keybindings.",
   "50313f4fcf8196cb": "Manage providers",
   "500858aa642a94f8": "Configure, install, sign in to, and update providers and usage sources.",
@@ -6773,6 +6781,7 @@
   "bc426d9d8f686f71": "No completed turns yet.",
   "2c7dd1701c1e4878": "The provider recorded file content without a diff.",
   "7af7238975f15a8f": "Loading code...",
+  "d3e5ae0cf6cb2474": "Link",
   "0b9f7b7a24d4faf3": ["Machine, ", ["label"]],
   "d69fb46d3f00611b": "Yunoo environment",
   "6f06b922ea9c03e7": "Machine not in this app",
@@ -8203,6 +8212,7 @@
       }
     ]
   ],
+  "512fb5b4fd72f94d": ["Ask ", ["name"], " about these tracks"],
   "ecc35ea624018864": [
     [
       "count",
@@ -8884,6 +8894,7 @@
       { "one": [["count"], " change sent"], "other": [["count"], " changes sent"] }
     ]
   ],
+  "4774bdba242e12ec": "Size of the screen",
   "b55661ec711116fa": "Desktop SSH host discovery is unavailable.",
   "ce1c7cc8780d4a14": "Failed to discover SSH hosts.",
   "8911e168161fd65e": "Desktop WSL state is unavailable.",
@@ -9741,6 +9752,7 @@
   "7595bc654b3737bb": "Show all the bots",
   "792e9a1c2cc46548": "Your apps",
   "44a25ff771dd55ce": "No step matches.",
+  "08ee90ad98121cd7": "Downwards",
   "8418062393002da8": "It stopped here",
   "3ba631dea5335b9c": "Going on now",
   "f01991c90d5e89b3": "The try stopped here",
@@ -9829,6 +9841,7 @@
   "31ab2c9c824c3201": "The call this try was on is no longer kept: nothing was written. Make a new try first.",
   "f1b9fd97214a0c6b": "A run is still going on: nothing was written, and nothing will start later. Do it for real again once it is over.",
   "404be65e484039dc": "Too many runs already wait their turn: nothing was written, and nothing will start later. Do it for real again once fewer do.",
+  "43ae1cd4589b0fcc": "Restart",
   "2379f863c3f3590d": "It may not have started. You can safely do it for real again: the same try never runs twice.",
   "8b1c7dc8062e563d": "It could not be run.",
   "e0dc937e9d3d1f60": ["Delete “", ["name"], "”? A run going on would stop now."],
@@ -10284,6 +10297,7 @@
   ],
   "677f72d5b862fa12": "The run went on with the “Yes” path.",
   "76a1dd6e91d0a04e": "The run went on with the “No” path.",
+  "f218a16237c47bfb": "This track is kept",
   "86a1c843e5320449": "Correct the step",
   "f291e929055ae865": "What the step was going to write",
   "5cd730952c6d9e5a": ["What the step was going to write on ", ["item"]],
@@ -10704,6 +10718,7 @@
   "d1d3ec6097e271ae": "The automations could not be turned back on",
   "3ed7c4953374a3f2": "Some stay paused",
   "e9dceac97b0d0567": ["They cannot run as they are: ", ["names"], ". Open them to see why."],
+  "cb67a4206ac2b3d7": "The colors of the first with the shapes of the second…",
   "918ee5287c1cc26f": [
     [
       "count",
@@ -11311,6 +11326,7 @@
   "a261d1f326412f89": ["the repository ", ["repository"], " answers again for ", ["project"]],
   "2834177aa234bcc2": ["the Jira project ", ["jiraProject"], " answers again for ", ["project"]],
   "abb69e091f6eb732": ["the team ", ["team"], " answers again for ", ["project"]],
+  "7079474816e2533f": ["Keep ", ["name"]],
   "acc5e99b66a970b8": [["project"], " can be read again"],
   "b3c5588e814a0982": [["service"], " answers again for ", ["project"]],
   "9c568d78127faf6b": [["service"], " was not connected, so ", ["project"], " was not read"],
@@ -11945,6 +11961,7 @@
   "f0974c4ebb196184": "Type your answer",
   "6537e5361e1a3b8b": "Or answer in your own words",
   "dda50387fe076103": "Choose a project above to start a thread",
+  "afbfa957956277c3": "The server has not answered",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
   "1729510a38d64340": "Live transcription",
@@ -12078,6 +12095,7 @@
   "3625049ca3119da9": "Skills",
   "8f8e68974908693e": "App",
   "1d6a28301430f480": "App Skill",
+  "4276b480878954c7": "This screen is not on this page any more: a tap opens nothing.",
   "5dbdd54325665f31": "Repo",
   "03932b8b4db32023": "Repo Skill",
   "0e40afc9b250553b": "Project",
@@ -14352,6 +14370,7 @@
   "7eb3083321307c22": ["Input disconnected (", ["detail"], "), reconnecting…"],
   "5225ad17156cd5c7": "Input disconnected, reconnecting…",
   "2b998f08a74ca924": "Stream failed.",
+  "2178b31f05f7ad62": "On tap",
   "a9c9ac8d192e9ac8": "Connecting video…",
   "5a0a2b331e23188f": "Flat",
   "2da0b611585ce8be": "Search an app",
@@ -14673,6 +14692,7 @@
   "1b8673101ad26dfd": "Could not load the text viewer. Close the file and try again.",
   "c7b337b413a0b228": "Preview closed.",
   "167b72483c48fc40": "The file is unavailable.",
+  "3ab69f08a72fc69f": "Fade",
   "38e2729183aeb9bf": "Another copy is in progress.",
   "c412a233e745bdd0": "File ready to copy. Press Copy again.",
   "12790608da25e101": [
@@ -14935,6 +14955,7 @@
   "5d761add30f7c4ab": "Truncated TIFF strip.",
   "ca50fbb4a1f64de5": "Unsupported TIFF strip layout.",
   "3a274eb447a7dc3c": "Invalid TIFF strip.",
+  "f296758d97a0d66e": "To the right",
   "c0e19a02a68e78a3": "Oversized TIFF strip.",
   "28fdf0a0fe944330": "This TIFF compression is not supported.",
   "313c62a577f61b1f": "This TIFF has too much image data.",
@@ -15330,6 +15351,7 @@
       }
     ]
   ],
+  "8af59ef83f6686d7": "Try",
   "fc86ac14e1ee4b64": "The bot finished without a message.",
   "f2b02c52530688d9": "This was decided elsewhere. Open the thread to see what happened.",
   "bca4dabd316a3b18": [["bot"], " is working on ", ["ticket"]],
@@ -15797,6 +15819,7 @@
   "d06020f3ae92e53d": [["host"], " shows a code when you finish. Paste it here."],
   "f7fb3d2fbe739eec": "Finish",
   "842e4cebfe93d23f": ["Code from ", ["host"]],
+  "c0b16c1ba34928fe": "None",
   "e59a86a0ed250222": ["Enter it at ", ["host"]],
   "a8ada2e08c85bfec": ["Finish at ", ["host"], ". This page updates when you are done."],
   "c5425ea5ecdf5fcf": ["This opens ", ["host"], " in a new tab. Paste your code there."],
@@ -16990,6 +17013,7 @@
     ],
     " was merged on the host."
   ],
+  "4e51b97958477b37": "Start the trial here",
   "2dc7537ebf8980d5": "The host refused it. Check that you have write access to the source repository and that the branch has not moved since this page loaded.",
   "5562b950268e9d66": "The host refused it. Check that you have Actions write access and that these workflow runs are still awaiting approval.",
   "372cde75448ab688": "Auto-merge (merge)",
@@ -17527,6 +17551,7 @@
   ],
   "79a016978deafdfc": "More people match than the host returned. Keep typing to narrow it down.",
   "44b65fb5f641b6fd": ["Could not ask ", ["logins"], " for a review"],
+  "049d5221d83c90c0": "Slide",
   "c81c997e722aef52": ["Could not take back the review request to ", ["logins"]],
   "52cc62b0f93983f8": "The host refused it. Check that you have write access on this repository, and that they still have access to it.",
   "012ee99f555bf037": "Request a review",
@@ -18141,6 +18166,7 @@
   "657a770e2786ada1": "All",
   "2cb8f214cf4c0fb6": "Lagoon",
   "3dc32bdc83646cfd": "This host could not be read.",
+  "5783fbf779884c44": "Direction of the slide",
   "fa32ec58bd3d6125": "All servers",
   "adb95d3bb4905033": "Sort pull requests",
   "096c369a6b22480b": "Sort",
@@ -19879,6 +19905,7 @@
   "b584f8e39d1179c7": "Custom option",
   "eb7bc66b7b9b37bf": "Database",
   "42753134eeeb6c33": "Reclaim freed database space",
+  "47325292222d5f70": "About these tracks, from left to right:",
   "28a7fc63df8afd24": "These databases still hold space freed by history cleanup.",
   "60edca873aeab5aa": "These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.",
   "63e94f9165c2d8be": [["amount"], " on ", ["environment"]],
@@ -20770,6 +20797,7 @@
   "d15c3375b72fa1de": "Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.",
   "6601877529f4e924": "Two-line folder rows",
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
+  "4fc80f0e29e0cd40": "The screen of this link is not on this page any more.",
   "d5955ff43dc976f4": "Thread pop-out windows",
   "1c1929d5704758d3": "Linked environments",
   "a8db80235fa5f820": "Reset skipped runs kept to default",
@@ -20909,6 +20937,7 @@
   "5b94e4df777b5267": ["Link several machines from ", ["source"]],
   "7a06c344a44a1337": "Select none",
   "9dd213c5175c8eca": "Select all",
+  "74e6807ba8d98c07": "Link to a screen",
   "9a39c49efb0558f8": [
     "Could not check which machines are already linked, so none can be picked: ",
     ["error"]
@@ -21098,6 +21127,7 @@
   "83cae9e2273bb008": ["Forget ", ["name"]],
   "e78e2b3c49707388": "Not connected",
   "6cb2ba29a0e46a59": "Microphone testing is unavailable in this browser. Use HTTPS or the desktop app.",
+  "3ee840333c37fba7": "There is no screen left on this page.",
   "e1acd960a4559a88": "No audio was recorded. Try again.",
   "d951f80d14c53fe4": "Could not record microphone audio. Try again.",
   "a5f87c8cf33a6fcb": "No microphone found.",
@@ -22401,6 +22431,7 @@
   "97528ac911519be9": "The URL appears after you save.",
   "6402ef271989506f": "Rotate",
   "e5ba045957d50f0e": "No threads found.",
+  "7d11881e9a9134cd": "To the left",
   "3099b310230e538b": "Deleting the thread also deletes this task.",
   "a101f01febfc44b1": [["provider"], ", ", ["window"]],
   "f225597751185044": "Run a prompt automatically on an interval, at a fixed time, once at a set date, or when a webhook is called.",
@@ -22701,6 +22732,7 @@
   "40bd3f35b245e2d4": "Unpin confirmation",
   "266a7726c03920f2": "Archive confirmation",
   "ce96b983f10b7034": "Terminal close confirmation",
+  "a921d570a8be83b1": "Missing screen",
   "84ed16104494ab0a": "Name",
   "e339939e626a458a": "Delete confirmation",
   "37332cedde655a07": "Quit shortcut",
@@ -23105,6 +23137,7 @@
   "0d53796ea75b937d": "One environment",
   "8d4e9fe160369a13": "Studio Mac",
   "52d8225fa570dd7e": "Same height",
+  "8b3f080f5946b73a": "Upwards",
   "51b6768e2444e508": "Fit each thread",
   "d2bbafbd1f0b3c3f": "Customize",
   "d09966287c279086": "Sidebar thread rows",
@@ -23216,6 +23249,7 @@
   "7ca9cbe91f1deb2c": "Couldn't complete capture setup",
   "d0a0164715a12a4f": "Couldn't save capture settings",
   "7c4ba57761477cff": "Couldn't allow app text capture",
+  "44463a200e61f56b": "This link opens nothing",
   "f39eb68f8fe1edc6": "Could not check this shortcut.",
   "33de3826e1268c6a": "Press your shortcut. Esc cancels.",
   "7e7469b3dee2bf78": ["Yunoo already uses this for \"", ["command"], "\"."],
@@ -23230,6 +23264,7 @@
   "3f9d4ab9bd078285": "Include text and controls when the app makes them available.",
   "379d3b980dbe461c": "Include app text in snapshots",
   "136571175c7b2f33": "Choose a window to capture from any app.",
+  "41b6cb179ed4770b": "Try",
   "b175cd9604759e53": "Capture the window you're using without switching apps.",
   "095abb3f0fdaa0a3": "Choose the sound played when capture starts.",
   "5d8d78631b06ce9e": ["Snapshot sound: ", ["sound"]],
@@ -23547,6 +23582,7 @@
     }
   ],
   "3d084099adaeed61": "Authenticated",
+  "2abbd0c2873b36a8": "Start",
   "fa6f16ce77941aee": [
     "Available. ",
     {
@@ -23827,6 +23863,7 @@
   "9ecd713745bf4623": "Offline machines will not get this setting",
   "85612402a5d24ec6": "Deletes working copies this many days after their thread settles. Set 0 days to delete them at the next cleanup. Branches and thread history are kept.",
   "b96c992ecd2d08d1": "Delete unchanged working copies",
+  "52ad46f5fa6462bf": "Remove the link",
   "c024ff49817a9c10": "Deletes working copies that add nothing to the default branch.",
   "57b6da999c6ba69d": "Deletes untracked and ignored files, including .env.",
   "3a8efe91af5691da": "Includes ignored files, except node_modules.",
@@ -24180,6 +24217,7 @@
   "3d5a80b3632103bb": "A community color theme for your editor.",
   "f02a82691ebf5309": ["View source for ", ["name"]],
   "7db56829d11fb697": ["Updating ", ["name"]],
+  "9f7e11e10f43ec0f": "Restart",
   "1edeca56924fd717": ["Installing ", ["name"]],
   "ea5bf68561e439e3": "Updating...",
   "99e00c68ff416064": "Installing...",
@@ -24446,6 +24484,7 @@
   "35ed9ff75aeec07f": "Auto uses the environment’s GPU when it has one.",
   "8ba0ddb6979fa0a7": "Could not change transcription hardware",
   "b39569de40146057": "Transcription hardware",
+  "b1b315bfbcb10f94": ["Back to ", ["name"]],
   "bad8d825cfbc6c4c": "Auto",
   "5c46bffea2df776d": "Selected GPU",
   "41672160686ac197": "Unload model",
@@ -24979,6 +25018,7 @@
   "6cd876a197a18762": "Capture flash",
   "5984818f07f6decd": "Capture animations",
   "7d8c4fc69eb08bd8": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
+  "4986d3a75824bb24": "A trial starts with this screen",
   "c7d523a8080278d1": "Usage providers",
   "5adabd515ad931c3": "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
   "9064800223f7e641": "Text generators",
@@ -25523,6 +25563,7 @@
   ],
   "982fab1ffc4881b4": [["label"], " (", ["shortcut"], ")"],
   "8b0f4fd2fc72dc41": [["start"], " to ", ["end"]],
+  "1cc5e186304463c9": ["Opens ", ["name"]],
   "40093c0b46900f0d": "Usage breadcrumb",
   "5adbe01453656c71": "Usage period",
   "8751a5e7387b6e20": "Usage metric",
@@ -25726,6 +25767,7 @@
   "d94eb9ab3201b641": "Delete",
   "84c900d1ae72adc6": "Save",
   "5912d817be03247a": "The file changed on disk while you were editing. Saving replaces that change.",
+  "e49390b86b6d6c6b": "Quit the trial",
   "0b1e6f5608826387": "Load the file and drop my changes",
   "f47b4c06aeb77c1c": "Loading the workflow files…",
   "0c165251a06f10f1": "New file",
@@ -25937,6 +25979,7 @@
     "· the run waits for you"
   ],
   "02dfe6c63fd0b8a1": "Add a reason",
+  "e51b0cbeb3a47ad6": ["Sent to ", ["name"]],
   "19abd94828a3bdbc": "Ask the agent first",
   "15cf3d003cde7ed7": [
     {
@@ -27099,6 +27142,7 @@
   "34950cb28f0c648e": "Runs under way stop where they are, and an agent already at work finishes its turn. No schedule starts one, and a run that waits for your answer cannot take it. Nothing is deleted: once you allow the files again, runs go on, and a step cut short starts over.",
   "11a0509575e7f5dd": "Stop workflows",
   "e59de754be1a0f64": "The workflow files could not be read",
+  "08b93bbe64946973": "It is still here. Try again.",
   "519eb91af49f4b60": [["organization"], " keeps workflows off on ", ["name"], "."],
   "5f2df4cabde34031": ["Step ", { "i": 1, "v": "v" }, " of ", { "i": 2, "v": "v" }],
   "4b32b4b541f7fbb0": ["Let workflow files run on ", ["name"], "?"],
