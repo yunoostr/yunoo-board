@@ -87,6 +87,8 @@ export interface SettingsSearchItem {
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
   readonly settledThreadDeletionOnly?: boolean;
+  readonly newDesignOnly?: boolean;
+  readonly currentDesignOnly?: boolean;
 }
 
 export interface SettingsSearchAvailability {
@@ -108,6 +110,7 @@ export interface SettingsSearchAvailability {
   readonly hasMcpGatewayEnvironment?: boolean;
   readonly hasComposioEnvironment?: boolean;
   readonly hasAppProtectionEnvironment?: boolean;
+  readonly newDesign?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -569,6 +572,14 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("What the sidebar shows"),
     to: "/settings/general",
     searchTerms: [msg("bots threads sidebar list mode workers subagents")],
+    currentDesignOnly: true,
+  },
+  {
+    id: "bar",
+    title: msg({ context: "settings section: the list of bots or threads" })`The bar`,
+    to: "/settings/appearance",
+    searchTerms: [msg("bots threads sidebar list mode workers subagents")],
+    newDesignOnly: true,
   },
   {
     id: "new-design",
@@ -1809,7 +1820,9 @@ export function filterAvailableSettingsSearchItems(
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
       (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&
       (!item.composioOnly || availability.hasComposioEnvironment === true) &&
-      (!item.appProtectionOnly || availability.hasAppProtectionEnvironment === true),
+      (!item.appProtectionOnly || availability.hasAppProtectionEnvironment === true) &&
+      (!item.newDesignOnly || availability.newDesign === true) &&
+      (!item.currentDesignOnly || availability.newDesign !== true),
   );
 }
 

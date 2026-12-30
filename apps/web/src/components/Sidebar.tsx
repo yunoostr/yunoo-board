@@ -1589,6 +1589,7 @@ export default function Sidebar({
       routeKey: routeRowThreadKey,
       threadKeys: allOrderedThreadKeys,
       projects: logicalProjectKeys,
+      activeThreads,
       settledThreads,
     });
   // Unpin group also covers pinned members the outline hides (other projects, snoozed, settled),
@@ -1599,7 +1600,7 @@ export default function Sidebar({
   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
     outline.section === "pinned"
       ? (pinnedThreadsByGroup.get(outline.group.id) ?? EMPTY_THREADS)
-      : outline.members;
+      : outline.actionThreads;
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
   // lock in place once multi-environment responses settle or the user navigates.
@@ -2009,16 +2010,17 @@ export default function Sidebar({
   );
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- registers this sidebar's list order in the module-level advanceToNextThread registry
   useEffect(() => registerAdvanceToNextThread(planNextThreadStable), [planNextThreadStable]);
-  const settleThreads = (threadKeys: readonly string[]) => {
+  const settleOpenThreads = (list: readonly EnvironmentThreadShell[]) => {
     void settleTogether(
-      threadKeys.flatMap((threadKey) => {
-        const thread = threadByKeyRef.current.get(threadKey);
-        return thread && thread.settledOverride !== "settled"
-          ? [scopeThreadRef(thread.environmentId, thread.id)]
-          : [];
-      }),
+      list
+        .filter((thread) => thread.settledOverride !== "settled")
+        .map((thread) => scopeThreadRef(thread.environmentId, thread.id)),
     );
   };
+  const settleThreads = (threadKeys: readonly string[]) =>
+    settleOpenThreads(
+      threadKeys.flatMap((threadKey) => threadByKeyRef.current.get(threadKey) ?? []),
+    );
   const attemptUnsettle = (threadRef: ScopedThreadRef) => {
     void (async () => {
       const result = await unsettleThread(threadRef);
@@ -4540,8 +4542,8 @@ export default function Sidebar({
                         <SidebarThreadGroup
                           key={outline.id}
                           outline={outline}
-                          canEdit={canOperateThreads(outline.members)}
-                          canSettle={canOperateThreads(outline.members, true)}
+                          canEdit={canOperateThreads(outline.actionThreads)}
+                          canSettle={canOperateThreads(outline.actionThreads, true)}
                           canPin={
                             pinTargets.length > 0 &&
                             pinTargets.every((member) => serverConfigs.has(member.environmentId)) &&
@@ -4549,9 +4551,9 @@ export default function Sidebar({
                           }
                           onPin={pinThreadGroup}
                           contextDrag={isContextDrag}
-                          // Nothing drops in a list of folders.
+                          // Nothing drops in the threads bar.
                           draggable={
-                            projectFolders === null &&
+                            threadsBar === null &&
                             (outline.section === "pinned" || outline.section === "active") &&
                             optimisticDrop === null
                           }
@@ -4559,20 +4561,20 @@ export default function Sidebar({
                           quiet={threadsBar !== null}
                           timestampFormat={timestampFormat}
                           snoozeNow={snoozeNow}
-                          onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
+                          onSnooze={(choice) => void snoozeThreads(outline.actionThreads, choice)}
                           onWake={() => {
-                            if (!checkThreadOperations(outline.members, true)) return;
-                            for (const member of outline.members)
+                            if (!checkThreadOperations(outline.actionThreads, true)) return;
+                            for (const member of outline.actionThreads)
                               attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));
                           }}
                           onToggle={() => toggleGroup(outline.group.id)}
                           onSettle={() => {
-                            if (!checkThreadOperations(outline.members, true)) return;
+                            if (!checkThreadOperations(outline.actionThreads, true)) return;
                             if (outline.section === "settled") {
-                              for (const member of outline.members)
+                              for (const member of outline.actionThreads)
                                 attemptUnsettle(scopeThreadRef(member.environmentId, member.id));
                             } else {
-                              settleThreads(outline.members.map(threadShellKey));
+                              settleOpenThreads(outline.actionThreads);
                             }
                           }}
                           newThreadDestinations={() =>

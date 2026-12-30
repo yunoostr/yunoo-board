@@ -3,6 +3,7 @@ import { hasFeatureFlag } from "@yunoo/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@yunoo/contracts";
 
 import { isElectron } from "~/env";
+import { useNewDesign } from "~/hooks/useNewDesign";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { desktopWslStateAtom } from "~/state/desktopWslState";
 import {
@@ -140,6 +141,7 @@ export function useAvailableSettingsSearchItems() {
   const hasAppProtectionEnvironment = useHasAppProtectionEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
+  const newDesign = useNewDesign();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
@@ -170,5 +172,6 @@ export function useAvailableSettingsSearchItems() {
     hasMcpGatewayEnvironment,
     hasComposioEnvironment,
     hasAppProtectionEnvironment,
+    newDesign,
   });
 }

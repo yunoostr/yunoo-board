@@ -63,7 +63,13 @@ type Thread = EnvironmentThreadShell;
 interface Outline {
   readonly id: string;
   readonly group: ThreadGroup;
+  /** The rows under the heading. */
   readonly members: readonly Thread[];
+  /**
+   * What the heading counts and its menu acts on: the rows under it, and in Active the group's
+   * threads listed elsewhere too, in another project's folder or behind its "Show more".
+   */
+  readonly actionThreads: readonly Thread[];
   /** The Settled page lists only some of the group's loaded settled threads. */
   readonly partial: boolean;
   readonly section: SidebarSection;
@@ -90,9 +96,11 @@ function sidebarOutlines(
   collapsed: ReadonlySet<string>,
   activeKey: string | null,
   projects: ReadonlyMap<string, string>,
+  activeThreads: readonly Thread[],
   settledThreads: readonly Thread[],
 ) {
   const result = new Map<string, Outline>();
+  const activeGroups = threadGroups(activeThreads);
   const settledGroups = threadGroups(settledThreads);
   const projectKey = (t: Thread) => {
     const key = `${t.environmentId}:${t.projectId}`;
@@ -107,6 +115,7 @@ function sidebarOutlines(
         group: members[0]!.group!,
         section,
         members,
+        actionThreads: (section === "active" ? activeGroups.get(groupId) : undefined) ?? members,
         partial:
           section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
         active: activeKey !== null && keys.includes(activeKey),
@@ -140,6 +149,8 @@ export function useSidebarOutlines(input: {
   readonly threadKeys: readonly string[];
   /** The logical project of each `environmentId:projectId`. */
   readonly projects: ReadonlyMap<string, string>;
+  /** Every active thread, those the sections leave out too. */
+  readonly activeThreads: readonly Thread[];
   /** Every loaded settled thread, to tell a group the Settled page shows in part. */
   readonly settledThreads: readonly Thread[];
 }) {
@@ -167,6 +178,7 @@ export function useSidebarOutlines(input: {
     collapsed,
     routeKey,
     input.projects,
+    input.activeThreads,
     input.settledThreads,
   );
   // The route can arrive before its thread loads, so it stays pending until its row is listed.
@@ -221,7 +233,7 @@ export function SidebarThreadGroup(props: {
   quiet?: boolean;
 }) {
   const gt = useGT();
-  const { group, active, collapsed, members, id, section } = props.outline;
+  const { group, active, collapsed, members, actionThreads, id, section } = props.outline;
   const settled = section === "settled";
   const snoozed = section === "snoozed";
   // Pinning promotes snoozed and settled threads, so those sections do not offer it.
@@ -241,7 +253,7 @@ export function SidebarThreadGroup(props: {
   const sharedWake = props.outline.sharedWakeAt
     ? snoozeWakeLabel(props.outline.sharedWakeAt, { now: props.snoozeNow }, m)
     : null;
-  const dot = collapsed ? resolveSidebarFolderDot(members) : null;
+  const dot = collapsed ? resolveSidebarFolderDot(actionThreads) : null;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
     disabled: props.draggable ? SIDEBAR_SORTABLE_DRAG_ENABLED : SIDEBAR_SORTABLE_DRAG_DISABLED,
@@ -340,7 +352,7 @@ export function SidebarThreadGroup(props: {
               "group-focus-within/heading:opacity-0 group-hover/heading:opacity-0 pointer-coarse:opacity-0",
           )}
         >
-          {members.length}
+          {actionThreads.length}
           {props.outline.partial ? "+" : null}
         </span>
       </button>
@@ -434,7 +446,8 @@ export function SidebarThreadGroup(props: {
             <MenuSub>
               <MenuSubTrigger
                 disabled={
-                  !props.canSettle || !members.every((t) => canSnooze(t, { now: props.snoozeNow }))
+                  !props.canSettle ||
+                  !actionThreads.every((t) => canSnooze(t, { now: props.snoozeNow }))
                 }
               >
                 <ClockIcon />

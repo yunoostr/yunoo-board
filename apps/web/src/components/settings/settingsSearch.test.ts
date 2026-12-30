@@ -152,6 +152,23 @@ describe("searchSettings", () => {
     );
   });
 
+  it("finds what the sidebar lists in Appearance with the new design, in General without", () => {
+    const found = (newDesign: boolean) =>
+      searchSettings(
+        "bots threads sidebar list",
+        filterAvailableSettingsSearchItems({
+          hasEnvironment: true,
+          hasProviderSettingsEnvironment: true,
+          canManageLocalBackend: false,
+          isWslSettingsRowVisible: false,
+          hasThreadAutoSettlement: false,
+          newDesign,
+        }),
+      ).map((item) => `${item.to}#${item.id}`);
+    expect(found(false)).toEqual(["/settings/general#sidebar-mode"]);
+    expect(found(true)).toEqual(["/settings/appearance#bar"]);
+  });
+
   it("matches query words across fields and ranks the strongest result first", () => {
     expect(searchSettings("pairing remote", ITEMS).map((item) => item.id)).toEqual([
       "network-access",

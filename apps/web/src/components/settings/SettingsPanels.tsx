@@ -1,6 +1,7 @@
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { useNewDesign } from "../../hooks/useNewDesign";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -554,6 +555,7 @@ function AutoSettleDaysInput({
 
 export function GeneralSettingsPanel() {
   const gt = useGT();
+  const newDesign = useNewDesign();
   const m = useMessages();
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
@@ -695,45 +697,48 @@ export function GeneralSettingsPanel() {
             />
           }
         />
-        <SettingsRow
-          {...setting("sidebar-mode")}
-          description={
-            <T>
-              Bots: your bots, with the threads they run under each one. Threads: every thread, each
-              with the face of the bot working on it.
-            </T>
-          }
-          resetAction={
-            settings.sidebarMode !== DEFAULT_UNIFIED_SETTINGS.sidebarMode ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset what the sidebar shows to default`}
-                onClick={() =>
-                  updateSettings({
-                    sidebarMode: DEFAULT_UNIFIED_SETTINGS.sidebarMode,
-                    sidebarModeNoticePending: false,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <ToggleGroup
-              aria-label={gt`What the sidebar shows`}
-              value={[settings.sidebarMode]}
-              onValueChange={(next) => {
-                const [chosen] = next;
-                if (chosen === "bots" || chosen === "threads") {
-                  updateSettings({ sidebarMode: chosen, sidebarModeNoticePending: false });
-                }
-              }}
-            >
-              <Toggle value="bots">{gt`Bots`}</Toggle>
-              <Toggle value="threads">
-                {gt({ context: "the sidebar mode that lists threads" })`Threads`}
-              </Toggle>
-            </ToggleGroup>
-          }
-        />
+        {/* The new design has this choice in Appearance. */}
+        {newDesign ? null : (
+          <SettingsRow
+            {...setting("sidebar-mode")}
+            description={
+              <T>
+                Bots: your bots, with the threads they run under each one. Threads: every thread,
+                each with the face of the bot working on it.
+              </T>
+            }
+            resetAction={
+              settings.sidebarMode !== DEFAULT_UNIFIED_SETTINGS.sidebarMode ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset what the sidebar shows to default`}
+                  onClick={() =>
+                    updateSettings({
+                      sidebarMode: DEFAULT_UNIFIED_SETTINGS.sidebarMode,
+                      sidebarModeNoticePending: false,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <ToggleGroup
+                aria-label={gt`What the sidebar shows`}
+                value={[settings.sidebarMode]}
+                onValueChange={(next) => {
+                  const [chosen] = next;
+                  if (chosen === "bots" || chosen === "threads") {
+                    updateSettings({ sidebarMode: chosen, sidebarModeNoticePending: false });
+                  }
+                }}
+              >
+                <Toggle value="bots">{gt`Bots`}</Toggle>
+                <Toggle value="threads">
+                  {gt({ context: "the sidebar mode that lists threads" })`Threads`}
+                </Toggle>
+              </ToggleGroup>
+            }
+          />
+        )}
       </SettingsSection>
 
       <SettingsSection id="confirmations" title={gt`Confirmations`}>

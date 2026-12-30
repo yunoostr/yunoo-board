@@ -28,6 +28,21 @@ vi.mock(import("~/commandPaletteBus"), async (original) => ({
   openCommandPalette: vi.fn(),
   isCommandPaletteOpen: () => false,
 }));
+const actions = vi.hoisted(() => ({
+  settle: vi.fn(async (_ref: { readonly threadId: string }) => ({ _tag: "Success" })),
+  snooze: vi.fn(async (_ref: { readonly threadId: string }) => ({ _tag: "Success" })),
+}));
+vi.mock(import("~/hooks/useThreadActions"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useThreadActions: (() => ({
+      ...actual.useThreadActions(),
+      settleThread: actions.settle,
+      snoozeThread: actions.snooze,
+    })) as never,
+  };
+});
 const LOCAL = EnvironmentId.make("local");
 const arthur = {
   id: BotId.make("arthur"),
@@ -229,4 +244,42 @@ it("lists every thread under its project, with its group, whether a bot works on
   await expect.element(screen.getByText("Web settled", { exact: true }).first()).toBeVisible();
   await parked.click();
   await expect.element(screen.getByText("Web settled", { exact: true })).not.toBeInTheDocument();
+});
+
+// regression: the menu acted on the rows under the heading only, and left the others open
+it("counts and settles a group's whole active work, folded behind its project or in another one", async () => {
+  const group = { id: "launch", name: "Launch" };
+  const webTitles = Array.from({ length: 10 }, (_, index) => `Web ${index}`);
+  using _ = setUp("threads", [
+    ...webTitles.map((title) => thread(web.id, title, { group })),
+    thread(shop.id, "Shop grouped", { group }),
+    thread(shop.id, "Shop alone"),
+    thread(web.id, "Web settled", {
+      group,
+      settledOverride: "settled",
+      settledAt: "2026-01-02T00:00:00.000Z",
+    }),
+  ]);
+  const whole = [...webTitles, "Shop grouped"].toSorted();
+  const targets = (action: typeof actions.settle) =>
+    action.mock.calls.map(([ref]) => String(ref.threadId)).toSorted();
+  await using screen = await render(bar);
+  const shown = webTitles.filter((title) => screen.container.textContent.includes(title));
+  expect(shown).toHaveLength(6);
+  // One heading in each project, each for the whole group.
+  const headings = screen.getByRole("button", { name: /^Launch/ });
+  await expect.element(headings.nth(0)).toMatchTextContent(/11$/);
+  await expect.element(headings.nth(1)).toMatchTextContent(/11$/);
+
+  const menu = screen.getByRole("button", { name: "Group actions for Launch" });
+  actions.settle.mockClear();
+  await menu.nth(0).click();
+  await screen.getByRole("menuitem", { name: "Settle group" }).click();
+  await vi.waitFor(() => expect(targets(actions.settle)).toEqual(whole));
+
+  actions.snooze.mockClear();
+  await menu.nth(1).click();
+  await screen.getByRole("menuitem", { name: "Snooze group" }).click();
+  await screen.getByRole("menuitem", { name: /Tomorrow/ }).click();
+  await vi.waitFor(() => expect(targets(actions.snooze)).toEqual(whole));
 });
