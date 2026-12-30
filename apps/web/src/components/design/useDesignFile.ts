@@ -38,14 +38,15 @@ export type DesignSendOutcome =
 
 /**
  * Sends one batch until the server says what became of it. A lost answer sends the same batch
- * again, which the server applies once. When someone else changed the element meanwhile, a setting
- * or a place chosen by hand is put on top of theirs; a deletion never is, since it would take away
- * what the person has not seen.
+ * again, which the server applies once. When someone else changed the element meanwhile, `isOnTop`
+ * puts this change over theirs. A deletion never goes on top, since it would take away what the
+ * person has not seen.
  */
 export async function sendDesignBatch(
   apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>,
   batch: DesignApplyInput,
   wait: (ms: number) => Promise<void>,
+  isOnTop = true,
 ): Promise<DesignSendOutcome> {
   let input = batch;
   let rebases = 0;
@@ -60,7 +61,11 @@ export async function sendDesignBatch(
     }
     const now = new Map(outcome.error.elements?.map(({ id, version }) => [id, version]));
     const isMissing = outcome.error.elements === undefined || (outcome.error.gone?.length ?? 0) > 0;
-    if (isMissing || input.operations.some(({ type }) => type === "delete" || type === "restore")) {
+    if (
+      !isOnTop ||
+      isMissing ||
+      input.operations.some(({ type }) => type === "delete" || type === "restore")
+    ) {
       return outcome;
     }
     input = {
@@ -88,11 +93,35 @@ const REFUSALS = {
   storage: msg("The server could not save it."),
 } as const;
 
-/** Runs one piece of work after the other. */
+/**
+ * Sends one batch after the other. A batch counts on the versions that those in `madeOn` leave, and
+ * a version is only a number: when one of them was not saved, someone else's change may have taken
+ * that number. So what was made on it does not go either, and the one message is about it all.
+ */
 function makeLine() {
   let last = Promise.resolve();
-  return (work: () => Promise<void>) => {
-    last = last.then(work);
+  /** The elements of each batch that was not saved. */
+  const unsaved = new Map<string, ReadonlySet<string>>();
+  return (
+    { batchId, operations }: Pick<PendingBatch, "batchId" | "operations">,
+    madeOn: ReadonlyArray<string>,
+    send: () => Promise<boolean>,
+    drop: () => void,
+  ) => {
+    last = last.then(async () => {
+      // What it is put into counts too: its place was worked out from there.
+      const countsOn = operations.flatMap((operation) =>
+        "parentId" in operation ? [operation.id, operation.parentId] : [operation.id],
+      );
+      const isLeft = madeOn.some((id) => {
+        const changed = unsaved.get(id);
+        return countsOn.some((element) => element !== null && changed?.has(element) === true);
+      });
+      if (isLeft) drop();
+      if (isLeft || !(await send())) {
+        unsaved.set(batchId, new Set(operations.map(({ id }) => id)));
+      }
+    });
   };
 }
 
@@ -115,15 +144,14 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
   // One batch at a time: the next one is made on the versions this one leaves.
   const [inLine] = useState(makeLine);
   const file = query.data;
+  const onTop = pending.filter((batch) => file === null || !isShown(batch, file));
   const elements: DesignElements | null =
     file === null
       ? null
-      : pending
-          .filter((batch) => !isShown(batch, file))
-          .reduce<DesignElements>(
-            (shown, batch) => withDesignOperations(shown, batch.operations),
-            file.elements,
-          );
+      : onTop.reduce<DesignElements>(
+          (shown, batch) => withDesignOperations(shown, batch.operations),
+          file.elements,
+        );
 
   const applyOnce = async (input: DesignApplyInput): Promise<DesignSendOutcome> => {
     const result = await apply({ environmentId, input });
@@ -133,26 +161,30 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     return isDesignError(error) ? { type: "refused", error } : { type: "lost" };
   };
 
-  const change = (operations: ReadonlyArray<DesignOperation>) => {
+  /** Not `isOnTop`, the change is refused when someone else changed one of its elements meanwhile. */
+  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true) => {
     const batchId = randomUUID();
     setPending((batches) => [
       ...batches.filter((batch) => file === null || !isShown(batch, file)),
       { batchId, operations, revision: null },
     ]);
-    inLine(async () => {
+    const forget = () =>
+      setPending((batches) => batches.filter((batch) => batch.batchId !== batchId));
+    const send = async () => {
       const outcome = await sendDesignBatch(
         applyOnce,
         { target, batchId, operations },
         (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        isOnTop,
       );
       if (outcome.type === "saved") {
         const { revision } = outcome.result;
         setPending((batches) =>
           batches.map((batch) => (batch.batchId === batchId ? { ...batch, revision } : batch)),
         );
-        return;
+        return true;
       }
-      setPending((batches) => batches.filter((batch) => batch.batchId !== batchId));
+      forget();
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -168,7 +200,14 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
           ),
         }),
       );
-    });
+      return false;
+    };
+    inLine(
+      { batchId, operations },
+      onTop.map((batch) => batch.batchId),
+      send,
+      forget,
+    );
   };
 
   return {

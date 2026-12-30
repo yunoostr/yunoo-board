@@ -67,6 +67,8 @@ import { FrameFields, type NewDesignFrame, NewFrameChoices } from "./DesignField
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
 import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
 import { textOf } from "./designText";
+import { DesignLayers } from "./layers/DesignLayers";
+import { useOpenLayers } from "./layers/useOpenLayers";
 import { type DesignNode, designTree, placeOf } from "./designTree";
 import {
   boundsOf,
@@ -76,6 +78,8 @@ import {
   newFramePlace,
   nextZoom,
   revealed,
+  touches,
+  visibleRect,
   zoomedAt,
 } from "./designView";
 import { uprightAround } from "./designGeometry";
@@ -143,6 +147,7 @@ export function DesignEditor({
   const extents = top.map(({ extent }) => extent);
   const frameCount = top.filter(({ element }) => element.type === "frame").length;
   const selected = tree?.nodes.get(selectedId ?? "") ?? null;
+  const openLayers = useOpenLayers(tree, selected?.element.id ?? null);
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const isPast = history?.banner !== undefined;
   const isLooking = history?.isLooking ?? false;
@@ -171,6 +176,17 @@ export function DesignEditor({
     if (tree === null || selected === null) return;
     const bounds = uprightAround(placeOf(tree, selected));
     move((_, within) => fitted(bounds, within, 4));
+  };
+
+  /** A layer's row tells nothing of a view that is elsewhere: this goes there. */
+  const selectLayer = (id: string) => {
+    setSelectedId(id);
+    const node = tree?.nodes.get(id);
+    if (tree === null || node === undefined) return;
+    const bounds = uprightAround(placeOf(tree, node));
+    move((view, within) =>
+      touches(visibleRect(view, within), bounds) ? view : revealed(view, bounds, within),
+    );
   };
 
   const frameName = gt`Frame ${{ number: frameCount + 1 }}`;
@@ -285,7 +301,27 @@ export function DesignEditor({
     return found === undefined ? null : () => chooseTool(found.tool);
   };
 
-  const pagesProps = { ...pageActions, pages, shownId: page?.id ?? null, disabled: !canEdit };
+  const pagesProps = {
+    ...pageActions,
+    pages,
+    shownId: page?.id ?? null,
+    disabled: !canEdit,
+    layers:
+      tree === null || page === null ? null : (
+        <DesignLayers
+          key={page.id}
+          {...openLayers}
+          tree={tree}
+          pageName={pageName(page) ?? gt`Untitled`}
+          selectedId={selected?.element.id ?? null}
+          canEdit={canEdit}
+          onSelect={selectLayer}
+          onChange={(operations, isOnTop) => {
+            if (canEdit) design?.change(operations, isOnTop);
+          }}
+        />
+      ),
+  };
   return (
     <div className="@container/design flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <header className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2">
@@ -304,7 +340,9 @@ export function DesignEditor({
             )}
           </PopoverTrigger>
           <PopoverPopup align="start" padding="none" width="sm">
-            <DesignPages {...pagesProps} />
+            <div className="flex max-h-[min(32rem,var(--available-height))] flex-col">
+              <DesignPages {...pagesProps} />
+            </div>
           </PopoverPopup>
         </Popover>
         <div className="flex-1" />
@@ -340,7 +378,7 @@ export function DesignEditor({
           history?.panel !== undefined && "flex-col @min-[40rem]/design:flex-row",
         )}
       >
-        <aside className="@min-[60rem]/design:block hidden w-58 shrink-0 overflow-y-auto border-border border-e">
+        <aside className="@min-[60rem]/design:flex hidden w-58 shrink-0 flex-col border-border border-e">
           <DesignPages {...pagesProps} />
         </aside>
         <div className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50">
