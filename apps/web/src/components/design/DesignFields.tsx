@@ -1,6 +1,6 @@
 import { T, useGT, useMessages } from "gt-react";
 import { PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { DraftInput, type DraftInputProps } from "~/components/ui/draft-input";
@@ -14,6 +14,8 @@ import { useUnsentText } from "./useUnsentText";
 
 const LARGEST = 100_000;
 const FARTHEST = 1_000_000;
+/** The file takes no larger blur, spread or stroke. */
+const MOST_BLUR = 10_000;
 /** What was typed as a length, or null when it is none. Takes a decimal comma and spaces. */
 export function readLength(text: string): number | null {
   const compact = text.replace(/\s/g, "").replace(",", ".");
@@ -125,6 +127,66 @@ export function SideLetter({ side }: { readonly side: "width" | "height" }) {
       )}
     </span>
   );
+}
+
+const shownNumber = (value: number) => String(Math.round(value * 100) / 100);
+
+/** A number of the drawing, with its sign in front. */
+export function DesignNumberField({
+  label,
+  sign,
+  value,
+  read = readNumber,
+  show = shownNumber,
+  disabled,
+  onCommit,
+}: {
+  readonly label: string;
+  readonly sign?: ReactNode;
+  /** Null when there are several. */
+  readonly value: number | null;
+  readonly read?: (text: string) => number | null;
+  readonly show?: (value: number) => string;
+  readonly disabled: boolean;
+  readonly onCommit: (value: number) => void;
+}) {
+  const gt = useGT();
+  const text = value === null ? "" : show(value);
+  return (
+    <InputGroup>
+      {sign === undefined ? null : (
+        <InputGroupAddon>
+          <span aria-hidden className="text-muted-foreground text-xs *:[svg]:size-3.5">
+            {sign}
+          </span>
+        </InputGroupAddon>
+      )}
+      <DesignField
+        inputMode="decimal"
+        disabled={disabled}
+        aria-label={label}
+        value={text}
+        placeholder={value === null ? gt`Mixed` : undefined}
+        onCommit={(next) => {
+          const typed = read(next);
+          // What is shown is rounded: typed again, it changes nothing.
+          if (typed !== null && show(typed) !== text) onCommit(typed);
+        }}
+      />
+    </InputGroup>
+  );
+}
+
+/** What was typed as a length that may be nothing, as a blur, or null when it is none. */
+export function readSize(text: string): number | null {
+  const value = readNumber(text);
+  return value === null || value < 0 || value > MOST_BLUR ? null : value;
+}
+
+/** What was typed as a percentage, as a share: 40 for 0.4. Null when it is none. */
+export function readShare(text: string): number | null {
+  const value = readNumber(text.replace(/[%٪]/g, ""));
+  return value === null ? null : Math.min(100, Math.max(0, value)) / 100;
 }
 
 /** Sends what is typed once, by Enter, by leaving it, or when it goes away. */

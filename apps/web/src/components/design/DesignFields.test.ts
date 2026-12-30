@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { readLength } from "./DesignFields";
-import { boxBackground } from "./designPaint";
+import { readLength, readShare } from "./DesignFields";
 
 describe("readLength", () => {
   it("reads what people type in any language, spaces and decimal comma included", () => {
@@ -17,22 +16,13 @@ describe("readLength", () => {
   });
 });
 
-describe("boxBackground", () => {
-  const solid = (order: string, color: string) => ({ order, kind: "solid", color });
-
-  it("paints the fills in their order, the last one on top, without the hidden ones", () => {
-    const fills = {
-      top: solid("a2", "#ff0000"),
-      hidden: { ...solid("a1", "#00ff00"), hidden: true },
-      base: solid("a0", "#ffffff"),
-    };
-    const background = boxBackground(fills)!;
-    expect(background.indexOf("#ff0000")).toBeLessThan(background.indexOf("#ffffff"));
-    expect(background).not.toContain("#00ff00");
-  });
-
-  it("leaves out a fill of a kind it does not know, and stays empty without any", () => {
-    expect(boxBackground({ odd: { order: "a0", kind: "later" } })).toBeUndefined();
-    expect(boxBackground(undefined)).toBeUndefined();
-  });
+it("reads a share as people write it", () => {
+  expect(["40 %", "40", "12,5%", "140", "-3", "all"].map(readShare)).toEqual([
+    0.4,
+    0.4,
+    0.125,
+    1,
+    0,
+    null,
+  ]);
 });

@@ -796,3 +796,58 @@ it.effect("tells which bot makes which gesture on which element", () =>
     assert.deepStrictEqual(yield* now, [box, "grab"]);
   }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
 );
+
+it.effect("sets every fill, stroke, corner and effect that a person sets by hand", () =>
+  Effect.gen(function* () {
+    const white = { order: "a0", kind: "solid", color: "#ffffff" };
+    const sky = {
+      order: "a1",
+      kind: "linear",
+      from: { x: 0.5, y: 0 },
+      to: { x: 0.5, y: 1 },
+      stops: { top: { at: 0, color: "#5bb5e8" }, bottom: { at: 1, color: "#d8eff3" } },
+    };
+    const sun = { ...sky, order: "a2", kind: "radial", opacity: 0.4 };
+    const edge = { order: "a0", color: "#0f5c5c", width: 5, style: "dashed", align: "inside" };
+    const shadow = { order: "a0", kind: "shadow", x: 0, y: 22, blur: 34, spread: -10 };
+    const looks = {
+      fills: { white, sky, sun },
+      strokes: { edge },
+      corners: { topLeft: 46, topRight: 10, bottomRight: 46, bottomLeft: 10 },
+      effects: {
+        far: { ...shadow, color: "#10213d73" },
+        inside: { ...shadow, order: "a1", kind: "inner-shadow", spread: 0, color: "#00000040" },
+        blur: { order: "a2", kind: "blur", radius: 2 },
+        behind: { order: "a3", kind: "background-blur", radius: 18 },
+      },
+      opacity: 0.9,
+      blend: "multiply",
+    };
+    const box = yield* drawn("rectangle", { width: 200, height: 100 });
+    const drawnSo = yield* ask("design_update", { id: box, version: 1, settings: looks });
+    assert.isFalse(drawnSo.isError, drawnSo.text);
+    assert.deepInclude((yield* inFile(box))?.props, looks);
+
+    // One of each again, and nothing next to it.
+    const settings = {
+      fills: { sky: { hidden: true, stops: { top: { color: "#ff0000" } } }, sun: { order: "Zz" } },
+      strokes: { edge: { style: "dotted" } },
+      corners: { topLeft: 0 },
+      effects: { far: null, behind: { radius: 6 } },
+      blend: null,
+    };
+    const again = yield* ask("design_update", { id: box, version: 2, settings });
+    assert.isFalse(again.isError, again.text);
+    const { far: _, ...effects } = looks.effects;
+    const stops = { ...sky.stops, top: { at: 0, color: "#ff0000" } };
+    const props = (yield* inFile(box))?.props;
+    assert.deepInclude(props, {
+      fills: { white, sky: { ...sky, hidden: true, stops }, sun: { ...sun, order: "Zz" } },
+      strokes: { edge: { ...edge, style: "dotted" } },
+      corners: { ...looks.corners, topLeft: 0 },
+      effects: { ...effects, behind: { ...effects.behind, radius: 6 } },
+      opacity: 0.9,
+    });
+    assert.notProperty(props, "blend");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);

@@ -9,6 +9,7 @@ import {
   type RefObject,
   type SyntheticEvent,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -32,7 +33,7 @@ import {
   resizeAll,
   turnByHand,
 } from "./designArrange";
-import { type DesignDrawTool, draw, newText, placeAt } from "./designChanges";
+import { type DesignDrawTool, draw, newText, placeAt, updateOf } from "./designChanges";
 import {
   type DesignPlace,
   lineEndAt,
@@ -41,9 +42,12 @@ import {
   minus,
   PAGE_SPACE,
   placeIn,
+  pointOfShare,
+  shareOfPoint,
   uprightAround,
 } from "./designGeometry";
 import type { DesignSnap } from "./designGuides";
+import { entriesOf, gradientOf } from "./designPaint";
 import { presetIcon } from "./designPresets";
 import {
   type DesignGrip,
@@ -83,6 +87,7 @@ import {
   visibleRect,
   zoomedAt,
 } from "./designView";
+import { DesignGradientLine } from "./style/DesignGradientLine";
 
 export type DesignTool = "select" | "hand" | DesignDrawTool;
 /** `look` is for a drawing that takes no change: a click selects, and a drag moves the page. */
@@ -181,6 +186,8 @@ export interface DesignCanvasProps {
     readonly isKept: boolean;
   }) => void;
   readonly frameName: string;
+  /** The fill of the selected element whose gradient is being placed. */
+  readonly gradientId?: string | null;
   /** Wraps the size shown under what is selected. */
   readonly renderSize: (
     selected: DesignSize & {
@@ -210,6 +217,7 @@ export function DesignCanvas({
   onDrawn,
   onWrite,
   frameName,
+  gradientId = null,
   renderSize,
 }: DesignCanvasProps) {
   const gt = useGT();
@@ -391,6 +399,20 @@ export function DesignCanvas({
       }));
       return;
     }
+    if (grip.type === "gradient") {
+      const fillId = gradientId;
+      begin(ids, from, (now, { point, shift }) => {
+        const [node] = movable(now, ids);
+        const gradient = node === undefined || fillId === null ? null : gradientIn(node, fillId);
+        if (node === undefined || fillId === null || gradient === null) return NO_GESTURE;
+        const place = placeOf(now, node);
+        const still = pointOfShare(place, gradient[grip.end === "from" ? "to" : "from"]);
+        const { x, y } = shareOfPoint(place, lineEndAt(still, point, shift));
+        const moved = { fills: { [fillId]: { [grip.end]: { x, y } } } };
+        return { operations: [updateOf(node.element, moved)], guides: null };
+      });
+      return;
+    }
     begin(ids, from, (now, { point, shift }) => {
       const [node] = movable(now, ids);
       if (node === undefined) return NO_GESTURE;
@@ -469,10 +491,13 @@ export function DesignCanvas({
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!isOnCanvas(event)) return;
     // What is being typed belongs to the element selected until now: sent before that changes. A
-    // press inside the text being typed only moves its caret.
+    // press inside the text being typed only moves its caret. The settings of a gradient stay open,
+    // but a number typed there does not come after the handle has moved.
     const typing = document.activeElement;
+    const isGradient = gripAt(event.target)?.type === "gradient";
     const isCaret = event.target instanceof Node && typing?.contains(event.target) === true;
-    if (typing instanceof HTMLElement && !isCaret) typing.blur();
+    const isKept = isCaret || (isGradient && !(typing instanceof HTMLInputElement));
+    if (typing instanceof HTMLElement && !isKept) typing.blur();
     const view = camera?.get() ?? null;
     if (view === null || event.button > 1) return;
     // The size under an element is a button of its own, and a text being typed a field.
@@ -631,6 +656,22 @@ export function DesignCanvas({
     setWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
   };
 
+  // The hand may be on the drawing while the keys go to the settings of a gradient.
+  const onEscape = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    stopGesture();
+  });
+  const isDragging = draft !== undefined;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- listens to the whole window for as long as something is dragged
+  useEffect(() => {
+    if (!isDragging) return;
+    const listener = (event: globalThis.KeyboardEvent) => onEscape(event);
+    window.addEventListener("keydown", listener, { capture: true });
+    return () => window.removeEventListener("keydown", listener, { capture: true });
+  }, [isDragging]);
+
   const draftElements =
     draft === undefined ? null : withDesignOperations(elements, draft.operations);
   const drawnTree =
@@ -644,7 +685,7 @@ export function DesignCanvas({
   const shown =
     region === null
       ? []
-      : top.filter((node) => touches(region, node.extent) || isSelected.has(node.element.id));
+      : top.filter((node) => touches(region, node.ink) || isSelected.has(node.element.id));
   const named =
     region === null
       ? []
@@ -658,6 +699,11 @@ export function DesignCanvas({
   const bounds = place === null ? null : uprightAround(place);
   const [only, ...more] = held.length > 0 ? held : selected;
   const isLine = more.length === 0 && only?.element.type === "line";
+  const canGrip = canEdit && tool === "select" && held.length > 0;
+  const gradient =
+    gradientId === null || only === undefined || selected.length > 1 || !canGrip
+      ? null
+      : gradientIn(only, gradientId);
   // A text that someone deletes while it is typed is gone, and nothing is typed any more.
   const isGone =
     writing !== null && writing.id !== null && tree !== null && !tree.nodes.has(writing.id);
@@ -807,8 +853,7 @@ export function DesignCanvas({
               hasGrips={
                 draft === undefined &&
                 area === undefined &&
-                canEdit &&
-                tool === "select" &&
+                canGrip &&
                 held.some(({ element }) => element.props.hidden !== true)
               }
               canResize={!isDrawnToScale(held) || !holdsLocked(held)}
@@ -830,6 +875,7 @@ export function DesignCanvas({
                     isStill: draft === undefined,
                   })}
             </div>
+            {gradient === null ? null : <DesignGradientLine gradient={gradient} place={place} />}
           </>
         )}
         {area === undefined ? null : (
@@ -856,6 +902,11 @@ const NO_GESTURE: DesignGesture = { operations: [], guides: null };
 const heldKey = (key: string, isHeld: boolean): Partial<Aim> | null => {
   if (key === "Shift") return { shift: isHeld };
   return key === "Control" || key === "Meta" ? { free: isHeld } : null;
+};
+
+const gradientIn = ({ element }: DesignNode, fillId: string) => {
+  const fill = entriesOf(element.props.fills).find(({ id }) => id === fillId);
+  return fill === undefined ? null : gradientOf(fill.settings);
 };
 
 /** Where a text is typed: a new one starts as tall as one line. */
