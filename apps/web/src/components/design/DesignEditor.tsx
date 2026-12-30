@@ -505,10 +505,18 @@ export function DesignEditor({
     if (lost === undefined) send(operations, false);
     else setLosing({ operations, lost });
   };
-  /** The file may have changed while the question was open: what goes is worked out again. */
+  /** The file may have changed while the question was open: who shows what is read again. */
   const removeLosing = (instead: string) => {
     if (losing === null) return;
-    const operations = replaceStates(saved, losing.operations, losing.lost.lost, instead);
+    const [now] = lostStates(saved, losing.operations);
+    if (now !== undefined && !now.others.some(({ id }) => id === instead)) {
+      setLosing({ ...losing, lost: now });
+      return;
+    }
+    const operations =
+      now === undefined
+        ? losing.operations
+        : replaceStates(saved, losing.operations, now.lost, instead);
     const [next] = lostStates(saved, operations);
     if (next === undefined) send(operations, false);
     else setLosing({ operations, lost: next });
@@ -1403,6 +1411,8 @@ export function DesignEditor({
         </div>
         {losing === null ? null : (
           <LostStatesDialog
+            // Each question starts with a choice of its own.
+            key={losing.lost.others.map(({ id }) => id).join(" ")}
             lost={losing.lost}
             onCancel={() => setLosing(null)}
             onConfirm={(instead) => {
