@@ -153,17 +153,18 @@ it("draws a path, one change and one undo per press, and closes it", async () =>
 it("goes back to a first point alone, then to nothing", async () => {
   await using pen = await open();
   await userEvent.keyboard("p");
-  pen.click(0, 0);
+  pen.drag([0, 0], [10, 0]);
   pen.click(40, 0);
-  await expect.poll(pen.data).toBe("M0,0L40,0");
+  await expect.poll(pen.data).toBe("M0,0C10,0 40,0 40,0");
   await userEvent.keyboard("{Backspace}");
   await expect.poll(pen.paths).toEqual([]);
   expect(isAtWork()).toBe(true);
+  // It is as it was put down, with its handle.
   pen.click(0, 30);
-  await expect.poll(pen.data).toBe("M0,0L0,30");
+  await expect.poll(pen.data).toBe("M0,0C10,0 0,30 0,30");
   // A double click ends it: its second press is on the last point.
   pen.doubleClick(30, 30);
-  await expect.poll(pen.data).toBe("M0,0L0,30L30,30");
+  await expect.poll(pen.data).toBe("M0,0C10,0 0,30 0,30L30,30");
   await expect.element(button("Curve")).toBeVisible();
 });
 
