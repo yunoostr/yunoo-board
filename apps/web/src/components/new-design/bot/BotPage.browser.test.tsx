@@ -1,5 +1,6 @@
 import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { useSyncExternalStore } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -24,7 +25,27 @@ const bot = {
 
 const allowed = Atom.make(true);
 const send = vi.hoisted(() => vi.fn());
-const server = vi.hoisted(() => ({ instructions: "Look after the shop." }));
+/** What the server has, and what the page was last sent: a cache can be behind. */
+const server = vi.hoisted(() => {
+  const readers = new Set<() => void>();
+  const server = {
+    instructions: "Look after the shop.",
+    received: "Look after the shop.",
+    subscribe: (reader: () => void) => {
+      readers.add(reader);
+      return () => void readers.delete(reader);
+    },
+    deliver: () => {
+      server.received = server.instructions;
+      for (const reader of readers) reader();
+    },
+    write: (text: string) => {
+      server.instructions = text;
+      server.deliver();
+    },
+  };
+  return server;
+});
 
 vi.mock(import("~/state/bots"), async (importOriginal) => {
   const original = await importOriginal();
@@ -45,7 +66,10 @@ vi.mock(import("~/state/bots"), async (importOriginal) => {
     useDisconnectedEnvironments: () => [],
     useBotDetails: () =>
       ({
-        data: { instructions: server.instructions, folder: "/home/me/.yunoo/bots/felix" },
+        data: {
+          instructions: useSyncExternalStore(server.subscribe, () => server.received),
+          folder: "/home/me/.yunoo/bots/felix",
+        },
         error: null,
       }) as never,
     useBotMemory: () => ({ data: "", error: null }) as never,
@@ -71,6 +95,15 @@ vi.mock(import("../../bots/useBotAutomations"), async (importOriginal) => ({
 vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
   useAtomCommand: () => send as never,
+}));
+
+vi.mock(import("~/state/use-atom-query-runner"), () => ({
+  useAtomQueryRunner: () =>
+    (async () => {
+      await Promise.resolve();
+      server.deliver();
+      return AsyncResult.success({ instructions: server.instructions });
+    }) as never,
 }));
 
 import { SidebarProvider } from "../../ui/sidebar";
@@ -145,25 +178,57 @@ it("loses no instruction when the server does not answer and the page is left", 
   });
 });
 
-it("lets the person choose when the instructions changed under theirs", async () => {
+/** Types over the instructions while the server refuses every save. */
+async function typeUnsaved(screen: Awaited<ReturnType<typeof renderPage>>, text: string) {
+  await screen
+    .getByRole("region", { name: "Instructions" })
+    .getByRole("button", { name: "Edit" })
+    .click();
+  await screen.getByRole("textbox", { name: "Instructions" }).fill(text);
+  await expect
+    .element(screen.getByText("Your text is kept on this device.", { exact: false }))
+    .toBeVisible();
+}
+
+it("asks before a kept text replaces one that came while the error shows", async () => {
   await page.viewport(1440, 900);
   dropText(KEY);
   send.mockReset().mockResolvedValue(AsyncResult.fail(new Error("The server did not answer.")));
-  {
-    await using screen = await renderPage();
-    await screen
-      .getByRole("region", { name: "Instructions" })
-      .getByRole("button", { name: "Edit" })
-      .click();
-    await screen.getByRole("textbox", { name: "Instructions" }).fill("Mine.");
-    await expect
-      .element(screen.getByText("Your text is kept on this device.", { exact: false }))
-      .toBeVisible();
-  }
-  server.instructions = "Written by Felix.";
-  send.mockClear();
   try {
     await using screen = await renderPage();
+    await typeUnsaved(screen, "Mine.");
+    send.mockClear().mockResolvedValue(AsyncResult.success(bot));
+    server.write("Written elsewhere.");
+    const mine = screen.getByRole("button", { name: "Save mine" });
+    await expect.element(mine).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    await mine.click();
+    await expect.poll(() => send.mock.calls.length).toBe(1);
+    expect(send).toHaveBeenLastCalledWith({
+      environmentId: HOME,
+      input: { id: bot.id, instructions: "Mine." },
+    });
+  } finally {
+    dropText(KEY);
+    server.write("Look after the shop.");
+  }
+});
+
+it("reads the server again before it sends a text an earlier visit kept", async () => {
+  await page.viewport(1440, 900);
+  dropText(KEY);
+  send.mockReset().mockResolvedValue(AsyncResult.fail(new Error("The server did not answer.")));
+  try {
+    {
+      await using screen = await renderPage();
+      await typeUnsaved(screen, "Mine.");
+    }
+    // Changed while the page was closed: it opens on the old answer, still in the cache.
+    server.instructions = "Written by Felix.";
+    send.mockClear().mockResolvedValue(AsyncResult.success(bot));
+    await using screen = await renderPage();
+    await expect.element(screen.getByRole("button", { name: "Drop mine" })).toBeVisible();
     await expect
       .element(screen.getByRole("textbox", { name: "Instructions" }))
       .toHaveValue("Mine.");
@@ -172,6 +237,17 @@ it("lets the person choose when the instructions changed under theirs", async ()
     await expect.element(screen.getByText("Written by Felix.")).toBeVisible();
     expect(send).not.toHaveBeenCalled();
   } finally {
-    server.instructions = "Look after the shop.";
+    dropText(KEY);
+    server.write("Look after the shop.");
   }
+});
+
+it("opens the dialog that adds a folder without the setting over it", async () => {
+  await page.viewport(1440, 900);
+  await using screen = await renderPage();
+  await screen.getByRole("button", { name: "Projects", exact: false }).click();
+  await page.getByRole("button", { name: "Add project" }).click();
+  await page.getByRole("menuitem", { name: "Add folder…" }).click();
+  await expect.element(page.getByRole("heading", { name: "Add folder" })).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Projects" })).not.toBeInTheDocument();
 });

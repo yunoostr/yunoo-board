@@ -3,7 +3,7 @@ import { formatModelSelectionEffort } from "@yunoo/client-runtime/state/thread-e
 import { BOT_THREADS_AT_ONCE_DEFAULT, type Bot, type EnvironmentId } from "@yunoo/contracts";
 import { formatModelSlugName } from "@yunoo/shared/model";
 import { useGT, useMessages } from "gt-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useServerConfigs } from "~/state/entities";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
@@ -12,7 +12,7 @@ import { BotAppsRow } from "../../bots/BotAppsRow";
 import { botApps } from "../../bots/botApps.logic";
 import { runtimeModeConfig } from "../../chat/runtimeModeConfig";
 import { BotFieldError } from "../../settings/BotFieldError";
-import { BotProjectsRow } from "../../settings/BotProjectsRow";
+import { AddFolderDialog, BotProjectsRow } from "../../settings/BotProjectsRow";
 import {
   BotMemoryRow,
   BotMergesAloneRow,
@@ -28,14 +28,26 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { PageButton } from "../PageButton";
 import { Block, FramedList, FramedRow } from "./Block";
 
+type SettingId =
+  | "model"
+  | "permissions"
+  | "threadsAtOnce"
+  | "mergesAlone"
+  | "projects"
+  | "skills"
+  | "apps"
+  | "folder";
+
 /** A setting in one line; the click opens what changes it. */
 function Setting(props: {
   readonly name: string;
   readonly value: ReactNode;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
   readonly children: ReactNode;
 }) {
   return (
-    <Popover>
+    <Popover open={props.open} onOpenChange={props.onOpenChange}>
       <PopoverTrigger
         nativeButton
         render={(triggerProps) => (
@@ -92,6 +104,14 @@ export function BotSettingsList(props: {
     config?.environment.capabilities.apps === true && config.settings.appsEnabled === true;
   const appsShown = useAppsShown(environmentId);
   const none = gt`None`;
+  const [opened, setOpened] = useState<SettingId | null>(null);
+  const [addsFolder, setAddsFolder] = useState(false);
+  /** One at a time, and none under a dialog: a popover would cover it. */
+  const popover = (id: SettingId) => ({
+    open: opened === id && dialog === null,
+    onOpenChange: (open: boolean) =>
+      setOpened((current) => (open ? id : current === id ? null : current)),
+  });
   return (
     <Block title={gt`Settings`}>
       {bot.settingsNotice === undefined ? null : (
@@ -106,19 +126,25 @@ export function BotSettingsList(props: {
         </div>
       )}
       <FramedList>
-        <Setting name={gt`Model`} value={model}>
+        <Setting {...popover("model")} name={gt`Model`} value={model}>
           <BotModelRow environmentId={environmentId} bot={bot} save={saveWork} />
         </Setting>
-        <Setting name={gt`Permissions`} value={resolve(runtimeModeConfig[bot.permissions].label)}>
+        <Setting
+          {...popover("permissions")}
+          name={gt`Permissions`}
+          value={resolve(runtimeModeConfig[bot.permissions].label)}
+        >
           <BotPermissionsRow bot={bot} save={saveWork} />
         </Setting>
         <Setting
+          {...popover("threadsAtOnce")}
           name={gt`Threads at once`}
           value={bot.threadsAtOnce ?? BOT_THREADS_AT_ONCE_DEFAULT}
         >
           <BotThreadsAtOnceRow bot={bot} save={saveWork} />
         </Setting>
         <Setting
+          {...popover("mergesAlone")}
           name={gt({
             context: "bot setting, whether it merges pull requests by itself",
           })`Merges alone`}
@@ -126,24 +152,49 @@ export function BotSettingsList(props: {
         >
           <BotMergesAloneRow bot={bot} save={saveWork} />
         </Setting>
-        <Setting name={gt`Projects`} value={bot.projects.length === 0 ? none : bot.projects.length}>
-          <BotProjectsRow environmentId={environmentId} bot={bot} save={saveWork} />
+        <Setting
+          {...popover("projects")}
+          name={gt`Projects`}
+          value={bot.projects.length === 0 ? none : bot.projects.length}
+        >
+          <BotProjectsRow
+            environmentId={environmentId}
+            bot={bot}
+            save={saveWork}
+            onAddFolder={() => {
+              setOpened(null);
+              setAddsFolder(true);
+            }}
+          />
         </Setting>
-        <Setting name={gt`Skills`} value={skillCount === 0 ? none : skillCount}>
+        <Setting
+          {...popover("skills")}
+          name={gt`Skills`}
+          value={skillCount === 0 ? none : skillCount}
+        >
           <BotSkillsRow environmentId={environmentId} bot={bot} />
         </Setting>
         {hasApps ? (
           <Setting
+            {...popover("apps")}
             name={gt`Apps`}
             value={appsShown ? <AppCount environmentId={environmentId} bot={bot} /> : null}
           >
             <BotAppsRow environmentId={environmentId} bot={bot} />
           </Setting>
         ) : null}
-        <Setting name={gt`Folder`} value={folder?.split(/[\\/]/).at(-1)}>
+        <Setting {...popover("folder")} name={gt`Folder`} value={folder?.split(/[\\/]/).at(-1)}>
           <BotMemoryRow environmentId={environmentId} folder={folder} />
         </Setting>
       </FramedList>
+      {addsFolder ? (
+        <AddFolderDialog
+          environmentId={environmentId}
+          bot={bot}
+          save={saveWork}
+          onClose={() => setAddsFolder(false)}
+        />
+      ) : null}
       {dialog}
     </Block>
   );

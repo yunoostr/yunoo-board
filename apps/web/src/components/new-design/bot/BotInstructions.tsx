@@ -1,8 +1,12 @@
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { cn } from "~/lib/utils";
+import { botEnvironment } from "~/state/bots";
+import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import ChatMarkdown from "../../ChatMarkdown";
 import type { BotSave } from "../../settings/BotFieldError";
 import { Textarea } from "../../ui/textarea";
@@ -26,17 +30,32 @@ export function BotInstructions(props: {
   readonly save: BotSave;
 }) {
   const gt = useGT();
-  const { bot, canEdit, save } = props;
+  const m = useMessages();
+  const { bot, canEdit, environmentId, save } = props;
+  const readDetails = useAtomQueryRunner(botEnvironment.details, {
+    refresh: true,
+    reportFailure: false,
+  });
   const text = useKeptText(
-    botInstructionsKey(props.environmentId, bot),
+    botInstructionsKey(environmentId, bot),
     props.instructions,
     (instructions) => save({ instructions }),
+    async () => {
+      const result = await readDetails({ environmentId, input: { id: bot.id } });
+      return result._tag === "Success"
+        ? { text: result.value.instructions }
+        : {
+            error: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`,
+          };
+    },
   );
+  // The choice between the two texts comes first: trying again would not settle it.
+  const error = text.conflict === null ? text.error : null;
   const title = gt({ context: "what a bot is told about its work, on its page" })`Instructions`;
   const [isOpen, setOpen] = useState(false);
   const [isWhole, setWhole] = useState(false);
   // What could not be saved is never out of sight.
-  const isEditing = canEdit && (isOpen || text.error !== null || text.conflict !== null);
+  const isEditing = canEdit && (isOpen || error !== null || text.conflict !== null);
   const long = isLong(text.value);
 
   if (!isEditing) {
@@ -89,7 +108,7 @@ export function BotInstructions(props: {
       <Textarea
         autoFocus={isOpen}
         aria-label={title}
-        aria-invalid={text.error !== null}
+        aria-invalid={error !== null}
         className="max-h-[60vh] min-h-50"
         rows={10}
         value={text.value}
@@ -97,20 +116,20 @@ export function BotInstructions(props: {
         onChange={(event) => text.onChange(event.target.value)}
         onBlur={text.flush}
       />
-      {text.error === null ? null : (
+      {error === null ? null : (
         <p role="alert" className="mt-2 text-xs text-destructive-foreground">
-          {text.error} {gt`Your text is kept on this device.`}
+          {error} {gt`Your text is kept on this device.`}
         </p>
       )}
       <div className="mt-2 flex min-h-6.5 items-center gap-2">
         <span role="status" className="min-w-0 flex-1 text-xs text-nd-text-faint">
-          {text.error !== null || text.conflict !== null
+          {error !== null || text.conflict !== null
             ? null
             : text.isPending
               ? gt`Saving…`
               : gt`Saved as you type`}
         </span>
-        {text.error !== null ? (
+        {error !== null ? (
           <PageButton onClick={text.flush}>{gt`Try again`}</PageButton>
         ) : text.conflict === null ? (
           <PageButton
