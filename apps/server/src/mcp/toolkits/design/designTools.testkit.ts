@@ -4,6 +4,7 @@ import {
   type BotDetails,
   BotId,
   BotNotFoundError,
+  type ChatAttachment,
   DesignElementId,
   type DesignOperation,
   type DesignTarget,
@@ -26,6 +27,7 @@ import { McpSchema, McpServer } from "effect/ai";
 
 import * as Bots from "../../../bots/Bots.ts";
 import * as ServerConfig from "../../../config.ts";
+import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -104,6 +106,8 @@ export const makeWorld = () => {
       stopped.add((activeRunId ?? latestRunId)!);
     },
     stopped,
+    /** The files of each thread's conversation. */
+    attached: new Map<ThreadId, ReadonlyArray<ChatAttachment>>(),
     /** Runs right before each change a bot makes reaches the design file. */
     beforeChange: { run: Effect.void as Effect.Effect<void, never, DesignFiles.DesignFiles> },
   };
@@ -127,7 +131,8 @@ const layerFiles = (world: World) =>
   ).pipe(Layer.provide(DesignFiles.layer));
 
 const layerServices = (world: World, designEnabled: boolean) =>
-  Layer.mergeAll(layerFiles(world), DesignGestures.layer).pipe(
+  Layer.mergeAll(DesignAssets.layer, DesignGestures.layer).pipe(
+    Layer.provideMerge(layerFiles(world)),
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.mock(Bots.Bots)({
@@ -139,7 +144,7 @@ const layerServices = (world: World, designEnabled: boolean) =>
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           getThreadShell: (id) => Effect.succeed(world.threads.get(id) ?? null),
           getThreadRecords: ((
-            _id: ThreadId,
+            id: ThreadId,
             fields: ReadonlyArray<string>,
             filter: {
               readonly runIds?: ReadonlyArray<RunId>;
@@ -156,11 +161,15 @@ const layerServices = (world: World, designEnabled: boolean) =>
                   : filter.runIds.map(
                       (id) => world.runs.find((run) => run.id === id) ?? { id, userMessageId: id },
                     ),
-              messages: world.messages.filter(
-                ({ id, runId }) =>
-                  filter.messageIds?.some((each) => each === id) === true ||
-                  filter.messageRunIds?.some((each) => each === runId) === true,
-              ),
+              messages: !fields.includes("messages")
+                ? []
+                : filter.messageIds === undefined && filter.messageRunIds === undefined
+                  ? [{ attachments: world.attached.get(id) ?? [] }]
+                  : world.messages.filter(
+                      ({ id, runId }) =>
+                        filter.messageIds?.some((each) => each === id) === true ||
+                        filter.messageRunIds?.some((each) => each === runId) === true,
+                    ),
               turnItems: (filter.turnItemRunIds ?? [])
                 .filter((run) => world.stopped.has(run))
                 .map((run) => ({ type: "run_interrupt_request", runId: run, status: "completed" })),

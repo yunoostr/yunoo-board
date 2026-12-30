@@ -178,6 +178,26 @@ export function textSize(element: DesignElement): DesignSize {
   return grow === "height" ? measuredText(element.props, width) : { width, height };
 }
 
+const rooms = new WeakMap<
+  DesignElement,
+  { fonts: number; sizes: Map<number | null, DesignSize> }
+>();
+/** The room a text takes in a frame that lays it out. Kept, as a frame asks for it at each step. */
+export function textRoom(element: DesignElement, width: number | null, fonts: number): DesignSize {
+  if (typeof document === "undefined") {
+    const { width: across, height } = rectOf(element);
+    return { width: width ?? across, height };
+  }
+  let known = rooms.get(element);
+  if (known?.fonts !== fonts) {
+    known = { fonts, sizes: new Map() };
+    rooms.set(element, known);
+  }
+  const size = known.sizes.get(width) ?? measuredText(element.props, width);
+  known.sizes.set(width, size);
+  return size;
+}
+
 /** The one stretch that differs between two texts: what `next` has instead of `start` to `end`. */
 function stretch(before: string, next: string) {
   const shorter = Math.min(before.length, next.length);

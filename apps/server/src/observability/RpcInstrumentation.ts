@@ -274,6 +274,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.designRestoreVersion]: "design",
   [WS_METHODS.designCopyVersion]: "design",
   [WS_METHODS.designBots]: "design",
+  [WS_METHODS.designAddAsset]: "design",
   [WS_METHODS.secretsAnswerRequest]: "secrets",
   [WS_METHODS.pullRequestsList]: "pull-requests",
   [WS_METHODS.pullRequestsListStats]: "pull-requests",

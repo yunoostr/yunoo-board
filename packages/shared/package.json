@@ -6,6 +6,8 @@
     "./read-aloud": "./src/readAloud.ts",
     "./designElement": "./src/designElement.ts",
     "./designFonts": "./src/designFonts.ts",
+    "./designImage": "./src/designImage.ts",
+    "./designLayout": "./src/designLayout.ts",
     "./designOrder": "./src/designOrder.ts",
     "./designPath": "./src/designPath.ts",
     "./formatBytes": {

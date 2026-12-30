@@ -249,6 +249,7 @@ import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
+import * as DesignAssets from "./design/assets/DesignAssets.ts";
 import * as DesignFiles from "./design/DesignFiles.ts";
 import * as DesignGestures from "./design/DesignGestures.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
@@ -1740,6 +1741,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(PublicDoor.PublicDoor)({ turnsAway: () => false }),
   Layer.mock(BotMail.BotMail)({}),
   Layer.mock(DesignFiles.DesignFiles)({}),
+  Layer.mock(DesignAssets.DesignAssets)({}),
   Layer.mock(DesignGestures.DesignGestures)({}),
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
