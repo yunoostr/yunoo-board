@@ -9,6 +9,7 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type {
   EnvironmentId,
   PullRequestAction,
+  PullRequestChecksState,
   PullRequestDetail,
   PullRequestMergeMethod,
   PullRequestRef,
@@ -23,6 +24,7 @@ import {
   HammerIcon,
   LinkIcon,
   MessageCircleQuestionIcon,
+  MessageSquareIcon,
   MoreHorizontalIcon,
   RotateCcwIcon,
   ScrollTextIcon,
@@ -35,11 +37,13 @@ import { useId, useState } from "react";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { m } from "~/i18n/messages";
+import { cn } from "~/lib/utils";
 
 import { shortcutLabelForCommand } from "~/keybindings";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useReviewRowWithout } from "../new-design/review/reviewRowFit";
 import { useHideTestFiles } from "../diffs/useHideTestFiles";
 import { Button } from "../ui/button";
 import {
@@ -66,6 +70,7 @@ import {
 } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
+import { pullRequestChecksStatePresentation } from "./pullRequestPresentation";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { useInlineActionConfirm } from "./useInlineActionConfirm";
 
@@ -77,6 +82,14 @@ interface ReviewMenu {
   readonly onChooseReviewers: (() => void) | null;
   /** Null outside a stack. */
   readonly onSeeStack: (() => void) | null;
+  readonly onRetryStack: (() => void) | null;
+  /** Null where the reader can say nothing. */
+  readonly opinion: { readonly label: string; readonly onGive: () => void } | null;
+  readonly checks: {
+    readonly state: PullRequestChecksState;
+    readonly label: string | null;
+    readonly onSee: () => void;
+  } | null;
   readonly baseBranch: string;
   /** Empty while the branch is up to date. */
   readonly updateMethods: ReadonlyArray<PullRequestUpdateMethod>;
@@ -561,6 +574,33 @@ export function PullRequestActionsMenu({
       </MenuItem>
     </>
   ) : null;
+  const without = useReviewRowWithout();
+  const checksPresentation = review?.checks
+    ? pullRequestChecksStatePresentation(review.checks.state, resolve)
+    : null;
+  // What the row above has no room for.
+  const rowItems = review ? (
+    <>
+      {review.opinion && without.includes("opinion") ? (
+        <MenuItem onClick={review.opinion.onGive}>
+          <MessageSquareIcon className="size-3.5" />
+          {review.opinion.label}
+        </MenuItem>
+      ) : null}
+      {review.checks && checksPresentation && without.includes("checks") ? (
+        <MenuItem onClick={review.checks.onSee}>
+          <checksPresentation.Icon className={cn("size-3.5", checksPresentation.toneClassName)} />
+          {review.checks.label ?? checksPresentation.label}
+        </MenuItem>
+      ) : null}
+      {review.onRetryStack && without.includes("stack") ? (
+        <MenuItem onClick={review.onRetryStack}>
+          <PullRequestGlyph.stack className="size-3.5" />
+          <T>Retry stack lookup</T>
+        </MenuItem>
+      ) : null}
+    </>
+  ) : null;
   return (
     <Menu>
       <SharedTooltipTrigger
@@ -622,6 +662,7 @@ export function PullRequestActionsMenu({
       <MenuPopup align="end" side="bottom">
         {review ? (
           <>
+            {rowItems}
             {askItem}
             {review.onChooseReviewers ? (
               <MenuItem onClick={review.onChooseReviewers}>

@@ -9,6 +9,7 @@ import {
   type WithoutBotSection,
 } from "../../features/bots/bots-list.logic";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
+import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 import type { SpaceDirectory } from "../spaces/spaces.logic";
 
 interface AwayMachine {
@@ -79,6 +80,30 @@ export function itemsBySpace(
         : [{ type: "space", key: `space:${key}`, space }, ...rows];
     }),
     ...items.filter((item) => !isOfBots(item)),
+  ];
+}
+
+/** The bot a task that is not sent yet is written to. */
+export const botIdOfTask = (task: PendingNewTask): BotId | undefined =>
+  task.kind === "draft" ? task.draft.project?.botId : task.creation.botId;
+
+/** The list, with what is not sent yet to a bot under the bots: that is no thread without one. */
+export function withBotTasks(
+  without: WithoutBotSection,
+  build: (without: WithoutBotSection) => ReadonlyArray<DiscussionItem>,
+): ReadonlyArray<DiscussionItem> {
+  const toBots = without.pending.filter((task) => botIdOfTask(task) !== undefined);
+  if (toBots.length === 0) return build(without);
+  const items = build({
+    ...without,
+    pending: without.pending.filter((task) => !toBots.includes(task)),
+  });
+  const below = items.findIndex(({ type }) => type === "threads-header" || type === "no-threads");
+  const at = below === -1 ? items.length : below;
+  return [
+    ...items.slice(0, at),
+    ...toBots.map((task) => ({ type: "pending" as const, key: `pending:${task.key}`, task })),
+    ...items.slice(at),
   ];
 }
 

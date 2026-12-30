@@ -288,6 +288,8 @@ export function IssuesPage() {
   const projects = useProjects();
   const issuesSupported = useIssuesSupported();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  // Before the lists made below: React Compiler memoizes nothing that a hook call splits.
+  const isInSpace = useIsProjectInSpace();
 
   const capableEnvironments = environments.filter(
     (environment) => environment.serverConfig?.environment.capabilities.issues === true,
@@ -300,7 +302,6 @@ export function IssuesPage() {
     environmentLabels,
   );
   // The page is about the projects the open space uses. What it hides besides is chosen here.
-  const isInSpace = useIsProjectInSpace();
   const { open: openSpace } = useSpaceView();
   const onlyHere = useOnlyHereText();
   const isHere = (project: (typeof everyProject)[number]) =>

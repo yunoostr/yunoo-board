@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
+import { useNavigation } from "@react-navigation/native";
 import type { ThreadSelectionState } from "@yunoo/client-runtime/state/thread-selection";
 import * as Haptics from "expo-haptics";
 import { AsyncResult } from "effect/reactivity";
@@ -47,7 +48,7 @@ import { useNowMinuteMs } from "../../lib/clock";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { type DirectoryBot, isSelected } from "../../state/bot-directory.logic";
+import { type DirectoryBot, directoryBots, isSelected } from "../../state/bot-directory.logic";
 import { useCollapsedKeys } from "../../state/collapsed-keys";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentThreadShells } from "../../state/threads";
@@ -63,7 +64,13 @@ import {
   DiscussionsSpace,
   DiscussionThreadRow,
 } from "./DiscussionRows";
-import { discussionItems, type DiscussionItem, itemsBySpace } from "./discussions.logic";
+import {
+  botIdOfTask,
+  discussionItems,
+  type DiscussionItem,
+  itemsBySpace,
+  withBotTasks,
+} from "./discussions.logic";
 import { useDiscussionsSpace } from "./discussions-space";
 import {
   AwayMachinesRow,
@@ -108,6 +115,7 @@ export function DiscussionsList(props: {
   const gt = useGT();
   const { projectFilter, visible } = props;
   const searching = props.query.trim() !== "";
+  const navigation = useNavigation();
   const space = useDiscussionsSpace(searching);
   const { directory, selection, titled } = space;
   const scopeKey = selection?.join(" ") ?? null;
@@ -166,9 +174,13 @@ export function DiscussionsList(props: {
     // The splash waits for the preferences, so the note is there from the first frame or never.
     newDesignNote:
       AsyncResult.isSuccess(preferences) && preferences.value.newDesignNoticeSeen !== true,
-    items: titled
-      ? itemsBySpace(directory, collapsed, section)
-      : buildBotsListItems(directory, collapsed, section, search),
+    items: searching
+      ? buildBotsListItems(directory, collapsed, section, search)
+      : withBotTasks(section, (without) =>
+          titled
+            ? itemsBySpace(directory, collapsed, without)
+            : buildBotsListItems(directory, collapsed, without),
+        ),
     pressure: pressure !== null,
     away,
     searching,
@@ -299,7 +311,19 @@ export function DiscussionsList(props: {
           />
         );
       case "pending":
-        return <WithoutBotPendingRow task={item.task} now={now} row={DiscussionThreadRow} />;
+        return (
+          <WithoutBotPendingRow
+            task={item.task}
+            now={now}
+            bot={
+              directoryBots(directory).find(
+                ({ bot, environmentId }) =>
+                  bot.id === botIdOfTask(item.task) && environmentId === item.task.environmentId,
+              ) ?? null
+            }
+            row={DiscussionThreadRow}
+          />
+        );
       case "show-more":
         return (
           <DiscussionsMoreRow
@@ -348,6 +372,14 @@ export function DiscussionsList(props: {
                 : gt`No bot in ${{ space: space.view.open.name }} yet.`
             }
             detail={gt`Create one here or on the desktop.`}
+            action={{
+              label: gt`New bot`,
+              onPress: () =>
+                navigation.navigate(
+                  "NewBotPage",
+                  selection === null ? undefined : { environmentId: selection[0]! },
+                ),
+            }}
           />
         );
     }

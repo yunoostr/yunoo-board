@@ -1458,6 +1458,7 @@ function ThreadDetailBody(
     listRef,
     topInset: navigationHeaderHeight,
     bottomInset: combinedContentInsetEndAdjustment,
+    keyboardOffset: composerKeyboardOffset,
     room: pendingUserInputMaxHeight,
     roomOverField: waitPanelRoom,
     fieldInset: composerBottomInset + THREAD_COMPOSER_BOTTOM_GUTTER,
@@ -2076,7 +2077,7 @@ function ThreadDetailBody(
                           ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                           : null
                       }
-                      showScrollToEnd={showScrollToEndButton}
+                      showScrollToEnd={showScrollToEndButton && !asks.unread}
                       onScrollToEnd={handleScrollToEnd}
                       agents={agentsSegment}
                       onOpenAgents={() => {

@@ -1720,11 +1720,12 @@ export default function Sidebar({
   const settledThreadKeysRef = useRef(settledThreadKeys);
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
 
-  const { draftIds, routeDraftComposer } = useSidebarDrafts(
+  const { botDraftIds, draftIds, looseDraftIds, routeDraftComposer } = useSidebarDrafts(
     scopedProjectKeys,
     routeDraftIdForRows,
     draftTerminalLabels,
     spaces,
+    bar !== null,
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
@@ -2519,7 +2520,7 @@ export default function Sidebar({
   // a click folds it again until the next one opens.
   const routeLooseKey =
     showLooseThreadsRow &&
-    (draftIdByRowKey.has(routeDraftRowKey) ||
+    (looseDraftIds.some((id) => `draft:${id}` === routeDraftRowKey) ||
       sidebarListItems.some((item) => item.kind === "thread" && item.key === routeRowThreadKey))
       ? routeRowKey
       : null;
@@ -2561,15 +2562,18 @@ export default function Sidebar({
   );
   const jumpRowKeys = showBotsSection ? [...botByRowKey.keys()] : orderedRowKeys;
   // Previous and next walk the rows shown: in the bots mode, the pinned threads above the bots,
-  // then the threads without a bot while their row is open.
+  // the drafts written to one, then the threads without a bot while their row is open.
   const traversalRowKeys = (() => {
     if (!showBotsSection) return orderedRowKeys;
     const pinned = new Set(pinnedKeys);
-    const pinnedRowKeys = orderedThreadKeys.filter((key) => pinned.has(key));
-    if (looseThreadsFolded) return pinnedRowKeys;
+    const aboveRowKeys = [
+      ...orderedThreadKeys.filter((key) => pinned.has(key)),
+      ...botDraftIds.map((id) => `draft:${id}`),
+    ];
+    if (looseThreadsFolded) return aboveRowKeys;
     return [
-      ...pinnedRowKeys,
-      ...draftIdByRowKey.keys(),
+      ...aboveRowKeys,
+      ...looseDraftIds.map((id) => `draft:${id}`),
       ...orderedThreadKeys.filter((key) => !pinned.has(key)),
     ];
   })();
@@ -4296,6 +4300,25 @@ export default function Sidebar({
               </p>
             )
           ) : null}
+          {isSearchingThreads || botDraftIds.length === 0 ? null : (
+            // The folded bar shows faces alone.
+            <ul role="presentation" className="flex flex-col gap-px [[data-compact]~&]:hidden">
+              <SidebarDraftBlock
+                routeDraftComposer={routeDraftComposer}
+                terminalLabels={draftTerminalLabels}
+                jumpLabelByDraftId={draftJumpLabelById}
+                projectByKey={projectByKey}
+                projectIconFallbacksByKey={projectIconFallbacksByKey}
+                projectDisplayNameByKey={projectDisplayNameByKey}
+                routeDraftId={routeDraftIdForRows}
+                layout={rowLayout}
+                onNavigateToDraft={navigateToDraft}
+                onDraftContextMenu={handleDraftContextMenu}
+                draftIds={botDraftIds}
+                bots={environmentBots}
+              />
+            </ul>
+          )}
           {showLooseThreadsRow ? (
             <button
               type="button"
@@ -4626,7 +4649,6 @@ export default function Sidebar({
                     const items: ReactNode[] = [
                       <SidebarDraftBlock
                         key="draft-sessions"
-                        draftIds={draftIds}
                         routeDraftComposer={routeDraftComposer}
                         terminalLabels={draftTerminalLabels}
                         jumpLabelByDraftId={draftJumpLabelById}
@@ -4637,6 +4659,7 @@ export default function Sidebar({
                         layout={rowLayout}
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
+                        draftIds={looseDraftIds}
                       />,
                     ];
                     for (const item of sidebarListItems) {

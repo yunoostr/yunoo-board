@@ -83,6 +83,7 @@ vi.mock(import("~/state/spaces"), async (original) => {
 });
 
 import { openCommandPalette } from "~/commandPaletteBus";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import {
   __setClientSettingsForTests,
   getClientSettings,
@@ -219,6 +220,35 @@ it("ignores the project left in the current design, in both modes, and keeps it 
   );
   expect(openCommandPalette).not.toHaveBeenCalled();
   expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(scope);
+});
+
+// regression: a draft started with a bot was listed under "Threads without a bot", without its name
+it("puts a draft written to a bot under the bots, with its name, and leaves the others folded", async () => {
+  using _ = setUp("bots", [thread(web.id, "Web work")]);
+  using drafts = new DisposableStack();
+  const store = useComposerDraftStore.getState();
+  drafts.defer(() => useComposerDraftStore.setState(store, true));
+  for (const [id, prompt, botId] of [
+    ["to-arthur", "Glaze the bowls", arthur.id],
+    ["to-nobody", "Sweep the workshop", null],
+  ] as const) {
+    const draftId = DraftId.make(id);
+    store.setProjectDraftThreadId({ environmentId: LOCAL, projectId: web.id }, draftId, {
+      threadId: ThreadId.make(`${id}-thread`),
+    });
+    store.setDraftThreadContext(draftId, { botId });
+    store.setPrompt(draftId, prompt);
+  }
+  await using screen = await render(bar);
+  const row = screen.getByTestId("sidebar-draft-row");
+  await expect.element(row).toHaveAccessibleName("Glaze the bowls, Unsent draft, Arthur, web");
+  await expect.element(row).toMatchTextContent(/Arthur/);
+  const loose = screen.getByTestId("sidebar-loose-threads");
+  await expect.element(loose).toHaveAttribute("aria-expanded", "false");
+  await loose.click();
+  await expect.element(screen.getByText("Sweep the workshop")).toBeInTheDocument();
+  const texts = ["Glaze the bowls", "Threads without a bot", "Sweep the workshop"];
+  expect(orderOf(screen.container, texts)).toEqual(texts);
 });
 
 it("lists every thread under its project, with its group, whether a bot works on it or not", async () => {

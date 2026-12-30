@@ -9,7 +9,7 @@ import { useReading } from "./useReading";
 
 const ROOM = 500;
 /** A conversation that ends with a text of `height`, and `scroll` points of it above the screen. */
-const list = { height: 0, scroll: 0 };
+const list = { height: 0, scroll: 0, frozen: false };
 const listRef = {
   current: {
     getState: () => ({
@@ -18,7 +18,7 @@ const listRef = {
       distanceFromEnd: list.height - list.scroll - ROOM,
     }),
     scrollToOffset: ({ offset }: { readonly offset: number }) => {
-      list.scroll = offset;
+      if (!list.frozen) list.scroll = offset;
       return Promise.resolve();
     },
   } as LegendListRef,
@@ -50,6 +50,7 @@ beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   list.scroll = 0;
+  list.frozen = false;
   root = createRoot(document.createElement("div"));
   await act(async () => root.render(<Probe />));
 });
@@ -88,4 +89,39 @@ it("reads a text page after page, not by a jump to its end", async () => {
   expect(reading.read).toBe(false);
   await scrollTo(900);
   expect(reading.read).toBe(true);
+});
+
+it("moves on at each press, and asks for a page of its own when nothing more comes", async () => {
+  layOut(1_400);
+  await wait(300);
+  await scrollTo(0);
+  await act(async () => reading.readOn());
+  expect(list.scroll).toBeGreaterThan(0);
+  await wait(1_300);
+  expect(reading.stuck).toBe(false);
+
+  list.frozen = true;
+  // An impatient person does not wait for it.
+  for (let press = 0; press < 4; press += 1) {
+    await act(async () => reading.readOn());
+    await wait(400);
+  }
+  expect(reading.stuck).toBe(true);
+  expect(reading.read).toBe(false);
+
+  await act(async () => reading.onLeftPage());
+  expect(reading.stuck).toBe(false);
+  expect(reading.read).toBe(false);
+  await act(async () => reading.onReadOnPage());
+  expect(reading.read).toBe(true);
+});
+
+it("sees that the conversation moved even when it did not say so", async () => {
+  layOut(800);
+  await wait(300);
+  await act(async () => reading.readOn());
+  await wait(1_300);
+  expect(list.scroll).toBe(300);
+  expect(reading.read).toBe(true);
+  expect(reading.stuck).toBe(false);
 });

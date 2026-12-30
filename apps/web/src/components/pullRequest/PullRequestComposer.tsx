@@ -143,18 +143,15 @@ export function PullRequestComposer({
             <Button size="icon" variant="floating" />
           )
         }
-        // In the header the visible words name it, on a narrow panel too.
+        // In the header the visible words name it.
         aria-label={inHeader ? undefined : label}
         aria-description={inHeader && pendingComments.length > 0 ? label : undefined}
       >
         {inHeader ? (
           <>
-            <span className="@max-[30rem]/pr-header:sr-only">
-              {verdicts.length > 0
-                ? gt`Give my opinion`
-                : gt({ context: "verb, write a comment" })`Comment`}
-            </span>
-            <MessageSquareIcon aria-hidden className="size-3.5 @min-[30rem]/pr-header:hidden" />
+            {verdicts.length > 0
+              ? gt`Give my opinion`
+              : gt({ context: "verb, write a comment" })`Comment`}
             {pendingComments.length > 0 ? (
               <span aria-hidden className="text-nd-text-muted tabular-nums">
                 {pendingComments.length}

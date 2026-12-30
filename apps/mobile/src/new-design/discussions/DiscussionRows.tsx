@@ -13,6 +13,7 @@ import { cn } from "../../lib/cn";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
+import { NdPill } from "../NdPill";
 import { NdBotRow } from "../NdRow";
 import { NdText } from "../NdText";
 import { SpaceImage } from "../spaces/SpaceImage";
@@ -229,7 +230,11 @@ export function DiscussionsSection(props: {
 }
 
 /** What stands in for rows: nothing yet, nothing found. */
-export function DiscussionsNote(props: { readonly title: string; readonly detail?: string }) {
+export function DiscussionsNote(props: {
+  readonly title: string;
+  readonly detail?: string;
+  readonly action?: { readonly label: string; readonly onPress: () => void };
+}) {
   return (
     <View style={{ gap: 4, paddingHorizontal: 32, paddingVertical: 32 }}>
       <NdText className={cn("text-center", props.detail === undefined && "text-nd-muted")}>
@@ -239,6 +244,11 @@ export function DiscussionsNote(props: { readonly title: string; readonly detail
         <NdText size="secondary" className="text-center text-nd-muted">
           {props.detail}
         </NdText>
+      )}
+      {props.action === undefined ? null : (
+        <View className="items-center pt-4">
+          <NdPill label={props.action.label} onPress={props.action.onPress} />
+        </View>
       )}
     </View>
   );

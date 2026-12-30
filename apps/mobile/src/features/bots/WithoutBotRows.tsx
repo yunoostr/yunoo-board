@@ -304,10 +304,12 @@ export function WithoutBotThreadRow(props: {
 export function WithoutBotPendingRow(props: {
   readonly task: PendingNewTask;
   readonly now: number;
+  /** The bot it is written to, whose face stands before the title. */
+  readonly bot?: DirectoryBot | null;
   readonly row?: MessengerRowComponent;
 }) {
   const gt = useGT();
-  const { task, row: Row = MessengerRow } = props;
+  const { bot = null, task, row: Row = MessengerRow } = props;
   const actions = useThreadRowActions();
   const environments = useAtomValue(threadListEnvironmentsAtom);
   const projects = useProjects();
@@ -347,10 +349,21 @@ export function WithoutBotPendingRow(props: {
               type="monochrome"
             />
           }
+          face={
+            bot === null ? null : (
+              <BotFace
+                environmentId={bot.environmentId}
+                bot={bot.bot}
+                mood="idle"
+                size={INLINE_FACE_SIZE}
+              />
+            )
+          }
           title={task.title}
           environmentBadge={null}
           detail={[
             state,
+            bot?.bot.name,
             props.row && project !== null && standsForNoProject(project) ? null : project?.title,
           ]
             .filter(Boolean)
