@@ -183,13 +183,15 @@ export function NdBotRow(
           </NdText>
           {large ? null : time}
         </View>
-        <NdText
-          size="secondary"
-          className={cn("mt-px", !props.waiting && "text-nd-muted")}
-          numberOfLines={large ? 3 : 1}
-        >
-          {props.line}
-        </NdText>
+        {props.line === "" ? null : (
+          <NdText
+            size="secondary"
+            className={cn("mt-px", !props.waiting && "text-nd-muted")}
+            numberOfLines={large ? 3 : 1}
+          >
+            {props.line}
+          </NdText>
+        )}
         {props.note === undefined ? null : (
           <NdText size="caption" className="text-nd-muted">
             {props.note}

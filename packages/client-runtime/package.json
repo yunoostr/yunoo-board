@@ -396,6 +396,10 @@
       "types": "./src/state/automationsByBot.ts",
       "default": "./src/state/automationsByBot.ts"
     },
+    "./state/bot-memory": {
+      "types": "./src/state/botMemory.ts",
+      "default": "./src/state/botMemory.ts"
+    },
     "./state/inbox": {
       "types": "./src/state/inbox.ts",
       "default": "./src/state/inbox.ts"

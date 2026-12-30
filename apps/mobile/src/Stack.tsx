@@ -69,6 +69,8 @@ import { PullRequestGuidePage } from "./new-design/review/PullRequestGuidePage";
 import { PullRequestTimelineScreen } from "./new-design/review/PullRequestTimelineScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { BotSettingsScreen } from "./new-design/bot/BotSettingsScreen";
+import { TeamScreen } from "./new-design/team/TeamScreen";
 import { NewIssueScreen } from "./new-design/lists/NewIssueScreen";
 import { YunooIssueScreen } from "./new-design/lists/YunooIssueScreen";
 import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
@@ -103,7 +105,11 @@ import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScree
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { EnvironmentScopeSheet } from "./features/bots/EnvironmentScopeSheet";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
-import { BotMemorySheet, BotProjectsSheet } from "./features/bots/BotInfoSheets";
+import {
+  BotInstructionsSheet,
+  BotMemorySheet,
+  BotProjectsSheet,
+} from "./features/bots/BotInfoSheets";
 import { BotPageScreen } from "./features/bots/BotPageScreen";
 import { BotSheet } from "./features/bots/BotSheet";
 import { EditBotScreen } from "./features/bots/EditBotScreen";
@@ -205,6 +211,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   PullRequestGuide: msg("Where to start"),
   YunooIssue: msg("Issue"),
   ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
+  ListTeam: msg("The team"),
+  BotSettings: msg("Settings"),
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
@@ -691,6 +699,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: InboxDecidedScreen,
       options: pageRoute(),
     }),
+    ListTeam: createNativeStackScreen({
+      screen: TeamScreen,
+      options: pageRoute(),
+    }),
     NewIssue: createNativeStackScreen({
       screen: NewIssueScreen,
       options: pageRoute(),
@@ -990,6 +1002,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: BotPageScreen,
       linking: "bots/:environmentId/:botId",
       options: pageRoute({ duoMinimize: "never" }),
+    }),
+    BotSettings: createNativeStackScreen({
+      screen: BotSettingsScreen,
+      options: pageRoute(),
+    }),
+    BotInstructions: createNativeStackScreen({
+      screen: BotInstructionsSheet,
+      options: sheetRoute({ detent: 0.75, androidMaxDetent: 0.95 }),
     }),
     BotProjects: createNativeStackScreen({
       screen: BotProjectsSheet,

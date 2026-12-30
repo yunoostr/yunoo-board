@@ -145,7 +145,7 @@ export function BotTaskComposer(props: {
       focusPending.current = false;
       promptInputRef.current?.focus();
       // Spent: a restored navigation state or a deep link must not raise the keyboard again.
-      navigation.setParams({ focusComposer: undefined });
+      navigation.setParams({ focusComposer: undefined, view: "threads" });
     }, FOCUS_AFTER_OPEN_MS);
     return () => clearTimeout(timer);
   }, [composerReady, navigation]);

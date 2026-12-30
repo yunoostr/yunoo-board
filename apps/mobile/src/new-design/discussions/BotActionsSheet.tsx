@@ -1,35 +1,40 @@
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { NdIcon } from "../NdIcon";
 import { NdRow } from "../NdRow";
 import { NdSheet } from "../NdSheet";
+import { useSheetChoice } from "../useSheetChoice";
 import { useBotGroupMoves } from "./useBotGroupMoves";
 
-/** What a long press on a bot offers. Mount it with a `key` per bot. */
+/** What a long press on a bot offers, and the menu of its page. Mount it with a `key` per bot. */
 export function BotActionsSheet(props: {
   readonly entry: DirectoryBot;
   readonly open: boolean;
   readonly onClose: () => void;
+  /** On the bot's own page, which stays under what the sheet opens; null when it cannot be edited. */
+  readonly ownPage?: { readonly onEdit: (() => void) | null };
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
   const { environmentId, bot } = props.entry;
   const moves = useBotGroupMoves(environmentId, bot.id);
   const [choosingGroup, setChoosingGroup] = useState(false);
-  // It runs once the sheet is gone: UIKit drops a page or a dialog shown while one leaves.
-  const chosen = useRef<(() => void) | null>(null);
-  const choose = (action: () => void) => () => {
-    chosen.current = action;
-    props.onClose();
+  const { choose, onClosed } = useSheetChoice(props.onClose);
+  const { ownPage } = props;
+  const openPage = (focusComposer: boolean) => {
+    const params = {
+      environmentId: String(environmentId),
+      botId: String(bot.id),
+      focusComposer,
+    };
+    if (ownPage) navigation.dispatch(StackActions.push("Bot", params));
+    else selectDetail({ name: "Bot", params });
   };
-  const openPage = (focusComposer: boolean) =>
-    selectDetail({
-      name: "Bot",
-      params: { environmentId: String(environmentId), botId: String(bot.id), focusComposer },
-    });
   const checked = (current: boolean) =>
     current ? <NdIcon name="checkmark" tintColorClassName="accent-nd-text" /> : undefined;
   const inGroups = choosingGroup && moves !== null;
@@ -39,9 +44,7 @@ export function BotActionsSheet(props: {
       onClose={props.onClose}
       onClosed={() => {
         setChoosingGroup(false);
-        const action = chosen.current;
-        chosen.current = null;
-        action?.();
+        onClosed();
       }}
       title={
         inGroups
@@ -71,11 +74,19 @@ export function BotActionsSheet(props: {
         </>
       ) : (
         <>
-          <NdRow
-            icon="person.crop.circle"
-            title={gt({ context: "opens a bot's own page, from its menu" })`Its page`}
-            onPress={choose(() => openPage(false))}
-          />
+          {ownPage === undefined ? (
+            <NdRow
+              icon="person.crop.circle"
+              title={gt({ context: "opens a bot's own page, from its menu" })`Its page`}
+              onPress={choose(() => openPage(false))}
+            />
+          ) : ownPage.onEdit === null ? null : (
+            <NdRow
+              icon="pencil"
+              title={gt({ context: "button, changes a bot's name, role and face" })`Edit`}
+              onPress={choose(ownPage.onEdit)}
+            />
+          )}
           <NdRow icon="plus" title={gt`New thread`} onPress={choose(() => openPage(true))} />
           {moves === null ? null : (
             <NdRow
