@@ -6,10 +6,12 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
+import { expandBotWait } from "~/botWaitPanelStore";
 // Its first transform takes seconds: importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
+import { ASKER, serveBotTeam } from "../../test/botTeam";
 import {
   ENVIRONMENT_ID,
   type FakeDriver,
@@ -33,7 +35,7 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-// A page reads the design once, so what only the previous header shows is in this file.
+// A page reads the design once, so what only the previous design shows is in this file.
 it("a delegated thread names its source by the environment's current name in both places", async () => {
   // The source was renamed after it delegated, and this client is connected to it.
   const delegated = {
@@ -65,4 +67,51 @@ it("a delegated thread names its source by the environment's current name in bot
   await expect
     .element(page.getByText(/^From /), { timeout: 5_000 })
     .toHaveTextContent("From Render scenarios");
+});
+
+const waitPanel = () => page.getByRole("region", { name: "Waiting for bots" });
+const waitHeader = () => waitPanel().getByRole("button").first();
+
+/** Opens a thread that waits for a bot, in the previous design. */
+async function openWaitingThread() {
+  expandBotWait({ environmentId: ENVIRONMENT_ID, threadId: ASKER });
+  const team = serveBotTeam();
+  team.ask({ marin: "Find a printer" });
+  await page.viewport(1280, 800);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    newDesignEnabled: false,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const cleanup = new AsyncDisposableStack();
+  cleanup.use(installFakeEnvironment(team.threads(), { acceptCommands: true }));
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${ASKER}`] }),
+  );
+  await router.load();
+  cleanup.use(await render(<AppRoot router={router} />, { router: false }));
+  await expect.element(waitHeader()).toHaveAttribute("aria-expanded", "true");
+  return { team, [Symbol.asyncDispose]: () => cleanup.disposeAsync() };
+}
+
+it("the panel of awaited bots holds on one line above a question", async () => {
+  await using app = await openWaitingThread();
+  app.team.askPerson("Which date?");
+  await expect.element(page.getByText("Which date?").first()).toBeVisible();
+  await expect.element(waitHeader()).toHaveAttribute("aria-expanded", "false");
+  const question = document.querySelector("[data-chat-composer-top-drawer]")!;
+  expect(waitPanel().element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    question.getBoundingClientRect().top + 20,
+  );
+});
+
+it("the panel of awaited bots goes above a child thread's approval", async () => {
+  await using app = await openWaitingThread();
+  app.team.sideChatAsks();
+  const approval = page.getByRole("region", { name: "Approval from Printer search" });
+  await expect.element(approval).toBeVisible();
+  await expect.element(waitHeader()).toHaveAttribute("aria-expanded", "false");
+  expect(waitPanel().element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    approval.element().getBoundingClientRect().top,
+  );
 });

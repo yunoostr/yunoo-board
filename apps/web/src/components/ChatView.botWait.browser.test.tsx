@@ -189,9 +189,10 @@ it("holds on one line while the thread asks the person something, then opens aga
   await expect.element(page.getByText("Which date?").first()).toBeVisible();
   await expect.element(header()).toHaveAttribute("aria-expanded", "false");
   // The question stays against the message field, under the panel.
-  const question = document.querySelector("[data-chat-composer-top-drawer]")!;
+  const question = page.getByRole("region", { name: "Which date?" });
+  await expect.element(question).toBeVisible();
   expect(panel().element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    question.getBoundingClientRect().top + 20,
+    question.element().getBoundingClientRect().top + 20,
   );
   // It can still be read meanwhile.
   await header().click();
@@ -206,7 +207,9 @@ it("goes above the approval a child thread asks for, on one line", async () => {
   await using _app = await openApp(team);
   await expect.element(header()).toHaveAttribute("aria-expanded", "true");
   team.sideChatAsks();
-  const approval = page.getByRole("region", { name: "Approval from Printer search" });
+  const approval = page.getByRole("region", {
+    name: "“Printer search” wants to run a command",
+  });
   await expect.element(approval).toBeVisible();
   await expect.element(header()).toHaveAttribute("aria-expanded", "false");
   expect(panel().element().getBoundingClientRect().bottom).toBeLessThanOrEqual(

@@ -446,7 +446,8 @@ it("names the open bot before its tabs only while the bar lists the threads", as
   // In a narrow row its face is enough, and the open tab keeps its place.
   const strip = screen.container.querySelector("[data-thread-tabs]")!;
   await screen.rerender(row("t1", 150));
-  expect(names(screen)).toEqual(["Thread 1"]);
+  // The row learns its new width from the browser, a frame later.
+  await expect.poll(() => names(screen)).toEqual(["Thread 1"]);
   expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
 
   // A thread with no bot names nobody.
