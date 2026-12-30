@@ -32,9 +32,9 @@ type NewBotState = ReturnType<typeof useNewBot>;
 
 /** The skills the bot can start with: those of its template, then those of its machine. */
 function useStartingSkills(bot: NewBotState) {
-  const library = useSkillLibrary(bot.environmentId).data ?? [];
+  const library = useSkillLibrary(bot.environmentId);
   // A skill found only in a bot's own folder is that bot's.
-  const shared = library.filter((skill) =>
+  const shared = (library.data ?? []).filter((skill) =>
     skill.versions.some((version) => version.botId === undefined),
   );
   const written = bot.template?.skills ?? [];
@@ -49,6 +49,9 @@ function useStartingSkills(bot: NewBotState) {
         .filter((skill) => !written.some((own) => (own.name as string) === skill.name))
         .map(({ name, description }) => ({ name, description })),
     ],
+    /** Why the machine's skills are not here; null when they are, or on their way. */
+    error: library.data === null ? library.error : null,
+    loading: library.data === null && library.error === null,
     isOn,
     toggle: (name: string) => setPicked((before) => ({ ...before, [name]: !isOn(name) })),
     /** What the machine has is given; the rest of the template is written for the bot. */
@@ -64,9 +67,9 @@ function StartingSkills(props: {
   readonly disabled: boolean;
 }) {
   const gt = useGT();
-  const { skills, isOn, toggle } = props.starting;
+  const { error, loading, skills, isOn, toggle } = props.starting;
   const [all, setAll] = useState(false);
-  if (skills.length === 0) return null;
+  if (skills.length === 0 && !loading && error === null) return null;
   // One that is on always shows: it is part of what the person is about to create.
   const shown = skills.filter((skill, index) => all || index < SKILLS_SHOWN || isOn(skill.name));
   const others = skills.length - shown.length;
@@ -75,7 +78,8 @@ function StartingSkills(props: {
       title={gt`What it will know how to do`}
       action={<span className="text-xs text-nd-text-faint">{gt`From your Atelier`}</span>}
     >
-      <div className="flex flex-wrap gap-1.5">
+      {error === null ? null : <p className="mb-2 text-nd-text-muted">{error}</p>}
+      <div className="flex min-h-7 flex-wrap gap-1.5">
         {shown.map((skill) => {
           const on = isOn(skill.name);
           return (
