@@ -152,3 +152,42 @@ describe("standard theme", () => {
     },
   );
 });
+
+describe("new design", () => {
+  const root = document.documentElement;
+
+  /** Turns the new design on, and puts the page back when the test ends. */
+  function newDesign(): Disposable {
+    root.toggleAttribute("data-new-design", true);
+    return {
+      [Symbol.dispose]: () => {
+        root.removeAttribute("data-new-design");
+        root.removeAttribute("data-theme-id");
+        root.style.removeProperty("--app-theme-canvas");
+        root.classList.remove("dark");
+      },
+    };
+  }
+
+  it.each(["light", "dark"] as const)("keeps the app's text readable in %s", (mode) => {
+    using _ = newDesign();
+    root.classList.toggle("dark", mode === "dark");
+    const color = (variable: string) => paint(resolve(root, variable), "#fff");
+    const texts = ["--foreground", "--muted-foreground", "--placeholder", "--success-foreground"];
+    const surfaces = ["--nd-canvas", "--nd-panel", "--nd-raised", "--nd-selected-in-panel"];
+    for (const text of texts) {
+      for (const surface of surfaces) {
+        const ratio = contrast(color(text), color(surface));
+        expect(ratio, `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("takes the colors of a chosen theme", () => {
+    using _ = newDesign();
+    root.dataset.themeId = "imported";
+    root.style.setProperty("--app-theme-canvas", "rgb(10, 20, 30)");
+    expect(resolve(root, "--background")).toBe("rgb(10, 20, 30)");
+    expect(resolve(root, "--nd-panel")).toBe("rgb(10, 20, 30)");
+  });
+});

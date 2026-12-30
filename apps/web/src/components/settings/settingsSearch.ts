@@ -571,6 +571,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("bots threads sidebar list mode workers subagents")],
   },
   {
+    id: "new-design",
+    title: msg("New design"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta redesign look style neutral colors interface")],
+  },
+  {
     id: "boring-sidebar",
     title: msg("Boring sidebar (group by project)"),
     to: "/settings/labs",
