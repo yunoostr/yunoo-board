@@ -94,7 +94,6 @@ export function CommentField({
             unstyled
             completionScope={completionScope}
             onValueChange={onChange}
-            rows={1}
             className="flex min-w-40 flex-1 [&_textarea]:resize-none"
           />
         )}

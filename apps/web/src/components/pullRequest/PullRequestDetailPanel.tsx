@@ -2318,7 +2318,7 @@ export function PullRequestDetailPanel({
               }
               notices={
                 <>
-                  {primaryAction === "resolve" ? (
+                  {conflicting ? (
                     <ReviewNotice
                       icon={<TriangleAlertIcon aria-hidden />}
                       action={resolveConflictsControl}

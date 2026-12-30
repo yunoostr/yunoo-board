@@ -369,7 +369,8 @@ function FramedChecks({
           <Button size="xs" variant="ghost" onClick={onRefresh}>
             <T context="verb, button">Refresh</T>
           </Button>
-        ) : checks.length === 0 ? null : (
+        ) : checks.length === 0 || passed < checks.length ? null : (
+          // Any other label already counts them.
           gt({
             context: "checks that passed, of all",
           })`${{ passed }} of ${{ total: checks.length }}`

@@ -11,6 +11,7 @@ export function TicketLayout({
   notices,
   title,
   fields,
+  fieldsLast = false,
   className,
   children,
   ...props
@@ -21,6 +22,8 @@ export function TicketLayout({
   readonly notices?: ReactNode;
   readonly title: ReactNode;
   readonly fields: ReactNode;
+  /** Where there is no room beside, the fields go under what is said rather than over it. */
+  readonly fieldsLast?: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -38,7 +41,14 @@ export function TicketLayout({
         {notices}
         {title}
         <div className="flex flex-col gap-8 @3xl:flex-row @3xl:gap-10">
-          <div className="flex shrink-0 flex-col gap-7 @3xl:order-last @3xl:w-68">{fields}</div>
+          <div
+            className={cn(
+              "flex shrink-0 flex-col gap-7 @3xl:order-last @3xl:w-68",
+              fieldsLast && "order-last",
+            )}
+          >
+            {fields}
+          </div>
           <div className="flex min-w-0 flex-1 flex-col gap-9">{children}</div>
         </div>
       </div>

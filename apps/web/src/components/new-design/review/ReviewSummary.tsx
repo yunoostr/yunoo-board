@@ -44,6 +44,7 @@ export function ReviewSummary({
       data-pull-request-summary-scroll
       className="h-full outline-none"
       title={<ReviewSummarySlot name="head" />}
+      fieldsLast
       fields={
         <>
           {aside}
