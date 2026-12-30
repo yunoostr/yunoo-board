@@ -153,17 +153,21 @@ for after in 0.2 0.5 1 2; do
   check "off cut at ${after}s is finished by the next" "[ $? -eq 0 ] && nothing_left && no_files || { cat /tmp/cut.out; false; }"
 done
 
-# Cut short over files kept from before: they still are the first person's bots'.
-root on "$person" /opt/mac >/dev/null 2>&1
+# Killed once the account is made, before it gets its folder: $1 is the command that ends it.
+cut_at() {
+  mkdir -p "/opt/cut-$1"
+  printf '#!/bin/sh\nkill -KILL $PPID\n' >"/opt/cut-$1/$1"
+  chmod 755 "/opt/cut-$1/$1"
+  PATH=/opt/cut-$1:$clean /bin/sh /opt/work/root.sh on "$person" /opt/mac >/dev/null 2>&1
+}
+cut_at chown
+check "an activation cut short leaves the account without its folder, closed already" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(stat -c '%U %a' $bots)\" = 'root 700' ] && root on '$person' /opt/mac >/dev/null 2>&1 && [ \"\$(stat -c '%U %a' $bots)\" = 'yunoo-bots 700' ]"
+# The same over files kept from before: they still are the first person's bots'.
 in_bots "echo kept >$bots/keep"
 root off "$person" >/dev/null
-mkdir -p /opt/cuts
-printf '#!/bin/sh\nkill -KILL $PPID\n' >/opt/cuts/chown
-chmod 755 /opt/cuts/chown
-PATH=/opt/cuts:$clean /bin/sh /opt/work/root.sh on "$person" /opt/mac >/dev/null 2>&1
-check "an activation cut short leaves the account without its folder, closed already" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(stat -c %a $bots)\" = 700 ] && [ \"\$(stat -c %U $bots)\" != yunoo-bots ]"
+cut_at chmod
 root on nobody /opt/mac >/tmp/other.out 2>&1
-check "and is finished by its owner alone" "[ $? -ne 0 ] && grep -q 'kept from $person' /tmp/other.out && [ ! -e $rule ] && root on '$person' /opt/mac >/dev/null 2>&1 && [ \"\$(stat -c %U $bots/keep)\" = yunoo-bots ]"
+check "one cut short over kept files is finished by its owner alone" "[ $? -ne 0 ] && grep -q 'kept from $person' /tmp/other.out && id yunoo-bots >/dev/null 2>&1 && [ ! -e $rule ] && root on '$person' /opt/mac >/dev/null 2>&1 && [ \"\$(stat -c %U $bots/keep)\" = yunoo-bots ]"
 root off "$person" delete >/dev/null
 
 root on "$person" /opt/mac >/tmp/on.out 2>&1

@@ -83,9 +83,9 @@ if [ "$mode" = plain ]; then
   # The same over files kept from before: they still are the first owner's bots'.
   su yunoo-bots -s /bin/sh -c 'echo kept >/var/lib/yunoo-bots/keep'
   sh /work/root.sh off owner >/dev/null
-  printf '#!/bin/sh\nkill -KILL $PPID\n' >/usr/local/bin/chown && chmod +x /usr/local/bin/chown
+  printf '#!/bin/sh\nkill -KILL $PPID\n' >/usr/local/bin/chmod && /bin/chmod +x /usr/local/bin/chmod
   sh /work/root.sh on owner /opt/agents >/dev/null 2>&1
-  rm -f /usr/local/bin/chown
+  rm -f /usr/local/bin/chmod
   sh /work/root.sh on other /opt/agents >/tmp/other.out 2>&1
   check "one cut short over kept files is finished by its owner alone" "[ $? -ne 0 ] && grep -q 'kept from owner' /tmp/other.out && id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ] && sh /work/root.sh on owner /opt/agents >/dev/null && [ \"\$(stat -c %U /var/lib/yunoo-bots/keep)\" = yunoo-bots ]"
   sh /work/root.sh off owner delete >/dev/null
