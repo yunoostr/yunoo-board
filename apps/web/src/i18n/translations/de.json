@@ -27795,5 +27795,7 @@
   "6c5ba19bc826231c": "Prüfe deine Verbindung und versuche es noch einmal.",
   "efe9697ded124c3d": ["„", ["name"], "“ wurde nicht hinzugefügt"],
   "a03a8f1487151768": ["Nicht hinzugefügte Dateien: ", ["count"], " – ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Bilder werden hinzugefügt…"
+  "2c37918cbee3bced": "Bilder werden hinzugefügt…",
+  "6bf4dd9f99b4e969": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge sie noch einmal ein.",
+  "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu."
 }

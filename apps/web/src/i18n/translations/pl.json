@@ -29586,5 +29586,7 @@
   "6c5ba19bc826231c": "Sprawdź połączenie i spróbuj ponownie.",
   "efe9697ded124c3d": ["Nie dodano „", ["name"], "”"],
   "a03a8f1487151768": ["Nie dodano plików: ", ["count"], ". ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Dodawanie obrazów…"
+  "2c37918cbee3bced": "Dodawanie obrazów…",
+  "6bf4dd9f99b4e969": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Wklej ją ponownie.",
+  "b31ca6e9885f8e2c": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Dodaj obraz ponownie."
 }

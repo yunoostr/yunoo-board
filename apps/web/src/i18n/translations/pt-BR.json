@@ -27638,5 +27638,7 @@
   "6c5ba19bc826231c": "Verifique sua conexão e tente novamente.",
   "efe9697ded124c3d": ["“", ["name"], "” não foi adicionado"],
   "a03a8f1487151768": ["Arquivos não adicionados: ", ["count"], ". ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Adicionando imagens…"
+  "2c37918cbee3bced": "Adicionando imagens…",
+  "6bf4dd9f99b4e969": "O destino foi excluído ou não pode mais ser alterado. Cole de novo.",
+  "b31ca6e9885f8e2c": "O destino foi excluído ou não pode mais ser alterado. Adicione de novo."
 }

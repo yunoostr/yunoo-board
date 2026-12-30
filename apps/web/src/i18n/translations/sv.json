@@ -27412,5 +27412,7 @@
   "6c5ba19bc826231c": "Kontrollera anslutningen och försök igen.",
   "efe9697ded124c3d": ["”", ["name"], "” lades inte till"],
   "a03a8f1487151768": ["Filer som inte lades till: ", ["count"], ". ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Lägger till bilder…"
+  "2c37918cbee3bced": "Lägger till bilder…",
+  "6bf4dd9f99b4e969": "Platsen togs bort eller kan inte längre ändras. Klistra in den igen.",
+  "b31ca6e9885f8e2c": "Platsen togs bort eller kan inte längre ändras. Lägg till bilden igen."
 }

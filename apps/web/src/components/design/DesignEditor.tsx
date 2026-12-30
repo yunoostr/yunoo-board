@@ -128,7 +128,7 @@ import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 import { useDesignSize } from "./useDesignSize";
 import { useImageCrop } from "./images/DesignImageCrop";
-import { useDesignImages } from "./images/useDesignImages";
+import { type DesignPagePlace, useDesignImages } from "./images/useDesignImages";
 import { DesignExport, DesignExportButton } from "./export/DesignExport";
 
 export interface DesignEditorProps {
@@ -366,10 +366,13 @@ export function DesignEditor({
   const deleteSelected = () => {
     if (tree !== null) changeTogether(deleteAll(tree, selectedIds, revision));
   };
-  const putDown = (copied: CopiedDesign) => {
+  /** On the page that is open, or at `place`, for a copy that had to wait for its images. */
+  const putDown = (copied: CopiedDesign, place?: DesignPagePlace) => {
     if (tree === null || !canEdit) return;
-    const { operations, ids, rect } = pasteDesign(tree, copied, camera?.get() ?? MIDDLE);
-    if (!change(operations)) return;
+    const isHere = place === undefined || place.page === tree.page;
+    const on = isHere ? tree : designTree(saved, place.page, fonts);
+    const { operations, ids, rect } = pasteDesign(on, copied, place?.at ?? camera?.get() ?? MIDDLE);
+    if (!change(operations) || !isHere) return;
     setSelection(ids);
     setTool("select");
     move((view, within) => revealed(view, rect, within));

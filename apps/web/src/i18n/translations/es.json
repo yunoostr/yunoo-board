@@ -27638,5 +27638,7 @@
   "6c5ba19bc826231c": "Comprueba tu conexión e inténtalo de nuevo.",
   "efe9697ded124c3d": ["No se añadió «", ["name"], "»"],
   "a03a8f1487151768": ["Archivos no añadidos: ", ["count"], ". ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Añadiendo imágenes…"
+  "2c37918cbee3bced": "Añadiendo imágenes…",
+  "6bf4dd9f99b4e969": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a pegarla.",
+  "b31ca6e9885f8e2c": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la imagen."
 }

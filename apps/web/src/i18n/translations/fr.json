@@ -27825,5 +27825,7 @@
   "6c5ba19bc826231c": "Vérifiez votre connexion, puis réessayez.",
   "efe9697ded124c3d": ["« ", ["name"], " » n’a pas été ajouté"],
   "a03a8f1487151768": ["Fichiers non ajoutés : ", ["count"], ". ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Ajout des images…"
+  "2c37918cbee3bced": "Ajout des images…",
+  "6bf4dd9f99b4e969": "L’endroit prévu a été supprimé, ou ne peut plus être modifié. Collez-la à nouveau.",
+  "b31ca6e9885f8e2c": "L’endroit prévu a été supprimé, ou ne peut plus être modifié. Ajoutez l’image à nouveau."
 }

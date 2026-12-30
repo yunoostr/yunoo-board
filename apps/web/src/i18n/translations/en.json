@@ -27197,5 +27197,7 @@
   "6c5ba19bc826231c": "Check your connection, then try again.",
   "efe9697ded124c3d": ["“", ["name"], "” was not added"],
   "a03a8f1487151768": [["count"], " files were not added: ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Adding images…"
+  "2c37918cbee3bced": "Adding images…",
+  "6bf4dd9f99b4e969": "Where it was going was deleted, or can no longer be changed. Paste it again.",
+  "b31ca6e9885f8e2c": "Where it was going was deleted, or can no longer be changed. Add it again."
 }
