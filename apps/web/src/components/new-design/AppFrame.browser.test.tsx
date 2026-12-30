@@ -1,9 +1,13 @@
-import { page } from "vite-plus/test/browser";
+import { useLocation } from "@tanstack/react-router";
+import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 
 import { render } from "../../../test/render";
+import { AppRouteModal } from "../AppRouteModal";
+import { HiddenThreadContext } from "../chat/backgroundThread";
+import { RightPanelSheet } from "../RightPanelSheet";
 import { startMainAppLocationTracking } from "../sidebar/mainAppLocation";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
@@ -62,3 +66,48 @@ it.each(["/projects/project-1", "/bots/mac/felix/profile", "/inbox"])(
     await expect.poll(() => router.state.location.pathname).toBe("/mac/thread-1");
   },
 );
+
+it("opens Settings in front of a small window's right panel, which comes back after it", async () => {
+  await page.viewport(900, 800);
+  const onClose = vi.fn();
+  function Thread() {
+    const covered = useLocation({ select: ({ pathname }) => pathname === "/settings/general" });
+    return (
+      <>
+        <HiddenThreadContext value={covered}>
+          <RightPanelSheet open animationDurationMs={0} onClose={onClose}>
+            <button type="button">In the panel</button>
+          </RightPanelSheet>
+        </HiddenThreadContext>
+        {covered ? (
+          <AppRouteModal label="Settings">
+            <button type="button">A setting</button>
+          </AppRouteModal>
+        ) : null}
+      </>
+    );
+  }
+  await using screen = await render(
+    <AppFrame>
+      <Thread />
+    </AppFrame>,
+    { router: "/mac/thread-1" },
+  );
+  const router = screen.router!;
+  using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+  const inPanel = page.getByRole("button", { name: "In the panel" });
+  await inPanel.click();
+
+  await router.navigate({ href: "/settings/general" });
+  // A click only lands when nothing is drawn over the button.
+  await page.getByRole("button", { name: "A setting" }).click();
+  await expect.element(inPanel).not.toBeInTheDocument();
+  expect(page.getByRole("dialog", { name: "Settings" }).element()).toContainElement(
+    document.activeElement as HTMLElement,
+  );
+
+  await userEvent.keyboard("{Escape}");
+  await inPanel.click();
+  expect(router.state.location.pathname).toBe("/mac/thread-1");
+  expect(onClose).not.toHaveBeenCalled();
+});

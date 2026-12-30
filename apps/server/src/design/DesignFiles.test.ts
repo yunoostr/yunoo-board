@@ -524,7 +524,7 @@ it.effect("deletes the file of a deleted thread, heard or not, never what is its
     yield* deleteThread("joining");
     const restarted = yield* boot;
     const project = yield* Queue.unbounded<DesignEvent>();
-    yield* restarted.events({ type: "project", projectId: app }).pipe(
+    yield* restarted.events({ target: { type: "project", projectId: app } }).pipe(
       Stream.runForEach((event) => Queue.offer(project, event)),
       Effect.forkScoped,
     );
@@ -540,7 +540,7 @@ it.effect("deletes the file of a deleted thread, heard or not, never what is its
     assert.deepStrictEqual(yield* drawn, ["joining", "loose", "one", "other"]);
 
     const watching = yield* restarted
-      .events(inThread("loose"))
+      .events({ target: inThread("loose") })
       .pipe(Stream.runDrain, reasonOf, Effect.forkScoped);
     yield* deleteThread("one");
     yield* deleteThread("loose");
@@ -558,7 +558,7 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
     yield* createThread("loose", scratch);
     const target = inThread("loose");
     const heard = yield* Queue.unbounded<DesignEvent>();
-    yield* files.events(target).pipe(
+    yield* files.events({ target }).pipe(
       Stream.runForEach((event) => Queue.offer(heard, event)),
       Effect.forkScoped,
     );
@@ -592,7 +592,7 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
     yield* moveThread("loose", app, scratch);
     yield* drawsIn((yield* shown).elements[0]!.id, "own");
     // Whoever opens it now is told which batches are in it, the newest at the end.
-    const later = yield* files.events(target).pipe(Stream.take(1), Stream.runCollect);
+    const later = yield* files.events({ target }).pipe(Stream.take(1), Stream.runCollect);
     const [opened] = [...later];
     assert(opened?.type === "snapshot");
     assert.deepEqual(opened.batches?.slice(-1), [`batch-${batches}`]);
@@ -738,7 +738,7 @@ it.effect("answers nothing while Design is off", () =>
     const target = inThread("one");
     assert.equal(yield* reasonOf(files.read(target, owner)), "off");
     assert.equal(yield* reasonOf(change(files, target, [add("box", null, "page")])), "off");
-    assert.equal(yield* reasonOf(Stream.runDrain(files.events(target))), "off");
+    assert.equal(yield* reasonOf(Stream.runDrain(files.events({ target }))), "off");
   }).pipe(Effect.provide(layerWorld(makeWorld(), false))),
 );
 
@@ -747,7 +747,7 @@ it.effect("tells who watches a file of its changes, and of no other file's", () 
   return Effect.gen(function* () {
     const files = yield* boot;
     const heard = yield* Queue.unbounded<DesignEvent>();
-    yield* files.events(inThread("loose")).pipe(
+    yield* files.events({ target: inThread("loose") }).pipe(
       Stream.runForEach((event) => Queue.offer(heard, event)),
       Effect.forkScoped,
     );
@@ -1189,6 +1189,334 @@ it.effect("forgets the oldest versions first past the limit, never the file as i
     Effect.provide(layerWorld(world)),
   );
 });
+
+const clay = { name: "Clay", light: "#c2410c", dark: "#fdba74" };
+const inClay = {
+  fills: { base: { order: "a0", kind: "solid", color: "#c2410c", colorId: "clay" } },
+};
+const placeOf = (elements: ReadonlyArray<DesignElement>, name: string) =>
+  elements.find((element) => String(element.id) === name)?.parentId;
+
+it.effect("saves colors for the whole file, and keeps a deleted one for what follows it", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [add("night", page, "frame", { colorMode: "dark", ...inClay })]);
+    // An older app goes on with a file that has nothing it does not know.
+    assert.equal((yield* files.read(target, owner)).format, 1);
+    yield* change(files, target, [add("clay", "library", "color", clay)]);
+    assert.equal((yield* files.read(target, owner)).format, 2);
+
+    for (const wrong of [
+      add("lost", page, "color", clay),
+      add("lost", null, "color", clay),
+      add("shape", "library"),
+      add("library", page),
+      add("see-through", "library", "color", { light: "#c2410c80" }),
+    ]) {
+      assert.equal(yield* reasonOf(change(files, target, [wrong])), "invalid");
+    }
+
+    yield* change(files, target, [
+      { type: "delete", id: id("clay"), expectedVersion: 1, seenRevision: 2 },
+    ]);
+    const { elements } = yield* files.read(target, owner);
+    assert.equal(placeOf(elements, "clay"), id("library-kept"));
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("shows an older app the drawing alone, as it is seen", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const follow = (format?: number) =>
+      Effect.gen(function* () {
+        const heard = yield* Queue.unbounded<DesignEvent>();
+        yield* files.events({ target, ...(format !== undefined && { format }) }).pipe(
+          Stream.runForEach((event) => Queue.offer(heard, event)),
+          Effect.forkScoped,
+        );
+        yield* Queue.take(heard);
+        return heard;
+      });
+    const older = yield* follow();
+    const newer = yield* follow(2);
+    yield* change(files, target, [
+      add("clay", "library", "color", clay),
+      add("night", page, "frame", { colorMode: "dark", ...inClay }),
+    ]);
+    // The format comes with a whole file.
+    const whole = yield* Queue.take(newer);
+    assert(whole.type === "snapshot");
+    assert.deepEqual([whole.format, whole.elements.length], [2, 3]);
+    const seen = Effect.gen(function* () {
+      const event = yield* Queue.take(older);
+      assert(event.type === "snapshot");
+      assert.equal(event.format, 2);
+      assert.equal(placeOf(event.elements, "clay"), undefined);
+      const night = event.elements.find((element) => element.id === "night")!;
+      // An app keeps what it has of an element whose version it already knows.
+      assert.equal(night.version, event.revision);
+      return (night.props.fills as typeof inClay.fills).base.color;
+    });
+    assert.equal(yield* seen, "#fdba74");
+
+    yield* change(files, target, [
+      { type: "update", id: id("clay"), expectedVersion: 1, props: { dark: "#ffedd5" } },
+    ]);
+    assert.equal(yield* seen, "#ffedd5");
+    assert.equal((yield* Queue.take(newer)).type, "changed");
+
+    const [version] = yield* versionsOf(files, target);
+    const [old] = yield* files
+      .readVersion({ target, versionId: version!.id, revision: version!.revision })
+      .pipe(Stream.runCollect);
+    assert(old?.type === "snapshot");
+    assert.deepEqual(old.elements.map((element) => String(element.id)).toSorted(), [
+      "night",
+      String(page),
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("takes saved colors back with a version, and copies a page as it looked then", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("clay", "library", "color", clay),
+      add("sand", "library", "color", { name: "Sand", light: "#fde68a" }),
+      add("pot", page, "rectangle", inClay),
+      add("wheel", page, "rectangle", {
+        fills: { base: { ...inClay.fills.base, colorId: "sand" } },
+      }),
+    ]);
+    const first = yield* drawing(files, target);
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [
+      { type: "update", id: id("clay"), expectedVersion: 1, props: { light: "#7c2d12" } },
+      { type: "delete", id: id("sand"), expectedVersion: 1, seenRevision: 1 },
+      add("late", "library", "color", { name: "Late", light: "#000000" }),
+    ]);
+    const old = (yield* versionsOf(files, target))[1]!;
+    yield* files.copyVersion({
+      target,
+      versionId: old.id,
+      revision: old.revision,
+      pageId: page,
+      name: "Before",
+      batchId: "copy",
+    });
+    const { elements } = yield* files.read(target, owner);
+    const copy = elements.find((element) => element.props.name === "Before")!;
+    const fills = elements
+      .filter(({ parentId }) => parentId === copy.id)
+      .map(({ props }) => (props.fills as typeof inClay.fills).base);
+    assert.sameDeepMembers(fills, [
+      // It would be another color now.
+      { order: "a0", kind: "solid", color: "#c2410c" } as never,
+      { order: "a0", kind: "solid", color: "#fde68a", colorId: "sand" },
+    ]);
+
+    const { revision } = yield* files.read(target, owner);
+    yield* restore(files, target, old, revision);
+    const back = (yield* files.read(target, owner)).elements;
+    assert.equal(placeOf(back, "sand"), id("library"));
+    // Made since: out of the list, for whoever takes this back.
+    assert.equal(placeOf(back, "late"), id("library-kept"));
+    assert.deepStrictEqual(
+      (yield* drawing(files, target)).filter(
+        (element) => JSON.stringify(element).includes("late") === false,
+      ),
+      first,
+    );
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+const card = { name: "Card", role: "component", width: 300, height: 80 };
+const text = (words: string) => ({ runs: { base: { order: "a0", text: words } } });
+const remove = (name: string, seenRevision: number): DesignOperation => ({
+  type: "delete",
+  id: id(name),
+  expectedVersion: 1,
+  seenRevision,
+});
+/** A component `card` with a text, its copy `one`, and an empty frame. */
+const withCopy = (files: Files, target: DesignTarget) =>
+  Effect.gen(function* () {
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("card", page, "frame", card),
+      add("title", "card", "text", text("Vase")),
+      add("one", page, "instance", { component: "card", x: 400, y: 0 }),
+      add("frame", page, "frame", { width: 300, height: 300 }),
+    ]);
+    return page;
+  });
+
+it.effect("keeps what a copy says of its own, whatever becomes of its component", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    // A component alone is a frame that an app from before can show and keep.
+    yield* change(files, target, [add("card", page, "frame", card)]);
+    assert.equal((yield* files.read(target, owner)).format, 1);
+    yield* change(files, target, [
+      add("title", "card", "text", text("Vase")),
+      add("one", page, "instance", { component: "card" }),
+    ]);
+    assert.equal((yield* files.read(target, owner)).format, 3);
+    const own = { overrides: { title: { text: "Bowl" } } };
+    yield* change(files, target, [patch("one", 1, own)]);
+    yield* change(files, target, [patch("title", 1, { ...text("Plate"), x: 40 })]);
+    const { elements, revision } = yield* files.read(target, owner);
+    assert.deepEqual(elements.find((element) => element.id === "one")!.props, {
+      component: "card",
+      ...own,
+    });
+
+    yield* change(files, target, [
+      { type: "delete", id: id("card"), expectedVersion: 1, seenRevision: revision },
+    ]);
+    const after = (yield* files.read(target, owner)).elements;
+    assert.equal(placeOf(after, "card"), id("library-kept"));
+    assert.equal(placeOf(after, "title"), id("card"));
+    // It can be put back on the page.
+    yield* change(files, target, [
+      { type: "move", id: id("card"), expectedVersion: 2, parentId: page, order: "a5" },
+    ]);
+    assert.equal(placeOf((yield* files.read(target, owner)).elements, "card"), page);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("deletes a component with the last of its copies, in one change", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* withCopy(files, target);
+    yield* change(files, target, [remove("one", 1), remove("card", 1)]);
+    assert.deepEqual(yield* idsIn(files, target), ["frame", String(page)].toSorted());
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("refuses a component that shows itself by any way, and a copy of nothing", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* withCopy(files, target);
+    const before = yield* drawing(files, target);
+    const copyIn = (parent: string, component: string) =>
+      add("two", parent, "instance", { component });
+    for (const wrong of [
+      [copyIn("card", "card")],
+      // The frame becomes a component that shows the card, which then would show the frame.
+      [
+        patch("frame", 1, { role: "component" }),
+        copyIn("frame", "card"),
+        add("three", "card", "instance", { component: "frame" }),
+      ],
+      [{ type: "move", id: id("one"), expectedVersion: 1, parentId: id("card"), order: "a1" }],
+      // Around the copy, the component would hold it too.
+      [add("group", "card", "group"), copyIn("group", "card")],
+      [copyIn(page, "nothing")],
+      [copyIn(page, "frame")],
+      [patch("card", 1, { role: null })],
+      [add("shape", "one")],
+    ] satisfies ReadonlyArray<ReadonlyArray<DesignOperation>>) {
+      assert.equal(yield* reasonOf(change(files, target, wrong)), "invalid");
+    }
+    assert.deepStrictEqual(yield* drawing(files, target), before);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("refuses copies of copies that would show more than a file may hold", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* withCopy(files, target);
+    let shown = "card";
+    let refused: string | null = null;
+    for (let level = 0; level < 8 && refused === null; level++) {
+      const next = `level-${level}`;
+      const exit = yield* Effect.exit(
+        change(files, target, [
+          add(next, page, "frame", { role: "component" }),
+          ...Array.from({ length: 20 }, (_, index) =>
+            add(`${next}-${index}`, next, "instance", { component: shown }),
+          ),
+        ]),
+      );
+      if (Exit.isFailure(exit)) refused = next;
+      shown = next;
+    }
+    assert.isNotNull(refused);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("shows an older app each copy as the frame it is seen as", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    yield* withCopy(files, target);
+    const heard = yield* Queue.unbounded<DesignEvent>();
+    yield* files.events({ target, format: 2 }).pipe(
+      Stream.runForEach((event) => Queue.offer(heard, event)),
+      Effect.forkScoped,
+    );
+    const first = yield* Queue.take(heard);
+    assert(first.type === "snapshot");
+    assert.equal(first.format, 3);
+    const one = first.elements.find((element) => element.id === "one")!;
+    assert.equal(one.type, "frame");
+    const [inside] = first.elements.filter((element) => element.parentId === "one");
+    assert.deepEqual(inside!.props, text("Vase"));
+    // Its name is one that every app takes.
+    assert.match(inside!.id, /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("takes components back with a version, and copies a page as it looked then", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* withCopy(files, target);
+    const first = yield* drawing(files, target);
+    const copyPage = (name: string) =>
+      Effect.gen(function* () {
+        const old = (yield* versionsOf(files, target)).at(-1)!;
+        yield* files.copyVersion({
+          target,
+          versionId: old.id,
+          revision: old.revision,
+          pageId: page,
+          name,
+          batchId: name,
+        });
+        const { elements } = yield* files.read(target, owner);
+        const made = elements.find((element) => element.props.name === name)!;
+        return elements.filter(({ parentId }) => parentId === made.id);
+      });
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [patch("frame", 1, { width: 200 })]);
+    // Its component is still the same: a copy of it is one more copy.
+    const same = yield* copyPage("Same");
+    assert.deepEqual(same.map(({ type }) => type).toSorted(), ["frame", "frame", "instance"]);
+    assert.isTrue(same.every(({ props }) => props.role === undefined));
+
+    yield* change(files, target, [patch("title", 1, text("Plate"))]);
+    const changed = yield* copyPage("Changed");
+    assert.deepEqual([...new Set(changed.map(({ type }) => type))], ["frame"]);
+
+    const old = (yield* versionsOf(files, target)).at(-1)!;
+    const { revision } = yield* files.read(target, owner);
+    yield* restore(files, target, old, revision);
+    assert.deepStrictEqual(yield* drawing(files, target), first);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
 
 it.effect("lets a newer format be looked at, and neither restored nor copied", () =>
   Effect.gen(function* () {

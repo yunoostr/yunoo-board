@@ -508,6 +508,61 @@ same element share a row.
 - **While "Before" is on the canvas nothing can be drawn**, as with a version of the history.
 - **A server without `designCommentWork`** is not asked, and shows nothing.
 
+## What is saved for a whole file
+
+A file may name colors and text styles, which its elements then follow. The rules are in
+[`designLibrary.ts`](../../packages/shared/src/designLibrary.ts), the screen in
+[`library/`](../../apps/web/src/components/design/library).
+
+- **A saved color or style is an element** of type `color` or `text-style`, on a shelf (`library`) in
+  place of a page. So batches, versions, undo and the journal hold for it as for any other.
+- **What follows one keeps its own value beside the link** (`colorId` next to `color`, `textStyle`
+  next to the settings of the letters). The value is only the last one known: read elements through
+  `resolveDesign`, as `designTree` does, before drawing, measuring or describing them.
+- **A change of a value ends the link.** `patchDesignProps` does it for a color, on the server as on
+  the screen, and `rewrite` for the settings of a text. A patch that keeps a link names it again.
+- **Deleting one moves it to a second shelf** (`library-kept`), which nothing lists. What followed it
+  still does, in light and in dark frames alike.
+- **A frame shows the light or the dark values** (`colorMode`), and what it holds does as it does. A
+  color without a dark value has the light one everywhere.
+- **The first of them takes the file to format 2.** A client that asks for less (`format` in
+  `subscribe` and `readVersion`) gets the drawing with its values and no shelf, and may look at it
+  only. A server from before opens the file, shows the last values known, and refuses to change it.
+- **Elsewhere, only the look goes along.** A copy pasted into a file that does not have what it
+  follows takes the values. A copy that follows nothing keeps format 1, for an app from before.
+- **A bot names them** (`savedStyles.ts`): `design_list` gives the names, a color or `textStyle` may
+  be one, and an answer says the name where an element follows it.
+- **Code has a variable for each saved color** (`codeColors.ts`), written on the outermost tag and
+  again on a frame that shows the other value. In every other export a color is its value.
+
+## Components and their copies
+
+A frame may be a component (`role: "component"`). A copy of it is an element of type `instance`, which
+shows what the component holds and follows it. The rules are in
+[`designCopies.ts`](../../packages/shared/src/designCopies.ts), the screen in
+[`copies/`](../../apps/web/src/components/design/copies).
+
+- **The file saves a copy as one element**: the component it shows, its place, and what it says
+  instead (`overrides`, by the path of the part in the component). Changing the component never writes
+  to a copy, so it cannot erase what a copy says. An override whose part is gone stays, for when an
+  undo brings the part back.
+- **What is seen has the parts too.** `expandDesignCopies` makes the copy a frame, with elements
+  named `copy/part`. Such an id is never sent: `ownOperations` turns a change of what is seen into one
+  of the copy. A part takes a text, colors, effects and an image of its own. The rest is the
+  component's, and `copyPatch` answers null for it.
+- **A component cannot show itself**, even through others. The server refuses a batch that would do
+  it, and one after which the copies of the file would show too many elements (`shownSizes`).
+- **A component that is deleted while a copy shows it goes to the `library-kept` shelf**, and stays
+  there. "Restore the original" moves it back to a page.
+- **Detaching is one batch**: the copy goes, and elements that look the same take its place. A copy
+  that was in it stays a copy.
+- **The first copy or component takes the file to format 3.** A client that asks for less gets each
+  copy as a frame with real ids, and may look at it only.
+- **Elsewhere, a copy is a drawing.** Pasted where its component is, it stays linked. In another file
+  it becomes plain elements, while the component itself is pasted as one.
+- **A bot names the component and the parts** (`copies.ts` beside the tools): `component: "Card"`,
+  `parts: {"Title": {text}}`.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,

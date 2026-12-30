@@ -134,7 +134,10 @@ let made = 0;
 /** Something to do to what is seen. Null when there is nothing to do it to. */
 function gesture(elements: DesignElements, { below, pick }: Chance, seenRevision: number) {
   const all = [...elements.values()];
-  const drawn = all.filter(({ type }) => type !== "page");
+  const savedColors = all.filter(
+    ({ type, parentId }) => type === "color" && parentId === "library",
+  );
+  const drawn = all.filter(({ type }) => type !== "page" && type !== "color");
   const holders = all.filter(({ type }) => type === "page" || type === "frame" || type === "group");
   const element = pick(drawn);
   const order = `a${below(10)}`;
@@ -144,7 +147,25 @@ function gesture(elements: DesignElements, { below, pick }: Chance, seenRevision
     expectedVersion: of.version,
     props,
   });
-  const kind = below(12);
+  const kind = below(14);
+  const savedColor = pick(savedColors);
+  if (kind === 12) {
+    if (savedColor !== undefined && below(3) > 0) {
+      const { id: gone, version: expectedVersion } = savedColor;
+      return below(3) === 0
+        ? [{ type: "delete", id: gone, expectedVersion, seenRevision } as const]
+        : [update(savedColor, { light: `#0000${10 + below(90)}` })];
+    }
+    const color = id(`e${++made}`);
+    const props = { light: "#000000" };
+    return [
+      { type: "create", id: color, parentId: id("library"), order, elementType: "color", props },
+    ] satisfies ReadonlyArray<DesignOperation>;
+  }
+  if (kind === 13 && element !== undefined && savedColor !== undefined) {
+    const fill = { order: "a0", kind: "solid", color: "#000000", colorId: savedColor.id };
+    return [update(element, { fills: { base: fill } })];
+  }
   if (kind < 3 || element === undefined) {
     const elementType = pick(TYPES)!;
     const props = {

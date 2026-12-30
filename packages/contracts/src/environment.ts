@@ -271,12 +271,18 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designImages: Schema.optionalKey(Schema.Boolean),
   /** Keeps the fonts of a design too, and knows the `fontFile` of a text. */
   designFonts: Schema.optionalKey(Schema.Boolean),
+  /** Keeps the saved colors and text styles of a design, and knows what follows them. */
+  designLibrary: Schema.optionalKey(Schema.Boolean),
+  /** The server takes components and their copies in a design. */
+  designComponents: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
   appSignIn: Schema.optionalKey(Schema.Boolean),
   /** Keeps a bot's shape and the newer colors and accessories. Yunoo 0.8.0 does, unannounced. */
   botLooks: Schema.optionalKey(Schema.Boolean),
   /** Answers `botProtection.subscribe` with its `setup`, `botProtection.turnOn` and `.cancel`. */
   botProtection: Schema.optionalKey(Schema.Boolean),
+  /** Answers `spaces.subscribe` and what goes with it, and keeps the space of what is made. */
+  spaces: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

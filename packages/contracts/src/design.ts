@@ -17,10 +17,11 @@ import { BotId } from "./bots.ts";
  */
 
 /**
- * Raised only when an older version would misread a file, never for a new setting or type. A server
- * refuses to write a file of a newer format.
+ * The newest format this version reads and writes: 2 has saved colors and text styles, 3 copies of
+ * components. A file takes it with the first of them, so an older app goes on changing the others.
+ * Raised only when an older version would misread a file: a server refuses to write a newer format.
  */
-export const DESIGN_FORMAT = 1;
+export const DESIGN_FORMAT = 3;
 
 export const DESIGN_LIMITS = {
   operations: 500,
@@ -61,6 +62,9 @@ export type DesignElementId = typeof DesignElementId.Type;
 /** Sorts among its siblings as plain text; see `@yunoo/shared/designOrder`. */
 export const DesignOrderKey = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9]{1,512}$/));
 
+/** A part of a copy: what its component calls it, and what each copy that it is inside is called there. */
+const PART = /^(?:\.|[A-Za-z0-9][A-Za-z0-9_-]{0,63}(?:\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}){0,63})$/;
+
 const Entries = <Entry extends Schema.Top>(entry: Entry) =>
   Schema.Record(Schema.String.check(Schema.isPattern(ID)), entry);
 
@@ -70,6 +74,7 @@ const Position = between(-1_000_000, 1_000_000);
 const Length = between(0, 1_000_000);
 const Share = between(0, 1);
 const Color = Schema.String.check(Schema.isPattern(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/));
+const OpaqueColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/));
 const Point = Schema.Struct({ x: Position, y: Position });
 /** The SHA-256 of a file kept beside the design file. Every setting that names one is an `asset`. */
 export const DesignAssetId = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
@@ -77,13 +82,19 @@ const Asset = DesignAssetId;
 const optional = Schema.optionalKey;
 
 const entry = { order: DesignOrderKey, hidden: optional(Schema.Boolean) };
-const stops = Entries(Schema.Struct({ at: Share, color: Color }));
+/**
+ * `colorId` is the saved color that `color` follows: it is then drawn with that one's value, and with
+ * the transparency that `color` has here. `color` alone is drawn when there is no such saved color. A
+ * change of `color` that does not name `colorId` ends the link.
+ */
+const color = { color: Color, colorId: optional(DesignElementId) };
+const stops = Entries(Schema.Struct({ at: Share, ...color }));
 
 const Fill = Schema.Union([
   Schema.Struct({
     ...entry,
     kind: Schema.Literal("solid"),
-    color: Color,
+    ...color,
     opacity: optional(Share),
   }),
   // Points are shares of the element's box, so a gradient follows its size.
@@ -106,7 +117,7 @@ const Fill = Schema.Union([
 
 const Stroke = Schema.Struct({
   ...entry,
-  color: Color,
+  ...color,
   width: between(0, 10_000),
   opacity: optional(Share),
   style: optional(Schema.Literals(["solid", "dashed", "dotted"])),
@@ -121,7 +132,7 @@ const Effect = Schema.Union([
     y: Position,
     blur: between(0, 10_000),
     spread: optional(between(-10_000, 10_000)),
-    color: Color,
+    ...color,
   }),
   Schema.Struct({
     ...entry,
@@ -149,6 +160,8 @@ const textStyle = {
   transform: optional(Schema.Literals(["none", "uppercase", "lowercase", "capitalize"])),
   decoration: optional(Schema.Literals(["none", "underline", "line-through"])),
 };
+/** What a saved text style says of the texts that follow it. */
+export const DESIGN_TEXT_STYLE_SETTINGS: ReadonlyArray<string> = Object.keys(textStyle);
 
 const name = { name: optional(Schema.String.check(Schema.isMaxLength(200))) };
 
@@ -205,38 +218,82 @@ const corners = {
   ),
 };
 const lineEnd = Schema.Literals(["none", "arrow"]);
+const holder = {
+  ...corners,
+  /** Shows what goes past its edges. */
+  overflow: optional(Schema.Boolean),
+  /** Which value of the saved colors it and what it holds take. Else that of the frame around it, or light. */
+  colorMode: optional(Schema.Literals(["light", "dark"])),
+  layout: optional(
+    Schema.Struct({
+      mode: Schema.Literals(["free", "row", "column"]),
+      wrap: optional(Schema.Boolean),
+      gap: optional(Length),
+      crossGap: optional(Length),
+      padding: optional(
+        Schema.Struct({
+          top: optional(Length),
+          right: optional(Length),
+          bottom: optional(Length),
+          left: optional(Length),
+        }),
+      ),
+      align: optional(Schema.Literals(["start", "center", "end", "stretch"])),
+      justify: optional(Schema.Literals(["start", "center", "end", "space-between"])),
+    }),
+  ),
+};
+const picture = {
+  asset: optional(Asset),
+  fit: optional(Schema.Literals(["cover", "contain", "stretch"])),
+  /** The part that is shown, in shares of the image. */
+  crop: optional(Schema.Struct({ x: Share, y: Share, width: Share, height: Share })),
+  adjust: optional(
+    Schema.Struct({
+      brightness: optional(between(-1, 1)),
+      contrast: optional(between(-1, 1)),
+      saturation: optional(between(-1, 1)),
+    }),
+  ),
+};
+const { effects, ...placed } = box;
 
-/**
- * The closed list of element types, each with every setting it may have. `component` and `instance`
- * are set aside for later: no other meaning may be given to these names.
- */
+/** The closed list of element types, each with every setting it may have. */
 const PROPS = {
   page: Schema.Struct(name),
   frame: Schema.Struct({
     ...box,
     ...paint,
-    ...corners,
+    ...holder,
     /** The format it was made from, as `phone`; only its icon follows. */
     preset: optional(Schema.String.check(Schema.isMaxLength(40))),
-    /** Shows what goes past its edges. */
-    overflow: optional(Schema.Boolean),
-    layout: optional(
-      Schema.Struct({
-        mode: Schema.Literals(["free", "row", "column"]),
-        wrap: optional(Schema.Boolean),
-        gap: optional(Length),
-        crossGap: optional(Length),
-        padding: optional(
-          Schema.Struct({
-            top: optional(Length),
-            right: optional(Length),
-            bottom: optional(Length),
-            left: optional(Length),
-          }),
-        ),
-        align: optional(Schema.Literals(["start", "center", "end", "stretch"])),
-        justify: optional(Schema.Literals(["start", "center", "end", "space-between"])),
-      }),
+    /** A component is a frame that copies show. */
+    role: optional(Schema.Literal("component")),
+  }),
+  /**
+   * A copy of a component: drawn as that frame is now, with what this one says instead. What it holds
+   * is no element of the file, see `@yunoo/shared/designCopies`.
+   */
+  instance: Schema.Struct({
+    ...placed,
+    ...holder,
+    /** The frame it shows. */
+    component: optional(DesignElementId),
+    /**
+     * What it has of its own, by part, "." for the copy itself. A list is whole: the component's own
+     * no longer counts there. A part that the component no longer has is kept, and shown nowhere.
+     */
+    overrides: optional(
+      Schema.Record(
+        Schema.String.check(Schema.isPattern(PART)),
+        Schema.Struct({
+          /** All the words of a text. */
+          text: optional(Schema.String.check(Schema.isMaxLength(100_000))),
+          ...paint,
+          effects,
+          ...picture,
+        }),
+      ),
     ),
   }),
   group: Schema.Struct(box),
@@ -277,13 +334,16 @@ const PROPS = {
     ...box,
     ...paint,
     ...textStyle,
+    /** The saved text style it follows: what that one says counts, and not the settings above. */
+    textStyle: optional(DesignElementId),
     /** The text is every run's, in order; a run says only where it differs from the element. */
     runs: optional(
       Entries(
         Schema.Struct({
           order: DesignOrderKey,
           text: Schema.String.check(Schema.isMaxLength(100_000)),
-          color: optional(Color),
+          color: optional(color.color),
+          colorId: color.colorId,
           ...textStyle,
         }),
       ),
@@ -294,21 +354,15 @@ const PROPS = {
     /** What grows with the text: its width, its height, or nothing. */
     grow: optional(Schema.Literals(["width", "height", "none"])),
   }),
+  /** A saved color, for `colorId` to name. Without `dark`, it is the same in dark frames. */
+  color: Schema.Struct({ ...name, light: optional(OpaqueColor), dark: optional(OpaqueColor) }),
+  /** A saved text style, for the `textStyle` of texts to name. */
+  "text-style": Schema.Struct({ ...name, ...textStyle }),
   image: Schema.Struct({
     ...box,
     ...corners,
     strokes: paint.strokes,
-    asset: optional(Asset),
-    fit: optional(Schema.Literals(["cover", "contain", "stretch"])),
-    /** The part that is shown, in shares of the image. */
-    crop: optional(Schema.Struct({ x: Share, y: Share, width: Share, height: Share })),
-    adjust: optional(
-      Schema.Struct({
-        brightness: optional(between(-1, 1)),
-        contrast: optional(between(-1, 1)),
-        saturation: optional(between(-1, 1)),
-      }),
-    ),
+    ...picture,
   }),
 } as const;
 export const DESIGN_ELEMENT_PROPS = PROPS;
@@ -320,7 +374,10 @@ export type DesignProps = typeof DesignProps.Type;
 
 export const DesignElement = Schema.Struct({
   id: DesignElementId,
-  /** Null for a page, and only for a page. */
+  /**
+   * Null for a page, and only for a page. What is saved for the whole file stands on a shelf, which is
+   * no element: see `@yunoo/shared/designLibrary`.
+   */
   parentId: Schema.NullOr(DesignElementId),
   order: DesignOrderKey,
   /** Open text, so an element of a newer version still comes through. */
@@ -408,7 +465,13 @@ export const DesignApplyResult = Schema.Struct({
 });
 export type DesignApplyResult = typeof DesignApplyResult.Type;
 
-export const DesignSubscribeInput = Schema.Struct({ target: DesignTarget });
+/**
+ * The newest format the client reads, 1 when it does not say. It gets a file of a newer one as a
+ * drawing alone, with each color and text as it is seen, and without what it cannot show.
+ */
+const readsFormat = { format: optional(PositiveInt) };
+
+export const DesignSubscribeInput = Schema.Struct({ target: DesignTarget, ...readsFormat });
 export type DesignSubscribeInput = typeof DesignSubscribeInput.Type;
 
 export const DesignEvent = Schema.Union([
@@ -485,7 +548,7 @@ export type DesignVersions = typeof DesignVersions.Type;
 const versionAt = { target: DesignTarget, versionId: Schema.String, revision: PositiveInt };
 
 /** Answered with the parts of one snapshot. */
-export const DesignReadVersionInput = Schema.Struct(versionAt);
+export const DesignReadVersionInput = Schema.Struct({ ...versionAt, ...readsFormat });
 export type DesignReadVersionInput = typeof DesignReadVersionInput.Type;
 
 /** Makes the file what the version was, as a new version. */

@@ -167,6 +167,7 @@ import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
+import * as Spaces from "./bots/Spaces.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
 import * as Automations from "./automations/Automations.ts";
@@ -2014,6 +2015,7 @@ export const layerWsRpc = (
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const bots = yield* Bots.Bots;
+      const spaces = yield* Spaces.Spaces;
       const botMail = yield* BotMail.BotMail;
       const inbox = yield* Inbox.Inbox;
       const pushDevices = yield* PushDevices.PushDevices;
@@ -2766,6 +2768,7 @@ export const layerWsRpc = (
                           ),
                         ),
                         Effect.provideService(Bots.Bots, bots),
+                        Effect.provideService(Spaces.Spaces, spaces),
                         Effect.provideService(ProviderRegistry.ProviderRegistry, providerRegistry),
                       )
                   ).pipe(Effect.provide(intakeContext)),
@@ -3067,6 +3070,7 @@ export const layerWsRpc = (
                         workspaceStrategy,
                         ...(input.group === undefined ? {} : { group: input.group }),
                         ...(input.botId === undefined ? {} : { botId: input.botId }),
+                        ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
                         ...(input.initialMessage === undefined
                           ? {}
                           : {
@@ -3453,7 +3457,7 @@ export const layerWsRpc = (
         [WS_METHODS.botsSkillSyncPrune]: (input) => skillSync.prune(input),
         [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
         [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
-        [WS_METHODS.botsCreate]: (input) => bots.create(input),
+        [WS_METHODS.botsCreate]: (input) => spaces.createBot(input),
         // The main chat takes the bot's new permissions, model and effort.
         [WS_METHODS.botsUpdate]: (input) => botMainThread.updateBot(input),
         [WS_METHODS.botsSetPicture]: (input) => bots.setPicture(input),
@@ -3495,6 +3499,11 @@ export const layerWsRpc = (
         [WS_METHODS.botsSkillLibraryChanges]: (_input) => bots.skillLibraryChanges,
         [WS_METHODS.botsLayoutSubscribe]: (_input) => bots.layoutEvents,
         [WS_METHODS.botsSetLayout]: (input) => bots.setLayout(input),
+        [WS_METHODS.spacesSubscribe]: (_input) => spaces.events,
+        [WS_METHODS.spacesCreate]: (input) => spaces.create(input),
+        [WS_METHODS.spacesUpdate]: (input) => spaces.update(input),
+        [WS_METHODS.spacesReorder]: (input) => spaces.reorder(input),
+        [WS_METHODS.spacesDelete]: (input) => spaces.remove(input.id),
         [WS_METHODS.botMailSubscribe]: (_input) =>
           botMail.events.pipe(
             Stream.mapError((cause) => new BotStorageError({ operation: "read", cause })),
@@ -3506,7 +3515,7 @@ export const layerWsRpc = (
         [WS_METHODS.pushRegister]: (input) => pushDevices.register(currentSessionId, input),
         [WS_METHODS.pushUnregister]: (input) => pushDevices.unregister(currentSessionId, input),
         [WS_METHODS.pushSetKinds]: (input) => pushDevices.setKinds(currentSessionId, input),
-        [WS_METHODS.designSubscribe]: (input) => designFiles.events(input.target),
+        [WS_METHODS.designSubscribe]: (input) => designFiles.events(input),
         [WS_METHODS.designApply]: (input) => designFiles.apply(input, { type: "owner" }),
         [WS_METHODS.designVersions]: (input) => designFiles.versions(input.target),
         [WS_METHODS.designReadVersion]: (input) => designFiles.readVersion(input),

@@ -8,6 +8,13 @@ import {
   type DesignProps,
   type EnvironmentId,
 } from "@yunoo/contracts";
+import {
+  expandDesignCopies,
+  isDesignComponent,
+  isDesignCopy,
+  readCopyPart,
+} from "@yunoo/shared/designCopies";
+import { DESIGN_KEPT, designColorMode, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
@@ -24,6 +31,7 @@ import {
 import {
   createElement,
   type ClipboardEvent,
+  type DragEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -44,15 +52,40 @@ import {
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Separator } from "~/components/ui/separator";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { writeTextWithExecCommand } from "~/hooks/useCopyToClipboard";
+import { useServerConfigs } from "~/state/entities";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { cn, randomUUID } from "~/lib/utils";
 
 import { useDesignCommenting } from "./comments/useDesignCommenting";
 import type { DesignReview } from "./comments/useDesignReview";
+import {
+  type DesignCopyActions,
+  DesignCopyFields,
+  DesignCopyMenu,
+} from "./copies/DesignCopyFields";
+import {
+  componentsIn,
+  copyOf,
+  detach,
+  DRAGGED_COMPONENT,
+  hasOwn,
+  holdsItself,
+  insertCopy,
+  makeComponent,
+  newlyKept,
+  originalOf,
+  ownOperations,
+  resetPartPatch,
+  resetPatch,
+  withSeenOperations,
+} from "./copies/designCopies";
+import { LibraryComponents } from "./copies/LibraryComponents";
+import { pageOf } from "./cursor/cursorSpots";
 import { DesignCanvas, type DesignCanvasProps, type DesignTool } from "./DesignCanvas";
 import {
   allBeside,
@@ -106,17 +139,22 @@ import { DesignElementFields } from "./DesignElementFields";
 import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
 import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
-import { textOf } from "./designText";
+import { layerName, textOf } from "./designText";
+import { DesignLibraryContext, designLibrary } from "./library/designLibrary";
+import { DesignLibraryPanel } from "./library/DesignLibraryPanel";
 import { DesignLayers } from "./layers/DesignLayers";
 import { useOpenLayers } from "./layers/useOpenLayers";
-import { designTree, outlinePlace } from "./designTree";
+import { designTree, holderAt, isLockedByHand, outlinePlace } from "./designTree";
 import {
   boundsOf,
   type DesignCamera,
+  type DesignPoint,
   type DesignSize,
   fitted,
+  fromMiddle,
   newFramePlace,
   nextZoom,
+  pointAt,
   revealed,
   touches,
   visibleRect,
@@ -215,11 +253,14 @@ export function DesignEditor({
   const saved = design?.elements ?? NO_ELEMENTS;
   /** Settings being looked for, as a color under a drag: on this screen only. */
   const [preview, setPreview] = useState<{ readonly id: string; readonly props: DesignProps }>();
-  const previewed = saved.get(preview?.id ?? "");
+  /** With the copies of components as the frames they show, which is what the hands work on. */
+  const whole = expandDesignCopies(saved);
+  const previewed = whole.get(preview?.id ?? "");
   const elements =
     preview === undefined || previewed === undefined
       ? saved
-      : withDesignOperations(saved, [updateOf(previewed, preview.props)]);
+      : withSeenOperations(saved, [updateOf(previewed, preview.props)]);
+  const seen = expandDesignCopies(elements);
   const pages = designChildren(elements, null);
   const page = pages.find(({ id }) => id === shownPageId) ?? pages[0] ?? null;
   /** The fill whose settings are open, on this element: its gradient can be placed on the drawing. */
@@ -239,6 +280,14 @@ export function DesignEditor({
   // Selected again later, it does not start with the handles of a gradient.
   if (openFill !== undefined && openFill.element !== selected?.element.id) setOpenFill(undefined);
   if (isBubbleOpen && chosen.length === 0) setIsBubbleOpen(false);
+  /** What the file has saved, for a server that knows of it. */
+  const capabilities = useServerConfigs().get(environmentId)?.environment.capabilities;
+  const hasLibrary = capabilities?.designLibrary === true;
+  const hasComponents = capabilities?.designComponents === true;
+  const library = hasLibrary
+    ? designLibrary(elements, designColorMode(seen, selected?.element.id ?? null))
+    : null;
+  const [isInLibrary, setIsInLibrary] = useState(false);
   const openLayers = useOpenLayers(tree, selected?.element.id ?? null);
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const isPast = history?.banner !== undefined;
@@ -249,11 +298,12 @@ export function DesignEditor({
     fileKey,
     messages,
     file,
-    elements,
+    elements: seen,
     fonts,
     size,
     selection,
-    chosenIds: chosen.map(({ element }) => element.id),
+    // A message knows a copy, not the parts that its component draws in it.
+    chosenIds: [...new Set(chosen.map(({ element }) => copyOf(element.id)))],
     isLooking,
     onLeaveVersion: history?.onLeave,
     onSelect: (id) => setSelection([id]),
@@ -277,7 +327,7 @@ export function DesignEditor({
     fileKey,
     messages,
     file,
-    elements,
+    elements: seen,
     tree,
     size,
     canEdit,
@@ -358,25 +408,59 @@ export function DesignEditor({
       }),
     );
   };
-  /** `isOnTop` is false for what several elements do together. Returns whether it was sent. */
-  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true): boolean => {
+  /** What is done to the elements of the file themselves. */
+  const send = (operations: ReadonlyArray<DesignOperation>, isOnTop = true): boolean => {
     setPreview(undefined);
     if (!canEdit || operations.length === 0) return false;
     if (operations.length > DESIGN_LIMITS.operations) {
       sayTooMuch();
       return false;
     }
+    const after = withDesignOperations(saved, operations);
+    if (holdsItself(after)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`A component cannot hold itself`,
+          description: gt`This one is already in what you put here, or in one of its copies.`,
+        }),
+      );
+      return false;
+    }
+    const kept = newlyKept(saved, after);
     design?.change(operations, isOnTop);
+    if (kept.length > 0) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "info",
+          title: gt`The copies stay as they are`,
+          description: gt`Their original was deleted. Select a copy to restore it.`,
+        }),
+      );
+    }
     return true;
   };
+  /**
+   * `isOnTop` is false for what several elements do together. What is done to a copy or in it becomes
+   * what the copy says instead of its component. Returns whether it was sent.
+   */
+  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true): boolean =>
+    send(ownOperations(saved, operations), isOnTop);
   const changeTogether = (operations: ReadonlyArray<DesignOperation>) => change(operations, false);
   const writeWithFont = useFontWriter({ saved, canEdit, fonts, change });
-  const setSettings = (props: DesignProps) => {
+  const setSettings = (props: DesignProps, also: ReadonlyArray<DesignOperation> = []) => {
     // As it is saved: a preview would count as a change of its own.
-    const element = saved.get(selected?.element.id ?? "");
-    if (element !== undefined) change([updateOf(element, props)]);
+    const element = whole.get(selected?.element.id ?? "");
+    if (element !== undefined) change([...also, updateOf(element, props)]);
   };
+  const fileColors = () => colorsIn(resolveDesign(saved).values());
   const canChangeSelected = canEdit && changeable.length > 0;
+  const copyPart = selected === null ? null : readCopyPart(selected.element.id);
+  /** A part of a copy stays where it is, and takes a text, colors and images of its own. */
+  const canSetSelected =
+    canEdit &&
+    (changeable.length > 0 ||
+      (tree !== null && copyPart !== null && !isLockedByHand(tree, selected!.element.id)));
   const revision = file?.revision ?? 0;
   const pen = usePen({
     tree,
@@ -406,7 +490,18 @@ export function DesignEditor({
     if (tree === null || !canEdit) return;
     const isHere = place === undefined || place.page === tree.page;
     const on = isHere ? tree : designTree(saved, place.page, fonts);
-    const { operations, ids, rect } = pasteDesign(on, copied, place?.at ?? camera?.get() ?? MIDDLE);
+    const { operations, ids, rect } = pasteDesign(
+      on,
+      copied,
+      place?.at ?? camera?.get() ?? MIDDLE,
+      hasLibrary ? (id) => saved.has(id) : null,
+      hasComponents
+        ? (id) => {
+            const component = saved.get(id);
+            return component !== undefined && isDesignComponent(component);
+          }
+        : null,
+    );
     if (!change(operations) || !isHere || (place !== undefined && isBusy())) return;
     setSelection(ids);
     setTool("select");
@@ -416,7 +511,7 @@ export function DesignEditor({
   const crop = useImageCrop({
     tree,
     selectedId: selected?.element.id ?? null,
-    canEdit: canChangeSelected,
+    canEdit: canSetSelected,
     camera,
     onChange: change,
     onDone: focusCanvas,
@@ -429,7 +524,7 @@ export function DesignEditor({
   const images = useDesignImages({
     source,
     tree,
-    saved,
+    saved: whole,
     selected,
     canEdit,
     camera,
@@ -455,8 +550,129 @@ export function DesignEditor({
           isCut,
           source ?? undefined,
         );
+  /** Puts a copy of a component down, around `at` or in the middle of what is seen. */
+  const insert = (id: string, at: DesignPoint | null) => {
+    const component = saved.get(id);
+    const from = pageOf(saved, id);
+    if (tree === null || from === null || component === undefined) return;
+    if (!isDesignComponent(component)) return;
+    const box = designTree(saved, from, fonts).nodes.get(id)?.box;
+    if (box === undefined) return;
+    const middle = at ?? camera?.get() ?? MIDDLE;
+    const made = insertCopy(tree, holderAt(tree, middle), component, box, middle);
+    const isInFrame =
+      at !== null ||
+      (holderAt(tree, middle) !== tree.page &&
+        !holdsItself(withDesignOperations(saved, made.operations)));
+    const rect = newFramePlace(extents, box, middle);
+    const beside = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    const { operations, id: copy } = isInFrame
+      ? made
+      : insertCopy(tree, tree.page, component, box, beside);
+    if (!change(operations)) return;
+    setSelection([copy]);
+    setTool("select");
+    if (!isInFrame) move((view, within) => revealed(view, rect, within));
+    focusCanvas();
+  };
+  const dropProps = {
+    ...images.dropProps,
+    onDragOver: (event: DragEvent) => {
+      if (!event.dataTransfer.types.includes(DRAGGED_COMPONENT)) {
+        return images.dropProps.onDragOver(event);
+      }
+      if (!canEdit) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    },
+    onDrop: (event: DragEvent) => {
+      const id = event.dataTransfer.getData(DRAGGED_COMPONENT);
+      const view = camera?.get() ?? null;
+      if (id === "") return images.dropProps.onDrop(event);
+      event.preventDefault();
+      if (canEdit && view !== null && canvas.current !== null) {
+        insert(id, pointAt(view, fromMiddle(canvas.current, event)));
+      }
+    },
+  };
+  /** The copy of the file that is selected, or that a part of is. */
+  const copy = selected === null ? undefined : saved.get(copyOf(selected.element.id));
+  const original =
+    selected === null || !isDesignCopy(selected.element)
+      ? null
+      : originalOf(whole, selected.element);
+  /** Shows an element, on the page it is on. */
+  const showElement = (elements: ReadonlyMap<string, DesignElement>, id: string) => {
+    const on = pageOf(elements, id);
+    if (on === null) return;
+    const there = designTree(elements, on, fonts);
+    const node = there.nodes.get(id);
+    if (node === undefined) return;
+    if (on !== page?.id) showDesignPage(fileKey, on);
+    setSelection([id]);
+    if (size === null) return;
+    designCamera(`${environmentId}:${on}`).set(
+      fitted(uprightAround(outlinePlace(there, node)), size),
+    );
+  };
+  /** Puts a component that was deleted back on this page, beside the rest, with what holds it. */
+  const restoreOriginal = (id: string) => {
+    let top = saved.get(id);
+    while (top !== undefined && top.parentId !== DESIGN_KEPT) top = saved.get(top.parentId ?? "");
+    const box = designTree(saved, DESIGN_KEPT, fonts).nodes.get(top?.id ?? "")?.box;
+    if (tree === null || top === undefined || box === undefined) return;
+    const others = designChildren(saved, tree.page);
+    const { orders, moved } = placeDesignElements(others, others.length);
+    const { x, y } = newFramePlace(extents, box, camera?.get() ?? MIDDLE);
+    const operations = [
+      ...makeRoom(others, moved),
+      moveOf(top, orders[0]!, DesignElementId.make(tree.page)),
+      updateOf(top, { x, y }),
+    ];
+    if (send(operations, false)) showElement(withDesignOperations(saved, operations), id);
+  };
+  const reset =
+    copy === undefined || selected === null
+      ? null
+      : copyPart === null
+        ? resetPatch(copy)
+        : hasOwn(copy, copyPart.path)
+          ? resetPartPatch(copyPart.path)
+          : null;
+  const detachable =
+    canChangeSelected && copy !== undefined && copyPart === null && isDesignCopy(copy)
+      ? copy
+      : null;
+  const copyActions: DesignCopyActions = {
+    onDetach:
+      copyPart !== null
+        ? null
+        : () => {
+            if (detachable === null) return;
+            const { operations, id } = detach(saved, detachable, revision);
+            if (send(operations, false)) setSelection([id]);
+          },
+    onReset: copy === undefined || reset === null ? null : () => send([updateOf(copy, reset)]),
+    original: original && {
+      isDeleted: original.isDeleted,
+      onShow: () =>
+        original.isDeleted
+          ? restoreOriginal(original.element.id)
+          : showElement(saved, original.element.id),
+    },
+  };
+  const makeSelectedComponent = () => {
+    if (tree === null) return;
+    const number = componentsIn(saved).length + 1;
+    const made = makeComponent(tree, selectedIds, gt`Component ${{ number }}`, revision);
+    if (made !== null && changeTogether(made.operations)) setSelection([made.id]);
+  };
   const actions: DesignActions = {
     canEdit,
+    onMakeComponent: !hasComponents ? null : makeSelectedComponent,
+    canMakeComponent:
+      canChangeSelected && !(chosen.length === 1 && isDesignComponent(chosen[0]!.element)),
+    onDetach: detachable === null ? null : copyActions.onDetach,
     hasSelection: chosen.length > 0,
     canChange: changeable.length > 0,
     canUngroup: tree !== null && groupsIn(tree, selectedIds).length > 0,
@@ -528,22 +744,22 @@ export function DesignEditor({
     paste(copied);
   };
   const write: DesignCanvasProps["onWrite"] = ({ holder, id, props, revision, text, isKept }) => {
-    if (design === null || tree === null || !canEdit) return;
+    if (tree === null || !canEdit) return;
     const isEmpty = text.trim() === "";
     if (id === null) {
       if (isEmpty) return;
       const newId = randomUUID();
       // A frame deleted while the text was typed does not take the text along.
       const into = tree.nodes.has(holder) ? holder : tree.page;
-      design.change(createIn(tree, into, newId, "text", typedText(props, text)));
+      change(createIn(tree, into, newId, "text", typedText(props, text)));
       if (isKept) setSelection([newId]);
       return;
     }
     const element = tree.nodes.get(id)?.element;
     if (element === undefined || text === textOf(props)) return;
-    // Emptied, it goes, unless someone changed it since it was opened.
-    const operations = isEmpty ? [deleteOf(element, revision)] : retype(tree, id, props, text);
-    if (operations.length > 0) design.change(operations);
+    // Emptied, it goes, unless someone changed it since it was opened. One in a copy only says nothing.
+    const isGone = isEmpty && readCopyPart(id) === null;
+    change(isGone ? [deleteOf(element, revision)] : retype(tree, id, props, isEmpty ? "" : text));
   };
 
   const pageActions: DesignPageActions = {
@@ -588,7 +804,7 @@ export function DesignEditor({
       const neighbour = pages[at + 1] ?? pages[at - 1];
       if (page?.id === id && neighbour !== undefined) showDesignPage(fileKey, neighbour.id);
       // What it held when the question was asked: a change since then keeps the page.
-      design.change([deleteOf(leaving, file.revision)]);
+      send([deleteOf(leaving, file.revision)]);
     },
   };
 
@@ -625,6 +841,10 @@ export function DesignEditor({
     const pressed = key.toLowerCase();
     // With Option, a Mac writes another letter.
     if (altKey) {
+      if (!shiftKey && (pressed === "k" || code === "KeyK")) {
+        const { onMakeComponent } = actions;
+        return onMakeComponent && once(repeat, onMakeComponent);
+      }
       const isFrame = !shiftKey && (pressed === "g" || code === "KeyG");
       return isFrame ? once(repeat, () => actions.onHold("frame")) : null;
     }
@@ -675,7 +895,10 @@ export function DesignEditor({
       chooseTool(found.tool);
       // Without a pointer, the element is the selected one.
       if (found.tool !== "comment" || tree === null || selected === null) return;
-      onPoint(selected.element.id, pointOfShare(outlinePlace(tree, selected), { x: 1, y: 0 }));
+      onPoint(
+        copyOf(selected.element.id),
+        pointOfShare(outlinePlace(tree, selected), { x: 1, y: 0 }),
+      );
     };
   };
 
@@ -683,11 +906,21 @@ export function DesignEditor({
   const fieldsOf = (placeOnDrawing?: (id: string) => ReactNode) =>
     tree === null || chosen.length === 0 ? null : (
       <div className="flex flex-col gap-3">
-        <DesignAlignFields {...arranged} onChange={changeTogether} />
+        {selected !== null && (copyPart !== null || isDesignCopy(selected.element)) ? (
+          <DesignCopyFields
+            tree={tree}
+            node={selected}
+            isPart={copyPart !== null}
+            disabled={!canSetSelected}
+            actions={copyActions}
+            onChange={change}
+          />
+        ) : null}
+        {copyPart === null ? <DesignAlignFields {...arranged} onChange={changeTogether} /> : null}
         {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
         ) : null}
-        {selected?.element.type === "path" ? (
+        {selected?.element.type === "path" && copyPart === null ? (
           <PenFields
             pen={pen}
             disabled={!canChangeSelected}
@@ -702,18 +935,19 @@ export function DesignEditor({
           <DesignElementFields
             tree={tree}
             node={selected}
-            saved={saved.get(selected.element.id) ?? selected.element}
-            disabled={!canChangeSelected}
+            saved={whole.get(selected.element.id) ?? selected.element}
+            disabled={!canSetSelected}
             onChange={change}
             onPreview={(props) =>
               setPreview(props === null ? undefined : { id: selected.element.id, props })
             }
             onSet={setSettings}
-            fileColors={() => colorsIn(saved.values())}
+            fileColors={fileColors}
             onOpenFill={(id) =>
               setOpenFill(id === null ? undefined : { element: selected.element.id, id })
             }
-            placeOnDrawing={placeOnDrawing}
+            // Nothing in a copy has handles.
+            placeOnDrawing={copyPart === null ? placeOnDrawing : undefined}
             images={images.fields}
             onFont={writeWithFont}
           />
@@ -740,325 +974,404 @@ export function DesignEditor({
         />
       ),
   };
-  return (
-    <div
-      data-design-panel
-      className="@container/design flex min-h-0 flex-1 flex-col"
-      data-owns-undo
-      data-own-shortcuts={OWN_SHORTCUTS}
-      onKeyDown={onKeyDown}
-      onCopy={onCopy}
-      onCut={onCopy}
-      onPaste={onPaste}
-    >
-      <header className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2">
-        <Popover>
-          <PopoverTrigger
-            render={<Button size="sm" variant="ghost" className="min-w-0 shrink" />}
-            disabled={page === null}
-            aria-label={page === null ? gt`Pages` : undefined}
-          >
-            {/* Empty while the file loads: the arrow would move once the name is there. */}
-            {page === null ? null : (
-              <>
-                <span className="truncate">{pageName(page) ?? gt`Untitled`}</span>
-                <ChevronDownIcon />
-              </>
-            )}
-          </PopoverTrigger>
-          <PopoverPopup align="start" padding="none" width="sm">
-            <div className="flex max-h-[min(32rem,var(--available-height))] flex-col">
-              <DesignPages {...pagesProps} />
-            </div>
-          </PopoverPopup>
-        </Popover>
-        {/* What follows stays where it is once the name of the page is there. */}
-        <div className="flex-1" />
-        {readOnly || isNewer ? null : (
-          <DesignEditActions
-            canUndo={design?.canUndo === true}
-            canRedo={design?.canRedo === true}
-            onTurn={turn}
-            actions={actions}
-            isAdding={isAdding}
-            onAdding={(next) => {
-              setIsAdding(next);
-              if (next) setTool("select");
-            }}
-            focusAfter={canvas}
-          />
-        )}
-        <ZoomMenu
-          camera={camera}
-          hasSelection={chosen.length > 0}
-          onZoomBy={zoomBy}
-          onZoomTo={zoomTo}
-          onShowAll={showAll}
-          onShowSelected={showSelected}
-          focusAfter={canvas}
-        />
-        <DesignExportButton
-          tree={tree}
-          nodes={chosen}
-          // The side panel has it already, where there is one.
-          className={panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
-        />
-        {history?.button}
-        {onToggleMaximized === undefined ? null : (
-          <Button
-            size="sm"
-            variant="ghost-muted"
-            aria-pressed={!maximized}
-            data-pressed={maximized ? undefined : ""}
-            aria-label={gt`Conversation`}
-            onClick={onToggleMaximized}
-          >
-            <MessageSquareTextIcon />
-            <span className="@max-[26rem]/design:hidden">
-              <T>Conversation</T>
-            </span>
-          </Button>
-        )}
-      </header>
-      <div
-        className={cn(
-          "flex min-h-0 flex-1",
-          panel !== undefined && "flex-col @min-[40rem]/design:flex-row",
-        )}
-      >
-        <aside className="@min-[60rem]/design:flex hidden w-58 shrink-0 flex-col border-border border-e">
-          <DesignPages {...pagesProps} />
-        </aside>
-        <div
-          className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50"
-          {...images.dropProps}
-        >
-          {history?.banner}
-          <DesignCanvas
-            key={page?.id ?? "loading"}
-            ref={canvas}
-            camera={page === null ? null : camera}
-            elements={elements}
-            tree={tree}
-            revision={file?.revision ?? 0}
-            selectedIds={selectedIds}
-            isAdding={isAdding}
-            tool={isLooking ? "look" : crop.open === null ? tool : "hand"}
-            crop={crop.open}
-            onOpenImage={crop.start}
-            canEdit={canEdit}
-            size={size}
-            onResize={setSize}
-            onSelect={(ids) => {
-              setSelection(ids);
-              setOpenFill(undefined);
-              pen.release();
-            }}
+  const leftPanel = (
+    <LeftPanel
+      isInLibrary={isInLibrary}
+      onChoose={setIsInLibrary}
+      library={
+        library === null || page === null ? null : (
+          <DesignLibraryPanel
+            disabled={!canEdit}
+            revision={revision}
+            fileColors={fileColors}
+            onPreview={(id, props) => setPreview(props === null ? undefined : { id, props })}
             onChange={change}
-            onMenu={(event) => {
-              const { clientX, clientY, currentTarget } = event;
-              const around = currentTarget.querySelector("[data-design-selection]");
-              // A key has no place of its own: the menu opens by what is selected.
-              const isByKey = contextMenuSourceOf(event) === "keyboard";
-              setMenuAt(
-                isByKey && around !== null
-                  ? around
-                  : { getBoundingClientRect: () => new DOMRect(clientX, clientY) },
-              );
-            }}
-            onDrawn={() => setTool("select")}
-            onWrite={write}
-            frameName={frameName}
-            gradientId={openFill?.id ?? null}
-            pen={pen}
-            onPoint={onPoint}
-            renderPins={renderPins}
-            renderSize={({ width, height, count, isLine, isStill }) => {
-              // While a hand changes it, only its numbers say how large it gets.
-              const followed =
-                isStill && selected !== null && tree !== null
-                  ? followedSides(tree, selected.element)
-                  : null;
-              const size = isLine
-                ? sizeText.length(width)
-                : `${followed?.width ?? sizeText.length(width)} × ${followed?.height ?? sizeText.length(height)}`;
-              const text = count > 1 ? gt`${{ elements: severalText }}, ${{ size }}` : size;
-              const label = <span className={DESIGN_SIZE_CLASS}>{text}</span>;
-              // Settings that are open stay so while a handle of their gradient is dragged.
-              return chosen.length === 0 || (!isStill && !isBubbleOpen) ? (
-                label
-              ) : (
-                <Popover
-                  open={isBubbleOpen}
-                  onOpenChange={(open) => {
-                    setIsBubbleOpen(open);
-                    setOpenFill(undefined);
-                  }}
-                >
-                  <PopoverTrigger
-                    render={
-                      <button
-                        type="button"
-                        data-design-control
-                        aria-label={gt`Settings, ${{ size: text }}`}
-                        className="shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
-                      />
-                    }
-                  >
-                    {label}
-                  </PopoverTrigger>
-                  <PopoverPopup width="sm">
-                    {fieldsOf((id) => (
-                      <div className="px-3 pt-3">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="w-full"
-                          onClick={() => {
-                            setIsBubbleOpen(false);
-                            if (selected !== null)
-                              setOpenFill({ element: selected.element.id, id });
-                          }}
-                        >
-                          <T>Place on the drawing</T>
-                        </Button>
-                      </div>
-                    ))}
-                  </PopoverPopup>
-                </Popover>
-              );
-            }}
+            components={
+              hasComponents ? (
+                <LibraryComponents
+                  elements={saved}
+                  source={source}
+                  disabled={!canEdit}
+                  onInsert={(id) => insert(id, null)}
+                />
+              ) : null
+            }
           />
-          {images.status}
-          <DesignContextMenu
-            at={menuAt}
-            actions={actions}
-            onClose={() => setMenuAt(null)}
+        )
+      }
+    >
+      <DesignPages {...pagesProps} />
+    </LeftPanel>
+  );
+  return (
+    <DesignLibraryContext value={library}>
+      <div
+        data-design-panel
+        className="@container/design flex min-h-0 flex-1 flex-col"
+        data-owns-undo
+        data-own-shortcuts={OWN_SHORTCUTS}
+        onKeyDown={onKeyDown}
+        onCopy={onCopy}
+        onCut={onCopy}
+        onPaste={onPaste}
+      >
+        <header className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2">
+          <Popover>
+            <PopoverTrigger
+              render={<Button size="sm" variant="ghost" className="min-w-0 shrink" />}
+              disabled={page === null}
+              aria-label={page === null ? gt`Pages` : undefined}
+            >
+              {/* Empty while the file loads: the arrow would move once the name is there. */}
+              {page === null ? null : (
+                <>
+                  <span className="truncate">{pageName(page) ?? gt`Untitled`}</span>
+                  <ChevronDownIcon />
+                </>
+              )}
+            </PopoverTrigger>
+            <PopoverPopup align="start" padding="none" width="sm">
+              <div className="flex max-h-[min(32rem,var(--available-height))] flex-col">
+                {leftPanel}
+              </div>
+            </PopoverPopup>
+          </Popover>
+          {/* What follows stays where it is once the name of the page is there. */}
+          <div className="flex-1" />
+          {readOnly || isNewer ? null : (
+            <DesignEditActions
+              canUndo={design?.canUndo === true}
+              canRedo={design?.canRedo === true}
+              onTurn={turn}
+              actions={actions}
+              isAdding={isAdding}
+              onAdding={(next) => {
+                setIsAdding(next);
+                if (next) setTool("select");
+              }}
+              focusAfter={canvas}
+            />
+          )}
+          <ZoomMenu
+            camera={camera}
+            hasSelection={chosen.length > 0}
+            onZoomBy={zoomBy}
+            onZoomTo={zoomTo}
+            onShowAll={showAll}
+            onShowSelected={showSelected}
             focusAfter={canvas}
           />
-          <p role="status" className="sr-only">
-            {chosen.length > 1 ? gt`Selected: ${{ elements: severalText }}` : null}
-          </p>
-          <DesignWelcome
-            environmentId={environmentId}
-            elements={elements}
-            isLoaded={page !== null}
-            canEdit={canEdit}
-            isPageEmpty={top.length === 0 && !isLooking}
-            isDrawing={tool !== "select" && tool !== "hand" && !isCommenting}
-            canvas={canvas}
+          <DesignExportButton
+            tree={tree}
+            nodes={chosen}
+            // The side panel has it already, where there is one.
+            className={panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
           />
-          {isPast ? null : reminder}
-          <div className="@container/tools pointer-events-none absolute inset-x-2 bottom-4 flex flex-col items-center gap-2">
-            {isAdding && canEdit ? (
-              <div className="popup-surface pointer-events-auto flex items-center gap-2 rounded-xl py-1 ps-3 pe-1 text-xs">
-                <T>Tap each element to select</T>
-                <Button size="xs" variant="ghost" onClick={() => setIsAdding(false)}>
-                  <T context="ends the selection of several elements">Done</T>
-                </Button>
-              </div>
-            ) : null}
-            {crop.open === null && canEdit && (tool === "pen" || pen.state !== null) ? (
-              <PenBar pen={pen} onUsed={focusCanvas} />
-            ) : null}
-            {crop.open !== null ? (
-              crop.open.bar
-            ) : isPast ? null : reviewBar !== null ? (
-              reviewBar
-            ) : noChange !== null ? (
-              <p className="popup-surface rounded-xl px-3 py-2 text-center text-muted-foreground text-xs">
-                {noChange}
-              </p>
-            ) : (
-              <div
-                role="toolbar"
-                aria-label={gt`Tools`}
-                // Closer together on a small phone, where every tool still has to fit.
-                className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[28rem]/tools:gap-0.5 @max-[28rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[28rem]/tools:[&>button]:w-8 @max-[28rem]/tools:[&>button[aria-haspopup]]:w-6"
-              >
-                <ToolButton
-                  icon={MousePointer2Icon}
-                  label={gt({ context: "design tool" })`Select`}
-                  shortcut="V"
-                  active={tool === "select"}
-                  onClick={() => chooseTool("select")}
-                />
-                <ToolButton
-                  icon={HandIcon}
-                  label={gt({ context: "design tool, moves the canvas" })`Hand`}
-                  shortcut="H"
-                  active={tool === "hand"}
-                  onClick={() => chooseTool("hand")}
-                />
-                <Separator orientation="vertical" className="mx-1 h-5" />
-                <ToolButton
-                  icon={FrameIcon}
-                  label={gt`Frame`}
-                  shortcut="F"
-                  active={tool === "frame"}
-                  disabled={!canEdit}
-                  onClick={() => chooseTool("frame")}
-                />
-                <FrameFormats disabled={!canEdit} onChoose={chooseFrame} />
-                <ShapeTools tool={tool} disabled={!canEdit} onChoose={chooseTool} />
-                <ToolButton
-                  icon={PenToolIcon}
-                  label={gt({ context: "design tool, draws curves" })`Pen`}
-                  shortcut="P"
-                  active={tool === "pen"}
-                  disabled={!canEdit}
-                  onClick={() => chooseTool("pen")}
-                />
-                <ToolButton
-                  icon={TypeIcon}
-                  label={gt({ context: "design tool, writes on the canvas" })`Text`}
-                  shortcut="T"
-                  active={tool === "text"}
-                  disabled={!canEdit}
-                  onClick={() => chooseTool("text")}
-                />
-                {images.tool}
-                {hasCommentTool ? (
-                  <>
-                    <Separator orientation="vertical" className="mx-1 h-5" />
-                    <ToolButton
-                      icon={MessageSquarePlusIcon}
-                      label={gt({ context: "design tool, leaves a note on an element" })`Comment`}
-                      shortcut="C"
-                      active={isCommenting}
-                      disabled={!canComment}
-                      onClick={() => chooseTool("comment")}
-                    />
-                  </>
-                ) : null}
-              </div>
-            )}
-          </div>
-        </div>
-        {panel ?? (
-          <aside className="@min-[60rem]/design:block hidden w-65 shrink-0 overflow-y-auto border-border border-s">
-            {chosen.length === 0 ? (
-              <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
-            ) : (
-              <>
-                {selected === null ? (
-                  <section aria-label={severalText} className="flex flex-col gap-3 p-4">
-                    <h2 className="flex items-center gap-2 font-medium text-sm">
-                      <ShapesIcon className="size-4 text-muted-foreground" />
-                      {severalText}
-                    </h2>
-                    {fieldsOf()}
-                  </section>
-                ) : (
-                  <SelectedElement element={selected.element}>{fieldsOf()}</SelectedElement>
-                )}
-                <DesignExport tree={tree} nodes={chosen} />
-              </>
-            )}
+          {history?.button}
+          {onToggleMaximized === undefined ? null : (
+            <Button
+              size="sm"
+              variant="ghost-muted"
+              aria-pressed={!maximized}
+              data-pressed={maximized ? undefined : ""}
+              aria-label={gt`Conversation`}
+              onClick={onToggleMaximized}
+            >
+              <MessageSquareTextIcon />
+              <span className="@max-[26rem]/design:hidden">
+                <T>Conversation</T>
+              </span>
+            </Button>
+          )}
+        </header>
+        <div
+          className={cn(
+            "flex min-h-0 flex-1",
+            panel !== undefined && "flex-col @min-[40rem]/design:flex-row",
+          )}
+        >
+          <aside className="@min-[60rem]/design:flex hidden w-58 shrink-0 flex-col border-border border-e">
+            {leftPanel}
           </aside>
-        )}
+          <div
+            className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50"
+            {...dropProps}
+          >
+            {history?.banner}
+            <DesignCanvas
+              key={page?.id ?? "loading"}
+              ref={canvas}
+              camera={page === null ? null : camera}
+              elements={elements}
+              tree={tree}
+              revision={file?.revision ?? 0}
+              selectedIds={selectedIds}
+              isAdding={isAdding}
+              tool={isLooking ? "look" : crop.open === null ? tool : "hand"}
+              crop={crop.open}
+              onOpenImage={crop.start}
+              canEdit={canEdit}
+              size={size}
+              onResize={setSize}
+              onSelect={(ids) => {
+                setSelection(ids);
+                setOpenFill(undefined);
+                pen.release();
+              }}
+              onChange={change}
+              onMenu={(event) => {
+                const { clientX, clientY, currentTarget } = event;
+                const around = currentTarget.querySelector("[data-design-selection]");
+                // A key has no place of its own: the menu opens by what is selected.
+                const isByKey = contextMenuSourceOf(event) === "keyboard";
+                setMenuAt(
+                  isByKey && around !== null
+                    ? around
+                    : { getBoundingClientRect: () => new DOMRect(clientX, clientY) },
+                );
+              }}
+              onDrawn={() => setTool("select")}
+              onWrite={write}
+              frameName={frameName}
+              gradientId={openFill?.id ?? null}
+              pen={pen}
+              onPoint={(id, point) => onPoint(id && copyOf(id), point)}
+              renderPins={renderPins}
+              renderSize={({ width, height, count, isLine, isStill }) => {
+                // While a hand changes it, only its numbers say how large it gets.
+                const followed =
+                  isStill && selected !== null && tree !== null
+                    ? followedSides(tree, selected.element)
+                    : null;
+                const size = isLine
+                  ? sizeText.length(width)
+                  : `${followed?.width ?? sizeText.length(width)} × ${followed?.height ?? sizeText.length(height)}`;
+                const text = count > 1 ? gt`${{ elements: severalText }}, ${{ size }}` : size;
+                const label = <span className={DESIGN_SIZE_CLASS}>{text}</span>;
+                // Settings that are open stay so while a handle of their gradient is dragged.
+                return chosen.length === 0 || (!isStill && !isBubbleOpen) ? (
+                  label
+                ) : (
+                  <Popover
+                    open={isBubbleOpen}
+                    onOpenChange={(open) => {
+                      setIsBubbleOpen(open);
+                      setOpenFill(undefined);
+                    }}
+                  >
+                    <PopoverTrigger
+                      render={
+                        <button
+                          type="button"
+                          data-design-control
+                          aria-label={gt`Settings, ${{ size: text }}`}
+                          className="shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
+                        />
+                      }
+                    >
+                      {label}
+                    </PopoverTrigger>
+                    <PopoverPopup width="sm">
+                      {fieldsOf((id) => (
+                        <div className="px-3 pt-3">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => {
+                              setIsBubbleOpen(false);
+                              if (selected !== null)
+                                setOpenFill({ element: selected.element.id, id });
+                            }}
+                          >
+                            <T>Place on the drawing</T>
+                          </Button>
+                        </div>
+                      ))}
+                    </PopoverPopup>
+                  </Popover>
+                );
+              }}
+            />
+            {images.status}
+            <DesignContextMenu
+              at={menuAt}
+              actions={actions}
+              onClose={() => setMenuAt(null)}
+              focusAfter={canvas}
+            />
+            <p role="status" className="sr-only">
+              {chosen.length > 1 ? gt`Selected: ${{ elements: severalText }}` : null}
+            </p>
+            <DesignWelcome
+              environmentId={environmentId}
+              elements={elements}
+              isLoaded={page !== null}
+              canEdit={canEdit}
+              isPageEmpty={top.length === 0 && !isLooking}
+              isDrawing={tool !== "select" && tool !== "hand" && !isCommenting}
+              canvas={canvas}
+            />
+            {isPast ? null : reminder}
+            <div className="@container/tools pointer-events-none absolute inset-x-2 bottom-4 flex flex-col items-center gap-2">
+              {isAdding && canEdit ? (
+                <div className="popup-surface pointer-events-auto flex items-center gap-2 rounded-xl py-1 ps-3 pe-1 text-xs">
+                  <T>Tap each element to select</T>
+                  <Button size="xs" variant="ghost" onClick={() => setIsAdding(false)}>
+                    <T context="ends the selection of several elements">Done</T>
+                  </Button>
+                </div>
+              ) : null}
+              {crop.open === null && canEdit && (tool === "pen" || pen.state !== null) ? (
+                <PenBar pen={pen} onUsed={focusCanvas} />
+              ) : null}
+              {crop.open !== null ? (
+                crop.open.bar
+              ) : isPast ? null : reviewBar !== null ? (
+                reviewBar
+              ) : noChange !== null ? (
+                <p className="popup-surface rounded-xl px-3 py-2 text-center text-muted-foreground text-xs">
+                  {noChange}
+                </p>
+              ) : (
+                <div
+                  role="toolbar"
+                  aria-label={gt`Tools`}
+                  // Closer together on a small phone, where every tool still has to fit.
+                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[28rem]/tools:gap-0.5 @max-[28rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[28rem]/tools:[&>button]:w-8 @max-[28rem]/tools:[&>button[aria-haspopup]]:w-6"
+                >
+                  <ToolButton
+                    icon={MousePointer2Icon}
+                    label={gt({ context: "design tool" })`Select`}
+                    shortcut="V"
+                    active={tool === "select"}
+                    onClick={() => chooseTool("select")}
+                  />
+                  <ToolButton
+                    icon={HandIcon}
+                    label={gt({ context: "design tool, moves the canvas" })`Hand`}
+                    shortcut="H"
+                    active={tool === "hand"}
+                    onClick={() => chooseTool("hand")}
+                  />
+                  <Separator orientation="vertical" className="mx-1 h-5" />
+                  <ToolButton
+                    icon={FrameIcon}
+                    label={gt`Frame`}
+                    shortcut="F"
+                    active={tool === "frame"}
+                    disabled={!canEdit}
+                    onClick={() => chooseTool("frame")}
+                  />
+                  <FrameFormats disabled={!canEdit} onChoose={chooseFrame} />
+                  <ShapeTools tool={tool} disabled={!canEdit} onChoose={chooseTool} />
+                  <ToolButton
+                    icon={PenToolIcon}
+                    label={gt({ context: "design tool, draws curves" })`Pen`}
+                    shortcut="P"
+                    active={tool === "pen"}
+                    disabled={!canEdit}
+                    onClick={() => chooseTool("pen")}
+                  />
+                  <ToolButton
+                    icon={TypeIcon}
+                    label={gt({ context: "design tool, writes on the canvas" })`Text`}
+                    shortcut="T"
+                    active={tool === "text"}
+                    disabled={!canEdit}
+                    onClick={() => chooseTool("text")}
+                  />
+                  {images.tool}
+                  {hasCommentTool ? (
+                    <>
+                      <Separator orientation="vertical" className="mx-1 h-5" />
+                      <ToolButton
+                        icon={MessageSquarePlusIcon}
+                        label={gt({ context: "design tool, leaves a note on an element" })`Comment`}
+                        shortcut="C"
+                        active={isCommenting}
+                        disabled={!canComment}
+                        onClick={() => chooseTool("comment")}
+                      />
+                    </>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          </div>
+          {panel ?? (
+            <aside className="@min-[60rem]/design:block hidden w-65 shrink-0 overflow-y-auto border-border border-s">
+              {chosen.length === 0 ? (
+                <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
+              ) : (
+                <>
+                  {selected === null ? (
+                    <section aria-label={severalText} className="flex flex-col gap-3 p-4">
+                      <h2 className="flex items-center gap-2 font-medium text-sm">
+                        <ShapesIcon className="size-4 text-muted-foreground" />
+                        {severalText}
+                      </h2>
+                      {fieldsOf()}
+                    </section>
+                  ) : (
+                    <SelectedElement
+                      element={selected.element}
+                      menu={
+                        copy !== undefined && isDesignCopy(copy) ? (
+                          <DesignCopyMenu disabled={!canSetSelected} actions={copyActions} />
+                        ) : null
+                      }
+                    >
+                      {fieldsOf()}
+                    </SelectedElement>
+                  )}
+                  <DesignExport tree={tree} nodes={chosen} />
+                </>
+              )}
+            </aside>
+          )}
+        </div>
       </div>
-    </div>
+    </DesignLibraryContext>
+  );
+}
+
+/** The pages with what they hold, or what is saved for all of them. */
+function LeftPanel({
+  isInLibrary,
+  onChoose,
+  library,
+  children,
+}: {
+  readonly isInLibrary: boolean;
+  readonly onChoose: (isInLibrary: boolean) => void;
+  /** Null for a server that saves nothing. */
+  readonly library: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  if (library === null) return children;
+  return (
+    <>
+      <div className="shrink-0 px-2 pt-2">
+        <ToggleGroup<"layers" | "library">
+          aria-label={gt`Left panel`}
+          className="w-full *:flex-1"
+          value={[isInLibrary ? "library" : "layers"]}
+          onValueChange={([next]) => {
+            if (next !== undefined) onChoose(next === "library");
+          }}
+        >
+          <Toggle value="layers">
+            <T context="what a page of a design holds">Layers</T>
+          </Toggle>
+          <Toggle value="library">
+            <T context="the colors and text styles saved for a design">Library</T>
+          </Toggle>
+        </ToggleGroup>
+      </div>
+      {isInLibrary ? library : children}
+    </>
   );
 }
 
@@ -1098,9 +1411,11 @@ const once = (isRepeated: boolean, run: () => void) => (isRepeated ? () => undef
 /** What is selected, in the side panel. */
 function SelectedElement({
   element,
+  menu,
   children,
 }: {
   readonly element: DesignElement;
+  readonly menu: ReactNode;
   readonly children: ReactNode;
 }) {
   const messages = useMessages();
@@ -1111,7 +1426,11 @@ function SelectedElement({
         {createElement(element.type === "frame" ? frameIcon(element) : icon, {
           className: "size-4 text-muted-foreground",
         })}
-        {messages(label)}
+        <span className="min-w-0 flex-1 truncate">
+          {/* A copy goes by the name of its component, unless it has one of its own. */}
+          {(isDesignCopy(element) ? layerName(element) : null) ?? messages(label)}
+        </span>
+        {menu}
       </h2>
       {children}
     </section>

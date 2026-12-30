@@ -1,6 +1,7 @@
 import { T } from "gt-react";
 import { type ReactNode } from "react";
 
+import { useCoveredByFramePage } from "./new-design/appFrameSlots";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
 
 export function RightPanelSheet(props: {
@@ -9,9 +10,11 @@ export function RightPanelSheet(props: {
   open: boolean;
   onClose: () => void;
 }) {
+  // Closed only from view: the panel is still open, and back with its thread.
+  const covered = useCoveredByFramePage();
   return (
     <Sheet
-      open={props.open}
+      open={props.open && !covered}
       onOpenChange={(open, eventDetails) => {
         if (open) return;
         // Base UI's dismiss handler fires on held Esc repeats after a nested popup closes.

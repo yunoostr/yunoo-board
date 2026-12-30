@@ -3,15 +3,17 @@
 import * as NodeCrypto from "node:crypto";
 
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { DESIGN_COPY, isDesignComponent } from "@yunoo/shared/designCopies";
 import {
   autoLayoutOf,
   type DesignAutoLayout,
   type DesignSizing,
   sizingOf,
 } from "@yunoo/shared/designLayout";
+import { isSavedDesign } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
-import { isObject } from "./botSettings.ts";
+import { isObject } from "./json.ts";
 
 export interface DesignInside {
   readonly count: number;
@@ -127,16 +129,31 @@ const line = (
   depth: number,
   inside: DesignInside | undefined,
   holder: DesignAutoLayout | null,
+  component: DesignElement | undefined,
 ) => {
   const { id, type, version, props } = element;
   const { x, y } = boxOf(element);
+  const isSaved = isSavedDesign(type);
+  const says = (value: DesignProps[string] | undefined, before = "") =>
+    typeof value === "string" || typeof value === "number"
+      ? `${before}${quoted(String(value)).slice(1, -1)}`
+      : undefined;
   return [
-    `${" ".repeat(depth)}${id} ${quoted(type).slice(1, -1)}`,
+    `${" ".repeat(depth)}${id} ${isDesignComponent(element) ? "component " : ""}${quoted(type).slice(1, -1)}`,
     typeof props.name === "string" ? quoted(props.name) : undefined,
+    // Without a name of its own, a copy goes by that of its component.
+    component !== undefined && component.props.name !== props.name
+      ? `of ${quoted(typeof component.props.name === "string" ? component.props.name : component.id)}`
+      : undefined,
     `v${version}`,
     // Where its frame puts it, its x and y say nothing.
-    type === "page" || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
+    type === "page" || isSaved || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
     sizeShown(element, holder),
+    ...(type === "color" ? [says(props.light), says(props.dark, "dark ")] : []),
+    ...(type === "text-style"
+      ? [says(props.fontSize), says(props.fontFamily), says(props.fontWeight)]
+      : []),
+    says(props.colorMode),
     autoLayoutOf(element)?.direction,
     props.hidden === true ? "hidden" : undefined,
     props.locked === true ? "locked" : undefined,
@@ -177,7 +194,9 @@ export const listDesign = (
     elements: part
       .map(({ element, depth }) => {
         const holder = element.parentId === null ? undefined : tree.get(element.parentId);
-        return line(element, depth, tree.insideOf(element.id), autoLayoutOf(holder));
+        const component =
+          element.type === DESIGN_COPY ? tree.get(String(element.props.component)) : undefined;
+        return line(element, depth, tree.insideOf(element.id), autoLayoutOf(holder), component);
       })
       .join("\n"),
     ...(last !== undefined && start + limit < all.length && { next: last.element.id }),
