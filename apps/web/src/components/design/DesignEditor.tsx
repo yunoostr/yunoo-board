@@ -70,6 +70,9 @@ import { cn, randomUUID } from "~/lib/utils";
 
 import { useDesignCommenting } from "./comments/useDesignCommenting";
 import type { DesignReview } from "./comments/useDesignReview";
+import { CombineFields } from "./combine/CombineFields";
+import { drawnAlone } from "./combine/combineShapes";
+import { useCombining } from "./combine/useCombining";
 import {
   type DesignCopyActions,
   DesignCopyFields,
@@ -104,6 +107,7 @@ import { pageOf } from "./cursor/cursorSpots";
 import { DesignCanvas, type DesignCanvasProps, type DesignTool } from "./DesignCanvas";
 import {
   allBeside,
+  canHoldTogether,
   deleteAll,
   groupsIn,
   holdTogether,
@@ -293,7 +297,9 @@ export function DesignEditor({
   /** The settings in a bubble, where there is no room for the side panel. */
   const [isBubbleOpen, setIsBubbleOpen] = useState(false);
   const fonts = useDesignFonts();
-  const tree = page === null ? null : designTree(elements, page.id, fonts);
+  const tree = useCombining(page?.id ?? null, () =>
+    page === null ? null : designTree(elements, page.id, fonts),
+  );
   const top = tree?.top ?? [];
   const extents = top.map(({ extent }) => extent);
   const frameCount = top.filter(({ element }) => element.type === "frame").length;
@@ -309,6 +315,7 @@ export function DesignEditor({
   const capabilities = useServerConfigs().get(environmentId)?.environment.capabilities;
   const hasLibrary = capabilities?.designLibrary === true;
   const hasComponents = capabilities?.designComponents === true;
+  const knowsCombinations = capabilities?.designCombine === true;
   const hasNotes = capabilities?.designNotes === true;
   const library = hasLibrary
     ? designLibrary(elements, designColorMode(seen, selected?.element.id ?? null))
@@ -569,7 +576,8 @@ export function DesignEditor({
         : null,
       hasNotes,
     );
-    if (!change(operations) || !isHere || (place !== undefined && isBusy())) return;
+    const sent = knowsCombinations ? operations : drawnAlone(on, operations);
+    if (!change(sent) || !isHere || (place !== undefined && isBusy())) return;
     setSelection(ids);
     setTool("select");
     move((view, within) => revealed(view, rect, within));
@@ -761,10 +769,15 @@ export function DesignEditor({
   const actions: DesignActions = {
     canEdit,
     onMakeComponent: !hasComponents ? null : makeSelectedComponent,
-    canMakeComponent: canChangeSelected && component === null,
+    canMakeComponent:
+      canChangeSelected &&
+      component === null &&
+      tree !== null &&
+      canHoldTogether(tree, selectedIds),
     onDetach: detachable === null ? null : copyActions.onDetach,
     hasSelection: chosen.length > 0,
     canChange: changeable.length > 0,
+    canHold: tree !== null && canHoldTogether(tree, selectedIds),
     canUngroup: tree !== null && groupsIn(tree, selectedIds).length > 0,
     isLocked: tree !== null && isAll(tree, selectedIds, "locked"),
     isHidden: tree !== null && isAll(tree, selectedIds, "hidden"),
@@ -1084,6 +1097,17 @@ export function DesignEditor({
         {copyPart === null ? <DesignAlignFields {...arranged} onChange={changeTogether} /> : null}
         {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
+        ) : null}
+        {knowsCombinations && copyPart === null ? (
+          <CombineFields
+            tree={tree}
+            ids={selectedIds}
+            selected={selected}
+            revision={revision}
+            disabled={!canChangeSelected}
+            onChange={changeTogether}
+            onSelect={(id) => setSelection([id])}
+          />
         ) : null}
         {selected?.element.type === "path" && copyPart === null ? (
           <PenFields

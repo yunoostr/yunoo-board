@@ -36,14 +36,10 @@ const SAVED: ReadonlyArray<string> = ["color", "text-style"];
 /** Whether elements of this type stand on a shelf, and nowhere else. */
 export const isSavedDesign = (type: string): boolean => SAVED.includes(type);
 /** The format that a file needs to hold an element of this type, with these settings. */
-export const designFormatOf = (type: string, props: DesignProps = {}): number =>
-  isDesignNote({ type, props }) || isRoutedLine({ type, props })
-    ? 5
-    : type === DESIGN_COPY
-      ? 3
-      : isSavedDesign(type)
-        ? 2
-        : 1;
+export const designFormatOf = (type: string, props: DesignProps = {}): number => {
+  if (isDesignNote({ type, props }) || isRoutedLine({ type, props })) return 5;
+  return type === "combination" ? 4 : type === DESIGN_COPY ? 3 : isSavedDesign(type) ? 2 : 1;
+};
 
 export type DesignColorMode = "light" | "dark";
 

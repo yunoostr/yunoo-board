@@ -12,7 +12,7 @@ import {
   routeLine,
   turned,
 } from "@yunoo/shared/designArrows";
-import { patchDesignProps } from "@yunoo/shared/designElement";
+import { isDesignGroup, patchDesignProps } from "@yunoo/shared/designElement";
 import {
   autoLayoutOf,
   type DesignAutoLayout,
@@ -40,7 +40,7 @@ const numberOr = (value: DesignElement["props"][string] | undefined, other: numb
   typeof value === "number" ? value : other;
 const isShown = isInDesignFlow;
 const isPutWhole = ({ type, props }: DesignElement) =>
-  type === "group" || numberOr(props.rotation, 0) !== 0;
+  isDesignGroup(type) || numberOr(props.rotation, 0) !== 0;
 
 /** Around all of `rects`. */
 const around = (rects: ReadonlyArray<DesignLayoutRect>): DesignLayoutRect => {
@@ -111,7 +111,7 @@ export const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
   function sizesOf(element: DesignElement) {
     const { width = 0, height = 0 } = boxOf(element);
     const { type, props } = element;
-    const children = type === "group" ? tree.childrenOf(element.id) : [];
+    const children = isDesignGroup(type) ? tree.childrenOf(element.id) : [];
     const others = children.filter((child) => !isRoutedLine(child));
     const held = (others.length === 0 ? children : others).map(upright);
     const size =
@@ -124,7 +124,7 @@ export const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
               height,
             };
     const inside = held.length > 0 ? around(held) : { x: 0, y: 0, ...size };
-    const own = type === "group" && size.width === 0 ? around([inside, NOTHING]) : size;
+    const own = isDesignGroup(type) && size.width === 0 ? around([inside, NOTHING]) : size;
     return { inside, own };
   }
   function uprightOf(element: DesignElement): DesignLayoutRect {

@@ -137,6 +137,28 @@ it.effect("joins copies of a component, and boxes at one place", () =>
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("joins combined shapes from outside of what they are combined in", () =>
+  Effect.gen(function* () {
+    const ids = yield* draw(
+      { key: "both", type: "combination", settings: { operation: "unite", fill: "#dbe7f0" } },
+      box("one", 0, 0, { parent: "both" }),
+      box("two", 50, 0, { parent: "both" }),
+      box("b", 300, 0),
+      line("both", "b"),
+      { ...line("one", "two"), key: "inner" },
+    );
+    const [both, page] = [ids.get("both")!, (yield* inFile(ids.get("b")!))!.parentId];
+    const arrow = (yield* inFile(ids.get("arrow")!))!;
+    assert.equal(arrow.parentId, page);
+    assert.deepInclude(arrow.props, { from: both, x: 150, y: 30, width: 146 });
+    assert.equal((yield* inFile(ids.get("inner")!))!.parentId, page);
+    const refused = yield* ask("design_create", {
+      elements: [line("one", "two", {}, { parent: both })],
+    });
+    assert.isTrue(refused.isError);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("moves a box and its arrow follows, and never the arrow itself", () =>
   Effect.gen(function* () {
     const ids = yield* draw(box("a", 0, 0), box("b", 200, 0), line("a", "b"));

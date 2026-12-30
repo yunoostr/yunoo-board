@@ -2,9 +2,10 @@
  * Lines whose ends hang on elements, as a hand makes them and as other changes leave them. Where such
  * a line goes is in `designTree`, and never in an operation: moving a box says nothing of its arrows.
  */
-import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import type { DesignElement, DesignOperation, DesignProps } from "@yunoo/contracts";
 import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { isAttachedLine } from "@yunoo/shared/designArrows";
+import { canHoldDesign } from "@yunoo/shared/designElement";
 import { isDesignNote } from "@yunoo/shared/designNotes";
 
 import { type DesignDrawing, draw, placeAll, updateOf } from "./designChanges";
@@ -26,11 +27,12 @@ type Operations = ReadonlyArray<DesignOperation>;
 /** How far from a thin or tiny element an end still takes it, in units of the page. */
 const REACH = 4;
 
-/** The closest element that holds both. */
+/** The closest element that holds both, and may hold a line: a combination takes none. */
 function holderOfBoth(tree: DesignTree, one: string, other: string): string {
   for (let at: string | null = one; at !== null && at !== tree.page;) {
-    if (isInside(tree, other, at)) return at;
-    at = tree.nodes.get(at)?.element.parentId ?? null;
+    const element: DesignElement | undefined = tree.nodes.get(at)?.element;
+    if (canHoldDesign(element?.type ?? "", "line") && isInside(tree, other, at)) return at;
+    at = element?.parentId ?? null;
   }
   return tree.page;
 }
@@ -42,15 +44,17 @@ function holderOfBoth(tree: DesignTree, one: string, other: string): string {
 function targetAt(tree: DesignTree, point: DesignPoint, other: DesignPoint): DesignNode | null {
   const isWords = ({ element }: DesignNode) => element.type === "text" && !isDesignNote(element);
   const isLine = ({ element }: DesignNode) => element.type === "line";
-  const all = nodesAt(tree.top, point, REACH, isLine);
+  const all = nodesAt(tree.top, point, REACH, { skips: isLine });
   const last = all.at(-1);
   const boxes =
     last !== undefined && isWords(last)
-      ? nodesAt(tree.top, point, REACH, (node) => isLine(node) || isWords(node))
+      ? nodesAt(tree.top, point, REACH, { skips: (node) => isLine(node) || isWords(node) })
       : all;
   for (const path of [boxes, all]) {
-    // A copy is one thing: its parts are not in the file.
-    const node = path.find(({ element }) => isDesignCopy(element)) ?? path.at(-1);
+    // A copy is one thing: its parts are not in the file. So is a combination: its shapes are not seen.
+    const isWhole = ({ element }: DesignNode) =>
+      isDesignCopy(element) || element.type === "combination";
+    const node = path.find(isWhole) ?? path.at(-1);
     if (node === undefined || readCopyPart(node.element.id) !== null) continue;
     const { x, y } = shareOfPoint(placeOf(tree, node), other);
     if (x < 0 || x > 1 || y < 0 || y > 1) return node;
@@ -147,6 +151,27 @@ export function leftWhere(tree: DesignTree, isGone: (id: string) => boolean): Op
     const isLeft = [from, to].some((target) => target !== null && isGone(target.element.id));
     if (!isLeft || isGone(node.element.id) || isLocked(tree, node.element.id)) return [];
     return [updateOf(node.element, savedBox(node))];
+  });
+}
+
+/**
+ * What the lines say that hang on `gone` or on what is in it, when `id` takes its place: they go on to
+ * that. One between two things in it stays where it was.
+ */
+export function goingOnTo(tree: DesignTree, gone: string, id: string): Operations {
+  return attachedLines(tree).flatMap((node) => {
+    if (isLocked(tree, node.element.id)) return [];
+    const { from, to } = lineHolds(tree, node.element);
+    const [isFrom, isTo] = [from, to].map(
+      (target) => target !== null && isInside(tree, target.element.id, gone),
+    );
+    if (!isFrom && !isTo) return [];
+    return [
+      updateOf(
+        node.element,
+        isFrom && isTo ? savedBox(node) : { ...(isFrom && { from: id }), ...(isTo && { to: id }) },
+      ),
+    ];
   });
 }
 

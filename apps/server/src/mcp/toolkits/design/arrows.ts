@@ -5,7 +5,7 @@
 import type { DesignElement, DesignOperation, DesignProps } from "@yunoo/contracts";
 import { DESIGN_LIMITS, DesignElementId } from "@yunoo/contracts";
 import { isAttachedLine, isRoutedLine, lineTarget } from "@yunoo/shared/designArrows";
-import { mergeDesignProps } from "@yunoo/shared/designElement";
+import { canHoldDesign, mergeDesignProps } from "@yunoo/shared/designElement";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 
 import { placesOf } from "./designPlaces.ts";
@@ -24,11 +24,13 @@ const holdersOf = (get: Get, id: string | null): ReadonlyArray<string> => {
   return holders;
 };
 
-/** Where a line goes that hangs on `from` and `to`: in the closest that holds both. */
+/** Where a line goes that hangs on `from` and `to`: in the closest that holds both and may hold it. */
 export function holderOfEnds(get: Get, { props: { from, to } }: Pick<DesignElement, "props">) {
   const [first, last] = [from, to].flatMap((id) => {
     const target = typeof id === "string" ? get(id) : undefined;
-    return target === undefined ? [] : [holdersOf(get, target.parentId)];
+    if (target === undefined) return [];
+    const holders = holdersOf(get, target.parentId);
+    return [holders.filter((holder) => canHoldDesign(get(holder)?.type ?? "", "line"))];
   });
   const id = last === undefined ? first?.[0] : first!.find((holder) => last.includes(holder));
   return id === undefined ? undefined : DesignElementId.make(id);

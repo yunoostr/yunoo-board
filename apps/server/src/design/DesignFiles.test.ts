@@ -1345,6 +1345,111 @@ it.effect("shows an older app the drawing alone, as it is seen", () =>
   }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect(
+  "holds shapes that are combined, up to a limit, and gives an older app a group of them",
+  () =>
+    Effect.gen(function* () {
+      const files = yield* boot;
+      const target = inThread("one");
+      const page = yield* pageIn(files, target);
+      const square = (x: number) => ({ x, y: 0, width: 10, height: 10 });
+      yield* change(files, target, [
+        add("both", page, "combination", { operation: "unite", ...inClay }),
+        add("left", "both", "rectangle", square(0)),
+        add("right", "both", "rectangle", square(5)),
+        add("words", page, "text"),
+        add("empty", page, "combination"),
+      ]);
+      assert.equal((yield* files.read(target, owner)).format, 4);
+
+      const move = (what: string, into: string): DesignOperation => ({
+        type: "move",
+        id: id(what),
+        expectedVersion: 1,
+        parentId: id(into),
+        order: "a0",
+      });
+      for (const wrong of [
+        [add("lost", "both", "text")],
+        [add("lost", "both", "frame")],
+        [move("words", "both")],
+        Array.from({ length: 99 }, (_, index) => add(`more-${index}`, "both")),
+      ]) {
+        assert.equal(yield* reasonOf(change(files, target, wrong)), "invalid");
+      }
+
+      const [seen] = yield* files
+        .events({ target, format: 2 })
+        .pipe(Stream.take(1), Stream.runCollect);
+      assert(seen?.type === "snapshot");
+      assert.equal(seen.format, 4);
+      assert.isFalse(seen.elements.some(({ type }) => type === "combination"));
+      assert.isDefined(placeOf(seen.elements, "left"));
+      const both = seen.elements.find((element) => element.id === "both")!;
+      assert.equal(both.type, "group");
+      assert.notProperty(both.props, "fills");
+    }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("goes from components to combinations, and shows each app what it can draw", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const square = (x: number) => ({ x, y: 0, width: 10, height: 10 });
+    yield* change(files, target, [
+      add("states", page, "frame", { role: "variants" }),
+      add("card", "states", "frame", { role: "component", width: 40, height: 20 }),
+      add("sold", "states", "frame", { role: "component", width: 40, height: 20 }),
+      add("mug", page, "instance", { component: "card", x: 100 }),
+    ]);
+    assert.equal((yield* files.read(target, owner)).format, 3);
+    yield* change(files, target, [
+      add("both", "card", "combination", { operation: "unite", ...inClay }),
+      add("left", "both", "rectangle", square(0)),
+      add("right", "both", "rectangle", square(5)),
+    ]);
+    const file = yield* files.read(target, owner);
+    assert.equal(file.format, 4);
+    assert.lengthOf(file.elements, 8);
+
+    // Neither a component nor a copy is a shape.
+    const into = (what: string): DesignOperation => ({
+      type: "move",
+      id: id(what),
+      expectedVersion: 1,
+      parentId: id("both"),
+      order: "a0",
+    });
+    for (const wrong of [
+      add("lost", "both", "frame", { role: "component" }),
+      add("lost", "both", "instance", { component: "card" }),
+      into("mug"),
+      into("card"),
+      into("states"),
+    ]) {
+      const refused = yield* Effect.flip(change(files, target, [wrong]));
+      assert.equal(refused.reason, "invalid");
+      assert.include(refused.message, "A combination only holds shapes");
+    }
+
+    // One that has components, and one that has neither.
+    for (const format of [3, 1]) {
+      const [seen] = yield* files
+        .events({ target, format })
+        .pipe(Stream.take(1), Stream.runCollect);
+      assert(seen?.type === "snapshot");
+      assert.equal(seen.format, 4);
+      const types = seen.elements.map(({ type }) => type).toSorted();
+      const frames = ["frame", "frame", "frame", "frame"];
+      const shapes = ["rectangle", "rectangle", "rectangle", "rectangle"];
+      assert.deepEqual(types, [...frames, "group", "group", "page", ...shapes]);
+      const [ofCopy] = seen.elements.filter(({ parentId }) => parentId === "mug");
+      assert.equal(ofCopy!.type, "group");
+    }
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("takes saved colors back with a version, and copies a page as it looked then", () =>
   Effect.gen(function* () {
     const files = yield* boot;
@@ -2036,6 +2141,46 @@ it.effect.each([
     // Once written, it is what any version of the file may hold.
     yield* change(files, target, [patch(name, 2, { x: 1 })]);
     assert.equal((yield* files.read(target, owner)).format, 5);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("goes from combinations to notes, and shows each app what it can draw", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* withNotes(files, target);
+    const formatNow = Effect.map(files.read(target, owner), ({ format }) => format);
+    yield* change(files, target, [
+      add("both", page, "combination", { operation: "unite", ...inClay }),
+      add("left", "both", "rectangle", { x: 0, y: 500, width: 100, height: 60 }),
+    ]);
+    assert.equal(yield* formatNow, 4);
+    yield* change(files, target, [
+      patch("note", 1, { note: "#f6d978" }),
+      patch("arrow", 1, { from: id("a"), to: id("both"), curved: true }),
+    ]);
+    assert.equal(yield* formatNow, 5);
+    // A combination that comes later does not take the file back.
+    yield* change(files, target, [add("more", page, "combination")]);
+    assert.equal(yield* formatNow, 5);
+
+    const seenBy = (format: number) =>
+      Effect.gen(function* () {
+        const [seen] = yield* files
+          .events({ target, format })
+          .pipe(Stream.take(1), Stream.runCollect);
+        assert(seen?.type === "snapshot");
+        assert.equal(seen.format, 5);
+        const find = (name: string) => seen.elements.find((element) => element.id === name)!;
+        return { both: find("both").type, note: find("note").type, arrow: find("arrow").props };
+      });
+    // Upright, from under one to over the other, short of its head.
+    const straight = { x: -168, y: 278, width: 436, rotation: 90, end: "arrow" };
+    assert.deepEqual(yield* seenBy(3), { both: "group", note: "frame", arrow: straight });
+    assert.deepEqual(yield* seenBy(4), { both: "combination", note: "frame", arrow: straight });
+    const whole = yield* seenBy(5);
+    assert.deepInclude(whole, { both: "combination", note: "text" });
+    assert.deepInclude(whole.arrow, { to: "both", curved: true });
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 

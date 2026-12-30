@@ -3,6 +3,7 @@
  * around it. All of it is worked out in the space of what holds it, so a turned frame has guides too.
  */
 import { isRoutedLine } from "@yunoo/shared/designArrows";
+import { isDesignGroup } from "@yunoo/shared/designElement";
 
 import {
   type DesignPlace,
@@ -64,7 +65,8 @@ export function surroundingsOf(
   seen: DesignRect,
 ): DesignSurroundings {
   let frame = tree.nodes.get(holder);
-  while (frame?.element.type === "group") frame = tree.nodes.get(frame.element.parentId ?? "");
+  while (frame !== undefined && isDesignGroup(frame.element.type))
+    frame = tree.nodes.get(frame.element.parentId ?? "");
   const space = frame === undefined ? PAGE_SPACE : spaceOf(tree, frame.element.id);
   const isMoving = new Set(moving);
   const around = (nodes: ReadonlyArray<DesignNode>): ReadonlyArray<DesignNode> =>
@@ -72,7 +74,7 @@ export function surroundingsOf(
       const { id, type, props } = node.element;
       if (isMoving.has(id) || props.hidden === true || isRoutedLine(node.element)) return [];
       // The group that holds what is moved changes with it.
-      const isAround = type === "group" && moving.some((each) => isInside(tree, each, id));
+      const isAround = isDesignGroup(type) && moving.some((each) => isInside(tree, each, id));
       return isAround ? around(node.children) : [node];
     });
   return {

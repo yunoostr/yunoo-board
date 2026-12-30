@@ -4,6 +4,7 @@
  */
 import { type DesignElement, DesignElementId } from "@yunoo/contracts";
 import { isRoutedLine } from "@yunoo/shared/designArrows";
+import { withoutCombinations } from "@yunoo/shared/designCombine";
 import { DESIGN_NOTE, isDesignNote } from "@yunoo/shared/designNotes";
 
 import { placesOf } from "../mcp/toolkits/design/designPlaces.ts";
@@ -24,8 +25,19 @@ const OF_SHEET = [
   "link",
 ];
 
-/** `elements` as they are drawn, each with its own values: see `drawnDesign`. */
-export function withoutNotes(elements: ReadonlyArray<DesignElement>): ReadonlyArray<DesignElement> {
+/**
+ * What an app that reads files up to the format `known` gets of a newer one. `elements` are as they are
+ * drawn, each with its own values: see `drawnDesign`.
+ */
+export const forFormat = (
+  known: number,
+  elements: ReadonlyArray<DesignElement>,
+): ReadonlyArray<DesignElement> => {
+  const combined = known < 4 ? withoutCombinations(elements) : elements;
+  return known < 5 ? withoutNotes(combined) : combined;
+};
+
+function withoutNotes(elements: ReadonlyArray<DesignElement>): ReadonlyArray<DesignElement> {
   if (!elements.some((element) => isDesignNote(element) || isRoutedLine(element))) return elements;
   const { lineAt } = placesOf(designTree(elements));
   return elements.flatMap((element) => {

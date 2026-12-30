@@ -5,6 +5,7 @@
  */
 import type { DesignElement } from "@yunoo/contracts";
 import { isAttachedLine, isInDesignFlow, isRoutedLine } from "@yunoo/shared/designArrows";
+import { isDesignGroup } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { designLinkOf, isDesignScreen } from "@yunoo/shared/designScreens";
 
@@ -131,7 +132,15 @@ const pageAround = (tree: DesignTree, element: DesignElement): DesignElement => 
 const isScreenBeside = (tree: DesignTree, element: DesignElement, other: DesignElement) =>
   isDesignScreen(other) && other.parentId === pageAround(tree, element).id;
 
-const SHAPES: ReadonlyArray<string> = ["rectangle", "ellipse", "polygon", "star", "path", "line"];
+const SHAPES: ReadonlyArray<string> = [
+  "rectangle",
+  "ellipse",
+  "polygon",
+  "star",
+  "path",
+  "line",
+  "combination",
+];
 
 const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<string> => {
   const { type, props } = element;
@@ -164,11 +173,16 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
           ? !width && !isAttachedLine(element)
           : type === "path"
             ? !width && !height
-            : type !== "group" && (!width || !height);
+            : !isDesignGroup(type) && (!width || !height);
     if (isEmpty) found.push(`${name} has no size: set its width and height.`);
+  }
+  if (type === "combination" && tree.childrenOf(element.id).length === 0) {
+    found.push(`${name} holds no shape: nothing of it shows.`);
   }
   if (
     SHAPES.includes(type) &&
+    // The combination around them has the colors.
+    parent?.type !== "combination" &&
     [props.fills, props.strokes].every((list) => !isObject(list) || Object.keys(list).length === 0)
   ) {
     found.push(`${name} has neither fill nor stroke: nothing of it shows.`);

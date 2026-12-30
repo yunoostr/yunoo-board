@@ -10,7 +10,7 @@ import {
 } from "@yunoo/contracts";
 import { isAttachedLine, withLineEnds } from "@yunoo/shared/designArrows";
 import { DESIGN_COPY } from "@yunoo/shared/designCopies";
-import { holdsDesignElements, mergeDesignProps } from "@yunoo/shared/designElement";
+import { designHoldProblem, mergeDesignProps } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { DESIGN_LIBRARY, isSavedDesign, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
@@ -331,12 +331,10 @@ const placeFor = (
     if (type === "page") {
       return Result.fail(refuse("invalid_request", "A page is not inside another element."));
     }
-    if (!holdsDesignElements(parent.type)) {
+    const problem = designHoldProblem(parent.type, type);
+    if (problem !== null) {
       return Result.fail(
-        refuse(
-          "invalid_request",
-          `A ${parent.type} cannot hold other elements: use a page, a frame or a group as parent.`,
-        ),
+        refuse("invalid_request", `${problem} Use a page, a frame or a group as parent.`),
       );
     }
     parentId = parent.id;
@@ -587,9 +585,10 @@ const handlers = {
           parent === undefined || isSaved
             ? undefined
             : (typeOf.get(parent) ?? tree.get(parent)?.type);
-        if (holder !== undefined && !holdsDesignElements(holder)) {
+        const problem = holder === undefined ? null : designHoldProblem(holder, type);
+        if (problem !== null) {
           return yield* wrong(
-            `a ${holder} cannot hold other elements. Its parent is a page, a frame or a group.`,
+            `${problem.charAt(0).toLowerCase()}${problem.slice(1)} Its parent is a page, a frame or a group.`,
           );
         }
         if (key !== undefined) {

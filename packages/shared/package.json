@@ -5,6 +5,7 @@
   "exports": {
     "./read-aloud": "./src/readAloud.ts",
     "./designArrows": "./src/designArrows.ts",
+    "./designCombine": "./src/designCombine.ts",
     "./designCopies": "./src/designCopies.ts",
     "./designElement": "./src/designElement.ts",
     "./designFonts": "./src/designFonts.ts",
@@ -16,6 +17,7 @@
     "./designPath": "./src/designPath.ts",
     "./designRuns": "./src/designRuns.ts",
     "./designScreens": "./src/designScreens.ts",
+    "./designShapes": "./src/designShapes.ts",
     "./designTracks": "./src/designTracks.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
@@ -792,6 +794,7 @@
     "micromark-extension-directive": "catalog:",
     "micromark-util-character": "catalog:",
     "micromark-util-decode-string": "catalog:",
+    "path-bool": "1.0.5",
     "property-information": "^7.2.0",
     "rehype-raw": "catalog:",
     "rehype-sanitize": "catalog:",

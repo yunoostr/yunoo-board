@@ -3,6 +3,7 @@ import type { DesignOperation, DesignProps } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { at, fileOf, treeOf } from "../../../test/designFile";
+import { combine, flatten } from "./combine/combineShapes";
 import { detach } from "./copies/designCopies";
 import { addState } from "./copies/designStates";
 import { deleteAll, holdTogether, moveAll, ungroup } from "./designArrange";
@@ -182,6 +183,44 @@ describe("a line that hangs on two boxes", () => {
   });
 });
 
+describe("a line and combined shapes", () => {
+  const file = fileOf(
+    ["a", "page", "rectangle", box(0, 0)],
+    ["c", "page", "rectangle", box(50, 20)],
+    ["b", "page", "rectangle", box(400, 0)],
+    ["arrow", "page", "line", arrow()],
+    ["short", "page", "line", { from: "a", to: "c" }],
+  );
+  const both = { id: "one", operation: "unite" } as const;
+  const combined = after(file, combine(treeOf(file), ["a", "c"], both, 0));
+
+  it("stays out of the combination, and hangs on the shape that it hung on", () => {
+    for (const id of ["arrow", "short"]) {
+      expect(combined.get(id)!.parentId).toBe("page");
+      expect(goes(combined, id)).toEqual(goes(file, id));
+    }
+    expect(combined.get("a")!.parentId).toBe("one");
+  });
+
+  it("is drawn from all of it, not from a shape that nobody sees", () => {
+    const drawing = { tool: "arrow", id: "new", regular: false } as const;
+    const ends = { from: { x: 75, y: 40 }, to: { x: 450, y: 30 } };
+    const drawn = after(combined, drawAttached(treeOf(combined), "page", { ...drawing, ...ends }));
+    expect(drawn.get("new")!.props).toMatchObject({ from: "one", to: "b" });
+    expect(goes(drawn, "new")[0]).toEqual([150, 30]);
+  });
+
+  it("goes on to the path that takes its place", () => {
+    const tree = treeOf(combined);
+    const flat = after(combined, flatten(tree, tree.nodes.get("one")!, "path", 1));
+    expect(flat.has("a")).toBe(false);
+    expect(flat.get("arrow")!.props).toMatchObject({ from: "path", to: "b" });
+    expect(goes(flat)[0]).toEqual([150, 30]);
+    // Between two shapes that are one now, it is where it was.
+    expect(goes(flat, "short")).toEqual(goes(combined, "short"));
+  });
+});
+
 describe("drawing by hand", () => {
   const drawn = (from: { x: number; y: number }, to: { x: number; y: number }) => {
     const id = "new";
@@ -213,6 +252,19 @@ describe("drawing by hand", () => {
 });
 
 describe("copies of lines", () => {
+  it("are of the newest format that anything in them needs", () => {
+    const file = fileOf(
+      ["one", "page", "combination", { operation: "unite" }],
+      ["a", "one", "rectangle", box(0, 0)],
+      ["arrow", "page", "line", { from: "one" }],
+      ["plain", "page", "line", { width: 50 }],
+    );
+    const formatOf = (...ids: ReadonlyArray<string>) => copyDesign(treeOf(file), file, ids)!.format;
+    expect(formatOf("plain")).toBe(1);
+    expect(formatOf("one", "plain")).toBe(4);
+    expect(formatOf("one", "arrow")).toBe(5);
+  });
+
   it("hang on what is pasted with them, and stay where they were without it", () => {
     const tree = treeOf(TWO);
     const paste = (ids: ReadonlyArray<string>) => {

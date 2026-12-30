@@ -152,6 +152,7 @@ it("needs the newest format for notes and lines that are worked out, and no othe
   expect(designFormatOf("line", { curved: true })).toBe(5);
   expect(designFormatOf("line", { end: "arrow" })).toBe(1);
   expect(designFormatOf("text", {})).toBe(1);
+  expect(designFormatOf("combination", { operation: "unite" })).toBe(4);
 });
 
 it("takes no place in a frame that lays out what it holds", () => {

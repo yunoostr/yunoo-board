@@ -16,8 +16,8 @@ import {
   isDesignCopy,
   readCopyPart,
 } from "@yunoo/shared/designCopies";
-import { holdsDesignElements, mergeDesignProps } from "@yunoo/shared/designElement";
 import { isAttachedLine, isRoutedLine, withLineEnds } from "@yunoo/shared/designArrows";
+import { holdsDesignElements, isDesignGroup, mergeDesignProps } from "@yunoo/shared/designElement";
 import { designLinksOf, resolveDesign, unlinkedDesignProps } from "@yunoo/shared/designLibrary";
 import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import { isDesignNote } from "@yunoo/shared/designNotes";
@@ -39,10 +39,11 @@ export const DESIGN_CLIPBOARD = "application/x-yunoo-design+json";
 
 const CopiedDesign = Schema.Struct({
   /**
-   * For apps from before what it holds, which cannot read it: 2 for what follows something saved in
-   * its file, 3 for notes and lines that bend or hang on elements.
+   * As for a file, so that an app from before what it holds cannot read it: 2 for what follows
+   * something saved in its file, 4 for a combination, 5 for notes and lines that bend or hang on
+   * elements.
    */
-  format: Schema.Literals([1, 2, 3]),
+  format: Schema.Literals([1, 2, 4, 5]),
   /** Tells one copy from another, to count how often each was put down. */
   id: Schema.String,
   isCut: Schema.Boolean,
@@ -85,6 +86,11 @@ const followsSaved = (element: DesignElement) =>
 
 /** What only a file of format 5 holds. */
 const isOfNotes = (element: DesignElement) => isDesignNote(element) || isRoutedLine(element);
+const formatOf = (elements: ReadonlyArray<DesignElement>) => {
+  if (elements.some(isOfNotes)) return 5;
+  if (elements.some(({ type }) => type === "combination")) return 4;
+  return elements.some(followsSaved) ? 2 : 1;
+};
 
 /**
  * Copies the chosen elements as they are saved in `elements`, with the values of the colors and text
@@ -146,7 +152,7 @@ export function copyDesign(
   const variants = all.filter(holdsDesignStates).map(({ id }) => id);
   const plain = (each: typeof root) => ({ ...each, id: plainId(each.id) });
   return {
-    format: [first, ...others].some(isOfNotes) ? 3 : [first, ...others].some(followsSaved) ? 2 : 1,
+    format: formatOf([first, ...others]),
     id: randomUUID(),
     isCut,
     ...(from !== undefined && { from }),
@@ -302,7 +308,7 @@ export function pasteDesign(
     const at = { x: start.x + further.x, y: start.y + further.y };
     // A copy goes on having the size of its component, unless its frame gave it another one.
     const keepsSize =
-      root.type === "group" || (root.type === DESIGN_COPY && stretched.length === 0);
+      isDesignGroup(root.type) || (root.type === DESIGN_COPY && stretched.length === 0);
     const element = {
       id: ids.get(from)!,
       type: root.type,

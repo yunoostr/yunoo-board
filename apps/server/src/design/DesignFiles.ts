@@ -102,7 +102,7 @@ import {
   readDesignAt,
   recordDesignVersion,
 } from "./designVersions.ts";
-import { withoutNotes } from "./plainNotes.ts";
+import { forFormat } from "./plainNotes.ts";
 
 /** Who reads or changes a file. A bot acts from the thread its agent runs in. */
 export type DesignCaller =
@@ -1292,7 +1292,8 @@ const make = Effect.gen(function* () {
   /** A file for a client that reads up to `known`: past it, only the drawing, as it is seen. */
   const shownIn = (known: number | undefined, { format, revision, elements }: DesignFile) =>
     format > (known ?? FIRST_FORMAT)
-      ? withoutNotes(
+      ? forFormat(
+          known ?? FIRST_FORMAT,
           drawnDesign(new Map(elements.map((element) => [element.id, element])), revision),
         )
       : elements;
