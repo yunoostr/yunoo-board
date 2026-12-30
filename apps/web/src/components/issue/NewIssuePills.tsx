@@ -1,6 +1,7 @@
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useAppFrame } from "../new-design/appFrameSlots";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import {
@@ -28,6 +29,9 @@ export interface ChoiceGroup {
 
 const pillClass = "max-w-48 min-w-0 shrink-0";
 
+/** The new design has no round buttons. */
+const usePillSize = () => (useAppFrame() === null ? "sm-pill" : "sm");
+
 /** The pill's face: the mark, then the name of what is picked. */
 function PillFace(props: { readonly icon?: ReactNode; readonly children: ReactNode }) {
   return (
@@ -48,6 +52,7 @@ export function ChoicePill(props: {
   readonly onChange: (value: string) => void;
   readonly icon?: ReactNode;
 }) {
+  const size = usePillSize();
   const picked = props.groups
     .flatMap((group) => group.choices)
     .find((choice) => choice.value === props.value);
@@ -55,7 +60,7 @@ export function ChoicePill(props: {
     <Menu>
       <MenuTrigger
         aria-label={props.ariaLabel}
-        render={<Button type="button" variant="outline" size="sm-pill" className={pillClass} />}
+        render={<Button type="button" variant="outline" size={size} className={pillClass} />}
       >
         <PillFace icon={picked?.icon ?? props.icon}>{picked?.label ?? props.placeholder}</PillFace>
       </MenuTrigger>
@@ -95,11 +100,12 @@ export function LabelsPill(props: {
   readonly onChange: (labels: ReadonlyArray<string>) => void;
   readonly icon?: ReactNode;
 }) {
+  const size = usePillSize();
   return (
     <Menu>
       <MenuTrigger
         aria-label={props.ariaLabel}
-        render={<Button type="button" variant="outline" size="sm-pill" className={pillClass} />}
+        render={<Button type="button" variant="outline" size={size} className={pillClass} />}
       >
         <PillFace icon={props.icon}>
           {props.value.length === 0 ? props.placeholder : props.value.join(", ")}
@@ -134,11 +140,12 @@ export function TypedLabelsPill(props: {
   readonly onChange: (text: string) => void;
   readonly icon?: ReactNode;
 }) {
+  const size = usePillSize();
   return (
     <Popover>
       <PopoverTrigger
         aria-label={props.ariaLabel}
-        render={<Button type="button" variant="outline" size="sm-pill" className={pillClass} />}
+        render={<Button type="button" variant="outline" size={size} className={pillClass} />}
       >
         <PillFace icon={props.icon}>
           {props.value.trim() === "" ? props.placeholder : props.value}

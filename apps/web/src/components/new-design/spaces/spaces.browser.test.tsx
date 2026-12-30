@@ -171,6 +171,7 @@ import { useSpaceStore } from "~/spaceStore";
 import { SharedTooltipProvider } from "../../ui/shared-tooltip";
 import { SidebarProvider } from "../../ui/sidebar";
 import { SpaceFormDialog } from "./SpaceForm";
+import { useSpaceFormStore } from "./spaceFormStore";
 import { SpaceSwitcher } from "./SpaceSwitcher";
 import { useChangeSpaceItem } from "./useSpaceActions";
 
@@ -218,6 +219,8 @@ const setUp = async () => {
   mocks.away = false;
   mocks.image = undefined;
   mocks.shared = false;
+  // A test that failed with the window open does not leave it over the next one.
+  useSpaceFormStore.setState({ form: null });
   useSpaceStore.setState({ open: inHome, lastThreads: {}, known: {} });
 };
 
@@ -296,7 +299,7 @@ it("says what is wrong with a name, then creates the space with its bots and ope
   await name.fill("Summer classes");
   await page.getByRole("radio", { name: "Sprout" }).click();
   await page.getByRole("checkbox", { name: "Paul, now in Bookshop" }).click();
-  await page.getByRole("checkbox", { name: "Nour" }).click();
+  await page.getByRole("checkbox", { name: "Nour, now in Pottery" }).click();
   await create.click();
   await expect
     .poll(() => useSpaceStore.getState().open)
@@ -321,7 +324,8 @@ it("sends only what changed, and keeps the bots of the first space in it", async
   await page.getByTestId(`space-${HOME}`).hover();
   await page.getByTestId(`space-edit-${HOME}`).click();
   const own = page.getByRole("checkbox", { name: /^Inès, choose another space/ });
-  await own.click();
+  // Nothing takes it out from here, and the browser would wait for it to be enabled.
+  await own.click({ force: true });
   await expect.element(own).toHaveAttribute("aria-checked", "true");
   await page.getByRole("textbox", { name: "Name of the space" }).fill("");
   await page.getByRole("checkbox", { name: "Paul, now in Bookshop" }).click();
@@ -340,7 +344,9 @@ it("says which bots go back before it deletes a space", async () => {
   mocks.run.mockResolvedValue(success({ movedBots: [paul.id] }));
   await using _screen = await screenOf();
   switcher.element().focus();
-  await userEvent.keyboard("{Enter}{ArrowDown}");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByTestId(`space-${HOME}`)).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
   await expect.element(page.getByTestId(`space-${SHOP}`)).toHaveFocus();
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
   await expect
@@ -563,6 +569,7 @@ it("moves the image with the mouse, and sizes it with the wheel and the slider",
   await button("Add an image").click();
   await userEvent.upload(file, await redAndBlue("image/jpeg"));
   const slider = page.getByRole("slider", { name: "Size" });
+  await expect.element(stage).toHaveFocus();
   stage.element().dispatchEvent(new WheelEvent("wheel", { deltaY: -400, cancelable: true }));
   await expect.poll(() => Number((slider.element() as HTMLInputElement).value)).toBeGreaterThan(1);
   await slider.fill("2");
@@ -587,18 +594,29 @@ it("changes nothing for a file that is no image, nor for a step back", async () 
   await name.fill("Books");
   await button("Import an image").click();
   await userEvent.upload(file, new File(["nope"], "shop.png", { type: "image/png" }));
-  await expect.element(page.getByRole("alert")).toHaveTextContent("This image can't be opened.");
-  await userEvent.upload(
-    file,
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("This image can't be opened. Try a PNG, a JPEG or a WebP.");
+  // Set in the page: `upload` would send its 20 MB through the test runner.
+  const large = new DataTransfer();
+  large.items.add(
     new File([new Uint8Array(20 * 1024 * 1024 + 1)], "shop.png", { type: "image/png" }),
   );
-  await expect.element(page.getByRole("alert")).toHaveTextContent("This image is too large.");
+  const input = file.element() as HTMLInputElement;
+  input.files = large.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("This image is too large. Choose one under 20 MB.");
   await userEvent.upload(file, await redAndBlue("image/webp"));
   await expect.element(stage).toHaveFocus();
-  // One step at a time, and the window stays with what was typed.
+  // One step at a time, and the window stays with what was typed. A click on the title takes the
+  // focus out of the step, to the window itself.
+  await page.getByRole("heading", { name: "Place the image" }).click();
   await userEvent.keyboard("{Escape}");
   await expect.element(button("Browse my files")).toBeVisible();
-  await button("Back").click();
+  await page.getByRole("heading", { name: "Choose an image" }).click();
+  await userEvent.keyboard("{Escape}");
   await expect.element(name).toHaveValue("Books");
   await expect.element(button("Import an image")).toBeVisible();
   await button("Save").click();

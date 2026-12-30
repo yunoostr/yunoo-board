@@ -1,7 +1,15 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useGT } from "gt-react";
 import { FolderOpenIcon, MinusIcon, PlusIcon } from "lucide-react";
-import { type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "../../ui/button";
 import {
@@ -250,9 +258,12 @@ function PlaceImage(props: {
 
 /** Chooses a file, then what of it is shown. The form behind changes only once it is kept. */
 export function SpaceImageSteps({
+  stepBackRef,
   onKeep,
   onCancel,
 }: {
+  /** What Escape does in the window, wherever its focus is. */
+  readonly stepBackRef: RefObject<(() => void) | null>;
   readonly onKeep: (dataUrl: string) => void;
   readonly onCancel: () => void;
 }) {
@@ -261,17 +272,14 @@ export function SpaceImageSteps({
     if (picture !== null) return () => URL.revokeObjectURL(picture.url);
   }, [picture]);
   const back = picture === null ? onCancel : () => setPicture(null);
+  useEffect(() => {
+    stepBackRef.current = back;
+    return () => {
+      stepBackRef.current = null;
+    };
+  });
   return (
-    <div
-      className="flex min-h-0 flex-col overflow-y-auto [scrollbar-width:none]"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        // One step back, where the window itself would close with all that was typed.
-        event.preventDefault();
-        event.stopPropagation();
-        back();
-      }}
-    >
+    <div className="flex min-h-0 flex-col overflow-y-auto [scrollbar-width:none]">
       {picture === null ? (
         <ChooseImage onPick={setPicture} onBack={back} />
       ) : (

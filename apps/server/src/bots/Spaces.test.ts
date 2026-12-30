@@ -392,7 +392,7 @@ describe("Spaces", () => {
       assert.isUndefined(yield* image);
       assert.deepStrictEqual(yield* files, [replaced.image]);
 
-      yield* spaces.remove(shop.id);
+      yield* spaces.remove({ id: shop.id });
       assert.deepStrictEqual(yield* files, []);
     }).pipe(Effect.provide(layerSpaces())),
   );
