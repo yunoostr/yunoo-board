@@ -23,6 +23,7 @@ import {
   unlinkedDesignProps,
 } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
+import { relinkedDesignProps } from "@yunoo/shared/designScreens";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -459,9 +460,21 @@ export const designCopyOperations = (input: {
     if (source.type !== DESIGN_COPY || changed.has(source.id)) return element;
     return source.id === element.id ? source : [];
   });
+  // The screens of the new page open each other, not those of the page it was made from.
+  const screens = new Set(
+    drawn.filter(({ parentId }) => parentId === page.id).map(({ id }) => id as string),
+  );
+  const screenOf = (id: string) => (screens.has(id) ? copyId(id) : null);
+  const { start, ...pageProps } = page.props;
+  const newStart = typeof start === "string" ? screenOf(start) : null;
   const propsOf = ({ type, props }: DesignElement) => {
     // The component is the one that is on its page.
-    const { role: _role, part: _part, component, ...rest } = unlinkedDesignProps(props, isKnown);
+    const {
+      role: _role,
+      part: _part,
+      component,
+      ...rest
+    } = relinkedDesignProps(unlinkedDesignProps(props, isKnown), screenOf);
     return type === DESIGN_COPY ? { ...rest, component: component! } : rest;
   };
   return downwards(byParent(drawn), [seen.get(page.id)!]).map((element) => ({
@@ -471,7 +484,10 @@ export const designCopyOperations = (input: {
     order:
       element.id === page.id ? placeDesignElements(pages, pages.length).orders[0]! : element.order,
     elementType: element.type,
-    props: element.id === page.id ? { ...element.props, name: input.name } : propsOf(element),
+    props:
+      element.id === page.id
+        ? { ...pageProps, name: input.name, ...(newStart !== null && { start: newStart }) }
+        : propsOf(element),
   }));
 };
 

@@ -30,6 +30,42 @@ const created = (elements: ReadonlyArray<object>) =>
   });
 const read = (id: string) => Effect.map(ask("design_read", { id }), ({ data }) => data);
 
+it.effect("a bot links screens of one call, and is told of a link that opens nothing", () =>
+  Effect.gen(function* () {
+    const screen = (key: string) => ({
+      key,
+      type: "frame",
+      settings: { name: key, width: 100, height: 100, fill: "#ffffff" },
+    });
+    const ids = yield* created([
+      screen("today"),
+      {
+        key: "see",
+        type: "rectangle",
+        parent: "today",
+        settings: {
+          width: 50,
+          height: 20,
+          fill: "#c2410c",
+          link: { to: "bowl", transition: "fade" },
+        },
+      },
+      screen("bowl"),
+    ]);
+    const see = ids.get("see");
+    const link = { to: ids.get("bowl"), transition: "fade" };
+    assert.deepEqual((yield* inFile(see))?.props.link, link);
+    assert.notInclude((yield* ask("design_look", { id: see })).text, "opens nothing");
+    yield* ask("design_update", { id: see, version: 1, settings: { link: { to: see } } });
+    assert.include((yield* ask("design_look", { id: see })).text, "a tap opens nothing");
+
+    const wrong = yield* ask("design_create", {
+      elements: [{ type: "ellipse", settings: { link: { to: "cellar" } } }],
+    });
+    assert.include(wrong.text, "neither an element of this file nor a key of this call");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("a bot makes a component, shows it again by its name, and changes one copy", () =>
   Effect.gen(function* () {
     const ids = yield* created([

@@ -13,6 +13,7 @@
     "./designOrder": "./src/designOrder.ts",
     "./designPath": "./src/designPath.ts",
     "./designRuns": "./src/designRuns.ts",
+    "./designScreens": "./src/designScreens.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"

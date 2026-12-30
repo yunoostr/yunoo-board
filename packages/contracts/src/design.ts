@@ -165,6 +165,18 @@ export const DESIGN_TEXT_STYLE_SETTINGS: ReadonlyArray<string> = Object.keys(tex
 
 const name = { name: optional(Schema.String.check(Schema.isMaxLength(200))) };
 
+/** What a tap on the element does in a trial of the page: it opens another screen. */
+const Link = Schema.Struct({
+  /** A frame or a copy that the page itself holds. One that is gone is reported and opens nothing. */
+  to: DesignElementId,
+  /** `none` when it does not say. */
+  transition: optional(Schema.Literals(["none", "fade", "slide"])),
+  /** In milliseconds. */
+  duration: optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))),
+  /** Where the new screen slides to: to the left, it comes from the right. */
+  direction: optional(Schema.Literals(["left", "right", "up", "down"])),
+});
+
 /** Every element that is drawn. Its place is measured from its parent's top left corner. */
 const box = {
   ...name,
@@ -207,6 +219,7 @@ const box = {
       vertical: optional(Schema.Literals(["fixed", "fill", "hug"])),
     }),
   ),
+  link: optional(Link),
 };
 const paint = { fills: optional(Entries(Fill)), strokes: optional(Entries(Stroke)) };
 const corners = {
@@ -262,7 +275,8 @@ const { effects, ...placed } = box;
 
 /** The closed list of element types, each with every setting it may have. */
 const PROPS = {
-  page: Schema.Struct(name),
+  /** `start` is the screen that a trial opens first. Else it is the first one of the page. */
+  page: Schema.Struct({ ...name, start: optional(DesignElementId) }),
   frame: Schema.Struct({
     ...box,
     ...paint,
