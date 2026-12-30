@@ -521,6 +521,16 @@
   "73c1c19ec2b2398d": "Speicherplatz fast voll",
   "ac73cf5a2fe2e009": [["name"], ": Speicherplatz fast voll"],
   "d931ea4a823c5243": "Rechner überlastet",
+  "9d61cfee9f49d8e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Beendet, ", ["count"], " Nachricht"],
+        "other": ["Beendet, ", ["count"], " Nachrichten"]
+      }
+    ]
+  ],
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
@@ -2328,6 +2338,7 @@
     " und seine zwischengespeicherten Threads auf diesem Gerät vergessen. Schalte es stattdessen aus, um es gespeichert zu lassen."
   ],
   "5cdc1ca17324be8e": [["mark"], "  ", ["hop"], " · Fehlgeschlagen"],
+  "3674c6a03728bd7a": "Nachrichten zwischen Bots",
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Nicht geprüft"],
   "dfcdf2554f728dcb": "Was du versuchen kannst",
   "6f84ddbca3a40eed": "Diagnosedaten kopieren",
@@ -7519,6 +7530,7 @@
       }
     ]
   ],
+  "ff6052abe7b9ad31": "Läuft",
   "4fcad24f8b86e331": [
     [
       "kind",
@@ -8061,6 +8073,7 @@
   "38d3b175ee996092": "Kontonutzung von Cursor",
   "991b6ef93df44316": "Sitzungsverlauf",
   "ffe2543835965fb9": [["provider"], " wird aktualisiert…"],
+  "d6e0eff2a6c92a0f": "Was er macht",
   "5bf4e4a7d3901fc7": [["count"], " Anbieter werden aktualisiert…"],
   "8f1d27e2eb919df2": [["environment"], " wird aktualisiert…"],
   "08450a53b35a1bec": [["count"], " Umgebungen werden aktualisiert…"],
@@ -9683,6 +9696,7 @@
       }
     ]
   ],
+  "bbcb0a048b06df9f": "Team ansehen",
   "77f5e6e1d0b12cc4": [
     [
       "status",
@@ -10307,6 +10321,11 @@
   "ec9cf2df4d5f01da": "Kontext nicht verfügbar. Die Referenz wurde ohne Inhalt kopiert. Kopiere sie erneut aus der ursprünglichen Nachricht oder entferne sie.",
   "e5033e74847fcc0b": "Dieser Kontexttyp wird von dieser App-Version nicht unterstützt. Sein Inhalt bleibt beim Senden erhalten.",
   "a3ecf9b201227aaa": "Kontext konnte nicht eingefügt werden",
+  "b3c7d5400a206b6c": [
+    "Was ",
+    ["name"],
+    " die anderen Bots fragt und was sie zurückfragen, erscheint hier."
+  ],
   "6456979deb338e10": "Entferne einige Anhänge oder Kontextelemente aus dem Entwurf und füge dann erneut ein.",
   "e801fd29a6a00ce7": "Einige Anhänge konnten nicht kopiert werden. Verbinde dich erneut mit der Quellumgebung und kopiere sie noch einmal.",
   "55480969afea52ac": [
@@ -13484,6 +13503,7 @@
   "3ca016f9b59fd6a9": "Anbieterstatus aktualisiert.",
   "765b349b61bb515d": "Diese Umgebung ist auf diesem Gerät nicht mehr gespeichert.",
   "4c61898829553377": "Dieser Server ist älter als diese App. Aktualisiere ihn aus dem Quellcode und baue ihn neu.",
+  "b81ef548e1b8a4da": "Nicht zugestellt",
   "7489306a36fff015": "Verbinde diese Umgebung, um sie zu verwalten.",
   "3acb3ded546dd009": [
     "Version ",

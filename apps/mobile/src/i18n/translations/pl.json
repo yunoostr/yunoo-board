@@ -561,6 +561,18 @@
   "73c1c19ec2b2398d": "Prawie brak miejsca na dysku",
   "ac73cf5a2fe2e009": ["Na ", ["name"], " prawie brak miejsca na dysku"],
   "d931ea4a823c5243": "Maszyna przeciążona",
+  "9d61cfee9f49d8e3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zakończono, ", ["count"], " wiadomości"],
+        "many": ["Zakończono, ", ["count"], " wiadomości"],
+        "one": ["Zakończono, ", ["count"], " wiadomość"],
+        "other": ["Zakończono, ", ["count"], " wiadomości"]
+      }
+    ]
+  ],
   "20de429f218cecde": [["name"], " jest przeciążona"],
   "cc68f10e6c5a1150": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
   "86bfd4007360f1b2": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
@@ -2492,6 +2504,7 @@
     " i jego wątki zapisane w pamięci podręcznej na tym urządzeniu. Wyłącz go zamiast tego, aby pozostał zapisany."
   ],
   "5cdc1ca17324be8e": [["mark"], "  ", ["hop"], " · Niepowodzenie"],
+  "3674c6a03728bd7a": "Wiadomości między botami",
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Nie sprawdzono"],
   "dfcdf2554f728dcb": "Co spróbować",
   "6f84ddbca3a40eed": "Skopiuj diagnostykę",
@@ -8276,6 +8289,7 @@
       }
     ]
   ],
+  "ff6052abe7b9ad31": "W toku",
   "4fcad24f8b86e331": [
     [
       "kind",
@@ -8852,6 +8866,7 @@
   "38d3b175ee996092": "Użycie konta z Cursor",
   "991b6ef93df44316": "Historia sesji",
   "ffe2543835965fb9": ["Aktualizowanie ", ["provider"], "…"],
+  "d6e0eff2a6c92a0f": "Czym się zajmuje",
   "5bf4e4a7d3901fc7": ["Aktualizowanie ", ["count"], " dostawców…"],
   "8f1d27e2eb919df2": ["Aktualizowanie ", ["environment"], "…"],
   "08450a53b35a1bec": ["Aktualizowanie ", ["count"], " środowisk…"],
@@ -10466,6 +10481,7 @@
       }
     ]
   ],
+  "bbcb0a048b06df9f": "Zobacz zespół",
   "77f5e6e1d0b12cc4": [
     [
       "status",
@@ -11099,6 +11115,11 @@
   "ec9cf2df4d5f01da": "Kontekst niedostępny. Odwołanie zostało skopiowane bez swojego ładunku. Skopiuj je ponownie z oryginalnej wiadomości albo usuń.",
   "e5033e74847fcc0b": "Ten typ kontekstu nie jest obsługiwany przez tę wersję aplikacji. Jego ładunek zostanie zachowany przy wysyłaniu.",
   "a3ecf9b201227aaa": "Nie udało się wkleić kontekstu",
+  "b3c7d5400a206b6c": [
+    "Tutaj pojawia się to, o co ",
+    ["name"],
+    " pyta inne boty i o co one pytają."
+  ],
   "6456979deb338e10": "Usuń niektóre załączniki albo elementy kontekstu ze szkicu, a następnie wklej ponownie.",
   "e801fd29a6a00ce7": "Niektórych załączników nie udało się skopiować. Połącz się ponownie ze środowiskiem źródłowym i skopiuj je ponownie.",
   "55480969afea52ac": [
@@ -14589,6 +14610,7 @@
   "3ca016f9b59fd6a9": "Stan dostawców odświeżony.",
   "765b349b61bb515d": "To środowisko nie jest już zapisane na tym urządzeniu.",
   "4c61898829553377": "Ten serwer jest starszy niż ta aplikacja. Zaktualizuj go ze źródeł i zbuduj ponownie.",
+  "b81ef548e1b8a4da": "Nie dostarczono",
   "7489306a36fff015": "Połącz to środowisko, aby nim zarządzać.",
   "3acb3ded546dd009": [
     "Wersja ",

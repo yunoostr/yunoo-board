@@ -503,6 +503,16 @@
   "73c1c19ec2b2398d": "Almost out of disk space",
   "ac73cf5a2fe2e009": [["name"], " is almost out of disk space"],
   "d931ea4a823c5243": "Machine overloaded",
+  "9d61cfee9f49d8e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Finished, ", ["count"], " message"],
+        "other": ["Finished, ", ["count"], " messages"]
+      }
+    ]
+  ],
   "20de429f218cecde": [["name"], " is overloaded"],
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
@@ -2353,6 +2363,7 @@
     " and its cached threads on this device. Switch it off instead to keep it saved."
   ],
   "5cdc1ca17324be8e": [["mark"], "  ", ["hop"], " · Failed"],
+  "3674c6a03728bd7a": "Messages between bots",
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Not checked"],
   "dfcdf2554f728dcb": "What to try",
   "6f84ddbca3a40eed": "Copy diagnostics",
@@ -7402,6 +7413,7 @@
       }
     ]
   ],
+  "ff6052abe7b9ad31": "In progress",
   "4fcad24f8b86e331": [
     [
       "kind",
@@ -7940,6 +7952,7 @@
   "38d3b175ee996092": "Account usage from Cursor",
   "991b6ef93df44316": "Session history",
   "ffe2543835965fb9": ["Updating ", ["provider"], "…"],
+  "d6e0eff2a6c92a0f": "What it does",
   "5bf4e4a7d3901fc7": ["Updating ", ["count"], " providers…"],
   "8f1d27e2eb919df2": ["Updating ", ["environment"], "…"],
   "08450a53b35a1bec": ["Updating ", ["count"], " environments…"],
@@ -9524,6 +9537,7 @@
       }
     ]
   ],
+  "bbcb0a048b06df9f": "See the team",
   "77f5e6e1d0b12cc4": [
     [
       "status",
@@ -10141,6 +10155,11 @@
   "ec9cf2df4d5f01da": "Context unavailable. The reference was copied without its payload. Copy it again from the original message or remove it.",
   "e5033e74847fcc0b": "This context type is not supported by this version of the app. Its payload will be preserved when sent.",
   "a3ecf9b201227aaa": "Could not paste context",
+  "b3c7d5400a206b6c": [
+    "What ",
+    ["name"],
+    " asks the other bots, and what they ask back, appears here."
+  ],
   "6456979deb338e10": "Remove some attachments or context items from the draft, then paste again.",
   "e801fd29a6a00ce7": "Some attachments could not be copied. Reconnect to the source environment and copy them again.",
   "55480969afea52ac": [
@@ -13213,6 +13232,7 @@
   "3ca016f9b59fd6a9": "Provider status refreshed.",
   "765b349b61bb515d": "This environment is no longer saved on this device.",
   "4c61898829553377": "This server is older than this app. Update it from source and rebuild it.",
+  "b81ef548e1b8a4da": "Not delivered",
   "7489306a36fff015": "Connect this environment to manage it.",
   "3acb3ded546dd009": [
     "Version ",

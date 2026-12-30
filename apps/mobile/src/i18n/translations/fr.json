@@ -514,6 +514,13 @@
   "73c1c19ec2b2398d": "Espace disque presque plein",
   "ac73cf5a2fe2e009": [["name"], " n’a presque plus d’espace disque"],
   "d931ea4a823c5243": "Machine surchargée",
+  "9d61cfee9f49d8e3": [
+    [
+      "count",
+      "plural",
+      { "one": ["Fini, ", ["count"], " message"], "other": ["Fini, ", ["count"], " messages"] }
+    ]
+  ],
   "20de429f218cecde": [["name"], " est surchargé"],
   "cc68f10e6c5a1150": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
   "86bfd4007360f1b2": "Les agents échouent une fois le disque plein. Supprimez les worktrees dont vous n’avez plus besoin.",
@@ -2372,6 +2379,7 @@
     " et ses fils en cache sur cet appareil. Éteignez-le plutôt pour le garder enregistré."
   ],
   "5cdc1ca17324be8e": [["mark"], "  ", ["hop"], " · Échec"],
+  "3674c6a03728bd7a": "Échanges entre bots",
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Non vérifié"],
   "dfcdf2554f728dcb": "À essayer",
   "6f84ddbca3a40eed": "Copier les diagnostics",
@@ -7557,6 +7565,7 @@
       }
     ]
   ],
+  "ff6052abe7b9ad31": "En cours",
   "4fcad24f8b86e331": [
     [
       "kind",
@@ -8099,6 +8108,7 @@
   "38d3b175ee996092": "Utilisation du compte depuis Cursor",
   "991b6ef93df44316": "Historique de sessions",
   "ffe2543835965fb9": ["Mise à jour de ", ["provider"], "…"],
+  "d6e0eff2a6c92a0f": "Ce qu’il fait",
   "5bf4e4a7d3901fc7": ["Mise à jour de ", ["count"], " fournisseurs…"],
   "8f1d27e2eb919df2": ["Mise à jour de ", ["environment"], "…"],
   "08450a53b35a1bec": ["Mise à jour de ", ["count"], " environnements…"],
@@ -9701,6 +9711,7 @@
       }
     ]
   ],
+  "bbcb0a048b06df9f": "Voir l’équipe",
   "77f5e6e1d0b12cc4": [
     [
       "status",
@@ -10329,6 +10340,11 @@
   "ec9cf2df4d5f01da": "Contexte indisponible. La référence a été copiée sans son contenu. Copiez-la à nouveau depuis le message d’origine ou supprimez-la.",
   "e5033e74847fcc0b": "Ce type de contexte n’est pas pris en charge par cette version de l’app. Son contenu sera conservé à l’envoi.",
   "a3ecf9b201227aaa": "Impossible de coller le contexte",
+  "b3c7d5400a206b6c": [
+    "Ce que ",
+    ["name"],
+    " demande aux autres bots, et ce qu’ils lui demandent, apparaît ici."
+  ],
   "6456979deb338e10": "Retirez des pièces jointes ou des éléments de contexte du brouillon, puis collez à nouveau.",
   "e801fd29a6a00ce7": "Certaines pièces jointes n’ont pas pu être copiées. Reconnectez-vous à l’environnement source et copiez-les à nouveau.",
   "55480969afea52ac": [
@@ -13495,6 +13511,7 @@
   "3ca016f9b59fd6a9": "Statut des fournisseurs actualisé.",
   "765b349b61bb515d": "Cet environnement n’est plus enregistré sur cet appareil.",
   "4c61898829553377": "Ce serveur est plus ancien que cette app. Mettez-le à jour depuis les sources et recompilez-le.",
+  "b81ef548e1b8a4da": "Non distribué",
   "7489306a36fff015": "Connectez cet environnement pour le gérer.",
   "3acb3ded546dd009": [
     "Version ",

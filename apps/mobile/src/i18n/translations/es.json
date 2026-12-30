@@ -507,6 +507,16 @@
   "73c1c19ec2b2398d": "Casi sin espacio en disco",
   "ac73cf5a2fe2e009": [["name"], " casi no tiene espacio en disco"],
   "d931ea4a823c5243": "Equipo sobrecargado",
+  "9d61cfee9f49d8e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Terminado, ", ["count"], " mensaje"],
+        "other": ["Terminado, ", ["count"], " mensajes"]
+      }
+    ]
+  ],
   "20de429f218cecde": [["name"], " está sobrecargado"],
   "cc68f10e6c5a1150": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
   "86bfd4007360f1b2": "Los agentes fallan cuando el disco se llena. Elimina los worktrees que ya no necesites.",
@@ -2365,6 +2375,7 @@
     " y sus hilos en caché en este dispositivo. Apágalo en su lugar para mantenerlo guardado."
   ],
   "5cdc1ca17324be8e": [["mark"], "  ", ["hop"], " · Falló"],
+  "3674c6a03728bd7a": "Mensajes entre bots",
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Sin comprobar"],
   "dfcdf2554f728dcb": "Qué probar",
   "6f84ddbca3a40eed": "Copiar diagnóstico",
@@ -7534,6 +7545,7 @@
       }
     ]
   ],
+  "ff6052abe7b9ad31": "En curso",
   "4fcad24f8b86e331": [
     [
       "kind",
@@ -8076,6 +8088,7 @@
   "38d3b175ee996092": "Uso de la cuenta desde Cursor",
   "991b6ef93df44316": "Historial de sesiones",
   "ffe2543835965fb9": ["Actualizando ", ["provider"], "…"],
+  "d6e0eff2a6c92a0f": "Lo que hace",
   "5bf4e4a7d3901fc7": ["Actualizando ", ["count"], " proveedores…"],
   "8f1d27e2eb919df2": ["Actualizando ", ["environment"], "…"],
   "08450a53b35a1bec": ["Actualizando ", ["count"], " entornos…"],
@@ -9678,6 +9691,7 @@
       }
     ]
   ],
+  "bbcb0a048b06df9f": "Ver el equipo",
   "77f5e6e1d0b12cc4": [
     [
       "status",
@@ -10308,6 +10322,11 @@
   "ec9cf2df4d5f01da": "Contexto no disponible. La referencia se copió sin su contenido. Vuelve a copiarla desde el mensaje original o quítala.",
   "e5033e74847fcc0b": "Esta versión de la app no admite este tipo de contexto. Su contenido se conservará al enviarlo.",
   "a3ecf9b201227aaa": "No se pudo pegar el contexto",
+  "b3c7d5400a206b6c": [
+    "Lo que ",
+    ["name"],
+    " pregunta a los demás bots, y lo que ellos le preguntan, aparece aquí."
+  ],
   "6456979deb338e10": "Quita algunos adjuntos o elementos de contexto del borrador y vuelve a pegar.",
   "e801fd29a6a00ce7": "No se pudieron copiar algunos adjuntos. Vuelve a conectarte al entorno de origen y cópialos de nuevo.",
   "55480969afea52ac": [
@@ -13441,6 +13460,7 @@
   "3ca016f9b59fd6a9": "Estado de los proveedores actualizado.",
   "765b349b61bb515d": "Este entorno ya no está guardado en este dispositivo.",
   "4c61898829553377": "Este servidor es más antiguo que esta app. Actualízalo desde el código fuente y vuelve a compilarlo.",
+  "b81ef548e1b8a4da": "No entregado",
   "7489306a36fff015": "Conecta este entorno para gestionarlo.",
   "3acb3ded546dd009": [
     "Versión ",

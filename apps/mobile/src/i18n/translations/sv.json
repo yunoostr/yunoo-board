@@ -510,6 +510,16 @@
   "73c1c19ec2b2398d": "Nästan slut på diskutrymme",
   "ac73cf5a2fe2e009": [["name"], " har nästan slut på diskutrymme"],
   "d931ea4a823c5243": "Datorn är överbelastad",
+  "9d61cfee9f49d8e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Klart, ", ["count"], " meddelande"],
+        "other": ["Klart, ", ["count"], " meddelanden"]
+      }
+    ]
+  ],
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
@@ -2350,6 +2360,7 @@
     " och dess cachade trådar på den här enheten. Stäng av den i stället för att behålla den sparad."
   ],
   "5cdc1ca17324be8e": [["mark"], "  ", ["hop"], " · Misslyckades"],
+  "3674c6a03728bd7a": "Meddelanden mellan bottar",
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Inte kontrollerad"],
   "dfcdf2554f728dcb": "Vad du kan prova",
   "6f84ddbca3a40eed": "Kopiera diagnostik",
@@ -7467,6 +7478,7 @@
       }
     ]
   ],
+  "ff6052abe7b9ad31": "Pågår",
   "4fcad24f8b86e331": [
     [
       "kind",
@@ -8005,6 +8017,7 @@
   "38d3b175ee996092": "Kontots användning från Cursor",
   "991b6ef93df44316": "Sessionshistorik",
   "ffe2543835965fb9": ["Uppdaterar ", ["provider"], "…"],
+  "d6e0eff2a6c92a0f": "Vad den gör",
   "5bf4e4a7d3901fc7": ["Uppdaterar ", ["count"], " leverantörer…"],
   "8f1d27e2eb919df2": ["Uppdaterar ", ["environment"], "…"],
   "08450a53b35a1bec": ["Uppdaterar ", ["count"], " miljöer…"],
@@ -9603,6 +9616,7 @@
       }
     ]
   ],
+  "bbcb0a048b06df9f": "Visa teamet",
   "77f5e6e1d0b12cc4": [
     [
       "status",
@@ -10223,6 +10237,11 @@
   "ec9cf2df4d5f01da": "Kontexten är inte tillgänglig. Referensen kopierades utan sitt innehåll. Kopiera den igen från det ursprungliga meddelandet eller ta bort den.",
   "e5033e74847fcc0b": "Den här kontexttypen stöds inte av den här versionen av appen. Dess innehåll bevaras när det skickas.",
   "a3ecf9b201227aaa": "Kunde inte klistra in kontext",
+  "b3c7d5400a206b6c": [
+    "Det ",
+    ["name"],
+    " frågar de andra bottarna, och det de frågar tillbaka, visas här."
+  ],
   "6456979deb338e10": "Ta bort några bilagor eller kontextobjekt från utkastet och klistra sedan in igen.",
   "e801fd29a6a00ce7": "Vissa bilagor kunde inte kopieras. Återanslut till källmiljön och kopiera dem igen.",
   "55480969afea52ac": [
@@ -13315,6 +13334,7 @@
   "3ca016f9b59fd6a9": "Leverantörsstatusen uppdaterades.",
   "765b349b61bb515d": "Miljön är inte längre sparad på den här enheten.",
   "4c61898829553377": "Den här servern är äldre än appen. Uppdatera den från källkoden och bygg om den.",
+  "b81ef548e1b8a4da": "Inte levererat",
   "7489306a36fff015": "Anslut miljön för att hantera den.",
   "3acb3ded546dd009": [
     "Version ",

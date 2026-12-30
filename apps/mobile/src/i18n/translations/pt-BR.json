@@ -507,6 +507,16 @@
   "73c1c19ec2b2398d": "Quase sem espaço em disco",
   "ac73cf5a2fe2e009": [["name"], " está quase sem espaço em disco"],
   "d931ea4a823c5243": "Máquina sobrecarregada",
+  "9d61cfee9f49d8e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Concluído, ", ["count"], " mensagem"],
+        "other": ["Concluído, ", ["count"], " mensagens"]
+      }
+    ]
+  ],
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
@@ -2372,6 +2382,7 @@
     " e as threads em cache dele neste dispositivo. Desligue-o em vez disso para mantê-lo salvo."
   ],
   "5cdc1ca17324be8e": [["mark"], "  ", ["hop"], " · Falhou"],
+  "3674c6a03728bd7a": "Mensagens entre bots",
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Não verificado"],
   "dfcdf2554f728dcb": "O que tentar",
   "6f84ddbca3a40eed": "Copiar diagnóstico",
@@ -7509,6 +7520,7 @@
       }
     ]
   ],
+  "ff6052abe7b9ad31": "Em andamento",
   "4fcad24f8b86e331": [
     [
       "kind",
@@ -8063,6 +8075,7 @@
   "38d3b175ee996092": "Uso da conta obtido da Cursor",
   "991b6ef93df44316": "Histórico de sessões",
   "ffe2543835965fb9": ["Atualizando ", ["provider"], "…"],
+  "d6e0eff2a6c92a0f": "O que ele faz",
   "5bf4e4a7d3901fc7": ["Atualizando ", ["count"], " provedores…"],
   "8f1d27e2eb919df2": ["Atualizando ", ["environment"], "…"],
   "08450a53b35a1bec": ["Atualizando ", ["count"], " ambientes…"],
@@ -9665,6 +9678,7 @@
       }
     ]
   ],
+  "bbcb0a048b06df9f": "Ver a equipe",
   "77f5e6e1d0b12cc4": [
     [
       "status",
@@ -10289,6 +10303,11 @@
   "ec9cf2df4d5f01da": "Contexto indisponível. A referência foi copiada sem o conteúdo. Copie-a novamente da mensagem original ou remova-a.",
   "e5033e74847fcc0b": "Este tipo de contexto não é suportado por esta versão do app. O conteúdo dele será preservado no envio.",
   "a3ecf9b201227aaa": "Não foi possível colar o contexto",
+  "b3c7d5400a206b6c": [
+    "O que ",
+    ["name"],
+    " pergunta aos outros bots, e o que eles perguntam de volta, aparece aqui."
+  ],
   "6456979deb338e10": "Remova alguns anexos ou itens de contexto do rascunho e cole novamente.",
   "e801fd29a6a00ce7": "Alguns anexos não puderam ser copiados. Reconecte ao ambiente de origem e copie-os novamente.",
   "55480969afea52ac": [
@@ -13427,6 +13446,7 @@
   "3ca016f9b59fd6a9": "Status dos provedores atualizado.",
   "765b349b61bb515d": "Este ambiente não está mais salvo neste dispositivo.",
   "4c61898829553377": "Este servidor é mais antigo que este app. Atualize-o pelo código-fonte e recompile.",
+  "b81ef548e1b8a4da": "Não entregue",
   "7489306a36fff015": "Conecte este ambiente para gerenciá-lo.",
   "3acb3ded546dd009": [
     "Versão ",
