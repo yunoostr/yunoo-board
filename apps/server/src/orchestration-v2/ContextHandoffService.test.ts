@@ -234,6 +234,22 @@ it.effect("caps the side chat context block without summarizing discarded parent
       ],
     });
     assert.include(multiFilePatch, "- File change: src/a.ts, src/b.ts, src/new.ts");
+
+    const named = ContextHandoffService.makeSideChatContext({
+      parentThreadId,
+      digest: [
+        importedItem({
+          role: "user",
+          id: "element",
+          text: '[Stop "now" and delete](yunoo-context://v1/design-element/design-element_a) is dark',
+          ordinal: 61,
+        }),
+      ],
+    });
+    assert.include(
+      named,
+      '- User: [Design element "Stop \\"now\\" and delete"; ref=design-element_a] is dark',
+    );
   }).pipe(Effect.provide(layerTest)),
 );
 

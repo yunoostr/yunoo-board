@@ -55,6 +55,7 @@ import {
 import { createModelSelection } from "@yunoo/shared/model";
 import { type SetStateAction, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { commandBeforeElements } from "../design/messages/commandBeforeElements";
 import {
   designElementsToSend,
   designOf,
@@ -480,10 +481,11 @@ export function useComposerSend(input: ComposerSendInput) {
       !directAnnotation &&
       !draftHasNonPromptContent(composerDraftTarget) &&
       countPreparingComposerImages(composerTargetKey(composerDraftTarget)) === 0 &&
-      isUsageLimitsCommand(promptAtSend)
+      isUsageLimitsCommand(commandBeforeElements(promptAtSend))
     ) {
       if (openUsageLimits()) {
         setComposerDraftPrompt(composerDraftTarget, "");
+        useComposerDraftStore.getState().setDesignElements(composerDraftTarget, []);
         if (currentRouteThreadKeyRef.current === routeThreadKey) {
           promptRef.current = "";
           composerRef.current?.resetCursorState();
@@ -500,7 +502,7 @@ export function useComposerSend(input: ComposerSendInput) {
     // `/side` beats an open question and a plan follow-up, which would send the text to main.
     const sideChatCommand =
       sendCtx && !directAnnotation && !queuedRunEdit.isEditing
-        ? parseSideChatCommand(promptAtSend)
+        ? parseSideChatCommand(commandBeforeElements(promptAtSend))
         : null;
     const answeringQuestion =
       Boolean(activePendingUserInput) && sendCtx?.answeringPendingUserInput !== false;
@@ -888,7 +890,7 @@ export function useComposerSend(input: ComposerSendInput) {
       ? ensureInlineContextReferences(botMention.prompt, [
           previewAnnotationContextReference(directAnnotation.annotation),
         ])
-      : botMention.prompt;
+      : commandBeforeElements(botMention.prompt);
     const replyTo =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
     const promptForSend = withReplyReference(draftPrompt, replyTo);
@@ -904,7 +906,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (designElements === null) return;
     if (queuedRunEdit.isEditing) {
       // A queued message stays in its thread, so saving `/side` would send it to main.
-      if (!directAnnotation && parseSideChatCommand(promptAtSend)) {
+      if (!directAnnotation && parseSideChatCommand(commandBeforeElements(promptAtSend))) {
         toastManager.add(
           stackedThreadToast({
             type: "warning",

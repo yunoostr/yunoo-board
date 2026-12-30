@@ -489,6 +489,19 @@ function formatEnvelopeEntry(
 }
 
 /** The marker stands in the user's own words, so it never says what someone named an element. */
+/**
+ * For a message told again to another agent without its records. The name of an element was chosen
+ * by whoever drew it, so it stays quoted there.
+ */
+export function quoteDesignElementNames(text: string): string {
+  if (!text.includes("](yunoo-context://v1/design-element/")) return text;
+  return replaceComposerContextReferences(text, ({ kind, label, contextId, source }) =>
+    kind === "design-element"
+      ? `[Design element ${JSON.stringify(label)}; ref=${contextId}]`
+      : source,
+  );
+}
+
 function providerMarkerLabel(
   { kind, label }: ComposerContextReferenceOccurrence,
   record: ComposerContextRecord | undefined,

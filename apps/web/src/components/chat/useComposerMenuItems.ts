@@ -1,3 +1,4 @@
+import { isAtCommandStart } from "../design/messages/commandBeforeElements";
 import { useGT, useMessages } from "gt-react";
 import {
   legacyThreadPullRequestKey,
@@ -73,6 +74,7 @@ const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<Pull
 
 /** Builds the @, /, $ and # suggestion lists, running the searches each trigger needs. */
 export function useComposerMenuItems({
+  prompt,
   composerTrigger,
   environmentId,
   linkedEnvironments,
@@ -96,6 +98,7 @@ export function useComposerMenuItems({
   modelMentions,
   botSkills,
 }: {
+  readonly prompt: string;
   readonly composerTrigger: ComposerTrigger | null;
   readonly environmentId: EnvironmentId;
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
@@ -383,7 +386,7 @@ export function useComposerMenuItems({
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
         [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
-        composerTrigger.rangeStart === 0,
+        isAtCommandStart(prompt, composerTrigger.rangeStart),
       );
       const results = searchSlashCommandItems(slashCommandItems, query);
       if (!botSkills) return results;

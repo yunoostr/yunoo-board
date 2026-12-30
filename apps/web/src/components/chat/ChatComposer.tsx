@@ -210,6 +210,7 @@ import {
   formatInlineContextReference,
   insertInlineContextReference,
   inlineContextReferenceReplacement,
+  withoutDesignElements,
 } from "~/lib/composerContextReferences";
 import {
   attachmentContextRecord,
@@ -1337,9 +1338,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerInlineSkills = composerBotSkills.skills ?? selectedProviderSkills;
   const compactSlashCommandAvailable =
     composerTrigger?.kind === "slash-command" &&
-    prompt.slice(0, composerTrigger.rangeStart).trim() === "" &&
+    withoutDesignElements(prompt.slice(0, composerTrigger.rangeStart)).trim() === "" &&
     !compactThreadUnavailable &&
-    prompt.slice(composerTrigger.rangeEnd).trim() === "" &&
+    withoutDesignElements(prompt.slice(composerTrigger.rangeEnd)).trim() === "" &&
     composerImages.length + composerFiles.length === 0 &&
     composerDraft.persistedAttachments.length === 0 &&
     composerTerminalContexts.length === 0 &&
@@ -1351,6 +1352,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isLoading: isComposerMenuLoading,
     emptyState: composerMenuEmptyState,
   } = useComposerMenuItems({
+    prompt,
     composerTrigger,
     environmentId,
     linkedEnvironments,
@@ -2627,7 +2629,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             (options.ctrlEnter === true && !isMacPlatform(navigator.platform))))) &&
       !activePendingProgress &&
       !isEditingQueuedMessage &&
-      promptRef.current.trim().length === 0 &&
+      withoutDesignElements(promptRef.current).trim().length === 0 &&
       !composerDraftHasUserContent(getComposerDraft(composerDraftTarget)) &&
       countPreparingComposerImages(attachmentTargetKey) === 0 &&
       onSteerNextQueuedMessage()
@@ -2635,7 +2637,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return true;
     }
     // An empty draft has nothing to send; Enter does what the Resume thread button does.
-    if (showResumeAction && !activePendingProgress && promptRef.current.trim().length === 0) {
+    if (
+      showResumeAction &&
+      !activePendingProgress &&
+      withoutDesignElements(promptRef.current).trim().length === 0
+    ) {
       event?.preventDefault();
       if (isSendBusy || environmentUnavailable !== null) return false;
       onResume();
