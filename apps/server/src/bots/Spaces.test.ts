@@ -60,7 +60,9 @@ const picture = (edge: number, padding = 0) => {
 };
 const files = Effect.gen(function* () {
   const { stateDir } = yield* ServerConfig.ServerConfig;
-  return yield* (yield* FileSystem.FileSystem).readDirectory(`${stateDir}/space-images`);
+  const names: ReadonlyArray<string | undefined> =
+    yield* (yield* FileSystem.FileSystem).readDirectory(`${stateDir}/space-images`);
+  return names;
 });
 /** The spaces by name, each with its bots, in their order. */
 const shown = Effect.gen(function* () {
