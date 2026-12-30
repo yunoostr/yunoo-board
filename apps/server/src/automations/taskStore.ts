@@ -9,6 +9,7 @@ import {
   automationProblems,
   type AutomationStep,
   type BotId,
+  type SpaceId,
   takesTaskCalls,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
@@ -621,6 +622,8 @@ export const makeTaskStore = (input: {
     taskId: string,
     next: (task: StoredTask | undefined) => Effect.Effect<ScheduledTaskRow | undefined, E>,
     agent?: AgentWriter,
+    /** Where it is put, for when no bot says it. */
+    spaceId?: SpaceId,
   ) =>
     sql
       .withTransaction(
@@ -645,6 +648,12 @@ export const makeTaskStore = (input: {
               ? { isPublished: true, task: yield* add(row, by) }
               : yield* put(task, row, by);
           if (writer !== null) yield* noteWriter(changed.automationId, row.prompt, writer);
+          if (spaceId !== undefined) {
+            yield* sql`
+              UPDATE automations SET space_id = ${spaceId}
+              WHERE automation_id = ${changed.automationId}
+            `;
+          }
           return { task: changed, written: { isPublished } };
         }),
       )

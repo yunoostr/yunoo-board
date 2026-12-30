@@ -4772,6 +4772,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
       ...(group === undefined ? {} : { group }),
       ...(command.botId === undefined ? {} : { botId: command.botId }),
+      ...(command.spaceId === undefined ? {} : { spaceId: command.spaceId }),
       ...(command.originBot === undefined ? {} : { originBot: command.originBot }),
       ...(command.spawnedBy === undefined ? {} : { spawnedBy: command.spawnedBy }),
       ...(queue === undefined ? {} : { queue }),
@@ -5888,6 +5889,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...rest,
             ...(command.botId === null ? {} : { botId: command.botId }),
+            ...(command.spaceId === undefined ? {} : { spaceId: command.spaceId }),
             ...(command.modelSelection === undefined
               ? {}
               : {

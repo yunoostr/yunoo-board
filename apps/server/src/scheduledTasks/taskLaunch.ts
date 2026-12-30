@@ -7,6 +7,7 @@ import {
   type ProjectId,
   type ScheduledTask,
   type ScheduledTaskThreadMode,
+  type SpaceId,
   type ThreadId,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
@@ -79,6 +80,8 @@ export interface TaskToSend extends Pick<
   | "creationSource"
 > {
   readonly threadMode: ScheduledTaskThreadMode;
+  /** Where its new threads are, when no bot says it. */
+  readonly spaceId?: SpaceId | undefined;
   /** The bot that wrote the prompt; null when a person did. */
   readonly writtenBy: BotId | null;
 }
@@ -273,6 +276,7 @@ export const make = Effect.gen(function* () {
       title: task.title,
       titleRenamed: true,
       ...settings,
+      ...(task.spaceId === undefined ? {} : { spaceId: task.spaceId }),
       interactionMode: task.interactionMode,
       initialMessage: {
         messageId,
