@@ -218,9 +218,9 @@ as_person "mkdir -p ~/Documents ~/Desktop ~/Downloads && rm -rf ~/Documents/tria
 tip=$(as_person 'git -C ~/Documents/trial rev-parse main')
 printf "yunoo_refs='%s refs/heads/main'\nyunoo_origin=''\n" "$tip" >/tmp/refs
 chmod 644 /tmp/refs
-as_person "echo $tip | git -C ~/Documents/trial pack-objects --stdout --revs -q | as-bots /bin/sh -c \"\$(cat /opt/work/copy.sh)\" yunoo-copy $bots/opt/work/docs.git 5</tmp/refs"
-as_person "as-bots /bin/sh -c \"\$(cat /opt/work/worktree.sh)\" yunoo-worktree $bots/opt/work/docs.git $bots/opt/work/docs-tasks/t1 yunoo/t1 main"
-check "a project in Documents is opened and edited by a bot, in its own copy" "[ \"\$(as_person 'as-bots /bin/sh -c \"cd $bots/opt/work/docs-tasks/t1 && echo two >>file.txt && git -c user.name=b -c user.email=b@example.invalid commit -qam two && git log --format=%s\"' | tr '\n' ' ')\" = 'two one ' ]"
+as_person "echo $tip | git -C ~/Documents/trial pack-objects --stdout --revs -q | as-bots /bin/sh -c \"\$(cat /opt/work/copy.sh)\" yunoo-copy $bots/work/docs.git 5</tmp/refs"
+as_person "as-bots /bin/sh -c \"\$(cat /opt/work/worktree.sh)\" yunoo-worktree $bots/work/docs.git $bots/work/docs-tasks/t1 yunoo/t1 main"
+check "a project in Documents is opened and edited by a bot, in its own copy" "[ \"\$(as_person 'as-bots /bin/sh -c \"cd $bots/work/docs-tasks/t1 && echo two >>file.txt && git -c user.name=b -c user.email=b@example.invalid commit -qam two && git log --format=%s\"' | tr '\n' ' ')\" = 'two one ' ]"
 check "and the person's folder doesn't change" "[ \"\$(as_person 'cat ~/Documents/trial/file.txt; git -C ~/Documents/trial status --porcelain')\" = one ]"
 check "a bot can't enter Documents, the Desktop or Downloads" "! as_person 'as-bots /bin/ls $home/Documents || as-bots /bin/ls $home/Desktop || as-bots /bin/ls $home/Downloads' 2>/dev/null"
 as_person 'rm -rf ~/Documents/trial'
@@ -265,7 +265,7 @@ sed -e "s#/var/lib/yunoo-bots#$bots#g" \
   -e "s#/etc/sudoers.d/yunoo-protect#$rule#g" \
   -e 's# /run/yunoo-protect.lock# /private/var/run/yunoo-protect.lock#g' \
   -e 's#sudo -n \(-H \)\{0,1\}\(-C 6 \)\{0,1\}-u yunoo-bots --#as-bots#g' \
-  -e 's#sh /work/root.sh#PATH=$clean sh /work/root.sh#g' -e 's#/work/#/opt/work/#g' \
+  -e 's#sh /work/root.sh#PATH=$clean sh /work/root.sh#g' -e 's# /work/# /opt/work/#g' \
   -e 's#/etc/shadow#/etc/master.passwd#g' \
   -e "s#touch -d '-5 minutes'#touch -A -000500#g" \
   -e "s#= '?'#= '??'#" -e 's#grep -q nologin#grep -q /usr/bin/false#' \
