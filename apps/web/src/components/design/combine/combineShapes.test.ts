@@ -197,7 +197,7 @@ describe("in a component", () => {
     const tree = treeOf(file);
     expect(canCombine(tree, ["mug/sun", "mug/wave"])).toBe(false);
     const part = nodeOf(file, "cup/one");
-    const changed = (props: DesignOperation & { type: "update" }) => ownOperations(file, [props]);
+    const changed = (operation: DesignOperation) => ownOperations(file, [operation]);
     const update = { type: "update", id: part.element.id, expectedVersion: 1 } as const;
     expect(changed({ ...update, props: { operation: "exclude" } })).toEqual([]);
     expect(changed({ ...update, props: { fills: own } })).toMatchObject([{ id: "cup" }]);
