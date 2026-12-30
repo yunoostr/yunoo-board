@@ -28047,5 +28047,10 @@
   "c28af9ca36ae37ef": ["Startseite, ", ["server"]],
   "159b2296d14d5928": "Chats",
   "e0817aa107ea1d3d": "Das Team",
-  "d1c2b2f918ea6131": "Symbole der Spalte auswählen"
+  "d1c2b2f918ea6131": "Symbole der Spalte auswählen",
+  "8270275112a6c294": ["Seite von ", ["name"]],
+  "f401263313450c8f": ["Neuer Thread mit ", ["name"]],
+  "7b849d630fec0b1a": "Bot-Einstellungen",
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " von ", ["count"]],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " von ", ["count"], " in ", ["group"]]
 }

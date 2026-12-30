@@ -29856,5 +29856,10 @@
   "c28af9ca36ae37ef": ["Strona główna, ", ["server"]],
   "159b2296d14d5928": "Czaty",
   "e0817aa107ea1d3d": "Zespół",
-  "d1c2b2f918ea6131": "Wybierz ikony kolumny"
+  "d1c2b2f918ea6131": "Wybierz ikony kolumny",
+  "8270275112a6c294": ["Strona: ", ["name"]],
+  "f401263313450c8f": ["Nowy wątek: ", ["name"]],
+  "7b849d630fec0b1a": "Ustawienia bota",
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " z ", ["count"]],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " z ", ["count"], ", grupa ", ["group"]]
 }
