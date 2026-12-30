@@ -36,6 +36,7 @@ import {
   type MaterialYouPalettes,
 } from "../../../lib/materialYouPalette";
 import { materialYouPaletteToMobileThemeVariables } from "../../../lib/materialYouTheme";
+import { getNewDesignColors } from "../../../new-design/colors";
 import { getMobileThemeRuntimeVariables } from "../../../lib/mobileThemeVariables";
 import type { MobileThemeVariables } from "../../../lib/mobileTheme";
 import {
@@ -236,6 +237,10 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
     systemColorPalettes,
   );
   const themeVariables = themeVariablesByAppearance[themeAppearance];
+  // The generated stylesheet holds the new design's colors for every theme but the system's.
+  const scopedVariables = systemColorsActive
+    ? { ...themeVariables, ...getNewDesignColors(themeId, themeAppearance, themeVariables) }
+    : themeVariables;
   const activeThemeName = getMobileUniwindThemeName(themeId, themeAppearance);
   const { baseFontSize, codeFontSize, codeWordBreak, terminalFontSize } = preferences;
   const appearance = useMemo(
@@ -390,7 +395,7 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
   return (
     <AppearancePreferencesContext.Provider value={value}>
       <ScopedTheme theme={activeThemeName}>
-        <ScopedVariables variables={themeVariables}>{props.children}</ScopedVariables>
+        <ScopedVariables variables={scopedVariables}>{props.children}</ScopedVariables>
       </ScopedTheme>
     </AppearancePreferencesContext.Provider>
   );
