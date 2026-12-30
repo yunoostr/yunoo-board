@@ -4467,6 +4467,7 @@ export const layerWsRpc = (
               input.resource._tag === "native-app-icon" ||
               input.resource._tag === "environment-theme-background" ||
               input.resource._tag === "bot-avatar" ||
+              input.resource._tag === "space-image" ||
               input.resource._tag === "app-logos" ||
               input.resource._tag === "tool-output-image" ||
               input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||

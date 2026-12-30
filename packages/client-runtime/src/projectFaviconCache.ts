@@ -1,4 +1,4 @@
-import { BotId, EnvironmentId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, SpaceImage } from "@yunoo/contracts";
 import { mediaMimeType } from "@yunoo/shared/mediaPreview";
 import {
   getProjectFaviconCacheKey,
@@ -19,8 +19,8 @@ export interface ThumbnailFit {
 }
 const PROJECT_FAVICON_FIT: ThumbnailFit = { size: PROJECT_FAVICON_THUMBNAIL_SIZE, side: "long" };
 /**
- * Sharp on a double-density screen up to 96 px, the largest a bot's picture is drawn. A round frame
- * is filled by the short side.
+ * Sharp on a double-density screen up to 96 px, the largest the picture of a bot or of a space is
+ * drawn. Its frame is filled by the short side.
  */
 export const BOT_PHOTO_FIT: ThumbnailFit = { size: 192, side: "short" };
 /** An icon is tried at two sizes. A photo gets smaller until it fits. */
@@ -51,7 +51,13 @@ export interface BotPhotoTarget {
   readonly updatedAt: string;
 }
 
-type ImageTarget = ProjectFaviconTarget | BotPhotoTarget;
+/** A space's picture. Its name says what is in it, so a kept one is never out of date. */
+export interface SpaceImageTarget {
+  readonly environmentId: EnvironmentId;
+  readonly spaceImage: SpaceImage;
+}
+
+type ImageTarget = ProjectFaviconTarget | BotPhotoTarget | SpaceImageTarget;
 
 const ImageDataUrl = Schema.String.check(
   Schema.isMaxLength(PROJECT_FAVICON_MAX_DATA_URL_LENGTH),
@@ -73,12 +79,23 @@ const Entry = Schema.Union([
     revision: Schema.String,
     dataUrl: ImageDataUrl,
   }),
+  Schema.Struct({
+    environmentId: EnvironmentId,
+    spaceImage: SpaceImage,
+    revision: Schema.String,
+    dataUrl: ImageDataUrl,
+  }),
 ]);
 export type ProjectFaviconEntry = typeof Entry.Type;
 const decodeEntry = Schema.decodeUnknownOption(Entry);
 const isImageDataUrl = Schema.is(ImageDataUrl);
 
-function keyFor(target: ProjectFaviconTarget | Omit<BotPhotoTarget, "updatedAt">) {
+function keyFor(
+  target: ProjectFaviconTarget | Omit<BotPhotoTarget, "updatedAt"> | SpaceImageTarget,
+) {
+  if ("spaceImage" in target) {
+    return JSON.stringify([target.environmentId, "space", target.spaceImage]);
+  }
   return "botId" in target
     ? JSON.stringify([target.environmentId, "bot", target.botId, "photo"])
     : getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath);
@@ -86,6 +103,7 @@ function keyFor(target: ProjectFaviconTarget | Omit<BotPhotoTarget, "updatedAt">
 
 /** Never holds the signed part of the URL. */
 function revisionFor(target: ImageTarget, url: string) {
+  if ("spaceImage" in target) return target.spaceImage;
   return "botId" in target
     ? (/\/(v[0-9a-f]{64})-[^/]*$/.exec(url)?.[1] ?? target.updatedAt)
     : getProjectFaviconCacheKey(target.environmentId, target.cwd, url);
@@ -270,9 +288,9 @@ export function createProjectFaviconCache(input: {
       if (cached.revision === revision) return cached.dataUrl;
     }
     try {
-      const dataUrl = await ("botId" in target
-        ? input.load(url, signal, BOT_PHOTO_FIT)
-        : input.load(url, signal));
+      const dataUrl = await ("cwd" in target
+        ? input.load(url, signal)
+        : input.load(url, signal, BOT_PHOTO_FIT));
       if (
         signal.aborted ||
         isEnvironmentAccessEnded(target.environmentId) ||
@@ -285,9 +303,11 @@ export function createProjectFaviconCache(input: {
       if (isImageDataUrl(dataUrl)) {
         const entry = {
           environmentId: target.environmentId,
-          ...("botId" in target
-            ? { botId: target.botId }
-            : { cwd: target.cwd, faviconPath: target.faviconPath || null }),
+          ...("cwd" in target
+            ? { cwd: target.cwd, faviconPath: target.faviconPath || null }
+            : "botId" in target
+              ? { botId: target.botId }
+              : { spaceImage: target.spaceImage }),
           revision,
           dataUrl,
         };

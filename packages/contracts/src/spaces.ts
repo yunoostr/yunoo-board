@@ -32,6 +32,9 @@ export const SPACE_ICONS = [
 
 export const SPACES_MAX = 100;
 const SPACE_BOTS_MAX = 1000;
+export const SPACE_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+/** Pixels on its long side. */
+export const SPACE_IMAGE_MAX_EDGE = 1024;
 
 const SpaceName = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
 const SpaceColor = Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/));
@@ -40,6 +43,14 @@ const SpaceIcon = Schema.NullOr(
   Schema.String.check(Schema.isPattern(/^[a-z][a-z-]*$/), Schema.isMaxLength(32)),
 );
 
+/** Names a picture by what is in it: another picture has another name. */
+export const SpaceImage = Schema.String.check(
+  Schema.isPattern(/^[0-9a-f]{64}\.(?:png|jpg|webp)$/),
+).pipe(Schema.brand("SpaceImage"));
+export type SpaceImage = typeof SpaceImage.Type;
+/** A PNG, JPEG or WebP as a base64 data URL. The server checks the bytes, not the declared type. */
+const SpaceImageData = Schema.String.check(Schema.isMaxLength(3_000_000));
+
 /** Bots, and all that is theirs, kept apart from the rest. A bot is in one space. */
 export const Space = Schema.Struct({
   id: SpaceId,
@@ -47,8 +58,8 @@ export const Space = Schema.Struct({
   name: Schema.NullOr(SpaceName),
   color: SpaceColor,
   icon: SpaceIcon,
-  /** Names the revision of its picture, shown instead of the color and the icon. Never sent yet. */
-  image: Schema.optionalKey(TrimmedNonEmptyString),
+  /** Shown instead of the color and the icon, and loaded as the `space-image` asset. */
+  image: Schema.optionalKey(SpaceImage),
   /** Holds what no other space does. A server has exactly one, which cannot be deleted. */
   isDefault: Schema.Boolean,
   createdAt: IsoDateTime,
@@ -76,6 +87,7 @@ export const SpaceCreateInput = Schema.Struct({
   name: SpaceName,
   color: SpaceColor,
   icon: SpaceIcon,
+  image: Schema.optionalKey(SpaceImageData),
   /** Bots to move there. One that no longer exists is left out. */
   addBots: Schema.optionalKey(SpaceBots),
 });
@@ -88,6 +100,8 @@ export const SpaceUpdateInput = Schema.Struct({
   name: Schema.optionalKey(Schema.NullOr(SpaceName)),
   color: Schema.optionalKey(SpaceColor),
   icon: Schema.optionalKey(SpaceIcon),
+  /** Null takes the picture away: the space has its icon and its color again. */
+  image: Schema.optionalKey(Schema.NullOr(SpaceImageData)),
   /** Bots to move there from wherever they are. One that no longer exists is left out. */
   addBots: Schema.optionalKey(SpaceBots),
   /** Bots to move from there to the default space. One that is elsewhere by now stays there. */
@@ -127,7 +141,14 @@ export class SpaceRejectedError extends Schema.TaggedError<SpaceRejectedError>()
      * `name-taken`: another space has this name, upper and lower case alike. `name-missing`: only
      * the default space goes without one. `default`: the default space cannot be deleted.
      */
-    reason: Schema.Literals(["name-taken", "name-missing", "default", "too-many"]),
+    reason: Schema.Literals([
+      "name-taken",
+      "name-missing",
+      "default",
+      "too-many",
+      "image-too-large",
+      "image-unreadable",
+    ]),
   },
 ) {
   override get message(): string {
@@ -140,6 +161,10 @@ export class SpaceRejectedError extends Schema.TaggedError<SpaceRejectedError>()
         return "The first space of a server cannot be deleted.";
       case "too-many":
         return `A server holds ${SPACES_MAX} spaces at most.`;
+      case "image-too-large":
+        return "This image is too large.";
+      case "image-unreadable":
+        return "This image can't be opened. Try a PNG, a JPEG or a WebP.";
     }
   }
 }
