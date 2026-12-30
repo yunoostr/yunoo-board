@@ -50,6 +50,8 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => void;
+  /** The new design's look: a quiet title whose chevron shows on hover, or while it is folded. */
+  quiet?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -74,7 +76,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   return (
     <li
       data-testid="sidebar-project-folder"
-      className="group/project-folder relative mt-2 list-none first:mt-0"
+      className={cn(
+        "group/project-folder relative list-none first:mt-0",
+        props.quiet ? "mt-2.5" : "mt-2",
+      )}
     >
       <button
         type="button"
@@ -89,14 +94,24 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             contextMenuSourceOf(event),
           );
         }}
-        className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className={cn(
+          "flex w-full cursor-pointer items-center text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          props.quiet
+            ? "h-7.5 gap-2 rounded-nd-row ps-2.25 pe-2.5 text-xs text-nd-text-muted hover:text-nd-text"
+            : "h-8 gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) hover:bg-sidebar-row-hover",
+        )}
       >
         <ProjectFavicon
           project={group}
           fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-          className="size-4 shrink-0"
+          className={cn("shrink-0", props.quiet ? "size-4.5" : "size-4")}
         />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            !props.quiet && "text-sm font-medium text-sidebar-foreground/90",
+          )}
+        >
           {group.displayName}
         </span>
         {dot ? (
@@ -123,6 +138,9 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           className={cn(
             "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
             collapsed && "-rotate-90",
+            props.quiet &&
+              !collapsed &&
+              "opacity-0 group-focus-within/project-folder:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100",
           )}
         />
       </button>

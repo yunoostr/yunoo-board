@@ -3,6 +3,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as commandPalette from "../commandPaletteBus";
+import * as newDesign from "../hooks/useNewDesign";
 import * as newThread from "../hooks/useHandleNewThread";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
@@ -76,7 +77,12 @@ describe("new thread commands", () => {
     }
   });
 
-  it("starts in the project the sidebar is filtered to without opening the picker", () => {
+  // regression: the new design has no project filter, but the shortcut still obeyed the last one
+  it.each([
+    { design: "current", picker: false },
+    { design: "new", picker: true },
+  ])("a project filter in the $design design: picker=$picker", ({ design, picker }) => {
+    using _design = vi.spyOn(newDesign, "isNewDesign").mockReturnValue(design === "new");
     using _settings = vi
       .spyOn(settings, "getClientSettings")
       .mockReturnValue(DEFAULT_CLIENT_SETTINGS);
@@ -107,7 +113,12 @@ describe("new thread commands", () => {
       stopPropagation: vi.fn(),
     } as unknown as KeyboardEvent);
 
-    expect(openPicker).not.toHaveBeenCalled();
-    expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
+    if (picker) {
+      expect(openPicker).toHaveBeenCalledWith({ open: "new-thread-in" });
+      expect(handleNewThread).not.toHaveBeenCalled();
+    } else {
+      expect(openPicker).not.toHaveBeenCalled();
+      expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
+    }
   });
 });

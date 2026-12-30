@@ -19,6 +19,7 @@ import {
   readLastUsedProjectKey,
   resolveDefaultProjectRef,
 } from "../hooks/useHandleNewThread";
+import { isNewDesign } from "../hooks/useNewDesign";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
@@ -162,10 +163,14 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
         const { activeThread, activeDraftThread } = readThreadContext();
         const scopedProjectRef = resolveScopedNewThreadProjectRef({
           shiftKey: false,
-          // The folder sidebar's header button always opens the picker.
-          scopedProjectGroups: settings.boringSidebarEnabled
-            ? []
-            : pickableProjectGroups(groups).filter((group) => scopeKeys.includes(group.projectKey)),
+          // The folder sidebar's header button always opens the picker, and the new design has no
+          // project filter: one left in the current design does nothing there.
+          scopedProjectGroups:
+            settings.boringSidebarEnabled || isNewDesign()
+              ? []
+              : pickableProjectGroups(groups).filter((group) =>
+                  scopeKeys.includes(group.projectKey),
+                ),
           viewed: activeThread ?? activeDraftThread,
         });
         if (scopedProjectRef) {
