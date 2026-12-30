@@ -114,6 +114,12 @@ export function botTabs(input: {
   };
 }
 
+/** The tab that takes the place of one that closes: the next, else the one before it. */
+export function tabBeside(tabs: BotTabs["tabs"], threadId: ThreadId): ThreadId | null {
+  const at = tabs.findIndex(({ thread }) => thread.id === threadId);
+  return at === -1 ? null : ((tabs[at + 1] ?? tabs[at - 1])?.thread.id ?? null);
+}
+
 /** The bot whose tabs show a thread that names none: a worker or a subagent goes with its launcher's. */
 export function botHolding<B extends Pick<Bot, "id">>(
   shells: ReadonlyArray<BotThread>,
