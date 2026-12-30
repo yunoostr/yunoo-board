@@ -6,6 +6,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- plain node reads this file, for the trials.
 import * as NodeCrypto from "node:crypto";
 
+import { WIN_ALL } from "./winLaunch.ts";
 import { WIN_PROGRAM } from "./winProgram.ts";
 
 /** The program's text, by which a set up one is known. */
@@ -29,12 +30,12 @@ function Open-Folder($at) {
   $rights = New-Object Security.AccessControl.DirectorySecurity
   $rights.SetSecurityDescriptorSddlForm('O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)')
   if ($at -eq $programs) { $rights.SetSecurityDescriptorSddlForm('O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)') }
-  if (Test-Path -LiteralPath $at) {
-    $there = [IO.Directory]::GetAccessControl($at).GetOwner([Security.Principal.SecurityIdentifier])
-    $isLink = ([IO.File]::GetAttributes($at) -band [IO.FileAttributes]::ReparsePoint) -ne 0
-    if ($isLink -or ($there -ne $admins -and $there.Value -ne 'S-1-5-18')) { throw "$at isn't Yunoo's. Remove it as an administrator, then try again." }
-    [IO.Directory]::SetAccessControl($at, $rights)
-  } else { [void][IO.Directory]::CreateDirectory($at, $rights) }
+  # Leaves one already there as it is, so what stands there is looked at in any case.
+  [void][IO.Directory]::CreateDirectory($at, $rights)
+  $there = [IO.Directory]::GetAccessControl($at).GetOwner([Security.Principal.SecurityIdentifier])
+  $isLink = ([IO.File]::GetAttributes($at) -band [IO.FileAttributes]::ReparsePoint) -ne 0
+  if ($isLink -or ($there -ne $admins -and $there.Value -ne 'S-1-5-18')) { throw "$at isn't Yunoo's. Remove it as an administrator, then try again." }
+  [IO.Directory]::SetAccessControl($at, $rights)
 }
 try {
   $bytes = [IO.File]::ReadAllBytes($file)
@@ -81,12 +82,12 @@ if ($drive.DriveFormat -notin 'NTFS', 'ReFS') { Refuse "The disk $($drive.Name) 
 $git = foreach ($key in 'HKLM:\\SOFTWARE\\GitForWindows', 'HKLM:\\SOFTWARE\\WOW6432Node\\GitForWindows') { (Get-ItemProperty $key -ErrorAction SilentlyContinue).InstallPath }
 if (-not $git) { Refuse 'The bots need Git for Windows, installed for every account of this computer. Install it so, then try again.' }
 $home_ = [Environment]::GetFolderPath('UserProfile')
-$all = 'S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-5-6', 'S-1-2-0', 'S-1-5-113'
+$all = ${WIN_ALL.map((sid) => `'${sid}'`).join(", ")}
 $enter = [Security.AccessControl.FileSystemRights]'ReadData, ExecuteFile'
 foreach ($rule in [IO.Directory]::GetAccessControl($home_).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
   $here = -not ($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly)
   if ($here -and $rule.AccessControlType -eq 'Allow' -and $all -contains $rule.IdentityReference.Value -and ($rule.FileSystemRights -band $enter)) {
-    $close = 'icacls "' + $home_ + '" /inheritance:d /remove:g *S-1-1-0 *S-1-5-11 *S-1-5-32-545 *S-1-5-6 *S-1-2-0 *S-1-5-113'
+    $close = 'icacls "' + $home_ + '" /inheritance:d /remove:g ${WIN_ALL.map((sid) => `*${sid}`).join(" ")}'
     [Console]::Out.WriteLine("close=$close")
     Refuse "Every account on this computer can open $home_, so the bots could read files there. Close it with: $close. Then try again."
   }
@@ -113,12 +114,14 @@ foreach ($who in $me.User, (New-Object Security.Principal.SecurityIdentifier 'S-
   $rights.AddAccessRule((New-Object IO.Pipes.PipeAccessRule($who, 'FullControl', 'Allow')))
 }
 $server = New-Object IO.Pipes.NamedPipeServerStream($pipe, [IO.Pipes.PipeDirection]::InOut, 1, [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous, 0, 0, $rights)
-$name = $me.Name.Split('\\')[-1].Replace("'", "''")
-$quoted = $PSScriptRoot.Replace("'", "''")
+# A name can hold any letter, quotes included: none of them stands in the line itself.
+function Plain($text) { "[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('$([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text)))'))" }
+$name = Plain ($me.Name.Split('\\')[-1])
+$from = Plain $PSScriptRoot
 # What this line names is read once, and is what was meant or nothing. Windows' own modules only.
 $step = @"
 \`$env:PSModulePath = "\`$PSHOME\\Modules"
-\`$folder = '$quoted'; \`$pipe = '$pipe'; \`$what = '$action'; \`$erase = '$erase' -eq 'delete'; \`$sid = '$($me.User.Value)'; \`$name = '$name'
+\`$folder = $from; \`$pipe = '$pipe'; \`$what = '$action'; \`$erase = '$erase' -eq 'delete'; \`$sid = '$($me.User.Value)'; \`$name = $name
 \`$bytes = [IO.File]::ReadAllBytes("\`$folder\\step.ps1")
 \`$found = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash(\`$bytes)).Replace('-', '').ToLower()
 if (\`$found -ne '${sha256(STEP)}') { exit 1 }

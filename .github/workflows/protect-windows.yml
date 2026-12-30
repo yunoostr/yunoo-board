@@ -9,11 +9,11 @@ on:
   push:
     branches: [main]
     paths: &paths
-      - apps/server/src/protect/macCommands.ts
-      - apps/server/src/protect/macLaunch.ts
-      - apps/server/src/protect/scripts.ts
-      - apps/server/src/protect/win*.ts
+      - apps/server/src/protect/**
+      - apps/server/src/cli/protect.ts
+      - apps/server/scripts/protect-trial-server.ts
       - apps/server/scripts/protect-trial-win.ts
+      - apps/server/scripts/protect-trial-win-cli.ts
       - .github/workflows/protect-windows.yml
   pull_request:
     paths: *paths
@@ -49,3 +49,23 @@ jobs:
       # As an administrator on the runner, which is thrown away after the job.
       - name: Run the trial
         run: node apps/server/scripts/protect-trial-win.ts
+
+  cli:
+    name: CLI
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter yunoo...
+          restore-pnpm-store: "false"
+          save-pnpm-store: "false"
+
+      - name: Run the CLI trial
+        run: node apps/server/scripts/protect-trial-win-cli.ts

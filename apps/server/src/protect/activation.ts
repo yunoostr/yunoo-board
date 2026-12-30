@@ -15,13 +15,16 @@ import {
 } from "./agentReleases.ts";
 import type { ProtectState } from "./BotAccount.ts";
 import { installedVersion } from "./BotAgents.ts";
-import { BOTS_ACCOUNT } from "./scripts.ts";
+import { BOTS_ACCOUNT, onWindows } from "./scripts.ts";
 import { releaseTargets } from "./system.ts";
 
-/** Where agents wait to be installed. Not /tmp, often in memory. */
+/** Where agents wait to be installed. Not /tmp, often in memory; on Windows, the person's own. */
 export const makeStagingFolder = Effect.fn("protect.makeStagingFolder")(function* () {
   const fs = yield* FileSystem.FileSystem;
-  return yield* fs.makeTempDirectoryScoped({ directory: "/var/tmp", prefix: "yunoo-agents-" });
+  return yield* fs.makeTempDirectoryScoped({
+    ...(onWindows ? {} : { directory: "/var/tmp" }),
+    prefix: "yunoo-agents-",
+  });
 });
 
 /**

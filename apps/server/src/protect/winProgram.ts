@@ -37,7 +37,10 @@ namespace YunooBots {
     public static readonly string Program = Path.Combine(Programs, "yunoo-bots.exe");
     /** Whose bots these are: their sid, then their name. */
     public static readonly string Owner = Path.Combine(Root, "owner");
-    public static readonly string Runs = Path.Combine(Home, ".yunoo-runs");
+    /** What each run needs while it lasts; the service takes another when this one can't be cleared. */
+    public static string Runs = Path.Combine(Home, ".yunoo-runs");
+    /** What git obeys in a repository's folder, itself first; the hooks each count too. */
+    public static readonly string[] GitSettings = new string[] { "", "config", "config.worktree", "commondir", "hooks" };
     public const string HiddenKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList";
 
     /** Git for Windows, installed for every account of the machine; null without it. */
@@ -164,11 +167,16 @@ namespace YunooBots {
     [DllImport("kernel32", SetLastError = true)] public static extern bool SetHandleInformation(SafeFileHandle handle, uint mask, uint flags);
     [DllImport("kernel32", SetLastError = true)]
     public static extern bool PeekNamedPipe(SafeHandle pipe, IntPtr buffer, int size, IntPtr read, out int available, IntPtr left);
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern SafePipeHandle CreateNamedPipeW(string name, uint open, uint mode, uint most, int output, int input, int wait, ref SecurityAttributes attributes);
+    [DllImport("kernel32", SetLastError = true)] public static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out int id);
     [DllImport("kernel32", SetLastError = true)] public static extern IntPtr CreateJobObjectW(IntPtr attributes, IntPtr name);
     [DllImport("kernel32", SetLastError = true)]
     public static extern bool SetInformationJobObject(IntPtr job, int kind, ref JobLimits limits, int size);
     [DllImport("kernel32", SetLastError = true)]
     public static extern bool QueryInformationJobObject(IntPtr job, int kind, out JobAccounting info, int size, IntPtr returned);
+    [DllImport("kernel32", SetLastError = true)]
+    public static extern bool QueryInformationJobObject(IntPtr job, int kind, IntPtr info, int size, IntPtr returned);
     [DllImport("kernel32", SetLastError = true)] public static extern bool TerminateJobObject(IntPtr job, uint code);
     [DllImport("kernel32", SetLastError = true)] public static extern bool CloseHandle(IntPtr handle);
     [DllImport("kernel32", SetLastError = true)] public static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
@@ -186,6 +194,8 @@ namespace YunooBots {
     [DllImport("advapi32", SetLastError = true)] public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
     [DllImport("advapi32", SetLastError = true)]
     public static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr info, int size, out int needed);
+    [DllImport("advapi32", SetLastError = true)]
+    public static extern bool GetKernelObjectSecurity(SafeFileHandle file, int what, byte[] info, int size, out int needed);
     [DllImport("advapi32", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool LookupPrivilegeValueW(string system, string name, out Luid luid);
     [DllImport("advapi32", SetLastError = true)]
@@ -328,6 +338,30 @@ namespace YunooBots {
       if (size <= 0 || size >= name.Capacity) throw Native.Last("Could not look at a file");
       return name.ToString();
     }
+    /** Where a folder is by the name of its disk, of this computer; null anywhere else. */
+    public static string OnThisComputer(string at) {
+      using (SafeFileHandle found = Native.CreateFileW(at, 0x80, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero)) {
+        if (found.IsInvalid) return null;
+        StringBuilder name = new StringBuilder(32768);
+        int size = Native.GetFinalPathNameByHandleW(found, name, name.Capacity, 1);
+        return size > 0 && size < name.Capacity ? name.ToString() : null;
+      }
+    }
+    /** Whose a link itself is, then what it leads to; none when there is nothing at that path. */
+    public static List<SecurityIdentifier> Owners(string at) {
+      List<SecurityIdentifier> all = new List<SecurityIdentifier>();
+      foreach (uint kind in new uint[] { 0x02200000, 0x02000000 })
+        using (SafeFileHandle found = Native.CreateFileW(at, 0x20000, 7, IntPtr.Zero, 3, kind, IntPtr.Zero)) {
+          if (found.IsInvalid && Marshal.GetLastWin32Error() == 2 && all.Count == 0) return all;
+          byte[] info = new byte[1024];
+          int needed;
+          if (found.IsInvalid || !Native.GetKernelObjectSecurity(found, 1, info, info.Length, out needed)) throw Native.Last("Could not look at " + at);
+          SecurityIdentifier owner = new RawSecurityDescriptor(info, 0).Owner;
+          if (owner == null) throw new Refusal("Nothing tells whose " + at + " is.");
+          all.Add(owner);
+        }
+      return all;
+    }
     static bool IsAt(SafeFileHandle file, string at) { return Opened(file).Equals(at, StringComparison.OrdinalIgnoreCase); }
 
     /** Keeps a folder from being moved or made to lead elsewhere, by a file held open in it. */
@@ -423,6 +457,50 @@ namespace YunooBots {
       return new Raw(new SafeFileHandle(handle, false));
     }
 
+    /**
+     * What git obeys in a folder that is the bots' account's own; null when nothing is. An owner can
+     * give themselves any right back, and may have written it before. Looked at from this side: the
+     * bots' account can't read whose a file closed to it is.
+     */
+    static string Theirs(string folder, SecurityIdentifier bots) {
+      List<string> names = new List<string>(Names.GitSettings);
+      for (int at = 0; at < names.Count; at++) {
+        string file = names[at] == "" ? folder : folder + "\\" + names[at];
+        List<SecurityIdentifier> owners = Tree.Owners(file);
+        foreach (SecurityIdentifier owner in owners) {
+          if (owner.Equals(bots)) return names[at];
+          // An account of this computer that is gone may have been theirs, before protection was turned off.
+          if (owner.IsEqualDomainSid(bots)) owner.Translate(typeof(NTAccount));
+        }
+        if (names[at] == "hooks" && owners.Count > 0)
+          foreach (string hook in Directory.GetFileSystemEntries(file)) names.Add("hooks\\" + Path.GetFileName(hook));
+      }
+      return null;
+    }
+    /** Puts after each folder where it really is, for the service; its exit code when there is no need to ask. */
+    static int Look(List<string> asked) {
+      try {
+        SecurityIdentifier bots = Names.AccountSid();
+        if (bots == null) throw new Refusal("The bots' account isn't there.");
+        for (int each = asked.Count - 1; each > 5; each--) {
+          // A drive's letter is the owner's session's own.
+          string there = Tree.OnThisComputer(asked[each]);
+          if (there == null) throw new Refusal("Nothing tells who can write " + asked[each] + ".");
+          string theirs = Theirs(there, bots);
+          if (theirs != null) {
+            byte[] said = Encoding.UTF8.GetBytes(Path.Combine(asked[each], theirs) + "\n");
+            Console.OpenStandardOutput().Write(said, 0, said.Length);
+            return 4;
+          }
+          asked.Insert(each + 1, there);
+        }
+        return 0;
+      } catch (Exception error) {
+        Console.Error.WriteLine(error.Message);
+        return 1;
+      }
+    }
+
     public static int Begin(string[] args) {
       string run = "", settings = "";
       bool input = false;
@@ -436,6 +514,10 @@ namespace YunooBots {
       if (at >= args.Length) return 2;
       List<string> asked = new List<string>(new string[] { "1", run, input ? "1" : "0", settings });
       for (; at < args.Length; at++) asked.Add(args[at]);
+      if (asked[4] == "yunoo:writes") {
+        int known = Look(asked);
+        if (known != 0) return known;
+      }
       Stream values = input ? Inherited(5) : null;
       return Call(asked, values, Console.OpenStandardInput(), Console.OpenStandardOutput(), Console.OpenStandardError());
     }
@@ -652,6 +734,27 @@ namespace YunooBots {
       Native.JobAccounting info;
       return Native.QueryInformationJobObject(job, 1, out info, Marshal.SizeOf(typeof(Native.JobAccounting)), IntPtr.Zero) && info.activeProcesses > 0;
     }
+    bool Holds(int id) {
+      for (int room = 256; ; room *= 4) {
+        int size = 8 + room * IntPtr.Size;
+        IntPtr ids = Marshal.AllocHGlobal(size);
+        try {
+          if (Native.QueryInformationJobObject(job, 3, ids, size, IntPtr.Zero)) {
+            for (int at = Marshal.ReadInt32(ids, 4) - 1; at >= 0; at--)
+              if (Marshal.ReadIntPtr(ids, 8 + at * IntPtr.Size).ToInt64() == id) return true;
+            return false;
+          }
+          // 234: there are more than there is room for.
+          if (Marshal.GetLastWin32Error() != 234) throw Native.Last("Could not look at a run");
+        } finally {
+          Marshal.FreeHGlobal(ids);
+        }
+      }
+    }
+    /** Whether a process is one of a run's. */
+    public static bool IsHeld(int id) {
+      lock (alive) return alive.Exists(delegate(BotRun run) { return run.Holds(id); });
+    }
     /** What a run with a name left goes on until that run is stopped; without one it ends here. */
     public void Leave(bool isOver) {
       Input.Dispose();
@@ -699,21 +802,68 @@ namespace YunooBots {
       // Without it, Windows would let them reach a file through folders they can't enter. A program
       // that then asks for a folder's one true name is refused it: git and Codex are kept from asking.
       if (!Native.Privilege("SeChangeNotifyPrivilege", true)) throw new InvalidOperationException("The bots' account keeps a right it must not have.");
-      Tree.Delete(Names.Runs);
+      ClearRuns();
       Thread accepting = new Thread(Accept);
       accepting.IsBackground = true;
-      accepting.Start(Listen());
+      accepting.Start(ListenFirst());
+    }
+    /** What earlier runs left goes; what doesn't stays beside, and the next start tries again. */
+    static void ClearRuns() {
+      string runs = Names.Runs;
+      foreach (string left in Directory.GetFileSystemEntries(Names.Home, Path.GetFileName(runs) + "*")) {
+        try {
+          Tree.Delete(left);
+        } catch (Exception e) {
+          if (!(e is Refusal || e is IOException || e is UnauthorizedAccessException)) throw;
+          Names.Runs = runs + "-" + Guid.NewGuid().ToString("N");
+        }
+      }
     }
     protected override void OnStop() { BotRun.Stop(null); }
 
-    NamedPipeServerStream Listen() {
+    /** The name is the service's alone: it waits for a former one to be gone, or doesn't start. */
+    NamedPipeServerStream ListenFirst() {
+      for (int tries = 1; ; tries++) {
+        try {
+          return Listen(true);
+        } catch (Refusal) {
+          if (tries == 40) throw;
+        }
+        Thread.Sleep(250);
+      }
+    }
+    NamedPipeServerStream Listen(bool isFirst) {
       PipeSecurity rights = new PipeSecurity();
       rights.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null), PipeAccessRights.FullControl, AccessControlType.Deny));
       foreach (SecurityIdentifier who in new SecurityIdentifier[] { owner, new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null) })
         rights.AddAccessRule(new PipeAccessRule(who, PipeAccessRights.ReadWrite, AccessControlType.Allow));
       rights.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User, PipeAccessRights.FullControl, AccessControlType.Allow));
-      return new NamedPipeServerStream(Names.Account, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
-        PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536, rights);
+      GCHandle written = GCHandle.Alloc(rights.GetSecurityDescriptorBinaryForm(), GCHandleType.Pinned);
+      try {
+        Native.SecurityAttributes attributes = new Native.SecurityAttributes();
+        attributes.length = Marshal.SizeOf(attributes);
+        attributes.descriptor = written.AddrOfPinnedObject();
+        // Both ways and overlapped, for bytes, from this computer only; the first one, or not at all.
+        SafePipeHandle made = Native.CreateNamedPipeW(@"\\.\pipe\" + Names.Account, isFirst ? 0x40080003u : 0x40000003u, 8, 255, 65536, 65536, 0, ref attributes);
+        if (made.IsInvalid) throw Native.Last("Could not wait for Yunoo");
+        return new NamedPipeServerStream(PipeDirection.InOut, true, false, made);
+      } finally {
+        written.Free();
+      }
+    }
+
+    /** Whether who asks is on the owner's side: no run, nor anything else of the bots' account. */
+    static bool IsOwners(NamedPipeServerStream pipe) {
+      int id;
+      if (!Native.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out id) || BotRun.IsHeld(id)) return false;
+      IntPtr process = Native.OpenProcess(0x1000, false, id);
+      // 5: another account's, which this one can't open. One that is gone already asks nothing.
+      if (process == IntPtr.Zero) return Marshal.GetLastWin32Error() == 5;
+      try {
+        return !WindowsIdentity.GetCurrent().User.Equals(Admin.UserOf(process));
+      } finally {
+        Native.CloseHandle(process);
+      }
     }
 
     void Accept(object first) {
@@ -722,13 +872,14 @@ namespace YunooBots {
         try {
           pipe.WaitForConnection();
         } catch (IOException) {
-          pipe.Dispose();
-          pipe = Listen();
+          NamedPipeServerStream broken = pipe;
+          pipe = Listen(false);
+          broken.Dispose();
           continue;
         }
         NamedPipeServerStream asked = pipe;
         // The next one waits before this one is answered: nobody finds the name free.
-        pipe = Listen();
+        pipe = Listen(false);
         Thread answering = new Thread(delegate() { Answer(asked); });
         answering.IsBackground = true;
         answering.Start();
@@ -756,6 +907,7 @@ namespace YunooBots {
       char kind;
       byte[] data;
       if (!frames.Read(out kind, out data) || kind != 'C') return 1;
+      if (!IsOwners(pipe)) throw new Refusal("Only the account the bots work for starts them.");
       List<string> asked = new List<string>(Encoding.UTF8.GetString(data).Split('\0'));
       if (asked.Count < 5 || asked[0] != "1") throw new Refusal("The bots' account was set up by another version of Yunoo. Run yunoo protect again.");
       MemoryStream values = new MemoryStream();
@@ -770,6 +922,7 @@ namespace YunooBots {
         case "yunoo:stop": return Stop(args[0]);
         case "yunoo:used": return Used(frames);
         case "yunoo:opens": return Opens(args[0]);
+        case "yunoo:writes": return Writes(frames, args);
         case "yunoo:read": return ReadFile(frames, args[0], args[1], long.Parse(args[2]), true);
         case "yunoo:read-named": return ReadFile(frames, null, args[0], long.Parse(args[1]), false);
       }
@@ -1032,6 +1185,55 @@ namespace YunooBots {
       return 1;
     }
 
+    enum Reach { None, Closed, Open }
+    /**
+     * Whether one of the ways to change what is at a path opens: a link itself, or what it leads to.
+     * Closed is only what Windows refuses for want of a right; it stops at an answer that isn't one.
+     */
+    static Reach ToWrite(string at) {
+      bool isItself = true;
+      foreach (uint kind in new uint[] { 0x02200000, 0x02000000 }) {
+        // Writing in it, adding to it, deleting what it holds or itself, its attributes, or taking those rights.
+        foreach (uint right in new uint[] { 0x2, 0x4, 0x40, 0x100, 0x10000, 0x40000, 0x80000 })
+          using (SafeFileHandle found = Native.CreateFileW(at, right, 7, IntPtr.Zero, 3, kind, IntPtr.Zero)) {
+            if (!found.IsInvalid) return Reach.Open;
+            int why = Marshal.GetLastWin32Error();
+            // In use by another program, it is open to them all the same.
+            if (why == 32) return Reach.Open;
+            if (why == 2 && isItself) return Reach.None;
+            if (why != 5) throw new Win32Exception(why);
+          }
+        isItself = false;
+      }
+      return Reach.Closed;
+    }
+    static bool CanEnter(string folder) {
+      using (SafeFileHandle found = Native.CreateFileW(folder, 0x20, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero)) {
+        if (found.IsInvalid && Marshal.GetLastWin32Error() != 5) throw Native.Last("Could not look at " + folder);
+        return !found.IsInvalid;
+      }
+    }
+    /** The folders come in pairs: as the owner names one, then as OnThisComputer does. */
+    static int Writes(Frames frames, List<string> folders) {
+      for (int each = 0; each + 1 < folders.Count; each += 2) {
+        string there = folders[each + 1];
+        List<string> names = new List<string>(Names.GitSettings);
+        for (int at = 0; at < names.Count; at++) {
+          string file = names[at] == "" ? there : there + "\\" + names[at];
+          Reach reach = ToWrite(file);
+          if (reach == Reach.Open) {
+            frames.Write('1', Path.Combine(folders[each], names[at]) + "\n");
+            return 3;
+          }
+          if (names[at] == "" && reach == Reach.None) throw new Refusal("Could not find " + folders[each]);
+          // Hooks they can't list are looked at no less: that fails here, and nothing is said closed.
+          if (names[at] == "hooks" && reach == Reach.Closed && CanEnter(file))
+            foreach (string hook in Directory.GetFileSystemEntries(file)) names.Add("hooks\\" + Path.GetFileName(hook));
+        }
+      }
+      return 0;
+    }
+
     static string Real(SafeFileHandle file) {
       string real = Tree.Opened(file);
       if (real.IndexOf('~') >= 0) {
@@ -1291,7 +1493,7 @@ namespace YunooBots {
       }
       throw new Refusal("Windows doesn't stop what runs as the bots: try again.");
     }
-    static SecurityIdentifier UserOf(IntPtr process) {
+    public static SecurityIdentifier UserOf(IntPtr process) {
       IntPtr token;
       if (!Native.OpenProcessToken(process, 8, out token)) return null;
       IntPtr info = Marshal.AllocHGlobal(512);

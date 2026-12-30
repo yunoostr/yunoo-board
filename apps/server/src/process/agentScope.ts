@@ -102,9 +102,32 @@ const CLEAR_FAILED_INTERVAL = "1 second";
 const CLEAR_FAILED_ATTEMPTS = 120;
 const MAX_TRACKED_THREADS = 500;
 
+/** Without systemd, only a protected bot's agent starts, stops and is killed in its own way. */
+const botsOnly = (botAccount: Option.Option<BotAccount.BotAccount["Service"]>): AgentScopeShape => {
+  const plain = AgentScope.defaultValue();
+  if (Option.isNone(botAccount)) return plain;
+  const account = botAccount.value;
+  return {
+    ...plain,
+    wrap: (input) => {
+      const bot = account.launch({ ...input, threadId: input.threadId, env: input.env });
+      return bot === undefined
+        ? plain.wrap(input)
+        : Effect.succeed({
+            command: bot.command,
+            args: bot.args,
+            unit: bot.unit,
+            bot: { env: bot.env },
+          });
+    },
+    stop: (unit) => Effect.asVoid(account.stop(unit)),
+    kill: (threadId) => account.kill(threadId),
+  };
+};
+
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
-  if (platform !== "linux") return AgentScope.defaultValue();
+  if (platform !== "linux") return botsOnly(yield* Effect.serviceOption(BotAccount.BotAccount));
 
   const runner = yield* ProcessRunner.ProcessRunner;
   const fileSystem = yield* FileSystem.FileSystem;

@@ -1976,21 +1976,25 @@ export const layerQueryRunner: Layer.Layer<
       const spawnProcess =
         options.spawnClaudeCodeProcess ??
         ((spawnOptions: ClaudeSpawnOptions) => {
+          const moved =
+            launch?.bot === undefined || unit === undefined
+              ? undefined
+              : BotAccount.valuesAsFiles(spawnOptions.args, unit);
+          if (launch?.bot !== undefined && moved === undefined) {
+            throw new Error(
+              "Protection is on: this bot's Claude Code has more settings than its launch can pass safely.",
+            );
+          }
+          const where = BotAccount.botSpawnCwd(spawnOptions.cwd);
+          const botInput =
+            launch?.bot === undefined || moved === undefined
+              ? undefined
+              : BotAccount.botInput(launch.bot.env, moved.files, where.cwd);
           if (platform !== "win32") {
             // Node can report "exit" before it has read the stderr the CLI wrote.
             let stderrDone = () => {};
             stderrClosed = new Promise((resolve) => (stderrDone = resolve));
             const cliId = NodeCrypto.randomUUID();
-            const moved =
-              launch?.bot === undefined || unit === undefined
-                ? undefined
-                : BotAccount.valuesAsFiles(spawnOptions.args, unit);
-            if (launch?.bot !== undefined && moved === undefined) {
-              throw new Error(
-                "Protection is on: this bot's Claude Code has more settings than its launch can pass safely.",
-              );
-            }
-            const where = BotAccount.botSpawnCwd(spawnOptions.cwd);
             const child = spawnClaudeProcessGroup(
               unit === undefined
                 ? { ...spawnOptions, env: { ...spawnOptions.env, [CLAUDE_CLI_MARKER_ENV]: cliId } }
@@ -2006,9 +2010,7 @@ export const layerQueryRunner: Layer.Layer<
               stderrDone,
               providerProcesses.register,
               launchChild,
-              launch?.bot === undefined || moved === undefined
-                ? undefined
-                : BotAccount.botInput(launch.bot.env, moved.files, where.cwd),
+              botInput,
             );
             if (unit === undefined) {
               const track = (pid: number) => {
@@ -2021,12 +2023,18 @@ export const layerQueryRunner: Layer.Layer<
             }
             return child;
           }
-          const child = SpawnWorker.spawnPiped(spawnOptions.command, spawnOptions.args, {
-            cwd: spawnOptions.cwd,
-            env: spawnOptions.env,
-            signal: spawnOptions.signal,
-            windowsHide: true,
-          });
+          const child = SpawnWorker.spawnPiped(
+            spawnOptions.command,
+            moved?.args ?? spawnOptions.args,
+            {
+              cwd: moved === undefined ? spawnOptions.cwd : where.spawn,
+              env: spawnOptions.env,
+              signal: spawnOptions.signal,
+              windowsHide: true,
+            },
+            botInput,
+          );
+          if (stopScope !== undefined) child.once("exit", stopScope);
           child.stderr.setEncoding("utf8").on("data", (chunk: string) => options.stderr?.(chunk));
           return child;
         });

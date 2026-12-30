@@ -26,13 +26,7 @@ import {
 } from "../protect/BotAccount.ts";
 import { installedVersion } from "../protect/BotAgents.ts";
 import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
-import {
-  chatsKept,
-  deactivate,
-  isLeftOnMac,
-  leaveGitHub,
-  offReport,
-} from "../protect/deactivation.ts";
+import { chatsKept, deactivate, isLeft, leaveGitHub, offReport } from "../protect/deactivation.ts";
 import { PERL } from "../protect/macLaunch.ts";
 import {
   BOT_ASIDES_SCRIPT,
@@ -40,11 +34,14 @@ import {
   BOTS_HOME,
   closeHomeCommand,
   onMac,
+  onWindows,
   openHomeText,
   ROOT_SCRIPT,
 } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
 import { asBots, offersProtection } from "../protect/system.ts";
+import { WIN_SCRIPTS } from "../protect/winLaunch.ts";
+import { runOnWindows } from "../protect/winProtect.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { confirm } from "./confirm.ts";
 import { loginCommand, logoutCommand } from "./protectLogin.ts";
@@ -81,7 +78,9 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
   if (me.uid !== 0) {
     if (Option.isSome(flags.user) && flags.user.value !== me.username) {
       return yield* userError(
-        "Only an administrator can turn protection on for another account: run this with sudo.",
+        onWindows
+          ? "Protection is for the account Yunoo runs under: run this from that account."
+          : "Only an administrator can turn protection on for another account: run this with sudo.",
       );
     }
     const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel);
@@ -306,6 +305,11 @@ const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   /** `delete` for off, the folder of agents to install for on. */
   extra = "",
 ) {
+  if (onWindows) {
+    return yield* runOnWindows(action, extra).pipe(
+      Effect.mapError((error) => userError(error.message)),
+    );
+  }
   return yield* asRoot(root, owner, "/bin/sh", [
     "-c",
     ROOT_SCRIPT,
@@ -354,7 +358,11 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
         works &&
         (yield* runner
           .run({
-            ...asBots(state.value.account, '[ -x "$1" ] || [ -r "$1" ]', [homedir]),
+            ...asBots(
+              state.value.account,
+              onWindows ? WIN_SCRIPTS.opens : '[ -x "$1" ] || [ -r "$1" ]',
+              [homedir],
+            ),
             timeout: "10 seconds",
           })
           .pipe(
@@ -394,9 +402,11 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
           `Protection is on since ${state.value.since}: bots' tasks run as ${state.value.account}.`,
           state.value.systemd
             ? "Each task runs in a systemd scope of that account; stopping it stops all its processes."
-            : onMac
-              ? "A stopped task's processes are found by a mark they carry; one that clears its environment survives until protection goes off."
-              : "Without systemd, a stopped task's processes are found by a mark they carry; one that clears its environment survives until protection goes off.",
+            : onWindows
+              ? "Stopping a task stops all its processes."
+              : onMac
+                ? "A stopped task's processes are found by a mark they carry; one that clears its environment survives until protection goes off."
+                : "Without systemd, a stopped task's processes are found by a mark they carry; one that clears its environment survives until protection goes off.",
           works
             ? "This account can start them."
             : `This account can't start them as ${state.value.account}: run yunoo protect again.`,
@@ -408,7 +418,9 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
           ...(asides.length === 0
             ? []
             : [
-                `Copies set aside, kept as they may hold work. Look at them or erase them as ${state.value.account}, with sudo -u ${state.value.account}:`,
+                onWindows
+                  ? "Copies set aside, kept as they may hold work. A bot can look at them for you:"
+                  : `Copies set aside, kept as they may hold work. Look at them or erase them as ${state.value.account}, with sudo -u ${state.value.account}:`,
                 ...asides,
               ]),
         ].join("\n"),
@@ -448,14 +460,15 @@ export const protectCommand = Command.make("protect", {
       const path = yield* Path.Path;
       const isOffered = yield* offersProtection;
       // Turned on in a trial, it can still be turned off.
-      const isLeft =
+      const platform = yield* HostProcess.Platform;
+      const isThere =
         flags.off &&
-        (yield* HostProcess.Platform) === "darwin" &&
-        (yield* isLeftOnMac(yield* ProcessRunner.make()));
-      if (!isOffered && !isLeft) {
+        (platform === "darwin" || platform === "win32") &&
+        (yield* isLeft(yield* ProcessRunner.make()));
+      if (!isOffered && !isThere) {
         return yield* userError(
-          onMac
-            ? "Protection isn't available on macOS yet. It runs on Linux only for now."
+          onMac || onWindows
+            ? `Protection isn't available on ${onMac ? "macOS" : "Windows"} yet. It runs on Linux only for now.`
             : "Protection runs on Linux only for now.",
         );
       }
@@ -618,7 +631,9 @@ export const protectCommand = Command.make("protect", {
                 `These sign-ins kept from the last time could not be put back: ${unrestored.join(", ")}. The bots will have to sign in again.`,
               ]),
           "The bots use their own sign-in to Claude Code and Codex: `yunoo protect status` shows it, and `yunoo protect login claude` or `yunoo protect login codex` gives it.",
-          "To push, fetch and follow pull requests, they need their own sign-in to GitHub: `yunoo protect login github`.",
+          onWindows
+            ? "They can't sign in to GitHub on Windows yet, so they can't push or follow pull requests."
+            : "To push, fetch and follow pull requests, they need their own sign-in to GitHub: `yunoo protect login github`.",
           `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. What it started before keeps ${target.owner}'s account until it ends or you stop it.`,
         ].join("\n"),
       );

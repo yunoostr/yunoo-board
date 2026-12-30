@@ -172,6 +172,22 @@ describe("SpawnWorker", () => {
       });
       const exited = new Promise((resolve) => direct.once("exit", () => resolve(direct.killed)));
       expect(yield* Effect.promise(() => exited)).toBe(true);
+      // A protected bot's launch reads its values on a descriptor of their own.
+      const bot = SpawnWorker.spawnPiped(
+        process.execPath,
+        ["-e", "process.stdout.write(require('fs').readFileSync(5, 'utf8'))"],
+        {},
+        "yunoo_cwd='/x'\n",
+      );
+      const said = yield* Effect.promise(
+        () =>
+          new Promise<string>((resolve) => {
+            let out = "";
+            bot.stdout.on("data", (chunk) => (out += String(chunk)));
+            bot.stdout.once("end", () => resolve(out));
+          }),
+      );
+      expect(said).toBe("yunoo_cwd='/x'\n");
       // Windows has no process groups. Node ends a non-detached grandchild with its parent, but a
       // detached one, like a CLI's background shell, outlives it unless the kill ends the tree.
       if (HostProcess.Platform.defaultValue() === "win32") {
