@@ -975,7 +975,7 @@ const make = Effect.gen(function* () {
     pause: Effect.fn("AutomationProposals.pause")(function* (by, id) {
       yield* automations.findPublished({ id });
       yield* counted(by, "changes", CHANGES_PER_HOUR);
-      return yield* runs.pauseForBot(id, yield* nameOf(by.botId));
+      return yield* runs.pauseForBot(id, { botId: by.botId, name: yield* nameOf(by.botId) });
     }),
   };
   /** Every method goes through this: what a bot reads of a refusal is masked as the rest is. */

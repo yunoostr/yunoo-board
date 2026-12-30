@@ -90,7 +90,7 @@ import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automations from "./Automations.ts";
-import { droppedByPublishing, waitingCalls } from "./taskStore.ts";
+import { droppedByPublishing, pausedByBot, waitingCalls } from "./taskStore.ts";
 import { exampleOf, withoutKey } from "./exampleCall.ts";
 import {
   itemAt,
@@ -317,12 +317,12 @@ export class AutomationRuns extends Context.Service<
       input: AutomationSetEnabledInput,
     ) => Effect.Effect<AutomationChanged, Automations.AutomationError>;
     /**
-     * Pauses it as its owner would, and notes that the bot `name` did. False when it was paused
+     * Pauses it as its owner would, and notes that the bot did. False when it was paused
      * already: that pause stays as it was made.
      */
     readonly pauseForBot: (
       id: AutomationId,
-      name: string,
+      bot: { readonly botId: BotId; readonly name: string },
     ) => Effect.Effect<boolean, Automations.AutomationError>;
     /**
      * Pauses every automation that is on, scheduled tasks included: nothing more starts, the runs
@@ -1804,10 +1804,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   const pauseForBot = Effect.fn("AutomationRuns.pauseForBot")(function* (
     id: AutomationId,
-    name: string,
+    { botId, name }: { readonly botId: BotId; readonly name: string },
   ) {
     if (!(yield* automations.findPublished({ id })).enabled) return false;
-    yield* automations.setEnabled({ id, enabled: false }, "bot");
+    yield* automations.setEnabled({ id, enabled: false }, pausedByBot(botId));
     yield* noted(id, "cancelled", `Paused by ${name}.`, { code: "pausedByBot", name }).pipe(
       Effect.mapError(storageFailed),
     );
