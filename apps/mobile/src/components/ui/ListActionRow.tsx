@@ -2,7 +2,8 @@ import { Platform } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
 import { AppActivityIndicator } from "./AppActivityIndicator";
-import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
+import { ListRowLayout } from "./ListRowLayout";
+import type { ListRowContentProps } from "./ListRowLayout.types";
 import { RowPressable } from "./RowPressable";
 
 export function ListActionRow(
