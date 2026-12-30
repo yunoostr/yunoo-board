@@ -167,6 +167,9 @@ under the pages. What is in front comes first, the reverse of the order keys.
 - **It is one batch, and never goes on top of someone else's change** (`isOnTop` of `change`): their
   change may have put the layer elsewhere, and the place just worked out would be wrong. A name, a
   padlock and an eye are settings like any other, and go on top.
+- **What was made on a change that is refused does not go either** (`makeLine` in `useDesignFile`). It
+  counts on the version that change would have left, and a version is only a number: someone else's
+  change may have it by then. This holds for every gesture, and is said once.
 - **Where a drag goes is worked out from the rows as they are now**, at each render and once more when
   it ends. A bot may add rows under the pointer meanwhile.
 - **A hand moves nothing that is locked, and puts nothing into it**, as on the canvas. A person can

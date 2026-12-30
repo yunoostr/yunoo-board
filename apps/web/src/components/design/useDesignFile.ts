@@ -93,11 +93,35 @@ const REFUSALS = {
   storage: msg("The server could not save it."),
 } as const;
 
-/** Runs one piece of work after the other. */
+/**
+ * Sends one batch after the other. A batch counts on the versions that those in `madeOn` leave, and
+ * a version is only a number: when one of them was not saved, someone else's change may have taken
+ * that number. So what was made on it does not go either, and the one message is about it all.
+ */
 function makeLine() {
   let last = Promise.resolve();
-  return (work: () => Promise<void>) => {
-    last = last.then(work);
+  /** The elements of each batch that was not saved. */
+  const unsaved = new Map<string, ReadonlySet<string>>();
+  return (
+    { batchId, operations }: Pick<PendingBatch, "batchId" | "operations">,
+    madeOn: ReadonlyArray<string>,
+    send: () => Promise<boolean>,
+    drop: () => void,
+  ) => {
+    last = last.then(async () => {
+      // What it is put into counts too: its place was worked out from there.
+      const countsOn = operations.flatMap((operation) =>
+        "parentId" in operation ? [operation.id, operation.parentId] : [operation.id],
+      );
+      const isLeft = madeOn.some((id) => {
+        const changed = unsaved.get(id);
+        return countsOn.some((element) => element !== null && changed?.has(element) === true);
+      });
+      if (isLeft) drop();
+      if (isLeft || !(await send())) {
+        unsaved.set(batchId, new Set(operations.map(({ id }) => id)));
+      }
+    });
   };
 }
 
@@ -120,15 +144,14 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
   // One batch at a time: the next one is made on the versions this one leaves.
   const [inLine] = useState(makeLine);
   const file = query.data;
+  const onTop = pending.filter((batch) => file === null || !isShown(batch, file));
   const elements: DesignElements | null =
     file === null
       ? null
-      : pending
-          .filter((batch) => !isShown(batch, file))
-          .reduce<DesignElements>(
-            (shown, batch) => withDesignOperations(shown, batch.operations),
-            file.elements,
-          );
+      : onTop.reduce<DesignElements>(
+          (shown, batch) => withDesignOperations(shown, batch.operations),
+          file.elements,
+        );
 
   const applyOnce = async (input: DesignApplyInput): Promise<DesignSendOutcome> => {
     const result = await apply({ environmentId, input });
@@ -145,7 +168,9 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
       ...batches.filter((batch) => file === null || !isShown(batch, file)),
       { batchId, operations, revision: null },
     ]);
-    inLine(async () => {
+    const forget = () =>
+      setPending((batches) => batches.filter((batch) => batch.batchId !== batchId));
+    const send = async () => {
       const outcome = await sendDesignBatch(
         applyOnce,
         { target, batchId, operations },
@@ -157,9 +182,9 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
         setPending((batches) =>
           batches.map((batch) => (batch.batchId === batchId ? { ...batch, revision } : batch)),
         );
-        return;
+        return true;
       }
-      setPending((batches) => batches.filter((batch) => batch.batchId !== batchId));
+      forget();
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -175,7 +200,14 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
           ),
         }),
       );
-    });
+      return false;
+    };
+    inLine(
+      { batchId, operations },
+      onTop.map((batch) => batch.batchId),
+      send,
+      forget,
+    );
   };
 
   return {
