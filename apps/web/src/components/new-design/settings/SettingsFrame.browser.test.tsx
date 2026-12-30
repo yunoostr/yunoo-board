@@ -1,3 +1,11 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+  useLocation,
+} from "@tanstack/react-router";
 import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -12,7 +20,8 @@ vi.mock(import("../../Sidebar"), () => ({ default: (() => null) as never }));
 import { AppFrame } from "../AppFrame";
 import { SettingsFrame } from "./SettingsFrame";
 
-function OpenSettings({ pathname }: { readonly pathname: string }) {
+function OpenSettings() {
+  const pathname = useLocation({ select: (location) => location.pathname });
   return (
     <AppFrame>
       <SettingsFrame navPathname={pathname} pathname={pathname} tools={null}>
@@ -26,11 +35,24 @@ function OpenSettings({ pathname }: { readonly pathname: string }) {
   );
 }
 
+/** The settings on a route of their own, so a link that only changes the hash stays on the page. */
+function settingsRouter() {
+  const root = createRootRoute();
+  const settings = createRoute({
+    getParentRoute: () => root,
+    path: "/settings/$",
+    component: OpenSettings,
+  });
+  return createRouter({
+    routeTree: root.addChildren([settings]),
+    history: createMemoryHistory({ initialEntries: ["/settings/appearance"] }),
+  });
+}
+
 it("lists every section and names the open page", async () => {
   await page.viewport(1440, 900);
-  await using screen = await render(<OpenSettings pathname="/settings/appearance" />, {
-    router: "/settings/appearance",
-  });
+  const router = settingsRouter();
+  await using _screen = await render(<RouterProvider router={router} />, { router: false });
   const sections = page.getByRole("navigation", { name: "Settings sections" });
   await expect.element(sections).toBeVisible();
   await expect
@@ -42,14 +64,13 @@ it("lists every section and names the open page", async () => {
   await expect.element(page.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible();
 
   await sections.getByRole("button", { name: "Chat", exact: true }).click();
-  await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/settings/chat"));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe("/settings/chat"));
 });
 
 it("finds a setting from the keyboard and leaves the focus on it", async () => {
   await page.viewport(1440, 900);
-  await using screen = await render(<OpenSettings pathname="/settings/appearance" />, {
-    router: "/settings/appearance",
-  });
+  const router = settingsRouter();
+  await using _screen = await render(<RouterProvider router={router} />, { router: false });
   await expect.element(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
 
   await userEvent.keyboard("/");
@@ -61,7 +82,7 @@ it("finds a setting from the keyboard and leaves the focus on it", async () => {
 
   await expect.element(search).not.toBeInTheDocument();
   await vi.waitFor(() => expect(document.activeElement?.id).toBe("chat-width"));
-  expect(screen.router?.state.location.pathname).toBe("/settings/appearance");
+  expect(router.state.location.pathname).toBe("/settings/appearance");
 
   // Esc closes the search alone, and the magnifier takes the focus back.
   await userEvent.keyboard("/");

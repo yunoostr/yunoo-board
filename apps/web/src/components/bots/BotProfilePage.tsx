@@ -526,7 +526,9 @@ function MailRow({
           ? gt`The bot or the thread that sent it no longer exists`
           : message.dropReason === "stopped"
             ? gt`You had stopped this exchange`
-            : null;
+            : message.dropReason === "other-space"
+              ? gt`These two bots are no longer in the same space`
+              : null;
   const content = (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="truncate text-xs text-muted-foreground">{label}</span>
