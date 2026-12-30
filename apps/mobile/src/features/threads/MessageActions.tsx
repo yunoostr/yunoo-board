@@ -9,9 +9,9 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import type {
+  BotId,
   MessageId,
   MessageReactionKind,
-  OrchestrationV2ProjectedTurnItem,
   ResponseContextRecord,
   ScopedThreadRef,
 } from "@yunoo/contracts";
@@ -26,6 +26,7 @@ import {
   useRef,
   useState,
   type ComponentRef,
+  type ComponentType,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -52,26 +53,17 @@ import { MessageTextPressContext } from "../../native/messageTextPress";
 import { readResponseSubagents } from "../../state/entities";
 import { setMessageReaction, useMessageReactions } from "../../state/messageReactions";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { useChatDesign } from "../../new-design/chat/chatContext";
+import type { ChatMessageSheetProps } from "../../new-design/chat/ChatMessageSheet";
+import type { ActionableMessage } from "./actionableMessage";
 import { messageMenuTop } from "./messageMenuPlacement";
+
+export type { ActionableMessage } from "./actionableMessage";
 
 type ViewInstance = ComponentRef<typeof View>;
 
 const MENU_GAP = 10;
 const PREVIEW_LINES = 6;
-
-/** A message as its menu needs it. */
-export interface ActionableMessage {
-  readonly messageId: MessageId;
-  /** Undefined until the server has the message. */
-  readonly projectedItem: OrchestrationV2ProjectedTurnItem | undefined;
-  readonly role: "user" | "assistant";
-  /** What the message says, as plain words: its copy in the menu, and its quote in a reply. */
-  readonly words: () => string;
-  /** Your own words; a message Yunoo sent for you is not one to answer. */
-  readonly takesReply: boolean;
-  /** Undefined when the message holds no text. */
-  readonly copy: (() => Promise<void>) | undefined;
-}
 
 interface OpenMenu {
   readonly message: ActionableMessage;
@@ -108,6 +100,10 @@ export function MessageActionsProvider(props: {
   /** The header's height over the feed, and the room the system keeps at the bottom. */
   readonly topInset: number;
   readonly bottomInset: number;
+  /** The thread's bot, whose name the menu of a reply takes in the new design. */
+  readonly botId?: BotId | null;
+  /** The new design's menu, which takes the place of the one beside the message. */
+  readonly ChatMenu?: ComponentType<ChatMessageSheetProps> | undefined;
   readonly children: ReactNode;
 }) {
   const { threadRef, touchedRef } = props;
@@ -121,6 +117,10 @@ export function MessageActionsProvider(props: {
   // Another thread can take this screen's place; what was open belonged to the one before.
   const menu = openMenu?.threadKey === threadKey ? openMenu : null;
   const close = () => setOpenMenu(null);
+  const { ChatMenu } = props;
+  const canReplyTo = (message: ActionableMessage) =>
+    message.takesReply &&
+    (message.role === "user" ? props.canReplyToOwnMessages : props.canReplyToResponses);
 
   const open = (message: ActionableMessage, view: ViewInstance | null) => {
     if (view === null) return;
@@ -152,15 +152,24 @@ export function MessageActionsProvider(props: {
       >
         {props.children}
       </View>
-      {menu === null ? null : (
+      {menu === null ? null : ChatMenu ? (
+        <NewDesignMenu
+          key={menu.message.messageId}
+          ChatMenu={ChatMenu}
+          menu={menu}
+          threadRef={threadRef}
+          botId={props.botId ?? null}
+          canReply={canReplyTo(menu.message)}
+          onReply={props.onReply}
+          onSelectText={() => setSelection({ threadKey, messageId: menu.message.messageId })}
+          onClose={close}
+        />
+      ) : (
         <MessageMenu
           key={menu.message.messageId}
           menu={menu}
           threadRef={threadRef}
-          canReply={
-            menu.message.takesReply &&
-            (menu.message.role === "user" ? props.canReplyToOwnMessages : props.canReplyToResponses)
-          }
+          canReply={canReplyTo(menu.message)}
           topInset={props.topInset}
           bottomInset={props.bottomInset}
           onReply={props.onReply}
@@ -189,6 +198,69 @@ function useReactionTarget({
       !isInheritedMessage(projectedItem, threadRef.threadId),
     reactions,
   };
+}
+
+/** The message as a reply quotes it; null for one that cannot be quoted. */
+function replyRecord(
+  message: ActionableMessage,
+  words: string,
+  threadRef: ScopedThreadRef | null,
+): (() => ResponseContextRecord) | null {
+  const opening = createMessageOpeningSelector(words);
+  const { projectedItem } = message;
+  if (threadRef === null || projectedItem === undefined || opening === null) return null;
+  const isOwn = message.role === "user";
+  return () =>
+    responseContextRecord({
+      citation: {
+        version: 1,
+        environmentId: threadRef.environmentId,
+        threadId: threadRef.threadId,
+        messageId: message.messageId,
+        ...opening,
+      },
+      itemId: projectedItem.sourceItemId,
+      ...(isOwn ? { role: "user" as const } : {}),
+      subagents: isOwn ? [] : readResponseSubagents(threadRef, projectedItem.sourceItemId),
+    });
+}
+
+/** The same menu in the new design: a sheet from the bottom, with what stood under the message. */
+function NewDesignMenu(props: {
+  readonly ChatMenu: ComponentType<ChatMessageSheetProps>;
+  readonly menu: OpenMenu;
+  readonly threadRef: ScopedThreadRef | null;
+  readonly botId: BotId | null;
+  readonly canReply: boolean;
+  readonly onReply: (record: ResponseContextRecord) => void;
+  readonly onSelectText: () => void;
+  readonly onClose: () => void;
+}) {
+  const { ChatMenu, threadRef } = props;
+  const { message, words } = props.menu;
+  const gt = useGT();
+  const m = useMessages();
+  const { offered, reactions } = useReactionTarget(message);
+  const answer = props.canReply ? replyRecord(message, words, threadRef) : null;
+  return (
+    <ChatMenu
+      message={message}
+      environmentId={threadRef?.environmentId ?? null}
+      botId={props.botId}
+      onReply={answer === null ? null : () => props.onReply(answer())}
+      reactions={offered ? reactions.own : null}
+      onReact={(kind) => {
+        if (threadRef === null) return;
+        void Haptics.selectionAsync();
+        void react(threadRef, message.messageId, kind, !reactions.own.has(kind), (error) => ({
+          title: gt`Could not change the reaction`,
+          detail: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+        }));
+      }}
+      onSelectText={props.onSelectText}
+      onClosed={props.onClose}
+    />
+  );
 }
 
 async function react(
@@ -242,26 +314,12 @@ function MessageMenu(props: {
   }, [placed]);
 
   const isOwn = message.role === "user";
-  const opening = createMessageOpeningSelector(words);
-  const { projectedItem } = message;
+  const answer = replyRecord(message, words, threadRef);
   const reply =
-    props.canReply && threadRef !== null && projectedItem !== undefined && opening !== null
+    props.canReply && answer !== null
       ? () => {
           onClose();
-          props.onReply(
-            responseContextRecord({
-              citation: {
-                version: 1,
-                environmentId: threadRef.environmentId,
-                threadId: threadRef.threadId,
-                messageId: message.messageId,
-                ...opening,
-              },
-              itemId: projectedItem.sourceItemId,
-              ...(isOwn ? { role: "user" as const } : {}),
-              subagents: isOwn ? [] : readResponseSubagents(threadRef, projectedItem.sourceItemId),
-            }),
-          );
+          props.onReply(answer());
         }
       : null;
   const copy = message.copy;
@@ -514,6 +572,7 @@ export function MessageReactionPill(props: { readonly message: ActionableMessage
   const messagePress = use(MessageTextPressContext);
   const { offered, reactions } = useReactionTarget(props.message);
   const { shown } = reactions;
+  const inChatDesign = useChatDesign() !== null;
   const openMenu = offered ? messagePress?.openMenu : undefined;
   if (shown.size === 0) return null;
   const names = MESSAGE_REACTIONS.flatMap(({ kind, label }) => (shown.has(kind) ? [m(label)] : []));
@@ -525,7 +584,10 @@ export function MessageReactionPill(props: { readonly message: ActionableMessage
       hitSlop={8}
       onPress={openMenu}
       // The negative margin keeps the row's height, so a reaction never moves the messages.
-      className="-my-1.5 min-h-6 flex-row items-center justify-center gap-0.5 rounded-full border border-border bg-card px-1.5 active:opacity-70"
+      className={cn(
+        "min-h-6 flex-row items-center justify-center gap-0.5 rounded-full border px-1.5 active:opacity-70",
+        inChatDesign ? "-my-3 border-nd-fill bg-nd-canvas" : "-my-1.5 border-border bg-card",
+      )}
     >
       <ReactionEmojis shown={shown} />
     </Pressable>

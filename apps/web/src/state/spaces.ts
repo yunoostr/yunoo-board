@@ -8,6 +8,7 @@ import {
   spaceRefOf,
   spaceRefOfInboxItem,
   spaceRefOfThread,
+  spaceToMakeIn,
   spaceView,
   type SpaceRef,
   type SpaceView,
@@ -20,11 +21,16 @@ import {
 import { createSpaceRepairer } from "@yunoo/client-runtime/state/shared-spaces";
 import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
-import { type EnvironmentId, inboxBadgeCount, type SpaceList } from "@yunoo/contracts";
+import {
+  type EnvironmentId,
+  inboxBadgeCount,
+  type SpaceId,
+  type SpaceList,
+} from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { useNewDesign } from "../hooks/useNewDesign";
+import { isNewDesign, useNewDesign } from "../hooks/useNewDesign";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useSpaceStore } from "../spaceStore";
 import { AWAY_PHASES, type SidebarBots } from "./bots";
@@ -233,6 +239,10 @@ export function useEditableSpaceServers(): ReadonlyArray<EnvironmentId> {
   const newDesign = useNewDesign();
   return useAtomValue(newDesign ? editableAtom : noneEditableAtom);
 }
+
+/** The space to note on what is made now on this server without a bot; none for the default one. */
+export const readSpaceToMakeIn = (environmentId: EnvironmentId): SpaceId | undefined =>
+  isNewDesign() ? spaceToMakeIn(readSpaceView(), environmentId) : undefined;
 
 /** How many decisions wait for the person in each space, by `spaceKey`. */
 export function useWaitingBySpace(view: SpaceView): ReadonlyMap<string, number> {

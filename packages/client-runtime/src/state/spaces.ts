@@ -136,29 +136,69 @@ export function botLayoutOfSpace(
   };
 }
 
-/** The whole order once `part`, what one space shows, was changed: the one `setLayout` takes. */
+/** `shown` with the bots of `saved` that `isHidden`, each still after the same one. */
+function withHidden(
+  shown: ReadonlyArray<BotId>,
+  saved: ReadonlyArray<BotId>,
+  isHidden: (id: BotId) => boolean,
+): ReadonlyArray<BotId> {
+  const ids = [...shown];
+  saved.forEach((id, index) => {
+    if (!isHidden(id)) return;
+    const previous = saved.slice(0, index).findLast((before) => ids.includes(before));
+    ids.splice(previous === undefined ? 0 : ids.indexOf(previous) + 1, 0, id);
+  });
+  return ids;
+}
+
+/**
+ * The whole order once `part`, what one space shows, was changed: the one `setLayout` takes. A bot
+ * moved to another space keeps its place in the group it left, for when it goes back.
+ */
 export function withBotLayoutOfSpace(
   layout: BotLayout,
   spaces: ShownSpaces,
   spaceId: SpaceId,
   part: BotLayout,
 ): BotLayout {
-  const placed = new Set([...part.ungrouped, ...part.groups.flatMap((group) => group.botIds)]);
-  const others = (ids: ReadonlyArray<BotId>) => ids.filter((id) => !placed.has(id));
   const isHere = isGroupOf(spaces, spaceId);
+  // Moved here, they show last: left there, they still have their place in another space's group.
+  const visitors = layout.groups
+    .filter((group) => !isHere(group))
+    .flatMap((group) => group.botIds.filter((id) => spaceOfBot(spaces, id) === spaceId));
+  const tail = Math.max(0, part.ungrouped.length - visitors.length);
+  const ungrouped = visitors.every((id, index) => part.ungrouped[tail + index] === id)
+    ? part.ungrouped.slice(0, tail)
+    : part.ungrouped;
+  const placed = new Set([...ungrouped, ...part.groups.flatMap((group) => group.botIds)]);
+  const isHidden = (id: BotId) => !placed.has(id);
   // Where they were among the others, for the apps that show every space as one.
   const at = layout.groups.findIndex(isHere);
   const before = at === -1 ? layout.groups : layout.groups.slice(0, at);
   const after = at === -1 ? [] : layout.groups.slice(at).filter((group) => !isHere(group));
   const keep = (group: BotLayout["groups"][number]) => ({
     ...group,
-    botIds: others(group.botIds),
+    botIds: group.botIds.filter(isHidden),
   });
+  const deleted = layout.groups.filter(
+    (group) => isHere(group) && !part.groups.some(({ id }) => id === group.id),
+  );
   return {
-    ungrouped: [...others(layout.ungrouped), ...part.ungrouped],
+    ungrouped: [
+      ...withHidden(ungrouped, layout.ungrouped, isHidden),
+      ...deleted.flatMap((group) => group.botIds.filter(isHidden)),
+    ],
     groups: [
       ...before.map(keep),
-      ...part.groups.map((group) => ({ ...group, spaceId })),
+      ...part.groups.map((group) => ({
+        ...group,
+        spaceId,
+        botIds: withHidden(
+          group.botIds,
+          layout.groups.find(({ id }) => id === group.id)?.botIds ?? [],
+          isHidden,
+        ),
+      })),
       ...after.map(keep),
     ],
   };

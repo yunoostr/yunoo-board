@@ -15,6 +15,7 @@ import {
   spaceRefOfThread,
   spaceRefsOfAutomation,
   sameSpace,
+  spaceToMakeIn,
   spaceView,
   wholeBotLayout,
 } from "./openSpace.ts";
@@ -100,6 +101,15 @@ describe("what the open space shows", () => {
   });
 });
 
+describe("the space of what is made without a bot", () => {
+  it("is the open one on its server, unless it is the default one", () => {
+    expect(spaceToMakeIn(spaceView(servers, inShop), mac)).toBe(shop);
+    expect(spaceToMakeIn(spaceView(servers, inShop), vps)).toBeUndefined();
+    expect(spaceToMakeIn(spaceView(servers, inHome), mac)).toBeUndefined();
+    expect(spaceToMakeIn(spaceView(servers, null), mac)).toBeUndefined();
+  });
+});
+
 describe("the bots of the spaces", () => {
   const team = "team" as BotGroupId;
   const layout: BotLayout = {
@@ -127,6 +137,22 @@ describe("the bots of the spaces", () => {
     expect(
       [...saved.ungrouped, ...saved.groups.flatMap((group) => group.botIds)].toSorted(),
     ).toEqual([ines, nour, paul].toSorted());
+  });
+
+  it("gives a bot its place back once moved, the others arranged, and the move undone", () => {
+    const [ofHome] = botListsOfSpaces(spaceView(servers, inHome), lists);
+    const saved = wholeBotLayout(ofHome!, {
+      ungrouped: [],
+      groups: [{ id: team, name: "Team", botIds: [nour, ines] }],
+    });
+    const undone = new Map([[mac, shownSpaces({ ...list, bots: [] }, "Mac")]]);
+    const [after] = botListsOfSpaces(spaceView(undone, inHome), [
+      { environmentId: mac, layout: saved },
+    ]);
+    expect(after?.layout).toMatchObject({
+      ungrouped: [],
+      groups: [{ id: team, botIds: [paul, nour, ines] }],
+    });
   });
 
   it("leaves the order as it is on a server with one space", () => {
@@ -185,6 +211,18 @@ describe("several servers", () => {
       [mac, [paul]],
       [vps, [lea]],
     ]);
+  });
+
+  it("notes the open space on what is made on either server, but on none without a part", () => {
+    const view = spaceView(new Map(both), inShop);
+    expect([mac, vps].map((id) => spaceToMakeIn(view, id))).toEqual([shop, shop]);
+    const ofServer = spaceView(new Map(both), { environmentId: vps, spaceId: garden });
+    expect([mac, vps].map((id) => spaceToMakeIn(ofServer, id))).toEqual([undefined, undefined]);
+
+    // The default space of one server is only one of many on the other.
+    const joined = { ...vpsList, spaces: [vpsList.spaces[0]!, space(home, "Mac")] };
+    const inJoined = spaceView(new Map([both[1], [vps, shownSpaces(joined, "Server")]]), inHome);
+    expect([mac, vps].map((id) => spaceToMakeIn(inJoined, id))).toEqual([undefined, home]);
   });
 
   it("never takes the spaces of two servers that predate them for one", () => {
