@@ -3384,6 +3384,7 @@
   "b4d05a8f69b520c7": "Hors de la file",
   "bc5b3e98befaf0e5": ["L’environnement ", ["environmentId"], " est hors ligne."],
   "a73d2c3ed489108b": ["L’environnement ", ["environmentId"], " est bloqué."],
+  "7b849d630fec0b1a": "Ses réglages",
   "c1600e511e771dce": ["L’environnement ", ["environmentId"], " n’est pas connecté."],
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
   "a70213a92747bc79": [["count"], " en cours"],
@@ -10037,6 +10038,7 @@
     ["machine"],
     " n’a pas. Installez-le là-bas et connectez-vous."
   ],
+  "058277ae678aeac3": [["name"], " : ", ["position"], " sur ", ["count"], " dans ", ["group"]],
   "342503407703390a": "Télécharger Tailscale",
   "01a33f6b1f628caf": [
     "Tailscale est arrêté ou déconnecté sur ",
@@ -10641,6 +10643,7 @@
     " » ?\nPour garder ce brouillon, fermez plutôt la fenêtre : il vous attend dans la liste."
   ],
   "bf24bfbe88aee6a2": [["name"], " n'a pas pu être arrêté. Réessayez."],
+  "ddf2427f396f01c7": [["name"], " : ", ["position"], " sur ", ["count"]],
   "b82c005f21499706": [["name"], " l'a changé entre-temps : le brouillon n'a pas été jeté."],
   "ce13c693b4bb4c1f": ["Créer avec ", ["name"]],
   "e413d1707427922d": "Dessine les étapes…",
@@ -16373,6 +16376,7 @@
   "6d3317b4cf8f0db7": "Récupérer",
   "904fe8fd1930af4f": "L’ouvrir à nouveau",
   "7e9bfc5116140d9e": "Utiliser sans projet",
+  "f401263313450c8f": ["Nouveau fil avec ", ["name"]],
   "27642c7640321f3b": "Impossible d’ouvrir le prompt lié",
   "261991dd979b4b5a": "Impossible de copier le lien du prompt",
   "c677c4eeee78cf78": "Ce prompt contenait des caractères cachés, il est peut-être malveillant",
@@ -20635,6 +20639,7 @@
   "31188371d185c25a": "Aucun navigateur pris en charge trouvé",
   "c34451bfdacbb0a5": "Connectez-vous à un environnement pour importer des cookies",
   "c7bc4b65e857c63e": "Effacer les cookies et le cache",
+  "8270275112a6c294": ["La page de ", ["name"]],
   "78dd698804a59bd5": "Supprimer le profil et ses données",
   "17167cfc58aefeb5": [
     "Supprimer « ",

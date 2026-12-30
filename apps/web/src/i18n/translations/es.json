@@ -3382,6 +3382,7 @@
   "b4d05a8f69b520c7": "Fuera de la cola",
   "bc5b3e98befaf0e5": ["El entorno ", ["environmentId"], " está sin conexión."],
   "a73d2c3ed489108b": ["El entorno ", ["environmentId"], " está bloqueado."],
+  "7b849d630fec0b1a": "Ajustes del bot",
   "c1600e511e771dce": ["El entorno ", ["environmentId"], " no está conectado."],
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "a70213a92747bc79": [["count"], " trabajando"],
@@ -9991,6 +9992,7 @@
     ["machine"],
     " no tiene. Instálalo allí e inicia sesión."
   ],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " de ", ["count"], " en ", ["group"]],
   "342503407703390a": "Obtener Tailscale",
   "01a33f6b1f628caf": [
     "Tailscale está detenido o sin sesión en ",
@@ -10584,6 +10586,7 @@
     "»?\nPara conservarlo, cierra la ventana: te espera en la lista."
   ],
   "bf24bfbe88aee6a2": ["No se pudo detener a ", ["name"], ". Inténtalo de nuevo."],
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " de ", ["count"]],
   "b82c005f21499706": [["name"], " lo cambió mientras tanto: el borrador no se descartó."],
   "ce13c693b4bb4c1f": ["Crear con ", ["name"]],
   "e413d1707427922d": "Dibujando los pasos…",
@@ -16270,6 +16273,7 @@
   "6d3317b4cf8f0db7": "Hacer checkout",
   "904fe8fd1930af4f": "Volver a abrirlo",
   "7e9bfc5116140d9e": "Usar sin proyecto",
+  "f401263313450c8f": ["Nuevo hilo con ", ["name"]],
   "27642c7640321f3b": "No se pudo abrir el prompt enlazado",
   "261991dd979b4b5a": "No se pudo copiar el enlace del prompt",
   "c677c4eeee78cf78": "Este prompt tenía caracteres ocultos; puede ser malicioso",
@@ -20513,6 +20517,7 @@
   "31188371d185c25a": "No se encontraron navegadores compatibles",
   "c34451bfdacbb0a5": "Conéctate a un entorno para importar cookies",
   "c7bc4b65e857c63e": "Borrar cookies y caché",
+  "8270275112a6c294": ["Página de ", ["name"]],
   "78dd698804a59bd5": "Quitar perfil y datos",
   "17167cfc58aefeb5": [
     "¿Quitar «",

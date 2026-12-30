@@ -4037,6 +4037,7 @@
   "b4d05a8f69b520c7": "Poza kolejką",
   "bc5b3e98befaf0e5": ["Środowisko ", ["environmentId"], " jest offline."],
   "a73d2c3ed489108b": ["Środowisko ", ["environmentId"], " jest zablokowane."],
+  "7b849d630fec0b1a": "Ustawienia bota",
   "c1600e511e771dce": ["Środowisko ", ["environmentId"], " nie jest połączone."],
   "7d58eea9b7b3617b": "Nie udało się zsynchronizować danych środowiska.",
   "a70213a92747bc79": [["count"], " pracuje"],
@@ -10948,6 +10949,7 @@
     ["machine"],
     ". Zainstaluj go tam i zaloguj się."
   ],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " z ", ["count"], ", grupa ", ["group"]],
   "342503407703390a": "Pobierz Tailscale",
   "01a33f6b1f628caf": [
     "Tailscale jest zatrzymany lub wylogowany na ",
@@ -11557,6 +11559,7 @@
     "”?\nAby zachować szkic, zamknij okno: będzie czekać na liście."
   ],
   "bf24bfbe88aee6a2": [["name"], ": nie udało się zatrzymać. Spróbuj ponownie."],
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " z ", ["count"]],
   "b82c005f21499706": [["name"], ": szkic zmienił się w międzyczasie i nie został wyrzucony."],
   "ce13c693b4bb4c1f": ["Tworzenie z botem ", ["name"]],
   "e413d1707427922d": "Rysuje kroki…",
@@ -17583,6 +17586,7 @@
   "6d3317b4cf8f0db7": "Checkout",
   "904fe8fd1930af4f": "Otwórz ponownie",
   "7e9bfc5116140d9e": "Użyj bez projektu",
+  "f401263313450c8f": ["Nowy wątek: ", ["name"]],
   "27642c7640321f3b": "Nie udało się otworzyć podlinkowanego promptu",
   "261991dd979b4b5a": "Nie udało się skopiować linku do promptu",
   "c677c4eeee78cf78": "Ten prompt zawierał ukryte znaki, może być złośliwy",
@@ -22143,6 +22147,7 @@
   "31188371d185c25a": "Nie znaleziono obsługiwanych przeglądarek",
   "c34451bfdacbb0a5": "Połącz się ze środowiskiem, aby zaimportować pliki cookies",
   "c7bc4b65e857c63e": "Wyczyść pliki cookies i cache",
+  "8270275112a6c294": ["Strona: ", ["name"]],
   "78dd698804a59bd5": "Usuń profil i dane",
   "17167cfc58aefeb5": [
     "Usuń „",

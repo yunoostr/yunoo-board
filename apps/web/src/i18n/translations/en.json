@@ -3293,6 +3293,7 @@
   "b4d05a8f69b520c7": "Out of the queue",
   "bc5b3e98befaf0e5": ["Environment ", ["environmentId"], " is offline."],
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
+  "7b849d630fec0b1a": "Bot settings",
   "c1600e511e771dce": ["Environment ", ["environmentId"], " is not connected."],
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
   "a70213a92747bc79": [["count"], " working"],
@@ -9845,6 +9846,7 @@
     ["machine"],
     " does not have. Install it there and sign in."
   ],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " of ", ["count"], " in ", ["group"]],
   "342503407703390a": "Get Tailscale",
   "01a33f6b1f628caf": [
     "Tailscale is stopped or signed out on ",
@@ -10430,6 +10432,7 @@
     "” away?\nClose the window instead to keep it: it waits for you in the list."
   ],
   "bf24bfbe88aee6a2": [["name"], " could not be stopped. Try again."],
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " of ", ["count"]],
   "b82c005f21499706": [["name"], " changed it meanwhile: it was not thrown away."],
   "ce13c693b4bb4c1f": ["Create with ", ["name"]],
   "e413d1707427922d": "Drawing the steps…",
@@ -15990,6 +15993,7 @@
   "6d3317b4cf8f0db7": "Check out",
   "904fe8fd1930af4f": "Open it again",
   "7e9bfc5116140d9e": "Use without project",
+  "f401263313450c8f": ["New thread with ", ["name"]],
   "27642c7640321f3b": "Could not open the linked prompt",
   "261991dd979b4b5a": "Could not copy the prompt link",
   "c677c4eeee78cf78": "This prompt had hidden characters, it may be malicious",
@@ -20228,6 +20232,7 @@
   "31188371d185c25a": "No supported browsers found",
   "c34451bfdacbb0a5": "Connect to an environment to import cookies",
   "c7bc4b65e857c63e": "Clear cookies and cache",
+  "8270275112a6c294": [["name"], "'s page"],
   "78dd698804a59bd5": "Remove profile and data",
   "17167cfc58aefeb5": [
     "Remove “",

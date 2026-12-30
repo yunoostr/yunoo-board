@@ -3372,6 +3372,7 @@
   "b4d05a8f69b520c7": "Fora da fila",
   "bc5b3e98befaf0e5": ["O ambiente ", ["environmentId"], " está offline."],
   "a73d2c3ed489108b": ["O ambiente ", ["environmentId"], " está bloqueado."],
+  "7b849d630fec0b1a": "Configurações do bot",
   "c1600e511e771dce": ["O ambiente ", ["environmentId"], " não está conectado."],
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "a70213a92747bc79": [["count"], " trabalhando"],
@@ -10033,6 +10034,7 @@
     ["machine"],
     " não tem. Instale-o lá e entre na sua conta."
   ],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " de ", ["count"], " em ", ["group"]],
   "342503407703390a": "Baixar o Tailscale",
   "01a33f6b1f628caf": [
     "O Tailscale está parado ou desconectado em ",
@@ -10624,6 +10626,7 @@
     "”?\nPara manter o rascunho, feche a janela: ele espera por você na lista."
   ],
   "bf24bfbe88aee6a2": ["Não foi possível parar ", ["name"], ". Tente de novo."],
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " de ", ["count"]],
   "b82c005f21499706": [["name"], " o alterou nesse meio-tempo: o rascunho não foi descartado."],
   "ce13c693b4bb4c1f": ["Criar com ", ["name"]],
   "e413d1707427922d": "Desenhando as etapas…",
@@ -16303,6 +16306,7 @@
   "6d3317b4cf8f0db7": "Fazer checkout",
   "904fe8fd1930af4f": "Abrir novamente",
   "7e9bfc5116140d9e": "Usar sem projeto",
+  "f401263313450c8f": ["Nova thread com ", ["name"]],
   "27642c7640321f3b": "Não foi possível abrir o prompt do link",
   "261991dd979b4b5a": "Não foi possível copiar o link do prompt",
   "c677c4eeee78cf78": "Este prompt tinha caracteres ocultos e pode ser malicioso",
@@ -20543,6 +20547,7 @@
   "31188371d185c25a": "Nenhum navegador compatível encontrado",
   "c34451bfdacbb0a5": "Conecte-se a um ambiente para importar cookies",
   "c7bc4b65e857c63e": "Limpar cookies e cache",
+  "8270275112a6c294": ["Página de ", ["name"]],
   "78dd698804a59bd5": "Remover perfil e dados",
   "17167cfc58aefeb5": [
     "Remover “",

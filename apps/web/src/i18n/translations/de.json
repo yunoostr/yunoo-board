@@ -3402,6 +3402,7 @@
   "b4d05a8f69b520c7": "Nicht mehr in der Warteschlange",
   "bc5b3e98befaf0e5": ["Umgebung ", ["environmentId"], " ist offline."],
   "a73d2c3ed489108b": ["Umgebung ", ["environmentId"], " ist blockiert."],
+  "7b849d630fec0b1a": "Bot-Einstellungen",
   "c1600e511e771dce": ["Umgebung ", ["environmentId"], " ist nicht verbunden."],
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "a70213a92747bc79": [["count"], " arbeiten"],
@@ -10079,6 +10080,7 @@
     ["machine"],
     " fehlt. Installiere es dort und melde dich an."
   ],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " von ", ["count"], " in ", ["group"]],
   "342503407703390a": "Tailscale herunterladen",
   "01a33f6b1f628caf": [
     "Tailscale ist auf ",
@@ -10690,6 +10692,7 @@
     "“ verwerfen?\nSchließen Sie stattdessen das Fenster, um den Entwurf zu behalten: Er wartet in der Liste auf Sie."
   ],
   "bf24bfbe88aee6a2": [["name"], " konnte nicht gestoppt werden. Versuchen Sie es erneut."],
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " von ", ["count"]],
   "b82c005f21499706": [
     ["name"],
     " hat ihn inzwischen geändert: Der Entwurf wurde nicht verworfen."
@@ -16486,6 +16489,7 @@
   "6d3317b4cf8f0db7": "Auschecken",
   "904fe8fd1930af4f": "Erneut öffnen",
   "7e9bfc5116140d9e": "Ohne Projekt verwenden",
+  "f401263313450c8f": ["Neuer Thread mit ", ["name"]],
   "27642c7640321f3b": "Der verlinkte Prompt konnte nicht geöffnet werden",
   "261991dd979b4b5a": "Der Prompt-Link konnte nicht kopiert werden",
   "c677c4eeee78cf78": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
@@ -20682,6 +20686,7 @@
   "31188371d185c25a": "Keine unterstützten Browser gefunden",
   "c34451bfdacbb0a5": "Verbinde dich mit einer Umgebung, um Cookies zu importieren",
   "c7bc4b65e857c63e": "Cookies und Cache löschen",
+  "8270275112a6c294": ["Seite von ", ["name"]],
   "78dd698804a59bd5": "Profil und Daten entfernen",
   "17167cfc58aefeb5": [
     "„",

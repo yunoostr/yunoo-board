@@ -277,7 +277,7 @@ interface SidebarBotNote {
   readonly kind: "away" | "hidden" | "failed";
 }
 
-interface SidebarBots {
+export interface SidebarBots {
   readonly entries: ReadonlyArray<SidebarBot>;
   readonly lists: ReadonlyArray<SidebarBotList>;
   /** Nothing is known of their bots yet. */
