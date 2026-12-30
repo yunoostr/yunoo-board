@@ -211,9 +211,15 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
       id: DesignElementId,
       operations: ReadonlyArray<DesignOperation>,
       gesture: DesignGestures.DesignGesture["gesture"],
+      answer?: string,
     ) {
       const result = yield* files
-        .apply({ target, batchId: yield* newId(24), operations }, caller, stillWorking)
+        .apply(
+          { target, batchId: yield* newId(24), operations },
+          caller,
+          stillWorking,
+          answer === undefined ? undefined : { elementId: id, text: answer },
+        )
         .pipe(Effect.catchTags({ DesignError: (error) => refusalOf(id, error) }));
       yield* made(id, gesture);
       return result.versions[id] ?? 0;
@@ -462,6 +468,12 @@ const handlers = {
   design_update: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
+      const answer = input.answer?.trim() || undefined;
+      if (answer !== undefined && Object.keys(input.settings).length === 0) {
+        // The element may be deleted by now, or changed: only its comments count.
+        yield* bot.apply(DesignElementId.make(input.id), [], "point", answer);
+        return { version: input.version };
+      }
       const { element, elements, tree } = yield* bot.readAt(input);
       const attached = yield* bot.attach(input.settings);
       const props = fromBotSettings(
@@ -503,6 +515,7 @@ const handlers = {
           : settings.every((setting) => setting === "x" || setting === "y")
             ? "move"
             : "grab",
+        answer,
       );
       return {
         version,

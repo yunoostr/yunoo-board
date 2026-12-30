@@ -3512,6 +3512,9 @@ export const layerWsRpc = (
         [WS_METHODS.designReadVersion]: (input) => designFiles.readVersion(input),
         [WS_METHODS.designRestoreVersion]: (input) => designFiles.restoreVersion(input),
         [WS_METHODS.designCopyVersion]: (input) => designFiles.copyVersion(input),
+        [WS_METHODS.designCommentWork]: (input) => designFiles.commentWork(input.target),
+        [WS_METHODS.designUndoComments]: (input) => designFiles.undoComments(input),
+        [WS_METHODS.designKeepComments]: (input) => designFiles.keepComments(input),
         [WS_METHODS.designAddAsset]: (input) => designAssets.add(input),
         [WS_METHODS.designBots]: () => designGestures.atWork.pipe(Stream.map((bots) => ({ bots }))),
         [WS_METHODS.yunooIssuesList]: (input) =>
