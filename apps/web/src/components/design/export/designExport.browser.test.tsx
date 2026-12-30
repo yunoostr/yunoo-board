@@ -114,6 +114,33 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       },
     }),
   ],
+  arranged: [
+    board("arranged", {
+      ...at(20, 20, 300, 10),
+      sizing: { vertical: "hug" },
+      layout: {
+        mode: "row",
+        wrap: true,
+        gap: 10,
+        padding: { top: 16, right: 16, bottom: 16, left: 16 },
+      },
+    }),
+    element("a", "rectangle", "arranged", { ...at(200, 90, 60, 60), fills: fill("#0b5c5c") }),
+    element("bb", "text", "arranged", {
+      ...at(0, 0, 40, 20),
+      ...words("The path to the point is covered twice a day", {
+        grow: "height",
+        lineHeight: 1.25,
+      }),
+      sizing: { horizontal: "fill" },
+    }),
+    element("ccc", "star", "arranged", {
+      ...at(5, 5, 70, 50),
+      fills: fill("#ff5a46"),
+      rotation: 20,
+    }),
+    element("dddd", "rectangle", "arranged", { ...at(0, 0, 220, 30), fills: fill("#ffb400") }),
+  ],
   boxes: [
     board("boxes", { corners: { topLeft: 24, topRight: 0, bottomRight: 60, bottomLeft: 8 } }),
     element("a", "rectangle", "boxes", {
