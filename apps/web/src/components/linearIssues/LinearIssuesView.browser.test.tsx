@@ -7,6 +7,7 @@ import type {
   LinearWorkspace,
 } from "@yunoo/contracts";
 import type { ServerFeatureStatus } from "@yunoo/client-runtime/state/runtime";
+import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -160,6 +161,7 @@ vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
   },
 }));
 
+import { FrameTopRow } from "../new-design/appFrameSlots";
 import { SidebarProvider } from "../ui/sidebar";
 import { LinearSelectionBar } from "./LinearIssueActions";
 import { LinearIssuesView } from "./LinearIssuesView";
@@ -270,22 +272,24 @@ it("checks issues with x and Shift+click, then changes them all from the bar", a
 });
 
 it("changes only the issue open as a page, whatever is checked in the list under it", async () => {
-  const view = (issueId?: string) => (
-    <NewDesignFrame>
-      <LinearIssuesView
-        selectedIssueId={issueId}
-        onSelect={() => undefined}
-        tabSlot={document.body}
-      />
-    </NewDesignFrame>
-  );
-  await using screen = await renderView(() => undefined, {}, view());
+  function Page({ issueId }: { readonly issueId?: string }) {
+    const [tab, setTab] = useState<HTMLElement | null>(null);
+    return (
+      <NewDesignFrame>
+        <FrameTopRow>
+          <span ref={setTab} className="flex" />
+        </FrameTopRow>
+        <LinearIssuesView selectedIssueId={issueId} onSelect={() => undefined} tabSlot={tab} />
+      </NewDesignFrame>
+    );
+  }
+  await using screen = await renderView(() => undefined, {}, <Page />);
   await page.getByRole("button", { name: "All issues", exact: true }).click();
   await userEvent.keyboard("jxjx");
-  await expect.element(page.getByText("2 issues selected")).toBeVisible();
+  await expect.element(page.getByText("2 issues selected")).toBeInViewport();
 
-  await screen.rerender(view("iss_3"));
-  await expect.element(page.getByText("2 issues selected")).not.toBeVisible();
+  await screen.rerender(<Page issueId="iss_3" />);
+  await expect.element(page.getByText("2 issues selected")).not.toBeInViewport();
   await userEvent.keyboard("p");
   const urgent = page.getByRole("menuitemradio", { name: "Urgent" });
   await expect.element(urgent).toBeInViewport();
@@ -294,8 +298,8 @@ it("changes only the issue open as a page, whatever is checked in the list under
 
   // X has no list to check in, and what was checked is still there on the way back.
   await userEvent.keyboard("x");
-  await screen.rerender(view());
-  await expect.element(page.getByText("2 issues selected")).toBeVisible();
+  await screen.rerender(<Page />);
+  await expect.element(page.getByText("2 issues selected")).toBeInViewport();
 });
 
 it("opens an issue's actions on a right click, each field in its own searchable menu", async () => {

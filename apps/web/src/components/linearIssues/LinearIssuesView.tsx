@@ -514,13 +514,9 @@ function LinearWorkspaceIssues(props: {
     const field = LINEAR_ACTION_KEYS[event.key];
     if (covered && (field !== undefined || event.key === "x")) {
       // Nothing of the list shows, what is checked in it least of all: only the open issue changes.
-      if (!allowed || field === undefined || selected === undefined) return;
+      if (!allowed || field === undefined || selected === undefined || !props.tabSlot) return;
       event.preventDefault();
-      openMenu({
-        issueIds: [selected.id],
-        field,
-        anchor: props.tabSlot ?? document.body,
-      });
+      openMenu({ issueIds: [selected.id], field, anchor: props.tabSlot });
       return;
     }
     if (allowed && (field !== undefined || event.key === "x")) {
