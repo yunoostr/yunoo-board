@@ -604,6 +604,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onEditorFocusChange(false);
     onEditorFocusChange?.(false);
   };
+  const fieldDesign = useRef(inChat);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- focuses the native field that replaces the one being written in when a phone folds or unfolds
+  useEffect(() => {
+    if (fieldDesign.current === inChat) return;
+    fieldDesign.current = inChat;
+    if (isFocused) inputRef.current?.focus();
+  }, [inChat, isFocused, inputRef]);
   const handleSend = async (followUp?: ActiveTurnComposerAction) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.

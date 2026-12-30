@@ -6,20 +6,15 @@ import {
 } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { getNewDesignColors } from "../colors";
 import { useNewFrame } from "../frame/new-frame-context";
-import { useNewDesignEnabled } from "../useNewDesignEnabled";
 import { ChatDesignContext } from "./chatContext";
 import { chatThemeVariables } from "./chatTheme";
 
 /**
- * Reads the setting once for a whole conversation, which is in one design or in the other. A window
- * with columns, such as a tablet's, keeps the current one; the tree is the same in both, so
- * unfolding a phone does not start the open conversation over.
+ * Says once for a whole conversation, its questions and approvals included, which design it is in:
+ * the one of the navigation around it. Tablets and unfolded phones keep the current one. The tree
+ * is the same in both, so folding a phone does not start the open conversation over.
  */
 export function ChatDesign(props: { readonly children: ReactNode }) {
-  return useNewDesignEnabled() ? <NewChatDesign>{props.children}</NewChatDesign> : props.children;
-}
-
-function NewChatDesign(props: { readonly children: ReactNode }) {
   const active = useNewFrame();
   const { themeId, themeAppearance, themeVariables } = useAppearancePreferences();
   const colors = useMemo(
