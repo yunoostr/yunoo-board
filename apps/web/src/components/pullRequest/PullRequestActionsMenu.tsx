@@ -72,7 +72,7 @@ import { useInlineActionConfirm } from "./useInlineActionConfirm";
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-export interface ReviewMenu {
+interface ReviewMenu {
   /** Null where the host takes no reviewers from here. */
   readonly onChooseReviewers: (() => void) | null;
   /** Null outside a stack. */

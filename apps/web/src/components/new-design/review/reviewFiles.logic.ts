@@ -1,6 +1,6 @@
 import type { DiffFileTreeEntry } from "../../diffs/DiffFileTree";
 
-export interface ReviewFolder {
+interface ReviewFolder {
   /** Empty for the files at the root. */
   readonly path: string;
   readonly files: ReadonlyArray<DiffFileTreeEntry & { readonly name: string }>;
