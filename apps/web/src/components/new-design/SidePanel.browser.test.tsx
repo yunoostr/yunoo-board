@@ -10,7 +10,7 @@ import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
 import { AppFrameContext } from "./appFrameSlots";
 import { TerminalTabs } from "./TerminalTabs";
 
-const frame = { topRow: null, tools: null, page: null };
+const frame = { topRow: null, tools: null, page: null, list: null, setListTitle: () => {} };
 const noop = () => {};
 
 function SidePanel(props: Partial<RightPanelTabsProps>) {

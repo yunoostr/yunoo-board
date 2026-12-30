@@ -12,10 +12,13 @@ import {
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
+import { componentLook, DESIGN_COPY, readCopyPart } from "@yunoo/shared/designCopies";
 import {
   DESIGN_KEPT,
   DESIGN_LIBRARY,
+  designLinksOf,
   isDesignShelf,
+  isSavedDesign,
   resolveDesign,
   unlinkedDesignProps,
 } from "@yunoo/shared/designLibrary";
@@ -377,7 +380,12 @@ export const designRestoreOperations = (input: {
   }
 
   // What was not there goes last, once all that stays has left it.
-  for (const node of nodes.values()) {
+  const leaving = [...nodes.values()];
+  // Copies before the components they show, which would else stay for them.
+  for (const node of [
+    ...leaving.filter(({ type }) => type === DESIGN_COPY),
+    ...leaving.filter(({ type }) => type !== DESIGN_COPY),
+  ]) {
     const isThere =
       node.deletedAt === null || (node.deletedWith !== null && restored.has(node.deletedWith));
     if (!isThere || then.has(node.id)) continue;
@@ -397,8 +405,8 @@ export const designCopyOperations = (input: {
   readonly pageId: string;
   readonly name: string;
   readonly nodes: ReadonlyMap<string, DesignNode>;
-  /** What the file has saved now, for the page to follow where it is still the same. */
-  readonly saved: ReadonlyArray<DesignElement>;
+  /** The file as it is now: the page follows what it followed then, where that is still the same. */
+  readonly present: ReadonlyArray<DesignElement>;
 }): ReadonlyArray<DesignOperation> => {
   const page = input.then.find(({ id, type }) => id === input.pageId && type === "page");
   if (page === undefined) return [];
@@ -409,24 +417,58 @@ export const designCopyOperations = (input: {
   const pages = [...input.nodes.values()]
     .filter((node) => node.type === "page" && node.deletedAt === null)
     .toSorted(compareDesignSiblings);
-  const seen = resolveDesign(new Map(input.then.map((element) => [element.id, element])));
-  const saved = new Map<string, string>(
-    input.saved.map(({ id, props }) => [id, JSON.stringify(props)]),
+  const then = new Map<string, DesignElement>(input.then.map((element) => [element.id, element]));
+  const present = new Map<string, DesignElement>(
+    input.present.map((element) => [element.id, element]),
   );
   /** The page looks as it did then, whatever became of what it followed. */
   const isKnown = (id: string) => {
-    const then = seen.get(id);
-    return then !== undefined && saved.get(id) === JSON.stringify(then.props);
+    const [was, is] = [then.get(id), present.get(id)];
+    return (
+      was !== undefined &&
+      is !== undefined &&
+      isSavedDesign(is.type) &&
+      JSON.stringify(is.props) === JSON.stringify(was.props)
+    );
   };
-  const propsOf = ({ id, props }: DesignElement) =>
-    unlinkedDesignProps(seen.get(id)?.props ?? props, isKnown);
-  return downwards(byParent(input.then), [page]).map((element) => ({
+  const looks = new Map<string, boolean>();
+  const isSameComponent = (id: string) => {
+    const known = looks.get(id);
+    if (known !== undefined) return known;
+    const was = componentLook(then, id);
+    const isSame = was !== null && was === componentLook(present, id);
+    looks.set(id, isSame);
+    return isSame;
+  };
+  const seen = resolveDesign(then);
+  const copyOf = (id: string) => readCopyPart(id)?.copy ?? id;
+  // A copy that would no longer look as it did becomes the frame that it showed.
+  const changed = new Set<string>();
+  for (const element of seen.values()) {
+    const source = then.get(copyOf(element.id))!;
+    if (source.type !== DESIGN_COPY) continue;
+    const isSame =
+      isSameComponent(String(source.props.component)) && designLinksOf(element).every(isKnown);
+    if (!isSame) changed.add(source.id);
+  }
+  const drawn = [...seen.values()].flatMap((element) => {
+    const source = then.get(copyOf(element.id))!;
+    if (source.type !== DESIGN_COPY || changed.has(source.id)) return element;
+    return source.id === element.id ? source : [];
+  });
+  const propsOf = ({ type, props }: DesignElement) => {
+    // The component is the one that is on its page.
+    const { role: _role, component, ...rest } = unlinkedDesignProps(props, isKnown);
+    return type === DESIGN_COPY ? { ...rest, component: component! } : rest;
+  };
+  return downwards(byParent(drawn), [seen.get(page.id)!]).map((element) => ({
     type: "create",
     id: copyId(element.id),
-    parentId: element === page ? null : copyId(element.parentId!),
-    order: element === page ? placeDesignElements(pages, pages.length).orders[0]! : element.order,
+    parentId: element.id === page.id ? null : copyId(element.parentId!),
+    order:
+      element.id === page.id ? placeDesignElements(pages, pages.length).orders[0]! : element.order,
     elementType: element.type,
-    props: element === page ? { ...element.props, name: input.name } : propsOf(element),
+    props: element.id === page.id ? { ...element.props, name: input.name } : propsOf(element),
   }));
 };
 
