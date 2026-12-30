@@ -12,7 +12,7 @@ import { create } from "zustand";
 import { designElementContextReference } from "~/lib/composerContextRecords";
 import { formatInlineContextReference } from "~/lib/composerContextReferences";
 
-import { designElementRecord } from "../messages/designElementRecord";
+import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
 
 interface TrackMessage {
   readonly commandId: CommandId;
