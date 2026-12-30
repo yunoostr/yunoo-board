@@ -98,7 +98,7 @@ export function useDesignFontFiles(
     const url = addressOf(made.value.relativeUrl);
     if (url === null) throw new Error("Not connected");
     const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
-    if (response.status === 404) return null;
+    // The design has just said that it holds it: whatever this is, it may pass.
     if (!response.ok) throw new Error(`The font answered ${response.status}`);
     return {
       bytes: await response.arrayBuffer(),

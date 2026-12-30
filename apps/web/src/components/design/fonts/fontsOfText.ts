@@ -51,17 +51,18 @@ export function fontPatch(props: DesignProps, font: TextFont): DesignProps {
   };
   const runs = runsOf(props).flatMap(({ id, settings }) => {
     const patch = {
-      ...("fontFamily" in settings && { fontFamily: null }),
-      ...("fontFile" in settings && { fontFile: null }),
+      ...(("fontFamily" in settings || "fontFile" in settings) && {
+        fontFamily: null,
+        fontFile: null,
+      }),
       ...weightPatch(settings),
     };
     return Object.keys(patch).length === 0 ? [] : [[id, patch] as const];
   });
   return {
     fontFamily: font.face === DEFAULT_DESIGN_FONT.face ? null : name,
-    ...(asset !== undefined
-      ? { fontFile: { asset, lightest, heaviest } }
-      : "fontFile" in props && { fontFile: null }),
+    // Even where there is none: another window or a bot may be giving the text one.
+    fontFile: asset === undefined ? null : { asset, lightest, heaviest },
     ...weightPatch(props),
     ...(runs.length > 0 && { runs: Object.fromEntries(runs) }),
   };

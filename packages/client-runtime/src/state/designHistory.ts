@@ -67,6 +67,9 @@ export const DESIGN_PLACE = ["x", "y", "width", "height", "rotation", "grow", "d
 /** What says where it is in its holder: another holder gives all of it another meaning. */
 export const DESIGN_POSITION = ["x", "y", "rotation"];
 
+/** The name of a font and its file, for a text or a part of one: together or not at all as well. */
+const FONT = ["fontFamily", "fontFile"];
+
 /** The patch that takes `now` from what `after` says back to what `before` says. */
 function settingsBack(
   before: Settings,
@@ -76,8 +79,14 @@ function settingsBack(
 ): { readonly patch: Record<string, Json>; readonly isWhole: boolean } {
   const patch: Record<string, Json> = {};
   let isWhole = true;
+  const font = FONT.filter((key) => !sameData(before[key], after[key]));
+  if (font.length > 0) {
+    if (FONT.every((key) => sameData(now[key], after[key]))) {
+      for (const key of font) patch[key] = before[key] ?? null;
+    } else isWhole = false;
+  }
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (skipped.includes(key)) continue;
+    if (skipped.includes(key) || FONT.includes(key)) continue;
     const [was, is, current] = [before[key], after[key], now[key]];
     if (sameData(was, is)) continue;
     if (isSettings(was) && isSettings(is) && isSettings(current)) {

@@ -39,13 +39,16 @@ it("writes the whole text with a font, in the nearest weights it has", () => {
   };
   expect(fontPatch(props, bagel)).toEqual({
     fontFamily: "Bagel Fat One",
+    // Someone else may be giving it one meanwhile.
+    fontFile: null,
     fontWeight: 400,
-    runs: { b: { fontFamily: null, fontWeight: 400 } },
+    runs: { b: { fontFamily: null, fontFile: null, fontWeight: 400 } },
   });
   // Back to what a text is that names none, and what it has already is left alone.
   expect(fontPatch(props, DESIGN_FONTS[0]!)).toEqual({
     fontFamily: null,
-    runs: { b: { fontFamily: null } },
+    fontFile: null,
+    runs: { b: { fontFamily: null, fontFile: null } },
   });
 });
 
@@ -60,7 +63,7 @@ it("writes with an imported font, and with one of Yunoo again, without leaving i
   expect(fontPatch(bold, tide!.font!)).toEqual({
     fontFamily: "Tide",
     fontFile,
-    runs: { a: { fontFamily: null, fontWeight: 700 } },
+    runs: { a: { fontFamily: null, fontFile: null, fontWeight: 700 } },
   });
   const part = { ...props, runs: { a: run("a0", "Low", { fontFamily: "Tide", fontFile }) } };
   expect(fontPatch(part, designFontNamed("Bagel Fat One")!)).toEqual({
