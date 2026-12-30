@@ -65,7 +65,11 @@ const remove = (name: string): DesignOperation => ({
   expectedVersion: 1,
   seenRevision: 1,
 });
-const create = (name: string, parentId: string, props: DesignProps = box): DesignOperation => ({
+const create = (
+  name: string,
+  parentId: string,
+  props: DesignProps = box,
+): Extract<DesignOperation, { type: "create" }> => ({
   type: "create",
   id: id(name),
   parentId: id(parentId),

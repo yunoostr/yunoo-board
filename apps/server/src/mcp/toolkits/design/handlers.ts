@@ -407,7 +407,7 @@ const handlers = {
       const fonts = importedFontsIn(there);
       const ids = yield* Effect.forEach(input.elements, () => newId(8));
       /** With those of this call, for what comes after them in it. */
-      const saved = [...savedIn(there)];
+      const saved = [...savedIn(tree.childrenOf(DESIGN_LIBRARY))];
       const typeOf = new Map<string, string>();
       const stored: Array<DesignProps> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
