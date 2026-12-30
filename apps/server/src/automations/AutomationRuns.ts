@@ -589,6 +589,7 @@ const lastSlot = (trigger: TimeTrigger, now: DateTime.Utc) => {
 const ScheduledTrigger = Schema.fromJsonString(AutomationTrigger);
 const encodeTrigger = Schema.encodeEffect(ScheduledTrigger);
 const decodeTrigger = Schema.decodeOption(ScheduledTrigger);
+const readBotId = Schema.decodeOption(BotId);
 /** What the engine calls one version of an automation. */
 const tagOf = (id: AutomationId, version: number) =>
   engineTag({ name: Automations.workflowName(id), version });
@@ -884,7 +885,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (Option.isNone(bots)) return problems;
     for (const each of graph.steps) {
       if (each.type !== "bot" || each.bot === undefined || each.environment !== undefined) continue;
-      const bot = yield* bots.value.get(BotId.make(each.bot)).pipe(Effect.option);
+      // Still to choose: `automationProblems` says so.
+      const id = readBotId(each.bot);
+      if (Option.isNone(id)) continue;
+      const bot = yield* bots.value.get(id.value).pipe(Effect.option);
       if (Option.isNone(bot)) {
         problems.push({
           code: "unknownBot",
@@ -4406,7 +4410,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               ? { publishGivesUp: true, ...(lost.keepsHeld ? { publishKeepsHeld: true } : {}) }
               : {}),
           };
-        }),
+        }).pipe(
+          // What one automation holds must not keep the others from being listed.
+          Effect.catchDefect((defect) =>
+            Effect.as(
+              Effect.logWarning("An automation is listed without its state", {
+                id: found.id,
+                defect,
+              }),
+              found,
+            ),
+          ),
+        ),
       ),
     };
   }).pipe(Effect.withSpan("AutomationRuns.list"));

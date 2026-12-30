@@ -29,6 +29,8 @@ import { type DesignImageSource, keepImage } from "./imageFiles";
 
 /** For a file chooser only: what a file holds is what counts. */
 export const IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
+/** Where an SVG can be taken too, for its shapes. */
+export const DRAWING_TYPES = `${IMAGE_TYPES},image/svg+xml`;
 
 /** Null when nobody said what is wrong, as when the connection is lost. */
 export type ImportProblem = DesignAssetProblem | null;
@@ -127,7 +129,7 @@ export async function importImage(
   return Result.succeed({ asset, size: { width, height }, wasAnimated });
 }
 
-/** An image that a copy names, from the design it was copied in. */
+/** An image or a font that a copy names, from the design it was copied in. */
 export async function bringImage(
   source: DesignImageSource,
   from: DesignImageSource,

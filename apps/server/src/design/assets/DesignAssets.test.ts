@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import {
+  DESIGN_FONT_LIMITS,
   type DesignAddAssetInput,
   DESIGN_IMAGE_LIMITS,
   DesignElementId,
@@ -27,6 +28,7 @@ import {
   threadId,
 } from "../../mcp/toolkits/design/designTools.testkit.ts";
 import { type DesignCaller, DesignFiles } from "../DesignFiles.ts";
+import { ttf, woff2 } from "../fonts/designFont.testkit.ts";
 import * as DesignAssets from "./DesignAssets.ts";
 
 const inSite: DesignTarget = { type: "project", projectId: ProjectId.make("project:site") };
@@ -300,6 +302,71 @@ const withPhoto = Effect.fnUntraced(function* (world: ReturnType<typeof makeWorl
   return yield* attach(id, "png", png(640, 480));
 });
 
+const addedFont = Effect.fnUntraced(function* (bytes: Uint8Array, name = "woff2") {
+  const { input } = yield* upload(bytes, inApp, name);
+  return yield* add({ ...input, use: "font" });
+});
+
+it.effect("keeps a font as it came, and deletes it once nothing names it for a month", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const bytes = woff2({ name: "Tide", range: [100, 850] });
+    // Whatever its name says.
+    const { asset, mimeType, font } = yield* addedFont(bytes, "txt");
+    assert.deepEqual(
+      [mimeType, font],
+      ["font/woff2", { name: "Tide", lightest: 100, heaviest: 850 }],
+    );
+    const page = (yield* theFile).elements.find(({ type }) => type === "page")!;
+    const id = DesignElementId.make("title");
+    const fontFile = { asset, lightest: 100, heaviest: 850 };
+    yield* byHand({
+      type: "create",
+      id,
+      parentId: page.id,
+      order: "a0",
+      elementType: "text",
+      props: { runs: { one: { order: "a0", text: "Tide", fontFamily: "Tide", fontFile } } },
+    });
+    yield* sweep;
+    yield* days(31);
+    const assets = yield* restarted;
+    yield* assets.sweep;
+    const fileName = yield* assets.fileNameOf(inApp, asset);
+    assert.equal(fileName, `${asset}.woff2`);
+    const kept = yield* fileSystem.readFile(`${(yield* stored).folder}/${fileName}`);
+    assert.deepEqual(Buffer.from(kept), bytes);
+
+    yield* byHand({ type: "update", id, expectedVersion: 1, props: { runs: { one: null } } });
+    // An undo or an older version still names it.
+    yield* days(31);
+    yield* sweep;
+    assert.lengthOf((yield* stored).names, 1);
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE design_changes SET before_json = NULL`;
+    yield* sweep;
+    yield* days(31);
+    yield* sweep;
+    assert.deepEqual((yield* stored).names, []);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("says why a font cannot be kept, and never takes one for an image", () =>
+  Effect.gen(function* () {
+    for (const [problem, bytes, message] of [
+      ["unknown-type", png(3, 2), "not a TTF, OTF, WOFF or WOFF2 font"],
+      ["damaged", ttf({ without: "glyf" }), "This font is damaged"],
+      ["too-large", new Uint8Array(DESIGN_FONT_LIMITS.bytes + 1), "a font can be up to 10 MB"],
+    ] as const) {
+      const refused = yield* addedFont(bytes).pipe(Effect.flip);
+      assert.equal(refused.problem, problem);
+      assert.include(refused.message, message);
+    }
+    assert.equal((yield* added(ttf()).pipe(Effect.flip)).problem, "unknown-type");
+    assert.deepEqual((yield* stored).names, []);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("lets a bot place an image of its own conversation, and no other", () => {
   const world = makeWorld();
   return Effect.gen(function* () {
@@ -343,6 +410,19 @@ it.effect("lets a bot place an image of its own conversation, and no other", () 
       (yield* assets.addAttached(inApp, asPainter("own"), "image", path).pipe(Effect.flip)).reason,
       "not-allowed",
     );
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("reads an attached image once under its name and its path", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const attachment = yield* withPhoto(world, "own");
+    const assets = yield* DesignAssets.DesignAssets;
+    const kept = new Map();
+    const add = (name: string) => assets.addAttached(inApp, asPainter("own"), "image", name, kept);
+    const first = yield* add(attachment);
+    yield* (yield* FileSystem.FileSystem).remove(attachment);
+    assert.deepStrictEqual(yield* add("cat.png"), first);
   }).pipe(Effect.provide(layerWorld(world)));
 });
 

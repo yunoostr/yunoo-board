@@ -8,6 +8,9 @@ import { DesignListLines } from "./text/DesignListLines";
 import { listItems } from "./text/designLists";
 import { useUnsentText } from "./useUnsentText";
 
+/** Above the first line and under the last one. */
+const ROOM = "0.4em";
+
 /**
  * Typing right where the text is drawn, on the layer of the page. An invisible copy of what is typed
  * gives the field its size, as the drawing will have it.
@@ -79,8 +82,15 @@ export function DesignTextEditor({
           isEscaped.current = true;
           event.currentTarget.blur();
         }}
-        className="absolute inset-0 size-full resize-none select-text overflow-hidden bg-transparent p-0 outline-none"
-        style={{ ...style, paddingInlineStart: items?.[0]?.style.marginInlineStart }}
+        className="absolute inset-x-0 w-full resize-none select-text overflow-hidden bg-transparent px-0 outline-none"
+        style={{
+          ...style,
+          paddingInlineStart: items?.[0]?.style.marginInlineStart,
+          // A field cuts what goes past it, and the letters of some fonts go past their line.
+          paddingBlock: ROOM,
+          top: `-${ROOM}`,
+          height: `calc(100% + 2 * ${ROOM})`,
+        }}
       />
     </div>
   );

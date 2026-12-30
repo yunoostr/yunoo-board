@@ -10757,6 +10757,14 @@
   "a69c03101cfa0656": "Alle",
   "d8a0a7fd37718444": "Aktive",
   "ff9744622d869d5a": "Pausiert",
+  "5988f664c0ab90e0": "Die Automatisierungen konnten nicht gelesen werden. Die angezeigten sind möglicherweise nicht aktuell.",
+  "62ed7ca106c0375b": "Die Automatisierungen konnten nicht gelesen werden.",
+  "6f21f294eb3465d1": ["Die Automatisierungen auf ", ["machine"], " konnten nicht gelesen werden."],
+  "8b67b572249a5f91": [
+    "Die Automatisierungen auf ",
+    ["machine"],
+    " konnten nicht gelesen werden. Die angezeigten sind möglicherweise nicht aktuell."
+  ],
   "69cf720ee00801c7": [
     "Die Automatisierungen auf ",
     ["machine"],
@@ -27757,7 +27765,6 @@
     ". Ihr Text steht in der Datei in Inter, wie auf der Zeichnung."
   ],
   "3741468b0dd10165": [["font"], " konnte nicht geladen werden"],
-  "34a4b294e52df6f4": "Der Text behält seine Schrift. Prüfe deine Verbindung und wähle sie dann noch einmal.",
   "04d6fb8cbeb10b67": "Schrift",
   "cb5f2101a3d2bc1c": ["Fehlende Schriften: ", ["names"], ". Ihr Text wird in Inter angezeigt."],
   "146af122d335c63e": [
@@ -27828,13 +27835,6 @@
   "00e2efdb840b48fe": "Eine Animation wird zum Standbild",
   "3ca756b6cbd44e09": "Nur ihr erstes Bild ist im Design.",
   "a31569c18e1e332c": "Diese Kopie konnte nicht eingefügt werden",
-  "546f2bbe51033ae3": "Ihre Bilder konnten nicht gelesen werden. Prüfe deine Verbindung und kopiere sie noch einmal.",
-  "61494019e1ba4996": "Ihre Bilder liegen auf einem anderen Server. Füge sie diesem Design aus ihren Dateien hinzu.",
-  "1189d09d124d2d2e": [
-    "Leg deine Bilder hier ab: PNG, JPEG, WebP oder GIF, jeweils bis zu ",
-    ["size"],
-    " MB."
-  ],
   "38ec4bcf17136458": ["Bild, bis zu ", ["size"], " MB"],
   "9a97a3959b74e786": ["Die Datei ist zu groß. Ein Bild darf bis zu ", ["size"], " MB groß sein."],
   "e1d4172093bf6dd0": [
@@ -27846,16 +27846,65 @@
   ],
   "2eaa9087a7bbba2a": "Das ist kein PNG-, JPEG-, WebP- oder GIF-Bild.",
   "2545906301957cd9": "Die Datei ist beschädigt und kann nicht gelesen werden.",
-  "4d27bb72b364080e": [
-    "Dieses Design enthält schon ",
-    ["size"],
-    " MB an Bildern, mehr geht nicht."
-  ],
   "3cfbf0657163ee05": "Die Datei ist nicht mehr da. Wähle sie noch einmal aus.",
   "6c5ba19bc826231c": "Prüfe deine Verbindung und versuche es noch einmal.",
   "efe9697ded124c3d": ["„", ["name"], "“ wurde nicht hinzugefügt"],
   "a03a8f1487151768": ["Nicht hinzugefügte Dateien: ", ["count"], " – ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Bilder werden hinzugefügt…",
+  "894b6b0a0b7f443c": "Eingefügte Symbole",
+  "087a06c2237601ad": [
+    "Leg deine Bilder hier ab: PNG, JPEG, WebP oder GIF, jeweils bis zu ",
+    ["size"],
+    " MB, oder SVG."
+  ],
+  "9dccd86e825f92b6": ["Die Datei ist zu groß. Ein SVG darf bis zu ", ["size"], " MB groß sein."],
+  "8bbb1c162ffb3b13": [
+    "Die Zeichnung ist zu komplex. Ein SVG darf bis zu ",
+    ["count"],
+    " Formen haben."
+  ],
+  "bc483b6495728ba4": "Es enthält keine Form, die gezeichnet werden kann.",
+  "0a4f111107882fbb": "Dieses SVG wurde nicht hinzugefügt",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element des SVG wurde ausgelassen"],
+        "other": [["count"], " Elemente des SVG wurden ausgelassen"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Nur seine Formen werden zu Ebenen, in einfachen Farben: kein Text, Bild, Verlauf oder Stylesheet.",
   "6bf4dd9f99b4e969": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge sie noch einmal ein.",
-  "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu."
+  "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu.",
+  "350ce1c3b7458610": "Die Konturen des SVG sind nicht mehr abgerundet",
+  "ee2710fab078c50a": "In Design sind die Enden und Ecken von Konturen gerade.",
+  "e5602be20090b593": "Die Verläufe des SVG wurden zu einfachen Farben",
+  "9ddc553b79434f0d": "Schrift importieren …",
+  "80f0ce8dce31befd": "Der Text behält seine Schrift. Lade Yunoo neu und wähle sie dann noch einmal.",
+  "6bccc6623ab106bc": [
+    "Diese Schrift ist zu groß: Sie darf höchstens ",
+    ["size"],
+    " MB groß sein."
+  ],
+  "48c6539535c7115f": "Dieses Design enthält bereits so viele Dateien wie möglich.",
+  "96f235dddeb51e6c": "Die Schrift konnte nicht importiert werden. Prüfe deine Verbindung und versuche es noch einmal.",
+  "ad65383fd42905bf": "Diese Datei ist keine lesbare Schrift. Wähle eine TTF-, OTF-, WOFF- oder WOFF2-Datei.",
+  "bc077857055f6a45": "Schrift importieren",
+  "21179599c152e042": "Importiere nur eine Schrift, die du verwenden darfst: Sie bleibt bei diesem Design und kommt in die Dateien, die du exportierst.",
+  "0bdeabed8ec20fdb": [
+    "TTF, OTF, WOFF oder WOFF2, bis zu ",
+    { "i": 1, "k": "size", "v": "v" },
+    " MB."
+  ],
+  "5a990a64ced19c24": "Datei wählen",
+  "4e562399fcb0b741": "Ihre Bilder oder Schriften konnten nicht gelesen werden. Prüfe deine Verbindung und kopiere sie noch einmal.",
+  "634863d2483d9403": "Ihre Bilder oder Schriften liegen auf einem anderen Server. Füge sie diesem Design aus ihren Dateien hinzu.",
+  "be353890eb8746ad": [
+    "Dieses Design enthält schon ",
+    ["size"],
+    " MB an Dateien, mehr geht nicht."
+  ],
+  "a038e89e8d13c225": "Dateien werden hinzugefügt…",
+  "d59de055dc5eea90": "Der Text dafür wurde gelöscht oder lässt sich nicht mehr ändern. Füge die Schrift noch einmal hinzu."
 }

@@ -267,6 +267,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designBots: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.addAsset`, and keeps the images of a design. */
   designImages: Schema.optionalKey(Schema.Boolean),
+  /** Keeps the fonts of a design too, and knows the `fontFile` of a text. */
+  designFonts: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
   appSignIn: Schema.optionalKey(Schema.Boolean),
   /** Keeps a bot's shape and the newer colors and accessories. Yunoo 0.8.0 does, unannounced. */

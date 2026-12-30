@@ -1,4 +1,7 @@
-/** Bringing images into a design: chosen, dropped, pasted, or named by a copy from another one. */
+/**
+ * Bringing images into a design: chosen, dropped, pasted, or named by a copy from another one, which
+ * brings its fonts the same way.
+ */
 import {
   DESIGN_IMAGE_LIMITS,
   type DesignElement,
@@ -6,7 +9,7 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 import * as Result from "effect/Result";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { ImageIcon } from "lucide-react";
 import {
   type ClipboardEvent,
@@ -28,9 +31,24 @@ import type { CopiedDesign } from "../designClipboard";
 import { ToolButton } from "../DesignShapeTools";
 import { type DesignNode, type DesignTree, designTree, outlinePlace } from "../designTree";
 import { type DesignPoint, type DesignSize, pointAt } from "../designView";
-import { nameOfImage, type PlacedImage, placeImages } from "./imageChanges";
+import { nameOfImage, type PlacedImage, placeImages, STEP } from "./imageChanges";
 import { assetsIn, type DesignImageSource, useLoadedImages } from "./imageFiles";
-import { bringImage, IMAGE_TYPES, importImage, type ImportProblem } from "./importImage";
+import {
+  bringImage,
+  DRAWING_TYPES,
+  IMAGE_TYPES,
+  importImage,
+  type ImportProblem,
+} from "./importImage";
+import {
+  isSvg,
+  LONGEST_SVG,
+  MOST_SHAPES,
+  placeSvg,
+  type ReadSvg,
+  readSvg,
+  type SvgProblem,
+} from "./pastedSvg";
 
 export interface DesignImages {
   /** Asks for a file, and gives the element what `patch` says of it. */
@@ -64,6 +82,14 @@ interface Input {
   readonly onCrop: (elementId: string) => void;
 }
 
+interface Placed {
+  readonly operations: ReadonlyArray<DesignOperation>;
+  readonly ids: ReadonlyArray<string>;
+}
+/** Where something goes, and how large it may be there. */
+interface Spot extends DesignPagePlace {
+  readonly room: DesignSize;
+}
 /** With the file it comes from, to say which one it was. */
 type BroughtImage = PlacedImage & { readonly fileName: string };
 type SaidProblem = ImportProblem | "too-late";
@@ -78,6 +104,7 @@ export function useDesignImages(input: Input) {
   const { source, tree, canEdit, onCrop } = input;
   const gt = useGT();
   const sayProblem = useImportProblems();
+  const saySvg = useSvgMessages();
   const isOffered =
     useEnvironment(source?.environmentId ?? null)?.serverConfig?.environment.capabilities
       .designImages === true;
@@ -95,7 +122,12 @@ export function useDesignImages(input: Input) {
     now.current = input;
   });
 
-  const bringIn = async (into: DesignImageSource, files: ReadonlyArray<File>) => {
+  /** `drawings` gets the text of each SVG, where there is a use for its shapes. */
+  const bringIn = async (
+    into: DesignImageSource,
+    files: ReadonlyArray<File>,
+    drawings?: Array<string>,
+  ) => {
     const added: Array<BroughtImage> = [];
     const problems: Array<readonly [name: string, problem: ImportProblem]> = [];
     let wasAnimated = false;
@@ -103,7 +135,12 @@ export function useDesignImages(input: Input) {
     for (const file of files) {
       const result = await importImage(into, file).catch(() => Result.fail(null));
       setWaiting((count) => count - 1);
-      if (Result.isFailure(result)) problems.push([file.name, result.failure]);
+      const svg =
+        drawings !== undefined && Result.isFailure(result) && result.failure === "unknown-type"
+          ? await file.text().catch(() => "")
+          : "";
+      if (isSvg(svg)) drawings?.push(svg);
+      else if (Result.isFailure(result)) problems.push([file.name, result.failure]);
       else {
         const { asset, size } = result.success;
         if (result.success.wasAnimated) wasAnimated = true;
@@ -130,36 +167,64 @@ export function useDesignImages(input: Input) {
       ? outlinePlace(shown, selected).middle
       : (camera?.get() ?? null);
   };
+  /** Where something new goes, known before any wait: another page may be open after it. */
+  const spotFor = (at: DesignPoint | null): Spot | null => {
+    const view = input.camera?.get() ?? null;
+    const place = at ?? middle();
+    if (tree === null || view === null || place === null) return null;
+    const seen = input.canvas.current?.getBoundingClientRect();
+    const room = {
+      width: ((seen?.width ?? 1000) * ROOM) / view.zoom,
+      height: ((seen?.height ?? 1000) * ROOM) / view.zoom,
+    };
+    return { page: tree.page, at: place, room };
+  };
   /** The drawing of a page as it is now. Null when nothing can be put there any more. */
   const drawingOf = (page: string): DesignTree | null => {
     const { canEdit: canStill, saved, tree: shown } = now.current;
     if (!canStill || shown === null || !saved.has(page)) return null;
     return shown.page === page ? shown : designTree(saved, page, shown.fonts);
   };
+  /** Returns whether it was sent. */
+  const putDown = (page: string, { operations, ids }: Placed) => {
+    const { change, onSelect, tree: shown } = now.current;
+    if (!change(operations)) return false;
+    // Whoever went to another page is not taken away from what they do there.
+    if (shown?.page === page) onSelect(ids);
+    return true;
+  };
+  const addSvg = (text: string, spot: Spot | null) => {
+    const read = readSvg(text);
+    if (Result.isFailure(read)) return saySvg.problem(read.failure);
+    const drawing = spot === null ? null : drawingOf(spot.page);
+    if (spot === null || drawing === null) return saySvg.problem("too-late");
+    const placed = placeSvg(drawing, read.success, gt`Pasted icons`, spot.at, spot.room);
+    if (placed.ids.length === 0) return saySvg.problem("too-many-shapes");
+    if (putDown(spot.page, placed)) {
+      saySvg.changed(read.success.left + placed.left, read.success);
+    }
+  };
   const add = async (files: ReadonlyArray<File>, at: DesignPoint | null) => {
     if (source === null || !canAdd || files.length === 0) return;
-    // Before the wait: another page may be open after it, or an older version.
-    const page = tree?.page;
-    const view = input.camera?.get() ?? null;
-    const place = at ?? middle();
-    const seen = input.canvas.current?.getBoundingClientRect();
-    const images = await bringIn(source, files);
-    if (images.length === 0) return;
-    const drawing = page === undefined ? null : drawingOf(page);
-    if (drawing === null || view === null || place === null) return sayProblem(tooLate(images));
-    const room: DesignSize = {
-      width: ((seen?.width ?? 1000) * ROOM) / view.zoom,
-      height: ((seen?.height ?? 1000) * ROOM) / view.zoom,
-    };
-    const { operations, ids } = placeImages(drawing, images, place, room);
-    const { change, onSelect, tree: shown } = now.current;
-    // Whoever went to another page is not taken away from what they do there.
-    if (change(operations) && shown?.page === page) onSelect(ids);
+    const spot = spotFor(at);
+    const drawings: Array<string> = [];
+    const images = await bringIn(source, files, drawings);
+    if (images.length > 0) {
+      const drawing = spot === null ? null : drawingOf(spot.page);
+      if (spot === null || drawing === null) sayProblem(tooLate(images));
+      else putDown(spot.page, placeImages(drawing, images, spot.at, spot.room));
+    }
+    drawings.forEach((text, index) => {
+      // A little further each time, so none hides another.
+      const by = index * STEP;
+      addSvg(text, spot && { ...spot, at: { x: spot.at.x + by, y: spot.at.y + by } });
+    });
   };
   const choose = (isSeveral: boolean, use: (files: ReadonlyArray<File>) => void) => {
     if (chooser.current === null || !canAdd) return;
     wanted.current = use;
     chooser.current.multiple = isSeveral;
+    chooser.current.accept = isSeveral ? DRAWING_TYPES : IMAGE_TYPES;
     chooser.current.click();
   };
   const chooseFor: DesignImages["chooseFor"] = (elementId, patch) =>
@@ -174,7 +239,7 @@ export function useDesignImages(input: Input) {
     });
 
   /**
-   * Puts a copy down. Another design has to give its images first, which a copy in the same one does
+   * Puts a copy down. Another design has to give its images and fonts first, which a copy in the same one does
    * not wait for.
    */
   const paste = (copied: CopiedDesign) => {
@@ -202,17 +267,20 @@ export function useDesignImages(input: Input) {
           description: isBrought
             ? gt`Where it was going was deleted, or can no longer be changed. Paste it again.`
             : from.environmentId === source.environmentId
-              ? gt`Its images could not be read. Check your connection, then copy it again.`
-              : gt`Its images are on another server. Add them to this design from their files.`,
+              ? gt`Its images or fonts could not be read. Check your connection, then copy it again.`
+              : gt`Its images or fonts are on another server. Add them to this design from their files.`,
         }),
       );
     })();
   };
-  /** Returns whether there was a file to take. */
-  const pasteFiles = (event: ClipboardEvent) => {
-    const files = [...event.clipboardData.files];
-    if (!canAdd || files.length === 0) return false;
-    void add(files, null);
+  /** What another app copied: files, or the code of an SVG. Returns whether there was any. */
+  const pasteFrom = ({ clipboardData }: ClipboardEvent) => {
+    const files = [...clipboardData.files];
+    const text = clipboardData.getData("text/plain");
+    // Some apps copy a picture of the SVG beside its code.
+    if (canEdit && isSvg(text)) addSvg(text, spotFor(null));
+    else if (canAdd && files.length > 0) void add(files, null);
+    else return false;
     return true;
   };
 
@@ -254,7 +322,6 @@ export function useDesignImages(input: Input) {
       <input
         ref={chooser}
         type="file"
-        accept={IMAGE_TYPES}
         className="hidden"
         aria-hidden
         tabIndex={-1}
@@ -270,7 +337,7 @@ export function useDesignImages(input: Input) {
         <>
           <div className="pointer-events-none absolute inset-0 border-2 border-primary bg-primary/5" />
           <div className="popup-surface pointer-events-none absolute inset-x-4 top-4 mx-auto w-fit rounded-xl px-3 py-2 text-center text-xs">
-            {gt`Drop your images here: PNG, JPEG, WebP or GIF, up to ${{ size: megabytes }} MB each.`}
+            {gt`Drop your images here: PNG, JPEG, WebP or GIF up to ${{ size: megabytes }} MB each, or SVG.`}
           </div>
         </>
       ) : null}
@@ -278,7 +345,7 @@ export function useDesignImages(input: Input) {
         {waiting > 0 ? (
           <div className="popup-surface pointer-events-none absolute inset-x-4 top-4 mx-auto flex w-fit items-center gap-2 rounded-xl px-3 py-2 text-xs">
             <Spinner className="size-3.5" />
-            <T>Adding images…</T>
+            <T>Adding files…</T>
           </div>
         ) : null}
       </div>
@@ -301,7 +368,67 @@ export function useDesignImages(input: Input) {
     dropProps,
     status,
     paste,
-    pasteFiles,
+    pasteFrom,
+  };
+}
+
+function useSvgMessages() {
+  const gt = useGT();
+  const describe = (problem: SvgProblem | "too-late") => {
+    switch (problem) {
+      case "too-large":
+        return gt`The file is too large. An SVG can be up to ${{ size: LONGEST_SVG / 1024 / 1024 }} MB.`;
+      case "too-many-shapes":
+        return gt`The drawing is too complex. An SVG can have up to ${{ count: MOST_SHAPES }} shapes.`;
+      case "damaged":
+        return gt`The file is damaged and cannot be read.`;
+      case "empty":
+        return gt`There is no shape to draw in it.`;
+      case "too-late":
+        return gt`Where it was going was deleted, or can no longer be changed. Add it again.`;
+    }
+  };
+  return {
+    problem: (problem: SvgProblem | "too-late") => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`This SVG was not added`,
+          description: describe(problem),
+        }),
+      );
+    },
+    /** What is not as it was in the SVG. */
+    changed: (count: number, { wasGradient, wasRound }: ReadSvg) => {
+      if (count === 0 && !wasGradient && !wasRound) return;
+      const straight = gt`Design draws the ends and corners of strokes straight.`;
+      if (count === 0) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "info",
+            title: wasGradient
+              ? gt`The gradients of the SVG became plain colors`
+              : gt`The strokes of the SVG are no longer rounded`,
+            description: wasRound ? straight : undefined,
+          }),
+        );
+        return;
+      }
+      const plain = gt`Only its shapes become layers, in plain colors: no text, image, gradient or style sheet.`;
+      toastManager.add(
+        stackedThreadToast({
+          type: "info",
+          title: gt`${plural(
+            { count },
+            {
+              one: part`${{ count }} element of the SVG was left out`,
+              other: part`${{ count }} elements of the SVG were left out`,
+            },
+          )}`,
+          description: wasRound ? `${plain} ${straight}` : plain,
+        }),
+      );
+    },
   };
 }
 
@@ -326,7 +453,7 @@ function useImportProblems() {
       case "damaged":
         return gt`The file is damaged and cannot be read.`;
       case "design-full":
-        return gt`This design already holds ${{ size: full }} MB of images, the most it can.`;
+        return gt`This design already holds ${{ size: full }} MB of files, the most it can.`;
       case "gone":
         return gt`The file is no longer there. Choose it again.`;
       case "too-late":

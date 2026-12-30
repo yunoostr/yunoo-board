@@ -78,7 +78,7 @@ export function imagesOf({
     (asset) => typeof asset === "string",
   );
 }
-/** Every image that a setting names, hidden or not. */
+/** Every file that a setting names, an image or a font, hidden or not. */
 export const assetsIn = (value: DesignProps | DesignProps[string]): ReadonlyArray<string> =>
   isSettings(value)
     ? Object.entries(value).flatMap(([key, inside]) =>

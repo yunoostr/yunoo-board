@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { onImportedFont } from "./fonts/importedFonts";
+
 let loaded = 0;
 const subscribe = (listener: () => void) => {
   const onLoad = () => {
@@ -8,9 +10,11 @@ const subscribe = (listener: () => void) => {
   };
   document.fonts.addEventListener("loadingdone", onLoad);
   document.fonts.addEventListener("loadingerror", onLoad);
+  const stop = onImportedFont(onLoad);
   return () => {
     document.fonts.removeEventListener("loadingdone", onLoad);
     document.fonts.removeEventListener("loadingerror", onLoad);
+    stop();
   };
 };
 

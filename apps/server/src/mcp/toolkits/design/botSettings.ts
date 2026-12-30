@@ -44,8 +44,18 @@ const single = (list: Json | undefined, keys: ReadonlyArray<string>) => {
 
 const CORNERS = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
 
+const withoutFontFile = ({ fontFile: _, ...rest }: DesignProps): DesignProps => rest;
+
 export const toBotSettings = (props: DesignProps): DesignProps => {
-  const { fills, strokes, runs, corners, ...rest } = props;
+  const { fills, strokes, runs: written, corners, ...rest } = withoutFontFile(props);
+  const runs = isObject(written)
+    ? Object.fromEntries(
+        Object.entries(written).map(([id, run]) => [
+          id,
+          isObject(run) ? withoutFontFile(run) : run,
+        ]),
+      )
+    : written;
   const fill = single(fills, ["kind", "color"]);
   const stroke = single(strokes, ["color", "width"]);
   const run = single(runs, ["text"]);
@@ -120,7 +130,7 @@ const shortFormOf = (stored: string) =>
 
 const settingsOf = (type: DesignElementType) =>
   Object.keys(DESIGN_ELEMENT_PROPS[type].fields).flatMap((setting) => {
-    if (setting === "locked") return [];
+    if (setting === "locked" || setting === "fontFile") return [];
     const short = shortFormOf(setting);
     return short === undefined ? [setting] : [`${short} (or ${setting})`];
   });
@@ -131,12 +141,60 @@ export const FONT_NAMES = DESIGN_FONTS.map(({ name }) => name).join(", ");
 const COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /** Every value given for `key`, at any depth. */
-export const valuesOf = (key: string, value: Json | undefined): ReadonlyArray<Json> =>
+const valuesOf = (key: string, value: Json | undefined): ReadonlyArray<Json> =>
   isObject(value)
     ? Object.entries(value).flatMap(([name, inside]) =>
         name === key && inside !== null ? [inside] : valuesOf(key, inside),
       )
     : [];
+
+/** What says a font for a whole text, and for each of its parts. */
+const fontLevels = (props: DesignProps): ReadonlyArray<JsonObject> => [
+  props,
+  ...(isObject(props.runs) ? Object.values(props.runs).filter(isObject) : []),
+];
+/** The fonts a text names that are not there. */
+export const missingFonts = (props: DesignProps): ReadonlyArray<string> =>
+  fontLevels(props).flatMap(({ fontFamily, fontFile }) =>
+    typeof fontFamily === "string" &&
+    !isObject(fontFile) &&
+    designFontNamed(fontFamily) === undefined
+      ? [fontFamily]
+      : [],
+  );
+
+/** The fonts the user imported that elements use, by name: a bot may write with them too. */
+export type ImportedFonts = ReadonlyMap<string, { readonly name: string; readonly file: Json }>;
+const nameKey = (name: string) => name.trim().toLowerCase();
+export const importedFontsIn = (elements: ReadonlyArray<DesignElement>): ImportedFonts =>
+  new Map(
+    elements.flatMap(({ props }) =>
+      fontLevels(props).flatMap(({ fontFamily, fontFile }) =>
+        typeof fontFamily === "string" && isObject(fontFile)
+          ? [[nameKey(fontFamily), { name: fontFamily, file: fontFile }] as const]
+          : [],
+      ),
+    ),
+  );
+
+/**
+ * `patch` with the file of the font it names, for the whole text or for one part, or undefined when
+ * there is no such font. What is named already stays as it is.
+ */
+const withFontFile = (
+  current: JsonObject,
+  patch: JsonObject,
+  imported: ImportedFonts,
+): JsonObject | undefined => {
+  const { fontFamily: name } = patch;
+  if (name === undefined || name === current.fontFamily) return patch;
+  const none = current.fontFile === undefined ? {} : { fontFile: null };
+  if (name === null) return { ...patch, ...none };
+  if (typeof name !== "string") return undefined;
+  const font = imported.get(nameKey(name));
+  if (font !== undefined) return { ...patch, fontFamily: font.name, fontFile: font.file };
+  return designFontNamed(name) === undefined ? undefined : { ...patch, ...none };
+};
 
 /** The files its elements already use: the only ones a bot may name. */
 export const assetsIn = (elements: ReadonlyArray<DesignElement>): ReadonlySet<Json> =>
@@ -241,6 +299,7 @@ export const fromBotSettings = (
   current: DesignProps,
   settings: DesignProps,
   assets: ReadonlySet<Json>,
+  imported: ImportedFonts,
 ): Result.Result<DesignProps, string> => {
   if (!isDesignElementType(type)) {
     return Result.fail(
@@ -253,7 +312,7 @@ export const fromBotSettings = (
   }
   const drawn = type === "path" ? pathSettings(current, settings) : Result.succeed(settings);
   if (Result.isFailure(drawn)) return drawn;
-  const patch: Record<string, Json> = {};
+  let patch: Record<string, Json> = {};
   for (const [setting, value] of Object.entries(drawn.success)) {
     const short = Object.hasOwn(SHORT_FORMS, setting) ? SHORT_FORMS[setting]! : undefined;
     if (short === undefined) {
@@ -271,12 +330,29 @@ export const fromBotSettings = (
     }
     patch[short.stored] = short.toStored(value, current[short.stored]);
   }
-  // One the element already names may stay in a part that is written again.
-  const named = new Set(valuesOf("fontFamily", current));
-  for (const font of valuesOf("fontFamily", patch)) {
-    if (typeof font !== "string" || (designFontNamed(font) === undefined && !named.has(font))) {
-      return Result.fail(`fontFamily: expected one of ${FONT_NAMES}.`);
+  if (fontLevels(patch).some((level) => Object.hasOwn(level, "fontFile"))) {
+    return Result.fail("fontFile: name the font as fontFamily, and nothing more.");
+  }
+  if (type === "text") {
+    const runsNow = isObject(current.runs) ? current.runs : {};
+    const whole = withFontFile(current, patch, imported);
+    const next: Record<string, Json> = { ...whole };
+    let isKnown = whole !== undefined;
+    if (isObject(patch.runs)) {
+      const runs: Record<string, Json> = {};
+      for (const [id, run] of Object.entries(patch.runs)) {
+        const now = Object.hasOwn(runsNow, id) ? runsNow[id] : undefined;
+        const written = isObject(run) ? withFontFile(isObject(now) ? now : {}, run, imported) : run;
+        if (written === undefined) isKnown = false;
+        else runs[id] = written;
+      }
+      next.runs = runs;
     }
+    if (!isKnown) {
+      const others = [...imported.values()].map(({ name }) => name);
+      return Result.fail(`fontFamily: expected one of ${[FONT_NAMES, ...others].join(", ")}.`);
+    }
+    patch = next;
   }
   if (valuesOf("color", patch).some((color) => typeof color !== "string" || !COLOR.test(color))) {
     return Result.fail(

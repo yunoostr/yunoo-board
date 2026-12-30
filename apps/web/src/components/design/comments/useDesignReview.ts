@@ -114,6 +114,7 @@ export function useDesignReview({
     some.map(({ messageId, elementId }) => ({ messageId, elementId }));
 
   const past = isAsked ? whole.data : null;
+  const openRowPast = openRow === null ? null : single.data;
   return {
     rows,
     /** Where the images of its drawings are. */
@@ -147,7 +148,9 @@ export function useDesignReview({
     past: past === null ? null : pastDesign(design, past),
     isPastLost: isAsked && whole.error !== null && whole.data === null,
     /** The same, for the row that is open. */
-    openRowPast: openRow === null ? null : single.data,
+    openRowPast,
+    /** The drawings its pictures are taken from, which may not be the one on the canvas. */
+    pictured: openRow === null ? [] : [present, openRowPast?.elements ?? NO_ELEMENTS],
     isOpenRowPastLost: openRow !== null && single.error !== null && single.data === null,
     work,
     failure,

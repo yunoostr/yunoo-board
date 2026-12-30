@@ -9,6 +9,7 @@ import {
   ProjectId,
   ThreadId,
 } from "@yunoo/contracts";
+import tideFile from "@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff2?url";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useSyncExternalStore } from "react";
@@ -19,6 +20,8 @@ import "~/index.css";
 import { DraftId } from "~/composerDraftStore";
 import { act, render } from "../../../../test/render";
 import { DesignPanel } from "../DesignPanel";
+import { importedFont } from "../fonts/designFonts";
+import { keepImportedFont } from "../fonts/importedFonts";
 import { keepImage } from "../images/imageFiles";
 import { addComment } from "./commentStore";
 
@@ -272,6 +275,69 @@ describe("the answers to comments on a design", () => {
           .querySelectorAll<HTMLElement>('[data-design-element="photo"] > [style*="url"]'),
       ].map(({ style }) => style.backgroundImage);
     await expect.poll(pictures).toEqual(urls.map((url) => `url("${url}")`));
+  });
+
+  it("show a text in the font it had before, and in the one a bot gave it", async () => {
+    const fileFor = (letter: string) => ({
+      asset: letter.repeat(64),
+      lightest: 400,
+      heaviest: 400,
+    });
+    const text = (fontFamily: string, letter: string) =>
+      element("title", "text", "home", {
+        grow: "width",
+        runs: { one: { order: "a0", text: "Low tide" } },
+        fontSize: 32,
+        fontFamily,
+        fontFile: fileFor(letter),
+      });
+    await using _ = await open([row("title")], {
+      given: () => {
+        server.file = fileOf(9, text("Foam", "e"));
+        server.past = fileOf(4, text("Tide", "f"));
+      },
+    });
+    await expect.poll(() => [...server.asked]).toContain(`image:${"e".repeat(64)}`);
+    // Nothing on the canvas is written with it yet.
+    expect([...server.asked]).not.toContain(`image:${"f".repeat(64)}`);
+    await button("1 answer to your comments").click();
+    await rowOf("About title").click();
+    await expect.poll(() => [...server.asked]).toContain(`image:${"f".repeat(64)}`);
+
+    const titles = () => [
+      ...panel().element().querySelectorAll<HTMLElement>('[data-design-element="title"]'),
+    ];
+    const familyOf = (drawn: HTMLElement | undefined) =>
+      drawn === undefined
+        ? ""
+        : [drawn, ...drawn.querySelectorAll("*")]
+            .map((part) => getComputedStyle(part).fontFamily)
+            .join();
+    const widths = () => titles().map(({ offsetWidth }) => offsetWidth);
+    await expect.poll(() => widths().length).toBe(2);
+    const [inInter] = widths();
+    const bytes = await (await fetch(tideFile)).arrayBuffer();
+    const come = (name: string, letter: string) =>
+      act(() =>
+        keepImportedFont(importedFont(name, fileFor(letter)), { bytes, mimeType: "font/woff2" }),
+      );
+    // Each picture takes its own font, and the room that font needs.
+    await come("Tide", "f");
+    await expect.poll(() => widths()[0]).not.toBe(inInter);
+    expect(widths()[1]).toBe(inInter);
+    expect(familyOf(titles()[0])).toContain(`design-font-${"f".repeat(64)}`);
+    expect(familyOf(titles()[0])).not.toContain("e".repeat(64));
+    await come("Foam", "e");
+    await expect.poll(() => widths()[1]).toBe(widths()[0]);
+    expect(familyOf(titles()[1])).toContain(`design-font-${"e".repeat(64)}`);
+
+    // On the canvas too, where the present one is then only in its picture.
+    await button("Before").click();
+    const onCanvas = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-design-element="title"]')].find(
+        (drawn) => drawn.closest("aside") === null,
+      );
+    await expect.poll(() => familyOf(onCanvas())).toContain(`design-font-${"f".repeat(64)}`);
   });
 
   it("compare the whole drawing with the one before, which takes no change", async () => {
