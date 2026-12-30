@@ -95,7 +95,7 @@ export function CommentField({
             completionScope={completionScope}
             onValueChange={onChange}
             rows={1}
-            className="flex min-w-40 flex-1 resize-none"
+            className="flex min-w-40 flex-1 [&_textarea]:resize-none"
           />
         )}
         <TextFieldSpeechControls speech={speech} disabled={locked} />
