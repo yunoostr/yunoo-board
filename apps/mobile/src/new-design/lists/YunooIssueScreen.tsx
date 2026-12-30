@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { usePreventRemove } from "@react-navigation/core";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import {
   issueTimeline,
   safePullRequestUrl,
