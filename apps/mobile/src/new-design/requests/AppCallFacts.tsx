@@ -50,7 +50,7 @@ function CallText({ text }: { readonly text: AppCallText }) {
 
 function Fields({
   fields,
-  labelOf = (label) => label,
+  labelOf,
 }: {
   readonly fields: ReadonlyArray<AppCallField>;
   readonly labelOf?: (label: string) => string;
@@ -58,7 +58,7 @@ function Fields({
   const m = useMessages();
   return fields.map((field, index) => (
     // oxlint-disable-next-line react/no-array-index-key -- fields never reorder and two may share a label
-    <RequestFact key={index} label={labelOf(field.label)}>
+    <RequestFact key={index} label={labelOf === undefined ? field.label : labelOf(field.label)}>
       <CallText text={field.text} />
       {field.address && field.text.lookAlike ? (
         <RequestWarning>
