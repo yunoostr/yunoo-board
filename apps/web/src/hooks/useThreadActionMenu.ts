@@ -98,7 +98,8 @@ export function useThreadActionMenu(input: {
   /** Runs once the menu has settled or snoozed the thread. */
   readonly onParked?: ((threadRef: ScopedThreadRef) => void) | undefined;
 }) {
-  const { onStartRename, onFind, popout = false, arrange, onParked } = input;
+  const { threadRef: ownThreadRef, onStartRename, onFind, popout = false } = input;
+  const { arrange, onParked } = input;
   const router = useRouter();
   const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -146,12 +147,12 @@ export function useThreadActionMenu(input: {
   });
 
   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
-  const readMenu = (threadRef = input.threadRef) => {
+  const readMenu = (threadRef = ownThreadRef) => {
     if (threadRef === null) return null;
     const thread = readThreadShell(threadRef);
     if (!thread) return null;
     const projectCwd =
-      threadRef === input.threadRef
+      threadRef === ownThreadRef
         ? input.projectCwd
         : (projects.find(
             (project) =>
@@ -437,7 +438,7 @@ export function useThreadActionMenu(input: {
   const openMenu = (
     position: { x: number; y: number },
     source?: ContextMenuSource,
-    threadRef = input.threadRef,
+    threadRef = ownThreadRef,
   ) => {
     void (async () => {
       const api = readLocalApi();
