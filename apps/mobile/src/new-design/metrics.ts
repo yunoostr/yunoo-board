@@ -18,12 +18,15 @@ export const ND = {
   headerIcon: 24,
   backIcon: 28,
   smallIcon: 18,
+  /** The state of a thread, in the icon column of its row. */
+  stateIcon: 17,
   iconStroke: 1.7,
   /** Bots' faces: in the discussions, in a header, in a list, beside a name. */
   botFace: 52,
   headerFace: 44,
   rowFace: 40,
   smallFace: 32,
+  emptyFace: 88,
   button: 50,
   field: 48,
   sheetRadius: 32,
