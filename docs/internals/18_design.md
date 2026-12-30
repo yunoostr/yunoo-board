@@ -347,6 +347,11 @@ settings there are, without a browser. The canvas and the server both use it.
   would correct the other without end. Places and sizes are written only when an element leaves such a
   frame or when the frame is free again (`freeFrame`), from what is on the screen of whoever does it.
   A side its frame stretched then no longer follows its content (`unstretched`), or it would shrink.
+  A text whose words are not at the top then stops growing by itself too, or they would move up.
+- **What a hand drags in such a frame takes a place in the order, never an `x` or a `y`**
+  (`moveInLayout`). The place is worked out on the drawing from before the drag, since the others make
+  room meanwhile: from the middle of what was already in the frame, from the pointer for what comes
+  from elsewhere. Until it is let go, only the draft has it there, and a line shows where it goes.
 - **The order of the elements is the layout's.** The first one is also drawn under the others.
 - **`sizing` says what each side follows**: its own number, the room left in the frame (`fill`), or
   what is inside (`hug`). Read it with `sizingOf`, which knows what cannot follow: a group, a free

@@ -433,21 +433,44 @@ export function nodesTouching(tree: DesignTree, area: DesignRect): ReadonlyArray
   });
 }
 
-/** The frame, or else the page, that takes what is put down at `point`, but none of `moving`. */
+/** How many hold an element, from the page down. */
+const depthOf = (tree: DesignTree, { element }: DesignNode): number => {
+  const holder = tree.nodes.get(element.parentId ?? "");
+  return holder === undefined ? 0 : depthOf(tree, holder) + 1;
+};
+
+/**
+ * The frame, or else the page, that takes what is put down at `point`, but none of `moving`. Among
+ * what a frame lays out, one takes only what is smaller than itself: a card that is `held` goes before
+ * or after another card, not into it. One further out than what is held can only be what holds such
+ * elements, and takes it whatever its size, as a card does a picture as wide as itself.
+ */
 export function holderAt(
   tree: DesignTree,
   point: DesignPoint,
   moving: ReadonlyArray<string> = [],
+  held?: DesignNode,
 ): string {
-  const deepest = (nodes: ReadonlyArray<DesignNode>, at: DesignPoint): string | null => {
+  const heldDepth = held === undefined ? 0 : depthOf(tree, held);
+  const isPeer = ({ width, height }: DesignNode["box"], depth: number) =>
+    held !== undefined &&
+    depth >= heldDepth &&
+    (held.box.width >= width || held.box.height >= height);
+  const deepest = (
+    nodes: ReadonlyArray<DesignNode>,
+    at: DesignPoint,
+    depth = 0,
+    isLaidOut = false,
+  ): string | null => {
     for (const { element, box, children } of nodes.toReversed()) {
       const { hidden, locked } = element.props;
       if (element.type !== "frame" || moving.includes(element.id)) continue;
       if (hidden === true || locked === true) continue;
+      if (isLaidOut && isPeer(box, depth)) continue;
       const inside = into(box, at);
       const spot = { ...inside, width: 0, height: 0 };
       if (contains({ x: 0, y: 0, width: box.width, height: box.height }, spot)) {
-        return deepest(children, inside) ?? element.id;
+        return deepest(children, inside, depth + 1, autoLayoutOf(element) !== null) ?? element.id;
       }
     }
     return null;
