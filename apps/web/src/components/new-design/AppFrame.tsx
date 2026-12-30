@@ -73,6 +73,7 @@ function TopRowStart({
         // As wide as the icon column and the bar under it, so the tabs start on the panel's edge.
         state === "expanded" && !isMobile && "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
         state === "collapsed" &&
+          !isMobile &&
           foldsToFaces &&
           "min-w-[calc(var(--nd-rail-width)+var(--sidebar-width-icon))] pr-2",
       )}
