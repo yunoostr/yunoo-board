@@ -106,7 +106,7 @@ it("says the space of a result only when there are several", () => {
   const inBooks = { environmentId: laptop, spaceId: books };
   const labels = new Map([[laptop, "Laptop"]]);
   expect(spaceLabel(view(null), inBooks, labels)).toBe("Books");
-  expect(spaceLabel({ spaces: [second!], open: null }, inBooks, labels)).toBeNull();
+  expect(spaceLabel({ ...view(null), spaces: [second!] }, inBooks, labels)).toBeNull();
   const twins = [second!, { ...second!, id: SpaceId.make("twin"), parts: [studio] }];
   expect(spaceLabel({ ...view(null), spaces: twins }, inBooks, labels)).toBe("Books · Laptop");
 });

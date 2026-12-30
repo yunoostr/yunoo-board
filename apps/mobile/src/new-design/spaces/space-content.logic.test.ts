@@ -1,4 +1,5 @@
 import type { HeldIssuePage } from "@yunoo/client-runtime/issue-list";
+import { DEFAULT_PR_LIST_CONTROLS } from "@yunoo/client-runtime/pull-request-list";
 import { spaceView } from "@yunoo/client-runtime/state/open-space";
 import { shownSpaces } from "@yunoo/client-runtime/state/spaces";
 import { BotId, EnvironmentId, ProjectId, SPACE_COLORS, SpaceId } from "@yunoo/contracts";
@@ -101,6 +102,9 @@ describe("what a page of the open space asks and keeps", () => {
   const [site, shop] = [ProjectId.make("site"), ProjectId.make("shop")];
   const inBooks: SpaceProjects = new Map([[laptop, { used: [shop], others: [site] }]]);
 
+  const asked = { state: "open" } as const;
+  const ofShop = { ...asked, projectId: shop };
+
   it("keeps its machine, and the projects it uses or does not know yet", () => {
     expect(
       machinesInSpace([{ environmentId: laptop }, { environmentId: studio }], inBooks),
@@ -115,13 +119,14 @@ describe("what a page of the open space asks and keeps", () => {
   });
 
   it("asks for its projects alone, and for everything under All", () => {
-    expect(issueInputInSpace({}, inBooks)).toEqual({ excludeProjectIds: [site] });
-    expect(pullRequestInputInSpace({}, laptop, inBooks)).toEqual({ projectIds: [shop] });
-    expect(pullRequestInputInSpace({ projectId: shop }, laptop, inBooks)).toEqual({
-      projectId: shop,
+    expect(issueInputInSpace(asked, inBooks)).toEqual({ ...asked, excludeProjectIds: [site] });
+    expect(pullRequestInputInSpace(asked, laptop, inBooks)).toEqual({
+      ...asked,
+      projectIds: [shop],
     });
-    expect(issueInputInSpace({}, null)).toEqual({});
-    expect(pullRequestInputInSpace({}, laptop, null)).toEqual({});
+    expect(pullRequestInputInSpace(ofShop, laptop, inBooks)).toEqual(ofShop);
+    expect(issueInputInSpace(asked, null)).toEqual(asked);
+    expect(pullRequestInputInSpace(asked, laptop, null)).toEqual(asked);
   });
 
   it("tells the projects of each machine apart when several hold the space", () => {
@@ -130,9 +135,12 @@ describe("what a page of the open space asks and keeps", () => {
       [studio, { used: [site], others: [] }],
     ]);
     // The same request goes to both, so the project one of them uses stays.
-    expect(issueInputInSpace({}, onBoth)).toEqual({});
-    expect(pullRequestInputInSpace({}, laptop, onBoth)).toEqual({ projectIds: [shop] });
-    expect(pullRequestInputInSpace({}, studio, onBoth)).toEqual({});
+    expect(issueInputInSpace(asked, onBoth)).toEqual(asked);
+    expect(pullRequestInputInSpace(asked, laptop, onBoth)).toEqual({
+      ...asked,
+      projectIds: [shop],
+    });
+    expect(pullRequestInputInSpace(asked, studio, onBoth)).toEqual(asked);
     const entries = [laptop, studio].map((environmentId) => ({ environmentId, projectId: site }));
     expect(entriesInSpace(entries, onBoth)).toEqual([entries[1]]);
   });
@@ -140,7 +148,7 @@ describe("what a page of the open space asks and keeps", () => {
   it("leaves aside a project filter chosen in another space", () => {
     const filtered = (projectId: ProjectId, projectEnvironmentId: EnvironmentId) =>
       pullRequestControlsInSpace(
-        { projectId, projectEnvironmentId } as Parameters<typeof pullRequestControlsInSpace>[0],
+        { ...DEFAULT_PR_LIST_CONTROLS, projectId, projectEnvironmentId },
         inBooks,
       ).projectId;
     expect(filtered(shop, laptop)).toBe(shop);

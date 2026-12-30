@@ -82,14 +82,19 @@ type PicturedSpace = Pick<
 >;
 
 /** A space's picture: its image, its icon on its color, or the first letter of its name. */
-export function SpaceImage(props: { readonly space: PicturedSpace; readonly size: number }) {
-  const { space, size } = props;
+export function SpaceImage(props: {
+  readonly space: PicturedSpace;
+  readonly size: number;
+  /** Every machine that holds it is away: it turns gray. */
+  readonly away?: boolean;
+}) {
+  const { space, size, away = false } = props;
   const url = useSpaceImageUrl(space.imageAt ?? space.environmentId, space.image);
   // Its icon holds the place until the image is there.
   return url === null ? (
-    <SpaceMark space={space} size={size} />
+    <SpaceMark space={space} size={size} away={away} />
   ) : (
-    <SpacePicture uri={url} size={size} />
+    <SpacePicture uri={url} size={size} away={away} />
   );
 }
 
@@ -116,9 +121,10 @@ export function LargeSpaceImage(props: { readonly space: PicturedSpace; readonly
 export function SpacePicture(props: {
   readonly uri: string;
   readonly size: number;
+  readonly away?: boolean;
   readonly onLoad?: () => void;
 }) {
-  const { size } = props;
+  const { size, away = false } = props;
   return (
     <Image
       source={props.uri}
@@ -128,7 +134,12 @@ export function SpacePicture(props: {
       accessible={false}
       accessibilityIgnoresInvertColors
       {...(props.onLoad === undefined ? {} : { onLoad: props.onLoad })}
-      style={{ width: size, height: size, borderRadius: corner(size) }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: corner(size),
+        opacity: away ? 0.5 : 1,
+      }}
     />
   );
 }

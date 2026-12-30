@@ -127,8 +127,11 @@ export const pullRequestControlsInSpace = (
 ): PullRequestListControls =>
   space === null ||
   controls.projectId === undefined ||
-  (controls.projectEnvironmentId !== undefined &&
-    space.get(controls.projectEnvironmentId)?.used.some((id) => id === controls.projectId))
+  [...space].some(
+    ([environmentId, { used }]) =>
+      environmentId === controls.projectEnvironmentId &&
+      used.some((id) => id === controls.projectId),
+  )
     ? controls
     : { ...controls, projectId: undefined, projectEnvironmentId: undefined };
 
