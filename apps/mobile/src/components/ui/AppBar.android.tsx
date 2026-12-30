@@ -9,6 +9,7 @@ import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
 import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
+import { RenderFrameAppBarContext, useInFramePage } from "../../new-design/frame/new-frame-context";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { AndroidHeaderIconButton, AndroidScreenHeader } from "./AndroidScreenHeader.android";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
@@ -88,6 +89,8 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const closeInspector = use(InspectorCloseContext);
   // A bottom sheet owns the pull at its top, so refresh needs a button there.
   const inBottomSheet = use(BottomSheetContext);
+  const inFramePage = useInFramePage();
+  const renderFrameAppBar = use(RenderFrameAppBarContext);
   const inline = search?.mode === "inline";
   const searching = searchState?.searching === true;
   const actions = props.refresh
@@ -115,7 +118,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
         onChangeText={search.onChangeText}
         onSubmit={search.onSubmit}
         onClear={search.onClear}
-        autoFocus={!inline}
+        autoFocus={!inline || inFramePage}
       />
     ) : null;
 
@@ -187,6 +190,17 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
         optionsVersion={props.optionsVersion}
       />
     );
+  if (renderFrameAppBar && inFramePage && !props.sheet && !inFormSheet && !inBottomSheet) {
+    return (
+      <>
+        {options}
+        {renderFrameAppBar({
+          ...props,
+          searchControl: searchState && { ...searchState, field: searchField },
+        })}
+      </>
+    );
+  }
   const header = (
     <AndroidScreenHeader
       title={props.title}

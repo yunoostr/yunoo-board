@@ -389,7 +389,11 @@ export type AppSymbolName =
       android: keyof typeof ANDROID_ICON_BY_MATERIAL_NAME;
     };
 
-export type AppSymbolViewProps = Omit<SymbolViewProps, "name"> & { name: AppSymbolName };
+export type AppSymbolViewProps = Omit<SymbolViewProps, "name"> & {
+  name: AppSymbolName;
+  /** Line icons only; a system symbol follows its weight. */
+  strokeWidth?: number;
+};
 
 export function isAppSymbolName(name: string): name is Extract<AppSymbolName, string> {
   return Object.prototype.hasOwnProperty.call(ANDROID_ICON_BY_SF_SYMBOL, name);
@@ -414,7 +418,7 @@ function AppSymbolView(props: AppSymbolViewProps) {
       accessibilityLabel={props.accessibilityLabel}
       color={props.tintColor}
       size={props.size}
-      strokeWidth={2}
+      strokeWidth={props.strokeWidth ?? 2}
       style={transformed ? undefined : props.style}
       testID={props.testID}
     />

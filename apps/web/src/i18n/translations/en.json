@@ -27446,5 +27446,6 @@
   "f401263313450c8f": ["New thread with ", ["name"]],
   "7b849d630fec0b1a": "Bot settings",
   "ddf2427f396f01c7": [["name"], ": ", ["position"], " of ", ["count"]],
-  "058277ae678aeac3": [["name"], ": ", ["position"], " of ", ["count"], " in ", ["group"]]
+  "058277ae678aeac3": [["name"], ": ", ["position"], " of ", ["count"], " in ", ["group"]],
+  "f12bbe46d1da71a2": "Applies after a reload."
 }

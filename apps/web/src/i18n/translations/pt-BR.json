@@ -27886,5 +27886,6 @@
   "f401263313450c8f": ["Nova thread com ", ["name"]],
   "7b849d630fec0b1a": "Configurações do bot",
   "ddf2427f396f01c7": [["name"], ": ", ["position"], " de ", ["count"]],
-  "058277ae678aeac3": [["name"], ": ", ["position"], " de ", ["count"], " em ", ["group"]]
+  "058277ae678aeac3": [["name"], ": ", ["position"], " de ", ["count"], " em ", ["group"]],
+  "f12bbe46d1da71a2": "Aplicado após recarregar."
 }

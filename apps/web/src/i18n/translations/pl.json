@@ -29861,5 +29861,6 @@
   "f401263313450c8f": ["Nowy wątek: ", ["name"]],
   "7b849d630fec0b1a": "Ustawienia bota",
   "ddf2427f396f01c7": [["name"], ": ", ["position"], " z ", ["count"]],
-  "058277ae678aeac3": [["name"], ": ", ["position"], " z ", ["count"], ", grupa ", ["group"]]
+  "058277ae678aeac3": [["name"], ": ", ["position"], " z ", ["count"], ", grupa ", ["group"]],
+  "f12bbe46d1da71a2": "Zadziała po ponownym wczytaniu."
 }

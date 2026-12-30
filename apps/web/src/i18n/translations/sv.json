@@ -27661,5 +27661,6 @@
   "f401263313450c8f": ["Ny tråd med ", ["name"]],
   "7b849d630fec0b1a": "Botens inställningar",
   "ddf2427f396f01c7": [["name"], ": ", ["position"], " av ", ["count"]],
-  "058277ae678aeac3": [["name"], ": ", ["position"], " av ", ["count"], " i ", ["group"]]
+  "058277ae678aeac3": [["name"], ": ", ["position"], " av ", ["count"], " i ", ["group"]],
+  "f12bbe46d1da71a2": "Gäller efter omladdning."
 }

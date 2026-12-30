@@ -27894,5 +27894,6 @@
   "f401263313450c8f": ["Nuevo hilo con ", ["name"]],
   "7b849d630fec0b1a": "Ajustes del bot",
   "ddf2427f396f01c7": [["name"], ": ", ["position"], " de ", ["count"]],
-  "058277ae678aeac3": [["name"], ": ", ["position"], " de ", ["count"], " en ", ["group"]]
+  "058277ae678aeac3": [["name"], ": ", ["position"], " de ", ["count"], " en ", ["group"]],
+  "f12bbe46d1da71a2": "Se aplica al recargar."
 }

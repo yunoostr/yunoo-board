@@ -28084,5 +28084,6 @@
   "f401263313450c8f": ["Nouveau fil avec ", ["name"]],
   "7b849d630fec0b1a": "Ses réglages",
   "ddf2427f396f01c7": [["name"], " : ", ["position"], " sur ", ["count"]],
-  "058277ae678aeac3": [["name"], " : ", ["position"], " sur ", ["count"], " dans ", ["group"]]
+  "058277ae678aeac3": [["name"], " : ", ["position"], " sur ", ["count"], " dans ", ["group"]],
+  "f12bbe46d1da71a2": "S'applique après rechargement."
 }

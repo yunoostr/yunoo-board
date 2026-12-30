@@ -17,6 +17,8 @@ import { cn } from "../../lib/cn";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { useFrameScrollToTop } from "../../new-design/frame/scroll-to-top";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { useCollapsedKeys } from "../../state/collapsed-keys";
 import { useBotDirectory } from "../../state/bot-directory";
@@ -88,8 +90,13 @@ export function BotsScreen(props: {
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
   const workspace = useWorkspaceTabControls();
+  // Its header has the same filters, on both platforms.
+  const newFrame = useNewFrame();
   const floatingTabsEnabled = useAndroidFloatingTabs();
   const listRef = useRef<LegendListRef>(null);
+  useFrameScrollToTop(
+    () => void listRef.current?.scrollToOffset({ offset: -contentTopInset, animated: true }),
+  );
   const [noticeClearance, setNoticeClearance] = useState(0);
   const searching = props.searchQuery.trim().length > 0;
   // The list's position outside a search, which a shorter list of results clamps.
@@ -337,7 +344,7 @@ export function BotsScreen(props: {
                         )}
                         <EnvironmentScopeBar />
                         <EnvironmentDisconnectedBanners />
-                        {Platform.OS === "ios" && workspace ? (
+                        {Platform.OS === "ios" && workspace && !newFrame ? (
                           <ThreadListFilters
                             gutter={0}
                             projects={props.projectFilter.choices}

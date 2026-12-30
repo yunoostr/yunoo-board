@@ -4,6 +4,7 @@ import { T, useGT, useMessages } from "gt-react-native";
 import { Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { useLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import { usePreviewPresentation, videoPreviewKey } from "../../lib/previewPresentation";
@@ -123,76 +124,78 @@ function OpenVideoPreviewModal(props: {
   const saveToLibrary = mediaActions.actions.find(({ id }) => id === "save-to-library");
 
   return (
-    <Modal
-      visible
-      animationType="fade"
-      presentationStyle="fullScreen"
-      onRequestClose={props.onRequestClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
-      <View
-        className="flex-1 bg-black"
-        style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+    <OutsideFrameSurface>
+      <Modal
+        visible
+        animationType="fade"
+        presentationStyle="fullScreen"
+        onRequestClose={props.onRequestClose}
+        statusBarTranslucent
+        navigationBarTranslucent
       >
-        <MediaPreviewHeader
-          title={props.name}
-          media={mediaActions}
-          closeAccessibilityLabel={gt`Close video`}
-          onClose={props.onRequestClose}
-        />
-        {playback.uri === null && !playback.unavailable ? (
-          <View className="flex-1 items-center justify-center gap-3 px-6">
-            <AppActivityIndicator color="#ffffff" />
-            <AppText className="text-sm text-white/80">
-              <T>Loading video...</T>
-            </AppText>
-          </View>
-        ) : (
-          <MediaVideoPlayer
-            uri={playback.uri}
-            resolvePlaybackUri={playback.resolvePlaybackUri}
-            name={props.name}
-            thumbnailKey={props.thumbnailKey}
-            unavailable={playback.unavailable}
-            unavailableDetail={playback.unavailableDetail}
-            paused={mediaActions.sharing}
-            expanded
-            autoPlay
+        <View
+          className="flex-1 bg-black"
+          style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+        >
+          <MediaPreviewHeader
+            title={props.name}
+            media={mediaActions}
+            closeAccessibilityLabel={gt`Close video`}
+            onClose={props.onRequestClose}
           />
-        )}
-        {playback.error ? (
-          <AppText accessibilityRole="alert" className="px-4 pb-3 text-sm text-white/80">
-            {playback.error}
-          </AppText>
-        ) : null}
-        {saveToLibrary ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={saveToLibrary.title}
-            disabled={playback.uri === null || saveToLibrary.disabled}
-            onPress={saveToLibrary.run}
-            className="mx-4 my-3 min-h-12 items-center justify-center rounded-xl bg-white/15 px-4"
-          >
-            <AppText className="font-yunoo-medium text-base text-white">
-              {saveToLibrary.title}
+          {playback.uri === null && !playback.unavailable ? (
+            <View className="flex-1 items-center justify-center gap-3 px-6">
+              <AppActivityIndicator color="#ffffff" />
+              <AppText className="text-sm text-white/80">
+                <T>Loading video...</T>
+              </AppText>
+            </View>
+          ) : (
+            <MediaVideoPlayer
+              uri={playback.uri}
+              resolvePlaybackUri={playback.resolvePlaybackUri}
+              name={props.name}
+              thumbnailKey={props.thumbnailKey}
+              unavailable={playback.unavailable}
+              unavailableDetail={playback.unavailableDetail}
+              paused={mediaActions.sharing}
+              expanded
+              autoPlay
+            />
+          )}
+          {playback.error ? (
+            <AppText accessibilityRole="alert" className="px-4 pb-3 text-sm text-white/80">
+              {playback.error}
             </AppText>
-          </Pressable>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Save or share video`}
-            disabled={playback.uri === null || mediaActions.sharing}
-            onPress={mediaActions.share}
-            className="mx-4 my-3 min-h-12 items-center justify-center rounded-xl bg-white/15 px-4"
-          >
-            <AppText className="font-yunoo-medium text-base text-white">
-              {mediaActions.sharing ? gt`Opening share sheet...` : gt`Save or share video`}
-            </AppText>
-          </Pressable>
-        )}
-      </View>
-    </Modal>
+          ) : null}
+          {saveToLibrary ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={saveToLibrary.title}
+              disabled={playback.uri === null || saveToLibrary.disabled}
+              onPress={saveToLibrary.run}
+              className="mx-4 my-3 min-h-12 items-center justify-center rounded-xl bg-white/15 px-4"
+            >
+              <AppText className="font-yunoo-medium text-base text-white">
+                {saveToLibrary.title}
+              </AppText>
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Save or share video`}
+              disabled={playback.uri === null || mediaActions.sharing}
+              onPress={mediaActions.share}
+              className="mx-4 my-3 min-h-12 items-center justify-center rounded-xl bg-white/15 px-4"
+            >
+              <AppText className="font-yunoo-medium text-base text-white">
+                {mediaActions.sharing ? gt`Opening share sheet...` : gt`Save or share video`}
+              </AppText>
+            </Pressable>
+          )}
+        </View>
+      </Modal>
+    </OutsideFrameSurface>
   );
 }
 
