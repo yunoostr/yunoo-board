@@ -45,18 +45,20 @@ import { projectEnvironment } from "../../state/projects";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { composerDraftPlaceWithoutBot } from "../../state/composer-draft-place";
 import {
   appendComposerDraftAttachments,
-  assignNewTaskDraftBot,
   type ComposerDraftInsertion,
   type ComposerDraftWorkspaceSelection,
   composerDraftsLoadedAtom,
   createNewTaskDraft,
+  giveNewTaskDraftToBot,
   getComposerDraftSnapshot,
   isNewTaskDraftKey,
   removeComposerDraftAttachment,
   replaceComposerDraftAttachments,
   retargetNewTaskDraft,
+  takeNewTaskDraftFromBot,
   setComposerDraftText,
   setStickyComposerModelSelection,
   updateComposerDraftSettings,
@@ -198,8 +200,12 @@ type NewTaskFlowContextValue = {
   /** The bot the draft goes to, and null without one. */
   readonly botId: BotId | null;
   readonly setProject: (project: EnvironmentProject) => void;
-  /** Gives the draft to a bot of `project`'s machine, or to none, and starts it in `project`. */
-  readonly setBot: (botId: BotId | null, project: EnvironmentProject) => void;
+  /** The project chosen without a bot, which taking the bot away gives back; null once it is gone. */
+  readonly projectWithoutBot: EnvironmentProject | null;
+  /** Gives the draft to a bot of `project`'s machine and starts it in `project`. */
+  readonly setBot: (botId: BotId, project: EnvironmentProject) => void;
+  /** Takes the bot away, back to `projectWithoutBot` and its checkout, else in the bot's project. */
+  readonly removeBot: () => void;
   /** The flow's project, read when a continuation resumes after an await. */
   readonly getSelectedProjectKey: () => string | null;
   /**
@@ -592,16 +598,44 @@ export function NewTaskFlowProvider(
     });
   };
 
-  const setBot = (botId: BotId | null, project: EnvironmentProject) => {
-    const draftKey = carryDraftContentTo(project, {
-      keepPullRequestWorkspace: isSameRepository(project, selectedProject),
-    });
-    assignNewTaskDraftBot(draftKey, botId);
+  const placeWithoutBot = composerDraftPlaceWithoutBot(selectedProjectDraft);
+  const projectWithoutBot =
+    draftStamp?.botId === undefined
+      ? selectedProject
+      : (projects.find(
+          (project) =>
+            project.environmentId === placeWithoutBot?.environmentId &&
+            project.id === placeWithoutBot.projectId,
+        ) ?? null);
+  const setBot = (botId: BotId, project: EnvironmentProject) => {
+    const current = readFlow().draftKey;
+    const start = selectedProject ?? project;
+    const draftKey =
+      current !== null && isNewTaskDraftKey(current)
+        ? current
+        : createNewTaskDraft({ environmentId: start.environmentId, projectId: start.id });
+    giveNewTaskDraftToBot(
+      draftKey,
+      botId,
+      { environmentId: project.environmentId, projectId: project.id },
+      { keepPullRequestWorkspace: isSameRepository(project, projectWithoutBot) },
+    );
     updateFlow({
       draftKey,
       environmentId: project.environmentId,
       projectKey: scopedProjectKey(project.environmentId, project.id),
     });
+  };
+  const removeBot = () => {
+    const { draftKey } = readFlow();
+    const project = projectWithoutBot ?? selectedProject;
+    if (draftKey === null || project === null) return;
+    const { environmentId, id: projectId } = project;
+    takeNewTaskDraftFromBot(
+      draftKey,
+      projectWithoutBot === null ? { environmentId, projectId } : undefined,
+    );
+    updateFlow({ environmentId, projectKey: scopedProjectKey(environmentId, projectId) });
   };
 
   const selectEnvironment = (environmentId: EnvironmentId) => {
@@ -983,8 +1017,10 @@ export function NewTaskFlowProvider(
     selectedProviderStatus,
     providerGroups,
     botId: draftStamp?.botId ?? null,
+    projectWithoutBot,
     setProject,
     setBot,
+    removeBot,
     getSelectedProjectKey: () => readFlow().projectKey,
     unopenableRouteDraft:
       props.routeDraftId !== undefined &&

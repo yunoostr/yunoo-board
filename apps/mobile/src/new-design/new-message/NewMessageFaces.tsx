@@ -1,6 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
-import { useGT } from "gt-react-native";
+import { isTriagePrompt } from "@yunoo/shared/triagePrompt";
+import { T, useGT } from "gt-react-native";
 import { type ReactNode, useRef } from "react";
 import {
   type LayoutChangeEvent,
@@ -28,8 +29,25 @@ const FACE = 64;
 const COLUMN = 112;
 const PER_ROW = 3;
 
-/** Who the message is for: the team's faces, in the middle of the page. They scroll when many. */
+/**
+ * What stands over the field. A problem report without a project shows no face: its guide exists
+ * only on the machine that prepared it, and a bot's project could be on another.
+ */
 export function NewMessageFaces(props: { readonly locked: boolean }) {
+  const { isScratchDraft, prompt } = useNewTaskFlow();
+  return isScratchDraft && isTriagePrompt(prompt) ? (
+    <View className="flex-1 items-center justify-center px-6">
+      <NdText accessibilityRole="header" className="text-center text-nd-muted">
+        <T>What should we work on?</T>
+      </NdText>
+    </View>
+  ) : (
+    <TeamFaces locked={props.locked} />
+  );
+}
+
+/** Who the message is for: the team's faces, in the middle of the page. They scroll when many. */
+function TeamFaces(props: { readonly locked: boolean }) {
   const gt = useGT();
   const navigation = useNavigation();
   const flow = useNewTaskFlow();
@@ -42,16 +60,17 @@ export function NewMessageFaces(props: { readonly locked: boolean }) {
     directory.showEnvironment && environmentId === null,
     chosen,
   );
-  const { selectedProject } = flow;
 
   const choose = (face: MessageBot) => {
-    if (selectedProject === null) return;
     if (chosen !== null && isMessageBot(face, chosen)) {
       void Haptics.selectionAsync();
-      flow.setBot(null, selectedProject);
+      // The project chosen before the bot is gone: ask for one, rather than keep the bot's.
+      if (flow.projectWithoutBot === null) navigation.navigate("NewTaskProject", {});
+      flow.removeBot();
       return;
     }
-    const project = messageBotProject(face, projects, selectedProject);
+    // From the project chosen without a bot: another bot's own says nothing about this one.
+    const project = messageBotProject(face, projects, flow.projectWithoutBot);
     if (project === null) {
       const { bot, machine } = face;
       Dialog.alert(

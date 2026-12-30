@@ -65,6 +65,7 @@ import {
   abortComposerDraftOperations,
   abortComposerDraftOperationsWhere,
 } from "./composerDraftOperations";
+import { composerDraftPlaceWithoutBot } from "./composer-draft-place";
 import {
   isNewTaskDraftKey,
   NEW_MESSAGE_DRAFT_KEY,
@@ -510,6 +511,15 @@ export interface ComposerDraftProject {
   readonly createdAt: string;
   /** The bot the task goes to, as on the web's draft thread. */
   readonly botId?: BotId;
+  /** Where the task goes back to when its bot is taken away. */
+  readonly beforeBot?: ComposerDraftPlace;
+}
+
+/** The project and checkout chosen for a draft without a bot. */
+export interface ComposerDraftPlace {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
 }
 
 export interface ComposerDraftContent {
@@ -564,6 +574,13 @@ const ComposerDraftProjectSchema = Schema.Struct({
   projectId: ProjectIdSchema,
   createdAt: Schema.String,
   botId: Schema.optional(BotIdSchema),
+  beforeBot: Schema.optional(
+    Schema.Struct({
+      environmentId: EnvironmentIdSchema,
+      projectId: ProjectIdSchema,
+      workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
+    }),
+  ),
 });
 
 // Recovery can exceed send limits; keep payloads reloadable and let send guards request trimming.
@@ -2203,7 +2220,10 @@ export function retargetNewTaskDraft(
           // A bot belongs to one environment: a move to another machine leaves it behind.
           ...(stamp?.botId === undefined || stamp.environmentId !== project.environmentId
             ? {}
-            : { botId: stamp.botId }),
+            : {
+                botId: stamp.botId,
+                ...(stamp.beforeBot === undefined ? {} : { beforeBot: stamp.beforeBot }),
+              }),
         },
       },
     };
@@ -2211,30 +2231,60 @@ export function retargetNewTaskDraft(
 }
 
 /**
- * Gives a new-task draft to a bot of its project's machine, or to none. A bot works in a worktree
- * of its own, so its draft asks for one; without a bot the project's default is back, unless a
- * branch was chosen.
+ * Gives a new-task draft to a bot, to start in `project`. The bot works in a worktree of its own,
+ * worked out from the project and checkout chosen without a bot, never from those of another bot.
  */
-export function assignNewTaskDraftBot(draftKey: string, botId: BotId | null): void {
+export function giveNewTaskDraftToBot(
+  draftKey: string,
+  botId: BotId,
+  project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
+  options?: { readonly keepPullRequestWorkspace?: boolean },
+): void {
+  const draft = appAtomRegistry.get(composerDraftsAtom)[draftKey];
+  const place = draft === undefined ? null : composerDraftPlaceWithoutBot(draft);
+  if (draft?.project === undefined || place === null) return;
+  const { environmentId, projectId } = project;
+  const inProject = (at: { environmentId: EnvironmentId; projectId: ProjectId }) =>
+    at.environmentId === environmentId && at.projectId === projectId;
+  // Already there: a branch chosen for this bot stays.
+  if (draft.project.botId === botId && inProject(draft.project)) return;
+  const chosen = place.workspaceSelection;
+  const workspaceSelection: ComposerDraftWorkspaceSelection =
+    chosen?.mode === "worktree" && inProject(place)
+      ? chosen
+      : options?.keepPullRequestWorkspace && chosen?.pullRequestReference !== undefined
+        ? { ...chosen, mode: "worktree", worktreePath: null }
+        : { mode: "worktree", branch: null, worktreePath: null };
+  retargetNewTaskDraft(draftKey, project);
+  updateDraftPlace(draftKey, workspaceSelection, { botId, beforeBot: place });
+}
+
+/** Takes a draft's bot away: what was chosen without a bot is back, or `place` when that is gone. */
+export function takeNewTaskDraftFromBot(draftKey: string, place?: ComposerDraftPlace): void {
+  const draft = appAtomRegistry.get(composerDraftsAtom)[draftKey];
+  if (draft?.project?.botId === undefined) return;
+  const target = place ?? composerDraftPlaceWithoutBot(draft);
+  if (target === null) return;
+  retargetNewTaskDraft(draftKey, target);
+  updateDraftPlace(draftKey, target.workspaceSelection, {});
+}
+
+function updateDraftPlace(
+  draftKey: string,
+  selection: ComposerDraftWorkspaceSelection | undefined,
+  bot: Pick<ComposerDraftProject, "botId" | "beforeBot">,
+): void {
   updateComposerDrafts((current) => {
     const draft = current[draftKey];
     if (draft?.project === undefined) return current;
-    const { botId: from, ...project } = draft.project;
-    const { workspaceSelection, ...retained } = draft;
-    const ownWorktree = workspaceSelection?.mode === "worktree";
-    const selection =
-      botId !== null && !ownWorktree
-        ? { mode: "worktree" as const, branch: null, worktreePath: null }
-        : botId === null && ownWorktree && workspaceSelection.branch === null
-          ? undefined
-          : workspaceSelection;
-    if ((from ?? null) === botId && selection === workspaceSelection) return current;
+    const { workspaceSelection: _previous, ...retained } = draft;
+    const { environmentId, projectId, createdAt } = draft.project;
     return {
       ...current,
       [draftKey]: {
         ...retained,
         ...(selection === undefined ? {} : { workspaceSelection: selection }),
-        project: botId === null ? project : { ...project, botId },
+        project: { environmentId, projectId, createdAt, ...bot },
       },
     };
   });

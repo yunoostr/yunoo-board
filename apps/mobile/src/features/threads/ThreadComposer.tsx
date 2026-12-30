@@ -144,6 +144,7 @@ import {
 } from "../../new-design/chat/ChatComposer";
 import { ChatComposerSheet } from "../../new-design/chat/ChatComposerSheet";
 import { useChatDesign } from "../../new-design/chat/chatContext";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { insertIntoDraft, putCommandFirst } from "../../new-design/chat/composerInsertion";
 import { perfProbe } from "../development/perf-probe-hooks";
 import {
@@ -522,6 +523,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     Platform.OS === "ios" && isFocused,
   );
   const inChat = useChatDesign() !== null;
+  const newFrame = useNewFrame();
   const chatFieldText = useChatFieldText();
   const chatField = useChatFieldEditor(chatFieldText, draftMessage);
   const [addSheet, setAddSheet] = useState<{ readonly typing: boolean } | null>(null);
@@ -1147,8 +1149,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     draftKey: composerDraftKey,
                   }
             }
-            // A bot's page has its own way to choose the project.
-            choosesFolder={props.isDraft === true && !props.toolbarControl}
+            // Only the "New message" page: elsewhere the draft's own controls choose the project.
+            choosesFolder={newFrame && props.isDraft === true && !props.toolbarControl}
             supportsFiles={props.serverConfig !== null}
             skills={composerMenu.skills}
             offersGoal={

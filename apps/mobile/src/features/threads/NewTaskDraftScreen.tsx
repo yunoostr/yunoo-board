@@ -105,7 +105,7 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { NewMessageFaces } from "../../new-design/new-message/NewMessageFaces";
 import { isBotDeleted, useMessageBot } from "../../new-design/new-message/useMessageBot";
 import { NdText } from "../../new-design/NdText";
-import { useNewDesignEnabled } from "../../new-design/useNewDesignEnabled";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 
 // Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
 // so the project and environment pickers move into the composer controls instead.
@@ -185,7 +185,7 @@ export function NewTaskDraftScreen(props: {
   const goBack = useWorkspaceBackNavigation();
   // The new design writes this draft on its "New message" page: faces to choose from, and the
   // project, branch and machine behind the field's « + ».
-  const newDesign = useNewDesignEnabled();
+  const newDesign = useNewFrame();
   const messageBot = useMessageBot();
   const currentRoute = useRoute();
   const flowKey = newTaskFlowKey(currentRoute);

@@ -1,13 +1,25 @@
 import { useNavigation } from "@react-navigation/native";
-import { AuthFilesystemReadScope } from "@yunoo/contracts";
-import { useGT } from "gt-react-native";
+import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
+import { resolveQuickAction } from "@yunoo/client-runtime/state/vcs";
+import {
+  AuthFilesystemReadScope,
+  AuthSourceControlWriteScope,
+  type EnvironmentId,
+} from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
+import * as Dialog from "../../components/ui/Dialog";
 import { botLaunchProjects } from "../../features/bots/bot-page.logic";
 import { useNewTaskFlow } from "../../features/threads/new-task-flow-provider";
 import { useNewTaskWorkspaceLabels } from "../../features/threads/useNewTaskWorkspaceLabels";
 import { useProjects } from "../../state/entities";
+import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { vcsEnvironment } from "../../state/vcs";
 import { ChatSheetTitle } from "../chat/ChatSheet";
 import { useCloseChatSheet } from "../chat/chatContext";
 import { NdIcon } from "../NdIcon";
@@ -45,6 +57,42 @@ export function DraftRows(props: {
         onPress={() => props.onOpen("folder")}
       />
     </>
+  );
+}
+
+/** Shown while the checkout the thread starts from is behind its remote. */
+function PullRow(props: { readonly environmentId: EnvironmentId; readonly cwd: string }) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environmentId, cwd } = props;
+  const [pulling, setPulling] = useState(false);
+  const canWrite = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
+  const status = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input: { cwd } })).data;
+  const pull = useAtomCommand(vcsEnvironment.pull, { reportFailure: false });
+  const action = resolveQuickAction(
+    status,
+    false,
+    status?.isDefaultRef ?? false,
+    status?.hasPrimaryRemote ?? false,
+    m,
+  );
+  if (!canWrite || status?.isRepo !== true || action.kind !== "run_pull") return null;
+  const run = async () => {
+    setPulling(true);
+    const result = await pull({ environmentId, input: { cwd } });
+    setPulling(false);
+    if (AsyncResult.isFailure(result))
+      Dialog.alert(
+        gt`Could not pull`,
+        errorDisplayMessage(Cause.squash(result.cause), m) ?? gt`An error occurred.`,
+      );
+  };
+  return (
+    <NdRow
+      icon="arrow.down.circle"
+      title={action.label}
+      {...(pulling ? { trailing: "…" } : { onPress: () => void run() })}
+    />
   );
 }
 
@@ -139,6 +187,9 @@ export function DraftFolderPage(props: { readonly onBack: () => void }) {
                 : {})}
             />
           )}
+          {!newWorktree && workspaceCwd !== null ? (
+            <PullRow environmentId={environmentId} cwd={workspaceCwd} />
+          ) : null}
           {newWorktree && (flow.worktreeRepositoryChoices?.length ?? 0) > 0 ? (
             <NdRow
               icon="folder.badge.plus"
