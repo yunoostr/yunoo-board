@@ -325,29 +325,25 @@ export function combineDesignShapes(
  * share the settings of what it holds.
  */
 export function combineMemory(): typeof combineDesignShapes {
-  const known = new WeakMap<
-    DesignProps,
-    {
-      readonly held: ReadonlyArray<CombinedShape>;
-      readonly operation: DesignCombineOperation;
-      readonly made: DesignCombined;
-    }
-  >();
+  type Known = { readonly held: ReadonlyArray<CombinedShape>; readonly made: DesignCombined };
+  const known = new WeakMap<DesignProps, Map<DesignCombineOperation, Known>>();
   return (held, operation, budget) => {
-    const back = held[0]?.shape.props;
-    const before = back && known.get(back);
+    const [back] = held;
+    if (back === undefined) return combineDesignShapes(held, operation, budget);
+    const ways = known.get(back.shape.props) ?? new Map<DesignCombineOperation, Known>();
+    known.set(back.shape.props, ways);
+    const before = ways.get(operation);
     const isSame =
-      before?.operation === operation &&
-      before.held.length === held.length &&
-      before.held.every(
-        ({ shape, made }, index) =>
-          shape.type === held[index]!.shape.type &&
-          shape.props === held[index]!.shape.props &&
-          made === held[index]!.made,
-      );
+      before?.held.length === held.length &&
+      before.held.every(({ shape, made }, index) => {
+        const now = held[index]!;
+        return (
+          shape.type === now.shape.type && shape.props === now.shape.props && made === now.made
+        );
+      });
     if (isSame) return before.made;
     const made = combineDesignShapes(held, operation, budget);
-    if (back !== undefined) known.set(back, { held, operation, made });
+    ways.set(operation, { held, made });
     return made;
   };
 }
