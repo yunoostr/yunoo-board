@@ -49,7 +49,8 @@ function Row({
   return (
     <ListRow
       data-testid={id}
-      icon={icon}
+      // A row sizes the icon it holds itself, and would shrink a face.
+      icon={<span className="flex shrink-0">{icon}</span>}
       label={
         machine === undefined ? (
           name

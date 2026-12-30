@@ -122,6 +122,7 @@ export function PullRequestDetailCrumbs({
   repositoryUrl,
   openOnHostText,
   onBack,
+  flat = false,
 }: {
   detail: CrumbsPullRequest | null;
   threadRef: ScopedThreadRef | null;
@@ -130,12 +131,14 @@ export function PullRequestDetailCrumbs({
   repositoryUrl: string | null;
   openOnHostText: string;
   onBack: (() => void) | undefined;
+  /** Among the other facts of the Summary, which scrolls: nothing to swap, no way back. */
+  flat?: boolean;
 }) {
   const gt = useGT();
   const openLink = useOpenLink(threadRef);
   const ready = detail !== null && toneClassName !== null;
   return (
-    <div className="pl-4 grid h-7 min-w-0 items-center overflow-hidden">
+    <div className={cn("grid h-7 min-w-0 items-center overflow-hidden", flat ? null : "pl-4")}>
       <div
         aria-hidden={condensed}
         inert={condensed}
@@ -149,7 +152,7 @@ export function PullRequestDetailCrumbs({
       >
         {ready ? (
           <>
-            {onBack ? <BackButton onBack={onBack} focusable /> : null}
+            {onBack && !flat ? <BackButton onBack={onBack} focusable /> : null}
             <SharedTooltipTrigger
               render={
                 repositoryUrl ? (
@@ -188,36 +191,40 @@ export function PullRequestDetailCrumbs({
           </>
         ) : null}
       </div>
-      <div
-        aria-hidden={!condensed}
-        inert={!condensed}
-        data-workspace-scroll-swap
-        className={cn(
-          ROW_CLASS_NAME,
-          condensed
-            ? "translate-y-0 opacity-100 delay-50 duration-150"
-            : "pointer-events-none translate-y-1 opacity-0 duration-100",
-        )}
-      >
-        {ready ? (
-          <>
-            {onBack ? <BackButton onBack={onBack} focusable={condensed} /> : null}
-            <NumberLink
-              detail={detail}
-              threadRef={threadRef}
-              toneClassName={toneClassName}
-              openOnHostText={openOnHostText}
-              focusable={condensed}
-            />
-            <SharedTooltipTrigger
-              render={
-                <span className="min-w-0 truncate font-medium text-foreground">{detail.title}</span>
-              }
-              label={detail.title}
-            />
-          </>
-        ) : null}
-      </div>
+      {flat ? null : (
+        <div
+          aria-hidden={!condensed}
+          inert={!condensed}
+          data-workspace-scroll-swap
+          className={cn(
+            ROW_CLASS_NAME,
+            condensed
+              ? "translate-y-0 opacity-100 delay-50 duration-150"
+              : "pointer-events-none translate-y-1 opacity-0 duration-100",
+          )}
+        >
+          {ready ? (
+            <>
+              {onBack ? <BackButton onBack={onBack} focusable={condensed} /> : null}
+              <NumberLink
+                detail={detail}
+                threadRef={threadRef}
+                toneClassName={toneClassName}
+                openOnHostText={openOnHostText}
+                focusable={condensed}
+              />
+              <SharedTooltipTrigger
+                render={
+                  <span className="min-w-0 truncate font-medium text-foreground">
+                    {detail.title}
+                  </span>
+                }
+                label={detail.title}
+              />
+            </>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

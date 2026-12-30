@@ -30,7 +30,7 @@ export function ListRowCell({ className, ...props }: ComponentProps<"span">) {
 export function RowAge({ timestamp }: { readonly timestamp: string }) {
   const relative = useRelativeTimeState(timestamp);
   return (
-    <ListRowCell className="w-16 truncate text-end text-nd-text-faint">
+    <ListRowCell className="w-16 truncate text-end text-nd-text-faint @max-md:w-auto">
       {relative.status === "relative" ? relative.value : null}
     </ListRowCell>
   );

@@ -57,6 +57,14 @@ it("puts a page's header in the top row and keeps every page in reach", async ()
   }
 });
 
+it("lights Chats while a bot is being made", async () => {
+  await page.viewport(1280, 800);
+  await using screen = await render(<AppFrame>{null}</AppFrame>, { router: "/bots/new" });
+  await expect
+    .element(screen.getByRole("button", { name: "Chats", exact: true }))
+    .toHaveAttribute("aria-current", "page");
+});
+
 it.each(["/projects/project-1", "/bots/mac/felix/profile", "/inbox"])(
   "goes back to the conversation from %s with Chats",
   async (path) => {
@@ -114,6 +122,30 @@ it("opens Settings in front of a small window's right panel, which comes back af
   await inPanel.click();
   expect(router.state.location.pathname).toBe("/mac/thread-1");
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it("keeps the list of the page that opens while the one before it leaves", async () => {
+  await page.viewport(1280, 800);
+  const lists = (names: ReadonlyArray<string>) => (
+    <AppFrame>
+      {names.map((name) => (
+        <FrameList key={name} title={name}>
+          {`${name} list`}
+        </FrameList>
+      ))}
+    </AppFrame>
+  );
+  await using screen = await render(lists(["Inbox"]), { router: "/inbox" });
+  await expect.element(screen.getByText("Inbox list")).toBeVisible();
+  // Automations name their list before the page that was open has left.
+  await screen.rerender(lists(["Inbox", "Automations"]));
+  await screen.rerender(lists(["Automations"]));
+  await expect.element(screen.getByText("Automations list")).toBeVisible();
+
+  await screen.rerender(lists([]));
+  await expect
+    .poll(() => screen.container.querySelector("[data-slot=sidebar]")?.getAttribute("aria-label"))
+    .not.toBe("Automations");
 });
 
 /** The new design's sizes and a frame with no animation, in one sidebar mode. */

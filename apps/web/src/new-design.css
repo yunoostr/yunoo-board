@@ -217,6 +217,41 @@ html[data-new-design]
   box-shadow: none;
 }
 
+/* A window is a panel over the page, which darkens and stays sharp. */
+html[data-new-design]
+  :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]).dialog-surface {
+  background: var(--nd-panel);
+}
+
+html[data-new-design] .dialog-backdrop {
+  background: rgb(0 0 0 / 32%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+
+  @variant dark {
+    background: rgb(0 0 0 / 56%);
+  }
+}
+
+/* Only the one thing a page or a window is for has a heavier label. */
+html[data-new-design] :is(button, a).border-input.font-medium {
+  font-weight: 400;
+}
+
+html[data-new-design] :is(button, a).font-medium.sm\:h-7 {
+  font-size: var(--text-nd-control);
+}
+
+/* On the canvas, a button is only its line. */
+html[data-new-design] [data-frame-tools] :is(button, a).border-input {
+  border-color: var(--nd-line);
+  background: transparent;
+
+  &:is(:hover, [data-pressed], [data-popup-open]) {
+    background: var(--nd-hover);
+  }
+}
+
 html[data-new-design]
   :is(
     [data-slot="menu-popup"],
@@ -226,6 +261,19 @@ html[data-new-design]
     [data-slot="popover-popup"].rounded-lg,
     [data-slot="preview-card-popup"]
   ) {
+  --text-sm: var(--text-nd-body);
+  --text-sm--line-height: var(--text-nd-body--line-height);
   border-color: var(--nd-line-selected);
   border-radius: var(--nd-radius-panel);
+}
+
+/* The line of a field says it has the focus; no ring inside it. */
+html[data-new-design]
+  :is(
+    [data-slot="input-control"],
+    [data-slot="textarea-control"],
+    [data-slot="input-group"],
+    [data-slot="number-field-group"]
+  ) {
+  --tw-ring-shadow: 0 0 #0000;
 }

@@ -548,7 +548,7 @@ export function BotAbilities(props: {
         <Button
           size="sm"
           variant="ghost-muted"
-          className="mt-4 -ms-2"
+          className="mt-4 -ms-2 w-fit"
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >

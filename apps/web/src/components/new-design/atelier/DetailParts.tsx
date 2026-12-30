@@ -123,9 +123,12 @@ export function InfoRow({
   readonly children: ReactNode;
 }) {
   return (
-    <li className="flex min-h-9 items-baseline justify-between gap-3 px-3.5 py-2">
+    <li className="flex min-h-9 flex-wrap items-baseline gap-x-3 px-3.5 py-2">
       <span className="shrink-0">{label}</span>
-      <span className="min-w-0 text-end text-xs text-nd-text-muted wrap-anywhere">{children}</span>
+      {/* A sentence goes under its label rather than in a column a few words wide. */}
+      <span className="ms-auto min-w-0 text-end text-xs text-nd-text-muted wrap-anywhere">
+        {children}
+      </span>
     </li>
   );
 }

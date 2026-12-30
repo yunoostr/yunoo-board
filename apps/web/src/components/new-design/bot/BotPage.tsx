@@ -3,7 +3,7 @@ import { botThreads } from "@yunoo/client-runtime/state/botStatus";
 import type { Bot, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { EllipsisIcon, PencilIcon, SmileIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -32,7 +32,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "../../ui/menu";
-import { SidebarInset } from "../../ui/sidebar";
+import { SidebarInset, useSidebarMobile } from "../../ui/sidebar";
 import { EmptyState } from "../EmptyState";
 import { FlatFace } from "../FlatFace";
 import { PageButton } from "../PageButton";
@@ -72,6 +72,9 @@ function BotHeader(props: {
   const { save } = useBotSettings(environmentId, bot);
   const canEditLook = useAtomValue(botEnvironment.setPicture.permissionAtom(environmentId));
   const canDelete = useAtomValue(botEnvironment.remove.permissionAtom(environmentId));
+  // A small window has no room for the button beside the name.
+  const { isMobile } = useSidebarMobile();
+  const faceInMenu = canEditLook && isMobile;
   const close = () => setDialog(null);
   return (
     <header className="mb-6 flex items-center gap-4">
@@ -87,7 +90,7 @@ function BotHeader(props: {
         <BotFieldError message={error} />
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        {props.canEdit || canDelete ? (
+        {props.canEdit || faceInMenu || canDelete ? (
           <Menu>
             <MenuTrigger
               render={
@@ -107,7 +110,13 @@ function BotHeader(props: {
                   <MenuItemLabel>{gt`Name and role`}</MenuItemLabel>
                 </MenuItem>
               ) : null}
-              {props.canEdit && canDelete ? <MenuSeparator /> : null}
+              {faceInMenu ? (
+                <MenuItem onClick={() => setDialog("look")}>
+                  <SmileIcon />
+                  <MenuItemLabel>{gt`Change face`}</MenuItemLabel>
+                </MenuItem>
+              ) : null}
+              {(props.canEdit || faceInMenu) && canDelete ? <MenuSeparator /> : null}
               {canDelete ? (
                 <MenuItem
                   variant="destructive"
@@ -123,10 +132,8 @@ function BotHeader(props: {
             </MenuPopup>
           </Menu>
         ) : null}
-        {canEditLook ? (
-          <PageButton className="max-md:hidden" onClick={() => setDialog("look")}>
-            {gt`Change face`}
-          </PageButton>
+        {canEditLook && !isMobile ? (
+          <PageButton onClick={() => setDialog("look")}>{gt`Change face`}</PageButton>
         ) : null}
         <PageButton
           primary

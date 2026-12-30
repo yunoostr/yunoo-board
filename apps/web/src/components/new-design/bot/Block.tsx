@@ -143,7 +143,7 @@ export function FramedItem(props: {
           {props.description}
         </div>
       </div>
-      <div className="relative z-1 flex shrink-0 items-center gap-3 text-xs text-nd-text-faint">
+      <div className="relative z-1 flex shrink-0 items-center gap-3 text-xs [--text-sm:var(--text-xs)] text-nd-text-faint">
         {props.end}
       </div>
     </li>
