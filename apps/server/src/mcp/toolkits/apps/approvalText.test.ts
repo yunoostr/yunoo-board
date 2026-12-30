@@ -111,6 +111,20 @@ describe("approvalText", () => {
     assert.strictEqual(quote(`a${"\u3164".repeat(200)}b`), `"a\\u{3164 ×200}b"`);
   });
 
+  it("reads the same whatever the runs in it: repeated, mixed or side by side", () => {
+    assert.strictEqual(quote("aaabbbb  a"), `"aaabbbb  a"`);
+    assert.strictEqual(quote('""\\\\\\\n\n\t'), String.raw`"\"\"\\\\\\\n\n\t"`);
+    assert.strictEqual(
+      quote("xx\u200b\u200b\u200b\u200b\u3164\u3164yy"),
+      String.raw`"xx\u{200B ×4}\u{3164}\u{3164}yy"`,
+    );
+    assert.strictEqual(
+      quote("ooo\u043e\u043e\u043e@@ \u043e\u043e\u043e"),
+      `"ooo\\u{43E ×3}@@ \u043e\u043e\u043e"`,
+    );
+    assert.strictEqual(quote("\u{1f600}\u{1f600}\u{1f600}!!"), `"\u{1f600}\u{1f600}\u{1f600}!!"`);
+  });
+
   it("keeps a bot's name on its line, so it cannot pass for an argument", () => {
     const text = textOf({
       askers: [

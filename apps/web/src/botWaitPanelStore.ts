@@ -21,6 +21,8 @@ interface RememberedBotMail {
   readonly requestByReply: ReadonlyArray<readonly [string, string]>;
   /** How many requests the panel showed. */
   readonly waits: number;
+  /** What its rows took, open, on a screen this wide: text wraps with the width. */
+  readonly height?: { readonly width: number; readonly rows: number };
 }
 
 interface BotWaitPanelStore {
@@ -133,4 +135,21 @@ export function rememberWaits(threadRef: ScopedThreadRef, waits: number): void {
   const { remembered, remember } = useBotWaitPanelStore.getState();
   const key = scopedThreadKey(threadRef);
   if ((remembered[key]?.waits ?? 0) !== waits) remember(key, { waits });
+}
+
+/** What the panel's rows last took on a screen as wide as this one, to keep that place on a reload. */
+export function useRememberedWaitHeight(threadRef: ScopedThreadRef): number | null {
+  const height = useBotWaitPanelStore(
+    (state) => state.remembered[scopedThreadKey(threadRef)]?.height,
+  );
+  return height !== undefined && height.width === window.innerWidth ? height.rows : null;
+}
+
+export function rememberWaitHeight(threadRef: ScopedThreadRef, rows: number): void {
+  const { remembered, remember } = useBotWaitPanelStore.getState();
+  const key = scopedThreadKey(threadRef);
+  const width = window.innerWidth;
+  const known = remembered[key]?.height;
+  if (rows === 0 || (known?.rows === rows && known.width === width)) return;
+  remember(key, { height: { width, rows } });
 }

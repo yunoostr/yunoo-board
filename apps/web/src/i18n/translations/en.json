@@ -11599,6 +11599,13 @@
   "9a19587375907c0b": [
     ["count", "plural", { "one": [["names"], " needs you"], "other": [["names"], " need you"] }]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " stopped responding"], "other": [["names"], " stopped responding"] }
+    ]
+  ],
   "368b2184ebf5b6a5": ["I'm waiting for ", ["names"]],
   "5db288e4fb08ece9": ["I'm waiting for ", ["count"], " bots"],
   "2b5aead14cc337e1": ["I'm still waiting for ", ["names"]],
@@ -11624,6 +11631,22 @@
       { "one": [["count"], " other request"], "other": [["count"], " other requests"] }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " no longer has to reply"],
+  "93c8f1b882c278b7": [["name"], " has given news since"],
+  "60f2681ac069c95e": [["name"], " was not relaunched"],
+  "9048022a56d6109e": "Nothing was sent",
+  "99b73cdaef7928d7": [["name"], " is not stopped: a late reply will still arrive here"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      { "one": ["No news for ", ["count"], " min"], "other": ["No news for ", ["count"], " min"] }
+    ]
+  ],
+  "7a65a09c427902de": ["Relaunching ", ["name"]],
+  "ee9d759f5a1d54a6": "Relaunch",
+  "8f80085ed15f035d": ["Continue without ", ["name"]],
+  "42c173252dd453b3": "Continue without",
   "07b62455020483b0": "Stopped before replying",
   "3ba515343c0e5a36": "This task was closed before a reply",
   "17f925b37b929c9f": "Waits for your approval",
@@ -11901,6 +11924,7 @@
   "90fb00d7799dd2a1": "Submit",
   "41f80cd5e5ee9ff2": "Next",
   "5df4ae7aee07f400": "Next question",
+  "a26d6014a02d2283": "Back to the offered answers",
   "3e6dabf84db3ba18": "Submit answers",
   "2e34de0062311a6e": "Submit answer",
   "3f3fb47cac945d51": "Stopping",
@@ -11908,6 +11932,7 @@
   "5274e0fdc6fa45c5": "Stopping…",
   "54ecd49e45235577": "Interrupt",
   "b81daff902d87761": "Previous question",
+  "8f370de93bb74052": "I went on without this reply. If it comes late, it will show here",
   "786e36352b17e2bf": "Previous",
   "1c536540feb64924": "Update queued message",
   "1649ccefd902d891": "Compact and send",
@@ -14824,6 +14849,10 @@
   "9b3a47f376d19968": "The automation waits for your approval to go on.",
   "f1542f9c3b9e65a7": [["name"], " waits for your approval to go on."],
   "f9069de91ef70184": "The answer was not sent",
+  "ca96203107244d9d": ["Answers for ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Your answer for ", ["name"]],
+  "2809aeaf6482b9b8": "Your answer",
+  "0efe255f0b681e79": ["Send the answer to ", ["name"]],
   "4b572219b313cbf6": ["Started by ", ["item"]],
   "f17daf52bb2f774b": "They stopped for the same reason, and each one waits for you. This is about the latest.",
   "0f0751de08d59c6a": [
@@ -15120,6 +15149,7 @@
     "?"
   ],
   "e72fde0355deef79": "Send answer",
+  "709c1330fdb69056": "Another answer",
   "d7d74ac6a9f96f6a": "Stop",
   "25f457f910ba96b7": "Recommended",
   "7d40793b2ec54d9a": "This question can no longer be answered here. Open the thread to continue.",

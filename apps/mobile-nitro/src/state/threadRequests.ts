@@ -1,10 +1,16 @@
+import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
   buildPendingUserInputAnswers,
   type PendingUserInputDraftAnswer,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
 } from "@yunoo/client-runtime/state/pending-user-input";
-import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  runAtomCommand,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
 import {
   declinePendingApprovals,
   onThreadRequestsResolved,
@@ -23,7 +29,10 @@ import type {
   ThreadId,
 } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
+import { type Msg, msg } from "gt-i18n";
 
+import { m as mNow } from "../i18n/messages.ts";
+import { alert } from "../ui/uikit.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { environmentThreadDetails, threadEnvironment } from "./threads.ts";
 
@@ -95,15 +104,52 @@ export function setUserInputCustomAnswer(
   );
 }
 
-async function whileResponding<A>(requestId: RuntimeRequestId, run: () => Promise<A>) {
+function claimRequest(requestId: RuntimeRequestId): boolean {
   const current = appAtomRegistry.get(respondingRequestsAtom);
-  if (current[requestId]) return undefined;
+  if (current[requestId]) return false;
   appAtomRegistry.set(respondingRequestsAtom, { ...current, [requestId]: true });
+  return true;
+}
+
+function releaseRequest(requestId: RuntimeRequestId) {
+  const { [requestId]: _done, ...rest } = appAtomRegistry.get(respondingRequestsAtom);
+  appAtomRegistry.set(respondingRequestsAtom, rest);
+}
+
+async function whileResponding<A>(requestId: RuntimeRequestId, run: () => Promise<A>) {
+  if (!claimRequest(requestId)) return undefined;
   try {
     return await run();
   } finally {
-    const { [requestId]: _done, ...rest } = appAtomRegistry.get(respondingRequestsAtom);
-    appAtomRegistry.set(respondingRequestsAtom, rest);
+    releaseRequest(requestId);
+  }
+}
+
+/**
+ * Sends a question's answer or its dismissal once. A question the host closed stays claimed: its
+ * card can outlive the answer by a moment, and a second tap would answer it again.
+ */
+async function closeQuestion<A, E>(
+  requestId: RuntimeRequestId,
+  failureTitle: string | Msg,
+  run: () => Promise<AtomCommandResult<A, E>>,
+) {
+  if (!claimRequest(requestId)) return undefined;
+  let closed = false;
+  try {
+    const result = await run();
+    closed = result._tag === "Success";
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
+      const message = thrownErrorMessage(error, mNow);
+      closed = isClosedQuestionError(error);
+      // Nothing failed when another answer came first, so it does not read as an error.
+      if (closed) alert(message ?? mNow(msg("This question has already been answered.")), "");
+      else alert(mNow(failureTitle), message ?? "");
+    }
+    return result;
+  } finally {
+    if (!closed) releaseRequest(requestId);
   }
 }
 
@@ -160,19 +206,29 @@ export function submitUserInput(ref: ThreadRef, request: ThreadPendingUserInput)
   if (answers === null || request.responseCapability === "not_resumable") {
     return Promise.resolve(undefined);
   }
-  return whileResponding(request.requestId, () =>
-    runAtomCommand(appAtomRegistry, threadEnvironment.respondToUserInput, {
-      environmentId: ref.environmentId,
-      input: { threadId: ref.threadId, requestId: request.requestId, answers },
-    }),
+  return closeQuestion(request.requestId, msg("Failed to submit user input."), () =>
+    runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.respondToUserInput,
+      {
+        environmentId: ref.environmentId,
+        input: { threadId: ref.threadId, requestId: request.requestId, answers },
+      },
+      { reportFailure: false },
+    ),
   );
 }
 
 export function dismissUserInput(ref: ThreadRef, request: ThreadPendingUserInput) {
-  return whileResponding(request.requestId, () =>
-    runAtomCommand(appAtomRegistry, threadEnvironment.dismissUserInput, {
-      environmentId: ref.environmentId,
-      input: { threadId: ref.threadId, requestId: request.requestId },
-    }),
+  return closeQuestion(request.requestId, msg("Failed to dismiss the question."), () =>
+    runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.dismissUserInput,
+      {
+        environmentId: ref.environmentId,
+        input: { threadId: ref.threadId, requestId: request.requestId },
+      },
+      { reportFailure: false },
+    ),
   );
 }

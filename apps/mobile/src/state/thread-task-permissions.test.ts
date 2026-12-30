@@ -1,11 +1,14 @@
 import {
   AuthOrchestrationOperateScope,
+  CommandId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MessageId,
+  OrchestrationV2DispatchCommandError,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  QUESTION_ALREADY_ANSWERED_MESSAGE,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -24,7 +27,7 @@ import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import type { QueuedRunEdit } from "./queued-run-edit";
 import type { PendingThreadRequests } from "@yunoo/client-runtime/state/thread-requests";
 import { sendApprovalFeedback } from "@yunoo/client-runtime/state/thread-requests";
-import { DateTime } from "effect";
+import { Cause, DateTime } from "effect";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -739,6 +742,79 @@ describe("mobile task permissions", () => {
       expect(answer).not.toHaveProperty("selectedOptionValues");
     },
   );
+
+  describe("an answer", () => {
+    const requestId = RuntimeRequestId.make("input");
+    beforeEach(() => {
+      state.grantedEnvironments.add("secondary");
+      state.pendingRequests = {
+        approvals: [],
+        userInputs: [
+          {
+            requestId,
+            createdAt: "2026-09-05T00:00:00.000Z",
+            responseCapability: "live",
+            dismissible: true,
+            questions: [state.question],
+          },
+        ],
+      };
+    });
+
+    it("goes with the tap on an option, before the next render has it", async () => {
+      const requests = useSelectedThreadRequests();
+      expect(requests.onSelectUserInputOption(requestId, state.question, "TypeScript")).toBe(true);
+      await requests.onSubmitUserInput();
+      expect(state.answer).toHaveBeenCalledWith({
+        environmentId: "secondary",
+        input: { threadId: "thread", requestId: "input", answers: { language: "TypeScript" } },
+      });
+    });
+
+    it("goes once, however often it is tapped, also once the host has it", async () => {
+      const requests = useSelectedThreadRequests();
+      const tap = () => {
+        requests.onSelectUserInputOption(requestId, state.question, "TypeScript");
+        return requests.onSubmitUserInput();
+      };
+      await Promise.all([tap(), tap()]);
+      await tap();
+      expect(state.answer).toHaveBeenCalledOnce();
+    });
+
+    it("is not sent again when another device answered first, and says so", async () => {
+      state.answer.mockResolvedValue(
+        AsyncResult.failure(
+          Cause.fail(
+            new OrchestrationV2DispatchCommandError({
+              commandId: CommandId.make("answer"),
+              commandType: "runtime.respond",
+              message: QUESTION_ALREADY_ANSWERED_MESSAGE,
+            }),
+          ),
+        ),
+      );
+      const requests = useSelectedThreadRequests();
+      requests.onSelectUserInputOption(requestId, state.question, "TypeScript");
+      await requests.onSubmitUserInput();
+      await requests.onSubmitUserInput();
+      expect(state.answer).toHaveBeenCalledOnce();
+      expect(Alert.alert).toHaveBeenCalledExactlyOnceWith(QUESTION_ALREADY_ANSWERED_MESSAGE);
+    });
+
+    it("can be sent again after a failure, which is shown", async () => {
+      state.answer.mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Offline"))));
+      const requests = useSelectedThreadRequests();
+      requests.onSelectUserInputOption(requestId, state.question, "TypeScript");
+      await requests.onSubmitUserInput();
+      expect(Alert.alert).toHaveBeenCalledExactlyOnceWith(
+        "Failed to submit user input.",
+        "Offline",
+      );
+      await requests.onSubmitUserInput();
+      expect(state.answer).toHaveBeenCalledTimes(2);
+    });
+  });
 
   it("keeps answer drafts editable after revocation while blocking their submission", async () => {
     state.pendingRequests = {

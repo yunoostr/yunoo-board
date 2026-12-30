@@ -1,5 +1,5 @@
 import { type RuntimeRequestId, type ScopedThreadRef } from "@yunoo/contracts";
-import { markdownProseDirection, textDirection } from "~/textDirection";
+import { markdownProseDirection } from "~/textDirection";
 import { useGT } from "gt-react";
 import {
   memo,
@@ -22,14 +22,12 @@ import { type PendingUserInput } from "../../session-logic";
 import { userInputQuestionParts } from "@yunoo/client-runtime/state/inbox";
 import type { PendingUserInputDraftAnswer } from "@yunoo/client-runtime/state/pending-user-input";
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
-import { CheckboxMark } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { Kbd } from "../ui/kbd";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
-import ChatMarkdown from "../ChatMarkdown";
+import { QuestionOptions, QuestionText } from "./PendingUserInputQuestion";
 
 interface PendingUserInputPanelProps {
   pendingUserInputs: PendingUserInput[];
@@ -306,97 +304,32 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             <div className="flex items-start gap-3">
               {face(32)}
               <div className="min-w-0 flex-1 pe-16 pt-0.5">
-                {activeContext === "" ? null : (
-                  <ChatMarkdown
-                    text={activeContext}
-                    cwd={cwd}
-                    threadRef={threadRef}
-                    lineBreaks
-                    className={cn("text-sm text-muted-foreground", questionTextAlign)}
-                  />
-                )}
-                <ChatMarkdown
-                  text={activeTitle}
+                <QuestionText
+                  context={activeContext}
+                  title={activeTitle}
+                  titleClassName="text-base font-semibold"
+                  align={questionTextAlign}
                   cwd={cwd}
                   threadRef={threadRef}
-                  lineBreaks
-                  className={cn(
-                    "text-base font-semibold text-pretty text-foreground",
-                    activeContext !== "" && "mt-0.5",
-                    questionTextAlign,
-                  )}
                 />
               </div>
             </div>
-            <div className="mt-3 flex flex-col gap-1.5">
-              {activeQuestion.options.map((option, index) => {
-                const optionValue = option.value ?? option.label;
-                const isOptimisticallySelected =
-                  optimisticSingleSelect?.questionId === activeQuestion.id &&
-                  optimisticSingleSelect.optionValue === optionValue;
-                const isSelected =
-                  isOptimisticallySelected || draftSelectedOptions?.[index] === true;
-                // The preview sits outside the button: it can hold links, and a click on a single-select option advances.
-                return (
-                  <div
-                    key={`${activeQuestion.id}:${optionValue}`}
-                    className={cn(
-                      "rounded-lg border bg-background/40 transition-colors",
-                      isSelected ? "border-foreground/50 bg-accent/60" : "border-border/70",
-                      disabled || isResponding
-                        ? "opacity-50"
-                        : !isSelected && "hover:border-border hover:bg-accent/60",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={isSelected}
-                      aria-keyshortcuts={
-                        index < shortcutOptionCount
-                          ? `${shortcutBadgePrefix === "" ? "" : "Alt+"}${index + 1}`
-                          : undefined
-                      }
-                      disabled={disabled || isResponding}
-                      onClick={() => {
-                        handleOptionSelection(activeQuestion.id, optionValue);
-                      }}
-                      className={cn(
-                        questionTextAlign,
-                        "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-                        disabled || isResponding ? "cursor-not-allowed" : "cursor-pointer",
-                      )}
-                    >
-                      {activeQuestion.multiSelect ? (
-                        <CheckboxMark checked={isSelected} variant="contrast" />
-                      ) : null}
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium" dir={textDirection(option.label)}>
-                          {option.label}
-                        </span>
-                        {option.description && option.description !== option.label ? (
-                          <span
-                            className="block text-xs/4.5 text-muted-foreground"
-                            dir={textDirection(option.description)}
-                          >
-                            {option.description}
-                          </span>
-                        ) : null}
-                      </span>
-                      {index < 9 ? <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd> : null}
-                    </button>
-                    {option.preview ? (
-                      <ChatMarkdown
-                        text={option.preview}
-                        cwd={cwd}
-                        threadRef={threadRef}
-                        lineBreaks
-                        className="px-3 pb-2 text-xs text-foreground/70"
-                      />
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
+            <QuestionOptions
+              className="mt-3"
+              question={activeQuestion}
+              selected={activeQuestion.options.map(
+                (option, index) =>
+                  (optimisticSingleSelect?.questionId === activeQuestion.id &&
+                    optimisticSingleSelect.optionValue === (option.value ?? option.label)) ||
+                  draftSelectedOptions?.[index] === true,
+              )}
+              disabled={disabled || isResponding}
+              align={questionTextAlign}
+              cwd={cwd}
+              threadRef={threadRef}
+              shortcuts={{ count: shortcutOptionCount, prefix: shortcutBadgePrefix }}
+              onSelect={(optionValue) => handleOptionSelection(activeQuestion.id, optionValue)}
+            />
           </div>
         </ComposerBanner.Scroll>
       </CollapsiblePanel>
