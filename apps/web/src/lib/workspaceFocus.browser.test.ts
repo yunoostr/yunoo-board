@@ -77,6 +77,19 @@ describe("workspace area focus", () => {
     expect(document.activeElement).toBe(sidebar.button);
   });
 
+  it.each([
+    ["stays inside a page that opens over the app", "", "settings"],
+    ["reaches the icon column beside a page in the new frame", "data-frame-page", "pages"],
+  ])("%s", (_, place, destination) => {
+    using fixture = setup();
+    fixture.area("pages", -1);
+    const host = fixture.append(`<div ${place}><div role="dialog" data-app-modal></div></div>`);
+    const settings = fixture.area("settings", 0, host.querySelector<HTMLElement>("[role=dialog]")!);
+    settings.button.focus();
+    expect(fixture.controller.move(1)).toBe(true);
+    expect(document.activeElement?.textContent).toBe(destination);
+  });
+
   it("keeps focus inside a dialog or an open popup", () => {
     using fixture = setup();
     fixture.area("sidebar", 0);

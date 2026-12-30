@@ -27665,5 +27665,10 @@
   "634863d2483d9403": "Bilderna eller typsnitten i den finns på en annan server. Lägg till dem i designen från deras filer.",
   "be353890eb8746ad": ["Designen innehåller redan ", ["size"], " MB filer, det mesta den kan."],
   "a038e89e8d13c225": "Lägger till filer…",
-  "d59de055dc5eea90": "Texten som det var till för togs bort eller kan inte längre ändras. Lägg till typsnittet igen."
+  "d59de055dc5eea90": "Texten som det var till för togs bort eller kan inte längre ändras. Lägg till typsnittet igen.",
+  "c28af9ca36ae37ef": ["Hem, ", ["server"]],
+  "159b2296d14d5928": "Chattar",
+  "e0817aa107ea1d3d": "Teamet",
+  "d1c2b2f918ea6131": "Välj kolumnens ikoner",
+  "f12bbe46d1da71a2": "Gäller efter omladdning."
 }

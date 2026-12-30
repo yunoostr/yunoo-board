@@ -27450,5 +27450,10 @@
   "634863d2483d9403": "Its images or fonts are on another server. Add them to this design from their files.",
   "be353890eb8746ad": ["This design already holds ", ["size"], " MB of files, the most it can."],
   "a038e89e8d13c225": "Adding files…",
-  "d59de055dc5eea90": "The text it was for was deleted, or can no longer be changed. Add the font again."
+  "d59de055dc5eea90": "The text it was for was deleted, or can no longer be changed. Add the font again.",
+  "c28af9ca36ae37ef": ["Home, ", ["server"]],
+  "159b2296d14d5928": "Chats",
+  "e0817aa107ea1d3d": "The team",
+  "d1c2b2f918ea6131": "Choose the column's icons",
+  "f12bbe46d1da71a2": "Applies after a reload."
 }
