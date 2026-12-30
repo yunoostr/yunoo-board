@@ -23,6 +23,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ThreadApproval } from "../new-design/requests/ThreadApproval";
 import { AppCallCard } from "./AppCallCard";
 import { ApprovalText } from "./ApprovalText";
+import { ComposerBanner } from "./ComposerBanner";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { useApprovalTextGuard } from "./useApprovalTextGuard";
@@ -181,7 +182,7 @@ export function ChildThreadApprovals({
       approvals.find(({ approval }) => approval.responseCapability === "live") ?? approvals[0];
     if (comesAfterOwn || entry === undefined) return null;
     return (
-      <div className="mx-auto mb-2 w-full max-w-(--chat-content-max-width)">
+      <ComposerBanner.Attachment className="mx-auto max-w-(--chat-content-max-width)">
         <ChildApproval
           key={childApprovalKey(entry)}
           entry={entry}
@@ -191,7 +192,7 @@ export function ChildThreadApprovals({
             approvals.length > 1 ? gt`${{ step: 1 }} of ${{ total: approvals.length }}` : undefined
           }
         />
-      </div>
+      </ComposerBanner.Attachment>
     );
   }
   return (

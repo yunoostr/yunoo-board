@@ -191,21 +191,31 @@ html[data-new-design] {
     }
   }
 
-  /* The conversation scrolls behind the field and must not come out below it: the page's color goes
-     from inside the field, past its round corners, to the bottom, as wide as the rows can paint. */
-  & [data-chat-composer-overlay] [data-composer-card] + * {
+  /* The conversation scrolls behind the field and must not come out below it, nor between it and
+     what stands over it: the page's color fills those places, as wide as the rows can paint. */
+  &
+    [data-chat-composer-overlay]:has([data-composer-card])
+    :is([data-composer-card] + *, [data-slot="composer-banner-attachment"]) {
     position: relative;
 
     &::before {
       content: "";
       position: absolute;
       z-index: -1;
+      /* From inside the field, past its round corners, to the bottom. */
       inset-block: -1.5rem calc(-1.25rem - env(safe-area-inset-bottom));
       inset-inline-start: min(-0.5rem, var(--html-preview-lane-offset, 0px));
       width: max(100% + 1rem, var(--html-preview-lane-width, 0px));
       background: var(--color-nd-panel);
       pointer-events: none;
     }
+  }
+
+  /* From inside a card over the field to inside what comes next, past the round corners of both. */
+  &
+    [data-chat-composer-overlay]:has([data-composer-card])
+    [data-slot="composer-banner-attachment"]::before {
+    inset-block: calc(100% - 1rem) -1.5rem;
   }
 
   & [data-composer-send] {
