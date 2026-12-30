@@ -30,6 +30,7 @@ import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar
 import { AppFrameContext, FrameList } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
 import { PageRail } from "./PageRail";
+import { railPageOf } from "./railPage";
 import { SpaceFormDialog } from "./spaces/SpaceForm";
 import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
 import { railPageOf } from "./railPage";

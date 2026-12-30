@@ -211,13 +211,13 @@ import {
   botForMenuAction,
   buildDraftActionMenuItems,
   buildGroupMenuItems,
-  buildThreadGroupMenuItems,
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
   isThreadTriageAction,
   threadActionRequiresOperate,
   threadBotMenu,
 } from "./threadActionMenu.logic";
+import { canOperateThreads, checkThreadOperations, openThreadGroupMenu } from "./threadGroupMenu";
 import { useSetThreadBot } from "../hooks/useSetThreadBot";
 import { useSidebarBots } from "../state/bots";
 import { botsOfOpenSpace, spaceRefOfShell, useSpaceView } from "../state/spaces";
@@ -997,30 +997,6 @@ function ProjectScopeRowIcon(props: { isSelected: boolean; children: ReactNode }
   );
 }
 
-function canOperateThreads(
-  threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId">>,
-  triage = false,
-): boolean {
-  return threads.every((thread) =>
-    triage
-      ? threadTriagePermitted(thread.environmentId)
-      : readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
-  );
-}
-
-function checkThreadOperations(
-  threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId">>,
-  triage = false,
-): boolean {
-  if (canOperateThreads(threads, triage)) return true;
-  toastManager.add({
-    type: "error",
-    title: m(msg("Thread action unavailable")),
-    description: m(msg("This connection cannot change one or more selected threads.")),
-  });
-  return false;
-}
-
 const SIDEBAR_DRAG_DISTANCE = 6;
 
 // dnd-kit's 20% edge zone at full speed runs the list away while the pointer rests near the bottom.
@@ -1203,7 +1179,7 @@ export default function Sidebar({
   // Hold dropped rows until server placement is confirmed; block another pickup from replacing the hold.
   const [optimisticDrop, setOptimisticDrop] = useState<SidebarOptimisticDrop | null>(null);
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
-  const [threadSearchQuery, setThreadSearchQuery] = useState("");
+  const [typedSearchQuery, setThreadSearchQuery] = useState("");
   const [searchHighlightKey, setSearchHighlightKey] = useState<string | null>(null);
   const [scrollActiveSearchResult, setScrollActiveSearchResult] = useState(true);
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
@@ -1280,12 +1256,19 @@ export default function Sidebar({
   const archivedProjectKeys = new Set(
     projectGroups.filter((project) => project.archived).map((project) => project.projectKey),
   );
-  const chosenProjectScopeKeys = resolveSidebarProjectScopeKeys({
-    groups: projectGroups,
-    keys: persistedProjectScopeKeys,
-    settings: projectGroupingSettings,
-    canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
-  }).filter((key) => !archivedProjectKeys.has(key));
+  const sidebarMode = useClientSettings((s) => s.sidebarMode);
+  const bar = botBar !== undefined && sidebarMode === "bots" ? botBar : null;
+  // The new bar has no project picker and no search field: a project chosen or words typed where
+  // they are do nothing in it, and are found again there.
+  const chosenProjectScopeKeys =
+    bar !== null
+      ? []
+      : resolveSidebarProjectScopeKeys({
+          groups: projectGroups,
+          keys: persistedProjectScopeKeys,
+          settings: projectGroupingSettings,
+          canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+        }).filter((key) => !archivedProjectKeys.has(key));
   const chosenProjectGroups = scopeGroups.filter((project) =>
     chosenProjectScopeKeys.includes(project.projectKey),
   );
@@ -1299,12 +1282,11 @@ export default function Sidebar({
             ),
           ),
         );
+  const threadSearchQuery = bar !== null ? "" : typedSearchQuery;
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
   const sidebarBots = useSidebarBots();
   const { entries: environmentBots, waiting: botsWaiting } = sidebarBots;
-  const sidebarMode = useClientSettings((s) => s.sidebarMode);
-  const bar = botBar !== undefined && sidebarMode === "bots" ? botBar : null;
   // Outside the new design no space is open: every bot and every thread shows.
   const spaces = useSpaceView();
   const spaceBots = botsOfOpenSpace(spaces, sidebarBots);
@@ -3406,9 +3388,9 @@ export default function Sidebar({
               ...(groups ? { grouped: !!thread.group, groups } : {}),
               ...(bots ? { bots } : {}),
               branch: thread.branch ?? null,
-              // An archived project is not a filter choice.
+              // An archived project is not a filter choice, and the new bar has no filter.
               projectFilter:
-                threadProjectGroup && !threadProjectGroup.archived
+                threadProjectGroup && !threadProjectGroup.archived && bar === null
                   ? {
                       label: threadProjectGroup.displayName,
                       isActive: projectScopeKeys.includes(threadProjectGroup.projectKey),
@@ -3701,70 +3683,29 @@ export default function Sidebar({
     });
   const handleBotGroupContextMenu = useStableCallback(
     (
-      ...[{ group, bot, threads: members }, position, source]: Parameters<
+      ...[{ group, bot, threads }, position, source]: Parameters<
         BotThreadActions["onGroupContextMenu"]
       >
     ) => {
-      void (async () => {
-        const api = readLocalApi();
-        if (!api) return;
-        const destinations = newThreadDestinationsOf(members);
-        const clicked = await settlePromise(() =>
-          api.contextMenu.show(
-            buildThreadGroupMenuItems({
-              destinations,
-              settled: members.every((thread) => thread.settledOverride === "settled"),
-              canEdit: canOperateThreads(members),
-              canSettle: canOperateThreads(members, true),
-            }),
-            position,
-            source,
-          ),
-        );
-        if (clicked._tag === "Failure" || clicked.value === null) return;
-        // Read again: threads can settle, join or leave while the menu is open.
-        const current = members.flatMap((member) => {
-          const thread = readThreadShell(scopeThreadRef(member.environmentId, member.id));
-          return thread?.group?.id === group.id ? [thread] : [];
-        });
-        switch (clicked.value) {
-          case "settle":
-          case "unsettle": {
-            const settles = clicked.value === "settle";
-            const targets = current.filter(
-              (thread) => (thread.settledOverride === "settled") !== settles,
-            );
-            if (!checkThreadOperations(targets, true)) return;
-            const refs = targets.map((thread) => scopeThreadRef(thread.environmentId, thread.id));
-            if (settles) void settleTogether(refs);
-            else refs.forEach(attemptUnsettle);
-            return;
+      void openThreadGroupMenu({
+        group,
+        threads,
+        destinations: newThreadDestinationsOf(threads),
+        position,
+        source,
+        onSettle: (refs) => void settleTogether(refs),
+        onUnsettle: (refs) => refs.forEach(attemptUnsettle),
+        onNewThread: async (projectRef) => {
+          if (isMobile) setOpenMobile(false);
+          // Started from a bot's list, it is that bot's: else it would not show under the heading.
+          const started = await handleNewThread(projectRef, { group });
+          if (started) {
+            useComposerDraftStore
+              .getState()
+              .setDraftThreadContext(started.draftId, { botId: bot.id });
           }
-          case "rename":
-          case "dissolve":
-            if (checkThreadOperations(current))
-              openThreadGroupDialog({
-                kind: clicked.value,
-                group: current[0]?.group ?? group,
-                threads: current,
-              });
-            return;
-          case "new-threads":
-            return;
-          default: {
-            const destination = destinations[Number(clicked.value.slice("new-thread:".length))];
-            if (!destination) return;
-            if (isMobile) setOpenMobile(false);
-            // Started from a bot's list, it is that bot's: else it would not show under the heading.
-            const started = await handleNewThread(destination.projectRef, { group });
-            if (started) {
-              useComposerDraftStore
-                .getState()
-                .setDraftThreadContext(started.draftId, { botId: bot.id });
-            }
-          }
-        }
-      })();
+        },
+      });
     },
   );
 

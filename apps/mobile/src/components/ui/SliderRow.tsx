@@ -9,7 +9,10 @@ import * as Haptics from "expo-haptics";
 import { useRef } from "react";
 import { View } from "react-native";
 
+import { cn } from "../../lib/cn";
+import { useRowForm } from "../../new-design/rows/row-form-context";
 import { AppText } from "./AppText";
+import { ListRowLayout } from "./ListRowLayout";
 import { SymbolView } from "./AppSymbol";
 import { NativeThemeHost } from "./NativeThemeHost";
 import type { SliderRowProps } from "./SliderRow.types";
@@ -18,6 +21,7 @@ import { useControlTheme } from "./useControlTheme";
 export type { SliderRowProps } from "./SliderRow.types";
 
 export function SliderRow(props: SliderRowProps) {
+  const rowForm = useRowForm();
   const { colors } = useControlTheme();
   // The value of the drag in progress; null until the drag moves.
   const draft = useRef<number | null>(null);
@@ -33,15 +37,19 @@ export function SliderRow(props: SliderRowProps) {
     props.onChange(next);
   };
   return (
-    <View className={props.disabled ? "gap-1 p-4 opacity-[0.45]" : "gap-1 p-4"}>
-      <View className="flex-row items-center gap-4">
-        <SymbolView name={props.icon} size={22} tintColorClassName="accent-icon" />
-        <AppText className="flex-1 text-lg text-foreground">{props.label}</AppText>
-        <AppText className="text-base font-yunoo-medium text-foreground-muted">
-          {props.valueLabel}
-        </AppText>
-      </View>
-      <View className="flex-row items-center gap-3">
+    <View className={cn(rowForm ? "pb-2" : "gap-1 p-4", props.disabled && "opacity-[0.45]")}>
+      {rowForm ? (
+        <ListRowLayout icon={props.icon} label={props.label} detail={props.valueLabel} />
+      ) : (
+        <View className="flex-row items-center gap-4">
+          <SymbolView name={props.icon} size={22} tintColorClassName="accent-icon" />
+          <AppText className="flex-1 text-lg text-foreground">{props.label}</AppText>
+          <AppText className="text-base font-yunoo-medium text-foreground-muted">
+            {props.valueLabel}
+          </AppText>
+        </View>
+      )}
+      <View className={cn("flex-row items-center gap-3", rowForm && "px-4")}>
         {props.minimumIcon ? (
           <SymbolView name={props.minimumIcon} size={15} tintColorClassName="accent-icon-muted" />
         ) : null}

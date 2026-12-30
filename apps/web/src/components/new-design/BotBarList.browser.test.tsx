@@ -166,8 +166,8 @@ it("shows one row per bot: its state, its name and what it said last, or its rol
   await using screen = await render(bar(barProps()));
   await expect
     .element(screen.getByTestId("bot-bar-felix"))
-    .toHaveTextContent(/Your turn · Which price for the class\?/);
-  await expect.element(screen.getByTestId("bot-bar-colette")).toHaveTextContent(/Announcements/);
+    .toMatchTextContent(/Your turn · Which price for the class\?/);
+  await expect.element(screen.getByTestId("bot-bar-colette")).toMatchTextContent(/Announcements/);
   await expect.element(screen.getByRole("img", { name: "1 waiting for you" })).toBeVisible();
   // Its threads are tabs above the conversation, not rows.
   expect(screen.container.querySelectorAll("li")).toHaveLength(3);
@@ -196,8 +196,8 @@ it("says a thread finished until it is opened", async () => {
     thread("seen", nour.id, { latestRun, lastVisitedAt: "2026-12-10T11:00:00.000Z" }),
   ];
   await using screen = await render(bar(barProps()));
-  await expect.element(screen.getByTestId("bot-bar-felix")).toHaveTextContent(/Unread/);
-  await expect.element(screen.getByTestId("bot-bar-nour")).not.toHaveTextContent(/Unread/);
+  await expect.element(screen.getByTestId("bot-bar-felix")).toMatchTextContent(/Unread/);
+  await expect.element(screen.getByTestId("bot-bar-nour")).not.toMatchTextContent(/Unread/);
 });
 
 it("offers every action of a bot by keyboard, and applies the one chosen", async () => {
@@ -333,7 +333,7 @@ it("keeps the faces and their names when the bar is folded", async () => {
   await expect.element(screen.getByRole("button", { name: /Félix/ })).toBeVisible();
   await expect.element(screen.getByRole("img", { name: "1 waiting for you" })).toBeVisible();
   await expect.element(screen.getByTestId("bot-bar-nour")).toBeVisible();
-  await expect.element(screen.getByTestId("bot-bar-felix")).not.toHaveTextContent(/Which price\?/);
+  await expect.element(screen.getByTestId("bot-bar-felix")).not.toMatchTextContent(/Which price\?/);
   await userEvent.hover(screen.getByTestId("bot-bar-felix"));
   await expect.element(screen.getByTestId("bot-bar-felix")).toHaveAccessibleName(/Félix/);
 });
@@ -344,9 +344,10 @@ it("moves neither the list nor the scroll when one of 60 bots gets a message", a
   const props = barProps(many, { ungrouped: many.map((entry) => entry.id), groups: [] });
   const quiet = many.map((entry) => thread(`t-${entry.id}`, entry.id, {}, "Ready."));
   mocks.shells = quiet;
+  // News comes with a new list, as from the server.
   const view = () => (
     <div data-testid="scroller" style={{ height: 400, overflowY: "auto" }}>
-      {bar(props)}
+      {bar({ ...props, bots: { ...props.bots, lists: [...props.bots.lists] } })}
     </div>
   );
   await using screen = await render(view());
@@ -371,7 +372,7 @@ it("moves neither the list nor the scroll when one of 60 bots gets a message", a
       : shell,
   );
   await screen.rerender(view());
-  await expect.element(screen.getByTestId("bot-bar-bot-3")).toHaveTextContent(/Your turn/);
+  await expect.element(screen.getByTestId("bot-bar-bot-3")).toMatchTextContent(/Your turn/);
   expect(places()).toEqual(before);
   expect(scroller.scrollTop).toBe(1200);
 });

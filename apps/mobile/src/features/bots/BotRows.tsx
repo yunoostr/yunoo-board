@@ -83,7 +83,7 @@ function StatusLine(props: { readonly entry: DirectoryBot }) {
   );
 }
 
-function useBotTimeText(entry: DirectoryBot, now: number) {
+export function useBotTimeText(entry: DirectoryBot, now: number) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const at = entry.latestMessage?.at ?? entry.activityAt;
@@ -113,7 +113,7 @@ function BotTime(props: { readonly entry: DirectoryBot; readonly now: number }) 
 }
 
 /** What a screen reader says of a row: the visible parts, then what the colours and dots mean. */
-function useBotRowLabel(input: {
+export function useBotRowLabel(input: {
   readonly entry: DirectoryBot;
   readonly now: number;
   readonly showEnvironment: boolean;
