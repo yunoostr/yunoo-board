@@ -2,10 +2,17 @@
  * What a change does to an element of a design file, worked out the same way by the client, which
  * shows it at once, and by the server, which decides.
  */
-import { DESIGN_ELEMENT_PROPS, type DesignElementType, type DesignProps } from "@yunoo/contracts";
+import {
+  DESIGN_ELEMENT_PROPS,
+  DESIGN_LIMITS,
+  type DesignElementType,
+  type DesignProps,
+} from "@yunoo/contracts";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
+
+import { readDesignPath } from "./designPath.ts";
 
 type Json = DesignProps[string];
 type JsonObject = { readonly [key: string]: Json };
@@ -92,6 +99,15 @@ export const patchDesignProps = (
   }
   const known = decode(changed);
   if (Result.isFailure(known)) return Result.fail(String(known.failure));
+  if (
+    type === "path" &&
+    typeof changed.data === "string" &&
+    readDesignPath(changed.data) === null
+  ) {
+    return Result.fail(
+      `"data" is not a path of at most ${DESIGN_LIMITS.pathPoints} points, as "M0,0L24,0L12,20Z".`,
+    );
+  }
   const unknown = unknownSetting(patch, known.success, "");
   return unknown === null
     ? Result.succeed(merged)

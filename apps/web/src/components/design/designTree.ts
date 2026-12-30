@@ -19,7 +19,7 @@ import {
   turned,
   uprightAround,
 } from "./designGeometry";
-import { inkAround } from "./designPaint";
+import { inkAround, shapePaints, strokesOf } from "./designPaint";
 import { textSize } from "./designText";
 import {
   boundsOf,
@@ -31,6 +31,7 @@ import {
   rectOf,
   touches,
 } from "./designView";
+import { isInPath, nearestOnPath, pathShape } from "./pen/pathShape";
 
 export interface DesignNode {
   readonly element: DesignElement;
@@ -74,6 +75,15 @@ const boxOf = (element: DesignElement, children: ReadonlyArray<DesignNode>): Des
   const rotation = numberOr(props.rotation, 0);
   if (type === "text") return { ...rect, ...textSize(element), rotation };
   if (type === "line") return { ...rect, height: 0, rotation };
+  if (type === "path") {
+    const { bounds } = pathShape(element);
+    return {
+      ...rect,
+      width: numberOr(props.width, bounds === null ? 0 : Math.max(0, bounds.x + bounds.width)),
+      height: numberOr(props.height, bounds === null ? 0 : Math.max(0, bounds.y + bounds.height)),
+      rotation,
+    };
+  }
   if (type === "group") {
     const held = boundsOf(children.map(({ extent }) => extent));
     return {
@@ -113,8 +123,10 @@ const asPlace = (box: DesignBox) => placeIn(PAGE_SPACE, box);
 function makeNode(element: DesignElement, children: ReadonlyArray<DesignNode>): DesignNode {
   const box = boxOf(element, children);
   const inside = { x: 0, y: 0, width: box.width, height: box.height };
-  const held = boundsOf(children.map(({ extent }) => extent));
-  const painted = boundsOf(children.map(({ ink }) => ink));
+  // The curves of a path may leave the box that a file gives it.
+  const curves = element.type === "path" ? pathShape(element).bounds : null;
+  const held = curves ?? boundsOf(children.map(({ extent }) => extent));
+  const painted = curves ?? boundsOf(children.map(({ ink }) => ink));
   const isFrame = element.type === "frame";
   const clips =
     isFrame && element.props.overflow !== true && painted !== null && !contains(inside, painted);
@@ -203,10 +215,26 @@ export const isLocked = (tree: DesignTree, id: string): boolean => {
 const into = (box: DesignBox, point: DesignPoint) =>
   plus(turned(minus(point, middleOf(box)), -box.rotation), { x: box.width / 2, y: box.height / 2 });
 
+/** On the curve or its stroke, or in what is filled. Without a fill, an open one has no inside. */
+const hitsPath = (element: DesignElement, box: DesignBox, at: DesignPoint, reach: number) => {
+  const { path, bounds } = pathShape(element);
+  const { fills, strokes, fillRule } = element.props;
+  if (bounds === null) return false;
+  // As small as an icon seen from afar: its holes are not to be aimed at either.
+  const isTiny = Math.max(bounds.width, bounds.height) < 2 * reach;
+  if (isTiny) return contains(grown(bounds, reach, reach), { ...at, width: 0, height: 0 });
+  const widest = Math.max(0, ...strokesOf(strokes).map(({ width }) => width));
+  if (nearestOnPath(path, at, Math.max(reach, widest / 2)) !== null) return true;
+  const isFilled = shapePaints(fills, box).length > 0;
+  const inside = isFilled ? path : path.filter(({ closed }) => closed);
+  return isInPath(inside, fillRule === "evenodd" ? "evenodd" : "nonzero", at);
+};
+
 const hits = ({ element, box }: DesignNode, at: DesignPoint, reach: number) => {
   const { width, height } = box;
   const inside = { x: 0, y: 0, width, height };
   const spot = { ...at, width: 0, height: 0 };
+  if (element.type === "path") return hitsPath(element, box, at, reach);
   // Too small or too thin to be aimed at.
   if (Math.min(width, height) < 2 * reach) return contains(grown(inside, reach, reach), spot);
   if (!contains(inside, spot)) return false;

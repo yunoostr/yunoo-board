@@ -166,9 +166,24 @@ export const DesignShape = memo(function DesignShape({
     case "star":
     case "path": {
       const path = outlinePath(node);
-      if (backdropFilter === undefined) {
+      const isFlat = box.width === 0 || box.height === 0;
+      if (backdropFilter === undefined || isFlat) {
         return (
-          <svg data-design-element={element.id} className="absolute overflow-visible" style={style}>
+          <svg
+            data-design-element={element.id}
+            className="absolute overflow-visible"
+            // A browser draws nothing of an SVG without a width or a height.
+            style={
+              isFlat
+                ? {
+                    ...style,
+                    width: Math.max(1, box.width),
+                    height: Math.max(1, box.height),
+                    transformOrigin: `${box.width / 2}px ${box.height / 2}px`,
+                  }
+                : style
+            }
+          >
             {shadows}
             <FilledShape node={node} path={path} />
           </svg>

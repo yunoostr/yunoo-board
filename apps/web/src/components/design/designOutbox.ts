@@ -55,14 +55,21 @@ export interface OwnDesignWork {
   readonly has: (element: DesignElement) => boolean;
   /** Whether something else holds an element than when the batch was made. */
   readonly isElsewhere: (element: DesignElement) => boolean;
+  /** Whether a path has other points than when the batch was made. */
+  readonly isRedrawn: (element: DesignElement) => boolean;
 }
-const NO_WORK: OwnDesignWork = { revision: 0, has: () => false, isElsewhere: () => false };
+const NO_WORK: OwnDesignWork = {
+  revision: 0,
+  has: () => false,
+  isElsewhere: () => false,
+  isRedrawn: () => false,
+};
 
 /**
  * Sends the very same batch until the server answers: it applies it once. Over someone else's change
  * of the element, it goes on top if `isOnTop`; never a deletion or an undo, which only take back
  * what the person has seen. A deletion does take along what is their `own` work. A place is not
- * written in another holder than the one it was worked out in.
+ * written in another holder than the one it was worked out in, nor the points of a path over others.
  */
 export async function sendDesignBatch(
   apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>,
@@ -101,6 +108,15 @@ export async function sendDesignBatch(
       return outcome;
     }
     const now = new Map(changed.map((element) => [element.id, element]));
+    // The points of a path are one setting: on top, they would take back someone else's.
+    const isRedrawn = input.operations.some(
+      (operation) =>
+        operation.type === "update" &&
+        "data" in operation.props &&
+        now.has(operation.id) &&
+        own.isRedrawn(now.get(operation.id)!),
+    );
+    if (isRedrawn) return outcome;
     const placed = new Set(input.operations.flatMap(({ type, id }) => (type === "move" ? id : [])));
     const operations = input.operations.map((operation) => {
       const element = now.get(operation.id);
@@ -279,6 +295,10 @@ export function makeDesignOutbox(): DesignOutbox {
             isElsewhere: ({ id, parentId }) =>
               batch.step.changed.some(
                 ({ before }) => before.id === id && before.parentId !== parentId,
+              ),
+            isRedrawn: ({ id, props }) =>
+              batch.step.changed.some(
+                ({ before }) => before.id === id && before.props.data !== props.data,
               ),
           },
         );

@@ -77,6 +77,26 @@ describe("sendDesignBatch", () => {
     expect(sent[1]!.batchId).not.toBe("first");
   });
 
+  it("puts no points of a path over other ones, and says so", async () => {
+    const redrawn: DesignApplyInput = {
+      ...resized,
+      operations: [{ type: "update", id, expectedVersion: 1, props: { data: "M0,0L9,9" } }],
+    };
+    const sendOver = async (isRedrawn: boolean) => {
+      const sent: Array<DesignApplyInput> = [];
+      const outcome = await sendDesignBatch(
+        async (input) => (sent.push(input) === 1 ? changedMeanwhile() : saved),
+        redrawn,
+        async () => {},
+        true,
+        { revision: 0, has: () => false, isElsewhere: () => false, isRedrawn: () => isRedrawn },
+      );
+      return { type: outcome.type, count: sent.length };
+    };
+    expect(await sendOver(true)).toEqual({ type: "refused", count: 1 });
+    expect(await sendOver(false)).toEqual({ type: "saved", count: 2 });
+  });
+
   it("does not go on top when it is not to", async () => {
     const { outcome, sent } = await sendAs(false, resized, { type: "lost" }, changedMeanwhile());
     expect(outcome.type).toBe("refused");

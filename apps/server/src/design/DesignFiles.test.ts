@@ -1114,7 +1114,7 @@ it.effect("forgets the oldest versions first past the limit, never the file as i
     const page = yield* pageIn(files, target);
     const text = (letter: string, length = 3000) => ({
       name: letter.repeat(200),
-      data: "M".repeat(length),
+      data: "M0 0".padEnd(length),
     });
     yield* change(files, target, [add("path", page, "path", text("a"))]);
     const seen = [yield* drawing(files, target)];
