@@ -40,7 +40,7 @@ import { GITHUB_KEYS_FILE, kindsOf, makeGitHubKeys } from "./BotGitHub.ts";
 import { deactivate, leaveGitHub, leavesSomething, offReport } from "./deactivation.ts";
 import { MAC_WINDOW } from "./macCommands.ts";
 import { ROOT_SCRIPT } from "./scripts.ts";
-import { offersProtection, releaseTargets } from "./system.ts";
+import { isInWsl, offersProtection, releaseTargets } from "./system.ts";
 
 type Failure = NonNullable<BotProtectionSetup["failure"]>;
 
@@ -105,11 +105,6 @@ const windowOpener = Effect.gen(function* () {
   }
   // A display forwarded over SSH is another machine's.
   if (!(env.WAYLAND_DISPLAY || env.DISPLAY) || env.SSH_CONNECTION) return undefined;
-  const kernel = yield* fs
-    .readFileString("/proc/sys/kernel/osrelease")
-    .pipe(Effect.orElseSucceed(() => ""));
-  // WSL shows windows, but has nothing that asks for a password.
-  if (kernel.toLowerCase().includes("microsoft")) return undefined;
   for (const pkexec of PKEXEC) {
     // Never a question on the terminal the server may have been started from.
     const ask: AskInWindow = [pkexec, "--disable-internal-agent"];
@@ -142,6 +137,7 @@ export const make = Effect.gen(function* () {
     // The command wants the account Yunoo runs under, and none was tried as root.
     (yield* HostProcess.UserId) !== 0;
 
+  const holds = !(yield* isInWsl);
   const ask = supported ? yield* windowOpener : undefined;
   let turnOn: BotProtectionSetup["turnOn"] = !supported
     ? "none"
@@ -465,7 +461,14 @@ export const make = Effect.gen(function* () {
             ? off.gitHubKeysLeft
             : // Off, the bots have no key: any still noted was not seen to end, whoever turned it off.
               [...new Set([...off.gitHubKeysLeft, ...kindsOf(yield* gitHubKeys.read)])];
-      return { turnOn, command, step, failure, turnOff: { ...off, gitHubKeysLeft } };
+      return {
+        turnOn,
+        ...(holds ? {} : { holds }),
+        command,
+        step,
+        failure,
+        turnOff: { ...off, gitHubKeysLeft },
+      };
     }),
     turnOn: start("on", change),
     turnOff: start("off", changeOff),

@@ -16390,6 +16390,7 @@
   ],
   "531ba76cfadc99b0": "O que a proteção cobre",
   "06294a2831b9945b": "Seus bots trabalham em uma conta oculta do computador. Eles não podem abrir seus arquivos nem os do Yunoo, e só usam seus apps com o que você dá, mesmo com acesso total.",
+  "7acf3dac4aee9121": "A proteção não funciona no WSL: seus bots podem acessar seus arquivos e apps. Desative-a.",
   "1d62317b9d6952af": "O que ela não cobre",
   "da773dc4c8fddbfd": "Ela separa seus bots de você, não uns dos outros. Eles compartilham uma única conta e uma única conexão para Claude, Codex e GitHub: um bot pode ler as conversas dos outros.",
   "0f0d6a57947e146a": "O histórico só mostra o que passa pelo Yunoo. O que um bot faz de outra forma, por exemplo com o GitHub no terminal dele, não aparece.",

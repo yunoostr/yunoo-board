@@ -131,6 +131,8 @@ interface Machine {
   readonly appsEnabled?: boolean;
   /** `noted`: as `protect.json` says. */
   readonly isOn?: boolean | "noted";
+  /** What its kernel is called. */
+  readonly kernel?: string;
   /** Where its pkexec is. */
   readonly pkexec?: string;
   /** Whether the bots' agents are there already. */
@@ -192,6 +194,10 @@ const onMachine = <A, E>(
           link.startsWith(BOTS_AGENTS) && machine.hasAgents !== false
             ? Effect.succeed("1.0.0")
             : fs.readLink(link),
+        readFileString: (at, encoding) =>
+          at === "/proc/sys/kernel/osrelease"
+            ? Effect.succeed(machine.kernel ?? "6.8.0-generic")
+            : fs.readFileString(at, encoding),
         exists: (at) =>
           at.startsWith(BOTS_AGENTS)
             ? Effect.succeed(machine.hasAgents !== false)
@@ -234,6 +240,7 @@ it.effect.each([
   ["macOS", { platform: "darwin" }, "none"],
   ["Windows", { platform: "win32" }, "none"],
   ["Yunoo running as root", { uid: 0 }, "none"],
+  ["WSL", { kernel: "5.15.0-microsoft-standard-WSL2" }, "none"],
 ] as const satisfies ReadonlyArray<readonly [string, Machine, BotProtectionSetup["turnOn"]]>)(
   "says what %s can do",
   ([, machine, turnOn]) =>
@@ -245,6 +252,22 @@ it.effect.each([
         }
       }),
     ),
+);
+
+it.effect("says that protection already on doesn't hold in WSL, and only there", () =>
+  Effect.gen(function* () {
+    const kernel = "5.15.0-microsoft-standard-WSL2";
+    for (const [machine, holds] of [
+      [{ isOn: true, kernel }, false],
+      [{ isOn: true }, undefined],
+    ] as const) {
+      yield* onMachine(machine, ({ service }) =>
+        Effect.gen(function* () {
+          assert.equal((yield* service.setup).holds, holds);
+        }),
+      );
+    }
+  }),
 );
 
 const isAsking = ({ step }: BotProtectionSetup) => step === "password";

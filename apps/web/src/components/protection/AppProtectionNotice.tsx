@@ -7,7 +7,7 @@ import { useBotProtection } from "~/state/botProtection";
 import { useAppsShown } from "../atelier/apps/useAtelierApps";
 import { Button } from "../ui/button";
 import { ProtectDialog } from "./ProtectDialog";
-import { missingAgents } from "./protection.logic";
+import { isProtected, missingAgents } from "./protection.logic";
 import { useNames } from "./Step";
 
 /** False until what this notice says is known, so a page can wait for it and not move after. */
@@ -50,7 +50,7 @@ export function AppProtectionNotice(props: {
       </T>
     );
     action = <T context="a sign-in">Connect</T>;
-  } else if (!state.isOn && beyond.length > 0) {
+  } else if (!isProtected(state) && beyond.length > 0) {
     text =
       beyond.length === 1 ? (
         <T>
@@ -90,7 +90,7 @@ export function AppProtectionNotice(props: {
           )}
         </div>
       )}
-      {wasOpened && state.isOn && text === null ? (
+      {wasOpened && isProtected(state) && text === null ? (
         // Where focus comes back to, once the button is gone.
         <p ref={end} tabIndex={-1} className="sr-only">
           <T>Your apps are protected</T>

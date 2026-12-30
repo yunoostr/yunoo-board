@@ -59,6 +59,8 @@ const BotProtectionSetup = Schema.Struct({
    * `command`: `command` does, in a terminal there. `none`: protection doesn't run on this machine.
    */
   turnOn: Schema.Literals(["window", "command", "none"]),
+  /** False where protection doesn't hold even when it is on, as an earlier Yunoo let it go on there. */
+  holds: Schema.optionalKey(Schema.Boolean),
   command: Schema.String,
   /** `preparing` downloads the bots' agents; `password` waits for the person; then nothing stops it. */
   step: Schema.NullOr(Schema.Literals(["preparing", "password", "applying"])),

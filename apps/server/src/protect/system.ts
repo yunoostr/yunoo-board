@@ -20,10 +20,21 @@ export const holdsProtection = (platform: NodeJS.Platform) =>
 /** Set by the trial of protection on macOS, which people can't turn on yet. */
 const MACOS_TRIAL = "YUNOO_PROTECT_MACOS_TRIAL";
 
+/** Whether this machine is Windows' Linux, where protection doesn't hold. */
+export const isInWsl = Effect.gen(function* () {
+  if ((yield* HostProcess.Platform) !== "linux") return false;
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.readFileString("/proc/sys/kernel/osrelease").pipe(
+    Effect.map((kernel) => kernel.toLowerCase().includes("microsoft")),
+    Effect.orElseSucceed(() => false),
+  );
+});
+
 /** The same for this machine, where the trial may run. */
 export const offersProtection = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
+  if (yield* isInWsl) return false;
   return protects(platform) || (platform === "darwin" && env[MACOS_TRIAL] === "1");
 });
 
