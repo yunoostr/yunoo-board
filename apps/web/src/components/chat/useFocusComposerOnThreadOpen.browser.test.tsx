@@ -6,7 +6,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { act, fakeTimers, render } from "../../../test/render";
 import { useFocusComposerOnThreadOpen } from "./useFocusComposerOnThreadOpen";
 
-function ThreadProbe(props: { threadId: string }) {
+function ThreadProbe(props: { threadId: string; place: object }) {
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   useFocusComposerOnThreadOpen(
@@ -18,7 +18,7 @@ function ThreadProbe(props: { threadId: string }) {
   );
   return (
     <div ref={setRoot}>
-      <div data-sidebar-row="thread:beta">
+      <div {...props.place}>
         <input aria-label="Thread title" />
       </div>
       <textarea aria-label="Message" ref={composerRef} />
@@ -26,11 +26,14 @@ function ThreadProbe(props: { threadId: string }) {
   );
 }
 
-// regression: double-clicking another thread's row lost its rename field to the composer
-it("keeps the sidebar rename input when a double-click opens another thread", async () => {
+// regression: double-clicking another thread's row or tab lost its rename field to the composer
+it.each([
+  ["sidebar", { "data-sidebar-row": "thread:beta" }],
+  ["tab", { "data-thread-tabs": "" }],
+])("keeps the %s rename input when a double-click opens another thread", async (_, place) => {
   // Focus lands immediately on mount and must not steal a rename input on the next frame either.
   using _frames = fakeTimers();
-  await using screen = await render(<ThreadProbe threadId="alpha" />, {
+  await using screen = await render(<ThreadProbe threadId="alpha" place={place} />, {
     // A bare hook probe; nothing here navigates.
     router: false,
   });
@@ -38,7 +41,7 @@ it("keeps the sidebar rename input when a double-click opens another thread", as
 
   const renameInput = screen.getByRole("textbox", { name: "Thread title" });
   renameInput.element().focus();
-  await screen.rerender(<ThreadProbe threadId="beta" />);
+  await screen.rerender(<ThreadProbe threadId="beta" place={place} />);
   await act(() => vi.advanceTimersToNextFrame());
   await expect.element(renameInput).toHaveFocus();
 });

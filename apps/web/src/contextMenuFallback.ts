@@ -137,6 +137,41 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     },
     { tag: "circle", attrs: { cx: "12", cy: "12", r: "3" } },
   ],
+  layers: [
+    {
+      tag: "path",
+      attrs: {
+        d: "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z",
+      },
+    },
+    {
+      tag: "path",
+      attrs: { d: "M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" },
+    },
+    {
+      tag: "path",
+      attrs: { d: "M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" },
+    },
+  ],
+  plus: [
+    { tag: "path", attrs: { d: "M5 12h14" } },
+    { tag: "path", attrs: { d: "M12 5v14" } },
+  ],
+  sliders: [
+    { tag: "path", attrs: { d: "M10 5H3" } },
+    { tag: "path", attrs: { d: "M12 19H3" } },
+    { tag: "path", attrs: { d: "M14 3v4" } },
+    { tag: "path", attrs: { d: "M16 17v4" } },
+    { tag: "path", attrs: { d: "M21 12h-9" } },
+    { tag: "path", attrs: { d: "M21 19h-5" } },
+    { tag: "path", attrs: { d: "M21 5h-7" } },
+    { tag: "path", attrs: { d: "M8 10v4" } },
+    { tag: "path", attrs: { d: "M8 12H3" } },
+  ],
+  user: [
+    { tag: "path", attrs: { d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" } },
+    { tag: "circle", attrs: { cx: "12", cy: "7", r: "4" } },
+  ],
   ungroup: [
     { tag: "rect", attrs: { width: "8", height: "6", x: "5", y: "4", rx: "1" } },
     { tag: "rect", attrs: { width: "8", height: "6", x: "11", y: "14", rx: "1" } },

@@ -33,6 +33,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { canMaintainEnvironment, canUpdateEnvironmentProvider } from "./environment-maintenance";
+import { SettingsNote } from "./components/SettingsNote";
 
 export function SettingsEnvironmentDetailRouteScreen({
   route,
@@ -192,15 +193,15 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
               />
             )}
             {demo ? null : outdated ? (
-              <Text className="px-2 text-sm text-foreground-muted">
+              <SettingsNote className="text-sm text-foreground-muted">
                 <T>This server is older than this app. Update it from source and rebuild it.</T>
-              </Text>
+              </SettingsNote>
             ) : !connected ? (
-              <Text className="px-2 text-sm text-foreground-muted">
+              <SettingsNote className="text-sm text-foreground-muted">
                 <T>Connect this environment to manage it.</T>
-              </Text>
+              </SettingsNote>
             ) : !allowed ? (
-              <Text className="px-2 text-sm text-foreground-muted">
+              <SettingsNote className="text-sm text-foreground-muted">
                 {AsyncResult.isFailure(sessionResult) || session === null || !session.authenticated
                   ? sessionPermissionsUnavailableMessage(
                       {
@@ -212,14 +213,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       messages,
                     )
                   : gt`This connection does not have permission to manage the environment.`}
-              </Text>
+              </SettingsNote>
             ) : null}
             {error ? (
-              <Text selectable className="px-2 text-sm text-danger-foreground">
+              <SettingsNote selectable className="text-sm text-danger-foreground">
                 {error}
-              </Text>
+              </SettingsNote>
             ) : null}
-            {notice ? <Text className="px-2 text-sm text-foreground-muted">{notice}</Text> : null}
+            {notice ? (
+              <SettingsNote className="text-sm text-foreground-muted">{notice}</SettingsNote>
+            ) : null}
             {config && !outdated && !demo ? (
               <>
                 <SettingsSection title="Yunoo">
