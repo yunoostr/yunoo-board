@@ -14,7 +14,7 @@ import {
   BOTS_HOME,
 } from "./scripts.ts";
 
-const isLinux = HostProcess.Platform.defaultValue() === "linux";
+const runsScripts = HostProcess.Platform.defaultValue() !== "win32";
 let root = "";
 let copy = "";
 let tree = "";
@@ -46,7 +46,7 @@ const remove = (at = tree) => sh(BOT_WORKTREE_REMOVE_SCRIPT, copy, at).status;
 const branches = () => git("-C", copy, "branch", "--format=%(refname:short)").split("\n").sort();
 const worktrees = () => git("-C", copy, "worktree", "list", "--porcelain").match(/^worktree /gm);
 
-describe.skipIf(!isLinux)("a task's worktree in the bots' copy", () => {
+describe.skipIf(!runsScripts)("a task's worktree in the bots' copy", () => {
   beforeEach(() => {
     root = NodeFS.realpathSync(NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-tree-")));
     copy = `${root}/work/p1.git`;

@@ -41,11 +41,14 @@ import {
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
   BOTS_GIVEN,
+  BOTS_PATH,
   BOTS_WORK,
   type BotsAgent,
   inBotsHome,
+  TAR_FILES_ALONE,
+  onMac,
 } from "./scripts.ts";
-import { asBots, protects } from "./system.ts";
+import { asBots, holdsProtection } from "./system.ts";
 
 /** In the server's state folder: present while protection is on. */
 export const PROTECT_FILE = "protect.json";
@@ -364,7 +367,7 @@ export const make = Effect.gen(function* () {
 
   // A server that stopped without its runs leaves them to the next one, which kills them first.
   // Only this server holds its state folder (ServerOwnership), so the runs it names are its own.
-  if (platform === "linux") {
+  if (holdsProtection(platform)) {
     const state = yield* readState.pipe(Effect.orElseSucceed(() => Option.none()));
     if (Option.isNone(state) && (yield* botsAccountExists(runner))) {
       yield* Effect.logWarning(
@@ -687,7 +690,7 @@ export const make = Effect.gen(function* () {
         const archive = yield* fs.makeTempFileScoped({ directory: stateDir, prefix: "bot-chat-" });
         const packed = yield* runner.run({
           command: "tar",
-          args: ["-cf", archive, "-C", real[0], "."],
+          args: [...TAR_FILES_ALONE, "-cf", archive, "-C", real[0], "."],
           timeout: "10 minutes",
         });
         // 1: a file changed as it was read, and the archive holds it as it was then.
@@ -745,11 +748,11 @@ export const make = Effect.gen(function* () {
       instance,
       cwd,
     }) {
-      const state = !botThread || !protects(platform) ? Option.none() : yield* readState;
+      const state = !botThread || !holdsProtection(platform) ? Option.none() : yield* readState;
       if (Option.isNone(state)) {
         // An agent of the owner's obeys the instructions and settings of the folder it starts in.
         const owners =
-          cwd == null || !protects(platform)
+          cwd == null || !holdsProtection(platform)
             ? Option.some(cwd)
             : yield* ownersFolder(cwd).pipe(
                 Effect.provideService(FileSystem.FileSystem, fs),
@@ -871,12 +874,13 @@ export const make = Effect.gen(function* () {
           [
             unit,
             state.systemd ? "systemd" : "plain",
-            source.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+            source.PATH ?? BOTS_PATH,
             Object.keys(chosen).join(" "),
             agentProgram(name),
             ...args,
           ],
-          { input: true },
+          // Known by its starter too on macOS, which may hide what the launch marks it with.
+          { input: true, ...(onMac ? { run: unit } : {}) },
         ),
         unit,
         env: chosen,
@@ -939,19 +943,7 @@ export const make = Effect.gen(function* () {
       // A regular file only, read no further than one byte past the limit.
       const result = yield* runner
         .run({
-          command: "sudo",
-          args: [
-            "-n",
-            "-u",
-            state.account,
-            "--",
-            "/bin/sh",
-            "-c",
-            BOT_READ_NAMED_SCRIPT,
-            "yunoo-read",
-            file,
-            String(maxBytes + 1),
-          ],
+          ...asBots(state.account, BOT_READ_NAMED_SCRIPT, [file, String(maxBytes + 1)]),
           timeout: "30 seconds",
           maxOutputBytes: maxBytes + 1,
           outputMode: "truncate",

@@ -16291,6 +16291,7 @@
   "0e2988212144170c": "Nadie escribió la contraseña en diez minutos, así que no cambió nada: tus bots trabajan como antes.",
   "4075d6c8a65eb0a8": "No se pudieron descargar Claude y Codex para tus bots. Comprueba la conexión a internet del ordenador. No cambió nada: tus bots trabajan como antes.",
   "5406a0237899ac91": "El ordenador no pudo activar la protección. Tus bots trabajan como antes.",
+  "ff3b171f776bf352": "Todas las cuentas del ordenador pueden abrir tu carpeta personal, así que tus bots podrían leer tus archivos. No ha cambiado nada. Ciérrala con este comando en un terminal de ese ordenador y vuelve a intentarlo.",
   "ec84ac117c5dae81": "Cerrar",
   "9092a1b2355dd4bb": [
     "Yunoo no puede confirmar que todas las claves de GitHub de tus bots hayan dejado de funcionar. Si aún no lo has hecho, quita «GitHub CLI» de",

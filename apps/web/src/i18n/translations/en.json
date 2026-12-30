@@ -16021,6 +16021,7 @@
   "0e2988212144170c": "Nobody typed the password within ten minutes, so nothing changed: your bots work as before.",
   "4075d6c8a65eb0a8": "Claude and Codex could not be downloaded for your bots. Check the computer’s internet connection. Nothing changed: your bots work as before.",
   "5406a0237899ac91": "The computer could not set protection up. Your bots work as before.",
+  "ff3b171f776bf352": "Every account on the computer can open your home folder, so your bots could read your files there. Nothing changed. Close it with this command in a terminal there, then try again.",
   "ec84ac117c5dae81": "Close",
   "9092a1b2355dd4bb": [
     "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, remove “GitHub CLI” from",

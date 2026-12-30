@@ -1,24 +1,46 @@
 /**
- * What protection needs to know of the system it runs on, in one place: Linux for now. The other
- * half, what each system does as an administrator and as the bots' account, is in scripts.ts.
+ * What protection needs to know of the system it runs on, in one place: Linux, and macOS while it
+ * is on trial there. The other half, what each system does as an administrator and as the bots'
+ * account, is in scripts.ts.
  */
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { BOT_INPUT_FD, type BotsAgent } from "./scripts.ts";
+import { macAsBots } from "./macLaunch.ts";
+import { BOT_INPUT_FD, BOTS_PATH, type BotsAgent, onMac } from "./scripts.ts";
 
-/** Whether protection can run on this system. */
-export const protects = (platform: NodeJS.Platform) => platform === "linux";
+/** Whether anyone can turn protection on on this system. */
+const protects = (platform: NodeJS.Platform) => platform === "linux";
+
+/** Whether protection holds on this system once it is on, a trial's included. */
+export const holdsProtection = (platform: NodeJS.Platform) =>
+  protects(platform) || platform === "darwin";
+
+/** Set by the trial of protection on macOS, which people can't turn on yet. */
+const MACOS_TRIAL = "YUNOO_PROTECT_MACOS_TRIAL";
+
+/** The same for this machine, where the trial may run. */
+export const offersProtection = Effect.gen(function* () {
+  const platform = yield* HostProcess.Platform;
+  const env = yield* HostProcess.Environment;
+  return protects(platform) || (platform === "darwin" && env[MACOS_TRIAL] === "1");
+});
 
 /** What each agent's publisher calls this machine, or undefined where none is published. */
 export const releaseTargets = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const arch = yield* HostProcess.Architecture;
-  if (!protects(yield* HostProcess.Platform) || (arch !== "x64" && arch !== "arm64")) {
-    return undefined;
-  }
+  const platform = yield* HostProcess.Platform;
+  if (!holdsProtection(platform) || (arch !== "x64" && arch !== "arm64")) return undefined;
   const cpu = arch === "arm64" ? "aarch64" : "x86_64";
+  if (platform === "darwin") {
+    const targets: Readonly<Record<BotsAgent, string>> = {
+      claude: `darwin-${arch}`,
+      codex: `${cpu}-apple-darwin`,
+    };
+    return targets;
+  }
   const musl = yield* fs
     .exists(`/lib/libc.musl-${cpu}.so.1`)
     .pipe(Effect.orElseSucceed(() => false));
@@ -38,20 +60,23 @@ export const asBots = (
   script: string,
   args: ReadonlyArray<string>,
   options: { readonly input?: boolean; readonly run?: string } = {},
-) => ({
-  command: "sudo",
-  args: [
-    "-n",
-    "-H",
-    ...(options.input === true ? ["-C", String(BOT_INPUT_FD + 1)] : []),
-    "-u",
-    account,
-    "--",
-    ...(options.run === undefined ? [] : ["/usr/bin/env", `YUNOO_BOT_RUN=${options.run}`]),
-    "/bin/sh",
-    "-c",
-    script,
-    "yunoo-bot",
-    ...args,
-  ],
-});
+) => {
+  const command = ["/bin/sh", "-c", script, "yunoo-bot", ...args];
+  if (onMac) {
+    const mac = macAsBots(BOTS_PATH, options);
+    return { command: mac.command, args: [...mac.args, ...command] };
+  }
+  return {
+    command: "sudo",
+    args: [
+      "-n",
+      "-H",
+      ...(options.input === true ? ["-C", String(BOT_INPUT_FD + 1)] : []),
+      "-u",
+      account,
+      "--",
+      ...(options.run === undefined ? [] : ["/usr/bin/env", `YUNOO_BOT_RUN=${options.run}`]),
+      ...command,
+    ],
+  };
+};

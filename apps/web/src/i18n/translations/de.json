@@ -16508,6 +16508,7 @@
   "0e2988212144170c": "Niemand hat das Passwort innerhalb von zehn Minuten eingegeben, also wurde nichts geändert: Ihre Bots arbeiten wie zuvor.",
   "4075d6c8a65eb0a8": "Claude und Codex konnten nicht für Ihre Bots heruntergeladen werden. Prüfen Sie die Internetverbindung des Computers. Nichts wurde geändert: Ihre Bots arbeiten wie zuvor.",
   "5406a0237899ac91": "Der Computer konnte den Schutz nicht einrichten. Ihre Bots arbeiten wie zuvor.",
+  "ff3b171f776bf352": "Jedes Konto auf dem Computer kann Ihren persönlichen Ordner öffnen, daher könnten Ihre Bots dort Ihre Dateien lesen. Es wurde nichts geändert. Schließen Sie ihn mit diesem Befehl in einem Terminal auf diesem Computer und versuchen Sie es dann erneut.",
   "ec84ac117c5dae81": "Schließen",
   "9092a1b2355dd4bb": [
     "Yunoo kann nicht bestätigen, dass alle GitHub-Schlüssel Ihrer Bots ungültig sind. Falls noch nicht geschehen, entfernen Sie „GitHub CLI“ aus",

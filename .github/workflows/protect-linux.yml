@@ -57,6 +57,8 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             package.json
+            apps/server/src/protect/macCommands.ts
+            apps/server/src/protect/macLaunch.ts
             apps/server/src/protect/scripts.ts
             apps/server/scripts/protect-scripts.ts
             scripts/protect-trial

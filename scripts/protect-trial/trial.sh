@@ -21,8 +21,8 @@ secret=FAKE-SECRET-7f3a91
 # server hands them over in its arguments rather than from a file.
 mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/aside.sh /work/worktree.sh /work/commit.sh /work/chat.sh /work/read.sh /opt/trial/
 chmod 755 /opt/trial && chmod 644 /opt/trial/*
-id owner >/dev/null 2>&1 || useradd -m -s /bin/sh owner
-id other >/dev/null 2>&1 || useradd -m -s /bin/sh other
+id owner >/dev/null 2>&1 || useradd -m -K HOME_MODE=0750 -s /bin/sh owner
+id other >/dev/null 2>&1 || useradd -m -K HOME_MODE=0750 -s /bin/sh other
 chmod 750 /home/owner
 echo private >/home/owner/private.txt && chmod 600 /home/owner/private.txt
 mkdir -p /home/owner/.yunoo/userdata && echo key >/home/owner/.yunoo/userdata/secret
@@ -46,6 +46,15 @@ agents=/var/lib/yunoo-bots.agents
 # What sudo writes down for each command, to look for the secret in.
 echo 'Defaults logfile=/var/log/sudo.log' >/etc/sudoers.d/trial-log && chmod 440 /etc/sudoers.d/trial-log
 
+# A home folder every account can open, or only go through, stops the activation.
+for open in 755 711; do
+  chmod $open /home/owner
+  sh /work/root.sh on owner /opt/agents >/tmp/home.out 2>&1
+  check "an owner's home open to every account ($open) stops the activation, and says what to do" "[ $? -ne 0 ] && grep -qx 'close=chmod o-rwx /home/owner' /tmp/home.out && grep -q 'can open /home/owner, .* Then try again' /tmp/home.out"
+  check "and leaves that folder and the machine as they were ($open)" "[ \"\$(stat -c %a /home/owner)\" = $open ] && ! id yunoo-bots >/dev/null 2>&1 && ! getent group yunoo-work >/dev/null && [ -z \"\$(ls -d /var/lib/yunoo-bots* /etc/sudoers.d/yunoo-protect 2>/dev/null)\" ]"
+done
+chmod 750 /home/owner
+check "asked first whether it can go on, it changes nothing" "sh /work/root.sh ready owner && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /var/lib/yunoo-bots ]"
 sh /work/root.sh on owner >/tmp/none.out 2>&1
 check "without agents to install, nothing goes on" "[ $? -ne 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $agents ]"
 sh /work/root.sh on owner /opt/broken >/tmp/broken.out 2>&1
@@ -65,6 +74,13 @@ if [ "$mode" = plain ]; then
   check "failure halfway leaves no sudo rule" "[ ! -e /etc/sudoers.d/yunoo-protect ]"
   check "failure halfway leaves no home" "[ ! -d /var/lib/yunoo-bots ]"
   rm -f /usr/local/bin/loginctl && rmdir /run/systemd/system
+  # Killed once the account is made, before it gets its folder.
+  printf '#!/bin/sh\nkill -KILL $PPID\n' >/usr/local/bin/chown && chmod +x /usr/local/bin/chown
+  sh /work/root.sh on owner /opt/agents >/dev/null 2>&1
+  rm -f /usr/local/bin/chown
+  check "an activation cut short leaves the account without its folder" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(stat -c %U /var/lib/yunoo-bots)\" = root ]"
+  check "and the next one finishes it" "sh /work/root.sh on owner /opt/agents >/dev/null && [ \"\$(stat -c '%U %G %a' /var/lib/yunoo-bots)\" = 'yunoo-bots yunoo-work 700' ] && [ -d /var/lib/yunoo-bots/work ]"
+  sh /work/root.sh off owner delete >/dev/null
 fi
 
 out=$(sh /work/root.sh on owner /opt/agents)
@@ -74,6 +90,9 @@ check "account has no login shell" "getent passwd yunoo-bots | grep -q nologin"
 check "sudo rule lets owner run as bots only" "grep -qx 'owner ALL=(yunoo-bots) NOPASSWD: ALL' /etc/sudoers.d/yunoo-protect"
 check "owner still can't become root" "! su owner -s /bin/sh -c 'sudo -n true' 2>/dev/null"
 check "on again changes nothing, with the agents already there" "sh /work/root.sh on owner >/dev/null"
+chmod 755 /home/owner
+check "a home opened since stops a new activation, and protection stays on" "! sh /work/root.sh on owner /opt/agents >/dev/null 2>&1 && id yunoo-bots >/dev/null 2>&1 && [ -e /etc/sudoers.d/yunoo-protect ]"
+chmod 750 /home/owner
 in_bots() { su yunoo-bots -s /bin/sh -c "$1"; }
 check "the bots' agents are the owner's to write and their group's to run" "[ \"\$(stat -c '%U %G %a' $agents)\" = 'owner yunoo-work 750' ] && [ \"\$(in_bots $agents/claude/current/claude)\" = 1.0.0 ] && [ \"\$(in_bots $agents/codex/current/bin/codex)\" = 1.0.0 ]"
 check "a bot can't change, replace or add one" "! in_bots 'cd $agents/claude && { echo x >>1.0.0/claude || rm -f current || mv 1.0.0 x || touch new; }' 2>/dev/null && [ \"\$(cat $agents/claude/1.0.0/claude)\" = \"\$(cat /opt/agents/claude/1.0.0/claude)\" ]"
@@ -409,10 +428,10 @@ check "a home made again is noted for its new owner" "[ \"\$(cat $home.owner)\" 
 check "and gets no sign-in kept from another" "[ ! -e $home/.codex/auth.json ] && [ ! -e $home.signins ]"
 sh /work/root.sh off owner delete >/dev/null
 # An owner whose account was removed since: off still undoes the protection made for it.
-useradd -m gone && sh /work/root.sh on gone /opt/agents >/dev/null && userdel -r gone 2>/dev/null
+useradd -m -K HOME_MODE=0750 gone && sh /work/root.sh on gone /opt/agents >/dev/null && userdel -r gone 2>/dev/null
 sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 124 || echo 113)
+expected=$([ "$mode" = plain ] && echo 132 || echo 119)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

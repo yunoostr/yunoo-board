@@ -39,6 +39,7 @@ import {
   BOT_SIGN_IN_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_TOKEN_SCRIPT,
+  BOTS_PATH,
   type BotsAgent,
 } from "./scripts.ts";
 import type { SignIns } from "./signIns.ts";
@@ -125,7 +126,7 @@ export const make = Effect.fn("BotSignIn.make")(function* (
           [
             run,
             "plain",
-            "/usr/local/bin:/usr/bin:/bin",
+            BOTS_PATH,
             "BROWSER DISABLE_AUTOUPDATER",
             agentProgram(agent),
             ...command.args.map((arg) => (Redacted.isRedacted(arg) ? Redacted.value(arg) : arg)),
