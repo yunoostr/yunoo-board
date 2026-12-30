@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 import { cn } from "~/lib/utils";
 
 import { type DesignHandle, type DesignPlace, ontoPage } from "./designGeometry";
