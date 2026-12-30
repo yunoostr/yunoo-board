@@ -1282,6 +1282,7 @@
   "715795882962d7ce": "By you",
   "3492191c39f93e14": "All drafts",
   "497c9e51db9e4bce": "Drafts only",
+  "0cc910c0da110ccc": "Ask another",
   "2d1a5f9429b12bf0": "Hide drafts",
   "0568df9cac2ba75c": "All reviews",
   "8a7a1bd1c71a8b0c": "Approved",
@@ -2046,6 +2047,7 @@
   ],
   "da7dbb06eb0521bc": "Up to date",
   "ee1bae693dd07db6": "No conflicts",
+  "9a471246c0b75e69": "Subagents",
   "0c09a0edd1762e4d": "Not reported",
   "6cc017d9a8cb9ab3": "Squash and merge",
   "14a799ffe5d53894": "Create a merge commit",
@@ -2866,6 +2868,7 @@
   "dab6a48694d8b5ad": ["Put ", ["name"], " in"],
   "1bc077d73c9484de": "browser access",
   "9ee8326c8132871d": "auto-settle",
+  "e2550d1d5f21fd6c": "The code",
   "e3e59889b55da4b1": "automations",
   "d1b6ae22b856c2b1": "schedule",
   "2a2660f4ff5ab85f": "recurring",
@@ -2977,6 +2980,7 @@
     " login."
   ],
   "5b477f9fe68cfe61": ["Saved for ", ["hosts"], "."],
+  "5bd3a6003b025c1c": "Side question",
   "0a56b5f63ccd3a8b": "Credentials",
   "21ee7467133d7804": "Entered. Save to keep it",
   "0fa47bab705b125d": "Saved. Enter a new value to replace it",
@@ -3799,6 +3803,17 @@
       }
     ]
   ],
+  "e20083daac436e39": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Change request ", ["number"]],
+        "mr": ["Merge request ", ["number"]],
+        "other": ["Pull request ", ["number"]]
+      }
+    ]
+  ],
   "9993eae2878cea04": "Compacting context",
   "c00fece8b9e39d92": "Loading earlier activity…",
   "98445e1881643eb7": "Load earlier activity",
@@ -4101,6 +4116,7 @@
   ],
   "555e3c912448961b": "Context",
   "809ad4bcb44ffae0": "Rewrite guide",
+  "bb77273c9d27e75e": "Site preview",
   "adcd37a924a1963c": "Start tour",
   "b4c1ea2f33787ddd": "A tradeoff to weigh",
   "77e43456845c79a6": "A contract to check",
@@ -4112,6 +4128,7 @@
   "d50d11b17d8db3ef": [["space"], " is deleted"],
   "8870c2696ee9ae3a": "Loading stop…",
   "87ccd096596c6b9f": "Excerpts are hidden until the guide is rewritten for the current head.",
+  "4eccce24d176abfa": "Steps",
   "b99559550c8df6e7": ["Loading ", ["path"], "…"],
   "d64bcf904bf52374": [["location"], " is not in the loaded diff."],
   "a8d5b7e60b3d2e75": "Notes on this stop",
@@ -4242,6 +4259,7 @@
   "4669773d3fc591ca": "Inspect changes, uncommitted edits, and turn diffs",
   "0951cf56cf62050c": "Switch branch, create branch, or move to a worktree",
   "bdb94d9f79978c6b": "View branches and worktrees",
+  "db9fd6853442261f": "Main conversation",
   "cd3933c4d1740135": "Worktree",
   "37266f9174b14d46": "View",
   "0fa16fcdb2476ac4": "Refreshing source control status",
@@ -7248,6 +7266,7 @@
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Enter the full owner/repository name.",
+  "2d65018bab3cc387": "Shows its threads",
   "b4fec19564e34b1e": "Provider status unavailable. Open Source Control settings and rescan.",
   "0511908e0194c518": [
     ["provider"],
@@ -10124,6 +10143,13 @@
   "01b498bc46bc79d1": ["Preview ", ["name"]],
   "ff6670e91c97a037": "Opening attachment…",
   "41368b7c175d0079": "Open or share attachment",
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " older thread"], "other": [["count"], " older threads"] }
+    ]
+  ],
   "ccf2eaa2a0d8c2af": "Attachment unavailable. Reconnect and try again.",
   "d0014927278c92ef": "Source",
   "88e62b27bfc8fb32": "draft",
@@ -10252,6 +10278,7 @@
   "7f6dda27bd0ba283": [["message"], " Choose another model."],
   "06e3ce911dc8cc02": "Model turned off for this project",
   "daa3a3fe99993cdb": "Turn it back on from web or desktop, or choose another model.",
+  "d2153eefca9f01ef": [["done"], " of ", ["total"]],
   "95893f3af79e8bf9": [["provider"], " model unavailable"],
   "26192bf14d0bf04d": ["Set up ", ["provider"], " on web or desktop, or choose another model."],
   "90c5fc900eb0ac58": "Link not available in the demo",
@@ -10705,6 +10732,7 @@
   "b5b36c15ab6a86c1": "Failed to save the queued message.",
   "dda9fdfd76d93cca": ["Running for ", ["elapsed"], "s"],
   "1e9683e8ced34c3f": "Navigate up",
+  "db3180a1cd871a1a": [["percent"], "% full"],
   "7396d44bd1e6a2d7": "Clear search",
   "bb48cde32e9806cb": "Close inspector",
   "5f8a3e7eb86b1879": "Close search",
@@ -10796,6 +10824,7 @@
   "75d6b173d608f4d0": "See how",
   "5988f664c0ab90e0": "The automations could not be read. Those shown may be out of date.",
   "62ed7ca106c0375b": "The automations could not be read.",
+  "c23b62f4c46b4f1c": "Device",
   "c0efb210bead69e1": "Reading the automations…",
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "e1d9bc9abe837fb0": "It was not published",
@@ -12192,6 +12221,9 @@
   "c728c3edc2017399": "No answer came back: what you chose may have been received. You can safely choose again, only the first choice received counts.",
   "d21029ee04664d68": "It was not put away. Try again.",
   "d27377e3d05dde53": "Put away",
+  "ba58854bab834273": [
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+  ],
   "5294a6e0cc28ce36": "This is done on a computer.",
   "f17daf52bb2f774b": "They stopped for the same reason, and each one waits for you. This is about the latest.",
   "0f0751de08d59c6a": [
@@ -12561,6 +12593,7 @@
   "e75032bff0f9f3e0": "Reference an issue or change request",
   "2533fb04e87ded96": "Searching...",
   "c697fb7652f28276": "No matching issues or change requests",
+  "da35fe3a419e9691": "Move",
   "b89246c3b78c7d6e": "Open",
   "ba7bbbdfc8f0f5ed": "Closed",
   "73a35da5294f54d2": "Merged",
@@ -13687,6 +13720,7 @@
   "182f9f0359f6e72d": [["denial"], " Switch this thread's mode to continue."],
   "15fbf832826c8bb5": ["Switch to ", ["mode"]],
   "191fbce0f977ee6b": "App",
+  "19fdff6f58e677ea": "The thread",
   "bdbb9f9945e2b8cf": "Exit full screen",
   "d3a4862f72c90c1e": "This app cannot be shown.",
   "993cd6be4bbfd191": [["server"], " app"],
@@ -13918,6 +13952,7 @@
   "6f1c7414253a4eeb": "Un-settling...",
   "172c38e93cdcebc6": "Dismissing...",
   "f65f3bee24798a3c": "Not responding to Stop",
+  "6bec74bca6af9f44": "Where it runs",
   "5274e0fdc6fa45c5": "Stopping…",
   "382039fd6af12147": "Force stopping...",
   "a1af3dde46a1f1f9": "Force stop the agent",
@@ -14328,6 +14363,7 @@
   "96e3b0357ff09b65": ["Type ", ["command"], " instead."],
   "bd3eb121e41826a9": "Drafts could not be loaded.",
   "2fb50136186574af": "Triage",
+  "ec8bd8dccd18e0aa": "Conversation",
   "6753deea17e91bf5": "ChatGPT shared usage",
   "6548d89073d94bb4": [
     {
@@ -14342,6 +14378,7 @@
   "16d1331d666983ae": "You can change this for each agent in web or desktop Settings → Providers.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "25c7d7571a5d3ccf": "Don't allow",
+  "44ef16f15cee8fc2": "Project folder",
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], "% left"],
   "10dd7f02db88e9bd": [
     "Segment ",
@@ -15434,6 +15471,7 @@
   "4c633cc33f458239": "Earth",
   "d19a0c655fe3a76a": "Indigo",
   "dfc1bee56ac11a66": "Slate",
+  "b68d04119bf115ec": "Running",
   "4390e384a5ddec2e": "Could not save this time. An earlier try may have changed the bot: check it before you try again.",
   "844b8582d4699547": ["It may already have been created on ", ["machine"], ": check your bots."],
   "f3b419b24160ce81": [

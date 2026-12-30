@@ -10,7 +10,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/cn";
 import { uuidv4 } from "../../lib/uuid";
-import { useBotDirectory } from "../../state/bot-directory";
+import { useNewChatDirectory } from "../../new-design/spaces/new-chat-space";
 import { directoryBots } from "../../state/bot-directory.logic";
 import {
   createNewTaskDraft,
@@ -71,7 +71,7 @@ export function NewChatSheet() {
   const selectDetail = useSelectWorkspaceDetail();
   const selection = useNewChatSelection(route.key);
   const { project, environment, agent, picked } = selection;
-  const tiles = newChatBotTiles(directoryBots(useBotDirectory(selection.scope)));
+  const tiles = newChatBotTiles(directoryBots(useNewChatDirectory()));
 
   const openBot = (tile: NewChatBotTile) => {
     selectDetail({

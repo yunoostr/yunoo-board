@@ -1295,6 +1295,7 @@
   "715795882962d7ce": "Par vous",
   "3492191c39f93e14": "Tous les brouillons",
   "497c9e51db9e4bce": "Brouillons uniquement",
+  "0cc910c0da110ccc": "En poser une autre",
   "2d1a5f9429b12bf0": "Masquer les brouillons",
   "0568df9cac2ba75c": "Toutes les revues",
   "8a7a1bd1c71a8b0c": "Approuvées",
@@ -2061,6 +2062,7 @@
   ],
   "da7dbb06eb0521bc": "À jour",
   "ee1bae693dd07db6": "Aucun conflit",
+  "9a471246c0b75e69": "Sous-agents",
   "0c09a0edd1762e4d": "Non signalé",
   "6cc017d9a8cb9ab3": "Squash et fusionner",
   "14a799ffe5d53894": "Créer un commit de fusion",
@@ -2901,6 +2903,7 @@
   "dab6a48694d8b5ad": ["Mettre ", ["name"], " dans"],
   "1bc077d73c9484de": "accès au navigateur",
   "9ee8326c8132871d": "clôture automatique",
+  "e2550d1d5f21fd6c": "Le code",
   "e3e59889b55da4b1": "automatisations",
   "d1b6ae22b856c2b1": "planification",
   "2a2660f4ff5ab85f": "récurrent",
@@ -3012,6 +3015,7 @@
     "."
   ],
   "5b477f9fe68cfe61": ["Enregistré pour ", ["hosts"], "."],
+  "5bd3a6003b025c1c": "Question à part",
   "0a56b5f63ccd3a8b": "Identifiants",
   "21ee7467133d7804": "Saisi. Enregistrez pour le conserver",
   "0fa47bab705b125d": "Enregistré. Saisissez une nouvelle valeur pour la remplacer",
@@ -3854,6 +3858,17 @@
       }
     ]
   ],
+  "e20083daac436e39": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Demande de modification ", ["number"]],
+        "mr": ["Demande de fusion ", ["number"]],
+        "other": ["Pull request ", ["number"]]
+      }
+    ]
+  ],
   "9993eae2878cea04": "Compactage du contexte",
   "c00fece8b9e39d92": "Chargement de l’activité antérieure…",
   "98445e1881643eb7": "Charger l’activité antérieure",
@@ -4163,6 +4178,7 @@
   ],
   "555e3c912448961b": "Contexte",
   "809ad4bcb44ffae0": "Réécrire le guide",
+  "bb77273c9d27e75e": "Aperçu du site",
   "adcd37a924a1963c": "Commencer la visite",
   "b4c1ea2f33787ddd": "Un compromis à évaluer",
   "77e43456845c79a6": "Un contrat à vérifier",
@@ -4174,6 +4190,7 @@
   "d50d11b17d8db3ef": [["space"], " est supprimé"],
   "8870c2696ee9ae3a": "Chargement de l’étape…",
   "87ccd096596c6b9f": "Les extraits sont masqués jusqu’à ce que le guide soit réécrit pour la tête actuelle.",
+  "4eccce24d176abfa": "Étapes",
   "b99559550c8df6e7": ["Chargement de ", ["path"], "…"],
   "d64bcf904bf52374": [["location"], " n’est pas dans le diff chargé."],
   "a8d5b7e60b3d2e75": "Notes sur cette étape",
@@ -4304,6 +4321,7 @@
   "4669773d3fc591ca": "Inspecter les modifications, les changements non commités et les diffs des tours",
   "0951cf56cf62050c": "Changer de branche, créer une branche ou passer à un worktree",
   "bdb94d9f79978c6b": "Voir les branches et worktrees",
+  "db9fd6853442261f": "Conversation principale",
   "cd3933c4d1740135": "Worktree",
   "37266f9174b14d46": "Voir",
   "0fa16fcdb2476ac4": "Actualisation du statut de la gestion de versions",
@@ -7388,6 +7406,7 @@
   "43f8b64a91308514": "URL Git",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Saisissez le nom complet propriétaire/dépôt.",
+  "2d65018bab3cc387": "Affiche ses fils",
   "b4fec19564e34b1e": "Statut du fournisseur indisponible. Ouvrez les paramètres Gestion de versions et relancez l’analyse.",
   "0511908e0194c518": [
     ["provider"],
@@ -10308,6 +10327,13 @@
   "01b498bc46bc79d1": ["Aperçu de ", ["name"]],
   "ff6670e91c97a037": "Ouverture de la pièce jointe…",
   "41368b7c175d0079": "Ouvrir ou partager la pièce jointe",
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " fil plus ancien"], "other": [["count"], " fils plus anciens"] }
+    ]
+  ],
   "ccf2eaa2a0d8c2af": "Pièce jointe indisponible. Reconnectez-vous et réessayez.",
   "d0014927278c92ef": "Source",
   "88e62b27bfc8fb32": "brouillon",
@@ -10454,6 +10480,7 @@
   "7f6dda27bd0ba283": [["message"], " Choisissez un autre modèle."],
   "06e3ce911dc8cc02": "Modèle désactivé pour ce projet",
   "daa3a3fe99993cdb": "Réactivez-le depuis le web ou le bureau, ou choisissez un autre modèle.",
+  "d2153eefca9f01ef": [["done"], " sur ", ["total"]],
   "95893f3af79e8bf9": ["Modèle ", ["provider"], " indisponible"],
   "26192bf14d0bf04d": [
     "Configurez ",
@@ -10911,6 +10938,7 @@
   "b5b36c15ab6a86c1": "Échec de l’enregistrement du message en file d’attente.",
   "dda9fdfd76d93cca": ["En cours depuis ", ["elapsed"], " s"],
   "1e9683e8ced34c3f": "Remonter",
+  "db3180a1cd871a1a": [["percent"], " % remplie"],
   "7396d44bd1e6a2d7": "Effacer la recherche",
   "bb48cde32e9806cb": "Fermer l’inspecteur",
   "5f8a3e7eb86b1879": "Fermer la recherche",
@@ -11005,6 +11033,7 @@
   "75d6b173d608f4d0": "Voir comment faire",
   "5988f664c0ab90e0": "Les automatisations n’ont pas pu être lues. Celles affichées ne sont peut-être pas à jour.",
   "62ed7ca106c0375b": "Les automatisations n'ont pas pu être lues.",
+  "c23b62f4c46b4f1c": "Appareil",
   "c0efb210bead69e1": "Lecture des automatisations…",
   "deeb3f46ecd00700": [["machine"], " n’a pas répondu."],
   "e1d9bc9abe837fb0": "Elle n'a pas été publiée",
@@ -12465,6 +12494,13 @@
   "c728c3edc2017399": "Aucune réponse n'est revenue : votre choix a peut-être été reçu. Vous pouvez choisir à nouveau sans risque, seul le premier choix reçu compte.",
   "d21029ee04664d68": "Elle n'a pas été rangée. Réessayez.",
   "d27377e3d05dde53": "Ranger",
+  "ba58854bab834273": [
+    [
+      "term",
+      "select",
+      { "cr": "Demande de modification", "mr": "Demande de fusion", "other": "Pull request" }
+    ]
+  ],
   "5294a6e0cc28ce36": "Cela se fait sur un ordinateur.",
   "f17daf52bb2f774b": "Elles se sont arrêtées pour la même raison, et chacune vous attend. Ce message montre la dernière.",
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
@@ -12842,6 +12878,7 @@
   "e75032bff0f9f3e0": "Référencer un ticket ou une demande de modification",
   "2533fb04e87ded96": "Recherche...",
   "c697fb7652f28276": "Aucun ticket ni aucune demande de modification correspondant",
+  "da35fe3a419e9691": "Déplacer",
   "b89246c3b78c7d6e": "Ouverte",
   "ba7bbbdfc8f0f5ed": "Fermée",
   "73a35da5294f54d2": "Fusionnée",
@@ -13972,6 +14009,7 @@
   "182f9f0359f6e72d": [["denial"], " Changez le mode de ce fil pour continuer."],
   "15fbf832826c8bb5": ["Passer en ", ["mode"]],
   "191fbce0f977ee6b": "Application",
+  "19fdff6f58e677ea": "Le fil",
   "bdbb9f9945e2b8cf": "Quitter le plein écran",
   "d3a4862f72c90c1e": "Cette app ne peut pas être affichée.",
   "993cd6be4bbfd191": ["App ", ["server"]],
@@ -14205,6 +14243,7 @@
   "6f1c7414253a4eeb": "Réouverture...",
   "172c38e93cdcebc6": "Fermeture...",
   "f65f3bee24798a3c": "Ne répond pas à Arrêter",
+  "6bec74bca6af9f44": "Où ça tourne",
   "5274e0fdc6fa45c5": "Arrêt…",
   "382039fd6af12147": "Arrêt forcé...",
   "a1af3dde46a1f1f9": "Forcer l’arrêt de l’agent",
@@ -14622,6 +14661,7 @@
   "96e3b0357ff09b65": ["Tapez plutôt ", ["command"], "."],
   "bd3eb121e41826a9": "Les brouillons n’ont pas pu être chargés.",
   "2fb50136186574af": "Tri",
+  "ec8bd8dccd18e0aa": "Conversation",
   "6753deea17e91bf5": "Utilisation partagée ChatGPT",
   "6548d89073d94bb4": [
     {
@@ -14636,6 +14676,7 @@
   "16d1331d666983ae": "Vous pouvez modifier ce choix pour chaque agent dans Réglages → Fournisseurs, sur le web ou l'ordinateur.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "25c7d7571a5d3ccf": "Ne pas autoriser",
+  "44ef16f15cee8fc2": "Dossier du projet",
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % restant"],
   "10dd7f02db88e9bd": [
     "Segment ",
@@ -15793,6 +15834,7 @@
   "4c633cc33f458239": "Terre",
   "d19a0c655fe3a76a": "Indigo",
   "dfc1bee56ac11a66": "Ardoise",
+  "b68d04119bf115ec": "En marche",
   "4390e384a5ddec2e": "Impossible d’enregistrer cette fois. Un essai précédent a peut-être changé le bot : regardez-le avant de réessayer.",
   "844b8582d4699547": ["Il a peut-être déjà été créé sur ", ["machine"], " : regardez vos bots."],
   "f3b419b24160ce81": [

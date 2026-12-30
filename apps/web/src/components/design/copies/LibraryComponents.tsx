@@ -1,5 +1,5 @@
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -9,7 +9,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/in
 import { pageOf } from "../cursor/cursorSpots";
 import { boxAt, PAGE_SPACE, uprightAround } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
-import { layerName } from "../designText";
 import { type DesignNode, type DesignTree, designTree, placeOf } from "../designTree";
 import { fitted } from "../designView";
 import { type DesignImageSource, useLoadedImages } from "../images/imageFiles";
@@ -37,13 +36,13 @@ export function LibraryComponents({
   /** Null while the search is closed. */
   const [query, setQuery] = useState<string | null>(null);
   const trees = new Map<string, DesignTree>();
-  const components = componentsIn(elements).flatMap((element) => {
+  const components = componentsIn(elements).flatMap(({ element, name, states }) => {
     const page = pageOf(elements, element.id);
     if (page === null) return [];
     const tree = trees.get(page) ?? designTree(elements, page, fonts);
     trees.set(page, tree);
     const node = tree.nodes.get(element.id);
-    return node === undefined ? [] : [{ tree, node, name: layerName(element) ?? gt`Component` }];
+    return node === undefined ? [] : [{ tree, node, states, name: name ?? gt`Component` }];
   });
   const isSearch = query !== null && query.trim() !== "";
   const shown = isSearch
@@ -108,12 +107,13 @@ export function LibraryComponents({
         </p>
       ) : (
         <ul className="flex flex-col gap-2 px-2">
-          {shown.map(({ tree, node, name }) => (
+          {shown.map(({ tree, node, name, states }) => (
             <li key={node.element.id}>
               <ComponentCard
                 tree={tree}
                 node={node}
                 name={name}
+                states={states}
                 source={source}
                 disabled={disabled}
                 onInsert={() => onInsert(node.element.id)}
@@ -130,6 +130,7 @@ function ComponentCard({
   tree,
   node,
   name,
+  states,
   source,
   disabled,
   onInsert,
@@ -137,6 +138,7 @@ function ComponentCard({
   readonly tree: DesignTree;
   readonly node: DesignNode;
   readonly name: string;
+  readonly states: number;
   readonly source: DesignImageSource | null;
   readonly disabled: boolean;
   readonly onInsert: () => void;
@@ -174,7 +176,14 @@ function ComponentCard({
           </span>
         </span>
       </span>
-      <span className="truncate px-1 text-xs">{name}</span>
+      <span className="flex gap-2 px-1 text-xs">
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        {states === 1 ? null : (
+          <span className="shrink-0 text-muted-foreground">
+            {gt`${plural({ count: states }, { one: part`${{ count: states }} variant`, other: part`${{ count: states }} variants` })}`}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
