@@ -75,7 +75,7 @@ export function SettingsSearch({ pathname }: { readonly pathname: string }) {
         width="md"
         aria-label={gt`Search settings`}
         initialFocus={inputRef}
-        finalFocus={() => !pickedRef.current}
+        finalFocus={() => (pickedRef.current ? false : triggerRef.current)}
       >
         <div className="flex h-10 items-center gap-2 border-b border-nd-line px-3">
           <SearchIcon aria-hidden className="size-4 shrink-0 text-nd-text-muted" />
