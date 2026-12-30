@@ -180,6 +180,35 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       strokes: stroke("#112233", 2),
     }),
   ],
+  paths: [
+    board("paths"),
+    element("a", "path", "paths", {
+      ...at(20, 20, 80, 80),
+      rotation: 20,
+      data: "M0,40C0,17.909 17.909,0 40,0C62.091,0 80,17.909 80,40C80,62.091 62.091,80 40,80C17.909,80 0,62.091 0,40ZM25,25L55,25L55,55L25,55Z",
+      fillRule: "evenodd",
+      fills: fill("#0b5c5c"),
+      strokes: stroke("#ff5a46", 3),
+    }),
+    // As flat as a line, on its side and turned.
+    element("bb", "path", "paths", {
+      ...at(120, 40, 120, 0),
+      data: "M0,0L120,0",
+      strokes: stroke("#112233", 6),
+    }),
+    element("ccc", "path", "paths", {
+      ...at(180, 60, 0, 100),
+      rotation: 30,
+      data: "M0,0L0,100",
+      strokes: stroke("#7a5cff", 4),
+    }),
+    // Its curves leave the box it was given.
+    element("dddd", "path", "paths", {
+      ...at(30, 130, 40, 20),
+      data: "M0,20C20,-20 40,60 80,20",
+      strokes: stroke("#112233", 4),
+    }),
+  ],
   texts: [
     board("texts"),
     element("a", "text", "texts", {

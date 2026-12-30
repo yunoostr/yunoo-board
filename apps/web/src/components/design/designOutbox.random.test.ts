@@ -38,7 +38,7 @@ afterEach(() => void vi.useRealTimers());
 const id = DesignElementId.make;
 const target = { type: "project", projectId: ProjectId.make("project") } as const;
 const AT = "2026-01-01T00:00:00.000Z";
-const TYPES = ["frame", "group", "rectangle", "text"];
+const TYPES = ["frame", "group", "rectangle", "text", "path"];
 
 /** The same numbers for the same seed. */
 function chance(seed: number) {
@@ -146,8 +146,13 @@ function gesture(elements: DesignElements, { below, pick }: Chance, seenRevision
   });
   const kind = below(12);
   if (kind < 3 || element === undefined) {
-    const props = { name: "new", x: below(900), width: 50 };
     const elementType = pick(TYPES)!;
+    const props = {
+      name: "new",
+      x: below(900),
+      width: 50,
+      ...(elementType === "path" && { data: "M0,0L50,50" }),
+    };
     return [
       {
         type: "create",
@@ -174,6 +179,9 @@ function gesture(elements: DesignElements, { below, pick }: Chance, seenRevision
   if (kind < 9 && element.type === "text") {
     const runs = { base: { order: "a0", text: `text ${below(900)}` } };
     return [update(element, { runs, width: 10 + below(90), x: below(900) })];
+  }
+  if (kind < 11 && element.type === "path") {
+    return [update(element, { data: `M0,0L${below(900)},50`, x: below(900) })];
   }
   const { id: gone, version: expectedVersion } = element;
   return [{ type: "delete", id: gone, expectedVersion, seenRevision } as const];
@@ -213,6 +221,9 @@ function check(
     if (!isPlace || seen === undefined) continue;
     if (operation.type === "update" && !isPut(now.id)) {
       expect(now.parentId, `${now.id} is still in what held it`).toBe(seen.parentId);
+    }
+    if (operation.type === "update" && "data" in operation.props) {
+      expect(now.props.data, `${now.id} has the points that were seen`).toBe(seen.props.data);
     }
     if (batchId === key && isLastByBot(now.id)) {
       expect(isSameDesignElement(now, seen), `${now.id} is as it was seen`).toBe(true);

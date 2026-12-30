@@ -147,7 +147,9 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
         ? props.grow !== "width" && !width
         : type === "line"
           ? !width
-          : type !== "group" && (!width || !height);
+          : type === "path"
+            ? !width && !height
+            : type !== "group" && (!width || !height);
     if (isEmpty) found.push(`${name} has no size: set its width and height.`);
   }
   if (

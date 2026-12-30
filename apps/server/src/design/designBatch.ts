@@ -74,6 +74,8 @@ export const planDesignBatch = (input: {
   readonly operations: ReadonlyArray<DesignOperation>;
   readonly revision: number;
   readonly now: string;
+  /** The settings come from a version of the file. */
+  readonly isKept?: boolean;
 }): Result.Result<DesignPlan, DesignRefusal> => {
   const { operations, revision, now } = input;
   const original = input.nodes;
@@ -141,7 +143,7 @@ export const planDesignBatch = (input: {
     if (!isDesignOrderKey(order)) invalid(`"${order}" is not an order key.`);
   };
   const setProps = (id: string, type: string, current: DesignProps, patch: DesignProps) => {
-    const next = patchDesignProps(type, current, patch);
+    const next = patchDesignProps(type, current, patch, input.isKept);
     if (Result.isFailure(next)) return invalid(`"${id}": ${next.failure}`);
     const bytes = designPropsBytes(next.success);
     if (bytes > DESIGN_LIMITS.elementBytes) {

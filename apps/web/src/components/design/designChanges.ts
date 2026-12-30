@@ -372,10 +372,12 @@ function placeSized(
     ...(type === "text" && isResized && props.grow !== grow && { grow }),
     ...(type === "path" &&
       isResized &&
-      typeof props.data === "string" &&
-      from.width > 0 &&
-      from.height > 0 && {
-        data: scaledPath(props.data, to.width / from.width, to.height / from.height),
+      typeof props.data === "string" && {
+        data: scaledPath(
+          props.data,
+          from.width > 0 ? to.width / from.width : 1,
+          from.height > 0 ? to.height / from.height : 1,
+        ),
       }),
   });
 }
@@ -383,6 +385,12 @@ function placeSized(
 /** The height a text takes in a width. */
 const heightIn = (props: DesignProps, width: number) =>
   measuredText({ ...props, grow: "height" }, width).height;
+
+/** A path as flat as a line has nothing to draw taller: only its length is held. */
+const sidesOf = ({ width, height }: DesignSize, { x, y }: DesignHandle): DesignHandle => ({
+  x: width === 0 ? 0 : x,
+  y: height === 0 ? 0 : y,
+});
 
 /** An element dragged by a handle. A text held by its side takes the height it then needs. */
 export function resize(
@@ -397,9 +405,11 @@ export function resize(
   if (node === undefined) return [];
   const { type, props } = node.element;
   const place = placeOf(tree, node);
+  const held = type === "path" ? sidesOf(place, handle) : handle;
+  if (held.x === 0 && held.y === 0) return [];
   const heightFor = type === "text" ? (width: number) => heightIn(props, width) : undefined;
-  const to = resizedPlace(place, handle, by, keepsShape, heightFor, isExact);
-  const grow = handle.y === 0 && !keepsShape ? "height" : "none";
+  const to = resizedPlace(place, held, by, keepsShape, heightFor, isExact);
+  const grow = held.y === 0 && !keepsShape ? "height" : "none";
   return placeSized(tree, id, { from: place, to, grow });
 }
 
@@ -413,6 +423,7 @@ export function sizeTo(
   const { element } = node;
   const from = placeOf(tree, node);
   const isWidth = side === "width";
+  if (element.type === "path" && from[side] === 0) return [];
   const width = isWidth ? length : from.width;
   const height = !isWidth
     ? length
