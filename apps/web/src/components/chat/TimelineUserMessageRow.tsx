@@ -52,6 +52,7 @@ import {
 import { Button, InlineButton } from "../ui/button";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { FreshSessionRow, ModelSwitchRow } from "./V2LifecycleRow";
+import { MESSAGE_STATUS_LABELS } from "./messageStatusLabels";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
@@ -524,6 +525,7 @@ export function FoldedMessageHeader(props: {
 }
 
 function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+  const m = useMessages();
   const status = row.projectedItem?.item.status;
   if (
     status === undefined ||
@@ -535,7 +537,7 @@ function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind:
   return (
     <div className="me-1 flex items-center gap-1.5">
       <span className="rounded-full border border-destructive/25 bg-destructive/8 px-1.5 py-0.5 text-3xs font-medium text-destructive">
-        {status}
+        {m(MESSAGE_STATUS_LABELS[status])}
       </span>
     </div>
   );
