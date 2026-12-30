@@ -8,6 +8,9 @@ export const num = (value: number): string => {
   const rounded = Math.round(value * 1e6) / 1e6;
   return rounded === 0 ? "0" : rounded.toFixed(6).replace(/\.?0+$/, "");
 };
+/** With more digits, for what a length is multiplied by. */
+export const exact = (value: number) =>
+  value === 0 ? "0" : value.toFixed(10).replace(/\.?0+$/, "");
 export const nums = (...values: ReadonlyArray<number>) => values.map(num).join(" ");
 
 /** A text as digits: whatever it holds, nothing in it can end it. */

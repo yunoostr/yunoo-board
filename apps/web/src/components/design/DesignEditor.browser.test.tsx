@@ -4,8 +4,9 @@ import {
   type DesignOperation,
   EnvironmentId,
 } from "@yunoo/contracts";
-import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import JSZip from "jszip";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { cdp, commands, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -876,33 +877,38 @@ describe("several elements", () => {
     ]);
   });
 
-  it("are exported as a file each, all of them or none", async () => {
-    const saved = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    onTestFinished(() => saved.mockRestore());
-    const named = new Map(elements)
-      .set("left", {
-        ...elements.get("left")!,
-        props: { ...elements.get("left")!.props, name: "Card" },
-      })
-      .set("right", {
-        ...elements.get("right")!,
-        props: { ...elements.get("right")!.props, name: "Card" },
-      });
-    await using _ = await open(LARGE, named);
-    await ready();
-    await drawn("left").click({ force: true });
-    await page.getByRole("button", { name: "Export" }).click();
-    await expect.element(page.getByRole("img", { name: "Preview of the export" })).toBeVisible();
-    await drawn("right").click(shift);
-    await page.getByRole("button", { name: "PDF" }).click();
-    await expect.element(page.getByRole("img", { name: "Preview of Card.pdf" })).toBeVisible();
-    await expect.element(page.getByRole("img", { name: "Preview of Card 2.pdf" })).toBeVisible();
-    await page.getByRole("button", { name: "Export 2 files" }).click();
-    await expect.element(page.getByText("2 files exported")).toBeInTheDocument();
-    const names = saved.mock.contexts.flatMap((each) =>
-      each instanceof HTMLAnchorElement && each.download !== "" ? [each.download] : [],
+  it("are exported in one file that holds them all, past what a browser saves at once", async () => {
+    const cards = Array.from({ length: 12 }, (_, index) =>
+      element(`card${index}`, "rectangle", "first", {
+        name: "Card",
+        x: index * 40,
+        y: 0,
+        width: 30,
+        height: 30,
+      }),
     );
-    expect(names).toEqual(["Card.pdf", "Card 2.pdf"]);
+    const many = new Map(
+      [elements.get("first")!, ...cards].map((each) => [each.id as string, each]),
+    );
+    await using _ = await open(LARGE, many);
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(12);
+    await drawn("card0").click({ force: true });
+    await press("{Control>}a{/Control}");
+    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByRole("button", { name: "PDF" }).click();
+    await expect.element(page.getByRole("img", { name: "Preview of Card 12.pdf" })).toBeVisible();
+    const saving = commands.savedFile();
+    await page.getByRole("button", { name: "Export 12 files" }).click();
+    const { name, base64 } = await saving;
+    expect(name).toBe("Drawings.zip");
+    const { files } = await JSZip.loadAsync(base64, { base64: true });
+    expect(Object.keys(files)).toEqual(
+      cards.map((_, index) => (index === 0 ? "Card.pdf" : `Card ${index + 1}.pdf`)),
+    );
+    for (const file of Object.values(files)) {
+      expect(await file.async("string")).toMatch(/^%PDF-/);
+    }
+    await expect.element(page.getByText("12 files exported")).toBeInTheDocument();
   });
 
   it("show no color and no effect, which are those of one element", async () => {

@@ -4,7 +4,7 @@
  */
 import type { DesignPoint } from "../../designView";
 import type { Letter, LetterFace } from "./letters";
-import { num, nums, type PdfFile, type PdfRef, pdfText } from "./pdfFile";
+import { exact, num, nums, type PdfFile, type PdfRef, pdfText } from "./pdfFile";
 import { letterOperators } from "./pdfPath";
 
 /** A code is one byte. */
@@ -113,9 +113,6 @@ export function pdfLetters(file: PdfFile) {
     },
   };
 }
-
-/** More digits than a place needs: a letter is a thousand times larger than its unit. */
-const exact = (value: number) => (value === 0 ? "0" : value.toFixed(10).replace(/\.?0+$/, ""));
 
 const utf16 = (text: string) => pdfText(text).replace("<FEFF", "<");
 /** Which text each code stands for, at most a hundred in one list. */

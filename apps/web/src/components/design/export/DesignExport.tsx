@@ -41,7 +41,7 @@ import { EXPORT_PAPERS, type ExportPaper, fitsPdf, paperOf, sheetOf } from "./pd
 import { type ExportItem, useExportDrawings } from "./useExportDrawings";
 
 const FORMATS: ReadonlyArray<ExportFormat> = ["png", "svg", "pdf"];
-/** A browser asks, or stops, when a page saves too many files at once. */
+/** They are all made before any is saved. */
 const MOST_FILES = 50;
 
 /** How an export ended, for one choice of elements and settings. */
@@ -49,6 +49,8 @@ interface Outcome {
   readonly wanted: string;
   /** Null when the files could not be made: then none is saved. */
   readonly files: ReadonlyArray<string> | null;
+  /** Whether a PDF holds a text as a picture, for another reason than the panel gives before. */
+  readonly hasTextPictures: boolean;
 }
 interface ExportChoice {
   readonly format: ExportFormat;
@@ -145,15 +147,34 @@ function ExportSettings({ tree, nodes }: DesignExportProps) {
 const sheetFor = (size: DesignSize, { paper }: ExportChoice) =>
   sheetOf(size, paper ?? paperOf(size));
 
-async function fileOf(drawing: PreparedDrawing, choice: ExportChoice): Promise<Blob> {
+async function fileOf(
+  drawing: PreparedDrawing,
+  choice: ExportChoice,
+): Promise<{ readonly blob: Blob; readonly hasTextPictures: boolean }> {
   const { format, scale, isTransparent } = choice;
   if (format === "png") {
-    return paintPng(drawingPage(drawing), drawing.size, scale, isTransparent ? null : WHITE);
+    const background = isTransparent ? null : WHITE;
+    const blob = await paintPng(drawingPage(drawing), drawing.size, scale, background);
+    return { blob, hasTextPictures: false };
   }
-  if (format === "svg") return new Blob([drawingSvg(drawing)], { type: "image/svg+xml" });
+  if (format === "svg") {
+    const blob = new Blob([drawingSvg(drawing)], { type: "image/svg+xml" });
+    return { blob, hasTextPictures: false };
+  }
   // Read only now: it brings what reads font files with it.
   const { drawingPdf } = await import("./pdf/drawingPdf");
-  return drawingPdf(drawing, sheetFor(drawing.size, choice));
+  const { file, hasTextPictures } = await drawingPdf(drawing, sheetFor(drawing.size, choice));
+  return { blob: file, hasTextPictures: hasTextPictures && drawing.fonts.strays === "" };
+}
+/** One file for them all: past ten downloads at once, a browser drops the others and says nothing. */
+async function zipOf(files: ReadonlyArray<{ readonly name: string; readonly blob: Blob }>) {
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  for (const { name, blob } of files) {
+    // The other formats are packed already.
+    zip.file(name, blob, { compression: name.endsWith(".svg") ? "DEFLATE" : "STORE" });
+  }
+  return zip.generateAsync({ type: "blob" });
 }
 const fits = (size: DesignSize, choice: ExportChoice) =>
   choice.format === "png"
@@ -204,6 +225,7 @@ function FilesExport({
     format,
     scale,
   );
+  const zipName = `${gt({ context: "the name of a file that holds several drawings" })`Drawings`}.zip`;
   const files = items.map(({ node }, index) => ({
     id: node.element.id,
     name: names[index]!,
@@ -215,22 +237,27 @@ function FilesExport({
   const tooLarge = drawings.filter(({ size }) => !fits(size, choice));
 
   const make = async (): Promise<Outcome | null> => {
-    const made: Array<Blob> = [];
+    const made: Array<{ readonly name: string } & Awaited<ReturnType<typeof fileOf>>> = [];
     for (const { node, box } of items) {
       // The element as it is now: the preview may be a moment behind.
       const drawing = await exportDrawing(node, box);
       // The preview says so once it has caught up.
       if (!fits(drawing.size, choice)) return null;
-      made.push(await fileOf(drawing, choice));
+      const name = names[made.length]!;
+      made.push({ name, ...(await fileOf(drawing, choice)) });
       if (!isOpen.current) return null;
     }
-    made.forEach((blob, index) => downloadBlob(blob, names[index]!));
-    return { wanted, files: names };
+    const [first] = made;
+    const saved = made.length === 1 ? first! : { name: zipName, blob: await zipOf(made) };
+    if (!isOpen.current) return null;
+    downloadBlob(saved.blob, saved.name);
+    const hasTextPictures = made.some((each) => each.hasTextPictures);
+    return { wanted, files: names, hasTextPictures };
   };
   const run = async () => {
     setIsBusy(true);
     setOutcome(null);
-    setOutcome(await make().catch(() => ({ wanted, files: null })));
+    setOutcome(await make().catch(() => ({ wanted, files: null, hasTextPictures: false })));
     setIsBusy(false);
   };
 
@@ -292,12 +319,14 @@ function FilesExport({
         }
         onChange={(next) => setChoice({ ...choice, ...next })}
       />
-      {files.length > 1 ? null : (
-        // Keeps its line while the drawing is measured.
-        <p className="min-h-5 text-muted-foreground tabular-nums">
-          {only!.drawing == null ? null : sizeOf(only!.drawing)}
-        </p>
-      )}
+      <p className="min-h-5 text-muted-foreground tabular-nums">
+        {files.length > 1
+          ? gt`Saved together in ${{ name: zipName }}.`
+          : // Keeps its line while the drawing is measured.
+            only!.drawing == null
+            ? null
+            : sizeOf(only!.drawing)}
+      </p>
       {tooLarge.length === 0 ? (
         <FileNotes format={format} drawings={drawings} hiddenCount={hiddenCount} />
       ) : (
@@ -320,6 +349,10 @@ function FilesExport({
           {format === "png"
             ? gt`The image could not be made. Try a smaller scale.`
             : gt`The file could not be made. Try again.`}
+        </p>
+      ) : shown?.hasTextPictures ? (
+        <p role="status" className="text-muted-foreground text-xs">
+          <T>Some of the text is a picture in the PDF, and cannot be selected there.</T>
         </p>
       ) : null}
       {isUnread ? (

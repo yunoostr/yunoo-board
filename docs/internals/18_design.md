@@ -219,7 +219,9 @@ canvas, the crop and both exports ask it.
   nothing moves when the picture arrives. The panel says when one cannot be read.
 - **A file is checked twice**: here to answer at once, on the server to be sure.
 - **An export holds its images as `data:`**, and waits for them. An image used several times is in an
-  SVG once.
+  SVG or a PDF once. It is there whole: what a crop hides can be found again in the file.
+- **A photo goes into a PDF as the JPEG it is** (`export/pdf/pdfImages.ts`). It is painted again only
+  when its colors are adjusted or follow a profile of its own.
 
 ### Paths
 
@@ -524,7 +526,8 @@ under the pages. What is in front comes first, the reverse of the order keys.
 element, in the browser and from what is shown: an old version exports that version, and someone who
 may only read can export too. Nothing is sent to the server.
 
-Several selected elements give one file each, all of them or none. One that is selected with its holder
+Several selected elements give one file each, all of them or none, saved together in one zip: past ten
+downloads at once, a browser drops the others and says nothing. One that is selected with its holder
 is only in the holder's file, and a hidden one gives none, which the panel says. A group is exported
 around what it holds, not with its own box.
 

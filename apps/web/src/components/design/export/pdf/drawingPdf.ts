@@ -10,7 +10,8 @@ import type { PreparedDrawing } from "../exportDrawing";
 import { painted, svgAddress } from "../exportFile";
 import type { Letter } from "./letters";
 import type { ExportSheet } from "./paper";
-import { num, nums, type PdfRef, pdfFile, pdfText } from "./pdfFile";
+import { exact, num, nums, type PdfRef, pdfFile, pdfText } from "./pdfFile";
+import { pdfImages } from "./pdfImages";
 import { pdfLetters } from "./pdfLetters";
 import { letterOperators, pathOperators, rectOperators } from "./pdfPath";
 
@@ -46,16 +47,35 @@ const numberIn = (element: Element, name: string, other = 0) => {
   const value = Number.parseFloat(element.getAttribute(name) ?? "");
   return Number.isNaN(value) ? other : value;
 };
+/** One by one: a name between quotes may hold a comma. */
+const familiesIn = (list: string) => list.match(/"[^"]*"|[^,\s"][^,"]*/g) ?? [];
 /** The id in `url(#id)`. */
 const NAMED = /^url\(#([^)]+)\)$/;
+/** The same in an address of this file. */
+const OWN = /^#(.+)$/;
+/** What changes the colors of an image, and nothing around it. */
+const ADJUSTS = new Set(["feComponentTransfer", "feColorMatrix"]);
+/** Past this many, an image that is repeated is one picture. */
+const MOST_TILES = 1000;
 const rgbOf = (color: string) =>
   [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16) / 255);
 
-export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): Promise<Blob> {
+export interface DrawingPdf {
+  readonly file: Blob;
+  /** Whether a text is there as a picture, whose words cannot be selected. */
+  readonly hasTextPictures: boolean;
+}
+
+export async function drawingPdf(
+  drawing: PreparedDrawing,
+  sheet: ExportSheet,
+): Promise<DrawingPdf> {
   const source = drawingDocument(drawing);
   const root = source.documentElement;
   const file = pdfFile();
   const letters = pdfLetters(file);
+  const images = pdfImages(file);
+  let hasTextPictures = false;
   /** All that any part of the page uses, in one list. */
   const resources = file.reserve();
   const used = {
@@ -63,7 +83,7 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
     Shading: new Map<string, string>(),
     XObject: new Map<string, string>(),
   };
-  const use = (kind: keyof typeof used, first: string, what: string) => {
+  const usedAs = (kind: keyof typeof used, first: string, what: string) => {
     const list = used[kind];
     const known = [...list].find(([, each]) => each === what);
     if (known !== undefined) return `/${known[0]}`;
@@ -71,7 +91,7 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
     list.set(name, what);
     return `/${name}`;
   };
-  const state = (settings: string) => `${use("ExtGState", "G", `<<${settings}>>`)} gs`;
+  const state = (settings: string) => `${usedAs("ExtGState", "G", `<<${settings}>>`)} gs`;
   const named = (element: Element, attribute: string): Element | null => {
     const id = NAMED.exec(element.getAttribute(attribute) ?? "")?.[1];
     if (id === undefined) return null;
@@ -123,7 +143,7 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
         `/Function<</FunctionType 3/Domain[0 1]/Functions[${steps.map(({ mix }) => mix).join("")}]`,
         `/Bounds[${nums(...ends)}]/Encode[${steps.map(() => "0 1").join(" ")}]>>>>`,
       );
-      return `${use("Shading", "S", made)} sh`;
+      return `${usedAs("Shading", "S", made)} sh`;
     };
     // As in CSS, a clear color gives no tint to the one beside it.
     const color = shading("DeviceRGB", (stop, next) =>
@@ -137,9 +157,46 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
     return `${state(`/SMask<</Type/Mask/S/Luminosity/G ${mask}>>`)}\n${color}`;
   };
 
+  /** An image where it is used, in its own colors or through the filter that adjusts them. */
+  const imageOperators = async (use: Element, adjusted: Element | null = null): Promise<string> => {
+    const image = source.getElementById(OWN.exec(use.getAttribute("href") ?? "")?.[1] ?? "");
+    if (image === null) throw new Error("An image of the drawing is not there");
+    const picture = await images.ofImage(image, adjusted);
+    if (picture === null) return "";
+    const [width, height] = [numberIn(image, "width"), numberIn(image, "height")];
+    return [
+      "q",
+      ...placeOperators(use.getAttribute("transform") ?? ""),
+      `${nums(width, 0, 0, -height, 0, height)} cm`,
+      `${usedAs("XObject", "X", picture)} Do`,
+      "Q",
+    ].join("\n");
+  };
+  /** Paints what is cut out at the moment with an image, over and over. Null for too many of them. */
+  const tileOperators = async (path: Element, pattern: Element): Promise<string | null> => {
+    const [width, height] = [numberIn(pattern, "width"), numberIn(pattern, "height")];
+    const { x, y, width: across, height: down } = regionOf(path, root);
+    const [left, top] = [Math.floor(x / width), Math.floor(y / height)];
+    const columns = Math.ceil((x + across) / width) - left;
+    const rows = Math.ceil((y + down) / height) - top;
+    if (!(columns * rows <= MOST_TILES)) return null;
+    const tile = await imageOperators(pattern.firstElementChild!);
+    const tiles = Array.from({ length: columns * rows }, (_, index) => {
+      const at = { x: left + (index % columns), y: top + Math.floor(index / columns) };
+      return `q\n${nums(1, 0, 0, 1, at.x * width, at.y * height)} cm\n${tile}\nQ`;
+    });
+    return [state(`/ca ${num(numberIn(path, "opacity", 1))}`), ...tiles].join("\n");
+  };
+
   /** Fills an outline as its element says. */
   const filled = async (element: Element, outline: string, rule: string): Promise<string> => {
     const gradient = named(element, "fill");
+    if (gradient?.tagName === "pattern") {
+      const tiles = await tileOperators(element, gradient);
+      return tiles === null
+        ? pictured(element, regionOf(element, root), PICTURE_SCALE)
+        : `q\n${outline}\nW${rule} n\n${tiles}\nQ`;
+    }
     if (gradient !== null) {
       return `q\n${outline}\nW${rule} n\n${await gradientOperators(gradient)}\nQ`;
     }
@@ -207,7 +264,7 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
   const textShape = async (text: Element): Promise<string> => {
     const size = numberIn(text, "font-size", 16);
     const { lettersOf } = await import("./letters");
-    const families = text.getAttribute("font-family")!.split(",");
+    const families = familiesIn(text.getAttribute("font-family")!);
     const laid =
       text.getAttribute("direction") === "rtl"
         ? null
@@ -218,7 +275,10 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
             isItalic: text.getAttribute("font-style") === "italic",
             spacing: numberIn(text, "letter-spacing"),
           });
-    if (laid === null) return pictured(text, regionOf(text, root), PICTURE_SCALE);
+    if (laid === null) {
+      hasTextPictures = true;
+      return pictured(text, regionOf(text, root), PICTURE_SCALE);
+    }
     const start = { x: numberIn(text, "x"), y: numberIn(text, "y") };
     const lines = (text.getAttribute("text-decoration") ?? "")
       .split(" ")
@@ -277,52 +337,38 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
     if (style !== null) outer.append(alone.importNode(style, true));
     outer.append(...parts.map((part) => alone.importNode(part, true)));
     outer.append(alone.importNode(element, true));
-    // A gradient or a cut that another part of the file holds.
-    for (const each of outer.querySelectorAll("*")) {
-      for (const { value } of each.attributes) {
-        const id = NAMED.exec(value)?.[1];
+    // Gradients, cuts and images that another part of the file holds, and what those hold themselves.
+    const bringIn = (each: Element) => {
+      for (const { name, value } of each.attributes) {
+        const id = NAMED.exec(value)?.[1] ?? (name === "href" ? OWN.exec(value)?.[1] : undefined);
         if (id === undefined || alone.getElementById(id) !== null) continue;
-        outer.prepend(alone.importNode(source.getElementById(id)!, true));
+        const missing = alone.importNode(source.getElementById(id)!, true);
+        // An image shows where it is named, and nowhere else.
+        const defs = alone.createElementNS(root.namespaceURI, "defs");
+        defs.append(missing);
+        outer.prepend(defs);
+        [missing, ...missing.querySelectorAll("*")].forEach(bringIn);
       }
-    }
+    };
+    outer.querySelectorAll("*").forEach(bringIn);
     const address = svgAddress(new XMLSerializer().serializeToString(alone));
-    const { data } = await painted(address, pixels, null, (_, context) =>
+    const data = await painted(address, pixels, null, (_, context) =>
       context.getImageData(0, 0, pixels.width, pixels.height),
     );
-    const image = await imageOf(data, pixels.width, pixels.height);
+    const image = await images.ofPixels(data);
     if (image === null) return "";
     const place = `${nums(width, 0, 0, -height, x, y + height)} cm`;
-    return ["q", place, `${use("XObject", "X", image)} Do`, "Q"].join("\n");
+    return ["q", place, `${usedAs("XObject", "X", image)} Do`, "Q"].join("\n");
   };
-  /** Null for a picture of nothing. */
-  const imageOf = async (data: Uint8ClampedArray, width: number, height: number) => {
-    const count = width * height;
-    // Each line starts with a 2: what follows is the difference with the line above, which packs well.
-    const colors = new Uint8Array(height * (width * 3 + 1));
-    const alphas = new Uint8Array(height * (width + 1));
-    let isSeen = false;
-    const above = (at: number, part: number) =>
-      at < width || data[(at - width) * 4 + 3] === 0 ? 0 : data[(at - width) * 4 + part]!;
-    for (let at = 0; at < count; at++) {
-      const row = Math.floor(at / width);
-      const alpha = data[at * 4 + 3]!;
-      if (at % width === 0) colors[row * (width * 3 + 1)] = alphas[row * (width + 1)] = 2;
-      isSeen ||= alpha > 0;
-      alphas[at + row + 1] = alpha - (at < width ? 0 : data[(at - width) * 4 + 3]!);
-      for (let part = 0; part < 3; part++) {
-        const value = alpha === 0 ? 0 : data[at * 4 + part]!;
-        colors[at * 3 + part + row + 1] = value - above(at, part);
-      }
-    }
-    if (!isSeen) return null;
-    const settings = (space: string, parts: number) =>
-      `/Type/XObject/Subtype/Image/Width ${width}/Height ${height}/ColorSpace/${space}/BitsPerComponent 8/Interpolate true/DecodeParms<</Predictor 15/Colors ${parts}/Columns ${width}>>`;
-    const mask = await file.stream(settings("DeviceGray", 1), alphas);
-    return file.stream(`${settings("DeviceRGB", 3)}/SMask ${mask}`, colors);
-  };
-
   /** What a filter leaves of an element: pictures of what is soft, and the rest as it is. */
   const throughFilter = async (element: Element, filter: Element, held: () => Promise<string>) => {
+    const inside = element.firstElementChild;
+    if (
+      inside?.tagName === "use" &&
+      [...filter.children].every(({ tagName }) => ADJUSTS.has(tagName))
+    ) {
+      return imageOperators(inside, filter);
+    }
     const region = {
       x: numberIn(filter, "x"),
       y: numberIn(filter, "y"),
@@ -364,11 +410,15 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
       // Used where they are named.
       case "title":
       case "style":
+      case "defs":
       case "clipPath":
       case "filter":
       case "linearGradient":
       case "radialGradient":
+      case "pattern":
         return "";
+      case "use":
+        return imageOperators(element);
       case "path":
         return placed(element, await pathShape(element));
       case "text":
@@ -397,7 +447,7 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
       const mode = blend === undefined ? "Normal" : BLENDS[blend.slice(BLEND_CLASS.length)]!;
       steps.push(
         state(`/ca ${num(opacity)}/BM/${mode}`),
-        `${use("XObject", "X", await group(content, "DeviceRGB"))} Do`,
+        `${usedAs("XObject", "X", await group(content, "DeviceRGB"))} Do`,
       );
     }
     return placed(element, steps.join("\n"));
@@ -435,14 +485,15 @@ export async function drawingPdf(drawing: PreparedDrawing, sheet: ExportSheet): 
   const catalog = file.add(
     `<</Type/Catalog/Pages ${pages}/ViewerPreferences<</DisplayDocTitle ${title ? "true" : "false"}>>>>`,
   );
-  return file.finish(catalog, info);
+  return { file: file.finish(catalog, info), hasTextPictures };
 }
 
-/** The moves and turns of `placeAttribute`. */
+/** The moves, turns and sizes that an attribute says, in its order. */
 function placeOperators(place: string): ReadonlyArray<string> {
-  return [...place.matchAll(/(translate|rotate)\(([^)]*)\)/g)].map(([, kind, said]) => {
+  return [...place.matchAll(/(translate|rotate|scale)\(([^)]*)\)/g)].map(([, kind, said]) => {
     const [first = 0, x = 0, y = 0] = said!.split(" ").map(Number);
     if (kind === "translate") return `${nums(1, 0, 0, 1, first, x)} cm`;
+    if (kind === "scale") return `${exact(first)} 0 0 ${exact(x)} 0 0 cm`;
     const angle = (first * Math.PI) / 180;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     return `${nums(cos, sin, -sin, cos, x - cos * x + sin * y, y - sin * x - cos * y)} cm`;

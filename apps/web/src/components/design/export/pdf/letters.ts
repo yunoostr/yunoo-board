@@ -4,7 +4,20 @@
  */
 import type { Font, Glyph } from "fontkit/core";
 
-import { declaredFonts, familyOf, fontData, type FontFile, holds } from "../exportFonts";
+import { declaredFonts, familyOf, fontData, holds } from "../exportFonts";
+
+/** A font file, wherever it comes from. */
+interface LetterFile {
+  /** One for each file. */
+  readonly key: string;
+  readonly family: string;
+  readonly isItalic: boolean;
+  /** The boldest it says it has. */
+  readonly heaviest: number;
+  /** Whether it says it has a character, which only the file itself settles. */
+  readonly holds: (code: number) => boolean;
+  readonly bytes: () => Promise<Uint8Array>;
+}
 
 export interface LettersLook {
   /** As CSS lists them, the first one that holds a character writes it. */
@@ -51,26 +64,38 @@ const reader = async () => {
   return create;
 };
 
-const fonts = new Map<CSSFontFaceRule, Promise<Font>>();
-function fontOf(rule: CSSFontFaceRule): Promise<Font> {
-  const known = fonts.get(rule);
+const fonts = new Map<string, Promise<Font>>();
+function fontOf(file: LetterFile): Promise<Font> {
+  const known = fonts.get(file.key);
   if (known !== undefined) return known;
   const reading = (async () => {
-    const [create, { bytes }] = await Promise.all([reader(), fontData(rule)]);
+    const [create, bytes] = await Promise.all([reader(), file.bytes()]);
     const font = create(bytes);
     if ("fonts" in font) throw new Error("A font file of several fonts");
     return font;
   })();
-  fonts.set(rule, reading);
-  reading.catch(() => fonts.delete(rule));
+  fonts.set(file.key, reading);
+  reading.catch(() => fonts.delete(file.key));
   return reading;
 }
 
-const isItalicFile = ({ rule }: FontFile) =>
-  /italic|oblique/.test(rule.style.getPropertyValue("font-style"));
+/** Those that come with the app. */
+const ownFiles = (): ReadonlyArray<LetterFile> =>
+  declaredFonts().map((file) => {
+    const { family, rule } = file;
+    const said = (name: string) => rule.style.getPropertyValue(name);
+    return {
+      key: said("src"),
+      family,
+      isItalic: /italic|oblique/.test(said("font-style")),
+      heaviest: Number(said("font-weight").split(" ").at(-1)) || 400,
+      holds: (code) => holds(file, code),
+      bytes: async () => (await fontData(rule)).bytes,
+    };
+  });
 
-async function faceOf(file: FontFile, look: LettersLook): Promise<LetterFace> {
-  const font = await fontOf(file.rule);
+async function faceOf(file: LetterFile, look: LettersLook): Promise<LetterFace> {
+  const font = await fontOf(file);
   const { wght, opsz } = font.variationAxes;
   const kept = (value: number, { min, max }: { min: number; max: number }) =>
     Math.min(max, Math.max(min, value));
@@ -78,17 +103,11 @@ async function faceOf(file: FontFile, look: LettersLook): Promise<LetterFace> {
     ...(wght && { wght: kept(look.weight, wght) }),
     ...(opsz && { opsz: kept(look.size, opsz) }),
   };
-  const heaviest = wght?.max ?? (Number(file.rule.style.getPropertyValue("font-weight")) || 400);
-  const lean = look.isItalic && !isItalicFile(file) ? LEAN : 0;
+  const lean = look.isItalic && !file.isItalic ? LEAN : 0;
   const thicker =
-    look.weight >= BOLD && heaviest < BOLD ? font.unitsPerEm * thickerAt(look.size) : 0;
+    look.weight >= BOLD && file.heaviest < BOLD ? font.unitsPerEm * thickerAt(look.size) : 0;
   return {
-    key: [
-      file.rule.style.getPropertyValue("src"),
-      ...Object.values(settings),
-      lean,
-      thicker,
-    ].join(),
+    key: [file.key, ...Object.values(settings), lean, thicker].join(),
     font: Object.keys(settings).length === 0 ? font : font.getVariation(settings),
     lean,
     thicker,
@@ -96,11 +115,11 @@ async function faceOf(file: FontFile, look: LettersLook): Promise<LetterFace> {
 }
 
 /** The files that may write a text, the first choice first. */
-function filesFor({ families, isItalic }: LettersLook): ReadonlyArray<FontFile> {
-  const declared = declaredFonts();
+function filesFor({ families, isItalic }: LettersLook): ReadonlyArray<LetterFile> {
+  const declared = ownFiles();
   return families.flatMap((name) => {
     const own = declared.filter(({ family }) => family === familyOf(name));
-    const styled = own.filter((file) => isItalicFile(file) === isItalic);
+    const styled = own.filter((file) => file.isItalic === isItalic);
     // Of two files that hold a character, CSS takes the one declared last.
     return (styled.length === 0 ? own : styled).toReversed();
   });
@@ -121,7 +140,7 @@ export async function lettersOf(
   // The device's own font of that name writes it, whatever comes after.
   const [first] = look.families;
   if (first === undefined || !files.some(({ family }) => family === familyOf(first))) return null;
-  const faces = new Map<FontFile, LetterFace>();
+  const faces = new Map<LetterFile, LetterFace>();
   const parts: Array<{ readonly face: LetterFace; text: string }> = [];
   for (const letter of text) {
     const code = letter.codePointAt(0)!;
@@ -132,7 +151,7 @@ export async function lettersOf(
     }
     let found: LetterFace | undefined;
     for (const file of files) {
-      if (!holds(file, code)) continue;
+      if (!file.holds(code)) continue;
       const face = faces.get(file) ?? (await faceOf(file, look));
       faces.set(file, face);
       if (!face.font.hasGlyphForCodePoint(code)) continue;
