@@ -294,7 +294,12 @@ it("combines a large page in several goes, and none of its icons stays wrong", (
       ]),
     ];
   });
-  const file = fileOf(...icons.flat());
+  const file: DesignElements = new Map(
+    [...fileOf(...icons.flat())].map(([id, element], index) => [
+      id,
+      { ...element, order: `a${String(index).padStart(5, "0")}` },
+    ]),
+  );
   const go = () => {
     let left = 400;
     return designTree(file, "page", 0, () => left-- <= 0);
