@@ -5,7 +5,7 @@ import { Keyboard, Pressable, ScrollView, View } from "react-native";
 import { cn } from "../../lib/cn";
 import { ND } from "../metrics";
 import { NdIconButton, TITLE_MAX_SCALE } from "../NdHeader";
-import { NdSheet } from "../NdSheet";
+import { NdSheet, type NdSheetProps } from "../NdSheet";
 import { NdText } from "../NdText";
 import { ChatSheetContext, type CloseChatSheet } from "./chatContext";
 
@@ -13,6 +13,7 @@ import { ChatSheetContext, type CloseChatSheet } from "./chatContext";
 export function ChatSheet(props: {
   /** `acted` when a row closed it to do something, rather than the user leaving it. */
   readonly onClosed: (acted: boolean) => void;
+  readonly scroll?: NdSheetProps["scroll"];
   readonly children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
@@ -27,6 +28,7 @@ export function ChatSheet(props: {
   return (
     <NdSheet
       open={open}
+      {...(props.scroll === undefined ? {} : { scroll: props.scroll })}
       onClose={() => setOpen(false)}
       onClosed={() => {
         const next = afterwards.current;

@@ -1,5 +1,11 @@
 import { useGT } from "gt-react-native";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import {
+  type ComponentPropsWithRef,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,6 +30,11 @@ export type NdSheetProps = {
   readonly onBack?: () => void;
   /** Beside the title. */
   readonly trailing?: ReactNode;
+  /** To follow what is on screen of a long content. */
+  readonly scroll?: Pick<
+    ComponentPropsWithRef<typeof ScrollView>,
+    "ref" | "onLayout" | "onScroll" | "scrollEventThrottle"
+  >;
   readonly children: ReactNode;
 };
 
@@ -69,7 +80,7 @@ export function NdSheet(props: NdSheetProps) {
 
 /** What the sheet draws itself, apart from its presentation. */
 export function NdSheetBody(
-  props: Pick<NdSheetProps, "title" | "onBack" | "trailing" | "children">,
+  props: Pick<NdSheetProps, "title" | "onBack" | "trailing" | "scroll" | "children">,
 ) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -119,6 +130,7 @@ export function NdSheetBody(
         </View>
       )}
       <ScrollView
+        {...props.scroll}
         className="shrink grow-0"
         nestedScrollEnabled
         alwaysBounceVertical={false}

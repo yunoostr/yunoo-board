@@ -31,6 +31,9 @@ export interface ReadingTarget {
 /** The list counts a new height some frames after the text got it. */
 const SETTLE_MS = 120;
 
+/** Reading on has moved the conversation by then, or never will. */
+const STUCK_MS = 1_200;
+
 /**
  * Follows the conversation to know how much of a request has been on screen. The text ends where
  * the conversation ends, so its end is on screen when nothing is left to scroll.
@@ -40,12 +43,13 @@ export function useReading(props: {
   readonly listRef: RefObject<LegendListRef | null>;
   /** What the header covers at the top. */
   readonly topInset: number;
-  /** What the answers and the message field cover at the bottom. */
-  readonly bottomInset: SharedValue<number>;
+  /** All that covers the bottom: the answers, the message field and the keyboard. */
+  readonly bottomInset: Pick<SharedValue<number>, "get">;
 }) {
   const { target, listRef } = props;
   const id = target?.id ?? null;
   const [readId, setReadId] = useState<string | null>(null);
+  const [stuckId, setStuckId] = useState<string | null>(null);
   const height = useRef<{ readonly id: string; readonly points: number } | null>(null);
   const progress = useRef<{ readonly id: string; readonly seen: Seen } | null>(null);
   const last = useRef<{ readonly scroll: number; readonly at: number } | null>(null);
@@ -54,7 +58,9 @@ export function useReading(props: {
   const drawing = useRef(0);
   const settledAt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stuckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestLook = useRef<() => void>(() => {});
+  const latestId = useRef(id);
 
   const view = (): (ReadingView & { readonly scroll: number }) | null => {
     const list = listRef.current?.getState();
@@ -122,7 +128,8 @@ export function useReading(props: {
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- gives the timer that measures the native list what is asked now
   useLayoutEffect(() => {
     latestLook.current = look;
-  }, [look]);
+    latestId.current = id;
+  }, [look, id]);
   const startLooking = useEffectEvent(lookLater);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- measures the native list for a new text, which may come without moving it
   useEffect(() => {
@@ -132,6 +139,7 @@ export function useReading(props: {
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current);
+      if (stuckTimer.current !== null) clearTimeout(stuckTimer.current);
     },
     [],
   );
@@ -147,8 +155,24 @@ export function useReading(props: {
     look,
     readOn: () => {
       const now = view();
+      const { upTo } = seenSoFar();
       if (now !== null) scrollBy(readOnBy(seenSoFar(), now), true);
+      // Pressing again and again does not put this off.
+      if (stuckTimer.current !== null) return;
+      stuckTimer.current = setTimeout(() => {
+        stuckTimer.current = null;
+        if (id === null || latestId.current !== id) return;
+        // The conversation may have moved without saying so.
+        latestLook.current();
+        const seen = progress.current?.id === id ? progress.current.seen : NOTHING_SEEN;
+        if (!isRead(seen) && seen.upTo <= upTo) setStuckId(id);
+      }, STUCK_MS);
     },
+    /** Reading on showed nothing more: the text has to be read on a page of its own. */
+    stuck: id !== null && stuckId === id,
+    onLeftPage: () => setStuckId(null),
+    /** All of it was on screen on that page. */
+    onReadOnPage: () => setReadId(id),
     onTextLayout: (event: LayoutChangeEvent) => {
       if (id === null) return;
       height.current = { id, points: event.nativeEvent.layout.height };

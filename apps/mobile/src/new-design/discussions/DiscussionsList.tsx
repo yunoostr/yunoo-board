@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
+import { useNavigation } from "@react-navigation/native";
 import type { ThreadSelectionState } from "@yunoo/client-runtime/state/thread-selection";
 import * as Haptics from "expo-haptics";
 import { AsyncResult } from "effect/reactivity";
@@ -114,6 +115,7 @@ export function DiscussionsList(props: {
   const gt = useGT();
   const { projectFilter, visible } = props;
   const searching = props.query.trim() !== "";
+  const navigation = useNavigation();
   const space = useDiscussionsSpace(searching);
   const { directory, selection, titled } = space;
   const scopeKey = selection?.join(" ") ?? null;
@@ -370,6 +372,14 @@ export function DiscussionsList(props: {
                 : gt`No bot in ${{ space: space.view.open.name }} yet.`
             }
             detail={gt`Create one here or on the desktop.`}
+            action={{
+              label: gt`New bot`,
+              onPress: () =>
+                navigation.navigate(
+                  "NewBotPage",
+                  selection === null ? undefined : { environmentId: selection[0]! },
+                ),
+            }}
           />
         );
     }
