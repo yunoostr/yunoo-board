@@ -2,6 +2,9 @@ import { type ReactNode, useDeferredValue, useLayoutEffect, useState } from "rea
 import { createPortal } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
 import { usePortalContainer } from "../ui/portal-container";
+import { useNewComposerLayout } from "./useNewComposerLayout";
+
+const NEW_LAYOUT_GAP_PX = 8;
 
 type ComposerCommandMenuPosition = {
   bottom: number;
@@ -37,6 +40,7 @@ export function ComposerCommandMenuLayer(props: {
   const { anchor, canOverflowTop = false } = props;
   const [position, setPosition] = useState<ComposerCommandMenuPosition | null>(null);
   const portalContainer = usePortalContainer();
+  const newLayout = useNewComposerLayout();
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- positions the menu from the composer's DOM rect, tracking window resize, scroll and ancestor resizes
   useLayoutEffect(() => {
@@ -61,7 +65,8 @@ export function ComposerCommandMenuLayer(props: {
         setPosition(null);
         return;
       }
-      const composerOverlap = rootFontSizePx + 1;
+      // The new design floats the menu above the card; the current one tucks it behind.
+      const composerOverlap = newLayout ? -NEW_LAYOUT_GAP_PX : rootFontSizePx + 1;
       const spaceAbove = rect.top + composerOverlap;
       const bottom = view.innerHeight - spaceAbove;
       const floorHeight = Math.max(96, spaceAbove - 24);
@@ -93,7 +98,7 @@ export function ComposerCommandMenuLayer(props: {
       view.removeEventListener("resize", updatePosition);
       view.removeEventListener("scroll", updatePosition, true);
     };
-  }, [anchor, canOverflowTop]);
+  }, [anchor, canOverflowTop, newLayout]);
 
   if (!anchor || !position) return null;
 

@@ -172,6 +172,8 @@ export interface Preferences {
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
+  /** The new design of the app, in Labs. Unset means off. */
+  readonly newDesignEnabled?: boolean;
   readonly useLastProjectForNewThreads?: boolean;
   readonly lastThreadProject?: typeof ThreadProject.Type;
   readonly modelFavorites?: ReadonlyArray<{
@@ -281,6 +283,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
+    newDesignEnabled?: boolean;
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
     modelFavorites?: Preferences["modelFavorites"];
@@ -442,6 +445,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;
+  }
+  if (typeof parsed.newDesignEnabled === "boolean") {
+    preferences.newDesignEnabled = parsed.newDesignEnabled;
   }
   if (typeof parsed.useLastProjectForNewThreads === "boolean") {
     preferences.useLastProjectForNewThreads = parsed.useLastProjectForNewThreads;

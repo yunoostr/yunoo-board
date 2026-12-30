@@ -5,6 +5,8 @@
  */
 import type { DesignElement, DesignOperation, DesignProps } from "@yunoo/contracts";
 
+import { isDesignShelf } from "@yunoo/shared/designLibrary";
+
 import { type DesignElements, isInDesignElement, withDesignOperations } from "./design.ts";
 import { sameData } from "./sameData.ts";
 
@@ -95,6 +97,10 @@ function settingsBack(
       isWhole &&= inside.isWhole;
     } else if (sameData(current, is)) patch[key] = was ?? null;
     else isWhole = false;
+  }
+  // Another color ends a link that is not named, and this one was followed all along.
+  if ("color" in patch && !("colorId" in patch) && now.colorId !== undefined) {
+    patch.colorId = now.colorId;
   }
   return { patch, isWhole };
 }
@@ -187,7 +193,9 @@ export function takeBackDesignStep(
   const restored: Array<DesignElement> = [];
   let isWhole = true;
   for (const root of outermost(deleted)) {
-    if (now.has(root.id) || (root.parentId !== null && !now.has(root.parentId))) {
+    const isHolderThere =
+      root.parentId === null || isDesignShelf(root.parentId) || now.has(root.parentId);
+    if (now.has(root.id) || !isHolderThere) {
       isWhole = false;
       continue;
     }
@@ -205,7 +213,9 @@ export function takeBackDesignStep(
     }
     // What held it may have been put into it since.
     const canHold = (holder: string) =>
-      back.has(holder) || (now.has(holder) && !isInDesignElement(now, holder, current.id));
+      isDesignShelf(holder) ||
+      back.has(holder) ||
+      (now.has(holder) && !isInDesignElement(now, holder, current.id));
     const taken = elementBack(before, after, current, canHold);
     operations.push(...taken.operations);
     isWhole &&= taken.isWhole;

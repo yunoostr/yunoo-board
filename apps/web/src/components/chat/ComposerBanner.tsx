@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
+import { useNewComposerLayout } from "./useNewComposerLayout";
 
 export type ComposerBannerVariant = "default" | "error" | "info" | "success" | "warning";
 
@@ -37,17 +38,19 @@ const variantColors: Record<ComposerBannerVariant, string> = {
 
 /**
  * An attached surface tucks its bottom under the card below it. A detached one is a whole card
- * of its own, for a notice that sits apart from the composer.
+ * of its own, for a notice that sits apart from the composer. In the new design they all are.
  */
 function Surface({
   variant = "default",
-  detached = false,
+  detached: standsApart = false,
   className,
   ...props
 }: ComponentProps<"div"> & {
   variant?: ComposerBannerVariant;
   detached?: boolean;
 }) {
+  const newLayout = useNewComposerLayout();
+  const detached = standsApart || newLayout;
   return (
     <div
       data-composer-banner-surface={detached ? "detached" : "attached"}
@@ -72,6 +75,16 @@ function Surface({
 }
 
 function Attachment({ className, ...props }: ComponentProps<"div">) {
+  const newLayout = useNewComposerLayout();
+  if (newLayout) {
+    return (
+      <div
+        data-slot="composer-banner-attachment"
+        className={cn("w-full", className, "mb-2")}
+        {...props}
+      />
+    );
+  }
   return (
     <div
       data-slot="composer-banner-attachment"
@@ -88,6 +101,15 @@ function Attachment({ className, ...props }: ComponentProps<"div">) {
 }
 
 function Dock({ className, ...props }: ComponentProps<"div">) {
+  const newLayout = useNewComposerLayout();
+  if (newLayout) {
+    return (
+      <Attachment
+        className={cn("not-has-data-[composer-banner-surface]:hidden", className)}
+        {...props}
+      />
+    );
+  }
   return (
     <Attachment
       className={cn(

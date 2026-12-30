@@ -21,6 +21,7 @@ import {
   FIGURE_GLEAM_STROKE,
   FIGURE_SHUT_EYE_STROKE,
   figureBadge,
+  LARGE_SIZE,
   restingBody,
 } from "@yunoo/client-runtime/bouille/figure";
 import type { BouilleForm } from "@yunoo/client-runtime/bouille/forms";
@@ -207,11 +208,18 @@ type FaceProps = {
    * draws its mood as is, without a pop of the badge or a change of pose.
    */
   readonly identity?: string;
+  /** At any size, the drawing of a large face: its badge is smaller and leaves the face in view. */
+  readonly smallBadge?: boolean;
 };
+
+/** The size a face is drawn for: its details and its badge depend on it, not the room it takes. */
+const drawnSize = (props: FaceProps) =>
+  props.smallBadge ? Math.max(props.size, LARGE_SIZE) : props.size;
 
 /** A bot's own photo in a circle, cut around the same status badge as a bouille. */
 export function BadgedPhoto(props: FaceProps & { readonly uri: string }) {
   const { state, size } = props;
+  const drawn = drawnSize(props);
   const clip = `${useId()}-photo`;
   return (
     <FaceCanvas size={size} photo>
@@ -220,7 +228,7 @@ export function BadgedPhoto(props: FaceProps & { readonly uri: string }) {
           <Circle cx={50} cy={50} r={50} />
         </ClipPath>
       </Defs>
-      <CutFace state={state} size={size}>
+      <CutFace state={state} size={drawn}>
         <SvgImage
           href={{ uri: props.uri }}
           width={100}
@@ -229,7 +237,7 @@ export function BadgedPhoto(props: FaceProps & { readonly uri: string }) {
           clipPath={`url(#${clip})`}
         />
       </CutFace>
-      <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
+      <Badge identity={props.identity ?? ""} state={state} size={drawn} count={props.count} />
     </FaceCanvas>
   );
 }
@@ -258,8 +266,8 @@ type FigureProps = BouilleProps & { readonly form: BouilleForm; readonly figure:
  * still.
  */
 export function Bouille(props: BouilleProps) {
-  const { shape: form = "round", color, accessory, state, size } = props;
-  const figure = drawFigure({ form, color, accessory, state, size });
+  const { shape: form = "round", color, accessory, state } = props;
+  const figure = drawFigure({ form, color, accessory, state, size: drawnSize(props) });
   return props.still ? (
     <StillBouille {...props} form={form} figure={figure} />
   ) : (
@@ -367,11 +375,12 @@ function Tear({ figure }: { figure: Figure }) {
 
 function StillBouille(props: FigureProps) {
   const { state, size, form, figure } = props;
+  const drawn = drawnSize(props);
   const body = restingBody(form, state);
   const worn = accessoryOf(figure);
   return (
     <FaceCanvas size={size}>
-      <CutFace state={state} size={size}>
+      <CutFace state={state} size={drawn}>
         <Path d={body.shadow} fill={figure.shade} {...edgeOf(figure)} />
         <Path d={body.light} fill={figure.color} />
         {figure.gleam ? <Path d={body.gleam} fill="none" {...FIGURE_GLEAM_STROKE} /> : null}
@@ -388,7 +397,7 @@ function StillBouille(props: FigureProps) {
         {worn.front}
         <Tear figure={figure} />
       </CutFace>
-      <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
+      <Badge identity={props.identity ?? ""} state={state} size={drawn} count={props.count} />
     </FaceCanvas>
   );
 }
@@ -453,6 +462,7 @@ function LiveGleam({ bend, rest }: { bend: SharedValue<BouilleBend | null>; rest
 
 function LiveBouille(props: FigureProps) {
   const { state, size, visible = true, tappable = false, identity = "", form, figure } = props;
+  const drawn = drawnSize(props);
   const pose = useSharedValue<BouillePose>(REST_POSE);
   const bend = useSharedValue<BouilleBend | null>(null);
   const accessoryAnchor = figure.accessory?.anchor ?? "eyes";
@@ -462,8 +472,8 @@ function LiveBouille(props: FigureProps) {
   // Before the paint: a new mood would otherwise show its final pose for one frame.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the props to the engine, whose loop and system settings are external systems
   useLayoutEffect(
-    () => native.show({ identity, form, accessoryAnchor, accessoryTurn }, { size, state }),
-    [native, identity, form, accessoryAnchor, accessoryTurn, size, state],
+    () => native.show({ identity, form, accessoryAnchor, accessoryTurn }, { size: drawn, state }),
+    [native, identity, form, accessoryAnchor, accessoryTurn, drawn, state],
   );
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- leaves the engine, an external system, with the drawing
   useLayoutEffect(() => native.stop, [native]);
@@ -500,7 +510,7 @@ function LiveBouille(props: FigureProps) {
   const drawing = (
     <FaceCanvas size={size}>
       <AnimatedG animatedProps={root}>
-        <CutFace state={state} size={size}>
+        <CutFace state={state} size={drawn}>
           <AnimatedG animatedProps={body}>
             <AnimatedPath animatedProps={shadow} fill={figure.shade} {...edgeOf(figure)} />
             <AnimatedPath animatedProps={light} fill={figure.color} />
@@ -525,7 +535,7 @@ function LiveBouille(props: FigureProps) {
             <Tear figure={figure} />
           </AnimatedG>
         </CutFace>
-        <Badge identity={identity} state={state} size={size} count={props.count} />
+        <Badge identity={identity} state={state} size={drawn} count={props.count} />
       </AnimatedG>
     </FaceCanvas>
   );

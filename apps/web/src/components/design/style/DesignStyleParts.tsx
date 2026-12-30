@@ -1,4 +1,4 @@
-import type { DesignProps } from "@yunoo/contracts";
+import type { DesignOperation, DesignProps } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import {
   BlendIcon,
@@ -24,7 +24,8 @@ export interface DesignSectionProps {
   readonly disabled: boolean;
   /** Settings to show on the drawing without keeping them. Null shows it as it is. */
   readonly onPreview: (props: DesignProps | null) => void;
-  readonly onSet: (props: DesignProps) => void;
+  /** `also` is done in the same change, before it. */
+  readonly onSet: (props: DesignProps, also?: ReadonlyArray<DesignOperation>) => void;
   /** The colors the file uses, worked out when they are asked for. */
   readonly fileColors: () => ReadonlyArray<string>;
 }
