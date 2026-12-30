@@ -3493,6 +3493,10 @@ export const layerWsRpc = (
         [WS_METHODS.pushSetKinds]: (input) => pushDevices.setKinds(currentSessionId, input),
         [WS_METHODS.designSubscribe]: (input) => designFiles.events(input.target),
         [WS_METHODS.designApply]: (input) => designFiles.apply(input, { type: "owner" }),
+        [WS_METHODS.designVersions]: (input) => designFiles.versions(input.target),
+        [WS_METHODS.designReadVersion]: (input) => designFiles.readVersion(input),
+        [WS_METHODS.designRestoreVersion]: (input) => designFiles.restoreVersion(input),
+        [WS_METHODS.designCopyVersion]: (input) => designFiles.copyVersion(input),
         [WS_METHODS.designBots]: () => designGestures.atWork.pipe(Stream.map((bots) => ({ bots }))),
         [WS_METHODS.yunooIssuesList]: (input) =>
           yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),
