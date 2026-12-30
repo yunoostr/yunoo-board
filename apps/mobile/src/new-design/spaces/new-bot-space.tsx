@@ -54,7 +54,7 @@ export function NewBotSpaceRow(props: {
   return (
     <SheetPickerRow
       separated
-      icon="square.grid.2x2"
+      icon="house"
       label={gt({ context: "a set of bots" })`Space`}
       value={choice.value}
       actions={choice.actions}
