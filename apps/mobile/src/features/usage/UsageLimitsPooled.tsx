@@ -27,6 +27,8 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { Defs, Path, Pattern, Rect, Svg } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { cn } from "../../lib/cn";
+import { useRowForm } from "../../new-design/rows/row-form-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
@@ -44,7 +46,7 @@ const PACE_LABEL = {
   under: msg("Under pace"),
 } as const;
 
-function accountName(account: LimitAccount, resolve: MessageResolver) {
+export function accountName(account: LimitAccount, resolve: MessageResolver) {
   if (account.displayName) return account.displayName;
   if (!account.email) return providerClients.get(account.driver)?.label ?? account.driver;
   return (
@@ -442,6 +444,31 @@ function PoolWindowCard({
   );
 }
 
+/** What the providers of the chosen environments report about their subscriptions. */
+export function useSubscriptionLimits(
+  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null,
+  now: number,
+) {
+  const m = useMessages();
+  const presentations = useAtomValueWhileVisible(
+    environmentPresentations.presentationsWithProvidersAtom,
+    use(NativeWorkspaceTabActivityContext)?.active ?? true,
+  );
+  const selected =
+    selectedEnvironmentIds === null
+      ? presentations
+      : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
+  const pools = collectLimitPools(collectLimitAccounts(selected), now);
+  const quotaSources = collectHttpQuotaSources(selected);
+  return {
+    hasEnvironment: selected.size > 0,
+    pools,
+    quotaSources,
+    notices: collectLimitNotices(selected, m),
+    externalLinks: collectExternalUsageLinks(selected, m),
+  };
+}
+
 export function UsageLimitsSection({
   now,
   failedLabels,
@@ -453,19 +480,11 @@ export function UsageLimitsSection({
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly wide?: boolean;
 }) {
-  const presentations = useAtomValueWhileVisible(
-    environmentPresentations.presentationsWithProvidersAtom,
-    use(NativeWorkspaceTabActivityContext)?.active ?? true,
+  const { hasEnvironment, pools, quotaSources, notices, externalLinks } = useSubscriptionLimits(
+    selectedEnvironmentIds,
+    now,
   );
-  const selected =
-    selectedEnvironmentIds === null
-      ? presentations
-      : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
-  const pools = collectLimitPools(collectLimitAccounts(selected), now);
-  const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
-  const notices = collectLimitNotices(selected, m);
-  const externalLinks = collectExternalUsageLinks(selected, m);
   const colors = useProviderColors();
   const gt = useGT();
   return (
@@ -476,7 +495,7 @@ export function UsageLimitsSection({
       externalLinks.length === 0 &&
       quotaSources.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
-          {selected.size === 0
+          {!hasEnvironment
             ? gt`Select an environment to see limits.`
             : gt`No provider on the selected environments reports subscription limits.`}
         </Text>
@@ -596,7 +615,18 @@ type AccountScreenProps = StaticScreenProps<{
   environmentIds: readonly string[] | null;
 }>;
 
-export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
+export function UsageLimitAccountScreen(props: AccountScreenProps) {
+  const gt = useGT();
+  return (
+    <SettingsScreen title={gt({ context: "screen title" })`Account`}>
+      <UsageLimitAccount {...props} />
+    </SettingsScreen>
+  );
+}
+
+function UsageLimitAccount({ route }: AccountScreenProps) {
+  // The new design lays these groups on the page, in line with its title.
+  const card = useRowForm() ? "" : "rounded-[24px] border-continuous bg-grouped-card p-4";
   const insets = useSafeAreaInsets();
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const { accountKey, windowId, windowKind, environmentIds } = route.params;
@@ -618,113 +648,111 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
   const [revealed, setRevealed] = useState(false);
   const gt = useGT();
   return (
-    <SettingsScreen title={gt({ context: "screen title" })`Account`}>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 p-5"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-      >
-        {!account || !window ? (
-          <Text className="text-base text-foreground-muted">
-            <T>This account is no longer reporting limits on the selected environments.</T>
-          </Text>
-        ) : (
-          <>
-            <View className="gap-2">
-              <View className="flex-row items-center gap-2">
-                <ProviderIcon provider={account.driver} size={24} />
-                <Text className="flex-1 text-xl font-yunoo-bold text-foreground">
-                  {account.displayName ??
-                    providerClients.get(account.driver)?.label ??
-                    account.driver}
-                </Text>
-              </View>
-              {account.email ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={revealed ? gt`Hide account email` : gt`Reveal account email`}
-                  onPress={() => setRevealed((value) => !value)}
-                  className="min-h-[44px] justify-center"
-                >
-                  <Text className="text-sm text-foreground-muted">
-                    {revealed ? account.email : "••••••@••••••"}
-                  </Text>
-                </Pressable>
-              ) : null}
-              {account.plan ? (
-                <Text selectable className="text-sm text-foreground-muted">
-                  {account.plan}
-                </Text>
-              ) : null}
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerClassName="gap-5 p-5"
+      contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+    >
+      {!account || !window ? (
+        <Text className="text-base text-foreground-muted">
+          <T>This account is no longer reporting limits on the selected environments.</T>
+        </Text>
+      ) : (
+        <>
+          <View className="gap-2">
+            <View className="flex-row items-center gap-2">
+              <ProviderIcon provider={account.driver} size={24} />
+              <Text className="flex-1 text-xl font-yunoo-bold text-foreground">
+                {account.displayName ??
+                  providerClients.get(account.driver)?.label ??
+                  account.driver}
+              </Text>
             </View>
-            <View className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
-              <Text className="text-sm font-yunoo-medium text-foreground">{window.label}</Text>
-              <Text className="text-3xl font-yunoo-bold tabular-nums text-foreground">
+            {account.email ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={revealed ? gt`Hide account email` : gt`Reveal account email`}
+                onPress={() => setRevealed((value) => !value)}
+                className="min-h-[44px] justify-center"
+              >
+                <Text className="text-sm text-foreground-muted">
+                  {revealed ? account.email : "••••••@••••••"}
+                </Text>
+              </Pressable>
+            ) : null}
+            {account.plan ? (
+              <Text selectable className="text-sm text-foreground-muted">
+                {account.plan}
+              </Text>
+            ) : null}
+          </View>
+          <View className={cn("gap-3", card)}>
+            <Text className="text-sm font-yunoo-medium text-foreground">{window.label}</Text>
+            <Text className="text-3xl font-yunoo-bold tabular-nums text-foreground">
+              <T>
+                <Var>{remainingPercent(window)}</Var>% left
+              </T>
+            </Text>
+            {window.resetsAt ? (
+              <Text selectable className="text-sm text-foreground-muted">
                 <T>
-                  <Var>{remainingPercent(window)}</Var>% left
+                  Resets{" "}
+                  <Var>
+                    {new Date(window.resetsAt).toLocaleString(undefined, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </Var>
                 </T>
               </Text>
-              {window.resetsAt ? (
-                <Text selectable className="text-sm text-foreground-muted">
-                  <T>
-                    Resets{" "}
-                    <Var>
-                      {new Date(window.resetsAt).toLocaleString(undefined, {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
-                    </Var>
-                  </T>
-                </Text>
-              ) : null}
-              {evenPace !== null ? (
-                <Text className="text-sm text-foreground-muted">
-                  <T>
-                    Even pace: <Var>{evenPace}</Var>% left by now
-                  </T>
-                </Text>
-              ) : null}
-              {reset && reset.restoresPercent > 0 ? (
-                <Text className="text-sm text-foreground-muted">
-                  <T>
-                    Restores <Var>{reset.restoresPercent}</Var>% of the pool
-                  </T>
-                </Text>
-              ) : null}
-            </View>
-            <View className="gap-2 rounded-[24px] border-continuous bg-grouped-card p-4">
-              <Text className="text-sm font-yunoo-medium text-foreground">
-                {account.environments.length
-                  ? gt({ context: "heading for environments signed in to the account" })`Signed in`
-                  : gt({ context: "heading for where account limits come from" })`Source`}
-              </Text>
-              {account.environments.length ? (
-                account.environments.map((environment) => (
-                  <Text key={environment.environmentId} className="text-sm text-foreground-muted">
-                    {environment.label}
-                  </Text>
-                ))
-              ) : (
-                <Text className="text-sm text-foreground-muted">{account.sourceLabel}</Text>
-              )}
-            </View>
-            {account.redeem && account.limits.resetCredits ? (
-              <View className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
-                <Text className="text-sm font-yunoo-medium text-foreground">
-                  <T>Reset credits</T>
-                </Text>
-                <ResetCredits
-                  key={account.key}
-                  environmentId={account.redeem.environmentId}
-                  input={account.redeem.input}
-                  credits={account.limits.resetCredits}
-                  now={now}
-                />
-              </View>
             ) : null}
-          </>
-        )}
-      </ScrollView>
-    </SettingsScreen>
+            {evenPace !== null ? (
+              <Text className="text-sm text-foreground-muted">
+                <T>
+                  Even pace: <Var>{evenPace}</Var>% left by now
+                </T>
+              </Text>
+            ) : null}
+            {reset && reset.restoresPercent > 0 ? (
+              <Text className="text-sm text-foreground-muted">
+                <T>
+                  Restores <Var>{reset.restoresPercent}</Var>% of the pool
+                </T>
+              </Text>
+            ) : null}
+          </View>
+          <View className={cn("gap-2", card)}>
+            <Text className="text-sm font-yunoo-medium text-foreground">
+              {account.environments.length
+                ? gt({ context: "heading for environments signed in to the account" })`Signed in`
+                : gt({ context: "heading for where account limits come from" })`Source`}
+            </Text>
+            {account.environments.length ? (
+              account.environments.map((environment) => (
+                <Text key={environment.environmentId} className="text-sm text-foreground-muted">
+                  {environment.label}
+                </Text>
+              ))
+            ) : (
+              <Text className="text-sm text-foreground-muted">{account.sourceLabel}</Text>
+            )}
+          </View>
+          {account.redeem && account.limits.resetCredits ? (
+            <View className={cn("gap-3", card)}>
+              <Text className="text-sm font-yunoo-medium text-foreground">
+                <T>Reset credits</T>
+              </Text>
+              <ResetCredits
+                key={account.key}
+                environmentId={account.redeem.environmentId}
+                input={account.redeem.input}
+                credits={account.limits.resetCredits}
+                now={now}
+              />
+            </View>
+          ) : null}
+        </>
+      )}
+    </ScrollView>
   );
 }
