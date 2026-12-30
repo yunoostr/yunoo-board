@@ -698,7 +698,8 @@ const make = Effect.gen(function* () {
     for (const row of propsRows) props.set(row.id, yield* decodeProps(row.props));
 
     const { seenRevision } = batch;
-    const drawn = planDesignBatch({ nodes, props, operations, revision, now });
+    const isKept = work.kind !== "drawn";
+    const drawn = planDesignBatch({ nodes, props, operations, revision, now, isKept });
     if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, drawn);
     const unseen =
       seenRevision === undefined || Result.isFailure(drawn)

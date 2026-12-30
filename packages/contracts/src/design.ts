@@ -24,6 +24,8 @@ export const DESIGN_LIMITS = {
   /** Elements of one file, deleted ones left out. */
   elements: 10_000,
   depth: 64,
+  /** Of one path. */
+  pathPoints: 10_000,
 } as const;
 
 /** An image that goes in a design. The rest is read from its first bytes, before it is decoded. */
@@ -244,7 +246,11 @@ const PROPS = {
   path: Schema.Struct({
     ...box,
     ...paint,
-    /** Absolute moves, lines, cubic curves and closes only, in the element's own box. */
+    /**
+     * Absolute moves, lines, cubic curves and closes only, in the element's own box: 0,0 is its top
+     * left corner. Each move starts another part, and one inside another makes a hole. Read and
+     * written by `@yunoo/shared/designPath`.
+     */
     data: optional(
       Schema.String.check(Schema.isMaxLength(200_000), Schema.isPattern(/^[MLCZ0-9 ,.-]*$/)),
     ),

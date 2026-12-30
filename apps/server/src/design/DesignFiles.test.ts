@@ -1103,6 +1103,45 @@ it.effect("copies a page of a version next to the others, and touches nothing el
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("restores and copies a path that cannot be read, which no change may write", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const sql = yield* SqlClient.SqlClient;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("old", page, "path", { data: "M0,0L5,5" }),
+      add("box", page, "rectangle", { x: 1 }),
+    ]);
+    // As a server saved it before paths were read.
+    const data = "M0,0C1,1 2,2";
+    yield* sql`
+      UPDATE design_elements SET props_json = ${`{"data":"${data}"}`} WHERE element_id = 'old'
+    `;
+    const before = yield* drawing(files, target);
+    yield* TestClock.adjust("10 minutes");
+    const { revision } = yield* change(files, target, [
+      patch("old", 1, { data: "M0,0L9,9" }),
+      patch("box", 1, { x: 2 }),
+    ]);
+    assert.equal(yield* reasonOf(change(files, target, [patch("old", 2, { data })])), "invalid");
+
+    const [, version] = yield* versionsOf(files, target);
+    yield* files.copyVersion({
+      target,
+      versionId: version!.id,
+      revision: version!.revision,
+      batchId: "copy",
+      pageId: page,
+      name: "Copy",
+    });
+    const copies = (yield* drawing(files, target)).filter(({ props }) => props.data === data);
+    assert.lengthOf(copies, 1);
+    yield* restore(files, target, version!, revision + 1);
+    assert.deepStrictEqual(yield* drawing(files, target), before);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("forgets the oldest versions first past the limit, never the file as it is", () => {
   const world = makeWorld();
   const { bytes } = DESIGN_HISTORY_LIMITS;
@@ -1114,7 +1153,7 @@ it.effect("forgets the oldest versions first past the limit, never the file as i
     const page = yield* pageIn(files, target);
     const text = (letter: string, length = 3000) => ({
       name: letter.repeat(200),
-      data: "M".repeat(length),
+      data: "M0 0".padEnd(length),
     });
     yield* change(files, target, [add("path", page, "path", text("a"))]);
     const seen = [yield* drawing(files, target)];

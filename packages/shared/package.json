@@ -7,6 +7,7 @@
     "./designElement": "./src/designElement.ts",
     "./designImage": "./src/designImage.ts",
     "./designOrder": "./src/designOrder.ts",
+    "./designPath": "./src/designPath.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"

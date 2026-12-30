@@ -5,12 +5,21 @@
  */
 import {
   DESIGN_ELEMENT_PROPS,
+  DESIGN_LIMITS,
   type DesignElement,
   type DesignElementType,
   type DesignProps,
 } from "@yunoo/contracts";
 import { isDesignElementType, patchDesignProps } from "@yunoo/shared/designElement";
 import * as Effect from "effect/Effect";
+import {
+  designPathBounds,
+  designPathFromSvg,
+  fittedDesignPath,
+  mapDesignPath,
+  readDesignPath,
+  writeDesignPath,
+} from "@yunoo/shared/designPath";
 import * as Result from "effect/Result";
 
 type Json = DesignProps[string];
@@ -148,6 +157,67 @@ export const withAttachments = Effect.fnUntraced(function* <E, R>(
   return next;
 });
 
+const numberOr = <Other>(value: Json | undefined, other: Other) =>
+  typeof value === "number" ? value : other;
+
+/**
+ * What a path gets besides what the bot names. Any path of SVG becomes one of ours, in the box its
+ * curves cover, unless the bot gives a size. A new size alone draws the curves larger or smaller.
+ */
+const pathSettings = (
+  current: DesignProps,
+  settings: DesignProps,
+): Result.Result<DesignProps, string> => {
+  const isSized = settings.width !== undefined || settings.height !== undefined;
+  if (typeof settings.data === "string") {
+    const path = designPathFromSvg(settings.data);
+    const bounds = path && designPathBounds(path);
+    if (path === null || bounds === null) {
+      return Result.fail(
+        `data: expected the d of an SVG path, as "M0 0L24 0L12 20Z", with at most ${DESIGN_LIMITS.pathPoints} points.`,
+      );
+    }
+    if (isSized) {
+      return Result.succeed({
+        width: Math.max(0, bounds.x + bounds.width),
+        height: Math.max(0, bounds.y + bounds.height),
+        ...settings,
+        data: writeDesignPath(path),
+      });
+    }
+    const now = { ...current, ...settings };
+    return Result.succeed({
+      ...settings,
+      ...fittedDesignPath(path, {
+        x: numberOr(now.x, 0),
+        y: numberOr(now.y, 0),
+        width: numberOr(now.width, undefined),
+        height: numberOr(now.height, undefined),
+        rotation: numberOr(now.rotation, undefined),
+      }),
+    });
+  }
+  if (!isSized || settings.data !== undefined || typeof current.data !== "string") {
+    return Result.succeed(settings);
+  }
+  const path = readDesignPath(current.data);
+  const scale = (side: "width" | "height") => {
+    const [was, is] = [numberOr(current[side], 0), numberOr(settings[side], 0)];
+    return was > 0 && is > 0 ? is / was : 1;
+  };
+  const [across, down] = [scale("width"), scale("height")];
+  return Result.succeed(
+    path === null
+      ? settings
+      : {
+          ...settings,
+          data: writeDesignPath(
+            mapDesignPath(path, ({ x, y }) => ({ x: x * across, y: y * down })),
+          ),
+        },
+  );
+};
+
 /** `SchemaError(Expected number\n  at ["x"])` as `x: expected number`. */
 const readable = (failure: string) => {
   const inside = /^SchemaError\(([\s\S]*)\)$/.exec(failure)?.[1];
@@ -180,8 +250,10 @@ export const fromBotSettings = (
   if (Object.hasOwn(settings, "locked")) {
     return Result.fail("locked: only the user locks and unlocks an element.");
   }
+  const drawn = type === "path" ? pathSettings(current, settings) : Result.succeed(settings);
+  if (Result.isFailure(drawn)) return drawn;
   const patch: Record<string, Json> = {};
-  for (const [setting, value] of Object.entries(settings)) {
+  for (const [setting, value] of Object.entries(drawn.success)) {
     const short = Object.hasOwn(SHORT_FORMS, setting) ? SHORT_FORMS[setting]! : undefined;
     if (short === undefined) {
       patch[setting] = value;
