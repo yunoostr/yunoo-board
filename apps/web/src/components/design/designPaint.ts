@@ -284,6 +284,7 @@ export interface DesignStroke {
   readonly width: number;
   readonly style: DesignStrokeStyle;
   readonly align: DesignStrokeAlign;
+  readonly isRound: boolean;
 }
 export const strokeStyleOf = ({ style }: DesignSettings): DesignStrokeStyle =>
   style === "dashed" || style === "dotted" ? style : "solid";
@@ -306,6 +307,7 @@ export const strokesOf = (strokes: Json | undefined): ReadonlyArray<DesignStroke
             width,
             style: strokeStyleOf(settings),
             align: strokeAlignOf(settings),
+            isRound: settings.isRound === true,
           },
         ];
   });
@@ -323,9 +325,12 @@ export const outsideOf = ({ width, align }: DesignStroke) =>
 
 /** In widths of the stroke. Dots are round caps on dashes without a length. */
 const DASHES = { solid: undefined, dashed: [3, 2], dotted: [0, 2] } as const;
-export const dashOf = ({ style, width }: DesignStroke) => ({
+export const dashOf = ({ style, width, isRound }: DesignStroke) => ({
   strokeDasharray: DASHES[style]?.map((share) => share * width).join(" "),
-  strokeLinecap: style === "dotted" ? ("round" as const) : undefined,
+  // A round end would fill the room between two dashes.
+  strokeLinecap:
+    style === "dotted" || (isRound && style === "solid") ? ("round" as const) : undefined,
+  strokeLinejoin: isRound ? ("round" as const) : undefined,
 });
 
 export type DesignEffect =
