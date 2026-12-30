@@ -47,6 +47,7 @@ import {
   inBotsHome,
   TAR_FILES_ALONE,
   onMac,
+  onWindows,
 } from "./scripts.ts";
 import { asBots, holdsProtection } from "./system.ts";
 
@@ -89,6 +90,16 @@ const KEPT_FROM_BOTS_ACCOUNT = new Set([
   // Folders of the owner's: the bots' agents keep theirs, with their sign-in, in their home.
   "CLAUDE_CONFIG_DIR",
   "CODEX_HOME",
+  // Where Windows has them, and whose session it is.
+  "USERPROFILE",
+  "HOMEDRIVE",
+  "HOMEPATH",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "TEMP",
+  "TMP",
+  "USERNAME",
+  "USERDOMAIN",
 ]);
 
 export class BotAccountError extends Schema.TaggedError<BotAccountError>()("BotAccountError", {
@@ -315,10 +326,17 @@ const PASSED_AS_IS = new Set(["LANG", "LANGUAGE", "TERM", "COLORTERM", "TZ", "NO
 
 /** Whether the machine has the bots' account, whichever server it was made for. */
 export const botsAccountExists = (runner: ProcessRunner.ProcessRunner["Service"]) =>
-  runner.run({ command: "id", args: ["-u", BOTS_ACCOUNT], timeout: "10 seconds" }).pipe(
-    Effect.map((result) => result.code === 0),
-    Effect.orElseSucceed(() => false),
-  );
+  runner
+    .run({
+      ...(onWindows
+        ? { command: "net.exe", args: ["user", BOTS_ACCOUNT] }
+        : { command: "id", args: ["-u", BOTS_ACCOUNT] }),
+      timeout: "10 seconds",
+    })
+    .pipe(
+      Effect.map((result) => result.code === 0),
+      Effect.orElseSucceed(() => false),
+    );
 
 /** What `yunoo protect` noted for the server whose state is in `stateDir`; none while it is off. */
 export const readProtectState = Effect.fn("BotAccount.readProtectState")(function* (
@@ -858,7 +876,7 @@ export const make = Effect.gen(function* () {
         Object.entries(env ?? {}).flatMap(([name, value]) =>
           value !== undefined &&
           ENV_NAME.test(name) &&
-          !KEPT_FROM_BOTS_ACCOUNT.has(name) &&
+          !KEPT_FROM_BOTS_ACCOUNT.has(onWindows ? name.toUpperCase() : name) &&
           !isSignInVariable(name) &&
           (PASSED_AS_IS.has(name) || name.startsWith("LC_") || value !== hostEnvironment[name])
             ? [[name, value]]
@@ -879,8 +897,9 @@ export const make = Effect.gen(function* () {
             agentProgram(name),
             ...args,
           ],
-          // Known by its starter too on macOS, which may hide what the launch marks it with.
-          { input: true, ...(onMac ? { run: unit } : {}) },
+          // Known by its starter too on macOS, which may hide what the launch marks it with, and on
+          // Windows, whose service holds each run by its name.
+          { input: true, ...(onMac || onWindows ? { run: unit } : {}) },
         ),
         unit,
         env: chosen,

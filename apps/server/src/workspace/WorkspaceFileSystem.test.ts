@@ -153,7 +153,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           byteLength: 6,
           readOnly: true,
         });
-        expect(runs[0]?.slice(0, 4)).toEqual(["sudo", "-n", "-u", "yunoo-bots"]);
+        expect(runs[0]?.slice(0, 5)).toEqual(["sudo", "-n", "-H", "-u", "yunoo-bots"]);
         expect(runs[0]?.slice(-3)).toEqual([tree, "src/a.ts", String(1024 * 1024)]);
 
         // A big text whose last character the size limit cuts is still a text.

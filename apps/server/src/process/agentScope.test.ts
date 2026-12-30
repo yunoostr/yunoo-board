@@ -17,6 +17,7 @@ import { vi } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
 import { makeCodexAppServerSpawnCommand } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
 import { make, ownedAgentSlice } from "./agentScope.ts";
 
@@ -397,3 +398,54 @@ describe("AgentScope service", () => {
     ),
   );
 });
+
+it.effect.each(["darwin", "win32"] as const)(
+  "on %s, starts, stops and kills a protected bot's agent as the bots, and others as before",
+  (platform) =>
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const scope = yield* make.pipe(
+        Effect.provideService(HostProcess.Platform, platform),
+        Effect.provide(
+          Layer.mock(BotAccount.BotAccount)({
+            bound: (threadId) => threadId === "bot",
+            runsAsOwner: () => false,
+            release: () => {},
+            launch: ({ threadId, args }) =>
+              threadId === "bot"
+                ? { command: "as-bots", args: ["run", ...args], unit: "yunoo-1", env: { A: "b" } }
+                : undefined,
+            stop: (unit) => Effect.sync(() => calls.push(`stop ${unit}`) > 0),
+            kill: (threadId) =>
+              Effect.sync(() => {
+                calls.push(`kill ${threadId}`);
+                return threadId === "bot";
+              }),
+          }),
+        ),
+      );
+      const agent = { command: "agent", args: ["turn"], name: "claude" };
+      const bot = yield* scope.wrap({ ...agent, threadId: "bot" });
+      assert.deepStrictEqual(bot, {
+        command: "as-bots",
+        args: ["run", "turn"],
+        unit: "yunoo-1",
+        bot: { env: { A: "b" } },
+      });
+      const own = yield* scope.wrap({ ...agent, threadId: "own" });
+      assert.deepStrictEqual([own.command, own.args, own.bot], ["agent", ["turn"], undefined]);
+      yield* scope.stop("yunoo-1");
+      assert.isTrue(yield* scope.kill("bot"));
+      assert.isFalse(yield* scope.kill("own"));
+      assert.deepStrictEqual(calls, ["stop yunoo-1", "kill bot", "kill own"]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          ProcessRunner.layer,
+          Layer.succeed(ProviderProcesses.ProviderProcesses, { hasOtherLiveOwner: false }),
+          ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-agent-scope-" }),
+        ).pipe(Layer.provideMerge(NodeServices.layer)),
+      ),
+    ),
+);

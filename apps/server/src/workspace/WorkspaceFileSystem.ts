@@ -27,6 +27,7 @@ import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { opensBotsFolder } from "../protect/botsCommand.ts";
 import { BOT_READ_SCRIPT, BOTS_ACCOUNT } from "../protect/scripts.ts";
+import { asBots } from "../protect/system.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -443,20 +444,11 @@ export const make = Effect.gen(function* () {
     const chunks: Array<Uint8Array> = [];
     const result = yield* runner.value
       .run({
-        command: "sudo",
-        args: [
-          "-n",
-          "-u",
-          BOTS_ACCOUNT,
-          "--",
-          "/bin/sh",
-          "-c",
-          BOT_READ_SCRIPT,
-          "yunoo-read",
+        ...asBots(BOTS_ACCOUNT, BOT_READ_SCRIPT, [
           input.cwd,
           file,
           String(PROJECT_READ_FILE_MAX_BYTES),
-        ],
+        ]),
         timeout: "30 seconds",
         onStdoutChunk: (chunk) => chunks.push(chunk),
         maxOutputBytes: PROJECT_READ_FILE_MAX_BYTES + 32,
@@ -485,7 +477,11 @@ export const make = Effect.gen(function* () {
       });
     }
     const answer = Buffer.concat(chunks);
-    if (result.code !== 0 && answer.length === 0 && /^sudo:/m.test(result.stderr)) {
+    if (
+      result.code !== 0 &&
+      answer.length === 0 &&
+      /^(sudo:|Windows doesn't let)/m.test(result.stderr)
+    ) {
       return yield* new WorkspaceBotsFolderClosedError({
         workspaceRoot: input.cwd,
         relativePath: input.relativePath,
