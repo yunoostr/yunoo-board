@@ -58,21 +58,24 @@ export const waitingElsewhere = (
     ? 0
     : requests.filter((spaces) => spaces.length > 0 && !isInOpenSpace(view, spaces)).length;
 
-/** The projects of the open space's machine, told apart; null while every space shows. */
-export interface SpaceProjects {
-  readonly environmentId: EnvironmentId;
+/** The projects of one machine, told apart. */
+interface MachineProjects {
   readonly used: ReadonlyArray<ProjectId>;
   readonly others: ReadonlyArray<ProjectId>;
 }
 
-/** A space is on one machine: the others have nothing to show in it. */
+/** Those of each machine the open space is on; null while every space shows. */
+export type SpaceProjects = ReadonlyMap<EnvironmentId, MachineProjects>;
+
+/** The machines that do not hold the space have nothing to show in it. */
 export const machinesInSpace = <Machine extends { readonly environmentId: EnvironmentId }>(
   machines: ReadonlyArray<Machine>,
   space: SpaceProjects | null,
 ): ReadonlyArray<Machine> =>
-  space === null
-    ? machines
-    : machines.filter(({ environmentId }) => environmentId === space.environmentId);
+  space === null ? machines : machines.filter(({ environmentId }) => space.has(environmentId));
+
+const isHere = (space: SpaceProjects, environmentId: EnvironmentId, projectId: ProjectId) =>
+  space.get(environmentId)?.others.includes(projectId) === false;
 
 export const projectsInSpace = <
   Project extends { readonly environmentId: EnvironmentId; readonly id: ProjectId },
@@ -82,31 +85,40 @@ export const projectsInSpace = <
 ): ReadonlyArray<Project> =>
   space === null
     ? projects
-    : projects.filter(
-        ({ environmentId, id }) =>
-          environmentId === space.environmentId && !space.others.includes(id),
-      );
+    : projects.filter(({ environmentId, id }) => isHere(space, environmentId, id));
 
-/** Asks for the issues of the space alone, so that a page of the list is never one of others. */
-export const issueInputInSpace = (
+/**
+ * Asks for the issues of the space alone, so that a page of the list is never one of others. The
+ * same goes to each machine: a project that one of them uses there is not left out.
+ */
+export function issueInputInSpace(
   input: IssueListInput,
   space: SpaceProjects | null,
-): IssueListInput =>
-  space === null || space.others.length === 0
+): IssueListInput {
+  const machines = [...(space?.values() ?? [])];
+  const used = new Set(machines.flatMap((machine) => machine.used));
+  const others = [...new Set(machines.flatMap((machine) => machine.others))].filter(
+    (id) => !used.has(id),
+  );
+  return others.length === 0
     ? input
-    : { ...input, excludeProjectIds: space.others.slice(0, ISSUE_LIST_MAX_EXCLUDED_PROJECTS) };
+    : { ...input, excludeProjectIds: others.slice(0, ISSUE_LIST_MAX_EXCLUDED_PROJECTS) };
+}
 
-/** Asks for the pull requests of the space alone, when a request can name all its projects. */
-export const pullRequestInputInSpace = (
+/** Asks a machine for the pull requests of the space alone, when a request can name its projects. */
+export function pullRequestInputInSpace(
   input: PullRequestListInput,
+  environmentId: EnvironmentId,
   space: SpaceProjects | null,
-): PullRequestListInput =>
-  space === null ||
-  space.others.length === 0 ||
-  input.projectId !== undefined ||
-  space.used.length > PULL_REQUEST_LIST_PROJECT_LIMIT
+): PullRequestListInput {
+  const machine = space?.get(environmentId);
+  return machine === undefined ||
+    machine.others.length === 0 ||
+    input.projectId !== undefined ||
+    machine.used.length > PULL_REQUEST_LIST_PROJECT_LIMIT
     ? input
-    : { ...input, projectIds: space.used };
+    : { ...input, projectIds: machine.used };
+}
 
 /** The project chosen in the filters is left aside while a space that does not use it is open. */
 export const pullRequestControlsInSpace = (
@@ -115,38 +127,40 @@ export const pullRequestControlsInSpace = (
 ): PullRequestListControls =>
   space === null ||
   controls.projectId === undefined ||
-  (controls.projectEnvironmentId === space.environmentId &&
-    space.used.some((id) => id === controls.projectId))
+  (controls.projectEnvironmentId !== undefined &&
+    space.get(controls.projectEnvironmentId)?.used.some((id) => id === controls.projectId))
     ? controls
     : { ...controls, projectId: undefined, projectEnvironmentId: undefined };
 
-/** What an answer holds of the space: an older server answers for every project. */
-export const entriesInSpace = <Entry extends { readonly projectId: ProjectId }>(
+/** What the answers hold of the space: an older server answers for every project. */
+export const entriesInSpace = <
+  Entry extends { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
+>(
   entries: ReadonlyArray<Entry>,
   space: SpaceProjects | null,
 ): ReadonlyArray<Entry> =>
-  space === null || space.others.length === 0
+  space === null
     ? entries
-    : entries.filter(({ projectId }) => !space.others.includes(projectId));
+    : entries.filter(({ environmentId, projectId }) => isHere(space, environmentId, projectId));
 
 export function issuePagesInSpace(
   held: ReadonlyMap<EnvironmentId, HeldIssuePage>,
   space: SpaceProjects | null,
 ): ReadonlyMap<EnvironmentId, HeldIssuePage> {
-  if (space === null || space.others.length === 0) return held;
+  if (space === null) return held;
   return new Map(
     [...held].map(([environmentId, page]) => {
+      const ofSpace = <Entry extends { readonly projectId: ProjectId }>(
+        entries: ReadonlyArray<Entry>,
+      ) => entries.filter(({ projectId }) => isHere(space, environmentId, projectId));
       const { scopes } = page.answer;
       return [
         environmentId,
         {
           ...page,
-          entries: entriesInSpace(page.entries, space),
-          errors: entriesInSpace(page.errors, space),
-          answer:
-            scopes === undefined
-              ? page.answer
-              : { ...page.answer, scopes: entriesInSpace(scopes, space) },
+          entries: ofSpace(page.entries),
+          errors: ofSpace(page.errors),
+          answer: scopes === undefined ? page.answer : { ...page.answer, scopes: ofSpace(scopes) },
         },
       ];
     }),

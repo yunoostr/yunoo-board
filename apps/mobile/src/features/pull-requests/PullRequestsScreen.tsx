@@ -199,7 +199,11 @@ export function PullRequestsScreen(
         .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
         .map((environment) => ({
           environmentId: environment.environmentId,
-          input: pullRequestInputInSpace(pullRequestListInput(controls, query), space),
+          input: pullRequestInputInSpace(
+            pullRequestListInput(controls, query),
+            environment.environmentId,
+            space,
+          ),
         })),
     [environments, environmentId, configs, controls, query, space],
   );

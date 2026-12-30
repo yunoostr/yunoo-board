@@ -15,7 +15,7 @@ import { botFaceIsStale } from "../../features/bots/bots-list.logic";
 import { useDisconnectedEnvironments } from "../../features/connection/useDisconnectedEnvironments";
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { cn } from "../../lib/cn";
-import type { DirectoryBot } from "../../state/bot-directory.logic";
+import { type DirectoryBot, isSelected } from "../../state/bot-directory.logic";
 import { BotActionsSheet } from "../discussions/BotActionsSheet";
 import { useDiscussionsSpace } from "../discussions/discussions-space";
 import { AwayMachinesRow } from "../discussions/MachineNotices";
@@ -165,11 +165,9 @@ export function TeamScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const selectDetail = useSelectWorkspaceDetail();
-  const { directory, environmentId, environments } = useDiscussionsSpace();
+  const { directory, selection, environments } = useDiscussionsSpace();
   const away = useDisconnectedEnvironments(
-    environmentId === null
-      ? environments
-      : environments.filter((environment) => environment.environmentId === environmentId),
+    environments.filter(({ environmentId }) => isSelected(selection, environmentId)),
   );
   const [menu, setMenu] = useState<{ readonly entry: DirectoryBot; readonly open: boolean } | null>(
     null,
@@ -177,6 +175,7 @@ export function TeamScreen() {
   const [group, setGroup] = useState<{ readonly of: TeamGroupRef; readonly open: boolean } | null>(
     null,
   );
+  const newBotAt = typeof selection === "string" ? selection : selection?.[0];
   const blocks = teamBlocks(directory);
   const isEmpty = blocks.every(({ sections }) => sections.length === 0);
 
@@ -207,7 +206,7 @@ export function TeamScreen() {
             onPress: () =>
               navigation.navigate(
                 "NewBot",
-                environmentId === null ? undefined : { environmentId: String(environmentId) },
+                newBotAt === undefined ? undefined : { environmentId: String(newBotAt) },
               ),
           },
         ]}

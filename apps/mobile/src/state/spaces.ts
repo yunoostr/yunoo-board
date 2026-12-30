@@ -1,19 +1,23 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
 import {
+  type ListedSpace,
   sameSpace,
   type SpaceRef,
+  spaceRefOf,
   spaceRefOfThread,
   type SpaceView,
   spaceView,
 } from "@yunoo/client-runtime/state/open-space";
 import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
+import { createSpaceRepairer } from "@yunoo/client-runtime/state/shared-spaces";
 import {
   createSpaceEnvironmentAtoms,
   shownSpaces,
   spacesStatus,
 } from "@yunoo/client-runtime/state/spaces";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
-import type { EnvironmentId } from "@yunoo/contracts";
+import type { EnvironmentId, SpaceUpdateInput } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -21,11 +25,15 @@ import { useNewFrame } from "../new-design/frame/new-frame-context";
 import { appAtomRegistry } from "./atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "./preferences";
 import { environmentPresentations } from "./presentation";
-import { type MachineSpaceList, spacesToKeep } from "./spaces.logic";
+import { readSpaceImage } from "./space-image-copy";
+import { liveSpaces, type MachineSpaceList, spacesToKeep } from "./spaces.logic";
 import { environmentThreadShells } from "./threads";
 import { useAtomCommand } from "./use-atom-command";
 
 export const spaceEnvironment = createSpaceEnvironmentAtoms(connectionAtomRuntime);
+
+const sameIds = (a: ReadonlyArray<EnvironmentId>, b: ReadonlyArray<EnvironmentId>) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
 
 const sameLists = (
   a: ReadonlyArray<MachineSpaceList>,
@@ -38,6 +46,8 @@ const sameLists = (
       entry.environmentId === other?.environmentId &&
       entry.label === other.label &&
       entry.list === other.list &&
+      entry.connected === other.connected &&
+      entry.away === other.away &&
       entry.unsupported === other.unsupported
     );
   });
@@ -57,6 +67,8 @@ const machineSpaceListsAtom = Atom.make((get): ReadonlyArray<MachineSpaceList> =
           environmentId,
           label: presentation.entry.target.label,
           list: AsyncResult.getOrElse(result, () => null),
+          connected: presentation.connection.phase === "connected",
+          away: isEnvironmentAway(presentation.connection.phase),
           unsupported: spacesStatus(result) === "unsupported",
         },
       ];
@@ -161,15 +173,15 @@ const keepSpacesAtom = Atom.make((get) => {
   return null;
 }).pipe(Atom.withLabel("mobile-keep-spaces"));
 
-const keepNothingAtom = Atom.make(null);
+const nothingAtom = Atom.make(null);
 
-export const useKeepSpaces = () => useAtomMount(useNewFrame() ? keepSpacesAtom : keepNothingAtom);
+export const useKeepSpaces = () => useAtomMount(useNewFrame() ? keepSpacesAtom : nothingAtom);
 
 /** Resolves once the machine's own list has the space, so that opening it finds it. */
 export function whenSpaceListed(ref: SpaceRef, timeoutMs = 5_000): Promise<void> {
   const listed = () =>
     readSpaceView().spaces.some(
-      (space) => space.environmentId === ref.environmentId && space.id === ref.spaceId,
+      (space) => space.parts.includes(ref.environmentId) && sameSpace(spaceRefOf(space), ref),
     );
   return new Promise((resolve) => {
     if (listed()) return resolve();
@@ -185,24 +197,65 @@ export function whenSpaceListed(ref: SpaceRef, timeoutMs = 5_000): Promise<void>
   });
 }
 
-const editableAtom = Atom.make((get): ReadonlyArray<EnvironmentId> => {
-  const presentations = get(environmentPresentations.presentationsAtom);
-  return get(machineSpaceListsAtom).flatMap(({ environmentId, list }) =>
-    list !== null &&
-    presentations.get(environmentId)?.connection.phase === "connected" &&
-    get(spaceEnvironment.update.permissionAtom(environmentId))
-      ? [environmentId]
-      : [],
-  );
-}).pipe(
-  Atom.withEquality<ReadonlyArray<EnvironmentId>>(
-    (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
+const noMachinesAtom = Atom.make<ReadonlyArray<EnvironmentId>>([]);
+
+const awayAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
+  get(machineSpaceListsAtom).flatMap(({ environmentId, away }) => (away ? [environmentId] : [])),
+).pipe(
+  Atom.withEquality<ReadonlyArray<EnvironmentId>>(sameIds),
+  Atom.withLabel("mobile-away-spaces"),
+);
+
+/** Whether every machine that holds a space is away: it is drawn in gray. */
+export function useIsSpaceAway(): (space: Pick<ListedSpace, "parts">) => boolean {
+  const away = useAtomValue(useNewFrame() ? awayAtom : noMachinesAtom);
+  return (space) => space.parts.every((part) => away.includes(part));
+}
+
+const editableAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
+  liveSpaces(get(machineSpaceListsAtom)).flatMap(({ environmentId }) =>
+    get(spaceEnvironment.update.permissionAtom(environmentId)) ? [environmentId] : [],
   ),
+).pipe(
+  Atom.withEquality<ReadonlyArray<EnvironmentId>>(sameIds),
   Atom.withLabel("mobile-editable-spaces"),
 );
 
-const noMachinesAtom = Atom.make<ReadonlyArray<EnvironmentId>>([]);
+const liveSpacesAtom = Atom.make((get) => ({
+  editable: get(editableAtom),
+  machines: liveSpaces(get(machineSpaceListsAtom)),
+})).pipe(Atom.withLabel("mobile-live-spaces"));
 
 /** The connected machines that have spaces and let this phone change them. */
 export const useEditableSpaceMachines = () =>
   useAtomValue(useNewFrame() ? editableAtom : noMachinesAtom);
+
+/** Makes the machines agree on the spaces they share, as long as this phone is connected to them. */
+const repairSpacesAtom = Atom.make((get) => {
+  const { registry } = get;
+  const quiet = { reportFailure: false };
+  const update = async (environmentId: EnvironmentId, input: SpaceUpdateInput) => {
+    const target = { environmentId, input };
+    const result = await runAtomCommand(registry, spaceEnvironment.update, target, quiet);
+    return result._tag === "Success";
+  };
+  const repair = createSpaceRepairer(async (change) => {
+    const { environmentId } = change;
+    if (change.kind === "delete") {
+      const target = { environmentId, input: change.input };
+      const result = await runAtomCommand(registry, spaceEnvironment.remove, target, quiet);
+      return result._tag === "Success";
+    }
+    if (change.image === undefined) return update(environmentId, change.input);
+    const image = await readSpaceImage(change.image.from, change.image.name);
+    return image !== null && update(environmentId, { ...change.input, image });
+  });
+  get.subscribe(
+    liveSpacesAtom,
+    ({ editable, machines }) => repair(machines, (id) => editable.includes(id)),
+    { immediate: true },
+  );
+  return null;
+}).pipe(Atom.withLabel("mobile-repair-spaces"));
+
+export const useRepairSpaces = () => useAtomMount(useNewFrame() ? repairSpacesAtom : nothingAtom);

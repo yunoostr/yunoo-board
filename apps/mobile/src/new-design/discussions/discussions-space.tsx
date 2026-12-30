@@ -1,6 +1,7 @@
 import {
   isInOpenSpace,
   type ListedSpace,
+  sameSpace,
   spaceRefOf,
   spaceRefOfBot,
   spaceRefOfThread,
@@ -25,14 +26,15 @@ export function useDiscussionsSpace(searching = false) {
   const machineLabels = useSavedEnvironmentLabels();
   // A search looks everywhere: what it finds elsewhere says where it is.
   const view = searching ? { ...chosen, open: null } : chosen;
-  const environmentId = view.open?.environmentId ?? null;
+  const selection = view.open?.parts ?? null;
   const read = appAtomRegistry.get.bind(appAtomRegistry);
   const refOfThread = (thread: EnvironmentThreadShell) => spaceRefOfShell(view, thread, read);
   return {
     view,
-    environmentId,
+    /** The machines of the open space; null for all of them. */
+    selection,
     environments,
-    directory: directoryOfSpaces(view, useBotDirectory(environmentId)),
+    directory: directoryOfSpaces(view, useBotDirectory(selection)),
     /** One title per space above its bots. */
     titled: !searching && view.open === null && view.spaces.length > 1,
     nameOf: (space: ListedSpace) =>
@@ -51,11 +53,19 @@ export function useDiscussionsSpace(searching = false) {
         spaceRefOfThread(view, { environmentId, source }, () => null),
       );
     },
+    /** Its space, or its machine in an open space that several hold. */
     placeOfThread: (thread: EnvironmentThreadShell) =>
-      view.open === null ? spaceLabel(view, refOfThread(thread), machineLabels) : null,
-    placeOfBot: ({ environmentId, bot }: DirectoryBot) =>
-      searching
-        ? spaceLabel(view, spaceRefOfBot(view, environmentId, bot.id), machineLabels)
-        : null,
+      view.open === null
+        ? spaceLabel(view, refOfThread(thread), machineLabels)
+        : view.open.parts.length > 1
+          ? (machineLabels.get(thread.environmentId) ?? null)
+          : null,
+    /** Its space in a search, else its machine in a space that several hold. */
+    placeOfBot: ({ bot, environmentId, environmentLabel }: DirectoryBot) => {
+      const ref = spaceRefOfBot(view, environmentId, bot.id);
+      if (searching) return spaceLabel(view, ref, machineLabels);
+      const space = view.spaces.find((entry) => sameSpace(spaceRefOf(entry), ref));
+      return space !== undefined && space.parts.length > 1 ? environmentLabel : null;
+    },
   };
 }

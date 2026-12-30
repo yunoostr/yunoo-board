@@ -46,7 +46,7 @@ import { useNowMinuteMs } from "../../lib/clock";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import type { DirectoryBot } from "../../state/bot-directory.logic";
+import { type DirectoryBot, isSelected } from "../../state/bot-directory.logic";
 import { useCollapsedKeys } from "../../state/collapsed-keys";
 import { environmentThreadShells } from "../../state/threads";
 import type { FrameHeaderItem } from "../frame/header-items";
@@ -106,7 +106,8 @@ export function DiscussionsList(props: {
   const { projectFilter, visible } = props;
   const searching = props.query.trim() !== "";
   const space = useDiscussionsSpace(searching);
-  const { directory, environmentId, titled } = space;
+  const { directory, selection, titled } = space;
+  const scopeKey = selection?.join(" ") ?? null;
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const { collapsed, toggle } = useCollapsedKeys("botGroupsCollapsed");
   const now = useNowMinuteMs();
@@ -141,7 +142,7 @@ export function DiscussionsList(props: {
   });
 
   const { section, showMore } = useWithoutBotSection(
-    environmentId,
+    selection,
     collapsed.has(WITHOUT_BOT_COLLAPSE_KEY),
     projectFilter,
     searching,
@@ -149,15 +150,13 @@ export function DiscussionsList(props: {
   );
   const search = useBotsSearch({
     query: props.query,
-    selection: environmentId,
+    selection,
     filter: projectFilter,
     directory,
   });
   const pressure = useHostPressureWarning();
   const away = useDisconnectedEnvironments(
-    environmentId === null
-      ? space.environments
-      : space.environments.filter((environment) => environment.environmentId === environmentId),
+    space.environments.filter(({ environmentId }) => isSelected(selection, environmentId)),
   );
   const items = discussionItems({
     items: titled
@@ -212,7 +211,7 @@ export function DiscussionsList(props: {
   const { bindContainer, maintainVisibleContentPosition } = useListScrollAnchor(
     items,
     visible && !searching && !threadSelection.selectionMode,
-    environmentId,
+    scopeKey,
     projectFilter.selectedKey,
     () => {
       const state = listRef.current?.getState();

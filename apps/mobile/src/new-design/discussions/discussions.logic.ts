@@ -60,15 +60,19 @@ export function itemsBySpace(
   without: WithoutBotSection,
 ): ReadonlyArray<DiscussionItem> {
   const items = buildBotsListItems(directory, collapsedGroups, without);
+  const blocksOf = new Map<string, SpaceDirectory["blocks"]>();
+  for (const block of directory.blocks) {
+    const key = spaceKey(spaceRefOf(block.space));
+    blocksOf.set(key, [...(blocksOf.get(key) ?? []), block]);
+  }
   return [
-    ...directory.blocks.flatMap((block): ReadonlyArray<DiscussionItem> => {
-      const rows = buildBotsListItems({ ...directory, blocks: [block] }, collapsedGroups).filter(
-        isOfBots,
-      );
-      const { space } = block;
-      return rows.length === 0
+    // A space that several machines hold has a block for each: one title for them all.
+    ...[...blocksOf].flatMap(([key, blocks]): ReadonlyArray<DiscussionItem> => {
+      const rows = buildBotsListItems({ ...directory, blocks }, collapsedGroups).filter(isOfBots);
+      const space = blocks[0]?.space;
+      return rows.length === 0 || space === undefined
         ? []
-        : [{ type: "space", key: `space:${spaceKey(spaceRefOf(space))}`, space }, ...rows];
+        : [{ type: "space", key: `space:${key}`, space }, ...rows];
     }),
     ...items.filter((item) => !isOfBots(item)),
   ];

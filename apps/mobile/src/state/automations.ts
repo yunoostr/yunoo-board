@@ -7,6 +7,7 @@ import {
 } from "@yunoo/client-runtime/state/automations-by-bot";
 import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
 import {
+  defaultSpaceRef,
   isInOpenSpace,
   isServerInOpenSpace,
   spaceRefsOfAutomation,
@@ -219,10 +220,16 @@ const activeEverywhereAtom = Atom.make((get) =>
 const activeInSpaceAtom = Atom.make((get) => {
   const view = get(spaceViewAtom);
   if (view.open === null) return get(activeEverywhereAtom);
-  const { environmentId, isDefault } = view.open;
+  // The workflows written in code show in the default space of their machine.
+  const workflows = view.open.parts
+    .filter((part) => isInOpenSpace(view, defaultSpaceRef(view, part)))
+    .map((part) => get(machineCodeWorkflowCountAtom(part)));
   return activeCount(
     inOpenSpace(view, get(automationsAtom)),
-    isDefault ? get(machineCodeWorkflowCountAtom(environmentId)) : 0,
+    workflows.reduce<number | null>(
+      (total, count) => (total === null || count === null ? null : total + count),
+      0,
+    ),
   );
 }).pipe(Atom.withLabel("mobile-automations-active-in-space"));
 

@@ -1,20 +1,25 @@
-import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
+import {
+  type ListedSpace,
+  sameSpace,
+  spaceKey,
+  spaceRefOf,
+} from "@yunoo/client-runtime/state/open-space";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 
+import { useIsSpaceAway, useSpaceView } from "../../state/spaces";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
 import { NdRow, NdRowIcon } from "../NdRow";
 import { NdText } from "../NdText";
 import { SpaceGlyph, SpaceImage } from "./SpaceImage";
-import { isNamedTwice } from "./spaces.logic";
+import { machinesToName } from "./spaces.logic";
 import type { useBotSpaceMoves } from "./useSpaceActions";
 
 /** One space among those to choose from. */
 export function SpaceRow(props: {
   readonly space: ListedSpace;
-  readonly among: ReadonlyArray<ListedSpace>;
   readonly current: boolean;
   /** Something waits for the person there. */
   readonly waiting?: boolean;
@@ -23,20 +28,21 @@ export function SpaceRow(props: {
 }) {
   const gt = useGT();
   const { space, current, waiting } = props;
-  const machineLabels = useSavedEnvironmentLabels();
-  const machine = isNamedTwice(props.among, space)
-    ? machineLabels.get(space.environmentId)
-    : undefined;
+  const view = useSpaceView();
+  const labels = useSavedEnvironmentLabels();
+  const away = useIsSpaceAway()(space);
+  const details = [...(away ? [gt`Disconnected`] : []), ...machinesToName(view, space, labels)];
   return (
     <NdRow
       tall
-      leading={<SpaceImage space={space} size={ND.rowFace} />}
+      muted={away}
+      leading={<SpaceImage space={space} size={ND.rowFace} away={away} />}
       title={space.name}
-      {...(machine === undefined ? {} : { subtitle: machine })}
+      {...(details.length === 0 ? {} : { subtitle: details.join(" · ") })}
       selected={current}
       accessibilityLabel={[
         space.name,
-        ...(machine === undefined ? [] : [machine]),
+        ...details,
         ...(waiting ? [gt({ context: "a space where a decision waits" })`waiting for you`] : []),
       ].join(", ")}
       trailing={
@@ -79,10 +85,9 @@ export function BotSpaceRows(props: {
     <>
       {spaces.map((space) => (
         <SpaceRow
-          key={space.id}
+          key={spaceKey(spaceRefOf(space))}
           space={space}
-          among={spaces}
-          current={space.id === current}
+          current={sameSpace(spaceRefOf(space), current)}
           onPress={() => props.onChoose(space)}
         />
       ))}

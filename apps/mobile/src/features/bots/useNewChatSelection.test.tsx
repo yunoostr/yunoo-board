@@ -70,9 +70,11 @@ vi.mock("../../state/entities", () => ({
     })),
 }));
 vi.mock("../../state/bot-directory", () => ({
-  useBotDirectory: (selection: string | null) => ({
+  useBotDirectory: (selection: string | ReadonlyArray<string> | null) => ({
     blocks: fixture.machines
-      .filter(({ environmentId }) => selection === null || environmentId === selection)
+      .filter(
+        ({ environmentId }) => selection === null || [selection].flat().includes(environmentId),
+      )
       .map(({ environmentId, label }) => ({
         environmentId,
         label,
@@ -189,6 +191,28 @@ describe("a new chat, with a machine still saved by the current navigation", () 
   it("offers the bots of the open space and a project of its machine", () => {
     fixture.view = opened({ environmentId: studio, spaceId: "shop" });
     expect(offered(true)).toEqual({ bots: ["studio-kiln"], project: "studio-site" });
+  });
+
+  it("offers the bots of a space on several machines, and the last project of either", () => {
+    const shared = (id: string, bot: string) =>
+      shownSpaces(
+        {
+          spaces: [space(id, true), space("shop", false)],
+          bots: [{ botId: BotId.make(bot), spaceId: SpaceId.make("shop") }],
+        },
+        id,
+      );
+    fixture.view = spaceView(
+      new Map([
+        [laptop, shared("home", "laptop-kiln")],
+        [studio, shared("pottery", "studio-kiln")],
+      ]),
+      { environmentId: studio, spaceId: SpaceId.make("shop") },
+    );
+    expect(offered(true)).toEqual({
+      bots: ["laptop-kiln", "studio-kiln"],
+      project: "laptop-site",
+    });
   });
 
   it("offers every machine under All", () => {

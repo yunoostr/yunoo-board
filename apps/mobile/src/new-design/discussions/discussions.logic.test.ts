@@ -83,6 +83,7 @@ describe("discussionItems", () => {
 describe("itemsBySpace", () => {
   const space = (id: string): ListedSpace => ({
     environmentId: EnvironmentId.make("atelier"),
+    parts: [EnvironmentId.make("atelier")],
     id: SpaceId.make(id),
     name: id,
     color: "#c8643c",
@@ -109,6 +110,16 @@ describe("itemsBySpace", () => {
           ],
   });
 
+  const noThreads: Parameters<typeof itemsBySpace>[2] = {
+    threads: [],
+    pending: [],
+    collapsed: false,
+    projectTitle: () => null,
+    hiddenSettledCount: 0,
+    olderState: null,
+    filteredProject: null,
+  };
+
   it("never lets the bots of a space follow the last group of another", () => {
     const items = itemsBySpace(
       {
@@ -118,20 +129,29 @@ describe("itemsBySpace", () => {
         silent: [],
       },
       new Set(),
-      {
-        threads: [],
-        pending: [],
-        collapsed: false,
-        projectTitle: () => null,
-        hiddenSettledCount: 0,
-        olderState: null,
-        filteredProject: null,
-      },
+      noThreads,
     );
     const drawn = items.map((item) =>
       item.type === "space" ? item.space.name : item.type === "bot" ? item.bot.bot.name : item.type,
     );
     expect(drawn).toEqual(["pottery", "group", "felix", "books", "nour"]);
+  });
+
+  it("gives a space that two machines hold one title, over the bots of both", () => {
+    const drawn = itemsBySpace(
+      {
+        blocks: [
+          block("pottery", [felix], []),
+          { ...block("pottery", [nour], []), environmentId: EnvironmentId.make("studio") },
+        ],
+        showEnvironment: true,
+        loading: false,
+        silent: [],
+      },
+      new Set(),
+      noThreads,
+    ).map((item) => (item.type === "bot" ? item.bot.bot.name : item.type));
+    expect(drawn).toEqual(["space", "felix", "nour"]);
   });
 });
 

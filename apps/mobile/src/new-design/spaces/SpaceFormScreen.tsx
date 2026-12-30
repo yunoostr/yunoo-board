@@ -5,11 +5,11 @@ import {
   sameSpace,
   type SpaceRef,
   spaceRefOf,
+  spaceRefOfBot,
 } from "@yunoo/client-runtime/state/open-space";
 import type { AtomCommandResult } from "@yunoo/client-runtime/state/runtime";
-import { spaceOfBot } from "@yunoo/client-runtime/state/spaces";
+import { nameToCopy } from "@yunoo/client-runtime/state/shared-spaces";
 import {
-  type BotId,
   type EnvironmentId,
   SPACE_COLORS,
   SPACE_ICONS,
@@ -26,13 +26,13 @@ import { BotFace } from "../../components/BotFace";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppTextInput } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
-import { Menu } from "../../components/ui/Menu";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useDiscardGuard } from "../../features/bots/useDiscardGuard";
 import { cn } from "../../lib/cn";
 import { useBotDirectory } from "../../state/bot-directory";
 import { directoryBots } from "../../state/bot-directory.logic";
 import {
+  readSpaceView,
   spaceEnvironment,
   useEditableSpaceMachines,
   useOpenSpace,
@@ -44,7 +44,7 @@ import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-re
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
 import { NdPageActions, NdPill } from "../NdPill";
-import { NdRow, NdSectionTitle } from "../NdRow";
+import { NdSectionTitle } from "../NdRow";
 import { NdText, useNewDesignTextStyle } from "../NdText";
 import { keptSpaceImageAtom } from "./space-picture";
 import {
@@ -55,9 +55,9 @@ import {
   SpaceMark,
   SpacePicture,
 } from "./SpaceImage";
-import { spaceNameProblem } from "./spaces.logic";
+import { botsByMachine, includesBot, type SpaceBot, spaceNameProblem } from "./spaces.logic";
 import { usePickPicture } from "./usePickPicture";
-import { useSpaceOrder, useSpaceOutcome } from "./useSpaceActions";
+import { useAddBotsToSpace, useSpaceOrder, useSpaceOutcome } from "./useSpaceActions";
 
 const isSpaceRejectedError = Schema.is(SpaceRejectedError);
 
@@ -172,6 +172,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
   const iconNames = useIconNames();
   const nameStyle = useNewDesignTextStyle("profileTitle");
   const create = useAtomCommand(spaceEnvironment.create, { reportFailure: false });
+  const addBotsToSpace = useAddBotsToSpace();
   const update = useAtomCommand(spaceEnvironment.update, { reportFailure: false });
   const nameRef = useRef<TextInputInstance>(null);
 
@@ -182,26 +183,27 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
       ? null
       : (view.spaces.find((space) => sameSpace(spaceRefOf(space), ref)) ?? null);
   });
-  const [environmentId, setEnvironmentId] = useState<EnvironmentId | null>(() => {
-    if (edited !== null) return edited.environmentId;
-    const open = view.open?.environmentId;
-    return open !== undefined && editable.includes(open) ? open : (editable[0] ?? null);
+  const order = useSpaceOrder();
+  const directory = useBotDirectory(editable);
+  /** The bots there are to choose, by machine. */
+  const teams = directory.blocks.flatMap((block) => {
+    const bots = directoryBots({ ...directory, blocks: [block] }).map(({ bot }) => bot);
+    return bots.length === 0 ? [] : [{ environmentId: block.environmentId, bots }];
   });
-  const order = useSpaceOrder(environmentId);
-  const directory = useBotDirectory(environmentId);
-  const bots = environmentId === null ? [] : directoryBots(directory);
-  const server = environmentId === null ? undefined : view.servers.get(environmentId);
-  const spaces = view.spaces.filter((space) => space.environmentId === environmentId);
-  const [before] = useState<ReadonlyArray<BotId>>(() =>
-    edited === null || server === undefined
-      ? []
-      : bots.flatMap(({ bot }) => (spaceOfBot(server, bot.id) === edited.id ? [bot.id] : [])),
+  const isEdited = (space: SpaceRef | null) =>
+    edited !== null && sameSpace(space, spaceRefOf(edited));
+  const [before] = useState<ReadonlyArray<SpaceBot>>(() =>
+    teams.flatMap(({ environmentId, bots }) =>
+      bots.flatMap(({ id }) =>
+        isEdited(spaceRefOfBot(view, environmentId, id)) ? [{ environmentId, id }] : [],
+      ),
+    ),
   );
   const [typed, setTyped] = useState(edited?.name ?? "");
   const [firstColor] = useState(
     () =>
       edited?.color ??
-      SPACE_COLORS.find((candidate) => !spaces.some((space) => space.color === candidate)) ??
+      SPACE_COLORS.find((candidate) => !view.spaces.some((space) => space.color === candidate)) ??
       SPACE_COLORS[0],
   );
   const [color, setColor] = useState<string>(firstColor);
@@ -209,30 +211,51 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
   const formId = useId();
   const [image, setImage] = useAtom(keptSpaceImageAtom(formId));
   const pick = usePickPicture();
-  const [chosen, setChosen] = useState<ReadonlyArray<BotId>>(before);
+  const [chosen, setChosen] = useState<ReadonlyArray<SpaceBot>>(before);
   const [submitted, setSubmitted] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Two touches can arrive before the render that disables the button.
   const running = useRef(false);
 
-  const isDefault = edited?.isDefault === true;
   const hasImage = image === undefined ? edited?.image !== undefined : image !== null;
   const newImage = image === null && edited?.image === undefined ? undefined : image;
+  /** The machine whose own space this is: without a name, it has that of the machine. */
+  const defaultAt = edited?.parts.find((part) => view.servers.get(part)?.defaultId === edited.id);
   const name = typed.trim();
-  const others = spaces.filter((space) => space.id !== edited?.id);
-  const problem = refused === name ? "taken" : spaceNameProblem(name, others, isDefault);
+  const others = view.spaces.filter((space) => !isEdited(spaceRefOf(space)));
+  // Two machines can each have a space of that name: only a name one gives here has to be free.
+  const problem =
+    refused === name
+      ? "taken"
+      : name === edited?.name
+        ? null
+        : spaceNameProblem(name, others, defaultAt !== undefined && editable.includes(defaultAt));
   // An empty field is only a fault once the person tried to go on without a name.
   const shownProblem = problem === "missing" && !submitted ? null : problem;
-  const serverLabel = environmentId === null ? "" : (machineLabels.get(environmentId) ?? "");
-  const addBots = chosen.filter((id) => !before.includes(id));
-  const removeBots = before.filter((id) => !chosen.includes(id));
+  const labelOf = (id: EnvironmentId | undefined) =>
+    id === undefined ? "" : (machineLabels.get(id) ?? "");
+  // One that is away still holds its bots.
+  const machinesInSpace = new Set([
+    ...chosen.map((bot) => bot.environmentId),
+    ...(edited?.parts.filter((part) => !editable.includes(part)) ?? []),
+  ]);
+  const added = botsByMachine(editable, chosen, before);
+  const removed = botsByMachine(editable, before, chosen);
+  const changed = [
+    ...chosen.filter((bot) => !includesBot(before, bot)),
+    ...before.filter((bot) => !includesBot(chosen, bot)),
+  ];
+  // A machine that went away since would miss its part of the change without a word.
+  const canSave =
+    (edited?.parts ?? editable).some((part) => editable.includes(part)) &&
+    changed.every((bot) => editable.includes(bot.environmentId));
   const dirty =
     name !== (edited?.name ?? "") ||
     color !== firstColor ||
     icon !== (edited?.icon ?? null) ||
     newImage !== undefined ||
-    addBots.length + removeBots.length > 0;
+    changed.length > 0;
   const leave = useDiscardGuard({
     dirty,
     busy,
@@ -251,36 +274,87 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
     return !succeeded(result, title);
   };
 
-  const save = async (at: EnvironmentId) => {
-    if (edited === null) {
-      const result = await create({
-        environmentId: at,
-        input: {
-          name,
-          color,
-          icon,
-          ...(typeof image === "string" ? { image } : {}),
-          ...(chosen.length === 0 ? {} : { addBots: chosen }),
-        },
-      });
-      if (failed(result, gt`Could not create ${{ space: name }}`)) return false;
-      if (result._tag !== "Success") return false;
-      const made = { environmentId: at, spaceId: result.value.id };
-      await whenSpaceListed(made);
-      openSpace(made);
-      return true;
+  const saveNew = async () => {
+    const open = view.open?.parts.find((part) => editable.includes(part));
+    const at = [...added.keys()][0] ?? open ?? editable[0];
+    if (at === undefined) return false;
+    const addBots = added.get(at);
+    const result = await create({
+      environmentId: at,
+      input: {
+        name,
+        color,
+        icon,
+        ...(typeof image === "string" ? { image } : {}),
+        ...(addBots === undefined ? {} : { addBots }),
+      },
+    });
+    if (failed(result, gt`Could not create ${{ space: name }}`)) return false;
+    if (result._tag !== "Success") return false;
+    const made = { ...result.value, name, environmentId: at, parts: [at] };
+    for (const [environmentId, ids] of added) {
+      if (environmentId === at) continue;
+      succeeded(
+        await addBotsToSpace(made, environmentId, ids),
+        gt`Could not add the bots of ${{ server: labelOf(environmentId) }}`,
+      );
     }
+    await whenSpaceListed(spaceRefOf(made));
+    openSpace(spaceRefOf(made));
+    return true;
+  };
+
+  const saveEdited = async (opened: ListedSpace) => {
+    // Its version and its machines as they are now, not as the page opened.
+    const space =
+      readSpaceView().spaces.find((entry) => sameSpace(spaceRefOf(entry), spaceRefOf(opened))) ??
+      opened;
     const changes = {
-      ...(name === edited.name ? {} : { name: name === "" ? null : name }),
-      ...(color === edited.color ? {} : { color }),
-      ...(icon === edited.icon ? {} : { icon }),
+      ...(name === opened.name ? {} : { name: name === "" ? null : name }),
+      ...(color === opened.color ? {} : { color }),
+      ...(icon === opened.icon ? {} : { icon }),
       ...(newImage === undefined ? {} : { image: newImage }),
-      ...(addBots.length === 0 ? {} : { addBots }),
-      ...(removeBots.length === 0 ? {} : { removeBots }),
     };
-    if (Object.keys(changes).length === 0) return true;
-    const result = await update({ environmentId: at, input: { id: edited.id, ...changes } });
-    return !failed(result, gt`Could not save ${{ space: edited.name }}`);
+    // One machine is told of the look; the repairs copy it to the others, now or once they are back.
+    const { servers } = readSpaceView();
+    const partAt = (part: EnvironmentId) =>
+      servers.get(part)?.spaces.find((entry) => entry.id === space.id);
+    const reachable = space.parts.filter((part) => editable.includes(part));
+    const at =
+      changes.name === null
+        ? defaultAt
+        : (reachable.find((part) => partAt(part)?.updatedAt === space.updatedAt) ?? reachable[0]);
+    const first = Object.keys(changes).length > 0 && at !== undefined ? [at] : [];
+    // The version this makes wins whole, so it also says what that machine has otherwise: a change
+    // it missed, or the name of a machine's own space from before that machine was renamed.
+    const held = at === undefined ? undefined : partAt(at);
+    const look = {
+      ...(held === undefined || nameToCopy(held.name) === nameToCopy(space.name)
+        ? {}
+        : { name: nameToCopy(space.name) }),
+      ...(held === undefined || held.color === space.color ? {} : { color: space.color }),
+      ...(held === undefined || held.icon === space.icon ? {} : { icon: space.icon }),
+      ...changes,
+    };
+    for (const environmentId of new Set([...first, ...removed.keys(), ...added.keys()])) {
+      const addBots = added.get(environmentId);
+      const removeBots = removed.get(environmentId);
+      const isFirst = first.includes(environmentId);
+      const result = space.parts.includes(environmentId)
+        ? await update({
+            environmentId,
+            input: {
+              id: space.id,
+              ...(isFirst ? look : {}),
+              ...(isFirst && space.parts.length > 1 ? { after: space.updatedAt } : {}),
+              ...(addBots === undefined ? {} : { addBots }),
+              ...(removeBots === undefined ? {} : { removeBots }),
+            },
+          })
+        : await addBotsToSpace(space, environmentId, addBots ?? []);
+      if (failed(result, gt`Could not save ${{ space: opened.name }}`)) return false;
+    }
+    return true;
   };
 
   const submit = async () => {
@@ -289,10 +363,10 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
       nameRef.current?.focus();
       return;
     }
-    if (environmentId === null || running.current) return;
+    if (running.current) return;
     running.current = true;
     setBusy(true);
-    const saved = await save(environmentId);
+    const saved = await (edited === null ? saveNew() : saveEdited(edited));
     running.current = false;
     setBusy(false);
     if (saved) leave();
@@ -316,7 +390,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
         }
         onBack={() => navigation.goBack()}
         guardBack={dirty || busy}
-        {...(edited === null || isDefault
+        {...(edited === null || edited.isDefault
           ? {}
           : {
               menus: [
@@ -382,7 +456,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
             ]}
             value={typed}
             onChangeText={setTyped}
-            placeholder={isDefault && serverLabel !== "" ? serverLabel : gt`Name of the space`}
+            placeholder={labelOf(defaultAt) || gt`Name of the space`}
             accessibilityLabel={gt`Name of the space`}
             maxLength={NAME_MAX_LENGTH}
             editable={!busy}
@@ -480,49 +554,41 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
               </Grid>
             </>
           )}
-          {edited === null && editable.length > 1 ? (
-            <View style={{ marginTop: 14 }}>
-              <Menu
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={`${gt`Environment`}, ${serverLabel}`}
-                title={gt`Environment`}
-                actions={editable.map((id) => ({
-                  id,
-                  title: machineLabels.get(id) ?? "",
-                  state: id === environmentId ? ("on" as const) : ("off" as const),
-                }))}
-                onPressAction={({ nativeEvent }) => {
-                  const next = editable.find((id) => id === nativeEvent.event);
-                  if (next === undefined || next === environmentId) return;
-                  setEnvironmentId(next);
-                  setChosen([]);
-                }}
-              >
-                <View>
-                  <NdRow title={gt`Environment`} trailing={serverLabel} chevron />
-                </View>
-              </Menu>
-            </View>
-          ) : null}
-          {bots.length === 0 ? null : (
+          {teams.length === 0 ? null : (
             <>
               <View style={{ height: 12 }} />
               <NdSectionTitle>
                 {gt({ context: "the bots of a space, title above their faces" })`Its bots`}
               </NdSectionTitle>
+            </>
+          )}
+          {teams.map(({ environmentId, bots }) => (
+            <View key={environmentId}>
+              {teams.length > 1 ? (
+                <NdText
+                  size="secondary"
+                  className="text-nd-muted"
+                  style={{ paddingHorizontal: ND.gutter, paddingTop: 8, paddingBottom: 4 }}
+                >
+                  {labelOf(environmentId)}
+                </NdText>
+              ) : null}
               <Grid
                 columns={4}
-                label={gt({ context: "the bots of a space, title above their faces" })`Its bots`}
+                label={[
+                  gt({ context: "the bots of a space, title above their faces" })`Its bots`,
+                  ...(teams.length > 1 ? [labelOf(environmentId)] : []),
+                ].join(", ")}
               >
-                {bots.map(({ bot, environmentId: at }) => {
-                  const checked = chosen.includes(bot.id);
-                  // It leaves the default space by joining another one.
-                  const stays = isDefault && before.includes(bot.id);
-                  const now =
-                    server === undefined
-                      ? undefined
-                      : spaces.find((space) => space.id === spaceOfBot(server, bot.id));
+                {bots.map((bot) => {
+                  const ref = { environmentId, id: bot.id };
+                  const checked = includesBot(chosen, ref);
+                  // It leaves its machine's own space by joining another one.
+                  const stays =
+                    edited?.id === view.servers.get(environmentId)?.defaultId &&
+                    includesBot(before, ref);
+                  const at = spaceRefOfBot(view, environmentId, bot.id);
+                  const now = view.spaces.find((space) => sameSpace(spaceRefOf(space), at));
                   return (
                     <Cell
                       key={bot.id}
@@ -530,7 +596,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
                       label={
                         stays
                           ? gt`${{ bot: bot.name }}, choose another space to take it out`
-                          : checked || now === undefined || now.id === edited?.id
+                          : checked || now === undefined || isEdited(at)
                             ? bot.name
                             : gt`${{ bot: bot.name }}, now in ${{ space: now.name }}`
                       }
@@ -543,12 +609,14 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
                           return;
                         }
                         setChosen(
-                          checked ? chosen.filter((id) => id !== bot.id) : [...chosen, bot.id],
+                          checked
+                            ? chosen.filter((entry) => !includesBot([ref], entry))
+                            : [...chosen, ref],
                         );
                       }}
                     >
                       <View className="w-full items-center" style={{ gap: 4, paddingVertical: 8 }}>
-                        <BotFace environmentId={at} bot={bot} mood="idle" size={44} />
+                        <BotFace environmentId={environmentId} bot={bot} mood="idle" size={44} />
                         <NdText
                           size="caption"
                           className={cn(
@@ -565,8 +633,18 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
                   );
                 })}
               </Grid>
-            </>
-          )}
+            </View>
+          ))}
+          {machinesInSpace.size > 1 ? (
+            <NdText
+              size="secondary"
+              accessibilityLiveRegion="polite"
+              className="text-nd-muted"
+              style={{ paddingHorizontal: ND.gutter, paddingTop: 12 }}
+            >
+              {gt`These bots are on several machines. Two bots only write to each other on the same one.`}
+            </NdText>
+          ) : null}
         </ScreenScrollView>
         <NdPageActions>
           <NdPill
@@ -574,7 +652,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
             className="flex-1"
             label={edited === null ? gt`Create the space` : gt`Save`}
             busy={busy}
-            disabled={environmentId === null || !editable.includes(environmentId)}
+            disabled={!canSave}
             onPress={() => void submit()}
           />
         </NdPageActions>

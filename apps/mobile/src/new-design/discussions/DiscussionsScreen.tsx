@@ -41,8 +41,7 @@ export function DiscussionsScreen() {
   useThreadListOnScreen(visible);
   const { hasConnections } = useWorkspaceConnectionState();
   const { open } = useSpaceView();
-  const environmentId = open?.environmentId ?? null;
-  const projectFilter = useBotsProjectFilter(environmentId);
+  const projectFilter = useBotsProjectFilter(open?.parts ?? null);
 
   const workspace = useWorkspaceTabControls()!;
   const query = useWorkspaceTabsSelector((state) => state.tabs.bots.query) ?? "";

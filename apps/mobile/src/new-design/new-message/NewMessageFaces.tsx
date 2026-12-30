@@ -52,12 +52,12 @@ function TeamFaces(props: { readonly locked: boolean }) {
   const navigation = useNavigation();
   const flow = useNewTaskFlow();
   const projects = useProjects();
-  const { directory, environmentId } = useDiscussionsSpace();
+  const { directory, selection } = useDiscussionsSpace();
   const chosen = useMessageBot();
   const large = useLargeText();
   const faces = messageBots(
     directoryBots(directory),
-    directory.showEnvironment && environmentId === null,
+    directory.showEnvironment && selection?.length !== 1,
     chosen,
   ).filter(
     // A report's guide exists only on the machine that prepared it.

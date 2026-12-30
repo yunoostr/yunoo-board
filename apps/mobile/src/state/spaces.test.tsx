@@ -11,6 +11,8 @@ const asked = vi.hoisted(() => vi.fn<(environmentId: string) => void>());
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: {} }));
 vi.mock("./use-atom-command", () => ({ useAtomCommand: () => async () => undefined }));
 vi.mock("./threads", () => ({ environmentThreadShells: {} }));
+vi.mock("./space-image-copy", () => ({ readSpaceImage: async () => null }));
+vi.mock("./inbox", () => ({ useInbox: () => ({ pending: [] }) }));
 vi.mock("./presentation", async () => {
   const { Atom } = await import("effect/reactivity");
   const studio = {
@@ -57,7 +59,13 @@ vi.mock("@yunoo/client-runtime/state/spaces", async (importActual) => {
 });
 
 import { NewFrameContext } from "../new-design/frame/new-frame-context";
-import { useEditableSpaceMachines, useKeepSpaces, useSpaceView } from "./spaces";
+import {
+  useEditableSpaceMachines,
+  useIsSpaceAway,
+  useKeepSpaces,
+  useRepairSpaces,
+  useSpaceView,
+} from "./spaces";
 
 function read(newFrame: boolean) {
   const seen: { view: SpaceView | null; editable: ReadonlyArray<EnvironmentId> } = {
@@ -66,6 +74,8 @@ function read(newFrame: boolean) {
   };
   function Probe() {
     useKeepSpaces();
+    useRepairSpaces();
+    useIsSpaceAway();
     seen.view = useSpaceView();
     seen.editable = useEditableSpaceMachines();
     return null;

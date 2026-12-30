@@ -3,14 +3,16 @@ import { isLostTransportCause } from "@yunoo/client-runtime/rpc";
 import {
   type ListedSpace,
   sameSpace,
-  type SpaceRef,
   spaceRefOf,
   spaceRefOfBot,
+  type SpaceView,
 } from "@yunoo/client-runtime/state/open-space";
 import type { AtomCommandResult } from "@yunoo/client-runtime/state/runtime";
+import { newPartOfSpace } from "@yunoo/client-runtime/state/shared-spaces";
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
-import { spaceOfBot } from "@yunoo/client-runtime/state/spaces";
+import { UNSENT_SPACE_ID } from "@yunoo/client-runtime/state/spaces";
 import {
+  type BotId,
   type EnvironmentId,
   SpaceNotFoundError,
   SpaceRejectedError,
@@ -22,7 +24,7 @@ import { useGT, useMessages } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useConjunction } from "../../features/automations/automationText";
-import { useEnvironmentBots } from "../../state/bot-directory";
+import { useKnownBots } from "../../state/bot-directory";
 import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
 import {
   readSpaceView,
@@ -63,32 +65,46 @@ export function useSpaceOutcome() {
   };
 }
 
+/** Puts bots of one machine in a space, which that machine starts holding when it does not yet. */
+export function useAddBotsToSpace() {
+  const create = useAtomCommand(spaceEnvironment.create, { reportFailure: false });
+  const update = useAtomCommand(spaceEnvironment.update, { reportFailure: false });
+  return (space: ListedSpace, environmentId: EnvironmentId, addBots: ReadonlyArray<BotId>) =>
+    space.parts.includes(environmentId)
+      ? update({ environmentId, input: { id: space.id, addBots } })
+      : create({ environmentId, input: newPartOfSpace(space, addBots) });
+}
+
+/** The spaces a bot can go in, whichever machine they are on. */
+const openToBots = (view: SpaceView) =>
+  view.spaces.filter((space) => space.id !== UNSENT_SPACE_ID && space.isLeaving === undefined);
+
 /**
  * The spaces a bot can go in, and the move, which offers to be taken back. Null while there is no
- * other space on its machine, or while this phone may not change them.
+ * other space, or while this phone may not change those of its machine.
  */
 export function useBotSpaceMoves(environmentId: EnvironmentId, bot: Pick<ShownBot, "id" | "name">) {
   const gt = useGT();
   const view = useSpaceView();
   const editable = useEditableSpaceMachines();
   const succeeded = useSpaceOutcome();
-  const update = useAtomCommand(spaceEnvironment.update, { reportFailure: false });
-  const server = view.servers.get(environmentId);
-  if (server === undefined || server.spaces.length < 2 || !editable.includes(environmentId)) {
-    return null;
-  }
+  const addBots = useAddBotsToSpace();
+  const spaces = openToBots(view);
+  if (spaces.length < 2 || !editable.includes(environmentId)) return null;
   return {
-    spaces: view.spaces.filter((space) => space.environmentId === environmentId),
-    current: spaceOfBot(server, bot.id),
+    spaces,
+    current: spaceRefOfBot(view, environmentId, bot.id),
     moveTo: async (to: ListedSpace) => {
-      const from = spaceRefOfBot(readSpaceView(), environmentId, bot.id);
-      if (from === null || sameSpace(from, spaceRefOf(to))) return;
-      const move = async (space: SpaceRef) =>
+      const now = readSpaceView();
+      const ref = spaceRefOfBot(now, environmentId, bot.id);
+      const from = openToBots(now).find((space) => sameSpace(spaceRefOf(space), ref));
+      if (from === undefined || from.id === to.id) return;
+      const move = async (space: ListedSpace) =>
         succeeded(
-          await update({ environmentId, input: { id: space.spaceId, addBots: [bot.id] } }),
+          await addBots(space, environmentId, [bot.id]),
           gt`Could not move ${{ bot: bot.name }}`,
         );
-      if (!(await move(spaceRefOf(to)))) return;
+      if (!(await move(to))) return;
       showSpaceNotice({
         message: gt`${{ bot: bot.name }} is now in ${{ space: to.name }}`,
         description: gt`Its threads and automations went along.`,
@@ -99,36 +115,20 @@ export function useBotSpaceMoves(environmentId: EnvironmentId, bot: Pick<ShownBo
   };
 }
 
-/** Moves a space among those of its machine, and deletes one once the person agreed. */
-export function useSpaceOrder(environmentId: EnvironmentId | null) {
+/** Moves a space among those of its first machine, and deletes one once the person agreed. */
+export function useSpaceOrder() {
   const gt = useGT();
   const conjunction = useConjunction();
   const succeeded = useSpaceOutcome();
-  const bots = useEnvironmentBots(environmentId);
+  const { entries } = useKnownBots();
+  const editable = useEditableSpaceMachines();
   const reorder = useAtomCommand(spaceEnvironment.reorder, { reportFailure: false });
   const remove = useAtomCommand(spaceEnvironment.remove, { reportFailure: false });
-  const names = (ids: ReadonlyArray<string>) =>
-    conjunction(bots.flatMap((bot) => (ids.includes(bot.id) ? [bot.name] : [])));
-
-  const deleteNow = async (space: ListedSpace, back: string, onDeleted?: () => void) => {
-    const result = await remove({
-      environmentId: space.environmentId,
-      input: { id: space.id },
-    });
-    if (!succeeded(result, gt`Could not delete ${{ space: space.name }}`)) return;
-    if (result._tag !== "Success") return;
-    onDeleted?.();
-    const { movedBots } = result.value;
-    showSpaceNotice({
-      message: gt`${{ space: space.name }} is deleted`,
-      ...(movedBots.length === 0
-        ? {}
-        : { description: gt`Back in ${{ space: back }}: ${{ bots: names(movedBots) }}.` }),
-    });
-  };
+  const names = (bots: typeof entries) => conjunction(bots.map(({ bot }) => bot.name));
 
   return {
     canMove: (space: ListedSpace, by: -1 | 1) =>
+      editable.includes(space.environmentId) &&
       movedSpaceIds(readSpaceView().spaces, space, by) !== null,
     move: async (space: ListedSpace, by: -1 | 1) => {
       const ids = movedSpaceIds(readSpaceView().spaces, space, by);
@@ -140,21 +140,51 @@ export function useSpaceOrder(environmentId: EnvironmentId | null) {
     },
     /** `onDeleted` runs once the space is gone. */
     remove: (space: ListedSpace, onDeleted?: () => void) => {
-      const server = readSpaceView().servers.get(space.environmentId);
-      const back = server?.spaces.find((entry) => entry.isDefault)?.name;
-      if (server === undefined || back === undefined) return;
-      const going = bots.flatMap((bot) =>
-        spaceOfBot(server, bot.id) === space.id ? [bot.id] : [],
+      // One machine is enough: the others that hold it follow, now or once they are back.
+      const environmentId = space.parts.find((part) => editable.includes(part));
+      if (environmentId === undefined) return;
+      const view = readSpaceView();
+      const back = view.servers.get(environmentId)?.spaces.find((entry) => entry.isDefault)?.name;
+      if (back === undefined) return;
+      const shared = space.parts.length > 1;
+      const bots = entries.filter((entry) =>
+        sameSpace(spaceRefOfBot(view, entry.environmentId, entry.bot.id), spaceRefOf(space)),
       );
+      const going = names(bots);
+      const deleteNow = async () => {
+        const result = await remove({
+          environmentId,
+          input: { id: space.id, ...(shared ? { after: space.updatedAt } : {}) },
+        });
+        if (!succeeded(result, gt`Could not delete ${{ space: space.name }}`)) return;
+        if (result._tag !== "Success") return;
+        onDeleted?.();
+        const { movedBots } = result.value;
+        const returned = bots.filter(
+          (entry) => entry.environmentId !== environmentId || movedBots.includes(entry.bot.id),
+        );
+        showSpaceNotice({
+          message: gt`${{ space: space.name }} is deleted`,
+          ...(returned.length === 0
+            ? {}
+            : {
+                description: shared
+                  ? gt`Back in the first space of their machine: ${{ bots: names(returned) }}.`
+                  : gt`Back in ${{ space: back }}: ${{ bots: names(returned) }}.`,
+              }),
+        });
+      };
       Dialog.confirm({
         title: gt`Delete ${{ space: space.name }}?`,
         message:
-          going.length === 0
+          bots.length === 0
             ? gt`It has no bot. Its threads go back to ${{ space: back }}.`
-            : gt`${{ bots: names(going) }}: back to ${{ space: back }}, with their threads and automations. Nothing is lost.`,
+            : shared
+              ? gt`${{ bots: going }}: back to the first space of their machine, with their threads and automations. Nothing is lost.`
+              : gt`${{ bots: going }}: back to ${{ space: back }}, with their threads and automations. Nothing is lost.`,
         confirmText: gt`Delete the space`,
         destructive: true,
-        onConfirm: () => void deleteNow(space, back, onDeleted),
+        onConfirm: () => void deleteNow(),
       });
     },
   };

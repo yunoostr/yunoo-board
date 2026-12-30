@@ -15,33 +15,39 @@ const everyProjectAtom = Atom.make<SpaceProjects | null>(null);
 const sameIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
+const sameProjects = (a: SpaceProjects | null, b: SpaceProjects | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.size === b.size &&
+    [...a].every(([environmentId, { others, used }]) => {
+      const other = b.get(environmentId);
+      return other !== undefined && sameIds(used, other.used) && sameIds(others, other.others);
+    }));
+
 // Read again at each word a bot writes: the pages must not ask their lists again for that.
 const spaceProjectsAtom = Atom.make((get): SpaceProjects | null => {
   const view = get(spaceViewAtom);
   if (view.open === null) return null;
-  const { environmentId } = view.open;
   const bots = get(botEnvironmentsAtom).flatMap((machine) =>
     (machine.bots ?? []).map((bot) => ({ environmentId: machine.environmentId, bot })),
   );
   const parentOf = (thread: EnvironmentThreadShell) => parentShell(thread, get);
   const threads = get(environmentThreadShells.visibleThreadShellsAtom);
   const isUsed = projectsInOpenSpace(view, bots, threads, parentOf);
-  const ids = get(environmentProjects.projectsAtom)
-    .filter((project) => project.environmentId === environmentId)
-    .map((project) => project.id)
-    .sort();
-  const used = ids.filter((projectId) => isUsed({ environmentId, projectId }));
-  return { environmentId, used, others: ids.filter((id) => !used.includes(id)) };
+  const projects = get(environmentProjects.projectsAtom);
+  return new Map(
+    view.open.parts.map((environmentId) => {
+      const ids = projects
+        .filter((project) => project.environmentId === environmentId)
+        .map((project) => project.id)
+        .sort();
+      const used = ids.filter((projectId) => isUsed({ environmentId, projectId }));
+      return [environmentId, { used, others: ids.filter((id) => !used.includes(id)) }];
+    }),
+  );
 }).pipe(
-  Atom.withEquality<SpaceProjects | null>(
-    (a, b) =>
-      a === b ||
-      (a !== null &&
-        b !== null &&
-        a.environmentId === b.environmentId &&
-        sameIds(a.used, b.used) &&
-        sameIds(a.others, b.others)),
-  ),
+  Atom.withEquality<SpaceProjects | null>(sameProjects),
   Atom.withLabel("mobile-space-projects"),
 );
 

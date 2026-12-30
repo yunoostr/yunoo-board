@@ -205,7 +205,7 @@ export const isInOpenSpace = (
 };
 
 const everySpaceOf = (view: SpaceView, environmentId: EnvironmentId): ReadonlyArray<SpaceRef> =>
-  view.spaces.filter((space) => space.environmentId === environmentId).map(spaceRefOf);
+  view.spaces.filter((space) => space.parts.includes(environmentId)).map(spaceRefOf);
 
 /** Whether the open space is on this server: what a server says of itself shows there. */
 export const isServerInOpenSpace = (view: SpaceView, environmentId: EnvironmentId) =>

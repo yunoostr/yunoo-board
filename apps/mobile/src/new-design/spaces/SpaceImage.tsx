@@ -45,6 +45,7 @@ const GLYPHS: Readonly<Record<SpaceGlyphName, Icon>> = {
 
 /** On every color a space can have, in both themes. */
 const MARK = "#fbeee3";
+const AWAY_COLOR = "#6b6b6b";
 
 /** The icon of a space when this version knows it; one that is newer shows the letter instead. */
 export const knownSpaceIcon = (icon: string | null): SpaceIconName | null =>
@@ -75,12 +76,15 @@ export const SpaceGlyph = withUniwind(
 export const SPACE_IMAGE_RADIUS = 0.28;
 const corner = (size: number) => Math.round(size * SPACE_IMAGE_RADIUS);
 
-type PicturedSpace = Pick<ListedSpace, "name" | "color" | "icon" | "image" | "environmentId">;
+type PicturedSpace = Pick<
+  ListedSpace,
+  "name" | "color" | "icon" | "image" | "imageAt" | "environmentId"
+>;
 
 /** A space's picture: its image, its icon on its color, or the first letter of its name. */
 export function SpaceImage(props: { readonly space: PicturedSpace; readonly size: number }) {
   const { space, size } = props;
-  const url = useSpaceImageUrl(space.environmentId, space.image);
+  const url = useSpaceImageUrl(space.imageAt ?? space.environmentId, space.image);
   // Its icon holds the place until the image is there.
   return url === null ? (
     <SpaceMark space={space} size={size} />
@@ -91,9 +95,9 @@ export function SpaceImage(props: { readonly space: PicturedSpace; readonly size
 
 /** A space's image drawn large, sharper than the copy kept on this device once it answers. */
 export function LargeSpaceImage(props: { readonly space: PicturedSpace; readonly size: number }) {
-  const { environmentId, image } = props.space;
+  const { image, imageAt = props.space.environmentId } = props.space;
   const whole = useAssetUrl(
-    image === undefined ? null : environmentId,
+    image === undefined ? null : imageAt,
     image === undefined ? null : { _tag: "space-image", image },
   );
   const [shown, setShown] = useState<string | null>(null);
@@ -133,8 +137,10 @@ export function SpacePicture(props: {
 export function SpaceMark(props: {
   readonly space: Pick<ListedSpace, "name" | "color" | "icon">;
   readonly size: number;
+  /** Every machine that holds it is away: it turns gray. */
+  readonly away?: boolean;
 }) {
-  const { space, size } = props;
+  const { space, size, away = false } = props;
   const icon = knownSpaceIcon(space.icon);
   return (
     <View
@@ -145,7 +151,8 @@ export function SpaceMark(props: {
         width: size,
         height: size,
         borderRadius: corner(size),
-        backgroundColor: space.color,
+        backgroundColor: away ? AWAY_COLOR : space.color,
+        opacity: away ? 0.5 : 1,
       }}
     >
       {icon === null ? (

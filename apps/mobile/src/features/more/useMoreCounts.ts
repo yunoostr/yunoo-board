@@ -74,7 +74,11 @@ export function usePullRequestCount(): MoreCount | null {
         .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
         .map((environment) => ({
           environmentId: environment.environmentId,
-          input: pullRequestInputInSpace(pullRequestListInput(DEFAULT_PR_LIST_CONTROLS, ""), space),
+          input: pullRequestInputInSpace(
+            pullRequestListInput(DEFAULT_PR_LIST_CONTROLS, ""),
+            environment.environmentId,
+            space,
+          ),
         })),
     [environments, configs, space],
   );

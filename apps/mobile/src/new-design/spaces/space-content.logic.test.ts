@@ -7,6 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { InboxPageEntry } from "../../features/inbox/inbox-page";
 import type { EnvironmentAutomations } from "../../state/automations";
 import {
+  entriesInSpace,
   issueInputInSpace,
   issuePagesInSpace,
   machinesInSpace,
@@ -98,7 +99,7 @@ describe("waitingElsewhere", () => {
 
 describe("what a page of the open space asks and keeps", () => {
   const [site, shop] = [ProjectId.make("site"), ProjectId.make("shop")];
-  const inBooks: SpaceProjects = { environmentId: laptop, used: [shop], others: [site] };
+  const inBooks: SpaceProjects = new Map([[laptop, { used: [shop], others: [site] }]]);
 
   it("keeps its machine, and the projects it uses or does not know yet", () => {
     expect(
@@ -115,10 +116,25 @@ describe("what a page of the open space asks and keeps", () => {
 
   it("asks for its projects alone, and for everything under All", () => {
     expect(issueInputInSpace({}, inBooks)).toEqual({ excludeProjectIds: [site] });
-    expect(pullRequestInputInSpace({}, inBooks)).toEqual({ projectIds: [shop] });
-    expect(pullRequestInputInSpace({ projectId: shop }, inBooks)).toEqual({ projectId: shop });
+    expect(pullRequestInputInSpace({}, laptop, inBooks)).toEqual({ projectIds: [shop] });
+    expect(pullRequestInputInSpace({ projectId: shop }, laptop, inBooks)).toEqual({
+      projectId: shop,
+    });
     expect(issueInputInSpace({}, null)).toEqual({});
-    expect(pullRequestInputInSpace({}, null)).toEqual({});
+    expect(pullRequestInputInSpace({}, laptop, null)).toEqual({});
+  });
+
+  it("tells the projects of each machine apart when several hold the space", () => {
+    const onBoth: SpaceProjects = new Map([
+      [laptop, { used: [shop], others: [site] }],
+      [studio, { used: [site], others: [] }],
+    ]);
+    // The same request goes to both, so the project one of them uses stays.
+    expect(issueInputInSpace({}, onBoth)).toEqual({});
+    expect(pullRequestInputInSpace({}, laptop, onBoth)).toEqual({ projectIds: [shop] });
+    expect(pullRequestInputInSpace({}, studio, onBoth)).toEqual({});
+    const entries = [laptop, studio].map((environmentId) => ({ environmentId, projectId: site }));
+    expect(entriesInSpace(entries, onBoth)).toEqual([entries[1]]);
   });
 
   it("leaves aside a project filter chosen in another space", () => {

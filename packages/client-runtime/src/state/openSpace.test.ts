@@ -251,6 +251,11 @@ describe("several servers", () => {
     }
   });
 
+  it("shows what each server that holds the open space says of itself", () => {
+    const opened = spaceView(new Map(both), { environmentId: mac, spaceId: shop });
+    expect([mac, vps].map((id) => isServerInOpenSpace(opened, id))).toEqual([true, true]);
+  });
+
   it("shows the last picture given, from a server that has it", () => {
     const image = SpaceImage.make(`${"a".repeat(64)}.webp`);
     const given = (day: number) => ({ image, imageUpdatedAt: at(day) });
