@@ -12,6 +12,7 @@
   "10120b5d944f12a4": ["Der lokale Verbindungskatalog konnte nicht codiert werden: ", ["cause"]],
   "24476ec1947a8583": "Alles",
   "cca73d77b4caa2c8": ["Der lokale Verbindungskatalog konnte nicht geladen werden: ", ["cause"]],
+  "3fd4804ec017f3b8": "Tippe oben in einer Unterhaltung auf den Namen eines Bots, um seine Threads zu sehen.",
   "170a1b2663000416": [
     "Der lokale Verbindungskatalog konnte nicht gespeichert werden: ",
     ["cause"]
@@ -1032,6 +1033,7 @@
   "7b40332712128cb9": "Worktree",
   "a61622d82b10ffb3": "Remote",
   "547a3a91cd5fb1ea": "Standard",
+  "40526a144d050f14": "Halte einen Bot, einen Thread oder eine Nachricht gedrückt, um alles zu sehen, was du damit tun kannst.",
   "ffc88aef160ace4a": "Branch konnte nicht gewechselt werden",
   "1492ec5f1b946150": "Der Branch konnte nicht ausgecheckt werden.",
   "53bd5713144c647c": "Basis-Branch",
@@ -1056,7 +1058,6 @@
   "b9a1a613925b45ad": "Aufgabe ohne Projekt starten",
   "784b49560c5d717d": "Noch keine Projekte",
   "331454758e2521c6": "Neues Projekt hinzufügen",
-  "371f506c5e3c4b21": "Das neue Design kommt Bildschirm für Bildschirm. Bildschirme, die noch nicht fertig sind, behalten ihr jetziges Aussehen. Diese Einstellung gilt nur für dieses Gerät.",
   "63c57b7d07576ea9": "Ohne Projekt starten",
   "fb17f286078b53e1": "Keine passenden Projekte",
   "494dc2579df043ac": "Versuch einen anderen Projektnamen oder Arbeitsbereichspfad.",
@@ -1423,6 +1424,7 @@
   "bcdbd67c1aa33eca": "Geschlossen",
   "5fff69737b24d87d": "Entwurf",
   "bcd1d2e96d012db8": "Löse Konflikte, um zu mergen",
+  "90ded90b447e4ff6": "Schalte es aus, um zum vorherigen Design zurückzukehren. Tablets behalten es vorerst. Diese Einstellung gilt nur für dieses Gerät.",
   "7ceb1fc9eee4d1a7": "Geschlossen",
   "3a7df0ca9bdb9d71": [
     "Auto-Merge ausstehend (",
@@ -3493,6 +3495,7 @@
   "7ac271fd763812bc": "Eingereihte Nachricht",
   "bea6a55bf59c0ca2": "Von Yunoo gesendet",
   "79dc8f0e03d92a29": "Wird bearbeitet",
+  "95377dd5b198fab4": "Yunoo hat ein neues Design",
   "a4a5a4c55a65e00d": ["Aktionen für eingereihte Nachricht ", ["number"]],
   "30acc752519ca54c": "Jetzt senden",
   "d6b87a22ba495d54": "Bearbeiten",
@@ -10785,6 +10788,7 @@
       }
     ]
   ],
+  "1573bb630cdd7303": "Um zum vorherigen Design zurückzukehren, öffne die Einstellungen und dann Labs.",
   "758c8f730c4e347f": "Archivierte Threads können keine Nachrichten empfangen. Hole den Thread aus dem Archiv, um dies zu senden.",
   "464f5bbba5191b93": "Einige eingereihte Nachrichten konnten nicht geladen werden",
   "b46a3ef705cfc770": "Unlesbare Einträge und Anhangsdateien bleiben gespeichert. Andere Nachrichten können weiterhin gesendet werden.",
@@ -11414,6 +11418,7 @@
     ]
   ],
   "53701a5d6393b505": ["ignoriert, nicht mehr in ", ["state"]],
+  "3715a97afab5d4ef": "Zieh diese Liste zum Suchen nach unten.",
   "885cfc6369d5027b": ["ignoriert, hat das Label ", ["label"], " nicht mehr"],
   "e9469d554dcbd66d": ["ignoriert, nicht von ", ["author"], " geöffnet"],
   "d63a33bf64b7d4c3": ["ignoriert, nicht mehr im Team ", ["team"]],

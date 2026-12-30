@@ -125,7 +125,7 @@ function BarPanel({
   readonly onResetWidth: () => void;
 }) {
   const gt = useGT();
-  const { isMobile } = useSidebar();
+  const { isMobile, state } = useSidebar();
   const content = (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <div
@@ -134,7 +134,8 @@ function BarPanel({
           listTitle !== null && "invisible absolute inset-0",
         )}
       >
-        <NewDesignNotice />
+        {/* The faces of a folded bar have no room for it: it waits for the bar. */}
+        {isMobile || state === "expanded" ? <NewDesignNotice /> : null}
         <BotBar />
       </div>
       <div

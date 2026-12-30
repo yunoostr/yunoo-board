@@ -12,6 +12,7 @@
   "10120b5d944f12a4": ["Kunde inte koda den lokala anslutningskatalogen: ", ["cause"]],
   "24476ec1947a8583": "Allt",
   "cca73d77b4caa2c8": ["Kunde inte läsa in den lokala anslutningskatalogen: ", ["cause"]],
+  "3fd4804ec017f3b8": "Tryck på en bots namn högst upp i en konversation för att se dess trådar.",
   "170a1b2663000416": ["Kunde inte spara den lokala anslutningskatalogen: ", ["cause"]],
   "3d57efc5e941cd4b": "Trådar",
   "0d58d7191072afa1": "Välj en tråd",
@@ -1004,6 +1005,7 @@
   "7b40332712128cb9": "worktree",
   "a61622d82b10ffb3": "fjärr",
   "547a3a91cd5fb1ea": "standard",
+  "40526a144d050f14": "Håll fingret på en bot, en tråd eller ett meddelande för att se allt du kan göra.",
   "ffc88aef160ace4a": "Kunde inte byta gren",
   "1492ec5f1b946150": "Grenen kunde inte checkas ut.",
   "53bd5713144c647c": "Basgren",
@@ -1028,7 +1030,6 @@
   "b9a1a613925b45ad": "Starta en uppgift utan projekt",
   "784b49560c5d717d": "Inga projekt ännu",
   "331454758e2521c6": "Lägg till nytt projekt",
-  "371f506c5e3c4b21": "Den nya designen kommer skärm för skärm. Skärmar som inte är klara behåller sitt nuvarande utseende. Inställningen gäller bara den här enheten.",
   "63c57b7d07576ea9": "Starta utan projekt",
   "fb17f286078b53e1": "Inga matchande projekt",
   "494dc2579df043ac": "Prova ett annat projektnamn eller en annan sökväg till arbetsytan.",
@@ -1403,6 +1404,7 @@
   "bcdbd67c1aa33eca": "Stängd",
   "5fff69737b24d87d": "Utkast",
   "bcd1d2e96d012db8": "Lös konflikter för att merga",
+  "90ded90b447e4ff6": "Stäng av den för att gå tillbaka till den tidigare designen. Surfplattor behåller den tills vidare. Inställningen gäller bara den här enheten.",
   "7ceb1fc9eee4d1a7": "Stängd",
   "3a7df0ca9bdb9d71": [
     "Automatisk merge väntar (",
@@ -3502,6 +3504,7 @@
   "7ac271fd763812bc": "Köat meddelande",
   "bea6a55bf59c0ca2": "Skickat av Yunoo",
   "79dc8f0e03d92a29": "Redigeras",
+  "95377dd5b198fab4": "Yunoo har en ny design",
   "a4a5a4c55a65e00d": ["Åtgärder för köat meddelande ", ["number"]],
   "30acc752519ca54c": "Skicka nu",
   "d6b87a22ba495d54": "Redigera",
@@ -10697,6 +10700,7 @@
       }
     ]
   ],
+  "1573bb630cdd7303": "Öppna Inställningar och sedan Labs för att gå tillbaka till den tidigare designen.",
   "758c8f730c4e347f": "Arkiverade trådar kan inte ta emot meddelanden. Avarkivera tråden för att skicka detta.",
   "464f5bbba5191b93": "Vissa köade meddelanden kunde inte läsas in",
   "b46a3ef705cfc770": "Oläsbara poster och bilagefiler är fortfarande sparade. Andra meddelanden kan fortfarande skickas.",
@@ -11301,6 +11305,7 @@
     ]
   ],
   "53701a5d6393b505": ["ignorerades, inte längre i ", ["state"]],
+  "3715a97afab5d4ef": "Dra ned den här listan för att söka.",
   "885cfc6369d5027b": ["ignorerades, har inte längre etiketten ", ["label"]],
   "e9469d554dcbd66d": ["ignorerades, öppnades inte av ", ["author"]],
   "d63a33bf64b7d4c3": ["ignorerades, inte längre i teamet ", ["team"]],

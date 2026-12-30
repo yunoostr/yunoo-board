@@ -84,6 +84,22 @@ it.effect("knows which threads waited for bots between two launches", () =>
   }),
 );
 
+it.effect("remembers that the note on the new design was read", () =>
+  Effect.gen(function* () {
+    const disk: { json: string | null } = { json: null };
+    const read = Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      return (yield* store.load).newDesignNoticeSeen;
+    });
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBeUndefined();
+    yield* Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      yield* store.savePatch({ newDesignNoticeSeen: true });
+    }).pipe(Effect.provide(launch(disk)));
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBe(true);
+  }),
+);
+
 it.effect("keeps the new design's switch between two launches, unset until it is touched", () =>
   Effect.gen(function* () {
     const disk: { json: string | null } = { json: null };

@@ -113,6 +113,50 @@ describe("client settings hydration", () => {
   });
 });
 
+describe("new design by default", () => {
+  // What a version before that saved: every setting, the old default included.
+  const savedByOldVersion = (newDesignEnabled: boolean): ClientSettings => {
+    const { newDesignNoticePending: _, ...settings } = DEFAULT_CLIENT_SETTINGS;
+    return { ...settings, newDesignEnabled };
+  };
+
+  it("is on for a new install, with nothing to announce", async () => {
+    await ensureClientSettingsHydrated();
+    expect(getClientSettings()).toMatchObject({
+      newDesignEnabled: true,
+      newDesignNoticePending: false,
+    });
+    expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("turns on with an update and says so once (was %s)", async (enabled) => {
+    persistenceMocks.getClientSettings.mockResolvedValue(savedByOldVersion(enabled));
+    await ensureClientSettingsHydrated();
+    const settings = getClientSettings();
+    expect(settings).toMatchObject({ newDesignEnabled: true, newDesignNoticePending: true });
+    await vi.waitFor(() =>
+      expect(persistenceMocks.setClientSettings).toHaveBeenCalledWith(settings),
+    );
+    expect(migrateClientSettings(settings)).toBeNull();
+  });
+
+  it.each([true, false])(
+    "stays off once turned off (note still showing: %s)",
+    async (newDesignNoticePending) => {
+      persistenceMocks.getClientSettings.mockResolvedValue({
+        ...DEFAULT_CLIENT_SETTINGS,
+        newDesignEnabled: false,
+        newDesignNoticePending,
+      });
+      await ensureClientSettingsHydrated();
+      expect(getClientSettings()).toMatchObject({
+        newDesignEnabled: false,
+        newDesignNoticePending,
+      });
+    },
+  );
+});
+
 describe("sidebar mode migration", () => {
   // What a version before the sidebar modes saved: its whole snapshot, the old switch included.
   const savedByOldVersion = (botThreadsInList: boolean): ClientSettings => ({

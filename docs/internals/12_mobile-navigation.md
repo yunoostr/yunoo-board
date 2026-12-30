@@ -22,7 +22,7 @@ navigating between settings does not pop/push the column or unmount its header.
 
 ## The new design's frame
 
-With `newDesignEnabled` on, a phone without columns swaps its navigation for the one in
+Unless `newDesignEnabled` is off, a phone without columns swaps its navigation for the one in
 [`new-design/frame`](../../apps/mobile/src/new-design/frame/). `AdaptiveWorkspaceLayout` decides once and
 provides it as `useNewFrame()`; iPads, unfolded foldables and split windows keep the current one.
 

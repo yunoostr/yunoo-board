@@ -12,6 +12,7 @@
   "10120b5d944f12a4": ["No se pudo codificar el catálogo de conexiones local: ", ["cause"]],
   "24476ec1947a8583": "Todo",
   "cca73d77b4caa2c8": ["No se pudo cargar el catálogo de conexiones local: ", ["cause"]],
+  "3fd4804ec017f3b8": "Toca el nombre de un bot en la parte superior de una conversación para ver sus hilos.",
   "170a1b2663000416": ["No se pudo guardar el catálogo de conexiones local: ", ["cause"]],
   "3d57efc5e941cd4b": "Hilos",
   "0d58d7191072afa1": "Selecciona un hilo",
@@ -1018,6 +1019,7 @@
   "7b40332712128cb9": "worktree",
   "a61622d82b10ffb3": "remota",
   "547a3a91cd5fb1ea": "predeterminada",
+  "40526a144d050f14": "Mantén pulsado un bot, un hilo o un mensaje para ver todo lo que puedes hacer con él.",
   "ffc88aef160ace4a": "No se pudo cambiar de rama",
   "1492ec5f1b946150": "No se pudo hacer checkout de la rama.",
   "53bd5713144c647c": "Rama base",
@@ -1042,7 +1044,6 @@
   "b9a1a613925b45ad": "Iniciar una tarea sin proyecto",
   "784b49560c5d717d": "Aún no hay proyectos",
   "331454758e2521c6": "Añadir proyecto nuevo",
-  "371f506c5e3c4b21": "El nuevo diseño llega pantalla por pantalla. Las pantallas que no están listas conservan su aspecto actual. Este ajuste solo vale para este dispositivo.",
   "63c57b7d07576ea9": "Empezar sin proyecto",
   "fb17f286078b53e1": "No hay proyectos coincidentes",
   "494dc2579df043ac": "Prueba con otro nombre de proyecto u otra ruta de espacio de trabajo.",
@@ -1417,6 +1418,7 @@
   "bcdbd67c1aa33eca": "Cerrada",
   "5fff69737b24d87d": "Borrador",
   "bcd1d2e96d012db8": "Resuelve los conflictos para fusionar",
+  "90ded90b447e4ff6": "Desactívalo para volver al diseño anterior. Las tabletas lo conservan por ahora. Este ajuste solo vale para este dispositivo.",
   "7ceb1fc9eee4d1a7": "Cerrada",
   "3a7df0ca9bdb9d71": [
     "Fusión automática pendiente (",
@@ -3526,6 +3528,7 @@
   "7ac271fd763812bc": "Mensaje en cola",
   "bea6a55bf59c0ca2": "Enviado por Yunoo",
   "79dc8f0e03d92a29": "Editando",
+  "95377dd5b198fab4": "Yunoo tiene un nuevo diseño",
   "a4a5a4c55a65e00d": ["Acciones del mensaje en cola ", ["number"]],
   "30acc752519ca54c": "Enviar ahora",
   "d6b87a22ba495d54": "Editar",
@@ -10786,6 +10789,7 @@
       }
     ]
   ],
+  "1573bb630cdd7303": "Para volver al diseño anterior, abre Ajustes y luego Experimentos.",
   "758c8f730c4e347f": "Los hilos archivados no pueden recibir mensajes. Desarchiva el hilo para enviar esto.",
   "464f5bbba5191b93": "No se pudieron cargar algunos mensajes en cola",
   "b46a3ef705cfc770": "Los registros ilegibles y los archivos adjuntos siguen guardados. Los demás mensajes se pueden seguir enviando.",
@@ -11406,6 +11410,7 @@
     ]
   ],
   "53701a5d6393b505": ["ignorada, ya no está en ", ["state"]],
+  "3715a97afab5d4ef": "Para buscar, desliza esta lista hacia abajo.",
   "885cfc6369d5027b": ["ignorada, ya no tiene la etiqueta ", ["label"]],
   "e9469d554dcbd66d": ["ignorada, no la abrió ", ["author"]],
   "d63a33bf64b7d4c3": ["ignorada, ya no está en el equipo ", ["team"]],

@@ -12,6 +12,7 @@
   "10120b5d944f12a4": ["Não foi possível codificar o catálogo de conexões local: ", ["cause"]],
   "24476ec1947a8583": "Tudo",
   "cca73d77b4caa2c8": ["Não foi possível carregar o catálogo de conexões local: ", ["cause"]],
+  "3fd4804ec017f3b8": "Toque no nome de um bot no topo de uma conversa para ver as threads dele.",
   "170a1b2663000416": ["Não foi possível salvar o catálogo de conexões local: ", ["cause"]],
   "3d57efc5e941cd4b": "Threads",
   "0d58d7191072afa1": "Selecione uma thread",
@@ -1018,6 +1019,7 @@
   "7b40332712128cb9": "worktree",
   "a61622d82b10ffb3": "remoto",
   "547a3a91cd5fb1ea": "padrão",
+  "40526a144d050f14": "Toque e segure um bot, uma thread ou uma mensagem para ver tudo o que você pode fazer.",
   "ffc88aef160ace4a": "Não foi possível trocar de branch",
   "1492ec5f1b946150": "Não foi possível fazer checkout do branch.",
   "53bd5713144c647c": "Branch base",
@@ -1042,7 +1044,6 @@
   "b9a1a613925b45ad": "Iniciar uma tarefa sem projeto",
   "784b49560c5d717d": "Ainda não há projetos",
   "331454758e2521c6": "Adicionar novo projeto",
-  "371f506c5e3c4b21": "O novo design chega tela por tela. As telas que não estão prontas mantêm a aparência atual. Este ajuste vale só para este dispositivo.",
   "63c57b7d07576ea9": "Começar sem projeto",
   "fb17f286078b53e1": "Nenhum projeto correspondente",
   "494dc2579df043ac": "Tente outro nome de projeto ou caminho de workspace.",
@@ -1417,6 +1418,7 @@
   "bcdbd67c1aa33eca": "Fechado",
   "5fff69737b24d87d": "Rascunho",
   "bcd1d2e96d012db8": "Resolva os conflitos para mesclar",
+  "90ded90b447e4ff6": "Desative para voltar ao design anterior. Os tablets continuam com ele por enquanto. Este ajuste vale só para este dispositivo.",
   "7ceb1fc9eee4d1a7": "Fechado",
   "3a7df0ca9bdb9d71": [
     "Merge automático pendente (",
@@ -3527,6 +3529,7 @@
   "7ac271fd763812bc": "Mensagem na fila",
   "bea6a55bf59c0ca2": "Enviado pelo Yunoo",
   "79dc8f0e03d92a29": "Editando",
+  "95377dd5b198fab4": "O Yunoo tem um novo design",
   "a4a5a4c55a65e00d": ["Ações da mensagem da fila ", ["number"]],
   "30acc752519ca54c": "Enviar agora",
   "d6b87a22ba495d54": "Editar",
@@ -10763,6 +10766,7 @@
       }
     ]
   ],
+  "1573bb630cdd7303": "Para voltar ao design anterior, abra Configurações e depois Labs.",
   "758c8f730c4e347f": "Threads arquivadas não podem receber mensagens. Desarquive a thread para enviar isto.",
   "464f5bbba5191b93": "Algumas mensagens da fila não puderam ser carregadas",
   "b46a3ef705cfc770": "Os registros ilegíveis e os arquivos de anexo continuam salvos. As outras mensagens ainda podem ser enviadas.",
@@ -11377,6 +11381,7 @@
     ]
   ],
   "53701a5d6393b505": ["ignorado, não está mais em ", ["state"]],
+  "3715a97afab5d4ef": "Para buscar, puxe esta lista para baixo.",
   "885cfc6369d5027b": ["ignorado, não tem mais o rótulo ", ["label"]],
   "e9469d554dcbd66d": ["ignorado, não foi aberto por ", ["author"]],
   "d63a33bf64b7d4c3": ["ignorado, não está mais na equipe ", ["team"]],

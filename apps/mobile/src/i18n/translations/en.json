@@ -12,6 +12,7 @@
   "10120b5d944f12a4": ["Could not encode the local connection catalog: ", ["cause"]],
   "24476ec1947a8583": "Everything",
   "cca73d77b4caa2c8": ["Could not load the local connection catalog: ", ["cause"]],
+  "3fd4804ec017f3b8": "Touch a bot's name at the top of a conversation to see its threads.",
   "170a1b2663000416": ["Could not save the local connection catalog: ", ["cause"]],
   "3d57efc5e941cd4b": "Threads",
   "0d58d7191072afa1": "Select a thread",
@@ -1013,6 +1014,7 @@
   "7b40332712128cb9": "worktree",
   "a61622d82b10ffb3": "remote",
   "547a3a91cd5fb1ea": "default",
+  "40526a144d050f14": "Press and hold a bot, a thread or a message for everything you can do with it.",
   "ffc88aef160ace4a": "Could not switch branch",
   "1492ec5f1b946150": "The branch could not be checked out.",
   "53bd5713144c647c": "Base branch",
@@ -1037,7 +1039,6 @@
   "b9a1a613925b45ad": "Start a task without a project",
   "784b49560c5d717d": "No projects yet",
   "331454758e2521c6": "Add new project",
-  "371f506c5e3c4b21": "The new design arrives screen by screen. Screens that are not ready keep their current look. This setting is for this device only.",
   "63c57b7d07576ea9": "Start without a project",
   "fb17f286078b53e1": "No matching projects",
   "494dc2579df043ac": "Try a different project name or workspace path.",
@@ -1410,6 +1411,7 @@
   "bcdbd67c1aa33eca": "Closed",
   "5fff69737b24d87d": "Draft",
   "bcd1d2e96d012db8": "Resolve conflicts to merge",
+  "90ded90b447e4ff6": "Turn it off to go back to the previous design. Tablets keep that one for now. This setting is for this device only.",
   "7ceb1fc9eee4d1a7": "Closed",
   "3a7df0ca9bdb9d71": [
     "Auto-merge pending (",
@@ -3492,6 +3494,7 @@
   "7ac271fd763812bc": "Queued message",
   "bea6a55bf59c0ca2": "Sent by Yunoo",
   "79dc8f0e03d92a29": "Editing",
+  "95377dd5b198fab4": "Yunoo has a new design",
   "a4a5a4c55a65e00d": ["Actions for queued message ", ["number"]],
   "30acc752519ca54c": "Send now",
   "d6b87a22ba495d54": "Edit",
@@ -10605,6 +10608,7 @@
       }
     ]
   ],
+  "1573bb630cdd7303": "To go back to the previous design, open Settings, then Labs.",
   "758c8f730c4e347f": "Archived threads can't receive messages. Unarchive the thread to send this.",
   "464f5bbba5191b93": "Some queued messages could not be loaded",
   "b46a3ef705cfc770": "Unreadable records and attachment files are still saved. Other messages can still be sent.",
@@ -11195,6 +11199,7 @@
     ]
   ],
   "53701a5d6393b505": ["ignored, no longer in ", ["state"]],
+  "3715a97afab5d4ef": "To search, pull this list down.",
   "885cfc6369d5027b": ["ignored, no longer has the label ", ["label"]],
   "e9469d554dcbd66d": ["ignored, not opened by ", ["author"]],
   "d63a33bf64b7d4c3": ["ignored, no longer in the team ", ["team"]],

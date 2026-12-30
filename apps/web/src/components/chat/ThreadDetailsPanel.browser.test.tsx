@@ -9,6 +9,7 @@ import {
   type ThreadPullRequestLink,
   type VcsRef,
 } from "@yunoo/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -338,6 +339,9 @@ function Panel({
     </ChatCanvasContext>
   );
 }
+
+// What this file describes is the previous design's.
+__setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: false });
 
 it("updates the draft base branch instead of checking out a previous worktree when forceNewWorktree is set", async () => {
   const worktreePath = "/work/repo/.yunoo/worktrees/prev";

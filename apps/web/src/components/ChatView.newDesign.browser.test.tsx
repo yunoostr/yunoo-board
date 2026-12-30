@@ -8,7 +8,7 @@ import { AppRoot } from "~/AppRoot";
 // Its first transform takes seconds: importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import "~/index.css";
-import { __setClientSettingsForTests, updateClientSettings } from "~/hooks/useSettings";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import { ASKER, serveBotTeam } from "../../test/botTeam";
 import {
@@ -34,9 +34,11 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
 }));
 
 it("keeps the message being written when the composer changes layout", async () => {
-  await page.viewport(1280, 800);
+  // A narrow window has the phone's composer.
+  await page.viewport(600, 800);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    newDesignEnabled: true,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   const cleanup = new AsyncDisposableStack();
@@ -54,7 +56,7 @@ it("keeps the message being written when the composer changes layout", async () 
   await userEvent.keyboard("Glaze ten bowls");
   await expect.element(add).not.toBeInTheDocument();
 
-  await updateClientSettings({ newDesignEnabled: true });
+  await page.viewport(1280, 800);
   await expect.element(add).toBeVisible();
   await expect.element(editor).toHaveTextContent("Glaze ten bowls");
 
@@ -65,7 +67,6 @@ it("keeps the message being written when the composer changes layout", async () 
   await expect.element(editor).toHaveFocus();
   await userEvent.keyboard("{Backspace}today");
 
-  // A narrow window has the phone's composer.
   await page.viewport(600, 800);
   await expect.element(add).not.toBeInTheDocument();
   await expect.element(editor).toHaveTextContent("Glaze ten bowls today");

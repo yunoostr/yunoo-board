@@ -12,6 +12,7 @@
   "10120b5d944f12a4": ["Impossible d’encoder le catalogue de connexions local : ", ["cause"]],
   "24476ec1947a8583": "Tout",
   "cca73d77b4caa2c8": ["Impossible de charger le catalogue de connexions local : ", ["cause"]],
+  "3fd4804ec017f3b8": "Touchez le nom d’un bot en haut d’une conversation pour voir ses fils.",
   "170a1b2663000416": ["Impossible d’enregistrer le catalogue de connexions local : ", ["cause"]],
   "3d57efc5e941cd4b": "Conversations",
   "0d58d7191072afa1": "Sélectionnez un fil",
@@ -1025,6 +1026,7 @@
   "7b40332712128cb9": "worktree",
   "a61622d82b10ffb3": "distante",
   "547a3a91cd5fb1ea": "par défaut",
+  "40526a144d050f14": "Gardez le doigt sur un bot, un fil ou un message pour voir tout ce que vous pouvez en faire.",
   "ffc88aef160ace4a": "Impossible de changer de branche",
   "1492ec5f1b946150": "Le checkout de la branche a échoué.",
   "53bd5713144c647c": "Branche de base",
@@ -1049,7 +1051,6 @@
   "b9a1a613925b45ad": "Démarrer une tâche sans projet",
   "784b49560c5d717d": "Aucun projet pour le moment",
   "331454758e2521c6": "Ajouter un nouveau projet",
-  "371f506c5e3c4b21": "Le nouveau design arrive écran par écran. Les écrans qui ne sont pas prêts gardent leur aspect actuel. Ce réglage ne vaut que pour cet appareil.",
   "63c57b7d07576ea9": "Démarrer sans projet",
   "fb17f286078b53e1": "Aucun projet correspondant",
   "494dc2579df043ac": "Essayez un autre nom de projet ou chemin d’espace de travail.",
@@ -1424,6 +1425,7 @@
   "bcdbd67c1aa33eca": "Fermée",
   "5fff69737b24d87d": "Brouillon",
   "bcd1d2e96d012db8": "Résolvez les conflits pour fusionner",
+  "90ded90b447e4ff6": "Désactivez-le pour revenir à l’ancien design. Les tablettes le gardent pour l’instant. Ce réglage ne vaut que pour cet appareil.",
   "7ceb1fc9eee4d1a7": "Fermée",
   "3a7df0ca9bdb9d71": [
     "Fusion automatique en attente (",
@@ -3536,6 +3538,7 @@
   "7ac271fd763812bc": "Message en file d’attente",
   "bea6a55bf59c0ca2": "Envoyé par Yunoo",
   "79dc8f0e03d92a29": "En cours de modification",
+  "95377dd5b198fab4": "Yunoo a un nouveau design",
   "a4a5a4c55a65e00d": ["Actions pour le message en file d’attente ", ["number"]],
   "30acc752519ca54c": "Envoyer maintenant",
   "d6b87a22ba495d54": "Modifier",
@@ -10811,6 +10814,7 @@
       }
     ]
   ],
+  "1573bb630cdd7303": "Pour revenir à l’ancien design, ouvrez les Paramètres, puis Labs.",
   "758c8f730c4e347f": "Les fils archivés ne peuvent pas recevoir de messages. Désarchivez le fil pour envoyer ceci.",
   "464f5bbba5191b93": "Certains messages en file d’attente n’ont pas pu être chargés",
   "b46a3ef705cfc770": "Les enregistrements illisibles et les fichiers joints sont toujours sauvegardés. Les autres messages peuvent encore être envoyés.",
@@ -11433,6 +11437,7 @@
     ]
   ],
   "53701a5d6393b505": ["ignoré, plus en ", ["state"]],
+  "3715a97afab5d4ef": "Pour chercher, tirez cette liste vers le bas.",
   "885cfc6369d5027b": ["ignoré, n'a plus le libellé ", ["label"]],
   "e9469d554dcbd66d": ["ignoré, pas ouvert par ", ["author"]],
   "d63a33bf64b7d4c3": ["ignoré, plus dans l'équipe ", ["team"]],
