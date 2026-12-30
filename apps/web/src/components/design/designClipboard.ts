@@ -31,7 +31,7 @@ const CopiedDesign = Schema.Struct({
   /** Tells one copy from another, to count how often each was put down. */
   id: Schema.String,
   isCut: Schema.Boolean,
-  /** The design that holds the images it names. */
+  /** The design that holds the files it names. */
   from: Schema.optionalKey(Schema.Struct({ environmentId: EnvironmentId, target: DesignTarget })),
   /** The copied elements from back to front, each with its box on the page it comes from. */
   roots: Schema.NonEmptyArray(

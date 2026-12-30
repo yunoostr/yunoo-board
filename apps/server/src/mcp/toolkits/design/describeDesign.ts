@@ -4,10 +4,9 @@
  * what seems wrong with it. Sizes of text are estimates.
  */
 import type { DesignElement } from "@yunoo/contracts";
-import { designFontNamed } from "@yunoo/shared/designFonts";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
-import { isObject, valuesOf } from "./botSettings.ts";
+import { isObject, missingFonts } from "./botSettings.ts";
 import { boxOf, type DesignTree, quoted, shown, sizeShown, textOf } from "./designTree.ts";
 import { withEstimate } from "./textSizes.ts";
 
@@ -134,12 +133,8 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
   const box = fixedBox(measured, parent);
   const text = type === "text" ? textOf(props) : "";
   if (type === "text" && text.trim() === "") found.push(`${name} has no text.`);
-  for (const font of type === "text" ? new Set(valuesOf("fontFamily", props)) : []) {
-    if (typeof font === "string" && designFontNamed(font) === undefined) {
-      found.push(
-        `${name} names a font that is not there, ${quoted(font)}: Inter is shown instead.`,
-      );
-    }
+  for (const font of type === "text" ? new Set(missingFonts(props)) : []) {
+    found.push(`${name} names a font that is not there, ${quoted(font)}: Inter is shown instead.`);
   }
   if (parent !== undefined && !laysOut(parent) && props.sizing === undefined) {
     const isEmpty =

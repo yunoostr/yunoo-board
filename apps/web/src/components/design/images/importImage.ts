@@ -129,7 +129,7 @@ export async function importImage(
   return Result.succeed({ asset, size: { width, height }, wasAnimated });
 }
 
-/** An image that a copy names, from the design it was copied in. */
+/** An image or a font that a copy names, from the design it was copied in. */
 export async function bringImage(
   source: DesignImageSource,
   from: DesignImageSource,
