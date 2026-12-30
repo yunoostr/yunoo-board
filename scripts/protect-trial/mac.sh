@@ -21,7 +21,7 @@ sw_vers -productVersion
 csrutil status
 
 # What trial.sh calls, by its Linux name. The scripts under test never see these.
-mkdir -p $tools /work
+mkdir -p $tools /opt/work
 tool() { cat >"$tools/$1" && chmod 755 "$tools/$1"; }
 tool stat <<'TOOL'
 #!/bin/sh
@@ -83,11 +83,11 @@ open(my $file, "<", "/opt/trial/as-bots.json") or die;
 my @start = @{decode_json(join("", <$file>))};
 exec @start, @ARGV;
 TOOL
-cp "$work"/*.sh /work/
-chmod -R a+rX /opt/trial /work
+cp "$work"/*.sh /opt/work/
+chmod -R a+rX /opt/trial /opt/work
 
 export PATH="$tools:$clean"
-root() { PATH=$clean /bin/sh /work/root.sh "$@"; }
+root() { PATH=$clean /bin/sh /opt/work/root.sh "$@"; }
 in_bots() { su yunoo-bots -c "$1"; }
 as_person() { sudo -H -u "$person" /usr/bin/env PATH="$tools:$clean" /bin/sh -c "$1"; }
 stand_in() {
@@ -102,7 +102,7 @@ nothing_left() {
 }
 no_files() { [ -z "$(ls -d $bots* 2>/dev/null)" ]; }
 
-for script in /work/*.sh; do
+for script in /opt/work/*.sh; do
   check "macOS's shell reads $(basename "$script")" "/bin/sh -n $script"
 done
 
@@ -132,16 +132,16 @@ cut_after() {
 }
 # Cut anywhere, an activation is finished by the next one, or taken away.
 for after in 0.1 0.3 0.6 1 1.5 2 3; do
-  PATH=$clean /bin/sh /work/root.sh on "$person" /opt/mac >/dev/null 2>&1 &
+  PATH=$clean /bin/sh /opt/work/root.sh on "$person" /opt/mac >/dev/null 2>&1 &
   cut_after $! $after
   root off "$person" delete >/tmp/cut.out 2>&1
   check "off after an activation cut at ${after}s leaves nothing" "[ $? -eq 0 ] && nothing_left && no_files || { cat /tmp/cut.out; false; }"
 done
 for after in 0.2 0.5 1 2; do
-  PATH=$clean /bin/sh /work/root.sh on "$person" /opt/mac >/dev/null 2>&1 &
+  PATH=$clean /bin/sh /opt/work/root.sh on "$person" /opt/mac >/dev/null 2>&1 &
   cut_after $! $after
   check "an activation cut at ${after}s is finished by the next" "root on '$person' /opt/mac >/tmp/again.out 2>&1 && [ \"\$(as_person 'as-bots /usr/bin/id -un')\" = yunoo-bots ] || { cat /tmp/again.out; false; }"
-  PATH=$clean /bin/sh /work/root.sh off "$person" >/dev/null 2>&1 &
+  PATH=$clean /bin/sh /opt/work/root.sh off "$person" >/dev/null 2>&1 &
   cut_after $! $after
   root off "$person" delete >/tmp/cut.out 2>&1
   check "off cut at ${after}s is finished by the next" "[ $? -eq 0 ] && nothing_left && no_files || { cat /tmp/cut.out; false; }"
@@ -149,6 +149,7 @@ done
 
 root on "$person" /opt/mac >/tmp/on.out 2>&1
 check "on succeeds" "[ $? -eq 0 ] || { cat /tmp/on.out; false; }"
+[ "$failed" -eq 0 ] || exit 1
 uid=$(id -u yunoo-bots)
 pids=$(launchctl print system/org.yunoo.bots | grep -c 'state = ')
 check "on again changes nothing" "before=\$(cksum $rule; id yunoo-bots) && root on '$person' >/dev/null && [ \"\$(cksum $rule; id yunoo-bots)\" = \"\$before\" ] && [ $pids -gt 0 ]"
@@ -201,7 +202,7 @@ sleep 3
 REACH
 chmod 644 /tmp/reach.sh
 reached() {
-  ! grep -q FAKE /tmp/reach-$1-clipboard && [ ! -e /tmp/reach-$1-submitted ] && [ ! -e /tmp/reach-$1-app ] &&
+  [ -e /tmp/reach-$1-clipboard ] && ! grep -q FAKE /tmp/reach-$1-clipboard && [ ! -e /tmp/reach-$1-submitted ] && [ ! -e /tmp/reach-$1-app ] &&
     [ ! -s /tmp/reach-$1-finder ] && [ ! -e /tmp/reach-$1-screen.png ] || { ls -l /tmp/reach-$1-*; false; }
 }
 as_person 'as-bots /bin/sh /tmp/reach.sh bot'
@@ -210,16 +211,16 @@ check "a bot reaches none of the person's clipboard, screen, apps and jobs" "rea
 cp /tmp/reach.sh /opt/trial/reach.sh
 stand_in /opt/reach claude/9.0.0/claude '/bin/sh /opt/trial/reach.sh root; echo 9.0.0'
 root on "$person" /opt/reach >/dev/null 2>&1
-check "nor does what the administrator step starts as the bots" "[ -e /tmp/reach-root-clipboard ] && reached root"
+check "nor does what the administrator step starts as the bots" "reached root"
 
 # A project where macOS asks before an app reads: the person's Documents.
 as_person "mkdir -p ~/Documents ~/Desktop ~/Downloads && rm -rf ~/Documents/trial && git init -q -b main ~/Documents/trial && cd ~/Documents/trial && echo one >file.txt && git add . && git -c user.name=o -c user.email=o@example.invalid commit -qm one"
 tip=$(as_person 'git -C ~/Documents/trial rev-parse main')
 printf "yunoo_refs='%s refs/heads/main'\nyunoo_origin=''\n" "$tip" >/tmp/refs
 chmod 644 /tmp/refs
-as_person "echo $tip | git -C ~/Documents/trial pack-objects --stdout --revs -q | as-bots /bin/sh -c \"\$(cat /work/copy.sh)\" yunoo-copy $bots/work/docs.git 5</tmp/refs"
-as_person "as-bots /bin/sh -c \"\$(cat /work/worktree.sh)\" yunoo-worktree $bots/work/docs.git $bots/work/docs-tasks/t1 yunoo/t1 main"
-check "a project in Documents is opened and edited by a bot, in its own copy" "[ \"\$(as_person 'as-bots /bin/sh -c \"cd $bots/work/docs-tasks/t1 && echo two >>file.txt && git -c user.name=b -c user.email=b@example.invalid commit -qam two && git log --format=%s\"' | tr '\n' ' ')\" = 'two one ' ]"
+as_person "echo $tip | git -C ~/Documents/trial pack-objects --stdout --revs -q | as-bots /bin/sh -c \"\$(cat /opt/work/copy.sh)\" yunoo-copy $bots/opt/work/docs.git 5</tmp/refs"
+as_person "as-bots /bin/sh -c \"\$(cat /opt/work/worktree.sh)\" yunoo-worktree $bots/opt/work/docs.git $bots/opt/work/docs-tasks/t1 yunoo/t1 main"
+check "a project in Documents is opened and edited by a bot, in its own copy" "[ \"\$(as_person 'as-bots /bin/sh -c \"cd $bots/opt/work/docs-tasks/t1 && echo two >>file.txt && git -c user.name=b -c user.email=b@example.invalid commit -qam two && git log --format=%s\"' | tr '\n' ' ')\" = 'two one ' ]"
 check "and the person's folder doesn't change" "[ \"\$(as_person 'cat ~/Documents/trial/file.txt; git -C ~/Documents/trial status --porcelain')\" = one ]"
 check "a bot can't enter Documents, the Desktop or Downloads" "! as_person 'as-bots /bin/ls $home/Documents || as-bots /bin/ls $home/Desktop || as-bots /bin/ls $home/Downloads' 2>/dev/null"
 as_person 'rm -rf ~/Documents/trial'
@@ -264,7 +265,7 @@ sed -e "s#/var/lib/yunoo-bots#$bots#g" \
   -e "s#/etc/sudoers.d/yunoo-protect#$rule#g" \
   -e 's# /run/yunoo-protect.lock# /private/var/run/yunoo-protect.lock#g' \
   -e 's#sudo -n \(-H \)\{0,1\}\(-C 6 \)\{0,1\}-u yunoo-bots --#as-bots#g' \
-  -e 's#sh /work/root.sh#PATH=$clean sh /work/root.sh#g' \
+  -e 's#sh /work/root.sh#PATH=$clean sh /work/root.sh#g' -e 's#/work/#/opt/work/#g' \
   -e 's#/etc/shadow#/etc/master.passwd#g' \
   -e "s#touch -d '-5 minutes'#touch -A -000500#g" \
   -e "s#= '?'#= '??'#" -e 's#grep -q nologin#grep -q /usr/bin/false#' \
@@ -278,12 +279,12 @@ sed -e "s#/var/lib/yunoo-bots#$bots#g" \
   -e 's#^secret=FAKE#alive() { for p in "$@"; do case "$(ps -o state= -p "$p" 2>/dev/null)" in "" | Z*) ;; *) return 0 ;; esac; done; return 1; }\
 &#' \
   -e 's#^expected=.*#expected=101#' \
-  "$here/trial.sh" >/work/trial.sh
+  "$here/trial.sh" >/opt/work/trial.sh
 sed -e 's#/home/owner#/Users/owner#g' -e '2i\
-PATH=/opt/trial/bin:$PATH' "$here/agent.sh" >/work/agent.sh
-chmod 644 /work/*
+PATH=/opt/trial/bin:$PATH' "$here/agent.sh" >/opt/work/agent.sh
+chmod 644 /opt/work/*
 export clean
-sh /work/trial.sh mac 2>&1 | tee /tmp/trial.out
+sh /opt/work/trial.sh mac 2>&1 | tee /tmp/trial.out
 ! grep -q '^FAIL' /tmp/trial.out && grep -q '^DONE' /tmp/trial.out || failed=1
 
 # Every check above ran: this number changes with each one added or removed.
