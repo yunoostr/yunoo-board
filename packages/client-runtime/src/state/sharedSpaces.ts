@@ -50,7 +50,10 @@ export type SpaceRepair =
  * refuses a version older than its own. No bot is ever moved but those of a deleted space.
  */
 export function spaceRepairs(servers: ReadonlyArray<LiveSpaces>): ReadonlyArray<SpaceRepair> {
-  const parts = new Map<SpaceId, Array<{ environmentId: EnvironmentId; space: Space }>>();
+  const parts = new Map<
+    SpaceId,
+    Array<{ environmentId: EnvironmentId; space: Space; isServerName: boolean }>
+  >();
   const deleted = new Map<SpaceId, string>();
   // The same order on every device, for them to agree on a tie.
   for (const { environmentId, serverName, list } of [...servers].sort((a, b) =>
@@ -58,7 +61,7 @@ export function spaceRepairs(servers: ReadonlyArray<LiveSpaces>): ReadonlyArray<
   )) {
     for (const space of list.spaces) {
       const name = (space.name ?? serverName).slice(0, NAME_MAX).trim();
-      const part = { environmentId, space: { ...space, name } };
+      const part = { environmentId, space: { ...space, name }, isServerName: space.name === null };
       parts.set(space.id, [...(parts.get(space.id) ?? []), part]);
     }
     for (const { id, deletedAt } of list.deleted ?? []) {
@@ -66,7 +69,9 @@ export function spaceRepairs(servers: ReadonlyArray<LiveSpaces>): ReadonlyArray<
     }
   }
   return [...parts].flatMap(([id, held]): ReadonlyArray<SpaceRepair> => {
-    const { space: latest } = held.reduce((a, b) => (isLaterSpace(b.space, a.space) ? b : a));
+    const { space: latest, isServerName } = held.reduce((a, b) =>
+      isLaterSpace(b.space, a.space) ? b : a,
+    );
     const deletedAt = deleted.get(id);
     // Changed since on another server, it stays there. A server's own space is never deleted.
     if (
@@ -84,7 +89,8 @@ export function spaceRepairs(servers: ReadonlyArray<LiveSpaces>): ReadonlyArray<
     if (name === null || name === "") return [];
     return held.flatMap(({ environmentId, space }) =>
       space.updatedAt === updatedAt &&
-      space.name === name &&
+      // Two devices can know a server under two names: they would correct each other forever.
+      (space.name === name || isServerName) &&
       space.color === color &&
       space.icon === icon
         ? []

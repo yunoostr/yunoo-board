@@ -499,6 +499,10 @@ describe("a space on two servers", () => {
       yield* repair(mac, vps);
       const own = (yield* mac.spaces.list).spaces[0]!;
       assert.deepInclude(own, { name: null, icon: "house", isDefault: true });
+      // Renamed, the server is known under its old name on one device: they don't fight over it.
+      yield* mac.spaces.update({ id: home.id, icon: "book" });
+      yield* repair(mac, vps);
+      assert.strictEqual(yield* repair({ ...mac, serverName: "Studio" }, vps), 0);
       // Deleting the VPS's part never reaches the Mac's own space.
       yield* vps.spaces.remove({ id: home.id });
       assert.strictEqual(yield* repair(mac, vps), 0);
