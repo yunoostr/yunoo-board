@@ -89,7 +89,7 @@ export function gradientLine({ from, to }: DesignGradient, size: DesignSize): De
 }
 
 /** What a gradient without a length, or with one stop, looks like: its last color all over. */
-export const flatColorOf = (gradient: DesignGradient, { length }: DesignGradientLine) =>
+const flatColorOf = (gradient: DesignGradient, { length }: DesignGradientLine) =>
   length < 0.001 || gradient.stops.length === 1 ? gradient.stops.at(-1)!.color : null;
 
 const flatLayer = (paint: string) => `linear-gradient(${paint}, ${paint})`;

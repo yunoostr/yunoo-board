@@ -24555,7 +24555,7 @@
   "8e8aff17e712cdce": "Place du contour",
   "7929f030d5ef0bef": "Masqué",
   "7e662cc101a17367": ["Opacité : ", ["name"]],
-  "a63c43126ee27f04": ["Afficher : ", ["name"]],
+  "a63c43126ee27f04": ["Afficher ", ["name"]],
   "f950502a915b3dbf": "Avancer",
   "27bdae9143985efd": "Reculer",
   "1217c28c885eefc0": "Ajouter un cadre de cette taille",
