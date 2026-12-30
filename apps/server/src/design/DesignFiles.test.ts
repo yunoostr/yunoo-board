@@ -1393,6 +1393,30 @@ it.effect("keeps what a copy says of its own, whatever becomes of its component"
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("keeps all the states of a component while a copy shows one, and puts them back", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("states", page, "frame", { name: "Card", role: "variants" }),
+      add("card", "states", "frame", card),
+      add("sold", "states", "frame", { ...card, name: "Sold" }),
+      add("title", "sold", "text", { ...text("Vase"), part: "card" }),
+      add("one", page, "instance", { component: "card" }),
+    ]);
+    yield* change(files, target, [remove("states", 1)]);
+    const { elements } = yield* files.read(target, owner);
+    assert.equal(placeOf(elements, "states"), id("library-kept"));
+    assert.equal(placeOf(elements, "sold"), id("states"));
+    assert.equal(placeOf(elements, "title"), id("sold"));
+    yield* change(files, target, [
+      { type: "move", id: id("states"), expectedVersion: 2, parentId: page, order: "a5" },
+    ]);
+    assert.equal(placeOf((yield* files.read(target, owner)).elements, "states"), page);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("deletes a component with the last of its copies, in one change", () =>
   Effect.gen(function* () {
     const files = yield* boot;
