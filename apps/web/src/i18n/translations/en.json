@@ -21064,6 +21064,7 @@
   "3cc17a9a8be985ae": ["Install ", ["version"]],
   "a4678daede86a9b0": "Reinstall",
   "2029bda2eb50edc2": "Update now",
+  "4efd5b9ddc804518": "These two bots are no longer in the same space",
   "e02e5f476042e71b": ["Clear ", ["field"]],
   "7933b7e2039e7160": "Variables",
   "105ecbbcd01f2146": "API keys, base URLs, and other per-instance CLI settings.",

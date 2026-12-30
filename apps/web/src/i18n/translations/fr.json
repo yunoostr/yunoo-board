@@ -21498,6 +21498,7 @@
   "3cc17a9a8be985ae": ["Installer ", ["version"]],
   "a4678daede86a9b0": "Réinstaller",
   "2029bda2eb50edc2": "Mettre à jour maintenant",
+  "4efd5b9ddc804518": "Ces deux bots ne sont plus dans le même espace",
   "e02e5f476042e71b": ["Effacer ", ["field"]],
   "7933b7e2039e7160": "Variables",
   "105ecbbcd01f2146": "Clés d’API, URL de base et autres paramètres CLI propres à chaque instance.",
