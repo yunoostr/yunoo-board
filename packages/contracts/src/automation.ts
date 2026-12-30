@@ -14,7 +14,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { BotId } from "./bots.ts";
+import { BotId, SpaceId } from "./bots.ts";
 import { EnvironmentAuthorizationError } from "./auth.ts";
 import { IssueListEntry } from "./issue.ts";
 import { PullRequestListEntry } from "./pullRequest.ts";
@@ -1414,6 +1414,8 @@ export const AutomationSummary = Schema.Struct({
       Schema.Struct({ bot: Schema.String, environment: Schema.optionalKey(Schema.String) }),
     ),
   ),
+  /** The space it was made in: it shows there when no bot of this server is in its steps. */
+  spaceId: Schema.optionalKey(SpaceId),
   /** The scheduled task it holds, by id. Absent: it holds none. */
   task: Schema.optionalKey(ScheduledTaskId),
   /** The service its trigger watches, by kind (`linear`, `github`), when the server can tell. */
@@ -1516,6 +1518,8 @@ export type AutomationChanged = typeof AutomationChanged.Type;
 export const AutomationCreateInput = Schema.Struct({
   name: AutomationName,
   graph: Schema.optionalKey(AutomationGraph),
+  /** The space it is made in; the default one when absent. */
+  spaceId: Schema.optionalKey(SpaceId),
 });
 export type AutomationCreateInput = typeof AutomationCreateInput.Type;
 
