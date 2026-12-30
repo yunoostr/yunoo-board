@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import { spaceKey, spaceRefOf } from "@yunoo/client-runtime/state/open-space";
 import { useGT } from "gt-react";
 import {
   ChartNoAxesColumnIcon,
@@ -17,6 +18,11 @@ import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntri
 import { cn } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { usePullRequestsSupported } from "../../state/environments";
+import {
+  useOpenSpaceAutomationsNeedingOwner,
+  useOpenSpaceWaiting,
+  useSpaceView,
+} from "../../state/spaces";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -89,8 +95,12 @@ export function PageRail({ className }: { readonly className?: string }) {
   });
   const pullRequestsSupported = usePullRequestsSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
-  const inbox = useInboxEntry();
-  const automations = useAutomationsEntry();
+  const view = useSpaceView();
+  const inbox = useInboxEntry(
+    useOpenSpaceWaiting(view),
+    view.open === null ? null : spaceKey(spaceRefOf(view.open)),
+  );
+  const automations = useAutomationsEntry(useOpenSpaceAutomationsNeedingOwner(view));
   const issuesHidden = hiddenEntries.includes("issues");
   const issuesName = gt({ context: "sidebar link to the list of issues" })`Issues`;
 

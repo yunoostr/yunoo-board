@@ -1,5 +1,6 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { type EnvironmentInboxItem, inboxItemRef } from "@yunoo/client-runtime/state/inbox";
+import { isInOpenSpace, spaceKey, spaceRefOf } from "@yunoo/client-runtime/state/open-space";
 import { EnvironmentId } from "@yunoo/contracts";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -14,8 +15,8 @@ import {
   inboxEnvironment,
   useAutomationInbox,
   useEnvironmentInbox,
-  useInboxBadgeCount,
 } from "~/state/inbox";
+import { useInboxSpaces, useOpenSpaceWaiting, useSpaceView } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { findEnvironmentBot } from "../bots/botAddress.logic";
 import {
@@ -84,19 +85,31 @@ export function useInboxPage(wide: boolean) {
       ? undefined
       : findEnvironmentBot(botEntries, environmentId, item.botId)?.bot;
   const at = tab === "needs-you" ? "createdAt" : "doneAt";
-  const tabItems =
+  const view = useSpaceView();
+  const spacesOf = useInboxSpaces(view);
+  /** What every space holds: what is read stays there when another space opens. */
+  const everything =
     tab === "needs-you"
       ? inboxPage(items, automations.waiting, workflows.entries, apps.entries, at)
       : // A workflow's run keeps what it was answered: its question is not listed again. An app that
         // works again leaves nothing to read.
         inboxPage(done, automations.done, [], [], at);
+  const isHere = (entry: InboxPageEntry) => isInOpenSpace(view, spacesOf(entry));
+  const openSpace = view.open === null ? null : spaceKey(spaceRefOf(view.open));
+  const [seenSpace, setSeenSpace] = useState(openSpace);
+  const linkedEntry = everything.find((entry) => isPageEntry(entry, linked));
+  // A link can lead to another space: it stays open while the app goes there.
+  const isLinkedOpen = selectedRef !== null && selectedRef === linked && seenSpace === openSpace;
+  const tabItems = everything.filter(
+    (entry) => isHere(entry) || (isLinkedOpen && entry === linkedEntry),
+  );
   // The request a link names, gone from what waits: shown as it ended, or said to be handled,
   // never another one in its place, with buttons that would answer it.
   const linkedMissing =
     linked !== null &&
     selectedRef === linked &&
     tab === "needs-you" &&
-    !tabItems.some((entry) => isPageEntry(entry, linked)) &&
+    linkedEntry === undefined &&
     // Behind a more urgent request of its ticket, it still waits.
     !hidden.some((entry) => isPageEntry(entry, linked));
   // Its machine away, the request cannot be read: it is not said to be handled.
@@ -137,6 +150,18 @@ export function useInboxPage(wide: boolean) {
     /** When the answered request was made: only what the run writes after it counts. */
     readonly after: string;
   } | null>(null);
+  // Another space shows its own list, unless what is read is in it too.
+  if (seenSpace !== openSpace) {
+    setSeenSpace(openSpace);
+    const read = lastShown ?? linkedEntry;
+    if (read !== undefined && !isHere(read)) {
+      setSelectedRef(null);
+      setLastShown(null);
+      setAnsweredElsewhere(null);
+      setFollowing(null);
+      setReading(false);
+    }
+  }
   const isLastSelected = selected !== null && isPageEntry(selected, lastRef);
   // Its server has yet to say what still waits, or cannot: it may wait, or not.
   const isUnsure =
@@ -281,7 +306,7 @@ export function useInboxPage(wide: boolean) {
     };
   }, [messageEnvironment, messageId, putAway]);
 
-  const pending = useInboxBadgeCount();
+  const pending = useOpenSpaceWaiting(view);
   const openTab = () =>
     tabs.current?.querySelector<HTMLElement>("[aria-pressed=true], [aria-selected=true]");
   const sentAndNext = (entry: InboxPageEntry) => {

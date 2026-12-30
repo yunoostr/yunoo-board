@@ -14,6 +14,7 @@ import { CodeWorkflowsNotice } from "../../automations/CodeWorkflowRows";
 import { Button } from "../../ui/button";
 import { SidebarInset } from "../../ui/sidebar";
 import { PageColumn } from "../Page";
+import { useOnlyHereText } from "../spaces/EmptySpace";
 import { AutomationsList, groupsOf, useShownAutomations } from "./AutomationsList";
 import { useAutomationsView } from "./automationsView";
 
@@ -26,17 +27,19 @@ export function AutomationsHome(props: { readonly search: AutomationsSearch }) {
   const { env, id, templates } = props.search;
   const wide = useMediaQuery("md");
   const listed = useShownAutomations();
-  const { deleted, last, machines } = useAutomationsView();
+  const { deleted, last } = useAutomationsView();
   const build = useCreate();
+  const onlyHere = useOnlyHereText();
   const { entries, environments, hasCode, home, isSeveral, labelOf, loaded, off, services } =
     listed;
-  const { stopped, unread } = listed;
+  const { everywhere, machines, stopped, unread } = listed;
   const inView = (environmentId: (typeof environments)[number]) =>
     machines.length === 0 || machines.includes(environmentId);
-  const pausedOn = environments.map((environmentId) => ({
-    environmentId,
+  const pausedOn = (everywhere?.machines ?? environments).map((id) => ({
+    id,
+    label: labelOf(id),
     count: pausedTogetherIn(
-      entries.flatMap((entry) => (entry.environmentId === environmentId ? [entry.automation] : [])),
+      listed.everyEntry.flatMap((entry) => (entry.environmentId === id ? [entry.automation] : [])),
     ),
   }));
   const codeNotices = listed.codeOf.filter(
@@ -92,16 +95,19 @@ export function AutomationsHome(props: { readonly search: AutomationsSearch }) {
                 machine={isSeveral ? labelOf(environmentId) : undefined}
               />
             ))}
-            {pausedOn
-              .filter(({ environmentId }) => inView(environmentId))
-              .map(({ count, environmentId }) => (
-                <PausedTogether
-                  key={environmentId}
-                  environmentId={environmentId}
-                  count={count}
-                  machine={isSeveral ? labelOf(environmentId) : undefined}
-                />
-              ))}
+            {everywhere === null ? (
+              pausedOn
+                .filter(({ id }) => inView(id))
+                .map((each) => (
+                  <PausedTogether
+                    key={each.id}
+                    machines={[each]}
+                    machine={isSeveral ? each.label : undefined}
+                  />
+                ))
+            ) : (
+              <PausedTogether machines={pausedOn} machine={undefined} />
+            )}
             {unread
               .filter(({ environmentId }) => inView(environmentId))
               .map((each) => (
@@ -148,6 +154,7 @@ export function AutomationsHome(props: { readonly search: AutomationsSearch }) {
                     <T>Nothing runs yet</T>
                   </h2>
                   <p className="text-nd-text-muted">
+                    {onlyHere === null ? null : <>{onlyHere} </>}
                     <T>Start from a template below, or build your own step by step.</T>
                   </p>
                 </div>

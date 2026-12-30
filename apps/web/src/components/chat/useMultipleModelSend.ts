@@ -5,6 +5,7 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type RuntimeMode,
+  type SpaceId,
   type ThreadId,
 } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
@@ -23,7 +24,6 @@ import type { ComposerHandleRef } from "../../composerHandleContext";
 import { releaseDraftAttachments } from "../../lib/attachmentUploadQueue";
 import type { buildMessageContext } from "../../lib/composerContextRecords";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { readSpaceToMakeIn } from "../../state/spaces";
 import { threadEnvironment } from "../../state/threads";
 import { draftSendGroup } from "../../lib/draftThreadGroup";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -99,6 +99,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     targets,
     sendSnapshot,
     createdAt,
+    spaceId,
     attachmentsPromise,
     usesAttachmentUploads,
     readFileBlockReason,
@@ -113,6 +114,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     readonly targets: ReadonlyArray<MultipleModelTarget>;
     readonly sendSnapshot: ComposerSendSnapshot;
     readonly createdAt: string;
+    /** The space the threads are made in; none for the default one. */
+    readonly spaceId: SpaceId | undefined;
     readonly attachmentsPromise: ReturnType<typeof prepareTurnAttachments>;
     readonly usesAttachmentUploads: boolean;
     readonly readFileBlockReason: () => string | null;
@@ -165,7 +168,6 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
         draftId ? useComposerDraftStore.getState().getDraftSession(draftId)?.group : undefined,
         environmentId,
       );
-      const spaceId = readSpaceToMakeIn(environmentId);
       const starts = Promise.all(
         targets.map(async (target) => {
           const started = await startFanoutThread({

@@ -130,6 +130,7 @@ vi.mock(import("~/state/spaces"), async (importOriginal) => ({
       [spaceKey(inHome), 3],
       [spaceKey(inShop), 2],
     ]),
+  useWaitingElsewhere: () => 2,
   whenSpaceListed: async () => undefined,
 }));
 vi.mock(import("~/state/assets"), async (importOriginal) => {
@@ -187,6 +188,7 @@ import { spaceKey } from "@yunoo/client-runtime/state/open-space";
 import { useSpaceStore } from "~/spaceStore";
 import { SharedTooltipProvider } from "../../ui/shared-tooltip";
 import { SidebarProvider } from "../../ui/sidebar";
+import { WaitingElsewhere } from "./EmptySpace";
 import { SpaceFormDialog } from "./SpaceForm";
 import { useSpaceFormStore } from "./spaceFormStore";
 import { SpaceSwitcher } from "./SpaceSwitcher";
@@ -269,6 +271,14 @@ it("changes space from the keyboard, and back to all of them", async () => {
   await expect.poll(() => useSpaceStore.getState().open).toEqual(inShop);
   await switcher.click();
   await page.getByTestId("space-all").click();
+  expect(useSpaceStore.getState().open).toBeNull();
+});
+
+it("says what waits elsewhere, and goes to every space", async () => {
+  await setUp();
+  await using screen = await screenOf(<WaitingElsewhere />);
+  await expect.element(screen.getByText("2 requests are waiting in other spaces.")).toBeVisible();
+  await screen.getByRole("button", { name: "See everything together" }).click();
   expect(useSpaceStore.getState().open).toBeNull();
 });
 

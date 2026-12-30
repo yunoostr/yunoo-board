@@ -1,17 +1,10 @@
 import {
-  type BotLayoutStatus,
   addBotGroup,
   moveBotInLayout,
   removeBotGroup,
   renameBotGroup,
 } from "@yunoo/client-runtime/state/bots";
-import {
-  type BotGroup,
-  BotGroupId,
-  type BotId,
-  type BotLayout,
-  type EnvironmentId,
-} from "@yunoo/contracts";
+import { type BotGroup, BotGroupId, type BotId, type BotLayout } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { EllipsisIcon, FolderIcon, PlusIcon, UsersIcon } from "lucide-react";
 
@@ -23,27 +16,18 @@ import { ServerUpdateButton } from "../../settings/ServerUpdateButton";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
 import { ListRow } from "../ListRow";
 import { PageListHeading, PageListItem } from "../PageList";
-import { stepBotGroup, type TeamPlace } from "./team.logic";
+import { stepBotGroup, type TeamLayout, type TeamPlace } from "./team.logic";
 
-/** One machine's order and groups, with what the page may do to them. */
-export interface TeamLayout {
-  readonly environmentId: EnvironmentId;
-  readonly layout: BotLayout;
-  /** False until the server has sent what it saved: a change would start from an older order. */
-  readonly loaded: boolean;
-  readonly status: BotLayoutStatus;
-}
-
-/** What the name dialog is open for. `botId` goes in the new group; null leaves it empty. */
+/** What the name dialog is open for, in the `team` of that key. `botId` goes in the new group; null leaves it empty. */
 export type GroupNaming =
-  | { readonly kind: "new"; readonly environmentId: EnvironmentId; readonly botId: BotId | null }
-  | { readonly kind: "rename"; readonly environmentId: EnvironmentId; readonly group: BotGroup };
+  | { readonly kind: "new"; readonly team: string; readonly botId: BotId | null }
+  | { readonly kind: "rename"; readonly team: string; readonly group: BotGroup };
 
 /** Names a new group or renames one. Kept above the list, which a small window closes. */
 export function TeamGroupDialog(props: {
   readonly naming: GroupNaming | null;
   readonly layouts: ReadonlyArray<TeamLayout>;
-  readonly onChange: (environmentId: EnvironmentId, layout: BotLayout) => void;
+  readonly onChange: (team: TeamLayout, layout: BotLayout) => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -60,18 +44,17 @@ export function TeamGroupDialog(props: {
       onClose={props.onClose}
       onSubmit={(name) => {
         // The order as it is now: another device may have changed it while the dialog was open.
-        const layout = props.layouts.find(
-          (entry) => entry.environmentId === naming?.environmentId,
-        )?.layout;
-        if (naming === null || layout === undefined) return;
+        const team = props.layouts.find((entry) => entry.key === naming?.team);
+        if (naming === null || team === undefined) return;
+        const { layout } = team;
         if (naming.kind === "rename") {
-          props.onChange(naming.environmentId, renameBotGroup(layout, naming.group.id, name));
+          props.onChange(team, renameBotGroup(layout, naming.group.id, name));
           return;
         }
         const id = BotGroupId.make(randomUUID());
         const added = addBotGroup(layout, id, name);
         props.onChange(
-          naming.environmentId,
+          team,
           naming.botId === null
             ? added
             : moveBotInLayout(added, naming.botId, id, Number.POSITIVE_INFINITY),
@@ -163,21 +146,22 @@ function LayoutNote(props: { readonly entry: TeamLayout; readonly label: string 
 
 function EnvironmentGroups(props: {
   readonly entry: TeamLayout;
-  /** Several machines have bots: each one's groups are under its name. */
+  /** Several machines or spaces have bots: each one's groups are under its name. */
   readonly named: boolean;
   readonly place: TeamPlace | null;
   readonly onPlace: (place: TeamPlace | null) => void;
-  readonly onChange: (environmentId: EnvironmentId, layout: BotLayout) => void;
+  readonly onChange: (team: TeamLayout, layout: BotLayout) => void;
   readonly onNaming: (naming: GroupNaming) => void;
 }) {
   const gt = useGT();
-  const { environmentId, layout, loaded, status } = props.entry;
+  const { environmentId, isPart, key, layout, loaded, space, status } = props.entry;
   const label = useEnvironment(environmentId)?.label ?? gt`the server`;
+  const name = space === null ? label : isPart ? `${space.name} · ${label}` : space.name;
   const unavailable = status === "unsupported" || status === "failed";
   return (
     <>
       <PageListHeading>
-        {props.named ? label : gt({ context: "groups of bots, a heading" })`Groups`}
+        {props.named ? name : gt({ context: "groups of bots, a heading" })`Groups`}
       </PageListHeading>
       {layout.groups.map((group, index) => {
         const selected =
@@ -191,11 +175,11 @@ function EnvironmentGroups(props: {
             selected={selected}
             editable={loaded}
             onSelect={() => props.onPlace({ environmentId, groupId: group.id })}
-            onRename={() => props.onNaming({ kind: "rename", environmentId, group })}
-            onStep={(step) => props.onChange(environmentId, stepBotGroup(layout, group.id, step))}
+            onRename={() => props.onNaming({ kind: "rename", team: key, group })}
+            onStep={(step) => props.onChange(props.entry, stepBotGroup(layout, group.id, step))}
             onDelete={() => {
               if (selected) props.onPlace(null);
-              props.onChange(environmentId, removeBotGroup(layout, group.id));
+              props.onChange(props.entry, removeBotGroup(layout, group.id));
             }}
           />
         );
@@ -211,7 +195,7 @@ function EnvironmentGroups(props: {
           }
           label={gt`New group`}
           disabled={!loaded}
-          onClick={() => props.onNaming({ kind: "new", environmentId, botId: null })}
+          onClick={() => props.onNaming({ kind: "new", team: key, botId: null })}
         />
       )}
     </>
@@ -225,7 +209,7 @@ export function TeamGroups(props: {
   readonly total: number | null;
   readonly place: TeamPlace | null;
   readonly onPlace: (place: TeamPlace | null) => void;
-  readonly onChange: (environmentId: EnvironmentId, layout: BotLayout) => void;
+  readonly onChange: (team: TeamLayout, layout: BotLayout) => void;
   readonly onNaming: (naming: GroupNaming) => void;
 }) {
   const gt = useGT();
@@ -241,7 +225,7 @@ export function TeamGroups(props: {
       </PageListItem>
       {props.layouts.map((entry) => (
         <EnvironmentGroups
-          key={entry.environmentId}
+          key={entry.key}
           entry={entry}
           named={props.layouts.length > 1}
           place={props.place}
