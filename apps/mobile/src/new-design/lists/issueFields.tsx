@@ -36,6 +36,8 @@ export function IssueTextFields(props: {
   readonly disabled?: boolean;
   readonly autoFocus?: boolean;
 }) {
+  // Taken out of the props: the compiler gives up on an object that is read next to its ref.
+  const { titleRef, ...fields } = props;
   const gt = useGT();
   const titleStyle = useNewDesignTextStyle("title");
   const bodyStyle = useNewDesignTextStyle("body");
@@ -43,17 +45,17 @@ export function IssueTextFields(props: {
   return (
     <View style={{ gap: 10, paddingHorizontal: ND.gutter, paddingTop: 6, paddingBottom: 10 }}>
       <AppTextInput
-        ref={props.titleRef}
+        ref={titleRef}
         className={`${field} font-yunoo-bold`}
         style={titleStyle}
-        value={props.title}
+        value={fields.title}
         // A title is one line: Return in it would only add a break the list cannot show.
-        onChangeText={(text) => props.onTitleChange(text.replaceAll("\n", " "))}
+        onChangeText={(text) => fields.onTitleChange(text.replaceAll("\n", " "))}
         placeholder={gt({ context: "of an issue" })`Title`}
         accessibilityLabel={gt({ context: "of an issue" })`Title`}
-        maxLength={props.titleMaxLength}
-        editable={props.disabled !== true}
-        autoFocus={props.autoFocus}
+        maxLength={fields.titleMaxLength}
+        editable={fields.disabled !== true}
+        autoFocus={fields.autoFocus}
         multiline
         scrollEnabled={false}
         submitBehavior="blurAndSubmit"
@@ -65,11 +67,11 @@ export function IssueTextFields(props: {
           bodyStyle,
           { minHeight: (bodyStyle.lineHeight ?? 0) * 3, textAlignVertical: "top" },
         ]}
-        value={props.description}
-        onChangeText={props.onDescriptionChange}
+        value={fields.description}
+        onChangeText={fields.onDescriptionChange}
         placeholder={gt`What is wrong, or what is needed`}
         accessibilityLabel={gt`Description`}
-        editable={props.disabled !== true}
+        editable={fields.disabled !== true}
         multiline
         scrollEnabled={false}
       />

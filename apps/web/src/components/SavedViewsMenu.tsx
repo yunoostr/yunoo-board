@@ -51,9 +51,12 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
   kind,
   preferences,
   onApply,
+  iconOnly = false,
 }: {
   kind: SavedViewsKind<Preferences, Stored, Encoded>;
   preferences: Preferences;
+  /** Among the new design's page tools: the view's name shows in the tooltip only. */
+  iconOnly?: boolean;
   onApply: (preferences: Preferences) => void;
 }) {
   const gt = useGT();
@@ -145,16 +148,29 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
       <Menu>
         <SharedTooltipTrigger
           render={
-            <MenuTrigger render={<Button variant="outline" />} aria-label={savedViewsLabel} />
+            <MenuTrigger
+              render={
+                iconOnly ? (
+                  <Button size="icon-sm" variant="ghost-muted" />
+                ) : (
+                  <Button variant="outline" />
+                )
+              }
+              aria-label={savedViewsLabel}
+            />
           }
           label={selectedView?.name ?? savedViewsLabel}
         >
           <BookmarkIcon aria-hidden className="size-4" />
-          <span className="max-w-40 truncate">
-            {selectedView?.name ?? gt({ context: "saved filter views menu" })`Views`}
-          </span>
-          {modified ? <span aria-label={gt`Modified view`}>*</span> : null}
-          <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
+          {iconOnly ? null : (
+            <>
+              <span className="max-w-40 truncate">
+                {selectedView?.name ?? gt({ context: "saved filter views menu" })`Views`}
+              </span>
+              {modified ? <span aria-label={gt`Modified view`}>*</span> : null}
+              <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
+            </>
+          )}
         </SharedTooltipTrigger>
         <MenuPopup align="start">
           {views.map((view) => (

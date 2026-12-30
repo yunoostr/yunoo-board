@@ -46,6 +46,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 
@@ -73,13 +74,33 @@ import { PullRequestMarkdownPanelContext } from "~/components/pullRequest/PullRe
 import { PullRequestListGhost } from "~/components/pullRequest/PullRequestGhosts";
 import {
   PullRequestFilterOptionIcon,
+  PullRequestFilterRadioSubmenu,
   pullRequestProjectKey,
   PullRequestSearchInput,
   type PullRequestFilterOption,
 } from "~/components/pullRequest/PullRequestListFilters";
 import { cn } from "~/lib/utils";
 import { m, type MessageResolver, type Unresolved } from "~/i18n/messages";
-import { FRAME_PANEL_CLASS, useAppFrame } from "../new-design/appFrameSlots";
+import {
+  FRAME_PANEL_CLASS,
+  FrameList,
+  FrameTools,
+  FrameTopRow,
+  useAppFrame,
+} from "../new-design/appFrameSlots";
+import {
+  ALL_PLACE,
+  countIssues,
+  issueHasBot,
+  IssueList,
+  IssuePlaces,
+  WITHOUT_BOT_PLACE,
+} from "../new-design/lists/IssueList";
+import { useLinkedBots } from "../new-design/lists/linkedBots";
+import { ListNotices } from "../new-design/lists/ListRows";
+import { FilterIcon, ListSearch, ListTool } from "../new-design/lists/ListTools";
+import { useHeldCounts } from "../new-design/lists/useHeldCounts";
+import { RowTab, TabRow } from "../new-design/TabRow";
 import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
 import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
@@ -115,7 +136,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "~/components/ui/empty";
-import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
+import {
+  Menu,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui/menu";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { isElectron } from "~/env";
@@ -457,6 +485,32 @@ export function IssuesPage() {
       );
     return date(right) - date(left);
   });
+  // The new design's places beside the list: all of it, what no bot has, or one project.
+  const linkedBots = useLinkedBots(framed);
+  const [withoutBot, setWithoutBot] = useState(false);
+  const shownItems =
+    framed && withoutBot ? items.filter((item) => !issueHasBot(item, linkedBots.issues)) : items;
+  const moreIssues = groups.some((group) => group.more.length > 0);
+  const counts = useHeldCounts(
+    JSON.stringify(listInput),
+    framed && !yunooOnly && !linearOnly && hiddenProjects.size === 0 && list.answers.length > 0
+      ? countIssues(items, linkedBots.issues, moreIssues)
+      : null,
+  );
+  const shownProjects = filterProjects.filter(
+    (project) => !hiddenProjects.has(pullRequestProjectKey(project)),
+  );
+  const onlyProject = shownProjects.length === 1 ? shownProjects[0] : undefined;
+  const place =
+    yunooOnly || linearOnly
+      ? null
+      : withoutBot
+        ? WITHOUT_BOT_PLACE
+        : hiddenProjects.size === 0
+          ? ALL_PLACE
+          : onlyProject
+            ? pullRequestProjectKey(onlyProject)
+            : null;
   const filterScopes = issueFilterScopes(
     shown,
     projects.filter((project) => !hiddenProjects.has(pullRequestProjectKey(project))),
@@ -505,6 +559,20 @@ export function IssuesPage() {
     yunooIssueId: undefined,
     linearIssueId: undefined,
   } as const;
+
+  const selectPlace = (next: string) => {
+    setWithoutBot(next === WITHOUT_BOT_PLACE);
+    updateSearch({
+      // One project is every other one hidden, which saved views and the current design read too.
+      hideProjects:
+        next === ALL_PLACE || next === WITHOUT_BOT_PLACE
+          ? undefined
+          : filterProjects
+              .filter((project) => pullRequestProjectKey(project) !== next)
+              .map((project) => [project.environmentId, project.id] as const),
+      ...(yunooOnly || linearOnly ? { ...clearedSelection, host: undefined } : {}),
+    });
+  };
 
   // One shared panel for the page, with a fixed sentinel ref, as the pull-request page does.
   const rightPanelRef =
@@ -675,6 +743,93 @@ export function IssuesPage() {
     new Set(groups.flatMap((group) => group.rows.map((row) => row.scope.toLowerCase()))).size > 1;
   const noneAnswered = list.answers.length === 0;
 
+  const notices = (
+    <>
+      {!issuesSupported ? (
+        <p className="px-3 text-sm text-muted-foreground">
+          <T>Update this environment's Yunoo server to browse tracker issues.</T>
+        </p>
+      ) : null}
+      {list.error ? (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
+          <span>
+            <T>
+              <Var>{list.error}</Var> Showing the issues that loaded.
+            </T>
+          </span>
+          <Button size="xs" variant="outline" onClick={list.retry}>
+            <T>Retry</T>
+          </Button>
+        </div>
+      ) : null}
+      {noneAnswered && list.isPending ? <PullRequestListGhost /> : null}
+      {(yunooOnly || trackerHost ? [] : disconnectedYunoo).map(({ environmentId, label }) => (
+        <p
+          key={environmentId}
+          data-testid={`yunoo-issues-disconnected-${environmentId}`}
+          className="px-3 text-xs text-muted-foreground"
+        >{gt`${{ label }} is disconnected. Its issues are hidden until it reconnects.`}</p>
+      ))}
+      {groups.map((group) => {
+        const presentation = issueTrackerPresentation(group.tracker.tracker);
+        return (
+          <Fragment key={issueTrackerKey(group.tracker)}>
+            {!group.tracker.configured ? (
+              <p className="flex items-center gap-1.5 px-3 text-sm text-muted-foreground">
+                <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
+                {group.tracker.detail === null
+                  ? gt`This tracker cannot be read right now.`
+                  : issueTrackerDetailText(group.tracker.detail, resolve)}
+              </p>
+            ) : null}
+            {group.errors.map((error) => (
+              <p
+                key={`${error.environmentId}:${error.projectTitle}`}
+                className="px-3 text-xs text-destructive"
+              >
+                {error.projectTitle}: {error.message}
+              </p>
+            ))}
+          </Fragment>
+        );
+      })}
+      {shownItems.length === 0 && yunooLoaded ? (
+        <p className="px-3 text-sm text-muted-foreground">
+          {debouncedQuery ? <T>Nothing matches that.</T> : <T>No issues under these filters.</T>}
+        </p>
+      ) : null}
+    </>
+  );
+  const loadMoreButtons = groups.flatMap((group) => {
+    const presentation = issueTrackerPresentation(group.tracker.tracker);
+    return group.more.map((environmentId) => {
+      const page = held.get(environmentId);
+      const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
+      return (
+        <Fragment key={`${issueTrackerKey(group.tracker)}:${environmentId}`}>
+          {moreFailure === null ? null : (
+            <p className="px-3 text-xs text-destructive">{moreFailure}</p>
+          )}
+          <Button
+            size="sm"
+            variant="ghost-muted"
+            className="self-start"
+            disabled={loadingMore !== null}
+            onClick={() => void loadMore(environmentId, group.tracker.host)}
+          >
+            <presentation.Icon aria-hidden />
+            {loadingMore === `${environmentId} ${group.tracker.host}` ? (
+              <T>Loading…</T>
+            ) : moreFailure === null ? (
+              <T>Load more</T>
+            ) : (
+              <T>Retry</T>
+            )}
+          </Button>
+        </Fragment>
+      );
+    });
+  });
   const listBody: ReactNode =
     !issuesSupported && yunooRows.length === 0 ? (
       <PullRequestsUnavailableState
@@ -719,61 +874,26 @@ export function IssuesPage() {
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
+    ) : framed ? (
+      <>
+        <ListNotices>{notices}</ListNotices>
+        <IssueList
+          items={shownItems}
+          projects={projects}
+          bots={botEntries}
+          linkedBots={linkedBots.issues}
+          byCreation={order === "created"}
+          more={moreIssues}
+          selected={panelListEntry}
+          environmentLabels={capableEnvironments.length > 1 ? environmentLabels : null}
+          onSelect={selectEntry}
+          onIntent={prefetchEntry}
+        />
+        <ListNotices>{loadMoreButtons}</ListNotices>
+      </>
     ) : (
       <div className="flex flex-col gap-6">
-        {!issuesSupported ? (
-          <p className="px-3 text-sm text-muted-foreground">
-            <T>Update this environment's Yunoo server to browse tracker issues.</T>
-          </p>
-        ) : null}
-        {list.error ? (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
-            <span>
-              <T>
-                <Var>{list.error}</Var> Showing the issues that loaded.
-              </T>
-            </span>
-            <Button size="xs" variant="outline" onClick={list.retry}>
-              <T>Retry</T>
-            </Button>
-          </div>
-        ) : null}
-        {noneAnswered && list.isPending ? <PullRequestListGhost /> : null}
-        {(yunooOnly || trackerHost ? [] : disconnectedYunoo).map(({ environmentId, label }) => (
-          <p
-            key={environmentId}
-            data-testid={`yunoo-issues-disconnected-${environmentId}`}
-            className="px-3 text-xs text-muted-foreground"
-          >{gt`${{ label }} is disconnected. Its issues are hidden until it reconnects.`}</p>
-        ))}
-        {groups.map((group) => {
-          const presentation = issueTrackerPresentation(group.tracker.tracker);
-          return (
-            <Fragment key={issueTrackerKey(group.tracker)}>
-              {!group.tracker.configured ? (
-                <p className="flex items-center gap-1.5 px-3 text-sm text-muted-foreground">
-                  <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
-                  {group.tracker.detail === null
-                    ? gt`This tracker cannot be read right now.`
-                    : issueTrackerDetailText(group.tracker.detail, resolve)}
-                </p>
-              ) : null}
-              {group.errors.map((error) => (
-                <p
-                  key={`${error.environmentId}:${error.projectTitle}`}
-                  className="px-3 text-xs text-destructive"
-                >
-                  {error.projectTitle}: {error.message}
-                </p>
-              ))}
-            </Fragment>
-          );
-        })}
-        {items.length === 0 && yunooLoaded ? (
-          <p className="px-3 text-sm text-muted-foreground">
-            {debouncedQuery ? <T>Nothing matches that.</T> : <T>No issues under these filters.</T>}
-          </p>
-        ) : null}
+        {notices}
         <ul className="flex flex-col gap-1">
           {items.map((item) =>
             item.kind === "yunoo" ? (
@@ -803,56 +923,222 @@ export function IssuesPage() {
             ),
           )}
         </ul>
-        {groups.flatMap((group) => {
-          const presentation = issueTrackerPresentation(group.tracker.tracker);
-          return group.more.map((environmentId) => {
-            const page = held.get(environmentId);
-            const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
-            return (
-              <Fragment key={`${issueTrackerKey(group.tracker)}:${environmentId}`}>
-                {moreFailure === null ? null : (
-                  <p className="px-3 text-xs text-destructive">{moreFailure}</p>
-                )}
-                <Button
-                  size="sm"
-                  variant="ghost-muted"
-                  className="self-start"
-                  disabled={loadingMore !== null}
-                  onClick={() => void loadMore(environmentId, group.tracker.host)}
-                >
-                  <presentation.Icon aria-hidden />
-                  {loadingMore === `${environmentId} ${group.tracker.host}` ? (
-                    <T>Loading…</T>
-                  ) : moreFailure === null ? (
-                    <T>Load more</T>
-                  ) : (
-                    <T>Retry</T>
-                  )}
-                </Button>
-              </Fragment>
-            );
-          });
-        })}
+        {loadMoreButtons}
       </div>
     );
 
   // Where the issues come from: every source, Yunoo itself, or one tracker.
-  const sourceMenu = (
-    <FilterMenu
-      label={gt`Filter by source`}
-      value={yunooOnly ? YUNOO_SOURCE : linearOnly ? LINEAR_SOURCE : (trackerHost ?? "")}
-      options={hostOptions}
-      onChange={(host) =>
-        updateSearch({
-          host: host || undefined,
-          // A tracker issue left open would keep the page on the full list.
-          ...(host === YUNOO_SOURCE || host === LINEAR_SOURCE
-            ? clearedSelection
-            : { yunooEnvironmentId: undefined, yunooIssueId: undefined, linearIssueId: undefined }),
-        })
-      }
+  const sourceMenu = {
+    label: gt`Filter by source`,
+    value: yunooOnly ? YUNOO_SOURCE : linearOnly ? LINEAR_SOURCE : (trackerHost ?? ""),
+    options: hostOptions,
+    onChange: (host: string) =>
+      updateSearch({
+        host: host || undefined,
+        // A tracker issue left open would keep the page on the full list.
+        ...(host === YUNOO_SOURCE || host === LINEAR_SOURCE
+          ? clearedSelection
+          : { yunooEnvironmentId: undefined, yunooIssueId: undefined, linearIssueId: undefined }),
+      }),
+  };
+
+  const breadcrumb = (
+    <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
+      <WorkspaceBreadcrumbItem current={openYunooIssue === undefined}>
+        {openYunooIssue === undefined ? (
+          <h1 className="truncate">
+            <T context="page title, list of issues">Issues</T>
+          </h1>
+        ) : (
+          <Link
+            to="/issues"
+            from="/issues"
+            search={(prev) => ({
+              ...prev,
+              yunooEnvironmentId: undefined,
+              yunooIssueId: undefined,
+            })}
+          >
+            <T context="page title, list of issues">Issues</T>
+          </Link>
+        )}
+      </WorkspaceBreadcrumbItem>
+      {openYunooIssue === undefined ? null : (
+        <>
+          <li aria-hidden="true" className="text-icon-muted">
+            /
+          </li>
+          <WorkspaceBreadcrumbItem current>{openYunooIssue.identifier}</WorkspaceBreadcrumbItem>
+        </>
+      )}
+    </WorkspaceBreadcrumb>
+  );
+  const panelControls = (
+    <PanelLayoutControls
+      showTerminalControl={false}
+      showThreadPanelControl={false}
+      terminalAvailable={false}
+      terminalOpen={false}
+      terminalShortcutLabel={null}
+      threadPanelOpen={false}
+      threadPanelPresentation="inline"
+      threadPanelShortcutLabel={null}
+      onToggleThreadPanel={() => undefined}
+      rightPanelAvailable={panelSurface !== null}
+      rightPanelOpen={rightPanelState.isOpen}
+      rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
+      rightPanelUnavailableLabel={gt`Select an issue first`}
+      onToggleTerminal={() => undefined}
+      onToggleRightPanel={toggleRightPanel}
     />
   );
+  const searchInput = (
+    <PullRequestSearchInput
+      value={search.q ?? ""}
+      label={gt`Search issues`}
+      placeholder={gt`Search issues`}
+      busy={(search.q ?? "") !== debouncedQuery || (debouncedQuery.length > 0 && list.isPending)}
+      onChange={(q) => updateSearch({ q: q || undefined })}
+      onSubmit={(q) => updateSearch({ q: q || undefined })}
+    />
+  );
+  const filters = {
+    state: search.status,
+    stateOptions: resolveFilterOptions(STATE_TABS, resolve),
+    onState: (status) => updateSearch({ status }),
+    involvement: search.who,
+    involvementOptions: resolveFilterOptions(INVOLVEMENT_TABS, resolve),
+    onInvolvement: (who) => updateSearch({ who }),
+    scopes: filterScopes,
+    labels: search.label ?? [],
+    onLabels: (label) => updateSearch({ label }),
+    assignee: search.assignee,
+    onAssignee: (assignee) => updateSearch({ assignee }),
+    projects: filterProjects,
+    hiddenProjects: hiddenProjects,
+    onHiddenProjects: (hideProjects) => updateSearch({ hideProjects }),
+  } satisfies ComponentProps<typeof IssueFiltersMenu>;
+  const savedViewsMenu = (
+    <SavedViewsMenu
+      iconOnly={framed}
+      kind={ISSUE_SAVED_VIEWS}
+      preferences={search}
+      onApply={(view) => {
+        setWithoutBot(false);
+        // Explicit clears replace the old list scope; the selected issue stays open.
+        updateSearch({
+          who: view.who,
+          status: view.status,
+          hideProjects: view.hideProjects,
+          host: view.host,
+          q: view.q,
+          label: view.label,
+          assignee: view.assignee,
+          order: view.order,
+          yunooEnvironmentId: undefined,
+          yunooIssueId: undefined,
+        });
+      }}
+    />
+  );
+  const listTools =
+    yunooOnly || linearOnly ? null : (
+      <>
+        <ListSearch label={gt`Search issues`} value={search.q ?? ""}>
+          {searchInput}
+        </ListSearch>
+        <IssueFiltersMenu
+          {...filters}
+          tool={{
+            trigger: (
+              <Button
+                size="icon-sm"
+                variant="ghost-muted"
+                aria-label={gt`Filter and sort`}
+                title={gt`Filter and sort`}
+              />
+            ),
+            icon: (
+              <FilterIcon
+                active={
+                  search.who !== "all" ||
+                  Boolean(search.label?.length || search.assignee || search.order || trackerHost)
+                }
+              />
+            ),
+            items: (
+              <>
+                <PullRequestFilterRadioSubmenu
+                  label={gt({ context: "verb, button that sorts a list" })`Sort`}
+                  value={search.order ?? "updated"}
+                  options={resolveFilterOptions(SORT_OPTIONS, resolve)}
+                  onChange={(next) =>
+                    updateSearch({ order: next === "created" ? "created" : undefined })
+                  }
+                />
+                <PullRequestFilterRadioSubmenu
+                  label={gt`Source`}
+                  value={sourceMenu.value}
+                  options={hostOptions}
+                  onChange={sourceMenu.onChange}
+                />
+                <MenuSeparator />
+              </>
+            ),
+          }}
+        />
+        {savedViewsMenu}
+        <ListTool label={gt`Refresh issues`} onClick={list.refresh} disabled={list.isPending}>
+          <RefreshIcon refreshing={list.isPending} />
+        </ListTool>
+      </>
+    );
+  // The new design: the page's places in the bar, its tabs and tools in the top row.
+  const frameParts = framed ? (
+    <>
+      <FrameList title={gt({ context: "page title, list of issues" })`Issues`}>
+        <IssuePlaces
+          projects={filterProjects.length > 1 ? filterProjects : []}
+          counts={counts}
+          place={place}
+          onPlace={selectPlace}
+        />
+      </FrameList>
+      <FrameTopRow>
+        {yunooOnly || linearOnly ? (
+          <header className="flex items-center gap-3">{breadcrumb}</header>
+        ) : (
+          <TabRow
+            label={gt({ context: "issue state filter" })`State`}
+            value={search.status}
+            onValueChange={(status) => updateSearch({ status })}
+          >
+            <RowTab value="all">{gt({ context: "issue filter" })`All`}</RowTab>
+            <RowTab value="open">{gt({ context: "issues that are open" })`Open`}</RowTab>
+            <RowTab value="closed">{gt({ context: "issue state" })`Done`}</RowTab>
+          </TabRow>
+        )}
+      </FrameTopRow>
+      <FrameTools>
+        <div className="flex h-full items-center gap-1" data-workspace-titlebar-controls>
+          {listTools}
+          <Button
+            size="compact"
+            variant="outline"
+            className="h-(--nd-control-height)"
+            disabled={!canCreate}
+            onClick={openCreate}
+          >
+            <PlusIcon aria-hidden />
+            <span className="max-md:sr-only">
+              <T>New issue</T>
+            </span>
+          </Button>
+          {panelSurface === null ? null : panelControls}
+        </div>
+      </FrameTools>
+    </>
+  ) : null;
 
   return (
     <SidebarInset
@@ -867,78 +1153,36 @@ export function IssuesPage() {
             framed && FRAME_PANEL_CLASS,
           )}
         >
-          <WorkspacePageHeader
-            electron={isElectron}
-            reserveNativeControls={!rightPanelState.isOpen}
-            className="relative bg-background"
-          >
-            <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
-              <WorkspaceBreadcrumbItem current={openYunooIssue === undefined}>
-                {openYunooIssue === undefined ? (
-                  <h1 className="truncate">
-                    <T context="page title, list of issues">Issues</T>
-                  </h1>
-                ) : (
-                  <Link
-                    to="/issues"
-                    from="/issues"
-                    search={(prev) => ({
-                      ...prev,
-                      yunooEnvironmentId: undefined,
-                      yunooIssueId: undefined,
-                    })}
-                  >
-                    <T context="page title, list of issues">Issues</T>
-                  </Link>
-                )}
-              </WorkspaceBreadcrumbItem>
-              {openYunooIssue === undefined ? null : (
-                <>
-                  <li aria-hidden="true" className="text-icon-muted">
-                    /
-                  </li>
-                  <WorkspaceBreadcrumbItem current>
-                    {openYunooIssue.identifier}
-                  </WorkspaceBreadcrumbItem>
-                </>
-              )}
-            </WorkspaceBreadcrumb>
-            <div className="min-w-0 flex-1" />
-            <div
-              className="flex items-center gap-1 [-webkit-app-region:no-drag]"
-              data-workspace-titlebar-controls
+          {framed ? (
+            frameParts
+          ) : (
+            <WorkspacePageHeader
+              electron={isElectron}
+              reserveNativeControls={!rightPanelState.isOpen}
+              className="relative bg-background"
             >
-              <Button size="sm" disabled={!canCreate} onClick={openCreate}>
-                <PlusIcon aria-hidden />
-                <T>New issue</T>
-                <Kbd>C</Kbd>
-              </Button>
-              <PanelLayoutControls
-                showTerminalControl={false}
-                showThreadPanelControl={false}
-                terminalAvailable={false}
-                terminalOpen={false}
-                terminalShortcutLabel={null}
-                threadPanelOpen={false}
-                threadPanelPresentation="inline"
-                threadPanelShortcutLabel={null}
-                onToggleThreadPanel={() => undefined}
-                rightPanelAvailable={panelSurface !== null}
-                rightPanelOpen={rightPanelState.isOpen}
-                rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
-                rightPanelUnavailableLabel={gt`Select an issue first`}
-                onToggleTerminal={() => undefined}
-                onToggleRightPanel={toggleRightPanel}
-              />
-            </div>
-          </WorkspacePageHeader>
+              {breadcrumb}
+              <div className="min-w-0 flex-1" />
+              <div
+                className="flex items-center gap-1 [-webkit-app-region:no-drag]"
+                data-workspace-titlebar-controls
+              >
+                <Button size="sm" disabled={!canCreate} onClick={openCreate}>
+                  <PlusIcon aria-hidden />
+                  <T>New issue</T>
+                  <Kbd>C</Kbd>
+                </Button>
+                {panelControls}
+              </div>
+            </WorkspacePageHeader>
+          )}
 
           {linearOnly ? (
             <div className="flex min-h-0 flex-1">
               <LinearIssuesView
                 selectedIssueId={search.linearIssueId}
                 onSelect={(linearIssueId) => updateSearch({ linearIssueId })}
-                leading={sourceMenu}
+                leading={<FilterMenu {...sourceMenu} />}
               />
             </div>
           ) : yunooOnly ? (
@@ -953,25 +1197,17 @@ export function IssuesPage() {
                     }
                   : {})}
                 onCreate={openCreate}
-                leading={sourceMenu}
+                leading={<FilterMenu {...sourceMenu} />}
               />
             </div>
+          ) : framed ? (
+            <div className="min-h-0 flex-1 overflow-y-auto">{listBody}</div>
           ) : (
             <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
               <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
-                    <PullRequestSearchInput
-                      value={search.q ?? ""}
-                      label={gt`Search issues`}
-                      placeholder={gt`Search issues`}
-                      busy={
-                        (search.q ?? "") !== debouncedQuery ||
-                        (debouncedQuery.length > 0 && list.isPending)
-                      }
-                      onChange={(q) => updateSearch({ q: q || undefined })}
-                      onSubmit={(q) => updateSearch({ q: q || undefined })}
-                    />
+                    {searchInput}
                   </div>
                   <PullRequestCompactFilterMenu
                     label={gt`Sort issues`}
@@ -984,42 +1220,9 @@ export function IssuesPage() {
                       updateSearch({ order: order === "created" ? "created" : undefined })
                     }
                   />
-                  <IssueFiltersMenu
-                    state={search.status}
-                    stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
-                    onState={(status) => updateSearch({ status })}
-                    involvement={search.who}
-                    involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-                    onInvolvement={(who) => updateSearch({ who })}
-                    scopes={filterScopes}
-                    labels={search.label ?? []}
-                    onLabels={(label) => updateSearch({ label })}
-                    assignee={search.assignee}
-                    onAssignee={(assignee) => updateSearch({ assignee })}
-                    projects={filterProjects}
-                    hiddenProjects={hiddenProjects}
-                    onHiddenProjects={(hideProjects) => updateSearch({ hideProjects })}
-                  />
-                  <SavedViewsMenu
-                    kind={ISSUE_SAVED_VIEWS}
-                    preferences={search}
-                    onApply={(view) =>
-                      // Explicit clears replace the old list scope; the selected issue stays open.
-                      updateSearch({
-                        who: view.who,
-                        status: view.status,
-                        hideProjects: view.hideProjects,
-                        host: view.host,
-                        q: view.q,
-                        label: view.label,
-                        assignee: view.assignee,
-                        order: view.order,
-                        yunooEnvironmentId: undefined,
-                        yunooIssueId: undefined,
-                      })
-                    }
-                  />
-                  {sourceMenu}
+                  <IssueFiltersMenu {...filters} />
+                  {savedViewsMenu}
+                  <FilterMenu {...sourceMenu} />
                   <Button
                     size="icon"
                     variant="outline"

@@ -23,6 +23,7 @@ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActi
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { formatBytes } from "@yunoo/shared/formatBytes";
+import { SettingsNote } from "./components/SettingsNote";
 
 export function SettingsClientStorageRouteScreen() {
   const gt = useGT();
@@ -152,16 +153,16 @@ export function SettingsClientStorageRouteScreen() {
               onPress={confirmClearAll}
             />
           </SettingsSection>
-          <Text className="px-2 text-sm leading-normal text-foreground-muted">
+          <SettingsNote className="text-sm leading-normal text-foreground-muted">
             <T>
               Clearing caches never removes environment connections, credentials, account data, or
               appearance preferences.
             </T>
-          </Text>
+          </SettingsNote>
           {AsyncResult.isFailure(summaryResult) || AsyncResult.isFailure(clearResult) ? (
-            <Text selectable className="px-2 text-sm text-danger-foreground">
+            <SettingsNote selectable className="text-sm text-danger-foreground">
               <T>Client storage is temporarily unavailable. Try again after restarting the app.</T>
-            </Text>
+            </SettingsNote>
           ) : null}
         </View>
       </ScrollView>
