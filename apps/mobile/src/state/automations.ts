@@ -62,6 +62,8 @@ export type EnvironmentAutomations = {
       readonly list: AutomationListResult;
       /** Its last list, which may no longer be true. */
       readonly isAway: boolean;
+      /** It is connected, and that list could not be read again. */
+      readonly isStale: boolean;
     }
 );
 
@@ -98,7 +100,10 @@ const environmentAutomationsAtom = Atom.family((environmentId: EnvironmentId) =>
     const result = get(automationEnvironment.list({ environmentId, input: {} }));
     const list = AsyncResult.getOrElse(result, () => null);
     const isAway = isEnvironmentAway(presentation.connection.phase);
-    if (list !== null) return { ...about, kind: "listed", list, isAway };
+    if (list !== null) {
+      const isStale = !isAway && AsyncResult.isFailure(result);
+      return { ...about, kind: "listed", list, isAway, isStale };
+    }
     return {
       ...about,
       kind: isAway ? "unanswered" : AsyncResult.isFailure(result) ? "failed" : "loading",

@@ -1,7 +1,7 @@
 /**
  * The drawing as an SVG file, element by element. Every tag and attribute is one this file names, and
  * what someone wrote only ever becomes the value of an attribute or a text: nothing in a design can
- * add a script, a link or an address to the file. Nor does the file hold what the drawing does not
+ * add a script, a link or an address to the file. An image is in it whole, as data. Nor does the file hold what the drawing does not
  * show: a part cut away by a frame, a transparent one, the name of a layer.
  */
 import type { DesignProps } from "@yunoo/contracts";
@@ -15,6 +15,7 @@ import {
   dashOf,
   type DesignFlatPaint,
   type DesignGradientPaint,
+  type DesignColorPaint,
   type DesignPaint,
   type DesignShadow,
   type DesignStroke,
@@ -32,6 +33,8 @@ import type { DesignNode } from "../designTree";
 import { boundsOf, type DesignRect, grown } from "../designView";
 import { inkOf } from "./drawingInk";
 import { type PreparedDrawing, xmlText } from "./exportDrawing";
+import { withKnownNames } from "./exportFonts";
+import { svgImages } from "../images/imageSvg";
 import type { TextPiece } from "./textLayout";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -88,8 +91,12 @@ const holdsBlend = ({ children }: DesignNode): boolean =>
 const rectPath = ({ x, y, width, height }: DesignRect) =>
   `M${tidy(x)},${tidy(y)}h${tidy(width)}v${tidy(height)}h${tidy(-width)}Z`;
 
-export function drawingSvg(drawing: PreparedDrawing): string {
-  const { node, area, size, texts, shown, fontRules } = drawing;
+export const drawingSvg = (drawing: PreparedDrawing): string =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(drawingDocument(drawing))}\n`;
+
+/** The same before it is written: a PDF is made of it too (`pdf/drawingPdf.ts`). */
+export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
+  const { node, area, size, texts, shown, fontRules, images } = drawing;
   const file = document.implementation.createDocument(SVG, "svg");
   const make = (tag: string, attributes: Record<string, Value>, held: ReadonlyArray<Node> = []) => {
     const made = file.createElementNS(SVG, tag);
@@ -111,6 +118,7 @@ export function drawingSvg(drawing: PreparedDrawing): string {
     counts.set(kind, count);
     return `${kind}-${count}`;
   };
+  const pictures = svgImages(make, newId, images);
   /** The name of each class is its rule's. */
   const classes = new Map<string, string>();
 
@@ -125,7 +133,7 @@ export function drawingSvg(drawing: PreparedDrawing): string {
       : make("radialGradient", { ...units, cx: from.x, cy: from.y, r: length }, stops);
   };
   /** Each paint as the attributes that use it, with the gradients they name. */
-  const paintsAs = (paints: ReadonlyArray<DesignPaint>) => {
+  const paintsAs = (paints: ReadonlyArray<DesignColorPaint>) => {
     const gradients: Array<Node> = [];
     const looks = paints.map((paint): Record<string, Value> => {
       if ("color" in paint) return paintAs("fill", paint);
@@ -135,6 +143,17 @@ export function drawingSvg(drawing: PreparedDrawing): string {
     });
     return { gradients, looks };
   };
+  /** Every fill of one shape, from back to front. */
+  const fillsAs = (
+    paints: ReadonlyArray<DesignPaint>,
+    box: DesignBox,
+    path: { readonly d: string; readonly "fill-rule"?: string | undefined },
+  ): ReadonlyArray<Node> =>
+    paints.flatMap((paint) => {
+      if ("image" in paint) return pictures.fill(paint, box, path);
+      const { gradients, looks } = paintsAs([paint]);
+      return [...gradients, ...looks.map((look) => make("path", { ...path, ...look }))];
+    });
   const strokeAs = (stroke: DesignStroke, d: string) => {
     const { strokeDasharray, strokeLinecap } = dashOf(stroke);
     return make("path", {
@@ -195,13 +214,11 @@ export function drawingSvg(drawing: PreparedDrawing): string {
   const boxShapes = (shape: DesignNode) => {
     const { element, box } = shape;
     const { type, props } = element;
-    const { gradients, looks } = paintsAs(shapePaints(props.fills, box));
     const edge = boxEdge(type, box, props.corners);
     return {
       outside: shadowsOf(props, "shadow").flatMap((shadow) => boxShadow(shape, shadow)),
       inside: [
-        ...gradients,
-        ...looks.map((look) => make("path", { d: edge, ...look })),
+        ...fillsAs(shapePaints(props.fills, box), box, { d: edge }),
         ...shadowsOf(props, "inner-shadow").flatMap((shadow) => boxShadow(shape, shadow)),
       ],
     };
@@ -239,10 +256,8 @@ export function drawingSvg(drawing: PreparedDrawing): string {
     const { type, props } = shape.element;
     const rule = props.fillRule === "evenodd" ? "evenodd" : undefined;
     const fills = type === "line" ? [] : shapePaints(props.fills, shape.box);
-    const { gradients, looks } = paintsAs(fills);
     return [
-      ...gradients,
-      ...looks.map((look) => make("path", { d: outlinePath(shape), ...look, "fill-rule": rule })),
+      ...fillsAs(fills, shape.box, { d: outlinePath(shape), "fill-rule": rule }),
       ...strokesOf(props.strokes).map((stroke) =>
         strokeAs(stroke, outlinePath(shape, stroke.width)),
       ),
@@ -280,8 +295,8 @@ export function drawingSvg(drawing: PreparedDrawing): string {
     props: DesignProps,
     isRightToLeft: boolean,
   ) => {
-    const { run, font } = piece;
-    const lines = [props.decoration, run.settings.decoration].filter(
+    const { run, font, isMarker } = piece;
+    const lines = (isMarker ? [] : [props.decoration, run.settings.decoration]).filter(
       (each, index, all) =>
         (each === "underline" || each === "line-through") && all.indexOf(each) === index,
     );
@@ -289,8 +304,7 @@ export function drawingSvg(drawing: PreparedDrawing): string {
       x: piece.x,
       y: piece.baseline,
       ...look,
-      // Its name before it was one file for every weight, which other apps know it by.
-      "font-family": font.family.replace('"Inter Variable"', '"Inter Variable", Inter'),
+      "font-family": withKnownNames(font.family),
       "font-size": Number.parseFloat(font.size),
       "font-weight": font.weight === "400" ? undefined : font.weight,
       "font-style": font.italic ? "italic" : undefined,
@@ -330,9 +344,11 @@ export function drawingSvg(drawing: PreparedDrawing): string {
         ? held
         : type === "text"
           ? textShapes(shape)
-          : isOutlined
-            ? outline(shape)
-            : held;
+          : type === "image"
+            ? [...pictures.content(props, box), ...boxStrokes(shape)]
+            : isOutlined
+              ? outline(shape)
+              : held;
     if (parts.length === 0) return [];
     const { opacity } = props;
     const blend = blendOf(props);
@@ -374,8 +390,8 @@ export function drawingSvg(drawing: PreparedDrawing): string {
     rules.push("text{white-space:pre;text-rendering:geometricPrecision}", fontRules);
   }
   if (rules.length > 0) root.append(written("style", rules.join("\n")));
-  root.append(...parts);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(file)}\n`;
+  root.append(...pictures.definitions(), ...parts);
+  return file;
 }
 
 /** A line turns around its own middle, whatever height it is given. */

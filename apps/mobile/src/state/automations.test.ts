@@ -64,7 +64,7 @@ it("leads from a scheduled task to its automation only on a machine that says wh
     ...extra,
   });
   const listed = (...automations: ReadonlyArray<AutomationSummary>) =>
-    ({ ...about, kind: "listed", list: { automations }, isAway: false }) as const;
+    ({ ...about, kind: "listed", list: { automations }, isAway: false, isStale: false }) as const;
   const held = summary("a1", { task: ScheduledTaskId.make("one") });
   expect(automationOfTask(listed(summary("a0"), held), "one")).toBe(held);
   expect(automationOfTask(listed(summary("a0")), "one")).toBeUndefined();

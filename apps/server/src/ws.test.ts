@@ -28,6 +28,7 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2ThreadFamily,
   OrchestrationV2WorktreeThreadIds,
+  DesignError,
   EnvironmentId,
   EventId,
   GitManagerError,
@@ -249,6 +250,7 @@ import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
+import * as DesignAssets from "./design/assets/DesignAssets.ts";
 import * as DesignFiles from "./design/DesignFiles.ts";
 import * as DesignGestures from "./design/DesignGestures.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
@@ -1740,6 +1742,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(PublicDoor.PublicDoor)({ turnsAway: () => false }),
   Layer.mock(BotMail.BotMail)({}),
   Layer.mock(DesignFiles.DesignFiles)({}),
+  Layer.mock(DesignAssets.DesignAssets)({}),
   Layer.mock(DesignGestures.DesignGestures)({}),
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
@@ -3546,6 +3549,76 @@ it.effect("a git action that fails partway still refreshes the repository status
     const exit = yield* Queue.take(exits);
     assert.deepEqual(Exit.isFailure(exit) ? Cause.squash(exit.cause) : exit, failure);
     assert.equal(yield* Deferred.await(refreshed), "/repo");
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.fresh(layerConfigSources),
+        Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
+        Layer.mock(ServerBrowser.ServerBrowser)({}),
+      ),
+    ),
+  ),
+);
+
+it.effect.each([
+  { reason: "invalid", said: "AssetAttachmentNotFoundError" },
+  { reason: "not-found", said: "AssetAttachmentNotFoundError" },
+  // It may be there the next time: a client asks again.
+  { reason: "storage", said: "AssetWorkspaceContextResolutionError" },
+] as const)("a file of a design that cannot be given is $said for $reason", ({ reason, said }) =>
+  Effect.gen(function* () {
+    const resource = {
+      _tag: "design-asset",
+      target: { type: "thread", threadId: ThreadId.make("thread:font") },
+      asset: "a".repeat(64),
+    } as const;
+    const exits = yield* Queue.unbounded<Exit.Exit<unknown, unknown>>();
+    const services = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.mock(DesignAssets.DesignAssets)({
+        fileNameOf: () => Effect.fail(new DesignError({ reason, message: "No file name" })),
+      }),
+      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+    );
+    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+      ...WS_RPC_SERVER_OPTIONS,
+      onFromServer: (response) =>
+        response._tag === "Exit" ? Queue.offer(exits, response.exit) : Effect.void,
+    }).pipe(
+      Effect.provide(
+        layerWsRpc(
+          {
+            sessionId: AuthSessionId.make("design-test"),
+            subject: "design-test",
+            method: "browser-session-cookie",
+            scopes: [AuthOrchestrationReadScope],
+          },
+          yield* ServerBrowser.ServerBrowser,
+          () => Effect.void,
+          { secretReferences: true },
+        ).pipe(
+          Layer.provide(services),
+          Layer.merge(RpcAuthorization.layer([AuthOrchestrationReadScope])),
+        ),
+      ),
+    );
+    yield* server.write(0, {
+      _tag: "Request",
+      id: RpcMessage.RequestId("asset"),
+      tag: WS_METHODS.assetsCreateUrl,
+      payload: { resource },
+      headers: Headers.empty,
+    });
+    const exit = yield* Queue.take(exits);
+    assert.propertyVal(Exit.isFailure(exit) ? Cause.squash(exit.cause) : exit, "_tag", said);
   }).pipe(
     Effect.provide(
       Layer.mergeAll(

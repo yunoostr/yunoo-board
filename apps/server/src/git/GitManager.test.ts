@@ -1003,6 +1003,9 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(references()).toEqual([]);
       yield* manager.numberedPullRequest({ cwd: repoDir, number: 42 });
       expect(references()).toEqual(["42"]);
+      const head = { cwd: repoDir, number: 42, headSha: commit };
+      expect(yield* manager.fetchPullRequestHead(head)).toBe(true);
+      expect(yield* manager.fetchPullRequestHead({ ...head, headSha: "a".repeat(40) })).toBe(false);
     }),
   );
 

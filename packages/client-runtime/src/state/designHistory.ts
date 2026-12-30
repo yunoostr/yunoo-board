@@ -67,6 +67,9 @@ export const DESIGN_PLACE = ["x", "y", "width", "height", "rotation", "grow", "d
 /** What says where it is in its holder: another holder gives all of it another meaning. */
 export const DESIGN_POSITION = ["x", "y", "rotation"];
 
+/** The name of a font and its file, for a text or a part of one: together or not at all as well. */
+const FONT = ["fontFamily", "fontFile"];
+
 /** The patch that takes `now` from what `after` says back to what `before` says. */
 function settingsBack(
   before: Settings,
@@ -76,8 +79,14 @@ function settingsBack(
 ): { readonly patch: Record<string, Json>; readonly isWhole: boolean } {
   const patch: Record<string, Json> = {};
   let isWhole = true;
+  const font = FONT.filter((key) => !sameData(before[key], after[key]));
+  if (font.length > 0) {
+    if (FONT.every((key) => sameData(now[key], after[key]))) {
+      for (const key of font) patch[key] = before[key] ?? null;
+    } else isWhole = false;
+  }
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (skipped.includes(key)) continue;
+    if (skipped.includes(key) || FONT.includes(key)) continue;
     const [was, is, current] = [before[key], after[key], now[key]];
     if (sameData(was, is)) continue;
     if (isSettings(was) && isSettings(is) && isSettings(current)) {
@@ -89,6 +98,10 @@ function settingsBack(
   }
   return { patch, isWhole };
 }
+
+/** The sides that a screen measures on a text, for what its `grow` says. */
+const measuredSides = (grow: DesignProps[string] | undefined): ReadonlyArray<string> =>
+  grow === "width" ? ["width", "height"] : grow === "height" ? ["height"] : [];
 
 function elementBack(
   before: DesignElement,
@@ -110,7 +123,12 @@ function elementBack(
     });
 
   const isHeldElsewhere = before.parentId !== after.parentId;
-  const moved = DESIGN_PLACE.filter((key) => !sameData(before.props[key], after.props[key]));
+  // A bot that writes other words takes the size of the old ones away: nobody put the text elsewhere.
+  const gone = now.type === "text" ? measuredSides(now.props.grow) : [];
+  const isGone = (key: string) => gone.includes(key) && now.props[key] === undefined;
+  const moved = DESIGN_PLACE.filter(
+    (key) => !sameData(before.props[key], after.props[key]) && !isGone(key),
+  );
   if (isHeldElsewhere || moved.length > 0) {
     const isWhereLeft =
       now.parentId === after.parentId &&
@@ -122,6 +140,13 @@ function elementBack(
       if (isHeldElsewhere) goBack();
       for (const key of moved) patch[key] = before.props[key] ?? null;
     } else isAllBack = false;
+  }
+  // A text that grows as it did before is measured again. A side it then no longer measures has no
+  // length but the one it had.
+  const measured = measuredSides("grow" in patch ? patch.grow : now.props.grow);
+  for (const key of DESIGN_PLACE) {
+    const length = before.props[key];
+    if (isGone(key) && !measured.includes(key) && length !== undefined) patch[key] = length;
   }
   // An order that someone changed since says nothing: siblings get new ones to make room.
   if (

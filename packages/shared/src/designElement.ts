@@ -2,10 +2,17 @@
  * What a change does to an element of a design file, worked out the same way by the client, which
  * shows it at once, and by the server, which decides.
  */
-import { DESIGN_ELEMENT_PROPS, type DesignElementType, type DesignProps } from "@yunoo/contracts";
+import {
+  DESIGN_ELEMENT_PROPS,
+  DESIGN_LIMITS,
+  type DesignElementType,
+  type DesignProps,
+} from "@yunoo/contracts";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
+
+import { readDesignPath } from "./designPath.ts";
 
 type Json = DesignProps[string];
 type JsonObject = { readonly [key: string]: Json };
@@ -28,7 +35,7 @@ export const holdsDesignElements = (type: string): boolean => CONTAINERS.include
  * JSON Merge Patch (RFC 7396): `null` removes a setting, an object changes only the fields it
  * names, anything else replaces. What the patch does not name stays, known here or not.
  */
-const mergeDesignProps = (props: DesignProps, patch: DesignProps): DesignProps => {
+export const mergeDesignProps = (props: DesignProps, patch: DesignProps): DesignProps => {
   const merged: Record<string, Json> = { ...props };
   for (const [key, value] of Object.entries(patch)) {
     if (value === null) delete merged[key];
@@ -67,12 +74,14 @@ const unknownSetting = (patch: JsonObject, known: object, path: string): string 
 
 /**
  * The settings after `patch`, or why it is refused. Only what the patch changes is checked: what
- * is stored may come from a newer version, and stays as it is.
+ * is stored may come from a newer version, and stays as it is. `isKept` is for settings that the file
+ * had before: a path that cannot be read comes back with the rest of its version.
  */
 export const patchDesignProps = (
   type: string,
   props: DesignProps,
   patch: DesignProps,
+  isKept = false,
 ): Result.Result<DesignProps, string> => {
   const decode = decoders.get(type);
   if (decode === undefined) return Result.fail(`This version cannot change a "${type}".`);
@@ -92,6 +101,16 @@ export const patchDesignProps = (
   }
   const known = decode(changed);
   if (Result.isFailure(known)) return Result.fail(String(known.failure));
+  if (
+    !isKept &&
+    type === "path" &&
+    typeof changed.data === "string" &&
+    readDesignPath(changed.data) === null
+  ) {
+    return Result.fail(
+      `"data" is not a path of at most ${DESIGN_LIMITS.pathPoints} points, as "M0,0L24,0L12,20Z".`,
+    );
+  }
   const unknown = unknownSetting(patch, known.success, "");
   return unknown === null
     ? Result.succeed(merged)

@@ -5,6 +5,8 @@ import type { CSSProperties } from "react";
 
 import { letterPaint } from "./designPaint";
 import { type DesignSize, rectOf } from "./designView";
+import { fontStack } from "./fonts/designFonts";
+import { listItems } from "./text/designLists";
 
 const NO_SIZE = { width: 0, height: 0 };
 
@@ -21,8 +23,6 @@ const UNSAID = {
   decoration: "none",
 } satisfies Settings;
 export type DesignTextSetting = keyof typeof UNSAID;
-/** Never the interface's font: each person chooses theirs, and the drawing would change with it. */
-const FONTS = '"Inter Variable", system-ui, sans-serif';
 
 const isSettings = (value: Json | undefined): value is Settings =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -50,6 +50,13 @@ export const textOf = (props: DesignProps) =>
     .map(({ text }) => text)
     .join("");
 
+/** What an element is called, or the first line of a text without a name. Null when neither says a thing. */
+export function layerName({ type, props }: Pick<DesignElement, "type" | "props">): string | null {
+  if (typeof props.name === "string" && props.name !== "") return props.name;
+  const text = type === "text" ? textOf(props).trim().split("\n")[0]!.slice(0, 200) : "";
+  return text === "" ? null : text;
+}
+
 /** A setting of a whole text, or null when its parts differ. */
 export function textSetting(props: DesignProps, name: DesignTextSetting): Json {
   const own = props[name] ?? UNSAID[name];
@@ -76,9 +83,7 @@ const saidStyle = (settings: Settings): CSSProperties => {
   const { fontFamily, fontWeight, fontSize, italic, lineHeight, letterSpacing } = settings;
   const { transform, decoration } = settings;
   return {
-    ...(typeof fontFamily === "string" && {
-      fontFamily: `${JSON.stringify(fontFamily)}, ${FONTS}`,
-    }),
+    ...(typeof fontFamily === "string" && { fontFamily: fontStack(settings) }),
     ...(typeof fontWeight === "number" && { fontWeight }),
     ...(typeof fontSize === "number" && { fontSize: `${fontSize}px` }),
     ...(typeof italic === "boolean" && { fontStyle: italic ? "italic" : "normal" }),
@@ -102,7 +107,7 @@ export const runStyle = ({ settings }: DesignRun): CSSProperties => ({
 export function textStyle(props: DesignProps): CSSProperties {
   const { align, grow } = props;
   return {
-    fontFamily: FONTS,
+    fontFamily: fontStack({}),
     fontWeight: UNSAID.fontWeight,
     fontSize: `${UNSAID.fontSize}px`,
     fontStyle: "normal",
@@ -140,16 +145,29 @@ export function measuredText(props: DesignProps, width: number | null): DesignSi
   Object.assign(box.style, textStyle(props), {
     width: width === null ? "max-content" : `${width}px`,
   });
+  const write = (runs: ReadonlyArray<DesignRun>, into: HTMLElement) => {
+    for (const run of runs) {
+      const part = document.createElement("span");
+      Object.assign(part.style, runStyle(run));
+      part.textContent = run.text;
+      into.append(part);
+    }
+  };
   const runs = runsOf(props);
-  for (const run of runs) {
-    const part = document.createElement("span");
-    Object.assign(part.style, runStyle(run));
-    part.textContent = run.text;
-    box.append(part);
+  const items = listItems(props, runs);
+  if (items === null) {
+    write(runs, box);
+    // A last empty line, or no text at all, still takes a line.
+    const text = textOf(props);
+    if (text === "" || text.endsWith("\n")) box.append("\u200b");
+  } else {
+    for (const { parts, style } of items) {
+      const line = document.createElement("div");
+      Object.assign(line.style, style);
+      write(parts, line);
+      box.append(line);
+    }
   }
-  // A last empty line, or no text at all, still takes a line.
-  const text = textOf(props);
-  if (text === "" || text.endsWith("\n")) box.append("\u200b");
   ruler.replaceChildren(box);
   const taken = box.getBoundingClientRect();
   ruler.replaceChildren();
@@ -164,6 +182,26 @@ export function textSize(element: DesignElement): DesignSize {
   if (typeof document === "undefined") return { width, height };
   if (grow === "width") return measuredText(element.props, null);
   return grow === "height" ? measuredText(element.props, width) : { width, height };
+}
+
+const rooms = new WeakMap<
+  DesignElement,
+  { fonts: number; sizes: Map<number | null, DesignSize> }
+>();
+/** The room a text takes in a frame that lays it out. Kept, as a frame asks for it at each step. */
+export function textRoom(element: DesignElement, width: number | null, fonts: number): DesignSize {
+  if (typeof document === "undefined") {
+    const { width: across, height } = rectOf(element);
+    return { width: width ?? across, height };
+  }
+  let known = rooms.get(element);
+  if (known?.fonts !== fonts) {
+    known = { fonts, sizes: new Map() };
+    rooms.set(element, known);
+  }
+  const size = known.sizes.get(width) ?? measuredText(element.props, width);
+  known.sizes.set(width, size);
+  return size;
 }
 
 /** The one stretch that differs between two texts: what `next` has instead of `start` to `end`. */

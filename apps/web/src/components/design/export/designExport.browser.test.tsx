@@ -1,18 +1,33 @@
-import "@fontsource-variable/inter";
 import { type DesignElement, DesignElementId } from "@yunoo/contracts";
+import cffFile from "katex/src/fonts/lib/Extra.otf?url";
+import ttfFile from "katex/dist/fonts/KaTeX_Main-Regular.ttf?url";
+import woffFile from "katex/dist/fonts/KaTeX_Main-Regular.woff?url";
+import woff2File from "katex/dist/fonts/KaTeX_Main-Regular.woff2?url";
+import tideFile from "@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff2?url";
+import { DESIGN_FONTS } from "@yunoo/shared/designFonts";
 import { createRef } from "react";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { openPdf } from "~/components/files/pdfDocument";
 import { render } from "../../../../test/render";
+import { importedFont } from "../fonts/designFonts";
+import { readImportedFont } from "../fonts/importedFonts";
 import { DesignCanvas } from "../DesignCanvas";
 import { designCamera } from "../designCameras";
 import { designTree } from "../designTree";
 import type { DesignPoint, DesignRect, DesignSize } from "../designView";
+import { keepImage } from "../images/imageFiles";
+import "../fonts/designFontFiles";
+import { ofHtml, ofReact } from "./code/codeTest";
+import { htmlCode, reactCode } from "./code/codeText";
+import { codeTree } from "./code/codeTree";
 import { drawingSvg } from "./drawingSvg";
 import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
+import { drawingPdf } from "./pdf/drawingPdf";
+import { type ExportPaper, sheetOf } from "./pdf/paper";
 
 type Props = DesignElement["props"];
 const element = (id: string, type: string, parentId: string, props: Props): DesignElement => ({
@@ -64,7 +79,118 @@ const shadow = (order: string, x: number, y: number, blur: number, color: string
   color,
   ...more,
 });
+const tideFont = { asset: "c".repeat(64), lightest: 400, heaviest: 400 };
+const readTide = () =>
+  readImportedFont(importedFont("Tide", tideFont), async () => ({
+    bytes: await (await fetch(tideFile)).arrayBuffer(),
+    mimeType: "font/woff2",
+  }));
+
+const photo = (order: string, more: Props = {}) => ({
+  order,
+  kind: "image",
+  asset: "photo",
+  fit: "cover",
+  ...more,
+});
+/** The image that the drawings name. */
+const keepPhoto = async () => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 48, height: 32 });
+  const context = canvas.getContext("2d")!;
+  for (const [index, color] of ["#d04030", "#30a060", "#3050c0", "#e0c040"].entries()) {
+    context.fillStyle = color;
+    context.fillRect((index % 2) * 24, index < 2 ? 0 : 16, 24, 16);
+  }
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
+  keepImage("photo", new Uint8Array(await blob!.arrayBuffer()));
+};
 const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
+  fonts: [
+    board("fonts", at(20, 20, 300, 260)),
+    ...DESIGN_FONTS.map(({ name, heaviest }, index) =>
+      element(`f${index}`, "text", "fonts", {
+        ...at(16, 10 + index * 30, 270, 26),
+        ...words("Fête du vent, dès 10 h", {
+          fontFamily: name,
+          fontSize: 20,
+          // One of them has no bold, so the browser makes it.
+          fontWeight: index % 2 === 0 ? 400 : Math.max(700, heaviest),
+        }),
+      }),
+    ),
+  ],
+  // Lines of whole pixels: a file and a page round the others apart.
+  lists: [
+    board("lists", at(20, 20, 300, 260)),
+    element("a", "text", "lists", {
+      ...at(16, 12, 180, 100),
+      ...words("Boots\nA coat for the wind that comes in from the sea\n\nWater", {
+        list: "bullet",
+        fontSize: 15,
+      }),
+    }),
+    element("bb", "text", "lists", {
+      ...at(16, 110, 260, 80),
+      runs: {
+        one: { order: "a0", text: "Leave\nWalk to the ", color: "#ff5a46" },
+        two: { order: "a1", text: "point", fontSize: 25, fontWeight: 800 },
+        three: { order: "a2", text: "\nCome back" },
+      },
+      fills: fill("#1c2b4a"),
+      list: "number",
+      letterSpacing: 0.05,
+      fontFamily: "JetBrains Mono",
+      fontSize: 15,
+    }),
+    element("ccc", "text", "lists", {
+      ...at(16, 190, 260, 70),
+      ...words("Two\ncolors", { list: "bullet", fontSize: 30, fontWeight: 800 }),
+      fills: {
+        base: gradient("linear", { x: 0, y: 0 }, { x: 0.5, y: 0 }, ["#0033ff", "#ff5a46"]),
+      },
+    }),
+  ],
+  arranged: [
+    board("arranged", {
+      ...at(20, 20, 300, 10),
+      sizing: { vertical: "hug" },
+      layout: {
+        mode: "row",
+        wrap: true,
+        gap: 10,
+        padding: { top: 16, right: 16, bottom: 16, left: 16 },
+      },
+    }),
+    element("a", "rectangle", "arranged", { ...at(200, 90, 60, 60), fills: fill("#0b5c5c") }),
+    element("bb", "text", "arranged", {
+      ...at(0, 0, 40, 20),
+      ...words("The path to the point is covered twice a day", {
+        grow: "height",
+        lineHeight: 1.25,
+      }),
+      sizing: { horizontal: "fill" },
+    }),
+    element("ccc", "star", "arranged", {
+      ...at(5, 5, 70, 50),
+      fills: fill("#ff5a46"),
+      rotation: 20,
+    }),
+    element("dddd", "rectangle", "arranged", { ...at(0, 0, 220, 30), fills: fill("#ffb400") }),
+  ],
+  imported: [
+    board("imported", at(20, 20, 300, 160)),
+    element("a", "text", "imported", {
+      ...at(16, 12, 260, 60),
+      ...words("Tide at noon", { fontFamily: "Tide", fontFile: tideFont, fontSize: 32 }),
+    }),
+    element("bb", "text", "imported", {
+      ...at(16, 80, 260, 60),
+      runs: {
+        one: { order: "a0", text: "Low ", fontSize: 24 },
+        two: { order: "a1", text: "water", fontSize: 24, fontFamily: "Tide", fontFile: tideFont },
+      },
+    }),
+  ],
   boxes: [
     board("boxes", { corners: { topLeft: 24, topRight: 0, bottomRight: 60, bottomLeft: 8 } }),
     element("a", "rectangle", "boxes", {
@@ -133,6 +259,35 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       data: "M0,30C0,0 60,0 60,30L30,60Z",
       fills: fill("#7a5cff"),
       strokes: stroke("#112233", 2),
+    }),
+  ],
+  paths: [
+    board("paths"),
+    element("a", "path", "paths", {
+      ...at(20, 20, 80, 80),
+      rotation: 20,
+      data: "M0,40C0,17.909 17.909,0 40,0C62.091,0 80,17.909 80,40C80,62.091 62.091,80 40,80C17.909,80 0,62.091 0,40ZM25,25L55,25L55,55L25,55Z",
+      fillRule: "evenodd",
+      fills: fill("#0b5c5c"),
+      strokes: stroke("#ff5a46", 3),
+    }),
+    // As flat as a line, on its side and turned.
+    element("bb", "path", "paths", {
+      ...at(120, 40, 120, 0),
+      data: "M0,0L120,0",
+      strokes: stroke("#112233", 6),
+    }),
+    element("ccc", "path", "paths", {
+      ...at(180, 60, 0, 100),
+      rotation: 30,
+      data: "M0,0L0,100",
+      strokes: stroke("#7a5cff", 4),
+    }),
+    // Its curves leave the box it was given.
+    element("dddd", "path", "paths", {
+      ...at(30, 130, 40, 20),
+      data: "M0,20C20,-20 40,60 80,20",
+      strokes: stroke("#112233", 4),
     }),
   ],
   texts: [
@@ -392,6 +547,67 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       blend: "screen",
     }),
   ],
+  images: [
+    board("images", { overflow: true }),
+    element("a", "image", "images", {
+      ...at(10, 10, 80, 80),
+      asset: "photo",
+      corners: { topLeft: 30, topRight: 0, bottomRight: 12, bottomLeft: 0 },
+      strokes: stroke("#112233", 6),
+      adjust: { brightness: 0.2, contrast: -0.4, saturation: -0.5 },
+    }),
+    element("bb", "image", "images", {
+      ...at(110, 10, 70, 80),
+      asset: "photo",
+      fit: "contain",
+      crop: { x: 0.25, y: 0.1, width: 0.5, height: 0.6 },
+      adjust: { saturation: 0.6 },
+    }),
+    element("ccc", "image", "images", {
+      ...at(200, 20, 80, 50),
+      asset: "photo",
+      fit: "stretch",
+      crop: { x: 0, y: 0.5, width: 0.5, height: 0.5 },
+      rotation: 20,
+      opacity: 0.7,
+      effects: { one: shadow("a0", 6, 6, 0, "#00000060") },
+    }),
+    element("dddd", "image", "images", {
+      ...at(20, 120, 100, 40),
+      asset: "photo",
+      crop: { x: 0.2, y: 0.2, width: 0.6, height: 0.6 },
+      strokes: stroke("#ffb400", 4, { style: "dashed", align: "outside" }),
+    }),
+  ],
+  imageFills: [
+    board("imageFills", {
+      corners: round(20),
+      fills: { ...fill("#0b5c5c"), over: photo("a1", { opacity: 0.4 }) },
+    }),
+    element("a", "rectangle", "imageFills", {
+      ...at(20, 20, 90, 70),
+      fills: { photo: photo("a0", { fit: "tile" }) },
+      corners: round(12),
+      strokes: stroke("#112233", 6),
+      effects: {
+        inside: { ...shadow("a0", 0, 6, 0, "#000000a0"), kind: "inner-shadow" },
+        out: shadow("a1", 6, 6, 0, "#00000060"),
+      },
+    }),
+    element("bb", "ellipse", "imageFills", {
+      ...at(130, 20, 60, 80),
+      fills: { photo: photo("a0"), tint: { ...fill("#ff000040").base, order: "a1" } },
+    }),
+    element("ccc", "star", "imageFills", {
+      ...at(200, 20, 90, 90),
+      fills: { ...fill("#ffb400"), photo: photo("a1", { fit: "contain", opacity: 0.8 }) },
+      strokes: stroke("#112233", 2),
+    }),
+    element("dddd", "polygon", "imageFills", {
+      ...at(40, 110, 80, 80),
+      fills: { photo: photo("a0", { fit: "tile" }) },
+    }),
+  ],
   past: [
     board("past", { overflow: true, ...at(60, 60, 200, 120) }),
     element("a", "ellipse", "past", { ...at(-30, -20, 90, 90), fills: fill("#ff5a46") }),
@@ -454,7 +670,7 @@ function wordsIn(root: Element, corner: DesignPoint, scale: number): ReadonlyArr
   while (letters.nextNode()) {
     const node = letters.currentNode as Text;
     if (node.parentElement!.closest("style, title") !== null) continue;
-    for (const { 0: text, index } of node.data.matchAll(/\S+/g)) {
+    for (const { 0: text, index } of node.data.matchAll(/[^\s\u200b]+/g)) {
       const range = document.createRange();
       range.setStart(node, index);
       range.setEnd(node, index + text.length);
@@ -504,15 +720,65 @@ function offShare(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   return (4 * off) / a.length;
 }
 
-const drawingOf = (drawn: ReadonlyArray<DesignElement>, id: string) => {
+/** The file as another reader than this browser's own shows it, with what can be copied from it. */
+async function readPdf(file: Blob, scale: number) {
+  const task = openPdf(await file.arrayBuffer());
+  const read = await task.promise;
+  const sheet = await read.getPage(1);
+  const viewport = sheet.getViewport({ scale });
+  const { width, height } = viewport;
+  const [, , right, top] = viewport.viewBox;
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  await sheet.render({ canvas, viewport }).promise;
+  const { items } = await sheet.getTextContent();
+  const { info } = await read.getMetadata();
+  const made = {
+    data: canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data,
+    text: items.map((item) => ("str" in item ? item.str : "")).join(" "),
+    title: "Title" in info ? info.Title : undefined,
+    size: { width: right!, height: top! },
+  };
+  await task.destroy();
+  return made;
+}
+const pdfOf = async (drawing: Awaited<ReturnType<typeof drawingOf>>, paper: ExportPaper = "own") =>
+  (await drawingPdf(drawing, sheetOf(drawing.size, paper))).file;
+
+const drawingOf = async (drawn: ReadonlyArray<DesignElement>, id: string) => {
+  await keepPhoto();
   const { tree } = treeOf(drawn);
   const node = tree.nodes.get(id)!;
   return exportDrawing(node, aloneBox(tree, node));
 };
 
+/** Code on a page that has nothing but the fonts it names. */
+function pictureOf(
+  shown: HTMLElement,
+  { node, area, fontRules }: Awaited<ReturnType<typeof drawingOf>>,
+) {
+  const { width, height } = area;
+  // One that is upright starts at its own corner, and any other at that of all it shows.
+  const { x, y } = node.element.type === "frame" && node.box.rotation === 0 ? area : { x: 0, y: 0 };
+  const page = document.createElement("div");
+  page.style.cssText = `position:relative;width:${width}px;height:${height}px;overflow:hidden`;
+  const place = document.createElement("div");
+  place.style.cssText = `position:absolute;left:${-x}px;top:${-y}px;width:${width}px`;
+  const fonts = document.createElement("style");
+  // An imported font has its own name in the code.
+  fonts.textContent = fontRules.replace(/"design-font-[0-9a-f]+"/g, '"Tide"');
+  place.append(shown);
+  page.append(fonts, place);
+  return svgAddress(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="${width}" height="${height}">${new XMLSerializer().serializeToString(page)}</foreignObject></svg>`,
+  );
+}
+
 const ALL_DRAWINGS = { ...DRAWINGS, ...IMAGE_ONLY };
 it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async (name) => {
-  await document.fonts.load('16px "Inter Variable"', "abc");
+  await Promise.all(
+    DESIGN_FONTS.map(({ face }) => document.fonts.load(`16px "${face}"`, "abcê•1")),
+  );
+  await readTide();
   await page.viewport(1000, 800);
   const { elements, tree } = treeOf(ALL_DRAWINGS[name]!);
   const drawing = await drawingOf(ALL_DRAWINGS[name]!, name);
@@ -561,7 +827,9 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
   const corner = { x: paperAt.x + (from.x + area.x) * 2, y: paperAt.y + (from.y + area.y) * 2 };
   const words = wordsIn(drawnAt, corner, 2);
   for (const file of [drawingPage(drawing), drawingSvg(drawing)]) {
-    expectSameWords(wordsOfFile(file), words);
+    // The page draws the markers of a list itself, and an SVG writes them.
+    const written = wordsOfFile(file).filter(({ text }) => !/^(•|\d+\.)$/.test(text));
+    expectSameWords(written, words);
   }
   const pixelSize = { width: size.width * 2, height: size.height * 2 };
   const shown = await pixels(`data:image/png;base64,${shot}`, pixelSize, {
@@ -572,11 +840,23 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
   using address = blobAddress(png);
   expect(offShare(shown, await pixels(address.url, pixelSize))).toBeLessThan(0.0005);
   expect(drawing.shown.hasBlurBehind).toBe(name in IMAGE_ONLY);
+  const code = codeTree(drawing);
+  const written = { html: htmlCode(code, name), react: reactCode(code, name) };
+  for (const shownCode of [ofHtml(written.html), await ofReact(written.react)]) {
+    const page = await pixels(pictureOf(shownCode, drawing), pixelSize);
+    expect(offShare(shown, page)).toBeLessThan(0.002);
+  }
   if (name in IMAGE_ONLY) return;
   // Other shapes than CSS boxes, so a smoothed edge may be a little beside.
   const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);
   // And a line under or through a text has its exact thickness, where a page has whole pixels.
-  expect(offShare(shown, svg)).toBeLessThan(name === "letters" ? 0.02 : 0.005);
+  const most = name === "letters" ? 0.02 : 0.005;
+  expect(offShare(shown, svg)).toBeLessThan(most);
+  // Two pixels a unit, as in the shot: a point of a PDF is more than a unit.
+  const pdf = await readPdf(await pdfOf(drawing), (2 * 96) / 72);
+  expect(offShare(shown, pdf.data)).toBeLessThan(most);
+  const inPdf = pdf.text.toLowerCase().replace(/\s+/g, "");
+  if (name !== "layers") for (const { text } of words) expect(inPdf).toContain(text);
 });
 
 it("gives a text alone the size it has on the canvas, and room for letters that go past", async () => {
@@ -655,6 +935,89 @@ it("writes what someone typed as text, and nothing that runs or loads", async ()
   expect(written.join("").replaceAll(" ", "")).toBe(MARKUP.replaceAll(" ", ""));
   const addresses = file.querySelector("style")!.textContent.match(/url\((?!data:font)/g);
   expect(addresses).toBeNull();
+});
+
+it("makes a PDF of the paper that is asked for, with letters that can be copied and no picture of them", async () => {
+  const drawn = [
+    board("root", { name: "Poster (1) é", ...at(0, 0, 400, 200) }),
+    element("a", "text", "root", {
+      ...at(20, 20, 300, 60),
+      ...words("AVATAR ) Tj (office", { fontSize: 24 }),
+    }),
+  ];
+  const file = await readPdf(await pdfOf(await drawingOf(drawn, "root"), "a4"), 1);
+  // On its side, as the drawing is.
+  expect(file.size.width).toBeCloseTo(841.89, 1);
+  expect(file.size.height).toBeCloseTo(595.28, 1);
+  expect(file).toMatchObject({ title: "Poster (1) é", text: "AVATAR ) Tj (office" });
+  // The paper above the drawing, then the drawing.
+  const at4 = (y: number) =>
+    Array.from(file.data.slice((y * 841 + 400) * 4, (y * 841 + 400) * 4 + 3));
+  expect([at4(20), at4(400)]).toEqual([
+    [255, 255, 255],
+    [232, 241, 239],
+  ]);
+});
+
+it("puts a text that no font of the app can write into a PDF as a picture", async () => {
+  const drawing = await drawingOf(
+    [
+      board("root"),
+      element("a", "text", "root", {
+        ...at(20, 20, 200, 60),
+        ...words("潮 tide", { fontSize: 40 }),
+      }),
+    ],
+    "root",
+  );
+  const { file, hasTextPictures } = await drawingPdf(drawing, sheetOf(drawing.size, "own"));
+  expect(hasTextPictures).toBe(true);
+  const { data, text } = await readPdf(file, 96 / 72);
+  expect(text).toBe("");
+  let dark = 0;
+  for (let index = 0; index < data.length; index += 4) if (data[index]! < 100) dark++;
+  expect(dark).toBeGreaterThan(200);
+});
+
+/** Imports a font under `name`, and draws `said` with it. */
+async function writtenWith(name: string, address: string, said: string) {
+  const asset = [...name].map((letter) => letter.charCodeAt(0).toString(16)).join("");
+  const fontFile = { asset: asset.padEnd(64, "0"), lightest: 400, heaviest: 400 };
+  const font = importedFont(name, fontFile);
+  const bytes = await (await fetch(address)).arrayBuffer();
+  await readImportedFont(font, async () => ({ bytes, mimeType: "font/ttf" }));
+  const props = words(said, { fontFamily: name, fontFile, fontSize: 32 });
+  const text = element("a", "text", "root", { ...at(20, 20, 260, 60), ...props });
+  const drawing = await drawingOf([board("root"), text], "root");
+  expect(drawing.fonts).toMatchObject({ missing: [], strays: "" });
+  const { width, height } = drawing.size;
+  const pixelSize = { width: width * 2, height: height * 2 };
+  const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);
+  const readBack = async () => {
+    const { file, hasTextPictures } = await drawingPdf(drawing, sheetOf(drawing.size, "own"));
+    const { data, text } = await readPdf(file, (2 * 96) / 72);
+    return { text, hasTextPictures, off: offShare(svg, data) };
+  };
+  return { bytes, readBack };
+}
+it.each([
+  ["TTF", ttfFile, "Low tide, 15:40"],
+  ["OTF", cffFile, "____"],
+  ["WOFF", woffFile, "Low tide, 15:40"],
+  ["WOFF2", woff2File, "Low tide, 15:40"],
+])("writes with an imported %s into a PDF", async (kind, address, said) => {
+  const { off, ...written } = await (await writtenWith(kind, address, said)).readBack();
+  expect(written).toEqual({ text: said, hasTextPictures: false });
+  expect(off).toBeLessThan(0.005);
+});
+
+it("puts a text whose font only the browser can read into a PDF as a picture", async () => {
+  const { bytes, readBack } = await writtenWith("Odd", ttfFile, "Low tide");
+  // The browser and the drawing have it already.
+  new Uint8Array(bytes).fill(255, 12);
+  const { off, ...written } = await readBack();
+  expect(written).toEqual({ text: "", hasTextPictures: true });
+  expect(off).toBeLessThan(0.005);
 });
 
 const say = (id: string, parent: string, text: string, place: Props) =>
@@ -768,6 +1131,45 @@ it("holds no transparent part and no layer name but that of the file", async () 
   expect(svg).not.toMatch(/Clear|secret/i);
 });
 
+it("holds an imported font, under the name that other apps know it by", async () => {
+  await readTide();
+  const said = { fontFamily: 'Ti"de', fontFile: tideFont };
+  const text = element("a", "text", "page", { ...at(0, 0, 200, 40), ...words("Tide é 潮", said) });
+  const { fonts, fontRules } = await drawingOf([text], "a");
+  expect(fontRules).toMatch(
+    /font-family:"design-font-c{64}";font-weight:400 400;src:url\(data:font/,
+  );
+  // What neither it nor Inter has.
+  expect(fonts).toMatchObject({ missing: [], strays: "潮" });
+  expect(drawingSvg(await drawingOf([text], "a"))).toMatch(/design-font-c{64}[^,]*, [^,]*Tide/);
+});
+
+it("makes no file with another font than the drawing's, unless that one is gone", async () => {
+  const fontFile = { ...tideFont, asset: "d".repeat(64) };
+  const props = { ...at(0, 0, 200, 40), ...words("Tide", { fontFamily: "Shore", fontFile }) };
+  const text = element("a", "text", "page", props);
+  await expect(drawingOf([text], "a")).rejects.toThrow();
+  await readImportedFont(importedFont("Shore", fontFile), async () => null);
+  expect((await drawingOf([text], "a")).fonts.missing).toEqual(["Shore"]);
+});
+
+it("puts no line under the marker of a list, as the page does not", async () => {
+  const list = words("Boots", { list: "bullet", decoration: "underline" });
+  const drawing = await drawingOf(
+    [element("a", "text", "page", { ...at(0, 0, 90, 20), ...list })],
+    "a",
+  );
+  const file = new DOMParser().parseFromString(drawingSvg(drawing), "image/svg+xml");
+  const lines = [...file.querySelectorAll("text")].map((each) => [
+    each.textContent,
+    each.getAttribute("text-decoration"),
+  ]);
+  expect(lines).toEqual([
+    ["•", null],
+    ["Boots", "underline"],
+  ]);
+});
+
 it("leaves out what is hidden, and says which fonts the file does not hold", async () => {
   const drawing = await drawingOf(
     [
@@ -790,8 +1192,62 @@ it("leaves out what is hidden, and says which fonts the file does not hold", asy
   expect(svg).toContain("Tide");
   for (const file of [svg, drawingPage(drawing)]) expect(file).not.toMatch(/Secret|Deep/);
   expect(drawing.fonts).toMatchObject({
-    named: ["No Such Font"],
     missing: ["No Such Font"],
     strays: "潮",
   });
+});
+
+it("holds an image once in an SVG however often it is seen, and no address in either file", async () => {
+  const drawing = await drawingOf(DRAWINGS.imageFills!, "imageFills");
+  const svg = drawingSvg(drawing);
+  expect(svg.match(/data:image\/png;base64,/g)).toHaveLength(1);
+  expect(`${svg}${drawingPage(drawing)}`).not.toContain("blob:");
+});
+
+it("puts a photo in a PDF as the file it is, unless its colors are its own or adjusted", async () => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 48 });
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#d04030";
+  context.fillRect(0, 0, 64, 48);
+  context.fillStyle = "#3050c0";
+  context.fillRect(0, 24, 64, 24);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg"));
+  const plain = new Uint8Array(await blob!.arrayBuffer());
+  const profile = new TextEncoder().encode("ICC_PROFILE\0\x01\x01none");
+  const own = [0xff, 0xe2, 0, profile.length + 2, ...profile];
+  const profiled = Uint8Array.from([...plain.subarray(0, 2), ...own, ...plain.subarray(2)]);
+  keepImage("shot", plain);
+  keepImage("profiled", profiled);
+  const image = (id: string, asset: string, more: Props = {}) =>
+    element(id, "image", "photos", { ...at(id.length * 70 - 60, 20, 64, 48), asset, ...more });
+  const readAll = async (...shown: ReadonlyArray<DesignElement>) => {
+    const drawing = await drawingOf([board("photos"), ...shown], "photos");
+    const pdf = await pdfOf(drawing);
+    const { width, height } = drawing.size;
+    const svg = await pixels(svgAddress(drawingSvg(drawing)), {
+      width: width * 2,
+      height: height * 2,
+    });
+    expect(offShare(svg, (await readPdf(pdf, (2 * 96) / 72)).data)).toBeLessThan(0.01);
+    const text = new TextDecoder("latin1").decode(await pdf.arrayBuffer());
+    return {
+      photos: text.match(/\/DCTDecode/g)?.length ?? 0,
+      isAsItWas: text.includes(new TextDecoder("latin1").decode(plain)),
+    };
+  };
+  expect(await readAll(image("a", "shot"), image("bb", "shot"))).toEqual({
+    photos: 1,
+    isAsItWas: true,
+  });
+  const bright = { adjust: { brightness: 0.3 } };
+  expect(await readAll(image("a", "shot", bright), image("bb", "shot", bright))).toEqual({
+    photos: 1,
+    isAsItWas: false,
+  });
+  expect(await readAll(image("a", "profiled"))).toEqual({ photos: 1, isAsItWas: false });
+});
+
+it("makes no file of a drawing whose image cannot be had", async () => {
+  const lost = [element("a", "image", "page", { ...at(0, 0, 40, 40), asset: "lost" })];
+  await expect(drawingOf(lost, "a")).rejects.toThrow("could not be loaded");
 });

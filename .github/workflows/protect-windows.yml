@@ -1,0 +1,71 @@
+name: Protect on Windows
+
+# Checks, on GitHub's throwaway Windows machines, what the bots' hidden account holds there: what
+# its service starts, what it can't reach of the person's files and variables, the agents
+# themselves on a scripted model, and turning it off, also after a stop on the way. Runs when
+# protection's code or the trial change.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - apps/server/src/protect/**
+      - apps/server/src/cli/protect.ts
+      - apps/server/scripts/protect-trial-server.ts
+      - apps/server/scripts/protect-trial-win.ts
+      - apps/server/scripts/protect-trial-win-cli.ts
+      - .github/workflows/protect-windows.yml
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: protect-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  trial:
+    name: Trial
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            package.json
+            apps/server/scripts/protect-trial-win.ts
+            apps/server/src/protect
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+
+      # As an administrator on the runner, which is thrown away after the job.
+      - name: Run the trial
+        run: node apps/server/scripts/protect-trial-win.ts
+
+  cli:
+    name: CLI
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter yunoo...
+          restore-pnpm-store: "false"
+          save-pnpm-store: "false"
+
+      - name: Run the CLI trial
+        run: node apps/server/scripts/protect-trial-win-cli.ts

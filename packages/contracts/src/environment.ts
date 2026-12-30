@@ -93,6 +93,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   storageCleanupRun: Schema.optionalKey(Schema.Boolean),
   /** Serves the disk space worktrees take, and offers to turn cleanup on. */
   worktreeUsage: Schema.optionalKey(Schema.Boolean),
+  /** Says what becomes of a deleted thread's working copy, and deletes it when asked to. */
+  threadWorkingCopies: Schema.optionalKey(Schema.Boolean),
   databaseStorage: Schema.optionalKey(Schema.Boolean),
   otlpEndpointCheck: Schema.optionalKey(Schema.Boolean),
   /** Serves `server.checkSecretSource`; hide the secret check where it is absent. */
@@ -259,8 +261,16 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designVersions: Schema.optionalKey(Schema.Boolean),
   /** Tells the agent which element of a design a message is about. */
   designInMessages: Schema.optionalKey(Schema.Boolean),
+  /** Keeps a bot that answers comments to the commented elements of a design. */
+  designComments: Schema.optionalKey(Schema.Boolean),
+  /** Keeps what a bot did about comments, and answers `design.commentWork` and what goes with it. */
+  designCommentWork: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.bots`, which tells what each bot does in a design. */
   designBots: Schema.optionalKey(Schema.Boolean),
+  /** Answers `design.addAsset`, and keeps the images of a design. */
+  designImages: Schema.optionalKey(Schema.Boolean),
+  /** Keeps the fonts of a design too, and knows the `fontFile` of a text. */
+  designFonts: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
   appSignIn: Schema.optionalKey(Schema.Boolean),
   /** Keeps a bot's shape and the newer colors and accessories. Yunoo 0.8.0 does, unannounced. */

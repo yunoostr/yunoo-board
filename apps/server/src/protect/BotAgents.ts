@@ -2,6 +2,9 @@
  * Keeps the agents bots run (BOTS_AGENTS) up to date while protection is on: the owner's copies
  * update by themselves, these can't, as bots may not write there. `yunoo protect` installs them.
  */
+// @effect-diagnostics nodeBuiltinImport:off -- a link Windows lets anyone make, which FileSystem doesn't.
+import * as NodeFSP from "node:fs/promises";
+
 import { compareSemverVersions } from "@yunoo/shared/semver";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -9,6 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as Schedule from "effect/Schedule";
 
 import * as ServerConfig from "../config.ts";
@@ -31,12 +35,13 @@ import {
   AGENTS_USED_SCRIPT,
   BOTS_AGENTS,
   type BotsAgent,
+  onWindows,
 } from "./scripts.ts";
 import { asBots, releaseTargets } from "./system.ts";
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60_000;
 /** A download left by a server that stopped, or one still going on for another server. */
-const STAGING = /^\.new\./;
+export const STAGING_PREFIX = ".new.";
 const STAGING_STALE_MS = 24 * 60 * 60_000;
 
 /** The version of `agent` bots start now, if it is there. */
@@ -47,11 +52,44 @@ export const installedVersion = Effect.fn("protect.installedVersion")(function* 
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const current = path.join(root, agent, "current");
-  const version = yield* fs.readLink(current).pipe(Effect.option);
+  // On Windows the link names the whole path.
+  const version = yield* fs.readLink(current).pipe(Effect.map(path.basename), Effect.option);
   const isThere = yield* fs
     .exists(path.join(current, AGENT_PROGRAMS[agent]))
     .pipe(Effect.orElseSucceed(() => false));
   return isThere ? version : Option.none<string>();
+});
+
+/** What AGENT_INSTALL_SCRIPT does, for Windows, which only links folders by their whole path. */
+export const installAgent = Effect.fn("protect.installAgent")(function* (
+  root: string,
+  agent: BotsAgent,
+  version: string,
+  staging: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const to = path.join(root, agent);
+  const current = path.join(to, "current");
+  yield* fs.makeDirectory(to, { recursive: true });
+  if (yield* fs.exists(path.join(to, version))) {
+    yield* fs.rename(path.join(to, version), path.join(staging, agent, "replaced"));
+  }
+  yield* fs.rename(path.join(staging, agent, version), path.join(to, version));
+  // A link can't take another's place there: one made ready first leaves the shortest gap.
+  const next = path.join(staging, agent, "current");
+  yield* Effect.tryPromise({
+    try: () => NodeFSP.symlink(path.join(to, version), next, "junction"),
+    catch: (cause) =>
+      PlatformError.systemError({
+        _tag: "Unknown",
+        module: "BotAgents",
+        method: "symlink",
+        cause,
+      }),
+  });
+  yield* fs.remove(current, { force: true });
+  yield* fs.rename(next, current);
 });
 
 export const make = Effect.fn("BotAgents.make")(function* (root: string = BOTS_AGENTS) {
@@ -92,7 +130,7 @@ export const make = Effect.fn("BotAgents.make")(function* (root: string = BOTS_A
     }
     const now = yield* Clock.currentTimeMillis;
     for (const name of yield* fs.readDirectory(root)) {
-      if (!STAGING.test(name)) continue;
+      if (!name.startsWith(STAGING_PREFIX)) continue;
       const at = path.join(root, name);
       const { mtime } = yield* fs.stat(at);
       if (Option.isSome(mtime) && now - mtime.value.getTime() < STAGING_STALE_MS) continue;
@@ -115,19 +153,23 @@ export const make = Effect.fn("BotAgents.make")(function* (root: string = BOTS_A
     if (works && compareSemverVersions(release.version, installed) <= 0) return;
     const id = `${agent} ${release.version}`;
     if (release.version === installed || refused.has(id)) return;
-    const staging = yield* fs.makeTempDirectoryScoped({ directory: root, prefix: ".new." });
+    const staging = yield* fs.makeTempDirectoryScoped({ directory: root, prefix: STAGING_PREFIX });
     yield* stageRelease(release, staging);
-    const readable = yield* asOwner('chmod -R u+rwX,go+rX,go-w "$1"', [staging]);
+    // On Windows, files take the rights of the folder they are made in.
+    const isReadable =
+      onWindows || (yield* asOwner('chmod -R u+rwX,go+rX,go-w "$1"', [staging])).code === 0;
     const program = path.join(staging, agent, release.version, AGENT_PROGRAMS[agent]);
     const tried = yield* asAccount(account, AGENT_TRY_SCRIPT, [program]);
-    if (readable.code !== 0 || tried.code !== 0) {
+    if (!isReadable || tried.code !== 0) {
       refused.add(id);
       return yield* new AgentReleaseError({
         reason: `${BOTS_AGENT_NAMES[agent]} ${release.version} doesn't start as ${account}.`,
       });
     }
-    const taken = yield* asOwner(AGENT_INSTALL_SCRIPT, [root, agent, release.version, staging]);
-    if (taken.code !== 0) {
+    const isTaken = onWindows
+      ? yield* installAgent(root, agent, release.version, staging).pipe(Effect.as(true))
+      : (yield* asOwner(AGENT_INSTALL_SCRIPT, [root, agent, release.version, staging])).code === 0;
+    if (!isTaken) {
       return yield* new AgentReleaseError({
         reason: `${BOTS_AGENT_NAMES[agent]} ${release.version} could not be put in ${root}.`,
       });

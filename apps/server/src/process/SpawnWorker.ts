@@ -544,11 +544,24 @@ export const spawnPiped = (
   command: string,
   args: ReadonlyArray<string>,
   options: Omit<NodeChildProcess.SpawnOptions, "stdio">,
+  /** What a protected bot's launch reads on descriptor 5. */
+  botInput?: string,
 ) => {
   const child = (sharedPool ??= new SpawnWorkerPool("win32")).spawn(command, args, {
     ...options,
-    stdio: ["pipe", "pipe", "pipe"],
+    stdio: [
+      "pipe",
+      "pipe",
+      "pipe",
+      ...(botInput === undefined ? [] : (["ignore", "ignore", "pipe"] as const)),
+    ],
   });
+  const input = botInput === undefined ? undefined : child.stdio[5];
+  if (input !== null && input !== undefined && "end" in input) {
+    // A launch that fails first closes it early; the exit says why.
+    input.on("error", () => {});
+    input.end(botInput);
+  }
   // Windows has no process groups: ending only the CLI leaves its background shells running.
   child.killsTree = true;
   return child as WorkerChild & {

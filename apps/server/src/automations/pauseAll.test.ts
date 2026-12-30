@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { AutomationGraph, AutomationId } from "@yunoo/contracts";
+import { type AutomationGraph, type AutomationId, BotId, ScheduledTaskId } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -168,6 +168,39 @@ it.effect("pauses all that is on, and turns the same ones on again after a resta
             paused: "paused",
           });
           yield* until(sentNow, (sent) => sent.length > before);
+        }),
+        { isLabsOn },
+      );
+    }),
+  ),
+);
+
+it.effect("leaves nothing for a bot to turn on, not even what it had paused before", () =>
+  scenario(
+    Effect.gen(function* () {
+      yield* at(NOON);
+      const { boot } = yield* machine([INTERVAL, { ...INTERVAL, task_id: "before" }]);
+      yield* boot(
+        Effect.gen(function* () {
+          const { tasks } = yield* Automations.Automations;
+          const turn = (id: string, enabled: 0 | 1) =>
+            tasks
+              .change(id, (known) => Effect.succeed(known && { ...known.row, enabled }), {
+                botId: BotId.make("hugo"),
+              })
+              .pipe(Effect.map(({ task }) => task?.row.enabled));
+          yield* turn("before", 0);
+          assert.strictEqual(yield* turn("before", 1), 1);
+          yield* turn("before", 0);
+
+          yield* (yield* AutomationRuns.AutomationRuns).pauseAll;
+          assert.strictEqual(yield* turn("before", 1), 0);
+          assert.strictEqual(yield* turn("interval", 1), 0);
+          // Run by hand, as a bot can ask, it stays paused.
+          yield* (yield* ScheduledTaskService.ScheduledTaskService).runNow({
+            id: ScheduledTaskId.make("interval"),
+          });
+          assert.deepStrictEqual(yield* stateNow, { before: "paused", interval: "together" });
         }),
         { isLabsOn },
       );

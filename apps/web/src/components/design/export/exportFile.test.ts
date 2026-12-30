@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { exportFileName, fitsImage, largestScale } from "./exportFile";
+import { exportFileNames, fitsImage, largestScale } from "./exportFile";
 
 describe("how large an image may be", () => {
   it.each([
@@ -23,8 +23,22 @@ describe("the name of a file", () => {
     [`x\u{202e}gnp`, "svg", 1, "x gnp.svg"],
     ["...", "svg", 1, "Frame.svg"],
     [null, "png", 2, "Frame@2x.png"],
+    ["Home", "pdf", 4, "Home.pdf"],
     ["é".repeat(300), "svg", 1, `${"é".repeat(80)}.svg`],
   ] as const)("of %j as %s at %d is %s", (name, format, scale, file) => {
-    expect(exportFileName(name, "Frame", format, scale)).toBe(file);
+    expect(exportFileNames([{ name, kind: "Frame" }], format, scale)).toEqual([file]);
+  });
+
+  it("is another one for each file made at the same time", () => {
+    const names = ["Card", "card", null, "Card 2", null, "Card"];
+    const elements = names.map((name) => ({ name, kind: "Frame" }));
+    expect(exportFileNames(elements, "png", 2)).toEqual([
+      "Card@2x.png",
+      "card 2@2x.png",
+      "Frame@2x.png",
+      "Card 2 2@2x.png",
+      "Frame 2@2x.png",
+      "Card 3@2x.png",
+    ]);
   });
 });

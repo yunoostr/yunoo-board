@@ -1,5 +1,9 @@
 /** The files an export makes: how large, under which name, and the picture itself. */
 import type { DesignSize } from "../designView";
+import type { CodeLanguage } from "./code/codeText";
+
+/** Behind a picture that is not to be seen through, and what paper is. */
+export const WHITE = "#ffffff";
 
 export const EXPORT_SCALES = [1, 2, 3, 4] as const;
 export type ExportScale = (typeof EXPORT_SCALES)[number];
@@ -24,39 +28,51 @@ export const largestScale = (size: DesignSize): ExportScale | null =>
 // which would show another end than the real one.
 const NOT_IN_NAME = /[\\/:*?"<>|\p{C}\p{Zl}\p{Zp}]+/gu;
 const LONGEST_NAME = 80;
-/** `name` is the element's own, and `kind` what it is when it has none. */
-export function exportFileName(
-  name: string | null,
-  kind: string,
-  format: "png" | "svg",
+export type ExportFormat = "png" | "svg" | "pdf" | CodeLanguage;
+export interface ExportName {
+  /** The element's own. */
+  readonly name: string | null;
+  /** What it is, when it has no name. */
+  readonly kind: string;
+}
+/** The names of files made together: no two are the same, on a system that ignores capitals either. */
+export function exportFileNames(
+  elements: ReadonlyArray<ExportName>,
+  format: ExportFormat,
   scale: ExportScale,
-): string {
-  const tidied = (name ?? "")
-    .replace(NOT_IN_NAME, " ")
-    .replace(/\s+/g, " ")
-    .replace(/^[\s.]+/, "");
-  const kept = [...tidied]
-    .slice(0, LONGEST_NAME)
-    .join("")
-    .replace(/[\s.]+$/, "");
+): ReadonlyArray<string> {
   const times = format === "png" && scale > 1 ? `@${scale}x` : "";
-  return `${kept === "" ? kind : kept}${times}.${format}`;
+  const taken = new Set<string>();
+  return elements.map(({ name, kind }) => {
+    const tidied = (name ?? "")
+      .replace(NOT_IN_NAME, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^[\s.]+/, "");
+    const cut = [...tidied]
+      .slice(0, LONGEST_NAME)
+      .join("")
+      .replace(/[\s.]+$/, "");
+    const kept = cut === "" ? kind : cut;
+    let free = kept;
+    for (let count = 2; taken.has(free.toLowerCase()); count++) free = `${kept} ${count}`;
+    taken.add(free.toLowerCase());
+    return `${free}${times}.${format}`;
+  });
 }
 
 export const svgAddress = (svg: string) =>
   `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
-/** Fails when the browser gives no picture, as one short of memory does. */
-export async function paintPng(
-  page: string,
-  size: DesignSize,
-  scale: ExportScale,
+/** Paints an address of `svgAddress` in pixels, and hands what `take` makes of them. */
+export async function painted<Made>(
+  address: string,
+  { width, height }: DesignSize,
   background: string | null,
-): Promise<Blob> {
+  take: (canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) => Made | Promise<Made>,
+): Promise<Made> {
   const image = new Image();
-  image.src = svgAddress(page);
+  image.src = address;
   await image.decode();
-  const { width, height } = pixelsOf(size, scale);
   const canvas = document.createElement("canvas");
   Object.assign(canvas, { width, height });
   try {
@@ -73,11 +89,22 @@ export async function paintPng(
       context.fillRect(0, 0, width, height);
     }
     context.drawImage(image, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (blob === null) throw new Error("The browser gave no picture");
-    return blob;
+    return await take(canvas, context);
   } finally {
     // Gives the memory back now, not when the browser gets to it.
     Object.assign(canvas, { width: 0, height: 0 });
   }
 }
+
+/** Fails when the browser gives no picture, as one short of memory does. */
+export const paintPng = (
+  page: string,
+  size: DesignSize,
+  scale: ExportScale,
+  background: string | null,
+): Promise<Blob> =>
+  painted(svgAddress(page), pixelsOf(size, scale), background, async (canvas) => {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (blob === null) throw new Error("The browser gave no picture");
+    return blob;
+  });

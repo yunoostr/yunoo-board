@@ -55,6 +55,7 @@ import * as AssetSigner from "./AssetSigner.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import { designAssetsFolder } from "../design/assets/designAssetRows.ts";
 import { findThemeBackground } from "../environmentTheme.ts";
 import * as AppLogos from "../composio/AppLogos.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -204,6 +205,12 @@ const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
     version: Schema.Literal(1),
     kind: Schema.Literal("app-logos"),
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
+    kind: Schema.Literal("design-asset"),
+    fileName: Schema.String,
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -729,6 +736,8 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   readonly projectFaviconPath?: string;
   /** Where a cloned project's checkout stands, while the clone tracker still knows it. */
   readonly projectCheckout?: "pending" | "cloned";
+  /** The file on disk, once the design is known to hold it. */
+  readonly designAssetFileName?: string;
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -1058,6 +1067,14 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = "logo";
       break;
     }
+    case "design-asset": {
+      if (input.designAssetFileName === undefined) {
+        return yield* new AssetAttachmentNotFoundError({ resource: input.resource });
+      }
+      fileName = input.designAssetFileName;
+      claims = { version: 1, kind: "design-asset", fileName, expiresAt };
+      break;
+    }
     case "environment-theme-background": {
       // Published themes go to every client, so any client may read their backgrounds.
       claims = {
@@ -1247,6 +1264,15 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
     return thumbnail === null
       ? ({ kind: "file", ...avatar } satisfies ResolvedAsset)
       : ({ kind: "bytes", bytes: thumbnail, mimeType: "image/png" } satisfies ResolvedAsset);
+  }
+
+  if (claims.kind === "design-asset") {
+    const config = yield* ServerConfig.ServerConfig;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const kept = path.join(designAssetsFolder(config.stateDir, path), claims.fileName);
+    const isThere = yield* fileSystem.exists(kept).pipe(Effect.orElseSucceed(() => false));
+    return isThere ? ({ kind: "file", path: kept } satisfies ResolvedAsset) : null;
   }
 
   if (claims.kind === "environment-theme-background") {

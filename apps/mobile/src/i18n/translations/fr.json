@@ -10916,6 +10916,7 @@
   "d2c89b16f1170cdf": "Ce serveur est plus ancien que cette app. Ses automatisations continuent, mais elles ne peuvent pas s'afficher ici.",
   "c79932c3d6dad2a4": "Ce serveur est plus ancien que cette app. Ses automatisations ne peuvent pas s'afficher ici.",
   "75d6b173d608f4d0": "Voir comment faire",
+  "5988f664c0ab90e0": "Les automatisations n’ont pas pu être lues. Celles affichées ne sont peut-être pas à jour.",
   "62ed7ca106c0375b": "Les automatisations n'ont pas pu être lues.",
   "c0efb210bead69e1": "Lecture des automatisations…",
   "deeb3f46ecd00700": [["machine"], " n’a pas répondu."],
@@ -15682,5 +15683,75 @@
   "709c1330fdb69056": "Autre réponse",
   "b81daff902d87761": "Question précédente",
   "2809aeaf6482b9b8": "Votre réponse",
-  "a26d6014a02d2283": "Revenir aux réponses proposées"
+  "a26d6014a02d2283": "Revenir aux réponses proposées",
+  "f9a6b93b39382e26": "Des copies de travail restent peut-être",
+  "f9284b338bba5caf": "Les fils sont supprimés, mais la machine n’a pas confirmé la suppression de leurs copies de travail.",
+  "7eef5d348fb3fd2b": "Du travail jamais envoyé",
+  "bea1591c22dd3d01": "Des modifications ou des fichiers qui n’existent que là",
+  "2e78c1764e7768c5": "Une opération Git jamais terminée",
+  "b612247a8834d00c": "Encore utilisée par un agent, un terminal, une tâche ou un projet",
+  "40bab3e20661b755": "Yunoo n’a pas pu vérifier que son travail a été envoyé",
+  "b136ec0a3ed6ece3": "Un autre fil l’utilise",
+  "72ecdbd88f180f31": "Yunoo ne l’a pas créée",
+  "46d4c8b2d120af9e": "Cette connexion n’a pas le droit de la supprimer",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail est supprimée aussi"],
+        "other": [["count"], " copies de travail sont supprimées aussi"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "La copie de travail est supprimée aussi",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail peut être supprimée aussi"],
+        "other": [["count"], " copies de travail peuvent être supprimées aussi"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "La copie de travail peut être supprimée aussi",
+  "6e533e9264ba31de": "Après une dernière vérification que tout le travail y a été envoyé. Les fichiers que Git ignore, comme .env, partent aussi.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer aussi ", ["count"], " copie de travail"],
+        "other": ["Supprimer aussi ", ["count"], " copies de travail"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Supprimer aussi la copie de travail",
+  "33858cc540928c01": "Tout le travail y a été envoyé. Les fichiers que Git ignore, comme .env, partent aussi.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail reste pour l’instant"],
+        "other": [["count"], " copies de travail restent pour l’instant"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "La copie de travail reste pour l’instant",
+  "3d9814f187285b69": [["reason"], " : ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail reste, sauf si vous la supprimez aussi"],
+        "other": [["count"], " copies de travail restent, sauf si vous les supprimez aussi"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "La copie de travail reste, sauf si vous la supprimez aussi",
+  "25a02aff339f1fb5": "Supprimer avec les copies de travail",
+  "2280f9324b5b06c6": "Supprimer avec la copie de travail"
 }

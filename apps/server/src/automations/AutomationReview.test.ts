@@ -294,6 +294,28 @@ it.effect("a name the owner gives after the bot's own is kept", () =>
   ),
 );
 
+it.effect.each<[string, string, string | undefined, string]>([
+  ["is kept as stored", "x'00ff'", undefined, "00FF"],
+  ["is kept whole", `'${"n".repeat(400)}'`, undefined, "6E".repeat(400)],
+  ["gives way to the bot's", "x'00ff'", "Triage", "547269616765"],
+])("a damaged name %s when a change is applied", ([, damaged, given, kept]) =>
+  withServer(({ review, proposals, sql }) =>
+    Effect.gen(function* () {
+      const id = yield* owned;
+      yield* sql`UPDATE automations SET name = ${sql.literal(damaged)}`;
+      yield* proposals.change(HUGO, id, [
+        newBody("Better"),
+        ...(given === undefined ? [] : [{ type: "rename", name: given } as const]),
+      ]);
+      const { stamp } = yield* review.get({ id }, true);
+      yield* review.apply({ id, stamp }, true);
+      assert.deepStrictEqual(yield* sql`SELECT hex(name) AS name FROM automations`, [
+        { name: kept },
+      ]);
+    }),
+  ),
+);
+
 it.effect("a new one is taken as the owner's draft, a change to an automation is not", () =>
   withServer(({ review, proposals }) =>
     Effect.gen(function* () {

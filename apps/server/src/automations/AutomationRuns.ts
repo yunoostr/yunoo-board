@@ -90,7 +90,7 @@ import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automations from "./Automations.ts";
-import { droppedByPublishing, waitingCalls } from "./taskStore.ts";
+import { droppedByPublishing, pausedByBot, waitingCalls } from "./taskStore.ts";
 import { exampleOf, withoutKey } from "./exampleCall.ts";
 import {
   itemAt,
@@ -317,12 +317,12 @@ export class AutomationRuns extends Context.Service<
       input: AutomationSetEnabledInput,
     ) => Effect.Effect<AutomationChanged, Automations.AutomationError>;
     /**
-     * Pauses it as its owner would, and notes that the bot `name` did. False when it was paused
+     * Pauses it as its owner would, and notes that the bot did. False when it was paused
      * already: that pause stays as it was made.
      */
     readonly pauseForBot: (
       id: AutomationId,
-      name: string,
+      bot: { readonly botId: BotId; readonly name: string },
     ) => Effect.Effect<boolean, Automations.AutomationError>;
     /**
      * Pauses every automation that is on, scheduled tasks included: nothing more starts, the runs
@@ -589,6 +589,7 @@ const lastSlot = (trigger: TimeTrigger, now: DateTime.Utc) => {
 const ScheduledTrigger = Schema.fromJsonString(AutomationTrigger);
 const encodeTrigger = Schema.encodeEffect(ScheduledTrigger);
 const decodeTrigger = Schema.decodeOption(ScheduledTrigger);
+const readBotId = Schema.decodeOption(BotId);
 /** What the engine calls one version of an automation. */
 const tagOf = (id: AutomationId, version: number) =>
   engineTag({ name: Automations.workflowName(id), version });
@@ -884,7 +885,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (Option.isNone(bots)) return problems;
     for (const each of graph.steps) {
       if (each.type !== "bot" || each.bot === undefined || each.environment !== undefined) continue;
-      const bot = yield* bots.value.get(BotId.make(each.bot)).pipe(Effect.option);
+      // Still to choose: `automationProblems` says so.
+      const id = readBotId(each.bot);
+      if (Option.isNone(id)) continue;
+      const bot = yield* bots.value.get(id.value).pipe(Effect.option);
       if (Option.isNone(bot)) {
         problems.push({
           code: "unknownBot",
@@ -1804,10 +1808,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   const pauseForBot = Effect.fn("AutomationRuns.pauseForBot")(function* (
     id: AutomationId,
-    name: string,
+    { botId, name }: { readonly botId: BotId; readonly name: string },
   ) {
     if (!(yield* automations.findPublished({ id })).enabled) return false;
-    yield* automations.setEnabled({ id, enabled: false }, "bot");
+    yield* automations.setEnabled({ id, enabled: false }, pausedByBot(botId));
     yield* noted(id, "cancelled", `Paused by ${name}.`, { code: "pausedByBot", name }).pipe(
       Effect.mapError(storageFailed),
     );
@@ -4406,7 +4410,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               ? { publishGivesUp: true, ...(lost.keepsHeld ? { publishKeepsHeld: true } : {}) }
               : {}),
           };
-        }),
+        }).pipe(
+          // What one automation holds must not keep the others from being listed.
+          Effect.catchDefect((defect) =>
+            Effect.as(
+              Effect.logWarning("An automation is listed without its state", {
+                id: found.id,
+                defect,
+              }),
+              found,
+            ),
+          ),
+        ),
       ),
     };
   }).pipe(Effect.withSpan("AutomationRuns.list"));

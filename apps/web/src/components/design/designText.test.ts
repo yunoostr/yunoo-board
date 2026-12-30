@@ -2,7 +2,7 @@ import { patchDesignProps } from "@yunoo/shared/designElement";
 import * as Result from "effect/Result";
 import { expect, it } from "vite-plus/test";
 
-import { editedRuns, runsOf, textOf, textSetting, textSettingPatch } from "./designText";
+import { editedRuns, layerName, runsOf, textOf, textSetting, textSettingPatch } from "./designText";
 
 const props = {
   runs: {
@@ -42,4 +42,12 @@ it("says a setting only when every part of the text has it, and sets it for all 
   expect(textSettingPatch(props, "transform", "uppercase")).toEqual({ transform: "uppercase" });
   // Back to what a text is that does not say it.
   expect(textSettingPatch(set, "fontWeight", 400)).toEqual({ fontWeight: null });
+});
+
+it("calls a text without a name by its first line", () => {
+  const runs = { a: { order: "a0", text: "\n  Low tide\nat noon" } };
+  expect(layerName({ type: "text", props: { runs } })).toBe("Low tide");
+  expect(layerName({ type: "text", props: { runs, name: "Title" } })).toBe("Title");
+  expect(layerName({ type: "text", props: {} })).toBeNull();
+  expect(layerName({ type: "frame", props: { name: "" } })).toBeNull();
 });

@@ -8656,12 +8656,6 @@
   "3b890173a6021412": "Atualize o servidor deste ambiente para reordenar as threads ativas.",
   "705d2c620bd5c963": "Thread excluída, mas a navegação falhou",
   "e7948a6f2bea1555": "Falha ao desfazer o arquivamento",
-  "99a1e8b0fadf39c2": "Esta é a única thread vinculada a este worktree:",
-  "82c8341b89d7abbf": "Excluir o worktree também?",
-  "0ee960d023f87dd9": "Esta conexão não pode mais remover worktrees.",
-  "e0cbb5c79ac6b295": "Falha ao excluir o worktree",
-  "3599d3336a5a308f": "Worktree excluído, mas a atualização do status do Git falhou",
-  "172d26ad9ab3c6e3": ["Não foi possível remover ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "1 thread fixada",
   "f61766fb193b1c87": "Falha ao desfazer a desafixação",
   "94a54b6af4ff09a7": "Falha ao desfazer a conclusão",
@@ -10680,6 +10674,14 @@
   "a69c03101cfa0656": "Todas",
   "d8a0a7fd37718444": "Ativas",
   "ff9744622d869d5a": "Pausadas",
+  "5988f664c0ab90e0": "Não foi possível ler as automações. As exibidas podem estar desatualizadas.",
+  "62ed7ca106c0375b": "Não foi possível ler as automações.",
+  "6f21f294eb3465d1": ["Não foi possível ler as automações de ", ["machine"], "."],
+  "8b67b572249a5f91": [
+    "Não foi possível ler as automações de ",
+    ["machine"],
+    ". As exibidas podem estar desatualizadas."
+  ],
   "69cf720ee00801c7": [
     "As automações de ",
     ["machine"],
@@ -21497,6 +21499,25 @@
   "1d67e846ad6f0d5f": "Texto",
   "e864974db486dc5c": "Grupo",
   "dba35dd6a7858219": "Caminho",
+  "702ed15f0c1f2d23": "Caneta",
+  "cd01aa7af0d0f1a0": "Tipo de ponto",
+  "dca2476196cfd047": "Adicionar um ponto depois deste",
+  "4bf7027c0ab889ee": "Excluir o ponto",
+  "7bdd459fded32a73": "Clique para um canto, arraste para uma curva",
+  "a8cb2e4a38cdf319": "Curva",
+  "834a550a00fee5b2": "Canto",
+  "ed37364c29446625": "Canto",
+  "b4edc7db9cafda79": "Concluir",
+  "762bb4d2592613aa": "Livre",
+  "2b5cd7be2d7a175b": "Igual",
+  "f298629c02e458f5": "Ponto",
+  "a8fd504da364df78": "Posição horizontal do ponto",
+  "3df01dc50d9f1b79": "Posição vertical do ponto",
+  "b2363cba7dc2c787": "Alças do ponto",
+  "aae7d61e705c59b0": "Extremidades do caminho",
+  "372a2f4f86c43fb7": "Editar os pontos",
+  "56e43781271144f5": "Aberto",
+  "1f35e850ab93cd2b": "Fechado",
   "a2abf7c762846f68": "Imagem",
   "f72598ea3e1c3139": "Elemento",
   "5ce0a9e744bc0d05": "Formas",
@@ -24643,6 +24664,36 @@
   "4827f422f952ba5c": "Tamanho da caixa de texto",
   "7e10d14523510b04": "Segue o conteúdo",
   "782242031313ab0b": "Largura fixa",
+  "e56553c6c6d6c747": "Altura fixa",
+  "2daa25ea30ac47ab": "Preencher",
+  "597d8a251afa0d2e": "Ajustar ao conteúdo",
+  "241834b74ea50523": "Ajustar",
+  "dcd333444a2621ec": "O que define a largura",
+  "fb90ae25f1b8408c": "O que define a altura",
+  "7ddbbee7326e9b55": "Disposição",
+  "57a0347cfd961bf0": "Livre",
+  "5e25bb1e8aed151b": "Automática",
+  "bf7514d277a0d471": "Espaço entre as linhas",
+  "e7aa6fe61ca5bd5b": "Margens à esquerda e à direita",
+  "3a8568d18c81f9b3": "Margens em cima e embaixo",
+  "272c31b916ebbf98": "Lado a lado",
+  "616881c7edc7d373": "Um abaixo do outro",
+  "ac90ef1b43203efa": "Em várias linhas",
+  "15af140df96b9a6e": "Distribuído",
+  "bd9e8929889ce785": "Espaço entre os elementos",
+  "33f8f8f37eae6a50": "O que define o espaço",
+  "3732a42ef07a746b": "Espaço fixo",
+  "59d12cb9ea9aebd6": "Distribuir no quadro",
+  "fb91db8596756029": "Em cima à esquerda",
+  "69e96dad1074204d": "Em cima",
+  "36502439dc79e079": "Em cima à direita",
+  "0475a45caea642d3": "À esquerda",
+  "a06486f4125cd701": "No centro",
+  "a9c55a454f251016": "À direita",
+  "de49cfcb60d69e75": "Embaixo à esquerda",
+  "b266af5ba2f74dba": "Embaixo",
+  "a759af96b412b7eb": "Embaixo à direita",
+  "f1e6c96c8e7aa119": "Posição dos elementos no quadro",
   "5350e6c33c6501ac": "Tamanho fixo",
   "1217c28c885eefc0": "Adicionar um quadro deste tamanho",
   "d539069ef50b4453": "Controle de versão e issues",
@@ -26556,13 +26607,45 @@
   "3ba901f36a7bda52": "Nome da camada",
   "d472e3564037cbfc": "Cores do arquivo",
   "213d93dfbe0d5344": "Exportar",
+  "2ffdbc31d20c9409": [
+    "São criados até ",
+    ["count"],
+    " arquivos por vez. Selecione menos elementos, ou um quadro ou grupo que os contenha."
+  ],
+  "37a75ca8fe49dc6e": "Desenhos",
   "d3912a169d8fbb5a": "Prévia da exportação",
+  "4c2f0e92d19e2f5a": "Arquivos a exportar",
+  "99c6b5d64dc872d1": ["Prévia de ", ["name"]],
+  "787e4cd6d0820741": ["Salvos juntos em ", ["name"], "."],
   "6ef73e9e77062285": "Formato",
   "ad8eae2f56c869c7": "Escala",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " pol."],
   "7564358f27f6aa67": "Não foi possível criar a imagem. Tente uma escala menor.",
   "38a9565c53f02086": "Não foi possível criar o arquivo. Tente novamente.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Exportar ", ["count"], " arquivo"],
+        "other": ["Exportar ", ["count"], " arquivos"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Exportado como ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arquivo exportado"],
+        "other": [["count"], " arquivos exportados"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Tamanho do desenho",
   "69e0d636a9f4f1b4": "Isto é grande demais para uma imagem, mesmo em 1×. Exporte como SVG ou selecione uma parte menor.",
   "aac880d486874081": [
     "Isto é grande demais para uma imagem em ",
@@ -26571,30 +26654,38 @@
     ["largest"],
     "×."
   ],
-  "065ad4c39a1fcae4": [
-    "Fontes que não estão no arquivo: ",
-    ["names"],
-    ". Onde não estiverem instaladas, o texto ficará diferente."
-  ],
-  "2753c392d7fbe3e2": [
-    "Fontes que este dispositivo não tem: ",
-    ["names"],
-    ". A imagem mostra o texto em outra fonte, como o desenho aqui."
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento selecionado está oculto e não gera arquivo."],
+        "other": [["count"], " elementos selecionados estão ocultos e não geram arquivos."]
+      }
+    ]
   ],
   "7a373bac3a08e738": "Um quadro corta parte do texto. O arquivo contém esse texto por inteiro, até a parte que você não vê.",
   "f81d202c10796b34": "Um SVG não pode desfocar o que está atrás de um elemento. Exporte um PNG para manter esse desfoque.",
+  "0090bef1555908c8": "Um PDF não pode desfocar o que está atrás de um elemento. Exporte um PNG para manter esse desfoque.",
   "50d3631a8d7c9bd4": [
     "Alguns caracteres usam as fontes deste dispositivo, que não estão no arquivo: ",
     ["characters"],
     ". Em outros lugares, podem ficar diferentes."
   ],
+  "16ca495e6fbb6939": [
+    "Alguns caracteres usam as fontes deste dispositivo: ",
+    ["characters"],
+    ". As linhas deles vão para o arquivo como imagens, que não podem ser selecionadas."
+  ],
   "b24901753a3dfb71": "Exportar",
-  "16ee8765ef78ae5c": "Só é possível exportar um elemento, grupo ou quadro por vez. Selecione apenas um.",
   "9c66be455ff0161d": "Selecione algo no desenho para exportar.",
   "c1380dfdf785daaa": "Isto está oculto, então não há nada para exportar.",
   "473eeef1e20fe572": "Fundo transparente",
+  "41642b1927c87d6f": "Isto é grande demais para um PDF no próprio tamanho. Escolha um papel.",
   "4bcfd7aa33541119": "Não foi possível criar a prévia. Verifique sua conexão e tente novamente.",
+  "be5356b9940e51e0": "Parte do texto é uma imagem no PDF e não pode ser selecionada nele.",
   "b61b3078d9cca2f0": "Exportando…",
+  "e39f4a19d0363515": "Código",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "Este navegador não consegue desenhar slides.",
   "687612b219717474": "Pré-visualização limitada a apresentações de 1 a 500 slides.",
@@ -26747,6 +26838,18 @@
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "460cdabfed9bdbaf": "Linguagem",
+  "f96b566329fc39c2": "Não foi possível copiar o código",
+  "cf9b3f2f9b4b818a": "Código copiado",
+  "c980ee20964df32b": "Este código mantém o tamanho do desenho em todas as telas. Para que ele acompanhe a largura de uma página, use um quadro com disposição automática.",
+  "32252e89cc260047": "Este código acompanha a largura de uma página, mas parte do que há dentro mantém a própria largura. Em uma tela estreita, pode passar da borda.",
+  "25c8d1368369d4f5": [
+    "O código cita as fontes, mas não as contém: ",
+    ["names"],
+    ". Adicione-as à sua página."
+  ],
+  "6803ae536417f41c": "Este código é longo demais para copiar. Exporte-o como arquivo.",
+  "ab434390e13eb566": "Isto contém algo que não pode ser escrito como código. Exporte uma imagem em vez disso.",
   "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
   "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
   "5910e3d8b2c6c044": [
@@ -27535,5 +27638,241 @@
   "81c1a833278ad4c2": "O que você deu a eles fica anotado: “Restaurar” deixa tudo como antes.",
   "886e8d64e0ab703d": "O que já foi enviado não pode ser desfeito: o app ainda pode executá-lo. Linear, GitHub e Jira, que o próprio Yunoo conecta, não são cortados, nem os servidores adicionados manualmente.",
   "8ad88dedaecb9e57": "Restaurar seus apps?",
-  "e4b4471c9ecd7012": "O que foi recusado durante o corte não é enviado sozinho."
+  "e4b4471c9ecd7012": "O que foi recusado durante o corte não é enviado sozinho.",
+  "3f04d57db52ecbb1": "Comentar",
+  "5d94997e3a25a243": "Comentário",
+  "23c286be9582d996": "Comentar",
+  "106072f2a7244f54": ["Comentário ", ["number"]],
+  "f37060b3ad39d329": "O que deve mudar?",
+  "c284f4b59544aa20": "Este elemento foi excluído.",
+  "9fee73fef652b246": "Comentários",
+  "364a80a062b980c6": "Fechar os comentários",
+  "dcb8f6f80b44ddc5": "Só um bot pode abrir um design. Abra uma conversa com um bot para enviar seus comentários.",
+  "801ca264f7d7d364": "Envie primeiro uma mensagem a um bot nesta conversa. Seus comentários podem ir depois.",
+  "0acd6ee8b3fb042c": ["Enviar para ", ["name"]],
+  "6ddbfe461818e992": "Este elemento foi excluído. O comentário fica aqui e não é enviado.",
+  "e0a717fb5ed11357": "Remover este comentário",
+  "c70cd3cb00284936": ["Remover o comentário ", ["number"]],
+  "d31dc412ebd02566": "Comentários",
+  "0723d0bdc09ba8ee": "Escolha um elemento na tela e diga o que deve mudar. Todos os comentários são enviados de uma vez.",
+  "88394c9c4b47725f": "O servidor não respondeu. Seus comentários são enviados de novo assim que ele voltar e chegam uma única vez.",
+  "a908da04f421ccfc": ["Comentários enviados para ", ["name"]],
+  "660b8124d270a91b": "Seus comentários não foram enviados",
+  "b9a1cc74d31c7b44": "Eles continuam aqui. Tente novamente.",
+  "4a1b0a5185ce0fd4": "São muitos comentários",
+  "30dffc8d3ae5849d": [["most"], " podem ir de uma vez. Envie estes primeiro."],
+  "4eb85fee2efc4219": "Meus comentários sobre o design:",
+  "7d53bd75cc9ca4cc": [["frame"], ", ", ["element"]],
+  "91afa5eec8d50264": [
+    "Fontes ausentes: ",
+    ["names"],
+    ". O texto delas está em Inter no arquivo, como no desenho."
+  ],
+  "3741468b0dd10165": ["Não foi possível carregar ", ["font"]],
+  "04d6fb8cbeb10b67": "Fonte",
+  "cb5f2101a3d2bc1c": ["Fontes ausentes: ", ["names"], ". O texto delas aparece em Inter."],
+  "146af122d335c63e": [
+    "Fontes que não puderam ser carregadas: ",
+    ["names"],
+    ". O texto delas pode aparecer em Inter até você recarregar o Yunoo."
+  ],
+  "56429643f7a29309": "Lista",
+  "ddca30cbd8fd6ce8": "Lista com marcadores",
+  "80420869800efa4f": "Lista numerada",
+  "9917cd9d190aa21f": "Este elemento não está no design.",
+  "be456adb2fd89c88": "Respostas aos seus comentários",
+  "268592434abef442": "Nada mudou",
+  "9325fc99fe6623ae": "Fechar as respostas",
+  "6d13b6edc6f37deb": "O servidor não respondeu. Veja no design se algo mudou.",
+  "c2355922344515ed": "Concluir",
+  "0f5b6a7c975014bf": "Manter tudo",
+  "638c3ea426f827bb": "Desfeito. O elemento está como antes.",
+  "c1ad11d131631c63": "Este elemento, ou algo ao redor dele, mudou desde então. Desfazer perderia essa mudança, então nada foi desfeito.",
+  "680b5f8d81be21dd": "Esta mudança é antiga demais para ser desfeita.",
+  "24e4a7877f877a02": "Este elemento foi excluído.",
+  "959b0398a247c730": [["name"], " ainda não respondeu."],
+  "e4fac7e0e6a5f3a8": "Sem resposta para este comentário. A conversa pode dizer mais.",
+  "1a69f5fa6f0da6fd": "Desenho antes e depois das mudanças",
+  "032966f419be4853": "Desfazer esta mudança",
+  "2e074a3c66c05f2e": "Desfazer tudo",
+  "acde215782cc7787": "Não foi possível abrir o desenho anterior.",
+  "0327928044b61641": "Antes",
+  "ec6020cbb235ff2a": "Depois",
+  "190f02518447647c": ["Mudança de ", ["element"]],
+  "03b36d2228ab000e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comentário ainda não enviado"],
+        "many": [["count"], " de comentários ainda não enviados"],
+        "other": [["count"], " comentários ainda não enviados"]
+      }
+    ]
+  ],
+  "9dfd51683e2f20db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " resposta aos seus comentários"],
+        "many": [["count"], " de respostas aos seus comentários"],
+        "other": [["count"], " respostas aos seus comentários"]
+      }
+    ]
+  ],
+  "d3b5185afaf07bda": "Mudanças de um bot desfeitas",
+  "c449b3f6d89a581e": "A parte da imagem que fica",
+  "c57e384501cc15b6": "Cortar a imagem",
+  "625d10b713424a3c": "Forma da parte que fica",
+  "56ff64d5e7a80b32": "Livre",
+  "edee911402f9442b": "Cortar",
+  "303cb919cb68a646": "Ajustes",
+  "40c80df8244109a8": "Luz",
+  "fef4c45c9eb4304f": "Cor",
+  "1b2efdb1e4c041bf": "Como a imagem preenche a moldura",
+  "9a78914aa7fe8acd": "Preencher a moldura",
+  "0a60dd2414c2a236": "Ajustar dentro",
+  "6488eede560c403f": "Esticar",
+  "4b37e086753d5131": "Repetir",
+  "eae58180a746ce5a": "Escolher…",
+  "2640d3cc85cdf015": "Ainda não há imagem",
+  "6e3fe48629808a07": "Não foi possível carregar esta imagem.",
+  "00e2efdb840b48fe": "Uma animação vira uma imagem estática",
+  "3ca756b6cbd44e09": "Só o primeiro quadro dela está no design.",
+  "a31569c18e1e332c": "Não foi possível colar esta cópia",
+  "38ec4bcf17136458": ["Imagem, até ", ["size"], " MB"],
+  "9a97a3959b74e786": ["O arquivo é grande demais. Uma imagem pode ter até ", ["size"], " MB."],
+  "e1d4172093bf6dd0": [
+    "A imagem é grande demais. Ela pode ter até ",
+    ["pixels"],
+    " milhões de pixels, e ",
+    ["side"],
+    " de lado."
+  ],
+  "2eaa9087a7bbba2a": "Isto não é uma imagem PNG, JPEG, WebP ou GIF.",
+  "2545906301957cd9": "O arquivo está danificado e não pode ser lido.",
+  "3cfbf0657163ee05": "O arquivo não está mais lá. Escolha-o de novo.",
+  "6c5ba19bc826231c": "Verifique sua conexão e tente novamente.",
+  "efe9697ded124c3d": ["“", ["name"], "” não foi adicionado"],
+  "a03a8f1487151768": ["Arquivos não adicionados: ", ["count"], ". ", ["names"], ["more"]],
+  "894b6b0a0b7f443c": "Ícones colados",
+  "087a06c2237601ad": [
+    "Solte suas imagens aqui: PNG, JPEG, WebP ou GIF, até ",
+    ["size"],
+    " MB cada, ou SVG."
+  ],
+  "9dccd86e825f92b6": ["O arquivo é grande demais. Um SVG pode ter até ", ["size"], " MB."],
+  "8bbb1c162ffb3b13": ["O desenho é complexo demais. Um SVG pode ter até ", ["count"], " formas."],
+  "bc483b6495728ba4": "Ele não contém nenhuma forma para desenhar.",
+  "0a4f111107882fbb": "Este SVG não foi adicionado",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento do SVG ficou de fora"],
+        "many": [["count"], " elementos do SVG ficaram de fora"],
+        "other": [["count"], " elementos do SVG ficaram de fora"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Só as formas viram camadas, em cores lisas: sem texto, imagem, gradiente nem folha de estilo.",
+  "6bf4dd9f99b4e969": "O destino foi excluído ou não pode mais ser alterado. Cole de novo.",
+  "b31ca6e9885f8e2c": "O destino foi excluído ou não pode mais ser alterado. Adicione de novo.",
+  "7eef5d348fb3fd2b": "Trabalho que nunca foi enviado",
+  "bea1591c22dd3d01": "Alterações ou arquivos que só existem ali",
+  "2e78c1764e7768c5": "Uma operação do Git que nunca foi concluída",
+  "b612247a8834d00c": "Ainda em uso por um agente, um terminal, uma tarefa ou um projeto",
+  "40bab3e20661b755": "O Yunoo não conseguiu verificar se o trabalho foi enviado",
+  "b136ec0a3ed6ece3": "Outra thread está usando",
+  "72ecdbd88f180f31": "Não foi criada pelo Yunoo",
+  "46d4c8b2d120af9e": "Esta conexão não pode excluí-la",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho também é excluída"],
+        "other": [["count"], " cópias de trabalho também são excluídas"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "A cópia de trabalho também é excluída",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho também pode ser excluída"],
+        "other": [["count"], " cópias de trabalho também podem ser excluídas"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "A cópia de trabalho também pode ser excluída",
+  "72e3d1ea9a4f8dc2": "Também é excluída se uma última verificação mostrar que tudo foi enviado, com os arquivos que o Git ignora, como .env.",
+  "6e533e9264ba31de": "Após uma última verificação de que todo o trabalho foi enviado. Os arquivos que o Git ignora, como .env, vão junto.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Excluir também ", ["count"], " cópia de trabalho"],
+        "other": ["Excluir também ", ["count"], " cópias de trabalho"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Excluir também a cópia de trabalho",
+  "33858cc540928c01": "Todo o trabalho foi enviado. Os arquivos que o Git ignora, como .env, vão junto.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho fica por enquanto"],
+        "other": [["count"], " cópias de trabalho ficam por enquanto"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "A cópia de trabalho fica por enquanto",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho fica, a menos que você também a exclua"],
+        "other": [["count"], " cópias de trabalho ficam, a menos que você também as exclua"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
+  "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho",
+  "5325b7fa30bd9095": "A conversa vai para o arquivo. Você pode trazê-la de volta nas Configurações.",
+  "28368f895c5805ce": "A cópia de trabalho fica: arquivar nunca a exclui. Suas regras de limpeza podem excluí-la depois, quando o trabalho tiver sido enviado.",
+  "f923060d8823cedf": "A cópia de trabalho fica: arquivar nunca a exclui.",
+  "c883457c5acfa8cd": "Verificando as cópias de trabalho…",
+  "7777a2f74736df1e": "Verificando a cópia de trabalho…",
+  "6fb12439c6f337f7": "Não há mais cópia de trabalho",
+  "e1b2c6aecedfa653": "Ela já foi excluída desta máquina.",
+  "f9a6b93b39382e26": "Cópias de trabalho podem ter ficado",
+  "350ce1c3b7458610": "Os contornos do SVG não são mais arredondados",
+  "ee2710fab078c50a": "No Design, as pontas e os cantos dos contornos são retos.",
+  "e5602be20090b593": "Os gradientes do SVG viraram cores lisas",
+  "9ddc553b79434f0d": "Importar uma fonte…",
+  "80f0ce8dce31befd": "O texto mantém a fonte. Recarregue o Yunoo e escolha-a novamente.",
+  "6bccc6623ab106bc": ["Esta fonte é grande demais: ela pode ter até ", ["size"], " MB."],
+  "48c6539535c7115f": "Este design já contém o máximo de arquivos possível.",
+  "96f235dddeb51e6c": "Não foi possível importar a fonte. Verifique sua conexão e tente novamente.",
+  "ad65383fd42905bf": "Este arquivo não é uma fonte que possa ser lida. Escolha um arquivo TTF, OTF, WOFF ou WOFF2.",
+  "bc077857055f6a45": "Importar uma fonte",
+  "21179599c152e042": "Importe apenas uma fonte que você tenha o direito de usar: ela fica com este design e vai nos arquivos que você exporta.",
+  "0bdeabed8ec20fdb": ["TTF, OTF, WOFF ou WOFF2, até ", { "i": 1, "k": "size", "v": "v" }, " MB."],
+  "5a990a64ced19c24": "Escolher um arquivo",
+  "4e562399fcb0b741": "Não foi possível ler as imagens ou fontes dela. Verifique sua conexão e copie de novo.",
+  "634863d2483d9403": "As imagens ou fontes dela estão em outro servidor. Adicione-as a este design a partir dos arquivos.",
+  "be353890eb8746ad": ["Este design já tem ", ["size"], " MB de arquivos, o máximo possível."],
+  "a038e89e8d13c225": "Adicionando arquivos…",
+  "d59de055dc5eea90": "O texto de destino foi excluído ou não pode mais ser alterado. Adicione a fonte de novo."
 }

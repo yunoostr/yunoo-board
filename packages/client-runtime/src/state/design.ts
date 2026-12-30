@@ -183,9 +183,28 @@ export function createDesignEnvironmentAtoms<R, E>(
           ),
         ),
     }),
+    /** With the `designCommentWork` capability, like the two commands that go with it. */
+    commentWork: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:design:comment-work",
+      tag: WS_METHODS.designCommentWork,
+      retryFailureOnNewSession: true,
+    }),
+    undoComments: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:design:undo-comments",
+      tag: WS_METHODS.designUndoComments,
+    }),
+    keepComments: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:design:keep-comments",
+      tag: WS_METHODS.designKeepComments,
+    }),
     apply: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:design:apply",
       tag: WS_METHODS.designApply,
+    }),
+    /** With the `designImages` capability, or `designFonts` for a font. Keeps a file beside the design, for `apply` to name. */
+    addAsset: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:design:add-asset",
+      tag: WS_METHODS.designAddAsset,
     }),
     /** With the `designVersions` capability, like all that follows. Asked again as the file changes. */
     versions: createEnvironmentRpcQueryAtomFamily(runtime, {

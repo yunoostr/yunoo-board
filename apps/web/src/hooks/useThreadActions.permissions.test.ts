@@ -1,16 +1,20 @@
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProjectId,
   ThreadId,
   type ScopedThreadRef,
+  type ServerSettings,
+  type ThreadWorkingCopies,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { scopedThreadKey, scopeThreadRef } from "@yunoo/client-runtime/environment";
+import type { WorkingCopiesOutcome } from "@yunoo/client-runtime/state/thread-deletion";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { browserMiniPlayerSource, usePreviewMiniPlayerStore } from "../previewMiniPlayerStore";
 import { useRightPanelStore } from "../rightPanelStore";
@@ -21,7 +25,17 @@ import {
 } from "../threadDetailsExpandedStore";
 
 const state = vi.hoisted(() => ({
-  serverConfig: { shellThreadFamilies: false },
+  serverConfig: {
+    shellThreadFamilies: false,
+    environment: { capabilities: { threadWorkingCopies: true } },
+  } as {
+    shellThreadFamilies: boolean;
+    environment: { capabilities: { threadWorkingCopies: boolean } };
+    settings?: ServerSettings;
+  },
+  confirmThreadDelete: true,
+  /** Null: the machine fails to answer. */
+  workingCopies: null as ThreadWorkingCopies["copies"] | null,
   familyLookupFails: false,
   scopes: new Map<string, Set<string>>(),
   threads: [] as {
@@ -47,16 +61,31 @@ const state = vi.hoisted(() => ({
       sideChat?: boolean;
     };
   }[],
-  worktreeThreadIds: [] as ThreadId[],
-  requests: [] as { action: string; environmentId: string; input: { threadId?: string } }[],
+  requests: [] as {
+    action: string;
+    environmentId: string;
+    input: { threadId?: string; threadIds?: ReadonlyArray<string> };
+  }[],
   localEffects: [] as string[],
-  confirm: vi.fn<(message: string) => Promise<boolean>>(),
+  confirm:
+    vi.fn<
+      (
+        message: string,
+        options?: { variant?: string; body?: { props: NoticeProps } },
+      ) => Promise<boolean>
+    >(),
   toasts: [] as string[],
   afterRequest: undefined as ((action: string) => void) | undefined,
-  sessionLookupFails: false,
 }));
+interface NoticeProps {
+  readonly outcome: Promise<WorkingCopiesOutcome>;
+  readonly several: boolean;
+  readonly expected: boolean;
+  readonly onDeleteCopiesChange: (deleteCopies: boolean) => void;
+}
 
 vi.mock("react", () => ({
+  createElement: (_type: unknown, props: NoticeProps) => ({ props }),
   useCallback: (callback: unknown) => callback,
   useMemo: (factory: () => unknown) => factory(),
   useRef: (current: unknown) => ({ current }),
@@ -80,8 +109,14 @@ vi.mock("../state/use-atom-command", () => ({
     (action: string) =>
     async (request: { environmentId: string; input: { threadId?: string } }) => {
       state.requests.push({ action, ...request });
+      if (action === "threadWorkingCopies")
+        return state.workingCopies === null
+          ? AsyncResult.failure(Cause.fail(new Error("The machine did not answer")))
+          : AsyncResult.success({ copies: state.workingCopies });
       const scope =
-        action === "removeWorktree" ? AuthSourceControlWriteScope : AuthOrchestrationOperateScope;
+        action === "deleteWorkingCopies"
+          ? AuthSourceControlWriteScope
+          : AuthOrchestrationOperateScope;
       if (!state.scopes.get(request.environmentId)?.has(scope)) {
         return AsyncResult.failure(Cause.fail(new Error("Server denied the request")));
       }
@@ -90,25 +125,14 @@ vi.mock("../state/use-atom-command", () => ({
     },
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
-  useAtomQueryRunner: (family: unknown) => async (environmentId: string) =>
-    family === "threadFamily"
-      ? state.familyLookupFails
-        ? AsyncResult.failure(Cause.fail(new Error("Family lookup failed")))
-        : AsyncResult.success({ threads: state.familyThreads })
-      : family === "worktreeThreadIds"
-        ? AsyncResult.success({ threadIds: state.worktreeThreadIds })
-        : state.sessionLookupFails
-          ? AsyncResult.failure(Cause.fail(new Error("Session lookup failed")))
-          : AsyncResult.success({
-              authenticated: true,
-              scopes: [...(state.scopes.get(environmentId) ?? [])],
-              auth: { serverUpdateScope: "environment:maintain" },
-            }),
+  useAtomQueryRunner: () => async () =>
+    state.familyLookupFails
+      ? AsyncResult.failure(Cause.fail(new Error("Family lookup failed")))
+      : AsyncResult.success({ threads: state.familyThreads }),
 }));
 vi.mock("../state/orchestration", () => ({
   orchestrationEnvironment: {
     threadFamily: "threadFamily",
-    worktreeThreadIds: "worktreeThreadIds",
   },
 }));
 vi.mock("../state/server", async (importOriginal) => {
@@ -116,6 +140,10 @@ vi.mock("../state/server", async (importOriginal) => {
   const { Atom } = await import("effect/reactivity");
   return {
     ...actual,
+    serverEnvironment: {
+      threadWorkingCopies: "threadWorkingCopies",
+      deleteWorkingCopies: "deleteWorkingCopies",
+    },
     environmentServerConfigsAtom: Atom.make(new Map([["secondary", state.serverConfig]])),
   };
 });
@@ -136,9 +164,8 @@ vi.mock("../state/threads", () => ({
     ].map((action) => [action, action]),
   ),
 }));
-vi.mock("../state/vcs", () => ({
-  vcsEnvironment: { removeWorktree: "removeWorktree", refreshStatus: "refreshStatus" },
-}));
+vi.mock("../confirmDialog", () => ({ requestConfirmDialog: state.confirm }));
+vi.mock("../components/ThreadWorkingCopiesNotice", () => ({ ThreadWorkingCopiesNotice: null }));
 vi.mock("../state/entities", () => ({
   readEnvironmentServerConfigLoaded: () => true,
   readThreadShell: (ref: ScopedThreadRef) =>
@@ -184,9 +211,7 @@ vi.mock("../lib/composerDraftUploads", () => ({
   releaseComposerDraftUploads: (ref: ScopedThreadRef) =>
     state.localEffects.push(`release-uploads:${ref.threadId}`),
 }));
-vi.mock("../localApi", () => ({
-  readLocalApi: () => ({ dialogs: { confirm: state.confirm } }),
-}));
+vi.mock("../localApi", () => ({ readLocalApi: () => undefined }));
 vi.mock("../threadRoutes", () => ({
   resolveThreadRouteRef: () => null,
   buildThreadRouteParams: (ref: ScopedThreadRef) => ref,
@@ -204,7 +229,7 @@ vi.mock("./useSettings", () => ({
   useClientSettings: (select: (settings: unknown) => unknown) =>
     select({
       sidebarThreadSortOrder: "createdAt",
-      confirmThreadDelete: true,
+      confirmThreadDelete: state.confirmThreadDelete,
       confirmThreadUnpin: true,
     }),
 }));
@@ -285,7 +310,10 @@ beforeEach(() => {
   state.serverConfig.shellThreadFamilies = false;
   state.familyLookupFails = false;
   state.familyThreads = [];
-  state.worktreeThreadIds = [];
+  state.serverConfig.environment.capabilities.threadWorkingCopies = true;
+  delete state.serverConfig.settings;
+  state.confirmThreadDelete = true;
+  state.workingCopies = [];
   state.scopes = new Map([
     [primary, new Set([AuthOrchestrationOperateScope])],
     [secondary, new Set<string>()],
@@ -307,7 +335,6 @@ beforeEach(() => {
   state.confirm.mockReset().mockResolvedValue(true);
   state.toasts = [];
   state.afterRequest = undefined;
-  state.sessionLookupFails = false;
   useRightPanelStore.setState(useRightPanelStore.getInitialState(), true);
   useDiffPanelStore.setState(useDiffPanelStore.getInitialState(), true);
   usePreviewMiniPlayerStore.setState(usePreviewMiniPlayerStore.getInitialState(), true);
@@ -338,14 +365,20 @@ describe("thread action permissions", () => {
 
   it("names an archived thread in its delete confirmation and preserves it on cancel", async () => {
     state.threads = [];
+    state.serverConfig.settings = DEFAULT_SERVER_SETTINGS;
     state.scopes.get(secondary)!.add(AuthOrchestrationOperateScope);
     state.confirm.mockResolvedValue(false);
-    await useThreadActions().confirmAndDeleteThread(target, "Archived release notes");
+    await useThreadActions().confirmAndDeleteThread(target, {
+      title: "Archived release notes",
+      projectId: ProjectId.make("project"),
+      worktreePath: "/worktrees/thread",
+    });
     expect(state.confirm).toHaveBeenCalledWith(
       expect.stringContaining('Delete thread "Archived release notes"?'),
-      { variant: "destructive" },
+      expect.objectContaining({ variant: "destructive" }),
     );
-    expect(state.requests).toEqual([]);
+    expect(state.confirm.mock.calls[0]![1]!.body!.props.expected).toBe(true);
+    expect(state.requests.map(({ action }) => action)).toEqual(["threadWorkingCopies"]);
   });
 
   it("deletes an archived thread only with its own environment's grant", async () => {
@@ -399,110 +432,202 @@ describe("thread action permissions", () => {
     expect(state.localEffects).toContain("clear-draft:thread");
   });
 
-  it.each([{ reason: "without source-control permission", sessionLookupFails: false }])(
-    "deletes a worktree thread and keeps its worktree $reason",
-    async ({ sessionLookupFails }) => {
-      state.scopes.get(secondary)!.add(AuthOrchestrationOperateScope);
-      state.threads[0]!.worktreePath = "/worktrees/thread";
-      state.sessionLookupFails = sessionLookupFails;
-      seedThreadPanelState(target);
-      expect((await useThreadActions().deleteThread(target))._tag).toBe("Success");
-      expect(state.confirm).not.toHaveBeenCalled();
-      expect(state.requests.map((request) => request.action)).toEqual(["stopSession", "delete"]);
-      expect(state.localEffects).toContain("clear-terminal-ui");
-      expect(threadPanelStatePresence(target)).toEqual(panelStateCleared);
-    },
-  );
-
-  function seedWorktreeThread(
-    children: ReadonlyArray<{
-      id: ThreadId;
-      parentId?: ThreadId;
-      relationship: "fork" | "subagent";
-      sideChat?: boolean;
-    }> = [],
-  ) {
-    state.scopes
-      .get(secondary)!
-      .add(AuthOrchestrationOperateScope)
-      .add(AuthSourceControlWriteScope);
-    state.threads[0]!.worktreePath = "/worktrees/thread";
-    for (const child of children) {
-      state.threads.push({
-        ...state.threads[0]!,
-        id: child.id,
-        lineage: {
-          parentThreadId: child.parentId ?? target.threadId,
-          relationshipToParent: child.relationship,
-          rootThreadId: target.threadId,
-          ...(child.sideChat ? { sideChat: true } : {}),
-        },
+  describe("the working copy of a deleted thread", () => {
+    type Copy = ThreadWorkingCopies["copies"][number];
+    const copy = (over: Partial<Copy> = {}): Copy => ({
+      threadIds: [target.threadId],
+      path: "/worktrees/thread",
+      automatic: false,
+      kept: null,
+      ...over,
+    });
+    const deletesCopies = (worktreeOnDelete: boolean): ServerSettings => ({
+      ...DEFAULT_SERVER_SETTINGS,
+      storageCleanup: { ...DEFAULT_SERVER_SETTINGS.storageCleanup, worktreeOnDelete },
+    });
+    const actionsAsked = () => state.requests.map(({ action }) => action);
+    /** Answers like a person who reads the outcome, then ticks the box when it is there. */
+    const answer = ({ confirmed: reply, tick }: { confirmed: boolean; tick: boolean }) => {
+      const seen: { outcome?: WorkingCopiesOutcome } = {};
+      state.confirm.mockImplementation(async (_message, options) => {
+        const props = options!.body!.props;
+        seen.outcome = await props.outcome;
+        if (tick && seen.outcome.optional > 0) props.onDeleteCopiesChange(true);
+        return reply;
       });
-    }
-  }
+      return seen;
+    };
 
-  async function expectWorktreeDelete(expected: "removed" | "kept") {
-    expect((await useThreadActions().deleteThread(target))._tag).toBe("Success");
-    if (expected === "removed") {
+    beforeEach(() => {
+      state.scopes
+        .get(secondary)!
+        .add(AuthOrchestrationOperateScope)
+        .add(AuthSourceControlWriteScope);
+      state.threads[0]!.worktreePath = "/worktrees/thread";
+      state.serverConfig.settings = deletesCopies(false);
+    });
+
+    it("goes too when the person asks for it, after the thread and never by force", async () => {
+      const subagent = ThreadId.make("subagent");
+      state.workingCopies = [copy({ threadIds: [target.threadId, subagent] })];
+      const seen = answer({ confirmed: true, tick: true });
+      expect((await useThreadActions().confirmAndDeleteThread(target))._tag).toBe("Success");
+      expect(seen.outcome).toMatchObject({ goes: 0, optional: 1, stays: [] });
       expect(state.confirm).toHaveBeenCalledOnce();
-      expect(state.requests.map((request) => request.action)).toEqual([
+      expect(actionsAsked()).toEqual([
+        "threadWorkingCopies",
         "stopSession",
         "delete",
-        "removeWorktree",
-        "refreshStatus",
+        "deleteWorkingCopies",
       ]);
-      return;
-    }
-    expect(state.confirm).not.toHaveBeenCalled();
-    expect(state.requests.map((request) => request.action)).toEqual(["stopSession", "delete"]);
-  }
+      expect(state.requests.at(-1)!.input).toEqual({ threadIds: [target.threadId, subagent] });
+    });
 
-  it("offers to delete the worktree that only its side chats and subagents share", async () => {
+    it.each([
+      ["the box stays empty", copy(), { goes: 0, optional: 1, stays: [] }],
+      [
+        "the machine deletes it by itself",
+        copy({ automatic: true }),
+        { goes: 1, optional: 0, stays: [] },
+      ],
+      [
+        "it holds unsent work",
+        copy({ kept: "unsent-work" }),
+        { goes: 0, optional: 0, stays: [{ reason: "unsent-work", count: 1 }] },
+      ],
+    ] as const)("is not asked for when %s", async (_case, workingCopy, outcome) => {
+      state.workingCopies = [workingCopy];
+      const seen = answer({ confirmed: true, tick: workingCopy.kept !== null });
+      await useThreadActions().confirmAndDeleteThread(target);
+      expect(seen.outcome).toMatchObject(outcome);
+      expect(actionsAsked()).toEqual(["threadWorkingCopies", "stopSession", "delete"]);
+    });
+
+    it("stays with its thread when the person cancels", async () => {
+      state.workingCopies = [copy()];
+      answer({ confirmed: false, tick: true });
+      expect((await useThreadActions().confirmAndDeleteThread(target))._tag).toBe("Success");
+      expect(actionsAsked()).toEqual(["threadWorkingCopies"]);
+      expect(state.localEffects).toEqual([]);
+    });
+
+    it("stays when the thread could not be deleted", async () => {
+      state.workingCopies = [copy()];
+      state.confirm.mockImplementation(async (_message, options) => {
+        await options!.body!.props.outcome;
+        options!.body!.props.onDeleteCopiesChange(true);
+        state.scopes.get(secondary)!.delete(AuthOrchestrationOperateScope);
+        return true;
+      });
+      expect((await useThreadActions().confirmAndDeleteThread(target))._tag).toBe("Failure");
+      expect(actionsAsked()).not.toContain("deleteWorkingCopies");
+    });
+
+    it.each([
+      ["may not delete it", "not-allowed"],
+      ["gets no answer", "unchecked"],
+    ] as const)("is not offered by a connection that %s", async (_case, reason) => {
+      state.workingCopies = reason === "unchecked" ? null : [copy()];
+      if (reason === "not-allowed")
+        state.scopes.get(secondary)!.delete(AuthSourceControlWriteScope);
+      const seen = answer({ confirmed: true, tick: true });
+      await useThreadActions().confirmAndDeleteThread(target);
+      expect(seen.outcome).toMatchObject({ optional: 0, stays: [{ reason, count: 1 }] });
+      expect(actionsAsked()).not.toContain("deleteWorkingCopies");
+    });
+
+    it("may go when a machine that deletes copies by itself gives no answer", async () => {
+      state.serverConfig.settings = deletesCopies(true);
+      state.workingCopies = null;
+      const seen = answer({ confirmed: true, tick: true });
+      await useThreadActions().confirmAndDeleteThread(target);
+      expect(seen.outcome).toMatchObject({ undecided: 1, optional: 0, stays: [] });
+    });
+
+    it("is not mentioned by a server that cannot say", async () => {
+      state.serverConfig.environment.capabilities.threadWorkingCopies = false;
+      await useThreadActions().confirmAndDeleteThread(target);
+      expect(state.confirm).toHaveBeenCalledWith(expect.any(String), { variant: "destructive" });
+      expect(actionsAsked()).toEqual(["stopSession", "delete"]);
+    });
+
+    it("says when its deletion could not be asked for", async () => {
+      state.workingCopies = [copy()];
+      answer({ confirmed: true, tick: true });
+      state.afterRequest = (action) => {
+        if (action === "delete") state.scopes.get(secondary)!.delete(AuthSourceControlWriteScope);
+      };
+      expect((await useThreadActions().confirmAndDeleteThread(target))._tag).toBe("Success");
+      expect(state.toasts).toEqual(["Working copies may remain"]);
+    });
+
+    it.each([
+      ["asks when it could go", false, copy(), 1],
+      ["asks nothing when it goes anyway", true, copy({ automatic: true }), 0],
+      ["asks nothing when it stays anyway", false, copy({ kept: "unsent-work" }), 0],
+    ] as const)("with confirmations off, %s", async (_case, automatic, workingCopy, asked) => {
+      state.confirmThreadDelete = false;
+      state.serverConfig.settings = deletesCopies(automatic);
+      state.workingCopies = [workingCopy];
+      answer({ confirmed: true, tick: true });
+      await useThreadActions().confirmAndDeleteThread(target);
+      expect(state.confirm).toHaveBeenCalledTimes(asked);
+      expect(actionsAsked()).toContain("delete");
+      expect(actionsAsked().includes("deleteWorkingCopies")).toBe(asked === 1);
+    });
+
+    it("counts the copies of several threads in one question", async () => {
+      state.workingCopies = [
+        copy(),
+        copy({ threadIds: [ThreadId.make("b")] }),
+        copy({ threadIds: [ThreadId.make("c")], automatic: true }),
+        copy({ threadIds: [ThreadId.make("d")], kept: "unsent-work" }),
+        copy({ threadIds: [ThreadId.make("e")], kept: "unsent-work" }),
+        copy({ threadIds: [ThreadId.make("f")], kept: "shared" }),
+      ];
+      const seen = answer({ confirmed: true, tick: true });
+      const offers = await useThreadActions().confirmThreadDeletion(
+        ["thread", "b", "c", "d", "e", "f"].map((id) => ({
+          ref: scopeThreadRef(secondary, ThreadId.make(id)),
+          projectId: ProjectId.make("project"),
+          worktreePath: `/worktrees/${id}`,
+        })),
+        { title: "Delete 6 threads?", detail: "" },
+      );
+      expect(state.confirm).toHaveBeenCalledOnce();
+      expect(seen.outcome).toMatchObject({
+        goes: 1,
+        optional: 2,
+        stays: [
+          { reason: "unsent-work", count: 2 },
+          { reason: "shared", count: 1 },
+        ],
+      });
+      expect(offers).toEqual([
+        { environmentId: secondary, threadIds: [target.threadId, ThreadId.make("b")] },
+      ]);
+      expect(actionsAsked()).toEqual(["threadWorkingCopies"]);
+    });
+  });
+
+  it("deletes a thread's side chats' drafts with it", async () => {
     const sideChatId = ThreadId.make("side-chat");
-    const subagentId = ThreadId.make("subagent");
-    seedWorktreeThread([
-      { id: sideChatId, relationship: "fork", sideChat: true },
-      { id: subagentId, relationship: "subagent" },
-      { id: ThreadId.make("nested-subagent"), parentId: subagentId, relationship: "subagent" },
-      {
-        id: ThreadId.make("nested-side-chat"),
-        parentId: subagentId,
-        relationship: "fork",
+    state.scopes.get(secondary)!.add(AuthOrchestrationOperateScope);
+    state.threads.push({
+      ...state.threads[0]!,
+      id: sideChatId,
+      lineage: {
+        parentThreadId: target.threadId,
+        relationshipToParent: "fork",
+        rootThreadId: target.threadId,
         sideChat: true,
       },
-    ]);
+    });
     const sideChatRef = scopeThreadRef(secondary, sideChatId);
     setThreadDetailsExpanded(sideChatRef, "issues", true);
-    await expectWorktreeDelete("removed");
+    seedThreadPanelState(target);
+    expect((await useThreadActions().deleteThread(target))._tag).toBe("Success");
     expect(readThreadDetailsExpanded(sideChatRef, "issues")).toBe(false);
-  });
-
-  it("offers to delete the worktree when idle subagents are omitted from the shell, and keeps it if family lookup fails", async () => {
-    state.serverConfig.shellThreadFamilies = true;
-    seedWorktreeThread();
-    const subagentId = ThreadId.make("idle-subagent");
-    const nestedId = ThreadId.make("idle-nested-subagent");
-    state.worktreeThreadIds = [target.threadId, subagentId, nestedId];
-    state.familyThreads = [
-      {
-        id: subagentId,
-        lineage: { parentThreadId: target.threadId, relationshipToParent: "subagent" },
-      },
-      {
-        id: nestedId,
-        lineage: { parentThreadId: subagentId, relationshipToParent: "subagent" },
-      },
-    ];
-    await expectWorktreeDelete("removed");
-
-    state.familyLookupFails = true;
-    state.confirm.mockClear();
-    state.requests = [];
-    await expectWorktreeDelete("kept");
-  });
-
-  it("keeps the worktree when a regular fork child shares it", async () => {
-    seedWorktreeThread([{ id: ThreadId.make("fork"), relationship: "fork" }]);
-    await expectWorktreeDelete("kept");
+    expect(threadPanelStatePresence(target)).toEqual(panelStateCleared);
   });
 });

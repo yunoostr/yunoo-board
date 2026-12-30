@@ -26,8 +26,10 @@ import {
   AutomationsDisabledError,
   AutomationStorageError,
   AutomationTrigger,
+  AutomationVersionNumber,
   type AutomationUpdateDraftInput,
   EMPTY_AUTOMATION_GRAPH,
+  NonNegativeInt,
   ScheduledTaskId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
@@ -41,6 +43,7 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
@@ -49,8 +52,10 @@ import {
   isCallNotBegun,
   makeTaskStore,
   missedWhileOff,
+  type pausedByBot,
   type TaskStore,
   waitingCalls,
+  nameOf,
 } from "./taskStore.ts";
 import { WorkflowForge, type WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -127,7 +132,7 @@ export class Automations extends Context.Service<
      */
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
-      pausedBy?: "starts" | "bot",
+      pausedBy?: "starts" | ReturnType<typeof pausedByBot>,
     ) => Effect.Effect<AutomationChanged, AutomationError>;
     /** Pauses all that are on, or none if one cannot be written, and gives those it paused. */
     readonly pauseAll: Effect.Effect<ReadonlyArray<AutomationId>, AutomationError>;
@@ -312,59 +317,98 @@ export const shownOf = (graph: AutomationGraph = EMPTY_AUTOMATION_GRAPH) => {
   };
 };
 
-const Row = Schema.Struct({
-  id: AutomationId,
-  name: Schema.String,
-  enabled: Schema.Number,
-  publishedVersion: Schema.NullOr(Schema.Number),
-  draft: Schema.String,
-  revision: Schema.Number,
-  draftUpdatedAt: Schema.String,
-  published: Schema.NullOr(Schema.String),
-  createdAt: Schema.String,
-  updatedAt: Schema.String,
-  isPublic: Schema.NullOr(Schema.Number),
-  allowsUnsigned: Schema.NullOr(Schema.Number),
-});
-const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
-const decodeSummaries = Schema.decodeUnknownEffect(
-  Schema.Array(
-    Row.mapFields((fields) => ({
-      id: fields.id,
-      name: fields.name,
-      enabled: fields.enabled,
-      publishedVersion: fields.publishedVersion,
-      createdAt: fields.createdAt,
-      updatedAt: fields.updatedAt,
-      watching: Schema.Number,
-      problem: Schema.NullOr(Schema.String),
-      pausedAt: Schema.NullOr(Schema.String),
-      heldStarts: Schema.Number,
-      heldFull: Schema.Number,
-      pausedByPerson: Schema.Number,
-      pausedTogether: Schema.Number,
-      scheduleNextAt: Schema.NullOr(Schema.String),
-      taskId: Schema.NullOr(ScheduledTaskId),
-      taskNextAt: Schema.NullOr(Schema.String),
-      taskRunAt: Schema.NullOr(Schema.String),
-      taskRunStatus: Schema.NullOr(Schema.String),
-      taskRunError: Schema.NullOr(Schema.String),
-      taskMissed: Schema.Number,
-      waitingCalls: Schema.Number,
-      runStatus: Schema.NullOr(Schema.String),
-      runStartedAt: Schema.NullOr(Schema.String),
-      runEndedAt: Schema.NullOr(Schema.String),
-      runDetail: Schema.NullOr(Schema.String),
-      runId: Schema.NullOr(Schema.String),
-      runFailedStep: Schema.NullOr(Schema.String),
-    })),
+/** A column that makes no sense reads as `fallback`: it hides neither its automation nor others. */
+const readAs = <S extends Schema.Top & { readonly DecodingServices: never }>(
+  column: S,
+  fallback: S["Type"],
+) => column.pipe(Schema.catchDecoding(() => Effect.succeedSome(fallback)));
+const text = readAs(Schema.String, "");
+const textOrNull = readAs(Schema.NullOr(Schema.String), null);
+const count = readAs(NonNegativeInt, 0);
+const flagOrNull = readAs(Schema.NullOr(Schema.Number), null);
+// An app writes a time out: one that is none would break the page that shows it.
+const Time = Schema.String.check(
+  Schema.makeFilter((stored) => !Number.isNaN(Date.parse(stored)) || "expected a time"),
+);
+const time = readAs(Time, "1970-01-01T00:00:00.000Z");
+const timeOrNull = readAs(Schema.NullOr(Time), null);
+const versionOrNull = readAs(Schema.NullOr(AutomationVersionNumber), null);
+const shownName = (stored: string) => nameOf(stored) || "Untitled automation";
+/** A name an app can read, whatever is stored: nothing writes a blank or an endless one. */
+export const StoredName = text.pipe(
+  Schema.decodeTo(
+    Schema.String,
+    SchemaTransformation.transform({ decode: shownName, encode: shownName }),
   ),
 );
+
+const nameIn = Schema.decodeSync(StoredName);
+
+const Row = Schema.Struct({
+  id: AutomationId,
+  name: StoredName,
+  enabled: count,
+  publishedVersion: versionOrNull,
+  draft: text,
+  revision: count,
+  draftUpdatedAt: time,
+  published: textOrNull,
+  createdAt: time,
+  updatedAt: time,
+  isPublic: flagOrNull,
+  allowsUnsigned: flagOrNull,
+});
+const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
+const decodeSummary = Schema.decodeUnknownEffect(
+  Row.mapFields((fields) => ({
+    id: fields.id,
+    name: fields.name,
+    enabled: fields.enabled,
+    publishedVersion: fields.publishedVersion,
+    createdAt: fields.createdAt,
+    updatedAt: fields.updatedAt,
+    watching: count,
+    problem: textOrNull,
+    pausedAt: timeOrNull,
+    heldStarts: count,
+    heldFull: count,
+    pausedByPerson: count,
+    pausedTogether: count,
+    scheduleNextAt: timeOrNull,
+    taskId: readAs(Schema.NullOr(ScheduledTaskId), null),
+    taskNextAt: timeOrNull,
+    taskRunAt: timeOrNull,
+    taskRunStatus: textOrNull,
+    taskRunError: textOrNull,
+    taskMissed: count,
+    waitingCalls: count,
+    runStatus: textOrNull,
+    runStartedAt: timeOrNull,
+    runEndedAt: timeOrNull,
+    runDetail: textOrNull,
+    runId: textOrNull,
+    runFailedStep: textOrNull,
+  })),
+);
+/** One no app could name in a request is told in the log: it keeps none of the others. */
+const decodeSummaries = Effect.fnUntraced(function* (
+  rows: ReadonlyArray<Parameters<typeof decodeSummary>[0]>,
+) {
+  const read = yield* Effect.forEach(rows, (row) =>
+    decodeSummary(row).pipe(
+      Effect.map((each) => [each]),
+      Effect.catch((cause) =>
+        Effect.as(Effect.logWarning("An automation could not be listed", { cause }), []),
+      ),
+    ),
+  );
+  return read.flat();
+});
 
 const decodeRunnable = Schema.decodeUnknownEffect(
   Schema.Struct({
     id: AutomationId,
-    name: Schema.String,
+    name: StoredName,
     version: Schema.Number,
     graph: GraphJson,
     latest: Schema.Number,
@@ -379,7 +423,7 @@ const writeFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "write", cause });
 
 const decodeHeldActive = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ id: AutomationId, name: Schema.String, waiting: Schema.Number })),
+  Schema.Array(Schema.Struct({ id: AutomationId, name: StoredName, waiting: Schema.Number })),
 );
 const decodeHeldRuns = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ paused: Schema.Number, count: Schema.Number })),
@@ -409,6 +453,17 @@ const storable = Effect.fn("Automations.storable")(function* (
   }
   return json;
 });
+
+/** A logo that cannot be told, even for a defect, is left out: the list does without. */
+const orWithout =
+  <B>(without: B) =>
+  <A, E, R>(told: Effect.Effect<A, E, R>) =>
+    told.pipe(
+      Effect.catchDefect((defect) =>
+        Effect.as(Effect.logWarning("A project's services could not be read", { defect }), without),
+      ),
+      Effect.orElseSucceed(() => without),
+    );
 
 /** Refuses what the canvas cannot draw, or with `publishing` what cannot run. */
 const checked = (graph: AutomationGraph, publishing: boolean) => {
@@ -578,7 +633,7 @@ const make = Effect.gen(function* () {
       }
       versions.push({
         id: row.id,
-        name: row.name,
+        name: nameIn(row.name),
         version: row.version,
         graph: read.value,
         latest: true,
@@ -679,7 +734,7 @@ const make = Effect.gen(function* () {
   /** Turns one on or off, in a transaction, and says whether it is a task that changed. */
   const turn = Effect.fnUntraced(function* (
     input: Pick<AutomationSetEnabledInput, "enabled" | "id">,
-    pausedBy?: "starts" | "bot" | typeof TOGETHER,
+    pausedBy?: "starts" | ReturnType<typeof pausedByBot> | typeof TOGETHER,
   ) {
     const now = yield* nowIso;
     // Turned on again, it starts from now: a time it was off for is not run late.
@@ -715,7 +770,7 @@ const make = Effect.gen(function* () {
     SELECT automation_id AS "id", name FROM automations
     WHERE enabled = 0 AND paused_by = ${TOGETHER}
     ORDER BY name, automation_id
-  `;
+  `.pipe(Effect.map((rows) => rows.map(({ id, name }) => ({ id, name: nameIn(name) }))));
   // ponytail: one per task ever started in this process, never dropped; a few bytes each.
   const taskStarts = new Map<AutomationId, Semaphore.Semaphore>();
   const starting: Automations["Service"]["tasks"]["starting"] = (id) => {
@@ -807,7 +862,7 @@ const make = Effect.gen(function* () {
         for (const project of projects) {
           const found = yield* forge.value.issues
             .servicesOf(project)
-            .pipe(Effect.orElseSucceed(() => ({ issues: null, pullRequests: null })));
+            .pipe(orWithout({ issues: null, pullRequests: null }));
           services.set(project, found);
         }
       }
@@ -820,7 +875,7 @@ const make = Effect.gen(function* () {
         );
       };
       const projectServices = Option.isSome(forge)
-        ? yield* forge.value.issues.allServices.pipe(Effect.orElseSucceed(() => ({})))
+        ? yield* forge.value.issues.allServices.pipe(orWithout({}))
         : {};
       const mask = yield* secrets;
       return {
@@ -1067,17 +1122,20 @@ const make = Effect.gen(function* () {
             input.graph === undefined ? undefined : yield* storable(input.graph, row.draft);
           // A name alone is not what runs: it neither waits for nor moves the draft's revision,
           // so renaming in one window never makes another one's next save a conflict.
-          const graphChanged = json !== undefined;
-          if (graphChanged && row.revision !== input.revision) {
+          if (json !== undefined && row.revision !== input.revision) {
             return yield* new AutomationConflictError({ what: "draft" });
           }
           const now = yield* nowIso;
+          // Only what is given: `row` shows a damaged column as another, which must not replace it.
           yield* sql`
             UPDATE automations SET
-              name = ${input.name ?? row.name},
-              draft_json = ${json ?? row.draft},
-              draft_revision = ${graphChanged ? row.revision + 1 : row.revision},
-              draft_updated_at = ${json === undefined ? row.draftUpdatedAt : now},
+              ${input.name === undefined ? sql`` : sql`name = ${input.name},`}
+              ${
+                json === undefined
+                  ? sql``
+                  : sql`draft_json = ${json}, draft_revision = ${row.revision + 1},
+                      draft_updated_at = ${now},`
+              }
               updated_at = ${now}
             WHERE automation_id = ${input.id}
           `;
@@ -1179,6 +1237,11 @@ const make = Effect.gen(function* () {
           const turned = yield* Effect.forEach(on, ({ id }) =>
             Effect.andThen(tasks.refuseCalls(id), turn({ id, enabled: false }, TOGETHER)),
           );
+          // What a bot had paused is now the person's to turn on, as all the rest.
+          yield* sql`
+            UPDATE automations SET paused_by = NULL
+            WHERE enabled = 0 AND substr(paused_by, 1, 4) = 'bot:'
+          `;
           return { ids: on.map(({ id }) => id), isTask: turned.includes(true) };
         }),
       );

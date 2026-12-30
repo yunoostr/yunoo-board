@@ -23,7 +23,14 @@ const element = (
   id: id(name),
   parentId: parentId === null ? null : id(parentId),
   order: "a0",
-  type: parentId === null ? "page" : name.startsWith("frame") ? "frame" : "rectangle",
+  type:
+    parentId === null
+      ? "page"
+      : name.startsWith("frame")
+        ? "frame"
+        : name.startsWith("text")
+          ? "text"
+          : "rectangle",
   version: 1,
   props,
 });
@@ -130,6 +137,107 @@ describe("takeBackDesignStep", () => {
       opacity: 0.5,
     });
   });
+
+  const fontOf = (letter: string, lightest: number, heaviest: number) => ({
+    fontFile: { asset: letter.repeat(64), lightest, heaviest },
+  });
+  const [tide, shore, reef] = [
+    { fontFamily: "Tide", ...fontOf("a", 300, 700) },
+    { fontFamily: "Shore", ...fontOf("b", 400, 400) },
+    // The same weights: they alone do not say that it is the same font.
+    { fontFamily: "Reef", ...fontOf("c", 400, 400) },
+  ];
+  const literata = { fontFamily: "Literata", fontFile: null };
+  describe.each([
+    ["a whole text", (font: DesignProps) => font],
+    ["a part of a text", (font: DesignProps) => ({ runs: { base: font } })],
+  ] as const)("the font of %s", (_, written) => {
+    const words = { runs: { base: { order: "a0", text: "Low tide" } } };
+    const start: DesignElements = new Map([["text", element("text", "page", words)]]);
+    const write = (elements: DesignElements, font: DesignProps) =>
+      withDesignOperations(elements, [update(elements, "text", written(font))]);
+    const imported = write(start, tide!);
+
+    it.each([
+      ["one of Yunoo", literata, { fontFamily: "Caveat" }],
+      ["an imported one", shore!, reef!],
+      ["another file of the same name", shore!, { ...reef!, fontFamily: "Shore" }],
+      ["the same name without its file", shore!, { fontFile: null }],
+    ] as const)("stays whole when someone has written with %s since", (_, mine, theirs) => {
+      const chosen = write(imported, mine);
+      const now = write(chosen, theirs);
+      expect(drawing(now)).not.toEqual(drawing(chosen));
+      expect(back(now, designStep(imported, chosen))).toMatchObject({
+        operations: [],
+        isWhole: false,
+      });
+    });
+
+    it.each([
+      ["one of Yunoo", literata],
+      ["an imported one", shore!],
+    ] as const)("comes back with its file from %s, whatever else changed", (_, mine) => {
+      const chosen = write(imported, mine);
+      const undone = back(write(chosen, { fontSize: 40 }), designStep(imported, chosen));
+      expect(undone.isWhole).toBe(true);
+      expect(drawing(chosen)).not.toEqual(drawing(imported));
+      expect(drawing(undone.after)).toEqual(drawing(write(imported, { fontSize: 40 })));
+      expect(drawing(back(undone.after, undone.step).after)).toEqual(
+        drawing(write(chosen, { fontSize: 40 })),
+      );
+    });
+  });
+  it("gives a text its width back after a bot wrote other words in it", () => {
+    const runs = (text: string) => ({ runs: { base: { order: "a0", text } } });
+    const props = { ...box, ...runs("Low tide"), grow: "height" };
+    const file: DesignElements = new Map([...FILE, ["text", element("text", "page", props)]]);
+    const wider = withDesignOperations(file, [update(file, "text", { width: 300, height: 20 })]);
+    // Its height was that of the words before.
+    const theirs = withDesignOperations(wider, [
+      update(wider, "text", { ...runs("High tide at noon"), height: null }),
+    ]);
+    const undone = back(theirs, designStep(file, wider));
+    expect(undone.isWhole).toBe(true);
+    const { height: _, ...rest } = props;
+    expect(at(undone.after, "text").props).toEqual({ ...rest, ...runs("High tide at noon") });
+  });
+
+  const fixedWidth = { grow: "height", width: 300, height: 40 };
+  const fixedSize = { grow: "none", width: 300, height: 90 };
+  const fits = { grow: "width", width: 120, height: 20 };
+  it.each([
+    // What the person had, what they chose, what a bot's words took away, and what comes back.
+    ["width to content", fixedWidth, fits, ["width", "height"], { grow: "height", width: 300 }],
+    ["size to content", fixedSize, fits, ["width", "height"], fixedSize],
+    // The same height before and after: it goes with the bot's words all the same.
+    ["size to width", fixedSize, { ...fixedWidth, height: 90 }, ["height"], fixedSize],
+    ["size to width, unsaid", { width: 300, height: 90 }, fixedWidth, ["height"], null],
+    ["content to width", fits, fixedWidth, ["height"], { grow: "width", width: 120 }],
+  ] as const)(
+    "gives back the size that goes with how a text grew: %s",
+    (_, was, is, gone, back_) => {
+      const runs = (text: string) => ({ runs: { base: { order: "a0", text } } });
+      const start = { x: 10, y: 20 };
+      const file: DesignElements = new Map([
+        ...FILE,
+        ["text", element("text", "page", { ...start, ...was, ...runs("Low tide") })],
+      ]);
+      const chosen = withDesignOperations(file, [update(file, "text", is)]);
+      const theirs = withDesignOperations(chosen, [
+        update(chosen, "text", {
+          ...runs("High tide at noon"),
+          ...Object.fromEntries(gone.map((side) => [side, null])),
+        }),
+      ]);
+      const undone = back(theirs, designStep(file, chosen));
+      expect(undone.isWhole).toBe(true);
+      expect(at(undone.after, "text").props).toEqual({
+        ...start,
+        ...(back_ ?? was),
+        ...runs("High tide at noon"),
+      });
+    },
+  );
 
   it("never puts an element half where it was", () => {
     const after = withDesignOperations(FILE, [update(FILE, "shape", { x: 0, width: 110 })]);

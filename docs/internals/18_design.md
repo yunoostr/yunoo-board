@@ -50,6 +50,31 @@ background, and nothing is recorded while Design is off.
 - **An older server that writes to the file knows no versions.** What it drew is named with the next
   change (`earlier`).
 
+## The files beside a design
+
+An element never holds an image or a font, only its `asset`: the SHA-256 of a file kept beside the
+design.
+[`DesignAssets.ts`](../../apps/server/src/design/assets/DesignAssets.ts) keeps those files in
+`design-assets` in the state folder, once each, and `design_assets` says which design holds which.
+
+- **A file has a use, and each use its own check** (`CHECKS`). What the bytes say decides, never the
+  name or the announced type. Sizes are read from the headers, before anything is decoded.
+- **An image is written again from the parts that draw it**
+  ([`designImage.ts`](../../packages/shared/src/designImage.ts)). When and where a photo was taken is
+  left out with its thumbnail, and an animation keeps its first picture. The browser runs the same
+  code to say at once what is wrong; the server's answer is the one that counts.
+- **Every setting that names a file is called `asset`.** `apply` finds them by that name and refuses
+  one that the design does not hold.
+- **A file is read through a signed asset URL**, made only for who may read that design.
+- **What is of no use is deleted after 30 days.** Elements, deleted ones and the journal all count as
+  uses, so an undo or an old version finds its images. `apply` clears the wait in its own transaction,
+  so a sweep cannot delete what was just placed.
+- **A copy names the design it was made in** (`from`), and pasting it in another one takes the files
+  from there first. On another server they cannot be taken, and the panel says so.
+- **A server from before these files moves a thread's pages without them.** The journal tells which
+  thread joined which project, so `mendJoinedAssets` copies what is missing before any row is moved or
+  deleted. And no file leaves the disk while an element of any design names it.
+
 ## Whose file it is
 
 A project has one file, shared by its threads. All threads without a project share one hidden scratch
@@ -144,9 +169,9 @@ while the panel is open, even when that element is deleted.
   at any zoom and what a frame cuts cannot.
 - **What is dropped goes into the frame under the pointer.** A frame laid on the page stays there, or
   arranging frames would nest them.
-- **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
-  The size in the file is what it took where it was written, for whoever has no browser. The default
-  font is never the interface's, which each person can change.
+- **A text that grows is measured where it is shown** (`designText.ts`), since a character none of the
+  fonts holds comes from the device. The size in the file is what it took where it was written, for
+  whoever has no browser.
 - **A color under a drag is shown and not sent.** Work out what is sent from the saved elements: the
   shown ones already have some of what the change adds.
 
@@ -157,8 +182,8 @@ element into what the browser paints. The panel has one file for each section, i
 [`style/`](../../apps/web/src/components/design/style).
 
 - **What this version cannot paint is left out and kept.** The panel lists it with nothing to change.
-  An image fill, the stroke of a text, and the spread or the inside shadow of anything but a frame, a
-  rectangle or an ellipse are such cases.
+  An image that fills a text, the stroke of a text, and the spread or the inside shadow of anything
+  but a frame, a rectangle or an ellipse are such cases.
 - **A gradient's points are shares of the box, and it is painted in units.** A linear one has its
   colors at right angles to its line and a radial one is a circle, whatever the shape of the box. A
   box is painted by CSS and a free shape by SVG: both must give the same picture. Between a clear and
@@ -183,6 +208,69 @@ element into what the browser paints. The panel has one file for each section, i
   panel the settings cover the drawing: a button closes them and leaves the handles until the next
   press elsewhere.
 
+### Images
+
+[`images/`](../../apps/web/src/components/design/images) holds all of it: bringing a file in, painting
+it, cropping it and its settings. `imageLayout.ts` alone says where an image goes in its box; the
+canvas, the crop and both exports ask it.
+
+- **A crop is a part of the image, in shares of it**, never of the box. Another image put in the same
+  element therefore keeps the frame, the crop and the settings: only `asset` changes.
+- **The bytes are read once and kept by their asset** (`imageFiles.ts`), as object URLs. An asset never
+  changes, so nothing has to be read again while the page is open, and those no longer shown go first.
+- **An image that is not there yet keeps its place.** The element has its size from the file, so
+  nothing moves when the picture arrives. The panel says when one cannot be read.
+- **A file is checked twice**: here to answer at once, on the server to be sure.
+- **An export holds its images as `data:`**, and waits for them. An image used several times is in an
+  SVG or a PDF once. It is there whole: what a crop hides can be found again in the file.
+- **A photo goes into a PDF as the JPEG it is** (`export/pdf/pdfImages.ts`). It is painted again only
+  when its colors are adjusted or follow a profile of its own.
+- **An SVG is read, never shown.** `pastedSvg.ts` parses its text apart from the page and makes new path
+  elements from the numbers and colors of the shapes it knows. Nothing of the text itself is kept: what
+  is not a known shape is left out, and the app says how many elements were. Its length, its elements
+  and its depth have a limit. Add a kind of element to that list, never one to refuse.
+
+### Paths
+
+A path keeps its curves in one text, `data`: absolute `M`, `L`, `C` and `Z` in the element's own box.
+[`designPath.ts`](../../packages/shared/src/designPath.ts) reads and writes it for the client and the
+server. Each `M` starts another part, and `fillRule` says whether one inside another is a hole.
+
+- **It is no list with ids, so it is never merged.** Points have no name to tell whose is whose. It
+  counts as a place: when someone else changed the points meanwhile, the batch is refused whole and
+  says so (`isRedrawn`), and an undo leaves the path as it is. A name or a color still goes on top.
+- **The server refuses `data` it cannot read**, with too many points or too far away. What is already
+  stored stays.
+- **Any path of SVG becomes ours with `designPathFromSvg`**: relative, shortened, quadratic curves and
+  arcs. `fittedDesignPath` then gives the box its curves cover and leaves every curve where it was.
+- **A file may give a path another box than its curves cover**, as an icon with room around it. What
+  is clicked, cut and framed goes by the curves (`pathShape`).
+
+### The pen
+
+The pen draws a path and corrects the points of one that is there, whoever made it. What it is at is a
+`PenState`, in [`penGestures.ts`](../../apps/web/src/components/design/pen/penGestures.ts): a first
+point, a path being drawn, or one being corrected.
+
+- **A press gives a function of the pointer**, as the other gestures do: shown as it goes, sent once
+  at the end. One gesture or one button is one batch, so one undo.
+- **The first point is not in the file.** Alone it draws nothing. The second one creates the path.
+- **A path is not drawn into a frame that lays out what it holds**, which would move it between two
+  presses. It goes in the closest free frame around that one, or on the page, in front. When its own
+  frame begins to lay things out meanwhile, the drawing ends.
+- **The points are aimed at in the path's own space**, from the page's point under the pointer, with
+  a reach in pixels divided by the zoom. Turned frames and groups need nothing more. The closest
+  wins, a point before the curve under it, and only the chosen point has handles to take.
+- **The kind of a point is read from its handles** (`kindOf`), not stored: none is a corner, two that
+  mirror each other are equal, any others are free. The end of an open path keeps one handle at most,
+  since the file has no place for one that draws nothing.
+- **A new point does not change the curve**: it is cut in two there (`withPointOn`).
+- **Nothing goes over someone else's points.** A gesture keeps the `data` it began on. When that has
+  changed by the end, or the path takes no change any more, nothing is sent and the person is told.
+  The server refuses the rest, as pen batches are never sent on top.
+- **A press first takes the number that was being typed**, which may move the points, and only then
+  aims at them.
+
 ### The settings of a text
 
 - **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent
@@ -192,7 +280,47 @@ element into what the browser paints. The panel has one file for each section, i
   first line starts where it did, in a turned text too.
 - **The box follows the text, keeps its width, or keeps its size** (`grow`). A width that is typed or
   dragged makes it keep that width.
-- The vertical alignment and the lists of the format are not drawn yet, so the panel has neither.
+- The panel has no vertical alignment and no italic, which the format has and the canvas draws.
+
+### Fonts
+
+A text is written with a font that comes with Yunoo or with one that was imported. The first are in
+[`designFonts.ts`](../../packages/shared/src/designFonts.ts), for the server too. The rest is in [`fonts/`](../../apps/web/src/components/design/fonts).
+
+- **The file has the name of a font, never its files.** Each of Yunoo's is declared under a
+  name of its own (`Literata Variable`), so a font installed on one device never passes for it.
+- **An imported font has a `fontFile` beside its name**: its `asset` and the weights it has. What
+  changes one changes the other. A server or an app that does not know `fontFile` shows a missing font
+  and keeps the setting.
+- **What a font file is comes from its bytes**
+  ([`readDesignFont.ts`](../../apps/server/src/design/fonts/readDesignFont.ts)), on the server. It is
+  kept as it is, up to 10 MB. The browser opens it first, only to say at once what is wrong.
+- **An imported font is drawn under a name made from its `asset`**, so it never passes for a font of
+  the device or for another file of the same name. The page gets its bytes, not an address: the desktop
+  app lets no font come from one.
+- **One that did not come in is not missing**: the panel says that it could not be loaded, and it is
+  asked for again until it is there. An export waits for it.
+- **A font that is not there is shown in Inter, on every device, and said** in the panel and before an
+  export. Do not ask the device for it: lines would break in other places on another one. The same
+  holds for the default font, which is not the interface's.
+- **Nothing is read before it is used.** The declarations come with the editor and the browser reads a
+  file only for a text on the page. So the list of the panel is in the panel's own letters.
+- **A font is read before it is chosen**, or the size saved with it would be that of another one. When
+  it cannot be read, the text keeps the one it has.
+- **To add one**: a license that lets it go into a file and reserves no name (these are cut into
+  parts, which such a clause forbids), its own `LICENSE` in the package, and a line in both files.
+  The license page is made from the packages.
+- Chinese, Japanese, Korean, Arabic and emoji are in none of them and come from the device.
+
+### Lists
+
+A list is a setting of the whole text, and each line typed is an item.
+[`designLists.ts`](../../apps/web/src/components/design/text/designLists.ts) makes the items for the
+canvas, the ruler, the field and the export.
+
+- **The indent is worked out, not measured**, so the field that is typed in wraps as the drawing does.
+- **A marker is the browser's own** (`list-style-type`), outside of the line: it takes no part in how
+  the line breaks. An SVG has none, so `textLayout.ts` writes it as text, where a copy says it is.
 
 ### Several elements
 
@@ -221,6 +349,38 @@ batch, so one undo.
   them out while it is held.
 - **The keys of the drawing go before those of the app.** The editor lists them in
   `data-own-shortcuts`, and the app's own handler, which hears a key first, lets them through.
+
+### A frame that lays out what it holds
+
+A frame is free, or `layout.mode` is `row` or `column`. What it holds is then placed by
+[`designLayout.ts`](../../packages/shared/src/designLayout.ts): the rules of CSS flexbox for the few
+settings there are, without a browser. The canvas and the server both use it.
+
+- **`designTree` puts the result in `node.box`**, so the canvas, the guides, the layers, exports and
+  old versions all see the same places. Never read the `x`, `y`, `width` or `height` of a setting for
+  an element that a frame lays out: ask its node.
+- **A place that is worked out is not saved.** Two screens may measure a text differently, and each
+  would correct the other without end. Places and sizes are written only when an element leaves such a
+  frame or when the frame is free again (`freeFrame`), from what is on the screen of whoever does it.
+  A side its frame stretched then no longer follows its content (`unstretched`), or it would shrink.
+  A text whose words are not at the top then stops growing by itself too, or they would move up.
+- **What a hand drags in such a frame takes a place in the order, never an `x` or a `y`**
+  (`moveInLayout`). The place is worked out on the drawing from before the drag, since the others make
+  room meanwhile: from the middle of what was already in the frame, from the pointer for what comes
+  from elsewhere. Until it is let go, only the draft has it there, and a line shows where it goes.
+- **The order of the elements is the layout's.** The first one is also drawn under the others.
+- **`sizing` says what each side follows**: its own number, the room left in the frame (`fill`), or
+  what is inside (`hug`). Read it with `sizingOf`, which knows what cannot follow: a group, a free
+  path and a turned element keep their size and take the room of the upright box around them. A frame
+  and what it holds cannot each follow the other, so `sizeAs` fixes one of the two.
+- **Only a row wraps.** In a column, `wrap` is kept and ignored. A hidden element takes no room.
+- **`layOutFrame` is the closest layout to what was put by hand** (`layoutFrom`): the order it is
+  read, the usual gap, the margins that are there. Elements on top of each other are grouped, or they
+  would be pulled apart, and a tilt of a few degrees is straightened. It is one batch.
+- **`designLayoutCss` and `designSizeCss` say the same in CSS**, for a page made from a drawing. A
+  browser test lays out hundreds of random frames both ways and compares them. Change the three
+  together.
+- **An older app ignores the layout** and shows the places last saved. It keeps the settings.
 
 ### Sending a change
 
@@ -296,6 +456,57 @@ editor calls it at one place, `useDesignInMessages`.
 - **The `designInMessages` capability** says that the server knows the record. An older one would hand
   the bot a label without its element.
 
+## Comments on elements
+
+With the comment tool, each press on an element leaves a comment there. All of them go to the thread's
+bot as one message, so it is one job.
+[`design/comments`](../../apps/web/src/components/design/comments) holds the screen, and the server's
+half is [`commentedElements.ts`](../../apps/server/src/design/comments/commentedElements.ts).
+
+- **A comment that was not sent is a draft.** It stays on the device that wrote it, and never goes in
+  the design file. Its pin stands at a share of its element's box, so it follows the element.
+- **The message holds one `design-element` record for each comment**, with a `commentId`. The bot
+  reads each comment after the marker of its element, as the user's own words.
+- **What is sent is saved before it leaves**, whole, with its command id. After a lost answer, a closed
+  app or a restart of the server, that same command goes again, and the server does a command once.
+  Until the answer, its comments cannot change.
+- **It always waits in the queue.** Steered into a job that runs, the comments would join work that has
+  no limit.
+- **The server holds the bot to the commented elements** and what they hold: `DesignFiles.apply`
+  refuses the rest and names what is open. The limit is read from the message that started the turn. A
+  turn that only goes on with earlier work, after a wake or a restart, has the limit of that work: of
+  the turn it names, else of the last one that ran, compactions left out.
+  A wake that names no turn may so take the limit of a neighbour: it loses its own, or keeps one that
+  is not its own.
+- **The limit is the job's.** A message steered into a job without comments, another thread that the
+  bot opens, or the turn that another bot's answer starts, does not have it.
+- **A server without `designComments` gets no comment tool**: it would not hold the bot to them.
+
+### The answers
+
+The bot answers each commented element with the `answer` of `design_update`, with or without a
+change. [`commentWork.ts`](../../apps/server/src/design/comments/commentWork.ts) keeps the answers and
+which batches go with which commented element, in the transaction of the batch itself. A batch goes
+with the innermost commented element that it changes or adds to. Two comments of one message on the
+same element share a row.
+
+- **No drawing is kept twice.** What a batch replaced is in the journal, and "Before" is the version
+  that the history reads: before the first change that still stands.
+- **Taking a change back is one more batch of `DesignFiles`**, by the owner, with a batch id that the
+  screen keeps across lost answers. It is a version of its own (`undone`), and nobody's version goes on
+  past it, so what a hand drew just before stays in the list.
+- **What someone else touched since stays as it is.** An element that a hand, or a bot's other work,
+  changed after the bot is left alone, with all that the same comment changed, and the screen says so.
+  A neighbour that only got another rank does not count. Nor is anything undone when an element
+  would go back into what was put inside it since.
+- **The journal forgets after 30 days**, and the answers go then too. A change whose journal is gone
+  sooner is `lost`: it is shown, and cannot be taken back.
+- **Keeping sets the new start.** It changes no drawing. When the bot goes on, the comment comes back,
+  and "Before" and an undo stop at what was kept.
+- **Answers do not follow a thread's pages into its project**: its earlier versions do not either.
+- **While "Before" is on the canvas nothing can be drawn**, as with a version of the history.
+- **A server without `designCommentWork`** is not asked, and shows nothing.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
@@ -314,8 +525,23 @@ project, and take no other target. While Design is off they are not listed, and 
 - **Settings have short forms** (`fill`, `stroke`, `text`, `radius`) in
   [`botSettings.ts`](../../apps/server/src/mcp/toolkits/design/botSettings.ts). One is shown only when
   it says exactly what is stored. The file itself never holds them.
-- **A bot cannot bring in a file or a style.** It may name only images its design file already uses,
-  and a font only by its name.
+- **A path is any path of SVG.** Its box is worked out from the curves unless the bot gives a size,
+  and a new size alone draws them larger, as under a hand.
+- **A bot brings in no address and no style.** It may name an image its design file already uses, or
+  one attached to its own conversation (`attachment`), and a font only by its name: one that comes
+  with Yunoo, or one that the user imported and that the file is written with. It never sees or sends
+  `fontFile`.
+- **A layout given or ended by a bot does what it does by hand** (`designPlaces.ts`): elements are put in
+  the order they are read, or keep their places. It groups and straightens nothing. It is refused
+  when that would move an element the user locked right in that frame, as far as the server can tell
+  from sizes it may have estimated. Another gap, a larger neighbor, another order or a frame around it
+  still moves a locked element, and so does arranging a group that holds one.
+- **The server cannot measure a text** (`textSizes.ts`): it takes the size a screen saved, or
+  estimates it from the usual width of a letter in its font, and then the answer says so. A bot that
+  changes what the size depends on takes the saved one away, so no later call believes it. An
+  estimate is never saved as the size of a text: one that has none and leaves such a frame is told to
+  grow (`grow`), so the screen measures it.
+- **The list gives no x and y for what a frame lays out**, and `fill` or `hug` in place of a size.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
   the element. A revision would not do: the bot also learns newer ones from its other calls, without
   seeing what they changed.
@@ -347,12 +573,14 @@ under the pages. What is in front comes first, the reverse of the order keys.
 
 ## Exporting
 
-[`export/`](../../apps/web/src/components/design/export) makes a PNG or an SVG of the selected
+[`export/`](../../apps/web/src/components/design/export) makes a PNG, an SVG, a PDF or the code of each selected
 element, in the browser and from what is shown: an old version exports that version, and someone who
 may only read can export too. Nothing is sent to the server.
 
-One element is exported at a time. With several selected, the panel says so and makes no file. A group
-is exported around what it holds, not with its own box.
+Several selected elements give one file each, all of them or none, saved together in one zip: past ten
+downloads at once, a browser drops the others and says nothing. One that is selected with its holder
+is only in the holder's file, and a hidden one gives none, which the panel says. A group is exported
+around what it holds, not with its own box.
 
 - **A PNG is drawn by the canvas's own component.** `DesignShape` is rendered apart, written as HTML
   in an SVG `foreignObject`, and the browser paints that at the chosen scale. Do not draw shapes a
@@ -373,10 +601,40 @@ is exported around what it holds, not with its own box.
   and has no fill of its own.
 - **Effects count in what shows**: a shadow or a blur makes the file larger, and what a frame cuts
   away is still in the file while its shadow reaches back in.
+- **A PDF is made of the elements of the SVG** ([`pdf/drawingPdf.ts`](../../apps/web/src/components/design/export/pdf/drawingPdf.ts)),
+  so what the SVG holds is in it too. Teach a new kind of element to the SVG first. A tag the PDF does
+  not know yet goes in as a picture, never left out.
+- **In a PDF, only what is blurred is a picture**: soft shadows, a blur, and a line with a character
+  that no font of the app holds, which the panel says. The rest is sharp at any size. A shadow is the
+  picture and what casts it stays sharp in front.
+- **Letters of a PDF are outlines of the app's font files**, each named by what it writes (a font of
+  type 3), so they can be selected and searched. `fontkit` reads the files and places the letters as the
+  browser does. It is loaded with the first PDF that has a text, never before.
+- **An imported font is written into a PDF like the others**, whatever its kind of file. A line of
+  letters that `fontkit` cannot read, or that have colors of their own, goes in as a picture and the
+  panel says so: it never comes out in another font.
+- **A frame as large as a paper is exported on that paper, to the edge**
+  ([`pdf/paper.ts`](../../apps/web/src/components/design/export/pdf/paper.ts)). Another drawing is a page
+  of its own size, or sits whole in the middle of the paper that is chosen.
 - **Lines of text are read from the browser**, which is the one that broke them (`textLayout.ts`).
   An SVG has each line at its place, as text that can still be selected.
-- **A file says which fonts it does not hold.** Only the default font comes with the app. For any
-  other, or for characters it does not have, the panel says so before the export.
+- **A file holds the fonts it uses.** The panel says before the export which ones are missing, and
+  which characters none of the fonts has.
+- **Code is the canvas's own HTML, said for another page** ([`code/`](../../apps/web/src/components/design/export/code)).
+  `codeTree.ts` reads what `DesignShape` drew for the PNG, keeps the tags, attributes and classes it
+  knows, and refuses the rest: the panel then says that no code can be written. Something new in
+  `DesignShape` has to be added there, or the comparison with the canvas fails.
+- **In code, a frame with an automatic layout follows the width of the page**, by the CSS that
+  `designLayoutCss` and `designSizeCss` give. Everything else has the place and the size it was drawn
+  with, and the panel says so. That goes for a part of such a frame too: one with a width of its own, or a
+  text as wide as its words, may go past the edge of a narrow page.
+- **Code is copied only when it is that of the drawing as it is now.** The preview may be behind while a
+  change is prepared, and a clipboard does not wait: the button does.
+- **What someone typed is a value in the code**, never a part of it. `codeText.ts` alone writes HTML
+  and React, escapes each value, and gives ids and the component names of its own. The code has no
+  script, and no address but its images as `data:`. Past a million characters it is only a file.
+- **Code names its fonts and does not hold them**, which the panel says. An imported one has the name
+  it was imported with.
 - **The size is that of what shows**, not of the box: outlines, letters and what goes past a frame
   that does not cut are in it. Hidden elements are not, in either file.
 - **Limits are checked before painting** (`exportFile.ts`). A browser gives an empty image past its

@@ -5,11 +5,22 @@
  */
 import {
   DESIGN_ELEMENT_PROPS,
+  DESIGN_LIMITS,
   type DesignElement,
   type DesignElementType,
   type DesignProps,
 } from "@yunoo/contracts";
 import { isDesignElementType, patchDesignProps } from "@yunoo/shared/designElement";
+import { DESIGN_FONTS, designFontNamed } from "@yunoo/shared/designFonts";
+import {
+  designPathBounds,
+  designPathFromSvg,
+  fittedDesignPath,
+  mapDesignPath,
+  readDesignPath,
+  writeDesignPath,
+} from "@yunoo/shared/designPath";
+import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
 type Json = DesignProps[string];
@@ -33,8 +44,18 @@ const single = (list: Json | undefined, keys: ReadonlyArray<string>) => {
 
 const CORNERS = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
 
+const withoutFontFile = ({ fontFile: _, ...rest }: DesignProps): DesignProps => rest;
+
 export const toBotSettings = (props: DesignProps): DesignProps => {
-  const { fills, strokes, runs, corners, ...rest } = props;
+  const { fills, strokes, runs: written, corners, ...rest } = withoutFontFile(props);
+  const runs = isObject(written)
+    ? Object.fromEntries(
+        Object.entries(written).map(([id, run]) => [
+          id,
+          isObject(run) ? withoutFontFile(run) : run,
+        ]),
+      )
+    : written;
   const fill = single(fills, ["kind", "color"]);
   const stroke = single(strokes, ["color", "width"]);
   const run = single(runs, ["text"]);
@@ -109,13 +130,13 @@ const shortFormOf = (stored: string) =>
 
 const settingsOf = (type: DesignElementType) =>
   Object.keys(DESIGN_ELEMENT_PROPS[type].fields).flatMap((setting) => {
-    if (setting === "locked") return [];
+    if (setting === "locked" || setting === "fontFile") return [];
     const short = shortFormOf(setting);
     return short === undefined ? [setting] : [`${short} (or ${setting})`];
   });
 
-/** Letters, digits, spaces and hyphens: a name, never a piece of style. */
-const FONT_NAME = /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u;
+/** The fonts a bot may choose from. */
+export const FONT_NAMES = DESIGN_FONTS.map(({ name }) => name).join(", ");
 
 const COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
@@ -127,9 +148,134 @@ const valuesOf = (key: string, value: Json | undefined): ReadonlyArray<Json> =>
       )
     : [];
 
+/** What says a font for a whole text, and for each of its parts. */
+const fontLevels = (props: DesignProps): ReadonlyArray<JsonObject> => [
+  props,
+  ...(isObject(props.runs) ? Object.values(props.runs).filter(isObject) : []),
+];
+/** The fonts a text names that are not there. */
+export const missingFonts = (props: DesignProps): ReadonlyArray<string> =>
+  fontLevels(props).flatMap(({ fontFamily, fontFile }) =>
+    typeof fontFamily === "string" &&
+    !isObject(fontFile) &&
+    designFontNamed(fontFamily) === undefined
+      ? [fontFamily]
+      : [],
+  );
+
+/** The fonts the user imported that elements use, by name: a bot may write with them too. */
+export type ImportedFonts = ReadonlyMap<string, { readonly name: string; readonly file: Json }>;
+const nameKey = (name: string) => name.trim().toLowerCase();
+export const importedFontsIn = (elements: ReadonlyArray<DesignElement>): ImportedFonts =>
+  new Map(
+    elements.flatMap(({ props }) =>
+      fontLevels(props).flatMap(({ fontFamily, fontFile }) =>
+        typeof fontFamily === "string" && isObject(fontFile)
+          ? [[nameKey(fontFamily), { name: fontFamily, file: fontFile }] as const]
+          : [],
+      ),
+    ),
+  );
+
+/**
+ * `patch` with the file of the font it names, for the whole text or for one part, or undefined when
+ * there is no such font. What is named already stays as it is.
+ */
+const withFontFile = (
+  current: JsonObject,
+  patch: JsonObject,
+  imported: ImportedFonts,
+): JsonObject | undefined => {
+  const { fontFamily: name } = patch;
+  if (name === undefined || name === current.fontFamily) return patch;
+  const none = current.fontFile === undefined ? {} : { fontFile: null };
+  if (name === null) return { ...patch, ...none };
+  if (typeof name !== "string") return undefined;
+  const font = imported.get(nameKey(name));
+  if (font !== undefined) return { ...patch, fontFamily: font.name, fontFile: font.file };
+  return designFontNamed(name) === undefined ? undefined : { ...patch, ...none };
+};
+
 /** The files its elements already use: the only ones a bot may name. */
 export const assetsIn = (elements: ReadonlyArray<DesignElement>): ReadonlySet<Json> =>
   new Set(elements.flatMap(({ props }) => valuesOf("asset", props)));
+
+/**
+ * `settings` with the kept file of each `attachment` they name in its place: on an image, or on a
+ * fill of kind "image".
+ */
+export const withAttachments = Effect.fnUntraced(function* <E, R>(
+  settings: DesignProps,
+  keep: (attachment: string) => Effect.Effect<string, E, R>,
+): Effect.fn.Return<DesignProps, E, R> {
+  const next: Record<string, Json> = {};
+  for (const [key, value] of Object.entries(settings)) {
+    if (key === "attachment" && typeof value === "string") next.asset = yield* keep(value);
+    else next[key] = isObject(value) ? yield* withAttachments(value, keep) : value;
+  }
+  return next;
+});
+
+const numberOr = <Other>(value: Json | undefined, other: Other) =>
+  typeof value === "number" ? value : other;
+
+/**
+ * What a path gets besides what the bot names. Any path of SVG becomes one of ours, in the box its
+ * curves cover, unless the bot gives a size. A new size alone draws the curves larger or smaller.
+ */
+const pathSettings = (
+  current: DesignProps,
+  settings: DesignProps,
+): Result.Result<DesignProps, string> => {
+  const isSized = settings.width !== undefined || settings.height !== undefined;
+  if (typeof settings.data === "string") {
+    const path = designPathFromSvg(settings.data);
+    const bounds = path && designPathBounds(path);
+    if (path === null || bounds === null) {
+      return Result.fail(
+        `data: expected the d of an SVG path, as "M0 0L24 0L12 20Z", with at most ${DESIGN_LIMITS.pathPoints} points.`,
+      );
+    }
+    if (isSized) {
+      return Result.succeed({
+        width: Math.max(0, bounds.x + bounds.width),
+        height: Math.max(0, bounds.y + bounds.height),
+        ...settings,
+        data: writeDesignPath(path),
+      });
+    }
+    const now = { ...current, ...settings };
+    return Result.succeed({
+      ...settings,
+      ...fittedDesignPath(path, {
+        x: numberOr(now.x, 0),
+        y: numberOr(now.y, 0),
+        width: numberOr(now.width, undefined),
+        height: numberOr(now.height, undefined),
+        rotation: numberOr(now.rotation, undefined),
+      }),
+    });
+  }
+  if (!isSized || settings.data !== undefined || typeof current.data !== "string") {
+    return Result.succeed(settings);
+  }
+  const path = readDesignPath(current.data);
+  const scale = (side: "width" | "height") => {
+    const [was, is] = [numberOr(current[side], 0), numberOr(settings[side], 0)];
+    return was > 0 && is > 0 ? is / was : 1;
+  };
+  const [across, down] = [scale("width"), scale("height")];
+  return Result.succeed(
+    path === null
+      ? settings
+      : {
+          ...settings,
+          data: writeDesignPath(
+            mapDesignPath(path, ({ x, y }) => ({ x: x * across, y: y * down })),
+          ),
+        },
+  );
+};
 
 /** `SchemaError(Expected number\n  at ["x"])` as `x: expected number`. */
 const readable = (failure: string) => {
@@ -153,6 +299,7 @@ export const fromBotSettings = (
   current: DesignProps,
   settings: DesignProps,
   assets: ReadonlySet<Json>,
+  imported: ImportedFonts,
 ): Result.Result<DesignProps, string> => {
   if (!isDesignElementType(type)) {
     return Result.fail(
@@ -163,8 +310,10 @@ export const fromBotSettings = (
   if (Object.hasOwn(settings, "locked")) {
     return Result.fail("locked: only the user locks and unlocks an element.");
   }
-  const patch: Record<string, Json> = {};
-  for (const [setting, value] of Object.entries(settings)) {
+  const drawn = type === "path" ? pathSettings(current, settings) : Result.succeed(settings);
+  if (Result.isFailure(drawn)) return drawn;
+  let patch: Record<string, Json> = {};
+  for (const [setting, value] of Object.entries(drawn.success)) {
     const short = Object.hasOwn(SHORT_FORMS, setting) ? SHORT_FORMS[setting]! : undefined;
     if (short === undefined) {
       patch[setting] = value;
@@ -181,10 +330,29 @@ export const fromBotSettings = (
     }
     patch[short.stored] = short.toStored(value, current[short.stored]);
   }
-  for (const font of valuesOf("fontFamily", patch)) {
-    if (typeof font !== "string" || !FONT_NAME.test(font)) {
-      return Result.fail("fontFamily: expected the name of one font, as Inter.");
+  if (fontLevels(patch).some((level) => Object.hasOwn(level, "fontFile"))) {
+    return Result.fail("fontFile: name the font as fontFamily, and nothing more.");
+  }
+  if (type === "text") {
+    const runsNow = isObject(current.runs) ? current.runs : {};
+    const whole = withFontFile(current, patch, imported);
+    const next: Record<string, Json> = { ...whole };
+    let isKnown = whole !== undefined;
+    if (isObject(patch.runs)) {
+      const runs: Record<string, Json> = {};
+      for (const [id, run] of Object.entries(patch.runs)) {
+        const now = Object.hasOwn(runsNow, id) ? runsNow[id] : undefined;
+        const written = isObject(run) ? withFontFile(isObject(now) ? now : {}, run, imported) : run;
+        if (written === undefined) isKnown = false;
+        else runs[id] = written;
+      }
+      next.runs = runs;
     }
+    if (!isKnown) {
+      const others = [...imported.values()].map(({ name }) => name);
+      return Result.fail(`fontFamily: expected one of ${[FONT_NAMES, ...others].join(", ")}.`);
+    }
+    patch = next;
   }
   if (valuesOf("color", patch).some((color) => typeof color !== "string" || !COLOR.test(color))) {
     return Result.fail(
@@ -193,7 +361,7 @@ export const fromBotSettings = (
   }
   if (valuesOf("asset", patch).some((asset) => !assets.has(asset))) {
     return Result.fail(
-      "asset: only an image already in this file can be used. You cannot add one: ask the user to.",
+      "asset: only an image already in this file can be used. To add one, name a file attached to this conversation as attachment instead. If there is none, ask the user to attach it.",
     );
   }
   const checked = patchDesignProps(type, current, patch);

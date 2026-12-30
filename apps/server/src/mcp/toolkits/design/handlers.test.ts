@@ -4,6 +4,7 @@ import {
   DesignElementId,
   type DesignEvent,
   type OrchestrationV2ThreadShell,
+  type DesignProps,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,6 +12,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
@@ -198,7 +200,7 @@ it.effect.each<{ readonly why: string; readonly element: object; readonly says: 
   {
     why: "style in a font name",
     element: { type: "text", settings: { fontFamily: "a; background: url(https://a.test/x)" } },
-    says: "fontFamily: expected the name of one font",
+    says: "fontFamily: expected one of Inter, Gabarito",
   },
   {
     why: "style in the font of a run",
@@ -206,7 +208,12 @@ it.effect.each<{ readonly why: string; readonly element: object; readonly says: 
       type: "text",
       settings: { runs: { a: { order: "a0", text: "Hi", fontFamily: "a, url(//a.test)" } } },
     },
-    says: "fontFamily: expected the name of one font",
+    says: "fontFamily: expected one of Inter, Gabarito",
+  },
+  {
+    why: "a font that is not there",
+    element: { type: "text", settings: { fontFamily: "Helvetica" } },
+    says: "fontFamily: expected one of Inter, Gabarito",
   },
   {
     why: "a remote image",
@@ -761,6 +768,142 @@ it.effect("says what a look at the drawing would show, and that it is no picture
     assert.include(wrong, "neither fill nor stroke");
     assert.match(wrong, /"Flat" \(\w+\) has no size/);
     assert.include(yield* look(pale), "is hard to read: #ffffff on #f7f5f0, a contrast of 1.1");
+    // Also once it was written again, before any screen has measured it.
+    const settings = { text: "Hello again", grow: "height" };
+    yield* ask("design_update", { id: pale, version: 1, settings });
+    assert.notProperty((yield* inFile(pale))!.props, "height");
+    assert.include(yield* look(pale), "is hard to read");
+    yield* ask("design_update", { id: pale, version: 2, settings: { text: "word ".repeat(60) } });
+    assert.match(
+      yield* look(pale),
+      /"Pale" \(\w+\) goes about \d+ past the bottom edge of "Walks"/,
+    );
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("writes with the fonts there are, and is told of one that is not", () =>
+  Effect.gen(function* () {
+    const text = yield* drawn("text", { text: "Hi", fontFamily: "literata", list: "bullet" });
+    assert.include((yield* inFile(text))!.props, { fontFamily: "literata", list: "bullet" });
+    // Written by hand, or by an older version.
+    yield* byHand({
+      type: "update",
+      id: elementId(text),
+      expectedVersion: 1,
+      props: { fontFamily: "Helvetica" },
+    });
+    const { data } = yield* ask("design_look", { id: text });
+    assert.include(data.description, 'names a font that is not there, "Helvetica"');
+    // What the element has already may be sent again with the rest.
+    const again = { fontFamily: "Helvetica", fontSize: 20 };
+    const kept = yield* ask("design_update", { id: text, version: 2, settings: again });
+    assert.isFalse(kept.isError, kept.text);
+    const other = yield* ask("design_update", {
+      id: text,
+      version: 3,
+      settings: { fontFamily: "Arial" },
+    });
+    assert.include(other.data.message, "fontFamily: expected one of Inter, Gabarito");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("writes with a font the user imported, by its name alone", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const asset = "a".repeat(64);
+    const fontFile = { asset, lightest: 100, heaviest: 850 };
+    const title = yield* drawn("text", { text: "Tide" });
+    yield* sql`
+      INSERT INTO design_assets (file_id, asset, use, file_name, mime_type, bytes, added_at)
+      SELECT file_id, ${asset}, 'font', 'tide.woff2', 'font/woff2', 9, '2026-01-01' FROM design_files
+    `;
+    yield* byHand({
+      type: "update",
+      id: elementId(title),
+      expectedVersion: 1,
+      props: { fontFamily: "Tide Sans", fontFile },
+    });
+    const { settings } = (yield* ask("design_read", { id: title })).data;
+    assert.strictEqual(settings.fontFamily, "Tide Sans");
+    assert.notProperty(settings, "fontFile");
+    assert.notInclude((yield* ask("design_look", { id: title })).text, "not there");
+
+    // For a whole text, and for one of its parts.
+    const note = yield* drawn("text", {
+      runs: {
+        one: { order: "a0", text: "High ", fontFamily: "tide sans" },
+        two: { order: "a1", text: "water", fontFamily: "Caveat" },
+      },
+    });
+    assert.deepInclude((yield* inFile(note))!.props.runs, {
+      one: { order: "a0", text: "High ", fontFamily: "Tide Sans", fontFile },
+      two: { order: "a1", text: "water", fontFamily: "Caveat" },
+    });
+    const change = (id: string, version: number, next: DesignProps) =>
+      ask("design_update", { id, version, settings: next });
+    // Another font takes the file away with it, and what is sent again changes nothing.
+    yield* change(title, 2, { fontFamily: "Tide Sans", fontSize: 30 });
+    assert.deepInclude((yield* inFile(title))!.props, { fontFile, fontSize: 30 });
+    yield* change(title, 3, { fontFamily: "Literata" });
+    assert.notProperty((yield* inFile(title))!.props, "fontFile");
+    yield* change(note, 1, { runs: { one: { fontFamily: null } } });
+    assert.deepEqual((yield* inFile(note))!.props.runs, {
+      one: { order: "a0", text: "High " },
+      two: { order: "a1", text: "water", fontFamily: "Caveat" },
+    });
+
+    for (const wrong of [{ fontFile }, { fontFile: null }, { runs: { x: { fontFile } } }]) {
+      const refused = yield* change(title, 4, wrong);
+      assert.include(refused.data.message, "fontFile: name the font as fontFamily");
+    }
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("draws a path from any path of SVG, in a box of its own", () =>
+  Effect.gen(function* () {
+    const read = (id: string) => Effect.map(ask("design_read", { id }), ({ data }) => data);
+    // A ring as icons have it: arcs, relative moves and a hole.
+    const ring = "M12 2a10 10 0 1 0 0 20a10 10 0 100-20zM8 12a4 4 0 118 0a4 4 0 01-8 0z";
+    const id = yield* drawn("path", { x: 100, y: 50, data: ring, fillRule: "evenodd" });
+    const { settings } = yield* read(id);
+    assert.deepInclude(settings, { x: 102, y: 52, width: 20, height: 20, fillRule: "evenodd" });
+    assert.match(String(settings.data), /^M10,0C[^Z]*ZM6,10C[^Z]*Z$/);
+
+    // Larger, its curves follow, as under a hand.
+    const { data: sized } = yield* ask("design_update", {
+      id,
+      version: 1,
+      settings: { width: 40, height: 60 },
+    });
+    assert.match(String((yield* read(id)).settings.data), /^M20,0C[^Z]*ZM12,30C[^Z]*Z$/);
+    // Other curves count from the corner it has, and give it another size.
+    yield* ask("design_update", {
+      id,
+      version: sized.version,
+      settings: { data: "M-10 0h20v30z" },
+    });
+    assert.deepInclude((yield* read(id)).settings, {
+      x: 92,
+      y: 52,
+      width: 20,
+      height: 30,
+      data: "M0,0L20,0L20,30Z",
+    });
+
+    // With a size, it is the box the bot says.
+    const icon = yield* drawn("path", { width: 24, height: 24, data: "M4 4L20 20" });
+    assert.deepInclude((yield* read(icon)).settings, { width: 24, height: 24, data: "M4,4L20,20" });
+    // As flat as a line, it is not without a size.
+    const flat = yield* drawn("path", { data: "M0 0H50", stroke: { color: "#000000", width: 2 } });
+    assert.notInclude((yield* ask("design_look", { id: flat })).text, "no size");
+
+    for (const data of ["L1 1", "M0 0L1 1<script>", "", "M0 0" + "L1 1".repeat(10_001)]) {
+      const refused = yield* ask("design_create", {
+        elements: [{ type: "path", settings: { data } }],
+      });
+      assert.isTrue(refused.isError);
+      assert.include(refused.data.message, "data: expected the d of an SVG path");
+    }
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 

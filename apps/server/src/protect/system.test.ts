@@ -16,7 +16,7 @@ const on =
       Effect.provideService(HostProcess.Environment, env),
     );
 
-it.effect("offers protection on Linux, and on macOS in its trial only", () =>
+it.effect("offers protection on Linux, and elsewhere in that system's trial only", () =>
   Effect.gen(function* () {
     const trial = { YUNOO_PROTECT_MACOS_TRIAL: "1" };
     assert.isTrue(yield* offersProtection.pipe(on("linux")));
@@ -24,6 +24,9 @@ it.effect("offers protection on Linux, and on macOS in its trial only", () =>
     assert.isFalse(yield* offersProtection.pipe(on("darwin", { YUNOO_PROTECT_MACOS_TRIAL: "" })));
     assert.isTrue(yield* offersProtection.pipe(on("darwin", trial)));
     assert.isFalse(yield* offersProtection.pipe(on("win32", trial)));
+    const windowsTrial = { YUNOO_PROTECT_WINDOWS_TRIAL: "1" };
+    assert.isTrue(yield* offersProtection.pipe(on("win32", windowsTrial)));
+    assert.isFalse(yield* offersProtection.pipe(on("darwin", windowsTrial)));
   }),
 );
 
@@ -38,13 +41,16 @@ it.effect("doesn't offer it in WSL, whatever its version is called", () =>
 );
 
 it.layer(NodeServices.layer)("releaseTargets", (it) => {
-  it.effect("names a Mac as each agent's publisher does", () =>
+  it.effect("names a Mac and a Windows computer as each agent's publisher does", () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(yield* releaseTargets.pipe(on("darwin")), {
         claude: "darwin-arm64",
         codex: "aarch64-apple-darwin",
       });
-      assert.isUndefined(yield* releaseTargets.pipe(on("win32")));
+      assert.deepStrictEqual(yield* releaseTargets.pipe(on("win32")), {
+        claude: "win32-arm64",
+        codex: "aarch64-pc-windows-msvc",
+      });
     }),
   );
 });

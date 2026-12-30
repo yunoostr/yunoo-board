@@ -294,10 +294,12 @@ function VersionRow({
         ? gt`Copy of the version from ${{ time }}`
         : kind === "joined"
           ? gt`Pages of a thread added`
-          : kind === "earlier"
-            ? gt`Earlier drawing`
-            : (version.title ??
-              (by.type === "owner" ? gt`Changes by hand` : gt`Changes by ${{ author }}`));
+          : kind === "undone"
+            ? gt`Changes of a bot undone`
+            : kind === "earlier"
+              ? gt`Earlier drawing`
+              : (version.title ??
+                (by.type === "owner" ? gt`Changes by hand` : gt`Changes by ${{ author }}`));
   const detail = isNow ? title : by.type === "bot" ? author : kind === "drawn" ? count : null;
   return (
     <button

@@ -8495,12 +8495,6 @@
   "3b890173a6021412": "Update this environment's server to reorder active threads.",
   "705d2c620bd5c963": "Thread deleted, but navigation failed",
   "e7948a6f2bea1555": "Failed to undo archive",
-  "99a1e8b0fadf39c2": "This thread is the only one linked to this worktree:",
-  "82c8341b89d7abbf": "Delete the worktree too?",
-  "0ee960d023f87dd9": "This connection can no longer remove worktrees.",
-  "e0cbb5c79ac6b295": "Failed to delete worktree",
-  "3599d3336a5a308f": "Worktree deleted, but Git status refresh failed",
-  "172d26ad9ab3c6e3": ["Could not remove ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "Pinned 1 thread",
   "f61766fb193b1c87": "Failed to undo unpin",
   "94a54b6af4ff09a7": "Failed to undo settle",
@@ -10489,6 +10483,14 @@
   "a69c03101cfa0656": "All",
   "d8a0a7fd37718444": "Active",
   "ff9744622d869d5a": "Paused",
+  "5988f664c0ab90e0": "The automations could not be read. Those shown may be out of date.",
+  "62ed7ca106c0375b": "The automations could not be read.",
+  "6f21f294eb3465d1": ["The automations on ", ["machine"], " could not be read."],
+  "8b67b572249a5f91": [
+    "The automations on ",
+    ["machine"],
+    " could not be read. Those shown may be out of date."
+  ],
   "69cf720ee00801c7": [
     "Automations are stopped for now on ",
     ["machine"],
@@ -21172,6 +21174,25 @@
   "1d67e846ad6f0d5f": "Text",
   "e864974db486dc5c": "Group",
   "dba35dd6a7858219": "Path",
+  "702ed15f0c1f2d23": "Pen",
+  "cd01aa7af0d0f1a0": "Kind of point",
+  "dca2476196cfd047": "Add a point after this one",
+  "4bf7027c0ab889ee": "Delete the point",
+  "7bdd459fded32a73": "Click for a corner, drag for a curve",
+  "a8cb2e4a38cdf319": "Curve",
+  "834a550a00fee5b2": "Corner",
+  "ed37364c29446625": "Corner",
+  "b4edc7db9cafda79": "Done",
+  "762bb4d2592613aa": "Free",
+  "2b5cd7be2d7a175b": "Equal",
+  "f298629c02e458f5": "Point",
+  "a8fd504da364df78": "Horizontal position of the point",
+  "3df01dc50d9f1b79": "Vertical position of the point",
+  "b2363cba7dc2c787": "Handles of the point",
+  "aae7d61e705c59b0": "Ends of the path",
+  "372a2f4f86c43fb7": "Edit the points",
+  "56e43781271144f5": "Open",
+  "1f35e850ab93cd2b": "Closed",
   "a2abf7c762846f68": "Image",
   "f72598ea3e1c3139": "Element",
   "5ce0a9e744bc0d05": "Shapes",
@@ -24268,6 +24289,36 @@
   "4827f422f952ba5c": "Size of the text box",
   "7e10d14523510b04": "Fits its content",
   "782242031313ab0b": "Fixed width",
+  "e56553c6c6d6c747": "Fixed height",
+  "2daa25ea30ac47ab": "Fill",
+  "597d8a251afa0d2e": "Fit to content",
+  "241834b74ea50523": "Fit",
+  "dcd333444a2621ec": "What the width follows",
+  "fb90ae25f1b8408c": "What the height follows",
+  "7ddbbee7326e9b55": "Layout",
+  "57a0347cfd961bf0": "Free",
+  "5e25bb1e8aed151b": "Automatic",
+  "bf7514d277a0d471": "Space between the lines",
+  "e7aa6fe61ca5bd5b": "Margins on the left and right",
+  "3a8568d18c81f9b3": "Margins at the top and bottom",
+  "272c31b916ebbf98": "Side by side",
+  "616881c7edc7d373": "Below each other",
+  "ac90ef1b43203efa": "On several lines",
+  "15af140df96b9a6e": "Spread",
+  "bd9e8929889ce785": "Space between the elements",
+  "33f8f8f37eae6a50": "What the space follows",
+  "3732a42ef07a746b": "Fixed space",
+  "59d12cb9ea9aebd6": "Spread over the frame",
+  "fb91db8596756029": "Top left",
+  "69e96dad1074204d": "Top",
+  "36502439dc79e079": "Top right",
+  "0475a45caea642d3": "Left",
+  "a06486f4125cd701": "Center",
+  "a9c55a454f251016": "Right",
+  "de49cfcb60d69e75": "Bottom left",
+  "b266af5ba2f74dba": "Bottom",
+  "a759af96b412b7eb": "Bottom right",
+  "f1e6c96c8e7aa119": "Where the elements are in the frame",
   "5350e6c33c6501ac": "Fixed size",
   "1217c28c885eefc0": "Add a frame of this size",
   "d539069ef50b4453": "Source control & issues",
@@ -26172,13 +26223,45 @@
   "3ba901f36a7bda52": "Name of the layer",
   "d472e3564037cbfc": "Colors of the file",
   "213d93dfbe0d5344": "Export",
+  "2ffdbc31d20c9409": [
+    "Up to ",
+    ["count"],
+    " files are made at a time. Select fewer elements, or a frame or group that holds them."
+  ],
+  "37a75ca8fe49dc6e": "Drawings",
   "d3912a169d8fbb5a": "Preview of the export",
+  "4c2f0e92d19e2f5a": "Files to export",
+  "99c6b5d64dc872d1": ["Preview of ", ["name"]],
+  "787e4cd6d0820741": ["Saved together in ", ["name"], "."],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Scale",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " in"],
   "7564358f27f6aa67": "The image could not be made. Try a smaller scale.",
   "38a9565c53f02086": "The file could not be made. Try again.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Export ", ["count"], " file"],
+        "other": ["Export ", ["count"], " files"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Exported as ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file exported"],
+        "other": [["count"], " files exported"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Size of the drawing",
   "69e0d636a9f4f1b4": "This is too large for an image, even at 1×. Export it as SVG, or select a smaller part.",
   "aac880d486874081": [
     "This is too large for an image at ",
@@ -26187,30 +26270,38 @@
     ["largest"],
     "×."
   ],
-  "065ad4c39a1fcae4": [
-    "Fonts that are not in the file: ",
-    ["names"],
-    ". Where they are not installed, the text will look different."
-  ],
-  "2753c392d7fbe3e2": [
-    "Fonts this device does not have: ",
-    ["names"],
-    ". The image shows the text in another font, as the drawing does here."
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " selected element is hidden, and gives no file."],
+        "other": [["count"], " selected elements are hidden, and give no file."]
+      }
+    ]
   ],
   "7a373bac3a08e738": "A frame cuts some of the text. The file holds that text in full, even the part you do not see.",
   "f81d202c10796b34": "An SVG cannot blur what is behind an element. Export a PNG to keep that blur.",
+  "0090bef1555908c8": "A PDF cannot blur what is behind an element. Export a PNG to keep that blur.",
   "50d3631a8d7c9bd4": [
     "Some characters use this device's own fonts, which are not in the file: ",
     ["characters"],
     ". They may look different elsewhere."
   ],
+  "16ca495e6fbb6939": [
+    "Some characters use this device's own fonts: ",
+    ["characters"],
+    ". Their lines go into the file as pictures, which cannot be selected."
+  ],
   "b24901753a3dfb71": "Export",
-  "16ee8765ef78ae5c": "One element, group or frame is exported at a time. Select only one.",
   "9c66be455ff0161d": "Select something in the drawing to export it.",
   "c1380dfdf785daaa": "This is hidden, so there is nothing to export.",
   "473eeef1e20fe572": "Transparent background",
+  "41642b1927c87d6f": "This is too large for a PDF of its own size. Choose a paper.",
   "4bcfd7aa33541119": "The preview could not be made. Check your connection, then try again.",
+  "be5356b9940e51e0": "Some of the text is a picture in the PDF, and cannot be selected there.",
   "b61b3078d9cca2f0": "Exporting…",
+  "e39f4a19d0363515": "Code",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "This browser cannot draw slides.",
   "687612b219717474": "Preview limited to presentations with 1 to 500 slides.",
@@ -26362,6 +26453,18 @@
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
   "f105ebba00bd4f07": "Could not start a review guide",
+  "460cdabfed9bdbaf": "Language",
+  "f96b566329fc39c2": "The code could not be copied",
+  "cf9b3f2f9b4b818a": "Code copied",
+  "c980ee20964df32b": "This code keeps the size of the drawing on every screen. To follow the width of a page, use a frame with an automatic layout.",
+  "32252e89cc260047": "This code follows the width of a page, but some of what is inside keeps its width. On a narrow screen, it may go past the edge.",
+  "25c8d1368369d4f5": [
+    "The code names its fonts but does not hold them: ",
+    ["names"],
+    ". Add them to your page."
+  ],
+  "6803ae536417f41c": "This code is too long to copy. Export it as a file.",
+  "ab434390e13eb566": "This holds something that cannot be written as code. Export an image instead.",
   "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],
   "d648db4ea330b610": "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
   "5910e3d8b2c6c044": [
@@ -27094,5 +27197,242 @@
   "81c1a833278ad4c2": "What you gave them stays noted: “Restore” puts everything back as before.",
   "886e8d64e0ab703d": "What has already been sent cannot be called back: the app may still do it. Linear, GitHub and Jira, which Yunoo connects itself, are not cut, nor are the servers added by hand.",
   "8ad88dedaecb9e57": "Restore your apps?",
-  "e4b4471c9ecd7012": "What was refused during the cut is not sent on its own."
+  "e4b4471c9ecd7012": "What was refused during the cut is not sent on its own.",
+  "3f04d57db52ecbb1": "Comment",
+  "5d94997e3a25a243": "Comment",
+  "23c286be9582d996": "Comment",
+  "106072f2a7244f54": ["Comment ", ["number"]],
+  "f37060b3ad39d329": "What should change?",
+  "c284f4b59544aa20": "This element was deleted.",
+  "9fee73fef652b246": "Comments",
+  "364a80a062b980c6": "Close the comments",
+  "dcb8f6f80b44ddc5": "Only a bot can open a design. Open a thread with a bot to send your comments.",
+  "801ca264f7d7d364": "Send a first message to a bot in this thread. Your comments can go after it.",
+  "0acd6ee8b3fb042c": ["Send to ", ["name"]],
+  "6ddbfe461818e992": "This element was deleted. Its comment stays here and is not sent.",
+  "e0a717fb5ed11357": "Remove this comment",
+  "c70cd3cb00284936": ["Remove comment ", ["number"]],
+  "d31dc412ebd02566": "Comments",
+  "0723d0bdc09ba8ee": "Choose an element on the canvas and say what should change. You send all your comments at once.",
+  "88394c9c4b47725f": "The server has not answered. Your comments go again as soon as it is back, and arrive only once.",
+  "a908da04f421ccfc": ["Comments sent to ", ["name"]],
+  "660b8124d270a91b": "Your comments were not sent",
+  "b9a1cc74d31c7b44": "They are still here. Try again.",
+  "4a1b0a5185ce0fd4": "This is a lot of comments",
+  "30dffc8d3ae5849d": [["most"], " can go at once. Send these first."],
+  "4eb85fee2efc4219": "My comments on the design:",
+  "7d53bd75cc9ca4cc": [["frame"], ", ", ["element"]],
+  "91afa5eec8d50264": [
+    "Missing fonts: ",
+    ["names"],
+    ". Their text is in Inter in the file, as on the drawing."
+  ],
+  "3741468b0dd10165": [["font"], " could not be loaded"],
+  "04d6fb8cbeb10b67": "Font",
+  "cb5f2101a3d2bc1c": ["Missing fonts: ", ["names"], ". Their text is shown in Inter."],
+  "146af122d335c63e": [
+    "Fonts that could not be loaded: ",
+    ["names"],
+    ". Their text may be shown in Inter until you reload Yunoo."
+  ],
+  "56429643f7a29309": "List",
+  "ddca30cbd8fd6ce8": "Bulleted list",
+  "80420869800efa4f": "Numbered list",
+  "9917cd9d190aa21f": "This element is not in the design.",
+  "be456adb2fd89c88": "Answers to your comments",
+  "268592434abef442": "Nothing changed",
+  "9325fc99fe6623ae": "Close the answers",
+  "6d13b6edc6f37deb": "The server did not answer. Look at the design to see whether it changed.",
+  "c2355922344515ed": "Done",
+  "0f5b6a7c975014bf": "Keep all",
+  "638c3ea426f827bb": "Undone. The element is as it was before.",
+  "c1ad11d131631c63": "This element, or something around it, was changed since. Undoing would lose that, so nothing was undone.",
+  "680b5f8d81be21dd": "This change is too old to be undone.",
+  "24e4a7877f877a02": "This element was deleted.",
+  "959b0398a247c730": [["name"], " has not answered yet."],
+  "e4fac7e0e6a5f3a8": "No answer to this comment. The conversation may say more.",
+  "1a69f5fa6f0da6fd": "Drawing before and after the changes",
+  "032966f419be4853": "Undo this change",
+  "2e074a3c66c05f2e": "Undo all",
+  "acde215782cc7787": "The drawing before could not be opened.",
+  "0327928044b61641": "Before",
+  "ec6020cbb235ff2a": "After",
+  "190f02518447647c": ["Change of ", ["element"]],
+  "03b36d2228ab000e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comment not sent yet"],
+        "other": [["count"], " comments not sent yet"]
+      }
+    ]
+  ],
+  "9dfd51683e2f20db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " answer to your comments"],
+        "other": [["count"], " answers to your comments"]
+      }
+    ]
+  ],
+  "d3b5185afaf07bda": "Changes of a bot undone",
+  "c449b3f6d89a581e": "The part of the image that stays",
+  "c57e384501cc15b6": "Crop the image",
+  "625d10b713424a3c": "Shape of the part that stays",
+  "56ff64d5e7a80b32": "Free",
+  "edee911402f9442b": "Crop",
+  "303cb919cb68a646": "Adjustments",
+  "40c80df8244109a8": "Light",
+  "fef4c45c9eb4304f": "Color",
+  "1b2efdb1e4c041bf": "How the image fills its frame",
+  "9a78914aa7fe8acd": "Fill the frame",
+  "0a60dd2414c2a236": "Fit inside",
+  "6488eede560c403f": "Stretch",
+  "4b37e086753d5131": "Repeat",
+  "eae58180a746ce5a": "Choose…",
+  "2640d3cc85cdf015": "No image yet",
+  "6e3fe48629808a07": "This image could not be loaded.",
+  "00e2efdb840b48fe": "An animation becomes a still image",
+  "3ca756b6cbd44e09": "Only its first picture is in the design.",
+  "a31569c18e1e332c": "This copy could not be pasted",
+  "38ec4bcf17136458": ["Image, up to ", ["size"], " MB"],
+  "9a97a3959b74e786": ["The file is too large. An image can be up to ", ["size"], " MB."],
+  "e1d4172093bf6dd0": [
+    "The image is too large. It can have up to ",
+    ["pixels"],
+    " million pixels, and ",
+    ["side"],
+    " on a side."
+  ],
+  "2eaa9087a7bbba2a": "This is not a PNG, JPEG, WebP or GIF image.",
+  "2545906301957cd9": "The file is damaged and cannot be read.",
+  "3cfbf0657163ee05": "The file is no longer there. Choose it again.",
+  "6c5ba19bc826231c": "Check your connection, then try again.",
+  "efe9697ded124c3d": ["“", ["name"], "” was not added"],
+  "a03a8f1487151768": [["count"], " files were not added: ", ["names"], ["more"]],
+  "894b6b0a0b7f443c": "Pasted icons",
+  "087a06c2237601ad": [
+    "Drop your images here: PNG, JPEG, WebP or GIF up to ",
+    ["size"],
+    " MB each, or SVG."
+  ],
+  "9dccd86e825f92b6": ["The file is too large. An SVG can be up to ", ["size"], " MB."],
+  "8bbb1c162ffb3b13": ["The drawing is too complex. An SVG can have up to ", ["count"], " shapes."],
+  "bc483b6495728ba4": "There is no shape to draw in it.",
+  "0a4f111107882fbb": "This SVG was not added",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element of the SVG was left out"],
+        "other": [["count"], " elements of the SVG were left out"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Only its shapes become layers, in plain colors: no text, image, gradient or style sheet.",
+  "6bf4dd9f99b4e969": "Where it was going was deleted, or can no longer be changed. Paste it again.",
+  "b31ca6e9885f8e2c": "Where it was going was deleted, or can no longer be changed. Add it again.",
+  "7eef5d348fb3fd2b": "Work that was never sent",
+  "bea1591c22dd3d01": "Changes or files that exist only there",
+  "2e78c1764e7768c5": "A Git operation that was never finished",
+  "b612247a8834d00c": "Still used by an agent, a terminal, a task or a project",
+  "40bab3e20661b755": "Yunoo could not check that its work was sent",
+  "b136ec0a3ed6ece3": "Another thread uses it",
+  "72ecdbd88f180f31": "Yunoo did not create it",
+  "46d4c8b2d120af9e": "This connection may not delete it",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy is deleted too"],
+        "other": [["count"], " working copies are deleted too"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "The working copy is deleted too",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy may be deleted too"],
+        "other": [["count"], " working copies may be deleted too"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "The working copy may be deleted too",
+  "72e3d1ea9a4f8dc2": "Deleted too if a last check finds all work was sent. Files Git ignores, such as .env, go too.",
+  "6e533e9264ba31de": "After a last check that all work there was sent. Files Git ignores, such as .env, go too.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Also delete ", ["count"], " working copy"],
+        "other": ["Also delete ", ["count"], " working copies"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Also delete the working copy",
+  "33858cc540928c01": "All work there was sent. Files Git ignores, such as .env, go too.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy stays for now"],
+        "other": [["count"], " working copies stay for now"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "The working copy stays for now",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy stays, unless you delete it too"],
+        "other": [["count"], " working copies stay, unless you delete them too"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
+  "25a02aff339f1fb5": "Delete with working copies",
+  "2280f9324b5b06c6": "Delete with working copy",
+  "5325b7fa30bd9095": "The conversation moves to the archive. You can bring it back from Settings.",
+  "28368f895c5805ce": "The working copy stays: archiving never deletes it. Your cleanup rules may delete it later, once its work is sent.",
+  "f923060d8823cedf": "The working copy stays: archiving never deletes it.",
+  "c883457c5acfa8cd": "Checking the working copies…",
+  "7777a2f74736df1e": "Checking the working copy…",
+  "6fb12439c6f337f7": "No working copy left",
+  "e1b2c6aecedfa653": "It was already deleted from this machine.",
+  "f9a6b93b39382e26": "Working copies may remain",
+  "350ce1c3b7458610": "The strokes of the SVG are no longer rounded",
+  "ee2710fab078c50a": "Design draws the ends and corners of strokes straight.",
+  "e5602be20090b593": "The gradients of the SVG became plain colors",
+  "9ddc553b79434f0d": "Import a font…",
+  "80f0ce8dce31befd": "The text keeps its font. Reload Yunoo, then choose it again.",
+  "6bccc6623ab106bc": ["This font is too large: it can be up to ", ["size"], " MB."],
+  "48c6539535c7115f": "This design already holds as many files as it can.",
+  "96f235dddeb51e6c": "The font could not be imported. Check your connection, then try again.",
+  "ad65383fd42905bf": "This file is not a font that can be read. Choose a TTF, OTF, WOFF or WOFF2 file.",
+  "bc077857055f6a45": "Import a font",
+  "21179599c152e042": "Import only a font you have the right to use: it stays with this design and goes into the files you export.",
+  "0bdeabed8ec20fdb": [
+    "TTF, OTF, WOFF or WOFF2, up to ",
+    { "i": 1, "k": "size", "v": "v" },
+    " MB."
+  ],
+  "5a990a64ced19c24": "Choose a file",
+  "4e562399fcb0b741": "Its images or fonts could not be read. Check your connection, then copy it again.",
+  "634863d2483d9403": "Its images or fonts are on another server. Add them to this design from their files.",
+  "be353890eb8746ad": ["This design already holds ", ["size"], " MB of files, the most it can."],
+  "a038e89e8d13c225": "Adding files…",
+  "d59de055dc5eea90": "The text it was for was deleted, or can no longer be changed. Add the font again."
 }

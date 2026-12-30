@@ -1,6 +1,6 @@
 /**
- * What protection needs to know of the system it runs on, in one place: Linux, and macOS while it
- * is on trial there. The other half, what each system does as an administrator and as the bots'
+ * What protection needs to know of the system it runs on, in one place: Linux, and macOS and
+ * Windows while it is on trial there. The other half, what each system does as an administrator and as the bots'
  * account, is in scripts.ts.
  */
 import * as HostProcess from "@yunoo/shared/HostProcess";
@@ -8,17 +8,29 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { macAsBots } from "./macLaunch.ts";
-import { BOT_INPUT_FD, BOTS_PATH, type BotsAgent, onMac } from "./scripts.ts";
+import {
+  BOT_GITCONFIG,
+  BOT_INPUT_FD,
+  BOTS_PATH,
+  type BotsAgent,
+  inBotsHome,
+  onMac,
+  onWindows,
+} from "./scripts.ts";
+import { winAsBots } from "./winLaunch.ts";
 
 /** Whether anyone can turn protection on on this system. */
 const protects = (platform: NodeJS.Platform) => platform === "linux";
 
 /** Whether protection holds on this system once it is on, a trial's included. */
 export const holdsProtection = (platform: NodeJS.Platform) =>
-  protects(platform) || platform === "darwin";
+  protects(platform) || platform === "darwin" || platform === "win32";
 
-/** Set by the trial of protection on macOS, which people can't turn on yet. */
-const MACOS_TRIAL = "YUNOO_PROTECT_MACOS_TRIAL";
+/** Set by the trials of protection on macOS and Windows, where people can't turn it on yet. */
+const TRIALS: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: "YUNOO_PROTECT_MACOS_TRIAL",
+  win32: "YUNOO_PROTECT_WINDOWS_TRIAL",
+};
 
 /** Whether this machine is Windows' Linux, where protection doesn't hold. */
 export const isInWsl = Effect.gen(function* () {
@@ -35,7 +47,8 @@ export const offersProtection = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
   if (yield* isInWsl) return false;
-  return protects(platform) || (platform === "darwin" && env[MACOS_TRIAL] === "1");
+  const trial = TRIALS[platform];
+  return protects(platform) || (trial !== undefined && env[trial] === "1");
 });
 
 /** What each agent's publisher calls this machine, or undefined where none is published. */
@@ -49,6 +62,13 @@ export const releaseTargets = Effect.gen(function* () {
     const targets: Readonly<Record<BotsAgent, string>> = {
       claude: `darwin-${arch}`,
       codex: `${cpu}-apple-darwin`,
+    };
+    return targets;
+  }
+  if (platform === "win32") {
+    const targets: Readonly<Record<BotsAgent, string>> = {
+      claude: `win32-${arch}`,
+      codex: `${cpu}-pc-windows-msvc`,
     };
     return targets;
   }
@@ -72,6 +92,11 @@ export const asBots = (
   args: ReadonlyArray<string>,
   options: { readonly input?: boolean; readonly run?: string } = {},
 ) => {
+  if (onWindows) {
+    // The scripts read paths with slashes, which Windows takes as well.
+    const written = args.map((arg) => (inBotsHome(arg) ? arg.replaceAll("\\", "/") : arg));
+    return winAsBots(script, written, BOT_GITCONFIG, options);
+  }
   const command = ["/bin/sh", "-c", script, "yunoo-bot", ...args];
   if (onMac) {
     const mac = macAsBots(BOTS_PATH, options);

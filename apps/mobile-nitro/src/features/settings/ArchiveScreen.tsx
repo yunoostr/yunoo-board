@@ -32,7 +32,8 @@ import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { type SwipeActionSpec, SwipeActions } from "../../ui/SwipeActions.tsx";
 import { filterGroup, filterMenu, NavigationBar } from "../../ui/NavigationBar.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { chooseOption, confirmAlert, showAlert } from "../../ui/uikit.ts";
+import { chooseOption, showAlert } from "../../ui/uikit.ts";
+import { askThreadDeletion, removeChosenCopies } from "../home/threadDeletionAlert.ts";
 import { relativeTime } from "../home/threadRowStatus.ts";
 import { useNowMinuteMs } from "../usage/UsageLimits.tsx";
 import { Note, SettingsPage } from "./controls.tsx";
@@ -164,15 +165,15 @@ async function runThreadAction(
 }
 
 async function confirmDelete(thread: EnvironmentThreadShell): Promise<boolean> {
-  const confirmed = await confirmAlert({
+  const copies = await askThreadDeletion([thread], {
     title: mNow(msg("Delete thread?")),
     message: mNow(
       msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
     ),
-    confirmTitle: mNow(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-    destructive: true,
   });
-  return confirmed && (await runThreadAction("delete", thread));
+  if (copies === null || !(await runThreadAction("delete", thread))) return false;
+  void removeChosenCopies(copies);
+  return true;
 }
 
 async function openThreadActions(thread: EnvironmentThreadShell): Promise<void> {

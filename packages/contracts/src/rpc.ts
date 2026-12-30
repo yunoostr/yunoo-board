@@ -1,13 +1,20 @@
 import {
+  DesignAddAssetInput,
   DesignApplyInput,
   DesignApplyResult,
+  DesignAsset,
+  DesignCommentWork,
+  DesignCommentWorkInput,
   DesignCopyVersionInput,
   DesignBotsEvent,
   DesignError,
   DesignEvent,
+  DesignKeepCommentsInput,
   DesignReadVersionInput,
   DesignRestoreVersionInput,
   DesignSubscribeInput,
+  DesignUndoCommentsInput,
+  DesignUndoCommentsResult,
   DesignVersions,
   DesignVersionsInput,
 } from "./design.ts";
@@ -469,7 +476,10 @@ import {
 } from "./providerUsageLimits.ts";
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
+  StorageCleanupError,
   StorageCleanupReport,
+  ThreadWorkingCopies,
+  ThreadWorkingCopiesInput,
   WorktreeUsage,
   DatabaseReclaimError,
   DatabaseStorageStatus,
@@ -837,6 +847,8 @@ export const WS_METHODS = {
   serverSubscribeWorktreeUsage: "server.subscribeWorktreeUsage",
   serverMeasureWorktrees: "server.measureWorktrees",
   serverCountSettledThreads: "server.countSettledThreads",
+  serverThreadWorkingCopies: "server.threadWorkingCopies",
+  serverDeleteWorkingCopies: "server.deleteWorkingCopies",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
@@ -1036,6 +1048,10 @@ export const WS_METHODS = {
   designRestoreVersion: "design.restoreVersion",
   designCopyVersion: "design.copyVersion",
   designBots: "design.bots",
+  designCommentWork: "design.commentWork",
+  designUndoComments: "design.undoComments",
+  designKeepComments: "design.keepComments",
+  designAddAsset: "design.addAsset",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -1351,6 +1367,19 @@ const WsServerMeasureWorktreesRpc = Rpc.make(WS_METHODS.serverMeasureWorktrees, 
   payload: Schema.Struct({}),
   success: Schema.Void,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerThreadWorkingCopiesRpc = Rpc.make(WS_METHODS.serverThreadWorkingCopies, {
+  payload: ThreadWorkingCopiesInput,
+  success: ThreadWorkingCopies,
+  error: Schema.Union([StorageCleanupError, EnvironmentAuthorizationError]),
+});
+
+/** Asks the next cleanup, which starts now, for the copies of threads already deleted. */
+const WsServerDeleteWorkingCopiesRpc = Rpc.make(WS_METHODS.serverDeleteWorkingCopies, {
+  payload: ThreadWorkingCopiesInput,
+  success: Schema.Void,
+  error: Schema.Union([StorageCleanupError, EnvironmentAuthorizationError]),
 });
 
 const WsServerCountSettledThreadsRpc = Rpc.make(WS_METHODS.serverCountSettledThreads, {
@@ -3882,6 +3911,30 @@ const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
   error: DesignRpcError,
 });
 
+const WsDesignCommentWorkRpc = Rpc.make(WS_METHODS.designCommentWork, {
+  payload: DesignCommentWorkInput,
+  success: DesignCommentWork,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignUndoCommentsRpc = Rpc.make(WS_METHODS.designUndoComments, {
+  payload: DesignUndoCommentsInput,
+  success: DesignUndoCommentsResult,
+  error: DesignRpcError,
+});
+
+const WsDesignKeepCommentsRpc = Rpc.make(WS_METHODS.designKeepComments, {
+  payload: DesignKeepCommentsInput,
+  error: DesignRpcError,
+});
+
+const WsDesignAddAssetRpc = Rpc.make(WS_METHODS.designAddAsset, {
+  payload: DesignAddAssetInput,
+  success: DesignAsset,
+  error: DesignRpcError,
+});
+
 const WsDesignBotsRpc = Rpc.make(WS_METHODS.designBots, {
   payload: Schema.Struct({}),
   success: DesignBotsEvent,
@@ -3984,6 +4037,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerSubscribeWorktreeUsageRpc,
   WsServerMeasureWorktreesRpc,
   WsServerCountSettledThreadsRpc,
+  WsServerThreadWorkingCopiesRpc,
+  WsServerDeleteWorkingCopiesRpc,
   WsServerGetDatabaseStorageRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
@@ -4171,6 +4226,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsDesignRestoreVersionRpc,
   WsDesignCopyVersionRpc,
   WsDesignBotsRpc,
+  WsDesignCommentWorkRpc,
+  WsDesignUndoCommentsRpc,
+  WsDesignKeepCommentsRpc,
+  WsDesignAddAssetRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

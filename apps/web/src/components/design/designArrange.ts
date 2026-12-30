@@ -7,7 +7,9 @@
  */
 import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
+import { type DesignLanding, isAtIndex, landingIn, layoutIndexAt } from "./autolayout/layoutDrag";
 import {
   createAll,
   deleteOf,
@@ -24,7 +26,9 @@ import {
   type DesignHandle,
   type DesignPlace,
   type DesignSpace,
+  intoSpace,
   movedPlace,
+  ontoPage,
   PAGE_SPACE,
   placeIn,
   plainAngle,
@@ -32,6 +36,7 @@ import {
   pointOf,
   rounded,
   scaledFrom,
+  spaceInside,
   turned,
   turnedAround,
   turnedPlace,
@@ -53,6 +58,7 @@ import {
   holderAt,
   isInside,
   isLocked,
+  layoutAround,
   outlinePlace,
   placeOf,
   spaceOf,
@@ -116,12 +122,12 @@ export const holdsLocked = (nodes: Nodes): boolean =>
   );
 
 /** The elements with a change, to work out what comes after it in the same batch. */
-const treeAfter = (tree: DesignTree, operations: Operations) =>
+export const treeAfter = (tree: DesignTree, operations: Operations) =>
   designTree(withDesignOperations(elementsOf(tree), operations), tree.page, tree.fonts);
 const elementsOf = (tree: DesignTree): DesignElements =>
   new Map([...tree.nodes].map(([id, { element }]) => [id, element]));
 /** One batch names the version each element had before it, whatever its operations do in turn. */
-const asOneBatch = (tree: DesignTree, operations: Operations): Operations =>
+export const asOneBatch = (tree: DesignTree, operations: Operations): Operations =>
   operations.map((operation) =>
     "expectedVersion" in operation
       ? { ...operation, expectedVersion: tree.nodes.get(operation.id)?.element.version ?? 0 }
@@ -156,9 +162,15 @@ const beside = (tree: DesignTree, nodes: Nodes, operations: Operations, into: Id
 const isLaidOnPage = (tree: DesignTree, { element }: DesignNode) =>
   element.type === "frame" && element.parentId === tree.page;
 
+/** A frame laid on the page and what is in a group keep what holds them. */
+const staysPut = (tree: DesignTree, node: DesignNode) =>
+  isLaidOnPage(tree, node) || tree.nodes.get(holderOf(tree, node))?.element.type === "group";
+
 export interface DesignGesture {
   readonly operations: Operations;
   readonly guides: DesignGuides | null;
+  /** For what goes into a frame that lays out what it holds. */
+  readonly landing?: DesignLanding | null;
 }
 
 /**
@@ -186,12 +198,13 @@ export function moveAll(
   const held = nodes.find((node) => isInside(tree, lead, idOf(node)));
   if (held === undefined) return { operations: [], guides: null };
   const moving = nodes.map(idOf);
-  const stays = (node: DesignNode) =>
-    isLaidOnPage(tree, node) || tree.nodes.get(holderOf(tree, node))?.element.type === "group";
+  const stays = (node: DesignNode) => staysPut(tree, node);
   const own = holderOf(tree, held);
-  const holder = stays(held) ? own : holderAt(tree, point, moving);
-
+  const holder = stays(held) ? own : holderAt(tree, point, moving, held);
   const step = wholeStep(by, straight);
+  if (!stays(held) && autoLayoutOf(tree.nodes.get(holder)?.element) !== null) {
+    return moveInLayout(tree, nodes, { held, holder, point, step });
+  }
   const around = surroundingsOf(tree, holder, moving, snap.seen);
   const { space } = around;
   const before = boundsOf(rectsIn(tree, space, nodes))!;
@@ -220,6 +233,54 @@ export function moveAll(
       snap.reach > 0
         ? guidesOf(around, { ...rect, x: rect.x + (x ?? 0), y: rect.y + (y ?? 0) })
         : null,
+  };
+}
+
+/** They take a place among what the frame lays out, and none that a hand chooses. */
+function moveInLayout(
+  tree: DesignTree,
+  nodes: Nodes,
+  {
+    held,
+    holder,
+    point,
+    step,
+  }: {
+    readonly held: DesignNode;
+    readonly holder: string;
+    readonly point: DesignPoint;
+    readonly step: DesignPoint;
+  },
+): DesignGesture {
+  const isOwn = holderOf(tree, held) === holder;
+  // Each stays in its own frame when the held one does, and hidden ones take no place.
+  const [coming, beyond] = [
+    nodes.filter((node) => holderOf(tree, node) === holder || (!isOwn && !staysPut(tree, node))),
+    nodes.filter((node) => holderOf(tree, node) !== holder && (isOwn || staysPut(tree, node))),
+  ];
+  const moving = coming.map(idOf);
+  // What is in the frame goes by its middle, or it would jump when it is taken near an edge.
+  const spot = isOwn ? plus(outlinePlace(tree, held).middle, step) : point;
+  const index = layoutIndexAt(tree, holder, moving, spot);
+  const placed = (each: Nodes, into?: string) =>
+    each.map((node) => ({
+      id: idOf(node),
+      place: movedPlace(placeOf(tree, node), step),
+      holder: into ?? holderOf(tree, node),
+    }));
+  const operations = beside(tree, nodes, [
+    ...(isAtIndex(tree, holder, moving, index)
+      ? []
+      : placeAll(tree, placed(coming, holder), index)),
+    ...placeAll(tree, placed(beyond)),
+  ]);
+  const landing = landingIn(tree, treeAfter(tree, operations), holder, coming, step);
+  const around = placeAround(tree, nodes);
+  return {
+    operations,
+    guides: null,
+    landing:
+      landing === null || around === null ? null : { ...landing, around: movedPlace(around, step) },
   };
 }
 
@@ -462,12 +523,16 @@ const EDGES: Readonly<Record<DesignEdge, { readonly axis: Axis; readonly share: 
 
 /** What elements are lined up in: the box around them, or for only one the frame it is in. */
 function alignedIn(tree: DesignTree, nodes: Nodes, rects: ReadonlyArray<DesignRect>) {
+  if (nodes.some(({ element }) => layoutAround(tree, element) !== null)) return null;
   if (nodes.length > 1) return boundsOf(rects);
   const holder = nodes[0] === undefined ? undefined : tree.nodes.get(holderOf(tree, nodes[0]));
   return holder?.element.type === "frame"
     ? { x: 0, y: 0, width: holder.box.width, height: holder.box.height }
     : null;
 }
+/** Whether a frame decides where one of them is: they have no place to choose. */
+export const isLaidOut = (tree: DesignTree, ids: Ids) =>
+  outermost(tree, ids).some(({ element }) => layoutAround(tree, element) !== null);
 export const canAlign = (tree: DesignTree, ids: Ids) => {
   const nodes = movable(tree, ids);
   return alignedIn(tree, nodes, rectsIn(tree, PAGE_SPACE, nodes)) !== null;
@@ -639,13 +704,22 @@ export function holdTogether(
         };
   const index = heldBy(tree, holder).findIndex(({ id }) => isInside(tree, idOf(front), id)) + 1;
   const create = createAll(tree, holder, [{ ...made, props: { ...made.props, ...rect } }], index);
+  const after = treeAfter(tree, create);
+  // A frame that lays out what it holds puts the new one elsewhere than around them.
+  const [around, inside] = [spaceInside(space, { ...rect, rotation: 0 }), spaceOf(after, made.id)];
   const put = placeAll(
-    treeAfter(tree, create),
-    nodes.map((node) => ({
-      id: idOf(node),
-      place: placeOf(tree, node),
-      holder: made.id,
-    })),
+    after,
+    nodes.map((node) => {
+      const place = placeOf(tree, node);
+      return {
+        id: idOf(node),
+        place:
+          layoutAround(tree, node.element) === null
+            ? place
+            : { ...place, middle: ontoPage(inside, intoSpace(around, place.middle)) },
+        holder: made.id,
+      };
+    }),
   );
   const all = withoutEmptied(tree, asOneBatch(tree, [...create, ...put]), seenRevision);
   return beside(tree, nodes, all, [holder]);

@@ -290,6 +290,17 @@ describe("merged pull request cleanup", () => {
     ).toBe(true);
   });
 
+  it("removes a squash-merged worktree whose commit the pull request's later head holds", () => {
+    const updated = pullRequest({ headSha: "c".repeat(40) });
+    expect(storageCleanupPullRequestMerged(updated, { ...squashed, contained: true })).toBe(true);
+    expect(
+      storageCleanupPullRequestMerged(
+        { ...updated, state: "open" },
+        { ...squashed, contained: true },
+      ),
+    ).toBe(false);
+  });
+
   it.each([
     ["has a later commit than the merged head", { headSha: "c".repeat(40) }],
     ["was merged into a release branch", { baseRef: "release" }],
@@ -364,6 +375,7 @@ const cleanupFixture = (
     let onLiveCheck: Effect.Effect<void> = Effect.void;
     let outboxStatus: string | null = null;
     let scheduledThreadIds: string[] = [];
+    let mailTaskIds: string[] = [];
     let branchPullRequests: Record<string, GitManager.GitBranchPullRequest> = {};
     let hostAnswers = true;
     const hostCalls: string[] = [];
@@ -483,6 +495,12 @@ const cleanupFixture = (
       } as unknown as ProviderSessionManager.ProviderSessionManagerV2["Service"]),
       Effect.provideService(Orchestrator.OrchestratorV2, {
         streamDomainEvents: Stream.suspend(() => events),
+        deletionCascadeIds: (threadId: ThreadId) =>
+          Effect.sync(() =>
+            threads
+              .filter((thread) => thread.lineage.parentThreadId === threadId)
+              .map((thread) => thread.id),
+          ),
       } as unknown as Orchestrator.OrchestratorV2["Service"]),
       Effect.provideService(
         SqlClient.SqlClient,
@@ -524,7 +542,9 @@ const cleanupFixture = (
                           ].map((worktreePath) => ({ worktreePath }))
                         : strings.join("").includes("scheduled_tasks")
                           ? scheduledThreadIds.map((threadId) => ({ threadId }))
-                          : [],
+                          : strings.join("").includes("bot_messages")
+                            ? mailTaskIds.map((threadId) => ({ threadId }))
+                            : [],
             )) as unknown as SqlClient.SqlClient),
       ),
       Effect.provideService(GitManager.GitManager, {
@@ -532,6 +552,7 @@ const cleanupFixture = (
         branchPullRequest: (input: { branch: string }) =>
           Effect.suspend(() => {
             askedBranches.push(input.branch);
+            if (!hostAnswers) return Effect.fail(hostFailure);
             return Effect.as(onBranchAsked(input.branch), branchPullRequests[input.branch] ?? null);
           }),
         pullRequestHeads: () =>
@@ -549,6 +570,14 @@ const cleanupFixture = (
                 ),
             ),
           ),
+        checkedOutPullRequest: () => Effect.succeed(false),
+        fetchPullRequestHead: (input: { cwd: string; number: number; headSha: string }) =>
+          Effect.gen(function* () {
+            hostCalls.push(`fetch #${input.number}`);
+            const ref = `refs/pull/${input.number}/head`;
+            const { commitSha } = yield* git.fetchRefCommit({ cwd: input.cwd, ref });
+            return commitSha === input.headSha;
+          }),
         numberedPullRequest: (input: { number: number }) =>
           Effect.sync(() => {
             hostCalls.push(`#${input.number}`);
@@ -646,6 +675,9 @@ const cleanupFixture = (
       },
       setScheduledThreadIds: (next: string[]) => {
         scheduledThreadIds = next;
+      },
+      setMailTasks: (next: string[]) => {
+        mailTaskIds = next;
       },
       setDeletedThreads: (next: OrchestrationV2ThreadShell[]) => {
         deletedThreads = next;
@@ -3484,6 +3516,241 @@ describe("unsent work guard", () => {
     ),
   );
 
+  // The host merges main into the pull request, then squash-merges it: the copy has neither commit.
+  const updatedThenMerged = Effect.fnUntraced(function* (fixture: Fixture) {
+    const { fs, repo, worktree, command } = fixture;
+    yield* addRemote(fixture);
+    yield* commit(fixture, "first");
+    const pushed = yield* commit(fixture, "second");
+    yield* command(worktree, ["push", "origin", "feature"]);
+    const url = (yield* command(repo, ["remote", "get-url", "origin"])).stdout.trim();
+    const host = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-host-" });
+    const onHost = (args: string[]) =>
+      command(host, ["-c", "user.name=Host", "-c", "user.email=host@example.test", ...args]);
+    yield* command(host, ["clone", "--quiet", url, "."]);
+    yield* fs.writeFileString(`${host}/other.txt`, "someone else's work\n");
+    yield* command(host, ["add", "other.txt"]);
+    yield* onHost(["commit", "-m", "other work"]);
+    yield* command(host, ["checkout", "feature"]);
+    yield* onHost(["merge", "--no-ff", "-m", "Merge branch 'main' into feature", "main"]);
+    const head = (yield* command(host, ["rev-parse", "HEAD"])).stdout.trim();
+    yield* command(host, ["checkout", "main"]);
+    yield* command(host, ["merge", "--squash", "feature"]);
+    yield* onHost(["commit", "-m", "squash"]);
+    yield* command(host, ["push", "origin", "main", `${head}:refs/pull/7/head`]);
+    yield* command(host, ["push", "origin", "--delete", "feature"]);
+    expect(head).not.toBe(pushed);
+    return { head, onHost, host };
+  });
+
+  it.effect.each([
+    ["merged", "as it was pushed", "removed", null],
+    ["merged", "once its remote branch is pruned", "removed", null],
+    ["merged", "with one commit more", "kept", "unsent-work"],
+    ["merged", "with an edited file", "kept", "unsaved-changes"],
+    ["merged", "with an untracked file", "kept", "unsaved-changes"],
+    ["merged", "when the host's ref is gone", "kept", null],
+    ["merged", "when the host's ref is another commit", "kept", null],
+    ["merged", "when the pull request was rebased on the host", "kept", null],
+    ["merged", "while the pull request is open", "kept", null],
+    ["deleted", "once its remote branch is pruned", "removed", null],
+    ["inactive", "once its remote branch is pruned", "removed", null],
+    ["inactive", "with one commit more", "kept", "unsent-work"],
+  ] as const)(
+    "the %s rule on a copy whose pull request was updated on the host then squash-merged, %s: %s",
+    ([rule, state, outcome, why]) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* ruleFixture(rule);
+          const { fs, repo, worktree, command, hostCalls } = fixture;
+          const { head, host, onHost } = yield* updatedThenMerged(fixture);
+          let headSha = head;
+          if (state.includes("ref is gone"))
+            yield* command(host, ["push", "origin", "--delete", "refs/pull/7/head"]);
+          if (state.includes("another commit"))
+            yield* command(host, ["push", "--force", "origin", "main:refs/pull/7/head"]);
+          if (state.includes("rebased")) {
+            yield* onHost(["commit", "--allow-empty", "-m", "rebased"]);
+            headSha = (yield* command(host, ["rev-parse", "HEAD"])).stdout.trim();
+            yield* command(host, ["push", "--force", "origin", "HEAD:refs/pull/7/head"]);
+          }
+          if (state.includes("pruned")) yield* command(repo, ["fetch", "--prune", "origin"]);
+          if (state === "with one commit more") yield* commit(fixture, "after the merge");
+          if (state === "with an edited file")
+            yield* fs.writeFileString(`${worktree}/tracked.txt`, "edited\n");
+          if (state === "with an untracked file")
+            yield* fs.writeFileString(`${worktree}/notes.txt`, "notes\n");
+          fixture.setBranchPullRequests({
+            feature: pullRequest(headSha, {
+              headRef: "feature",
+              state: state.includes("is open") ? "open" : "merged",
+            }),
+          });
+          expect(yield* outcomeOf(fixture)).toMatchObject({ outcome });
+          if (state === "as it was pushed") expect(hostCalls).toContain("fetch #7");
+          if (state.includes("is open")) expect(hostCalls).not.toContain("fetch #7");
+          if (why !== null)
+            expect(yield* fixture.service.worktreeStates.pipe(Stream.runHead)).toMatchObject({
+              value: { kept: [{ reason: why }] },
+            });
+          // The branch stays, so the thread can go on from it.
+          yield* command(repo, ["show-ref", "--verify", "refs/heads/feature"]);
+        }),
+      ),
+  );
+
+  describe("a task another bot asked for", () => {
+    const mailTask = Effect.fnUntraced(function* (storageCleanup: Partial<StorageCleanupSettings>) {
+      yield* TestClock.setTime(NOW_MS);
+      const fixture = yield* cleanupFixture({
+        ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+        ...storageCleanup,
+      });
+      const { fs, repo, worktree, command } = fixture;
+      yield* addRemote(fixture);
+      // Someone else's pull request, still open.
+      const author = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-author-" });
+      const url = (yield* command(repo, ["remote", "get-url", "origin"])).stdout.trim();
+      yield* command(author, ["clone", "--quiet", url, "."]);
+      yield* command(author, ["checkout", "-b", "work"]);
+      yield* command(author, [
+        "-c",
+        "user.name=Author",
+        "-c",
+        "user.email=author@example.test",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "their work",
+      ]);
+      yield* command(author, ["push", "origin", "work"]);
+      yield* command(worktree, ["fetch", "origin"]);
+      const thread = shell({
+        branch: "feature",
+        worktreePath: worktree,
+        settledAt: at(-60 * 60_000),
+        updatedAt: at(-60 * 60_000),
+      });
+      fixture.setThreads([thread]);
+      fixture.setMailTasks([thread.id]);
+      return { fixture, thread };
+    });
+
+    it.effect.each([
+      ["merged copies", { worktreeOnMerge: true }, "removed"],
+      ["copies settled for days", { worktreeSettledAfterDays: 30 }, "removed"],
+      ["unchanged copies", { worktreeUnchanged: true }, "removed"],
+      ["inactive copies only", { worktreeAfterDays: 60 }, "kept"],
+      ["deleted threads only", { worktreeOnDelete: true }, "kept"],
+      ["nothing", {}, undefined],
+    ] as const)("loses its unchanged copy when cleanup takes %s: %s", ([, rule, outcome]) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture } = yield* mailTask(rule);
+          yield* fixture.command(fixture.worktree, ["checkout", "--detach", "origin/work"]);
+          expect(yield* outcomeOf(fixture)).toMatchObject({ outcome });
+        }),
+      ),
+    );
+
+    it.effect.each([
+      ["nothing", {}, 1],
+      ["it already", { worktreeSettledAfterDays: 30 }, 0],
+    ] as const)(
+      "counts in what the merge rule would add when cleanup takes %s: %#",
+      ([, rule, count]) =>
+        runCleanupTest(
+          Effect.gen(function* () {
+            const { fixture } = yield* mailTask(rule);
+            yield* fixture.command(fixture.worktree, ["checkout", "--detach", "origin/work"]);
+            const preview: StorageCleanup.MergedCleanupPreview = {
+              checked: new Map(),
+              checking: null,
+            };
+            yield* fixture.service.previewMergedCleanup(preview);
+            const removable = [...preview.checked.values()].filter((found) => found.removable);
+            expect(removable).toHaveLength(count);
+          }),
+        ),
+    );
+
+    it.effect.each([
+      ["never moved", "removed"],
+      ["on the branch it reviewed", "removed"],
+      ["back on its own branch after a review", "removed"],
+      ["with an edited file", "kept"],
+      ["with an untracked file", "kept"],
+      ["with a commit of its own", "kept"],
+      ["with a pushed commit of its own", "kept"],
+      ["made again on a branch it committed to", "kept"],
+      ["on a commit no remote has", "kept"],
+      ["without its log", "kept"],
+      ["not settled", "kept"],
+      ["opened by a person", "kept"],
+    ] as const)("with a copy %s: %s", ([state, outcome]) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture, thread } = yield* mailTask({ worktreeOnMerge: true });
+          const { fs, repo, worktree, command } = fixture;
+          if (state !== "never moved" && state !== "on the branch it reviewed")
+            yield* command(worktree, ["checkout", "--detach", "origin/work"]);
+          switch (state) {
+            case "on the branch it reviewed":
+              yield* command(worktree, ["checkout", "-b", "work", "--track", "origin/work"]);
+              fixture.setThreads([{ ...thread, branch: "work" }]);
+              break;
+            case "back on its own branch after a review":
+              yield* command(worktree, ["checkout", "feature"]);
+              break;
+            case "with an edited file":
+              yield* fs.writeFileString(`${worktree}/tracked.txt`, "edited\n");
+              break;
+            case "with an untracked file":
+              yield* fs.writeFileString(`${worktree}/notes.txt`, "notes\n");
+              break;
+            case "with a commit of its own":
+              yield* command(worktree, ["commit", "--allow-empty", "-m", "own"]);
+              break;
+            case "with a pushed commit of its own":
+            case "made again on a branch it committed to":
+              yield* command(worktree, ["checkout", "feature"]);
+              yield* command(worktree, ["commit", "--allow-empty", "-m", "own"]);
+              yield* command(worktree, ["push", "origin", "feature"]);
+              if (state.startsWith("made again")) {
+                yield* command(repo, ["worktree", "remove", worktree]);
+                yield* command(repo, ["worktree", "add", worktree, "feature"]);
+              }
+              break;
+            case "on a commit no remote has": {
+              const local = yield* command(repo, [
+                "commit-tree",
+                "-p",
+                "main",
+                "-m",
+                "local",
+                "main^{tree}",
+              ]);
+              yield* command(worktree, ["checkout", "--detach", local.stdout.trim()]);
+              break;
+            }
+            case "without its log": {
+              const admin = yield* command(worktree, ["rev-parse", "--absolute-git-dir"]);
+              yield* fs.remove(`${admin.stdout.trim()}/logs/HEAD`);
+              break;
+            }
+            case "not settled":
+              fixture.setThreads([{ ...thread, settledAt: null }]);
+              break;
+            case "opened by a person":
+              fixture.setMailTasks([]);
+              break;
+          }
+          expect(yield* outcomeOf(fixture)).toMatchObject({ outcome });
+        }),
+      ),
+    );
+  });
+
   it.effect("removes a review copy whose commit is still on a remote branch once it merged", () =>
     runCleanupTest(
       Effect.gen(function* () {
@@ -4531,6 +4798,235 @@ describe("unsent work guard", () => {
       ),
     );
   });
+});
+
+describe("the working copies of threads about to be deleted", () => {
+  const settingsWith = (worktreeOnDelete: boolean): StorageCleanupSettings => ({
+    ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+    worktreeOnDelete,
+  });
+  const threadOf = (fixture: { readonly worktree: string }) =>
+    shell({ branch: "feature", worktreePath: fixture.worktree });
+
+  it.effect.each([
+    ["with nothing to lose", null],
+    ["with an edited file", "unsaved-changes"],
+    ["with an untracked file", "unsaved-changes"],
+    ["with a commit never sent", "unsent-work"],
+    ["on no branch, with a commit never sent on its own", "unsent-work"],
+    ["with a merge in progress", "unfinished-operation"],
+    ["shared with a thread that stays", "shared"],
+    ["shared with a side chat deleted with it", null],
+    ["outside the managed folder", "unmanaged"],
+    ["that Git cannot read", "unchecked"],
+    // Cleanup cannot read such a project from its folder yet, so its copies stay.
+    ["of a bare project", "unchecked"],
+    ["already gone", "gone"],
+  ] as const)("says what becomes of a copy %s, and changes nothing", ([state, kept]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture(settingsWith(true));
+        const { fs, repo, command, service } = fixture;
+        let worktree = fixture.worktree;
+        if (state === "outside the managed folder") {
+          worktree = `${yield* fs.realPath(yield* fs.makeTempDirectoryScoped())}/elsewhere`;
+          yield* command(repo, ["worktree", "move", fixture.worktree, worktree]);
+        }
+        const thread = threadOf({ worktree });
+        const other = {
+          ...thread,
+          id: ThreadId.make("other"),
+          lineage: state.includes("side chat")
+            ? { ...thread.lineage, parentThreadId: thread.id, sideChat: true }
+            : thread.lineage,
+        };
+        fixture.setThreads(state.startsWith("shared") ? [thread, other] : [thread]);
+        if (state === "with an edited file")
+          yield* fs.writeFileString(`${worktree}/tracked.txt`, "edited\n");
+        if (state === "with an untracked file")
+          yield* fs.writeFileString(`${worktree}/notes.txt`, "notes\n");
+        if (state.endsWith("with a commit never sent") || state.startsWith("on no branch"))
+          yield* command(worktree, ["commit", "--allow-empty", "-m", "own"]);
+        if (state.startsWith("on no branch"))
+          yield* command(worktree, ["checkout", "--detach", "main"]);
+        if (state === "with a merge in progress") {
+          yield* command(repo, ["commit", "--allow-empty", "-m", "main moves on"]);
+          yield* command(worktree, ["merge", "--no-ff", "--no-commit", "main"]);
+        }
+        if (state === "that Git cannot read")
+          yield* fs.writeFileString(`${worktree}/.git`, "gitdir: /nowhere\n");
+        if (state === "of a bare project") {
+          for (const entry of yield* fs.readDirectory(`${repo}/.git`))
+            yield* fs.rename(`${repo}/.git/${entry}`, `${repo}/${entry}`);
+          yield* fs.remove(`${repo}/.git`);
+          yield* command(repo, ["--git-dir=.", "config", "core.bare", "true"]);
+          yield* command(repo, ["--git-dir=.", "worktree", "repair", worktree]);
+        }
+        if (state === "already gone")
+          yield* command(repo, ["worktree", "remove", "--force", worktree]);
+
+        for (const automatic of [true, false]) {
+          fixture.setSettings({ storageCleanup: settingsWith(automatic) });
+          const { copies } = yield* service.workingCopiesOf([thread.id]);
+          expect(copies).toEqual(
+            kept === "gone"
+              ? []
+              : [
+                  {
+                    threadIds: state.includes("side chat") ? [thread.id, other.id] : [thread.id],
+                    path: worktree,
+                    automatic,
+                    kept,
+                  },
+                ],
+          );
+          expect(yield* fs.exists(worktree)).toBe(kept !== "gone");
+          expect(yield* fs.exists(`${fixture.config.stateDir}/storage-cleanup-requests.json`)).toBe(
+            false,
+          );
+        }
+      }),
+    ),
+  );
+
+  it.live.each([
+    ["with nothing to lose", "removed"],
+    ["with an edited file", "kept"],
+    ["with an untracked file", "kept"],
+    ["with a commit never sent", "kept"],
+    ["a thread joined since", "kept"],
+  ] as const)(
+    "deletes the copy it is asked for on a machine that keeps copies, %s: %s",
+    ([state, outcome]) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* cleanupFixture(settingsWith(false));
+          const { fs, repo, worktree, command, service } = fixture;
+          const thread = threadOf(fixture);
+          // Another deleted thread nobody asked about.
+          const other = `${worktree}-other`;
+          yield* command(repo, ["worktree", "add", "-b", "other", other]);
+          const gone = { ...thread, deletedAt: at(-DAY_MS) };
+          fixture.setDeletedThreads([
+            { ...gone, id: ThreadId.make("other"), branch: "other", worktreePath: other },
+          ]);
+          // Still live, so there is nothing to delete yet.
+          yield* service.deleteWorkingCopiesOf([thread.id]);
+          yield* service.drain;
+          expect(yield* fs.exists(worktree)).toBe(true);
+
+          fixture.setThreads([]);
+          fixture.setDeletedThreads([
+            gone,
+            { ...gone, id: ThreadId.make("other"), branch: "other", worktreePath: other },
+          ]);
+          if (state === "with an edited file")
+            yield* fs.writeFileString(`${worktree}/tracked.txt`, "edited\n");
+          if (state === "with an untracked file")
+            yield* fs.writeFileString(`${worktree}/notes.txt`, "notes\n");
+          if (state === "with a commit never sent")
+            yield* command(worktree, ["commit", "--allow-empty", "-m", "own"]);
+          if (state === "a thread joined since")
+            fixture.setThreads([{ ...thread, id: ThreadId.make("joined") }]);
+          yield* service.deleteWorkingCopiesOf([thread.id]);
+          yield* service.drain;
+          expect(yield* fs.exists(worktree)).toBe(outcome === "kept");
+          expect(yield* fs.exists(other)).toBe(true);
+          // One request, one try: the machine keeps copies otherwise.
+          yield* command(repo, ["show-ref", "--verify", "refs/heads/feature"]);
+          if (outcome === "kept") {
+            yield* command(worktree, ["reset", "--hard", "main"]);
+            yield* command(worktree, ["clean", "-fd"]);
+            yield* service.runNow;
+            expect(yield* fs.exists(worktree)).toBe(true);
+          }
+        }),
+      ),
+  );
+
+  it.live("keeps a copy for unsent work on the branch of any thread deleted with it", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture(settingsWith(true));
+        const { fs, repo, worktree, command, service } = fixture;
+        const thread = { ...threadOf(fixture), deletedAt: at(-DAY_MS) };
+        yield* command(worktree, ["commit", "--allow-empty", "-m", "own"]);
+        yield* command(worktree, ["checkout", "--detach", "main"]);
+        fixture.setThreads([]);
+        fixture.setDeletedThreads([
+          { ...thread, id: ThreadId.make("sent"), branch: "main" },
+          thread,
+        ]);
+        yield* service.runNow;
+        expect(yield* fs.exists(worktree)).toBe(true);
+
+        yield* command(repo, ["merge", "--ff-only", "feature"]);
+        yield* service.runNow;
+        expect(yield* fs.exists(worktree)).toBe(false);
+      }),
+    ),
+  );
+
+  it.live("does not promise that a task folder stays when some of its repositories may go", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture(settingsWith(true));
+        const { repo, worktree, command, service } = fixture;
+        const second = `${worktree}-second`;
+        yield* command(repo, ["worktree", "add", "-b", "second", second]);
+        yield* command(second, ["commit", "--allow-empty", "-m", "own"]);
+        fixture.setTaskFolders({
+          find: () =>
+            Effect.succeed({
+              root: fixture.config.worktreesDir,
+              projectId: ProjectId.make("project-1"),
+              projectRoot: repo,
+              anchor: repo,
+              projectPath: worktree,
+              projectIsWorktree: true,
+              repositories: [{ repositoryPath: repo, worktreePath: second, name: "second" }],
+            }),
+          remove: () => Effect.succeed({ removed: [], kept: [] }),
+        });
+        fixture.setThreads([threadOf(fixture)]);
+        for (const [automatic, kept] of [
+          [true, "unchecked"],
+          [false, "unsent-work"],
+        ] as const) {
+          fixture.setSettings({ storageCleanup: settingsWith(automatic) });
+          const { copies } = yield* service.workingCopiesOf([ThreadId.make("thread-1")]);
+          expect(copies).toEqual([expect.objectContaining({ automatic, kept })]);
+        }
+      }),
+    ),
+  );
+
+  it.live("goes on after a restart with a copy that waited for its agent to stop", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture(settingsWith(false));
+        const { fs, worktree, service, config } = fixture;
+        const requests = `${config.stateDir}/storage-cleanup-requests.json`;
+        const thread = { ...threadOf(fixture), deletedAt: at(-DAY_MS) };
+        fixture.setThreads([]);
+        fixture.setDeletedThreads([thread]);
+        fixture.setOpenSessionCwd(worktree);
+        yield* service.deleteWorkingCopiesOf([thread.id]);
+        yield* service.drain;
+        expect(yield* fs.exists(worktree)).toBe(true);
+        expect(yield* fs.readFileString(requests)).toBe(`["${thread.id}"]\n`);
+
+        yield* fixture.command(fixture.repo, ["worktree", "remove", worktree]);
+        const restarted = yield* cleanupFixture(settingsWith(false));
+        expect(yield* fs.exists(requests)).toBe(true);
+        restarted.setThreads([]);
+        restarted.setDeletedThreads([{ ...thread, worktreePath: restarted.worktree }]);
+        yield* restarted.service.runNow;
+        expect(yield* fs.exists(restarted.worktree)).toBe(false);
+        expect(yield* fs.exists(requests)).toBe(false);
+      }),
+    ),
+  );
 });
 
 describe("the check for work that exists only here", () => {

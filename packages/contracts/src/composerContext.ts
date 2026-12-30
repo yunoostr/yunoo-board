@@ -271,6 +271,8 @@ export const ResponseContextRecord = Schema.Struct({
 });
 export type ResponseContextRecord = typeof ResponseContextRecord.Type;
 
+const ContextShortId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/));
+
 /**
  * An element of a design file, as it was when the message was sent. Only its identity travels: the
  * agent reads the drawing with its own design tools, which open no file but its own.
@@ -289,6 +291,11 @@ export const DesignElementContextRecord = Schema.Struct({
   name: Schema.NullOr(ContextLabel),
   /** What its icon shows, beyond its type: a frame's format, or `arrow` for a line with a head. */
   look: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(40))),
+  /**
+   * The message is made of comments, and this element has the one whose words follow its marker.
+   * The server then keeps the agent's work to the commented elements.
+   */
+  commentId: Schema.optionalKey(ContextShortId),
 });
 export type DesignElementContextRecord = typeof DesignElementContextRecord.Type;
 
