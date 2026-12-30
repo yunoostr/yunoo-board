@@ -30,6 +30,11 @@ export function useListedAutomations(asked: {
   const { only, query, show } = asked;
   const view = useSpaceView();
   const all = useAutomations();
+  // Before the lists made below: React Compiler memoizes nothing that a hook call splits.
+  const everyProposal = useAutomationProposals();
+  const everyCode = useCodeWorkflows();
+  const everyStopped = useStoppedWorkflowEnvironmentIds();
+  const { environments: known } = useEnvironments();
   const isServerHere = (id: EnvironmentId) => isServerInOpenSpace(view, id);
   const read = {
     ...all,
@@ -42,14 +47,13 @@ export function useListedAutomations(asked: {
     unread: all.unread.filter(({ environmentId }) => isServerHere(environmentId)),
   };
   const { entries, environments, off, unread } = read;
-  const proposals = useAutomationProposals().filter(({ environmentId, proposal }) =>
+  const proposals = everyProposal.filter(({ environmentId, proposal }) =>
     isInOpenSpace(view, spaceRefOfBot(view, environmentId, proposal.botId)),
   );
   // What a project's files define says of no space that it is its own: the default one shows it.
   const isCodeHere = (id: EnvironmentId) => isInOpenSpace(view, defaultSpaceRef(view, id));
-  const everyCode = useCodeWorkflows();
   const codeOf = everyCode.filter(({ environmentId }) => isCodeHere(environmentId));
-  const stoppedFiles = useStoppedWorkflowEnvironmentIds().filter(isCodeHere);
+  const stoppedFiles = everyStopped.filter(isCodeHere);
   /** Every machine something of this page is on. */
   const places = [
     ...new Set([...environments, ...off, ...codeOf.map(({ environmentId }) => environmentId)]),
@@ -59,7 +63,6 @@ export function useListedAutomations(asked: {
     view.open === null ? asked.machines : asked.machines.filter((id) => places.includes(id));
   // ponytail: templates and the empty card go to the first server; a choice when several matters.
   const home = environments[0];
-  const { environments: known } = useEnvironments();
   const labelOf = (id: EnvironmentId) =>
     known.find((environment) => environment.environmentId === id)?.label ?? id;
   const words = query.trim().toLocaleLowerCase();
