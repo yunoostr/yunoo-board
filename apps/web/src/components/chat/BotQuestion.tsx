@@ -1,10 +1,11 @@
 import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
-import { userInputQuestionParts } from "@yunoo/client-runtime/state/inbox";
 import {
-  buildPendingUserInputAnswers,
-  isPendingUserInputOptionSelected,
+  afterBotAnswer,
+  type BotAnswerDraft,
+  botQuestionStep,
+} from "@yunoo/client-runtime/state/botQuestion";
+import {
   type PendingUserInputDraftAnswer,
-  resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
 } from "@yunoo/client-runtime/state/pending-user-input";
@@ -12,7 +13,6 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
-import { seedUserInputDraftAnswers } from "@yunoo/client-runtime/state/thread-requests";
 import type { InboxQuestionItem, ScopedThreadRef } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { useGT } from "gt-react";
@@ -30,26 +30,11 @@ import { Input } from "../ui/input";
 import { toastManager } from "../ui/toast";
 import { QuestionOptions, QuestionText } from "./PendingUserInputQuestion";
 
-type Question = InboxQuestionItem["questions"][number];
-type Drafts = Readonly<Record<string, PendingUserInputDraftAnswer>>;
-
-interface AnswerDraft {
-  readonly answers: Drafts;
-  readonly index: number;
-  /** The person writes their own answer instead of picking one. */
-  readonly writing: boolean;
-}
-
 /** What was begun here, by request: the panel can close, or the person look at another thread. */
-const useAnswerDrafts = create<Record<string, AnswerDraft>>(() => ({}));
+const useAnswerDrafts = create<Record<string, BotAnswerDraft>>(() => ({}));
 
 const forgetDraft = (requestId: string) =>
   useAnswerDrafts.setState(({ [requestId]: _, ...others }) => others, true);
-
-/** An answer that fits on a button: it says nothing more than its label. */
-const CHIP_LENGTH = 32;
-const isShort = ({ label, description, preview }: Question["options"][number]) =>
-  label.length <= CHIP_LENGTH && (description === "" || description === label) && !preview;
 
 /** Under the question, and under the name too where the panel is narrow. */
 const ANSWERS_CLASS_NAME = "col-start-3 col-end-4 min-w-0 @max-[560px]:col-start-2";
@@ -81,43 +66,23 @@ export function BotQuestion(props: {
     reportFailure: false,
   });
 
-  const index = Math.min(draft?.index ?? 0, questions.length - 1);
-  const question = questions[index];
-  if (question === undefined) return null;
-  const drafts = seedUserInputDraftAnswers(questions, { ...draft?.answers });
-  const answer = drafts[question.id];
-  const written = answer?.customAnswer ?? "";
-  const mayWrite = question.allowCustomAnswer !== false;
-  const writing = mayWrite && (draft?.writing ?? question.options.length === 0);
-  const isLast = index === questions.length - 1;
+  const step = botQuestionStep(questions, draft);
+  if (step === null) return null;
+  const { question, index, answers, answer, written, writing, mayWrite, isLast } = step;
+  const { title, context, chips } = step;
   const locked = state !== "open" || !mayAnswer;
-
-  const parts = userInputQuestionParts(questions);
-  const part = parts.questions[index];
-  const title = part?.title ?? question.question;
-  const context = [parts.context, part?.context ?? null]
-    .filter((text) => text !== null)
-    .join("\n\n");
   const direction = markdownProseDirection(`${context} ${title}`);
   const align = direction === "rtl" ? "text-right" : "text-left";
 
-  const keep = (change: Partial<AnswerDraft>) =>
+  const keep = (change: Partial<BotAnswerDraft>) =>
     useAnswerDrafts.setState((existing) => ({
       ...existing,
       [requestId]: { answers: {}, index, writing, ...existing[requestId], ...change },
     }));
 
-  const send = async (answers: Drafts) => {
-    const complete = buildPendingUserInputAnswers(questions, answers);
-    if (complete === null) {
-      const missing = questions.findIndex(
-        (entry) =>
-          entry.required !== false &&
-          resolvePendingUserInputAnswer(entry, answers[entry.id]) === null,
-      );
-      if (missing >= 0) keep({ answers, index: missing, writing: false });
-      return;
-    }
+  const send = async (
+    complete: Extract<ReturnType<typeof afterBotAnswer>, { type: "send" }>["answers"],
+  ) => {
     if (sent.current) return;
     sent.current = true;
     setState("sending");
@@ -146,14 +111,14 @@ export function BotQuestion(props: {
 
   /** Keeps this answer, then goes to the next question or sends them all. */
   const goOn = (next: PendingUserInputDraftAnswer) => {
-    const answers = { ...drafts, [question.id]: next };
-    if (isLast) void send(answers);
-    else keep({ answers, index: index + 1, writing: false });
+    const after = afterBotAnswer(questions, step, next);
+    if (after?.type === "send") void send(after.answers);
+    else if (after?.type === "ask") keep(after.draft);
   };
   const pick = (value: string) => {
     if (locked || !claimClick()) return;
     const next = togglePendingUserInputOptionSelection(question, answer, value);
-    if (question.multiSelect) keep({ answers: { ...drafts, [question.id]: next } });
+    if (question.multiSelect) keep({ answers: { ...answers, [question.id]: next } });
     else goOn(next);
   };
   const submitWritten = () => {
@@ -161,9 +126,6 @@ export function BotQuestion(props: {
     goOn(setPendingUserInputCustomAnswer(question, answer, written));
   };
 
-  const values = question.options.map((option) => option.value ?? option.label);
-  const selected = values.map((value) => isPendingUserInputOptionSelected(question, answer, value));
-  const chips = !question.multiSelect && question.options.every(isShort);
   const inTurn = questions.length > 1;
 
   return (
@@ -189,7 +151,7 @@ export function BotQuestion(props: {
           {chips || question.options.length === 0 ? null : (
             <QuestionOptions
               question={question}
-              selected={selected}
+              selected={step.options.map(({ selected }) => selected)}
               disabled={locked}
               align={align}
               cwd={props.cwd}
@@ -211,7 +173,7 @@ export function BotQuestion(props: {
                   onChange={(event) =>
                     keep({
                       answers: {
-                        ...drafts,
+                        ...answers,
                         [question.id]: setPendingUserInputCustomAnswer(
                           question,
                           answer,
@@ -256,14 +218,14 @@ export function BotQuestion(props: {
             ) : (
               <>
                 {chips
-                  ? question.options.map((option, at) => (
+                  ? step.options.map(({ option, value, selected }) => (
                       <Button
-                        key={values[at]}
+                        key={value}
                         size="sm"
-                        variant={selected[at] ? "secondary" : "outline"}
-                        aria-pressed={selected[at] === true}
+                        variant={selected ? "secondary" : "outline"}
+                        aria-pressed={selected}
                         disabled={locked}
-                        onClick={() => pick(values[at]!)}
+                        onClick={() => pick(value)}
                       >
                         {option.label}
                       </Button>
@@ -272,7 +234,7 @@ export function BotQuestion(props: {
                 {question.multiSelect ? (
                   <Button
                     size="sm"
-                    disabled={locked || resolvePendingUserInputAnswer(question, answer) === null}
+                    disabled={locked || !step.answered}
                     onClick={() => {
                       if (claimClick()) goOn(answer ?? {});
                     }}

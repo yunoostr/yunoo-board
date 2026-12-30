@@ -203,6 +203,7 @@ it.live("takes a token for chosen repositories, and has GitHub revoke it", () =>
 
     const out = yield* auth.logout(Effect.void);
     assert.include(out.message, "GitHub no longer takes their key");
+    assert.deepEqual(out.gitHubKeysLeft, []);
     assert.equal(yield* key, "");
     assert.equal(yield* userStatus(TOKEN), 401);
     assert.include((yield* auth.logout(Effect.void)).message, "have no sign-in to GitHub");
@@ -215,7 +216,8 @@ it.live("says a token may still work when GitHub doesn't revoke it, and keeps no
     const { auth, cut, giveToken, key, userStatus } = yield* world;
     yield* giveToken(TOKEN);
     yield* cut;
-    const { message } = yield* auth.logout(Effect.void);
+    const { gitHubKeysLeft, message } = yield* auth.logout(Effect.void);
+    assert.deepEqual(gitHubKeysLeft, ["token"]);
     assert.include(message, "did not confirm");
     assert.include(message, "https://github.com/settings/personal-access-tokens");
     assert.equal(yield* key, "");
@@ -306,7 +308,8 @@ it.live("nor without a record of the key it gave, or with one it can't read", ()
       yield* signIn;
       const given = yield* key;
       yield* lose;
-      const { message } = yield* auth.logout(Effect.void);
+      const { gitHubKeysLeft, message } = yield* auth.logout(Effect.void);
+      assert.deepEqual(gitHubKeysLeft, ["account", "token"]);
       assert.equal(yield* userStatus(given), 401);
       assert.notInclude(message, ENDED);
       assert.include(message, APPLICATIONS);
@@ -321,7 +324,8 @@ it.live("says the same of a browser sign-in's key", () =>
     yield* signIn;
     const given = yield* key;
     yield* cut;
-    const { message } = yield* auth.logout(Effect.void);
+    const { gitHubKeysLeft, message } = yield* auth.logout(Effect.void);
+    assert.deepEqual(gitHubKeysLeft, ["account"]);
     assert.include(message, "did not confirm");
     assert.include(message, "https://github.com/settings/applications");
     assert.equal(yield* key, "");

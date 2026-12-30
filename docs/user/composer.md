@@ -36,12 +36,14 @@ See [images and videos](#images-and-videos-in-messages) for previewing and savin
 
 ## React or reply to a message
 
-Point at a message (on touch, the buttons are always there):
+Point at a message (in a browser on a touch screen, the buttons are always there), or touch and hold it in the phone app:
 
 - **React** opens 👍 ❤️ 🎉 😂 🤔. Pick one to leave it, pick it again to take it off. A reaction starts nothing: the agent learns of it with your next message.
 - **Reply** quotes the message in the composer, then in the message you send. Click the quote to go back to the original. If the original is gone, the quote keeps its first words and says so.
 
-Both work on the agent's answers and on your own messages. A device that can only read a thread sees reactions but cannot leave one. The phone app does not show them yet.
+Both work on the agent's answers and on your own messages. A device that can only read a thread sees reactions but cannot leave one.
+
+On the phone, the same menu copies the message. To select part of its text, choose **Select text**, touch and hold the words, then tap **Done**. With VoiceOver or TalkBack on, each message also has a **Message actions** button.
 
 ## Send while the agent is working
 

@@ -172,13 +172,7 @@ export const makeSignIns = Effect.fn("protect.makeSignIns")(function* (
     return answer;
   });
 
-  const read = Effect.fn("protect.readSignIn")(function* (
-    agent: BotsAgent,
-    trusted: (known: Answer | undefined) => Duration.Duration,
-  ) {
-    const answer = yield* asking[agent].withPermit(
-      Effect.suspend(() => ask(agent, trusted(answers.get(agent)))),
-    );
+  const judge = Effect.fn("protect.judgeSignIn")(function* (agent: BotsAgent, answer: Answer) {
     const mark = (yield* readExpired)[agent];
     const signIn: BotsSignIn =
       answer.isSignedIn === undefined
@@ -190,10 +184,25 @@ export const makeSignIns = Effect.fn("protect.makeSignIns")(function* (
             : "connected";
     return { signIn, markedAt: mark?.at, files: answer.files };
   });
+  const read = Effect.fn("protect.readSignIn")(function* (
+    agent: BotsAgent,
+    trusted: (known: Answer | undefined) => Duration.Duration,
+  ) {
+    const answer = yield* asking[agent].withPermit(
+      Effect.suspend(() => ask(agent, trusted(answers.get(agent)))),
+    );
+    return yield* judge(agent, answer);
+  });
 
   /** For a screen: at most a minute old. */
   const state = (agent: BotsAgent) =>
     read(agent, () => Duration.minutes(1)).pipe(Effect.map(({ signIn }) => signIn));
+
+  /** For a screen, without asking: the last answer however old, undefined before the first. */
+  const last = Effect.fn("protect.lastSignIn")(function* (agent: BotsAgent) {
+    const known = answers.get(agent);
+    return known === undefined ? undefined : (yield* judge(agent, known)).signIn;
+  });
 
   /** Why a turn on `agent` can't start for want of a sign-in, or nothing when it can. */
   const refusal = Effect.fn("protect.signInRefusal")(function* (agent: BotsAgent) {
@@ -218,8 +227,11 @@ export const makeSignIns = Effect.fn("protect.makeSignIns")(function* (
 
   return {
     state,
+    last,
     /** Whether the bots are signed in to GitHub, and as whom: at most a minute old. */
     gitHub: gitHub.state,
+    /** The same, as `last`. */
+    lastGitHub: gitHub.last,
     refusal,
     /** Something may have signed the bots in or out: the agent, or GitHub, is asked again. */
     changed: (agent: BotsAgent | "gitHub") =>

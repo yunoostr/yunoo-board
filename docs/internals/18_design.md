@@ -101,12 +101,30 @@ The canvas is plain HTML and CSS, in
   editor another `design` whose `change` does nothing. It remembers the last present revision the
   person saw, and restoring sends that one, however much was drawn since. The version stays shown
   until the restored file is here, so what it replaces does not flash.
-  From the press on a version, `canEdit` is false and the canvas has only the hand, since a change
-  begun then could no longer be sent. What was being typed is sent first, and the version waits until
+  From the press on a version, `canEdit` is false and the canvas has only the tool that looks: it
+  selects, to read or export, and drags the view. A change begun then could no longer be sent. What was being typed is sent first, and the version waits until
   that is saved.
 - **A field can go away while someone types in it**: a click on the canvas changes the selection
   before the browser takes the focus, and React drops the `blur` of what it removes. The canvas takes
   the focus first, and each field uses `useUnsentText`.
+
+### An empty file
+
+`DesignWelcome` is all an empty canvas shows: a question and starting points while the file has no
+element, a few words on an empty page otherwise. It leaves with the first element and stays away
+while the panel is open, even when that element is deleted.
+
+- **There is one composer, and it moves.** `useComposerPlace` keeps it in one DOM node that goes from
+  the conversation to the welcome and back, so the draft, the attachments, the focus and the send are
+  the same ones. Do not render a second one. It moves only when the panel covers the conversation;
+  beside it, the starting points fill the composer where it is.
+- **A drawing does not take the box from under someone who writes.** When the first element comes
+  while the box holds something to send (a text, a file, an answer to a bot), one of its menus is open
+  or a request is on its way, the question goes and the box stays in place until that is sent or they
+  go on to something else in Design. A menu stands elsewhere on the page: `ComposerLane` knows it by
+  the React events it hands up, so do not list menus. A refused request is shown with its reason.
+- **A starting point sends nothing, and its words name Design.** A bot that also writes code could
+  build the screen instead of drawing it.
 
 ### What a hand does
 
@@ -168,15 +186,19 @@ A change is shown at once, on top of the file, and sent by
   with the same id, is sent again until there is one, and a message says that it is not saved yet.
 - **The outbox and the history belong to the file, not to the panel**, which can be closed meanwhile.
   They are in memory: what was not sent when the app closes is lost.
-- **The news of a batch can come before its answer.** The file names its last batches, so that one is
-  not counted twice.
+- **The news of a batch can come before its answer.** The file names its last batches, sent whole or
+  not, so that one is not counted twice.
 - **What was made on a change that is refused does not go either.** It counts on the version that
   change would have left, and a version is only a number: someone else's change may have it by then.
   This holds for a place, a deletion, an undo and what is put into the element, and is said once. A
   text and any other setting say the same wherever the element is, so they still go, and so does the
-  rest, in order.
+  rest, in order. No deletion goes, whatever it names: what a refused change had taken out of a frame
+  is still in it.
+- **A place is not written in another holder than the one it was worked out in**, on top or not.
 - **A deletion takes along what this window did itself, and nothing else that is new.** Refused because
   something changed since the person looked, it goes again when all of it is as this window left it.
+- **`designOutbox.random.test.ts` plays all this** in any order, against the server's own
+  `planDesignBatch`. A new rule goes there too.
 - **An element is never shown inside itself.** A move made here can meet one made elsewhere:
   `withDesignOperations` passes over the one that would close the loop, and the server refuses it. All
   that goes from an element up to its page counts on that.
@@ -199,24 +221,6 @@ Each window keeps its own history, in memory, for as long as the app is open
 - **An undo is never put on top of someone else's change.** Refused, it is back in the history, and
   refused again it leaves it, or nothing before it could be undone.
 - **Undoing is a change like any other**, and what it did is the step to redo.
-
-### An empty file
-
-`DesignWelcome` is all an empty canvas shows: a question and starting points while the file has no
-element, a few words on an empty page otherwise. It leaves with the first element and stays away
-while the panel is open, even when that element is deleted.
-
-- **There is one composer, and it moves.** `useComposerPlace` keeps it in one DOM node that goes from
-  the conversation to the welcome and back, so the draft, the attachments, the focus and the send are
-  the same ones. Do not render a second one. It moves only when the panel covers the conversation;
-  beside it, the starting points fill the composer where it is.
-- **A drawing does not take the box from under someone who writes.** When the first element comes
-  while the box holds something to send (a text, a file, an answer to a bot), one of its menus is open
-  or a request is on its way, the question goes and the box stays in place until that is sent or they
-  go on to something else in Design. A menu stands elsewhere on the page: `ComposerLane` knows it by
-  the React events it hands up, so do not list menus. A refused request is shown with its reason.
-- **A starting point sends nothing, and its words name Design.** A bot that also writes code could
-  build the screen instead of drawing it.
 
 ## What a bot draws with
 
@@ -266,6 +270,34 @@ under the pages. What is in front comes first, the reverse of the order keys.
 - **What gets selected always has its row**: what holds it opens (`useOpenLayers`). A search shows
   everything it finds and leaves what was open as it was. Nothing is arranged in a search, since rows
   between two others may be missing.
+
+## Exporting
+
+[`export/`](../../apps/web/src/components/design/export) makes a PNG or an SVG of the selected
+element, in the browser and from what is shown: an old version exports that version, and someone who
+may only read can export too. Nothing is sent to the server.
+
+- **A PNG is drawn by the canvas's own component.** `DesignShape` is rendered apart, written as HTML
+  in an SVG `foreignObject`, and the browser paints that at the chosen scale. Do not draw shapes a
+  second time here. A test compares each family of elements with a screenshot of the canvas.
+- **An image drawn that way loads nothing and inherits nothing**: fonts go in it as `data:`, and the
+  few rules of the app that `DesignShape` counts on are in `RULES`. A class added to `DesignShape`
+  has to be added there, or the comparison fails.
+- **An SVG is built from the elements, node by node** (`drawingSvg.ts`), never from HTML or a string.
+  A name or a text can therefore only be text. The file has no script, no link and no address other
+  than its own fonts.
+- **An SVG holds only what shows** (`drawingInk.ts`): not what every frame around it cuts away, nor
+  what is transparent, nor the names or ids of layers. The name of the exported element is its title.
+  A text cut in part is in it whole, and the panel says so. What another shape covers stays: the file
+  is there to be edited.
+- **Lines of text are read from the browser**, which is the one that broke them (`textLayout.ts`).
+  An SVG has each line at its place, as text that can still be selected.
+- **A file says which fonts it does not hold.** Only the default font comes with the app. For any
+  other, or for characters it does not have, the panel says so before the export.
+- **The size is that of what shows**, not of the box: outlines, letters and what goes past a frame
+  that does not cut are in it. Hidden elements are not, in either file.
+- **Limits are checked before painting** (`exportFile.ts`). A browser gives an empty image past its
+  own, so one pixel is read back too.
 
 ## A bot's hand on the canvas
 

@@ -8,6 +8,7 @@ import {
   type RuntimeMode,
 } from "@yunoo/contracts";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import { releaseThreadQueue } from "@yunoo/client-runtime/state/resume-thread";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -82,6 +83,9 @@ export function useComposerResume(input: ComposerResumeInput) {
   const resumeThreadQueue = useOrchestrationCommand(threadEnvironment.resumeThreadQueue, {
     reportFailure: false,
   });
+  const setRuntimeMode = useOrchestrationCommand(threadEnvironment.setRuntimeMode, {
+    reportFailure: false,
+  });
   const [resumingThreadKeys, setResumingThreadKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -108,7 +112,13 @@ export function useComposerResume(input: ComposerResumeInput) {
     // Commands settle into a result, so this always runs.
     const resume = async () => {
       if (resumableRunId === null) {
-        return resumeThreadQueue({ environmentId, input: { threadId } });
+        return releaseThreadQueue({
+          thread: { environmentId, id: threadId, runtimeMode: activeThread.runtimeMode },
+          runtimeMode,
+          createdAt: new Date().toISOString(),
+          setRuntimeMode,
+          resumeQueue: resumeThreadQueue,
+        });
       }
       // Read before the first await: the composer follows the route, so after the user switches
       // threads it holds the other thread's model.

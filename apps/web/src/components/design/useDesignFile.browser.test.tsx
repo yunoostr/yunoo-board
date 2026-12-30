@@ -239,7 +239,7 @@ it("does not send what was made on a change refused once it was put on top", asy
   await open();
   await slide("Photo", 40);
   await slide("Photo", 80);
-  someoneMoves("Photo");
+  save([{ type: "update", id: id("Photo"), expectedVersion: 1, props: { x: 700 } }]);
   server.apply = async (input) => {
     await gate;
     sent.push(input.operations);
@@ -368,4 +368,33 @@ it("does not delete what a bot changed after it was drawn here", async () => {
   await expect.poll(() => server.messages.length).toBe(1);
   expect(file.elements.get("Buoy")!.props.name).toBe("Red buoy");
   expect(sent).toHaveLength(3);
+});
+
+it("does not delete a frame with what a refused move had taken out of it", async () => {
+  await open();
+  await move("Photo", "Map", false);
+  await remove("Home");
+  expect(design.elements!.has("Home")).toBe(false);
+  save([{ type: "update", id: id("Photo"), expectedVersion: 1, props: { name: "Harbour" } }]);
+  letGo();
+  await expect.poll(() => server.messages.length).toBe(1);
+  await expect.poll(() => design.elements!.has("Home")).toBe(true);
+  expect(sent).toHaveLength(1);
+  expect(JSON.stringify(server.messages)).toContain("Several changes were not kept");
+  expect(file.elements.get("Photo")).toMatchObject({
+    parentId: "Home",
+    props: { name: "Harbour" },
+  });
+});
+
+it("does not write a place in another holder than the one it was made in", async () => {
+  await open();
+  await slide("Photo", 40);
+  await set("Note", { name: "Tides" });
+  someoneMoves("Photo");
+  someoneMoves("Note");
+  letGo();
+  await expect.poll(() => file.elements.get("Note")!.props.name).toBe("Tides");
+  expect(file.elements.get("Photo")).toMatchObject({ parentId: "Map", props: { x: 700 } });
+  expect(server.messages).toHaveLength(1);
 });

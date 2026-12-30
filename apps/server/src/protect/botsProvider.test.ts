@@ -165,7 +165,7 @@ const callOf = Effect.fn("callOf")(function* <E, R>(
       providerSessionId,
       botThread: true,
       driver: "codex",
-      cwd: botsFolder,
+      cwd: policy(isProtected).cwd,
     });
     // The recorder answers nothing, and the pipe reads to its end once it has written.
     return yield* Effect.raceFirst(

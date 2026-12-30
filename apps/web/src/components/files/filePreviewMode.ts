@@ -17,6 +17,13 @@ export function filePreviewReadErrorMessage(
   error: ProjectReadFileError,
   resolve: MessageResolver = m,
 ): string {
+  if (error.botsFolder === true) {
+    return resolve(
+      msg(
+        "This file is in the protected bots' folder, and protection is off or incomplete. Turn it on again to read the file.",
+      ),
+    );
+  }
   switch (error.failure) {
     case "path_not_file":
       return resolve(msg("The path is a directory or special file, not a regular file."));

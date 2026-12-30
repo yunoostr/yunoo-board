@@ -65,7 +65,7 @@ import {
 } from "./VcsProcess.ts";
 import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree, WORKTREE_REMOVE_TIMEOUT_MS } from "./worktreeRemoval.ts";
-import { botsCommand, opensBotsFolder } from "../protect/botsCommand.ts";
+import { isBotsFolder, opensBotsFolder, placeCommand } from "../protect/botsCommand.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import {
   parseRemoteNames,
@@ -1623,7 +1623,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         // cmd wrappers truncate multiline commits; leave git.cmd handling to Node lookup.
         const gitExecutable = resolved.shell ? "git" : resolved.command;
         // In a folder of the bots', git runs as their account (see protect/botsCommand.ts).
-        const asBots = yield* botsCommand({
+        const placed = yield* placeCommand({
           command: "git",
           args: spawnArgs,
           cwd: commandInput.cwd,
@@ -1631,13 +1631,21 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         }).pipe(
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
+          Effect.mapError(
+            (cause) =>
+              new GitCommandError({
+                ...gitCommandContext(commandInput),
+                detail: cause.message,
+                cause,
+              }),
+          ),
         );
-        const executable = Option.isSome(asBots) ? asBots.value.command : gitExecutable;
+        const executable = placed.asBots ? placed.command : gitExecutable;
         const child = yield* commandSpawner
           .spawn(
-            ChildProcess.make(executable, Option.isSome(asBots) ? asBots.value.args : spawnArgs, {
-              cwd: Option.isSome(asBots) ? asBots.value.cwd : commandInput.cwd,
-              env: spawnEnv,
+            ChildProcess.make(executable, placed.args, {
+              cwd: placed.cwd,
+              env: placed.env,
               // SIGTERM first lets git remove its lock files; SIGKILL ends one that ignores it.
               forceKillAfter: "1 second",
               ...(runsGitWithoutConsole(hostPlatform, executable, commandInput.args)
@@ -1907,7 +1915,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     const normalizedGitCommonDir = path.normalize(path.resolve(gitCommonDir));
     // A bots' repository lists what the bots wrote: a path there is never taken for the owner's.
     const opens = (folder: string) =>
-      opensBotsFolder({ command: "cat", args: [], cwd: folder }).pipe(
+      isBotsFolder(folder).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(Path.Path, path),
       );
@@ -2600,18 +2608,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
     // In a bots' folder, git answered as them: a root or repository it names outside their
     // folders is never taken for a place of the owner's, and the folder counts as none.
-    const opens = (command: string, folder: string) =>
-      opensBotsFolder({ command, args: [], cwd: folder }).pipe(
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-        Effect.provideService(Path.Path, path),
+    const outside = yield* Effect.gen(function* () {
+      if (!(yield* opensBotsFolder({ command: "git", args: [], cwd }))) return false;
+      return (
+        !(yield* isBotsFolder(gitCommonDir)) ||
+        (worktreeRoot !== null && !(yield* isBotsFolder(worktreeRoot)))
       );
-    if (
-      (yield* opens("git", cwd)) &&
-      (!(yield* opens("cat", gitCommonDir)) ||
-        (worktreeRoot !== null && !(yield* opens("cat", worktreeRoot))))
-    ) {
-      return null;
-    }
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    if (outside) return null;
     return {
       gitCommonDir,
       worktreeRoot,

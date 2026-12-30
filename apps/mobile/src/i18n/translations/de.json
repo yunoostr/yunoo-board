@@ -7627,6 +7627,10 @@
       }
     ]
   ],
+  "f4edc93b154d3800": "Daumen hoch",
+  "dd1b83ddc99d5efb": "Herz",
+  "1d7af2c14e0022d7": "Feier",
+  "b7ce6f3b526cf561": "Lachen",
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " Min."],
   "87bf9917a9349f91": [["hours"], " Std. ", ["minutes"], " Min."],
@@ -13883,6 +13887,18 @@
   ],
   "22061afc7cad5f74": "Adresse der Seite, die dein Browser geöffnet hat",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
+  "31b88f2895566abc": "Antworten",
+  "c5b6a80a935c74f0": "Auf diese Nachricht reagieren",
+  "01ec35fdbea477db": "Reaktion konnte nicht geändert werden",
+  "199ae5bb54c090f5": "Fertig",
+  "f10aa55a563e2dc2": "Nachrichtenaktionen",
+  "3a0acd923aa1781c": ["Reaktionen: ", ["names"]],
+  "20a2962d99f6f628": "Halte den Text gedrückt, um ihn auszuwählen.",
+  "dfcaa7a8efd41b6e": "Du",
+  "12543a98dc52468b": ["Zur Nachricht, auf die geantwortet wird: ", ["label"]],
+  "10f20fe7ed18a8e2": "Antwort abbrechen",
+  "4cc673a4ac420643": "Diese Nachricht ist nicht mehr hier",
+  "a8695ec3c7bc6318": "Aus einer anderen Unterhaltung",
   "4740c38b2edd194d": "Nur lesen. Diese Subagenten können keine Nachrichten annehmen.",
   "5a0125dd9241cdec": "Wird geladen…",
   "292cccd1075abd6e": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
@@ -14034,6 +14050,7 @@
   "7ad36fe589384935": "Behält den vollständigen Verlauf",
   "7761fa9716fb211b": "Der eingefügte Text ist zu groß für diese Nachricht",
   "9b670a4e1fb62e4a": "Entferne etwas Text oder einen Anhang und füge dann erneut ein.",
+  "e57403cf31560e7d": "Deine Antwort",
   "3731005840e1f431": "Agent stoppen",
   "80391d61ed9e0839": "Thread fortsetzen",
   "c19358bac32e58e8": "Diese Verbindung kann diese Aufgabe nicht steuern. Du kannst deinen Entwurf weiterhin bearbeiten.",
@@ -15170,6 +15187,88 @@
     ]
   ],
   "01e0d41be6d964b8": "Workflow-Dateien werden nicht pausiert: Sie werden auf ihrer eigenen Seite gestoppt.",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " braucht Sie"], "other": [["names"], " brauchen Sie"] }
+    ]
+  ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " reagiert nicht mehr"], "other": [["names"], " reagieren nicht mehr"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Ich warte auf ", ["names"]],
+  "5db288e4fb08ece9": ["Ich warte auf ", ["count"], " Bots"],
+  "2b5aead14cc337e1": ["Ich warte noch auf ", ["names"]],
+  "ee72ee04b1719f6c": ["Ich warte noch auf ", ["count"], " Bots"],
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " von ", ["total"], " Antworten"],
+        "other": [["count"], " von ", ["total"], " Antworten"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Antwort erwartet"], "other": [["count"], " Antworten erwartet"] }
+    ]
+  ],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Noch ", ["count"], " Antwort erwartet"],
+        "other": ["Noch ", ["count"], " Antworten erwartet"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weiterer Bot hat geantwortet"],
+        "other": [["count"], " weitere Bots haben geantwortet"]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " weitere Anfrage"], "other": [["count"], " weitere Anfragen"] }
+    ]
+  ],
+  "4d7d4a6112f85310": "Beantwortet",
+  "07b62455020483b0": "Vor der Antwort gestoppt",
+  "3ba515343c0e5a36": "Diese Aufgabe wurde vor einer Antwort geschlossen",
+  "17f925b37b929c9f": "Wartet auf Ihre Zustimmung",
+  "4e6eeb790936d49e": "Stellt Ihnen eine Frage",
+  "9bb3271397ec7649": ["Beginnt bald: ", ["subject"]],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Seit ", ["count"], " Min. nichts gehört"],
+        "other": ["Seit ", ["count"], " Min. nichts gehört"]
+      }
+    ]
+  ],
+  "c80cc4f1a88177d6": [["name"], " muss nicht mehr antworten"],
+  "93c8f1b882c278b7": [["name"], " hat sich inzwischen gemeldet"],
+  "60f2681ac069c95e": [["name"], " wurde nicht neu angestoßen"],
+  "9048022a56d6109e": "Es wurde nichts gesendet",
   "695f89bf972df339": "Die Automatisierungen sind angehalten",
   "d07e0c35775f1e89": "Nichts startet, bis du sie neu startest. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
   "7575262873ed33c2": "Es wird gelesen, was weitergehen würde…",
@@ -15585,5 +15684,22 @@
   "d1bf20934acea2a7": "Wird auch an die App gesendet, in ihren eigenen Worten",
   "1270c125b16d48bd": ["Weniger von ", ["field"], " anzeigen"],
   "0f9d046324b36603": [["field"], " ganz anzeigen"],
-  "6bc7d41e095831d3": "Alles anzeigen"
+  "6bc7d41e095831d3": "Alles anzeigen",
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Keine Antworten mehr zu erwarten",
+  "f09166916b051c7d": ["Aufgabe von ", ["name"], " öffnen"],
+  "3824d29c8e4a162a": ["Von ", ["name"], " geschrieben, nicht von dir"],
+  "6f850a2d501c9b19": "Verknüpften Thread öffnen",
+  "99b73cdaef7928d7": [["name"], " wird nicht gestoppt: Eine späte Antwort kommt trotzdem hier an"],
+  "ee9d759f5a1d54a6": "Neu anstoßen",
+  "7a65a09c427902de": [["name"], " wird neu angestoßen"],
+  "42c173252dd453b3": "Ohne weitermachen",
+  "8f80085ed15f035d": ["Ohne ", ["name"], " weitermachen"],
+  "88ac0b8ff5a06eac": ["Ihre Antwort an ", ["name"]],
+  "0efe255f0b681e79": ["Antwort an ", ["name"], " senden"],
+  "5df4ae7aee07f400": "Nächste Frage",
+  "709c1330fdb69056": "Andere Antwort",
+  "b81daff902d87761": "Vorherige Frage",
+  "2809aeaf6482b9b8": "Ihre Antwort",
+  "a26d6014a02d2283": "Zurück zu den vorgeschlagenen Antworten"
 }

@@ -85,6 +85,8 @@ import {
 } from "./designView";
 
 export type DesignTool = "select" | "hand" | DesignDrawTool;
+/** `look` is for a drawing that takes no change: a click selects, and a drag moves the page. */
+type CanvasTool = DesignTool | "look";
 
 /** How far a finger or a click may slip and still count as one, in pixels. */
 const SLIP = 4;
@@ -157,7 +159,7 @@ export interface DesignCanvasProps {
   readonly selectedIds: ReadonlyArray<string>;
   /** Each press adds to what is selected or takes away from it, as with Shift. */
   readonly isAdding: boolean;
-  readonly tool: DesignTool;
+  readonly tool: CanvasTool;
   readonly canEdit: boolean;
   readonly size: DesignSize | null;
   readonly onResize: (size: DesignSize) => void;
@@ -484,11 +486,6 @@ export function DesignCanvas({
       gesture.current = { type: "pan" };
       return;
     }
-    if (tool === "hand" && !canEdit && event.button === 0 && !spaceHeld) {
-      // Nothing can be changed, as in an old version: the hand can also select.
-      gesture.current = { type: "touch", from: from.at };
-      return;
-    }
     if (event.button === 1 || tool === "hand" || spaceHeld) {
       // The middle button would start the browser's own scrolling.
       event.preventDefault();
@@ -497,6 +494,10 @@ export function DesignCanvas({
       return;
     }
     if (tree === null) return;
+    if (tool === "look") {
+      gesture.current = { type: "touch", from: from.at };
+      return;
+    }
     if (tool !== "select") {
       if (tool === "text") gesture.current = { type: "write", from: from.at };
       else beginDraw(tree, tool, from);
@@ -574,7 +575,7 @@ export function DesignCanvas({
     const current = gesture.current;
     if (current?.type === "touch" && distance(at, current.from) > SLIP) {
       gesture.current = { type: "pan" };
-      setPanning(true);
+      setPanning(event.pointerType === "mouse");
       camera.set(panned(view, at.x - current.from.x, at.y - current.from.y));
     } else if (current?.type === "pan") {
       camera.set(panned(view, at.x - before.x, at.y - before.y));
@@ -676,7 +677,7 @@ export function DesignCanvas({
         tabbedTo && "ring-2 ring-ring ring-inset",
         panning
           ? "cursor-grabbing"
-          : tool === "hand" || spaceHeld
+          : tool === "hand" || tool === "look" || spaceHeld
             ? "cursor-grab"
             : tool === "text"
               ? "cursor-text"
