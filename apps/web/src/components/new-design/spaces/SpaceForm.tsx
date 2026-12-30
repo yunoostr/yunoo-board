@@ -15,6 +15,7 @@ import {
   SpaceRejectedError,
 } from "@yunoo/contracts";
 import { useGT } from "gt-react";
+import { ImageIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -32,7 +33,8 @@ import { Dialog, DialogPopup } from "../../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { FlatFace } from "../BotBarRow";
-import { SpaceIcon, spaceGlyph, spaceLetter } from "./SpaceIcon";
+import { SpaceIcon, spaceGlyph, spaceLetter, SpaceMark, SpacePicture } from "./SpaceIcon";
+import { SpaceImageSteps } from "./SpaceImageSteps";
 import { type SpaceForm, useSpaceFormStore } from "./spaceFormStore";
 import { useSpaceOutcome } from "./useSpaceActions";
 import { useSpaceNavigation } from "./useSpaceNavigation";
@@ -157,6 +159,9 @@ function SpaceFields({
       SPACE_COLORS[0],
   );
   const [icon, setIcon] = useState<string | null>(edited?.icon ?? null);
+  /** The image to send; null takes away the one it has, undefined leaves it. */
+  const [image, setImage] = useState<string | null>();
+  const [choosingImage, setChoosingImage] = useState(false);
   const [chosen, setChosen] = useState<ReadonlyArray<BotId>>(
     form.kind === "new" && form.bot !== undefined ? [form.bot.id] : before,
   );
@@ -167,6 +172,7 @@ function SpaceFields({
   const running = useRef(false);
 
   const isDefault = edited?.isDefault === true;
+  const hasImage = image === undefined ? edited?.image !== undefined : image !== null;
   const name = typed.trim();
   const others = spaces.filter((space) => space.id !== edited?.id);
   const problem = refused === name ? "taken" : nameProblem(name, others, isDefault);
@@ -203,7 +209,13 @@ function SpaceFields({
     if (edited === null) {
       const result = await create({
         environmentId: at,
-        input: { name, color, icon, ...(chosen.length === 0 ? {} : { addBots: chosen }) },
+        input: {
+          name,
+          color,
+          icon,
+          ...(typeof image === "string" ? { image } : {}),
+          ...(chosen.length === 0 ? {} : { addBots: chosen }),
+        },
       });
       if (failed(result, gt`Could not create ${{ space: name }}`)) return;
       onClose();
@@ -219,6 +231,7 @@ function SpaceFields({
       ...(name === edited.name ? {} : { name: name === "" ? null : name }),
       ...(color === edited.color ? {} : { color }),
       ...(icon === edited.icon ? {} : { icon }),
+      ...(image === undefined || (image === null && edited.image === undefined) ? {} : { image }),
       ...(addBots.length === 0 ? {} : { addBots }),
       ...(removeBots.length === 0 ? {} : { removeBots }),
     };
@@ -243,6 +256,18 @@ function SpaceFields({
     setSaving(false);
   };
 
+  if (choosingImage) {
+    return (
+      <SpaceImageSteps
+        onKeep={(kept) => {
+          setImage(kept);
+          setChoosingImage(false);
+        }}
+        onCancel={() => setChoosingImage(false)}
+      />
+    );
+  }
+
   return (
     <form
       noValidate
@@ -258,7 +283,26 @@ function SpaceFields({
           : gt`Edit the space`}
       </DialogPrimitive.Title>
       <div className="mt-4 flex items-center gap-3.5">
-        <SpaceIcon space={{ name, color, icon }} size={56} />
+        <button
+          type="button"
+          aria-label={hasImage ? gt`Change the image` : gt`Add an image`}
+          onClick={() => setChoosingImage(true)}
+          className="group relative shrink-0 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {typeof image === "string" ? (
+            <SpacePicture url={image} size={56} />
+          ) : edited !== null && hasImage ? (
+            <SpaceIcon space={edited} size={56} />
+          ) : (
+            <SpaceMark space={{ name, color, icon }} size={56} />
+          )}
+          <span
+            aria-hidden
+            className="absolute inset-0 grid place-items-center rounded-2xl bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100"
+          >
+            <ImageIcon className="size-5" />
+          </span>
+        </button>
         <input
           ref={nameRef}
           autoFocus
@@ -284,33 +328,48 @@ function SpaceFields({
             : gt`Give this space a name.`}
         </p>
       )}
-      <RadioGroup
-        aria-label={gt`Color`}
-        value={color}
-        onValueChange={(value: string) => setColor(value)}
-        className="-mx-1.25 mt-4 flex flex-wrap gap-0.5"
-      >
-        {SPACE_COLORS.map((value) => (
-          <Swatch key={value} name={colorNames[value]} value={value}>
-            <span className="size-5 rounded-full" style={{ background: value }} />
-          </Swatch>
-        ))}
-      </RadioGroup>
-      <RadioGroup
-        aria-label={gt`Icon`}
-        value={spaceGlyph(icon) === null ? LETTER : icon}
-        onValueChange={(value: string) => setIcon(value === LETTER ? null : value)}
-        className="-ms-1.25 -me-1.5 mt-1.5 flex flex-wrap gap-x-px gap-y-0.5"
-      >
-        <Swatch name={gt`First letter`} value={LETTER}>
-          <span className="font-semibold">{spaceLetter(name)}</span>
-        </Swatch>
-        {SPACE_ICONS.map((value) => (
-          <Swatch key={value} name={iconNames[value]} value={value}>
-            {spaceGlyph(value)}
-          </Swatch>
-        ))}
-      </RadioGroup>
+      <div className="mt-4 flex gap-1.5">
+        <Button variant="outline" size="sm" type="button" onClick={() => setChoosingImage(true)}>
+          {hasImage ? null : <ImageIcon />}
+          {hasImage ? gt`Replace the image` : gt`Import an image`}
+        </Button>
+        {hasImage ? (
+          <Button variant="ghost-muted" size="sm" type="button" onClick={() => setImage(null)}>
+            {gt({ context: "button, takes the image of a space away" })`Remove`}
+          </Button>
+        ) : null}
+      </div>
+      {hasImage ? null : (
+        <>
+          <RadioGroup
+            aria-label={gt`Color`}
+            value={color}
+            onValueChange={(value: string) => setColor(value)}
+            className="-mx-1.25 mt-4 flex flex-wrap gap-0.5"
+          >
+            {SPACE_COLORS.map((value) => (
+              <Swatch key={value} name={colorNames[value]} value={value}>
+                <span className="size-5 rounded-full" style={{ background: value }} />
+              </Swatch>
+            ))}
+          </RadioGroup>
+          <RadioGroup
+            aria-label={gt`Icon`}
+            value={spaceGlyph(icon) === null ? LETTER : icon}
+            onValueChange={(value: string) => setIcon(value === LETTER ? null : value)}
+            className="-ms-1.25 -me-1.5 mt-1.5 flex flex-wrap gap-x-px gap-y-0.5"
+          >
+            <Swatch name={gt`First letter`} value={LETTER}>
+              <span className="font-semibold">{spaceLetter(name)}</span>
+            </Swatch>
+            {SPACE_ICONS.map((value) => (
+              <Swatch key={value} name={iconNames[value]} value={value}>
+                {spaceGlyph(value)}
+              </Swatch>
+            ))}
+          </RadioGroup>
+        </>
+      )}
       {form.kind === "new" && form.bot === undefined && editable.length > 1 ? (
         <>
           <span className="mt-5 mb-2 text-xs text-nd-text-faint">{gt`Environment`}</span>

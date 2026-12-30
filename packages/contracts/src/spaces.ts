@@ -43,9 +43,12 @@ const SpaceIcon = Schema.NullOr(
   Schema.String.check(Schema.isPattern(/^[a-z][a-z-]*$/), Schema.isMaxLength(32)),
 );
 
-/** Names a picture by what is in it: another picture has another name. */
+/**
+ * Names a picture by what is in it: another picture has another name. Any ending, so that a format
+ * of a newer server does not hide its spaces.
+ */
 export const SpaceImage = Schema.String.check(
-  Schema.isPattern(/^[0-9a-f]{64}\.(?:png|jpg|webp)$/),
+  Schema.isPattern(/^[0-9a-f]{64}\.[a-z0-9]{1,8}$/),
 ).pipe(Schema.brand("SpaceImage"));
 export type SpaceImage = typeof SpaceImage.Type;
 /** A PNG, JPEG or WebP as a base64 data URL. The server checks the bytes, not the declared type. */
