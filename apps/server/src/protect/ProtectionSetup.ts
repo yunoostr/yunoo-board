@@ -1,8 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off -- the account Yunoo runs under comes from the OS.
 /**
  * Turns protection on and off from the app, once the machine's own window got an administrator's
- * password: polkit asks, Yunoo never sees it. Where no such window can open, says which command
- * does it.
+ * password: polkit or macOS asks, Yunoo never sees it. Where no such window can open, says which
+ * command does it.
  */
 import * as NodeOS from "node:os";
 
@@ -38,6 +38,7 @@ import { activatedState, makeStagingFolder, stageAgents } from "./activation.ts"
 import * as BotAccount from "./BotAccount.ts";
 import { GITHUB_KEYS_FILE, kindsOf, makeGitHubKeys } from "./BotGitHub.ts";
 import { deactivate, leaveGitHub, leavesSomething, offReport } from "./deactivation.ts";
+import { MAC_WINDOW } from "./macCommands.ts";
 import { ROOT_SCRIPT } from "./scripts.ts";
 import { offersProtection, releaseTargets } from "./system.ts";
 
@@ -63,7 +64,9 @@ const PASSWORD_TIME = "10 minutes";
 const STAGED_FOR = "30 minutes";
 /** Where systems keep polkit's pkexec, the second on NixOS. */
 const PKEXEC = ["/usr/bin/pkexec", "/run/wrappers/bin/pkexec"];
-/** pkexec's exit code when the window was closed. */
+/** The program and first arguments that run what follows as root, once a window was answered. */
+type AskInWindow = readonly [command: string, ...args: ReadonlyArray<string>];
+/** Its exit code when the window was closed. */
 const DISMISSED = 126;
 
 const failed = (detail: string) => new SetupFailure({ reason: "failed", detail });
@@ -84,10 +87,21 @@ export class ProtectionSetup extends Context.Service<
   }
 >()("yunoo/protect/ProtectionSetup") {}
 
-/** The system's pkexec, when a window of this machine's can ask for the password through it. */
+/** What opens a window of this machine's that asks for the password, when one can. */
 const windowOpener = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const fs = yield* FileSystem.FileSystem;
+  if ((yield* HostProcess.Platform) === "darwin") {
+    if (env.SSH_CONNECTION) return undefined;
+    // Only what the person's open session started can show a window there.
+    const session = yield* (yield* ProcessRunner.ProcessRunner)
+      .run({ command: "/bin/launchctl", args: ["managername"], timeout: "10 seconds" })
+      .pipe(Effect.option);
+    const hasWindows = Option.isSome(session) && session.value.stdout.trim() === "Aqua";
+    return hasWindows
+      ? (["/bin/sh", "-c", MAC_WINDOW, "yunoo-window"] satisfies AskInWindow)
+      : undefined;
+  }
   // A display forwarded over SSH is another machine's.
   if (!(env.WAYLAND_DISPLAY || env.DISPLAY) || env.SSH_CONNECTION) return undefined;
   const kernel = yield* fs
@@ -96,7 +110,9 @@ const windowOpener = Effect.gen(function* () {
   // WSL shows windows, but has nothing that asks for a password.
   if (kernel.toLowerCase().includes("microsoft")) return undefined;
   for (const pkexec of PKEXEC) {
-    if (yield* fs.exists(pkexec).pipe(Effect.orElseSucceed(() => false))) return pkexec;
+    // Never a question on the terminal the server may have been started from.
+    const ask: AskInWindow = [pkexec, "--disable-internal-agent"];
+    if (yield* fs.exists(pkexec).pipe(Effect.orElseSucceed(() => false))) return ask;
   }
   return undefined;
 });
@@ -125,10 +141,10 @@ export const make = Effect.gen(function* () {
     // The command wants the account Yunoo runs under, and none was tried as root.
     (yield* HostProcess.UserId) !== 0;
 
-  const pkexec = supported ? yield* windowOpener : undefined;
+  const ask = supported ? yield* windowOpener : undefined;
   let turnOn: BotProtectionSetup["turnOn"] = !supported
     ? "none"
-    : pkexec === undefined
+    : ask === undefined
       ? "command"
       : "window";
   let step: BotProtectionSetup["step"] = null;
@@ -183,35 +199,23 @@ export const make = Effect.gen(function* () {
   });
 
   /**
-   * A root shell, started by polkit once its window got the password. It then waits for a word on
+   * A root shell, started by the system once its window got the password. It then waits for a word on
    * its input: given up before, by the person or because this server stopped, it ends
    * there, and the machine is as it was.
    */
   const askAdministrator = Effect.fn("ProtectionSetup.askAdministrator")(function* (
-    pkexec: string,
+    [command, ...first]: AskInWindow,
     script: string,
     args: ReadonlyArray<string>,
   ) {
     const root = yield* spawner.spawn(
-      ChildProcess.make(
-        pkexec,
-        [
-          // Never a question on the terminal the server may have been started from.
-          "--disable-internal-agent",
-          "/bin/sh",
-          "-c",
-          script,
-          "yunoo-protect",
-          ...args,
-        ],
-        {
-          cwd: "/",
-          // pkexec refuses a shell the machine doesn't list; its messages are read in English.
-          env: { SHELL: "/bin/sh", LANGUAGE: "C", LC_ALL: "C" },
-          extendEnv: true,
-          forceKillAfter: "3 seconds",
-        },
-      ),
+      ChildProcess.make(command, [...first, "/bin/sh", "-c", script, "yunoo-protect", ...args], {
+        cwd: "/",
+        // pkexec refuses a shell the machine doesn't list; its messages are read in English.
+        env: { SHELL: "/bin/sh", LANGUAGE: "C", LC_ALL: "C" },
+        extendEnv: true,
+        forceKillAfter: "3 seconds",
+      }),
     );
     // Once root's, it can't be killed from here: the end of its input stops it.
     yield* Effect.addFinalizer(() => Stream.run(Stream.empty, root.stdin).pipe(Effect.ignore));
@@ -326,11 +330,11 @@ export const make = Effect.gen(function* () {
   });
 
   const change = Effect.fn("ProtectionSetup.turnOn")(
-    function* (pkexec: string) {
+    function* (ask: AskInWindow) {
       yield* moveTo("preparing");
       const agents = yield* stage;
       yield* moveTo("password");
-      const { goOn } = yield* askAdministrator(pkexec, TURN_ON, [
+      const { goOn } = yield* askAdministrator(ask, TURN_ON, [
         "on",
         username,
         ...(agents.isNew ? [agents.folder] : []),
@@ -363,9 +367,9 @@ export const make = Effect.gen(function* () {
 
   /** What `yunoo protect --off` does, asking in the machine's own window. */
   const changeOff = Effect.fn("ProtectionSetup.turnOff")(
-    function* (pkexec: string) {
+    function* (ask: AskInWindow) {
       yield* moveOff({ step: "password" });
-      const { goOn } = yield* askAdministrator(pkexec, TURN_OFF, [ROOT_SCRIPT, username]);
+      const { goOn } = yield* askAdministrator(ask, TURN_OFF, [ROOT_SCRIPT, username]);
       yield* Effect.gen(function* () {
         yield* moveOff({ step: "applying" });
         let gitHub: ReadonlyArray<string> = [];
@@ -408,7 +412,7 @@ export const make = Effect.gen(function* () {
 
   /** Starts it, once at a time. It is the server's own: closing the page that asked, or its
    * connection, doesn't end it. */
-  const start = (way: "on" | "off", change: (pkexec: string) => Effect.Effect<void>) =>
+  const start = (way: "on" | "off", change: (ask: AskInWindow) => Effect.Effect<void>) =>
     one.withPermit(
       Effect.gen(function* () {
         if (!(yield* settings.getSettings).appsEnabled) {
@@ -419,7 +423,7 @@ export const make = Effect.gen(function* () {
           return yield* new BotProtectionError({ reason: "busy" });
         }
         if ((yield* account.isOn) === (way === "on")) return;
-        if (turnOn !== "window" || pkexec === undefined) {
+        if (turnOn !== "window" || ask === undefined) {
           return yield* new BotProtectionError({ reason: "unavailable" });
         }
         if (way === "on") failure = null;
@@ -430,7 +434,7 @@ export const make = Effect.gen(function* () {
           left: null,
           gitHubKeysLeft: way === "off" ? off.gitHubKeysLeft : [],
         };
-        running = { way, fiber: yield* change(pkexec).pipe(Effect.forkIn(scope)) };
+        running = { way, fiber: yield* change(ask).pipe(Effect.forkIn(scope)) };
       }),
     );
 

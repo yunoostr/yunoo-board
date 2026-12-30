@@ -9,7 +9,7 @@ import { afterEach, assert, beforeEach, describe, it } from "vite-plus/test";
 
 import { BOT_READ_NAMED_SCRIPT, BOT_READ_SCRIPT, BOTS_HOME } from "./scripts.ts";
 
-const isLinux = HostProcess.Platform.defaultValue() === "linux";
+const runsScripts = HostProcess.Platform.defaultValue() !== "win32";
 let root = "";
 let home = "";
 let work = "";
@@ -36,7 +36,7 @@ const sh = (script: string, args: ReadonlyArray<string>) => {
 const inFolder = (file: string, max = 100) => sh(BOT_READ_SCRIPT, [work, file, String(max)]);
 const named = (file: string, max = 100) => sh(BOT_READ_NAMED_SCRIPT, [file, String(max)]);
 
-describe.skipIf(!isLinux)("a file of the bots', read as their account", () => {
+describe.skipIf(!runsScripts)("a file of the bots', read as their account", () => {
   it("gives a regular file, its size first, no further than asked", () => {
     assert.strictEqual(inFolder("src/a.ts"), "6\nhello\n");
     assert.strictEqual(inFolder("src/a.ts", 2), "6\nhe");

@@ -164,3 +164,43 @@ while ($more) {
   }
 }
 print "$_ $run{$_}\\n" for keys %run;'`;
+
+/**
+ * As the owner: runs what follows as root once macOS's own window got an administrator's password,
+ * which goes to macOS alone. That window lends the command no input and holds back what it says, so
+ * both go through pipes only the owner opens. Exits 126 when the window was closed.
+ */
+export const MAC_WINDOW = `umask 077
+pipes=$(mktemp -d) || exit 1
+trap 'rm -rf "$pipes"' EXIT
+mkfifo "$pipes/in" "$pipes/out" "$pipes/err" || exit 1
+exec 4<&0
+cat <&4 >"$pipes/in" &
+input=$!
+cat <"$pipes/out" &
+output=$!
+cat <"$pipes/err" >&2 &
+errors=$!
+/usr/bin/osascript -e 'on run argv
+set asked to ""
+repeat with word in argv
+set asked to asked & quoted form of (word as text) & " "
+end repeat
+do shell script asked with prompt "Yunoo sets up the account that protects your apps." with administrator privileges
+end run' -- /bin/sh -c 'pipes="$1"
+shift
+exec "$@" <"$pipes/in" >"$pipes/out" 2>"$pipes/err"' yunoo-window "$pipes" "$@" >/dev/null 2>"$pipes/said" 4<&- &
+window=$!
+trap 'kill "$window" "$input" "$output" "$errors" 2>/dev/null; exit 1' TERM INT HUP
+wait "$window"
+code=$?
+said=$(cat "$pipes/said")
+case "$said" in
+  *"(-128)"*) code=126 ;;
+  *"(-1713)"*) echo "No authentication agent found." >&2 ;;
+esac
+# Root's side opened them, or never will.
+case "$code" in 0) wait "$output" "$errors" ;; *) sleep 0.2 ;; esac
+kill "$input" "$output" "$errors" 2>/dev/null
+exit "$code"
+`;

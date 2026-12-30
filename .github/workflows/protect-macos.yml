@@ -11,7 +11,9 @@ on:
       - apps/server/src/protect/**
       - apps/server/src/cli/protect.ts
       - apps/server/scripts/protect-scripts.ts
+      - apps/server/scripts/protect-trial-server.ts
       - scripts/protect-trial/agent.sh
+      - scripts/protect-trial/mac-cli.sh
       - scripts/protect-trial/mac.sh
       - scripts/protect-trial/trial.sh
       - .github/workflows/protect-macos.yml
@@ -58,3 +60,28 @@ jobs:
         run: |
           node apps/server/scripts/protect-scripts.ts "$RUNNER_TEMP/scripts"
           sudo sh scripts/protect-trial/mac.sh "$RUNNER_TEMP/scripts"
+
+  cli:
+    name: CLI
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter yunoo...
+          restore-pnpm-store: "false"
+          save-pnpm-store: "false"
+
+      - name: Test the scripts
+        run: vp test run src/protect
+        working-directory: apps/server
+
+      - name: Run the CLI trial
+        if: ${{ !cancelled() }}
+        run: sh scripts/protect-trial/mac-cli.sh

@@ -17,7 +17,7 @@ import {
   ROOT_SCRIPT,
 } from "./scripts.ts";
 
-const isLinux = HostProcess.Platform.defaultValue() === "linux";
+const runsScripts = HostProcess.Platform.defaultValue() !== "win32";
 const STAMP = "20261229T101500Z";
 let root = "";
 let bots = "";
@@ -56,7 +56,7 @@ const held = () =>
   Number(sh(CHAT_HELD, [owners], sh(CHAT_SEND, [bots, "names"]).stdout).stdout.toString());
 const apart = () => `${owners}/from-protection-${STAMP}`;
 
-describe.skipIf(!isLinux)("a bot's chat folder, back to the owner's", () => {
+describe.skipIf(!runsScripts)("a bot's chat folder, back to the owner's", () => {
   it("brings new files, and leaves what is the same as it is", () => {
     write(`${bots}/notes/a file.md`, "new");
     write(`${bots}/same.md`, "same");
@@ -260,7 +260,7 @@ describe.skipIf(!isLinux)("a bot's chat folder, back to the owner's", () => {
   });
 });
 
-describe.skipIf(!isLinux)("a bot's chat folder, filled from the owner's", () => {
+describe.skipIf(!runsScripts)("a bot's chat folder, filled from the owner's", () => {
   const chat = () => `${root}/chats/abc/gojo`;
   const run = (since: string, stamp: string) =>
     sh(
@@ -315,7 +315,7 @@ describe.skipIf(!isLinux)("a bot's chat folder, filled from the owner's", () => 
   });
 });
 
-it.skipIf(!isLinux)("writes root's script so that a plain shell reads it", () => {
+it.skipIf(!runsScripts)("writes root's script so that a plain shell reads it", () => {
   const checked = NodeChildProcess.spawnSync("sh", ["-n"], { input: ROOT_SCRIPT });
   assert.strictEqual(checked.status, 0, checked.stderr.toString());
 });
