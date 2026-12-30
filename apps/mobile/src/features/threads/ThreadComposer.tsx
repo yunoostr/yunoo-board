@@ -1147,6 +1147,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     draftKey: composerDraftKey,
                   }
             }
+            // A bot's page has its own way to choose the project.
+            choosesFolder={props.isDraft === true && !props.toolbarControl}
             supportsFiles={props.serverConfig !== null}
             skills={composerMenu.skills}
             offersGoal={

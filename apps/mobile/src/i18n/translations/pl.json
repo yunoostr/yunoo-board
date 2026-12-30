@@ -346,6 +346,7 @@
   "403fdca2e97382a8": "Pliki niedostępne",
   "647d0f1fcd176e83": "Loading files…",
   "51b91978b22fe2c8": "Przeszukiwanie plików…",
+  "b3eb3e37e514fbe3": "Zmień",
   "f4f273f98f62d092": "Couldn't load files",
   "2155bbe204e58369": "This folder is empty",
   "98e41f32da95fc81": "No matching files",
@@ -9074,6 +9075,7 @@
   "499d4cb718be8538": "Osiągnięto limit użycia",
   "100183e87c4804c4": "Nie udało się przygotować workspace",
   "1924d4ae441eeda0": "Nie potwierdzono dostarczenia odpowiedzi",
+  "00b9eb5bde360a7a": "Nowa wiadomość",
   "8f902cf4bcc79908": "Praca wznowiona",
   "257edec5a125ff6e": "Błąd dostawcy",
   "dd4c9171aa1932db": "Kontekst przekazany",
@@ -13493,6 +13495,7 @@
   "3adbdb7115b605a7": ["od ", ["since"], " do ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "fad6916d0976b676": "and",
+  "cd57bf61f8f39db7": ["Napisz do: ", ["name"]],
   "4c1cbf09df577d5b": [
     [
       "count",
@@ -15517,6 +15520,7 @@
   ],
   "ef26178bd63b5b75": "Zwija działające wątki.",
   "59f956b4745a8a17": "Rozwija działające wątki.",
+  "2d4c50206071e322": "Model bota",
   "e590a7ed65dffcee": [
     [
       "count",

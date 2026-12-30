@@ -47,6 +47,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   appendComposerDraftAttachments,
+  assignNewTaskDraftBot,
   type ComposerDraftInsertion,
   type ComposerDraftWorkspaceSelection,
   composerDraftsLoadedAtom,
@@ -194,7 +195,11 @@ type NewTaskFlowContextValue = {
   readonly selectedModelOption: ModelOption | null;
   readonly selectedProviderStatus: ServerProvider | null;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
+  /** The bot the draft goes to, and null without one. */
+  readonly botId: BotId | null;
   readonly setProject: (project: EnvironmentProject) => void;
+  /** Gives the draft to a bot of `project`'s machine, or to none, and starts it in `project`. */
+  readonly setBot: (botId: BotId | null, project: EnvironmentProject) => void;
   /** The flow's project, read when a continuation resumes after an await. */
   readonly getSelectedProjectKey: () => string | null;
   /**
@@ -587,6 +592,18 @@ export function NewTaskFlowProvider(
     });
   };
 
+  const setBot = (botId: BotId | null, project: EnvironmentProject) => {
+    const draftKey = carryDraftContentTo(project, {
+      keepPullRequestWorkspace: isSameRepository(project, selectedProject),
+    });
+    assignNewTaskDraftBot(draftKey, botId);
+    updateFlow({
+      draftKey,
+      environmentId: project.environmentId,
+      projectKey: scopedProjectKey(project.environmentId, project.id),
+    });
+  };
+
   const selectEnvironment = (environmentId: EnvironmentId) => {
     const match = resolveEnvironmentProjectMatch(
       projects.filter((project) => project.environmentId === environmentId),
@@ -965,7 +982,9 @@ export function NewTaskFlowProvider(
     selectedModelOption,
     selectedProviderStatus,
     providerGroups,
+    botId: draftStamp?.botId ?? null,
     setProject,
+    setBot,
     getSelectedProjectKey: () => readFlow().projectKey,
     unopenableRouteDraft:
       props.routeDraftId !== undefined &&

@@ -67,6 +67,7 @@ import {
 } from "./composerDraftOperations";
 import {
   isNewTaskDraftKey,
+  NEW_MESSAGE_DRAFT_KEY,
   newTaskDraftKey,
   parseLegacyNewTaskDraftKey,
 } from "./new-task-draft-key";
@@ -2207,6 +2208,53 @@ export function retargetNewTaskDraft(
       },
     };
   });
+}
+
+/**
+ * Gives a new-task draft to a bot of its project's machine, or to none. A bot works in a worktree
+ * of its own, so its draft asks for one; without a bot the project's default is back, unless a
+ * branch was chosen.
+ */
+export function assignNewTaskDraftBot(draftKey: string, botId: BotId | null): void {
+  updateComposerDrafts((current) => {
+    const draft = current[draftKey];
+    if (draft?.project === undefined) return current;
+    const { botId: from, ...project } = draft.project;
+    const { workspaceSelection, ...retained } = draft;
+    const ownWorktree = workspaceSelection?.mode === "worktree";
+    const selection =
+      botId !== null && !ownWorktree
+        ? { mode: "worktree" as const, branch: null, worktreePath: null }
+        : botId === null && ownWorktree && workspaceSelection.branch === null
+          ? undefined
+          : workspaceSelection;
+    if ((from ?? null) === botId && selection === workspaceSelection) return current;
+    return {
+      ...current,
+      [draftKey]: {
+        ...retained,
+        ...(selection === undefined ? {} : { workspaceSelection: selection }),
+        project: botId === null ? project : { ...project, botId },
+      },
+    };
+  });
+}
+
+/**
+ * The draft of the "New message" page, ready to open: the one left there when something was
+ * written in it, else a blank one for `project`.
+ */
+export async function openNewMessageDraft(project: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+}): Promise<string> {
+  await waitForComposerDraftsLoaded();
+  const left = appAtomRegistry.get(composerDraftsAtom)[NEW_MESSAGE_DRAFT_KEY];
+  if (left?.project === undefined || (left.text.trim() === "" && left.attachments.length === 0)) {
+    clearComposerDraft(NEW_MESSAGE_DRAFT_KEY);
+    retargetNewTaskDraft(NEW_MESSAGE_DRAFT_KEY, project);
+  }
+  return NEW_MESSAGE_DRAFT_KEY;
 }
 
 /** Retargets a saved draft after loading. Returns false if absent or cancelled before the write. */
