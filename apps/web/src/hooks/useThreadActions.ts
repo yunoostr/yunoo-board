@@ -506,21 +506,23 @@ export function useThreadActions() {
 
     if (wasOpen && !navigatedDuringArchive) {
       const { environmentId } = threadRef;
-      const navigationResult = await settlePromise(() =>
-        botPlace === null
-          ? handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId))
-          : botPlace.threadId === null
-            ? router.navigate({
-                to: "/bots/$environmentId/$botId",
-                params: { environmentId, botId: botPlace.botId },
-                replace: true,
-              })
-            : router.navigate({
-                to: "/$environmentId/$threadId",
-                params: buildThreadRouteParams(scopeThreadRef(environmentId, botPlace.threadId)),
-                replace: true,
-              }),
-      );
+      const navigationResult = await settlePromise(async () => {
+        if (botPlace === null) {
+          await handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId));
+        } else if (botPlace.threadId === null) {
+          await router.navigate({
+            to: "/bots/$environmentId/$botId",
+            params: { environmentId, botId: botPlace.botId },
+            replace: true,
+          });
+        } else {
+          await router.navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(scopeThreadRef(environmentId, botPlace.threadId)),
+            replace: true,
+          });
+        }
+      });
       if (navigationResult._tag === "Failure") {
         return navigationResult;
       }
