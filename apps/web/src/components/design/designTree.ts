@@ -395,16 +395,15 @@ const hits = (node: DesignNode, point: DesignPoint, reach: number) => {
 };
 
 /**
- * What is under a point, from what the page holds to the element on top. `reach` is how far from a
- * thin or tiny element a click still counts, in units of the page. The shapes of a combination are found
- * where it shows, or anywhere once it `isEntered`. Those of a mask are found inside its shape, and the
- * shape itself, which is not drawn, once it `isChosen`.
+ * What is under a point, from the page's own to the element on top. `reach`, in units of the page, is how
+ * far from a thin element a click counts. The shapes of a combination are found where it shows, or
+ * anywhere once it `isOpen`: chosen or entered. That of a mask is found once it `isChosen`.
  */
 export function nodesAt(
   nodes: ReadonlyArray<DesignNode>,
   point: DesignPoint,
   reach: number,
-  isEntered: (id: string) => boolean = () => false,
+  isOpen: (id: string) => boolean = () => false,
   isChosen: (id: string) => boolean = () => false,
 ): ReadonlyArray<DesignNode> {
   for (const node of nodes.toReversed()) {
@@ -413,11 +412,11 @@ export function nodesAt(
     const { mask } = node;
     if (mask !== undefined && !isInMask(mask, at)) continue;
     const isHit = hits(node, point, reach);
-    const isOpen = node.combined === undefined ? !node.clips : isEntered(node.element.id);
-    if (isHit || isOpen) {
+    const hasMore = node.combined === undefined ? !node.clips : isOpen(node.element.id);
+    if (isHit || hasMore) {
       const held =
         mask === undefined || isChosen(mask.shape) ? node.children : shownIn(node.children, mask);
-      const deeper = nodesAt(held, at, reach, isEntered, isChosen);
+      const deeper = nodesAt(held, at, reach, isOpen, isChosen);
       if (deeper.length > 0) return [node, ...deeper];
     }
     if (isHit && (node.combined !== undefined || !isDesignGroup(node.element.type))) return [node];

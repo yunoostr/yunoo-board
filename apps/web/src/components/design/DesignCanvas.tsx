@@ -386,7 +386,7 @@ export function DesignCanvas({
           tree.top,
           point,
           REACH / view.zoom,
-          (id) => selectedIds.some((each) => each !== id && isInside(tree, each, id)),
+          (id) => selectedIds.some((each) => isInside(tree, each, id)),
           (id) => selectedIds.includes(id),
         );
   const picked = (view: DesignCamera, event: PointerEvent | MouseEvent, point: DesignPoint) => {
