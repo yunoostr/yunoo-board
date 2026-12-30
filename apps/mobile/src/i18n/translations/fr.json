@@ -12322,6 +12322,8 @@
   "329d67fc77d64054": ["Yunoo n'a pas pu vérifier : ", ["service"], " ne répond pas."],
   "1f4a649a55a78b9a": ["Yunoo n'a pas pu vérifier sur ", ["service"], "."],
   "4c2cd9cc5b2f23ed": "Nouveau ticket",
+  "08ccce1a7f46af19": "Chronologie",
+  "e8500c4f637918ac": "Par où commencer",
   "12bea37f6f90c141": ["Nouveau ticket : ", ["title"]],
   "535943ddadd9ae9b": "Une pull request pas encore connue",
   "cc599fc3fb66e427": "Un ticket pas encore connu",
@@ -14861,6 +14863,91 @@
   "0877c51e8730a71c": "Basse",
   "20cf2db5e9412505": "Bots du projet",
   "2da8fee2f3a49c47": "Ajoutés au projet si vous les choisissez",
+  "34382772e251756b": [["position"], " sur ", ["total"]],
+  "03c4a366b2d46a47": "Lu, fichier suivant",
+  "dc4c55cea73a717b": "Fichier suivant",
+  "61b938602e163ac2": "Tout est lu",
+  "ff85ff38e6424494": "Terminé",
+  "a24a903b49d515a1": ["Confier à ", ["name"]],
+  "bd6614da5cb270dd": "Confier à un bot",
+  "3056486778930d0d": "Les remarques sont encore en cours de chargement.",
+  "9ba25313e3efbad0": "Les remarques n'ont pas pu être lues.",
+  "cf7d45dd65353c8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " remarque n'est pas réglée."],
+        "many": [["count"], " de remarques ne sont pas réglées."],
+        "other": [["count"], " remarques ne sont pas réglées."]
+      }
+    ]
+  ],
+  "f8f64d5eea28fa3d": "Elle a déjà été fusionnée.",
+  "1d0f88c47da938cd": "Elle a déjà été fermée.",
+  "791b2190ab3e3bdb": "La branche a changé pendant que cette page était ouverte. Regardez les changements avant de fusionner.",
+  "cc0b82f81cff510e": "Comment fusionner",
+  "016cfbd173e3e159": ["Fusionner dans ", ["branch"], " ?"],
+  "9d1fcc6fc11df477": "Méthode",
+  "efbf04f37d749ba3": "Quand tout sera prêt",
+  "4da923a8a4e1a3ee": "Fusionner maintenant",
+  "e4b62e30b96bebb7": "Fusionner",
+  "b5f6e56f45b31c3a": "Demander à un bot",
+  "a27e7982bd97cafe": "Choisir qui relit",
+  "ecfca5e398e65328": ["Mettre à jour depuis ", ["branch"]],
+  "dea92ce5c260bf37": "Voir la pile",
+  "0393caf4fe8d4d79": "Copier un nom de branche",
+  "a2c25f676aa4a11c": ["Une remarque de ", ["name"]],
+  "d671f8fb76778edd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " autre remarque"],
+        "many": [["count"], " autres remarques"],
+        "other": [["count"], " autres remarques"]
+      }
+    ]
+  ],
+  "a36bed4e6678b7e2": ["En retard sur ", ["branch"]],
+  "c29957ccd3cc35cc": ["Mon avis · ", ["count"]],
+  "c01f5205237c2144": "Donner mon avis",
+  "2c43a4f78f45c22b": [
+    "Cette ",
+    [
+      "term",
+      "select",
+      { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }
+    ],
+    " a été fusionnée. Il n'y a plus rien à relire."
+  ],
+  "e5a1ec798d16105d": [
+    "Cette ",
+    [
+      "term",
+      "select",
+      { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }
+    ],
+    " a été fermée. Il n'y a plus rien à relire."
+  ],
+  "2a597904bfa9ca75": "Mon avis",
+  "341ded4769bc376e": "Seulement commenter",
+  "3c83e038a6ad11a3": "Un mot, nécessaire pour demander des modifications",
+  "53505d4daeba5db6": "Un mot, si vous voulez",
+  "2f25f0403d23d99f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Partira avec : ", ["count"], " remarque sur une ligne"],
+        "many": ["Partiront avec : ", ["count"], " de remarques sur des lignes"],
+        "other": ["Partiront avec : ", ["count"], " remarques sur des lignes"]
+      }
+    ]
+  ],
+  "a542fb9f1bf0b2ca": ["Fusionnée dans ", ["branch"]],
+  "bfd590e7fcb7bb5b": "Relecteurs",
+  "79812f6ae2ed8080": "Attendu",
   "f1f93588e6aae8ba": "Options de la liste des fils",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Retour à Plus",

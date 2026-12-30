@@ -41,6 +41,21 @@ export function filterPullRequestViewedFiles(
   return keepFiles(parsed, (path) => !hiddenPaths.has(path));
 }
 
+/**
+ * The one file a page shows: the one at `path`, else the first. Nothing while `awaited`, when the
+ * file is on a page of the diff that has not loaded.
+ */
+export function onlyPullRequestFile(
+  parsed: ReviewParsedDiff,
+  path: string,
+  awaited: boolean,
+): ReviewParsedDiff {
+  if (parsed.kind !== "files") return parsed;
+  const wanted =
+    parsed.files.find((file) => file.path === path) ?? (awaited ? undefined : parsed.files[0]);
+  return keepFiles(parsed, (candidate) => candidate === wanted?.path);
+}
+
 /** Patches to load around `index` (or from the top): the next three files the review will show. */
 export function shownPatchIndices(
   files: ReadonlyArray<{ readonly path: string }>,

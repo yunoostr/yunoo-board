@@ -5,11 +5,9 @@ import {
 } from "@yunoo/client-runtime/pull-request-diff-fold";
 import {
   parsePullRequestAnchor,
-  pullRequestAnchorMatchesUrl,
   pullRequestDiffPathMatches,
   pullRequestLinkCommit,
   resolvePullRequestAnchorRange,
-  resolvePullRequestReviewAnchor,
 } from "@yunoo/shared/pullRequestAnchor";
 import { T, useGT, useMessages, Var, plural, part, select } from "gt-react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -18,10 +16,6 @@ import { pullRequestTabOffset } from "./pullRequestTabScroll";
 import { guideFocusedRows, type GuideDiffFocus } from "@yunoo/client-runtime/review-guide-tour";
 import { PullRequestGuideContent } from "./guide/PullRequestGuideScreen";
 import { useReviewGuidesEnabled } from "./guide/useReviewGuide";
-import {
-  filterPullRequestActivity,
-  type ActivityFilter,
-} from "@yunoo/client-runtime/pull-request-activity-filter";
 import { PullRequestActivityFilters } from "./PullRequestActivityFilters";
 import { usePullRequestActivityFilter } from "./usePullRequestActivityFilter";
 import type { LegendListRef } from "@legendapp/list/react-native";
@@ -33,21 +27,15 @@ import {
   PR_ROW_EXIT,
   PR_POSITION_LAYOUT,
 } from "./pullRequestAnimations";
-import {
-  canPerformPullRequestAction,
-  openOnProviderLabel,
-  PR_ACTION_ICONS,
-  pullRequestActionLabel,
-} from "./pullRequestActions";
 import * as Clipboard from "expo-clipboard";
 import { Button } from "../../components/ui/Button";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { usePullRequestDescription } from "./usePullRequestDescription";
-import { usePullRequestAction } from "./usePullRequestAction";
 import { annotatePullRequestDiff, reviewPosition } from "./pullRequestDiffComments";
 import { usePullRequestFileFilter } from "./usePullRequestFileFilter";
+import { onlyPullRequestFile } from "./pullRequestFileFilters";
 import {
   handlePullRequestDiffDebugEvent,
   pullRequestDiffInitialPosition,
@@ -70,17 +58,14 @@ import {
 import {
   EnvironmentId,
   ProjectId,
-  pullRequestConversationThreads,
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestSummary,
 } from "@yunoo/contracts";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
-import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestStatus } from "./pullRequestStatus";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
-import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -117,7 +102,6 @@ import {
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
 import { useNativeReviewDiffBridge } from "../review/useNativeReviewDiffBridge";
-import { pullRequestTimelineRows } from "./PullRequestTimeline";
 import {
   PullRequestActionToolbar,
   PullRequestCardGroup,
@@ -137,7 +121,6 @@ import {
   PullRequestReadStatus,
 } from "./PullRequestPresentation";
 import { usePullRequestFilesSection } from "./PullRequestFiles";
-import { usePullRequestMaintainerEdits } from "./usePullRequestMaintainerEdits";
 import { PullRequestDescription } from "./PullRequestDescription";
 import { PullRequestMediaVisibleContext } from "./PullRequestMedia";
 import { PullRequestMarkdownRepository } from "./PullRequestMarkdown";
@@ -155,70 +138,11 @@ import { subscribePullRequestFileJump } from "./pullRequestFileJump";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
-
-function usePullRequestActivityRows(params: PullRequestParams, filter: ActivityFilter) {
-  const navigation = useNavigation();
-  const messages = useMessages();
-  const result = useEnvironmentQuery(composerPullRequests.activity(requestTarget(params)));
-  const detail = useEnvironmentQuery(composerPullRequests.detail(requestTarget(params)));
-  const permissions = usePullRequestPermissions(params, detail.data);
-  const filtered = result.data ? filterPullRequestActivity(result.data, filter) : null;
-  const rows = (() => {
-    if (!filtered) return [];
-    const rows = pullRequestTimelineRows(
-      filtered.activity,
-      params,
-      navigation,
-      { permissions, onChanged: result.refresh },
-      filter.newestFirst,
-      messages,
-    );
-    if (!rows.length)
-      rows.push({
-        key: "empty",
-        date: "",
-        content: (
-          <Text className="py-6 text-sm text-foreground-muted">
-            <T>No activity matches these filters.</T>
-          </Text>
-        ),
-      });
-    return rows;
-  })();
-  const location = parsePullRequestAnchor(params.navigationUrl);
-  const anchor =
-    location?.kind !== "timeline"
-      ? null
-      : result.data
-        ? resolvePullRequestReviewAnchor(
-            location.anchor,
-            result.data.comments,
-            result.data.reviewThreads,
-          )
-        : location.anchor;
-  const targetComment = anchor
-    ? result.data?.comments.find((comment) => pullRequestAnchorMatchesUrl(anchor, comment.url))
-    : null;
-  const targetThread = anchor
-    ? result.data &&
-      pullRequestConversationThreads(result.data).find((thread) =>
-        thread.comments.some((comment) => pullRequestAnchorMatchesUrl(anchor, comment.url)),
-      )
-    : null;
-  const targetKey = targetThread
-    ? `discussion:${targetThread.id}`
-    : targetComment
-      ? `comment:${targetComment.id}`
-      : null;
-  return {
-    rows,
-    targetKey,
-    targetThread,
-    hiddenCount: filtered?.hiddenCount ?? 0,
-    pending: result.isPending && !result.data,
-    error: result.error,
-  };
-}
+import { useInFramePage } from "../../new-design/frame/new-frame-context";
+import { changedFileName, CodeFileActions, CodeFileTitle } from "../../new-design/review/CodeFile";
+import { NdPullRequestPage } from "../../new-design/review/NdPullRequestPage";
+import { usePullRequestActivityRows } from "./usePullRequestActivityRows";
+import { usePullRequestMenu } from "./usePullRequestMenu";
 
 function PullRequestIdentity(props: {
   readonly pr: PullRequestDetail | PullRequestListEntry | PullRequestSummary;
@@ -425,11 +349,18 @@ function usePullRequestToolbarHeight(bottomInset: number) {
 }
 
 export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestParams>) {
+  return useInFramePage() ? (
+    <NdPullRequestPage routeParams={route.params} />
+  ) : (
+    <PullRequestTabs route={route} />
+  );
+}
+
+function PullRequestTabs({ route }: StaticScreenProps<PullRequestParams>) {
   const returnToList = useAndroidWorkspaceBack();
   const { layout } = useAdaptiveWorkspaceLayout();
   const navigation = useNavigation();
   const gt = useGT();
-  const messages = useMessages();
   const insets = useSafeAreaInsets();
   const [toolbarHeight, setToolbarHeight] = usePullRequestToolbarHeight(insets.bottom);
   const contentTopInset = useContentTopInset();
@@ -577,29 +508,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const summary = params.initialSummary;
   const identity = pr ?? summary;
   const terminology = sourceControlClients.get(identity?.provider).changeRequest;
-  const permissions = usePullRequestPermissions(params, pr);
-  const description = usePullRequestDescription(params, pr, permissions.canEditChangeRequest);
-  const action = usePullRequestAction(params, pr);
-  const maintainerEdits = usePullRequestMaintainerEdits(
-    params,
-    pr,
-    permissions.canEditMaintainerEdits,
-  );
-  const showsDeleteBranch = pr !== null && canPerformPullRequestAction(pr, "delete-branch");
-  const stateAction = action.available("close")
-    ? "close"
-    : action.available("reopen")
-      ? "reopen"
-      : null;
-  const runStateAction = () =>
-    stateAction === "close" ? action.confirmClose() : void action.perform("reopen");
-  const confirmDeleteBranch = () =>
-    pr &&
-    action.confirm(
-      "delete-branch",
-      pullRequestActionLabel("delete-branch", terminology, messages),
-      gt`Delete ${{ branch: pr.headBranch }} from ${{ repository: pr.headRepositoryNameWithOwner ?? pr.repository }}? Local branches and worktrees are not changed.`,
-    );
+  const { menu: pullRequestMenu, description } = usePullRequestMenu(params, pr);
   const stack = usePullRequestStack(params, pr);
   const refreshActivity = useAtomRefresh(composerPullRequests.activity(requestTarget(params)));
   const refreshGuide = useAtomRefresh(composerPullRequests.reviewGuide(requestTarget(params)));
@@ -637,126 +546,6 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     }
   };
   const verticalControls = usePullRequestVerticalControls();
-  const pullRequestMenu: AppBarMenu = {
-    title: gt`${select(
-      { term: changeRequestTermKind(terminology) },
-      {
-        mr: "Merge request",
-        cr: "Change request",
-        other: "Pull request",
-      },
-    )} actions`,
-    icon: "ellipsis",
-    items: [
-      ...(permissions.verdicts.length
-        ? [
-            {
-              id: "submit-review",
-              title: gt`Submit review`,
-              icon: "text.bubble",
-              onPress: () =>
-                navigation.navigate("PullRequestReview", {
-                  ...params,
-                  mode: "review",
-                  reviewedHeadSha: pr?.headSha,
-                }),
-            },
-          ]
-        : []),
-      ...(permissions.canComment
-        ? [
-            {
-              id: "add-comment",
-              title: gt`Add comment`,
-              icon: "plus.bubble",
-              onPress: () =>
-                navigation.navigate("PullRequestReview", { ...params, mode: "comment" }),
-            },
-          ]
-        : []),
-      ...(permissions.canEditChangeRequest
-        ? [
-            {
-              id: "edit-title",
-              title: gt`Edit title`,
-              icon: "pencil",
-              onPress: () => navigation.navigate("PullRequestEdit", { ...params, field: "title" }),
-            },
-            {
-              id: "edit-description",
-              title: gt`Edit description`,
-              icon: "doc.text",
-              disabled: description.pending,
-              subtitle: description.pending ? gt`Saving…` : undefined,
-              onPress: () => navigation.navigate("PullRequestEdit", { ...params, field: "body" }),
-            },
-          ]
-        : []),
-      ...(maintainerEdits.visible
-        ? [
-            {
-              id: "maintainer-edits",
-              title: gt`Allow edits from maintainers`,
-              icon: "pencil",
-              selected: maintainerEdits.value,
-              disabled: maintainerEdits.saving,
-              subtitle: maintainerEdits.subtitle,
-              onPress: maintainerEdits.toggle,
-            },
-          ]
-        : []),
-      ...(identity
-        ? [
-            {
-              id: "open-on-provider",
-              title: openOnProviderLabel(identity.provider, messages),
-              icon: "arrow.up.right",
-              onPress: () => void tryOpenExternalUrl(identity.url, "pull-request"),
-            },
-            {
-              id: "copy-link",
-              title: gt`Copy link`,
-              icon: "link",
-              onPress: () => copyPullRequestLink(identity),
-            },
-            {
-              id: "share",
-              title: gt`Share…`,
-              icon: "square.and.arrow.up",
-              onPress: () => sharePullRequestLink(identity),
-            },
-          ]
-        : []),
-      ...(stateAction
-        ? [
-            {
-              id: "state",
-              title: pullRequestActionLabel(stateAction, terminology, messages),
-              icon: PR_ACTION_ICONS[stateAction],
-              destructive: stateAction === "close",
-              onPress: runStateAction,
-            },
-          ]
-        : []),
-      ...(showsDeleteBranch
-        ? [
-            {
-              id: "delete-branch",
-              title: pullRequestActionLabel("delete-branch", terminology, messages),
-              icon: PR_ACTION_ICONS["delete-branch"],
-              destructive: true,
-              disabled: !action.available("delete-branch"),
-              subtitle: action.busy
-                ? gt`Deleting…`
-                : connected
-                  ? pr.headBranch
-                  : gt`Reconnect to delete this branch.`,
-              onPress: confirmDeleteBranch,
-            },
-          ]
-        : []),
-    ],
-  };
   // Built outside the tab map: an update that leaves a tab's body as it was hands its list the
   // same element, so the list skips re-rendering the body.
   const overviewBody = (
@@ -1048,6 +837,8 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
   const [toolbarHeight, setToolbarHeight] = usePullRequestToolbarHeight(insets.bottom);
+  // The new design reads one file at a time and goes to the next from the foot of the page.
+  const oneFile = useInFramePage();
   const commit = route.params.commit;
   const detail = useEnvironmentQuery(composerPullRequests.detail(requestTarget(route.params)));
   const terminology = sourceControlClients.get(
@@ -1081,7 +872,18 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const { refresh: refreshDetail } = detail;
   useFocusEffect(refreshDetail);
   const { loadMore } = result;
-  const parsed = filter.parsed;
+  const wantedPath = pickedPath ?? linkPath ?? route.params.path;
+  // Until its page has loaded, a file asked for by name is waited for rather than replaced.
+  const awaited =
+    wantedPath !== "" &&
+    result.nextCursor !== null &&
+    !(
+      result.parsed.kind === "files" && result.parsed.files.some((file) => file.path === wantedPath)
+    );
+  const parsed = useMemo(
+    () => (oneFile ? onlyPullRequestFile(filter.parsed, wantedPath, awaited) : filter.parsed),
+    [oneFile, filter.parsed, wantedPath, awaited],
+  );
   const [commitViewedPaths, setCommitViewedPaths] = useState<ReadonlySet<string>>(() => new Set());
   const permissions = usePullRequestPermissions(route.params, detail.data);
   const scopeKey = pullRequestReviewKey(route.params);
@@ -1153,7 +955,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       code: row.content ?? "",
     });
   };
-  const jumpPath = pickedPath ?? linkPath ?? route.params.path;
+  const jumpPath = wantedPath;
   const requestedFile =
     result.parsed.kind === "files"
       ? result.parsed.files.find((file) => file.path === jumpPath)
@@ -1175,7 +977,8 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       ),
     );
   const focus =
-    route.params.focus ??
+    // Another file was chosen since, and these lines are not its own.
+    (oneFile && pickedPath !== null ? undefined : route.params.focus) ??
     (range
       ? {
           side: range.side === "left" ? ("old" as const) : ("new" as const),
@@ -1205,8 +1008,10 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       setFoldChoices((current) => withFileDiffFold(current, requestedFileId, false));
   }
   const viewedIdSet = new Set(viewedIds);
+  // A file opened on its own is there to be read, even again.
+  const foldsViewed = (id: string) => !oneFile && viewedIdSet.has(id);
   const collapsedIds = data.files
-    .filter((file) => isFileDiffCollapsed(file.id, null, foldChoices, viewedIdSet.has(file.id)))
+    .filter((file) => isFileDiffCollapsed(file.id, null, foldChoices, foldsViewed(file.id)))
     .map((file) => file.id);
   const [visibleFileId, setVisibleFileId] = useState<string | null>(null);
   const nativeView = useRef<NativeReviewDiffViewHandle>(null);
@@ -1250,7 +1055,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const { themeAppearance, appearance, setCodeWordBreak } = useAppearancePreferences();
   const bridge = useNativeReviewDiffBridge({
     threadKey: null,
-    sectionId: `pull-request:${route.params.repository}:${route.params.number}:${commit ?? "all"}`,
+    sectionId: `pull-request:${route.params.repository}:${route.params.number}:${commit ?? "all"}${oneFile ? `:${currentPath ?? ""}` : ""}`,
     diff: result.patch,
     data,
     collapsedFileIds: collapsedIds,
@@ -1259,10 +1064,16 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     canHighlight: true,
   });
   const [NativeDiffView] = useState(() => resolveNativeReviewDiffView());
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- requests the next page of the paged diff query until the jump target file has loaded
+  const allFiles = filter.parsed.kind === "files" ? filter.parsed.files : [];
+  const currentPath = (targetFile ?? (oneFile ? data.files[0] : undefined))?.path;
+  const fileIndex = allFiles.findIndex((file) => file.path === currentPath);
+  const currentFile = allFiles[fileIndex];
+  const nextFile = allFiles[fileIndex + 1];
+  const needsMore = !targetFile || (oneFile && !nextFile);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- requests the next page of the paged diff query until the jump target file, or the file read next, has loaded
   useEffect(() => {
-    if (!targetFile) loadMore();
-  }, [targetFile, loadMore]);
+    if (needsMore) loadMore();
+  }, [needsMore, loadMore]);
   const lastFileRowIndex = data.rows.findLastIndex((row) => row.kind === "file");
   const lastFileId = data.rows[lastFileRowIndex]?.fileId;
   const lastShownRowIndex =
@@ -1286,7 +1097,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     const id = event.nativeEvent.fileId;
     if (!id) return;
     setFoldChoices((current) =>
-      withFileDiffFold(current, id, !isFileDiffCollapsed(id, null, current, viewedIdSet.has(id))),
+      withFileDiffFold(current, id, !isFileDiffCollapsed(id, null, current, foldsViewed(id))),
     );
   };
   const visibleFile = data.files.find((file) => file.id === visibleFileId) ?? targetFile;
@@ -1392,39 +1203,80 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
         : []),
     ],
   };
+  const canMarkRead = commit !== undefined || viewed.canToggle;
+  const alreadyRead =
+    currentPath !== undefined &&
+    (commit ? commitViewedPaths.has(currentPath) : viewed.isViewed(currentPath));
+  const markCommitFile = (path: string) =>
+    setCommitViewedPaths((current) => {
+      const next = new Set(current);
+      if (!next.delete(path)) next.add(path);
+      return next;
+    });
+  const readNext = () => {
+    if (!nextFile && result.nextCursor) {
+      if (result.error) result.retry();
+      else loadMore();
+      return;
+    }
+    if (currentPath !== undefined && canMarkRead && !alreadyRead) {
+      if (commit) markCommitFile(currentPath);
+      else void viewed.toggle(currentPath);
+    }
+    if (!nextFile) {
+      navigation.goBack();
+      return;
+    }
+    setJumpPath(nextFile.path);
+    setSelectedRowId(null);
+    jumpedUnder.current = null;
+  };
+  const openFiles = () => navigation.navigate("PullRequestFiles", route.params);
+  const fileCount = Math.max(reportedFileCount ?? 0, allFiles.length);
+  const subtitle = `${commit ? commit.slice(0, 7) : `#${route.params.number}`} · ${gt`${plural(
+    { count: Math.max(reportedFileCount ?? 0, data.files.length) },
+    {
+      one: part`${{ count: Math.max(reportedFileCount ?? 0, data.files.length) }} file`,
+      other: part`${{ count: Math.max(reportedFileCount ?? 0, data.files.length) }} files`,
+    },
+  )}`}${
+    filter.hideTestFiles && filter.hiddenCount
+      ? ` · ${gt`${plural(
+          { count: filter.hiddenCount },
+          {
+            one: part`${{ count: filter.hiddenCount }} test hidden`,
+            other: part`${{ count: filter.hiddenCount }} tests hidden`,
+          },
+        )}`}`
+      : ""
+  }${
+    filter.hiddenViewedCount
+      ? ` · ${gt`${plural(
+          { count: filter.hiddenViewedCount },
+          {
+            one: part`${{ count: filter.hiddenViewedCount }} viewed hidden`,
+            other: part`${{ count: filter.hiddenViewedCount }} viewed hidden`,
+          },
+        )}`}`
+      : ""
+  }`;
   return (
     <View className="flex-1 android:bg-header ios:bg-screen">
       <AppBar
-        title={title}
-        subtitle={`${commit ? commit.slice(0, 7) : `#${route.params.number}`} · ${gt`${plural(
-          { count: Math.max(reportedFileCount ?? 0, data.files.length) },
-          {
-            one: part`${{ count: Math.max(reportedFileCount ?? 0, data.files.length) }} file`,
-            other: part`${{ count: Math.max(reportedFileCount ?? 0, data.files.length) }} files`,
-          },
-        )}`}${
-          filter.hideTestFiles && filter.hiddenCount
-            ? ` · ${gt`${plural(
-                { count: filter.hiddenCount },
-                {
-                  one: part`${{ count: filter.hiddenCount }} test hidden`,
-                  other: part`${{ count: filter.hiddenCount }} tests hidden`,
-                },
-              )}`}`
-            : ""
-        }${
-          filter.hiddenViewedCount
-            ? ` · ${gt`${plural(
-                { count: filter.hiddenViewedCount },
-                {
-                  one: part`${{ count: filter.hiddenViewedCount }} viewed hidden`,
-                  other: part`${{ count: filter.hiddenViewedCount }} viewed hidden`,
-                },
-              )}`}`
-            : ""
-        }`}
+        title={oneFile && currentFile ? changedFileName(currentFile.path) : title}
+        titleContent={
+          oneFile && currentFile ? (
+            <CodeFileTitle file={currentFile} position={fileIndex + 1} total={fileCount} />
+          ) : undefined
+        }
+        subtitle={subtitle}
+        actions={
+          oneFile
+            ? [{ accessibilityLabel: gt`Changed files`, icon: "file.diff", onPress: openFiles }]
+            : undefined
+        }
         onBack={() => navigation.goBack()}
-        menus={verticalControls ? undefined : [diffMenu]}
+        menus={verticalControls && !oneFile ? undefined : [diffMenu]}
       />
       {replacingDraftId ? (
         <Text className="px-4 py-2 text-xs text-foreground-muted">
@@ -1495,13 +1347,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                   const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
                   if (!file || (!commit && !viewed.canToggle)) return;
                   setFoldChoices((current) => withFileDiffFold(current, file.id, undefined));
-                  if (commit)
-                    setCommitViewedPaths((current) => {
-                      const next = new Set(current);
-                      if (next.has(file.path)) next.delete(file.path);
-                      else next.add(file.path);
-                      return next;
-                    });
+                  if (commit) markCommitFile(file.path);
                   else void viewed.toggle(file.path);
                 }}
                 onPressNotice={(event) => {
@@ -1533,8 +1379,10 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                 rowHeight={nativeReviewDiffStyle.rowHeight}
                 contentWidth={NATIVE_REVIEW_DIFF_CONTENT_WIDTH}
                 contentInsetTop={staleDiff ? 0 : contentTopInset}
-                contentInsetBottom={Platform.OS === "android" ? toolbarHeight : insets.bottom}
-                contentResetKey={`pull-request:${route.params.environmentId}:${route.params.repository}:${route.params.number}:${commit ?? "all"}`}
+                contentInsetBottom={
+                  oneFile ? 0 : Platform.OS === "android" ? toolbarHeight : insets.bottom
+                }
+                contentResetKey={`pull-request:${route.params.environmentId}:${route.params.repository}:${route.params.number}:${commit ?? "all"}${oneFile ? `:${currentPath ?? ""}` : ""}`}
               />
             </View>
           ) : filter.hiddenViewedCount > 0 &&
@@ -1607,15 +1455,24 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
           ) : null}
         </View>
       </ScreenContent>
-      <PullRequestActionToolbar
-        pr={detail.data}
-        params={route.params}
-        reviewedHeadSha={diffHead.sha ?? undefined}
-        filePath={visibleFile?.path}
-        menu={diffMenu}
-        onOpenFiles={() => navigation.navigate("PullRequestFiles", route.params)}
-        onHeightChange={setToolbarHeight}
-      />
+      {oneFile ? (
+        <CodeFileActions
+          canMarkRead={canMarkRead}
+          hasNext={nextFile !== undefined || result.nextCursor !== null}
+          loading={!nextFile && result.nextCursor !== null && result.isPending}
+          onNext={readNext}
+        />
+      ) : (
+        <PullRequestActionToolbar
+          pr={detail.data}
+          params={route.params}
+          reviewedHeadSha={diffHead.sha ?? undefined}
+          filePath={visibleFile?.path}
+          menu={diffMenu}
+          onOpenFiles={openFiles}
+          onHeightChange={setToolbarHeight}
+        />
+      )}
     </View>
   );
 }

@@ -13405,6 +13405,8 @@
   "329d67fc77d64054": ["Yunoo nie mógł tego sprawdzić: ", ["service"], " nie odpowiada."],
   "1f4a649a55a78b9a": ["Yunoo nie mógł tego sprawdzić w ", ["service"], "."],
   "4c2cd9cc5b2f23ed": "Nowe zgłoszenie",
+  "08ccce1a7f46af19": "Oś czasu",
+  "e8500c4f637918ac": "Od czego zacząć",
   "12bea37f6f90c141": ["Nowe zgłoszenie: ", ["title"]],
   "535943ddadd9ae9b": "Jeszcze nieznany pull request",
   "cc599fc3fb66e427": "Jeszcze nieznane zgłoszenie",
@@ -16022,6 +16024,100 @@
   "0877c51e8730a71c": "Niski",
   "20cf2db5e9412505": "Boty projektu",
   "2da8fee2f3a49c47": "Dodane do projektu, jeśli je wybierzesz",
+  "34382772e251756b": [["position"], " z ", ["total"]],
+  "03c4a366b2d46a47": "Przeczytane, następny plik",
+  "dc4c55cea73a717b": "Następny plik",
+  "61b938602e163ac2": "Wszystko przeczytane",
+  "ff85ff38e6424494": "Gotowe",
+  "a24a903b49d515a1": ["Przekaż: ", ["name"]],
+  "bd6614da5cb270dd": "Przekaż botowi",
+  "3056486778930d0d": "Uwagi jeszcze się wczytują.",
+  "9ba25313e3efbad0": "Nie udało się odczytać uwag.",
+  "cf7d45dd65353c8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uwaga nie jest rozwiązana."],
+        "few": [["count"], " uwagi nie są rozwiązane."],
+        "many": [["count"], " uwag nie jest rozwiązanych."],
+        "other": [["count"], " uwagi nie jest rozwiązane."]
+      }
+    ]
+  ],
+  "f8f64d5eea28fa3d": "Już scalono.",
+  "1d0f88c47da938cd": "Już zamknięto.",
+  "791b2190ab3e3bdb": "Gałąź zmieniła się w międzyczasie. Przejrzyj zmiany przed scaleniem.",
+  "cc0b82f81cff510e": "Jak scalić",
+  "016cfbd173e3e159": ["Scalić do ", ["branch"], "?"],
+  "9d1fcc6fc11df477": "Metoda",
+  "efbf04f37d749ba3": "Gdy wszystko będzie gotowe",
+  "4da923a8a4e1a3ee": "Scal teraz",
+  "e4b62e30b96bebb7": "Scal",
+  "b5f6e56f45b31c3a": "Poproś bota",
+  "a27e7982bd97cafe": "Wybierz, kto sprawdza",
+  "ecfca5e398e65328": ["Zaktualizuj z ", ["branch"]],
+  "dea92ce5c260bf37": "Pokaż stos",
+  "0393caf4fe8d4d79": "Kopiuj nazwę gałęzi",
+  "a2c25f676aa4a11c": ["Uwaga od: ", ["name"]],
+  "d671f8fb76778edd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Jeszcze ", ["count"], " uwaga"],
+        "few": ["Jeszcze ", ["count"], " uwagi"],
+        "many": ["Jeszcze ", ["count"], " uwag"],
+        "other": ["Jeszcze ", ["count"], " uwagi"]
+      }
+    ]
+  ],
+  "a36bed4e6678b7e2": ["Za ", ["branch"]],
+  "c29957ccd3cc35cc": ["Moja opinia · ", ["count"]],
+  "c01f5205237c2144": "Wydaj opinię",
+  "2c43a4f78f45c22b": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "To zgłoszenie zmiany zostało scalone.",
+        "mr": "Ten merge request został scalony.",
+        "other": "Ten pull request został scalony."
+      }
+    ],
+    " Nie ma już czego sprawdzać."
+  ],
+  "e5a1ec798d16105d": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "To zgłoszenie zmiany zostało zamknięte.",
+        "mr": "Ten merge request został zamknięty.",
+        "other": "Ten pull request został zamknięty."
+      }
+    ],
+    " Nie ma już czego sprawdzać."
+  ],
+  "2a597904bfa9ca75": "Moja opinia",
+  "341ded4769bc376e": "Tylko skomentuj",
+  "3c83e038a6ad11a3": "Kilka słów, potrzebnych do żądania zmian",
+  "53505d4daeba5db6": "Kilka słów, jeśli chcesz",
+  "2f25f0403d23d99f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wysyłane razem: ", ["count"], " uwaga do wiersza"],
+        "few": ["Wysyłane razem: ", ["count"], " uwagi do wierszy"],
+        "many": ["Wysyłane razem: ", ["count"], " uwag do wierszy"],
+        "other": ["Wysyłane razem: ", ["count"], " uwagi do wierszy"]
+      }
+    ]
+  ],
+  "a542fb9f1bf0b2ca": ["Scalono do ", ["branch"]],
+  "bfd590e7fcb7bb5b": "Recenzenci",
+  "79812f6ae2ed8080": "Oczekiwanie",
   "f1f93588e6aae8ba": "Opcje listy wątków",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Back to More",

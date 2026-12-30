@@ -12169,6 +12169,8 @@
   "329d67fc77d64054": ["Yunoo kunde inte kontrollera det: ", ["service"], " svarar inte."],
   "1f4a649a55a78b9a": ["Yunoo kunde inte kontrollera det på ", ["service"], "."],
   "4c2cd9cc5b2f23ed": "Nytt ärende",
+  "08ccce1a7f46af19": "Tidslinje",
+  "e8500c4f637918ac": "Var du börjar",
   "12bea37f6f90c141": ["Nytt ärende: ", ["title"]],
   "535943ddadd9ae9b": "En pull request som inte är känd än",
   "cc599fc3fb66e427": "Ett ärende som inte är känt än",
@@ -14677,6 +14679,85 @@
   "0877c51e8730a71c": "Låg",
   "20cf2db5e9412505": "Projektets botar",
   "2da8fee2f3a49c47": "Läggs till i projektet om du väljer dem",
+  "34382772e251756b": [["position"], " av ", ["total"]],
+  "03c4a366b2d46a47": "Läst, nästa fil",
+  "dc4c55cea73a717b": "Nästa fil",
+  "61b938602e163ac2": "Allt är läst",
+  "ff85ff38e6424494": "Klar",
+  "a24a903b49d515a1": ["Lämna över till ", ["name"]],
+  "bd6614da5cb270dd": "Lämna över till en bot",
+  "3056486778930d0d": "Anmärkningarna läses fortfarande in.",
+  "9ba25313e3efbad0": "Anmärkningarna kunde inte läsas.",
+  "cf7d45dd65353c8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anmärkning är inte löst."],
+        "other": [["count"], " anmärkningar är inte lösta."]
+      }
+    ]
+  ],
+  "f8f64d5eea28fa3d": "Den har redan mergats.",
+  "1d0f88c47da938cd": "Den har redan stängts.",
+  "791b2190ab3e3bdb": "Branchen ändrades medan det här var öppet. Titta på ändringarna innan du mergar.",
+  "cc0b82f81cff510e": "Så mergas den",
+  "016cfbd173e3e159": ["Merga till ", ["branch"], "?"],
+  "9d1fcc6fc11df477": "Metod",
+  "efbf04f37d749ba3": "När allt är klart",
+  "4da923a8a4e1a3ee": "Merga nu",
+  "e4b62e30b96bebb7": "Merga",
+  "b5f6e56f45b31c3a": "Be en bot",
+  "a27e7982bd97cafe": "Välj vem som granskar",
+  "ecfca5e398e65328": ["Uppdatera från ", ["branch"]],
+  "dea92ce5c260bf37": "Visa stacken",
+  "0393caf4fe8d4d79": "Kopiera ett branchnamn",
+  "a2c25f676aa4a11c": ["En anmärkning från ", ["name"]],
+  "d671f8fb76778edd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " anmärkning till"], "other": [["count"], " anmärkningar till"] }
+    ]
+  ],
+  "a36bed4e6678b7e2": ["Efter ", ["branch"]],
+  "c29957ccd3cc35cc": ["Min granskning · ", ["count"]],
+  "c01f5205237c2144": "Ge min granskning",
+  "2c43a4f78f45c22b": [
+    "Den här ",
+    [
+      "term",
+      "select",
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
+    ],
+    " har mergats. Det finns inget kvar att granska."
+  ],
+  "e5a1ec798d16105d": [
+    "Den här ",
+    [
+      "term",
+      "select",
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
+    ],
+    " har stängts. Det finns inget kvar att granska."
+  ],
+  "2a597904bfa9ca75": "Min granskning",
+  "341ded4769bc376e": "Bara kommentera",
+  "3c83e038a6ad11a3": "Ett ord, krävs för att begära ändringar",
+  "53505d4daeba5db6": "Ett ord, om du vill",
+  "2f25f0403d23d99f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Skickas med: ", ["count"], " anmärkning på en rad"],
+        "other": ["Skickas med: ", ["count"], " anmärkningar på rader"]
+      }
+    ]
+  ],
+  "a542fb9f1bf0b2ca": ["Mergad till ", ["branch"]],
+  "bfd590e7fcb7bb5b": "Granskare",
+  "79812f6ae2ed8080": "Inväntas",
   "f1f93588e6aae8ba": "Alternativ för trådlistan",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Back to More",

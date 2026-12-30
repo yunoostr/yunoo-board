@@ -12290,6 +12290,8 @@
   "329d67fc77d64054": ["Yunoo no ha podido comprobarlo: ", ["service"], " no responde."],
   "1f4a649a55a78b9a": ["Yunoo no ha podido comprobarlo en ", ["service"], "."],
   "4c2cd9cc5b2f23ed": "Incidencia nueva",
+  "08ccce1a7f46af19": "Cronología",
+  "e8500c4f637918ac": "Por dónde empezar",
   "12bea37f6f90c141": ["Incidencia nueva: ", ["title"]],
   "535943ddadd9ae9b": "Una pull request aún sin determinar",
   "cc599fc3fb66e427": "Una incidencia aún sin determinar",
@@ -14812,6 +14814,91 @@
   "0877c51e8730a71c": "Baja",
   "20cf2db5e9412505": "Bots del proyecto",
   "2da8fee2f3a49c47": "Se añaden al proyecto si los eliges",
+  "34382772e251756b": [["position"], " de ", ["total"]],
+  "03c4a366b2d46a47": "Leído, siguiente archivo",
+  "dc4c55cea73a717b": "Siguiente archivo",
+  "61b938602e163ac2": "Todo leído",
+  "ff85ff38e6424494": "Listo",
+  "a24a903b49d515a1": ["Confiar a ", ["name"]],
+  "bd6614da5cb270dd": "Confiar a un bot",
+  "3056486778930d0d": "Las observaciones aún se están cargando.",
+  "9ba25313e3efbad0": "No se pudieron leer las observaciones.",
+  "cf7d45dd65353c8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " observación sin resolver."],
+        "many": [["count"], " de observaciones sin resolver."],
+        "other": [["count"], " observaciones sin resolver."]
+      }
+    ]
+  ],
+  "f8f64d5eea28fa3d": "Ya se ha fusionado.",
+  "1d0f88c47da938cd": "Ya se ha cerrado.",
+  "791b2190ab3e3bdb": "La rama ha cambiado mientras esto estaba abierto. Mira los cambios antes de fusionar.",
+  "cc0b82f81cff510e": "Cómo fusionar",
+  "016cfbd173e3e159": ["¿Fusionar en ", ["branch"], "?"],
+  "9d1fcc6fc11df477": "Método",
+  "efbf04f37d749ba3": "Cuando todo esté listo",
+  "4da923a8a4e1a3ee": "Fusionar ahora",
+  "e4b62e30b96bebb7": "Fusionar",
+  "b5f6e56f45b31c3a": "Pedir a un bot",
+  "a27e7982bd97cafe": "Elegir quién revisa",
+  "ecfca5e398e65328": ["Actualizar desde ", ["branch"]],
+  "dea92ce5c260bf37": "Ver la pila",
+  "0393caf4fe8d4d79": "Copiar el nombre de una rama",
+  "a2c25f676aa4a11c": ["Una observación de ", ["name"]],
+  "d671f8fb76778edd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " observación más"],
+        "many": [["count"], " de observaciones más"],
+        "other": [["count"], " observaciones más"]
+      }
+    ]
+  ],
+  "a36bed4e6678b7e2": ["Por detrás de ", ["branch"]],
+  "c29957ccd3cc35cc": ["Mi revisión · ", ["count"]],
+  "c01f5205237c2144": "Dar mi opinión",
+  "2c43a4f78f45c22b": [
+    "Esta ",
+    [
+      "term",
+      "select",
+      { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }
+    ],
+    " se ha fusionado. No queda nada que revisar."
+  ],
+  "e5a1ec798d16105d": [
+    "Esta ",
+    [
+      "term",
+      "select",
+      { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }
+    ],
+    " se ha cerrado. No queda nada que revisar."
+  ],
+  "2a597904bfa9ca75": "Mi revisión",
+  "341ded4769bc376e": "Solo comentar",
+  "3c83e038a6ad11a3": "Unas palabras, necesarias para pedir cambios",
+  "53505d4daeba5db6": "Unas palabras, si quiere",
+  "2f25f0403d23d99f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se envía con ella: ", ["count"], " observación en una línea"],
+        "many": ["Se envían con ella: ", ["count"], " de observaciones en líneas"],
+        "other": ["Se envían con ella: ", ["count"], " observaciones en líneas"]
+      }
+    ]
+  ],
+  "a542fb9f1bf0b2ca": ["Fusionada en ", ["branch"]],
+  "bfd590e7fcb7bb5b": "Revisores",
+  "79812f6ae2ed8080": "Pendiente",
   "f1f93588e6aae8ba": "Opciones de la lista de hilos",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Back to More",

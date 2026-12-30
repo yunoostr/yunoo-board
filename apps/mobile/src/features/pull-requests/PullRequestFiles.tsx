@@ -31,6 +31,9 @@ import {
 } from "./usePullRequestDiff";
 import { usePullRequestFileFilter } from "./usePullRequestFileFilter";
 import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { NdFilesSheet } from "../../new-design/review/NdFilesSheet";
+import { useChangedFileLabel } from "./useChangedFileLabel";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { requestPullRequestFileJump } from "./pullRequestFileJump";
 import { fileDirectory, groupByDirectory } from "./pullRequestFileSections";
@@ -72,7 +75,7 @@ function useChangedFiles(params: PullRequestDiffParams) {
   };
 }
 
-type ChangedFiles = ReturnType<typeof useChangedFiles>;
+export type ChangedFiles = ReturnType<typeof useChangedFiles>;
 
 function loadingRowCount(files: ChangedFiles) {
   return Math.min(files.pr?.changedFiles ?? 4, 6);
@@ -150,40 +153,11 @@ const FileRow = memo(function FileRow(props: {
   readonly onPress: (path: string) => void;
 }) {
   const { file } = props;
-  const gt = useGT();
-  const values = { path: file.path, additions: file.additions, deletions: file.deletions };
+  const label = useChangedFileLabel();
   return (
     <RowPressable
       accessibilityRole="button"
-      accessibilityLabel={
-        props.viewed
-          ? gt`View diff for ${{ path: values.path }}, ${plural(
-              { additions: values.additions },
-              {
-                one: part`${{ additions: values.additions }} addition`,
-                other: part`${{ additions: values.additions }} additions`,
-              },
-            )}, ${plural(
-              { deletions: values.deletions },
-              {
-                one: part`${{ deletions: values.deletions }} deletion`,
-                other: part`${{ deletions: values.deletions }} deletions`,
-              },
-            )}, viewed`
-          : gt`View diff for ${{ path: values.path }}, ${plural(
-              { additions: values.additions },
-              {
-                one: part`${{ additions: values.additions }} addition`,
-                other: part`${{ additions: values.additions }} additions`,
-              },
-            )}, ${plural(
-              { deletions: values.deletions },
-              {
-                one: part`${{ deletions: values.deletions }} deletion`,
-                other: part`${{ deletions: values.deletions }} deletions`,
-              },
-            )}`
-      }
+      accessibilityLabel={label(file, props.viewed)}
       onPress={() => props.onPress(file.path)}
       className="min-h-14 flex-row items-center gap-3 border-b border-border-subtle py-3 active:opacity-70"
     >
@@ -487,13 +461,31 @@ function DirectoryRow(props: {
 }
 
 /** The `PullRequestFiles` sheet: a changed-file picker presented over a file diff. */
-export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDiffParams>) {
-  const params = route.params;
+export function PullRequestFilesSheet({
+  route,
+}: StaticScreenProps<
+  PullRequestDiffParams & {
+    /** Opened from the pull request, not over a diff: the file takes the sheet's place. */
+    readonly opensPage?: boolean;
+  }
+>) {
+  const { opensPage, ...params } = route.params;
   const navigation = useNavigation();
   const gt = useGT();
   const m = useMessages();
   const files = useChangedFiles(params);
   const { diff, filter, viewed, parsed, loading } = files;
+  const newFrame = useNewFrame();
+  const openFile = (path: string) => {
+    if (opensPage) {
+      navigation.dispatch(StackActions.replace("PullRequestFile", { ...params, path }));
+      return;
+    }
+    requestPullRequestFileJump(navigation.getState()?.routes ?? [], path);
+    navigation.dispatch(
+      StackActions.popTo("PullRequestFile", { ...params, path, focus: undefined }),
+    );
+  };
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const [animationsReady, setAnimationsReady] = useState(false);
   const toggleDirectory = (directory: string) =>
@@ -502,6 +494,25 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
       if (!next.delete(directory)) next.add(directory);
       return next;
     });
+  if (newFrame)
+    return (
+      <NdFilesSheet
+        files={files}
+        onOpen={openFile}
+        onClose={() => navigation.goBack()}
+        notices={
+          <>
+            <PullRequestReadStatus
+              pending={false}
+              error={diff.error}
+              terminology={files.terminology}
+            />
+            <NoVisibleFiles files={files} />
+          </>
+        }
+        footer={<FilesFooter files={files} />}
+      />
+    );
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <SheetHeader
@@ -559,12 +570,7 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
                 <FileRow
                   file={item.file}
                   viewed={viewed.isViewed(item.file.path)}
-                  onPress={(path) => {
-                    requestPullRequestFileJump(navigation.getState()?.routes ?? [], path);
-                    navigation.dispatch(
-                      StackActions.popTo("PullRequestFile", { ...params, path, focus: undefined }),
-                    );
-                  }}
+                  onPress={openFile}
                 />
               )}
             </Animated.View>

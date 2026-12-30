@@ -12319,6 +12319,8 @@
   "329d67fc77d64054": ["Yunoo konnte es nicht prüfen: ", ["service"], " antwortet nicht."],
   "1f4a649a55a78b9a": ["Yunoo konnte es auf ", ["service"], " nicht prüfen."],
   "4c2cd9cc5b2f23ed": "Neues Issue",
+  "08ccce1a7f46af19": "Verlauf",
+  "e8500c4f637918ac": "Womit anfangen",
   "12bea37f6f90c141": ["Neues Issue: ", ["title"]],
   "535943ddadd9ae9b": "Ein noch nicht bekannter Pull Request",
   "cc599fc3fb66e427": "Ein noch nicht bekanntes Issue",
@@ -14873,6 +14875,91 @@
   "0877c51e8730a71c": "Niedrig",
   "20cf2db5e9412505": "Bots des Projekts",
   "2da8fee2f3a49c47": "Kommen zum Projekt, wenn du sie wählst",
+  "34382772e251756b": [["position"], " von ", ["total"]],
+  "03c4a366b2d46a47": "Gelesen, nächste Datei",
+  "dc4c55cea73a717b": "Nächste Datei",
+  "61b938602e163ac2": "Alles gelesen",
+  "ff85ff38e6424494": "Fertig",
+  "a24a903b49d515a1": ["An ", ["name"], " übergeben"],
+  "bd6614da5cb270dd": "An einen Bot übergeben",
+  "3056486778930d0d": "Die Anmerkungen werden noch geladen.",
+  "9ba25313e3efbad0": "Die Anmerkungen konnten nicht gelesen werden.",
+  "cf7d45dd65353c8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Anmerkung ist nicht erledigt."],
+        "other": [["count"], " Anmerkungen sind nicht erledigt."]
+      }
+    ]
+  ],
+  "f8f64d5eea28fa3d": "Bereits gemergt.",
+  "1d0f88c47da938cd": "Bereits geschlossen.",
+  "791b2190ab3e3bdb": "Der Branch hat sich inzwischen geändert. Sieh dir die Änderungen vor dem Mergen an.",
+  "cc0b82f81cff510e": "Wie gemergt wird",
+  "016cfbd173e3e159": ["In ", ["branch"], " mergen?"],
+  "9d1fcc6fc11df477": "Methode",
+  "efbf04f37d749ba3": "Wenn alles bereit ist",
+  "4da923a8a4e1a3ee": "Jetzt mergen",
+  "e4b62e30b96bebb7": "Mergen",
+  "b5f6e56f45b31c3a": "Einen Bot fragen",
+  "a27e7982bd97cafe": "Reviewer auswählen",
+  "ecfca5e398e65328": ["Von ", ["branch"], " aktualisieren"],
+  "dea92ce5c260bf37": "Stack ansehen",
+  "0393caf4fe8d4d79": "Einen Branchnamen kopieren",
+  "a2c25f676aa4a11c": ["Eine Anmerkung von ", ["name"]],
+  "d671f8fb76778edd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " weitere Anmerkung"], "other": [["count"], " weitere Anmerkungen"] }
+    ]
+  ],
+  "a36bed4e6678b7e2": ["Hinter ", ["branch"]],
+  "c29957ccd3cc35cc": ["Mein Review · ", ["count"]],
+  "c01f5205237c2144": "Review geben",
+  "2c43a4f78f45c22b": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Diese Änderungsanfrage wurde gemergt.",
+        "mr": "Dieser Merge Request wurde gemergt.",
+        "other": "Dieser Pull Request wurde gemergt."
+      }
+    ],
+    " Es gibt nichts mehr zu prüfen."
+  ],
+  "e5a1ec798d16105d": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Diese Änderungsanfrage wurde geschlossen.",
+        "mr": "Dieser Merge Request wurde geschlossen.",
+        "other": "Dieser Pull Request wurde geschlossen."
+      }
+    ],
+    " Es gibt nichts mehr zu prüfen."
+  ],
+  "2a597904bfa9ca75": "Mein Review",
+  "341ded4769bc376e": "Nur kommentieren",
+  "3c83e038a6ad11a3": "Ein Wort dazu, nötig für Änderungswünsche",
+  "53505d4daeba5db6": "Ein Wort dazu, wenn du magst",
+  "2f25f0403d23d99f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wird mitgesendet: ", ["count"], " Anmerkung zu einer Zeile"],
+        "other": ["Wird mitgesendet: ", ["count"], " Anmerkungen zu Zeilen"]
+      }
+    ]
+  ],
+  "a542fb9f1bf0b2ca": ["In ", ["branch"], " gemergt"],
+  "bfd590e7fcb7bb5b": "Reviewer",
+  "79812f6ae2ed8080": "Ausstehend",
   "f1f93588e6aae8ba": "Optionen für Thread-Liste",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Back to More",

@@ -12272,6 +12272,8 @@
   "329d67fc77d64054": ["O Yunoo não conseguiu verificar: ", ["service"], " não está respondendo."],
   "1f4a649a55a78b9a": ["O Yunoo não conseguiu verificar no ", ["service"], "."],
   "4c2cd9cc5b2f23ed": "Nova issue",
+  "08ccce1a7f46af19": "Linha do tempo",
+  "e8500c4f637918ac": "Por onde começar",
   "12bea37f6f90c141": ["Nova issue: ", ["title"]],
   "535943ddadd9ae9b": "Um pull request ainda não conhecido",
   "cc599fc3fb66e427": "Uma issue ainda não conhecida",
@@ -14807,6 +14809,97 @@
   "0877c51e8730a71c": "Baixa",
   "20cf2db5e9412505": "Bots do projeto",
   "2da8fee2f3a49c47": "Adicionados ao projeto se você os escolher",
+  "34382772e251756b": [["position"], " de ", ["total"]],
+  "03c4a366b2d46a47": "Lido, próximo arquivo",
+  "dc4c55cea73a717b": "Próximo arquivo",
+  "61b938602e163ac2": "Tudo lido",
+  "ff85ff38e6424494": "Concluído",
+  "a24a903b49d515a1": ["Confiar a ", ["name"]],
+  "bd6614da5cb270dd": "Confiar a um bot",
+  "3056486778930d0d": "As observações ainda estão carregando.",
+  "9ba25313e3efbad0": "Não foi possível ler as observações.",
+  "cf7d45dd65353c8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " observação não resolvida."],
+        "many": [["count"], " de observações não resolvidas."],
+        "other": [["count"], " observações não resolvidas."]
+      }
+    ]
+  ],
+  "f8f64d5eea28fa3d": "Já foi feito o merge.",
+  "1d0f88c47da938cd": "Já foi fechado.",
+  "791b2190ab3e3bdb": "O branch mudou enquanto isto estava aberto. Veja as alterações antes de fazer o merge.",
+  "cc0b82f81cff510e": "Como fazer o merge",
+  "016cfbd173e3e159": ["Fazer merge em ", ["branch"], "?"],
+  "9d1fcc6fc11df477": "Método",
+  "efbf04f37d749ba3": "Quando tudo estiver pronto",
+  "4da923a8a4e1a3ee": "Fazer merge agora",
+  "e4b62e30b96bebb7": "Fazer merge",
+  "b5f6e56f45b31c3a": "Pedir a um bot",
+  "a27e7982bd97cafe": "Escolher quem revisa",
+  "ecfca5e398e65328": ["Atualizar a partir de ", ["branch"]],
+  "dea92ce5c260bf37": "Ver a pilha",
+  "0393caf4fe8d4d79": "Copiar o nome de um branch",
+  "a2c25f676aa4a11c": ["Uma observação de ", ["name"]],
+  "d671f8fb76778edd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mais ", ["count"], " observação"],
+        "many": ["Mais ", ["count"], " de observações"],
+        "other": ["Mais ", ["count"], " observações"]
+      }
+    ]
+  ],
+  "a36bed4e6678b7e2": ["Atrás de ", ["branch"]],
+  "c29957ccd3cc35cc": ["Minha revisão · ", ["count"]],
+  "c01f5205237c2144": "Dar minha opinião",
+  "2c43a4f78f45c22b": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Esta solicitação de alteração foi mesclada",
+        "mr": "Este merge request foi mesclado",
+        "other": "Este pull request foi mesclado"
+      }
+    ],
+    ". Não há mais nada para revisar."
+  ],
+  "e5a1ec798d16105d": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Esta solicitação de alteração foi fechada",
+        "mr": "Este merge request foi fechado",
+        "other": "Este pull request foi fechado"
+      }
+    ],
+    ". Não há mais nada para revisar."
+  ],
+  "2a597904bfa9ca75": "Minha revisão",
+  "341ded4769bc376e": "Apenas comentar",
+  "3c83e038a6ad11a3": "Uma palavra, necessária para solicitar alterações",
+  "53505d4daeba5db6": "Uma palavra, se quiser",
+  "2f25f0403d23d99f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Enviada junto: ", ["count"], " observação em uma linha"],
+        "many": ["Enviadas junto: ", ["count"], " de observações em linhas"],
+        "other": ["Enviadas junto: ", ["count"], " observações em linhas"]
+      }
+    ]
+  ],
+  "a542fb9f1bf0b2ca": ["Merge feito em ", ["branch"]],
+  "bfd590e7fcb7bb5b": "Revisores",
+  "79812f6ae2ed8080": "Pendente",
   "f1f93588e6aae8ba": "Opções da lista de threads",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "52931a207a80604f": "Back to More",
