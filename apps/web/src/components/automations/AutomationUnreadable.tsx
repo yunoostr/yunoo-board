@@ -14,6 +14,7 @@ import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { forgetAutomation } from "../new-design/automations/automationsView";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { useUnreadText } from "./automationUnreadText";
@@ -87,6 +88,7 @@ export function AutomationUnreadable(props: {
     if (sure) {
       const result = await remove({ environmentId, input: { id } });
       if (result._tag === "Success") {
+        forgetAutomation(id);
         listed.refresh();
         return void navigate({ to: "/automations" });
       }

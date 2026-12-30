@@ -27,7 +27,7 @@ export function ListNotice(props: { readonly children: string }) {
   );
 }
 
-function ListFoot(props: { readonly view: PagedListView; readonly more: string }) {
+function ListFoot(props: { readonly view: Omit<PagedListView, "listRef">; readonly more: string }) {
   const gt = useGT();
   const { view } = props;
   if (view.loadingMore)
@@ -68,10 +68,11 @@ export function PagedList<Item, Group extends string>(props: {
   /** Keeps the rows on screen in place while others come in above them. */
   readonly keepPosition?: boolean;
 }) {
-  const { view } = props;
+  // Taken out of the view: the compiler gives up on an object that is read next to its ref.
+  const { listRef, ...view } = props.view;
   return (
     <LegendList
-      ref={view.listRef}
+      ref={listRef}
       className="flex-1 bg-nd-canvas"
       data={props.lines}
       extraData={props.extraData}

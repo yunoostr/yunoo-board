@@ -289,7 +289,7 @@ type ThreadSettingsSubmenuPage =
   | { readonly kind: "descriptor"; readonly id: string }
   | { readonly kind: "runtime" };
 
-type ThreadSettingsSessionProps = {
+export type ThreadSettingsSessionProps = {
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
   readonly cwd: string | null;
@@ -356,7 +356,7 @@ type ThreadSettingsSessionValue = {
 
 const ThreadSettingsSessionContext = createContext<ThreadSettingsSessionValue | null>(null);
 
-function ThreadSettingsSessionProvider(
+export function ThreadSettingsSessionProvider(
   props: ThreadSettingsSessionProps & { readonly children: ReactNode },
 ) {
   const gt = useGT();
@@ -736,7 +736,7 @@ function ProviderWorkspaceSnapshotScan(props: {
   return null;
 }
 
-function useThreadSettingsSession() {
+export function useThreadSettingsSession() {
   const value = use(ThreadSettingsSessionContext);
   if (!value) {
     throw new Error("useThreadSettingsSession must be used inside ThreadSettingsSessionProvider.");
@@ -1593,10 +1593,12 @@ export function ThreadSettingsPickerScreen(
   );
 }
 
-export function ExistingThreadSettingsRouteScreen({
-  route,
-}: StaticScreenProps<ExistingThreadSettingsRouteParams>) {
-  const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
+type KeyedThreadSettings = ThreadSettingsSessionProps & { readonly draftKey: string };
+
+/** What the settings of an open thread read and change; null while the thread is unknown. */
+export function useExistingThreadSettings(
+  params: ExistingThreadSettingsRouteParams,
+): KeyedThreadSettings | null {
   // Reads the same environmentId/threadId params as the Thread route beneath it.
   const { selectedThread, selectedThreadDetailRef, selectedEnvironmentRuntime } =
     useThreadSelection();
@@ -1604,16 +1606,16 @@ export function ExistingThreadSettingsRouteScreen({
   // Streamed text would otherwise re-render the whole model picker on every delta.
   const structure = useQuietThreadStructure(selectedThreadDetailRef);
   const reportedModelSelection = useThreadReportedModelSelection(selectedThreadDetailRef);
-  const threadKey = scopedThreadKey(route.params.environmentId, route.params.threadId);
+  const threadKey = scopedThreadKey(params.environmentId, params.threadId);
   const queuedRunEdit = useQueuedRunEdit(threadKey);
   // A queued edit can end while the sheet is open; the prompt then belongs to the thread's draft.
-  const draftKey = activeComposerDraftKey(threadKey, route.params.draftKey, queuedRunEdit);
+  const draftKey = activeComposerDraftKey(threadKey, params.draftKey, queuedRunEdit);
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
 
   if (!selectedThread) {
-    return <View className="flex-1 bg-sheet" />;
+    return null;
   }
 
   const serverConfig = serverConfigForCwd(
@@ -1639,42 +1641,56 @@ export function ExistingThreadSettingsRouteScreen({
         option.selection.instanceId === modelSelection.instanceId &&
         option.selection.model === modelSelection.model,
     ) ?? null;
-  const updateModelSelection = (selection: ModelSelection) =>
-    selectThreadModel(route.params, selection);
+  const updateModelSelection = (selection: ModelSelection) => selectThreadModel(params, selection);
 
+  return {
+    draftKey,
+    environmentId: selectedThread.environmentId,
+    projectId: selectedThread.projectId,
+    cwd: selectedThreadCwd,
+    providerInstanceId: modelSelection.instanceId,
+    ...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {}),
+    providerGroups: groupByProvider(modelOptions),
+    selectedModel: modelSelection,
+    prompt,
+    onPromptChange: (text) => setComposerDraftText(draftKey, text),
+    reportedModelSelection,
+    onSelectModel: (option) => {
+      const selection = withStoredThreadModelOptions(
+        option.selection,
+        selectedThread.modelSelection,
+      );
+      rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+      updateModelSelection(selection);
+    },
+    restoreSelection: withRememberedModelOptions,
+    optionDescriptors: resolveProviderOptionDescriptors({
+      capabilities: currentModelOption?.capabilities,
+      selections: modelSelection.options,
+    }),
+    onUpdateOptionSelections: (options) => {
+      rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);
+      updateModelSelection({ ...modelSelection, options });
+    },
+    runtimeMode: threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode,
+    onUpdateRuntimeMode: (runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode }),
+  };
+}
+
+export function ExistingThreadSettingsRouteScreen({
+  route,
+}: StaticScreenProps<ExistingThreadSettingsRouteParams>) {
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
+  const settings = useExistingThreadSettings(route.params);
+  if (settings === null) {
+    return <View className="flex-1 bg-sheet" />;
+  }
+  const { draftKey, ...session } = settings;
   return (
     <ThreadSettingsPickerScreen
       // A pick staged for a queued edit that has since ended must not land on the thread's draft.
       key={draftKey}
-      environmentId={selectedThread.environmentId}
-      projectId={selectedThread.projectId}
-      cwd={selectedThreadCwd}
-      providerInstanceId={modelSelection.instanceId}
-      {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
-      providerGroups={groupByProvider(modelOptions)}
-      selectedModel={modelSelection}
-      prompt={prompt}
-      onPromptChange={(text) => setComposerDraftText(draftKey, text)}
-      reportedModelSelection={reportedModelSelection}
-      onSelectModel={(option) => {
-        const selection = withStoredThreadModelOptions(
-          option.selection,
-          selectedThread.modelSelection,
-        );
-        rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
-        updateModelSelection(selection);
-      }}
-      restoreSelection={withRememberedModelOptions}
-      optionDescriptors={resolveProviderOptionDescriptors({
-        capabilities: currentModelOption?.capabilities,
-        selections: modelSelection.options,
-      })}
-      onUpdateOptionSelections={(options) => {
-        rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);
-        updateModelSelection({ ...modelSelection, options });
-      }}
-      runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
-      onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
+      {...session}
       onClose={() => navigation.goBack()}
     />
   );
@@ -1682,30 +1698,37 @@ export function ExistingThreadSettingsRouteScreen({
 
 /** RNS owns nested sheet dismissal; Reasoning and Runtime remain ordinary pushes. */
 export function NewTaskThreadSettingsRouteScreen() {
-  const flow = useNewTaskFlow();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
+  return (
+    <ThreadSettingsPickerScreen
+      {...useNewTaskThreadSettings()}
+      onClose={() => navigation.goBack()}
+    />
+  );
+}
+
+/** What the settings of a thread not started yet read and change. */
+export function useNewTaskThreadSettings(): ThreadSettingsSessionProps {
+  const flow = useNewTaskFlow();
   const optionDescriptors = resolveProviderOptionDescriptors({
     capabilities: flow.selectedModelOption?.capabilities,
     selections: flow.selectedModel?.options,
   });
 
-  return (
-    <ThreadSettingsPickerScreen
-      environmentId={flow.selectedEnvironmentId}
-      projectId={flow.selectedProject?.id ?? null}
-      cwd={flow.workspaceCwd}
-      {...(flow.selectedModel ? { providerInstanceId: flow.selectedModel.instanceId } : {})}
-      providerGroups={flow.providerGroups}
-      selectedModel={flow.selectedModel}
-      prompt={flow.prompt}
-      onPromptChange={flow.setPrompt}
-      onSelectModel={(option) => flow.setSelectedModelKey(option.key, option.selection.options)}
-      restoreSelection={withRememberedModelOptions}
-      optionDescriptors={optionDescriptors}
-      onUpdateOptionSelections={flow.setSelectedModelOptions}
-      runtimeMode={flow.runtimeMode}
-      onUpdateRuntimeMode={flow.setRuntimeMode}
-      onClose={() => navigation.goBack()}
-    />
-  );
+  return {
+    environmentId: flow.selectedEnvironmentId,
+    projectId: flow.selectedProject?.id ?? null,
+    cwd: flow.workspaceCwd,
+    ...(flow.selectedModel ? { providerInstanceId: flow.selectedModel.instanceId } : {}),
+    providerGroups: flow.providerGroups,
+    selectedModel: flow.selectedModel,
+    prompt: flow.prompt,
+    onPromptChange: flow.setPrompt,
+    onSelectModel: (option) => flow.setSelectedModelKey(option.key, option.selection.options),
+    restoreSelection: withRememberedModelOptions,
+    optionDescriptors,
+    onUpdateOptionSelections: flow.setSelectedModelOptions,
+    runtimeMode: flow.runtimeMode,
+    onUpdateRuntimeMode: flow.setRuntimeMode,
+  };
 }

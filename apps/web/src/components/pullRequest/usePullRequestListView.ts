@@ -288,6 +288,7 @@ export function usePullRequestDisplayGroups({
   sort,
   text,
   involvement,
+  regroup,
 }: {
   answered: MergedPullRequestList | null;
   allHostsAnswered: boolean;
@@ -304,6 +305,12 @@ export function usePullRequestDisplayGroups({
   sort: PullRequestListSort;
   text: string;
   involvement: PullRequestInvolvement;
+  /** The new design's own groups, made from the rows as shown. */
+  regroup?:
+    | ((
+        groups: ReadonlyArray<PullRequestGroup<EnvironmentPullRequestEntry>>,
+      ) => ReadonlyArray<PullRequestGroup<EnvironmentPullRequestEntry>>)
+    | undefined;
 }) {
   const [hostsState, setHostsState] = useState<{
     readonly scope: string;
@@ -356,7 +363,7 @@ export function usePullRequestDisplayGroups({
             : overridden,
       };
     });
-    return sortPullRequestGroups(
+    const sorted = sortPullRequestGroups(
       enriched,
       sort,
       text,
@@ -365,6 +372,7 @@ export function usePullRequestDisplayGroups({
         readPullRequestDiffStat(statsByRow, entry) !== undefined,
       involvement,
     );
+    return regroup === undefined ? sorted : regroup(sorted);
   })();
   const shownCount = displayGroups.reduce((count, group) => count + group.entries.length, 0);
   const hostActionsOf = pullRequestHostActions(hosts);

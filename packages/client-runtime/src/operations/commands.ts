@@ -31,6 +31,7 @@ import {
   type RuntimeRequestId,
   type ThreadGroup,
   type BotId,
+  type SpaceId,
   type ThreadId,
   type ThreadToolOverrides,
   type ThreadEnvMode,
@@ -107,6 +108,8 @@ export interface CreateThreadInput extends CommandMetadata {
   readonly interactionMode: ProviderInteractionMode;
   readonly branch: string | null;
   readonly worktreePath: string | null;
+  /** The space the thread is opened in. */
+  readonly spaceId?: SpaceId;
 }
 
 export interface ThreadCommandInput extends CommandMetadata {
@@ -208,6 +211,8 @@ interface StartThreadBootstrap {
     readonly group?: ThreadGroup;
     /** The bot the task goes to. */
     readonly botId?: BotId;
+    /** The space the thread is opened in, for one without a bot. */
+    readonly spaceId?: SpaceId;
   };
   /**
    * Avoids a round trip to fetch thread metadata when preparing a worktree for a loaded thread.
@@ -594,6 +599,7 @@ export const createThread = Effect.fn("EnvironmentCommands.createThread")(functi
     interactionMode: input.interactionMode,
     branch: input.branch,
     worktreePath: input.worktreePath,
+    ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
   });
 });
 
@@ -945,6 +951,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
       ...(bootstrap?.botId === undefined ? {} : { botId: bootstrap.botId }),
+      ...(bootstrap?.spaceId === undefined ? {} : { spaceId: bootstrap.spaceId }),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,

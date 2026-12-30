@@ -31,6 +31,8 @@ import {
   EMPTY_AUTOMATION_GRAPH,
   NonNegativeInt,
   ScheduledTaskId,
+  SpaceId,
+  type BotId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -101,6 +103,8 @@ export class Automations extends Context.Service<
       readonly id: AutomationId;
       readonly name: string;
       readonly graph: AutomationGraph;
+      /** The bot that prepared it: made in its space. */
+      readonly botId: BotId;
     }) => Effect.Effect<void, AutomationError>;
     /**
      * Saves the draft made on `revision`. A graph the canvas cannot draw is refused. A new name
@@ -376,6 +380,7 @@ const decodeSummary = Schema.decodeUnknownEffect(
     pausedTogether: count,
     scheduleNextAt: timeOrNull,
     taskId: readAs(Schema.NullOr(ScheduledTaskId), null),
+    spaceId: readAs(Schema.NullOr(SpaceId), null),
     taskNextAt: timeOrNull,
     taskRunAt: timeOrNull,
     taskRunStatus: textOrNull,
@@ -651,14 +656,15 @@ const make = Effect.gen(function* () {
     id: AutomationId,
     name: string,
     graph: AutomationGraph,
+    space: Statement.Fragment,
   ) {
     yield* checked(graph, false);
     const json = yield* storable(graph);
     const now = yield* nowIso;
     yield* sql`
       INSERT INTO automations (
-        automation_id, name, draft_json, draft_updated_at, created_at, updated_at
-      ) VALUES (${id}, ${name}, ${json}, ${now}, ${now}, ${now})
+        automation_id, name, draft_json, draft_updated_at, created_at, updated_at, space_id
+      ) VALUES (${id}, ${name}, ${json}, ${now}, ${now}, ${now}, ${space})
     `.pipe(Effect.mapError(writeFailed));
   });
 
@@ -805,6 +811,7 @@ const make = Effect.gen(function* () {
           g.enabled = 0 AND g.paused_by IS ${TOGETHER} AS "pausedTogether",
           s.next_at AS "scheduleNextAt",
           t.task_id AS "taskId",
+          g.space_id AS "spaceId",
           t.next_run_at AS "taskNextAt",
           t.last_run_at AS "taskRunAt",
           t.last_run_status AS "taskRunStatus",
@@ -902,6 +909,7 @@ const make = Effect.gen(function* () {
             taskMissed,
             waitingCalls: callsWaiting,
             taskId,
+            spaceId,
             scheduleNextAt,
             taskNextAt,
             ...row
@@ -966,6 +974,7 @@ const make = Effect.gen(function* () {
                 ? { missedWhileOff: true }
                 : {}),
               ...(taskId === null ? {} : { task: taskId }),
+              ...(spaceId === null ? {} : { spaceId }),
               ...(callsWaiting === 0 ? {} : { waitingCalls: callsWaiting }),
               ...(watches && row.enabled === 1 ? { watching: watching === 1 } : {}),
               ...(problem === null ? {} : { problem }),
@@ -1105,12 +1114,19 @@ const make = Effect.gen(function* () {
     create: Effect.fn("Automations.create")(function* (input) {
       yield* enabled;
       const id = AutomationId.make(yield* random.uuidV4());
-      yield* insert(id, input.name, input.graph ?? EMPTY_AUTOMATION_GRAPH);
+      yield* insert(
+        id,
+        input.name,
+        input.graph ?? EMPTY_AUTOMATION_GRAPH,
+        sql`${input.spaceId ?? null}`,
+      );
       yield* touched;
       return yield* read(id);
     }),
 
-    adopt: Effect.fn("Automations.adopt")(({ id, name, graph }) => insert(id, name, graph)),
+    adopt: Effect.fn("Automations.adopt")(({ id, name, graph, botId }) =>
+      insert(id, name, graph, sql`(SELECT space_id FROM space_bots WHERE bot_id = ${botId})`),
+    ),
 
     updateDraft: Effect.fn("Automations.updateDraft")(function* (input) {
       yield* enabled;

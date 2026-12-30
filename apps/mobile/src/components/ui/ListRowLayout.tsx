@@ -1,23 +1,17 @@
-import type { ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
+import { useRowFormParts } from "../../new-design/rows/row-form-context";
 import { AppText } from "./AppText";
-import { SymbolView, type AppSymbolName } from "./AppSymbol";
+import { SymbolView } from "./AppSymbol";
+import type { ListRowLayoutProps } from "./ListRowLayout.types";
 
-export interface ListRowContentProps {
-  readonly icon?: AppSymbolName;
-  /** Drawn in the icon column for marks a single symbol can't express. */
-  readonly leading?: ReactNode;
-  readonly label: string;
-  readonly description?: string;
-  readonly detail?: string;
-  /** Rich secondary content under the description, such as scores with emphasized values. */
-  readonly meta?: ReactNode;
-  readonly disabled?: boolean;
+export function ListRowLayout(props: ListRowLayoutProps) {
+  const parts = useRowFormParts();
+  return parts === null ? <CardRowLayout {...props} /> : <parts.Layout {...props} />;
 }
 
-export function ListRowLayout({
+function CardRowLayout({
   icon,
   leading,
   label,
@@ -27,7 +21,7 @@ export function ListRowLayout({
   disabled,
   accessory,
   tone = "default",
-}: ListRowContentProps & { readonly accessory?: ReactNode; readonly tone?: "default" | "danger" }) {
+}: ListRowLayoutProps) {
   const { fontScale } = useWindowDimensions();
   const stackDetail = fontScale >= 1.5;
   return (

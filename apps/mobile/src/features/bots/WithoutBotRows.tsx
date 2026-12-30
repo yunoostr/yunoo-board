@@ -89,8 +89,11 @@ function PullRequestBadge(props: {
   );
 }
 
+/** Draws a row in place of `MessengerRow`, with the same actions around it. */
+type MessengerRowComponent = (props: MessengerRowProps) => ReactNode;
+
 /** The row's shape: what stands before the title, the title with its badges, a second line, the time. */
-function MessengerRow(props: {
+export interface MessengerRowProps {
   readonly input: ThreadRowBodyInput;
   /** The thread's dot, or the icon of a task that is no thread yet. */
   readonly lead: ReactNode;
@@ -114,7 +117,9 @@ function MessengerRow(props: {
   readonly onTouchStart?: PressableProps["onTouchStart"];
   /** Set by the Android menu, which opens on a long press of its child. */
   readonly onLongPress?: () => void;
-}) {
+}
+
+function MessengerRow(props: MessengerRowProps) {
   const { largeText } = useTitleLine();
   const end =
     props.time === null && !props.unread ? null : (
@@ -204,8 +209,9 @@ export function WithoutBotThreadRow(props: {
   /** Set on a thread a search found by its messages: the excerpt, and the message to open. */
   readonly match: EnvironmentThreadSearchMatch | null;
   readonly searchQuery: string;
+  readonly row?: MessengerRowComponent;
 }) {
-  const { thread, now, match } = props;
+  const { thread, now, match, row: Row = MessengerRow } = props;
   const actions = useThreadRowActions();
   const message = thread.source.latestVisibleMessage;
   const dot = useThreadDot(thread);
@@ -228,7 +234,7 @@ export function WithoutBotThreadRow(props: {
       onSelectThread={openThread}
       dotLabel={dot.label}
       renderBody={(input, info) => (
-        <MessengerRow
+        <Row
           input={input}
           onPress={input.onPress}
           lead={<ThreadDot state={dot.state} size={dotSize} />}
@@ -287,9 +293,10 @@ export function WithoutBotThreadRow(props: {
 export function WithoutBotPendingRow(props: {
   readonly task: PendingNewTask;
   readonly now: number;
+  readonly row?: MessengerRowComponent;
 }) {
   const gt = useGT();
-  const { task } = props;
+  const { task, row: Row = MessengerRow } = props;
   const actions = useThreadRowActions();
   const environments = useAtomValue(threadListEnvironmentsAtom);
   const projects = useProjects();
@@ -318,7 +325,7 @@ export function WithoutBotPendingRow(props: {
       onSwipeableClose={actions.onSwipeableClose}
       simultaneousSwipeGesture={actions.scrollGesture}
       renderBody={(input) => (
-        <MessengerRow
+        <Row
           input={input}
           onPress={input.onPress}
           lead={

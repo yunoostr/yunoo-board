@@ -31,6 +31,7 @@ import {
   type OrchestrationV2MessageOrigin,
   TextGenerationError,
   VcsGitRefusedError,
+  type SpaceId,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -121,6 +122,8 @@ export interface ThreadLaunchInput {
   readonly interactionMode: ProviderInteractionMode;
   readonly toolOverrides?: ThreadToolOverrides;
   readonly botId?: BotId;
+  /** The space of a new thread without a bot. */
+  readonly spaceId?: SpaceId;
   /** The bot whose work an agent opens this thread from; see the thread's `originBot`. */
   readonly originBot?: OrchestrationV2OriginBot;
   /** The group a new thread starts in. */
@@ -1876,6 +1879,7 @@ const make = Effect.gen(function* () {
                   : { toolOverrides: input.toolOverrides }),
                 ...(input.group === undefined ? {} : { group: input.group }),
                 ...(input.botId === undefined ? {} : { botId: input.botId }),
+                ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
                 ...(input.originBot === undefined ? {} : { originBot: input.originBot }),
                 ...(input.importedNativeThread === undefined
                   ? {}

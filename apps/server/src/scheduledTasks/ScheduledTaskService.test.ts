@@ -14,6 +14,7 @@ import {
   SecretRef,
   type ServerProvider,
   ThreadId,
+  SpaceId,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -616,7 +617,15 @@ it.effect("a one-time task is removed once its turn completes", () =>
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
         runtimeMode: "full-access",
         interactionMode: "default",
+        spaceId: SpaceId.make("shop"),
       });
+      const sql = yield* SqlClient.SqlClient;
+      const spaces = sql`SELECT space_id AS "space" FROM automations`;
+      assert.deepStrictEqual(yield* spaces, [{ space: "shop" }]);
+      // Saved by an app without spaces: it stays where it is.
+      const { nextRunAt: _nextRunAt, ...settings } = task;
+      yield* service.upsert({ ...settings, enabled: true });
+      assert.deepStrictEqual(yield* spaces, [{ space: "shop" }]);
       const dispatched = service.subscribeList().pipe(
         Stream.map(({ tasks }) => tasks.find((candidate) => candidate.id === task.id)),
         Stream.filter((current) => current?.lastRunStatus === "succeeded"),
@@ -634,6 +643,16 @@ it.effect("a one-time task is removed once its turn completes", () =>
       yield* Deferred.succeed(ended, undefined);
       yield* Fiber.join(gone);
       assert.lengthOf((yield* service.list()).tasks, 0);
+
+      // One a bot makes is where the bot is, and stays there when the bot changes it later.
+      yield* sql`INSERT INTO space_bots VALUES ('hugo', 'kiln')`;
+      const byHugo = { botId: BotId.make("hugo") };
+      const made = { ...settings, id: ScheduledTaskId.make("task:hugo"), enabled: false };
+      yield* service.upsert(made, byHugo);
+      assert.deepStrictEqual(yield* spaces, [{ space: "kiln" }]);
+      yield* sql`UPDATE space_bots SET space_id = 'shop'`;
+      yield* service.upsert({ ...made, title: "Renamed" }, byHugo);
+      assert.deepStrictEqual(yield* spaces, [{ space: "kiln" }]);
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

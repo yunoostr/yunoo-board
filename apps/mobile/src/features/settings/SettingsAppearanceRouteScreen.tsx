@@ -12,6 +12,22 @@ import { TerminalAppearanceSection } from "./appearance/sections/TerminalAppeara
 import { TextAppearanceSection } from "./appearance/sections/TextAppearanceSection";
 import { ThemeAppearanceSection } from "./appearance/sections/ThemeAppearanceSection";
 import { ToolCallsAppearanceSection } from "./appearance/sections/ToolCallsAppearanceSection";
+import { AppearanceHead } from "../../new-design/settings/AppearanceHead";
+import { useRowForm } from "../../new-design/rows/row-form-context";
+
+/** Theme, navigation bar and text, which the new design asks in its own way. */
+function AppearanceStart() {
+  const rowForm = useRowForm();
+  const navigation = Platform.OS === "android" ? <AndroidNavigationAppearanceSection /> : null;
+  if (rowForm) return <AppearanceHead>{navigation}</AppearanceHead>;
+  return (
+    <>
+      <ThemeAppearanceSection />
+      {navigation}
+      <TextAppearanceSection />
+    </>
+  );
+}
 
 export function SettingsAppearanceRouteScreen() {
   const gt = useGT();
@@ -28,9 +44,7 @@ export function SettingsAppearanceRouteScreen() {
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
-        <ThemeAppearanceSection />
-        {Platform.OS === "android" ? <AndroidNavigationAppearanceSection /> : null}
-        <TextAppearanceSection />
+        <AppearanceStart />
         <TerminalAppearanceSection />
         <CodeAppearanceSection />
         <ToolCallsAppearanceSection />
