@@ -42,7 +42,7 @@ it("is a group with a frame around the shape for an app that knows no mask", () 
 });
 
 it("keeps a mask in a mask, whichever comes first in the file", () => {
-  const outer = [element("9", "mask", "page"), element("8", "star", "9", STAR)];
+  const outer = [element("9", "mask", "page"), element("8", "rectangle", "9", STAR)];
   const inner = [element("7", "mask", "9", { x: 60 }), element("6", "rectangle", "7", STAR)];
   for (const file of [
     [...outer, ...inner],
