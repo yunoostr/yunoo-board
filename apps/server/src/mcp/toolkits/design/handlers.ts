@@ -1,5 +1,6 @@
 import {
   type BotId,
+  type DesignAsset,
   type DesignElement,
   DesignElementId,
   type DesignError,
@@ -14,12 +15,19 @@ import * as Random from "effect/Random";
 import * as Result from "effect/Result";
 
 import { designLockOver, lockedForBots } from "../../../design/designBatch.ts";
+import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
 import { restartStopRequested } from "../../../orchestration-v2/RestartContinuation.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
-import { assetsIn, fromBotSettings, isObject, toBotSettings } from "./botSettings.ts";
+import {
+  assetsIn,
+  fromBotSettings,
+  isObject,
+  toBotSettings,
+  withAttachments,
+} from "./botSettings.ts";
 import { describeDesign } from "./describeDesign.ts";
 import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts";
 import { DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
@@ -119,6 +127,7 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     return yield* refuse("capability_denied", "Only a bot's task can draw in a design.");
   }
   const files = yield* DesignFiles.DesignFiles;
+  const kept = yield* DesignAssets.DesignAssets;
   const gestures = yield* DesignGestures.DesignGestures;
   const target = { type: "thread", threadId: shell.id } as const;
   const caller = { type: "bot", botId: shell.botId, threadId: shell.id } as const;
@@ -171,6 +180,15 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     return yield* lockedIn(tree, element) ?? changed(tree, element);
   });
 
+  /** Read and checked once in a call, however many elements show it. */
+  const attached = new Map<string, DesignAsset>();
+  const attachedAs = Effect.fn("design.attachedAs")(function* (attachment: string) {
+    const known = attached.get(attachment);
+    if (known !== undefined) return known;
+    const asset = yield* kept.addAttached(target, caller, "image", attachment);
+    attached.set(attachment, asset);
+    return asset;
+  });
   return {
     read,
     /** The element at the version the bot knows, or what it is now. */
@@ -198,6 +216,20 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
       return result.versions[id] ?? 0;
     }),
     pointAt: (id: DesignElementId) => made(id, "point"),
+    /** Puts the attached files that settings name beside the design, and says which they are. */
+    attach: Effect.fn("design.attach")(function* (settings: DesignProps) {
+      const added: Array<DesignAsset> = [];
+      const props = yield* withAttachments(settings, (attachment) =>
+        attachedAs(attachment).pipe(
+          Effect.map((asset) => {
+            added.push(asset);
+            return asset.asset;
+          }),
+          Effect.mapError(refusedByFile),
+        ),
+      );
+      return { props, added };
+    }),
   };
 
   function made(elementId: DesignElementId, gesture: DesignGestures.DesignGesture["gesture"]) {
@@ -326,22 +358,35 @@ const handlers = {
       };
 
       // What is wrong whatever happens meanwhile is refused before anything is drawn.
-      const assets = assetsIn(there);
+      const assets = new Set(assetsIn(there));
       const typeOf = new Map<string, string>();
       const stored: Array<DesignProps> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
         const wrong = (message: string) =>
           refuse("invalid_request", `Nothing was drawn. ${nameOf(at)}: ${message}`);
-        const props = fromBotSettings(type, {}, settings ?? {}, assets);
+        const { props: named, added } = yield* bot
+          .attach(settings ?? {})
+          .pipe(Effect.mapError(({ message }) => wrong(message)));
+        for (const { asset } of added) assets.add(asset);
+        const { width, height } = added[0] ?? {};
+        const isSized = named.width !== undefined || named.height !== undefined;
+        const props = fromBotSettings(
+          type,
+          {},
+          type === "image" && !isSized && width !== undefined && height !== undefined
+            ? { ...named, width, height }
+            : named,
+          assets,
+        );
         if (Result.isFailure(props)) return yield* wrong(props.failure);
         stored.push(props.success);
-        for (const [argument, named] of [
+        for (const [argument, other] of [
           ["parent", parent] as const,
           ["before", before] as const,
         ]) {
-          if (named === undefined || typeOf.has(named) || tree.get(named) !== undefined) continue;
+          if (other === undefined || typeOf.has(other) || tree.get(other) !== undefined) continue;
           return yield* wrong(
-            `${argument} ${quoted(named, 64)} is neither an element of this file nor the key of an earlier one in this call.`,
+            `${argument} ${quoted(other, 64)} is neither an element of this file nor the key of an earlier one in this call.`,
           );
         }
         const holder =
@@ -409,11 +454,12 @@ const handlers = {
     Effect.gen(function* () {
       const bot = yield* botAtWork();
       const { element, elements } = yield* bot.readAt(input);
+      const attached = yield* bot.attach(input.settings);
       const props = fromBotSettings(
         element.type,
         element.props,
-        input.settings,
-        assetsIn(elements),
+        attached.props,
+        new Set([...assetsIn(elements), ...attached.added.map(({ asset }) => asset)]),
       );
       if (Result.isFailure(props)) {
         return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
