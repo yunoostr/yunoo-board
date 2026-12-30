@@ -1543,7 +1543,7 @@ export function AutomationStepPanel(props: {
               <p className="truncate text-xs text-nd-text-muted">
                 {kindText(step, props.bots, look)}
               </p>
-              <h2 className="font-semibold wrap-anywhere">{stepTitle(step, look)}</h2>
+              <h2 className="line-clamp-3 font-semibold wrap-anywhere">{stepTitle(step, look)}</h2>
             </>
           ) : (
             <h2 className="text-base font-semibold">{props.title}</h2>

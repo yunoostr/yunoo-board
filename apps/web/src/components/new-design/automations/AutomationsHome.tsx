@@ -82,7 +82,7 @@ export function AutomationsHome(props: { readonly search: AutomationsSearch }) {
       {...workspaceAreaProps("automations", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      <div className="@container min-h-0 flex-1 overflow-y-auto text-nd-body text-nd-text">
+      <div className="@container min-h-0 flex-1 overflow-y-auto text-nd-body text-nd-text [--text-base:var(--text-nd-body)] [--text-sm:var(--text-nd-body)]">
         <PageColumn>
           <div className="flex flex-col gap-6">
             {off.filter(inView).map((environmentId) => (

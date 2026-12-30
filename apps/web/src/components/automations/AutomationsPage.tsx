@@ -659,7 +659,7 @@ export function CreateMenu(props: {
           <ChevronDownIcon />
         </MenuTrigger>
       ) : (
-        <MenuTrigger render={<Button size="sm" />}>
+        <MenuTrigger render={<Button size="sm" variant="outline" />}>
           <PlusIcon />
           <span className="max-md:sr-only">{gt`New automation`}</span>
         </MenuTrigger>

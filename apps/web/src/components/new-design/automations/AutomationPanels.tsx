@@ -29,7 +29,8 @@ export function AutomationPanels(props: {
     runs: gt({ context: "tab with each time an automation ran" })`Runs`,
   };
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 md:gap-(--nd-gap)">
+    // The design's body size, for what the current design writes a size bigger.
+    <div className="relative flex min-h-0 min-w-0 flex-1 text-nd-body [--text-base:var(--text-nd-body)] [--text-sm:var(--text-nd-body)] md:gap-(--nd-gap)">
       <Panel className="flex-1 max-md:rounded-none max-md:border-0">
         <AutomationHeader>{props.header}</AutomationHeader>
         {props.children}
@@ -37,8 +38,6 @@ export function AutomationPanels(props: {
       <Panel
         className={cn(
           "w-66 shrink-0 min-[1241px]:w-76 max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:rounded-none max-md:border-0",
-          // The design's body size, for what the current design writes a size bigger.
-          "[--text-base:var(--text-nd-body)] [--text-sm:var(--text-nd-body)]",
           !props.isSideOpen && "max-md:hidden",
         )}
       >

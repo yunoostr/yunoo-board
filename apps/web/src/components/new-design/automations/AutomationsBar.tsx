@@ -43,7 +43,7 @@ export function AutomationsBar() {
   return (
     <>
       <FrameTopRow>
-        <div className="flex h-full items-center">
+        <div className="flex h-full items-center text-sm [--text-sm:var(--text-nd-control)]">
           <TabRow
             value={show}
             onValueChange={(next) => useAutomationsView.setState({ show: next })}
@@ -60,7 +60,7 @@ export function AutomationsBar() {
         </div>
       </FrameTopRow>
       <FrameTools>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 [--text-base:var(--text-nd-control)] [--text-sm:var(--text-nd-control)]">
           <Button
             variant="ghost"
             size="icon-sm"

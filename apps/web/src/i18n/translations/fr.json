@@ -9811,7 +9811,7 @@
   "3947010c65ccb2c6": ["« ", ["name"], " »"],
   "dc7e7191d4d0f65e": "rien de plus n'est écrit",
   "4a22f0d1ddcf24d9": "Le faire pour de vrai ?",
-  "aa64c127765f0573": "Elle lance l'automatisation telle qu'elle est activée. Rien de ce qu'elle fait n'écrit.",
+  "aa64c127765f0573": "Elle lance l'automatisation telle qu'elle est activée. Rien de ce qu’elle fait n'écrit.",
   "ee128422e7b0ef25": "Elle écrira vraiment :",
   "70c07aa6b2be6b28": ["Elle écrira vraiment sur ", ["item"], " :"],
   "0a7867f1dfca7640": "L'exécution précédente n'est pas finie : celle-ci attendra son tour.",
@@ -10207,7 +10207,7 @@
     " a peut-être déjà fait cette étape."
   ],
   "05ef70dd3479a139": "Elle s'est arrêtée de nouveau.",
-  "c43e3cb5b159ed10": "Elle est au travail, et ce qu'elle fait en ce moment sera peut-être fait quand même.",
+  "c43e3cb5b159ed10": "Elle est au travail, et ce qu’elle fait en ce moment sera peut-être fait quand même.",
   "1918ec175eb12fba": [
     "Arrêter cette exécution maintenant ? Elle a continué pendant que vous répondiez, elle n'a donc pas été arrêtée. ",
     ["now"],
@@ -10449,7 +10449,7 @@
   "f866aafdef58fae1": "Toutes les règles sont vraies",
   "333bd4cc86870cb3": "Au moins une est vraie",
   "c1de199e2724a6db": "Alors",
-  "0751aa1ea17fb677": "Ce qu'elle fait",
+  "0751aa1ea17fb677": "Ce qu’elle fait",
   "7d514ab52de682a0": "Commenter le ticket",
   "df0a3b478297876d": "Déplacer le ticket",
   "f26ef33be712973a": "Changer sa priorité",
@@ -11104,7 +11104,7 @@
     ", qui est éteinte. Une exécution arrêtée ne peut pas être reprise."
   ],
   "5c9a6111b9bcfa95": "Arrêter cette exécution maintenant ? Une exécution arrêtée ne peut pas être reprise.",
-  "b5429ebe8f76bb00": "Arrêter cette exécution maintenant ? Ce qu'elle fait en ce moment sera peut-être fait quand même. Une exécution arrêtée ne peut pas être reprise.",
+  "b5429ebe8f76bb00": "Arrêter cette exécution maintenant ? Ce qu’elle fait en ce moment sera peut-être fait quand même. Une exécution arrêtée ne peut pas être reprise.",
   "458d08077674d2a1": [
     "En attente : la machine ",
     ["machine"],
@@ -28079,5 +28079,23 @@
   "c28af9ca36ae37ef": ["Accueil, ", ["server"]],
   "159b2296d14d5928": "Discussions",
   "e0817aa107ea1d3d": "L'équipe",
-  "d1c2b2f918ea6131": "Choisir les icônes de la colonne"
+  "d1c2b2f918ea6131": "Choisir les icônes de la colonne",
+  "33076137a964ff4c": "Revenir aux étapes",
+  "cc05eae035f89442": ["Depuis ", ["when"]],
+  "f5989c53ed3ea9e9": "Partir d’un modèle",
+  "f514e4bdbb7087ce": "Proposition",
+  "a866672a57307df4": "Étape",
+  "d1a8262e30eb8688": "Passages",
+  "e831334eceaa301c": "À côté des étapes",
+  "bed151178d7e4aff": "Choisissez une étape pour voir ce qu’elle fait.",
+  "e475993d2e91ef8c": [["name"], " doit la refaire"],
+  "76a44873a05a0525": ["Proposée par ", ["name"]],
+  "06b6618cfc2df6a5": "Attend votre réponse",
+  "6206b7df37b296e7": "À valider",
+  "7586383304655ca4": "Actives",
+  "9ed2ab284ac318a1": "En pause",
+  "273b7a70dfad6f30": "Brouillons",
+  "e3e14e3e8cf89eff": "Écrites en code",
+  "7c44479cd57400d3": "Quand",
+  "f924ac251d67135e": "Si"
 }

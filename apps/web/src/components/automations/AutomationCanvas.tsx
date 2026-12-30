@@ -862,7 +862,9 @@ export function CanvasView(props: {
     if (sizes === held.current.sizes) return;
     // Steps that fit are looked at whole: others added to them, or taken out, keep the middle.
     if (steps !== held.current.steps && (fits || held.current.fits)) {
-      looked.current = { ...looked.current, x: MIDDLE, whole: [] };
+      // The graph can be wider on one side: what starts it stays in sight.
+      const start = framed ? inner.querySelector("[data-step]") : null;
+      looked.current = { ...looked.current, x: MIDDLE, whole: start === null ? [] : [start] };
     }
     const { x, y } = looked.current;
     const whole = looked.current.whole.filter((card) => card.isConnected);

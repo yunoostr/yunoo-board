@@ -104,7 +104,9 @@ function AutomationListRow(props: {
       selected={props.isOpen}
       icon={
         found?.state === "known" ? (
-          <StillBotAvatar environmentId={found.environmentId} bot={found.bot} size={24} />
+          <span className="flex size-6 shrink-0">
+            <StillBotAvatar environmentId={found.environmentId} bot={found.bot} size={24} />
+          </span>
         ) : (
           <RowTile>
             <TriggerGlyph trigger={automation.trigger} service={automation.triggerService} />
@@ -144,7 +146,11 @@ function ProposalListRow(props: {
         />
       }
       selected={props.isOpen}
-      icon={<ProposalBot bots={bots} botId={proposal.botId} size={24} />}
+      icon={
+        <span className="flex size-6 shrink-0">
+          <ProposalBot bots={bots} botId={proposal.botId} size={24} />
+        </span>
+      }
       label={proposal.name}
       description={onMachine(
         props.machine,
@@ -228,7 +234,9 @@ export function AutomationsList(props: { readonly listed: Listed }) {
       {toReview.length === 0 ? null : (
         <section>
           <PageListHeading>
-            <T>To review</T>
+            <T context="heading of what bots propose, for their owner to accept or refuse">
+              To approve
+            </T>
           </PageListHeading>
           {toReview.map((entry) => (
             <ProposalListRow

@@ -43,8 +43,8 @@ function SettingRow(props: {
   return (
     <div data-setting-row className="flex flex-col gap-1.5">
       <label className="flex min-h-9 items-center gap-3 rounded-nd-item border border-nd-line-input ps-3 pe-1.5">
-        <span className="max-w-1/2 shrink-0 text-nd-text-muted">{props.label}</span>
-        <span className="flex min-w-0 flex-1 items-center justify-end">{props.children}</span>
+        <span className="min-w-0 flex-1 py-1.5 leading-4.5">{props.label}</span>
+        <span className="flex max-w-2/3 min-w-0 items-center">{props.children}</span>
       </label>
       <StillToFill name={props.name} />
     </div>
@@ -69,7 +69,7 @@ export function SettingsList(props: {
 }
 
 const SETTING_VALUE =
-  "h-7 min-h-7 w-auto min-w-0 max-w-full justify-end gap-1.5 rounded-nd-control px-1.5 text-end text-foreground sm:min-h-7";
+  "h-7 min-h-7 w-auto min-w-0 max-w-full justify-end gap-1.5 rounded-nd-control px-1.5 text-end text-nd-text-muted sm:min-h-7";
 
 /** A whole number of at least one: it may be emptied to type another, and is checked on leaving. */
 export function NumberField(props: {
@@ -137,7 +137,7 @@ export function LengthField(props: {
   return framed ? (
     <SettingRow label={props.label} name={props.name}>
       <NumberInput
-        className="h-7 min-h-7 w-14 shrink-0 text-end"
+        className="h-7 min-h-7 w-12 shrink-0"
         value={props.amount}
         onChange={props.onAmount}
       />

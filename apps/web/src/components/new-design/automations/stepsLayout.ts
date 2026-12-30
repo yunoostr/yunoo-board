@@ -147,6 +147,8 @@ interface Room {
   readonly right: number;
 }
 const ONE_CARD: Room = { left: HALF, right: HALF };
+/** A path with nothing yet: its word, then a "+". */
+const NO_CARD: Room = { left: END_SIZE + 10, right: END_SIZE + 10 };
 
 /** That room, and how far the middles of its two paths are from its own. */
 function splitOf(yes: CanvasPath, no: CanvasPath) {
@@ -156,19 +158,17 @@ function splitOf(yes: CanvasPath, no: CanvasPath) {
 }
 
 function roomOf(path: CanvasPath): Room {
-  if (path.kind !== "step") return ONE_CARD;
+  if (path.kind !== "step") return path.kind === "joins" ? ONE_CARD : NO_CARD;
   const [first, second] = path.node.paths;
   if (first === undefined) return ONE_CARD;
-  return second === undefined ? roomOf(first) : splitOf(first, second).room;
+  const below = second === undefined ? roomOf(first) : splitOf(first, second).room;
+  // Its own card may be wider than all that follows.
+  return { left: Math.max(HALF, below.left), right: Math.max(HALF, below.right) };
 }
 
-/**
- * Where each step, link and "+" goes, from a first step down. The first step is in the middle of
- * the width: the canvas opens on it and zooms around it.
- */
+/** Where each step, link and "+" goes, from a first step down. */
 export function layoutSteps(root: CanvasNode, isReadOnly: boolean): StepsLayout {
-  const measured = roomOf({ kind: "step", place: { from: root.id }, node: root });
-  const half = Math.max(measured.left, measured.right);
-  const { bottom, ...drawn } = drawFrom(root, half, 0, isReadOnly);
-  return { ...drawn, width: half * 2, height: bottom };
+  const { left, right } = roomOf({ kind: "step", place: { from: root.id }, node: root });
+  const { bottom, ...drawn } = drawFrom(root, left, 0, isReadOnly);
+  return { ...drawn, width: left + right, height: bottom };
 }
