@@ -2,7 +2,14 @@ import { DesignElementId, type DesignElement } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { designTree } from "../designTree";
-import { atRest, currentScreen, type PhoneScreen, phoneScreens, released } from "./phoneScreens";
+import {
+  atRest,
+  atRestNow,
+  currentScreen,
+  type PhoneScreen,
+  phoneScreens,
+  released,
+} from "./phoneScreens";
 
 const size = { width: 390, height: 700 };
 const still = { x: 0, y: 0 };
@@ -16,6 +23,7 @@ const view = (screens: ReadonlyArray<PhoneScreen>, currentId: string, isTrying =
   currentId,
   size,
   isTrying,
+  focus: null,
 });
 /** Where a screen rests once a finger moved the drawing by this much, in pixels. */
 const after = (shown: ReturnType<typeof view>, x: number, y: number, zoomed = 1) => {
@@ -84,4 +92,16 @@ describe("a finger that lets go", () => {
     expect(atRest(row[0]!, trying).zoom).toBe(1);
     expect(after(trying, -150, 0)).toEqual({ id: "two", camera: atRest(row[1]!, trying) });
   });
+});
+
+it("shows what a comment is written on large, and a tiny element not too large", () => {
+  const shown = view([screen("one", 0, 0)], "one");
+  const card = { x: 20, y: 500, width: 350, height: 300 };
+  const { x, y, zoom } = atRestNow({ ...shown, size: { width: 390, height: 300 }, focus: card });
+  expect([x, y]).toEqual([195, 650]);
+  expect(card.width * zoom).toBeLessThanOrEqual(390);
+  expect(card.height * zoom).toBeCloseTo(276);
+  const icon = { x: 20, y: 20, width: 12, height: 12 };
+  expect(atRestNow({ ...shown, focus: icon }).zoom).toBe(3);
+  expect(atRestNow(shown)).toEqual(atRest(shown.screens[0]!, shown));
 });

@@ -17,7 +17,8 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { designEnvironment } from "~/state/design";
 
 import { designAvailability } from "@yunoo/client-runtime/state/design-availability";
-import { designElementLook, designElementRecord, isSameDesign } from "./designElementRecord";
+import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
+import { designElementLook, isSameDesign } from "./designElementRecord";
 
 export interface DesignElementsReader {
   readonly environmentId: EnvironmentId;

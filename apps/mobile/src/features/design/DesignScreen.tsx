@@ -3,10 +3,16 @@ import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import { designAvailability } from "@yunoo/client-runtime/state/design-availability";
 import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
 import { scopeProjectRef, scopeThreadRef } from "@yunoo/client-runtime/environment";
-import { DESIGN_FORMAT, type DesignTarget, type EnvironmentId } from "@yunoo/contracts";
+import {
+  DESIGN_FORMAT,
+  type DesignTarget,
+  type EnvironmentId,
+  type ThreadId,
+} from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -22,22 +28,32 @@ import { useEnvironmentPresentation } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { useMessageTimeFormatter } from "../threads/useMessageTimeFormatter";
 import { readDesignFile } from "./design-files";
-import { designName } from "./design-names";
+import { designName, placeOfElement } from "./design-names";
+import { DesignCommentBar, DesignCommentForm } from "./DesignCommentForm";
+import { DesignCommentsSheet } from "./DesignCommentsSheet";
 import { DesignHistorySheet } from "./DesignHistorySheet";
 import { DesignPagesSheet } from "./DesignPagesSheet";
 import { DesignTry } from "./DesignTry";
-import { type DesignPlace, type DesignShown, DesignWebView } from "./DesignWebView";
+import {
+  type DesignMarks,
+  type DesignPlace,
+  type DesignShown,
+  DesignWebView,
+} from "./DesignWebView";
+import { useDesignCommenting } from "./useDesignCommenting";
 import { useDesignVersions } from "./useDesignVersions";
 
 type DesignScreenProps = StaticScreenProps<{
   readonly environmentId: EnvironmentId;
   readonly target: DesignTarget;
+  /** Where it was opened from. The bot of that thread gets the comments. */
+  readonly threadId?: ThreadId;
 }>;
 
 /** The design of a project, or of a thread without one: to look at, and to try. */
 export function DesignScreen({ route }: DesignScreenProps) {
   const gt = useGT();
-  const { environmentId, target } = route.params;
+  const { environmentId, target, threadId } = route.params;
   const project = useProject(
     target.type === "project" ? scopeProjectRef(environmentId, target.projectId) : null,
   );
@@ -69,6 +85,7 @@ export function DesignScreen({ route }: DesignScreenProps) {
       title={title}
       environmentId={environmentId}
       target={target}
+      threadId={threadId}
       isSupported={state === "on"}
     />
   );
@@ -78,11 +95,13 @@ function OpenDesign({
   title,
   environmentId,
   target,
+  threadId,
   isSupported,
 }: {
   readonly title: string;
   readonly environmentId: EnvironmentId;
   readonly target: DesignTarget;
+  readonly threadId: ThreadId | undefined;
   /** False until the server has said what it can do. */
   readonly isSupported: boolean;
 }) {
@@ -110,6 +129,7 @@ function OpenDesign({
         title={title}
         environmentId={environmentId}
         target={target}
+        threadId={threadId}
         elements={file.elements}
         isAway={isAway}
       />
@@ -145,12 +165,14 @@ function DesignViewer({
   title,
   environmentId,
   target,
+  threadId,
   elements,
   isAway,
 }: {
   readonly title: string;
   readonly environmentId: EnvironmentId;
   readonly target: DesignTarget;
+  readonly threadId: ThreadId | undefined;
   readonly elements: DesignElements;
   readonly isAway: boolean;
 }) {
@@ -159,12 +181,16 @@ function DesignViewer({
   const formatTime = useMessageTimeFormatter();
   const [place, setPlace] = useState<DesignPlace>({ pageId: null, screenId: null });
   const [shown, setShown] = useState<DesignShown | null>(null);
-  const [sheet, setSheet] = useState<"pages" | "history" | null>(null);
+  const [sheet, setSheet] = useState<"pages" | "history" | "comments" | null>(null);
   const [isTrying, setIsTrying] = useState(false);
   const [missingFiles, setMissingFiles] = useState(0);
   const [failures, setFailures] = useState({ count: 0, isNow: false });
   const history = useDesignVersions({ environmentId, target, isOpen: sheet === "history" });
-  const drawing = history.past ?? elements;
+  const commenting = useDesignCommenting({ environmentId, target, threadId, elements, isAway });
+  const { writing } = commenting;
+  const drawing = history.past ?? commenting.past ?? elements;
+  // Only the design as it is now takes comments.
+  const isNow = history.looking === null && !commenting.wantsBefore;
   const position = shown?.screens.findIndex(({ id }) => id === shown.screenId) ?? -1;
   const screen = shown?.screens[position];
   const page = drawing.get(shown?.pageId ?? "");
@@ -174,6 +200,7 @@ function DesignViewer({
       : gt`${{ name: screen.name ?? gt`Untitled` }}, ${{ position: position + 1 }} of ${{ count: shown?.screens.length ?? 0 }}`;
   const isEmpty =
     shown !== null && ![...drawing.values()].some(({ parentId }) => parentId === page?.id);
+  const hasBar = isNow && !failures.isNow && shown !== null && !isEmpty && commenting.isShown;
   const readFile = (asset: string) => readDesignFile(environmentId, target, asset);
   const at = history.looking === null ? null : formatTime(history.looking.endedAt);
 
@@ -199,10 +226,18 @@ function DesignViewer({
                 : gt`Version from ${{ time: at }}`}
         </DesignLine>
       )}
+      {commenting.wantsBefore ? (
+        <DesignLine action={gt`See after`} onAction={() => commenting.showBefore(false)}>
+          {commenting.isPastLost
+            ? gt`The drawing before could not be opened.`
+            : gt`Before the changes`}
+        </DesignLine>
+      ) : null}
+      {commenting.note === null ? null : <DesignLine>{commenting.note}</DesignLine>}
       {missingFiles === 0 ? null : (
         <DesignLine>{gt`Some images or fonts could not be loaded.`}</DesignLine>
       )}
-      {page === undefined ? null : (
+      {page === undefined || writing !== null ? null : (
         <Pressable
           accessibilityRole="button"
           accessibilityHint={gt`Shows the pages and the screens`}
@@ -216,7 +251,7 @@ function DesignViewer({
           <NdIcon name="chevron.down" size={14} tintColorClassName="accent-nd-faint" />
         </Pressable>
       )}
-      <View className="flex-1" style={{ paddingBottom: insets.bottom }}>
+      <View className="flex-1" style={{ paddingBottom: hasBar ? 0 : insets.bottom }}>
         {failures.isNow ? (
           <DesignMessage
             heading={gt`The design could not be drawn`}
@@ -228,8 +263,10 @@ function DesignViewer({
             key={failures.count}
             elements={drawing}
             place={place}
+            marks={hasBar ? commenting.marks : NO_MARKS}
             readFile={readFile}
             canRead={!isAway}
+            onPressed={hasBar ? commenting.press : undefined}
             onShown={setShown}
             onMissingFiles={setMissingFiles}
             onFailed={() => setFailures({ count: failures.count, isNow: true })}
@@ -248,6 +285,25 @@ function DesignViewer({
           </View>
         )}
       </View>
+      {!hasBar ? null : writing === null ? (
+        <DesignCommentBar commenting={commenting} onList={() => setSheet("comments")} />
+      ) : (
+        <DesignCommentForm
+          key={writing.id}
+          environmentId={environmentId}
+          commenting={commenting}
+          writing={writing}
+          element={elements.get(writing.elementId)}
+        />
+      )}
+      <DesignCommentsSheet
+        open={sheet === "comments"}
+        environmentId={environmentId}
+        elements={elements}
+        commenting={commenting}
+        onGo={(elementId) => setPlace(placeOfElement(elements, elementId))}
+        onClose={() => setSheet(null)}
+      />
       <DesignPagesSheet
         open={sheet === "pages"}
         elements={drawing}
@@ -276,6 +332,8 @@ function DesignViewer({
     </DesignFrame>
   );
 }
+
+const NO_MARKS: DesignMarks = { selectedId: null, isWriting: false, pins: [] };
 
 /** The page around the drawing, or around what is said in its place. */
 function DesignFrame(props: {
@@ -315,7 +373,9 @@ function DesignFrame(props: {
               ]),
         ]}
       />
-      {props.children}
+      <KeyboardAvoidingView automaticOffset behavior="padding" className="flex-1">
+        {props.children}
+      </KeyboardAvoidingView>
     </View>
   );
 }

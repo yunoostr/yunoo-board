@@ -32,7 +32,7 @@ vi.mock("react-native-webview", async () => {
 });
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "nonce" }));
 
-import { DesignWebView } from "./DesignWebView";
+import { type DesignMarks, type DesignPressed, DesignWebView } from "./DesignWebView";
 
 const element = (id: string, version = 1): DesignElement => ({
   id: DesignElementId.make(id),
@@ -61,12 +61,15 @@ let root = createRoot(host);
 const readFile = vi.fn<(asset: string) => Promise<string | null>>();
 const onMissingFiles = vi.fn<(count: number) => void>();
 const onFailed = vi.fn<() => void>();
-const show = (elements: ReturnType<typeof drawing>, canRead = true) =>
+const onPressed = vi.fn<(pressed: DesignPressed) => void>();
+const show = (elements: ReturnType<typeof drawing>, canRead = true, marks?: DesignMarks) =>
   act(async () =>
     root.render(
       <DesignWebView
         elements={elements}
         place={place}
+        marks={marks}
+        onPressed={onPressed}
         readFile={readFile}
         canRead={canRead}
         onShown={() => {}}
@@ -131,4 +134,17 @@ it("hands over the files that the page wants, once the server has them", async (
   await show(elements, true);
   expect(told()).toEqual([{ type: "file", asset, part: 0, parts: 1, data: "AAAA" }]);
   expect(onMissingFiles).toHaveBeenLastCalledWith(0);
+});
+
+it("says what to outline once, and hears what was pressed", async () => {
+  const elements = drawing(element("a"));
+  const marks = { selectedId: "a", isWriting: false, pins: [] };
+  await show(elements, true, marks);
+  await say({ type: "started" });
+  expect(told()).toContainEqual({ type: "marks", ...marks });
+  await show(elements, true, { ...marks });
+  expect(told()).toEqual([]);
+  const pressed = { type: "pressed", elementId: "a", at: { x: 0, y: 1 }, pinId: null } as const;
+  await say(pressed);
+  expect(onPressed).toHaveBeenCalledWith(pressed);
 });

@@ -16,7 +16,8 @@ import { designCamera, showDesignPage } from "../designCameras";
 import { uprightAround } from "../designGeometry";
 import { designTree, placeOf } from "../designTree";
 import { type DesignSize, fitted, revealed } from "../designView";
-import { designElementRecord, isSameDesign } from "./designElementRecord";
+import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
+import { isSameDesign } from "./designElementRecord";
 import { settleDesignElementRequest, useDesignElementRequest } from "./designElementRequest";
 import { deselectInDraft, selectInDraft, selectSeveralInDraft } from "./designSelection";
 
