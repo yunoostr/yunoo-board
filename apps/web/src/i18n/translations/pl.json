@@ -28443,16 +28443,6 @@
     ["largest"],
     "×."
   ],
-  "065ad4c39a1fcae4": [
-    "Czcionki, których nie ma w pliku: ",
-    ["names"],
-    ". Tam, gdzie nie są zainstalowane, tekst będzie wyglądał inaczej."
-  ],
-  "2753c392d7fbe3e2": [
-    "Czcionki, których nie ma na tym urządzeniu: ",
-    ["names"],
-    ". Obraz pokazuje tekst inną czcionką, tak jak rysunek tutaj."
-  ],
   "7a373bac3a08e738": "Ramka ucina część tekstu. Plik zawiera ten tekst w całości, także część, której nie widzisz.",
   "f81d202c10796b34": "SVG nie może rozmyć tego, co jest za elementem. Wyeksportuj PNG, aby zachować to rozmycie.",
   "50d3631a8d7c9bd4": [
@@ -29482,5 +29472,26 @@
   "81c1a833278ad4c2": "To, co im dano, pozostaje zapisane: „Przywróć” przywraca wszystko jak wcześniej.",
   "886e8d64e0ab703d": "Tego, co już wysłano, nie da się cofnąć: aplikacja może to jeszcze wykonać. Linear, GitHub i Jira, które Yunoo łączy samo, nie zostaną odcięte, podobnie jak serwery dodane ręcznie.",
   "8ad88dedaecb9e57": "Przywrócić Twoje aplikacje?",
-  "e4b4471c9ecd7012": "To, co odrzucono w trakcie odcięcia, nie zostanie wysłane samo."
+  "e4b4471c9ecd7012": "To, co odrzucono w trakcie odcięcia, nie zostanie wysłane samo.",
+  "91afa5eec8d50264": [
+    "Brakujące czcionki: ",
+    ["names"],
+    ". Ich tekst jest w pliku zapisany czcionką Inter, tak jak na rysunku."
+  ],
+  "3741468b0dd10165": ["Nie udało się wczytać czcionki ", ["font"]],
+  "34a4b294e52df6f4": "Tekst zachowuje swoją czcionkę. Sprawdź połączenie i wybierz ją ponownie.",
+  "04d6fb8cbeb10b67": "Czcionka",
+  "cb5f2101a3d2bc1c": [
+    "Brakujące czcionki: ",
+    ["names"],
+    ". Ich tekst jest wyświetlany czcionką Inter."
+  ],
+  "146af122d335c63e": [
+    "Czcionki, których nie udało się wczytać: ",
+    ["names"],
+    ". Dopóki nie odświeżysz Yunoo, ich tekst może być wyświetlany czcionką Inter."
+  ],
+  "56429643f7a29309": "Lista",
+  "ddca30cbd8fd6ce8": "Lista punktowana",
+  "80420869800efa4f": "Lista numerowana"
 }
