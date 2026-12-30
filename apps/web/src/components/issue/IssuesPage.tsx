@@ -102,12 +102,14 @@ import { ListNotices } from "../new-design/lists/ListRows";
 import { FilterIcon, ListSearch, ListTool } from "../new-design/lists/ListTools";
 import { useHeldCounts } from "../new-design/lists/useHeldCounts";
 import { RowTab, TabRow } from "../new-design/TabRow";
+import { BackToIssues, CloseTicket, TicketTab } from "../new-design/ticket/TicketTopRow";
+import { YunooTicket } from "../new-design/ticket/YunooTicket";
 import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
 import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
 import { useInboxShortcut } from "../inbox/useInboxShortcut";
 import { YunooIssueRow } from "../yunooIssues/YunooIssueRow";
-import { YunooIssuesView } from "../yunooIssues/YunooIssuesView";
+import { YunooIssueMissing, YunooIssuesView } from "../yunooIssues/YunooIssuesView";
 import { LinearIssuesView } from "../linearIssues/LinearIssuesView";
 import { YunooNewIssue, useYunooIssueProjects } from "../yunooIssues/YunooNewIssue";
 import {
@@ -578,6 +580,13 @@ export function IssuesPage() {
     });
   };
 
+  // The new design opens an issue as a page of its own, in place of the list, whichever source
+  // the list shows. A tracker's keeps the panel, whose tabs then stand in the top row.
+  const ticket =
+    framed && !trackerSelected && search.yunooEnvironmentId && search.yunooIssueId
+      ? { environmentId: search.yunooEnvironmentId, issueId: search.yunooIssueId }
+      : null;
+
   // One shared panel for the page, with a fixed sentinel ref, as the pull-request page does.
   const rightPanelRef =
     capableEnvironments.length === 0 || yunooOnly || linearOnly ? null : ISSUES_PANEL_REF;
@@ -594,13 +603,15 @@ export function IssuesPage() {
   const { active: panelAnimationsActive, durationMs } = usePanelAnimationSettings();
   const presenceValue = { activeSurface: panelSurface, surfaces: rightPanelState.surfaces };
   const presence = usePanelPresence(
-    rightPanelState.isOpen && panelSurface !== null,
+    rightPanelState.isOpen && panelSurface !== null && ticket === null,
     presenceValue,
     panelAnimationsActive,
     rightPanelRef?.threadId ?? null,
     durationMs,
   );
   const renderedSurface = presence.value?.activeSurface ?? null;
+  // The list stays mounted under an open issue, at the row it was opened from.
+  const covered = ticket !== null || (framed && rightPanelState.isOpen && panelSurface !== null);
   const panelEnvironmentId =
     (renderedSurface?.environmentId as EnvironmentId | undefined) ??
     capableEnvironments[0]?.environmentId ??
@@ -715,6 +726,11 @@ export function IssuesPage() {
     if (panelSurface === null) return;
     useRightPanelStore.getState().show(rightPanelRef);
     selectSurfaceInUrl(panelSurface);
+  };
+
+  const closeTicket = () => {
+    if (rightPanelRef !== null) useRightPanelStore.getState().close(rightPanelRef);
+    updateSearch(clearedSelection);
   };
 
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
@@ -1108,39 +1124,43 @@ export function IssuesPage() {
           onPlace={selectPlace}
         />
       </FrameList>
-      <FrameTopRow>
-        {yunooOnly || linearOnly ? (
-          <header className="flex items-center gap-3">{breadcrumb}</header>
-        ) : (
-          <TabRow
-            label={gt({ context: "issue state filter" })`State`}
-            value={search.status}
-            onValueChange={(status) => updateSearch({ status })}
-          >
-            <RowTab value="all">{gt({ context: "issue filter" })`All`}</RowTab>
-            <RowTab value="open">{gt({ context: "issues that are open" })`Open`}</RowTab>
-            <RowTab value="closed">{gt({ context: "issue state" })`Done`}</RowTab>
-          </TabRow>
-        )}
-      </FrameTopRow>
-      <FrameTools>
-        <div className="flex h-full items-center gap-1" data-workspace-titlebar-controls>
-          {listTools}
-          <Button
-            size="compact"
-            variant="outline"
-            className="h-(--nd-control-height)"
-            disabled={!canCreate}
-            onClick={openCreate}
-          >
-            <PlusIcon aria-hidden />
-            <span className="max-md:sr-only">
-              <T>New issue</T>
-            </span>
-          </Button>
-          {panelSurface === null ? null : panelControls}
-        </div>
-      </FrameTools>
+      {covered ? null : (
+        <FrameTopRow>
+          {yunooOnly || linearOnly ? (
+            <header className="flex items-center gap-3">{breadcrumb}</header>
+          ) : (
+            <TabRow
+              label={gt({ context: "issue state filter" })`State`}
+              value={search.status}
+              onValueChange={(status) => updateSearch({ status })}
+            >
+              <RowTab value="all">{gt({ context: "issue filter" })`All`}</RowTab>
+              <RowTab value="open">{gt({ context: "issues that are open" })`Open`}</RowTab>
+              <RowTab value="closed">{gt({ context: "issue state" })`Done`}</RowTab>
+            </TabRow>
+          )}
+        </FrameTopRow>
+      )}
+      {covered ? null : (
+        <FrameTools>
+          <div className="flex h-full items-center gap-1" data-workspace-titlebar-controls>
+            {listTools}
+            <Button
+              size="compact"
+              variant="outline"
+              className="h-(--nd-control-height)"
+              disabled={!canCreate}
+              onClick={openCreate}
+            >
+              <PlusIcon aria-hidden />
+              <span className="max-md:sr-only">
+                <T>New issue</T>
+              </span>
+            </Button>
+            {panelSurface === null ? null : panelControls}
+          </div>
+        </FrameTools>
+      )}
     </>
   ) : null;
 
@@ -1154,8 +1174,9 @@ export function IssuesPage() {
         <div
           className={cn(
             "@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background",
-            framed && FRAME_PANEL_CLASS,
+            covered ? "w-0 flex-none overflow-hidden" : framed && FRAME_PANEL_CLASS,
           )}
+          inert={covered}
         >
           {framed ? (
             frameParts
@@ -1192,7 +1213,7 @@ export function IssuesPage() {
           ) : yunooOnly ? (
             <div className="flex min-h-0 flex-1">
               <YunooIssuesView
-                {...(search.yunooEnvironmentId && search.yunooIssueId
+                {...(ticket === null && search.yunooEnvironmentId && search.yunooIssueId
                   ? {
                       selected: {
                         environmentId: search.yunooEnvironmentId,
@@ -1243,14 +1264,52 @@ export function IssuesPage() {
           )}
         </div>
 
-        {presence.present &&
+        {ticket === null ? null : (
+          <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", FRAME_PANEL_CLASS)}>
+            <FrameTopRow>
+              <div className="flex items-center gap-1.5">
+                <BackToIssues onBack={closeTicket} />
+                {openYunooIssue === undefined ? null : (
+                  <TicketTab>{openYunooIssue.identifier}</TicketTab>
+                )}
+              </div>
+            </FrameTopRow>
+            {openYunooIssue === undefined ? (
+              <YunooIssueMissing
+                environmentId={ticket.environmentId}
+                loaded={yunooLoaded}
+                disconnected={disconnectedYunoo}
+              />
+            ) : (
+              <YunooTicket
+                key={environmentKey(ticket.environmentId, ticket.issueId)}
+                issue={openYunooIssue}
+                environmentId={ticket.environmentId}
+                bots={botsOfEnvironment(botEntries, ticket.environmentId)}
+                project={projects.find(
+                  (project) =>
+                    project.environmentId === ticket.environmentId &&
+                    project.id === openYunooIssue.projectId,
+                )}
+              />
+            )}
+          </div>
+        )}
+        {covered ? <CloseTicket onClose={closeTicket} /> : null}
+        {(framed ? covered && ticket === null : presence.present) &&
         renderedSurface &&
         panelEnvironmentId !== null &&
         rightPanelRef !== null ? (
           <RightPanelTabs
             ref={rightPanelTabsRef}
             mode="inline"
-            open={rightPanelState.isOpen}
+            {...(framed
+              ? {
+                  maximized: true,
+                  topRowStart: <BackToIssues onBack={closeTicket} />,
+                  restoreFocusOnUnmount: (origin) => origin,
+                }
+              : { open: rightPanelState.isOpen })}
             keybindings={keybindings}
             getShortcutContext={getShortcutContext}
             widthStorageKey="yunoo:issue-panel-width"
@@ -1311,6 +1370,7 @@ export function IssuesPage() {
                   key={`${panelEnvironmentId}:${renderedSurface.id}`}
                   environmentId={panelEnvironmentId}
                   listEntry={panelListEntry}
+                  onPage={framed}
                   reference={issuePanelReference({
                     projectId: renderedSurface.projectId as ProjectId,
                     tracker: renderedSurface.tracker as IssueTrackerKind,
