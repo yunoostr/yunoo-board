@@ -372,6 +372,9 @@ export function useSidebarBots(): SidebarBots {
   };
 }
 
+/** The same bots, for a handler. */
+export const readSidebarBots = (): SidebarBots => appAtomRegistry.get(sidebarBotsAtom);
+
 const readBotListsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
   get(environmentSummaries.connectedEnvironmentIdsAtom).filter(
     (environmentId) =>

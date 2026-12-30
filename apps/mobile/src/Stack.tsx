@@ -1,7 +1,16 @@
-import { AutomationRunScreen } from "./features/automations/AutomationRunScreen";
-import { AutomationScreen } from "./features/automations/AutomationScreen";
-import { CodeWorkflowScreen } from "./features/automations/CodeWorkflowScreen";
-import { AutomationsScreen } from "./features/automations/AutomationsScreen";
+import { AppPage } from "./new-design/atelier/AppPage";
+import { AtelierPage } from "./new-design/atelier/AtelierPage";
+import { GithubPage } from "./new-design/atelier/GithubPage";
+import { ServerPage } from "./new-design/atelier/ServerPage";
+import { SkillPage } from "./new-design/atelier/SkillPage";
+import { AutomationRunsPage } from "./new-design/automations/AutomationPage";
+import { AutomationProposalPage } from "./new-design/automations/AutomationProposalPage";
+import {
+  AutomationRouteScreen,
+  AutomationRunRouteScreen,
+  AutomationsRouteScreen,
+  CodeWorkflowRouteScreen,
+} from "./new-design/automations/AutomationScreens";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -56,8 +65,12 @@ import {
 import { ArchivedThreadsRouteScreen } from "./features/archive/ArchivedThreadsRouteScreen";
 import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
+import { PullRequestGuidePage } from "./new-design/review/PullRequestGuidePage";
+import { PullRequestTimelineScreen } from "./new-design/review/PullRequestTimelineScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { NewIssueScreen } from "./new-design/lists/NewIssueScreen";
+import { YunooIssueScreen } from "./new-design/lists/YunooIssueScreen";
 import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
@@ -187,6 +200,10 @@ const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBr
 const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ListIssues: msg({ context: "screen title, list of issues" })`Issues`,
   ListPullRequests: msg("Pull requests"),
+  NewIssue: msg("New issue"),
+  PullRequestTimeline: msg("Timeline"),
+  PullRequestGuide: msg("Where to start"),
+  YunooIssue: msg("Issue"),
   ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
@@ -236,6 +253,13 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   Automations: msg("Automations"),
   Automation: msg("Automation"),
+  AutomationRuns: msg({ context: "the times an automation ran" })`Runs`,
+  AutomationProposal: msg("A proposal"),
+  Atelier: msg("Atelier"),
+  AtelierApp: msg("Atelier"),
+  AtelierServer: msg("Atelier"),
+  AtelierSkill: msg("Atelier"),
+  AtelierGithub: msg("Install a skill from GitHub"),
   CodeWorkflow: msg({ context: "noun, page title for one workflow" })`Workflow`,
   AutomationRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
@@ -609,6 +633,15 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: PullRequestGuideStopScreen,
       options: pageRoute(),
     }),
+    // Tabs of the pull request in the current design, pages of their own in the new one.
+    PullRequestTimeline: createNativeStackScreen({
+      screen: PullRequestTimelineScreen,
+      options: pageRoute(),
+    }),
+    PullRequestGuide: createNativeStackScreen({
+      screen: PullRequestGuidePage,
+      options: pageRoute(),
+    }),
     PullRequestFile: createNativeStackScreen({
       screen: PullRequestFileRouteScreen,
       options: pageRoute(),
@@ -656,6 +689,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ListInboxDecided: createNativeStackScreen({
       screen: InboxDecidedScreen,
+      options: pageRoute(),
+    }),
+    NewIssue: createNativeStackScreen({
+      screen: NewIssueScreen,
+      options: pageRoute(),
+    }),
+    YunooIssue: createNativeStackScreen({
+      screen: YunooIssueScreen,
       options: pageRoute(),
     }),
     Issue: createNativeStackScreen({
@@ -821,22 +862,50 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.75, androidMaxDetent: 0.95 }),
     }),
     Automations: createNativeStackScreen({
-      screen: AutomationsScreen,
+      screen: AutomationsRouteScreen,
       linking: { path: "automations" },
       options: pageRoute(),
     }),
     Automation: createNativeStackScreen({
-      screen: AutomationScreen,
+      screen: AutomationRouteScreen,
       linking: { path: "automations/:environmentId/:automationId" },
       options: pageRoute(),
     }),
     AutomationRun: createNativeStackScreen({
-      screen: AutomationRunScreen,
+      screen: AutomationRunRouteScreen,
       linking: { path: "automations/:environmentId/:automationId/runs/:runId" },
       options: pageRoute(),
     }),
+    AutomationRuns: createNativeStackScreen({
+      screen: AutomationRunsPage,
+      options: pageRoute(),
+    }),
+    AutomationProposal: createNativeStackScreen({
+      screen: AutomationProposalPage,
+      options: pageRoute(),
+    }),
+    Atelier: createNativeStackScreen({
+      screen: AtelierPage,
+      options: pageRoute(),
+    }),
+    AtelierApp: createNativeStackScreen({
+      screen: AppPage,
+      options: pageRoute(),
+    }),
+    AtelierServer: createNativeStackScreen({
+      screen: ServerPage,
+      options: pageRoute(),
+    }),
+    AtelierSkill: createNativeStackScreen({
+      screen: SkillPage,
+      options: pageRoute(),
+    }),
+    AtelierGithub: createNativeStackScreen({
+      screen: GithubPage,
+      options: pageRoute(),
+    }),
     CodeWorkflow: createNativeStackScreen({
-      screen: CodeWorkflowScreen,
+      screen: CodeWorkflowRouteScreen,
       options: pageRoute(),
     }),
     WorkflowRun: createNativeStackScreen({

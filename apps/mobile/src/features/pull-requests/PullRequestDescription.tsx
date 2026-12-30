@@ -31,6 +31,8 @@ export function PullRequestDescription(props: {
     readonly onCollapse: () => void;
   };
   readonly footer?: ReactNode;
+  /** Without its "Description" heading, for a page where the text comes right under the title. */
+  readonly bare?: boolean;
   readonly onTaskListChange?: ComponentProps<typeof PullRequestMarkdown>["onTaskListChange"];
 }) {
   const { collapse } = props;
@@ -66,9 +68,11 @@ export function PullRequestDescription(props: {
   return (
     <View className="gap-5">
       <View className="gap-3">
-        <PullRequestSectionHeading>
-          <T>Description</T>
-        </PullRequestSectionHeading>
+        {props.bare ? null : (
+          <PullRequestSectionHeading>
+            <T>Description</T>
+          </PullRequestSectionHeading>
+        )}
         {props.markdown.trim() ? (
           <View className="overflow-hidden">
             <View
