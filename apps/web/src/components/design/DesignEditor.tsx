@@ -29,7 +29,6 @@ import {
   MessageSquarePlusIcon,
   MessageSquareTextIcon,
   MousePointer2Icon,
-  PenToolIcon,
   PlayIcon,
   ShapesIcon,
   TypeIcon,
@@ -157,7 +156,14 @@ import {
 import { DesignElementFields } from "./DesignElementFields";
 import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
-import { elementKind, NOTE, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
+import {
+  elementKind,
+  NOTE,
+  PenTools,
+  SHAPE_TOOLS,
+  ShapeTools,
+  ToolButton,
+} from "./DesignShapeTools";
 import { layerName, textOf } from "./designText";
 import { DesignLibraryContext, designLibrary } from "./library/designLibrary";
 import { DesignLibraryPanel } from "./library/DesignLibraryPanel";
@@ -192,6 +198,9 @@ import { useFontWriter } from "./fonts/useFontWriter";
 import { PenBar } from "./pen/PenBar";
 import { PenFields } from "./pen/PenFields";
 import { usePen } from "./pen/usePen";
+import { PENCIL_WIDTH, PencilBar } from "./pencil/PencilBar";
+import { MaskFields } from "./mask/MaskFields";
+import { canMask, mask } from "./mask/maskShapes";
 import { colorsIn } from "./style/designEntries";
 import { keepTrack, roomUnderTracks, tracksOf } from "./tracks/designTracks";
 import { TrackMarks } from "./tracks/TrackMarks";
@@ -204,6 +213,10 @@ import { useDesignSize } from "./useDesignSize";
 import { useImageCrop } from "./images/DesignImageCrop";
 import { type DesignPagePlace, useDesignImages } from "./images/useDesignImages";
 import { DesignExport, DesignExportButton } from "./export/DesignExport";
+
+/** How wide the canvas has to be for its tools to stay on one line with the hand, and with both pens. */
+const HAND_ROOM = 388;
+const PENS_ROOM = 424;
 
 export interface DesignEditorProps {
   readonly environmentId: EnvironmentId;
@@ -242,6 +255,7 @@ const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | und
   { tool: "text", key: "t" },
   { tool: "note", key: "n" },
   { tool: "pen", key: "p" },
+  { tool: "pencil", key: "p", shift: true },
   { tool: "comment", key: "c" },
   ...SHAPE_TOOLS.flatMap(({ tool, key, shift }) =>
     key === undefined ? [] : [{ tool, key, shift }],
@@ -270,6 +284,7 @@ export function DesignEditor({
   const target = messages?.design;
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<DesignSize | null>(null);
+  const hasRoomFor = (width: number) => size === null || size.width >= width;
   const [tool, setTool] = useState<DesignTool>("select");
   const [selection, setSelection] = useState<ReadonlyArray<string>>([]);
   const [isAdding, setIsAdding] = useState(false);
@@ -316,6 +331,7 @@ export function DesignEditor({
   const hasLibrary = capabilities?.designLibrary === true;
   const hasComponents = capabilities?.designComponents === true;
   const knowsCombinations = capabilities?.designCombine === true;
+  const knowsMasks = capabilities?.designMasks === true;
   const hasNotes = capabilities?.designNotes === true;
   const library = hasLibrary
     ? designLibrary(elements, designColorMode(seen, selected?.element.id ?? null))
@@ -516,6 +532,7 @@ export function DesignEditor({
     onSelect: (id) => setSelection([id]),
     onTool: setTool,
   });
+  const [pencilWidth, setPencilWidth] = useState(PENCIL_WIDTH);
   // The size it opens from makes room for the points.
   if (isBubbleOpen && pen.state !== null) setIsBubbleOpen(false);
 
@@ -576,7 +593,7 @@ export function DesignEditor({
         : null,
       hasNotes,
     );
-    const sent = knowsCombinations ? operations : drawnAlone(on, operations);
+    const sent = knowsCombinations && knowsMasks ? operations : drawnAlone(on, operations);
     if (!change(sent) || !isHere || (place !== undefined && isBusy())) return;
     setSelection(ids);
     setTool("select");
@@ -821,6 +838,21 @@ export function DesignEditor({
       const held = groups.flatMap(({ children }) => children);
       setSelection([...others, ...held].map(({ element }) => element.id));
     },
+    mask: !knowsMasks
+      ? undefined
+      : {
+          isOn: selected?.element.type === "mask",
+          canTurn:
+            canChangeSelected &&
+            tree !== null &&
+            (selected?.element.type === "mask" || canMask(tree, selectedIds)),
+        },
+    onMask: () => {
+      if (tree === null || actions.mask?.canTurn !== true) return;
+      if (actions.mask.isOn) return actions.onUngroup();
+      const id = randomUUID();
+      if (changeTogether(mask(tree, selectedIds, id, revision))) setSelection([id]);
+    },
     onStack: (to) => {
       if (tree !== null) changeTogether(stack(tree, selectedIds, to));
     },
@@ -1009,12 +1041,14 @@ export function DesignEditor({
     const pressed = key.toLowerCase();
     // With Option, a Mac writes another letter.
     if (altKey) {
-      if (!shiftKey && (pressed === "k" || code === "KeyK")) {
+      if (shiftKey) return null;
+      if (pressed === "g" || code === "KeyG") return once(repeat, () => actions.onHold("frame"));
+      if (pressed === "k" || code === "KeyK") {
         const { onMakeComponent } = actions;
         return onMakeComponent && once(repeat, onMakeComponent);
       }
-      const isFrame = !shiftKey && (pressed === "g" || code === "KeyG");
-      return isFrame ? once(repeat, () => actions.onHold("frame")) : null;
+      const isMask = knowsMasks && (pressed === "m" || code === "KeyM");
+      return isMask ? once(repeat, actions.onMask) : null;
     }
     const turning = turnAction(event);
     if (turning !== null) return turning;
@@ -1107,6 +1141,15 @@ export function DesignEditor({
             disabled={!canChangeSelected}
             onChange={changeTogether}
             onSelect={(id) => setSelection([id])}
+          />
+        ) : null}
+        {knowsMasks && copyPart === null ? (
+          <MaskFields
+            tree={tree}
+            ids={selectedIds}
+            selected={selected}
+            disabled={!canChangeSelected}
+            onTurn={actions.onMask}
           />
         ) : null}
         {selected?.element.type === "path" && copyPart === null ? (
@@ -1342,6 +1385,7 @@ export function DesignEditor({
               frameName={frameName}
               gradientId={openFill?.id ?? null}
               pen={pen}
+              pencil={{ width: pencilWidth, isRound: knowsMasks }}
               onPoint={(id, point) => onPoint(id && copyOf(id), point)}
               renderPins={(drawnTree) => (
                 <>
@@ -1471,6 +1515,14 @@ export function DesignEditor({
               {crop.open === null && canEdit && (tool === "pen" || pen.state !== null) ? (
                 <PenBar pen={pen} onUsed={focusCanvas} />
               ) : null}
+              {crop.open === null && canEdit && tool === "pencil" ? (
+                <PencilBar
+                  width={pencilWidth}
+                  onWidth={setPencilWidth}
+                  onLeave={() => chooseTool("select")}
+                  onUsed={focusCanvas}
+                />
+              ) : null}
               {crop.open !== null ? (
                 crop.open.bar
               ) : isPast ? null : reviewBar !== null ? (
@@ -1484,7 +1536,7 @@ export function DesignEditor({
                   role="toolbar"
                   aria-label={gt`Tools`}
                   // Closer together on a small phone, where every tool still has to fit.
-                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[28rem]/tools:gap-0.5 @max-[28rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[28rem]/tools:[&>button]:w-8 @max-[28rem]/tools:[&>button[aria-haspopup]]:w-6"
+                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[30rem]/tools:gap-0.5 @max-[30rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[30rem]/tools:[&>button]:w-8 @max-[30rem]/tools:[&>button[aria-haspopup]]:w-6"
                 >
                   <ToolButton
                     icon={MousePointer2Icon}
@@ -1493,13 +1545,16 @@ export function DesignEditor({
                     active={tool === "select"}
                     onClick={() => chooseTool("select")}
                   />
-                  <ToolButton
-                    icon={HandIcon}
-                    label={gt({ context: "design tool, moves the canvas" })`Hand`}
-                    shortcut="H"
-                    active={tool === "hand"}
-                    onClick={() => chooseTool("hand")}
-                  />
+                  {/* A finger or a wheel moves the page without it. */}
+                  {hasRoomFor(HAND_ROOM) ? (
+                    <ToolButton
+                      icon={HandIcon}
+                      label={gt({ context: "design tool, moves the canvas" })`Hand`}
+                      shortcut="H"
+                      active={tool === "hand"}
+                      onClick={() => chooseTool("hand")}
+                    />
+                  ) : null}
                   <Separator orientation="vertical" className="mx-1 h-5" />
                   <ToolButton
                     icon={FrameIcon}
@@ -1511,13 +1566,11 @@ export function DesignEditor({
                   />
                   <FrameFormats disabled={!canEdit} onChoose={chooseFrame} />
                   <ShapeTools tool={tool} disabled={!canEdit} onChoose={chooseTool} />
-                  <ToolButton
-                    icon={PenToolIcon}
-                    label={gt({ context: "design tool, draws curves" })`Pen`}
-                    shortcut="P"
-                    active={tool === "pen"}
+                  <PenTools
+                    tool={tool}
+                    isOneButton={!hasRoomFor(PENS_ROOM)}
                     disabled={!canEdit}
-                    onClick={() => chooseTool("pen")}
+                    onChoose={chooseTool}
                   />
                   <ToolButton
                     icon={TypeIcon}

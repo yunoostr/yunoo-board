@@ -26,6 +26,7 @@ import {
 import { noteOf, runsOf, runStyle, textStyle } from "./designText";
 import type { DesignNode } from "./designTree";
 import type { DesignSize } from "./designView";
+import { maskStyle, shownIn } from "./mask/maskNode";
 import { BoxFills, ImageContent, ShapeImage } from "./images/DesignImagePaint";
 import { DesignListLines } from "./text/DesignListLines";
 import { listItems } from "./text/designLists";
@@ -97,7 +98,7 @@ export const DesignShape = memo(function DesignShape({
     ...layerStyle(props),
     ...(filter !== undefined && { filter }),
   };
-  const held = children.map((child) => (
+  const held = shownIn(children, node.mask).map((child) => (
     <DesignShape key={child.element.id} node={child} writingId={writingId} />
   ));
   switch (type) {
@@ -222,6 +223,15 @@ export const DesignShape = memo(function DesignShape({
         </div>
       );
     }
+    case "mask":
+      return (
+        <div data-design-element={element.id} className="absolute" style={style}>
+          {shadows}
+          <div className="absolute inset-0" style={maskStyle(node.mask)}>
+            {held}
+          </div>
+        </div>
+      );
     default:
       // A group, or a type this version does not draw.
       return (

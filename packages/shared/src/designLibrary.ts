@@ -38,7 +38,8 @@ export const isSavedDesign = (type: string): boolean => SAVED.includes(type);
 /** The format that a file needs to hold an element of this type, with these settings. */
 export const designFormatOf = (type: string, props: DesignProps = {}): number => {
   if (isDesignNote({ type, props }) || isRoutedLine({ type, props })) return 5;
-  return type === "combination" ? 4 : type === DESIGN_COPY ? 3 : isSavedDesign(type) ? 2 : 1;
+  if (type === "combination" || type === "mask") return 4;
+  return type === DESIGN_COPY ? 3 : isSavedDesign(type) ? 2 : 1;
 };
 
 export type DesignColorMode = "light" | "dark";

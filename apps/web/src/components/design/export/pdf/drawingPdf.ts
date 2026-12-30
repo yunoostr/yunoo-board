@@ -224,6 +224,7 @@ export async function drawingPdf(
       `${num(numberIn(path, "stroke-width", 1))} w`,
       `[${nums(...dashes.map(Number))}]0 d`,
       `${path.getAttribute("stroke-linecap") === "round" ? 1 : 0} J`,
+      `${path.getAttribute("stroke-linejoin") === "round" ? 1 : 0} j`,
       outline,
       "S",
     ].join("\n");

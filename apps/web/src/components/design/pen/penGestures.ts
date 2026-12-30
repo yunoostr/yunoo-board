@@ -80,7 +80,7 @@ const distance = (one: DesignPoint, other: DesignPoint) =>
  * What a path is drawn in. Not a frame that lays out what it holds: that would move the path away
  * from the pointer between two presses.
  */
-function freeHolderAt(tree: DesignTree, point: DesignPoint): string {
+export function freeHolderAt(tree: DesignTree, point: DesignPoint): string {
   let holder = tree.nodes.get(holderAt(tree, point))?.element;
   while (holder !== undefined && autoLayoutOf(holder) !== null) {
     holder = tree.nodes.get(holder.parentId ?? "")?.element;
