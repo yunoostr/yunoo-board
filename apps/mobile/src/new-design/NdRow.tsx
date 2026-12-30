@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type PressableProps } from "react-native";
 
 import type { AppSymbolName } from "../components/ui/AppSymbol.android";
 import { cn } from "../lib/cn";
@@ -11,6 +11,8 @@ import { useLargeText } from "./useLargeText";
 type RowAction = {
   readonly onPress?: () => void;
   readonly onLongPress?: () => void;
+  /** From the `Menu` around the row: how it tells the touch that opened it from the next one. */
+  readonly onTouchStart?: PressableProps["onTouchStart"];
   readonly disabled?: boolean;
   readonly selected?: boolean;
   /** What a screen reader says; the texts of the row when left out. */
@@ -50,6 +52,7 @@ function RowBox(props: RowAction & { readonly minHeight: number; readonly childr
       disabled={props.disabled}
       onPress={onPress}
       onLongPress={onLongPress}
+      onTouchStart={props.onTouchStart}
       className={cn(className, "active:opacity-55 disabled:opacity-40")}
       style={style}
     >
