@@ -16,6 +16,7 @@ import { DesignFillFields } from "./style/DesignFillFields";
 import { DesignLayerFields } from "./style/DesignLayerFields";
 import { DesignStrokeFields } from "./style/DesignStrokeFields";
 import type { DesignSectionProps } from "./style/DesignStyleParts";
+import type { WriteWithFont } from "./fonts/useFontWriter";
 import { DesignTextFields } from "./style/DesignTextFields";
 
 const FILLED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "path", "text"]);
@@ -44,6 +45,7 @@ export function DesignElementFields({
   onOpenFill,
   placeOnDrawing,
   images,
+  onFont,
 }: DesignSectionProps & {
   readonly tree: DesignTree;
   readonly node: DesignNode;
@@ -54,6 +56,7 @@ export function DesignElementFields({
   readonly placeOnDrawing?: ((id: string) => ReactNode) | undefined;
   /** Null where no image can be added. */
   readonly images: DesignImages | null;
+  readonly onFont: WriteWithFont;
 }) {
   const gt = useGT();
   const { element, box } = node;
@@ -152,6 +155,7 @@ export function DesignElementFields({
           props={props}
           disabled={disabled}
           onSet={(patch) => onChange(rewrite(tree, node, patch))}
+          onFont={(font) => onFont(element.id, font)}
         />
       ) : null}
       {type === "image" ? <DesignImageFields {...section} {...elements} images={images} /> : null}

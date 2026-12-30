@@ -27608,7 +27608,6 @@
     ". Su texto está en Inter en el archivo, como en el dibujo."
   ],
   "3741468b0dd10165": ["No se pudo cargar ", ["font"]],
-  "34a4b294e52df6f4": "El texto conserva su fuente. Comprueba tu conexión y vuelve a elegirla.",
   "04d6fb8cbeb10b67": "Fuente",
   "cb5f2101a3d2bc1c": ["Fuentes que faltan: ", ["names"], ". Su texto se muestra en Inter."],
   "146af122d335c63e": [
@@ -27681,8 +27680,6 @@
   "00e2efdb840b48fe": "Una animación se convierte en imagen fija",
   "3ca756b6cbd44e09": "Solo su primera imagen está en el diseño.",
   "a31569c18e1e332c": "No se pudo pegar esta copia",
-  "546f2bbe51033ae3": "No se pudieron leer sus imágenes. Comprueba tu conexión y vuelve a copiarla.",
-  "61494019e1ba4996": "Sus imágenes están en otro servidor. Añádelas a este diseño desde sus archivos.",
   "38ec4bcf17136458": ["Imagen, hasta ", ["size"], " MB"],
   "9a97a3959b74e786": [
     "El archivo es demasiado grande. Una imagen puede ocupar hasta ",
@@ -27698,12 +27695,10 @@
   ],
   "2eaa9087a7bbba2a": "Esto no es una imagen PNG, JPEG, WebP o GIF.",
   "2545906301957cd9": "El archivo está dañado y no se puede leer.",
-  "4d27bb72b364080e": ["Este diseño ya contiene ", ["size"], " MB de imágenes, el máximo posible."],
   "3cfbf0657163ee05": "El archivo ya no está. Vuelve a elegirlo.",
   "6c5ba19bc826231c": "Comprueba tu conexión e inténtalo de nuevo.",
   "efe9697ded124c3d": ["No se añadió «", ["name"], "»"],
   "a03a8f1487151768": ["Archivos no añadidos: ", ["count"], ". ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Añadiendo imágenes…",
   "894b6b0a0b7f443c": "Iconos pegados",
   "087a06c2237601ad": [
     "Suelta tus imágenes aquí: PNG, JPEG, WebP o GIF, de hasta ",
@@ -27738,5 +27733,20 @@
   "b31ca6e9885f8e2c": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la imagen.",
   "350ce1c3b7458610": "Los trazos del SVG ya no son redondeados",
   "ee2710fab078c50a": "En Diseño, los extremos y las esquinas de los trazos son rectos.",
-  "e5602be20090b593": "Los degradados del SVG pasaron a ser colores lisos"
+  "e5602be20090b593": "Los degradados del SVG pasaron a ser colores lisos",
+  "9ddc553b79434f0d": "Importar una fuente…",
+  "80f0ce8dce31befd": "El texto conserva su fuente. Recarga Yunoo y vuelve a elegirla.",
+  "6bccc6623ab106bc": ["Esta fuente es demasiado grande: puede ocupar hasta ", ["size"], " MB."],
+  "48c6539535c7115f": "Este diseño ya contiene todos los archivos que puede.",
+  "96f235dddeb51e6c": "No se pudo importar la fuente. Comprueba tu conexión e inténtalo de nuevo.",
+  "ad65383fd42905bf": "Este archivo no es una fuente que se pueda leer. Elige un archivo TTF, OTF, WOFF o WOFF2.",
+  "bc077857055f6a45": "Importar una fuente",
+  "21179599c152e042": "Importa solo una fuente que tengas derecho a usar: se queda con este diseño y va en los archivos que exportas.",
+  "0bdeabed8ec20fdb": ["TTF, OTF, WOFF o WOFF2, hasta ", { "i": 1, "k": "size", "v": "v" }, " MB."],
+  "5a990a64ced19c24": "Elegir un archivo",
+  "4e562399fcb0b741": "No se pudieron leer sus imágenes o fuentes. Comprueba tu conexión y vuelve a copiarla.",
+  "634863d2483d9403": "Sus imágenes o fuentes están en otro servidor. Añádelas a este diseño desde sus archivos.",
+  "be353890eb8746ad": ["Este diseño ya contiene ", ["size"], " MB de archivos, el máximo posible."],
+  "a038e89e8d13c225": "Añadiendo archivos…",
+  "d59de055dc5eea90": "El texto de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la fuente."
 }

@@ -29560,7 +29560,6 @@
     ". Ich tekst jest w pliku zapisany czcionką Inter, tak jak na rysunku."
   ],
   "3741468b0dd10165": ["Nie udało się wczytać czcionki ", ["font"]],
-  "34a4b294e52df6f4": "Tekst zachowuje swoją czcionkę. Sprawdź połączenie i wybierz ją ponownie.",
   "04d6fb8cbeb10b67": "Czcionka",
   "cb5f2101a3d2bc1c": [
     "Brakujące czcionki: ",
@@ -29639,8 +29638,6 @@
   "00e2efdb840b48fe": "Animacja staje się nieruchomym obrazem",
   "3ca756b6cbd44e09": "W projekcie jest tylko jej pierwsza klatka.",
   "a31569c18e1e332c": "Nie udało się wkleić tej kopii",
-  "546f2bbe51033ae3": "Nie udało się odczytać jej obrazów. Sprawdź połączenie i skopiuj ją ponownie.",
-  "61494019e1ba4996": "Jej obrazy są na innym serwerze. Dodaj je do tego projektu z ich plików.",
   "38ec4bcf17136458": ["Obraz, do ", ["size"], " MB"],
   "9a97a3959b74e786": ["Plik jest za duży. Obraz może mieć do ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
@@ -29652,12 +29649,10 @@
   ],
   "2eaa9087a7bbba2a": "To nie jest obraz PNG, JPEG, WebP ani GIF.",
   "2545906301957cd9": "Plik jest uszkodzony i nie można go odczytać.",
-  "4d27bb72b364080e": ["Ten projekt zawiera już ", ["size"], " MB obrazów, czyli maksimum."],
   "3cfbf0657163ee05": "Tego pliku już nie ma. Wybierz go ponownie.",
   "6c5ba19bc826231c": "Sprawdź połączenie i spróbuj ponownie.",
   "efe9697ded124c3d": ["Nie dodano „", ["name"], "”"],
   "a03a8f1487151768": ["Nie dodano plików: ", ["count"], ". ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Dodawanie obrazów…",
   "894b6b0a0b7f443c": "Wklejone ikony",
   "087a06c2237601ad": [
     "Upuść obrazy tutaj: PNG, JPEG, WebP lub GIF, każdy do ",
@@ -29689,5 +29684,20 @@
   "b31ca6e9885f8e2c": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Dodaj obraz ponownie.",
   "350ce1c3b7458610": "Obrysy z SVG nie są już zaokrąglone",
   "ee2710fab078c50a": "W Projekcie końce i narożniki obrysów są proste.",
-  "e5602be20090b593": "Gradienty z SVG zmieniły się w jednolite kolory"
+  "e5602be20090b593": "Gradienty z SVG zmieniły się w jednolite kolory",
+  "9ddc553b79434f0d": "Importuj czcionkę…",
+  "80f0ce8dce31befd": "Tekst zachowuje swoją czcionkę. Odśwież Yunoo i wybierz ją ponownie.",
+  "6bccc6623ab106bc": ["Ta czcionka jest za duża: może mieć najwyżej ", ["size"], " MB."],
+  "48c6539535c7115f": "Ten projekt zawiera już tyle plików, ile może.",
+  "96f235dddeb51e6c": "Nie udało się zaimportować czcionki. Sprawdź połączenie i spróbuj ponownie.",
+  "ad65383fd42905bf": "Tego pliku nie da się odczytać jako czcionki. Wybierz plik TTF, OTF, WOFF lub WOFF2.",
+  "bc077857055f6a45": "Importuj czcionkę",
+  "21179599c152e042": "Importuj tylko czcionkę, do której używania masz prawo: zostaje ona z tym projektem i trafia do eksportowanych plików.",
+  "0bdeabed8ec20fdb": ["TTF, OTF, WOFF lub WOFF2, do ", { "i": 1, "k": "size", "v": "v" }, " MB."],
+  "5a990a64ced19c24": "Wybierz plik",
+  "4e562399fcb0b741": "Nie udało się odczytać jej obrazów lub czcionek. Sprawdź połączenie i skopiuj ją ponownie.",
+  "634863d2483d9403": "Jej obrazy lub czcionki są na innym serwerze. Dodaj je do tego projektu z ich plików.",
+  "be353890eb8746ad": ["Ten projekt zawiera już ", ["size"], " MB plików, czyli maksimum."],
+  "a038e89e8d13c225": "Dodawanie plików…",
+  "d59de055dc5eea90": "Docelowy tekst został usunięty albo nie można go już zmienić. Dodaj czcionkę ponownie."
 }

@@ -27386,7 +27386,6 @@
     ". Deras text är i Inter i filen, precis som på ritningen."
   ],
   "3741468b0dd10165": [["font"], " kunde inte läsas in"],
-  "34a4b294e52df6f4": "Texten behåller sitt typsnitt. Kontrollera anslutningen och välj det igen.",
   "04d6fb8cbeb10b67": "Typsnitt",
   "cb5f2101a3d2bc1c": ["Typsnitt som saknas: ", ["names"], ". Deras text visas i Inter."],
   "146af122d335c63e": [
@@ -27457,8 +27456,6 @@
   "00e2efdb840b48fe": "En animering blir en stillbild",
   "3ca756b6cbd44e09": "Bara dess första bild finns i designen.",
   "a31569c18e1e332c": "Kopian kunde inte klistras in",
-  "546f2bbe51033ae3": "Bilderna i den kunde inte läsas. Kontrollera anslutningen och kopiera den igen.",
-  "61494019e1ba4996": "Bilderna i den finns på en annan server. Lägg till dem i designen från deras filer.",
   "38ec4bcf17136458": ["Bild, högst ", ["size"], " MB"],
   "9a97a3959b74e786": ["Filen är för stor. En bild får vara högst ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
@@ -27470,12 +27467,10 @@
   ],
   "2eaa9087a7bbba2a": "Det här är ingen PNG-, JPEG-, WebP- eller GIF-bild.",
   "2545906301957cd9": "Filen är skadad och kan inte läsas.",
-  "4d27bb72b364080e": ["Designen innehåller redan ", ["size"], " MB bilder, det mesta den kan."],
   "3cfbf0657163ee05": "Filen finns inte kvar. Välj den igen.",
   "6c5ba19bc826231c": "Kontrollera anslutningen och försök igen.",
   "efe9697ded124c3d": ["”", ["name"], "” lades inte till"],
   "a03a8f1487151768": ["Filer som inte lades till: ", ["count"], ". ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Lägger till bilder…",
   "894b6b0a0b7f443c": "Inklistrade ikoner",
   "087a06c2237601ad": [
     "Släpp dina bilder här: PNG, JPEG, WebP eller GIF, högst ",
@@ -27501,5 +27496,24 @@
   "b31ca6e9885f8e2c": "Platsen togs bort eller kan inte längre ändras. Lägg till bilden igen.",
   "350ce1c3b7458610": "SVG-filens konturer är inte längre rundade",
   "ee2710fab078c50a": "I Design är konturernas ändar och hörn raka.",
-  "e5602be20090b593": "SVG-filens övertoningar blev enfärgade"
+  "e5602be20090b593": "SVG-filens övertoningar blev enfärgade",
+  "9ddc553b79434f0d": "Importera ett typsnitt …",
+  "80f0ce8dce31befd": "Texten behåller sitt typsnitt. Ladda om Yunoo och välj det igen.",
+  "6bccc6623ab106bc": ["Typsnittet är för stort: det får vara högst ", ["size"], " MB."],
+  "48c6539535c7115f": "Designen innehåller redan så många filer som den kan.",
+  "96f235dddeb51e6c": "Typsnittet kunde inte importeras. Kontrollera anslutningen och försök igen.",
+  "ad65383fd42905bf": "Filen är inte ett typsnitt som går att läsa. Välj en TTF-, OTF-, WOFF- eller WOFF2-fil.",
+  "bc077857055f6a45": "Importera ett typsnitt",
+  "21179599c152e042": "Importera bara ett typsnitt som du har rätt att använda: det sparas med designen och följer med i filerna du exporterar.",
+  "0bdeabed8ec20fdb": [
+    "TTF, OTF, WOFF eller WOFF2, upp till ",
+    { "i": 1, "k": "size", "v": "v" },
+    " MB."
+  ],
+  "5a990a64ced19c24": "Välj en fil",
+  "4e562399fcb0b741": "Bilderna eller typsnitten i den kunde inte läsas. Kontrollera anslutningen och kopiera den igen.",
+  "634863d2483d9403": "Bilderna eller typsnitten i den finns på en annan server. Lägg till dem i designen från deras filer.",
+  "be353890eb8746ad": ["Designen innehåller redan ", ["size"], " MB filer, det mesta den kan."],
+  "a038e89e8d13c225": "Lägger till filer…",
+  "d59de055dc5eea90": "Texten som det var till för togs bort eller kan inte längre ändras. Lägg till typsnittet igen."
 }

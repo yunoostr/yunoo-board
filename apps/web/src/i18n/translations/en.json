@@ -27171,7 +27171,6 @@
     ". Their text is in Inter in the file, as on the drawing."
   ],
   "3741468b0dd10165": [["font"], " could not be loaded"],
-  "34a4b294e52df6f4": "The text keeps its font. Check your connection, then choose it again.",
   "04d6fb8cbeb10b67": "Font",
   "cb5f2101a3d2bc1c": ["Missing fonts: ", ["names"], ". Their text is shown in Inter."],
   "146af122d335c63e": [
@@ -27242,8 +27241,6 @@
   "00e2efdb840b48fe": "An animation becomes a still image",
   "3ca756b6cbd44e09": "Only its first picture is in the design.",
   "a31569c18e1e332c": "This copy could not be pasted",
-  "546f2bbe51033ae3": "Its images could not be read. Check your connection, then copy it again.",
-  "61494019e1ba4996": "Its images are on another server. Add them to this design from their files.",
   "38ec4bcf17136458": ["Image, up to ", ["size"], " MB"],
   "9a97a3959b74e786": ["The file is too large. An image can be up to ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
@@ -27255,12 +27252,10 @@
   ],
   "2eaa9087a7bbba2a": "This is not a PNG, JPEG, WebP or GIF image.",
   "2545906301957cd9": "The file is damaged and cannot be read.",
-  "4d27bb72b364080e": ["This design already holds ", ["size"], " MB of images, the most it can."],
   "3cfbf0657163ee05": "The file is no longer there. Choose it again.",
   "6c5ba19bc826231c": "Check your connection, then try again.",
   "efe9697ded124c3d": ["“", ["name"], "” was not added"],
   "a03a8f1487151768": [["count"], " files were not added: ", ["names"], ["more"]],
-  "2c37918cbee3bced": "Adding images…",
   "894b6b0a0b7f443c": "Pasted icons",
   "087a06c2237601ad": [
     "Drop your images here: PNG, JPEG, WebP or GIF up to ",
@@ -27286,5 +27281,24 @@
   "b31ca6e9885f8e2c": "Where it was going was deleted, or can no longer be changed. Add it again.",
   "350ce1c3b7458610": "The strokes of the SVG are no longer rounded",
   "ee2710fab078c50a": "Design draws the ends and corners of strokes straight.",
-  "e5602be20090b593": "The gradients of the SVG became plain colors"
+  "e5602be20090b593": "The gradients of the SVG became plain colors",
+  "9ddc553b79434f0d": "Import a font…",
+  "80f0ce8dce31befd": "The text keeps its font. Reload Yunoo, then choose it again.",
+  "6bccc6623ab106bc": ["This font is too large: it can be up to ", ["size"], " MB."],
+  "48c6539535c7115f": "This design already holds as many files as it can.",
+  "96f235dddeb51e6c": "The font could not be imported. Check your connection, then try again.",
+  "ad65383fd42905bf": "This file is not a font that can be read. Choose a TTF, OTF, WOFF or WOFF2 file.",
+  "bc077857055f6a45": "Import a font",
+  "21179599c152e042": "Import only a font you have the right to use: it stays with this design and goes into the files you export.",
+  "0bdeabed8ec20fdb": [
+    "TTF, OTF, WOFF or WOFF2, up to ",
+    { "i": 1, "k": "size", "v": "v" },
+    " MB."
+  ],
+  "5a990a64ced19c24": "Choose a file",
+  "4e562399fcb0b741": "Its images or fonts could not be read. Check your connection, then copy it again.",
+  "634863d2483d9403": "Its images or fonts are on another server. Add them to this design from their files.",
+  "be353890eb8746ad": ["This design already holds ", ["size"], " MB of files, the most it can."],
+  "a038e89e8d13c225": "Adding files…",
+  "d59de055dc5eea90": "The text it was for was deleted, or can no longer be changed. Add the font again."
 }

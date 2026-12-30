@@ -1,4 +1,5 @@
 import { type DesignElement, DesignElementId } from "@yunoo/contracts";
+import tideFile from "@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff2?url";
 import { DESIGN_FONTS } from "@yunoo/shared/designFonts";
 import { createRef } from "react";
 import { expect, it } from "vite-plus/test";
@@ -6,6 +7,8 @@ import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../../test/render";
+import { importedFont } from "../fonts/designFonts";
+import { readImportedFont } from "../fonts/importedFonts";
 import { DesignCanvas } from "../DesignCanvas";
 import { designCamera } from "../designCameras";
 import { designTree } from "../designTree";
@@ -66,6 +69,13 @@ const shadow = (order: string, x: number, y: number, blur: number, color: string
   color,
   ...more,
 });
+const tideFont = { asset: "c".repeat(64), lightest: 400, heaviest: 400 };
+const readTide = () =>
+  readImportedFont(importedFont("Tide", tideFont), async () => ({
+    bytes: await (await fetch(tideFile)).arrayBuffer(),
+    mimeType: "font/woff2",
+  }));
+
 const photo = (order: string, more: Props = {}) => ({
   order,
   kind: "image",
@@ -126,6 +136,20 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       ...words("Two\ncolors", { list: "bullet", fontSize: 30, fontWeight: 800 }),
       fills: {
         base: gradient("linear", { x: 0, y: 0 }, { x: 0.5, y: 0 }, ["#0033ff", "#ff5a46"]),
+      },
+    }),
+  ],
+  imported: [
+    board("imported", at(20, 20, 300, 160)),
+    element("a", "text", "imported", {
+      ...at(16, 12, 260, 60),
+      ...words("Tide at noon", { fontFamily: "Tide", fontFile: tideFont, fontSize: 32 }),
+    }),
+    element("bb", "text", "imported", {
+      ...at(16, 80, 260, 60),
+      runs: {
+        one: { order: "a0", text: "Low ", fontSize: 24 },
+        two: { order: "a1", text: "water", fontSize: 24, fontFamily: "Tide", fontFile: tideFont },
       },
     }),
   ],
@@ -670,6 +694,7 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
   await Promise.all(
     DESIGN_FONTS.map(({ face }) => document.fonts.load(`16px "${face}"`, "abcê•1")),
   );
+  await readTide();
   await page.viewport(1000, 800);
   const { elements, tree } = treeOf(ALL_DRAWINGS[name]!);
   const drawing = await drawingOf(ALL_DRAWINGS[name]!, name);
@@ -925,6 +950,28 @@ it("holds no transparent part and no layer name but that of the file", async () 
   expect(svg).toContain("Seen");
   expect(svg).toContain("<title>Poster</title>");
   expect(svg).not.toMatch(/Clear|secret/i);
+});
+
+it("holds an imported font, under the name that other apps know it by", async () => {
+  await readTide();
+  const said = { fontFamily: 'Ti"de', fontFile: tideFont };
+  const text = element("a", "text", "page", { ...at(0, 0, 200, 40), ...words("Tide é 潮", said) });
+  const { fonts, fontRules } = await drawingOf([text], "a");
+  expect(fontRules).toMatch(
+    /font-family:"design-font-c{64}";font-weight:400 400;src:url\(data:font/,
+  );
+  // What neither it nor Inter has.
+  expect(fonts).toMatchObject({ missing: [], strays: "潮" });
+  expect(drawingSvg(await drawingOf([text], "a"))).toMatch(/design-font-c{64}[^,]*, [^,]*Tide/);
+});
+
+it("makes no file with another font than the drawing's, unless that one is gone", async () => {
+  const fontFile = { ...tideFont, asset: "d".repeat(64) };
+  const props = { ...at(0, 0, 200, 40), ...words("Tide", { fontFamily: "Shore", fontFile }) };
+  const text = element("a", "text", "page", props);
+  await expect(drawingOf([text], "a")).rejects.toThrow();
+  await readImportedFont(importedFont("Shore", fontFile), async () => null);
+  expect((await drawingOf([text], "a")).fonts.missing).toEqual(["Shore"]);
 });
 
 it("puts no line under the marker of a list, as the page does not", async () => {

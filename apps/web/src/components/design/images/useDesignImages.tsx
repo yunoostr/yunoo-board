@@ -1,4 +1,7 @@
-/** Bringing images into a design: chosen, dropped, pasted, or named by a copy from another one. */
+/**
+ * Bringing images into a design: chosen, dropped, pasted, or named by a copy from another one, which
+ * brings its fonts the same way.
+ */
 import {
   DESIGN_IMAGE_LIMITS,
   type DesignElement,
@@ -236,7 +239,7 @@ export function useDesignImages(input: Input) {
     });
 
   /**
-   * Puts a copy down. Another design has to give its images first, which a copy in the same one does
+   * Puts a copy down. Another design has to give its images and fonts first, which a copy in the same one does
    * not wait for.
    */
   const paste = (copied: CopiedDesign) => {
@@ -264,8 +267,8 @@ export function useDesignImages(input: Input) {
           description: isBrought
             ? gt`Where it was going was deleted, or can no longer be changed. Paste it again.`
             : from.environmentId === source.environmentId
-              ? gt`Its images could not be read. Check your connection, then copy it again.`
-              : gt`Its images are on another server. Add them to this design from their files.`,
+              ? gt`Its images or fonts could not be read. Check your connection, then copy it again.`
+              : gt`Its images or fonts are on another server. Add them to this design from their files.`,
         }),
       );
     })();
@@ -342,7 +345,7 @@ export function useDesignImages(input: Input) {
         {waiting > 0 ? (
           <div className="popup-surface pointer-events-none absolute inset-x-4 top-4 mx-auto flex w-fit items-center gap-2 rounded-xl px-3 py-2 text-xs">
             <Spinner className="size-3.5" />
-            <T>Adding images…</T>
+            <T>Adding files…</T>
           </div>
         ) : null}
       </div>
@@ -450,7 +453,7 @@ function useImportProblems() {
       case "damaged":
         return gt`The file is damaged and cannot be read.`;
       case "design-full":
-        return gt`This design already holds ${{ size: full }} MB of images, the most it can.`;
+        return gt`This design already holds ${{ size: full }} MB of files, the most it can.`;
       case "gone":
         return gt`The file is no longer there. Choose it again.`;
       case "too-late":
