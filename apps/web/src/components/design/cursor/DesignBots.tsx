@@ -119,12 +119,23 @@ const MARK_SCALE = 18 / HAND_SIZE;
 /** What a hand holds could not be read this small. */
 const markHand = (hand: Hand): Hand => (hand === "grab" || hand === "move" ? hand : "point");
 
-/** The small hands of the bots at work in an element or in what it holds, for its row in a list. */
-export function DesignBotMarks({ elementId }: { readonly elementId: string }) {
+/**
+ * The small hands of the bots at work in an element, for its row in a list. Those in what it holds
+ * are there too, unless `isOpen`: what it holds then has rows of its own.
+ */
+export function DesignBotMarks({
+  elementId,
+  isOpen = false,
+}: {
+  readonly elementId: string;
+  readonly isOpen?: boolean;
+}) {
   const gt = useGT();
   const { bots, elements, removed } = useDesignBots();
   const isInside = (id: string): boolean => {
     if (id === elementId) return true;
+    // What was just deleted has no row any more.
+    if (isOpen && elements.has(id)) return false;
     const parentId = (elements.get(id) ?? removed.get(id))?.parentId ?? null;
     return parentId !== null && isInside(parentId);
   };

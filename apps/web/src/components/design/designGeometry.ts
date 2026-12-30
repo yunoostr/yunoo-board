@@ -64,7 +64,7 @@ export const placeIn = (space: DesignSpace, box: DesignBox): DesignPlace => ({
   height: box.height,
 });
 
-const rounded = (value: number, digits: number) => {
+export const rounded = (value: number, digits: number) => {
   const scale = 10 ** digits;
   // Never -0, which JSON would lose.
   return Math.round(value * scale) / scale + 0;
