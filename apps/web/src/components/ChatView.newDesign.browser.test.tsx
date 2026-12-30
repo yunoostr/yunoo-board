@@ -60,7 +60,7 @@ it("keeps the message being written when the composer changes layout", async () 
 
   // What the menu inserts goes where the caret was, and the caret stays after it.
   await add.click();
-  await page.getByRole("menuitem", { name: "Bot, file or thread" }).click();
+  await page.getByRole("menuitem", { name: /^Bot, file or thread/ }).click();
   await expect.element(editor).toHaveTextContent("Glaze ten bowls @");
   await expect.element(editor).toHaveFocus();
   await userEvent.keyboard("{Backspace}today");
