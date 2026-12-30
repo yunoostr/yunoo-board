@@ -6,12 +6,10 @@ import { ScopedVariables, useResolveClassNames } from "uniwind";
 
 import { AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FitSheet } from "../../components/ui/FitSheet";
-import { NativeStackScreenOptions } from "../../native/StackHeader";
+import { HideSystemBar } from "../HideSystemBar";
 import { ND } from "../metrics";
 import { NdIconButton, TITLE_MAX_SCALE } from "../NdHeader";
 import { NdText, useNewDesignTextStyle } from "../NdText";
-
-const NO_NATIVE_HEADER = { headerShown: false } as const;
 
 interface SheetTitleProps {
   readonly title: string;
@@ -30,8 +28,7 @@ function SheetTitle(props: SheetTitleProps) {
       className="flex-row items-center"
       style={{ minHeight: 60, paddingTop: 12, paddingLeft: ND.gutter, paddingRight: 10 }}
     >
-      {/* The system's bar would lie over this one. */}
-      <NativeStackScreenOptions options={NO_NATIVE_HEADER} />
+      <HideSystemBar />
       <View className="min-w-0 flex-1" style={{ paddingVertical: 4 }}>
         <NdText
           size="title"
