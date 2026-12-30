@@ -215,11 +215,14 @@ export const isLocked = (tree: DesignTree, id: string): boolean => {
 const into = (box: DesignBox, point: DesignPoint) =>
   plus(turned(minus(point, middleOf(box)), -box.rotation), { x: box.width / 2, y: box.height / 2 });
 
-/** On the curve or its stroke, or in what is filled. Without a fill, an open one has no inside. */
+/**
+ * On the curve or its stroke, or in what is filled. Without a fill, an open one has no inside. Null
+ * for one without a curve that can be read: its box then stands for it.
+ */
 const hitsPath = (element: DesignElement, box: DesignBox, at: DesignPoint, reach: number) => {
   const { path, bounds } = pathShape(element);
   const { fills, strokes, fillRule } = element.props;
-  if (bounds === null) return false;
+  if (bounds === null) return null;
   // As small as an icon seen from afar: its holes are not to be aimed at either.
   const isTiny = Math.max(bounds.width, bounds.height) < 2 * reach;
   if (isTiny) return contains(grown(bounds, reach, reach), { ...at, width: 0, height: 0 });
@@ -234,7 +237,8 @@ const hits = ({ element, box }: DesignNode, at: DesignPoint, reach: number) => {
   const { width, height } = box;
   const inside = { x: 0, y: 0, width, height };
   const spot = { ...at, width: 0, height: 0 };
-  if (element.type === "path") return hitsPath(element, box, at, reach);
+  const isOnPath = element.type === "path" ? hitsPath(element, box, at, reach) : null;
+  if (isOnPath !== null) return isOnPath;
   // Too small or too thin to be aimed at.
   if (Math.min(width, height) < 2 * reach) return contains(grown(inside, reach, reach), spot);
   if (!contains(inside, spot)) return false;

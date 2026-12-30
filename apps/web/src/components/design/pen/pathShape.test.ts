@@ -86,6 +86,12 @@ describe("a path under the pointer", () => {
     expect(nodesAt(tree.top, { x: 80, y: 60 }, 1).at(-1)?.element.id).toBe("path");
   });
 
+  it("is taken by its box when its curves cannot be read", () => {
+    const old = { data: "M0,0C1,1 2,2" };
+    expect(under(old, 15, 5)).toBe("path");
+    expect(under(old, 25, 5)).toBe("behind");
+  });
+
   it("without a size, has the one of its curves", () => {
     const tree = treeOf(fileOf(["path", "page", "path", { x: 5, y: 5, data: "M0,0L30,40" }]));
     expect(tree.nodes.get("path")!.box).toMatchObject({ x: 5, y: 5, width: 30, height: 40 });

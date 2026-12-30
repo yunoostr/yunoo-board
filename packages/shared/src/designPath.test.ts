@@ -53,6 +53,12 @@ describe("designPathFromSvg", () => {
         expect(Math.hypot(x - 12, y - 12)).toBeCloseTo(10, 2);
       }
     }
+    // A whole circle in one arc, which ends right beside its start.
+    const whole = "M12 2a10 10 0 1 1 -0.0001 0z";
+    expect(designPathBounds(readDesignPath(plain(whole))!)!.width).toBeCloseTo(20, 2);
+    const [, hole] = pathOf("M0 0h24v24H0zM12 2a10 10 0 1 0 .0001 0z");
+    expect(designPathBounds([hole!])!.height).toBeCloseTo(20, 2);
+    expect(plain("M5 5A3 3 0 1 1 5 5L9 5")).toBe("M5,5L9,5");
     // The short way and the long way round, on either side.
     const turnedBy = (flags: string) => designPathBounds(pathOf(`M0 0A5 5 0 ${flags} 5 5`))!;
     expect(turnedBy("0 1")).toMatchObject({ width: 5, height: 5 });

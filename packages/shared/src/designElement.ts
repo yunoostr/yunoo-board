@@ -74,12 +74,14 @@ const unknownSetting = (patch: JsonObject, known: object, path: string): string 
 
 /**
  * The settings after `patch`, or why it is refused. Only what the patch changes is checked: what
- * is stored may come from a newer version, and stays as it is.
+ * is stored may come from a newer version, and stays as it is. `isKept` is for settings that the file
+ * had before: a path that cannot be read comes back with the rest of its version.
  */
 export const patchDesignProps = (
   type: string,
   props: DesignProps,
   patch: DesignProps,
+  isKept = false,
 ): Result.Result<DesignProps, string> => {
   const decode = decoders.get(type);
   if (decode === undefined) return Result.fail(`This version cannot change a "${type}".`);
@@ -100,6 +102,7 @@ export const patchDesignProps = (
   const known = decode(changed);
   if (Result.isFailure(known)) return Result.fail(String(known.failure));
   if (
+    !isKept &&
     type === "path" &&
     typeof changed.data === "string" &&
     readDesignPath(changed.data) === null

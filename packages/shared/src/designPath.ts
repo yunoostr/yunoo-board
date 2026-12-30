@@ -66,7 +66,8 @@ function arcCurves(
   to: Spot,
 ): ReadonlyArray<readonly [Spot, Spot, Spot]> {
   let [wide, tall] = [Math.abs(rx!), Math.abs(ry!)];
-  if (isSame(from, to)) return [];
+  // Only the very same place, as in SVG: a circle in one arc ends right beside its start.
+  if (from.x === to.x && from.y === to.y) return [];
   if (wide === 0 || tall === 0) return [[from, to, to]];
   const angle = (tilt! * Math.PI) / 180;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
