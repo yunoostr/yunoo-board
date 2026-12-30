@@ -49,6 +49,8 @@ export interface ReadSvg {
   readonly shapes: ReadonlyArray<{ readonly path: DesignPath; readonly props: DesignProps }>;
   /** How many of its elements are left out, each with all that it holds, or lack a paint. */
   readonly left: number;
+  /** Whether the ends or corners of a stroke were rounded, where a design has them straight. */
+  readonly wasRound: boolean;
 }
 
 /** Whether a text is meant as an SVG. What it holds is for `readSvg` to say. */
@@ -122,6 +124,8 @@ const INHERITED = {
   color: "#000000",
   "stroke-width": "1",
   "stroke-dasharray": "none",
+  "stroke-linecap": "butt",
+  "stroke-linejoin": "miter",
   "fill-rule": "nonzero",
   "fill-opacity": "1",
   "stroke-opacity": "1",
@@ -262,6 +266,7 @@ export function readSvg(text: string): Result.Result<ReadSvg, SvgProblem> {
   const shapes: Array<ReadSvg["shapes"][number]> = [];
   let isLeft = 0;
   let isTooMany = false;
+  let wasRound = false;
 
   const gradients = new Map<string, string | null>();
   /** The first color of a gradient, or of the one it takes its colors from. */
@@ -334,6 +339,18 @@ export function readSvg(text: string): Result.Result<ReadSvg, SvgProblem> {
       ),
     );
     if (!isNear) return false;
+    // A closed line has no ends, unless it is cut in dashes. A line of two points has no corner.
+    const hasEnds = look["stroke-dasharray"] !== "none" || path.some(({ closed }) => !closed);
+    const hasCorners =
+      !/^(?:circle|ellipse)$/.test(element.localName) &&
+      path.some(({ points }) => points.length > 2);
+    if (
+      isStroked &&
+      ((look["stroke-linecap"] === "round" && hasEnds) ||
+        (look["stroke-linejoin"] === "round" && hasCorners))
+    ) {
+      wasRound = true;
+    }
     const name = nameOf(element);
     shapes.push({
       path,
@@ -401,7 +418,7 @@ export function readSvg(text: string): Result.Result<ReadSvg, SvgProblem> {
   if (isTooMany || shapes.length > MOST_SHAPES) return Result.fail("too-many-shapes");
   if (shapes.length === 0) return Result.fail("empty");
   const title = [...root.children].some(({ localName }) => localName === "title");
-  return Result.succeed({ name: title ? nameOf(root) : undefined, shapes, left: isLeft });
+  return Result.succeed({ name: title ? nameOf(root) : undefined, shapes, left: isLeft, wasRound });
 }
 
 /** The width of the strokes of what is made smaller. */

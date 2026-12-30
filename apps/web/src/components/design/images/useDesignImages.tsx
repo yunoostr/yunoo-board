@@ -189,7 +189,9 @@ export function useDesignImages(input: Input) {
     if (spot === null || drawing === null) return saySvg.problem("too-late");
     const placed = placeSvg(drawing, read.success, gt`Pasted icons`, spot.at, spot.room);
     if (placed.ids.length === 0) return saySvg.problem("too-many-shapes");
-    if (putDown(spot.page, placed)) saySvg.left(read.success.left + placed.left);
+    if (putDown(spot.page, placed)) {
+      saySvg.changed(read.success.left + placed.left, read.success.wasRound);
+    }
   };
   const add = async (files: ReadonlyArray<File>, at: DesignPoint | null) => {
     if (source === null || !canAdd || files.length === 0) return;
@@ -385,8 +387,21 @@ function useSvgMessages() {
         }),
       );
     },
-    left: (count: number) => {
-      if (count === 0) return;
+    /** What is not as it was in the SVG. */
+    changed: (count: number, wasRound: boolean) => {
+      if (count === 0 && !wasRound) return;
+      const straight = gt`Design draws the ends and corners of strokes straight.`;
+      if (count === 0) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "info",
+            title: gt`The strokes of the SVG are no longer rounded`,
+            description: straight,
+          }),
+        );
+        return;
+      }
+      const plain = gt`Only its shapes become layers, in plain colors: no text, image, gradient or style sheet.`;
       toastManager.add(
         stackedThreadToast({
           type: "info",
@@ -397,7 +412,7 @@ function useSvgMessages() {
               other: part`${{ count }} elements of the SVG were left out`,
             },
           )}`,
-          description: gt`Only its shapes become layers, in plain colors: no text, image, gradient or style sheet.`,
+          description: wasRound ? `${plain} ${straight}` : plain,
         }),
       );
     },

@@ -112,6 +112,18 @@ describe("an SVG for a design", () => {
     expect(plain).toEqual({ fills: { base: { order: "a0", kind: "solid", color: "#000000" } } });
   });
 
+  it("tells when a rounded stroke becomes straight, only where that shows", () => {
+    const round = 'stroke-linecap="round" stroke-linejoin="round"';
+    const wasRound = (shape: string, more = "") =>
+      read(svg(`<g stroke="red" fill="none" ${round} ${more}>${shape}</g>`)).wasRound;
+    expect(wasRound('<path d="M0 0h9"/>')).toBe(true);
+    expect(wasRound('<path d="M0 0h9v9z"/>')).toBe(true);
+    expect(wasRound('<circle r="9"/>')).toBe(false);
+    expect(wasRound('<circle r="9"/>', 'stroke-dasharray="2"')).toBe(true);
+    expect(wasRound('<path d="M0 0h9" stroke-linecap="butt"/>')).toBe(false);
+    expect(wasRound('<path d="M0 0h9v9" stroke="none" fill="red"/>')).toBe(false);
+  });
+
   it("gives a shape the first color of its gradient, and counts the gradient", () => {
     const { shapes, left } = read(
       svg(`<defs><linearGradient id="a"><stop stop-color="#0a0"/><stop stop-color="#00f"/>

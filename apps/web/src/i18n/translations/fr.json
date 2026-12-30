@@ -27867,5 +27867,7 @@
   ],
   "31ddb4587f760f9f": "Seules ses formes deviennent des calques, en couleurs unies : ni texte, ni image, ni dégradé, ni feuille de style.",
   "6bf4dd9f99b4e969": "L’endroit prévu a été supprimé, ou ne peut plus être modifié. Collez-la à nouveau.",
-  "b31ca6e9885f8e2c": "L’endroit prévu a été supprimé, ou ne peut plus être modifié. Ajoutez l’image à nouveau."
+  "b31ca6e9885f8e2c": "L’endroit prévu a été supprimé, ou ne peut plus être modifié. Ajoutez l’image à nouveau.",
+  "350ce1c3b7458610": "Les contours du SVG ne sont plus arrondis",
+  "ee2710fab078c50a": "Dans Design, les bouts et les angles des contours sont droits."
 }

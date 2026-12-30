@@ -27234,5 +27234,7 @@
   ],
   "31ddb4587f760f9f": "Only its shapes become layers, in plain colors: no text, image, gradient or style sheet.",
   "6bf4dd9f99b4e969": "Where it was going was deleted, or can no longer be changed. Paste it again.",
-  "b31ca6e9885f8e2c": "Where it was going was deleted, or can no longer be changed. Add it again."
+  "b31ca6e9885f8e2c": "Where it was going was deleted, or can no longer be changed. Add it again.",
+  "350ce1c3b7458610": "The strokes of the SVG are no longer rounded",
+  "ee2710fab078c50a": "Design draws the ends and corners of strokes straight."
 }

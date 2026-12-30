@@ -27836,5 +27836,7 @@
   ],
   "31ddb4587f760f9f": "Nur seine Formen werden zu Ebenen, in einfachen Farben: kein Text, Bild, Verlauf oder Stylesheet.",
   "6bf4dd9f99b4e969": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge sie noch einmal ein.",
-  "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu."
+  "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu.",
+  "350ce1c3b7458610": "Die Konturen des SVG sind nicht mehr abgerundet",
+  "ee2710fab078c50a": "In Design sind die Enden und Ecken von Konturen gerade."
 }

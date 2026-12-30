@@ -27676,5 +27676,7 @@
   ],
   "31ddb4587f760f9f": "Só as formas viram camadas, em cores lisas: sem texto, imagem, gradiente nem folha de estilo.",
   "6bf4dd9f99b4e969": "O destino foi excluído ou não pode mais ser alterado. Cole de novo.",
-  "b31ca6e9885f8e2c": "O destino foi excluído ou não pode mais ser alterado. Adicione de novo."
+  "b31ca6e9885f8e2c": "O destino foi excluído ou não pode mais ser alterado. Adicione de novo.",
+  "350ce1c3b7458610": "Os contornos do SVG não são mais arredondados",
+  "ee2710fab078c50a": "No Design, as pontas e os cantos dos contornos são retos."
 }

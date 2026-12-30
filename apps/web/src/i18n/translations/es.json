@@ -27684,5 +27684,7 @@
   ],
   "31ddb4587f760f9f": "Solo sus formas se convierten en capas, en colores lisos: sin texto, imágenes, degradados ni hojas de estilo.",
   "6bf4dd9f99b4e969": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a pegarla.",
-  "b31ca6e9885f8e2c": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la imagen."
+  "b31ca6e9885f8e2c": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la imagen.",
+  "350ce1c3b7458610": "Los trazos del SVG ya no son redondeados",
+  "ee2710fab078c50a": "En Diseño, los extremos y las esquinas de los trazos son rectos."
 }
