@@ -188,6 +188,34 @@
       "types": "./src/automationLoss.ts",
       "default": "./src/automationLoss.ts"
     },
+    "./atelier/appActions": {
+      "types": "./src/atelier/appActions.ts",
+      "default": "./src/atelier/appActions.ts"
+    },
+    "./atelier/apps": {
+      "types": "./src/atelier/apps.ts",
+      "default": "./src/atelier/apps.ts"
+    },
+    "./atelier/servers": {
+      "types": "./src/atelier/servers.ts",
+      "default": "./src/atelier/servers.ts"
+    },
+    "./atelier/skills": {
+      "types": "./src/atelier/skills.ts",
+      "default": "./src/atelier/skills.ts"
+    },
+    "./automation-review": {
+      "types": "./src/automationReview.ts",
+      "default": "./src/automationReview.ts"
+    },
+    "./automation-services": {
+      "types": "./src/automationServices.ts",
+      "default": "./src/automationServices.ts"
+    },
+    "./automation-tree": {
+      "types": "./src/automationTree.ts",
+      "default": "./src/automationTree.ts"
+    },
     "./scheduled-task-changed": {
       "types": "./src/scheduledTaskChanged.ts",
       "default": "./src/scheduledTaskChanged.ts"
@@ -915,6 +943,18 @@
     "./issue-list": {
       "types": "./src/issueList.ts",
       "default": "./src/issueList.ts"
+    },
+    "./list-groups": {
+      "types": "./src/listGroups.ts",
+      "default": "./src/listGroups.ts"
+    },
+    "./new-issue-destinations": {
+      "types": "./src/newIssueDestinations.ts",
+      "default": "./src/newIssueDestinations.ts"
+    },
+    "./yunoo-issues": {
+      "types": "./src/yunooIssues.ts",
+      "default": "./src/yunooIssues.ts"
     },
     "./pull-request-query": {
       "types": "./src/pullRequestQuery.ts",

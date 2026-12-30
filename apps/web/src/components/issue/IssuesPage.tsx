@@ -113,12 +113,12 @@ import { YunooIssueRow } from "../yunooIssues/YunooIssueRow";
 import { YunooIssueMissing, YunooIssuesView } from "../yunooIssues/YunooIssuesView";
 import { LinearIssuesView } from "../linearIssues/LinearIssuesView";
 import { YunooNewIssue, useYunooIssueProjects } from "../yunooIssues/YunooNewIssue";
+import { issuesForListFilters } from "@yunoo/client-runtime/yunoo-issues";
 import {
   botsOfEnvironment,
   environmentKey,
   findEnvironmentIssue,
   hasSeveralIssueEnvironments,
-  issuesForListFilters,
 } from "../yunooIssues/yunooIssues.logic";
 import { useDisconnectedEnvironments, useEnvironmentBots } from "~/state/bots";
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";

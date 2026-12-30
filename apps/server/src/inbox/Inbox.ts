@@ -213,6 +213,7 @@ function buildThreadInboxItems(
         worktreePath: thread.worktreePath,
         runtimeMode: thread.runtimeMode,
         options: approval?.options ?? [],
+        ...(approval === undefined ? { detailPending: true as const } : {}),
         ...(approval?.appCall === undefined ? {} : { appCall: approval.appCall }),
         projectRules: approval?.projectRules ?? null,
       });

@@ -49,7 +49,11 @@ export function useSpaceOutcome() {
         ? gt`This space no longer exists.`
         : isSpaceRejected(error) && error.reason === "too-many"
           ? gt`A server holds ${{ count: SPACES_MAX }} spaces at most.`
-          : (thrownErrorMessage(error, m) ?? gt`unknown error`),
+          : isSpaceRejected(error) && error.reason === "image-too-large"
+            ? gt`This image is too large.`
+            : isSpaceRejected(error) && error.reason === "image-unreadable"
+              ? gt`This image can't be opened. Try a PNG, a JPEG or a WebP.`
+              : (thrownErrorMessage(error, m) ?? gt`unknown error`),
     });
     return false;
   };

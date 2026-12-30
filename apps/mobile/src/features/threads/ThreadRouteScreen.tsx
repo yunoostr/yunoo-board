@@ -837,6 +837,7 @@ function ThreadRouteContent(
   const inboxDecision = useThreadInboxDecision(
     selectedThread?.environmentId ?? null,
     selectedThread?.id ?? null,
+    useNewFrame(),
   );
   const pendingApprovals = requests.activePendingApprovals.filter(
     (approval) => !inboxDecision.covered.includes(approval.requestId),

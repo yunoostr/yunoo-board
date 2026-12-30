@@ -28,9 +28,9 @@ import { useConfirmYunooIssueStatus } from "./useConfirmYunooIssueStatus";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import { useYunooIssueProjects } from "./YunooNewIssue";
 import { scopeOf, useYunooIssuePagePreferences } from "./yunooIssuePagePreferences";
+import { type EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 import {
   DEFAULT_YUNOO_ISSUE_VIEWS,
-  type EnvironmentYunooIssue,
   NO_YUNOO_ISSUE_FILTERS,
   botsOfEnvironment,
   environmentKey,
