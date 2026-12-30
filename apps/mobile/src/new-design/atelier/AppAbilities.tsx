@@ -101,10 +101,7 @@ export function AppAbilities(props: {
           : { items: write.shown.map((id) => labels.write[id]), others: write.others })}
       />
       {count === 0 ? null : (
-        <View
-          className="items-start"
-          style={{ paddingHorizontal: ND.gutter, paddingVertical: 8 }}
-        >
+        <View className="items-start" style={{ paddingHorizontal: ND.gutter, paddingVertical: 8 }}>
           <SmallButton
             label={
               all

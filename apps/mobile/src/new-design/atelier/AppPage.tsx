@@ -30,7 +30,13 @@ import { AppBots } from "./AppBots";
 import { AppLogo } from "./AppLogo";
 import { AppsNotices } from "./AppsNotices";
 import { SignInFoot, SignInNote } from "./AppSignIn";
-import { useAccountText, useConnectionText, useLevelText, useNamesText, useWithoutText } from "./appTexts";
+import {
+  useAccountText,
+  useConnectionText,
+  useLevelText,
+  useNamesText,
+  useWithoutText,
+} from "./appTexts";
 import { AtelierFrame } from "./AtelierFrame";
 import { Note, PageSubject } from "./AtelierParts";
 import { DisconnectSheet } from "./DisconnectSheet";
@@ -239,9 +245,7 @@ function YunooAppBody(props: AppBodyProps & { readonly yunoo: YunooApp }) {
                 fullWidth
                 tone="contrast"
                 label={
-                  app.connection === null
-                    ? gt`Connect in the settings`
-                    : gt`Check the connection`
+                  app.connection === null ? gt`Connect in the settings` : gt`Check the connection`
                 }
                 onPress={openSettings}
               />
@@ -360,9 +364,7 @@ function ComposioAppBody(props: AppBodyProps) {
       <AtelierFrame
         title={name}
         menus={
-          menuItems.length === 0
-            ? []
-            : [{ title: gt`More`, icon: "ellipsis", items: menuItems }]
+          menuItems.length === 0 ? [] : [{ title: gt`More`, icon: "ellipsis", items: menuItems }]
         }
         foot={foot}
       >
@@ -391,9 +393,7 @@ function ComposioAppBody(props: AppBodyProps) {
         <AppsNotices environmentId={environmentId} view={view} />
         <FullAccessNote environmentId={environmentId} accounts={accounts} bots={bots} />
         {accounts.length > 0 || isUnderWay(newSignIn) ? null : app.noSignIn ? (
-          <Note>
-            {gt`Yunoo cannot connect ${{ name }} yet: it does not use a sign-in page.`}
-          </Note>
+          <Note>{gt`Yunoo cannot connect ${{ name }} yet: it does not use a sign-in page.`}</Note>
         ) : app.needsOwnApp && ownApp.data?.ready !== true && !ownApp.isPending ? (
           <Note>
             {gt`Composio has no app of its own for ${{ name }}: it takes yours. Connect it a first time from a computer, where you give its codes.`}

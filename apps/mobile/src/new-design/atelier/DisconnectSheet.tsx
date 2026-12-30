@@ -35,9 +35,7 @@ function DisconnectBody(props: {
   const { account, app, environmentId } = props;
   const { name } = app;
   const ownApp = useEnvironmentQuery(
-    app.needsOwnApp
-      ? appEnvironment.ownApp({ environmentId, input: { app: account.app } })
-      : null,
+    app.needsOwnApp ? appEnvironment.ownApp({ environmentId, input: { app: account.app } }) : null,
   );
   const [losing, setLosing] = useState<ReadonlyArray<AppAccountBot>>(account.bots);
   // The server's word when it asks again: the page may not have known, or not have had an answer.
@@ -136,10 +134,7 @@ export function DisconnectSheet(props: {
   const label =
     account === null
       ? null
-      : accountText(account.id, [
-          ...props.siblings.filter(({ id }) => id !== account.id),
-          account,
-        ]);
+      : accountText(account.id, [...props.siblings.filter(({ id }) => id !== account.id), account]);
   return (
     <NdSheet
       open={account !== null}

@@ -154,9 +154,7 @@ function InstallNew(props: { readonly environmentId: EnvironmentId }) {
             question={gt`This repository holds several skills. Which one?`}
             items={preview.candidates}
             onPick={(folder) =>
-              void readAddress(
-                `${preview.owner}/${preview.repo}/tree/${preview.commit}/${folder}`,
-              )
+              void readAddress(`${preview.owner}/${preview.repo}/tree/${preview.commit}/${folder}`)
             }
           />
         </>
@@ -178,10 +176,7 @@ function InstallNew(props: { readonly environmentId: EnvironmentId }) {
               has={chosen.includes(bot.id)}
               disabled={doing !== null}
               onChange={(has) =>
-                setChosen((all) => [
-                  ...all.filter((id) => id !== bot.id),
-                  ...(has ? [bot.id] : []),
-                ])
+                setChosen((all) => [...all.filter((id) => id !== bot.id), ...(has ? [bot.id] : [])])
               }
             />
           ))}

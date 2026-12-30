@@ -1,3 +1,8 @@
+import { AppPage } from "./new-design/atelier/AppPage";
+import { AtelierPage } from "./new-design/atelier/AtelierPage";
+import { GithubPage } from "./new-design/atelier/GithubPage";
+import { ServerPage } from "./new-design/atelier/ServerPage";
+import { SkillPage } from "./new-design/atelier/SkillPage";
 import { AutomationRunsPage } from "./new-design/automations/AutomationPage";
 import { AutomationProposalPage } from "./new-design/automations/AutomationProposalPage";
 import {
@@ -240,6 +245,11 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   Automation: msg("Automation"),
   AutomationRuns: msg({ context: "the times an automation ran" })`Runs`,
   AutomationProposal: msg("A proposal"),
+  Atelier: msg("Atelier"),
+  AtelierApp: msg("Atelier"),
+  AtelierServer: msg("Atelier"),
+  AtelierSkill: msg("Atelier"),
+  AtelierGithub: msg("Install a skill from GitHub"),
   CodeWorkflow: msg({ context: "noun, page title for one workflow" })`Workflow`,
   AutomationRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
@@ -841,6 +851,26 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     AutomationProposal: createNativeStackScreen({
       screen: AutomationProposalPage,
+      options: pageRoute(),
+    }),
+    Atelier: createNativeStackScreen({
+      screen: AtelierPage,
+      options: pageRoute(),
+    }),
+    AtelierApp: createNativeStackScreen({
+      screen: AppPage,
+      options: pageRoute(),
+    }),
+    AtelierServer: createNativeStackScreen({
+      screen: ServerPage,
+      options: pageRoute(),
+    }),
+    AtelierSkill: createNativeStackScreen({
+      screen: SkillPage,
+      options: pageRoute(),
+    }),
+    AtelierGithub: createNativeStackScreen({
+      screen: GithubPage,
       options: pageRoute(),
     }),
     CodeWorkflow: createNativeStackScreen({

@@ -1,5 +1,5 @@
 import type { SkillGithubFile, SkillGithubPreview } from "@yunoo/contracts";
-import { formatFileSize } from "@yunoo/client-runtime/state/reply-file-state";
+import { formatFileSize } from "@yunoo/client-runtime/reply-file-state";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -24,9 +24,7 @@ export function Verbatim(props: { readonly children: string; readonly isBoxed?: 
       <NdText
         selectable
         size="caption"
-        className={
-          props.isBoxed ? "rounded-2xl bg-nd-bubble font-mono" : "font-mono text-nd-muted"
-        }
+        className={props.isBoxed ? "rounded-2xl bg-nd-bubble font-mono" : "font-mono text-nd-muted"}
         style={props.isBoxed ? { padding: 14 } : undefined}
       >
         {props.children}

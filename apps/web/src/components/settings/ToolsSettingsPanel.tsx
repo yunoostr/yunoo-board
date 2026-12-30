@@ -1,3 +1,4 @@
+import { mcpServerLabel } from "@yunoo/client-runtime/atelier/servers";
 import {
   AuthSettingsWriteScope,
   isManagedSettingPath,

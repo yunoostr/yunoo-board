@@ -24,8 +24,7 @@ export function useGiveSkill(environmentId: EnvironmentId, name: string) {
         input: { id, ...(on ? { addSkills: [name] } : { removeSkills: [name] }) },
       });
       if (result._tag === "Failure") {
-        failure =
-          errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`;
+        failure = errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`;
       }
     }
     setPending((all) => new Set([...all].filter((id) => !botIds.includes(id))));
