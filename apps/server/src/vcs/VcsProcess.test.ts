@@ -18,6 +18,7 @@ import { ChildProcessSpawner } from "effect/process";
 
 import { VcsProcessExitError, VcsProcessSpawnError } from "@yunoo/contracts";
 import * as ProcessRunner from "../processRunner.ts";
+import { LookAt } from "../protect/botsCommand.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 
 const encodeExitError = Schema.encodeEffect(Schema.fromJsonString(VcsProcessExitError));
@@ -41,6 +42,7 @@ const baseInput = {
 } satisfies VcsProcess.VcsProcessInput;
 // No real disk: deciding a folder's account then takes no time a test clock could race.
 const instantFolders = Effect.provide(Layer.merge(FileSystem.layerNoop({}), Path.layer));
+const noEntries = Effect.provideService(LookAt, async () => undefined);
 
 const captureProcessResult = (
   result: Effect.Effect<ProcessRunner.ProcessRunOutput, ProcessRunner.ProcessRunError>,
@@ -198,7 +200,7 @@ it.layer(NodeServices.layer)("VcsProcess.run", (it) => {
       const error = yield* Effect.flip(service.run(baseInput));
       assert.instanceOf(error, VcsProcessExitError);
       expect(error.detail).toBe(VcsProcess.GIT_INDEX_LOCKED_DETAIL);
-    }),
+    }).pipe(noEntries),
   );
 
   it.effect.each([
@@ -422,7 +424,55 @@ it.layer(NodeServices.layer)("VcsProcess.run", (it) => {
         Option.isSome(gitResult),
         "git waited behind forge CLI runs that held every VCS process slot",
       ).toBe(true);
-    }),
+    }).pipe(noEntries),
+  );
+
+  it.effect("runs git in the folder that was checked, even if its link changes meanwhile", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.realPath(
+        yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-checked-folder-" }),
+      );
+      const link = path.join(root, "link");
+      const live = yield* ProcessRunner.ProcessRunner;
+      const lead = Effect.fnUntraced(function* (name: string) {
+        yield* fs.remove(link, { force: true });
+        yield* fs.symlink(path.join(root, name), link);
+      });
+      for (const name of ["checked", "other"]) {
+        yield* run({
+          operation: "test.init",
+          command: "git",
+          cwd: root,
+          args: ["init", "--quiet", name],
+        }).pipe(provideLive);
+      }
+      // The link leads elsewhere once the folder is checked and before git starts.
+      const swapping = ProcessRunner.ProcessRunner.of({
+        run: (input) => lead("other").pipe(Effect.orDie, Effect.andThen(live.run(input))),
+      });
+      const service = yield* VcsProcess.make.pipe(
+        Effect.provideService(ProcessRunner.ProcessRunner, swapping),
+      );
+      const topLevel = ["rev-parse", "--show-toplevel"];
+      for (const input of [
+        { cwd: link, args: topLevel },
+        { cwd: root, args: ["-C", link, ...topLevel] },
+      ]) {
+        yield* lead("checked");
+        const answer = yield* service.run({ operation: "test.root", command: "git", ...input });
+        assert.strictEqual(answer.stdout.trim(), path.join(root, "checked"));
+      }
+      yield* lead("checked");
+      const git = yield* VcsProcess.gitIn(link, topLevel);
+      const answer = yield* swapping.run(git);
+      assert.strictEqual(answer.stdout.trim(), path.join(root, "checked"));
+    }).pipe(
+      Effect.provide(ProcessRunner.layer),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.scoped,
+    ),
   );
 
   it.effect("keeps git from opening a folder laid out as a bare repository", () =>

@@ -116,11 +116,26 @@ export class WorkspaceBinaryFileError extends Schema.TaggedError<WorkspaceBinary
   }
 }
 
+/** The bots' account may not be used: protection is off, or its rule is gone. Their files stay. */
+export class WorkspaceBotsFolderClosedError extends Schema.TaggedError<WorkspaceBotsFolderClosedError>()(
+  "WorkspaceBotsFolderClosedError",
+  {
+    workspaceRoot: Schema.String,
+    relativePath: Schema.String,
+    resolvedPath: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Yunoo reads '${this.resolvedPath}' as the protected bots, and this machine doesn't let it now: protection is off or incomplete. Turn it on again to read the file.`;
+  }
+}
+
 export const WorkspaceFileSystemError = Schema.Union([
   WorkspaceFileSystemOperationError,
   WorkspaceFilePathEscapeError,
   WorkspacePathNotFileError,
   WorkspaceBinaryFileError,
+  WorkspaceBotsFolderClosedError,
 ]);
 export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
 
@@ -150,6 +165,18 @@ export class WorkspaceFileSystem extends Context.Service<
 >()("yunoo/workspace/WorkspaceFileSystem") {}
 
 const UTF8_BOM = "\uFEFF";
+
+/** A file's text, or nothing when it is binary. `truncated`: the bytes stop at the size limit. */
+const decodeText = (bytes: Uint8Array, truncated: boolean) => {
+  if (bytes.includes(0)) return undefined;
+  try {
+    // Fatal decoding rejects invalid UTF-8, since U+FFFD contents would corrupt the file on save.
+    // Streaming decode drops a character the byte limit split, instead of rejecting it.
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: truncated });
+  } catch {
+    return undefined;
+  }
+};
 
 async function startsWithUtf8Bom(filePath: string): Promise<boolean> {
   const handle = await NodeFSP.open(
@@ -401,6 +428,7 @@ export const make = Effect.gen(function* () {
   /** A file in a folder of the protected bots', which the owner can't open: read as them. */
   const readAsBots = Effect.fn("WorkspaceFileSystem.readAsBots")(function* (
     input: ProjectReadFileInput,
+    file: string,
   ) {
     const failed = (cause?: unknown) =>
       new WorkspaceFileSystemOperationError({
@@ -412,6 +440,7 @@ export const make = Effect.gen(function* () {
         cause,
       });
     if (Option.isNone(runner)) return yield* failed();
+    const chunks: Array<Uint8Array> = [];
     const result = yield* runner.value
       .run({
         command: "sudo",
@@ -425,10 +454,11 @@ export const make = Effect.gen(function* () {
           BOT_READ_SCRIPT,
           "yunoo-read",
           input.cwd,
-          input.relativePath,
+          file,
           String(PROJECT_READ_FILE_MAX_BYTES),
         ],
         timeout: "30 seconds",
+        onStdoutChunk: (chunk) => chunks.push(chunk),
         maxOutputBytes: PROJECT_READ_FILE_MAX_BYTES + 32,
         outputMode: "truncate",
       })
@@ -454,13 +484,22 @@ export const make = Effect.gen(function* () {
         resolvedPath: path.resolve(input.cwd, input.relativePath),
       });
     }
-    const newline = result.stdout.indexOf("\n");
-    const size = Number(result.stdout.slice(0, newline));
+    const answer = Buffer.concat(chunks);
+    if (result.code !== 0 && answer.length === 0 && /^sudo:/m.test(result.stderr)) {
+      return yield* new WorkspaceBotsFolderClosedError({
+        workspaceRoot: input.cwd,
+        relativePath: input.relativePath,
+        resolvedPath: path.resolve(input.cwd, file),
+      });
+    }
+    const newline = answer.indexOf("\n");
+    const size = Number(answer.toString("latin1", 0, Math.max(newline, 0)));
     if (result.code !== 0 || newline < 0 || !Number.isInteger(size)) {
       return yield* failed();
     }
-    const contents = result.stdout.slice(newline + 1);
-    if (result.stdoutInvalidUtf8 || contents.includes("\u0000")) {
+    const truncated = size > PROJECT_READ_FILE_MAX_BYTES;
+    const contents = decodeText(answer.subarray(newline + 1), truncated);
+    if (contents === undefined) {
       return yield* new WorkspaceBinaryFileError({
         workspaceRoot: input.cwd,
         relativePath: input.relativePath,
@@ -472,7 +511,7 @@ export const make = Effect.gen(function* () {
       relativePath: input.relativePath,
       contents,
       byteLength: size,
-      truncated: size > PROJECT_READ_FILE_MAX_BYTES,
+      truncated,
       readOnly: true,
     };
   });
@@ -480,15 +519,18 @@ export const make = Effect.gen(function* () {
   const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
     "WorkspaceFileSystem.readFile",
   )(function* (input) {
+    const asked = input.relativePath.startsWith("~/")
+      ? expandHomePath(input.relativePath, yield* HostProcess.HomeDirectory)
+      : input.relativePath;
     const theirs = yield* opensBotsFolder({
       command: "cat",
       args: [],
-      cwd: path.resolve(input.cwd, input.relativePath),
+      cwd: path.resolve(input.cwd, asked),
     }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
-    if (theirs) return yield* readAsBots(input);
+    if (theirs) return yield* readAsBots(input, asked);
     const target = yield* resolveReadTarget(input);
     const absentResult = {
       relativePath: target.relativePath,
@@ -574,20 +616,14 @@ export const make = Effect.gen(function* () {
           }
           const fileBytes = buffer.subarray(0, offset);
           const truncated = stat.size > PROJECT_READ_FILE_MAX_BYTES;
-          const binaryFileError = () =>
-            new WorkspaceBinaryFileError({
+          const contents = decodeText(fileBytes, truncated);
+          if (contents === undefined) {
+            return yield* new WorkspaceBinaryFileError({
               workspaceRoot: input.cwd,
               relativePath: input.relativePath,
               resolvedPath: realTargetPath,
             });
-          if (fileBytes.includes(0)) return yield* binaryFileError();
-          // Fatal decoding rejects invalid UTF-8, since U+FFFD contents would corrupt the file on save.
-          // Streaming decode drops a character the byte limit split, instead of rejecting it.
-          const contents = yield* Effect.try({
-            try: () =>
-              new TextDecoder("utf-8", { fatal: true }).decode(fileBytes, { stream: truncated }),
-            catch: binaryFileError,
-          });
+          }
           return {
             relativePath: target.relativePath,
             contents,

@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { releaseThreadQueue } from "@yunoo/client-runtime/state/resume-thread";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -21,6 +22,7 @@ import {
   type KeybindingShortcut,
   type MessageId,
   type RunId,
+  type RuntimeMode,
   type ThreadId,
 } from "@yunoo/contracts";
 import { resolveUserMessagePresentation } from "@yunoo/client-runtime/user-message";
@@ -104,6 +106,8 @@ export function QueuedRunsControl({
   readonly optimisticMessages: ReadonlyArray<
     Pick<ChatMessage, "id" | "inputIntent" | "text" | "attachments">
   >;
+  /** The access the composer shows. */
+  readonly runtimeMode: RuntimeMode;
   readonly editingRunId: RunId | null;
   /** Set while something else holds the composer, such as an open question. */
   readonly workspaceMissing?: boolean;
@@ -126,6 +130,7 @@ export function QueuedRunsControl({
   const promote = useAtomCommand(threadEnvironment.promoteQueuedRun);
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue);
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun);
+  const setRuntimeMode = useAtomCommand(threadEnvironment.setRuntimeMode, { reportFailure: false });
   const [showAll, setShowAll] = useState(false);
   const queueListId = useId();
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
@@ -199,9 +204,17 @@ export function QueuedRunsControl({
     steerInFlightRef.current = true;
     setBusyRunId(queuedRunId);
     const result = workflow?.canSendNow
-      ? await resume({
-          environmentId: props.environmentId,
-          input: { threadId: props.threadId, runId: queuedRunId },
+      ? await releaseThreadQueue({
+          thread: {
+            environmentId: props.environmentId,
+            id: props.threadId,
+            runtimeMode: projection?.thread.runtimeMode ?? null,
+          },
+          runtimeMode: props.runtimeMode,
+          createdAt: new Date().toISOString(),
+          runId: queuedRunId,
+          setRuntimeMode,
+          resumeQueue: resume,
         })
       : activeRun !== null
         ? await promote({

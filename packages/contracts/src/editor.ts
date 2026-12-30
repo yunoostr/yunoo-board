@@ -301,9 +301,14 @@ export class ExternalLauncherUnsupportedTargetError extends Schema.TaggedError<E
   "ExternalLauncherUnsupportedTargetError",
   {
     editor: EditorId,
+    /** The path is in a folder of the protected bots, where the owner's programs never start. */
+    botsFolder: Schema.optional(Schema.Boolean),
   },
 ) {
   override get message(): string {
+    if (this.botsFolder === true) {
+      return `${this.editor} runs under your account, so it doesn't open a folder of the protected bots`;
+    }
     return `${this.editor} cannot open a path containing line breaks or double quotes`;
   }
 }
