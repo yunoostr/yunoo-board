@@ -129,6 +129,8 @@ export class DesignFiles extends Context.Service<
 /** A part of a snapshot stays under both. */
 const PART_ELEMENTS = 500;
 const PART_BYTES = 1024 * 1024;
+/** The batches a snapshot names: more than a client can have on their way at once. */
+const KNOWN_BATCHES = 100;
 
 const isDesignError = Schema.is(DesignError);
 const PropsJson = Schema.fromJsonString(DesignProps);
@@ -346,18 +348,24 @@ const make = Effect.gen(function* () {
   });
 
   /** One moment of the file, whatever is being written meanwhile. */
+  /** The file, its elements and the last batches that are in it, all of the same moment. */
   const load = (owner: Owner) =>
     storage(
       sql
         .withTransaction(
           Effect.gen(function* () {
             const file = yield* readFile(owner);
+            const batches = yield* sql<{ readonly batchId: string }>`
+              SELECT batch_id AS "batchId" FROM design_changes WHERE file_id = ${file.fileId}
+              ORDER BY seq DESC LIMIT ${KNOWN_BATCHES}
+            `;
             const elements = yield* sql<
               (typeof DesignElement)["Encoded"] & { readonly props: string }
             >`${selectElements} WHERE file_id = ${file.fileId} AND deleted_at IS NULL
               ORDER BY element_id`.pipe(Effect.flatMap(decodeElements));
             return {
               file,
+              batches: batches.map(({ batchId }) => batchId).toReversed(),
               elements: elements.some((element) => element.type === "page")
                 ? elements
                 : [firstPage(file)],
@@ -988,7 +996,11 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const snapshot = (file: DesignFile): ReadonlyArray<DesignEvent> => {
+  const snapshot = (
+    file: DesignFile,
+    /** Those that are in it, for the file as it is now. */
+    batches?: ReadonlyArray<string>,
+  ): ReadonlyArray<DesignEvent> => {
     const parts: Array<Array<DesignElement>> = [[]];
     let bytes = 0;
     for (const element of file.elements) {
@@ -1009,6 +1021,7 @@ const make = Effect.gen(function* () {
       elements,
       first: at === 0,
       last: at === parts.length - 1,
+      ...(at === parts.length - 1 && batches !== undefined && { batches }),
     }));
   };
 
@@ -1021,9 +1034,9 @@ const make = Effect.gen(function* () {
         const whole = Effect.gen(function* () {
           const owner = yield* resolve(target, { type: "owner" }, false);
           yield* settleOwner(target, owner);
-          const { file, elements } = yield* load(owner);
+          const { file, elements, batches } = yield* load(owner);
           shown = file;
-          return snapshot({ ...file, elements });
+          return snapshot({ ...file, elements }, batches);
         });
         const moved = resolve(target, { type: "owner" }, false).pipe(
           Effect.flatMap((owner) => storage(readFile(owner))),

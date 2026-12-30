@@ -14,7 +14,7 @@ const element = (name: string, parentId: string | null, version = 1): DesignElem
 });
 const snapshot = (
   elements: ReadonlyArray<DesignElement>,
-  part: { first?: boolean; last?: boolean; revision?: number } = {},
+  part: { first?: boolean; last?: boolean; revision?: number; batches?: string[] } = {},
 ) =>
   ({
     type: "snapshot",
@@ -23,6 +23,7 @@ const snapshot = (
     elements,
     first: part.first ?? true,
     last: part.last ?? true,
+    ...(part.batches && { batches: part.batches }),
   }) as const;
 const nothing = { file: null, arriving: [] };
 
@@ -63,6 +64,10 @@ describe("followDesign", () => {
     );
     expect(again.file!.elements.get("a")).toBe(still);
     expect(again.file!.elements.get("b")!.version).toBe(3);
+    expect(again.file!.batches).toEqual(["batch"]);
+    // It names those that came in during the cut.
+    const named = followDesign(again, snapshot([page], { batches: ["batch", "during"] }));
+    expect(named.file!.batches).toEqual(["batch", "during"]);
   });
 });
 

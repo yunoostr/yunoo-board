@@ -26623,6 +26623,44 @@
   "8b03cb50b35c5a36": [["name"], " ausblenden"],
   "3ba901f36a7bda52": "Name der Ebene",
   "d472e3564037cbfc": "Farben der Datei",
+  "213d93dfbe0d5344": "Exportieren",
+  "d3912a169d8fbb5a": "Vorschau des Exports",
+  "6ef73e9e77062285": "Format",
+  "ad8eae2f56c869c7": "Skalierung",
+  "f5b941c80affa265": [["size"], " px"],
+  "7564358f27f6aa67": "Das Bild konnte nicht erstellt werden. Versuche es mit einer kleineren Skalierung.",
+  "38a9565c53f02086": "Die Datei konnte nicht erstellt werden. Versuche es noch einmal.",
+  "9e9b1fbd35fa129a": ["Exportiert als ", ["name"]],
+  "69e0d636a9f4f1b4": "Das ist selbst bei 1× zu groß für ein Bild. Exportiere es als SVG oder wähle einen kleineren Teil aus.",
+  "aac880d486874081": [
+    "Das ist bei ",
+    ["scale"],
+    "× zu groß für ein Bild. Bis ",
+    ["largest"],
+    "× passt es."
+  ],
+  "065ad4c39a1fcae4": [
+    "Schriften, die nicht in der Datei sind: ",
+    ["names"],
+    ". Wo sie nicht installiert sind, sieht der Text anders aus."
+  ],
+  "2753c392d7fbe3e2": [
+    "Schriften, die diesem Gerät fehlen: ",
+    ["names"],
+    ". Das Bild zeigt den Text in einer anderen Schrift, so wie die Zeichnung hier."
+  ],
+  "7a373bac3a08e738": "Ein Rahmen schneidet einen Teil des Textes ab. Die Datei enthält diesen Text vollständig, auch den Teil, den du nicht siehst.",
+  "50d3631a8d7c9bd4": [
+    "Einige Zeichen nutzen die Schriften dieses Geräts, die nicht in der Datei sind: ",
+    ["characters"],
+    ". Anderswo können sie anders aussehen."
+  ],
+  "b24901753a3dfb71": "Exportieren",
+  "9c66be455ff0161d": "Wähle etwas in der Zeichnung aus, um es zu exportieren.",
+  "c1380dfdf785daaa": "Das ist ausgeblendet, es gibt also nichts zu exportieren.",
+  "473eeef1e20fe572": "Transparenter Hintergrund",
+  "4bcfd7aa33541119": "Die Vorschau konnte nicht erstellt werden. Prüfe deine Verbindung und versuche es noch einmal.",
+  "b61b3078d9cca2f0": "Wird exportiert …",
   "b10c32722fb81062": ["Folie ", ["number"]],
   "d27c0abf15356201": "Dieser Browser kann keine Folien darstellen.",
   "687612b219717474": "Vorschau nur für Präsentationen mit 1 bis 500 Folien.",

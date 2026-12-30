@@ -104,6 +104,7 @@ import { uprightAround } from "./designGeometry";
 import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
+import { DesignExport, DesignExportButton } from "./export/DesignExport";
 
 export interface DesignEditorProps {
   readonly environmentId: EnvironmentId;
@@ -503,6 +504,12 @@ export function DesignEditor({
           onShowSelected={showSelected}
           focusAfter={canvas}
         />
+        <DesignExportButton
+          tree={tree}
+          node={selected}
+          // The side panel has it already, where there is one.
+          className={history?.panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
+        />
         {history?.button}
         {onToggleMaximized === undefined ? null : (
           <Button
@@ -539,7 +546,7 @@ export function DesignEditor({
             tree={tree}
             revision={file?.revision ?? 0}
             selectedId={selected?.element.id ?? null}
-            tool={isLooking ? "hand" : tool}
+            tool={isLooking ? "look" : tool}
             canEdit={canEdit}
             size={size}
             onResize={setSize}
@@ -660,7 +667,10 @@ export function DesignEditor({
             {selected === null ? (
               <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
             ) : (
-              <SelectedElement element={selected.element}>{fieldsOf()}</SelectedElement>
+              <>
+                <SelectedElement element={selected.element}>{fieldsOf()}</SelectedElement>
+                <DesignExport tree={tree} node={selected} />
+              </>
             )}
           </aside>
         )}

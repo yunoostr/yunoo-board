@@ -35,19 +35,34 @@ export type DesignAnswer =
 /** `lost`: there is no connection, or it went before the answer came. */
 export type DesignSendOutcome = DesignAnswer | { readonly type: "lost" };
 
-/** What this window did itself. */
+/**
+ * What an operation still says of an element that is no longer where it was seen: a text and any
+ * other setting, not a place. A text says its size, and a turned one its place, as it was written.
+ */
+function withoutPlace(operation: DesignOperation): DesignOperation | null {
+  if (operation.type !== "update") return null;
+  const { props } = operation;
+  if (!("runs" in props)) return DESIGN_PLACE.some((key) => key in props) ? null : operation;
+  const kept = Object.entries(props).filter(([key]) => !DESIGN_POSITION.includes(key));
+  return { ...operation, props: Object.fromEntries(kept) };
+}
+
+/** What this window did itself, and what it saw. */
 export interface OwnDesignWork {
   /** The file's revision that has the last of it. */
   readonly revision: number;
   /** Whether an element is as this window left it. */
   readonly has: (element: DesignElement) => boolean;
+  /** Whether something else holds an element than when the batch was made. */
+  readonly isElsewhere: (element: DesignElement) => boolean;
 }
-const NO_WORK: OwnDesignWork = { revision: 0, has: () => false };
+const NO_WORK: OwnDesignWork = { revision: 0, has: () => false, isElsewhere: () => false };
 
 /**
  * Sends the very same batch until the server answers: it applies it once. Over someone else's change
  * of the element, it goes on top if `isOnTop`; never a deletion or an undo, which only take back
- * what the person has seen. A deletion does take along what is their `own` work.
+ * what the person has seen. A deletion does take along what is their `own` work. A place is not
+ * written in another holder than the one it was worked out in.
  */
 export async function sendDesignBatch(
   apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>,
@@ -85,15 +100,20 @@ export async function sendDesignBatch(
     if (!isOnTop || input.operations.some(({ type }) => type === "delete" || type === "restore")) {
       return outcome;
     }
-    const now = new Map(changed.map(({ id, version }) => [id, version]));
+    const now = new Map(changed.map((element) => [element.id, element]));
+    const placed = new Set(input.operations.flatMap(({ type, id }) => (type === "move" ? id : [])));
+    const operations = input.operations.map((operation) => {
+      const element = now.get(operation.id);
+      if (element === undefined || !("expectedVersion" in operation)) return operation;
+      const kept =
+        own.isElsewhere(element) && !placed.has(element.id) ? withoutPlace(operation) : operation;
+      return kept && { ...kept, expectedVersion: element.version };
+    });
+    if (operations.includes(null)) return outcome;
     input = {
       target: batch.target,
       batchId: randomUUID(),
-      operations: input.operations.map((operation) =>
-        "expectedVersion" in operation && now.has(operation.id)
-          ? { ...operation, expectedVersion: now.get(operation.id)! }
-          : operation,
-      ),
+      operations: operations.filter((operation) => operation !== null),
     };
   }
 }
@@ -135,12 +155,14 @@ export const isShown = (batch: PendingBatch, file: DesignFile) =>
 /**
  * What is left of `batch` once those of `refused`, which it was made on, were not saved. It counts on
  * the versions that they leave, and a version is only a number: someone else's change may have it by
- * then. So a place, a deletion and an undo do not go. A text and any other setting still do, on top.
+ * then. So a place and an undo do not go. A text and any other setting still do, on top. No deletion
+ * goes: what those before it took out, or changed, may still be in what it deletes.
  */
 function withoutRefused(
   batch: PendingBatch,
   refused: ReadonlyArray<PendingBatch>,
 ): PendingBatch | null {
+  if (batch.operations.some(({ type }) => type === "delete")) return null;
   const changed = new Set<string>(
     refused.flatMap(({ operations, restored }) => [...operations, ...restored]).map(({ id }) => id),
   );
@@ -158,15 +180,9 @@ function withoutRefused(
   );
   const operations: Array<DesignOperation> = [];
   for (const operation of batch.operations) {
-    if (!batch.isOnTop || operation.type !== "update" || missing.has(operation.id)) return null;
-    // A text says its size, and a turned one its place, as it was written. Neither is what counts.
-    const props = Object.fromEntries(
-      Object.entries(operation.props).filter(
-        ([key]) => !("runs" in operation.props && DESIGN_POSITION.includes(key)),
-      ),
-    );
-    if (!("runs" in props) && DESIGN_PLACE.some((key) => key in props)) return null;
-    operations.push({ ...operation, props });
+    const kept = withoutPlace(operation);
+    if (!batch.isOnTop || kept === null || missing.has(operation.id)) return null;
+    operations.push(kept);
   }
   return { ...batch, operations };
 }
@@ -260,6 +276,10 @@ export function makeDesignOutbox(): DesignOutbox {
           {
             revision: ownRevision,
             has: (element) => isSameDesignElement(element, own.get(element.id)),
+            isElsewhere: ({ id, parentId }) =>
+              batch.step.changed.some(
+                ({ before }) => before.id === id && before.parentId !== parentId,
+              ),
           },
         );
         if (late !== undefined) toastManager.close(late);
