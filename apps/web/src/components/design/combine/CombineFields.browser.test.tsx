@@ -90,8 +90,11 @@ const open = async (...drawn: ReadonlyArray<Drawn>) => {
   };
 };
 const way = (name: string) => page.getByRole("button", { name, exact: true });
+/** What is drawn, without the outlines of the shapes, which only a selected combination has. */
 const drawnPaths = () =>
-  [...document.querySelectorAll('[role="application"] path')].map((path) => path.getAttribute("d"));
+  [...document.querySelectorAll('[role="application"] path:not([data-design-combined] path)')].map(
+    (path) => path.getAttribute("d"),
+  );
 
 it("shows what each way makes, combines, changes the way and flattens, one undo for each", async () => {
   await using design = await open(SUN, WAVE);
