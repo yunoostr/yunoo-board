@@ -79,13 +79,16 @@ const layer = Layer.mergeAll(
   TestConsole.layer,
 );
 
+/** A Yunoo folder of the test's own: without one, a command opens the folder of whoever runs it. */
+const makeBaseDir = Effect.acquireRelease(
+  Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-protect-cli-"))),
+  (dir) => Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
+);
+
 /** Runs `yunoo protect` over a Yunoo whose protection is on or off, and says what it left. */
 const protect = (args: ReadonlyArray<string>, isOn: boolean, answer: Answer) =>
   Effect.gen(function* () {
-    const baseDir = yield* Effect.acquireRelease(
-      Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-protect-cli-"))),
-      (dir) => Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
-    );
+    const baseDir = yield* makeBaseDir;
     const file = (name: string) => NodePath.join(baseDir, "userdata", name);
     NodeFS.mkdirSync(NodePath.join(baseDir, "userdata"));
     if (isOn) NodeFS.writeFileSync(file("protect.json"), STATE);
@@ -244,8 +247,10 @@ describe("yunoo protect, to the installer and on other systems", () => {
   );
 
   it.effect("says in its status that it runs on Linux only", () =>
-    said(["protect", "status"]).pipe(
+    makeBaseDir.pipe(
+      Effect.flatMap((baseDir) => said(["protect", "status", "--base-dir", baseDir])),
       Effect.map((out) => assert.include(out, "Protection runs on Linux only for now")),
+      Effect.scoped,
       Effect.provideService(HostProcess.Platform, "darwin"),
       Effect.provide(layer),
     ),
