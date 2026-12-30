@@ -11,7 +11,6 @@ import * as Path from "effect/Path";
 
 import {
   BOTS_PUSH_REFUSED,
-  BotsWrite,
   isBotsFolder,
   LookAt,
   opensBotsFolder,
@@ -19,6 +18,7 @@ import {
   placeCommand,
   refusesGit,
 } from "./botsCommand.ts";
+import { BotsWrite } from "./botsWrite.ts";
 import { BOTS_HOME } from "./scripts.ts";
 
 const copy = "/var/lib/yunoo-bots/work/p1-abc.git";

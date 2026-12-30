@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off -- a link's own owner, which FileSystem doesn't tell.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 
@@ -14,7 +13,8 @@ import * as Path from "effect/Path";
 import { BOT_RUN_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, inBotsHome } from "./scripts.ts";
 import { MAC_JOB_FILE } from "./macLaunch.ts";
 import { asBots } from "./system.ts";
-import { WIN_ALL, WIN_SCRIPTS } from "./winLaunch.ts";
+import { BotsWrite } from "./botsWrite.ts";
+import { WIN_ALL } from "./winLaunch.ts";
 
 export const BOTS_PUSH_REFUSED =
   "Yunoo doesn't push from the protected bots' copy. Ask the bot to push from its thread, signed in as itself.";
@@ -61,39 +61,6 @@ export const LookAt = Context.Reference<(file: string) => Promise<Entry | undefi
       ),
   },
 );
-
-/**
- * On Windows, the first of git's settings in these folders that the bots can write, asked of their
- * own service; undefined when there is none, null when it didn't answer.
- */
-export const BotsWrite = Context.Reference<
-  (gitDirs: ReadonlyArray<string>) => Promise<string | undefined | null>
->("yunoo/protect/BotsWrite", {
-  defaultValue: () => {
-    // Yunoo runs git often, and these rights seldom change.
-    const closed = new Map<string, number>();
-    return (gitDirs) => {
-      const key = gitDirs.join("\n");
-      if (performance.now() - (closed.get(key) ?? -Infinity) < 60_000) {
-        return Promise.resolve(undefined);
-      }
-      return new Promise((resolve) => {
-        const { command, args } = asBots(BOTS_ACCOUNT, WIN_SCRIPTS.writes, gitDirs);
-        NodeChildProcess.execFile(
-          command,
-          args,
-          { timeout: 20_000, windowsHide: true },
-          (error, stdout) => {
-            // Protection is off: the program went with the account.
-            const isNone = error === null || error.code === "ENOENT";
-            if (isNone) closed.set(key, performance.now());
-            resolve(isNone ? undefined : Number(error.code) === 3 ? stdout.trim() : null);
-          },
-        ).stdin?.end();
-      });
-    };
-  },
-});
 
 /** Git's options that take the next argument as their value. */
 const VALUED = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
