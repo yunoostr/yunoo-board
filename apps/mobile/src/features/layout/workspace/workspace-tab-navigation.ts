@@ -4,6 +4,7 @@ import {
   type SettingsPageTarget,
 } from "../../settings/components/settings-page-targets";
 import { settingsNavigationState } from "../../settings/settings-navigation";
+import { isWorkspaceListRoute } from "../../../new-design/frame/frame-routes";
 import type { WorkspaceTab } from "./workspace-tabs-state";
 
 type RouteLike = {
@@ -155,7 +156,7 @@ function sameIssue(left: IssueSelection | undefined, right: Omit<IssueSelection,
 
 /** The page right above the list: the detail column's first screen. */
 function pageAboveList(routes: readonly RouteLike[]) {
-  return routes.find((route) => route.name !== "Home" && route.name !== "Settings");
+  return routes.find((route) => !isWorkspaceListRoute(route.name));
 }
 
 /**
@@ -371,7 +372,7 @@ export function workspaceTabPage(
   },
 ) {
   const page = workspaceTabNavigationState(state, tab, selections, options).routes.find(
-    (route) => route.name !== "Home" && route.name !== "Settings",
+    (route) => !isWorkspaceListRoute(route.name),
   );
   return page?.key === undefined ? undefined : { ...page, key: page.key };
 }

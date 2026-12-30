@@ -26,7 +26,7 @@ import { androidWorkspaceDestinationAnimation } from "./lib/android-workspace-na
 import { FILE_PATH_LINK_PARAM } from "./lib/appLinking";
 import { getCompactBrandHeaderOptions } from "./features/layout/workspace/brand-header-options";
 import { WorkspaceConnectionStatusProvider } from "./features/home/WorkspaceConnectionTitle";
-import { WorkspaceHomeScreen } from "./features/welcome/WorkspaceHomeScreen";
+import { HomeScreen } from "./new-design/frame/HomeScreen";
 import {
   recordHomeFocus,
   recordHomeTransitionEnd,
@@ -56,6 +56,8 @@ import {
 import { ArchivedThreadsRouteScreen } from "./features/archive/ArchivedThreadsRouteScreen";
 import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
+import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
+import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
   HardwareKeyboardCommandOverlay,
@@ -182,6 +184,9 @@ const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBr
 // Resolved in the rendered Navigator's screenOptions so each header title follows the UI language;
 // route options stay plain objects because registerPresentedRoutes reads them at load.
 const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
+  ListIssues: msg({ context: "screen title, list of issues" })`Issues`,
+  ListPullRequests: msg("Pull requests"),
+  ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
@@ -577,7 +582,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         }
       : {}),
     Home: createNativeStackScreen({
-      screen: WorkspaceHomeScreen,
+      screen: HomeScreen,
       linking: "",
       listeners: ({ navigation }) => ({
         transitionStart: ({ data }) => recordHomeTransitionStart(data.closing),
@@ -637,6 +642,19 @@ const RootStackConfig = createWorkspaceStackNavigator({
     PullRequestEdit: createNativeStackScreen({
       screen: PullRequestEditScreen,
       options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    // The new design's lists; the current one shows them as tabs of Home.
+    ListIssues: createNativeStackScreen({
+      screen: ListIssuesScreen,
+      options: pageRoute(),
+    }),
+    ListPullRequests: createNativeStackScreen({
+      screen: ListPullRequestsScreen,
+      options: pageRoute(),
+    }),
+    ListInboxDecided: createNativeStackScreen({
+      screen: InboxDecidedScreen,
+      options: pageRoute(),
     }),
     Issue: createNativeStackScreen({
       screen: IssueRouteScreen,

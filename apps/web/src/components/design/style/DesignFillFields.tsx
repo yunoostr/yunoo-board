@@ -1,7 +1,7 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { CircleHelpIcon, ImageIcon, MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
@@ -19,6 +19,7 @@ import {
 import type { DesignSize } from "../designView";
 import { ImageFillFields, ImageSwatch } from "../images/DesignImageFields";
 import type { DesignImages } from "../images/useDesignImages";
+import { colorName, DesignLibraryContext } from "../library/designLibrary";
 import { DesignColorFields } from "./DesignColorFields";
 import {
   addFill,
@@ -69,6 +70,7 @@ export function DesignFillFields({
   const gt = useGT();
   const { disabled, onSet } = section;
   const fills = fillsOf(element);
+  const library = use(DesignLibraryContext);
   const isMixed = hasOwnColors(element);
   const front = fills.findLast(({ isHidden }) => !isHidden);
   /** The place is worked out only once it is asked for. */
@@ -99,7 +101,7 @@ export function DesignFillFields({
             isMixed && entry === front
               ? gt`Mixed`
               : isSolid
-                ? String(settings.color)
+                ? colorName(library, settings)
                 : gradient !== null
                   ? gradient.kind === "linear"
                     ? gt({ context: "kind of gradient" })`Linear`
@@ -189,6 +191,7 @@ function FillSettings({
   const [stopId, setStopId] = useState<string | null>(null);
   const gradient = gradientOf(settings);
   const stop = gradient?.stops.find(({ id }) => id === stopId) ?? gradient?.stops[0];
+  const linked = stop?.colorId === undefined ? {} : { colorId: stop.colorId };
   const isImage = settings.kind === "image";
   const kind: DesignFillKind = isImage ? "image" : (gradient?.kind ?? "solid");
   const look = (change: DesignProps | null) => onPreview(change === null ? null : patch(change));
@@ -241,6 +244,8 @@ function FillSettings({
             onPreview={(color) => look(color === null ? null : { color })}
             onCommit={(color) => set({ color })}
             onOpacity={(next) => set({ opacity: next === 1 ? null : next })}
+            colorId={settings.colorId}
+            onLink={(link, also) => onSet(patch(link), also)}
           />
         </div>
       ) : (
@@ -267,8 +272,10 @@ function FillSettings({
               }
               onCommit={(color) => set(stopsPatch({ [stop.id]: { color } }))}
               onOpacity={(next) =>
-                set(stopsPatch({ [stop.id]: { color: withAlpha(stop.color, next) } }))
+                set(stopsPatch({ [stop.id]: { color: withAlpha(stop.color, next), ...linked } }))
               }
+              colorId={stop.colorId}
+              onLink={(link, also) => onSet(patch(stopsPatch({ [stop.id]: link })), also)}
             >
               {gradient.kind === "linear" ? (
                 <DesignNumberField
