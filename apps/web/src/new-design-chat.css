@@ -256,6 +256,24 @@ html[data-new-design] {
     }
   }
 
+  /* A plan: the frame of a request, with its title in a strip of its own. */
+  & [data-proposed-plan] {
+    padding: 0 0.875rem 0.875rem;
+    border-color: var(--color-nd-line);
+    border-radius: var(--nd-radius-panel);
+    background: var(--color-nd-panel);
+  }
+
+  & [data-proposed-plan-header] {
+    margin-inline: -0.875rem;
+    padding: 0.625rem 0.875rem;
+    border-bottom: 1px solid var(--color-nd-line);
+  }
+
+  & [data-proposed-plan-fade] {
+    display: none;
+  }
+
   /* A new thread's faces: one name at a time, the one pointed at before the chosen one. */
   & [data-new-thread-team] {
     & [data-place-name] {

@@ -2847,6 +2847,10 @@
   ],
   "57b997ea239b01eb": "The environment did not receive credentials for this request.",
   "4e35f20768655e8d": "The environment session has expired.",
+  "b5322c313deb90db": [
+    ["bots"],
+    ": back to the first space of their machine, with their threads and automations. Nothing is lost."
+  ],
   "3db2fe8775c0c11c": "The environment session was revoked.",
   "6a7eefcdebd51956": "The environment credential is invalid.",
   "0a923bdf389555ac": "The environment credential does not grant the required access.",
@@ -3480,6 +3484,7 @@
   "ffb70d35dc17a8fa": "Choose repositories",
   "3b547051bce84063": "No repositories",
   "89a13c7190850571": "All repositories",
+  "73a550ee3cbe89ba": "Send the answers",
   "ce2c6aa6b8e857c1": [
     [
       "count",
@@ -5539,6 +5544,7 @@
   "b8133cbddabf812f": "Issue and revoke credentials for other clients.",
   "b71c623f6b725126": "Connect to this environment to view this session’s permissions.",
   "e15223b5e89cdd51": "This environment did not accept your session. Reconnect to try again.",
+  "3d4237998e6d0845": "Send or clear your message to accept the plan.",
   "599f8a0035749616": "Could not verify your permissions. Retrying automatically.",
   "1b394c980ee7868d": "Checking permissions…",
   "25d6c1f546c3d157": "Document template",
@@ -5748,6 +5754,7 @@
   "5d5780a305e11a0b": "Snapshot the preview page",
   "363ac2c20d8ab7c3": "Use the preview browser",
   "2a2f509dc02395c0": "Click in the preview browser",
+  "0ba61fab4fe51475": ["Back in the first space of their machine: ", ["bots"], "."],
   "baed1a3d4278b6be": "Press a key in the preview browser",
   "a7bf7ffd893e5bb7": "Type in the preview browser",
   "f227a6d8647db46b": "Hover in the preview browser",
@@ -5919,6 +5926,7 @@
   "9bd3a944bac22f40": "Fuchsia",
   "4650289399883fd1": "Pink",
   "24ad1d8afab5ea75": "Rose",
+  "eaae9a415998f2b6": "The plan suits me. Go ahead.",
   "7a50043b4414337b": "Computer",
   "196f10d90dcf0729": "Tools",
   "ae6274867c074936": "Rocket",
@@ -6476,10 +6484,6 @@
   "61baf378ec5ec79b": "Unpin project",
   "518bcedca1107e81": "Pin project",
   "1dce7c86fd63a4b0": "What you have left",
-  "b5322c313deb90db": [
-    ["bots"],
-    ": back to the first space of their machine, with their threads and automations. Nothing is lost."
-  ],
   "48ac658eee08010e": "Project settings",
   "7bb1f03cc97c271a": "Failed to add project",
   "26e917e1e9996511": "Windows-style paths are only supported on Windows.",
@@ -6536,6 +6540,7 @@
   "769c0da063acca07": "Press Enter to create this folder and add it as a project.",
   "265b5694c307f960": "Searching thread messages…",
   "e51036642a853dac": "Couldn't search thread messages.",
+  "a68cb1ffefd195f8": "The plan is above, in the conversation.",
   "1fe6afb5ec4534b7": "Setup Required",
   "f94fbc833a41a38e": [
     "New thread in",
@@ -8139,6 +8144,7 @@
   "7ddf4a6c388df5f9": "Single",
   "8439849a7c713585": "Stacked",
   "bceed73aed25e9b6": "Side by side",
+  "cb83e14ad717d5f0": "Next question",
   "d3b0cba53b777347": ["Close ", ["terminal"], " (", ["shortcut"], ")"],
   "b628586cd575faab": ["Close ", ["terminal"]],
   "e7a3239dc21174b3": ["Split Terminal Horizontally (max ", ["max"], " per group)"],
@@ -8654,7 +8660,6 @@
     " to ",
     ["target"]
   ],
-  "ed2cbf3f12b54959": ["Could not add the bots of ", ["server"]],
   "59090cf40cf9148a": ["Upload rejected (", ["status"], ")"],
   "490be4c634be6a14": "Upload failed",
   "7fe7519ff2e6ca4a": "Upload timed out",
@@ -9392,6 +9397,7 @@
   "400fc77309cac431": "What you expect",
   "3d864f68a1c3f9d2": "Code and servers",
   "2bc2627bee08eafa": "Tickets and projects",
+  "ed2cbf3f12b54959": ["Could not add the bots of ", ["server"]],
   "0da32272d48028a1": "Writing",
   "eb15f4254594d190": "Design and video",
   "238e26dc139d68f9": "Data",
@@ -10302,7 +10308,6 @@
   "32eb4273c43a5e00": "Choose…",
   "a736a93ba2b043cd": "Search, or paste an address",
   "0d9882870e8166a3": "Use this address",
-  "89cf80b84f3ec4cc": ["It stays in gray until the return of ", ["servers"], "."],
   "fb6d5d4aea48abbb": "The list could not be read. You can paste an address.",
   "9aa824a77c5a23d1": "None matches.",
   "f064cc2142a88af2": "It cannot be empty.",
@@ -10416,6 +10421,7 @@
   "cff9792d57706a8a": "If",
   "49c0e6e171cf7247": "or",
   "4938dad2120bb082": "and",
+  "2769e4f0094eccbb": "Close this run",
   "a0a44bef6f0ef8fd": "Remove this rule",
   "46bcb144d0c16ea0": "Compared",
   "0d845905cd78c3c7": "Add a rule",
@@ -10555,6 +10561,7 @@
   "3890f6880b176409": "What it will do",
   "d1e37949be64f38d": "Close",
   "faad47854fe51bdf": "Turn it on again",
+  "46aeb6f4cdfa83ae": "Hide the request",
   "2313bc0d4555a50c": "From then on, it runs by itself. You can pause it at any time.",
   "4decf86257c352ef": "It was decided elsewhere: there is nothing left to turn on here.",
   "6c90926bbece4c19": "The changes you were making to it can no longer be read, so it cannot be opened. It cannot start either.",
@@ -10650,6 +10657,7 @@
   "eab07709f5ffa2ef": [["when"], ": stopped before the end"],
   "b2626189c12d1495": ["Stopped ", ["when"], ": a step failed"],
   "de6c216bb395aaed": ["Stopped ", ["when"], ": the step “", ["step"], "” failed"],
+  "9acfae6898591435": "App",
   "52f9ff85c7afbaa8": "Not published yet",
   "6cbb6051f9be3e73": ["Next time ", ["when"]],
   "a4e59a231ef415b5": "Has not run yet",
@@ -10993,6 +11001,7 @@
       }
     ]
   ],
+  "d92a88f170a79257": "You can choose several.",
   "63344bab948bf173": [
     [
       "count",
@@ -11035,6 +11044,7 @@
   "720f095c7420a9b2": "The machine of this bot is off. A run waits at this step until it is back.",
   "20de9284ef05a364": [["machine"], " is off. A run waits at this step until it is back."],
   "66bd5898a3ad733d": "On another machine",
+  "ff3cd72f5b25ab2d": "Correct",
   "53158875ff4da837": ["On ", ["machine"]],
   "610b14aff6b51a02": ["Waiting for ", ["machine"], ", which is off"],
   "622520d161141b28": [
@@ -12009,6 +12019,7 @@
   "c93a9e02cc5ca579": ["Stop ", ["title"]],
   "8dd1af28f77c440a": "Reply",
   "115c69de3202f664": "Open",
+  "e58c8f5061184668": "Scroll to read all of it.",
   "410ca2b79a82f31f": [
     "Couldn't load output: ",
     {
@@ -12051,6 +12062,7 @@
   "7f8baa751c911108": "Notice details",
   "40a8b4e2270637a2": ["Show full title: ", ["title"]],
   "2deeb2e7526036bb": "Show title details",
+  "6ea64dac7a097177": [["step"], " of ", ["total"]],
   "366e6c777b0ab795": ["Show details: ", ["title"]],
   "270f946b0b1a240b": "Show notice details",
   "6088a58ddd9117da": "Dismiss warning",
@@ -13000,6 +13012,7 @@
   ],
   "0d10fae8b000d03a": ["Assignees: ", ["names"]],
   "42f634397f3960aa": "Show in thread details",
+  "c1dc67b3981fc132": "This request was allowed elsewhere.",
   "e3738ef0423ddfe7": "Reset to default",
   "378baf0052fef265": [
     ["free"],
@@ -13076,6 +13089,7 @@
     ", ",
     ["state"]
   ],
+  "89cf80b84f3ec4cc": ["It stays in gray until the return of ", ["servers"], "."],
   "e990e77c26149ed6": ["Review ", ["title"]],
   "0082887708dcd391": "Review",
   "1b641f2cae80d86a": "Open",
@@ -13408,7 +13422,6 @@
   "c5b6a80a935c74f0": "React to this message",
   "936c4ae43772d524": "Reply to this message",
   "2dd118c854e9771f": "Could not load the cited message",
-  "0ba61fab4fe51475": ["Back in the first space of their machine: ", ["bots"], "."],
   "2715376094da8114": "The cited message is unavailable",
   "83dac6aba42c1aed": "It may have been removed. Your saved quote is unchanged.",
   "f6958f38dc87c712": "Fork from this response",
@@ -14789,7 +14802,6 @@
   "59543fcececb5132": ["L", ["start"], " to L", ["end"]],
   "edd2ca03885c8c63": "The path is a directory or special file, not a regular file.",
   "a2351e890e06560d": "The file is binary and cannot be displayed as text.",
-  "c4955b010c0c6a0a": "Disconnected",
   "2926a1b785e6fa61": "The requested path is outside the workspace.",
   "aaf2510c07249f3b": "The path resolves to a location outside the workspace.",
   "18f26fa9b4f77e2a": "The workspace folder could not be accessed.",
@@ -15863,6 +15875,7 @@
     ]
   ],
   "7f07dbeb56cf7789": ["Could not check projects again. ", ["error"]],
+  "921f1df0e57cb7b1": ["Write to refuse the ", ["count"], " requests and say what to do instead"],
   "cbd74fb932556cd7": "Review the command, then press Enter to run it.",
   "e0d076c5eb27f9e9": "Could not open the setup terminal.",
   "3bc215a0bf819a72": "Preparing command...",
@@ -16114,6 +16127,7 @@
   "409b7b3fddc75973": "Unable to stop recording",
   "cb25da6e6a0ee47f": "Unable to start recording",
   "51c6114e19228270": "Unable to capture screenshot",
+  "6ec2b1c9c975bf5c": "These bots are on several machines. Two bots only write to each other on the same one.",
   "b0a1af4e89b4e8f3": "Could not capture the picked element",
   "2567ae478180f385": "Size",
   "41ac21fdaa637d6d": "The annotation was kept without the screenshot.",
@@ -17275,6 +17289,7 @@
   "c4974782e5c2b1d0": "Reviewers loading",
   "34ea35ca806412e8": "Labels loading",
   "f812675493d85e09": "Loading people",
+  "5c134eb78fc62ec2": "The agent has stopped: this request can no longer be answered.",
   "98f7a2942157b827": "Loading timeline",
   "e1798c659ab01581": [
     "Loading ",
@@ -19053,6 +19068,7 @@
       }
     ]
   ],
+  "2174d61a3bcf0a4e": "The agent starts once you accept.",
   "efe0ddbb5f1a3c1c": "No cookies found",
   "5fd9f76e33025ce5": [
     [
@@ -19311,6 +19327,7 @@
     },
     " to add an API key."
   ],
+  "28ace71c6c542680": [["name"], " gave this part to a sub-agent."],
   "797c0f3abc58176f": [
     "Uses the API key saved on ",
     {
@@ -19329,6 +19346,7 @@
       "v": "v"
     }
   ],
+  "f12fd2fc03d75e75": [["name"], " starts once you accept."],
   "a875ca0320fde4a2": "ChatGPT account",
   "96e0b0d8c9ffbc58": "Preparing sign-in.",
   "94906bc2c1703d86": "Codex setup failed. Try again.",
@@ -19449,6 +19467,7 @@
       }
     ]
   ],
+  "057d9fb27cf637a5": "Does this plan suit you?",
   "acefeebf44bd9b54": "Sign in with the same account: your bots keep their access.",
   "eafb764cfdd0859f": ["Take ", ["branch"], " again with a rebase"],
   "f4facb3e0bee5f18": [
@@ -19684,7 +19703,6 @@
   "c769ccb88389d452": "Failed to switch the backend on.",
   "3e804a199e8fac42": "Failed to switch the backend off.",
   "cb0f6b15004a8e41": "Could not switch backend on",
-  "6ec2b1c9c975bf5c": "These bots are on several machines. Two bots only write to each other on the same one.",
   "1ef62094cb3f667b": "Could not switch backend off",
   "5323bc0a3c5da090": "Failed to remove backend.",
   "530b136a993dd25b": "Could not remove backend",
@@ -20593,6 +20611,7 @@
   "7cdfefe912b362f2": "Right Panel: Close",
   "f2d73578c953931c": "Pull Request: Copy Number",
   "d12fb55031575b0c": "Diff: Toggle",
+  "498c6b3bc4e61548": "Write to refuse and say what to do instead",
   "b7b65f4451c1812c": "Preview: Toggle",
   "66466e3e705b50e2": "Preview: Refresh",
   "4f8c1ef245d85427": "Preview: Zoom In",
@@ -20614,6 +20633,7 @@
   "79ebd059191bd73e": "Composer: Mode",
   "cfa7556099f8be8f": "Composer: Workspace",
   "2ba9d34961bf8a86": "Composer: Previous Worktree",
+  "843eb833c85fcfa2": "This request was refused elsewhere.",
   "a4de092c36888183": "Composer: Branch",
   "1dfac1ff9d18080f": "Chat: New",
   "ea0324bb5ddefc34": "Chat: New Local",
@@ -21210,6 +21230,7 @@
   "094ddd39c2536c8d": "Monogram",
   "91547f3c1c36c209": "No icons found.",
   "236f83dec2ef4eba": "Letters",
+  "a322bf6709158b2d": "Another request comes after this one.",
   "cd2acbace965052d": "One or two letters or numbers.",
   "fc10b8da35c8560e": "Or paste any emoji",
   "4051af9bdf152942": "Save icon",
@@ -22322,6 +22343,7 @@
   ],
   "9bb9879a90bfb76d": "Recent requests to this task's webhook URL.",
   "53f3f42caf314bb9": "Loading delivery…",
+  "132c30775822118a": "Show the request",
   "f906d0b2fa139ae0": "Signature verified",
   "5cc9980a293fe634": "Loading deliveries…",
   "a2caf8e617dec086": "No requests yet.",
@@ -23217,6 +23239,7 @@
   "d898082a9245a9ad": "Choose your shortcut",
   "ba527d9800ed5d4d": "Click the shortcut, then press the keys you want.",
   "e119ad846ff0bd30": "Choose your keys, then approve the permission prompt if asked.",
+  "130064d3eefe40e6": "This request is no longer waiting.",
   "3964633b4932f1f8": "Use both Shift keys, or record a different shortcut.",
   "031f46152ebac07b": ["Set up snapshots for ", ["desktop"]],
   "ac7de7ef2de8a7ff": "Set up snapshots",
@@ -23721,6 +23744,7 @@
   "658e08b27c9e0eeb": "Last run",
   "4b2f52e1b5de48cb": "Update the selected environments to use storage cleanup, or choose a machine that supports it.",
   "322ac4ef68a717f0": "Mixed across selected machines",
+  "d2155931ec148d91": ["“", ["title"], "”"],
   "5fbcb53641bf6fa4": "Update the selected machines to configure project worktree cleanup.",
   "37942967966d87ea": "Automatic cleanup of working copies",
   "a1bcb4daed97c273": "Keep this project's working copies until you delete them yourself.",
@@ -24061,6 +24085,7 @@
   "905bbf0eeebb73fd": "Most relevant",
   "9762cbaa0b29aea6": "Open VSX search failed.",
   "693e7e95fa5c8b8a": "Installed themes could not be read.",
+  "1463e88f984c3a80": "A sub-agent of this thread asks.",
   "0dd4b1666157a2cd": "That theme could not be added.",
   "aefee9de33b20e49": "Search Open VSX themes",
   "f9a96943b2430d2b": "Search themes...",
@@ -24721,6 +24746,7 @@
   "b266af5ba2f74dba": "Bottom",
   "a759af96b412b7eb": "Bottom right",
   "f1e6c96c8e7aa119": "Where the elements are in the frame",
+  "0d8f3ad3e89e0072": "This request was answered elsewhere.",
   "5350e6c33c6501ac": "Fixed size",
   "1217c28c885eefc0": "Add a frame of this size",
   "d539069ef50b4453": "Source control & issues",
@@ -27008,6 +27034,7 @@
   "a769b1dc499b9331": "This connection cannot read the files of this machine.",
   "97b552fa11999ee8": "Workflow files",
   "0e7dfb53fab50744": "Runs",
+  "c4955b010c0c6a0a": "Disconnected",
   "f1a1d5bbe0c78854": "Code",
   "e5d9c771846d7332": "written in code",
   "ebe03b1a9b98ac2f": ["The workflows written in code on ", ["machine"], " could not be read."],

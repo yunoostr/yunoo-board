@@ -2922,6 +2922,10 @@
   ],
   "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
   "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
+  "b5322c313deb90db": [
+    ["bots"],
+    ": zurück in den ersten Bereich ihres Rechners, mit ihren Threads und Automatisierungen. Nichts geht verloren."
+  ],
   "3db2fe8775c0c11c": "Die Umgebungssitzung wurde widerrufen.",
   "6a7eefcdebd51956": "Die Zugangsdaten der Umgebung sind ungültig.",
   "0a923bdf389555ac": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
@@ -3589,6 +3593,7 @@
   "ffb70d35dc17a8fa": "Repositorys auswählen",
   "3b547051bce84063": "Keine Repositorys",
   "89a13c7190850571": "Alle Repositorys",
+  "73a550ee3cbe89ba": "Antworten senden",
   "ce2c6aa6b8e857c1": [
     [
       "count",
@@ -5686,6 +5691,7 @@
   "b8133cbddabf812f": "Zugangsdaten für andere Clients ausstellen und widerrufen.",
   "b71c623f6b725126": "Verbinde dich mit dieser Umgebung, um die Berechtigungen dieser Sitzung zu sehen.",
   "e15223b5e89cdd51": "Diese Umgebung hat deine Sitzung nicht akzeptiert. Verbinde dich erneut, um es noch einmal zu versuchen.",
+  "3d4237998e6d0845": "Sende oder lösche deine Nachricht, um den Plan anzunehmen.",
   "599f8a0035749616": "Deine Berechtigungen konnten nicht überprüft werden. Wird automatisch erneut versucht.",
   "1b394c980ee7868d": "Berechtigungen werden geprüft…",
   "25d6c1f546c3d157": "Dokumentvorlage",
@@ -5903,6 +5909,7 @@
   "5d5780a305e11a0b": "Snapshot der Vorschauseite erstellen",
   "363ac2c20d8ab7c3": "Vorschaubrowser verwenden",
   "2a2f509dc02395c0": "Im Vorschaubrowser klicken",
+  "0ba61fab4fe51475": ["Zurück im ersten Bereich ihres Rechners: ", ["bots"], "."],
   "baed1a3d4278b6be": "Taste im Vorschaubrowser drücken",
   "a7bf7ffd893e5bb7": "Im Vorschaubrowser tippen",
   "f227a6d8647db46b": "Im Vorschaubrowser hovern",
@@ -6077,6 +6084,7 @@
   "9bd3a944bac22f40": "Fuchsia",
   "4650289399883fd1": "Rosa",
   "24ad1d8afab5ea75": "Rosé",
+  "eaae9a415998f2b6": "Der Plan passt für mich. Leg los.",
   "7a50043b4414337b": "Computer",
   "196f10d90dcf0729": "Werkzeuge",
   "ae6274867c074936": "Rakete",
@@ -6654,10 +6662,6 @@
   "61baf378ec5ec79b": "Projekt loslösen",
   "518bcedca1107e81": "Projekt anheften",
   "1dce7c86fd63a4b0": "Was Ihnen noch bleibt",
-  "b5322c313deb90db": [
-    ["bots"],
-    ": zurück in den ersten Bereich ihres Rechners, mit ihren Threads und Automatisierungen. Nichts geht verloren."
-  ],
   "48ac658eee08010e": "Projekteinstellungen",
   "7bb1f03cc97c271a": "Projekt konnte nicht hinzugefügt werden",
   "26e917e1e9996511": "Windows-Pfade werden nur unter Windows unterstützt.",
@@ -6714,6 +6718,7 @@
   "769c0da063acca07": "Drücke Enter, um diesen Ordner zu erstellen und als Projekt hinzuzufügen.",
   "265b5694c307f960": "Thread-Nachrichten werden durchsucht…",
   "e51036642a853dac": "Thread-Nachrichten konnten nicht durchsucht werden.",
+  "a68cb1ffefd195f8": "Der Plan steht oben in der Unterhaltung.",
   "1fe6afb5ec4534b7": "Einrichtung erforderlich",
   "f94fbc833a41a38e": [
     "Neuer Thread in",
@@ -8296,6 +8301,7 @@
   "7ddf4a6c388df5f9": "Einzeln",
   "8439849a7c713585": "Gestapelt",
   "bceed73aed25e9b6": "Nebeneinander",
+  "cb83e14ad717d5f0": "Nächste Frage",
   "d3b0cba53b777347": [["terminal"], " schließen (", ["shortcut"], ")"],
   "b628586cd575faab": [["terminal"], " schließen"],
   "e7a3239dc21174b3": ["Terminal horizontal teilen (max. ", ["max"], " pro Gruppe)"],
@@ -8843,7 +8849,6 @@
     ["target"],
     " kopiert werden"
   ],
-  "ed2cbf3f12b54959": ["Bots von ", ["server"], " konnten nicht hinzugefügt werden"],
   "59090cf40cf9148a": ["Upload abgelehnt (", ["status"], ")"],
   "490be4c634be6a14": "Upload fehlgeschlagen",
   "7fe7519ff2e6ca4a": "Zeitüberschreitung beim Upload",
@@ -9600,6 +9605,7 @@
   "400fc77309cac431": "Was Sie erwarten",
   "3d864f68a1c3f9d2": "Code und Server",
   "2bc2627bee08eafa": "Tickets und Projekte",
+  "ed2cbf3f12b54959": ["Bots von ", ["server"], " konnten nicht hinzugefügt werden"],
   "0da32272d48028a1": "Schreiben",
   "eb15f4254594d190": "Design und Video",
   "238e26dc139d68f9": "Daten",
@@ -10554,7 +10560,6 @@
   "32eb4273c43a5e00": "Auswählen…",
   "a736a93ba2b043cd": "Suchen oder eine Adresse einfügen",
   "0d9882870e8166a3": "Diese Adresse verwenden",
-  "89cf80b84f3ec4cc": ["Er bleibt grau, bis ", ["servers"], " wieder verbunden ist."],
   "fb6d5d4aea48abbb": "Die Liste konnte nicht gelesen werden. Sie können eine Adresse einfügen.",
   "9aa824a77c5a23d1": "Keine Treffer.",
   "f064cc2142a88af2": "Dieses Feld darf nicht leer sein.",
@@ -10668,6 +10673,7 @@
   "cff9792d57706a8a": "Wenn",
   "49c0e6e171cf7247": "oder",
   "4938dad2120bb082": "und",
+  "2769e4f0094eccbb": "Diesen Lauf schließen",
   "a0a44bef6f0ef8fd": "Diese Regel entfernen",
   "46bcb144d0c16ea0": "Verglichen",
   "0d845905cd78c3c7": "Eine Regel hinzufügen",
@@ -10815,6 +10821,7 @@
   "3890f6880b176409": "Was sie tun wird",
   "d1e37949be64f38d": "Schließen",
   "faad47854fe51bdf": "Erneut aktivieren",
+  "46aeb6f4cdfa83ae": "Anfrage ausblenden",
   "2313bc0d4555a50c": "Danach läuft sie von selbst. Sie können sie jederzeit pausieren.",
   "4decf86257c352ef": "Darüber wurde anderswo entschieden: Hier gibt es nichts mehr zu aktivieren.",
   "6c90926bbece4c19": "Die Änderungen, die in Arbeit waren, können nicht mehr gelesen werden: Sie lässt sich nicht öffnen. Sie kann auch nicht starten.",
@@ -10925,6 +10932,7 @@
     ["step"],
     "“ ist fehlgeschlagen"
   ],
+  "9acfae6898591435": "App",
   "52f9ff85c7afbaa8": "Noch nicht veröffentlicht",
   "6cbb6051f9be3e73": ["Nächstes Mal ", ["when"]],
   "a4e59a231ef415b5": "Noch nicht gelaufen",
@@ -11287,6 +11295,7 @@
       }
     ]
   ],
+  "d92a88f170a79257": "Du kannst mehrere auswählen.",
   "63344bab948bf173": [
     [
       "count",
@@ -11332,6 +11341,7 @@
     " ist aus. Ein Lauf wartet bei diesem Schritt, bis der Rechner wieder da ist."
   ],
   "66bd5898a3ad733d": "Auf einem anderen Rechner",
+  "ff3cd72f5b25ab2d": "Korrigieren",
   "53158875ff4da837": ["Auf ", ["machine"]],
   "610b14aff6b51a02": ["Wartet auf ", ["machine"], ", der Rechner ist aus"],
   "622520d161141b28": [
@@ -12354,6 +12364,7 @@
   "c93a9e02cc5ca579": [["title"], " stoppen"],
   "8dd1af28f77c440a": "Antworten",
   "115c69de3202f664": "Öffnen",
+  "e58c8f5061184668": "Scrolle, um alles zu lesen.",
   "410ca2b79a82f31f": [
     "Ausgabe konnte nicht geladen werden: ",
     {
@@ -12396,6 +12407,7 @@
   "7f8baa751c911108": "Hinweisdetails",
   "40a8b4e2270637a2": ["Vollständigen Titel anzeigen: ", ["title"]],
   "2deeb2e7526036bb": "Titeldetails anzeigen",
+  "6ea64dac7a097177": [["step"], " von ", ["total"]],
   "366e6c777b0ab795": ["Details anzeigen: ", ["title"]],
   "270f946b0b1a240b": "Hinweisdetails anzeigen",
   "6088a58ddd9117da": "Warnung schließen",
@@ -13384,6 +13396,7 @@
   ],
   "0d10fae8b000d03a": ["Zugewiesene Personen: ", ["names"]],
   "42f634397f3960aa": "In Thread-Details anzeigen",
+  "c1dc67b3981fc132": "Diese Anfrage wurde anderswo erlaubt.",
   "e3738ef0423ddfe7": "Auf Standard zurücksetzen",
   "378baf0052fef265": [
     ["free"],
@@ -13460,6 +13473,7 @@
     ", ",
     ["state"]
   ],
+  "89cf80b84f3ec4cc": ["Er bleibt grau, bis ", ["servers"], " wieder verbunden ist."],
   "e990e77c26149ed6": [["title"], " prüfen"],
   "0082887708dcd391": "Prüfen",
   "1b641f2cae80d86a": "Öffnen",
@@ -13820,7 +13834,6 @@
   "c5b6a80a935c74f0": "Auf diese Nachricht reagieren",
   "936c4ae43772d524": "Auf diese Nachricht antworten",
   "2dd118c854e9771f": "Zitierte Nachricht konnte nicht geladen werden",
-  "0ba61fab4fe51475": ["Zurück im ersten Bereich ihres Rechners: ", ["bots"], "."],
   "2715376094da8114": "Die zitierte Nachricht ist nicht verfügbar",
   "83dac6aba42c1aed": "Sie wurde möglicherweise entfernt. Dein gespeichertes Zitat ist unverändert.",
   "f6958f38dc87c712": "Ab dieser Antwort forken",
@@ -15233,7 +15246,6 @@
   "59543fcececb5132": ["Z. ", ["start"], " bis Z. ", ["end"]],
   "edd2ca03885c8c63": "Der Pfad ist ein Verzeichnis oder eine Spezialdatei, keine normale Datei.",
   "a2351e890e06560d": "Die Datei ist binär und kann nicht als Text angezeigt werden.",
-  "c4955b010c0c6a0a": "Getrennt",
   "2926a1b785e6fa61": "Der angeforderte Pfad liegt außerhalb des Arbeitsbereichs.",
   "aaf2510c07249f3b": "Der Pfad verweist auf einen Ort außerhalb des Arbeitsbereichs.",
   "18f26fa9b4f77e2a": "Auf den Arbeitsbereichsordner konnte nicht zugegriffen werden.",
@@ -16359,6 +16371,11 @@
     ]
   ],
   "7f07dbeb56cf7789": ["Projekte konnten nicht erneut geprüft werden. ", ["error"]],
+  "921f1df0e57cb7b1": [
+    "Schreibe, um die ",
+    ["count"],
+    " Anfragen abzulehnen und zu sagen, was stattdessen zu tun ist"
+  ],
   "cbd74fb932556cd7": "Prüfe den Befehl und drücke dann Enter, um ihn auszuführen.",
   "e0d076c5eb27f9e9": "Das Einrichtungsterminal konnte nicht geöffnet werden.",
   "3bc215a0bf819a72": "Befehl wird vorbereitet...",
@@ -16615,6 +16632,7 @@
   "409b7b3fddc75973": "Aufnahme kann nicht gestoppt werden",
   "cb25da6e6a0ee47f": "Aufnahme kann nicht gestartet werden",
   "51c6114e19228270": "Screenshot kann nicht erstellt werden",
+  "6ec2b1c9c975bf5c": "Diese Bots laufen auf mehreren Rechnern. Zwei Bots schreiben sich nur auf demselben Rechner.",
   "b0a1af4e89b4e8f3": "Das ausgewählte Element konnte nicht erfasst werden",
   "2567ae478180f385": "Größe",
   "41ac21fdaa637d6d": "Die Anmerkung wurde ohne Screenshot behalten.",
@@ -17698,6 +17716,7 @@
   "c4974782e5c2b1d0": "Reviewer werden geladen",
   "34ea35ca806412e8": "Labels werden geladen",
   "f812675493d85e09": "Personen werden geladen",
+  "5c134eb78fc62ec2": "Der Agent hat angehalten: Diese Anfrage kann nicht mehr beantwortet werden.",
   "98f7a2942157b827": "Zeitleiste wird geladen",
   "e1798c659ab01581": [
     [
@@ -19477,6 +19496,7 @@
       }
     ]
   ],
+  "2174d61a3bcf0a4e": "Der Agent beginnt, sobald du zustimmst.",
   "efe0ddbb5f1a3c1c": "Keine Cookies gefunden",
   "5fd9f76e33025ce5": [
     [
@@ -19744,6 +19764,7 @@
     },
     ", einen API-Schlüssel hinzuzufügen."
   ],
+  "28ace71c6c542680": [["name"], " hat diesen Teil einem Unteragenten übergeben."],
   "797c0f3abc58176f": [
     "Verwendet den auf ",
     {
@@ -19762,6 +19783,7 @@
     },
     " verwenden"
   ],
+  "f12fd2fc03d75e75": [["name"], " beginnt, sobald du zustimmst."],
   "a875ca0320fde4a2": "ChatGPT-Konto",
   "96e0b0d8c9ffbc58": "Anmeldung wird vorbereitet.",
   "94906bc2c1703d86": "Codex-Einrichtung fehlgeschlagen. Versuche es erneut.",
@@ -19882,6 +19904,7 @@
       }
     ]
   ],
+  "057d9fb27cf637a5": "Passt dieser Plan für dich?",
   "acefeebf44bd9b54": "Melde dich mit demselben Konto an: Deine Bots behalten ihren Zugriff.",
   "eafb764cfdd0859f": [["branch"], " per Rebase erneut übernehmen"],
   "f4facb3e0bee5f18": [
@@ -20123,7 +20146,6 @@
   "c769ccb88389d452": "Das Backend konnte nicht eingeschaltet werden.",
   "3e804a199e8fac42": "Das Backend konnte nicht ausgeschaltet werden.",
   "cb0f6b15004a8e41": "Backend konnte nicht eingeschaltet werden",
-  "6ec2b1c9c975bf5c": "Diese Bots laufen auf mehreren Rechnern. Zwei Bots schreiben sich nur auf demselben Rechner.",
   "1ef62094cb3f667b": "Backend konnte nicht ausgeschaltet werden",
   "5323bc0a3c5da090": "Das Backend konnte nicht entfernt werden.",
   "530b136a993dd25b": "Backend konnte nicht entfernt werden",
@@ -21053,6 +21075,7 @@
   "7cdfefe912b362f2": "Rechter Bereich: Schließen",
   "f2d73578c953931c": "Pull Request: Nummer kopieren",
   "d12fb55031575b0c": "Diff: Umschalten",
+  "498c6b3bc4e61548": "Schreibe, um abzulehnen und zu sagen, was stattdessen zu tun ist",
   "b7b65f4451c1812c": "Vorschau: Umschalten",
   "66466e3e705b50e2": "Vorschau: Aktualisieren",
   "4f8c1ef245d85427": "Vorschau: Vergrößern",
@@ -21074,6 +21097,7 @@
   "79ebd059191bd73e": "Eingabefeld: Modus",
   "cfa7556099f8be8f": "Eingabefeld: Arbeitsbereich",
   "2ba9d34961bf8a86": "Eingabefeld: Vorheriger Worktree",
+  "843eb833c85fcfa2": "Diese Anfrage wurde anderswo abgelehnt.",
   "a4de092c36888183": "Eingabefeld: Branch",
   "1dfac1ff9d18080f": "Chat: Neu",
   "ea0324bb5ddefc34": "Chat: Neu lokal",
@@ -21674,6 +21698,7 @@
   "094ddd39c2536c8d": "Monogramm",
   "91547f3c1c36c209": "Keine Symbole gefunden.",
   "236f83dec2ef4eba": "Buchstaben",
+  "a322bf6709158b2d": "Nach dieser kommt noch eine Anfrage.",
   "cd2acbace965052d": "Ein oder zwei Buchstaben oder Ziffern.",
   "fc10b8da35c8560e": "Oder füge ein beliebiges Emoji ein",
   "4051af9bdf152942": "Symbol speichern",
@@ -22796,6 +22821,7 @@
   ],
   "9bb9879a90bfb76d": "Neueste Anfragen an die Webhook-URL dieser Aufgabe.",
   "53f3f42caf314bb9": "Zustellung wird geladen…",
+  "132c30775822118a": "Anfrage anzeigen",
   "f906d0b2fa139ae0": "Signatur verifiziert",
   "5cc9980a293fe634": "Zustellungen werden geladen…",
   "a2caf8e617dec086": "Noch keine Anfragen.",
@@ -23703,6 +23729,7 @@
   "d898082a9245a9ad": "Tastenkürzel wählen",
   "ba527d9800ed5d4d": "Klicke auf das Tastenkürzel und drücke dann die gewünschten Tasten.",
   "e119ad846ff0bd30": "Wähle deine Tasten und bestätige dann bei Bedarf die Berechtigungsabfrage.",
+  "130064d3eefe40e6": "Diese Anfrage wartet nicht mehr.",
   "3964633b4932f1f8": "Verwende beide Shift-Tasten oder nimm ein anderes Tastenkürzel auf.",
   "031f46152ebac07b": ["Snapshots für ", ["desktop"], " einrichten"],
   "ac7de7ef2de8a7ff": "Snapshots einrichten",
@@ -24214,6 +24241,7 @@
   "658e08b27c9e0eeb": "Letzte Ausführung",
   "4b2f52e1b5de48cb": "Aktualisiere die ausgewählten Umgebungen, um die Speicherbereinigung zu nutzen, oder wähle einen Rechner, der sie unterstützt.",
   "322ac4ef68a717f0": "Unterschiedlich auf den ausgewählten Rechnern",
+  "d2155931ec148d91": ["„", ["title"], "“"],
   "5fbcb53641bf6fa4": "Aktualisiere die ausgewählten Rechner, um die Worktree-Bereinigung für Projekte zu konfigurieren.",
   "37942967966d87ea": "Automatische Bereinigung der Arbeitskopien",
   "a1bcb4daed97c273": "Die Arbeitskopien dieses Projekts behalten, bis Sie sie selbst löschen.",
@@ -24571,6 +24599,7 @@
   "905bbf0eeebb73fd": "Relevanteste",
   "9762cbaa0b29aea6": "Open-VSX-Suche fehlgeschlagen.",
   "693e7e95fa5c8b8a": "Installierte Designs konnten nicht gelesen werden.",
+  "1463e88f984c3a80": "Ein Unteragent dieses Threads fragt.",
   "0dd4b1666157a2cd": "Dieses Design konnte nicht hinzugefügt werden.",
   "aefee9de33b20e49": "Open-VSX-Designs durchsuchen",
   "f9a96943b2430d2b": "Designs suchen...",
@@ -25248,6 +25277,7 @@
   "b266af5ba2f74dba": "Unten",
   "a759af96b412b7eb": "Unten rechts",
   "f1e6c96c8e7aa119": "Position der Elemente im Rahmen",
+  "0d8f3ad3e89e0072": "Diese Anfrage wurde anderswo beantwortet.",
   "5350e6c33c6501ac": "Feste Größe",
   "1217c28c885eefc0": "Rahmen in dieser Größe hinzufügen",
   "d539069ef50b4453": "Versionskontrolle & Issues",
@@ -27566,6 +27596,7 @@
   "a769b1dc499b9331": "Diese Verbindung kann die Dateien dieses Rechners nicht lesen.",
   "97b552fa11999ee8": "Workflow-Dateien",
   "0e7dfb53fab50744": "Durchläufe",
+  "c4955b010c0c6a0a": "Getrennt",
   "f1a1d5bbe0c78854": "Code",
   "e5d9c771846d7332": "als Code geschrieben",
   "ebe03b1a9b98ac2f": [
