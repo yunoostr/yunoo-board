@@ -44,6 +44,24 @@ describe("diffPanelStore", () => {
     });
   });
 
+  it("opens the branch on one file again and again, and drops it with the next choice", () => {
+    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+    const selection = () => useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)];
+    const store = useDiffPanelStore.getState();
+    store.selectBranchBaseRef(ref, "develop");
+    store.selectGitRepository(ref, "libs/glaze");
+    store.selectBranchFile(ref, "src/kiln.ts");
+    store.selectBranchFile(ref, "src/kiln.ts");
+    expect(selection()).toEqual({
+      kind: "branch",
+      baseRef: "develop",
+      reveal: { filePath: "src/kiln.ts", requestId: 2 },
+    });
+    expect(selectThreadGitRepositoryPath(useDiffPanelStore.getState(), ref)).toBeNull();
+    store.selectGitScope(ref, "branch");
+    expect(selection()).toEqual({ kind: "branch", baseRef: "develop" });
+  });
+
   it("refreshes a live tool-call target when its source item completes", () => {
     const target = {
       threadId: ThreadId.make("child"),
