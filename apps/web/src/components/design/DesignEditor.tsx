@@ -195,7 +195,7 @@ const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | und
   ),
 ];
 /** Keys of the drawing that mean something else in the rest of the app. */
-const OWN_SHORTCUTS = "mod+a mod+d mod+alt+m mod+g mod+shift+g mod+shift+h mod+shift+l";
+const OWN_SHORTCUTS = "mod+a mod+d mod+g mod+shift+g mod+shift+h mod+shift+l";
 const DESIGN_SIZE_CLASS =
   "block shrink-0 whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 font-medium text-2xs text-primary-foreground tabular-nums";
 const MIDDLE = { x: 0, y: 0 };
