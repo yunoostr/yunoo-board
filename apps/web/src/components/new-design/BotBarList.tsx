@@ -9,6 +9,7 @@ import {
 import { addBotGroup, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
 import { scopeThreadRef, scopedThreadKey } from "@yunoo/client-runtime/environment";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
+import { spaceKey, spaceRefOf, wholeBotLayout } from "@yunoo/client-runtime/state/open-space";
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import { hasUnseenCompletion } from "@yunoo/client-runtime/state/thread-status";
 import {
@@ -33,7 +34,6 @@ import { cn, randomUUID } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import {
   botEnvironment,
-  type SidebarBots,
   useBotCreation,
   useBotMail,
   useCanCreateBot,
@@ -41,6 +41,7 @@ import {
 } from "~/state/bots";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
+import { type SpaceBots, useEditableSpaceServers } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useUiStateStore } from "~/uiStateStore";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
@@ -66,14 +67,16 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarMobile } from "../ui/sidebar";
 import { BotBarRow } from "./BotBarRow";
 import { stepBotInLayout } from "./botBar.logic";
+import { SpaceIcon } from "./spaces/SpaceIcon";
+import { useChangeSpaceItem } from "./spaces/useSpaceActions";
 
 const PROJECT_ITEM = "project:";
 const GROUP_ITEM = "group:";
 
 /** What the bar shows and does, from the sidebar that owns the shortcuts and the threads. */
 export interface BotBarListProps {
-  /** The bots to list. The shortcuts that open them count the same ones. */
-  readonly bots: SidebarBots;
+  /** The bots of the open space. The shortcuts that open them count the same ones. */
+  readonly bots: SpaceBots;
   /** The pinned threads, a bot's or not, listed above the bots in pin order. */
   readonly pinned: ReadonlyArray<BotThread>;
   readonly threadActions: BotThreadActions;
@@ -118,12 +121,14 @@ function moveFocusAmongRows(event: KeyboardEvent<HTMLElement>) {
   rows[to]?.focus();
 }
 
-/** The right-click menu of a bot: its page, a new thread, its projects, its group, its settings. */
+/** The right-click menu of a bot: its page, a new thread, its projects, its group, its space, its settings. */
 function useBotMenu(input: {
   readonly environmentId: EnvironmentId;
   readonly bots: ReadonlyArray<ShownBot>;
   readonly layout: BotLayout;
   readonly live: boolean;
+  /** This device may change the spaces of the environment. */
+  readonly canChangeSpace: boolean;
   readonly onChange: (layout: BotLayout) => void;
   readonly onNewGroup: (botId: BotId) => void;
 }) {
@@ -133,6 +138,7 @@ function useBotMenu(input: {
   const projects = useProjects();
   const updateBot = useAtomCommand(botEnvironment.update);
   const { start } = useStartBotThread();
+  const changeSpace = useChangeSpaceItem();
   const { environmentId, layout } = input;
   return useStableCallback(
     async (
@@ -189,6 +195,7 @@ function useBotMenu(input: {
                   },
                 ]
               : []),
+            ...(input.canChangeSpace ? [changeSpace.item(environmentId, botId)] : []),
             {
               id: "settings",
               label: gt({ context: "opens the settings of one bot" })`Bot settings`,
@@ -201,6 +208,7 @@ function useBotMenu(input: {
       );
       if (clicked._tag === "Failure" || clicked.value === null) return;
       const choice = clicked.value;
+      if (changeSpace.choose(environmentId, bot, choice)) return;
       const params = { environmentId, botId };
       const goTo = (move: Promise<void>) => {
         if (isMobile) setOpenMobile(false);
@@ -237,10 +245,13 @@ function useBotMenu(input: {
   );
 }
 
-/** The bots of one environment: the ungrouped first, then each group, which folds away. */
-function EnvironmentBots(props: {
-  readonly list: SidebarBots["lists"][number];
+/** The bots of one space: the ungrouped first, then each group, which folds away. */
+function SpaceBotList(props: {
+  readonly list: SpaceBots["lists"][number];
   readonly bots: ReadonlyArray<ShownBot>;
+  /** Under "All", the name of the space over its bots. */
+  readonly titled: boolean;
+  readonly canChangeSpace: boolean;
   readonly showEnvironment: boolean;
   readonly compact: boolean;
   readonly selectedBotKey: string | null;
@@ -264,13 +275,14 @@ function EnvironmentBots(props: {
   const isFolded = (groupId: BotGroupId) =>
     collapsedGroups.includes(botGroupKey(environmentId, groupId));
   const change = (next: BotLayout) => {
-    if (live) void save(environmentId, next);
+    if (live) void save(environmentId, wholeBotLayout(props.list, next));
   };
   const openMenu = useBotMenu({
     environmentId,
     bots: props.bots,
     layout,
     live,
+    canChangeSpace: props.canChangeSpace,
     onChange: change,
     onNewGroup: setNaming,
   });
@@ -349,6 +361,17 @@ function EnvironmentBots(props: {
     });
   return (
     <div ref={rootRef} className="flex flex-col">
+      {!props.titled ? null : compact ? (
+        <div aria-hidden className="mx-2 my-2 h-px bg-nd-line first:hidden" />
+      ) : (
+        <h2
+          data-testid={`bot-bar-space-${props.list.space.id}`}
+          className="flex items-center gap-2 px-2.5 pt-3.5 pb-1.5 text-xs font-medium text-nd-text-muted"
+        >
+          <SpaceIcon space={props.list.space} size={16} />
+          <span className="min-w-0 truncate">{props.list.space.name}</span>
+        </h2>
+      )}
       <BotLayoutDnd layout={layout} disabled={!live} onChange={change}>
         <BotDropList
           container={UNGROUPED}
@@ -434,6 +457,12 @@ export function BotBarList(props: BotBarListProps) {
   const slow =
     useDelayedStatus("sidebar-bots", unanswered.length > 0 || null, SLOW_ANSWER_MS) !== null;
   const showEnvironment = hasSeveralEnvironments(entries);
+  const spaceServers = useEditableSpaceServers();
+  const titled = lists.length > 1;
+  // A title over nothing says nothing: the list of spaces names the empty ones.
+  const shownLists = titled
+    ? lists.filter(({ layout }) => layout.ungrouped.length > 0 || layout.groups.length > 0)
+    : lists;
   return (
     <section
       aria-label={gt`Bots`}
@@ -497,10 +526,12 @@ export function BotBarList(props: BotBarListProps) {
           </span>
         </div>
       ) : null}
-      {lists.map((list) => (
-        <EnvironmentBots
-          key={list.environmentId}
+      {shownLists.map((list) => (
+        <SpaceBotList
+          key={spaceKey(spaceRefOf(list.space))}
           list={list}
+          titled={titled}
+          canChangeSpace={spaceServers.includes(list.environmentId)}
           bots={entries
             .filter((entry) => entry.environmentId === list.environmentId)
             .map((entry) => entry.bot)}

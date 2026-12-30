@@ -61,18 +61,23 @@ export interface BotBarRowProps {
 }
 
 /** The bot's face in one flat color, with its state. */
-function FlatFace(props: {
+export function FlatFace(props: {
   readonly environmentId: EnvironmentId;
   readonly bot: ShownBot;
-  readonly mood: BotMood;
-  readonly decisions: number;
+  readonly mood?: BotMood;
+  readonly decisions?: number;
+  /** Edge in px. */
+  readonly size?: number;
+  /** Only its picture, for a list to choose from. */
+  readonly still?: boolean;
 }) {
   const { picture } = props.bot;
+  const { mood = "idle", decisions = 0, size = 36, still = false } = props;
   // One question is a question mark; several say how many.
-  const count = props.decisions > 1 ? { count: props.decisions } : {};
+  const count = decisions > 1 ? { count: decisions } : {};
   if (picture.kind !== "yunoo") {
     return (
-      <BadgedPicture state={props.mood} size={36} {...count}>
+      <BadgedPicture state={mood} size={size} {...count}>
         <BotAvatar
           environmentId={props.environmentId}
           bot={props.bot}
@@ -87,7 +92,7 @@ function FlatFace(props: {
       className="flex [&_[data-part=gleam]]:hidden [&_[data-part=shadow]]:fill-(--nd-face) [&_[data-part=shadow]]:stroke-0"
       style={{ "--nd-face": look.color } as CSSProperties}
     >
-      <Bouille {...look} state={props.mood} size={36} {...count} />
+      <Bouille {...look} still={still} state={mood} size={size} {...count} />
     </span>
   );
 }
