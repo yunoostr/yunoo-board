@@ -6,6 +6,12 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 import {
+  componentsThatStay,
+  DESIGN_COPY,
+  type DesignShown,
+  shownSizes,
+} from "@yunoo/shared/designCopies";
+import {
   holdsDesignElements,
   isDesignElementType,
   patchDesignProps,
@@ -34,6 +40,9 @@ export interface DesignNode {
   readonly deletedWith: string | null;
 }
 
+/** What an element says of components: it is one, it holds the states of one, or it shows one. */
+export type DesignLink = Pick<DesignShown, "component" | "isComponent" | "holdsStates">;
+
 /** What an element was before the batch. */
 export type DesignBefore = Pick<DesignNode, "parentId" | "order"> & {
   readonly deleted: boolean;
@@ -48,6 +57,8 @@ export type DesignRefusal =
 export interface DesignPlan {
   /** Every element the batch touches, as it becomes. */
   readonly nodes: ReadonlyArray<DesignNode>;
+  /** What stays in a component that the batch deletes and a copy still shows. */
+  readonly hidden: ReadonlySet<string>;
   /** The new settings of those whose settings change. */
   readonly props: ReadonlyMap<string, DesignProps>;
   /** Null for an element the batch creates. */
@@ -68,6 +79,17 @@ const invalid = (message: string): never => {
   throw new Refused({ reason: "invalid", message });
 };
 
+/** What the settings of an element say of components. */
+const designLinkIn = (type: string, props: DesignProps): DesignLink | undefined => {
+  if (type === "frame" && props.role === "component") return { isComponent: true };
+  if (type === "frame" && props.role === "variants") {
+    return { isComponent: false, holdsStates: true };
+  }
+  if (type !== DESIGN_COPY) return undefined;
+  const { component } = props;
+  return { isComponent: false, ...(typeof component === "string" && { component }) };
+};
+
 /** The elements whose settings `operations` change, to read before planning. */
 export const designPropsToRead = (operations: ReadonlyArray<DesignOperation>) => [
   ...new Set(operations.flatMap((operation) => (operation.type === "update" ? operation.id : []))),
@@ -82,12 +104,15 @@ export const planDesignBatch = (input: {
   readonly now: string;
   /** The settings come from a version of the file. */
   readonly isKept?: boolean;
+  /** Of each component and copy of the file, deleted ones included. */
+  readonly links?: ReadonlyMap<string, DesignLink>;
 }): Result.Result<DesignPlan, DesignRefusal> => {
   const { operations, revision, now } = input;
   const original = input.nodes;
   const nodes = new Map(original);
   const props = new Map<string, DesignProps>();
   const touched = new Set<string>();
+  const hidden = new Set<string>();
   const children = new Map<string, Set<string>>();
   const link = (node: DesignNode) => {
     if (node.parentId === null) return;
@@ -96,6 +121,12 @@ export const planDesignBatch = (input: {
     else siblings.add(node.id);
   };
   for (const node of nodes.values()) link(node);
+  const links = new Map(input.links);
+  /** Every element that is not deleted, as it is at this point of the batch. */
+  const shown = (from: ReadonlyMap<string, DesignNode>, of: ReadonlyMap<string, DesignLink>) =>
+    [...from.values()].flatMap(({ id, parentId, deletedAt }): ReadonlyArray<DesignShown> =>
+      deletedAt === null ? [{ id, parentId, isComponent: false, ...of.get(id) }] : [],
+    );
 
   const live = (id: string) => {
     const node = nodes.get(id);
@@ -123,6 +154,9 @@ export const planDesignBatch = (input: {
       if (parentId !== null) invalid("A page is not inside another element.");
       return;
     }
+    // Done again, or taken back from a version, its deletion leaves a component to its copies.
+    const kept = links.get(id);
+    if (parentId === DESIGN_KEPT && (kept?.isComponent || kept?.holdsStates)) return;
     if (isSavedDesign(type) !== isDesignShelf(parentId)) {
       invalid(
         isSavedDesign(type)
@@ -166,6 +200,9 @@ export const planDesignBatch = (input: {
       );
     }
     props.set(id, next.success);
+    const link = designLinkIn(type, next.success);
+    if (link !== undefined) links.set(id, link);
+    else links.delete(id);
     put(id, { bytes });
   };
 
@@ -261,12 +298,58 @@ export const planDesignBatch = (input: {
       case "delete":
         // What follows a saved color or style still does: nothing changes its look.
         if (node.parentId === DESIGN_LIBRARY) return put(id, { parentId: DESIGN_KEPT });
-        for (const each of subtree(id)) put(each, { deletedAt: now, deletedWith: id });
+        const removed = subtree(id);
+        // Nor does a copy whose component goes.
+        const { tops, staying } =
+          links.size === 0
+            ? { tops: [], staying: new Set<string>() }
+            : componentsThatStay(shown(nodes, links), new Set(removed));
+        for (const top of tops) {
+          children.get(nodes.get(top)!.parentId!)?.delete(top);
+          put(top, { parentId: DESIGN_KEPT });
+          link(nodes.get(top)!);
+        }
+        for (const each of removed) {
+          if (staying.has(each)) hidden.add(each);
+          else put(each, { deletedAt: now, deletedWith: id });
+        }
+    }
+  };
+
+  const checkCopies = () => {
+    const after = shown(nodes, links);
+    for (const { id, component } of after) {
+      if (nodes.get(id)!.type !== DESIGN_COPY) continue;
+      if (component === undefined) {
+        if (touched.has(id)) invalid(`"${id}" does not say which component it shows.`);
+        continue;
+      }
+      if (!touched.has(id) && !touched.has(component)) continue;
+      if (live(component) === undefined) {
+        invalid(`"${id}" shows "${component}", which is not in this file.`);
+      }
+      if (!links.get(component)?.isComponent) {
+        invalid(`"${id}" shows "${component}", which has to be a component.`);
+      }
+    }
+    const sizes = shownSizes(after);
+    if (sizes === null) return invalid("A component cannot show itself, not even through others.");
+    const total = (all: ReadonlyArray<DesignShown>, of: ReadonlyMap<string, number>) =>
+      all.reduce((sum, { component }) => sum + 1 + (of.get(component ?? "") ?? 0), 0);
+    const now = total(after, sizes);
+    if (now <= DESIGN_LIMITS.elements) return;
+    const before = shown(original, input.links ?? new Map());
+    // A file already past the limit can still be made smaller.
+    if (now > total(before, shownSizes(before) ?? new Map())) {
+      invalid(
+        `A file shows ${DESIGN_LIMITS.elements} elements at most, those in the copies of its components included.`,
+      );
     }
   };
 
   try {
     for (const operation of operations) apply(operation);
+    if (links.size > 0) checkCopies();
     let elements = 0;
     let pages = 0;
     let bytes = 0;
@@ -298,6 +381,7 @@ export const planDesignBatch = (input: {
 
   return Result.succeed({
     nodes: [...touched].map((id) => nodes.get(id)!),
+    hidden,
     props,
     before: new Map(
       [...touched].map((id) => {

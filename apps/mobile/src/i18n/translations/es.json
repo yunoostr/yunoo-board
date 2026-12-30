@@ -300,6 +300,7 @@
   "b2a7d77844630500": "Ábrelo en Safari o compártelo con otra app.",
   "fce66601871797c5": "Vista previa",
   "fa845d24c3cb96c3": "Código fuente",
+  "db9fd6853442261f": "Conversación principal",
   "2986641f41a54a69": "Desactivar ajuste de palabras",
   "c8a123ec7e3693d5": "Lo que hace sin preguntar",
   "cd5b9b44450869c0": "Activar ajuste de palabras",
@@ -342,7 +343,6 @@
   "403fdca2e97382a8": "Archivos no disponibles",
   "647d0f1fcd176e83": "Cargando archivos…",
   "51b91978b22fe2c8": "Buscando archivos…",
-  "b3eb3e37e514fbe3": "Cambiar",
   "f4f273f98f62d092": "No se pudieron cargar los archivos",
   "2155bbe204e58369": "Esta carpeta está vacía",
   "98e41f32da95fc81": "No hay archivos que coincidan",
@@ -655,6 +655,7 @@
   "aee4f63ebd0a7bc5": "No se pudo resolver el hilo.",
   "57e709214d46e57b": "No se pudo quitar el hilo de resueltos.",
   "e45dcf348dd8213e": "Esta conexión no puede cambiar hilos.",
+  "00b9eb5bde360a7a": "Nuevo mensaje",
   "00fd39155f15d018": "El servidor de este entorno aún no permite resolver hilos. Actualiza el servidor para usar Resolver.",
   "1bc98082547bea7b": "Este hilo está trabajando. Interrúmpelo primero y vuelve a intentarlo.",
   "d1d4186f433d5161": "No se pudo restaurar el pospuesto",
@@ -1395,6 +1396,7 @@
       }
     ]
   ],
+  "b3eb3e37e514fbe3": "Cambiar",
   "6121a350c9f27859": "Vuelve a conectarte para fusionar.",
   "07f72dac46253206": "Este entorno puede mostrar pilas, pero no fusionarlas.",
   "4933250bfa58a326": "Actualiza la pila antes de fusionar.",
@@ -4695,6 +4697,7 @@
     ]
   ],
   "ff4b7df4c8768bb9": [["names"], " reaccionó con el emoji de pulgar arriba"],
+  "cd57bf61f8f39db7": ["Escribir a ", ["name"]],
   "08c7ad8e62cb1049": [["names"], " reaccionó con el emoji de pulgar abajo"],
   "c576ae38108ad78e": [["names"], " reaccionó con el emoji de risa"],
   "28b1dbe7f0bc5e45": [["names"], " reaccionó con el emoji de hurra"],
@@ -8287,7 +8290,6 @@
   "499d4cb718be8538": "Límite de uso alcanzado",
   "100183e87c4804c4": "Error al preparar el espacio de trabajo",
   "1924d4ae441eeda0": "Entrega de la respuesta sin confirmar",
-  "00b9eb5bde360a7a": "Nuevo mensaje",
   "8f902cf4bcc79908": "Trabajo reanudado",
   "257edec5a125ff6e": "Error del proveedor",
   "dd4c9171aa1932db": "Contexto traspasado",
@@ -10253,6 +10255,7 @@
   "669ab9125fd81a10": "Selector",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Estilos",
+  "da35fe3a419e9691": "Mover",
   "2b4bba10fa47d233": "Ruta",
   "f9c26ab7f31b864b": "Hilo",
   "9387a8d2fa579d7d": "Máquina",
@@ -11799,6 +11802,7 @@
   "eb08ecdb00b8a2eb": ["Cada día a las ", ["time"]],
   "86d9a1a2f5d2a841": ["Cada ", ["days"], " a las ", ["time"]],
   "5df26e869fb5ef1c": "Un disparador de una versión más reciente",
+  "2d4c50206071e322": "El del bot",
   "0e94786fa51c0839": "Actualiza esta app para leerlo",
   "ae575fb5f7f199e2": "Según el reloj de su máquina",
   "2b216db27a077978": ["Una vez, ", ["time"]],
@@ -12384,7 +12388,6 @@
   "3adbdb7115b605a7": ["del ", ["since"], " al ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " espera su aprobación para continuar."],
   "fad6916d0976b676": "and",
-  "cd57bf61f8f39db7": ["Escribir a ", ["name"]],
   "4c1cbf09df577d5b": [
     [
       "count",
@@ -12431,6 +12434,13 @@
   ],
   "c9c000c7afae13bd": "Has respondido.",
   "9bd09744be886094": ["Has respondido: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " hilo más antiguo"], "other": [["count"], " hilos más antiguos"] }
+    ]
+  ],
   "ab4993bda49324a2": "Este mensaje está archivado: sus ejecuciones continuaron o se detuvieron, o lo archivaste tú.",
   "ee05afef10050397": "Carpeta",
   "94fc391493f773bd": "Este mensaje está archivado: su ejecución continuó o se detuvo, o lo archivaste tú.",
@@ -13650,6 +13660,7 @@
   "42fe2a15ae1a545c": "navegador de vista previa",
   "04999b7c7a17727c": "resolver",
   "5d505dd46f6e4654": "eliminar hilos resueltos",
+  "2d65018bab3cc387": "Muestra sus hilos",
   "fdd539ba2fe4dd04": "posponer",
   "c574c9ec59fa6145": "límites de uso",
   "0fd8b9a4441ca901": "reanudación automática",
@@ -14331,7 +14342,6 @@
   ],
   "ef26178bd63b5b75": "Contrae los hilos en curso.",
   "59f956b4745a8a17": "Expande los hilos en curso.",
-  "2d4c50206071e322": "El del bot",
   "e590a7ed65dffcee": [
     [
       "count",

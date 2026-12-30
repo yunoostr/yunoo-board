@@ -303,6 +303,7 @@
   "b2a7d77844630500": "Öppna den i Safari eller dela den till en annan app.",
   "fce66601871797c5": "Förhandsvisning",
   "fa845d24c3cb96c3": "Källa",
+  "db9fd6853442261f": "Huvudkonversation",
   "2986641f41a54a69": "Inaktivera radbrytning",
   "c8a123ec7e3693d5": "Vad den gör utan att fråga",
   "cd5b9b44450869c0": "Aktivera radbrytning",
@@ -345,7 +346,6 @@
   "403fdca2e97382a8": "Filerna är inte tillgängliga",
   "647d0f1fcd176e83": "Läser in filer…",
   "51b91978b22fe2c8": "Söker filer…",
-  "b3eb3e37e514fbe3": "Ändra",
   "f4f273f98f62d092": "Kunde inte läsa in filer",
   "2155bbe204e58369": "Mappen är tom",
   "98e41f32da95fc81": "Inga matchande filer",
@@ -653,6 +653,7 @@
   "aee4f63ebd0a7bc5": "Tråden kunde inte markeras som klar.",
   "57e709214d46e57b": "Tråden kunde inte markeras som ej klar.",
   "e45dcf348dd8213e": "Den här anslutningen kan inte ändra trådar.",
+  "00b9eb5bde360a7a": "Nytt meddelande",
   "00fd39155f15d018": "Den här miljöns server stöder inte markering som klar än. Uppdatera servern för att använda Markera som klar.",
   "1bc98082547bea7b": "Tråden arbetar. Avbryt den först och försök sedan igen.",
   "d1d4186f433d5161": "Kunde inte återställa snoozen",
@@ -1381,6 +1382,7 @@
       }
     ]
   ],
+  "b3eb3e37e514fbe3": "Ändra",
   "6121a350c9f27859": "Återanslut för att merga.",
   "07f72dac46253206": "Miljön kan visa stackar men inte merga dem.",
   "4933250bfa58a326": "Uppdatera stacken innan du mergar.",
@@ -4652,6 +4654,7 @@
     ]
   ],
   "ff4b7df4c8768bb9": [["names"], " reagerade med tummen upp-emoji"],
+  "cd57bf61f8f39db7": ["Skriv till ", ["name"]],
   "08c7ad8e62cb1049": [["names"], " reagerade med tummen ner-emoji"],
   "c576ae38108ad78e": [["names"], " reagerade med skratt-emoji"],
   "28b1dbe7f0bc5e45": [["names"], " reagerade med hurra-emoji"],
@@ -8212,7 +8215,6 @@
   "499d4cb718be8538": "Användningsgränsen har nåtts",
   "100183e87c4804c4": "Det gick inte att förbereda arbetsytan",
   "1924d4ae441eeda0": "Leveransen av svaret är inte bekräftad",
-  "00b9eb5bde360a7a": "Nytt meddelande",
   "8f902cf4bcc79908": "Arbetet återupptogs",
   "257edec5a125ff6e": "Leverantörsfel",
   "dd4c9171aa1932db": "Kontext överlämnad",
@@ -10168,6 +10170,7 @@
   "669ab9125fd81a10": "Selektor",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Stilar",
+  "da35fe3a419e9691": "Flytta",
   "2b4bba10fa47d233": "Sökväg",
   "f9c26ab7f31b864b": "Tråd",
   "9387a8d2fa579d7d": "Dator",
@@ -11673,6 +11676,7 @@
   "eb08ecdb00b8a2eb": ["Varje dag kl. ", ["time"]],
   "86d9a1a2f5d2a841": ["Varje ", ["days"], " kl. ", ["time"]],
   "5df26e869fb5ef1c": "En utlösare från en nyare version",
+  "2d4c50206071e322": "Botens egen",
   "0e94786fa51c0839": "Uppdatera appen för att läsa den",
   "ae575fb5f7f199e2": "Enligt dess dators klocka",
   "2b216db27a077978": ["En gång, ", ["time"]],
@@ -12254,7 +12258,6 @@
   "3adbdb7115b605a7": ["från ", ["since"], " till ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " väntar på ditt godkännande för att fortsätta."],
   "fad6916d0976b676": "and",
-  "cd57bf61f8f39db7": ["Skriv till ", ["name"]],
   "4c1cbf09df577d5b": [
     [
       "count",
@@ -12301,6 +12304,13 @@
   ],
   "c9c000c7afae13bd": "Du har svarat.",
   "9bd09744be886094": ["Du har svarat: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " äldre tråd"], "other": [["count"], " äldre trådar"] }
+    ]
+  ],
   "ab4993bda49324a2": "Meddelandet är undanlagt: körningarna fortsatte eller stoppades, eller så lade du undan det.",
   "ee05afef10050397": "Mapp",
   "94fc391493f773bd": "Meddelandet är undanlagt: körningen fortsatte eller stoppades, eller så lade du undan det.",
@@ -13528,6 +13538,7 @@
   "42fe2a15ae1a545c": "förhandsvisningswebbläsare",
   "04999b7c7a17727c": "klar",
   "5d505dd46f6e4654": "ta bort klara trådar",
+  "2d65018bab3cc387": "Visar botens trådar",
   "fdd539ba2fe4dd04": "snooza",
   "c574c9ec59fa6145": "användningsgränser",
   "0fd8b9a4441ca901": "återuppta automatiskt",
@@ -14205,7 +14216,6 @@
   ],
   "ef26178bd63b5b75": "Fäller ihop de arbetande trådarna.",
   "59f956b4745a8a17": "Fäller ut de arbetande trådarna.",
-  "2d4c50206071e322": "Botens egen",
   "e590a7ed65dffcee": [
     [
       "count",

@@ -300,6 +300,7 @@
   "b2a7d77844630500": "Open it in Safari or share it to another app.",
   "fce66601871797c5": "Preview",
   "fa845d24c3cb96c3": "Source",
+  "db9fd6853442261f": "Main conversation",
   "2986641f41a54a69": "Disable word wrap",
   "c8a123ec7e3693d5": "What it does without asking",
   "cd5b9b44450869c0": "Enable word wrap",
@@ -342,7 +343,6 @@
   "403fdca2e97382a8": "Files unavailable",
   "647d0f1fcd176e83": "Loading files…",
   "51b91978b22fe2c8": "Searching files…",
-  "b3eb3e37e514fbe3": "Change",
   "f4f273f98f62d092": "Couldn't load files",
   "2155bbe204e58369": "This folder is empty",
   "98e41f32da95fc81": "No matching files",
@@ -650,6 +650,7 @@
   "aee4f63ebd0a7bc5": "The thread could not be settled.",
   "57e709214d46e57b": "The thread could not be un-settled.",
   "e45dcf348dd8213e": "This connection cannot change threads.",
+  "00b9eb5bde360a7a": "New message",
   "00fd39155f15d018": "This environment's server does not support settling yet. Update the server to use Settle.",
   "1bc98082547bea7b": "This thread is working. Interrupt it first, then try again.",
   "d1d4186f433d5161": "Could not restore snooze",
@@ -1388,6 +1389,7 @@
       }
     ]
   ],
+  "b3eb3e37e514fbe3": "Change",
   "6121a350c9f27859": "Reconnect to merge.",
   "07f72dac46253206": "This environment can display stacks but cannot merge them.",
   "4933250bfa58a326": "Refresh the stack before merging.",
@@ -4618,6 +4620,7 @@
     ]
   ],
   "ff4b7df4c8768bb9": [["names"], " reacted with thumbs up emoji"],
+  "cd57bf61f8f39db7": ["Write to ", ["name"]],
   "08c7ad8e62cb1049": [["names"], " reacted with thumbs down emoji"],
   "c576ae38108ad78e": [["names"], " reacted with laugh emoji"],
   "28b1dbe7f0bc5e45": [["names"], " reacted with hooray emoji"],
@@ -8133,7 +8136,6 @@
   "499d4cb718be8538": "Usage limit reached",
   "100183e87c4804c4": "Workspace preparation failed",
   "1924d4ae441eeda0": "Answer delivery not confirmed",
-  "00b9eb5bde360a7a": "New message",
   "8f902cf4bcc79908": "Work resumed",
   "257edec5a125ff6e": "Provider error",
   "dd4c9171aa1932db": "Context handed off",
@@ -10086,6 +10088,7 @@
   "669ab9125fd81a10": "Selector",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Styles",
+  "da35fe3a419e9691": "Move",
   "2b4bba10fa47d233": "Path",
   "f9c26ab7f31b864b": "Thread",
   "9387a8d2fa579d7d": "Machine",
@@ -11572,6 +11575,7 @@
   "eb08ecdb00b8a2eb": ["Every day at ", ["time"]],
   "86d9a1a2f5d2a841": ["Every ", ["days"], " at ", ["time"]],
   "5df26e869fb5ef1c": "A trigger of a newer version",
+  "2d4c50206071e322": "The bot's own",
   "0e94786fa51c0839": "Update this app to read it",
   "ae575fb5f7f199e2": "By the clock of its machine",
   "2b216db27a077978": ["Once, ", ["time"]],
@@ -12151,7 +12155,6 @@
   "3adbdb7115b605a7": ["from ", ["since"], " to ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " waits for your approval to go on."],
   "fad6916d0976b676": "and",
-  "cd57bf61f8f39db7": ["Write to ", ["name"]],
   "4c1cbf09df577d5b": [
     [
       "count",
@@ -12198,6 +12201,13 @@
   ],
   "c9c000c7afae13bd": "You answered.",
   "9bd09744be886094": ["You answered: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " older thread"], "other": [["count"], " older threads"] }
+    ]
+  ],
   "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
   "ee05afef10050397": "Folder",
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
@@ -13421,6 +13431,7 @@
   "42fe2a15ae1a545c": "preview browser",
   "04999b7c7a17727c": "settle",
   "5d505dd46f6e4654": "delete settled threads",
+  "2d65018bab3cc387": "Shows its threads",
   "fdd539ba2fe4dd04": "snooze",
   "c574c9ec59fa6145": "usage limits",
   "0fd8b9a4441ca901": "auto-resume",
@@ -14095,7 +14106,6 @@
   ],
   "ef26178bd63b5b75": "Collapses the working threads.",
   "59f956b4745a8a17": "Expands the working threads.",
-  "2d4c50206071e322": "The bot's own",
   "e590a7ed65dffcee": [
     [
       "count",

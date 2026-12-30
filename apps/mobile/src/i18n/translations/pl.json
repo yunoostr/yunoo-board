@@ -304,6 +304,7 @@
   "b2a7d77844630500": "Open it in Safari or share it to another app.",
   "fce66601871797c5": "Podgląd",
   "fa845d24c3cb96c3": "Źródło",
+  "db9fd6853442261f": "Główna rozmowa",
   "2986641f41a54a69": "Wyłącz zawijanie wierszy",
   "c8a123ec7e3693d5": "Co robi bez pytania",
   "cd5b9b44450869c0": "Włącz zawijanie wierszy",
@@ -346,7 +347,6 @@
   "403fdca2e97382a8": "Pliki niedostępne",
   "647d0f1fcd176e83": "Loading files…",
   "51b91978b22fe2c8": "Przeszukiwanie plików…",
-  "b3eb3e37e514fbe3": "Zmień",
   "f4f273f98f62d092": "Couldn't load files",
   "2155bbe204e58369": "This folder is empty",
   "98e41f32da95fc81": "No matching files",
@@ -717,6 +717,7 @@
   "aee4f63ebd0a7bc5": "Nie udało się dokończyć wątku.",
   "57e709214d46e57b": "Nie udało się cofnąć dokończenia wątku.",
   "e45dcf348dd8213e": "To połączenie nie może zmieniać wątków.",
+  "00b9eb5bde360a7a": "Nowa wiadomość",
   "00fd39155f15d018": "Serwer tego środowiska nie obsługuje jeszcze dokańczania. Zaktualizuj serwer, aby używać funkcji Dokończ.",
   "1bc98082547bea7b": "Ten wątek pracuje. Najpierw go przerwij, a potem spróbuj ponownie.",
   "d1d4186f433d5161": "Nie udało się przywrócić uśpienia",
@@ -1497,6 +1498,7 @@
       }
     ]
   ],
+  "b3eb3e37e514fbe3": "Zmień",
   "6121a350c9f27859": "Połącz ponownie, aby scalić.",
   "07f72dac46253206": "To środowisko może wyświetlać stosy, ale nie może ich scalać.",
   "4933250bfa58a326": "Odśwież stos przed scaleniem.",
@@ -4851,6 +4853,7 @@
     ]
   ],
   "ff4b7df4c8768bb9": [["names"], " zareagował emoji kciuka w górę"],
+  "cd57bf61f8f39db7": ["Napisz do: ", ["name"]],
   "08c7ad8e62cb1049": [["names"], " zareagował emoji kciuka w dół"],
   "c576ae38108ad78e": [["names"], " zareagował emoji śmiechu"],
   "28b1dbe7f0bc5e45": [["names"], " zareagował emoji hura"],
@@ -9075,7 +9078,6 @@
   "499d4cb718be8538": "Osiągnięto limit użycia",
   "100183e87c4804c4": "Nie udało się przygotować workspace",
   "1924d4ae441eeda0": "Nie potwierdzono dostarczenia odpowiedzi",
-  "00b9eb5bde360a7a": "Nowa wiadomość",
   "8f902cf4bcc79908": "Praca wznowiona",
   "257edec5a125ff6e": "Błąd dostawcy",
   "dd4c9171aa1932db": "Kontekst przekazany",
@@ -11044,6 +11046,7 @@
   "669ab9125fd81a10": "Selektor",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Style",
+  "da35fe3a419e9691": "Przenieś",
   "2b4bba10fa47d233": "Ścieżka",
   "f9c26ab7f31b864b": "Wątek",
   "9387a8d2fa579d7d": "Maszyna",
@@ -12893,6 +12896,7 @@
   "eb08ecdb00b8a2eb": ["Codziennie o ", ["time"]],
   "86d9a1a2f5d2a841": ["W każdy ", ["days"], " o ", ["time"]],
   "5df26e869fb5ef1c": "Wyzwalacz z nowszej wersji",
+  "2d4c50206071e322": "Model bota",
   "0e94786fa51c0839": "Zaktualizuj tę aplikację, aby go odczytać",
   "ae575fb5f7f199e2": "Według zegara jej komputera",
   "2b216db27a077978": ["Jednorazowo, ", ["time"]],
@@ -13495,7 +13499,6 @@
   "3adbdb7115b605a7": ["od ", ["since"], " do ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "fad6916d0976b676": "and",
-  "cd57bf61f8f39db7": ["Napisz do: ", ["name"]],
   "4c1cbf09df577d5b": [
     [
       "count",
@@ -13542,6 +13545,18 @@
   ],
   "c9c000c7afae13bd": "Odpowiedziano.",
   "9bd09744be886094": ["Odpowiedziano: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " starszy wątek"],
+        "few": [["count"], " starsze wątki"],
+        "many": [["count"], " starszych wątków"],
+        "other": [["count"], " starszych wątków"]
+      }
+    ]
+  ],
   "ab4993bda49324a2": "Ta wiadomość jest odłożona: uruchomienia wznowiono lub zatrzymano albo została odłożona ręcznie.",
   "ee05afef10050397": "Folder",
   "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
@@ -14802,6 +14817,7 @@
   "42fe2a15ae1a545c": "przeglądarka podglądu",
   "04999b7c7a17727c": "dokańczanie",
   "5d505dd46f6e4654": "usuwanie dokończonych wątków",
+  "2d65018bab3cc387": "Pokazuje wątki bota",
   "fdd539ba2fe4dd04": "uśpij",
   "c574c9ec59fa6145": "limity użycia",
   "0fd8b9a4441ca901": "automatyczne wznawianie",
@@ -15520,7 +15536,6 @@
   ],
   "ef26178bd63b5b75": "Zwija działające wątki.",
   "59f956b4745a8a17": "Rozwija działające wątki.",
-  "2d4c50206071e322": "Model bota",
   "e590a7ed65dffcee": [
     [
       "count",

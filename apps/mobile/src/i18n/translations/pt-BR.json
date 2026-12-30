@@ -300,6 +300,7 @@
   "b2a7d77844630500": "Abra no Safari ou compartilhe com outro app.",
   "fce66601871797c5": "Pré-visualização",
   "fa845d24c3cb96c3": "Código-fonte",
+  "db9fd6853442261f": "Conversa principal",
   "2986641f41a54a69": "Desativar quebra automática",
   "c8a123ec7e3693d5": "O que faz sem perguntar",
   "cd5b9b44450869c0": "Ativar quebra automática",
@@ -342,7 +343,6 @@
   "403fdca2e97382a8": "Arquivos indisponíveis",
   "647d0f1fcd176e83": "Carregando arquivos…",
   "51b91978b22fe2c8": "Pesquisando arquivos…",
-  "b3eb3e37e514fbe3": "Alterar",
   "f4f273f98f62d092": "Não foi possível carregar os arquivos",
   "2155bbe204e58369": "Esta pasta está vazia",
   "98e41f32da95fc81": "Nenhum arquivo correspondente",
@@ -655,6 +655,7 @@
   "aee4f63ebd0a7bc5": "Não foi possível concluir a thread.",
   "57e709214d46e57b": "Não foi possível reabrir a thread.",
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
+  "00b9eb5bde360a7a": "Nova mensagem",
   "00fd39155f15d018": "O servidor deste ambiente ainda não permite concluir threads. Atualize o servidor para usar Concluir.",
   "1bc98082547bea7b": "Esta thread está trabalhando. Interrompa-a primeiro e tente novamente.",
   "d1d4186f433d5161": "Não foi possível restaurar o adiamento",
@@ -1395,6 +1396,7 @@
       }
     ]
   ],
+  "b3eb3e37e514fbe3": "Alterar",
   "6121a350c9f27859": "Reconecte para mesclar.",
   "07f72dac46253206": "Este ambiente pode exibir pilhas, mas não pode mesclá-las.",
   "4933250bfa58a326": "Atualize a pilha antes de mesclar.",
@@ -4692,6 +4694,7 @@
     ]
   ],
   "ff4b7df4c8768bb9": [["names"], " reagiu com o emoji de joinha"],
+  "cd57bf61f8f39db7": ["Escrever para ", ["name"]],
   "08c7ad8e62cb1049": [["names"], " reagiu com o emoji de polegar para baixo"],
   "c576ae38108ad78e": [["names"], " reagiu com o emoji de risada"],
   "28b1dbe7f0bc5e45": [["names"], " reagiu com o emoji de comemoração"],
@@ -8274,7 +8277,6 @@
   "499d4cb718be8538": "Limite de uso atingido",
   "100183e87c4804c4": "Falha ao preparar o workspace",
   "1924d4ae441eeda0": "Entrega da resposta não confirmada",
-  "00b9eb5bde360a7a": "Nova mensagem",
   "8f902cf4bcc79908": "Trabalho retomado",
   "257edec5a125ff6e": "Erro do provedor",
   "dd4c9171aa1932db": "Contexto transferido",
@@ -10234,6 +10236,7 @@
   "669ab9125fd81a10": "Seletor",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Estilos",
+  "da35fe3a419e9691": "Mover",
   "2b4bba10fa47d233": "Caminho",
   "f9c26ab7f31b864b": "Thread",
   "9387a8d2fa579d7d": "Máquina",
@@ -11772,6 +11775,7 @@
   "eb08ecdb00b8a2eb": ["Todo dia às ", ["time"]],
   "86d9a1a2f5d2a841": ["Toda ", ["days"], " às ", ["time"]],
   "5df26e869fb5ef1c": "Um gatilho de uma versão mais nova",
+  "2d4c50206071e322": "O do bot",
   "0e94786fa51c0839": "Atualize este app para lê-lo",
   "ae575fb5f7f199e2": "Pelo relógio da sua máquina",
   "2b216db27a077978": ["Uma vez, ", ["time"]],
@@ -12370,7 +12374,6 @@
   "3adbdb7115b605a7": ["de ", ["since"], " a ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " aguarda sua aprovação para continuar."],
   "fad6916d0976b676": "and",
-  "cd57bf61f8f39db7": ["Escrever para ", ["name"]],
   "4c1cbf09df577d5b": [
     [
       "count",
@@ -12417,6 +12420,13 @@
   ],
   "c9c000c7afae13bd": "Você respondeu.",
   "9bd09744be886094": ["Você respondeu: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " thread mais antiga"], "other": [["count"], " threads mais antigas"] }
+    ]
+  ],
   "ab4993bda49324a2": "Esta mensagem está arquivada: as execuções continuaram ou foram paradas, ou você a arquivou.",
   "ee05afef10050397": "Pasta",
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
@@ -13636,6 +13646,7 @@
   "42fe2a15ae1a545c": "navegador de pré-visualização",
   "04999b7c7a17727c": "concluir",
   "5d505dd46f6e4654": "excluir threads concluídas",
+  "2d65018bab3cc387": "Mostra as threads do bot",
   "fdd539ba2fe4dd04": "adiar",
   "c574c9ec59fa6145": "limites de uso",
   "0fd8b9a4441ca901": "retomada automática",
@@ -14327,7 +14338,6 @@
   ],
   "ef26178bd63b5b75": "Recolhe as threads em andamento.",
   "59f956b4745a8a17": "Expande as threads em andamento.",
-  "2d4c50206071e322": "O do bot",
   "e590a7ed65dffcee": [
     [
       "count",
