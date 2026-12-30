@@ -12,6 +12,7 @@ import {
 } from "@yunoo/contracts";
 import { isDesignElementType, patchDesignProps } from "@yunoo/shared/designElement";
 import { DESIGN_FONTS, designFontNamed } from "@yunoo/shared/designFonts";
+import * as Effect from "effect/Effect";
 import {
   designPathBounds,
   designPathFromSvg,
@@ -141,6 +142,22 @@ export const valuesOf = (key: string, value: Json | undefined): ReadonlyArray<Js
 export const assetsIn = (elements: ReadonlyArray<DesignElement>): ReadonlySet<Json> =>
   new Set(elements.flatMap(({ props }) => valuesOf("asset", props)));
 
+/**
+ * `settings` with the kept file of each `attachment` they name in its place: on an image, or on a
+ * fill of kind "image".
+ */
+export const withAttachments = Effect.fnUntraced(function* <E, R>(
+  settings: DesignProps,
+  keep: (attachment: string) => Effect.Effect<string, E, R>,
+): Effect.fn.Return<DesignProps, E, R> {
+  const next: Record<string, Json> = {};
+  for (const [key, value] of Object.entries(settings)) {
+    if (key === "attachment" && typeof value === "string") next.asset = yield* keep(value);
+    else next[key] = isObject(value) ? yield* withAttachments(value, keep) : value;
+  }
+  return next;
+});
+
 const numberOr = <Other>(value: Json | undefined, other: Other) =>
   typeof value === "number" ? value : other;
 
@@ -268,7 +285,7 @@ export const fromBotSettings = (
   }
   if (valuesOf("asset", patch).some((asset) => !assets.has(asset))) {
     return Result.fail(
-      "asset: only an image already in this file can be used. You cannot add one: ask the user to.",
+      "asset: only an image already in this file can be used. To add one, name a file attached to this conversation as attachment instead. If there is none, ask the user to attach it.",
     );
   }
   const checked = patchDesignProps(type, current, patch);

@@ -1,6 +1,8 @@
 import {
+  DesignAddAssetInput,
   DesignApplyInput,
   DesignApplyResult,
+  DesignAsset,
   DesignCopyVersionInput,
   DesignBotsEvent,
   DesignError,
@@ -1036,6 +1038,7 @@ export const WS_METHODS = {
   designRestoreVersion: "design.restoreVersion",
   designCopyVersion: "design.copyVersion",
   designBots: "design.bots",
+  designAddAsset: "design.addAsset",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -3882,6 +3885,12 @@ const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
   error: DesignRpcError,
 });
 
+const WsDesignAddAssetRpc = Rpc.make(WS_METHODS.designAddAsset, {
+  payload: DesignAddAssetInput,
+  success: DesignAsset,
+  error: DesignRpcError,
+});
+
 const WsDesignBotsRpc = Rpc.make(WS_METHODS.designBots, {
   payload: Schema.Struct({}),
   success: DesignBotsEvent,
@@ -4171,6 +4180,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsDesignRestoreVersionRpc,
   WsDesignCopyVersionRpc,
   WsDesignBotsRpc,
+  WsDesignAddAssetRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

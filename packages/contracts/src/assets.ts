@@ -7,6 +7,7 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
 } from "./chatAttachment.ts";
+import { DesignAssetId, DesignTarget } from "./design.ts";
 import { ProjectFaviconPath } from "./project.ts";
 import { ToolActivityNativeAppReference } from "./providerRuntime.ts";
 import { EnvironmentThemeId } from "./server.ts";
@@ -88,6 +89,8 @@ export const AssetResource = Schema.Union([
    * them, so a client never contacts Composio.
    */
   Schema.TaggedStruct("app-logos", {}),
+  /** A file kept beside a design, for whoever can read that design. */
+  Schema.TaggedStruct("design-asset", { target: DesignTarget, asset: DesignAssetId }),
   Schema.TaggedStruct("environment-theme-background", {
     themeId: EnvironmentThemeId,
   }),

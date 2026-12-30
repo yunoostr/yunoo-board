@@ -51,6 +51,7 @@ import { scratchFolderRoot } from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { moveDesignAssets, useDesignAssets } from "./assets/designAssetRows.ts";
 import {
   designLockOver,
   type DesignNode,
@@ -119,6 +120,16 @@ export class DesignFiles extends Context.Service<
     readonly copyVersion: (
       input: DesignCopyVersionInput,
     ) => Effect.Effect<DesignApplyResult, DesignError>;
+    /**
+     * For what is kept beside a file: runs `work` with the file's id once the caller may read it, or
+     * change it. No design changes or moves meanwhile.
+     */
+    readonly besideFile: <A, E, R>(
+      target: DesignTarget,
+      caller: DesignCaller,
+      writing: boolean,
+      work: (fileId: string) => Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, DesignError | E, R>;
     /** Gives the file of a thread that got a project to it; deletes that of a deleted thread. */
     readonly settleThread: (threadId: ThreadId) => Effect.Effect<void, DesignError>;
     /** Settles every thread that has a file, then each one as it moves or is deleted. */
@@ -431,6 +442,7 @@ const make = Effect.gen(function* () {
             SET file_id = ${file.fileId}, revision = ${revision}, before_json = '{}'
             WHERE file_id = ${source.fileId}
           `;
+          yield* moveDesignAssets(sql, source.fileId, file.fileId);
           yield* coverEarlierDesign(sql, file.fileId, file.revision);
           const actorJson = encodeActor({ type: "owner" });
           yield* sql`
@@ -661,6 +673,11 @@ const make = Effect.gen(function* () {
       return { result: { revision: file.revision, versions: {} }, notice: null };
     }
 
+    const missing = yield* useDesignAssets(sql, file.fileId, operations);
+    if (missing !== undefined) {
+      return yield* refuse("invalid", `This design does not hold the file "${missing}".`);
+    }
+
     const creating = operations.flatMap((operation) =>
       operation.type === "create" ? operation.id : [],
     );
@@ -852,6 +869,20 @@ const make = Effect.gen(function* () {
       Effect.map(({ result }) => result),
       Effect.uninterruptible,
       writes.withPermits(1),
+    );
+
+  const besideFile: DesignFiles["Service"]["besideFile"] = (target, caller, writing, work) =>
+    resolve(target, caller, writing).pipe(
+      Effect.tap((owner) => settleOwner(target, owner)),
+      // Asked again in its turn: a thread may have left its project meanwhile.
+      Effect.andThen(
+        resolve(target, caller, writing).pipe(
+          Effect.flatMap((owner) => storage(readFile(owner))),
+          Effect.flatMap(({ fileId }) => work(fileId)),
+          Effect.uninterruptible,
+          writes.withPermits(1),
+        ),
+      ),
     );
 
   const versions = Effect.fn("DesignFiles.versions")(function* (target: DesignTarget) {
@@ -1081,7 +1112,13 @@ const make = Effect.gen(function* () {
       yield* storage(
         sql.withTransaction(
           Effect.forEach(
-            ["design_elements", "design_changes", "design_versions", "design_files"],
+            [
+              "design_elements",
+              "design_changes",
+              "design_versions",
+              "design_assets",
+              "design_files",
+            ],
             (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
           ),
         ),
@@ -1140,6 +1177,7 @@ const make = Effect.gen(function* () {
     readVersion,
     restoreVersion,
     copyVersion,
+    besideFile,
     settleThread,
     start,
   });

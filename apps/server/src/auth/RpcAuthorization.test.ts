@@ -130,6 +130,7 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.designApply,
       WS_METHODS.designRestoreVersion,
       WS_METHODS.designCopyVersion,
+      WS_METHODS.designAddAsset,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
     }

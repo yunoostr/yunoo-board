@@ -233,6 +233,37 @@ describe("AssetAccess", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("serves a file of a design once the design is known to hold it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const asset = "a".repeat(64);
+      const resource = {
+        _tag: "design-asset",
+        target: { type: "thread", threadId: screenshotItem.threadId },
+        asset,
+      } as const;
+      expect((yield* issueAssetUrl({ resource }).pipe(Effect.flip))._tag).toBe(
+        "AssetAttachmentNotFoundError",
+      );
+      const { relativeUrl } = yield* issueAssetUrl({
+        resource,
+        designAssetFileName: `${asset}.png`,
+      });
+      const token = relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/")[0]!;
+      expect(yield* resolveAsset(token, `${asset}.png`)).toBeNull();
+      yield* fs.makeDirectory(`${stateDir}/design-assets`, { recursive: true });
+      yield* fs.writeFile(`${stateDir}/design-assets/${asset}.png`, screenshotPng);
+      // The name asked for is not the one that is read.
+      const served = yield* resolveAsset(token, "../../settings.json");
+      expect(served).toEqual({ kind: "file", path: `${stateDir}/design-assets/${asset}.png` });
+      if (served?.kind !== "file") return;
+      const { headers } = yield* assetFileResponse(served);
+      expect(headers["content-type"]).toBe("image/png");
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("serves an image a tool returned inline from the stored item", () =>
     Effect.gen(function* () {
       const resource = {

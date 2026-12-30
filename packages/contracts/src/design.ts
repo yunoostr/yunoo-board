@@ -28,6 +28,17 @@ export const DESIGN_LIMITS = {
   pathPoints: 10_000,
 } as const;
 
+/** An image that goes in a design. The rest is read from its first bytes, before it is decoded. */
+export const DESIGN_IMAGE_LIMITS = {
+  bytes: 20 * 1024 * 1024,
+  /** A 48 megapixel photo fits. */
+  pixels: 50_000_000,
+  /** What browsers can draw in one piece. */
+  side: 16_384,
+  /** All the files kept beside one design file. */
+  designBytes: 500 * 1024 * 1024,
+} as const;
+
 // Starts with a letter or digit, so no id is `__proto__`.
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -50,8 +61,9 @@ const Length = between(0, 1_000_000);
 const Share = between(0, 1);
 const Color = Schema.String.check(Schema.isPattern(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/));
 const Point = Schema.Struct({ x: Position, y: Position });
-/** The SHA-256 of a file kept beside the design file. */
-const Asset = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
+/** The SHA-256 of a file kept beside the design file. Every setting that names one is an `asset`. */
+export const DesignAssetId = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
+const Asset = DesignAssetId;
 const optional = Schema.optionalKey;
 
 const entry = { order: DesignOrderKey, hidden: optional(Schema.Boolean) };
@@ -501,6 +513,45 @@ export type DesignBotAtWork = typeof DesignBotAtWork.Type;
 export const DesignBotsEvent = Schema.Struct({ bots: Schema.Array(DesignBotAtWork) });
 export type DesignBotsEvent = typeof DesignBotsEvent.Type;
 
+/** What a kept file is for: what it may hold and how it is checked depend on it. */
+export const DesignAssetUse = Schema.Literals(["image"]);
+export type DesignAssetUse = typeof DesignAssetUse.Type;
+
+/** Why a file cannot go in a design. */
+export const DesignAssetProblem = Schema.Literals([
+  "too-large",
+  "too-many-pixels",
+  "unknown-type",
+  "damaged",
+  /** The design holds as much as it may. */
+  "design-full",
+  /** The upload has expired, or the other design does not hold it any more. */
+  "gone",
+]);
+export type DesignAssetProblem = typeof DesignAssetProblem.Type;
+
+/** Keeps a file beside the design, for its elements to name. It is drawn nowhere yet. */
+export const DesignAddAssetInput = Schema.Struct({
+  target: DesignTarget,
+  use: DesignAssetUse,
+  from: Schema.Union([
+    /** What `attachments.createUploadUrl` gave an id to, once uploaded. It is taken from there. */
+    Schema.Struct({ type: Schema.Literal("upload"), attachmentId: Schema.String }),
+    /** One that another design of this server holds, for what is copied from there. */
+    Schema.Struct({ type: Schema.Literal("design"), target: DesignTarget, asset: Asset }),
+  ]),
+});
+export type DesignAddAssetInput = typeof DesignAddAssetInput.Type;
+
+export const DesignAsset = Schema.Struct({
+  asset: Asset,
+  mimeType: Schema.String,
+  /** An image's, as it is seen: a photo taken on its side is counted upright. */
+  width: optional(PositiveInt),
+  height: optional(PositiveInt),
+});
+export type DesignAsset = typeof DesignAsset.Type;
+
 export class DesignError extends Schema.TaggedError<DesignError>()("DesignError", {
   reason: Schema.Literals([
     /** The server's `designEnabled` setting is off. */
@@ -519,4 +570,6 @@ export class DesignError extends Schema.TaggedError<DesignError>()("DesignError"
   message: Schema.String,
   elements: optional(Schema.Array(DesignElement)),
   gone: optional(Schema.Array(DesignElementId)),
+  /** For a file that cannot be added. */
+  problem: optional(DesignAssetProblem),
 }) {}
