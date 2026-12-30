@@ -121,6 +121,7 @@ import {
 import { DesignWelcome } from "./DesignWelcome";
 import { uprightAround } from "./designGeometry";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
+import "./fonts/designFontFiles";
 import { PenBar } from "./pen/PenBar";
 import { PenFields } from "./pen/PenFields";
 import { usePen } from "./pen/usePen";

@@ -26205,16 +26205,6 @@
     ["largest"],
     "×."
   ],
-  "065ad4c39a1fcae4": [
-    "Fonts that are not in the file: ",
-    ["names"],
-    ". Where they are not installed, the text will look different."
-  ],
-  "2753c392d7fbe3e2": [
-    "Fonts this device does not have: ",
-    ["names"],
-    ". The image shows the text in another font, as the drawing does here."
-  ],
   "7a373bac3a08e738": "A frame cuts some of the text. The file holds that text in full, even the part you do not see.",
   "f81d202c10796b34": "An SVG cannot blur what is behind an element. Export a PNG to keep that blur.",
   "50d3631a8d7c9bd4": [
@@ -27112,5 +27102,22 @@
   "81c1a833278ad4c2": "What you gave them stays noted: “Restore” puts everything back as before.",
   "886e8d64e0ab703d": "What has already been sent cannot be called back: the app may still do it. Linear, GitHub and Jira, which Yunoo connects itself, are not cut, nor are the servers added by hand.",
   "8ad88dedaecb9e57": "Restore your apps?",
-  "e4b4471c9ecd7012": "What was refused during the cut is not sent on its own."
+  "e4b4471c9ecd7012": "What was refused during the cut is not sent on its own.",
+  "91afa5eec8d50264": [
+    "Missing fonts: ",
+    ["names"],
+    ". Their text is in Inter in the file, as on the drawing."
+  ],
+  "3741468b0dd10165": [["font"], " could not be loaded"],
+  "34a4b294e52df6f4": "The text keeps its font. Check your connection, then choose it again.",
+  "04d6fb8cbeb10b67": "Font",
+  "cb5f2101a3d2bc1c": ["Missing fonts: ", ["names"], ". Their text is shown in Inter."],
+  "146af122d335c63e": [
+    "Fonts that could not be loaded: ",
+    ["names"],
+    ". Their text may be shown in Inter until you reload Yunoo."
+  ],
+  "56429643f7a29309": "List",
+  "ddca30cbd8fd6ce8": "Bulleted list",
+  "80420869800efa4f": "Numbered list"
 }
