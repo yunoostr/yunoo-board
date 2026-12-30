@@ -6,7 +6,7 @@
 work="$1"
 here=$(cd "$(dirname "$0")" && pwd)
 person="${SUDO_USER:?run this with sudo}"
-tools=/opt/trial/bin
+tools=/opt/shims
 clean=/usr/bin:/bin:/usr/sbin:/sbin
 bots=/private/var/yunoo-bots
 rule=/Library/LaunchDaemons/org.yunoo.bots.plist
@@ -21,7 +21,7 @@ sw_vers -productVersion
 csrutil status
 
 # What trial.sh calls, by its Linux name. The scripts under test never see these.
-mkdir -p $tools /opt/work
+mkdir -p $tools /opt/work /opt/trial
 tool() { cat >"$tools/$1" && chmod 755 "$tools/$1"; }
 tool stat <<'TOOL'
 #!/bin/sh
@@ -50,7 +50,7 @@ tool su <<'TOOL'
 #!/bin/sh
 who="$1"
 while [ "$1" != -c ]; do shift; done
-exec /usr/bin/sudo -H -u "$who" /usr/bin/env PATH=/opt/trial/bin:/usr/bin:/bin:/usr/sbin:/sbin /bin/sh -c "$2"
+exec /usr/bin/sudo -H -u "$who" /usr/bin/env PATH=/opt/shims:/usr/bin:/bin:/usr/sbin:/sbin /bin/sh -c "$2"
 TOOL
 tool getent <<'TOOL'
 #!/bin/sh
@@ -85,7 +85,7 @@ $start[-1] = $ENV{RUN} // "";
 exec @start, @ARGV;
 TOOL
 cp "$work"/*.sh /opt/work/
-chmod -R a+rX /opt/trial /opt/work
+chmod -R a+rX /opt/shims /opt/trial /opt/work
 
 export PATH="$tools:$clean"
 root() { PATH=$clean /bin/sh /opt/work/root.sh "$@"; }
@@ -290,7 +290,7 @@ sed -e "s#/var/lib/yunoo-bots#$bots#g" \
   -e 's#^expected=.*#expected=101#' \
   "$here/trial.sh" >/opt/work/trial.sh
 sed -e 's#/home/owner#/Users/owner#g' -e '2i\
-PATH=/opt/trial/bin:$PATH' "$here/agent.sh" >/opt/work/agent.sh
+PATH=/opt/shims:$PATH' "$here/agent.sh" >/opt/work/agent.sh
 chmod 644 /opt/work/*
 export clean
 sh /opt/work/trial.sh mac 2>&1 | tee /tmp/trial.out

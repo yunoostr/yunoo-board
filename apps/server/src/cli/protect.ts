@@ -36,7 +36,7 @@ import {
   ROOT_SCRIPT,
 } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
-import { asBots, offersProtection, protects } from "../protect/system.ts";
+import { asBots, holdsProtection, offersProtection } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { confirm } from "./confirm.ts";
 import { loginCommand, logoutCommand } from "./protectLogin.ts";
@@ -427,7 +427,7 @@ export const protectCommand = Command.make("protect", {
       // Turned on in a trial, it can still be turned off.
       const isLeft =
         flags.off &&
-        protects(yield* HostProcess.Platform) &&
+        holdsProtection(yield* HostProcess.Platform) &&
         (yield* fs.exists(BOTS_HOME).pipe(Effect.orElseSucceed(() => false)));
       if (!isOffered && !isLeft) {
         return yield* userError(

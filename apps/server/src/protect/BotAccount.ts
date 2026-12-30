@@ -48,7 +48,7 @@ import {
   TAR_FILES_ALONE,
   onMac,
 } from "./scripts.ts";
-import { asBots, protects } from "./system.ts";
+import { asBots, holdsProtection } from "./system.ts";
 
 /** In the server's state folder: present while protection is on. */
 export const PROTECT_FILE = "protect.json";
@@ -367,7 +367,7 @@ export const make = Effect.gen(function* () {
 
   // A server that stopped without its runs leaves them to the next one, which kills them first.
   // Only this server holds its state folder (ServerOwnership), so the runs it names are its own.
-  if (protects(platform)) {
+  if (holdsProtection(platform)) {
     const state = yield* readState.pipe(Effect.orElseSucceed(() => Option.none()));
     if (Option.isNone(state) && (yield* botsAccountExists(runner))) {
       yield* Effect.logWarning(
@@ -748,11 +748,11 @@ export const make = Effect.gen(function* () {
       instance,
       cwd,
     }) {
-      const state = !botThread || !protects(platform) ? Option.none() : yield* readState;
+      const state = !botThread || !holdsProtection(platform) ? Option.none() : yield* readState;
       if (Option.isNone(state)) {
         // An agent of the owner's obeys the instructions and settings of the folder it starts in.
         const owners =
-          cwd == null || !protects(platform)
+          cwd == null || !holdsProtection(platform)
             ? Option.some(cwd)
             : yield* ownersFolder(cwd).pipe(
                 Effect.provideService(FileSystem.FileSystem, fs),

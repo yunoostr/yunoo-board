@@ -10,18 +10,21 @@ import * as FileSystem from "effect/FileSystem";
 import { macAsBots } from "./macLaunch.ts";
 import { BOT_INPUT_FD, BOTS_PATH, type BotsAgent, onMac } from "./scripts.ts";
 
-/** Whether protection can run on this system: once it is on, it holds. */
-export const protects = (platform: NodeJS.Platform) =>
-  platform === "linux" || platform === "darwin";
+/** Whether anyone can turn protection on on this system. */
+export const protects = (platform: NodeJS.Platform) => platform === "linux";
+
+/** Whether protection holds on this system once it is on, a trial's included. */
+export const holdsProtection = (platform: NodeJS.Platform) =>
+  protects(platform) || platform === "darwin";
 
 /** Set by the trial of protection on macOS, which people can't turn on yet. */
 const MACOS_TRIAL = "YUNOO_PROTECT_MACOS_TRIAL";
 
-/** Whether protection can be turned on here. */
+/** The same for this machine, where the trial may run. */
 export const offersProtection = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
-  return platform === "linux" || (platform === "darwin" && env[MACOS_TRIAL] === "1");
+  return protects(platform) || (platform === "darwin" && env[MACOS_TRIAL] === "1");
 });
 
 /** What each agent's publisher calls this machine, or undefined where none is published. */
@@ -29,7 +32,7 @@ export const releaseTargets = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const arch = yield* HostProcess.Architecture;
   const platform = yield* HostProcess.Platform;
-  if (!protects(platform) || (arch !== "x64" && arch !== "arm64")) return undefined;
+  if (!holdsProtection(platform) || (arch !== "x64" && arch !== "arm64")) return undefined;
   const cpu = arch === "arm64" ? "aarch64" : "x86_64";
   if (platform === "darwin") {
     const targets: Readonly<Record<BotsAgent, string>> = {
