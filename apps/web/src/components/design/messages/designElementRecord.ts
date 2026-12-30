@@ -21,7 +21,7 @@ export function designElementLook({
     order: "a",
     type: elementType,
     version: elementVersion,
-    props: look === "arrow" ? { end: "arrow" } : {},
+    props: look === "arrow" ? { end: "arrow" } : look === "note" ? { note: "" } : {},
   });
   return { icon: elementType === "frame" ? presetIcon(look) : icon, label };
 }

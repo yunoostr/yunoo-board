@@ -5,12 +5,12 @@
  * show: a part cut away by a frame, a transparent one, the name of a layer.
  */
 import type { DesignProps } from "@yunoo/contracts";
+import { boxEdge } from "@yunoo/shared/designShapes";
 
 import { type DesignBox, PAGE_SPACE } from "../designGeometry";
 import { outlinePath } from "../designOutline";
 import {
   blendOf,
-  boxEdge,
   castShadows,
   dashOf,
   type DesignFlatPaint,
@@ -29,6 +29,7 @@ import {
   svgStops,
   tintOf,
 } from "../designPaint";
+import { noteOf } from "../designText";
 import type { DesignNode } from "../designTree";
 import { boundsOf, type DesignRect, grown } from "../designView";
 import { inkOf } from "./drawingInk";
@@ -317,12 +318,26 @@ export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
     return made;
   };
 
-  const textShapes = ({ element: { id, props } }: DesignNode): ReadonlyArray<Node> => {
+  const textShapes = ({ element, box }: DesignNode): ReadonlyArray<Node> => {
+    const { id, props } = element;
+    const note = noteOf(element);
     const { pieces, isRightToLeft } = texts.get(id) ?? { pieces: [], isRightToLeft: false };
     // One gradient for all the pieces that share it.
     const used = [...new Set(pieces.flatMap(({ paints }) => paints))];
     const { gradients, looks } = paintsAs(used);
+    const radius = note?.radius ?? 0;
+    const corners = {
+      topLeft: radius,
+      topRight: radius,
+      bottomRight: radius,
+      bottomLeft: radius,
+    };
     return [
+      ...(note === null
+        ? []
+        : fillsAs([{ id: "note", color: note.color, opacity: 1 }], box, {
+            d: boxEdge("rectangle", box, corners),
+          })),
       ...gradients,
       ...pieces.flatMap((piece) =>
         piece.paints.map((paint) =>

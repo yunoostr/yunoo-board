@@ -167,6 +167,81 @@ describe("itemsBySpace", () => {
   });
 });
 
+describe("itemsBySpace", () => {
+  const space = (id: string): ListedSpace => ({
+    environmentId: EnvironmentId.make("atelier"),
+    parts: [EnvironmentId.make("atelier")],
+    id: SpaceId.make(id),
+    name: id,
+    color: "#c8643c",
+    icon: null,
+    isDefault: id === "pottery",
+    createdAt: at,
+    updatedAt: at,
+  });
+  const block = (id: string, ungrouped: ReadonlyArray<ShownBot>, grouped: ShownBot[]) => ({
+    environmentId: EnvironmentId.make("atelier"),
+    label: "Atelier",
+    offline: false,
+    space: space(id),
+    ungrouped: ungrouped.map((each) => entry({ bot: each })),
+    groups:
+      grouped.length === 0
+        ? []
+        : [
+            {
+              id: BotGroupId.make("site"),
+              name: "Site",
+              bots: grouped.map((each) => entry({ bot: each })),
+            },
+          ],
+  });
+
+  const noThreads: Parameters<typeof itemsBySpace>[2] = {
+    threads: [],
+    pending: [],
+    collapsed: false,
+    projectTitle: () => null,
+    hiddenSettledCount: 0,
+    olderState: null,
+    filteredProject: null,
+  };
+
+  it("never lets the bots of a space follow the last group of another", () => {
+    const items = itemsBySpace(
+      {
+        blocks: [block("pottery", [], [felix]), block("books", [nour], []), block("empty", [], [])],
+        showEnvironment: false,
+        loading: false,
+        silent: [],
+      },
+      new Set(),
+      noThreads,
+    );
+    const drawn = items.map((item) =>
+      item.type === "space" ? item.space.name : item.type === "bot" ? item.bot.bot.name : item.type,
+    );
+    expect(drawn).toEqual(["pottery", "group", "felix", "books", "nour"]);
+  });
+
+  it("gives a space that two machines hold one title, over the bots of both", () => {
+    const drawn = itemsBySpace(
+      {
+        blocks: [
+          block("pottery", [felix], []),
+          { ...block("pottery", [nour], []), environmentId: EnvironmentId.make("studio") },
+        ],
+        showEnvironment: true,
+        loading: false,
+        silent: [],
+      },
+      new Set(),
+      noThreads,
+    ).map((item) => (item.type === "bot" ? item.bot.bot.name : item.type));
+    expect(drawn).toEqual(["space", "felix", "nour"]);
+  });
+});
+
 describe("discussionLine", () => {
   it("says the last words of the bot, and its role before it spoke", () => {
     expect(discussionLine(entry(), null)).toBe("The photos are ready.");

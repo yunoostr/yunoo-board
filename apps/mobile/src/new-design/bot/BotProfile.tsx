@@ -159,7 +159,7 @@ export function BotProfile(props: {
           title={gt`Memory`}
           {...countText(memory === null ? null : parseMemoryIndex(memory).length)}
           chevron
-          onPress={() => navigation.navigate("BotMemory", params)}
+          onPress={() => navigation.navigate("BotMemoryPage", params)}
         />
         <NdRow
           icon="doc.text"

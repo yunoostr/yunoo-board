@@ -1,5 +1,6 @@
 /** How a text is drawn, how much room it takes, and what typing in it changes. */
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { DESIGN_NOTE, isDesignNote } from "@yunoo/shared/designNotes";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import { type DesignRun, runsOf, stretch, textOf } from "@yunoo/shared/designRuns";
 import type { CSSProperties } from "react";
@@ -99,8 +100,22 @@ export function textStyle(props: DesignProps): CSSProperties {
     // While it is typed. A drawn text whose letters are cut out of its fills says so itself.
     color: letterPaint(props.fills, NO_SIZE).color,
     ...saidStyle(props),
+    ...(isDesignNote({ type: "text", props }) && {
+      padding: `${DESIGN_NOTE.padding}em`,
+      minHeight: `${DESIGN_NOTE.height}em`,
+      boxSizing: "border-box",
+    }),
   };
 }
+
+/** The sheet that a note is written on. */
+export const noteOf = (
+  element: Pick<DesignElement, "type" | "props">,
+): { readonly color: string; readonly radius: number } | null => {
+  const { note, fontSize } = element.props;
+  const size = typeof fontSize === "number" ? fontSize : UNSAID.fontSize;
+  return isDesignNote(element) ? { color: String(note), radius: size * DESIGN_NOTE.radius } : null;
+};
 
 let ruler: HTMLElement | null = null;
 /** The room a text takes: on its own lines, or in `width` when it is given. */

@@ -1,0 +1,105 @@
+diff --git a/dist/path-bool.js b/dist/path-bool.js
+index 04128a79969f8256b313b720bc80663b33a130d3..548658978c82b6c5947a31eae5a50ebbe20ae583 100644
+--- a/dist/path-bool.js
++++ b/dist/path-bool.js
+@@ -630,6 +630,13 @@ function expandBoundingBox(boundingBox, padding) {
+  *
+  * SPDX-License-Identifier: MIT
+  */
++// Steps that the operation under way may still take. What takes longer spends more of them.
++let stepsLeft = Infinity;
++function spend(steps) {
++    stepsLeft -= steps;
++    if (stepsLeft < 0)
++        throw new Error("The operation takes too many steps.");
++}
+ class QuadTree {
+     constructor(boundingBox, depth, innerNodeCapacity = 16) {
+         this.boundingBox = boundingBox;
+@@ -639,6 +646,7 @@ class QuadTree {
+         this.pairs = [];
+     }
+     insert(boundingBox, value) {
++        spend(1);
+         if (!boundingBoxesOverlap(boundingBox, this.boundingBox))
+             return false;
+         if (this.subtrees) {
+@@ -667,6 +675,7 @@ class QuadTree {
+         return true;
+     }
+     find(boundingBox, set = new Set()) {
++        spend(1 + this.pairs.length);
+         if (!boundingBoxesOverlap(boundingBox, this.boundingBox))
+             return set;
+         for (let i = 0; i < this.pairs.length; i++) {
+@@ -2041,6 +2050,7 @@ const refineRoot = (() => {
+                 const t1 = Math.max(0, Math.min(1, best.t1 + step * dt1));
+                 if (t0 === best.t0 && t1 === best.t1)
+                     return best;
++                spend(10);
+                 const p = samplePathSegmentAt(seg0, t0), q = samplePathSegmentAt(seg1, t1);
+                 const gap = vectorDistance(p, q);
+                 if (gap < best.gap) {
+@@ -2367,6 +2377,7 @@ function refineContact(seg0, seg1, group) {
+     let fc = at(c);
+     let fd = at(d);
+     while (lo < c && c < d && d < hi) {
++        spend(10);
+         if (fc.gap < fd.gap) {
+             hi = d;
+             d = c;
+@@ -2595,6 +2606,7 @@ function intersectOrdered(seg0, seg1, eps, resolution) {
+     // Depth first traversal keeps pending work proportional to subdivision
+     // depth rather than the breadth of a coincident run. No pair is discarded.
+     while (pairs.length) {
++        spend(100);
+         const [seg0, seg1] = pairs.pop();
+         if (segmentsEqual(seg0.seg, seg1.seg, eps.point)) {
+             // The ends of a coincident leaf delimit a shared boundary.
+@@ -2963,10 +2975,13 @@ function splitAtIntersections(edges, eps) {
+         const edge = edges[i];
+         const candidates = edgeTree.find(boxes[i]);
+         for (const j of candidates) {
++            spend(20);
+             const candidate = edges[j];
+             const intersection = pathSegmentIntersection(edge.seg, candidate.seg, eps);
+             const resolved = edge.seg[0] !== "A" && candidate.seg[0] !== "A";
+             for (const [t0, t1] of intersection) {
++                // More than for the intersection itself: each makes two more edges of the graph.
++                spend(700);
+                 const p = samplePathSegmentAt(edge.seg, Math.max(0, Math.min(1, t0)));
+                 const q = samplePathSegmentAt(candidate.seg, Math.max(0, Math.min(1, t1)));
+                 const event = {
+@@ -3755,6 +3770,7 @@ function findContainingFace(component, testedPoint, eps) {
+         }
+         let count = 0;
+         for (const { seg, boundingBox } of getFaceIntersectionSegments(face)) {
++            spend(5);
+             count += pathSegmentHorizontalRayIntersectionCount(seg, testedPoint, eps, boundingBox);
+         }
+         if (count % 2 === 1)
+@@ -4046,7 +4062,9 @@ class PathBoolean {
+         }
+         return restored;
+     }
+-    constructor(inputs) {
++    /** Throws when it would take more than `maxSteps`. */
++    constructor(inputs, maxSteps = Infinity) {
++        stepsLeft = maxSteps;
+         this.origin = [0, 0];
+         // An identical operand adds no boundaries. Restore its face flags
+         // after constructing the arrangement so operation predicates still
+diff --git a/dist/types/path-boolean.d.ts b/dist/types/path-boolean.d.ts
+index d5fbe6f77b7f5a650c8402fd4694b33abffd8f45..6ae30a0ca42352e8e0b30d6c2dae392edcf0e1c4 100644
+--- a/dist/types/path-boolean.d.ts
++++ b/dist/types/path-boolean.d.ts
+@@ -76,7 +76,8 @@ export declare class PathBoolean {
+     private restore;
+     private readonly nestingTrees;
+     private regions?;
+-    constructor(inputs: PathBooleanInput[]);
++    /** Throws when it would take more than `maxSteps`. */
++    constructor(inputs: PathBooleanInput[], maxSteps?: number);
+     get(op: PathBooleanOperation): Path[];
+     getFaces(): Path[];
+     buildShape(indices: Iterable<number>): Path;

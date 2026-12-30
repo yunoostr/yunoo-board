@@ -26,3 +26,7 @@ export function parseMemoryIndex(markdown: string): ReadonlyArray<MemoryEntry> {
   }
   return entries;
 }
+
+/** The index as it reads: its links name files, which open from the list of notes. */
+export const withoutNoteLinks = (index: string) =>
+  index.replace(/\[([^\]]+)\]\((?:\.?\/)?memory\/[^)\s]+\)/g, "$1");

@@ -259,19 +259,6 @@ export function lineEndAt(
   return { x: still.x + Math.sign(x) * side, y: still.y + Math.sign(y) * side };
 }
 
-const around = (count: number, { width, height }: DesignSize, share: (index: number) => number) =>
-  Array.from({ length: count }, (_, index): DesignPoint => {
-    const angle = (index / count) * 2 * Math.PI - Math.PI / 2;
-    return {
-      x: (width / 2) * (1 + Math.cos(angle) * share(index)),
-      y: (height / 2) * (1 + Math.sin(angle) * share(index)),
-    };
-  });
-/** The corners of a regular polygon in the ellipse that fills its box, the first one at the top. */
-export const polygonPoints = (sides: number, size: DesignSize) => around(sides, size, () => 1);
-export const starPoints = (points: number, innerRadius: number, size: DesignSize) =>
-  around(2 * points, size, (index) => (index % 2 === 0 ? 1 : innerRadius));
-
 export const isInPolygon = (corners: ReadonlyArray<DesignPoint>, { x, y }: DesignPoint) => {
   let isInside = false;
   corners.forEach((corner, index) => {
