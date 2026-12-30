@@ -116,6 +116,7 @@ import { useSpaceStore } from "~/spaceStore";
 import { SharedTooltipProvider } from "../../ui/shared-tooltip";
 import { SidebarProvider } from "../../ui/sidebar";
 import { SpaceFormDialog } from "./SpaceForm";
+import { useSpaceFormStore } from "./spaceFormStore";
 import { SpaceSwitcher } from "./SpaceSwitcher";
 import { useChangeSpaceItem } from "./useSpaceActions";
 
@@ -151,6 +152,8 @@ const setUp = async () => {
   mocks.run.mockResolvedValue(success());
   mocks.editable = true;
   mocks.shop = true;
+  // A test that failed with the window open does not leave it over the next one.
+  useSpaceFormStore.setState({ form: null });
   useSpaceStore.setState({ open: inHome, lastThreads: {}, known: {} });
 };
 
@@ -228,7 +231,7 @@ it("says what is wrong with a name, then creates the space with its bots and ope
   await name.fill("Summer classes");
   await page.getByRole("radio", { name: "Sprout" }).click();
   await page.getByRole("checkbox", { name: "Paul, now in Bookshop" }).click();
-  await page.getByRole("checkbox", { name: "Nour" }).click();
+  await page.getByRole("checkbox", { name: "Nour, now in Pottery" }).click();
   await create.click();
   await expect
     .poll(() => useSpaceStore.getState().open)
@@ -253,7 +256,8 @@ it("sends only what changed, and keeps the bots of the first space in it", async
   await page.getByTestId(`space-${HOME}`).hover();
   await page.getByTestId(`space-edit-${HOME}`).click();
   const own = page.getByRole("checkbox", { name: /^Inès, choose another space/ });
-  await own.click();
+  // Nothing takes it out from here, and the browser would wait for it to be enabled.
+  await own.click({ force: true });
   await expect.element(own).toHaveAttribute("aria-checked", "true");
   await page.getByRole("textbox", { name: "Name of the space" }).fill("");
   await page.getByRole("checkbox", { name: "Paul, now in Bookshop" }).click();
@@ -272,7 +276,9 @@ it("says which bots go back before it deletes a space", async () => {
   mocks.run.mockResolvedValue(success({ movedBots: [paul.id] }));
   await using _screen = await screenOf();
   switcher.element().focus();
-  await userEvent.keyboard("{Enter}{ArrowDown}");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByTestId(`space-${HOME}`)).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
   await expect.element(page.getByTestId(`space-${SHOP}`)).toHaveFocus();
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
   await expect
