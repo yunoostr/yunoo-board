@@ -613,8 +613,8 @@ The panel's part is in [`tracks/`](../../apps/web/src/components/design/tracks).
 - **Keeping one deletes the others and takes the mark away, in one change**: one undo brings all of it
   back. A track the user locked is not deleted, and stays as a plain frame.
 - **That change is a version of its own** (`keepsDesignTrack`), even right after another change by the
-  same hand. The version before it thus has every track as it was last changed, for as long as versions
-  are kept.
+  same hand, and a bot still at its request goes on in another one. The version before it thus has every
+  track as it was last changed, for as long as versions are kept.
 - **A copy of a component that is a track is none**: `track` is left out like the other settings of the
   frame alone.
 - **A request about the tracks is a message to the bot of the thread**, with one label for each track,

@@ -1083,6 +1083,42 @@ it.effect("keeps the other tracks in the version before, as a hand last changed 
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("keeps the other tracks in a version when the bot goes on after one was kept", () => {
+  const world = makeWorld();
+  world.ask("one", "run", "Draw three directions");
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(
+      files,
+      target,
+      [
+        add("bowl", page, "frame", { track: "One picture" }),
+        add("stripes", page, "frame", { track: "Bands of glaze" }),
+      ],
+      asPainter("one"),
+    );
+    const before = yield* drawing(files, target);
+    const { revision } = yield* files.read(target, owner);
+    yield* change(files, target, [
+      { type: "delete", id: id("stripes"), expectedVersion: 1, seenRevision: revision },
+      patch("bowl", 1, { track: null }),
+    ]);
+
+    // The same request, which draws more than once.
+    yield* change(files, target, [add("clay", "bowl")], asPainter("one"));
+    yield* change(files, target, [add("glaze", "bowl")], asPainter("one"));
+    const versions = yield* versionsOf(files, target);
+    assert.lengthOf(versions, 3);
+    assert.deepStrictEqual(yield* readAt(files, target, versions[2]!), before);
+    assert.deepStrictEqual(
+      yield* readAt(files, target, versions[0]!),
+      yield* drawing(files, target),
+    );
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
 it.effect("copies a page of a version next to the others, and touches nothing else", () =>
   Effect.gen(function* () {
     const files = yield* boot;

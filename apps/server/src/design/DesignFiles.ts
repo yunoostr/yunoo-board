@@ -97,6 +97,7 @@ import {
   type DesignWork,
   forgetOldDesign,
   HAND_WORK,
+  keptTrackWork,
   insertDesignVersion,
   readDesignAt,
   recordDesignVersion,
@@ -984,10 +985,11 @@ const make = Effect.gen(function* () {
             ),
           );
     const { batchId, operations } = input;
-    const asked = yield* workOf(caller);
-    // In a version of its own, so the one before still has the tracks as they were last changed.
-    const isKeeping = caller.type === "owner" && keepsDesignTrack(operations);
-    const work = isKeeping ? { ...asked, series: `kept:${batchId}` } : asked;
+    // The version before still has the tracks, as they were last changed.
+    const work =
+      caller.type === "owner" && keepsDesignTrack(operations)
+        ? keptTrackWork(batchId)
+        : yield* workOf(caller);
     const commented = yield* commentedFor(caller);
     return yield* save(
       owner,
