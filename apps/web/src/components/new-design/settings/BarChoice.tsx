@@ -98,7 +98,7 @@ function BarCard({
   );
 }
 
-/** What the bar shows, picked from a small drawing of each. The same setting as in General. */
+/** What the bar shows, picked from a small drawing of each. */
 export function BarChoice() {
   const gt = useGT();
   const { sidebarMode } = useScopedSettings();

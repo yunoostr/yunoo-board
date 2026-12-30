@@ -659,7 +659,10 @@ type SidebarThreadRowProps = {
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group. Its layout holds only what differs in the group.
-  variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
+  // "bar" is a one-line row of the new design's threads bar.
+  variant: "card" | "slim" | "folder" | "folder-multiline" | "outline" | "bar";
+  /** Bar rows: the row sits under a thread group. */
+  nested?: boolean | undefined;
   /** Outline rows: the group names its model when members use different ones. */
   showsModelName?: boolean | undefined;
   /** Outline rows: the last row ends the group's connector line. */
@@ -906,13 +909,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     wokeAtDate !== null &&
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
-  const shouldRecede = shouldRecedeThreadListRow({
-    status,
-    isUnread,
-    isWoke,
-    isActive: props.isActive,
-    isSelected,
-  });
+  const isBar = variant === "bar";
+  // The new design keeps every title in full ink: the dot alone says the state.
+  const shouldRecede =
+    !isBar &&
+    shouldRecedeThreadListRow({
+      status,
+      isUnread,
+      isWoke,
+      isActive: props.isActive,
+      isSelected,
+    });
   const dot = useThreadDot(thread);
   // Woke is news about the snooze, not a state, so it keeps its words beside the dot.
   const showsWoke = isWoke && status === "ready";
@@ -1085,18 +1092,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    isBar && "rounded-nd-row border border-transparent",
     variantAction === "unsettle" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
-    props.isActive
-      ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
-      : isSelected || props.sweepAction !== null
-        ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
-        : hasUnsentDraft
-          ? cn(draftSurfaceClassName, "text-sidebar-foreground")
-          : shouldRecede
-            ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-            : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
+    isBar && (props.isActive || isSelected || props.sweepAction !== null)
+      ? "border-nd-line-selected bg-nd-selected-in-panel text-nd-text"
+      : props.isActive
+        ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
+        : isSelected || props.sweepAction !== null
+          ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
+          : hasUnsentDraft
+            ? cn(draftSurfaceClassName, "text-sidebar-foreground")
+            : shouldRecede
+              ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+              : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
     shouldRecede &&
       (status === "preparing" || status === "working") &&
       "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
@@ -1186,7 +1196,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
-        shouldRecede ? "font-normal" : "font-medium",
+        // A row of the bar is bold for news only, as in the tabs.
+        shouldRecede || (isBar && !isUnread && !isWoke) ? "font-normal" : "font-medium",
+        isBar && "text-nd-body",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
@@ -1221,7 +1233,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <>
       <ThreadDotWithTooltip {...dot} className={titleWraps ? "my-0.75" : undefined} />
       {titleNode}
-      {thread.source.botId ? (
+      {/* In the new design, the top row names the open thread's bot and the hover card any other. */}
+      {thread.source.botId && !isBar ? (
         <SidebarThreadBotFace environmentId={thread.environmentId} botId={thread.source.botId} />
       ) : null}
     </>
@@ -1336,7 +1349,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     </SharedTooltipTrigger>
   ) : null;
   const showPin =
-    props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
+    props.isPinned &&
+    !isBar &&
+    (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
   const pinIndicator = showPin ? (
     props.pinningSupported && canOperateThread && !sortable?.isDragging ? (
       <SharedTooltipTrigger
@@ -1694,7 +1709,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   if (variant !== "card") {
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
-    const inFolder = variant === "folder" || multiline;
+    // Rows of the bar sit under their project's title. The closed and snoozed ones do not.
+    const inFolder = variant === "folder" || multiline || (isBar && variantAction === "settle");
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -1706,7 +1722,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : "[contain-intrinsic-size:auto_--spacing(13.5)]"
         : outline
           ? "[contain-intrinsic-size:auto_--spacing(6)]"
-          : "[contain-intrinsic-size:auto_--spacing(9)]",
+          : isBar
+            ? "[contain-intrinsic-size:auto_--spacing(8.5)]"
+            : "[contain-intrinsic-size:auto_--spacing(9)]",
     );
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
@@ -1722,7 +1740,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
-          (props.dragInGroup ?? outline) && "ps-5",
+          (props.dragInGroup ?? (outline || props.nested)) && "ps-5",
           outline && "relative",
         )}
       >
@@ -1769,9 +1787,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 outline && skipOffscreenClassName,
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
-                  : "flex h-9 items-center gap-2.5 px-2.5",
+                  : cn("flex items-center gap-2.5 px-2.5", isBar ? "h-8.5" : "h-9"),
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : inFolder && !isBar && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}

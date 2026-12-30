@@ -65,6 +65,7 @@ import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SidebarProvider } from "./ui/sidebar";
+import { useThreadContextDragGhost } from "./chat/threadContextDrag";
 
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
   const actual = await original();
@@ -389,6 +390,48 @@ describe("sidebar modes", () => {
       if (mode === "bots") expect(listed()).not.toContain("Worker work");
     },
   );
+
+  // regression: the heading of a pinned group could not be dragged once the list had folders
+  it("drags a pinned group out of the folder sidebar, to the composer", async () => {
+    await using stack = new AsyncDisposableStack();
+    const pinned = (index: number) => ({
+      ...threadShell(ProjectId.make("web"), index),
+      group: { id: "launch", name: "Launch" },
+      pinnedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const screen = await setup(stack, "threads", true, false, {}, [pinned(3), pinned(4)], {
+      boringSidebarEnabled: true,
+    });
+    const Dragged = () => {
+      const ghost = useThreadContextDragGhost();
+      return ghost && <p>{`${ghost.title}, ${ghost.count} threads`}</p>;
+    };
+    const dragged = stack.use(await render(<Dragged />));
+    const heading = screen.getByRole("button", { name: /^Launch/ }).element();
+    const from = heading.getBoundingClientRect();
+    const send = (target: EventTarget, type: string, clientX: number, clientY: number) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          clientX,
+          clientY,
+          pointerId: 1,
+          pointerType: "mouse",
+          isPrimary: true,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    const y = from.y + from.height / 2;
+    send(heading, "pointerdown", from.x + 40, y);
+    stack.defer(() => void send(document, "pointerup", from.x + 40, y));
+    send(document, "pointermove", from.x + 40, y + 8);
+    await vi.waitFor(() => {
+      send(document, "pointermove", from.right + 400, y);
+      expect(dragged.container.textContent).toBe("Launch, 2 threads");
+    });
+  });
 
   it("names who is missing when another machine answered without a project", async () => {
     await using stack = new AsyncDisposableStack();
