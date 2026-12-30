@@ -189,6 +189,7 @@ import Migration0176 from "./Migrations/176_DesignAssets.ts";
 import Migration0177 from "./Migrations/177_DesignComments.ts";
 import Migration0178 from "./Migrations/178_Spaces.ts";
 import Migration0179 from "./Migrations/179_SpaceImages.ts";
+import Migration0180 from "./Migrations/180_SharedSpaces.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -371,6 +372,7 @@ const migrationEntries = [
   [177, "DesignComments", Migration0177],
   [178, "Spaces", Migration0178],
   [179, "SpaceImages", Migration0179],
+  [180, "SharedSpaces", Migration0180],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

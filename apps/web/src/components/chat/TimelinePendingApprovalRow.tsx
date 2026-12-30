@@ -11,6 +11,7 @@ import { memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { AsksBelowContext } from "../new-design/requests/asksBelow";
 import { AppCallCard } from "./AppCallCard";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
@@ -60,12 +61,14 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
     (async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) =>
       isMeant(decision) ? onRespondToApproval(requestId, decision) : undefined);
   const m = useMessages();
+  const askedBelow = use(AsksBelowContext);
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // yunoo's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
   const detailPending = approval.detailPending === true;
+  if (askedBelow) return null;
   if (approval.appCall) {
     return (
       <div className="py-1" data-v2-item-type="approval_request">
