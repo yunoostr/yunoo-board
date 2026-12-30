@@ -28735,7 +28735,7 @@
   "f96b566329fc39c2": "Nie udało się skopiować kodu",
   "cf9b3f2f9b4b818a": "Skopiowano kod",
   "c980ee20964df32b": "Ten kod zachowuje rozmiar rysunku na każdym ekranie. Aby dopasowywał się do szerokości strony, użyj ramki z układem automatycznym.",
-  "489813bc626ea9c9": "Ten kod dopasowuje się do szerokości strony, ale to, co w środku umieszczono ręcznie, zachowuje swój rozmiar.",
+  "32252e89cc260047": "Ten kod dopasowuje się do szerokości strony, ale część zawartości zachowuje swoją szerokość. Na wąskim ekranie może wystawać poza krawędź.",
   "25c8d1368369d4f5": [
     "Kod podaje nazwy czcionek, ale ich nie zawiera: ",
     ["names"],

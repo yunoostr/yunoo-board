@@ -26847,7 +26847,7 @@
   "f96b566329fc39c2": "No se pudo copiar el código",
   "cf9b3f2f9b4b818a": "Código copiado",
   "c980ee20964df32b": "Este código conserva el tamaño del dibujo en todas las pantallas. Para que siga el ancho de una página, use un marco con disposición automática.",
-  "489813bc626ea9c9": "Este código sigue el ancho de una página, pero lo que está colocado a mano dentro conserva su tamaño.",
+  "32252e89cc260047": "Este código sigue el ancho de una página, pero parte de lo que contiene conserva su ancho. En una pantalla estrecha, puede sobresalir del borde.",
   "25c8d1368369d4f5": [
     "El código nombra sus fuentes, pero no las contiene: ",
     ["names"],

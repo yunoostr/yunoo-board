@@ -27003,7 +27003,7 @@
   "f96b566329fc39c2": "Der Code konnte nicht kopiert werden",
   "cf9b3f2f9b4b818a": "Code kopiert",
   "c980ee20964df32b": "Dieser Code behält auf jedem Bildschirm die Größe der Zeichnung. Damit er der Breite einer Seite folgt, verwenden Sie einen Rahmen mit automatischer Anordnung.",
-  "489813bc626ea9c9": "Dieser Code folgt der Breite einer Seite, aber was darin von Hand platziert ist, behält seine Größe.",
+  "32252e89cc260047": "Dieser Code folgt der Breite einer Seite, aber manches darin behält seine Breite. Auf einem schmalen Bildschirm kann es über den Rand hinausragen.",
   "25c8d1368369d4f5": [
     "Der Code nennt seine Schriften, enthält sie aber nicht: ",
     ["names"],

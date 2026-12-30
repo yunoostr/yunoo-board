@@ -626,7 +626,10 @@ around what it holds, not with its own box.
   `DesignShape` has to be added there, or the comparison with the canvas fails.
 - **In code, a frame with an automatic layout follows the width of the page**, by the CSS that
   `designLayoutCss` and `designSizeCss` give. Everything else has the place and the size it was drawn
-  with, and the panel says so.
+  with, and the panel says so. That goes for a part of such a frame too: one with a width of its own, or a
+  text as wide as its words, may go past the edge of a narrow page.
+- **Code is copied only when it is that of the drawing as it is now.** The preview may be behind while a
+  change is prepared, and a clipboard does not wait: the button does.
 - **What someone typed is a value in the code**, never a part of it. `codeText.ts` alone writes HTML
   and React, escapes each value, and gives ids and the component names of its own. The code has no
   script, and no address but its images as `data:`. Past a million characters it is only a file.

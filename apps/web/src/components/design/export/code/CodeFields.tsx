@@ -49,10 +49,13 @@ export function CodeLanguageField({
 /** `code` is null while the drawing is measured, or when it cannot be written. */
 export function CopyCode({
   code,
+  isCurrent,
   language,
   name,
 }: {
   readonly code: DesignCode | null;
+  /** False while it is that of the drawing before a change. */
+  readonly isCurrent: boolean;
   readonly language: CodeLanguage;
   readonly name: string;
 }) {
@@ -72,7 +75,7 @@ export function CopyCode({
         </p>
       ) : null}
       <Button
-        disabled={text === null || isTooLong}
+        disabled={text === null || isTooLong || !isCurrent}
         onClick={() => {
           if (text !== null) copyToClipboard(text);
         }}
@@ -107,7 +110,7 @@ export function CodeNotes({
     written.some(({ isFluid }) => !isFluid)
       ? gt`This code keeps the size of the drawing on every screen. To follow the width of a page, use a frame with an automatic layout.`
       : written.some(({ hasFixedParts }) => hasFixedParts)
-        ? gt`This code follows the width of a page, but what is placed by hand inside keeps its size.`
+        ? gt`This code follows the width of a page, but some of what is inside keeps its width. On a narrow screen, it may go past the edge.`
         : null,
     fonts.size === 0
       ? null

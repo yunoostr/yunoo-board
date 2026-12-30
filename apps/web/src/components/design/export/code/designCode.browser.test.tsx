@@ -104,7 +104,7 @@ const placesIn = (made: HTMLElement) => {
 
 it.each([{}, BOX])("lets a frame that lays out take the width of the page %#", async (more) => {
   const { code, made } = await codeOf(card(320, more));
-  expect(code).toMatchObject({ isFluid: true, hasFixedParts: false });
+  expect(code.isFluid).toBe(true);
   for (const shown of made) {
     for (const width of [600, 320, 200]) {
       using _ = shownIn(shown, width);
@@ -154,6 +154,34 @@ it("keeps what was put by hand where it is, and says so", async () => {
   });
   const mixed = await codeOf([frame!, ...held, group, inside]);
   expect(mixed.code).toMatchObject({ isFluid: true, hasFixedParts: true });
+});
+
+const fluid = { sizing: { horizontal: "fill" } };
+const tinted = (more: Props) => ({ ...at(0, 0, 300, 40), fills: fills("#0b5c5c"), ...more });
+const label = (more: Props) => ({ ...at(0, 0, 300, 40), ...words("Low tide at noon"), ...more });
+it.each([
+  ["two columns with a width of their own", "row", "rectangle", tinted({}), true],
+  ["texts as wide as their words", "row", "text", label({ grow: "width" }), true],
+  ["columns that share the width", "row", "rectangle", tinted(fluid), false],
+  ["turned ones in a column", "column", "rectangle", tinted({ ...fluid, rotation: 20 }), true],
+  ["texts that wrap", "column", "text", label({ ...fluid, grow: "height" }), false],
+])("says whether %s keep it on a narrow page", async (_, mode, type, props, keeps) => {
+  const { code, made } = await codeOf([
+    element("root", "frame", "page", {
+      ...at(0, 0, 600, 40),
+      fills: fills("#ffffff"),
+      sizing: { vertical: "hug" },
+      layout: { mode, gap: 0, padding: {} },
+    }),
+    element("a", type, "root", props),
+    element("bb", type, "root", props),
+  ]);
+  expect(code).toMatchObject({ isFluid: true, hasFixedParts: keeps });
+  for (const shown of made) {
+    using _shown = shownIn(shown, 100);
+    // It is laid out as it was drawn, past the frame if it has to be.
+    expect(shown.scrollWidth > 100).toBe(keeps);
+  }
 });
 
 it("does not grow a frame that cuts what it holds", async () => {

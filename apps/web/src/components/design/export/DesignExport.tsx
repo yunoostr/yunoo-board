@@ -231,7 +231,7 @@ function FilesExport({
       isOpen.current = false;
     };
   }, []);
-  const prepared = useExportDrawings(items, attempt);
+  const { drawings: prepared, isCurrent } = useExportDrawings(items, attempt);
   const called = items.map(({ node: { element } }) => ({
     name: layerName(element),
     kind: messages(elementKind(element).label),
@@ -375,7 +375,12 @@ function FilesExport({
         </p>
       ) : null}
       {isCode(format) && files.length === 1 ? (
-        <CopyCode code={codes[0] ?? null} language={format} name={titles[0]!} />
+        <CopyCode
+          code={codes[0] ?? null}
+          isCurrent={isCurrent}
+          language={format}
+          name={titles[0]!}
+        />
       ) : null}
       {isUnread ? (
         <Button variant="outline" onClick={() => setAttempt(attempt + 1)}>

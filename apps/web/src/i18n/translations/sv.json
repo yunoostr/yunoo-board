@@ -26655,7 +26655,7 @@
   "f96b566329fc39c2": "Koden kunde inte kopieras",
   "cf9b3f2f9b4b818a": "Koden har kopierats",
   "c980ee20964df32b": "Koden behåller ritningens storlek på alla skärmar. Använd en ram med automatisk layout om den ska följa sidans bredd.",
-  "489813bc626ea9c9": "Koden följer sidans bredd, men det som är placerat för hand inuti behåller sin storlek.",
+  "32252e89cc260047": "Koden följer sidans bredd, men en del av innehållet behåller sin bredd. På en smal skärm kan det sticka ut över kanten.",
   "25c8d1368369d4f5": [
     "Koden anger sina typsnitt men innehåller dem inte: ",
     ["names"],

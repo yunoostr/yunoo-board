@@ -942,6 +942,32 @@ describe("several elements", () => {
     copied.mockRestore();
   });
 
+  it("are never copied as they were before a change that is not ready yet", async () => {
+    const copied = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    const saying = (text: string) => {
+      const said = { x: 0, y: 0, width: 200, height: 40, runs: { base: { order: "a0", text } } };
+      const all = [elements.get("first")!, element("said", "text", "first", said)];
+      return new Map(all.map((each) => [each.id as string, each]));
+    };
+    await using screen = await open(LARGE, saying("Low tide"));
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(1);
+    await drawn("said").click({ force: true });
+    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByRole("button", { name: "Code" }).click();
+    const copy = page.getByRole("button", { name: /Copy code|Copied/ });
+    await copy.click();
+    expect(copied.mock.lastCall![0]).toContain("Low tide");
+    copied.mockClear();
+    await screen.change(saying("High tide"));
+    // At once: what is copied by then, if anything is, has the change.
+    (copy.element() as HTMLButtonElement).click();
+    for (const [text] of copied.mock.calls) expect(text).toContain("High tide");
+    await expect.element(copy).toBeEnabled();
+    await copy.click();
+    expect(copied.mock.lastCall![0]).toContain("High tide");
+    copied.mockRestore();
+  });
+
   it("show no color and no effect, which are those of one element", async () => {
     await using _ = await open(LARGE);
     await ready();

@@ -131,7 +131,7 @@ export interface DesignCode {
   readonly images: ReadonlyArray<string>;
   /** Whether it follows the width of the page it is put in. */
   readonly isFluid: boolean;
-  /** Whether a part of it is where it was put by hand, and does not follow. */
+  /** Whether a part of it does not follow: put by hand, or with a width of its own. */
   readonly hasFixedParts: boolean;
 }
 
@@ -259,6 +259,7 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
     ),
   });
 
+  let hasFixedParts = false;
   /**
    * Of an element that leaves nothing to see, code has the room it takes in a frame that lays it out,
    * and none of its words.
@@ -269,23 +270,23 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
     const isPutWhole = element.type === "group" || box.rotation !== 0;
     const room = isPutWhole ? uprightAround(placeIn(PAGE_SPACE, outline)) : box;
     const size = { ...designSizeCss(element, holder, room) };
+    if (size.width !== undefined) hasFixedParts = true;
     if (size.width === "max-content") size.width = px(room.width);
     if (size.height === undefined) size["min-height"] ??= px(room.height);
     return { tag: "div", attributes: new Map(), style: new Map(Object.entries(size)), held: [] };
   };
 
-  let hasFixedParts = false;
   const elementTag = (element: Element, node: DesignNode): CodeTag => {
     const holder = holders.get(node.element.id);
     const around = autoLayoutOf(holder?.element);
     const own = autoLayoutOf(node.element);
-    if (holder !== undefined && around === null) hasFixedParts = true;
     const isTop = node === top;
     const { element: said, box } = node;
     const isPutWhole = said.type === "group" || box.rotation !== 0;
     // Where it was put, unless a frame lays it out or it is laid out for the page itself.
     const isPlaced = isPutWhole || (isTop ? own === null : around === null);
     if (isPlaced) {
+      if (!isTop) hasFixedParts = true;
       const tag = plainTag(element, null);
       const shown = own === null ? tag : laidOut(tag, element, own);
       if (isTop) return isPutWhole || !UPRIGHT.has(said.type) ? inArea(shown) : atTop(shown);
@@ -295,6 +296,7 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
     const size: Record<string, string> = isTop
       ? topSize(node)
       : { ...designSizeCss(said, around, { width: box.width, height: box.height }) };
+    if (!isTop && size.width !== undefined) hasFixedParts = true;
     const isFixed = ["width", "height"].every((side) => size[side]?.endsWith("px"));
     const tag = plainTag(element, isFixed ? null : box);
     const style = new Map([["position", "relative"], ...tag.style]);

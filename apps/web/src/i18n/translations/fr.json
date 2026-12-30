@@ -27013,7 +27013,7 @@
   "f96b566329fc39c2": "Le code n’a pas pu être copié",
   "cf9b3f2f9b4b818a": "Code copié",
   "c980ee20964df32b": "Ce code garde la taille du dessin sur tous les écrans. Pour qu’il suive la largeur d’une page, utilisez un cadre avec une mise en page automatique.",
-  "489813bc626ea9c9": "Ce code suit la largeur d’une page, mais ce qui est placé à la main à l’intérieur garde sa taille.",
+  "32252e89cc260047": "Ce code suit la largeur d’une page, mais une partie de ce qu’il contient garde sa largeur. Sur un écran étroit, elle peut dépasser du bord.",
   "25c8d1368369d4f5": [
     "Le code nomme ses polices mais ne les contient pas : ",
     ["names"],

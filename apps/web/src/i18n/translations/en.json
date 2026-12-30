@@ -26462,7 +26462,7 @@
   "f96b566329fc39c2": "The code could not be copied",
   "cf9b3f2f9b4b818a": "Code copied",
   "c980ee20964df32b": "This code keeps the size of the drawing on every screen. To follow the width of a page, use a frame with an automatic layout.",
-  "489813bc626ea9c9": "This code follows the width of a page, but what is placed by hand inside keeps its size.",
+  "32252e89cc260047": "This code follows the width of a page, but some of what is inside keeps its width. On a narrow screen, it may go past the edge.",
   "25c8d1368369d4f5": [
     "The code names its fonts but does not hold them: ",
     ["names"],
