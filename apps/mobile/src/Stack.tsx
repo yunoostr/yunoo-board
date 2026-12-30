@@ -58,6 +58,7 @@ import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
   HardwareKeyboardCommandOverlay,
@@ -231,6 +232,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   NewTaskBranch: msg("Branch"),
   NewTaskRepositories: msg("Repositories"),
   AddProject: msg("Add project"),
+  ThreadDetails: msg("Details"),
   ThreadFiles: msg("Files"),
   Automations: msg("Automations"),
   Automation: msg("Automation"),
@@ -771,6 +773,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: LocalPreviewRouteScreen,
       linking: "environments/:environmentId/local-preview",
       options: immersiveRoute({ fullWidth: true }),
+    }),
+    ThreadDetails: createNativeStackScreen({
+      screen: ThreadDetailsScreen,
+      options: pageRoute(),
     }),
     ThreadReview: createNativeStackScreen({
       screen: ReviewSheet,

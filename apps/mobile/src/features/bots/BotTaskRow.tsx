@@ -28,7 +28,7 @@ import {
 type RowInfo = Pick<ThreadGestureRowInfo, "time" | "settled" | "snoozed">;
 
 /** The task as a screen reader says it: state, title, flags, last message and time. */
-function useTaskLabel(task: BotTask) {
+export function useTaskLabel(task: BotTask) {
   const gt = useGT();
   const { thread } = task;
   const { label, state } = useThreadDot(taskDotThread(task));
