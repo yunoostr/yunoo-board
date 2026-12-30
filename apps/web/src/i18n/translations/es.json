@@ -1506,6 +1506,7 @@
       }
     ]
   ],
+  "1463e88f984c3a80": "Un subagente de este hilo pregunta.",
   "5939640a1b139c05": [
     [
       "count",
@@ -3537,6 +3538,7 @@
   "08a29ac62ed7b44d": "Desfijar",
   "912fa18b4e5bb780": "Quitar de resueltos",
   "1fd83569bffef27c": "Cancelar posposición",
+  "a68cb1ffefd195f8": "El plan está arriba, en la conversación.",
   "0311ad49db915a1c": "Repositorios",
   "ffb70d35dc17a8fa": "Elegir repositorios",
   "3b547051bce84063": "Sin repositorios",
@@ -3556,6 +3558,7 @@
   "cd0fd292769f4198": "Archivo de hook",
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "¿Por qué se me pregunta esto?",
+  "6ea64dac7a097177": [["step"], " de ", ["total"]],
   "2f74dfe54d8347e3": "El acceso completo omite las aprobaciones, pero una regla de preguntar en los ajustes del propio agente coincide con esta acción, así que sigue preguntando. Quita o restringe esa regla para dejar de ver estas solicitudes.",
   "236d0e31211d6ec0": "El acceso completo omite las aprobaciones, pero el agente sigue deteniéndose en algunas comprobaciones de seguridad propias que ningún ajuste puede omitir, como una eliminación cuya ruta no puede verificar. Yunoo no puede desactivarlas, así que revisa la solicitud y apruébala si es lo que esperas.",
   "1c7d050a23500052": [
@@ -5594,6 +5597,7 @@
   "1d97fd51ea7cfe62": "Leer archivos",
   "58d242340f308726": "Explorar archivos del host, buscar en espacios de trabajo e inspeccionar cambios locales.",
   "96abb2b9f5588524": "Escribir archivos",
+  "498c6b3bc4e61548": "Escribe para rechazar y decir qué hacer en su lugar",
   "47767104cca3319b": "Editar archivos del espacio de trabajo y guardar planes en disco.",
   "5986a583df122852": "Ver acceso",
   "bff56e91e88129a9": "Inspeccionar enlaces de emparejamiento y clientes autorizados.",
@@ -6183,6 +6187,7 @@
   "5a8b7ed8982653e0": "Descartar",
   "94097f426322e936": "Aceptar",
   "ac3fff08b014545c": "Toma el control para responder.",
+  "eaae9a415998f2b6": "El plan me parece bien. Adelante.",
   "be1da3273ffdb5bd": "Volver a intentar",
   "4a29bb29589a92c0": "Se rechazó la conexión con el navegador.",
   "0f8bee1d8602ddf7": "Volver a conectar",
@@ -6213,6 +6218,7 @@
   "43679dd7aa6c6db3": "No hay ninguna máquina disponible",
   "6406dacecc1569d7": "Protocolo de clonación",
   "b704172cf66b46a4": ["Carpeta en ", ["machine"]],
+  "d92a88f170a79257": "Puedes elegir varias.",
   "e8e0c22eaa1306d4": "Carpeta en la otra máquina",
   "e713386e51caeebe": [["selected"], " de ", ["total"]],
   "9af8c46d11370074": "Ninguno",
@@ -7291,6 +7297,7 @@
   ],
   "c36d8cc2ca5c87b3": "Falló la actualización del proveedor",
   "cddefc89c74b753c": "Fallaron las actualizaciones de proveedores",
+  "843eb833c85fcfa2": "Esta solicitud se rechazó en otro lugar.",
   "f6fa827ac8537e98": ["Actualizando ", ["provider"]],
   "a32905165825492a": [
     [
@@ -8175,6 +8182,7 @@
   "56f37ff8ca568059": "pila",
   "6831e9a46cbd8939": "cadena",
   "3326a14ee3ac5341": "Añadir al chat",
+  "d2155931ec148d91": ["«", ["title"], "»"],
   "54346cbaeca965aa": "Copiar",
   "e210444d674a40d1": "Pegar",
   "c84cb9c747bf311d": "Seleccionar todo",
@@ -8655,6 +8663,7 @@
   "b17960a16cc445b4": "Falló el guardado. Prueba a volver a conectar y guardar de nuevo.",
   "917a4fde1c0f4874": "Actualiza los servidores antiguos para guardar este ajuste.",
   "80d6f348b2263cd0": "Ajuste guardado en algunos entornos",
+  "73a550ee3cbe89ba": "Enviar las respuestas",
   "e75521c17d51ef09": ["Guardado en ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Abrir en el panel lateral",
   "8d739f39efade9eb": ["No se pudo copiar. Escribe ", ["command"], " en su lugar."],
@@ -8846,6 +8855,7 @@
   "76711c22a3f59fcb": "La API del portapapeles no está disponible al copiar el informe de error.",
   "7a679c7892b828b7": "No se pudo copiar el informe de error al portapapeles.",
   "207c38a9d85f6d9a": "Se produjo un error inesperado en el enrutador.",
+  "130064d3eefe40e6": "Esta solicitud ya no está pendiente.",
   "8e4277cf7192b12d": "Algo salió mal.",
   "8aaa4a65ac8ecb40": "Copiar error",
   "f08afb1daf7281d0": "Página no encontrada",
@@ -8958,6 +8968,7 @@
   "27f7f13ca486125e": "Apps populares",
   "81bcabfc3450cf51": "Ruta de Atelier",
   "9ce9ed0fe1bd032e": "Buscar una app o un skill",
+  "46aeb6f4cdfa83ae": "Ocultar la solicitud",
   "9d40334d5855c751": "Buscar un skill",
   "77012cd2f125fca8": "Lo que muestra el Atelier",
   "549a59d72a25fcb7": "Todo",
@@ -11788,6 +11799,7 @@
   "719979312f837062": "Añade un comentario opcional...",
   "5faaba2f94d48413": "Acortar comentario",
   "55ea4384a5bea291": "Guardar",
+  "ff3cd72f5b25ab2d": "Corregir",
   "f4238bce6dd83f34": [
     "Los comentarios pueden tener hasta",
     " ",
@@ -14915,6 +14927,7 @@
   "544ca0669101a2cc": "Este EPUB no tiene un paquete legible.",
   "5834f1af0bd80ae1": "Este EPUB no tiene capítulos o tiene demasiados para previsualizarlo.",
   "118c1c3478dc67f9": "Este EPUB no contiene capítulos ni páginas de imágenes legibles.",
+  "cb83e14ad717d5f0": "Siguiente pregunta",
   "38ddc7b1336999bb": "Una celda del notebook es demasiado grande para previsualizarla.",
   "0215dca0f25dada7": "La vista previa admite notebooks de la versión 4 con hasta 500 celdas.",
   "aa896fe79afbd359": "Una celda del notebook tiene demasiadas salidas para previsualizarla.",
@@ -17895,6 +17908,7 @@
       }
     ]
   ],
+  "057d9fb27cf637a5": "¿Te parece bien este plan?",
   "b834492b2dc4da77": "Revisión descartada",
   "71bd2e95345758b0": "Revisores",
   "cc01216ec16e1229": [
@@ -18504,6 +18518,7 @@
   "c1e21a2592faaa88": "Escribe para buscar en tu proyecto.",
   "87cdf1594c1d940e": "Buscando…",
   "131f2af2717d2232": "Expresión regular no válida",
+  "9acfae6898591435": "App",
   "c9da72a875e4c67b": "La API del portapapeles no está disponible al copiar la versión.",
   "739ae9d3715dd287": "No se pudo copiar la versión al portapapeles.",
   "159a22a3fe191ef2": "No se pudo copiar la versión",
@@ -18727,6 +18742,7 @@
   "355a2fee28a2a337": "Barras",
   "9d870d19f23c6721": "Solo los temas integrados muestran ilustración, así que este tema muestra la etiqueta de versión.",
   "054c67007b708d88": "Solo los temas integrados muestran ilustración.",
+  "0d8f3ad3e89e0072": "Esta solicitud se respondió en otro lugar.",
   "6e13e4652caf699a": "Elige cómo se identifican los entornos Dev.",
   "1147dd45974e9e2d": "Muestra la ilustración de Dev en la cabecera de la barra lateral.",
   "a995ac8a302b6845": "Colores y temas",
@@ -18790,6 +18806,11 @@
         "other": [["count"], " ámbitos"]
       }
     ]
+  ],
+  "921f1df0e57cb7b1": [
+    "Escribe para rechazar las ",
+    ["count"],
+    " solicitudes y decir qué hacer en su lugar"
   ],
   "e7daed778fd4247a": [["label"], ": mostrar ", ["scopes"]],
   "04f729dd1a840032": "No se pudo copiar el enlace de la app alojada",
@@ -19478,6 +19499,7 @@
   "b02fc2f6eb31e3b3": "Conectar Composio",
   "45fa4b024c20c3e3": "Abrir el Atelier",
   "4c97bfea6ee5dd32": "Cuando un bot usa una app, la solicitud pasa por los servidores de Composio, que guardan un historial de las llamadas.",
+  "132c30775822118a": "Mostrar la solicitud",
   "275595605f910ad6": "Lo que guardan",
   "2421096a011ec2e8": [
     "Contadas por Yunoo. El límite depende de su plan de Composio:",
@@ -19486,6 +19508,7 @@
     "."
   ],
   "c543e53f7fef2e1e": "¿Desconectar Composio?",
+  "2174d61a3bcf0a4e": "El agente empieza en cuanto aceptes.",
   "66a51be3780f5d1c": "Tu plan de Composio se ha quedado sin llamadas",
   "aa5e71bf20f79910": ["En pausa para todos tus bots: ", ["apps"], "."],
   "722e3d6916a24478": [
@@ -20921,6 +20944,7 @@
   "5b94e4df777b5267": ["Vincular varias máquinas desde ", ["source"]],
   "7a06c344a44a1337": "No seleccionar nada",
   "9dd213c5175c8eca": "Seleccionar todo",
+  "5c134eb78fc62ec2": "El agente se ha detenido: ya no se puede responder a esta solicitud.",
   "9a39c49efb0558f8": [
     "No se pudo comprobar qué máquinas ya están vinculadas, así que no se puede elegir ninguna: ",
     ["error"]
@@ -21626,6 +21650,7 @@
   "1f35e850ab93cd2b": "Cerrado",
   "a2abf7c762846f68": "Imagen",
   "f72598ea3e1c3139": "Elemento",
+  "c1dc67b3981fc132": "Esta solicitud se permitió en otro lugar.",
   "5ce0a9e744bc0d05": "Formas",
   "233ecd285dd4de93": "Una pantalla de app",
   "4bc6a691b10d7f1a": "En Diseño, dibuja una pantalla de app:",
@@ -22556,6 +22581,7 @@
   "bbcecf4812943489": "Actualizar",
   "a60e4199926f5697": "Actualizar servidor",
   "1c683ad0ce1116f0": "Permitido",
+  "2769e4f0094eccbb": "Cerrar esta ejecución",
   "a7074e485249126d": "No concedido",
   "32659cddbd37d220": "Estos permisos se aplican a tu ruta activa. Otras rutas pueden tener permisos distintos.",
   "26fa470bd81ee396": "Estos permisos se aplican a la conexión actual de este cliente.",
@@ -22834,6 +22860,7 @@
   "228fbe1ed8abbc08": "Resuelve un hilo cuando se fusiona su pull request. Las pull requests cerradas se siguen resolviendo automáticamente.",
   "044afcb0ca6a65e0": "Restablecer la resolución automática al fusionar al valor predeterminado",
   "b15891e39aabdcdc": "Los hilos de la barra lateral sin actividad durante este tiempo se resuelven automáticamente.",
+  "f12fd2fc03d75e75": [["name"], " empieza en cuanto aceptes."],
   "f04a742044ab187f": "Restablecer la resolución automática al valor predeterminado",
   "35529621835469c0": "Cualquier actividad nueva quita automáticamente un hilo de resueltos.",
   "a615ef88ebb1a9d0": "La inactividad no resuelve los hilos con pull request. Fusionar y cerrar sí.",
@@ -24013,6 +24040,7 @@
   "654059c6cbe0581c": ["Elegir color de ", ["label"]],
   "156fbc5f4fd7a7e1": ["Ocultar el uso de ", ["label"]],
   "666d3ae547c52d56": ["Mostrar el uso de ", ["label"]],
+  "a322bf6709158b2d": "Después de esta viene otra solicitud.",
   "26bb9bbd04ac2989": ["Ocultar dónde se usa ", ["label"]],
   "4bb66ab49793788e": ["Mostrar dónde se usa ", ["label"]],
   "9020c1329726ca18": ["Valor hexadecimal de ", ["label"]],
@@ -24086,6 +24114,7 @@
   "879a50cb8891852d": "Filtrar colores",
   "bf893040e7e8c981": "Usar colores de tema avanzados",
   "018b87ec73c21f0c": "Editar tema",
+  "3d4237998e6d0845": "Envía o borra tu mensaje para aceptar el plan.",
   "3fb59c16c7df258b": "Crear tema",
   "aa7d39bce794d76c": "Selecciona un elemento · Esc para cancelar",
   "4bc9bf76738fd405": [
@@ -27041,6 +27070,7 @@
     " lo que ya está hecho antes de reanudar: al reanudar, este paso empieza de nuevo en otro hilo y puede hacer el mismo trabajo por segunda vez."
   ],
   "04f2b5819429b0c7": [["machine"], " se reinició mientras el bot trabajaba"],
+  "e58c8f5061184668": "Desplázate para leerlo todo.",
   "74842e39e1c36553": [["machine"], " lleva días sin responder"],
   "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
   "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
@@ -27731,6 +27761,7 @@
   "5a16e9db28d23677": [{ "i": 1, "v": "v" }, " consultó contactos o empresas"],
   "9c0f650d66629386": [{ "i": 1, "v": "v" }, " intentó consultar contactos o empresas"],
   "6a997ee3c7307c1b": [{ "i": 1, "v": "v" }, " consultó tareas o proyectos"],
+  "28ace71c6c542680": [["name"], " encargó esta parte a un subagente."],
   "c5dc4510a8b9ce0b": [{ "i": 1, "v": "v" }, " intentó consultar tareas o proyectos"],
   "3347e8c99a729cfa": [{ "i": 1, "v": "v" }, " envió o publicó un mensaje"],
   "b2bbdbfd08858f4b": [{ "i": 1, "v": "v" }, " intentó enviar o publicar un mensaje"],

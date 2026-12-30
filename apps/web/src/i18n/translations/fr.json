@@ -1504,6 +1504,7 @@
       }
     ]
   ],
+  "1463e88f984c3a80": "Un sous-agent de ce fil demande.",
   "5939640a1b139c05": [
     [
       "count",
@@ -3539,6 +3540,7 @@
   "08a29ac62ed7b44d": "Désépingler",
   "912fa18b4e5bb780": "Rouvrir",
   "1fd83569bffef27c": "Annuler le report",
+  "a68cb1ffefd195f8": "Le plan est au-dessus, dans la conversation.",
   "0311ad49db915a1c": "Dépôts",
   "ffb70d35dc17a8fa": "Choisir les dépôts",
   "3b547051bce84063": "Aucun dépôt",
@@ -3558,6 +3560,7 @@
   "cd0fd292769f4198": "Fichier de hook",
   "86fd5e56fce46f08": "Hook configuré",
   "983f531acc51c3c2": "Pourquoi cette question ?",
+  "6ea64dac7a097177": [["step"], " sur ", ["total"]],
   "2f74dfe54d8347e3": "L’accès complet ignore les approbations, mais une règle « ask » dans les paramètres de l’agent correspond à cette action ; il demande donc quand même. Supprimez ou restreignez cette règle pour ne plus voir ces demandes.",
   "236d0e31211d6ec0": "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. Yunoo ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez.",
   "1c7d050a23500052": [
@@ -5596,6 +5599,7 @@
   "1d97fd51ea7cfe62": "Lire les fichiers",
   "58d242340f308726": "Parcourir les fichiers de l’hôte, rechercher dans les espaces de travail et inspecter les modifications locales.",
   "96abb2b9f5588524": "Écrire des fichiers",
+  "498c6b3bc4e61548": "Écrivez pour refuser et dire quoi faire à la place",
   "47767104cca3319b": "Modifier les fichiers de l’espace de travail et enregistrer les plans sur le disque.",
   "5986a583df122852": "Voir les accès",
   "bff56e91e88129a9": "Inspecter les liens d’appairage et les clients autorisés.",
@@ -6191,6 +6195,7 @@
   "5a8b7ed8982653e0": "Ignorer",
   "94097f426322e936": "Accepter",
   "ac3fff08b014545c": "Prenez le contrôle pour répondre.",
+  "eaae9a415998f2b6": "Le plan me convient. Vas-y.",
   "be1da3273ffdb5bd": "Réessayer",
   "4a29bb29589a92c0": "La connexion au navigateur a été refusée.",
   "0f8bee1d8602ddf7": "Se reconnecter",
@@ -6221,6 +6226,7 @@
   "43679dd7aa6c6db3": "Aucune machine disponible",
   "6406dacecc1569d7": "Protocole de clonage",
   "b704172cf66b46a4": ["Dossier sur ", ["machine"]],
+  "d92a88f170a79257": "Vous pouvez en choisir plusieurs.",
   "e8e0c22eaa1306d4": "Dossier sur l’autre machine",
   "e713386e51caeebe": [["selected"], " sur ", ["total"]],
   "9af8c46d11370074": "Aucun",
@@ -7311,6 +7317,7 @@
   ],
   "c36d8cc2ca5c87b3": "Échec de la mise à jour du fournisseur",
   "cddefc89c74b753c": "Échec des mises à jour des fournisseurs",
+  "843eb833c85fcfa2": "Cette demande a été refusée ailleurs.",
   "f6fa827ac8537e98": ["Mise à jour de ", ["provider"]],
   "a32905165825492a": [
     [
@@ -8191,6 +8198,7 @@
   "56f37ff8ca568059": "pile",
   "6831e9a46cbd8939": "chaîne",
   "3326a14ee3ac5341": "Ajouter à la discussion",
+  "d2155931ec148d91": ["« ", ["title"], " »"],
   "54346cbaeca965aa": "Copier",
   "e210444d674a40d1": "Coller",
   "c84cb9c747bf311d": "Tout sélectionner",
@@ -8680,6 +8688,7 @@
   "b17960a16cc445b4": "L’enregistrement a échoué. Essayez de vous reconnecter puis d’enregistrer à nouveau.",
   "917a4fde1c0f4874": "Mettez à jour les anciens serveurs pour enregistrer ce paramètre.",
   "80d6f348b2263cd0": "Paramètre enregistré sur certains environnements",
+  "73a550ee3cbe89ba": "Envoyer les réponses",
   "e75521c17d51ef09": ["Enregistré sur ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Ouvrir dans le panneau latéral",
   "8d739f39efade9eb": ["Copie impossible. Saisissez plutôt ", ["command"], "."],
@@ -8874,6 +8883,7 @@
   "76711c22a3f59fcb": "L’API Presse-papiers n’est pas disponible pour copier le rapport d’erreur.",
   "7a679c7892b828b7": "Impossible de copier le rapport d’erreur dans le presse-papiers.",
   "207c38a9d85f6d9a": "Une erreur de routage inattendue s’est produite.",
+  "130064d3eefe40e6": "Cette demande n’attend plus.",
   "8e4277cf7192b12d": "Une erreur s’est produite.",
   "8aaa4a65ac8ecb40": "Copier l’erreur",
   "f08afb1daf7281d0": "Page introuvable",
@@ -8989,6 +8999,7 @@
   "27f7f13ca486125e": "Apps populaires",
   "81bcabfc3450cf51": "Fil d'Ariane de l'Atelier",
   "9ce9ed0fe1bd032e": "Chercher une app ou un skill",
+  "46aeb6f4cdfa83ae": "Masquer la demande",
   "9d40334d5855c751": "Chercher un skill",
   "77012cd2f125fca8": "Ce que montre l’Atelier",
   "549a59d72a25fcb7": "Tout",
@@ -11867,6 +11878,7 @@
   "719979312f837062": "Ajoutez un commentaire facultatif...",
   "5faaba2f94d48413": "Raccourcir le commentaire",
   "55ea4384a5bea291": "Enregistrer",
+  "ff3cd72f5b25ab2d": "Corriger",
   "f4238bce6dd83f34": [
     "Les commentaires peuvent contenir jusqu’à",
     " ",
@@ -15011,6 +15023,7 @@
   "544ca0669101a2cc": "Cet EPUB n’a aucun package lisible.",
   "5834f1af0bd80ae1": "Cet EPUB n’a aucun chapitre ou en a trop pour l’aperçu.",
   "118c1c3478dc67f9": "Cet EPUB ne contient aucun chapitre ni aucune page illustrée lisible.",
+  "cb83e14ad717d5f0": "Question suivante",
   "38ddc7b1336999bb": "Une cellule du notebook est trop volumineuse pour l’aperçu.",
   "0215dca0f25dada7": "L’aperçu prend en charge les notebooks version 4 jusqu’à 500 cellules.",
   "aa896fe79afbd359": "Une cellule du notebook a trop de sorties pour l’aperçu.",
@@ -17996,6 +18009,7 @@
       }
     ]
   ],
+  "057d9fb27cf637a5": "Ce plan vous convient-il ?",
   "b834492b2dc4da77": "Revue rejetée",
   "71bd2e95345758b0": "Relecteurs",
   "cc01216ec16e1229": [
@@ -18601,6 +18615,7 @@
   "c1e21a2592faaa88": "Tapez pour rechercher dans tout votre projet.",
   "87cdf1594c1d940e": "Recherche…",
   "131f2af2717d2232": "Expression régulière non valide",
+  "9acfae6898591435": "App",
   "c9da72a875e4c67b": "L’API Presse-papiers n’est pas disponible pour copier la version.",
   "739ae9d3715dd287": "Impossible de copier la version dans le presse-papiers.",
   "159a22a3fe191ef2": "Impossible de copier la version",
@@ -18824,6 +18839,7 @@
   "355a2fee28a2a337": "Barres",
   "9d870d19f23c6721": "Seuls les thèmes intégrés affichent une illustration ; ce thème affiche donc la pastille de version.",
   "054c67007b708d88": "Seuls les thèmes intégrés affichent une illustration.",
+  "0d8f3ad3e89e0072": "Cette demande a reçu une réponse ailleurs.",
   "6e13e4652caf699a": "Choisissez comment les environnements Dev sont identifiés.",
   "1147dd45974e9e2d": "Afficher l’illustration Dev dans l’en-tête de la barre latérale.",
   "a995ac8a302b6845": "Couleurs et thèmes",
@@ -18887,6 +18903,11 @@
         "other": [["count"], " portées"]
       }
     ]
+  ],
+  "921f1df0e57cb7b1": [
+    "Écrivez pour refuser les ",
+    ["count"],
+    " demandes et dire quoi faire à la place"
   ],
   "e7daed778fd4247a": [["label"], " : afficher ", ["scopes"]],
   "04f729dd1a840032": "Impossible de copier le lien de l’app hébergée",
@@ -19582,6 +19603,7 @@
   "b02fc2f6eb31e3b3": "Connecter Composio",
   "45fa4b024c20c3e3": "Ouvrir l'Atelier",
   "4c97bfea6ee5dd32": "Quand un bot utilise une app, la demande passe par les serveurs de Composio, qui gardent un historique des appels.",
+  "132c30775822118a": "Afficher la demande",
   "275595605f910ad6": "Ce qu'ils gardent",
   "2421096a011ec2e8": [
     "Comptés par Yunoo. La limite dépend de votre offre Composio :",
@@ -19590,6 +19612,7 @@
     "."
   ],
   "c543e53f7fef2e1e": "Déconnecter Composio ?",
+  "2174d61a3bcf0a4e": "L’agent commence dès que vous acceptez.",
   "66a51be3780f5d1c": "Votre forfait Composio n’a plus d’appels",
   "aa5e71bf20f79910": ["En pause pour tous vos bots : ", ["apps"], "."],
   "722e3d6916a24478": [
@@ -21042,6 +21065,7 @@
   "5b94e4df777b5267": ["Lier plusieurs machines depuis ", ["source"]],
   "7a06c344a44a1337": "Tout désélectionner",
   "9dd213c5175c8eca": "Tout sélectionner",
+  "5c134eb78fc62ec2": "L’agent s’est arrêté : on ne peut plus répondre à cette demande.",
   "9a39c49efb0558f8": [
     "Impossible de vérifier quelles machines sont déjà associées ; aucune ne peut donc être choisie : ",
     ["error"]
@@ -21748,6 +21772,7 @@
   "1f35e850ab93cd2b": "Fermé",
   "a2abf7c762846f68": "Image",
   "f72598ea3e1c3139": "Élément",
+  "c1dc67b3981fc132": "Cette demande a été autorisée ailleurs.",
   "5ce0a9e744bc0d05": "Formes",
   "233ecd285dd4de93": "Un écran d'application",
   "4bc6a691b10d7f1a": "Dans Design, dessine un écran d'application :",
@@ -22685,6 +22710,7 @@
   "bbcecf4812943489": "Mettre à jour",
   "a60e4199926f5697": "Mettre à jour le serveur",
   "1c683ad0ce1116f0": "Autorisé",
+  "2769e4f0094eccbb": "Clore ce travail",
   "a7074e485249126d": "Non accordé",
   "32659cddbd37d220": "Ces autorisations s’appliquent à votre route active. D’autres routes peuvent avoir des autorisations différentes.",
   "26fa470bd81ee396": "Ces autorisations s’appliquent à la connexion actuelle de ce client.",
@@ -22963,6 +22989,7 @@
   "228fbe1ed8abbc08": "Clôt un fil quand sa pull request est fusionnée. Les pull requests fermées sont toujours closes automatiquement.",
   "044afcb0ca6a65e0": "Réinitialiser la clôture automatique à la fusion à la valeur par défaut",
   "b15891e39aabdcdc": "Les fils de la barre latérale sans activité pendant cette durée sont clos automatiquement.",
+  "f12fd2fc03d75e75": [["name"], " commence dès que vous acceptez."],
   "f04a742044ab187f": "Réinitialiser la clôture automatique à la valeur par défaut",
   "35529621835469c0": "Toute nouvelle activité rouvre automatiquement un fil clos.",
   "a615ef88ebb1a9d0": "L’inactivité ne clôt pas les fils qui ont une pull request. La fusion et la fermeture le font toujours.",
@@ -24145,6 +24172,7 @@
   "654059c6cbe0581c": ["Choisir la couleur ", ["label"]],
   "156fbc5f4fd7a7e1": ["Masquer l’utilisation de ", ["label"]],
   "666d3ae547c52d56": ["Afficher l’utilisation de ", ["label"]],
+  "a322bf6709158b2d": "Une autre demande vient après celle-ci.",
   "26bb9bbd04ac2989": ["Masquer où ", ["label"], " est utilisé"],
   "4bb66ab49793788e": ["Afficher où ", ["label"], " est utilisé"],
   "9020c1329726ca18": ["Valeur hexadécimale de ", ["label"]],
@@ -24222,6 +24250,7 @@
   "879a50cb8891852d": "Filtrer les couleurs",
   "bf893040e7e8c981": "Utiliser les couleurs avancées du thème",
   "018b87ec73c21f0c": "Modifier le thème",
+  "3d4237998e6d0845": "Envoyez ou effacez votre message pour accepter le plan.",
   "3fb59c16c7df258b": "Créer un thème",
   "aa7d39bce794d76c": "Sélectionnez un élément · Esc pour annuler",
   "4bc9bf76738fd405": [
@@ -27193,6 +27222,7 @@
     " ce qui est déjà fait avant de reprendre : la reprise recommence cette étape dans un nouveau fil, et peut faire le même travail une seconde fois."
   ],
   "04f2b5819429b0c7": [["machine"], " a redémarré pendant le travail du bot"],
+  "e58c8f5061184668": "Faites défiler pour tout lire.",
   "74842e39e1c36553": [["machine"], " est injoignable depuis des jours"],
   "dedd3b37dbfd36d5": ["le fil du bot n’est plus sur ", ["machine"]],
   "b9ad3aa45f6882e8": ["le fil du bot sur ", ["machine"], " a continué sans cette exécution"],
@@ -27893,6 +27923,7 @@
   "5a16e9db28d23677": [{ "i": 1, "v": "v" }, " a consulté des contacts ou des entreprises"],
   "9c0f650d66629386": [{ "i": 1, "v": "v" }, " a voulu consulter des contacts ou des entreprises"],
   "6a997ee3c7307c1b": [{ "i": 1, "v": "v" }, " a consulté des tâches ou des projets"],
+  "28ace71c6c542680": [["name"], " a confié cette partie à un sous-agent."],
   "c5dc4510a8b9ce0b": [{ "i": 1, "v": "v" }, " a voulu consulter des tâches ou des projets"],
   "3347e8c99a729cfa": [{ "i": 1, "v": "v" }, " a envoyé ou publié un message"],
   "b2bbdbfd08858f4b": [{ "i": 1, "v": "v" }, " a voulu envoyer ou publier un message"],

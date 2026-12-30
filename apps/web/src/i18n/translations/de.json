@@ -1517,6 +1517,7 @@
       }
     ]
   ],
+  "1463e88f984c3a80": "Ein Unteragent dieses Threads fragt.",
   "5939640a1b139c05": [
     [
       "count",
@@ -3557,6 +3558,7 @@
   "08a29ac62ed7b44d": "Loslösen",
   "912fa18b4e5bb780": "Erledigt aufheben",
   "1fd83569bffef27c": "Zurückstellen aufheben",
+  "a68cb1ffefd195f8": "Der Plan steht oben in der Unterhaltung.",
   "0311ad49db915a1c": "Repositorys",
   "ffb70d35dc17a8fa": "Repositorys auswählen",
   "3b547051bce84063": "Keine Repositorys",
@@ -3576,6 +3578,7 @@
   "cd0fd292769f4198": "Hook-Datei",
   "86fd5e56fce46f08": "Konfigurierter Hook",
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
+  "6ea64dac7a097177": [["step"], " von ", ["total"]],
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
   "236d0e31211d6ec0": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. Yunoo kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
   "1c7d050a23500052": [
@@ -5634,6 +5637,7 @@
   "1d97fd51ea7cfe62": "Dateien lesen",
   "58d242340f308726": "Dateien des Hosts durchsuchen, Arbeitsbereiche durchsuchen und lokale Änderungen prüfen.",
   "96abb2b9f5588524": "Dateien schreiben",
+  "498c6b3bc4e61548": "Schreibe, um abzulehnen und zu sagen, was stattdessen zu tun ist",
   "47767104cca3319b": "Dateien im Arbeitsbereich bearbeiten und Pläne auf der Festplatte speichern.",
   "5986a583df122852": "Zugriff ansehen",
   "bff56e91e88129a9": "Kopplungslinks und autorisierte Clients prüfen.",
@@ -6225,6 +6229,7 @@
   "5a8b7ed8982653e0": "Verwerfen",
   "94097f426322e936": "Annehmen",
   "ac3fff08b014545c": "Übernimm die Steuerung, um zu antworten.",
+  "eaae9a415998f2b6": "Der Plan passt für mich. Leg los.",
   "be1da3273ffdb5bd": "Erneut versuchen",
   "4a29bb29589a92c0": "Die Browserverbindung wurde abgelehnt.",
   "0f8bee1d8602ddf7": "Neu verbinden",
@@ -6255,6 +6260,7 @@
   "43679dd7aa6c6db3": "Kein Rechner verfügbar",
   "6406dacecc1569d7": "Klon-Protokoll",
   "b704172cf66b46a4": ["Ordner auf ", ["machine"]],
+  "d92a88f170a79257": "Du kannst mehrere auswählen.",
   "e8e0c22eaa1306d4": "Ordner auf dem anderen Rechner",
   "e713386e51caeebe": [["selected"], " von ", ["total"]],
   "9af8c46d11370074": "Keine",
@@ -7332,6 +7338,7 @@
   ],
   "c36d8cc2ca5c87b3": "Anbieter-Update fehlgeschlagen",
   "cddefc89c74b753c": "Anbieter-Updates fehlgeschlagen",
+  "843eb833c85fcfa2": "Diese Anfrage wurde anderswo abgelehnt.",
   "f6fa827ac8537e98": [["provider"], " wird aktualisiert"],
   "a32905165825492a": [
     [
@@ -8189,6 +8196,7 @@
   "56f37ff8ca568059": "Stack",
   "6831e9a46cbd8939": "Kette",
   "3326a14ee3ac5341": "Zum Chat hinzufügen",
+  "d2155931ec148d91": ["„", ["title"], "“"],
   "54346cbaeca965aa": "Kopieren",
   "e210444d674a40d1": "Einfügen",
   "c84cb9c747bf311d": "Alles auswählen",
@@ -8705,6 +8713,7 @@
   "b17960a16cc445b4": "Das Speichern ist fehlgeschlagen. Verbinde dich neu und speichere erneut.",
   "917a4fde1c0f4874": "Aktualisiere ältere Server, um diese Einstellung zu speichern.",
   "80d6f348b2263cd0": "Einstellung in einigen Umgebungen gespeichert",
+  "73a550ee3cbe89ba": "Antworten senden",
   "e75521c17d51ef09": ["Gespeichert auf ", ["environments"], "."],
   "5ddd22b70b76ed3e": "In Seitenleiste öffnen",
   "8d739f39efade9eb": ["Kopieren fehlgeschlagen. Gib stattdessen ", ["command"], " ein."],
@@ -8898,6 +8907,7 @@
   "76711c22a3f59fcb": "Die Zwischenablage-API ist beim Kopieren des Fehlerberichts nicht verfügbar.",
   "7a679c7892b828b7": "Der Fehlerbericht konnte nicht in die Zwischenablage kopiert werden.",
   "207c38a9d85f6d9a": "Ein unerwarteter Router-Fehler ist aufgetreten.",
+  "130064d3eefe40e6": "Diese Anfrage wartet nicht mehr.",
   "8e4277cf7192b12d": "Etwas ist schiefgelaufen.",
   "8aaa4a65ac8ecb40": "Fehler kopieren",
   "f08afb1daf7281d0": "Seite nicht gefunden",
@@ -9010,6 +9020,7 @@
   "27f7f13ca486125e": "Beliebte Apps",
   "81bcabfc3450cf51": "Atelier-Navigationspfad",
   "9ce9ed0fe1bd032e": "App oder Skill suchen",
+  "46aeb6f4cdfa83ae": "Anfrage ausblenden",
   "9d40334d5855c751": "Skill suchen",
   "77012cd2f125fca8": "Was das Atelier zeigt",
   "549a59d72a25fcb7": "Alle",
@@ -11929,6 +11940,7 @@
   "719979312f837062": "Optionalen Kommentar hinzufügen...",
   "5faaba2f94d48413": "Kommentar kürzen",
   "55ea4384a5bea291": "Speichern",
+  "ff3cd72f5b25ab2d": "Korrigieren",
   "f4238bce6dd83f34": [
     "Kommentare können bis zu",
     " ",
@@ -15112,6 +15124,7 @@
   "544ca0669101a2cc": "Dieses EPUB hat kein lesbares Paket.",
   "5834f1af0bd80ae1": "Dieses EPUB hat keine oder zu viele Kapitel für die Vorschau.",
   "118c1c3478dc67f9": "Diese EPUB-Datei enthält keine lesbaren Kapitel oder Bildseiten.",
+  "cb83e14ad717d5f0": "Nächste Frage",
   "38ddc7b1336999bb": "Eine Notebook-Zelle ist zu groß für die Vorschau.",
   "0215dca0f25dada7": "Die Vorschau unterstützt Notebooks der Version 4 mit bis zu 500 Zellen.",
   "aa896fe79afbd359": "Eine Notebook-Zelle hat zu viele Ausgaben für die Vorschau.",
@@ -18043,6 +18056,7 @@
       }
     ]
   ],
+  "057d9fb27cf637a5": "Passt dieser Plan für dich?",
   "b834492b2dc4da77": "Review verworfen",
   "71bd2e95345758b0": "Reviewer",
   "cc01216ec16e1229": [
@@ -18637,6 +18651,7 @@
   "c1e21a2592faaa88": "Tippe, um dein Projekt zu durchsuchen.",
   "87cdf1594c1d940e": "Wird gesucht…",
   "131f2af2717d2232": "Ungültiger regulärer Ausdruck",
+  "9acfae6898591435": "App",
   "c9da72a875e4c67b": "Die Zwischenablage-API ist beim Kopieren der Version nicht verfügbar.",
   "739ae9d3715dd287": "Die Version konnte nicht in die Zwischenablage kopiert werden.",
   "159a22a3fe191ef2": "Version konnte nicht kopiert werden",
@@ -18860,6 +18875,7 @@
   "355a2fee28a2a337": "Balken",
   "9d870d19f23c6721": "Nur integrierte Designs zeigen Artwork, daher zeigt dieses Design das Versions-Badge.",
   "054c67007b708d88": "Nur integrierte Designs zeigen Artwork.",
+  "0d8f3ad3e89e0072": "Diese Anfrage wurde anderswo beantwortet.",
   "6e13e4652caf699a": "Wähle, wie Dev-Umgebungen gekennzeichnet werden.",
   "1147dd45974e9e2d": "Dev-Artwork im Kopf der Seitenleiste anzeigen.",
   "a995ac8a302b6845": "Farben & Designs",
@@ -18923,6 +18939,11 @@
         "other": [["count"], " Berechtigungen"]
       }
     ]
+  ],
+  "921f1df0e57cb7b1": [
+    "Schreibe, um die ",
+    ["count"],
+    " Anfragen abzulehnen und zu sagen, was stattdessen zu tun ist"
   ],
   "e7daed778fd4247a": [["label"], ": ", ["scopes"], " anzeigen"],
   "04f729dd1a840032": "Link zur gehosteten App konnte nicht kopiert werden",
@@ -19628,6 +19649,7 @@
   "b02fc2f6eb31e3b3": "Composio verbinden",
   "45fa4b024c20c3e3": "Atelier öffnen",
   "4c97bfea6ee5dd32": "Wenn ein Bot eine App nutzt, läuft die Anfrage über die Server von Composio, die einen Verlauf der Aufrufe aufbewahren.",
+  "132c30775822118a": "Anfrage anzeigen",
   "275595605f910ad6": "Was dort gespeichert wird",
   "2421096a011ec2e8": [
     "Von Yunoo gezählt. Das Limit hängt von Ihrem Composio-Tarif ab:",
@@ -19636,6 +19658,7 @@
     "."
   ],
   "c543e53f7fef2e1e": "Composio trennen?",
+  "2174d61a3bcf0a4e": "Der Agent beginnt, sobald du zustimmst.",
   "66a51be3780f5d1c": "Dein Composio-Tarif hat keine Aufrufe mehr",
   "aa5e71bf20f79910": ["Für alle deine Bots pausiert: ", ["apps"], "."],
   "722e3d6916a24478": [
@@ -21071,6 +21094,7 @@
   "5b94e4df777b5267": ["Mehrere Rechner von ", ["source"], " aus verknüpfen"],
   "7a06c344a44a1337": "Nichts auswählen",
   "9dd213c5175c8eca": "Alles auswählen",
+  "5c134eb78fc62ec2": "Der Agent hat angehalten: Diese Anfrage kann nicht mehr beantwortet werden.",
   "9a39c49efb0558f8": [
     "Es konnte nicht geprüft werden, welche Rechner bereits verknüpft sind, daher kann keiner ausgewählt werden: ",
     ["error"]
@@ -21772,6 +21796,7 @@
   "1f35e850ab93cd2b": "Geschlossen",
   "a2abf7c762846f68": "Bild",
   "f72598ea3e1c3139": "Element",
+  "c1dc67b3981fc132": "Diese Anfrage wurde anderswo erlaubt.",
   "5ce0a9e744bc0d05": "Formen",
   "233ecd285dd4de93": "Ein App-Bildschirm",
   "4bc6a691b10d7f1a": "Zeichne in Design einen App-Bildschirm:",
@@ -22689,6 +22714,7 @@
   "bbcecf4812943489": "Aktualisieren",
   "a60e4199926f5697": "Server aktualisieren",
   "1c683ad0ce1116f0": "Erlaubt",
+  "2769e4f0094eccbb": "Diesen Lauf schließen",
   "a7074e485249126d": "Nicht gewährt",
   "32659cddbd37d220": "Diese Berechtigungen gelten für deine aktive Route. Andere Routen können andere Berechtigungen haben.",
   "26fa470bd81ee396": "Diese Berechtigungen gelten für die aktuelle Verbindung dieses Clients.",
@@ -22967,6 +22993,7 @@
   "228fbe1ed8abbc08": "Einen Thread erledigen, wenn sein Pull Request gemergt wird. Geschlossene Pull Requests werden weiterhin automatisch erledigt.",
   "044afcb0ca6a65e0": "Automatisch erledigen beim Mergen auf Standard zurücksetzen",
   "b15891e39aabdcdc": "Threads in der Seitenleiste ohne Aktivität für diese Dauer werden automatisch erledigt.",
+  "f12fd2fc03d75e75": [["name"], " beginnt, sobald du zustimmst."],
   "f04a742044ab187f": "Automatisch erledigen auf Standard zurücksetzen",
   "35529621835469c0": "Jede neue Aktivität hebt den Erledigt-Status eines Threads automatisch auf.",
   "a615ef88ebb1a9d0": "Inaktivität erledigt keine Threads mit Pull Request. Mergen und Schließen schon.",
@@ -24152,6 +24179,7 @@
   "654059c6cbe0581c": ["Farbe für ", ["label"], " wählen"],
   "156fbc5f4fd7a7e1": ["Verwendung von ", ["label"], " ausblenden"],
   "666d3ae547c52d56": ["Verwendung von ", ["label"], " anzeigen"],
+  "a322bf6709158b2d": "Nach dieser kommt noch eine Anfrage.",
   "26bb9bbd04ac2989": ["Ausblenden, wo ", ["label"], " verwendet wird"],
   "4bb66ab49793788e": ["Anzeigen, wo ", ["label"], " verwendet wird"],
   "9020c1329726ca18": ["Hex-Wert von ", ["label"]],
@@ -24237,6 +24265,7 @@
   "879a50cb8891852d": "Farben filtern",
   "bf893040e7e8c981": "Erweiterte Designfarben verwenden",
   "018b87ec73c21f0c": "Design bearbeiten",
+  "3d4237998e6d0845": "Sende oder lösche deine Nachricht, um den Plan anzunehmen.",
   "3fb59c16c7df258b": "Design erstellen",
   "aa7d39bce794d76c": "Element auswählen · Esc zum Abbrechen",
   "4bc9bf76738fd405": [
@@ -27193,6 +27222,7 @@
     " nach, was schon erledigt ist, bevor du fortsetzt: Der Schritt beginnt dann in einem neuen Thread von vorn und kann dieselbe Arbeit ein zweites Mal machen."
   ],
   "04f2b5819429b0c7": [["machine"], " wurde neu gestartet, während der Bot arbeitete"],
+  "e58c8f5061184668": "Scrolle, um alles zu lesen.",
   "74842e39e1c36553": [["machine"], " ist seit Tagen nicht erreichbar"],
   "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
   "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
@@ -27886,6 +27916,7 @@
   "5a16e9db28d23677": [{ "i": 1, "v": "v" }, " hat Kontakte oder Firmen nachgeschlagen"],
   "9c0f650d66629386": [{ "i": 1, "v": "v" }, " wollte Kontakte oder Firmen nachschlagen"],
   "6a997ee3c7307c1b": [{ "i": 1, "v": "v" }, " hat Aufgaben oder Projekte angesehen"],
+  "28ace71c6c542680": [["name"], " hat diesen Teil einem Unteragenten übergeben."],
   "c5dc4510a8b9ce0b": [{ "i": 1, "v": "v" }, " wollte Aufgaben oder Projekte ansehen"],
   "3347e8c99a729cfa": [{ "i": 1, "v": "v" }, " hat eine Nachricht gesendet oder veröffentlicht"],
   "b2bbdbfd08858f4b": [{ "i": 1, "v": "v" }, " wollte eine Nachricht senden oder veröffentlichen"],

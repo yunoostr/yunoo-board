@@ -15,17 +15,29 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { cn } from "~/lib/utils";
 import { useEnvironmentScope } from "../../state/session";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { ThreadApproval } from "../new-design/requests/ThreadApproval";
 import { AppCallCard } from "./AppCallCard";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
+import { useNewComposerLayout } from "./useNewComposerLayout";
 
-export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
+export function ChildApproval({
+  entry,
+  asCard = false,
+  position,
+}: {
+  entry: ChildThreadApproval;
+  /** Drawn as the new design's card. */
+  asCard?: boolean;
+  /** "1 of 2", when several children ask. */
+  position?: ReactNode;
+}) {
   const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const gt = useGT();
@@ -50,6 +62,21 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
     setResponding(false);
     return result;
   };
+  if (asCard) {
+    return (
+      <ThreadApproval
+        threadRef={entry.thread}
+        approval={approval}
+        subAgent={entry.title}
+        position={position}
+        disabled={!canRespond || responding}
+        error={error}
+        onAnswer={async (decision) =>
+          (await answer(approval.requestId, decision))?._tag === "Success"
+        }
+      />
+    );
+  }
   if (approval.appCall) {
     return (
       <section aria-label={gt`Approval from ${{ title: entry.title }}`}>
@@ -122,9 +149,39 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   );
 }
 
-export function ChildThreadApprovals({ threadRef }: { threadRef: ScopedThreadRef | null }) {
+const childApprovalKey = (entry: ChildThreadApproval) =>
+  JSON.stringify([entry.thread.environmentId, entry.thread.threadId, entry.approval.requestId]);
+
+export function ChildThreadApprovals({
+  threadRef,
+  comesAfterOwn = false,
+}: {
+  threadRef: ScopedThreadRef | null;
+  /** The thread itself waits for an answer: the new design asks for that one first. */
+  comesAfterOwn?: boolean;
+}) {
+  const gt = useGT();
+  const newLayout = useNewComposerLayout();
   const approvals = useAtomValue(childThreadApprovalsAtom(threadRef));
   if (approvals.length === 0) return null;
+  if (newLayout) {
+    // One at a time, and one nothing can answer any more never holds the others back.
+    const entry =
+      approvals.find(({ approval }) => approval.responseCapability === "live") ?? approvals[0];
+    if (comesAfterOwn || entry === undefined) return null;
+    return (
+      <div className="mx-auto mb-2 w-full max-w-(--chat-content-max-width)">
+        <ChildApproval
+          key={childApprovalKey(entry)}
+          entry={entry}
+          asCard
+          position={
+            approvals.length > 1 ? gt`${{ step: 1 }} of ${{ total: approvals.length }}` : undefined
+          }
+        />
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
@@ -134,14 +191,7 @@ export function ChildThreadApprovals({ threadRef }: { threadRef: ScopedThreadRef
       )}
     >
       {approvals.map((entry) => (
-        <ChildApproval
-          key={JSON.stringify([
-            entry.thread.environmentId,
-            entry.thread.threadId,
-            entry.approval.requestId,
-          ])}
-          entry={entry}
-        />
+        <ChildApproval key={childApprovalKey(entry)} entry={entry} />
       ))}
     </div>
   );
