@@ -9,9 +9,18 @@ import {
   SPACE_COLORS,
   SpaceId,
   type SpaceList,
+  WS_METHODS,
 } from "@yunoo/contracts";
+import type { AsyncResult, Atom } from "effect/reactivity";
 
+import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { completeBotLayout } from "./bots.ts";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcSubscriptionAtomFamily,
+  serverFeatureStatus,
+  type ServerFeatureStatus,
+} from "./runtime.ts";
 
 /** A space with the name to show. */
 export interface ShownSpace extends Omit<Space, "name" | "createdAt" | "updatedAt"> {
@@ -149,5 +158,51 @@ export function withBotLayoutOfSpace(
       ...part.groups.map((group) => ({ ...group, spaceId })),
       ...after.map(keep),
     ],
+  };
+}
+
+/** `unsupported`: the server predates spaces, so it is one space under its own name. */
+export const spacesStatus: (
+  result: AsyncResult.AsyncResult<SpaceList, unknown>,
+) => ServerFeatureStatus = serverFeatureStatus;
+
+export function createSpaceEnvironmentAtoms<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+) {
+  // The server writes one change at a time; this keeps those of one device in the order made.
+  const concurrency = {
+    mode: "serial" as const,
+    key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
+  };
+  return {
+    /** Every space and the bots in them, kept current by `spaces.subscribe`. */
+    list: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:spaces:list",
+      tag: WS_METHODS.spacesSubscribe,
+      // A server without spaces ends it with a defect; once updated, it answers.
+      retryFailureOnNewSession: true,
+    }),
+    create: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:spaces:create",
+      tag: WS_METHODS.spacesCreate,
+      concurrency,
+    }),
+    /** Its name, its look and its bots; moving a bot is `addBots` on the space it goes to. */
+    update: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:spaces:update",
+      tag: WS_METHODS.spacesUpdate,
+      concurrency,
+    }),
+    reorder: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:spaces:reorder",
+      tag: WS_METHODS.spacesReorder,
+      concurrency,
+    }),
+    /** Answers with the bots that went to the default space. */
+    remove: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:spaces:delete",
+      tag: WS_METHODS.spacesDelete,
+      concurrency,
+    }),
   };
 }
