@@ -349,6 +349,8 @@ export const makeUsesOf = Effect.gen(function* () {
   });
 });
 
+const readProjectId = Schema.decodeOption(ProjectId);
+
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const launches = yield* ThreadLaunch.ThreadLaunchService;
@@ -453,7 +455,12 @@ const make = Effect.gen(function* () {
   });
 
   const projectIdOf = Effect.fn("WorkflowAgentThreads.projectIdOf")(function* (project: string) {
-    if (!isProjectPath(project)) return ProjectId.make(project);
+    if (!isProjectPath(project)) {
+      const id = readProjectId(project);
+      return Option.isSome(id)
+        ? id.value
+        : yield* new WorkflowAgentError({ reason: "No project is chosen." });
+    }
     const found = yield* projects
       .getByWorkspaceRoot(project)
       .pipe(Effect.mapError(failed("Could not read the project")));

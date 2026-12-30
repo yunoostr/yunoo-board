@@ -209,14 +209,16 @@ const make = Effect.gen(function* () {
             // Read again there: what was checked is what is written.
             first: Effect.gen(function* () {
               const row = yield* asSeen(input);
-              const name = Rows.appliedName(row);
               if (row.automation === null) {
-                yield* automations.adopt({ id, name, graph: row.graph });
+                yield* automations.adopt({ id, name: row.name, graph: row.graph });
               } else {
                 const graph = yield* Rows.encodeGraph(row.graph);
+                const name = Rows.givenName(row);
                 const now = DateTime.formatIso(yield* DateTime.now);
                 yield* sql`
-                  UPDATE automations SET name = ${name}, draft_json = ${graph},
+                  UPDATE automations SET
+                    ${name === undefined ? sql`` : sql`name = ${name},`}
+                    draft_json = ${graph},
                     draft_revision = draft_revision + 1, draft_updated_at = ${now},
                     updated_at = ${now}
                   WHERE automation_id = ${id}

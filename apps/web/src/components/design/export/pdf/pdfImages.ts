@@ -20,7 +20,7 @@ interface JpegFrame {
   readonly isProfiled: boolean;
 }
 /** What a PDF has to be told of a JPEG. Null for one that is packed in a way its readers may not know. */
-export function jpegFrame(bytes: Uint8Array): JpegFrame | null {
+function jpegFrame(bytes: Uint8Array): JpegFrame | null {
   let found: Omit<JpegFrame, "isProfiled"> | null = null;
   let isProfiled = false;
   for (let at = 2; at + 4 <= bytes.length;) {

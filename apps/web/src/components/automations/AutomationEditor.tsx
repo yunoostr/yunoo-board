@@ -1162,6 +1162,7 @@ export function Editor(props: {
       deleted.current = false;
       return setError(gt`It could not be deleted.`);
     }
+    listed.refresh();
     void navigate({ to: "/automations" });
   };
 

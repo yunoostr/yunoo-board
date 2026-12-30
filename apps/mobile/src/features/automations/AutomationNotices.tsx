@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { automationsHeldText } from "@yunoo/client-runtime/state/automations";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { isManagedSettingPath } from "@yunoo/contracts";
+import { type EnvironmentId, isManagedSettingPath } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -127,15 +127,22 @@ function TurnedOff(props: { readonly machine: UnlistedAutomations }) {
   );
 }
 
-function Unread(props: { readonly machine: UnlistedAutomations }) {
+/** Says that the automations of a machine could not be read, and reads them again. */
+export function AutomationsUnread(props: {
+  readonly environmentId: EnvironmentId;
+  /** Those read before are on screen. */
+  readonly isListed: boolean;
+}) {
   const gt = useGT();
   const query = useEnvironmentQuery(
-    automationEnvironment.list({ environmentId: props.machine.environmentId, input: {} }),
+    automationEnvironment.list({ environmentId: props.environmentId, input: {} }),
   );
   return (
     <View className="gap-3 px-5 py-4">
       <Text accessibilityRole="alert" textRole="footnote" className="text-foreground-muted">
-        {gt`The automations could not be read.`}
+        {props.isListed
+          ? gt`The automations could not be read. Those shown may be out of date.`
+          : gt`The automations could not be read.`}
       </Text>
       <Button
         size="compact"
@@ -157,7 +164,7 @@ export function AutomationsNotListed(props: { readonly machine: UnlistedAutomati
     case "off":
       return <TurnedOff machine={machine} />;
     case "failed":
-      return <Unread machine={machine} />;
+      return <AutomationsUnread environmentId={machine.environmentId} isListed={false} />;
     case "loading":
       return (
         <View className="items-center py-8">

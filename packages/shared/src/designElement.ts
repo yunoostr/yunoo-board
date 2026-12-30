@@ -35,7 +35,7 @@ export const holdsDesignElements = (type: string): boolean => CONTAINERS.include
  * JSON Merge Patch (RFC 7396): `null` removes a setting, an object changes only the fields it
  * names, anything else replaces. What the patch does not name stays, known here or not.
  */
-const mergeDesignProps = (props: DesignProps, patch: DesignProps): DesignProps => {
+export const mergeDesignProps = (props: DesignProps, patch: DesignProps): DesignProps => {
   const merged: Record<string, Json> = { ...props };
   for (const [key, value] of Object.entries(patch)) {
     if (value === null) delete merged[key];
