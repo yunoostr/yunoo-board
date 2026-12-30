@@ -20,7 +20,10 @@ const element = (id, type, parentId, props = {}) => ({
 const TRAP = '</script><img src="https://example.com/a.png" onerror="window.trapped=true">';
 
 it("draws in the document the app loads, and takes the texts of a design as texts", async () => {
-  const html = designDocument("nonce", await buildDesignView());
+  const view = await buildDesignView();
+  // One import too many brings the whole web app along.
+  expect(view.script.length).toBeLessThan(500_000);
+  const html = designDocument("nonce", view);
   const posted = [];
   const { window } = new JSDOM(html, {
     runScripts: "dangerously",

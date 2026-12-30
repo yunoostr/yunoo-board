@@ -1057,6 +1057,68 @@ it.effect("says what changed since the person looked, and undoes none of it", ()
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
+it.effect("keeps the other tracks in the version before, as a hand last changed them", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("bowl", page, "frame", { track: "One picture" }),
+      add("stripes", page, "frame", { track: "Bands of glaze" }),
+    ]);
+    yield* change(files, target, [patch("stripes", 1, { x: 5 })]);
+    const before = yield* drawing(files, target);
+    assert.lengthOf(yield* versionsOf(files, target), 1);
+
+    // A moment later, by the same hand.
+    const { revision } = yield* files.read(target, owner);
+    yield* change(files, target, [
+      { type: "delete", id: id("stripes"), expectedVersion: 2, seenRevision: revision },
+      patch("bowl", 1, { track: null }),
+    ]);
+    yield* change(files, target, [patch("bowl", 2, { x: 9 })]);
+    const versions = yield* versionsOf(files, target);
+    assert.lengthOf(versions, 3);
+    assert.deepStrictEqual(yield* readAt(files, target, versions[2]!), before);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("keeps the other tracks in a version when the bot goes on after one was kept", () => {
+  const world = makeWorld();
+  world.ask("one", "run", "Draw three directions");
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(
+      files,
+      target,
+      [
+        add("bowl", page, "frame", { track: "One picture" }),
+        add("stripes", page, "frame", { track: "Bands of glaze" }),
+      ],
+      asPainter("one"),
+    );
+    const before = yield* drawing(files, target);
+    const { revision } = yield* files.read(target, owner);
+    yield* change(files, target, [
+      { type: "delete", id: id("stripes"), expectedVersion: 1, seenRevision: revision },
+      patch("bowl", 1, { track: null }),
+    ]);
+
+    // The same request, which draws more than once.
+    yield* change(files, target, [add("clay", "bowl")], asPainter("one"));
+    yield* change(files, target, [add("glaze", "bowl")], asPainter("one"));
+    const versions = yield* versionsOf(files, target);
+    assert.lengthOf(versions, 3);
+    assert.deepStrictEqual(yield* readAt(files, target, versions[2]!), before);
+    assert.deepStrictEqual(
+      yield* readAt(files, target, versions[0]!),
+      yield* drawing(files, target),
+    );
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
 it.effect("copies a page of a version next to the others, and touches nothing else", () =>
   Effect.gen(function* () {
     const files = yield* boot;
@@ -1064,7 +1126,8 @@ it.effect("copies a page of a version next to the others, and touches nothing el
     const page = yield* pageIn(files, target);
     yield* change(files, target, [
       add("frame", page, "frame", { x: 5 }),
-      add("box", "frame", "rectangle", { x: 1 }),
+      add("box", "frame", "rectangle", { x: 1, link: { to: "frame" } }),
+      patch(page, 1, { start: "frame" }),
     ]);
     yield* TestClock.adjust("10 minutes");
     yield* change(files, target, [patch("box", 1, { x: 2 }), add("page-2", null, "page")]);
@@ -1092,10 +1155,11 @@ it.effect("copies a page of a version next to the others, and touches nothing el
     );
     assert.lengthOf(added, 3);
     assert.deepStrictEqual(made.versions, { [copied!.id]: 1 });
-    assert.deepStrictEqual(copied!.props, { name: "Copy" });
+    // Its screens open each other.
+    assert.deepStrictEqual(copied!.props, { name: "Copy", start: frame!.id });
     assert.isTrue(before.every(({ type, order }) => type !== "page" || order < copied!.order));
     assert.deepInclude(frame, { parentId: copied!.id, props: { x: 5 } });
-    assert.deepInclude(box, { parentId: frame!.id, props: { x: 1 } });
+    assert.deepInclude(box, { parentId: frame!.id, props: { x: 1, link: { to: frame!.id } } });
     assert.deepInclude((yield* versionsOf(files, target))[0], {
       kind: "copied",
       sourceAt: old.endedAt,

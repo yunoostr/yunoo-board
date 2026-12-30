@@ -103,15 +103,21 @@ const margins = (size: DesignSize) => ({
   y: Math.min(MARGIN, size.height * 0.15),
 });
 
-/** All of `rect`, in the middle, never larger than `largest`. */
-export function fitted(rect: DesignRect, size: DesignSize, largest = 1): DesignCamera {
+/** All of `rect`, in the middle, never larger than `largest`, with `below` pixels free under it. */
+export function fitted(rect: DesignRect, size: DesignSize, largest = 1, below = 0): DesignCamera {
   const margin = margins(size);
+  const free = Math.min(below, size.height * 0.3);
   const zoom = Math.min(
     largest,
     (size.width - 2 * margin.x) / Math.max(1, rect.width),
-    (size.height - 2 * margin.y) / Math.max(1, rect.height),
+    (size.height - 2 * margin.y - free) / Math.max(1, rect.height),
   );
-  return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, zoom: clampZoom(zoom) };
+  const kept = clampZoom(zoom);
+  return {
+    x: rect.x + rect.width / 2,
+    y: rect.y + rect.height / 2 + free / 2 / kept,
+    zoom: kept,
+  };
 }
 
 /** The same view when `rect` is all in it; else one that shows it, at the same zoom if it fits. */

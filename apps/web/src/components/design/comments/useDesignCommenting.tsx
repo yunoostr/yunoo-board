@@ -1,4 +1,9 @@
 import type { DesignElements, DesignFile } from "@yunoo/client-runtime/state/design";
+import {
+  commentsMessage,
+  type DesignComment,
+  MOST_COMMENTS,
+} from "@yunoo/client-runtime/state/design-comments";
 import { CommandId, type DesignCommentRow, type EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { type LucideIcon, MessageSquarePlusIcon, MessageSquareTextIcon } from "lucide-react";
@@ -24,11 +29,8 @@ import {
   visibleRect,
 } from "../designView";
 import type { DesignInMessages } from "../messages/useDesignInMessages";
-import { commentsMessage } from "./commentsMessage";
 import {
   addComment,
-  type DesignComment,
-  MOST_COMMENTS,
   readComments,
   removeComment,
   rewriteComment,

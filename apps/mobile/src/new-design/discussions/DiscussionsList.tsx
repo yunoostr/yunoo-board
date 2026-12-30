@@ -47,21 +47,23 @@ import { useNowMinuteMs } from "../../lib/clock";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import type { DirectoryBot } from "../../state/bot-directory.logic";
+import { type DirectoryBot, isSelected } from "../../state/bot-directory.logic";
 import { useCollapsedKeys } from "../../state/collapsed-keys";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentThreadShells } from "../../state/threads";
 import type { FrameHeaderItem } from "../frame/header-items";
 import { useFrameScrollToTop } from "../frame/scroll-to-top";
+import { SpaceNoticeSlot } from "../spaces/SpaceNoticeSlot";
 import { BotActionsSheet } from "./BotActionsSheet";
 import {
   DiscussionRow,
   DiscussionsMoreRow,
   DiscussionsNote,
   DiscussionsSection,
+  DiscussionsSpace,
   DiscussionThreadRow,
 } from "./DiscussionRows";
-import { discussionItems, type DiscussionItem } from "./discussions.logic";
+import { discussionItems, type DiscussionItem, itemsBySpace } from "./discussions.logic";
 import { useDiscussionsSpace } from "./discussions-space";
 import {
   AwayMachinesRow,
@@ -105,12 +107,13 @@ export function DiscussionsList(props: {
 }) {
   const gt = useGT();
   const { projectFilter, visible } = props;
-  const space = useDiscussionsSpace();
-  const { directory, environmentId } = space;
+  const searching = props.query.trim() !== "";
+  const space = useDiscussionsSpace(searching);
+  const { directory, selection, titled } = space;
+  const scopeKey = selection?.join(" ") ?? null;
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const { collapsed, toggle } = useCollapsedKeys("botGroupsCollapsed");
   const now = useNowMinuteMs();
-  const searching = props.query.trim() !== "";
   const listRef = useRef<LegendListRef>(null);
   const [viewableKeys, setViewableKeys] = useState<ReadonlySet<string>>(new Set());
 
@@ -142,29 +145,30 @@ export function DiscussionsList(props: {
   });
 
   const { section, showMore } = useWithoutBotSection(
-    environmentId,
+    selection,
     collapsed.has(WITHOUT_BOT_COLLAPSE_KEY),
     projectFilter,
     searching,
+    { thread: space.isThreadHere, pending: space.isPendingHere },
   );
   const search = useBotsSearch({
     query: props.query,
-    selection: environmentId,
+    selection,
     filter: projectFilter,
     directory,
   });
   const pressure = useHostPressureWarning();
   const away = useDisconnectedEnvironments(
-    environmentId === null
-      ? space.environments
-      : space.environments.filter((environment) => environment.environmentId === environmentId),
+    space.environments.filter(({ environmentId }) => isSelected(selection, environmentId)),
   );
   const preferences = useAtomValue(mobilePreferencesAtom);
   const items = discussionItems({
     // The splash waits for the preferences, so the note is there from the first frame or never.
     newDesignNote:
       AsyncResult.isSuccess(preferences) && preferences.value.newDesignNoticeSeen !== true,
-    items: buildBotsListItems(directory, collapsed, section, search),
+    items: titled
+      ? itemsBySpace(directory, collapsed, section)
+      : buildBotsListItems(directory, collapsed, section, search),
     pressure: pressure !== null,
     away,
     searching,
@@ -214,7 +218,7 @@ export function DiscussionsList(props: {
   const { bindContainer, maintainVisibleContentPosition } = useListScrollAnchor(
     items,
     visible && !searching && !threadSelection.selectionMode,
-    environmentId,
+    scopeKey,
     projectFilter.selectedKey,
     () => {
       const state = listRef.current?.getState();
@@ -243,31 +247,28 @@ export function DiscussionsList(props: {
     readonly open: boolean;
   } | null>(null);
 
-  const labels = new Map(directory.blocks.map((block) => [block.environmentId, block.label]));
   const renderListItem = (item: BotsListItem) => {
     switch (item.type) {
       case "bot":
         return (
           <DiscussionRow
             entry={item.bot}
-            showEnvironment={directory.showEnvironment && environmentId === null}
+            place={space.placeOfBot(item.bot)}
             visible={visible && viewableKeys.has(item.key)}
             now={now}
             onOpen={openBot}
             onMenu={openMenu}
           />
         );
-      case "group": {
-        const machine = item.environmentId === null ? undefined : labels.get(item.environmentId);
+      case "group":
         return (
           <DiscussionsSection
-            title={machine === undefined ? item.name : `${item.name} · ${machine}`}
+            title={item.name}
             count={item.count}
             collapsed={item.collapsed}
             onPress={() => toggle(item.key.slice("group:".length))}
           />
         );
-      }
       case "threads-header": {
         const title = item.searching
           ? gt({ context: "heading above the threads a search found, a bot's included" })`Threads`
@@ -278,6 +279,7 @@ export function DiscussionsList(props: {
             title={projectFilter.title === null ? title : `${title} · ${projectFilter.title}`}
             count={item.count}
             collapsed={item.collapsed}
+            beside={titled}
             {...(item.searching ? {} : { onPress: () => toggle(WITHOUT_BOT_COLLAPSE_KEY) })}
           />
         );
@@ -287,7 +289,8 @@ export function DiscussionsList(props: {
           <WithoutBotThreadRow
             thread={item.thread}
             now={now}
-            showEnvironment={directory.showEnvironment}
+            showEnvironment={false}
+            place={space.placeOfThread(item.thread)}
             selected={false}
             bot={item.bot}
             match={item.match}
@@ -339,7 +342,11 @@ export function DiscussionsList(props: {
       case "empty":
         return (
           <DiscussionsNote
-            title={gt`No bots yet.`}
+            title={
+              space.view.open === null
+                ? gt`No bots yet.`
+                : gt`No bot in ${{ space: space.view.open.name }} yet.`
+            }
             detail={gt`Create one here or on the desktop.`}
           />
         );
@@ -347,6 +354,9 @@ export function DiscussionsList(props: {
   };
   const renderItem = ({ item }: { readonly item: DiscussionItem }) => {
     if (item.type === "new-design") return <NewDesignNote />;
+    if (item.type === "space") {
+      return <DiscussionsSpace space={item.space} name={space.nameOf(item.space)} />;
+    }
     if (item.type === "away") return <AwayMachinesRow machines={item.machines} />;
     if (item.type !== "pressure") return renderListItem(item);
     return pressure === null ? null : (
@@ -378,6 +388,7 @@ export function DiscussionsList(props: {
                     visible,
                     now,
                     shells,
+                    spaces: space.view,
                     section,
                     search,
                     pressure,
@@ -435,6 +446,7 @@ export function DiscussionsList(props: {
         onClearanceChange={setNoticeClearance}
         selectionBar={threadSelection.selectionBar}
       />
+      <SpaceNoticeSlot visible={visible} />
       {menu === null ? null : (
         <BotActionsSheet
           key={`${menu.entry.environmentId}:${menu.entry.bot.id}`}

@@ -13,6 +13,7 @@ import {
   usePrimaryEnvironmentId,
 } from "~/state/environments";
 import { useIssueList } from "~/state/issues";
+import { useIsProjectInSpace } from "~/state/spaces";
 import { defaultNewIssueStatus, useYunooIssuePagePreferences } from "./yunooIssuePagePreferences";
 
 /**
@@ -22,9 +23,11 @@ import { defaultNewIssueStatus, useYunooIssuePagePreferences } from "./yunooIssu
 export function useYunooIssueProjects() {
   const connected = useConnectedEnvironmentIds();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const isInSpace = useIsProjectInSpace();
   return useProjects()
     .filter(
       (project) =>
+        isInSpace({ environmentId: project.environmentId, projectId: project.id }) &&
         connected.includes(project.environmentId) &&
         project.isScratch !== true &&
         (project.archivedAt ?? null) === null,

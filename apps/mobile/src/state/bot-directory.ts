@@ -18,6 +18,7 @@ import {
   knownBots,
   nextMoodExpiry,
   resolveBotLookup,
+  type EnvironmentSelection,
   threadsWithoutBot,
 } from "./bot-directory.logic";
 import { shownBotsAtom } from "./bots";
@@ -111,9 +112,9 @@ function useAtLapse<T>(build: (now: number) => T, lapsesAt: (value: T) => number
 }
 
 /**
- * The bots of the chosen environment (null: all), grouped and ordered as on the desktop.
+ * The bots of the chosen environments, grouped and ordered as on the desktop.
  */
-export function useBotDirectory(selection: EnvironmentId | null): BotDirectory {
+export function useBotDirectory(selection: EnvironmentSelection): BotDirectory {
   useAtomMount(botPhotoCleanupAtom);
   const environments = useAtomValue(botEnvironmentsAtom);
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
@@ -125,7 +126,7 @@ export function useBotDirectory(selection: EnvironmentId | null): BotDirectory {
 
 /** The threads no bot owns, newest first; `shells` stands in for the listed ones. */
 export function useThreadsWithoutBot(
-  selection: EnvironmentId | null = null,
+  selection: EnvironmentSelection = null,
   shells?: ReadonlyArray<BotThread>,
 ) {
   const environments = useAtomValue(botEnvironmentsAtom);

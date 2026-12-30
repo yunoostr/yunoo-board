@@ -2,12 +2,19 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   type BotsOfSpace,
   botListsOfSpaces,
-  type ListedSpace,
+  defaultSpaceRef,
+  isInOpenSpace,
+  projectsInOpenSpace,
   sameSpace,
   spaceKey,
   spaceRefOf,
+  spaceRefOfBot,
+  type ListedSpace,
   spaceRefOfInboxItem,
   spaceRefOfThread,
+  spaceRefsOfAppTrouble,
+  spaceRefsOfAutomation,
+  spaceRefsOfAutomationItem,
   spaceToMakeIn,
   spaceView,
   type SpaceRef,
@@ -32,15 +39,19 @@ import {
 } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import { type InboxPageEntry, inboxPage } from "../components/inbox/inbox.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { isNewDesign, useNewDesign } from "../hooks/useNewDesign";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useSpaceStore } from "../spaceStore";
+import { useAppTroubles } from "./appTroubles";
+import { needsOwner, useAutomationProposals, useAutomations } from "./automations";
+import { useWorkflowQuestions } from "./codeWorkflows";
+import { readThreadShell, useQuietThreadShellsWhile } from "./entities";
+import { useAutomationInbox, useEnvironmentInbox, useInboxBadgeCount } from "./inbox";
 import { readFileAsDataUrl } from "../lib/imageCompression";
 import { assetEnvironment } from "./assets";
-import { AWAY_PHASES, type SidebarBots } from "./bots";
-import { readThreadShell } from "./entities";
-import { useEnvironmentInbox } from "./inbox";
+import { AWAY_PHASES, type SidebarBots, useEnvironmentBots } from "./bots";
 import { environmentSummaries } from "./presentation";
 import { readPreparedConnection } from "./session";
 
@@ -267,20 +278,133 @@ export function useEditableSpaceServers(): ReadonlyArray<EnvironmentId> {
   return useAtomValue(newDesign ? editableAtom : noneEditableAtom);
 }
 
+/** The space that is open now, for what takes a while to be made: another may be open by then. */
+export function openSpaceNow(): (environmentId: EnvironmentId) => SpaceId | undefined {
+  if (!isNewDesign()) return () => undefined;
+  const view = readSpaceView();
+  return (environmentId) => spaceToMakeIn(view, environmentId);
+}
+
 /** The space to note on what is made now on this server without a bot; none for the default one. */
-export const readSpaceToMakeIn = (environmentId: EnvironmentId): SpaceId | undefined =>
-  isNewDesign() ? spaceToMakeIn(readSpaceView(), environmentId) : undefined;
+export const readSpaceToMakeIn = (environmentId: EnvironmentId) => openSpaceNow()(environmentId);
+
+/** The bots the open space shows, in the owner's order. */
+export function useOpenSpaceBots() {
+  const view = useSpaceView();
+  const { entries, loaded } = useEnvironmentBots();
+  return {
+    entries: entries.filter(({ environmentId, bot }) =>
+      isInOpenSpace(view, spaceRefOfBot(view, environmentId, bot.id)),
+    ),
+    loaded,
+  };
+}
+
+/** The name of a thread's space, to tell it from the others; null while there is only one. */
+export function useSpaceNameOfThread() {
+  const view = useSpaceView();
+  return (thread: EnvironmentThreadShell): string | null => {
+    if (view.spaces.length < 2) return null;
+    const of = spaceRefOfShell(view, thread);
+    return (
+      view.spaces.find((space) => of !== null && sameSpace(of, spaceRefOf(space)))?.name ?? null
+    );
+  };
+}
+
+/** Tells whether the open space uses a project, for the pages that list by project. */
+export function useIsProjectInSpace() {
+  const view = useSpaceView();
+  const { entries } = useEnvironmentBots();
+  const threads = useQuietThreadShellsWhile(view.open !== null);
+  return projectsInOpenSpace(view, entries, threads, parentShell);
+}
+
+/** Every space an entry of the inbox shows in. */
+export function useInboxSpaces(view: SpaceView) {
+  const { entries: automations, loaded } = useAutomations();
+  return (entry: InboxPageEntry): ReadonlyArray<SpaceRef> => {
+    const { environmentId } = entry;
+    if (entry.source === "automation") {
+      // Until the automations are read, nothing says whose item it is.
+      return loaded ? spaceRefsOfAutomationItem(view, environmentId, entry.item, automations) : [];
+    }
+    if (entry.source === "app") return spaceRefsOfAppTrouble(view, entry);
+    const space =
+      entry.source === "thread"
+        ? spaceRefOfInboxItem(view, environmentId, entry.item)
+        : // A workflow written in code says of no space that it is its own.
+          defaultSpaceRef(view, environmentId);
+    return space === null ? [] : [space];
+  };
+}
+
+/** What waits for the person, whatever the open space. */
+export function useWaitingEntries(): ReadonlyArray<InboxPageEntry> {
+  const { items } = useEnvironmentInbox();
+  const { waiting } = useAutomationInbox();
+  const { entries: questions } = useWorkflowQuestions();
+  const { entries: troubles } = useAppTroubles();
+  const decisions = items.filter(({ item }) => inboxBadgeCount([item]) > 0);
+  return inboxPage(decisions, waiting, questions, troubles, "createdAt");
+}
 
 /** How many decisions wait for the person in each space, by `spaceKey`. */
 export function useWaitingBySpace(view: SpaceView): ReadonlyMap<string, number> {
-  const { items } = useEnvironmentInbox();
+  const entries = useWaitingEntries();
+  const spacesOf = useInboxSpaces(view);
   const counts = new Map<string, number>();
-  for (const { environmentId, item } of items) {
-    const space = spaceRefOfInboxItem(view, environmentId, item);
-    if (space === null || inboxBadgeCount([item]) === 0) continue;
-    counts.set(spaceKey(space), (counts.get(spaceKey(space)) ?? 0) + 1);
+  for (const entry of entries) {
+    for (const key of new Set(spacesOf(entry).map(spaceKey))) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
   }
   return counts;
+}
+
+/** How many decisions wait in the open space, and in all of them under "All". */
+export function useOpenSpaceWaiting(view: SpaceView): number {
+  const everywhere = useInboxBadgeCount();
+  const entries = useWaitingEntries();
+  const spacesOf = useInboxSpaces(view);
+  return view.open === null
+    ? everywhere
+    : entries.filter((entry) => isInOpenSpace(view, spacesOf(entry))).length;
+}
+
+/** How many decisions wait in the other spaces only: one that two of them show counts once. */
+export function useWaitingElsewhere(view: SpaceView): number {
+  const entries = useWaitingEntries();
+  const spacesOf = useInboxSpaces(view);
+  return entries.filter((entry) => !isInOpenSpace(view, spacesOf(entry))).length;
+}
+
+/** How many automations of the open space need their owner on the page. */
+export function useOpenSpaceAutomationsNeedingOwner(view: SpaceView): number {
+  const { entries } = useAutomations();
+  return entries.filter(
+    (entry) =>
+      needsOwner(entry) &&
+      isInOpenSpace(view, spaceRefsOfAutomation(view, entry.environmentId, entry.automation)),
+  ).length;
+}
+
+/** The spaces of an automation, or of the one a bot proposes; none while it is not known. */
+export function useAutomationSpaces(view: SpaceView) {
+  const { entries } = useAutomations();
+  const proposals = useAutomationProposals();
+  return (environmentId: EnvironmentId, automationId: string): ReadonlyArray<SpaceRef> => {
+    const found = entries.find(
+      (entry) => entry.environmentId === environmentId && entry.automation.id === automationId,
+    );
+    if (found !== undefined) return spaceRefsOfAutomation(view, environmentId, found.automation);
+    const proposed = proposals.find(
+      (entry) => entry.environmentId === environmentId && entry.proposal.id === automationId,
+    );
+    const space =
+      proposed === undefined ? null : spaceRefOfBot(view, environmentId, proposed.proposal.botId);
+    return space === null ? [] : [space];
+  };
 }
 
 export interface SpaceBots extends Omit<SidebarBots, "lists"> {

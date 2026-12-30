@@ -1,72 +1,104 @@
-import { BotGroupId, BotId, type BotLayout, EnvironmentId } from "@yunoo/contracts";
+import { shownSpaces } from "@yunoo/client-runtime/state/spaces";
+import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
+import { BotGroupId, BotId, type BotLayout, EnvironmentId, SpaceId } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { BotDirectory, DirectoryBlock } from "../../state/bot-directory.logic";
+import type { SpaceDirectory } from "../spaces/spaces.logic";
 import { stepBotGroup, teamBlocks } from "./team.logic";
+
+type Block = SpaceDirectory["blocks"][number];
 
 const design = BotGroupId.make("design");
 const launch = BotGroupId.make("launch");
-const block = (id: string, changes: Partial<DirectoryBlock> = {}): DirectoryBlock => ({
-  environmentId: EnvironmentId.make(id),
-  label: id,
+const space = (name: string, ...machines: ReadonlyArray<string>): ListedSpace => {
+  const parts = machines.map((id) => EnvironmentId.make(id));
+  return {
+    ...shownSpaces(null, name).spaces[0]!,
+    id: SpaceId.make(name),
+    environmentId: parts[0]!,
+    parts,
+  };
+};
+const home = space("Home", "atelier");
+const block = (machine: string, of: ListedSpace, changes: Partial<Block> = {}): Block => ({
+  environmentId: EnvironmentId.make(machine),
+  label: machine,
   offline: false,
+  space: of,
   ungrouped: [],
   groups: [],
   ...changes,
 });
-const directory = (...blocks: ReadonlyArray<DirectoryBlock>): BotDirectory => ({
+const directory = (...blocks: ReadonlyArray<Block>): SpaceDirectory => ({
   blocks,
-  showEnvironment: blocks.length > 1,
+  showEnvironment: false,
   loading: false,
   silent: [],
 });
 // The sections only carry the bots along.
-const bots = [{}] as unknown as DirectoryBlock["ungrouped"];
-
-const teamSections = (shown: BotDirectory) => teamBlocks(shown).flatMap(({ sections }) => sections);
+const bots = [{}] as unknown as Block["ungrouped"];
+const named = (of: ListedSpace) => of.name;
+const unnamed = () => null;
 
 describe("teamBlocks", () => {
   it("lists the groups, an empty one too, before the bots in none", () => {
-    const sections = teamSections(
+    const [shown] = teamBlocks(
       directory(
-        block("atelier", { ungrouped: bots, groups: [{ id: design, name: "Design", bots: [] }] }),
+        block("atelier", home, {
+          ungrouped: bots,
+          groups: [{ id: design, name: "Design", bots: [] }],
+        }),
       ),
+      unnamed,
     );
-    expect(sections.map(({ group, titled }) => [group?.name, titled])).toEqual([
+    expect(shown?.sections.map(({ group, titled }) => [group?.name, titled])).toEqual([
       ["Design", true],
       [undefined, true],
     ]);
   });
 
   it("gives a team without groups one list without a title", () => {
-    expect(teamSections(directory(block("atelier", { ungrouped: bots })))).toMatchObject([
-      { group: null, titled: false, machine: null },
-    ]);
+    const [shown] = teamBlocks(directory(block("atelier", home, { ungrouped: bots })), unnamed);
+    expect(shown?.sections).toMatchObject([{ group: null, titled: false, place: null }]);
   });
 
-  it("says whose bots they are once several machines are shown, and skips one without bots", () => {
-    const sections = teamSections(
-      directory(
-        block("atelier", { ungrouped: bots }),
-        block("studio"),
-        block("vps", { ungrouped: bots }),
-      ),
-    );
-    expect(sections.map(({ machine, titled }) => [machine, titled])).toEqual([
-      ["atelier", true],
-      ["vps", true],
-    ]);
-  });
-
-  it("keeps two blocks of one machine apart", () => {
-    const groups = (id: BotGroupId) => ({ groups: [{ id, name: "Design", bots: [] }] });
+  it("names the space of each block under All, one without bots too", () => {
     const blocks = teamBlocks(
-      directory(block("atelier", groups(design)), block("atelier", groups(launch))),
+      directory(
+        block("atelier", home, { ungrouped: bots }),
+        block("atelier", space("Books", "atelier")),
+      ),
+      named,
+    );
+    expect(blocks.map(({ place, sections }) => [place, sections.length])).toEqual([
+      ["Home", 1],
+      ["Books", 0],
+    ]);
+    expect(blocks[0]?.sections[0]).toMatchObject({ place: "Home", titled: true });
+  });
+
+  it("names the machine too when a space is on several", () => {
+    const shared = space("Books", "atelier", "vps");
+    const both = directory(block("atelier", shared), block("vps", shared));
+    const places = (nameOf: (of: ListedSpace) => string | null) =>
+      teamBlocks(both, nameOf).map(({ place }) => place);
+    expect(places(unnamed)).toEqual(["atelier", "vps"]);
+    expect(places(named)).toEqual(["Books · atelier", "Books · vps"]);
+  });
+
+  it("keeps two spaces of one machine apart, each group with its own", () => {
+    const groups = (id: BotGroupId) => ({ groups: [{ id, name: "Design", bots: [] }] });
+    const books = space("Books", "atelier");
+    const blocks = teamBlocks(
+      directory(block("atelier", home, groups(design)), block("atelier", books, groups(launch))),
+      named,
     );
     expect(new Set(blocks.map(({ key }) => key)).size).toBe(2);
-    expect(blocks.map(({ sections }) => sections.map(({ group }) => group?.id))).toEqual([
-      [design],
-      [launch],
+    expect(
+      blocks.flatMap(({ sections }) => sections.map(({ group, spaceId }) => [group?.id, spaceId])),
+    ).toEqual([
+      [design, home.id],
+      [launch, books.id],
     ]);
   });
 });

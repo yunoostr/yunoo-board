@@ -45,6 +45,7 @@ import {
   type WaitingApproval,
 } from "~/state/automations";
 import { useEnvironmentBots, useKnownBots } from "~/state/bots";
+import { readSpaceToMakeIn } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
@@ -635,9 +636,13 @@ export function useCreate() {
   const navigate = useNavigate();
   const create = useAtomCommand(automationEnvironment.create);
   return async (environmentId: EnvironmentId, from?: { name: string; graph: AutomationGraph }) => {
+    const spaceId = readSpaceToMakeIn(environmentId);
     const result = await create({
       environmentId,
-      input: from === undefined ? { name: gt`New automation` } : from,
+      input: {
+        ...(from ?? { name: gt`New automation` }),
+        ...(spaceId === undefined ? {} : { spaceId }),
+      },
     });
     if (result._tag !== "Success") return;
     void navigate({
@@ -932,12 +937,17 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         .map((id) => (
           <PausedTogether
             key={id}
-            environmentId={id}
-            count={pausedTogetherIn(
-              entries.flatMap(({ automation, environmentId }) =>
-                environmentId === id ? [automation] : [],
-              ),
-            )}
+            machines={[
+              {
+                id,
+                label: labelOf(id),
+                count: pausedTogetherIn(
+                  entries.flatMap(({ automation, environmentId }) =>
+                    environmentId === id ? [automation] : [],
+                  ),
+                ),
+              },
+            ]}
             machine={isSeveral ? labelOf(id) : undefined}
           />
         ))}

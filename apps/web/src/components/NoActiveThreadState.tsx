@@ -2,8 +2,8 @@ import { T } from "gt-react";
 import { Link } from "@tanstack/react-router";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { useStartBotThread } from "../hooks/useStartBotThread";
-import { useEnvironmentBots } from "../state/bots";
 import { useEnvironment } from "../state/environments";
+import { useOpenSpaceBots } from "../state/spaces";
 import { hasSeveralEnvironments } from "./bots/botAddress.logic";
 import { BotFace } from "./bots/BotFace";
 import { BrandMark } from "./bots/BrandMark";
@@ -19,7 +19,7 @@ function EnvironmentName(props: { readonly environmentId: EnvironmentId }) {
 
 export function NoActiveThreadState() {
   const { start } = useStartBotThread();
-  const { entries, loaded } = useEnvironmentBots();
+  const { entries, loaded } = useOpenSpaceBots();
   const showEnvironment = hasSeveralEnvironments(entries);
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { designElementContextReference } from "~/lib/composerContextRecords";
 import { formatInlineContextReference } from "~/lib/composerContextReferences";
 
-import { designElementRecord } from "./designElementRecord";
+import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
 import { deselectInDraft, selectInDraft, selectSeveralInDraft } from "./designSelection";
 
 const recordOf = (id: string, more: Partial<DesignElement> = {}) =>

@@ -25,6 +25,8 @@ import {
   PullRequestMergeMethod,
   PushKinds,
   type SidebarProjectGroupingMode,
+  SpaceId,
+  SpaceList,
 } from "@yunoo/contracts";
 import { ToolCallVisibility } from "@yunoo/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
@@ -126,6 +128,10 @@ const ThreadProject = Schema.Struct({
   projectId: Schema.NonEmptyString,
 });
 const isThreadProject = Schema.is(ThreadProject);
+const OpenSpace = Schema.NullOr(Schema.Struct({ environmentId: EnvironmentId, spaceId: SpaceId }));
+const isOpenSpace = Schema.is(OpenSpace);
+const KnownSpaces = Schema.Record(EnvironmentId, SpaceList);
+const isKnownSpaces = Schema.is(KnownSpaces);
 
 export interface Preferences {
   readonly readAloud?: ReadAloudSettings;
@@ -176,6 +182,10 @@ export interface Preferences {
   readonly newDesignEnabled?: boolean;
   /** The note on where the new design moved things was read, or never needed: a new install. */
   readonly newDesignNoticeSeen?: boolean;
+  /** The space the user chose in the new design; null shows them all. */
+  readonly openSpace?: typeof OpenSpace.Type;
+  /** The spaces each machine last sent, so the app starts on the open one before any answers. */
+  readonly knownSpaces?: typeof KnownSpaces.Type;
   readonly useLastProjectForNewThreads?: boolean;
   readonly lastThreadProject?: typeof ThreadProject.Type;
   readonly modelFavorites?: ReadonlyArray<{
@@ -287,6 +297,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     boringSidebarEnabled?: boolean;
     newDesignEnabled?: boolean;
     newDesignNoticeSeen?: boolean;
+    openSpace?: Preferences["openSpace"];
+    knownSpaces?: Preferences["knownSpaces"];
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
     modelFavorites?: Preferences["modelFavorites"];
@@ -454,6 +466,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.newDesignNoticeSeen === "boolean") {
     preferences.newDesignNoticeSeen = parsed.newDesignNoticeSeen;
+  }
+  if (isOpenSpace(parsed.openSpace)) {
+    preferences.openSpace = parsed.openSpace;
+  }
+  if (isKnownSpaces(parsed.knownSpaces)) {
+    preferences.knownSpaces = parsed.knownSpaces;
   }
   if (typeof parsed.useLastProjectForNewThreads === "boolean") {
     preferences.useLastProjectForNewThreads = parsed.useLastProjectForNewThreads;

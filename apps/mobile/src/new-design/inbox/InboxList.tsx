@@ -10,11 +10,13 @@ import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSel
 import { useWorkspaceTabControls } from "../../features/layout/workspace/WorkspaceTabsContext";
 import { PushPermissionRow } from "../../features/push/PushPermissionRow";
 import { useKnownBots } from "../../state/bot-directory";
+import { useOpenSpace, useSpaceView } from "../../state/spaces";
 import { useFrameScrollToTop } from "../frame/scroll-to-top";
 import { ND } from "../metrics";
 import { NdEmptyState } from "../NdEmptyState";
 import { NdRow } from "../NdRow";
 import { NdText } from "../NdText";
+import { useWaitingElsewhere } from "../spaces/space-inbox";
 import { InboxNotices } from "./InboxNotices";
 import { WaitingEntryRow } from "./InboxRows";
 import { useInboxEntries, type InboxEntry } from "./useInboxEntries";
@@ -31,6 +33,14 @@ export function useOpenInboxEntry() {
 function NothingWaiting(props: { readonly someOffline: boolean }) {
   const gt = useGT();
   const first = useKnownBots().entries[0];
+  const { open } = useSpaceView();
+  const openSpace = useOpenSpace();
+  const elsewhere = useWaitingElsewhere();
+  const nothing = props.someOffline
+    ? gt`Nothing is waiting on the machines that can be reached.`
+    : open === null
+      ? gt`Nothing is waiting for you.`
+      : gt`Nothing is waiting in ${{ space: open.name }}.`;
   return (
     <NdEmptyState
       face={
@@ -43,10 +53,24 @@ function NothingWaiting(props: { readonly someOffline: boolean }) {
           />
         ) : undefined
       }
+      action={
+        elsewhere === 0
+          ? undefined
+          : {
+              label: gt({ context: "shows every space at once" })`See everything together`,
+              onPress: () => openSpace(null),
+            }
+      }
     >
-      {props.someOffline
-        ? gt`Nothing is waiting on the machines that can be reached.`
-        : gt`Nothing is waiting for you.`}
+      {elsewhere === 0
+        ? nothing
+        : `${nothing}\n${gt`${plural(
+            { count: elsewhere },
+            {
+              one: part`${{ count: elsewhere }} request is waiting in other spaces.`,
+              other: part`${{ count: elsewhere }} requests are waiting in other spaces.`,
+            },
+          )}`}`}
     </NdEmptyState>
   );
 }
@@ -59,6 +83,8 @@ export function InboxList() {
   const open = useOpenInboxEntry();
   const inbox = useInboxEntries();
   const { waiting, decided, loaded, othersCount } = inbox;
+  // Counted by machine: nothing says in which space they are.
+  const isEverySpace = useSpaceView().open === null;
   const scrollRef = useRef<ScrollViewInstance>(null);
   useFrameScrollToTop(() => scrollRef.current?.scrollTo({ y: 0, animated: true }));
   return (
@@ -100,13 +126,15 @@ export function InboxList() {
           className="text-nd-faint"
           style={{ paddingHorizontal: ND.gutter, paddingTop: 2 }}
         >
-          {gt`${plural(
-            { count: othersCount },
-            {
-              one: part`${{ count: othersCount }} other topic is moving without you`,
-              other: part`${{ count: othersCount }} other topics are moving without you`,
-            },
-          )}`}
+          {isEverySpace
+            ? gt`${plural(
+                { count: othersCount },
+                {
+                  one: part`${{ count: othersCount }} other topic is moving without you`,
+                  other: part`${{ count: othersCount }} other topics are moving without you`,
+                },
+              )}`
+            : gt`The other topics show under “All”.`}
         </NdText>
       ) : null}
     </ScreenScrollView>

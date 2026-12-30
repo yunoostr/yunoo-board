@@ -56,6 +56,7 @@ import { getLocalStorageItem, useLocalStorage } from "./useLocalStorage";
 import * as Schema from "effect/Schema";
 import { useAtomValue } from "@effect/atom-react";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
+import { useIsProjectInSpace } from "../state/spaces";
 import { useThreadRouteTarget } from "./useThreadRouteTarget";
 import { readUnloadedThreadCount } from "../state/olderSettledShelf";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
@@ -501,8 +502,14 @@ export function useHandleNewThread() {
   const projects = useProjects();
   const handleNewThread = useNewThreadHandler();
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const isInSpace = useIsProjectInSpace();
+  const spaceProjects = projects.filter(
+    ({ archivedAt, environmentId, id }) =>
+      archivedAt == null && isInSpace({ environmentId, projectId: id }),
+  );
   const defaultProjectRef = resolveDefaultProjectRef(
-    projects,
+    // A space that uses no project yet starts from any of them.
+    spaceProjects.length > 0 ? spaceProjects : projects,
     projectOrder,
     lastUsedProjectKey,
     defaultProjectFallbackReady,

@@ -90,6 +90,30 @@ html[data-new-design]:not([data-theme-id]) {
   --sidebar-row-active: var(--nd-selected);
   --sidebar-row-selected: var(--nd-selected);
   --sidebar-border: var(--nd-line);
+  --diff-addition-foreground: var(--nd-added);
+  --diff-deletion-foreground: var(--nd-removed);
+}
+
+/* An issue's circle looks like a thread's: the same size, the same color for the same state. */
+html[data-new-design] [data-issue-status] {
+  width: 0.875rem;
+  height: 0.875rem;
+
+  &[data-issue-status="todo"] {
+    color: var(--thread-dot-idle);
+  }
+
+  &[data-issue-status="in_progress"] {
+    color: var(--thread-dot-working);
+  }
+
+  &[data-issue-status="in_review"] {
+    color: var(--thread-dot-review);
+  }
+
+  &[data-issue-status="done"] {
+    color: var(--thread-dot-done);
+  }
 }
 
 /* A chosen or imported theme keeps its own colors: the new design reads them from its roles. */

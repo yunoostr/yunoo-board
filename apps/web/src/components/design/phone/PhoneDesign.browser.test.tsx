@@ -109,3 +109,35 @@ it("zooms between two fingers, and shows what a bot draws meanwhile", async () =
   await expect.element(phone.getByText("High tide", { exact: true })).toBeInTheDocument();
   expect(phone.at("map").width).toBe(zoomed);
 });
+
+it("says what a finger pressed, even beside a tiny element, and outlines what the app names", async () => {
+  await using phone = await open();
+  const icon = { x: 300, y: 700, width: 6, height: 6, ...solid("#ff7a4a") };
+  phone.draw([...elements, element("icon", "rectangle", "map", icon)], true);
+  phone.tell({ type: "show", pageId: "page", screenId: "map" });
+  await expect.poll(() => Math.round(phone.at("map").left + phone.at("map").width / 2)).toBe(195);
+  const pressed = () => phone.heard.findLast((news) => news.type === "pressed");
+  const press = (x: number, y: number) => phone.drag({ from: [x, y], to: [x, y] });
+  const middleOf = ({ left, top, width, height }: DOMRect) =>
+    [left + width / 2, top + height / 2] as const;
+  const [x, y] = middleOf(phone.at("icon"));
+  press(x + 14, y);
+  expect(pressed()).toMatchObject({ elementId: "icon", at: { x: 1 }, pinId: null });
+  press(x - 60, y);
+  expect(pressed()).toMatchObject({ elementId: "map" });
+
+  const pins = [{ id: "one", elementId: "title", at: { x: 1, y: 0.5 }, number: 1 }];
+  phone.tell({ type: "marks", selectedId: "icon", isWriting: false, pins });
+  await expect.element(phone.getByText("1", { exact: true })).toBeInTheDocument();
+  const title = phone.at("title");
+  press(title.right + 12, title.top + title.height / 2 - 12);
+  expect(pressed()).toMatchObject({ pinId: "one" });
+  // A comment is written on it: it comes in the middle, large, and its screen is back after.
+  phone.tell({ type: "marks", selectedId: "icon", isWriting: true, pins });
+  await expect.poll(() => Math.round(phone.at("icon").width)).toBe(18);
+  await expect.poll(() => middleOf(phone.at("icon")).map(Math.round)).toEqual([195, 350]);
+  const outline = phone.container.querySelector("[data-design-selected]")!;
+  expect(Math.round(outline.getBoundingClientRect().width)).toBe(18);
+  phone.tell({ type: "marks", selectedId: null, isWriting: false, pins });
+  await expect.poll(() => Math.round(phone.at("map").left + phone.at("map").width / 2)).toBe(195);
+});

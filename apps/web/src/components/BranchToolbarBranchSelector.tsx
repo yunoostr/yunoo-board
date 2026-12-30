@@ -939,7 +939,8 @@ export function BranchToolbarBranchSelector({
           className,
         )}
       >
-        {displayMode !== "panel" ? (
+        {/* The new design's row of tabs ends with it. */}
+        {displayMode !== "panel" && !framed ? (
           <ThreadPullRequestBadgeControl
             render={<ComposerControl size="xs" />}
             badge={prBadge}

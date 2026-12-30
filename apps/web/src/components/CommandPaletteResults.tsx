@@ -200,7 +200,9 @@ function ThreadRowContext({
 }) {
   if (!item.threadSearch || !(item.threadContentMatch || item.matchHint)) return null;
   // A "Project: …" hint already names the project.
-  const context = [item.threadSearch.projectTitle, item.threadSearch.environmentLabel]
+  const { environmentLabel, projectTitle } = item.threadSearch;
+  // The first space of a server has the server's name: once is enough.
+  const context = [...new Set([projectTitle, item.spaceName, environmentLabel])]
     .filter((part) => part && part !== item.matchHint?.text)
     .join(" · ");
   return context ? (

@@ -1,8 +1,10 @@
 import {
+  type AutomationId,
   type BotGroupId,
   BotId,
   type BotLayout,
   EnvironmentId,
+  ProjectId,
   type Space,
   SpaceId,
   SpaceImage,
@@ -13,10 +15,13 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   botListsOfSpaces,
   isInOpenSpace,
+  isServerInOpenSpace,
+  projectsInOpenSpace,
   spaceOfNewBot,
   spaceRefOfBot,
   spaceRefOfThread,
   spaceRefsOfAutomation,
+  spaceRefsOfAutomationItem,
   sameSpace,
   spaceToMakeIn,
   spaceView,
@@ -101,6 +106,65 @@ describe("what the open space shows", () => {
     expect(spaceRefOfThread(view, child, none)).toEqual(inHome);
     // A thread that names itself as its parent does not hang the app.
     expect(spaceRefOfThread(view, child, () => child)).toEqual(inHome);
+  });
+});
+
+describe("the projects of the open space", () => {
+  const project = (id: string, environmentId = mac) => ({
+    environmentId,
+    projectId: ProjectId.make(id),
+  });
+  const bots = [
+    { environmentId: mac, bot: { id: ines, projects: [ProjectId.make("site")] } },
+    {
+      environmentId: mac,
+      bot: { id: paul, projects: ["site", "books"].map((id) => ProjectId.make(id)) },
+    },
+  ];
+  const threads = [{ ...project("cellar"), source: { spaceId: shop } }];
+  const inSpace = (chosen: typeof inShop | null) =>
+    projectsInOpenSpace(spaceView(servers, chosen), bots, threads, none);
+
+  it("are those of its bots and threads: one that two spaces use is in both", () => {
+    const names = ["site", "books", "cellar"];
+    expect(names.map((id) => inSpace(inShop)(project(id)))).toEqual([true, true, true]);
+    expect(names.map((id) => inSpace(inHome)(project(id)))).toEqual([true, false, false]);
+  });
+
+  it("puts one that nobody uses in the default space, and shows all of them under All", () => {
+    expect(inSpace(inHome)(project("new"))).toBe(true);
+    expect(inSpace(inShop)(project("new"))).toBe(false);
+    expect(inSpace(inHome)(project("new", vps))).toBe(false);
+    expect(inSpace(null)(project("new", vps))).toBe(true);
+  });
+});
+
+describe("what waits in the open space", () => {
+  const view = spaceView(servers, inShop);
+  const automations = [
+    { environmentId: mac, automation: { id: "a" as AutomationId, name: "Orders", bots: [paul] } },
+    { environmentId: mac, automation: { id: "b" as AutomationId, name: "Letters", bots: [ines] } },
+  ];
+
+  it("is where its automation is, or in every space of those that one trouble stops", () => {
+    const refs = (item: Parameters<typeof spaceRefsOfAutomationItem>[2]) =>
+      spaceRefsOfAutomationItem(view, mac, item, automations);
+    expect(refs({ automationId: "a" as AutomationId })).toEqual([inShop]);
+    expect(refs({ automationId: "a" as AutomationId, automations: ["Orders", "Letters"] })).toEqual(
+      [inShop, inHome],
+    );
+    expect(refs({ automationId: "gone" as AutomationId })).toEqual([inHome]);
+  });
+
+  it("is on the server of the open space for what a server says of itself", () => {
+    expect(isServerInOpenSpace(view, mac)).toBe(true);
+    expect(isServerInOpenSpace(view, vps)).toBe(false);
+    expect(isServerInOpenSpace(spaceView(servers, null), vps)).toBe(true);
+    const shared = new Map([
+      [mac, shownSpaces(list, "Mac")],
+      [vps, shownSpaces(list, "Server")],
+    ]);
+    expect(isServerInOpenSpace(spaceView(shared, inShop), vps)).toBe(true);
   });
 });
 
@@ -209,6 +273,11 @@ describe("several servers", () => {
       ]);
       expect(spaces[1]).toMatchObject({ color: "#3f6f8f", environmentId: mac });
     }
+  });
+
+  it("shows what each server that holds the open space says of itself", () => {
+    const opened = spaceView(new Map(both), { environmentId: mac, spaceId: shop });
+    expect([mac, vps].map((id) => isServerInOpenSpace(opened, id))).toEqual([true, true]);
   });
 
   it("shows the last picture given, from a server that has it", () => {

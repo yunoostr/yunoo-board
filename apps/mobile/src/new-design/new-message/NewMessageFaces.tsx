@@ -52,12 +52,12 @@ function TeamFaces(props: { readonly locked: boolean }) {
   const navigation = useNavigation();
   const flow = useNewTaskFlow();
   const projects = useProjects();
-  const { directory, environmentId } = useDiscussionsSpace();
+  const { directory, selection } = useDiscussionsSpace();
   const chosen = useMessageBot();
   const large = useLargeText();
   const faces = messageBots(
     directoryBots(directory),
-    directory.showEnvironment && environmentId === null,
+    directory.showEnvironment && selection?.length !== 1,
     chosen,
   ).filter(
     // A report's guide exists only on the machine that prepared it.
@@ -145,7 +145,6 @@ function TeamFaces(props: { readonly locked: boolean }) {
             />
           );
         })}
-        {/* The phone's only way to make one, until the team's page has its own. */}
         <Tile
           label={gt`New bot`}
           name={gt`New bot`}
@@ -153,7 +152,10 @@ function TeamFaces(props: { readonly locked: boolean }) {
           large={large}
           disabled={props.locked}
           onPress={() =>
-            navigation.navigate("NewBot", environmentId === null ? {} : { environmentId })
+            navigation.navigate(
+              "NewBotPage",
+              selection === null ? undefined : { environmentId: selection[0]! },
+            )
           }
         >
           <View

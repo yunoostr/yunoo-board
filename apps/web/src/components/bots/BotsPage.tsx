@@ -7,16 +7,12 @@ import * as Schema from "effect/Schema";
 import { isElectron } from "~/env";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
-import { readLocalApi } from "~/localApi";
 import { useEnvironmentBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
-import { useEditableSpaceServers } from "~/state/spaces";
 import { RelativeTime } from "../RelativeTime";
 import { type BotMood, botThreads } from "@yunoo/client-runtime/state/botStatus";
 import { botLookOf } from "@yunoo/shared/botLook";
-import { useChangeSpaceItem } from "../new-design/spaces/useSpaceActions";
 import { useBotMood } from "../sidebar/useBotMood";
 import { SidebarInset } from "../ui/sidebar";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -76,11 +72,8 @@ function BotEntry(props: {
   bot: Bot;
   view: "grid" | "list";
   showEnvironment: boolean;
-  /** This device may move the bot to another space. */
-  canChangeSpace: boolean;
 }) {
   const { bot, view } = props;
-  const changeSpace = useChangeSpaceItem();
   const navigate = useNavigate();
   const moodLabel = useMoodLabel();
   const threads = botThreads(useVisibleThreadShells(), props.environmentId, bot.id);
@@ -102,24 +95,6 @@ function BotEntry(props: {
         data-testid={`bots-page-bot-${bot.id}`}
         data-mood={mood}
         onClick={open}
-        onKeyDown={props.canChangeSpace ? openContextMenuFromKeyboard : undefined}
-        onContextMenu={
-          props.canChangeSpace
-            ? (event) => {
-                event.preventDefault();
-                const position = { x: event.clientX, y: event.clientY };
-                void readLocalApi()
-                  ?.contextMenu.show(
-                    [changeSpace.item(props.environmentId, bot.id)],
-                    position,
-                    contextMenuSourceOf(event),
-                  )
-                  .then((choice) => {
-                    if (choice !== null) changeSpace.choose(props.environmentId, bot, choice);
-                  });
-              }
-            : undefined
-        }
         className={cn(
           "w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
           mood === "waiting" ? "bg-muted" : "bg-card",
@@ -172,7 +147,6 @@ function BotEntry(props: {
 function BotsContent(props: { entries: ReadonlyArray<EnvironmentBot> }) {
   const gt = useGT();
   const [view, setView] = useLocalStorage(VIEWS_KEY, "grid", BotsView);
-  const spaceServers = useEditableSpaceServers();
   if (props.entries.length === 0) {
     return <BotsEmptyState />;
   }
@@ -215,7 +189,6 @@ function BotsContent(props: { entries: ReadonlyArray<EnvironmentBot> }) {
             bot={bot}
             view={view}
             showEnvironment={showEnvironment}
-            canChangeSpace={spaceServers.includes(environmentId)}
           />
         ))}
       </ul>

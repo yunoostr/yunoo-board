@@ -4,6 +4,9 @@ import { EnvironmentId, ProjectId } from "@yunoo/contracts";
 import { AsyncResult } from "effect/reactivity";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
+import { useNewChatScope } from "../../new-design/spaces/new-chat-space";
+import { projectsInSpace } from "../../new-design/spaces/space-content.logic";
+import { useSpaceProjects } from "../../new-design/spaces/space-projects";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { useProjects } from "../../state/entities";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -32,7 +35,8 @@ function lastProjectRef(saved: {
 /** The project a new chat starts in: the one whose key is given, else the default one. */
 export function useNewChatProject(chosenKey: string | null) {
   const projects = useProjects();
-  const { environments, environmentId: scope } = useEnvironmentScope();
+  const { environments } = useEnvironmentScope();
+  const scope = useNewChatScope();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const connected = new Set(
     environments
@@ -42,21 +46,26 @@ export function useNewChatProject(chosenKey: string | null) {
   const chosen = projects.find(
     (project) => scopedProjectKey(project.environmentId, project.id) === chosenKey,
   );
+  const inSpace = projectsInSpace(projects, useSpaceProjects());
   const project = resolveNewChatProject({
-    projects,
+    // A space that uses no project yet starts from those of its machine.
+    projects:
+      chosen === undefined && inSpace.some((entry) => entry.archivedAt == null)
+        ? inSpace
+        : projects,
     chosen: chosen ? { environmentId: chosen.environmentId, projectId: chosen.id } : null,
     last: AsyncResult.isSuccess(preferences) ? lastProjectRef(preferences.value) : undefined,
     scope,
     connected,
   });
-  return { project, projects, environments, scope, connected };
+  return { project, projects, environments, connected };
 }
 
 /** The project and agent of the "without a bot" rows of the "New chat" sheet with this route key. */
 export function useNewChatSelection(routeKey: string) {
   const flowKey = newChatFlowKey(routeKey);
   const flow = useAtomValue(newTaskFlowStateAtom(flowKey));
-  const { project, projects, environments, scope, connected } = useNewChatProject(flow.projectKey);
+  const { project, projects, environments, connected } = useNewChatProject(flow.projectKey);
   const agent = useNewChatAgent(project, {
     model: flow.modelSelection,
     runtimeMode: flow.runtimeMode,
@@ -105,6 +114,5 @@ export function useNewChatSelection(routeKey: string) {
     },
     pickAgent: (patch: Partial<Pick<NewTaskFlowState, "modelSelection" | "runtimeMode">>) =>
       updateNewTaskFlowState(flowKey, patch),
-    scope,
   };
 }

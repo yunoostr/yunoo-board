@@ -181,6 +181,8 @@ export function pullRequestProjectQueries(
   environmentIds: ReadonlyArray<EnvironmentId>,
   hostAvailability?: PullRequestHostAvailability,
   unreachableEnvironmentIds?: ReadonlySet<EnvironmentId>,
+  /** All that the environments have, when `projects` is a part of them: it is then asked by name. */
+  everyProject: ReadonlyArray<AssignableProject> = projects,
 ): ReadonlyArray<{
   readonly environmentId: EnvironmentId;
   readonly projectIds?: ReadonlyArray<ProjectId>;
@@ -193,7 +195,7 @@ export function pullRequestProjectQueries(
     unreachableEnvironmentIds,
   );
   const totals = new Map<EnvironmentId, number>();
-  for (const project of projects)
+  for (const project of everyProject)
     totals.set(project.environmentId, (totals.get(project.environmentId) ?? 0) + 1);
   return environmentIds.flatMap((environmentId) => {
     const projectIds = assignment.get(environmentId);
