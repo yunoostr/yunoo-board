@@ -221,6 +221,31 @@ server. Each `M` starts another part, and `fillRule` says whether one inside ano
 - **A file may give a path another box than its curves cover**, as an icon with room around it. What
   is clicked, cut and framed goes by the curves (`pathShape`).
 
+### The pen
+
+The pen draws a path and corrects the points of one that is there, whoever made it. What it is at is a
+`PenState`, in [`penGestures.ts`](../../apps/web/src/components/design/pen/penGestures.ts): a first
+point, a path being drawn, or one being corrected.
+
+- **A press gives a function of the pointer**, as the other gestures do: shown as it goes, sent once
+  at the end. One gesture or one button is one batch, so one undo.
+- **The first point is not in the file.** Alone it draws nothing. The second one creates the path.
+- **A path is not drawn into a frame that lays out what it holds**, which would move it between two
+  presses. It goes in the closest free frame around that one, or on the page, in front. When its own
+  frame begins to lay things out meanwhile, the drawing ends.
+- **The points are aimed at in the path's own space**, from the page's point under the pointer, with
+  a reach in pixels divided by the zoom. Turned frames and groups need nothing more. The closest
+  wins, a point before the curve under it, and only the chosen point has handles to take.
+- **The kind of a point is read from its handles** (`kindOf`), not stored: none is a corner, two that
+  mirror each other are equal, any others are free. The end of an open path keeps one handle at most,
+  since the file has no place for one that draws nothing.
+- **A new point does not change the curve**: it is cut in two there (`withPointOn`).
+- **Nothing goes over someone else's points.** A gesture keeps the `data` it began on. When that has
+  changed by the end, or the path takes no change any more, nothing is sent and the person is told.
+  The server refuses the rest, as pen batches are never sent on top.
+- **A press first takes the number that was being typed**, which may move the points, and only then
+  aims at them.
+
 ### The settings of a text
 
 - **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent
@@ -293,7 +318,7 @@ batch, so one undo.
 
 A frame is free, or `layout.mode` is `row` or `column`. What it holds is then placed by
 [`designLayout.ts`](../../packages/shared/src/designLayout.ts): the rules of CSS flexbox for the few
-settings there are, without a browser, so that the server can use them too.
+settings there are, without a browser. The canvas and the server both use it.
 
 - **`designTree` puts the result in `node.box`**, so the canvas, the guides, the layers, exports and
   old versions all see the same places. Never read the `x`, `y`, `width` or `height` of a setting for
@@ -437,6 +462,17 @@ project, and take no other target. While Design is off they are not listed, and 
 - **A bot brings in no address and no style.** It may name an image its design file already uses, or
   one attached to its own conversation (`attachment`), and a font only by the name of one that comes
   with Yunoo.
+- **A layout given or ended by a bot does what it does by hand** (`designPlaces.ts`): elements are put in
+  the order they are read, or keep their places. It groups and straightens nothing. It is refused
+  when that would move an element the user locked right in that frame, as far as the server can tell
+  from sizes it may have estimated. Another gap, a larger neighbor, another order or a frame around it
+  still moves a locked element, and so does arranging a group that holds one.
+- **The server cannot measure a text** (`textSizes.ts`): it takes the size a screen saved, or
+  estimates it from the usual width of a letter in its font, and then the answer says so. A bot that
+  changes what the size depends on takes the saved one away, so no later call believes it. An
+  estimate is never saved as the size of a text: one that has none and leaves such a frame is told to
+  grow (`grow`), so the screen measures it.
+- **The list gives no x and y for what a frame lays out**, and `fill` or `hug` in place of a size.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
   the element. A revision would not do: the bot also learns newer ones from its other calls, without
   seeing what they changed.
