@@ -5,6 +5,7 @@
  */
 import type { DesignElement } from "@yunoo/contracts";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
+import { designLinkOf, isDesignScreen } from "@yunoo/shared/designScreens";
 
 import { missingFonts } from "./botSettings.ts";
 import { boxOf, type DesignTree, quoted, shown, sizeShown, textOf } from "./designTree.ts";
@@ -119,6 +120,14 @@ const colorBehind = (tree: DesignTree, element: DesignElement): string | undefin
 const parentOf = (tree: DesignTree, { parentId }: DesignElement) =>
   parentId === null ? undefined : tree.get(parentId);
 
+const pageAround = (tree: DesignTree, element: DesignElement): DesignElement => {
+  const parent = parentOf(tree, element);
+  return parent === undefined ? element : pageAround(tree, parent);
+};
+/** Whether a trial of the page of `element` can open `other`. */
+const isScreenBeside = (tree: DesignTree, element: DesignElement, other: DesignElement) =>
+  isDesignScreen(other) && other.parentId === pageAround(tree, element).id;
+
 const SHAPES: ReadonlyArray<string> = ["rectangle", "ellipse", "polygon", "star", "path", "line"];
 
 const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<string> => {
@@ -133,6 +142,13 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
   const measured = withEstimate(element);
   const box = fixedBox(measured, parent);
   const text = type === "text" ? textOf(props) : "";
+  const link = designLinkOf(props);
+  const opened = link === null ? undefined : tree.get(link.to);
+  if (link !== null && (opened === undefined || !isScreenBeside(tree, element, opened))) {
+    found.push(
+      `${name} links to ${quoted(link.to)}, which is not a frame that its page itself holds: a tap opens nothing.`,
+    );
+  }
   if (type === "text" && text.trim() === "") found.push(`${name} has no text.`);
   for (const font of type === "text" ? new Set(missingFonts(props)) : []) {
     found.push(`${name} names a font that is not there, ${quoted(font)}: Inter is shown instead.`);
