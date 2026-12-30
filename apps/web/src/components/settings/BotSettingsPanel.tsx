@@ -86,7 +86,11 @@ const BOT_DRIVER_KINDS: ReadonlyArray<ProviderDriverKind> = [
 const effortOptionId = (driverKind: ProviderDriverKind) =>
   driverKind === "codex" ? "reasoningEffort" : driverKind === "omp" ? "thinking" : "effort";
 
-function BotModelRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotSave }) {
+/** A bot's effort as the options of its model. */
+export const botModelOptions = (driverKind: ProviderDriverKind, effort: string | null) =>
+  effort === null ? [] : [{ id: effortOptionId(driverKind), value: effort }];
+
+export function BotModelRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotSave }) {
   const gt = useGT();
   const [error, setError] = useState<string | null>(null);
   const settings = useEnvironmentSettings(props.environmentId);
@@ -107,9 +111,7 @@ function BotModelRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotS
       : saved!.model;
   const effortId = entry === undefined ? "effort" : effortOptionId(entry.driverKind);
   const modelOptions =
-    selectedEntry === undefined || props.bot.effort === null
-      ? []
-      : [{ id: effortId, value: props.bot.effort }];
+    selectedEntry === undefined ? [] : botModelOptions(selectedEntry.driverKind, props.bot.effort);
   const modelOptionsByInstance = getCustomModelOptionsByInstance(
     settings,
     providers,
@@ -168,7 +170,7 @@ function BotModelRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotS
   );
 }
 
-function BotPermissionsRow(props: { bot: Bot; save: BotSave }) {
+export function BotPermissionsRow(props: { bot: Bot; save: BotSave }) {
   const gt = useGT();
   const m = useMessages();
   const [error, setError] = useState<string | null>(null);
@@ -215,7 +217,7 @@ function BotPermissionsRow(props: { bot: Bot; save: BotSave }) {
   );
 }
 
-function BotMergesAloneRow(props: { bot: Bot; save: BotSave }) {
+export function BotMergesAloneRow(props: { bot: Bot; save: BotSave }) {
   const gt = useGT();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -236,7 +238,7 @@ function BotMergesAloneRow(props: { bot: Bot; save: BotSave }) {
   );
 }
 
-function BotThreadsAtOnceRow(props: { bot: Bot; save: BotSave }) {
+export function BotThreadsAtOnceRow(props: { bot: Bot; save: BotSave }) {
   const gt = useGT();
   const saved = props.bot.threadsAtOnce ?? BOT_THREADS_AT_ONCE_DEFAULT;
   const [error, setError] = useState<string | null>(null);
@@ -297,7 +299,7 @@ function useRemoteEnvironmentLabel(environmentId: EnvironmentId): string | null 
   return isLocal ? null : (environment?.label ?? environmentId);
 }
 
-function BotMemoryRow(props: { environmentId: EnvironmentId; folder: string | null }) {
+export function BotMemoryRow(props: { environmentId: EnvironmentId; folder: string | null }) {
   const gt = useGT();
   const m = useMessages();
   const remoteLabel = useRemoteEnvironmentLabel(props.environmentId);
@@ -349,15 +351,21 @@ const trashFolderOf = (folder: string) => {
   return `${folder.slice(0, cut + 1)}.trash`;
 };
 
-function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: string | null }) {
+/** Asks before a bot goes to the trash. `onError` gets why it stayed. */
+export function BotDeleteDialog(props: {
+  environmentId: EnvironmentId;
+  bot: Bot;
+  folder: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDeleted: () => void | Promise<void>;
+  onError: (message: string) => void;
+}) {
   const gt = useGT();
   const m = useMessages();
-  const navigate = useNavigate();
   const remoteLabel = useRemoteEnvironmentLabel(props.environmentId);
   const remove = useAtomCommand(botEnvironment.remove, { reportFailure: false });
-  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const name = props.bot.name;
   const trash = props.folder === null ? null : trashFolderOf(props.folder);
   const tasks = useEnvironmentQueryData(
@@ -373,12 +381,52 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: s
     });
     setPending(false);
     if (result._tag === "Success") {
-      await navigate({ to: "/settings/bots" });
+      await props.onDeleted();
       return;
     }
-    setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not delete.`);
+    props.onError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not delete.`);
   };
 
+  return (
+    <AlertDialog open={props.open} onOpenChange={(next) => !pending && props.onOpenChange(next)}>
+      <AlertDialogPopup>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{gt`Delete ${{ name }}?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {trash === null
+              ? gt`Their folder moves to the trash.`
+              : remoteLabel === null
+                ? gt`Their folder moves to the trash in ${{ path: trash }}.`
+                : gt`Their folder moves to the trash in ${{ path: trash }} on ${{ environment: remoteLabel }}.`}
+            {count === 0
+              ? null
+              : ` ${gt`${plural(
+                  { count },
+                  {
+                    "=1": "Its automation will be deleted too.",
+                    other: part`Its ${{ count }} automations will be deleted too.`,
+                  },
+                )}`}`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
+            <T>Cancel</T>
+          </AlertDialogClose>
+          <Button variant="destructive" disabled={pending} onClick={() => void confirm()}>
+            <T>Delete</T>
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogPopup>
+    </AlertDialog>
+  );
+}
+
+function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: string | null }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <>
       <SettingsRow
@@ -392,47 +440,27 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: s
           </Button>
         }
       />
-      <AlertDialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{gt`Delete ${{ name }}?`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {trash === null
-                ? gt`Their folder moves to the trash.`
-                : remoteLabel === null
-                  ? gt`Their folder moves to the trash in ${{ path: trash }}.`
-                  : gt`Their folder moves to the trash in ${{ path: trash }} on ${{ environment: remoteLabel }}.`}
-              {count === 0
-                ? null
-                : ` ${gt`${plural(
-                    { count },
-                    {
-                      "=1": "Its automation will be deleted too.",
-                      other: part`Its ${{ count }} automations will be deleted too.`,
-                    },
-                  )}`}`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <Button variant="destructive" disabled={pending} onClick={() => void confirm()}>
-              <T>Delete</T>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
+      <BotDeleteDialog
+        environmentId={props.environmentId}
+        bot={props.bot}
+        folder={props.folder}
+        open={open}
+        onOpenChange={setOpen}
+        onDeleted={() => navigate({ to: "/settings/bots" })}
+        onError={setError}
+      />
     </>
   );
 }
 
-function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
+/**
+ * Saves a bot's fields. `saveWork` is for those under Work: they wait in `dialog` for a choice
+ * while the bot's old settings changed without the person.
+ */
+export function useBotSettings(environmentId: EnvironmentId, bot: Bot) {
   const gt = useGT();
   const m = useMessages();
-  const { environmentId, bot } = props;
   const update = useAtomCommand(botEnvironment.update, { reportFailure: false });
-  const details = useBotDetails(environmentId, bot.id);
 
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
     const error = squashAtomCommandFailure(result);
@@ -448,10 +476,6 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
     return result._tag === "Success" ? null : failure(result);
   };
 
-  const name = useAutosave(bot.name, (value) =>
-    value.trim() === "" ? Promise.resolve(gt`Give the bot a name.`) : save({ name: value.trim() }),
-  );
-  const role = useAutosave(bot.role, (value) => save({ role: value.trim() }));
   const [takeError, setTakeError] = useState<string | null>(null);
   // Old settings changed without the person: a change under Work waits for their choice.
   const [deciding, setDeciding] = useState<Omit<BotUpdateInput, "id"> | null>(null);
@@ -466,6 +490,58 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
     return save(fields);
   };
 
+  const dialog =
+    deciding === null ? null : (
+      <BotOldSettingsDialog
+        environmentId={environmentId}
+        name={bot.name}
+        old={bot.oldSettings}
+        choose={async (choice) => {
+          const error = await save(
+            choice === "take" && bot.oldSettings !== undefined
+              ? { ...deciding, takeOldSettings: bot.oldSettings.hash }
+              : { ...deciding, startOver: true },
+          );
+          setTakeError(error);
+          setDeciding(null);
+        }}
+        onCancel={() => setDeciding(null)}
+      />
+    );
+  return {
+    save,
+    saveWork,
+    takeError,
+    /** Opens the choice about the bot's old settings. */
+    decide: () => setDeciding({}),
+    dialog,
+  };
+}
+
+/** Settings missing or unreadable: the bot started over on the most cautious ones. */
+export function BotSettingsNotice({ bot }: { bot: Bot }) {
+  const gt = useGT();
+  if (bot.settingsNotice === undefined) return null;
+  return (
+    <p className="text-sm text-warning">
+      {bot.settingsNotice === "changed"
+        ? gt`${{ name: bot.name }}'s old settings changed since Yunoo tried to take them, maybe by the bot itself. They run on Supervised, with no project and no shared skill, until you decide.`
+        : gt`Yunoo did not find ${{ name: bot.name }}'s settings. They start again on Supervised, with no project and no shared skill.`}
+    </p>
+  );
+}
+
+function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
+  const gt = useGT();
+  const { environmentId, bot } = props;
+  const details = useBotDetails(environmentId, bot.id);
+  const { save, saveWork, takeError, decide, dialog } = useBotSettings(environmentId, bot);
+
+  const name = useAutosave(bot.name, (value) =>
+    value.trim() === "" ? Promise.resolve(gt`Give the bot a name.`) : save({ name: value.trim() }),
+  );
+  const role = useAutosave(bot.role, (value) => save({ role: value.trim() }));
+
   return (
     <SettingsPageContainer className="gap-8">
       <div className="flex items-center gap-4">
@@ -476,22 +552,13 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
             {bot.role === "" ? "" : `${bot.role}. `}
             {gt`Changes save as you type.`}
           </p>
-          {/* Settings missing or unreadable: the bot started over on the most cautious ones. */}
-          {bot.settingsNotice === undefined ? null : bot.settingsNotice === "changed" ? (
-            <p className="text-sm text-warning">
-              {gt`${{ name: bot.name }}'s old settings changed since Yunoo tried to take them, maybe by the bot itself. They run on Supervised, with no project and no shared skill, until you decide.`}
-            </p>
-          ) : (
-            <p className="text-sm text-warning">
-              {gt`Yunoo did not find ${{ name: bot.name }}'s settings. They start again on Supervised, with no project and no shared skill.`}
-            </p>
-          )}
+          <BotSettingsNotice bot={bot} />
           <BotFieldError message={takeError} />
         </div>
         {bot.settingsNotice === undefined ? null : (
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
             {bot.settingsNotice === "changed" ? (
-              <Button size="sm" variant="outline" onClick={() => setDeciding({})}>
+              <Button size="sm" variant="outline" onClick={decide}>
                 {bot.oldSettings === undefined ? gt`Start over` : gt`Take the old settings`}
               </Button>
             ) : null}
@@ -571,23 +638,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
       <SettingsSection id="bot-memory" title={gt`Memory`}>
         <BotMemoryRow environmentId={environmentId} folder={details.data?.folder ?? null} />
       </SettingsSection>
-      {deciding === null ? null : (
-        <BotOldSettingsDialog
-          environmentId={environmentId}
-          name={bot.name}
-          old={bot.oldSettings}
-          choose={async (choice) => {
-            const error = await save(
-              choice === "take" && bot.oldSettings !== undefined
-                ? { ...deciding, takeOldSettings: bot.oldSettings.hash }
-                : { ...deciding, startOver: true },
-            );
-            setTakeError(error);
-            setDeciding(null);
-          }}
-          onCancel={() => setDeciding(null)}
-        />
-      )}
+      {dialog}
       <SettingsSection id="bot-danger" title={gt`Danger`}>
         <BotDeleteRow
           environmentId={environmentId}

@@ -23,10 +23,10 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   others: UsersIcon,
 };
 
-const MATCHED_ELSEWHERE_SCORE = 10;
+export const MATCHED_ELSEWHERE_SCORE = 10;
 const FIRST_PAINT_ROWS = 24;
 
-function firstPaintGroups<Group extends { entries: ReadonlyArray<unknown> }>(
+export function firstPaintGroups<Group extends { entries: ReadonlyArray<unknown> }>(
   groups: ReadonlyArray<Group>,
 ): ReadonlyArray<Group> {
   let left = FIRST_PAINT_ROWS;

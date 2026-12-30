@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
+import * as SqlClient from "effect/sql/SqlClient";
 import { AiError, McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
@@ -44,17 +45,20 @@ import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { spaceMates } from "../bots/spaceMates.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
 import { botToolRefusal, isBotThreadNow } from "../protect/botTools.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
 import { advertisedJsonSchema, unadvertisedArguments } from "./advertisedJsonSchema.ts";
+import { BotSpaces } from "./botSpaces.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import * as McpWebhookTransport from "./McpWebhookTransport.ts";
+import { unavailable } from "./threadAccess.ts";
 import { HTML_RENDER_TOOL_NAME } from "@yunoo/shared/htmlRender";
 import {
   compactYunooMcpToolOutput,
@@ -1753,13 +1757,20 @@ const layerDeferredListing = McpServer.visibility(
 
 /**
  * A bot under protection calls only the tools `BOT_TOOLS` allows, checked at the call, so
- * `tool_call` and a stale list change nothing. Without protection, nothing changes.
+ * `tool_call` and a stale list change nothing. Without protection, nothing changes. Every call also
+ * learns here which bots share a space.
  */
 export const layerBotToolGuard = McpServer.middleware<{ provides: BotAccount.BotAccount }>()(
   Effect.gen(function* () {
     // Required: a server built without it must fail, not run its bots unchecked.
     const botAccount = yield* BotAccount.BotAccount;
     const threads = yield* ThreadManagementService.ThreadManagementService;
+    const sql = yield* SqlClient.SqlClient;
+    const botSpaces = (bot: BotId | null) =>
+      spaceMates(bot).pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.mapError(unavailable),
+      );
     // A bot's thread whose live session runs as the owner (opened before protection) is not one.
     const isBotThread = (threadId: string) =>
       threads.getThreadShell(ThreadId.make(threadId)).pipe(
@@ -1776,7 +1787,10 @@ export const layerBotToolGuard = McpServer.middleware<{ provides: BotAccount.Bot
     ) =>
       Effect.gen(function* () {
         // Handlers that act on a bot's behalf, such as the HTML tools, read it from here.
-        const inner = Effect.provideService(effect, BotAccount.BotAccount, botAccount);
+        const inner = effect.pipe(
+          Effect.provideService(BotAccount.BotAccount, botAccount),
+          Effect.provideService(BotSpaces, botSpaces),
+        );
         if (method !== "tools/call") return yield* inner;
         const scope = Option.getOrUndefined(
           yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),

@@ -457,6 +457,7 @@ const layerProtected = (bound: boolean) =>
         release: () => {},
       }),
     ),
+    Layer.provide(Sqlite.layerMemory),
   );
 
 it.effect.each([true, false])(

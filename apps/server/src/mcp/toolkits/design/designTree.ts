@@ -3,6 +3,7 @@
 import * as NodeCrypto from "node:crypto";
 
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { DESIGN_COPY, isDesignComponent } from "@yunoo/shared/designCopies";
 import {
   autoLayoutOf,
   type DesignAutoLayout,
@@ -128,6 +129,7 @@ const line = (
   depth: number,
   inside: DesignInside | undefined,
   holder: DesignAutoLayout | null,
+  component: DesignElement | undefined,
 ) => {
   const { id, type, version, props } = element;
   const { x, y } = boxOf(element);
@@ -137,8 +139,12 @@ const line = (
       ? `${before}${quoted(String(value)).slice(1, -1)}`
       : undefined;
   return [
-    `${" ".repeat(depth)}${id} ${quoted(type).slice(1, -1)}`,
+    `${" ".repeat(depth)}${id} ${isDesignComponent(element) ? "component " : ""}${quoted(type).slice(1, -1)}`,
     typeof props.name === "string" ? quoted(props.name) : undefined,
+    // Without a name of its own, a copy goes by that of its component.
+    component !== undefined && component.props.name !== props.name
+      ? `of ${quoted(typeof component.props.name === "string" ? component.props.name : component.id)}`
+      : undefined,
     `v${version}`,
     // Where its frame puts it, its x and y say nothing.
     type === "page" || isSaved || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
@@ -188,7 +194,9 @@ export const listDesign = (
     elements: part
       .map(({ element, depth }) => {
         const holder = element.parentId === null ? undefined : tree.get(element.parentId);
-        return line(element, depth, tree.insideOf(element.id), autoLayoutOf(holder));
+        const component =
+          element.type === DESIGN_COPY ? tree.get(String(element.props.component)) : undefined;
+        return line(element, depth, tree.insideOf(element.id), autoLayoutOf(holder), component);
       })
       .join("\n"),
     ...(last !== undefined && start + limit < all.length && { next: last.element.id }),
