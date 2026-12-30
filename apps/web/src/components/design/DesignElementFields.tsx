@@ -8,17 +8,29 @@ import { cornerTo, rewrite, sizeTo, updateOf } from "./designChanges";
 import { DesignField, DesignNumberField, readLength, readNumber, SideLetter } from "./DesignFields";
 import { cornerIn, plainAngle } from "./designGeometry";
 import { type DesignNode, type DesignTree, layoutAround } from "./designTree";
+import { DesignImageFields } from "./images/DesignImageFields";
+import type { DesignImages } from "./images/useDesignImages";
 import { DesignCornerFields } from "./style/DesignCornerFields";
 import { DesignEffectFields } from "./style/DesignEffectFields";
 import { DesignFillFields } from "./style/DesignFillFields";
 import { DesignLayerFields } from "./style/DesignLayerFields";
 import { DesignStrokeFields } from "./style/DesignStrokeFields";
 import type { DesignSectionProps } from "./style/DesignStyleParts";
+import type { WriteWithFont } from "./fonts/useFontWriter";
 import { DesignTextFields } from "./style/DesignTextFields";
 
 const FILLED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "path", "text"]);
 /** Not a text, whose stroke this version does not draw. */
-const STROKED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "path", "line"]);
+const STROKED = new Set([
+  "frame",
+  "rectangle",
+  "ellipse",
+  "polygon",
+  "star",
+  "path",
+  "line",
+  "image",
+]);
 
 /** The settings of the selected element. The place and the size of a group are in `DesignBoxFields`. */
 export function DesignElementFields({
@@ -32,6 +44,8 @@ export function DesignElementFields({
   fileColors,
   onOpenFill,
   placeOnDrawing,
+  images,
+  onFont,
 }: DesignSectionProps & {
   readonly tree: DesignTree;
   readonly node: DesignNode;
@@ -40,6 +54,9 @@ export function DesignElementFields({
   readonly onChange: (operations: ReadonlyArray<DesignOperation>, isOnTop?: boolean) => void;
   readonly onOpenFill: (id: string | null) => void;
   readonly placeOnDrawing?: ((id: string) => ReactNode) | undefined;
+  /** Null where no image can be added. */
+  readonly images: DesignImages | null;
+  readonly onFont: WriteWithFont;
 }) {
   const gt = useGT();
   const { element, box } = node;
@@ -118,7 +135,7 @@ export function DesignElementFields({
               onChange([updateOf(element, { rotation: rotation === 0 ? null : rotation })]);
             }}
           />
-          {type === "frame" || type === "rectangle" ? (
+          {type === "frame" || type === "rectangle" || type === "image" ? (
             <DesignCornerFields element={element} disabled={disabled} onSet={onSet} />
           ) : null}
         </div>
@@ -138,8 +155,10 @@ export function DesignElementFields({
           props={props}
           disabled={disabled}
           onSet={(patch) => onChange(rewrite(tree, node, patch))}
+          onFont={(font) => onFont(element.id, font)}
         />
       ) : null}
+      {type === "image" ? <DesignImageFields {...section} {...elements} images={images} /> : null}
       {FILLED.has(type) ? (
         <DesignFillFields
           {...section}
@@ -147,6 +166,7 @@ export function DesignElementFields({
           size={box}
           onOpenFill={onOpenFill}
           placeOnDrawing={placeOnDrawing}
+          images={images}
         />
       ) : null}
       {STROKED.has(type) ? <DesignStrokeFields {...section} {...elements} /> : null}

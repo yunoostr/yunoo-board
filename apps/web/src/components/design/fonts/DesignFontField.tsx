@@ -1,7 +1,7 @@
 import type { DesignProps } from "@yunoo/contracts";
 import { DESIGN_FONTS } from "@yunoo/shared/designFonts";
 import { useGT } from "gt-react";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 
@@ -9,7 +9,7 @@ import { textOf } from "../designText";
 import { DesignSelect } from "../style/DesignStyleParts";
 import { useDesignFonts } from "../useDesignFonts";
 import { isFontUnread, isImported, loadDesignFont, type TextFont } from "./designFonts";
-import { fontPatch, type FontUse, fontUses } from "./fontsOfText";
+import { type FontUse, fontUses } from "./fontsOfText";
 import { ImportFontDialog } from "./ImportFontDialog";
 import { importedState } from "./importedFonts";
 import { DesignFontFilesContext } from "./useDesignFontFiles";
@@ -37,22 +37,18 @@ function troubles(uses: ReadonlyArray<FontUse>, _asOf: number) {
 export function DesignFontField({
   props,
   disabled,
-  onSet,
+  onFont,
 }: {
   readonly props: DesignProps;
   readonly disabled: boolean;
-  readonly onSet: (props: DesignProps) => void;
+  /** Returns false when the text is gone, or can no longer be changed. */
+  readonly onFont: (font: TextFont) => boolean;
 }) {
   const gt = useGT();
   const files = use(DesignFontFilesContext);
   /** Chosen, and on its way. */
   const [coming, setComing] = useState<TextFont | null>(null);
   const [isImporting, setIsImporting] = useState(false);
-  const latest = useRef({ props, onSet });
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a font comes in later: the text may have changed by then
-  useEffect(() => {
-    latest.current = { props, onSet };
-  });
   const uses = fontUses(props);
   const { absent, unread } = troubles(uses, useDesignFonts());
   const used = uses.flatMap(({ font }) => font ?? []);
@@ -65,7 +61,17 @@ export function DesignFontField({
   ];
 
   const wanted = useRef<TextFont | null>(null);
-  const set = (font: TextFont) => latest.current.onSet(fontPatch(latest.current.props, font));
+  /** It may end after this panel is gone, with the page or the text it was for. */
+  const set = (font: TextFont, name = font.name) => {
+    if (onFont(font)) return;
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`“${{ name }}” was not added`,
+        description: gt`Where it was going was deleted, or can no longer be changed. Add it again.`,
+      }),
+    );
+  };
   const choose = async (value: string) => {
     if (value === IMPORT) return setIsImporting(true);
     const font = fonts.find(({ face }) => face === value);
@@ -112,11 +118,11 @@ export function DesignFontField({
       {isImporting && files?.add ? (
         <ImportFontDialog
           onAdd={files.add}
-          onAdded={(font) => {
+          onAdded={(font, fileName) => {
             setIsImporting(false);
             wanted.current = font;
             setComing(null);
-            set(font);
+            set(font, fileName);
           }}
           onClose={() => setIsImporting(false)}
         />

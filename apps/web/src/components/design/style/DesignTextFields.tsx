@@ -24,6 +24,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { DesignNumberField, readNumber } from "../DesignFields";
+import type { TextFont } from "../fonts/designFonts";
 import { DesignFontField } from "../fonts/DesignFontField";
 import { fontUses, nearestWeight } from "../fonts/fontsOfText";
 import { type DesignTextSetting, textSetting, textSettingPatch } from "../designText";
@@ -51,10 +52,13 @@ export function DesignTextFields({
   props,
   disabled,
   onSet,
+  onFont,
 }: {
   readonly props: DesignProps;
   readonly disabled: boolean;
   readonly onSet: (props: DesignProps) => void;
+  /** Returns false when the text is gone, or can no longer be changed. */
+  readonly onFont: (font: TextFont) => boolean;
 }) {
   const gt = useGT();
   const share = useShare(1);
@@ -99,7 +103,7 @@ export function DesignTextFields({
   return (
     <DesignSection title={gt`Text`} isEmpty={false}>
       <div className="grid grid-cols-2 gap-2">
-        <DesignFontField props={props} disabled={disabled} onSet={onSet} />
+        <DesignFontField props={props} disabled={disabled} onFont={onFont} />
         <DesignSelect
           label={gt`Weight of the letters`}
           value={weight}

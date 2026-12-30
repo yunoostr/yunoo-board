@@ -232,6 +232,7 @@ export interface Answer {
   } & {
     readonly code: string;
     readonly message: string;
+    readonly note: string;
     readonly version: number;
     readonly created: ReadonlyArray<{
       readonly key?: string;

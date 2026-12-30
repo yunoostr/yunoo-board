@@ -1,5 +1,4 @@
 import {
-  DESIGN_FORMAT,
   type DesignElement,
   DesignElementId,
   type DesignOperation,
@@ -11,7 +10,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../../test/render";
 import { ToastProvider } from "../../ui/toast";
-import { DESIGN_CLIPBOARD, writeCopied } from "../designClipboard";
+import { showDesignPage } from "../designCameras";
 import { DesignEditor } from "../DesignEditor";
 import { importedFont } from "../fonts/designFonts";
 import { isFont, keepImportedFont, readImportedFont } from "../fonts/importedFonts";
@@ -31,42 +30,52 @@ const words = (text: string) => ({ runs: { base: { order: "a0", text } } });
 const sent = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
 let files = 0;
 
-/** A file with one text, which is selected. */
-async function openText(props: Props, fonts: DesignFontFiles | null = null) {
-  sent.mockClear();
-  await page.viewport(1280, 720);
-  const elements = new Map(
+const HERE = EnvironmentId.make("here");
+const fileOfText = (props: Props) =>
+  new Map(
     [
       element("page", "page", null, { name: "Page" }),
       element("note", "text", "page", { x: 0, y: 0, width: 200, height: 60, ...props }),
+      { ...element("other", "page", null, { name: "Other" }), order: "a1" },
     ].map((each) => [each.id as string, each]),
   );
-  const screen = await render(
-    <ToastProvider>
-      <div style={{ display: "flex", width: 1150, height: 600 }}>
-        <DesignFontFilesContext value={fonts}>
-          <DesignEditor
-            environmentId={EnvironmentId.make("here")}
-            fileKey={`text-${++files}`}
-            design={{
-              file: { format: 1, revision: 1, elements, batches: [] },
-              elements,
-              failure: null,
-              error: null,
-              refresh: () => {},
-              change: (operations) => sent(operations),
-              canUndo: false,
-              canRedo: false,
-              turn: () => null,
-            }}
-            readOnly={false}
-            maximized
-            onToggleMaximized={() => {}}
-          />
-        </DesignFontFilesContext>
-      </div>
-    </ToastProvider>,
-  );
+const editor = (
+  elements: ReadonlyMap<string, DesignElement>,
+  fonts: DesignFontFiles | null,
+  readOnly = false,
+) => (
+  <ToastProvider>
+    <div style={{ display: "flex", width: 1150, height: 600 }}>
+      <DesignFontFilesContext value={fonts}>
+        <DesignEditor
+          environmentId={HERE}
+          fileKey={`text-${files}`}
+          design={{
+            file: { format: 1, revision: 1, elements, batches: [] },
+            elements,
+            failure: null,
+            error: null,
+            refresh: () => {},
+            change: (operations) => sent(operations),
+            canUndo: false,
+            canRedo: false,
+            turn: () => null,
+          }}
+          readOnly={readOnly}
+          maximized
+          onToggleMaximized={() => {}}
+        />
+      </DesignFontFilesContext>
+    </div>
+  </ToastProvider>
+);
+
+/** A file with one text, which is selected. */
+async function openText(props: Props, fonts: DesignFontFiles | null = null) {
+  sent.mockClear();
+  files += 1;
+  await page.viewport(1280, 720);
+  const screen = await render(editor(fileOfText(props), fonts));
   await expect.poll(() => document.querySelector('[data-design-element="note"]')).not.toBeNull();
   await note().click({ force: true });
   return screen;
@@ -206,7 +215,7 @@ const woff2 = "font/woff2";
 const importInto = async (add: NonNullable<DesignFontFiles["add"]>) => {
   const screen = await openText(
     { ...words("Low tide"), grow: "width" },
-    { imported: [], read: async () => true, bring: () => null, add },
+    { imported: [], read: async () => true, add },
   );
   await choices("Font").click();
   await page.getByRole("option", { name: "Import a font…", exact: true }).click();
@@ -217,7 +226,7 @@ const importInto = async (add: NonNullable<DesignFontFiles["add"]>) => {
 };
 const chooseFile = (name: string) =>
   userEvent.upload(
-    page.elementLocator(document.querySelector('input[type="file"]')!),
+    page.elementLocator(document.querySelector('[role="dialog"] input[type="file"]')!),
     new File(["any"], name),
   );
 
@@ -230,7 +239,7 @@ it("writes a text with a font that was just imported, in the size it takes", asy
   await using _ = await importInto(add);
   const { width: before } = note().element().getBoundingClientRect();
   const asked = vi.fn((event: Event) => event.preventDefault());
-  document.querySelector('input[type="file"]')!.addEventListener("click", asked);
+  document.querySelector('[role="dialog"] input[type="file"]')!.addEventListener("click", asked);
   await page.getByRole("button", { name: "Choose a file" }).click();
   expect(asked).toHaveBeenCalledOnce();
   await chooseFile("tide.woff2");
@@ -239,6 +248,74 @@ it("writes a text with a font that was just imported, in the size it takes", asy
   expect(props).toMatchObject({ fontFamily: "Tide", fontFile: fileOf("a") });
   expect(props.width).not.toBeCloseTo(before, 0);
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+const importLate = async () => {
+  const font = importedFont("Tide", fileOf("a"));
+  await keepImportedFont(font, { bytes: await tideBytes(), mimeType: woff2 });
+  const sending = Promise.withResolvers<Awaited<ReturnType<NonNullable<DesignFontFiles["add"]>>>>();
+  const fonts = { imported: [], read: async () => true, add: () => sending.promise };
+  const screen = await importInto(fonts.add);
+  await chooseFile("tide.woff2");
+  await expect.element(page.getByRole("button", { name: "Importing…" })).toBeVisible();
+  const show = (elements: ReadonlyMap<string, DesignElement>, readOnly = false) =>
+    screen.rerender(editor(elements, fonts, readOnly));
+  return { screen, font, fonts, sending, show };
+};
+const lowTide = { ...words("Low tide"), grow: "width" };
+
+it("writes the text it was for once another page is open, and leaves the hands where they are", async () => {
+  const { screen, font, sending } = await importLate();
+  await using _ = screen;
+  showDesignPage(`text-${files}`, "other");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  const field = document.body.appendChild(document.createElement("input"));
+  field.focus();
+  sending.resolve(font);
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  expect(lastProps()).toMatchObject({ fontFamily: "Tide", fontFile: fileOf("a") });
+  await expect.element(page.getByRole("application")).toBeVisible();
+  expect(document.activeElement).toBe(field);
+  expect(document.querySelector('[data-design-element="note"]')).toBeNull();
+  field.remove();
+});
+
+it.each([
+  [
+    "the text was deleted",
+    new Map([...fileOfText(lowTide)].filter(([id]) => id !== "note")),
+    false,
+  ],
+  ["someone locked the text", fileOfText({ ...lowTide, locked: true }), false],
+  ["the design can only be looked at", fileOfText(lowTide), true],
+] as const)("says that a font was not added when %s meanwhile", async (_, elements, readOnly) => {
+  const { screen, font, sending, show } = await importLate();
+  await using _screen = screen;
+  await show(elements, readOnly);
+  sending.resolve(font);
+  await expect.element(page.getByText("“tide.woff2” was not added")).toBeVisible();
+  expect(sent).not.toHaveBeenCalled();
+});
+
+it("says why a font was refused once its text is gone", async () => {
+  const { screen, sending, show } = await importLate();
+  await using _ = screen;
+  await show(new Map([...fileOfText(lowTide)].filter(([id]) => id !== "note")));
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  sending.resolve("too-large");
+  await expect
+    .element(page.getByText("This font is too large: it can be up to 10 MB."))
+    .toBeVisible();
+});
+
+it("takes nothing once the dialog was closed by hand", async () => {
+  const { screen, font, sending } = await importLate();
+  await using _ = screen;
+  await page.getByRole("button", { name: "Cancel" }).click();
+  sending.resolve(font);
+  await sending.promise;
+  await expect.element(choices("Font")).toHaveTextContent("Inter");
+  expect(sent).not.toHaveBeenCalled();
 });
 
 it("says why a file was not imported, and leaves the text alone", async () => {
@@ -264,57 +341,6 @@ it("shows the weight that the letters of a font have", async () => {
   const fontFile = { asset: "d".repeat(64), lightest: 700, heaviest: 700 };
   await using _ = await openText({ ...words("Hi"), fontFamily: "Heavy", fontFile });
   await expect.element(choices("Weight of the letters")).toHaveTextContent("Bold");
-});
-
-const pasteFrom = async (bring: DesignFontFiles["bring"]) => {
-  const screen = await openText(words("Here"), {
-    imported: [],
-    read: async () => true,
-    bring,
-    add: null,
-  });
-  const props = { ...words("There"), fontFamily: "Shore", fontFile: fileOf("c") };
-  const [id, box] = [
-    DesignElementId.make("far"),
-    { x: 0, y: 0, width: 90, height: 30, rotation: 0 },
-  ];
-  const clipboardData = new DataTransfer();
-  clipboardData.setData(
-    DESIGN_CLIPBOARD,
-    writeCopied({
-      format: DESIGN_FORMAT,
-      id: `copy-${files}`,
-      isCut: false,
-      roots: [{ id, box }],
-      elements: [element("far", "text", "elsewhere", { ...props, ...box })],
-    }),
-  );
-  page
-    .getByRole("application")
-    .element()
-    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  return screen;
-};
-
-it("puts a copy down once its fonts are beside this design", async () => {
-  const brought = Promise.withResolvers<null>();
-  const bring = vi.fn(() => brought.promise);
-  await using _ = await pasteFrom(bring);
-  await expect.poll(() => bring.mock.calls.length).toBe(1);
-  expect(sent).not.toHaveBeenCalled();
-  brought.resolve(null);
-  await expect.poll(() => sent.mock.calls.length).toBe(1);
-  expect(sent.mock.lastCall![0]).toMatchObject([
-    { type: "create", props: { fontFamily: "Shore", fontFile: fileOf("c") } },
-  ]);
-});
-
-it("does not paste a copy whose fonts are on another server, and says so", async () => {
-  await using _ = await pasteFrom(() => Promise.resolve("elsewhere"));
-  await expect
-    .element(page.getByText("Its fonts are on another server. Import them into this design first."))
-    .toBeVisible();
-  expect(sent).not.toHaveBeenCalled();
 });
 
 it("says that an imported font is gone, or did not come in yet", async () => {

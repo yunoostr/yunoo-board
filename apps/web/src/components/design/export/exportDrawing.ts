@@ -10,6 +10,8 @@ import { type DesignBox, PAGE_SPACE } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
 import { type DesignNode, type DesignTree, placeOf } from "../designTree";
 import { boundsOf, type DesignRect, type DesignSize } from "../designView";
+import { imagesOf, whenLoaded } from "../images/imageFiles";
+import { type ExportedImage, imageData, uprightData } from "../images/imageSvg";
 import { inkOf, type Measured, type ShownParts, shownParts } from "./drawingInk";
 import { importedFontsSettled } from "../fonts/importedFonts";
 import { exportFonts, fontSheet } from "./exportFonts";
@@ -29,6 +31,9 @@ export interface ExportDrawing extends Measured {
 const holdsNothingSeen = ({ element, children }: DesignNode): boolean =>
   element.type === "group" &&
   children.every((child) => child.element.props.hidden === true || holdsNothingSeen(child));
+
+const imagesIn = ({ element, children }: DesignNode): ReadonlyArray<string> =>
+  element.props.hidden === true ? [] : [...imagesOf(element), ...children.flatMap(imagesIn)];
 
 /** Hidden itself, in something hidden, or a group of what is: the canvas does not show it. */
 export function isHidden(tree: DesignTree, node: DesignNode): boolean {
@@ -193,11 +198,14 @@ function drawn(node: DesignNode): ExportDrawing {
 export interface PreparedDrawing extends ExportDrawing {
   readonly size: DesignSize;
   readonly fonts: ReturnType<typeof exportFonts>;
+  /** The images it shows, by name. */
+  readonly images: ReadonlyMap<string, ExportedImage>;
   /** The style sheet with the fonts in it. */
   readonly fontRules: string;
 }
 
-/** `box` is from `aloneBox`. Fails when a font cannot be read: the file would show another one. */
+/** `box` is from `aloneBox`. Fails when a font or an image cannot be read: the file would show
+ * something else. */
 export async function exportDrawing(
   selected: DesignNode,
   box: DesignBox,
@@ -205,6 +213,15 @@ export async function exportDrawing(
   const node = { ...selected, box };
   await importedFontsSettled();
   const fonts = exportFonts(node);
+  const files = await whenLoaded([...new Set(imagesIn(node))]);
+  const images = new Map(
+    await Promise.all(
+      [...files].map(
+        async ([asset, file]) =>
+          [asset, { data: await uprightData(file), size: file.size }] as const,
+      ),
+    ),
+  );
   // The lines break with the fonts that are there: those of a text never shown yet come in first.
   const [fontRules] = await Promise.all([
     fontSheet(fonts.files),
@@ -213,8 +230,13 @@ export async function exportDrawing(
     ),
   ]);
   const drawing = drawn(node);
+  let { html } = drawing;
+  // An address of this page is worth nothing in a file, nor in a picture that loads nothing.
+  for (const file of files.values()) html = html.replaceAll(file.url, await imageData(file));
   return {
     ...drawing,
+    html,
+    images,
     // A text that does not show needs no word about its font.
     fonts: exportFonts(node, drawing.shown.ids),
     fontRules,

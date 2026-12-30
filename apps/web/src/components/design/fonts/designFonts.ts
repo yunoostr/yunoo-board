@@ -3,7 +3,7 @@ import type { DesignProps } from "@yunoo/contracts";
 import { DEFAULT_DESIGN_FONT, type DesignFont, designFontNamed } from "@yunoo/shared/designFonts";
 
 /** One that comes with Yunoo, or one that was imported. */
-export interface TextFont extends DesignFont {
+export interface TextFont extends Omit<DesignFont, "letter"> {
   /** The file kept beside the design, of an imported one. */
   readonly asset?: string;
 }
@@ -52,11 +52,11 @@ export const fontStack = (said: DesignProps): string => {
 };
 
 /** Reads the files that write `text` with a font that comes with Yunoo. Fails when one cannot be. */
-export const loadDesignFont = ({ face }: DesignFont, text: string) =>
+export const loadDesignFont = ({ face }: TextFont, text: string) =>
   document.fonts.load(`16px "${face}"`, text);
 
 /** Whether a file of the font was asked for and could not be read. */
-export const isFontUnread = ({ face }: DesignFont): boolean =>
+export const isFontUnread = ({ face }: TextFont): boolean =>
   [...document.fonts].some(
     ({ family, status }) => status === "error" && family.replace(/["']/g, "") === face,
   );

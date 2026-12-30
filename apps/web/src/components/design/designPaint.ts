@@ -6,6 +6,7 @@ import type { DesignProps } from "@yunoo/contracts";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
 import { type DesignPoint, type DesignRect, type DesignSize, grown } from "./designView";
+import { type DesignImageFit, fitOf } from "./images/imageLayout";
 
 type Json = DesignProps[string];
 export type DesignSettings = { readonly [key: string]: Json };
@@ -33,7 +34,8 @@ export const entriesOf = (list: Json | undefined): ReadonlyArray<DesignEntry> =>
         })
         .sort(compareDesignSiblings)
     : [];
-const shownIn = (list: Json | undefined) => entriesOf(list).filter(({ isHidden }) => !isHidden);
+export const shownEntries = (list: Json | undefined) =>
+  entriesOf(list).filter(({ isHidden }) => !isHidden);
 
 const numberOr = (value: Json | undefined, other: number) =>
   typeof value === "number" ? value : other;
@@ -174,9 +176,15 @@ export function fillLayer({ settings, opacity }: DesignEntry, size: DesignSize):
   return gradient === null ? null : gradientLayer(gradient, size, opacity);
 }
 
+/** Whether a visible fill is an image, which `boxBackground` leaves out. */
+export const hasImageFill = (fills: Json | undefined) =>
+  shownEntries(fills).some(
+    ({ settings }) => settings.kind === "image" && typeof settings.asset === "string",
+  );
+
 /** The visible fills as one CSS background, the front one first. */
 export function boxBackground(fills: Json | undefined, size: DesignSize): string | undefined {
-  const layers = shownIn(fills).flatMap((entry) => fillLayer(entry, size) ?? []);
+  const layers = shownEntries(fills).flatMap((entry) => fillLayer(entry, size) ?? []);
   return layers.length === 0 ? undefined : layers.toReversed().join(", ");
 }
 
@@ -191,16 +199,31 @@ export interface DesignGradientPaint {
   readonly line: DesignGradientLine;
   readonly opacity: number;
 }
-export type DesignPaint = DesignFlatPaint | DesignGradientPaint;
+/** `image` names a file that is kept beside the design. */
+export interface DesignImagePaint {
+  readonly id: string;
+  readonly image: string;
+  readonly fit: DesignImageFit;
+  readonly opacity: number;
+}
+/** What letters are painted with too. */
+export type DesignColorPaint = DesignFlatPaint | DesignGradientPaint;
+export type DesignPaint = DesignColorPaint | DesignImagePaint;
 /** The fills that leave something to see, from back to front, for what is drawn as a shape. */
 export const shapePaints = (
   fills: Json | undefined,
   size: DesignSize,
 ): ReadonlyArray<DesignPaint> =>
-  shownIn(fills).flatMap(({ id, settings, opacity }): ReadonlyArray<DesignPaint> => {
+  shownEntries(fills).flatMap(({ id, settings, opacity }): ReadonlyArray<DesignPaint> => {
     const flatPaint = (color: string) => (isClear(color, opacity) ? [] : [{ id, color, opacity }]);
     if (settings.kind === "solid") {
       return typeof settings.color === "string" ? flatPaint(settings.color) : [];
+    }
+    if (settings.kind === "image") {
+      const { asset, fit } = settings;
+      return typeof asset === "string" && opacity > 0
+        ? [{ id, image: asset, fit: fitOf(fit), opacity }]
+        : [];
     }
     const gradient = gradientOf(settings);
     if (gradient === null) return [];
@@ -216,10 +239,10 @@ export const shapePaints = (
 export const letterPaints = (
   fills: Json | undefined,
   size: DesignSize,
-): ReadonlyArray<DesignPaint> =>
+): ReadonlyArray<DesignColorPaint> =>
   entriesOf(fills).length === 0
     ? [{ id: "base", color: "#000000", opacity: 1 }]
-    : shapePaints(fills, size);
+    : shapePaints(fills, size).flatMap((paint) => ("image" in paint ? [] : [paint]));
 
 /**
  * How the letters of a text are painted: with one color, or, when one color cannot say it, with
@@ -258,7 +281,7 @@ export const strokeAlignOf = ({ align }: DesignSettings): DesignStrokeAlign =>
   align === "inside" || align === "outside" ? align : "center";
 /** From back to front. */
 export const strokesOf = (strokes: Json | undefined): ReadonlyArray<DesignStroke> =>
-  shownIn(strokes).flatMap(({ id, opacity, settings }) => {
+  shownEntries(strokes).flatMap(({ id, opacity, settings }) => {
     const { color, width } = settings;
     return typeof color !== "string" ||
       typeof width !== "number" ||
@@ -382,7 +405,7 @@ export function effectOf(settings: DesignSettings): DesignEffect | null {
 }
 /** The visible effects, from back to front. */
 export const effectsOf = (effects: Json | undefined) =>
-  shownIn(effects).flatMap(({ id, settings }) => {
+  shownEntries(effects).flatMap(({ id, settings }) => {
     const effect = effectOf(settings);
     return effect === null ? [] : [{ id, ...effect }];
   });
@@ -418,6 +441,19 @@ export const tintOf = (color: string) => {
 export const isDesignBox = (type: string) =>
   type === "frame" || type === "rectangle" || type === "ellipse";
 
+/** The shadows of a box, the front one first. */
+const shadowsAsCss = (effects: ReadonlyArray<DesignEffect>) =>
+  effects.toReversed().flatMap((effect) => {
+    if (effect.kind !== "shadow" && effect.kind !== "inner-shadow") return [];
+    const inset = effect.kind === "inner-shadow" ? "inset " : "";
+    const lengths = [effect.x, effect.y, effect.blur, effect.spread].map(px).join(" ");
+    return [`${inset}${lengths} ${effect.color}`];
+  });
+/** Those inside a box alone, for a layer over what fills it. */
+export const insetShadow = (effects: Json | undefined): string | undefined =>
+  shadowsAsCss(effectsOf(effects).filter(({ kind }) => kind === "inner-shadow")).join(", ") ||
+  undefined;
+
 export interface DesignEffectStyle {
   readonly boxShadow?: string;
   readonly filter?: string;
@@ -440,13 +476,7 @@ export function effectStyle(
     known.reduce((sum, effect) => (effect.kind === kind ? sum + effect.radius : sum), 0);
   const [blur, behind] = [blurOf("blur"), blurOf("background-blur")];
   const isBox = isDesignBox(type);
-  // The front one first.
-  const boxShadows = (isBox ? known.toReversed() : []).flatMap((effect) => {
-    if (effect.kind !== "shadow" && effect.kind !== "inner-shadow") return [];
-    const inset = effect.kind === "inner-shadow" ? "inset " : "";
-    const lengths = [effect.x, effect.y, effect.blur, effect.spread].map(px).join(" ");
-    return [`${inset}${lengths} ${effect.color}`];
-  });
+  const boxShadows = isBox ? shadowsAsCss(known) : [];
   const cast = isBox ? [] : castShadows(effects);
   const filters = [
     ...(cast.length > 1

@@ -182,8 +182,8 @@ element into what the browser paints. The panel has one file for each section, i
 [`style/`](../../apps/web/src/components/design/style).
 
 - **What this version cannot paint is left out and kept.** The panel lists it with nothing to change.
-  An image fill, the stroke of a text, and the spread or the inside shadow of anything but a frame, a
-  rectangle or an ellipse are such cases.
+  An image that fills a text, the stroke of a text, and the spread or the inside shadow of anything
+  but a frame, a rectangle or an ellipse are such cases.
 - **A gradient's points are shares of the box, and it is painted in units.** A linear one has its
   colors at right angles to its line and a radial one is a circle, whatever the shape of the box. A
   box is painted by CSS and a free shape by SVG: both must give the same picture. Between a clear and
@@ -208,6 +208,22 @@ element into what the browser paints. The panel has one file for each section, i
   panel the settings cover the drawing: a button closes them and leaves the handles until the next
   press elsewhere.
 
+### Images
+
+[`images/`](../../apps/web/src/components/design/images) holds all of it: bringing a file in, painting
+it, cropping it and its settings. `imageLayout.ts` alone says where an image goes in its box; the
+canvas, the crop and both exports ask it.
+
+- **A crop is a part of the image, in shares of it**, never of the box. Another image put in the same
+  element therefore keeps the frame, the crop and the settings: only `asset` changes.
+- **The bytes are read once and kept by their asset** (`imageFiles.ts`), as object URLs. An asset never
+  changes, so nothing has to be read again while the page is open, and those no longer shown go first.
+- **An image that is not there yet keeps its place.** The element has its size from the file, so
+  nothing moves when the picture arrives. The panel says when one cannot be read.
+- **A file is checked twice**: here to answer at once, on the server to be sure.
+- **An export holds its images as `data:`**, and waits for them. An image used several times is in an
+  SVG once.
+
 ### Paths
 
 A path keeps its curves in one text, `data`: absolute `M`, `L`, `C` and `Z` in the element's own box.
@@ -223,6 +239,31 @@ server. Each `M` starts another part, and `fillRule` says whether one inside ano
   arcs. `fittedDesignPath` then gives the box its curves cover and leaves every curve where it was.
 - **A file may give a path another box than its curves cover**, as an icon with room around it. What
   is clicked, cut and framed goes by the curves (`pathShape`).
+
+### The pen
+
+The pen draws a path and corrects the points of one that is there, whoever made it. What it is at is a
+`PenState`, in [`penGestures.ts`](../../apps/web/src/components/design/pen/penGestures.ts): a first
+point, a path being drawn, or one being corrected.
+
+- **A press gives a function of the pointer**, as the other gestures do: shown as it goes, sent once
+  at the end. One gesture or one button is one batch, so one undo.
+- **The first point is not in the file.** Alone it draws nothing. The second one creates the path.
+- **A path is not drawn into a frame that lays out what it holds**, which would move it between two
+  presses. It goes in the closest free frame around that one, or on the page, in front. When its own
+  frame begins to lay things out meanwhile, the drawing ends.
+- **The points are aimed at in the path's own space**, from the page's point under the pointer, with
+  a reach in pixels divided by the zoom. Turned frames and groups need nothing more. The closest
+  wins, a point before the curve under it, and only the chosen point has handles to take.
+- **The kind of a point is read from its handles** (`kindOf`), not stored: none is a corner, two that
+  mirror each other are equal, any others are free. The end of an open path keeps one handle at most,
+  since the file has no place for one that draws nothing.
+- **A new point does not change the curve**: it is cut in two there (`withPointOn`).
+- **Nothing goes over someone else's points.** A gesture keeps the `data` it began on. When that has
+  changed by the end, or the path takes no change any more, nothing is sent and the person is told.
+  The server refuses the rest, as pen batches are never sent on top.
+- **A press first takes the number that was being typed**, which may move the points, and only then
+  aims at them.
 
 ### The settings of a text
 
@@ -307,7 +348,7 @@ batch, so one undo.
 
 A frame is free, or `layout.mode` is `row` or `column`. What it holds is then placed by
 [`designLayout.ts`](../../packages/shared/src/designLayout.ts): the rules of CSS flexbox for the few
-settings there are, without a browser, so that the server can use them too.
+settings there are, without a browser. The canvas and the server both use it.
 
 - **`designTree` puts the result in `node.box`**, so the canvas, the guides, the layers, exports and
   old versions all see the same places. Never read the `x`, `y`, `width` or `height` of a setting for
@@ -452,6 +493,17 @@ project, and take no other target. While Design is off they are not listed, and 
   one attached to its own conversation (`attachment`), and a font only by its name: one that comes
   with Yunoo, or one that the user imported and that the file is written with. It never sees or sends
   `fontFile`.
+- **A layout given or ended by a bot does what it does by hand** (`designPlaces.ts`): elements are put in
+  the order they are read, or keep their places. It groups and straightens nothing. It is refused
+  when that would move an element the user locked right in that frame, as far as the server can tell
+  from sizes it may have estimated. Another gap, a larger neighbor, another order or a frame around it
+  still moves a locked element, and so does arranging a group that holds one.
+- **The server cannot measure a text** (`textSizes.ts`): it takes the size a screen saved, or
+  estimates it from the usual width of a letter in its font, and then the answer says so. A bot that
+  changes what the size depends on takes the saved one away, so no later call believes it. An
+  estimate is never saved as the size of a text: one that has none and leaves such a frame is told to
+  grow (`grow`), so the screen measures it.
+- **The list gives no x and y for what a frame lays out**, and `fill` or `hug` in place of a size.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
   the element. A revision would not do: the bot also learns newer ones from its other calls, without
   seeing what they changed.

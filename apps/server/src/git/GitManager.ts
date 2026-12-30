@@ -241,6 +241,15 @@ export class GitManager extends Context.Service<
       readonly cwd: string;
       readonly number: number;
     }) => Effect.Effect<GitBranchPullRequest, GitManagerServiceError>;
+    /**
+     * Brings a pull request's head commit into this repository, on no branch, from the ref its
+     * primary remote publishes. False when the host publishes none or its ref is another commit.
+     */
+    readonly fetchPullRequestHead: (input: {
+      readonly cwd: string;
+      readonly number: number;
+      readonly headSha: string;
+    }) => Effect.Effect<boolean, GitManagerServiceError>;
     /** Whether yunoo checked this pull request out onto the branch, which ties it to later threads. */
     readonly checkedOutPullRequest: (input: {
       readonly cwd: string;
@@ -3979,6 +3988,16 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  const fetchPullRequestHead: GitManager["Service"]["fetchPullRequestHead"] = Effect.fn(
+    "GitManager.fetchPullRequestHead",
+  )(function* ({ cwd, number, headSha }) {
+    const provider = yield* sourceControlProvider(cwd);
+    const ref = sourceControlDefinitions.get(provider.kind).changeRequestHeadRef?.(number);
+    if (ref === undefined) return false;
+    const { commitSha } = yield* gitCore.fetchRefCommit({ cwd, ref });
+    return commitSha === headSha.toLowerCase();
+  });
+
   const checkedOutPullRequestKey = (branch: string) => `branch.${branch}.yunoo-pull-request`;
 
   const branchPullRequest: GitManager["Service"]["branchPullRequest"] = Effect.fn(
@@ -4950,6 +4969,7 @@ export const make = Effect.gen(function* () {
     branchPullRequest,
     pullRequestHeads,
     numberedPullRequest,
+    fetchPullRequestHead,
     checkedOutPullRequest,
     pullRequestDetail,
     invalidateLocalStatus,

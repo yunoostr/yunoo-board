@@ -13,33 +13,43 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 
+import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+
 import type { ImportedFont } from "./designFonts";
 import type { FontProblem } from "./useDesignFontFiles";
 
 const MEGABYTES = DESIGN_FONT_LIMITS.bytes / 1024 / 1024;
 
-/** Asks for a font file. Closed meanwhile, it takes nothing. */
+/**
+ * Asks for a font file. Closed by hand meanwhile, it takes nothing. When it goes with the panel it is
+ * in, the font still comes in.
+ */
 export function ImportFontDialog({
   onAdd,
   onAdded,
   onClose,
 }: {
   readonly onAdd: (file: File) => Promise<ImportedFont | FontProblem>;
-  readonly onAdded: (font: ImportedFont) => void;
+  readonly onAdded: (font: ImportedFont, fileName: string) => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const chooser = useRef<HTMLInputElement>(null);
-  const isOpen = useRef(false);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the font comes in later: this may be closed by then
+  const isGivenUp = useRef(false);
+  const isShown = useRef(false);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the font comes in later: this may be gone by then
   useEffect(() => {
-    isOpen.current = true;
+    isShown.current = true;
     return () => {
-      isOpen.current = false;
+      isShown.current = false;
     };
   }, []);
+  const giveUp = () => {
+    isGivenUp.current = true;
+    onClose();
+  };
   const say = (reason: FontProblem) =>
     reason === "too-large"
       ? gt`This font is too large: it can be up to ${{ size: MEGABYTES }} MB.`
@@ -52,13 +62,20 @@ export function ImportFontDialog({
     setIsBusy(true);
     setProblem(null);
     const added = await onAdd(file).catch((): FontProblem => "failed");
-    if (!isOpen.current) return;
+    if (isGivenUp.current) return;
+    if (typeof added !== "string") return onAdded(added, file.name);
     setIsBusy(false);
-    if (typeof added === "string") setProblem(say(added));
-    else onAdded(added);
+    if (isShown.current) return setProblem(say(added));
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`“${{ name: file.name }}” was not added`,
+        description: say(added),
+      }),
+    );
   };
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && giveUp()}>
       <DialogPopup className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
@@ -84,7 +101,7 @@ export function ImportFontDialog({
           )}
         </DialogPanel>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={giveUp}>
             <T>Cancel</T>
           </Button>
           <Button disabled={isBusy} onClick={() => chooser.current?.click()}>
