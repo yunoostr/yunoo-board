@@ -82,7 +82,7 @@ export function BotMemoryPage({ route }: StaticScreenProps<BotReadingParams>) {
       {(text) => {
         const notes = latestNotes(text);
         return notes.length === 0 ? (
-          <BotReadingText>{withoutNoteLinks(text)}</BotReadingText>
+          <BotReadingText params={params}>{withoutNoteLinks(text)}</BotReadingText>
         ) : (
           <NoteRows params={params} notes={notes} />
         );
@@ -109,7 +109,9 @@ export function BotNotePage({ route }: StaticScreenProps<BotNoteParams>) {
       empty={gt`This note is empty.`}
     >
       {(text) => (
-        <BotReadingText>{note === undefined ? withoutNoteLinks(text) : text}</BotReadingText>
+        <BotReadingText params={params}>
+          {note === undefined ? withoutNoteLinks(text) : text}
+        </BotReadingText>
       )}
     </BotReadingPage>
   );

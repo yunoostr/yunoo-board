@@ -67,7 +67,9 @@ function workspaceDetailState<
   const live = leaving < 0 ? workspace : workspace.slice(0, leaving);
   const home = live.find((route) => route.name === "Home") ?? { name: "Home" };
   const page = live.find((route) => !isWorkspaceListRoute(route.name));
-  const list = listRouteUnder(live, detail.name);
+  // A conversation opened on a request goes back to the list that request was chosen from.
+  const fromInbox = detail.name === "Thread" && detail.params?.inboxItemId !== undefined;
+  const list = listRouteUnder(live, fromInbox ? "InboxItem" : detail.name);
   // UIKit pops only the top screen, so a page over another one cannot stay once that one leaves.
   const reused = page?.name === detail.name ? page : undefined;
   const routes = [

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { reopenedThreadOutcome, threadRouteIsHydrating } from "./thread-route-hydration";
+import {
+  reopenedThreadOutcome,
+  threadRouteConnectionWait,
+  threadRouteFallback,
+  threadRouteIsHydrating,
+} from "./thread-route-hydration";
 
 const settled = {
   isLoadingConnections: false,
@@ -60,6 +65,40 @@ describe("threadRouteIsHydrating", () => {
       }),
     ).toBe(false);
     expect(threadRouteIsHydrating({ ...settled, detailStatus: "deleted" })).toBe(false);
+  });
+});
+
+describe("threadRouteFallback", () => {
+  const deleted = {
+    detailStatus: "deleted" as const,
+    threadWasShown: true,
+    openedOnSettledRequest: true,
+  };
+
+  it("keeps a settled request readable once its thread is deleted, shown before or not", () => {
+    expect(threadRouteFallback(deleted)).toBe("settled-request");
+    expect(threadRouteFallback({ ...deleted, threadWasShown: false })).toBe("settled-request");
+  });
+
+  it("opens a draft only for a deleted thread it showed, without a settled request", () => {
+    const alone = { ...deleted, openedOnSettledRequest: false };
+    expect(threadRouteFallback(alone)).toBe("draft");
+    expect(threadRouteFallback({ ...alone, threadWasShown: false })).toBe("unavailable");
+  });
+
+  it("does not take a machine that is away for a deletion", () => {
+    const away = { environmentActive: true, connectionState: "offline" as const };
+    expect(threadRouteConnectionWait({ ...away, detailStatus: "empty" })).toBe("unreachable");
+    expect(threadRouteFallback({ ...deleted, detailStatus: "empty" })).toBe("unavailable");
+    // The deletion was already known when the machine went away.
+    expect(threadRouteConnectionWait({ ...away, detailStatus: "deleted" })).toBe(null);
+  });
+
+  it("still offers to reconnect when the thread failed to load", () => {
+    // A failed read leaves the thread empty, or cached when there was a copy.
+    for (const detailStatus of ["empty", "cached"] as const) {
+      expect(threadRouteFallback({ ...deleted, detailStatus })).toBe("unavailable");
+    }
   });
 });
 

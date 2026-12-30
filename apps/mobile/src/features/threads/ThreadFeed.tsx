@@ -339,6 +339,7 @@ import { ThreadMcpApp } from "./McpAppWebView";
 import { ChatBubble, ChatMessageFooter } from "../../new-design/chat/ChatBubble";
 import { ChatDayLabel } from "../../new-design/chat/ChatDayLabel";
 import { useChatDesign } from "../../new-design/chat/chatContext";
+import { ChatEmpty } from "../../new-design/chat/ChatEmpty";
 import { ChatPairs } from "../../new-design/chat/ChatPairs";
 import { chatPairTextStyles, chatTextStyle } from "../../new-design/chat/chatMarkdownStyles";
 import { CHAT } from "../../new-design/chat/chatMetrics";
@@ -5283,13 +5284,21 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, { left: contentLeftInset, right: contentRightInset }]}
           >
-            <ThreadFeedPlaceholder
-              title={gt`No conversation yet`}
-              detail={gt`Ask the agent to inspect the repo, run a command, or continue the active thread.`}
-              topInset={topContentInset}
-              bottomInset={bottomContentInset}
-              horizontalPadding={horizontalPadding}
-            />
+            {chat === null ? (
+              <ThreadFeedPlaceholder
+                title={gt`No conversation yet`}
+                detail={gt`Ask the agent to inspect the repo, run a command, or continue the active thread.`}
+                topInset={topContentInset}
+                bottomInset={bottomContentInset}
+                horizontalPadding={horizontalPadding}
+              />
+            ) : (
+              <View
+                style={{ flex: 1, paddingTop: topContentInset, paddingBottom: bottomContentInset }}
+              >
+                <ChatEmpty environmentId={props.environmentId} botId={props.botId} />
+              </View>
+            )}
           </View>
         ) : null}
         <VideoPreviewModal

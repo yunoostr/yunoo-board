@@ -36,7 +36,7 @@ import {
   useTitleLine,
 } from "./ThreadGestureRow";
 import { threadRowIsFaded } from "./bot-page.logic";
-import { threadActivityAt } from "./bots-list.logic";
+import { standsForNoProject, threadActivityAt } from "./bots-list.logic";
 import { useThreadRowActions } from "./useWithoutBotRows";
 
 /** Within the title's line. */
@@ -282,7 +282,11 @@ export function WithoutBotThreadRow(props: {
                 compact
               />
             ) : queued ? null : (
-              [info.projectTitle, message?.text.trim().replace(/\s+/g, " ")]
+              [
+                // The new design names no project where there is none.
+                props.row && info.withoutProject ? null : info.projectTitle,
+                message?.text.trim().replace(/\s+/g, " "),
+              ]
                 .filter(Boolean)
                 .join(" · ")
             )
@@ -345,7 +349,12 @@ export function WithoutBotPendingRow(props: {
           }
           title={task.title}
           environmentBadge={null}
-          detail={[state, project?.title].filter(Boolean).join(" · ")}
+          detail={[
+            state,
+            props.row && project !== null && standsForNoProject(project) ? null : project?.title,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           time={time}
           unread={false}
           dimmed={false}

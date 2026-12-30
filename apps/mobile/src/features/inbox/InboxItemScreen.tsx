@@ -13,7 +13,7 @@ import {
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { Option } from "effect";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -28,9 +28,8 @@ import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useAutomationInbox, useAutomationItem } from "../../state/automation-inbox";
 import { findWorkflowQuestion, useWorkflowQuestions } from "../../state/code-workflows";
-import { inboxEnvironment, useInbox, useInboxBotName, useInboxItem } from "../../state/inbox";
+import { useInbox, useInboxBotName, useInboxItem } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useOpenThread } from "../threads/thread-inspector-navigation";
@@ -42,6 +41,7 @@ import { InboxLinkRow } from "./InboxLinkRow";
 import { InboxFaces } from "./InboxRow";
 import { formatInboxTime } from "./inbox-time";
 import { inboxTicketLine } from "./inbox-ticket";
+import { useMarkInboxItemRead } from "./useMarkInboxItemRead";
 import { WorkflowQuestionPage } from "./WorkflowQuestion";
 import {
   inboxItemKey,
@@ -226,13 +226,8 @@ function InboxItemPage(props: { readonly environmentId: EnvironmentId; readonly 
   );
 }
 
-function InboxItemRoute(props: {
-  readonly environmentId: EnvironmentId;
-  readonly itemId: InboxItemId;
-}) {
-  const { environmentId, itemId } = props;
-  const gt = useGT();
-  const navigation = useNavigation();
+/** What an item's link leads to, and what it was when it left the lists while on screen. */
+export function useLinkedInboxItem(environmentId: EnvironmentId, itemId: InboxItemId) {
   const { loaded, offlineEnvironmentIds } = useInbox();
   const entry = useInboxItem(environmentId, itemId);
   const automations = useAutomationInbox();
@@ -244,19 +239,25 @@ function InboxItemRoute(props: {
   const asked = findWorkflowQuestion(workflows, environmentId, itemId)?.item ?? null;
   const [lastAsked, setLastAsked] = useState(asked);
   if (asked !== null && asked !== lastAsked) setLastAsked(asked);
-  const markRead = useAtomCommand(inboxEnvironment.markRead, { reportFailure: false });
-  const marked = useRef<string | null>(null);
-  const unread = entry !== null && entry.item.readAt === null && entry.item.doneAt === null;
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- tells the server once per opened item; the list then clears the unread dot
-  useEffect(() => {
-    if (!unread || marked.current === itemId) return;
-    marked.current = itemId;
-    void markRead({ environmentId, input: { ids: [itemId], read: true } });
-  }, [unread, itemId, environmentId, markRead]);
   const missing = missingInboxItemView({
     loaded: loaded && automations.loaded && !workflows.loading.includes(environmentId),
     offline: offlineEnvironmentIds.includes(environmentId),
   });
+  return { entry, request, lastRequest, asked, lastAsked, missing };
+}
+
+function InboxItemRoute(props: {
+  readonly environmentId: EnvironmentId;
+  readonly itemId: InboxItemId;
+}) {
+  const { environmentId, itemId } = props;
+  const gt = useGT();
+  const navigation = useNavigation();
+  const { entry, request, lastRequest, asked, lastAsked, missing } = useLinkedInboxItem(
+    environmentId,
+    itemId,
+  );
+  useMarkInboxItemRead(environmentId, itemId);
 
   return (
     <View className="flex-1 bg-screen">

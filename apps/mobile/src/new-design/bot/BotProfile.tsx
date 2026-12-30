@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { parseMemoryIndex } from "@yunoo/client-runtime/state/bot-memory";
 import { BotMemoryPath } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
@@ -30,6 +30,7 @@ import { NdPageActions, NdPill } from "../NdPill";
 import { NdRow } from "../NdRow";
 import { NdText } from "../NdText";
 import { botExchanges } from "./bot-exchanges.logic";
+import { BotThreadsSheet } from "../threads/BotThreadsSheet";
 import { botModelText } from "./bot-settings.logic";
 import { useBotAutomationCount } from "./useBotAutomationCount";
 
@@ -53,6 +54,7 @@ export function BotProfile(props: {
   const { entry } = props;
   const { bot, environmentId } = entry;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [threadsSheet, setThreadsSheet] = useState<"unused" | "open" | "closed">("unused");
   const lead = useBotLead(entry);
   const stale = botFaceIsStale(entry);
 
@@ -136,9 +138,7 @@ export function BotProfile(props: {
           title={gt`Threads`}
           {...countText(threads)}
           chevron
-          onPress={() =>
-            navigation.dispatch(StackActions.push("Bot", { ...params, view: "threads" }))
-          }
+          onPress={() => setThreadsSheet("open")}
         />
         <NdRow
           icon="bubble.left.and.bubble.right"
@@ -187,6 +187,14 @@ export function BotProfile(props: {
           onPress={() => openChat(params)}
         />
       </NdPageActions>
+      {threadsSheet === "unused" ? null : (
+        <BotThreadsSheet
+          entry={entry}
+          openThreadId={null}
+          open={threadsSheet === "open"}
+          onClose={() => setThreadsSheet("closed")}
+        />
+      )}
       <BotActionsSheet
         entry={entry}
         open={menuOpen}

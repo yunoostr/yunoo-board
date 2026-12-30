@@ -55,24 +55,22 @@ export function linkedPullRequestKey(line: PullRequestListLine) {
   return threadPullRequestKeyOf(line.link);
 }
 
-export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
-  readonly line: PullRequestListLine;
-  readonly separator: boolean;
-  readonly surfaceClassName: string;
-  readonly openPullRequest: (url: string) => Promise<boolean>;
-  readonly actions: LinkedPullRequestActions | null;
-}) {
+/** What a linked pull request says, and what touching it does. */
+export function useLinkedPullRequest(
+  line: PullRequestListLine,
+  openPullRequest: (url: string) => Promise<boolean>,
+) {
   const gt = useGT();
   const messages = useMessages();
-  const { link, depth, stack } = props.line;
+  const { link, stack } = line;
   const snapshot = link.snapshot;
   const status = snapshot === null ? null : pullRequestStatus(snapshot, messages);
   const conflict = snapshot === null ? null : pullRequestConflict(snapshot, messages);
-  const open = snapshot === null || snapshot.state === "open";
+  const isOpen = snapshot === null || snapshot.state === "open";
   const checks =
-    open && snapshot?.checksState ? pullRequestChecksStatus(snapshot.checksState) : null;
+    isOpen && snapshot?.checksState ? pullRequestChecksStatus(snapshot.checksState) : null;
   const review =
-    open && snapshot?.reviewDecision
+    isOpen && snapshot?.reviewDecision
       ? pullRequestListReviewStatus(
           {
             reviewDecision: snapshot.reviewDecision,
@@ -81,78 +79,115 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
           messages,
         )
       : null;
-  const watching = open && link.watch !== undefined;
+  const watching = isOpen && link.watch !== undefined;
   const additions = snapshot?.additions ?? 0;
   const deletions = snapshot?.deletions ?? 0;
   const term = changeRequestTermKind(
     (sourceControlClients.findByChangeRequestUrl(link.url) ?? sourceControlClients.get(undefined))
       .changeRequest,
   );
+  const accessibilityLabel = [
+    gt`${select(
+      { term },
+      {
+        mr: part`Merge request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
+        cr: part`Change request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
+        other: part`Pull request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
+      },
+    )}`,
+    status?.label,
+    conflict === null || snapshot === null
+      ? undefined
+      : snapshot.baseBranch
+        ? gt`conflicts with ${{ branch: snapshot.baseBranch }}`
+        : gt`has conflicts`,
+    link.repository,
+    stack
+      ? gt`${plural(
+          { size: stack.size },
+          {
+            one: part`stack of ${{ size: stack.size }}`,
+            other: part`stack of ${{ size: stack.size }}`,
+          },
+        )}`
+      : undefined,
+    watching ? gt`watching` : undefined,
+    checks === null
+      ? undefined
+      : snapshot?.checksState === "passing"
+        ? gt`checks passing`
+        : snapshot?.checksState === "failing"
+          ? gt`checks failing`
+          : gt`checks pending`,
+    review?.accessibleLabel,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const open = () => {
+    void openPullRequest(link.url).then((opened) => {
+      if (!opened)
+        Dialog.alert(
+          gt`${select(
+            { term },
+            {
+              mr: "Unable to open MR",
+              cr: "Unable to open change request",
+              other: "Unable to open PR",
+            },
+          )}`,
+          gt`${select(
+            { term },
+            {
+              mr: "The merge request could not be opened.",
+              cr: "The change request could not be opened.",
+              other: "The pull request could not be opened.",
+            },
+          )}`,
+        );
+    });
+  };
+  return {
+    snapshot,
+    status,
+    conflict,
+    checks,
+    review,
+    watching,
+    additions,
+    deletions,
+    accessibilityLabel,
+    open,
+  };
+}
+
+export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
+  readonly line: PullRequestListLine;
+  readonly separator: boolean;
+  readonly surfaceClassName: string;
+  readonly openPullRequest: (url: string) => Promise<boolean>;
+  readonly actions: LinkedPullRequestActions | null;
+}) {
+  const gt = useGT();
+  const { link, depth, stack } = props.line;
+  const {
+    snapshot,
+    status,
+    conflict,
+    checks,
+    review,
+    watching,
+    additions,
+    deletions,
+    accessibilityLabel,
+    open,
+  } = useLinkedPullRequest(props.line, props.openPullRequest);
   const metaLineHeight = useScaledTextRole("label").lineHeight * useWindowDimensions().fontScale;
   const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[
-        gt`${select(
-          { term },
-          {
-            mr: part`Merge request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
-            cr: part`Change request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
-            other: part`Pull request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
-          },
-        )}`,
-        status?.label,
-        conflict === null || snapshot === null
-          ? undefined
-          : snapshot.baseBranch
-            ? gt`conflicts with ${{ branch: snapshot.baseBranch }}`
-            : gt`has conflicts`,
-        link.repository,
-        stack
-          ? gt`${plural(
-              { size: stack.size },
-              {
-                one: part`stack of ${{ size: stack.size }}`,
-                other: part`stack of ${{ size: stack.size }}`,
-              },
-            )}`
-          : undefined,
-        watching ? gt`watching` : undefined,
-        checks === null
-          ? undefined
-          : snapshot?.checksState === "passing"
-            ? gt`checks passing`
-            : snapshot?.checksState === "failing"
-              ? gt`checks failing`
-              : gt`checks pending`,
-        review?.accessibleLabel,
-      ]
-        .filter(Boolean)
-        .join(", ")}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={props.actions ? gt`Touch and hold for actions.` : undefined}
-      onPress={() => {
-        void props.openPullRequest(link.url).then((opened) => {
-          if (!opened)
-            Dialog.alert(
-              gt`${select(
-                { term },
-                {
-                  mr: "Unable to open MR",
-                  cr: "Unable to open change request",
-                  other: "Unable to open PR",
-                },
-              )}`,
-              gt`${select(
-                { term },
-                {
-                  mr: "The merge request could not be opened.",
-                  cr: "The change request could not be opened.",
-                  other: "The pull request could not be opened.",
-                },
-              )}`,
-            );
-        });
-      }}
+      onPress={open}
       style={{ paddingLeft: 16 + Math.min(depth, 3) * 16 }}
       className="flex-row gap-3 rounded-xl pr-4 active:bg-row-hover"
     >

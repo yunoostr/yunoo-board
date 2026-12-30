@@ -1,4 +1,4 @@
-import { EnvironmentId, InboxItemId } from "@yunoo/contracts";
+import { EnvironmentId, type InboxItem, InboxItemId } from "@yunoo/contracts";
 import { Option, Schema } from "effect";
 
 import { workspaceRoutesOf } from "../layout/workspace-overlay-routes";
@@ -27,6 +27,15 @@ export const missingInboxItemView = (input: {
   readonly offline: boolean;
 }): "loading" | "offline" | "gone" =>
   input.offline ? "offline" : input.loaded ? "gone" : "loading";
+
+/** The conversation an item belongs to, opened on that item. */
+export const inboxItemThread = (
+  environmentId: EnvironmentId,
+  item: Pick<InboxItem, "id" | "threadId">,
+) => ({
+  name: "Thread" as const,
+  params: { environmentId, threadId: item.threadId, inboxItemId: item.id },
+});
 
 export const inboxItemKey = (environmentId: string, itemId: string) => `${environmentId}/${itemId}`;
 

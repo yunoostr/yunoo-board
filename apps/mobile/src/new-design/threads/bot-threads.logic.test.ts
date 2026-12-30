@@ -115,3 +115,10 @@ describe("threadActionParts", () => {
     expect(submenuOf(action("rename"))).toBeNull();
   });
 });
+
+it("lists the threads of a bot's page, where none is open", () => {
+  const closed = task("closed", { settledOverride: "settled" });
+  const { recent, older } = splitBotThreads([task("current"), closed], null, now);
+  expect(ids(recent)).toEqual(["current"]);
+  expect(ids(older)).toEqual(["closed"]);
+});
