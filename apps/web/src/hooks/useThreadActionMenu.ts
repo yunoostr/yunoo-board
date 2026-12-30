@@ -18,6 +18,7 @@ import {
   AuthOrchestrationOperateScope,
   type ScopedThreadRef,
   type ThreadId,
+  type ContextMenuItem,
   type ContextMenuSource,
 } from "@yunoo/contracts";
 import { useRouter } from "@tanstack/react-router";
@@ -63,6 +64,7 @@ import {
 } from "@yunoo/client-runtime/state/project-grouping";
 import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
 import { threadRuntimeCanArchive } from "@yunoo/client-runtime/state/models";
+import { closeThreadPopout, isThreadPoppedOut, openThreadPopout } from "../threadPopoutStore";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
@@ -79,13 +81,24 @@ function failureToast(title: string, error: unknown) {
 }
 
 export function useThreadActionMenu(input: {
+  /** The thread `openMenu` and `readMenu` act on, unless they are given another. */
   readonly threadRef: ScopedThreadRef | null;
   readonly projectCwd: string | null;
   /** Omitted where no inline title editor is rendered; the rename item is then disabled. */
-  readonly onStartRename?: (() => void) | undefined;
+  readonly onStartRename?: ((threadRef: ScopedThreadRef) => void) | undefined;
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  /** Whether this surface offers the thread in a window of its own. */
+  readonly popout?: boolean | undefined;
+  /** Puts the items in this surface's own order. */
+  readonly arrange?:
+    | ((
+        items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>,
+      ) => ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>)
+    | undefined;
+  /** Runs once the menu has settled or snoozed the thread. */
+  readonly onParked?: ((threadRef: ScopedThreadRef) => void) | undefined;
 }) {
-  const { threadRef, projectCwd, onStartRename, onFind } = input;
+  const { onStartRename, onFind, popout = false, arrange, onParked } = input;
   const router = useRouter();
   const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -133,10 +146,18 @@ export function useThreadActionMenu(input: {
   });
 
   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
-  const readMenu = () => {
+  const readMenu = (threadRef = input.threadRef) => {
     if (threadRef === null) return null;
     const thread = readThreadShell(threadRef);
     if (!thread) return null;
+    const projectCwd =
+      threadRef === input.threadRef
+        ? input.projectCwd
+        : (projects.find(
+            (project) =>
+              project.environmentId === thread.environmentId && project.id === thread.projectId,
+          )?.workspaceRoot ?? null);
+    const isPoppedOut = popout && isThreadPoppedOut(threadRef);
     const now = new Date();
     const configLoaded = readEnvironmentServerConfigLoaded(threadRef.environmentId);
     const supports = {
@@ -158,6 +179,8 @@ export function useThreadActionMenu(input: {
       canTriage: threadTriagePermitted(threadRef.environmentId),
       canFind: onFind !== undefined,
       canRename: onStartRename !== undefined,
+      canPopout: popout,
+      isPoppedOut,
       ...(groups ? { grouped: !!thread.group, groups } : {}),
       ...(bots ? { bots } : {}),
       branch: thread.branch ?? null,
@@ -207,7 +230,8 @@ export function useThreadActionMenu(input: {
               );
         if (!preset) return;
         const result = await snoozeThread(threadRef, preset.snoozedUntil);
-        if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        if (result._tag === "Success") onParked?.(threadRef);
+        else if (!isAtomCommandInterrupted(result)) {
           failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result));
         }
         return;
@@ -231,6 +255,7 @@ export function useThreadActionMenu(input: {
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           failureToast(title, squashAtomCommandFailure(result));
         }
+        return result._tag === "Success";
       };
       switch (action) {
         case "group":
@@ -272,7 +297,15 @@ export function useThreadActionMenu(input: {
           return;
         }
         case "settle":
-          await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef));
+          if (
+            await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef))
+          ) {
+            onParked?.(threadRef);
+          }
+          return;
+        case "popout":
+          if (isPoppedOut) closeThreadPopout(threadRef);
+          else void openThreadPopout(threadRef);
           return;
         case "unsettle":
           await reportFailure(m(msg("Failed to un-settle thread")), () =>
@@ -298,7 +331,7 @@ export function useThreadActionMenu(input: {
           );
           return;
         case "rename":
-          onStartRename?.();
+          onStartRename?.(threadRef);
           return;
         case "regenerate-title": {
           if (isRegeneratingTitle) return;
@@ -398,14 +431,18 @@ export function useThreadActionMenu(input: {
           return;
       }
     };
-    return { items, run };
+    return { items: arrange?.(items) ?? items, run };
   };
 
-  const openMenu = (position: { x: number; y: number }, source?: ContextMenuSource) => {
+  const openMenu = (
+    position: { x: number; y: number },
+    source?: ContextMenuSource,
+    threadRef = input.threadRef,
+  ) => {
     void (async () => {
       const api = readLocalApi();
       if (!api || threadRef === null) return;
-      const menu = readMenu();
+      const menu = readMenu(threadRef);
       if (!menu) {
         failureToast(
           m(msg("Thread actions unavailable")),

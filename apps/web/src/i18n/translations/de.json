@@ -28047,5 +28047,48 @@
   "c28af9ca36ae37ef": ["Startseite, ", ["server"]],
   "159b2296d14d5928": "Chats",
   "e0817aa107ea1d3d": "Das Team",
-  "d1c2b2f918ea6131": "Symbole der Spalte auswählen"
+  "d1c2b2f918ea6131": "Symbole der Spalte auswählen",
+  "23b77d8f1b6364dc": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
+  "92f67a0fb7be7d44": "Ältere Threads anzeigen",
+  "02dc8d200d849970": "Zurückgestellt",
+  "71f8f3e47cd79243": "Erledigte Threads suchen",
+  "37b03ee01452744a": ["Threads von ", ["name"], " durchsuchen"],
+  "96e36e0333af5535": "Erledigte Threads",
+  "c4dbb6883ec24931": "Weitere Threads",
+  "a8761ecd3b7d56a3": "Kein Thread hat diesen Namen.",
+  "2441e068739320f6": "Keine erledigten Threads.",
+  "e3e6db52806761fd": "Alle Threads sind in Tabs.",
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Den fertigen Thread erledigen",
+        "other": ["Die ", ["count"], " fertigen Threads erledigen"]
+      }
+    ]
+  ],
+  "2b05846151e29d75": "Zurück zu offenen Threads",
+  "d809c7b742ec2e54": "Erledigte Threads anzeigen",
+  "709ebd8741416c18": ["Weitere Threads, davon warten auf Ihre Antwort: ", ["count"]],
+  "babcd4b974e6ebd8": "Pull Request öffnen",
+  "63d955f9044c30de": ["PR ", ["number"]],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Thread konnte nicht erledigt werden",
+        "other": "Threads konnten nicht erledigt werden"
+      }
+    ]
+  ],
+  "63b28777a7708288": ["Gruppe: ", ["name"]],
+  "2f2882a3bdc6b7fe": [
+    "Von einem Agenten auf ",
+    ["machine"],
+    " über eine verknüpfte Umgebung gestartet."
+  ],
+  "f772d6a66b1cd4b2": ["Threads von ", ["name"]],
+  "f401263313450c8f": ["Neuer Thread mit ", ["name"]]
 }

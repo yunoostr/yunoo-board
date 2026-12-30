@@ -27441,5 +27441,37 @@
   "c28af9ca36ae37ef": ["Home, ", ["server"]],
   "159b2296d14d5928": "Chats",
   "e0817aa107ea1d3d": "The team",
-  "d1c2b2f918ea6131": "Choose the column's icons"
+  "d1c2b2f918ea6131": "Choose the column's icons",
+  "23b77d8f1b6364dc": "Older threads could not be loaded. Retry",
+  "92f67a0fb7be7d44": "Show older threads",
+  "02dc8d200d849970": "Snoozed",
+  "71f8f3e47cd79243": "Search settled threads",
+  "37b03ee01452744a": ["Search ", ["name"], "'s threads"],
+  "96e36e0333af5535": "Settled threads",
+  "c4dbb6883ec24931": "Other threads",
+  "a8761ecd3b7d56a3": "No thread has this name.",
+  "2441e068739320f6": "No settled threads.",
+  "e3e6db52806761fd": "All your threads are in tabs.",
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Settle the finished thread",
+        "other": ["Settle the ", ["count"], " finished threads"]
+      }
+    ]
+  ],
+  "2b05846151e29d75": "Back to open threads",
+  "d809c7b742ec2e54": "See settled threads",
+  "709ebd8741416c18": ["Other threads, ", ["count"], " waiting for your answer"],
+  "babcd4b974e6ebd8": "Open pull request",
+  "63d955f9044c30de": ["PR ", ["number"]],
+  "0fc524f912eb49b6": [
+    ["count", "plural", { "one": "Failed to settle thread", "other": "Failed to settle threads" }]
+  ],
+  "63b28777a7708288": ["Group: ", ["name"]],
+  "2f2882a3bdc6b7fe": ["Started by an agent on ", ["machine"], " through a linked environment."],
+  "f772d6a66b1cd4b2": [["name"], "'s threads"],
+  "f401263313450c8f": ["New thread with ", ["name"]]
 }

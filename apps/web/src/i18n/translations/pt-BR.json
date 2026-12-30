@@ -27881,5 +27881,41 @@
   "c28af9ca36ae37ef": ["Início, ", ["server"]],
   "159b2296d14d5928": "Conversas",
   "e0817aa107ea1d3d": "A equipe",
-  "d1c2b2f918ea6131": "Escolher os ícones da coluna"
+  "d1c2b2f918ea6131": "Escolher os ícones da coluna",
+  "23b77d8f1b6364dc": "Não foi possível carregar as threads mais antigas. Tentar novamente",
+  "92f67a0fb7be7d44": "Mostrar threads mais antigas",
+  "02dc8d200d849970": "Adiada",
+  "71f8f3e47cd79243": "Buscar threads concluídas",
+  "37b03ee01452744a": ["Buscar nas threads de ", ["name"]],
+  "96e36e0333af5535": "Threads concluídas",
+  "c4dbb6883ec24931": "Outras threads",
+  "a8761ecd3b7d56a3": "Nenhuma thread tem esse nome.",
+  "2441e068739320f6": "Nenhuma thread concluída.",
+  "e3e6db52806761fd": "Todas as suas threads estão em abas.",
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Concluir a thread terminada",
+        "other": ["Concluir as ", ["count"], " threads terminadas"]
+      }
+    ]
+  ],
+  "2b05846151e29d75": "Voltar às threads abertas",
+  "d809c7b742ec2e54": "Ver threads concluídas",
+  "709ebd8741416c18": ["Outras threads, aguardando sua resposta: ", ["count"]],
+  "babcd4b974e6ebd8": "Abrir pull request",
+  "63d955f9044c30de": ["PR ", ["number"]],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      { "one": "Falha ao concluir a thread", "other": "Falha ao concluir as threads" }
+    ]
+  ],
+  "63b28777a7708288": ["Grupo: ", ["name"]],
+  "2f2882a3bdc6b7fe": ["Iniciada por um agente em ", ["machine"], " por um ambiente vinculado."],
+  "f772d6a66b1cd4b2": ["Conversas de ", ["name"]],
+  "f401263313450c8f": ["Nova thread com ", ["name"]]
 }

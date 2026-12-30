@@ -27656,5 +27656,44 @@
   "c28af9ca36ae37ef": ["Hem, ", ["server"]],
   "159b2296d14d5928": "Chattar",
   "e0817aa107ea1d3d": "Teamet",
-  "d1c2b2f918ea6131": "Välj kolumnens ikoner"
+  "d1c2b2f918ea6131": "Välj kolumnens ikoner",
+  "23b77d8f1b6364dc": "Äldre trådar kunde inte läsas in. Försök igen",
+  "92f67a0fb7be7d44": "Visa äldre trådar",
+  "02dc8d200d849970": "Snoozad",
+  "71f8f3e47cd79243": "Sök bland klara trådar",
+  "37b03ee01452744a": ["Sök bland trådarna hos ", ["name"]],
+  "96e36e0333af5535": "Klara trådar",
+  "c4dbb6883ec24931": "Andra trådar",
+  "a8761ecd3b7d56a3": "Ingen tråd har det namnet.",
+  "2441e068739320f6": "Inga klara trådar.",
+  "e3e6db52806761fd": "Alla dina trådar finns i flikar.",
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Markera den färdiga tråden som klar",
+        "other": ["Markera de ", ["count"], " färdiga trådarna som klara"]
+      }
+    ]
+  ],
+  "2b05846151e29d75": "Tillbaka till öppna trådar",
+  "d809c7b742ec2e54": "Visa klara trådar",
+  "709ebd8741416c18": ["Andra trådar, väntar på ditt svar: ", ["count"]],
+  "babcd4b974e6ebd8": "Öppna pull request",
+  "63d955f9044c30de": ["PR ", ["number"]],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Det gick inte att markera tråden som klar",
+        "other": "Det gick inte att markera trådarna som klara"
+      }
+    ]
+  ],
+  "63b28777a7708288": ["Grupp: ", ["name"]],
+  "2f2882a3bdc6b7fe": ["Startad av en agent på ", ["machine"], " via en länkad miljö."],
+  "f772d6a66b1cd4b2": ["Trådar hos ", ["name"]],
+  "f401263313450c8f": ["Ny tråd med ", ["name"]]
 }

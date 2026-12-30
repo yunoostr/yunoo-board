@@ -29856,5 +29856,43 @@
   "c28af9ca36ae37ef": ["Strona główna, ", ["server"]],
   "159b2296d14d5928": "Czaty",
   "e0817aa107ea1d3d": "Zespół",
-  "d1c2b2f918ea6131": "Wybierz ikony kolumny"
+  "d1c2b2f918ea6131": "Wybierz ikony kolumny",
+  "23b77d8f1b6364dc": "Nie udało się wczytać starszych wątków. Ponów",
+  "92f67a0fb7be7d44": "Pokaż starsze wątki",
+  "02dc8d200d849970": "Uśpiony",
+  "71f8f3e47cd79243": "Szukaj dokończonych wątków",
+  "37b03ee01452744a": ["Szukaj w wątkach bota ", ["name"]],
+  "96e36e0333af5535": "Dokończone wątki",
+  "c4dbb6883ec24931": "Pozostałe wątki",
+  "a8761ecd3b7d56a3": "Żaden wątek nie ma takiej nazwy.",
+  "2441e068739320f6": "Brak dokończonych wątków.",
+  "e3e6db52806761fd": "Wszystkie wątki są w kartach.",
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Dokończ gotowy wątek",
+        "few": ["Dokończ ", ["count"], " gotowe wątki"],
+        "many": ["Dokończ ", ["count"], " gotowych wątków"],
+        "other": ["Dokończ ", ["count"], " gotowego wątku"]
+      }
+    ]
+  ],
+  "2b05846151e29d75": "Wróć do otwartych wątków",
+  "d809c7b742ec2e54": "Zobacz dokończone wątki",
+  "709ebd8741416c18": ["Pozostałe wątki, oczekujące na odpowiedź: ", ["count"]],
+  "babcd4b974e6ebd8": "Otwórz pull request",
+  "63d955f9044c30de": ["PR ", ["number"]],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      { "one": "Nie udało się dokończyć wątku", "other": "Nie udało się dokończyć wątków" }
+    ]
+  ],
+  "63b28777a7708288": ["Grupa: ", ["name"]],
+  "2f2882a3bdc6b7fe": ["Uruchomiony przez agenta na ", ["machine"], " przez połączone środowisko."],
+  "f772d6a66b1cd4b2": ["Wątki bota ", ["name"]],
+  "f401263313450c8f": ["Nowy wątek z botem ", ["name"]]
 }

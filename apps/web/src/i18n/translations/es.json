@@ -27889,5 +27889,45 @@
   "c28af9ca36ae37ef": ["Inicio, ", ["server"]],
   "159b2296d14d5928": "Chats",
   "e0817aa107ea1d3d": "El equipo",
-  "d1c2b2f918ea6131": "Elegir los iconos de la columna"
+  "d1c2b2f918ea6131": "Elegir los iconos de la columna",
+  "23b77d8f1b6364dc": "No se pudieron cargar los hilos anteriores. Reintentar",
+  "92f67a0fb7be7d44": "Mostrar hilos anteriores",
+  "02dc8d200d849970": "Pospuesto",
+  "71f8f3e47cd79243": "Buscar hilos resueltos",
+  "37b03ee01452744a": ["Buscar en los hilos de ", ["name"]],
+  "96e36e0333af5535": "Hilos resueltos",
+  "c4dbb6883ec24931": "Otros hilos",
+  "a8761ecd3b7d56a3": "Ningún hilo tiene ese nombre.",
+  "2441e068739320f6": "No hay hilos resueltos.",
+  "e3e6db52806761fd": "Todos tus hilos están en pestañas.",
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Resolver el hilo terminado",
+        "other": ["Resolver los ", ["count"], " hilos terminados"]
+      }
+    ]
+  ],
+  "2b05846151e29d75": "Volver a los hilos abiertos",
+  "d809c7b742ec2e54": "Ver los hilos resueltos",
+  "709ebd8741416c18": ["Otros hilos, a la espera de tu respuesta: ", ["count"]],
+  "babcd4b974e6ebd8": "Abrir pull request",
+  "63d955f9044c30de": ["PR ", ["number"]],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      { "one": "No se pudo resolver el hilo", "other": "No se pudieron resolver los hilos" }
+    ]
+  ],
+  "63b28777a7708288": ["Grupo: ", ["name"]],
+  "2f2882a3bdc6b7fe": [
+    "Iniciado por un agente en ",
+    ["machine"],
+    " a través de un entorno vinculado."
+  ],
+  "f772d6a66b1cd4b2": ["Hilos de ", ["name"]],
+  "f401263313450c8f": ["Nuevo hilo con ", ["name"]]
 }

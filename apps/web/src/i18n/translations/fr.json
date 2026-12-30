@@ -28079,5 +28079,38 @@
   "c28af9ca36ae37ef": ["Accueil, ", ["server"]],
   "159b2296d14d5928": "Discussions",
   "e0817aa107ea1d3d": "L'équipe",
-  "d1c2b2f918ea6131": "Choisir les icônes de la colonne"
+  "d1c2b2f918ea6131": "Choisir les icônes de la colonne",
+  "23b77d8f1b6364dc": "Les fils plus anciens n'ont pas pu être chargés. Réessayer",
+  "92f67a0fb7be7d44": "Afficher les fils plus anciens",
+  "02dc8d200d849970": "En veille",
+  "71f8f3e47cd79243": "Chercher un fil clos",
+  "37b03ee01452744a": ["Chercher dans les fils de ", ["name"]],
+  "96e36e0333af5535": "Fils clos",
+  "c4dbb6883ec24931": "Les autres fils",
+  "a8761ecd3b7d56a3": "Aucun fil ne porte ce nom.",
+  "2441e068739320f6": "Aucun fil clos.",
+  "e3e6db52806761fd": "Tous vos fils sont en onglets.",
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      { "=1": "Clore le fil fini", "other": ["Clore les ", ["count"], " fils finis"] }
+    ]
+  ],
+  "2b05846151e29d75": "Revenir aux fils ouverts",
+  "d809c7b742ec2e54": "Voir les fils clos",
+  "709ebd8741416c18": ["Les autres fils, en attente de votre réponse : ", ["count"]],
+  "babcd4b974e6ebd8": "Ouvrir la pull request",
+  "63d955f9044c30de": ["PR ", ["number"]],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      { "one": "Échec de la clôture du fil", "other": "Échec de la clôture des fils" }
+    ]
+  ],
+  "63b28777a7708288": ["Groupe : ", ["name"]],
+  "2f2882a3bdc6b7fe": ["Lancé par un agent sur ", ["machine"], ", par un environnement lié."],
+  "f772d6a66b1cd4b2": ["Fils de ", ["name"]],
+  "f401263313450c8f": ["Nouveau fil avec ", ["name"]]
 }
