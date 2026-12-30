@@ -1,5 +1,6 @@
 import type { DesignProps } from "@yunoo/contracts";
 import { DEFAULT_DESIGN_FONT } from "@yunoo/shared/designFonts";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import { useGT } from "gt-react";
 import {
   ALargeSmallIcon,
@@ -194,19 +195,21 @@ export function DesignTextFields({
               disabled={disabled}
               onChoose={(next) => onSet({ list: next ?? null })}
             />
-            <div className="col-span-2">
-              <DesignSelect
-                label={gt`Size of the text box`}
-                value={grow === "width" || grow === "height" ? grow : "none"}
-                choices={[
-                  { value: "width", label: gt`Fits its content` },
-                  { value: "height", label: gt`Fixed width` },
-                  { value: "none", label: gt`Fixed size` },
-                ]}
-                disabled={disabled}
-                onChoose={(next) => onSet({ grow: next })}
-              />
-            </div>
+            {isDesignNote({ type: "text", props }) ? null : (
+              <div className="col-span-2">
+                <DesignSelect
+                  label={gt`Size of the text box`}
+                  value={grow === "width" || grow === "height" ? grow : "none"}
+                  choices={[
+                    { value: "width", label: gt`Fits its content` },
+                    { value: "height", label: gt`Fixed width` },
+                    { value: "none", label: gt`Fixed size` },
+                  ]}
+                  disabled={disabled}
+                  onChoose={(next) => onSet({ grow: next })}
+                />
+              </div>
+            )}
           </>
         )}
       </div>

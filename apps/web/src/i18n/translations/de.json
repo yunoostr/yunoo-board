@@ -481,6 +481,7 @@
   "88682efee81ef2eb": [["step"], " wartet auf Ihre Antwort"],
   "1508633e3e562e47": [["step"], " wartet, bis ", ["machine"], " wieder online ist"],
   "fa8574804caba656": ["Schläft bei ", ["step"]],
+  "8d3351f5a9cea365": "Kombinierte Form",
   "2f83677044ff3a39": ["Wartet auf ", ["pool"]],
   "9857884318f5d36c": ["Führt ", ["run"], " aus"],
   "b587ba15d20394a8": [["count"], " Ausführungen laufen"],
@@ -3276,6 +3277,7 @@
   "b12dcbefd1207cca": "Test",
   "cf48122cc0de72b7": ["Nach ", ["branch"], " committen & pushen"],
   "c6a62a801b7b9054": "In den Standard-Branch pushen?",
+  "e83d2019b3a9a362": "Gebogen",
   "01717a8c21b9b8f8": [
     "Diese Aktion pusht lokale Commits auf „",
     ["branch"],
@@ -5996,6 +5998,7 @@
   "57b9b005b24f55c5": "Nur Text",
   "d09775b3946ffc98": "Assembly",
   "2e90146a23faa738": "Frag einfach. @ Dateien, $ Skills, / Befehle",
+  "0219a0a3c95db7fa": "Schnittmenge",
   "33d049d4935616a6": "Kontextmenü",
   "4e2dae5c8bcc5804": "Unable to restart to update",
   "c40b40d7ba8493a7": ["Yunoo ", ["version"], " is ready"],
@@ -6633,6 +6636,7 @@
   "c3d067503b300cdb": "Vorschläge",
   "ecba5df38e97ffdd": "Projekte",
   "5c9546c1890c92e4": "Einstellungen",
+  "779fddd2f8e111e3": "Orange",
   "12f9d264060c664a": "In Nachrichten",
   "f201ccf0028e4ba8": "Verzeichnisse",
   "21909c9df33e218b": "Aktionen",
@@ -6800,6 +6804,7 @@
   "7c067f50ce59afde": "Design-Auswahl konnte nicht gespeichert werden",
   "988da29897defaed": "Versuche es erneut.",
   "978d2fa74487f6d1": "Für den hellen Modus",
+  "27aad5d4c3cbfdec": "Blau",
   "7091b38857ecfc7b": "Für den dunklen Modus",
   "26561a1523aa23d3": "Darstellung ändern",
   "5e351fc3c9f2c301": "Design-Editor umschalten",
@@ -10792,6 +10797,7 @@
   "1438cb9cdf8c0b6e": "Dieser Bot wurde gelöscht. Wählen Sie einen anderen: Seine Aufgabe bleibt erhalten.",
   "67a8a386c94d4e96": "Der Bot arbeitet nicht in diesem Projekt: Wählen Sie eines von seinen.",
   "444da840c888fa49": "Dieser Status existiert im Tracker des Projekts nicht.",
+  "528208dbd25da99f": "Notiz",
   "4ddcc7e653c70682": "Yunoo kann dies beim Dienst dieses Projekts noch nicht beobachten.",
   "d209e9aa218a5e83": "Um die Signatur der Aufrufe zu prüfen, wird der geheime Schlüssel Ihres Dienstes benötigt.",
   "46b279d9ecfd3c76": "Der geheime Schlüssel ist zu kurz.",
@@ -11485,6 +11491,7 @@
     ["automations"]
   ],
   "51a79cd943da43c5": "nicht gestartet, Yunoo war zu dieser Zeit aus",
+  "c9299e142f810b29": "Ausschließen",
   "a568f6c960c97825": "nicht gestartet, Yunoo war mehr als zwölf Stunden aus",
   "ab3429b5d82ffda8": "nicht gestartet, ihre Version konnte zu dieser Zeit nicht laufen: Sie wartet auf den nächsten Zeitpunkt",
   "a9dcf87775524a46": [
@@ -14378,6 +14385,7 @@
   "d68b45e475008816": [["text"], " Mehr im Thread."],
   "463fcb12d9b63828": "Modellauswahl konnte nicht angewendet werden",
   "7e29ccd5cb6fa639": ["Diese Modellauswahl wurde nicht gespeichert. ", ["detail"]],
+  "3529b80a1398ba6d": "Gerade",
   "9d12409279d83ea5": ["Skript „", ["name"], "“ konnte nicht ausgeführt werden."],
   "0a58171324dc365f": "Vorschau konnte nicht geöffnet werden",
   "d20f79d41609a48e": "Codeblock im Chat",
@@ -15054,6 +15062,7 @@
       }
     ]
   ],
+  "e80253f315ff42d9": "Diese Formen sind zu komplex zum Kombinieren.",
   "e61305ccf2bbfec5": [
     [
       "count",
@@ -16645,6 +16654,7 @@
   "880ccf5aa9af9214": "Noch keine Vorschau",
   "3131370acd047db2": "Gib oben eine URL ein oder führe ein Dev-Skript aus. Lokale Server, die dieser Thread startet, erscheinen hier automatisch.",
   "b40c8b13dee08ca5": "Zuletzt verwendet",
+  "02564848c7fc3378": "Grün",
   "d27f4c181a424585": "Lokale Server",
   "455002c606a67b6d": "Wähle einen laufenden lokalen Server, um ihn in diesem Browser-Tab zu öffnen.",
   "a0a687c70df01066": "Auf der Seite suchen",
@@ -17267,6 +17277,7 @@
     ]
   ],
   "050b22cc7940fd2c": "Größe der PR-Code-Dateien ändern",
+  "a2231c4c9475e8a7": "Subtrahieren",
   "c55f7505a683844c": [
     [
       "term",
@@ -18674,6 +18685,7 @@
   ],
   "106c1bf3308a8c33": "Beobachtet: Der Agent wird geweckt, wenn Checks fertig sind, jemand kommentiert oder der Branch Konflikte hat",
   "15a560968264b0ed": "Öffnen",
+  "0262e0086f40c2de": "So bleibt von diesen Formen nichts übrig. Sie sind weiterhin in den Ebenen.",
   "a4e0e1e0bad3dcd8": "Keine verknüpften Pull Requests",
   "973b668999e33451": "Pull Requests, die der Agent aus diesem Thread öffnet, landen hier. Verknüpfe selbst einen über URL oder Nummer.",
   "c90f05b0ffda7189": [
@@ -21732,6 +21744,7 @@
   "a6f0345697704afa": "Open-Source-Hinweise werden geladen…",
   "b52370a0dcac31a2": "Vorschau der Panel-Animation erneut abspielen",
   "1ecf552066a9867c": [["signal"], " senden"],
+  "4a0831c4f61a2121": "Diese Formen sind zu komplex zum Kombinieren. Sie werden übereinander angezeigt, keine geht verloren.",
   "7048eb1a797cac72": [
     {
       "i": 1,
@@ -21879,6 +21892,7 @@
   "d2c450be66287f70": "Angeheftete Projekte stehen in der Projektauswahl oben.",
   "3da73251e71a30f9": "Archivieren",
   "cae1a7e34f4bb4f7": "In der Projektauswahl ausgeblendet. Threads und Dateien bleiben erhalten.",
+  "cc7145f2d0b4da13": "Einige Formen dieser Seite sind noch nicht kombiniert.",
   "ae211d5b43d0bd29": "Blendet das Projekt in der Projektauswahl aus. Threads und Dateien bleiben erhalten.",
   "40149cfc72f02040": "Projekt konnte nicht archiviert werden",
   "1e8868890c6605c5": "Archivieren",
@@ -21937,6 +21951,7 @@
   "eb576a5feda7b535": "Öffnen",
   "e134599f9e75ef5e": "Farbton der Akzentfarbe",
   "340fc68974240080": "Eigene Akzentfarbe als Hex-Wert",
+  "84d1e338c51baa2d": "Gelb",
   "85d7a63aefd8fb99": ["Akzentfarbe für ", ["provider"], " ändern"],
   "df9aaa22af7d85f6": ["Akzentfarbe für ", ["provider"], " hinzufügen"],
   "6dfc513ab89edf28": "Farbe hinzufügen",
@@ -22039,6 +22054,7 @@
   "bd07ccc79ad985fc": "Eingeschränkt unterstützt",
   "99bf362c59c64097": [["status"], ", Details anzeigen"],
   "791034d8f578b489": "Update-Befehl kopieren",
+  "4c92504a9c207b8c": "Kombinieren",
   "2e8d6bb7d3ab294e": [["provider"], " auswählen"],
   "18e3d04a9ccf0009": ["Wird aktualisiert · ", ["progress"]],
   "c8dd07c646952679": ["Aktivierung von ", ["provider"], " auf Standard zurücksetzen"],
@@ -23344,6 +23360,7 @@
     ["modifier"],
     "-Klick oder Mittelklick öffnet ihn stattdessen in der Seitenleiste."
   ],
+  "75e6ec430dafba38": "Vereinen",
   "18b71ad624469523": "Öffnungsort für Subagenten und Nebenchats auf Standard zurücksetzen",
   "0a997a64c44d2d82": "Aus Ihrem Atelier",
   "8467ff4782eb3d00": "Seitenleiste",
@@ -24690,6 +24707,7 @@
     ]
   ],
   "19c7ec61f092f059": "Wähle unten eine Farbe",
+  "2a76ff10f1dad9eb": "Form der Linie",
   "f370c46f73ef391a": "Untersuchen der App-Farben abbrechen",
   "35a275b83e5d5e80": "App-Farben untersuchen",
   "0635b2d5968758f7": "Untersuchen",
@@ -24858,6 +24876,7 @@
   "fa7d4ad3c25e571f": "Wähle, was die Thread-Details-Karte zeigt. Auf der Karte öffnet ein Rechtsklick diese Liste, und du kannst ein Element ziehen, um es zu verschieben.",
   "924e03e2b25540c1": "Thread-Details auf Standard zurücksetzen",
   "6376ba05eace0f70": ["Thread-Details: ", ["enabled"], " von ", ["total"], " an"],
+  "a23cc61d7b7a4df4": "Lila",
   "101fae6e491fcc9e": "Wird an den Prompt für neue und neu generierte Thread-Titel angehängt.",
   "c8d5543577ecec87": "Anweisungen für Thread-Titel auf Standard zurücksetzen",
   "4a1a459e284d0d3e": "Titel auf wenige Wörter beschränken. Mit dem Hauptthema beginnen.",
@@ -25022,6 +25041,7 @@
   "49db3568f5951da3": "Projektwörterbuch",
   "4cc78a4b83d91915": "Gemeinsames Wörterbuch",
   "52ef3fd63ce86c7e": ["Wird von allen verwendet, die in ", ["label"], " diktieren."],
+  "268ec7e42e5e9e51": "Einige Formen dieser Seite sind noch nicht kombiniert.",
   "7fe127faedc0decb": "Wird von allen verwendet, die in dieser Umgebung diktieren.",
   "f7f02a74c7e47854": "Projektwörterbuch",
   "d2ab60edcbe5bf62": "gemeinsames Wörterbuch",
@@ -25576,6 +25596,7 @@
   "85f5f7c3376675f8": "Willkommensseite",
   "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "4986d3a75824bb24": "Ein Test beginnt mit diesem Bildschirm",
+  "3b96a71c6b2d5d46": "In einen Pfad umwandeln",
   "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "ed563ada609c0b4a": "logs traces prozesse ressourcenverlauf fehler spans cpu speicher",
   "5201b8c26ff58c79": "tastenkürzel hotkeys befehle tastenzuweisungen json",
@@ -26814,6 +26835,7 @@
   "2a6fa46fe792cd77": "Keine App passt.",
   "af2f2af4b5658423": "Keine App und kein Skill passt.",
   "75f7682c3b2c3f0a": "Katalog wird gelesen…",
+  "8a5e7118d9008f59": "Das Ergebnis hat zu viele Punkte für einen einzigen Pfad.",
   "fadb3248ef893897": "Beliebte Apps",
   "e88dbde7d614267a": "Ihre meistgenutzten Skills",
   "fa28317c61e214ad": ["benötigt Ihre eigene ", ["name"], "-App"],
@@ -27319,6 +27341,7 @@
   "439df7b1891176f0": "Das Konto ist verbunden, und kein Bot hat es.",
   "1a9e42f5c5cf1962": "Das Konto ist wieder verbunden, und Ihre Bots haben ihren Zugriff behalten.",
   "cc44173ff59dec0f": "Apps sind auf diesem Computer ausgeschaltet.",
+  "a584827f658e56b7": "Rosa",
   "c56c3389a69caa51": ["Yunoo kann ", ["name"], " noch nicht verbinden."],
   "e14751185248a7c7": [
     "Composio hat die Codes Ihrer ",
@@ -28722,6 +28745,7 @@
   "4d198e1647849a54": "Linker Bereich",
   "999014d81edfab2b": "Ebenen",
   "2a727823866aa977": "Bibliothek",
+  "02f4821f30c44641": "Farbe der Notiz",
   "d2821d9054523d84": "Farben des Rahmens",
   "afe290eaf4357c9c": "Hell",
   "e7ecfac80e599fd3": "Dunkel",
@@ -28738,6 +28762,7 @@
   "d9219e0cd82a5dbc": "Speichere, wie ein Text geschrieben ist, um anderen dasselbe Aussehen zu geben.",
   "88a39e0c762b396d": "Wie in Hell",
   "074164e4f966a997": "Dieselbe wie in Hell, bis du hier eine andere wählst.",
+  "659c9f147d22b2d3": "Art der Kombination",
   "c803211dc6e36811": "Gespeicherte Farben",
   "168558706dc71323": "Diese speichern",
   "79b03e9fec20e2b4": "Textstil",

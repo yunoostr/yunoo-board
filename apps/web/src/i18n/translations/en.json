@@ -446,6 +446,7 @@
   "88682efee81ef2eb": [["step"], " waits for your answer"],
   "1508633e3e562e47": [["step"], " waits for ", ["machine"], " to be back online"],
   "fa8574804caba656": ["Sleeping at ", ["step"]],
+  "8d3351f5a9cea365": "Combined shape",
   "2f83677044ff3a39": ["Queued for ", ["pool"]],
   "9857884318f5d36c": ["Runs ", ["run"]],
   "b587ba15d20394a8": [["count"], " runs under way"],
@@ -3171,6 +3172,7 @@
   "b12dcbefd1207cca": "Trial",
   "cf48122cc0de72b7": ["Commit & push to ", ["branch"]],
   "c6a62a801b7b9054": "Push to default branch?",
+  "e83d2019b3a9a362": "Curved",
   "01717a8c21b9b8f8": [
     "This action will push local commits on \"",
     ["branch"],
@@ -5841,6 +5843,7 @@
   "57b9b005b24f55c5": "Plain text",
   "d09775b3946ffc98": "Assembly",
   "2e90146a23faa738": "Ask anything. @ files, $ skills, / commands",
+  "0219a0a3c95db7fa": "Intersect",
   "33d049d4935616a6": "Context menu",
   "4e2dae5c8bcc5804": "Unable to restart to update",
   "c40b40d7ba8493a7": ["Yunoo ", ["version"], " is ready"],
@@ -6455,6 +6458,7 @@
   "c3d067503b300cdb": "Suggestions",
   "ecba5df38e97ffdd": "Projects",
   "5c9546c1890c92e4": "Settings",
+  "779fddd2f8e111e3": "Orange",
   "12f9d264060c664a": "In messages",
   "f201ccf0028e4ba8": "Directories",
   "21909c9df33e218b": "Actions",
@@ -6622,6 +6626,7 @@
   "7c067f50ce59afde": "Couldn't save theme selection",
   "988da29897defaed": "Try again.",
   "978d2fa74487f6d1": "For light mode",
+  "27aad5d4c3cbfdec": "Blue",
   "7091b38857ecfc7b": "For dark mode",
   "26561a1523aa23d3": "Change appearance",
   "5e351fc3c9f2c301": "Toggle theme editor",
@@ -10536,6 +10541,7 @@
   "1438cb9cdf8c0b6e": "This bot was deleted. Choose another one: what it had to do is kept.",
   "67a8a386c94d4e96": "The bot does not work in this project: choose one of its own.",
   "444da840c888fa49": "This state does not exist in the project's tracker.",
+  "528208dbd25da99f": "Note",
   "4ddcc7e653c70682": "Yunoo cannot watch this project's service for this yet.",
   "d209e9aa218a5e83": "Checking the signature of calls needs the secret key of your service.",
   "46b279d9ecfd3c76": "The secret key is too short.",
@@ -11173,6 +11179,7 @@
     ["automations"]
   ],
   "51a79cd943da43c5": "not started, Yunoo was off at that time",
+  "c9299e142f810b29": "Exclude",
   "a568f6c960c97825": "not started, Yunoo was off for more than twelve hours",
   "ab3429b5d82ffda8": "not started, its version could not run at that time: it waits for the next one",
   "a9dcf87775524a46": [
@@ -13962,6 +13969,7 @@
   "d68b45e475008816": [["text"], " More in the thread."],
   "463fcb12d9b63828": "Could not apply model selection",
   "7e29ccd5cb6fa639": ["This model pick was not saved. ", ["detail"]],
+  "3529b80a1398ba6d": "Straight",
   "9d12409279d83ea5": ["Failed to run script \"", ["name"], "\"."],
   "0a58171324dc365f": "Could not open preview",
   "d20f79d41609a48e": "Chat code block",
@@ -14614,6 +14622,7 @@
       }
     ]
   ],
+  "e80253f315ff42d9": "These shapes are too complex to combine.",
   "e61305ccf2bbfec5": [
     [
       "count",
@@ -16140,6 +16149,7 @@
   "880ccf5aa9af9214": "No preview yet",
   "3131370acd047db2": "Type a URL above, or run a dev script. Local servers this thread starts will show up here automatically.",
   "b40c8b13dee08ca5": "Recently used",
+  "02564848c7fc3378": "Green",
   "d27f4c181a424585": "Local servers",
   "455002c606a67b6d": "Select a live local server to open it in this browser tab.",
   "a0a687c70df01066": "Find in page",
@@ -16792,6 +16802,7 @@
     ]
   ],
   "050b22cc7940fd2c": "Resize PR Code files",
+  "a2231c4c9475e8a7": "Subtract",
   "c55f7505a683844c": [
     [
       "term",
@@ -18272,6 +18283,7 @@
   ],
   "106c1bf3308a8c33": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts",
   "15a560968264b0ed": "Open",
+  "0262e0086f40c2de": "Nothing is left of these shapes this way. They are still in the layers.",
   "a4e0e1e0bad3dcd8": "No linked pull requests",
   "973b668999e33451": "Pull requests the agent opens from this thread land here. Link one yourself from a URL or a number.",
   "c90f05b0ffda7189": [
@@ -21264,6 +21276,7 @@
   "a6f0345697704afa": "Loading open-source notices…",
   "b52370a0dcac31a2": "Replay panel animation preview",
   "1ecf552066a9867c": ["Send ", ["signal"]],
+  "4a0831c4f61a2121": "These shapes are too complex to combine. They are shown one over the other, and none is lost.",
   "7048eb1a797cac72": [
     "Send ",
     {
@@ -21411,6 +21424,7 @@
   "d2c450be66287f70": "Pinned projects come first in project pickers.",
   "3da73251e71a30f9": "Archive",
   "cae1a7e34f4bb4f7": "Hidden from project pickers. Threads and files are kept.",
+  "cc7145f2d0b4da13": "Some shapes of this page are not combined yet.",
   "ae211d5b43d0bd29": "Hides the project from project pickers. Threads and files are kept.",
   "40149cfc72f02040": "Failed to archive project",
   "1e8868890c6605c5": "Archive",
@@ -21464,6 +21478,7 @@
   "eb576a5feda7b535": "Open",
   "e134599f9e75ef5e": "Accent color hue",
   "340fc68974240080": "Custom hex accent color",
+  "84d1e338c51baa2d": "Yellow",
   "85d7a63aefd8fb99": ["Change accent color for ", ["provider"]],
   "df9aaa22af7d85f6": ["Add accent color for ", ["provider"]],
   "6dfc513ab89edf28": "Add color",
@@ -21566,6 +21581,7 @@
   "bd07ccc79ad985fc": "Limited support",
   "99bf362c59c64097": [["status"], ", view details"],
   "791034d8f578b489": "Copy update command",
+  "4c92504a9c207b8c": "Combine",
   "2e8d6bb7d3ab294e": ["Select ", ["provider"]],
   "18e3d04a9ccf0009": ["Updating · ", ["progress"]],
   "c8dd07c646952679": ["Reset ", ["provider"], " enablement to default"],
@@ -22858,6 +22874,7 @@
     ["modifier"],
     "-click or middle-click opens it in the side panel instead."
   ],
+  "75e6ec430dafba38": "Unite",
   "18b71ad624469523": "Reset where subagents and side chats open to default",
   "0a997a64c44d2d82": "From your Atelier",
   "8467ff4782eb3d00": "Side panel",
@@ -24176,6 +24193,7 @@
     ]
   ],
   "19c7ec61f092f059": "Select a color below",
+  "2a76ff10f1dad9eb": "Shape of the line",
   "f370c46f73ef391a": "Cancel inspecting app colors",
   "35a275b83e5d5e80": "Inspect app colors",
   "0635b2d5968758f7": "Inspect",
@@ -24344,6 +24362,7 @@
   "fa7d4ad3c25e571f": "Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.",
   "924e03e2b25540c1": "Reset thread details to default",
   "6376ba05eace0f70": ["Thread details: ", ["enabled"], " of ", ["total"], " on"],
+  "a23cc61d7b7a4df4": "Purple",
   "101fae6e491fcc9e": "Appended to the prompt for new and regenerated thread titles.",
   "c8d5543577ecec87": "Reset thread title instructions to default",
   "4a1a459e284d0d3e": "Keep titles to a few words. Lead with the main subject.",
@@ -24500,6 +24519,7 @@
   "49db3568f5951da3": "Project dictionary",
   "4cc78a4b83d91915": "Shared dictionary",
   "52ef3fd63ce86c7e": ["Used by everyone who dictates in ", ["label"], "."],
+  "268ec7e42e5e9e51": "Some shapes of this page are not combined yet.",
   "7fe127faedc0decb": "Used by everyone who dictates on this environment.",
   "f7f02a74c7e47854": "project dictionary",
   "d2ab60edcbe5bf62": "shared dictionary",
@@ -25045,6 +25065,7 @@
   "85f5f7c3376675f8": "Welcome page",
   "52cc0414cbdbfbcf": "onboarding setup first run getting started agents import projects",
   "4986d3a75824bb24": "A trial starts with this screen",
+  "3b96a71c6b2d5d46": "Flatten into one path",
   "4a235d1b7925d25e": "OTel OTLP telemetry export endpoints logs traces metrics Grafana",
   "ed563ada609c0b4a": "logs traces processes resource history failures spans cpu memory",
   "5201b8c26ff58c79": "keyboard shortcuts hotkeys commands bindings json",
@@ -26256,6 +26277,7 @@
   "2a6fa46fe792cd77": "No app matches.",
   "af2f2af4b5658423": "No app or skill matches.",
   "75f7682c3b2c3f0a": "Reading the catalog…",
+  "8a5e7118d9008f59": "The result has too many points to become one path.",
   "fadb3248ef893897": "Popular apps",
   "e88dbde7d614267a": "Your most used skills",
   "fa28317c61e214ad": ["needs your own ", ["name"], " app"],
@@ -26752,6 +26774,7 @@
   "439df7b1891176f0": "The account is connected, and no bot has it.",
   "1a9e42f5c5cf1962": "The account is connected again, and your bots kept their access.",
   "cc44173ff59dec0f": "Apps are turned off on this computer.",
+  "a584827f658e56b7": "Pink",
   "c56c3389a69caa51": ["Yunoo cannot connect ", ["name"], " yet."],
   "e14751185248a7c7": [
     "Composio no longer has the codes of your ",
@@ -28091,6 +28114,7 @@
   "4d198e1647849a54": "Left panel",
   "999014d81edfab2b": "Layers",
   "2a727823866aa977": "Library",
+  "02f4821f30c44641": "Color of the note",
   "d2821d9054523d84": "Colors of the frame",
   "afe290eaf4357c9c": "Light",
   "e7ecfac80e599fd3": "Dark",
@@ -28107,6 +28131,7 @@
   "d9219e0cd82a5dbc": "Save how a text is written to give others the same look.",
   "88a39e0c762b396d": "Same as light",
   "074164e4f966a997": "The same as in the light until you choose another one here.",
+  "659c9f147d22b2d3": "How the shapes combine",
   "c803211dc6e36811": "Saved colors",
   "168558706dc71323": "Save this one",
   "79b03e9fec20e2b4": "Text style",

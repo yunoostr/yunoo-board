@@ -1,4 +1,5 @@
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
+import { combineTime } from "@yunoo/shared/designCombine";
 import { part, plural, T, useGT } from "gt-react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -6,10 +7,17 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 
+import { useCombining } from "../combine/useCombining";
 import { pageOf } from "../cursor/cursorSpots";
 import { boxAt, PAGE_SPACE, uprightAround } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
-import { type DesignNode, type DesignTree, designTree, placeOf } from "../designTree";
+import {
+  COMBINE_SLICE,
+  type DesignNode,
+  type DesignTree,
+  designTree,
+  placeOf,
+} from "../designTree";
 import { fitted } from "../designView";
 import { type DesignImageSource, useLoadedImages } from "../images/imageFiles";
 import { foundIn } from "../layers/layerRows";
@@ -35,15 +43,20 @@ export function LibraryComponents({
   const fonts = useDesignFonts();
   /** Null while the search is closed. */
   const [query, setQuery] = useState<string | null>(null);
-  const trees = new Map<string, DesignTree>();
-  const components = componentsIn(elements).flatMap(({ element, name, states }) => {
-    const page = pageOf(elements, element.id);
-    if (page === null) return [];
-    const tree = trees.get(page) ?? designTree(elements, page, fonts);
-    trees.set(page, tree);
-    const node = tree.nodes.get(element.id);
-    return node === undefined ? [] : [{ tree, node, states, name: name ?? gt`Component` }];
+  const drawn = useCombining(null, () => {
+    const trees = new Map<string, DesignTree>();
+    const isOver = combineTime(COMBINE_SLICE);
+    const shown = componentsIn(elements).flatMap(({ element, name, states }) => {
+      const page = pageOf(elements, element.id);
+      if (page === null) return [];
+      const tree = trees.get(page) ?? designTree(elements, page, fonts, isOver);
+      trees.set(page, tree);
+      const node = tree.nodes.get(element.id);
+      return node === undefined ? [] : [{ tree, node, states, name: name ?? gt`Component` }];
+    });
+    return { shown, isPending: [...trees.values()].some(({ isPending }) => isPending) };
   });
+  const components = drawn.shown;
   const isSearch = query !== null && query.trim() !== "";
   const shown = isSearch
     ? components.filter(({ name }) => foundIn(name, query) !== null)

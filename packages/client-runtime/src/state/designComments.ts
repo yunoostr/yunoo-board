@@ -20,6 +20,7 @@ import {
   formatComposerContextReference,
   toKindScopedComposerContextId,
 } from "@yunoo/shared/composerContextReferences";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import * as Schema from "effect/Schema";
 
 import type { DesignElements } from "./design.ts";
@@ -198,6 +199,7 @@ function nameOf({ props }: DesignElement): string | null {
 }
 
 function lookOf({ type, props }: DesignElement): string | null {
+  if (isDesignNote({ type, props })) return "note";
   if (type === "line" && (props.start === "arrow" || props.end === "arrow")) return "arrow";
   const { preset } = props;
   return type === "frame" && typeof preset === "string" && preset.length <= 40 ? preset : null;

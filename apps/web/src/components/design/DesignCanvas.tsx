@@ -22,6 +22,8 @@ import { isEditableFocused } from "~/lib/editableFocus";
 import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
 
+import { nodeAt } from "./combine/combinedNode";
+import { CombinedOutlines } from "./combine/CombinedOutlines";
 import {
   ComponentColor,
   ComponentLink,
@@ -43,7 +45,7 @@ import {
   turnByHand,
 } from "./designArrange";
 import { DesignLayoutSpaces } from "./autolayout/DesignLayoutSpaces";
-import { type DesignDrawTool, draw, newText, placeAt, updateOf } from "./designChanges";
+import { type DesignDrawTool, draw, newNote, newText, placeAt, updateOf } from "./designChanges";
 import {
   boxAt,
   type DesignPlace,
@@ -58,6 +60,8 @@ import {
   uprightAround,
 } from "./designGeometry";
 import type { DesignSnap } from "./designGuides";
+import { drawAttached, heldPlaces, pullEnd } from "./designLines";
+import { outlinePath } from "./designOutline";
 import { entriesOf, gradientOf } from "./designPaint";
 import { frameIcon } from "./designPresets";
 import {
@@ -76,6 +80,7 @@ import {
   type DesignTree,
   designTree,
   holderAt,
+  isInside,
   isLocked,
   isLockedByHand,
   nodesAt,
@@ -191,6 +196,8 @@ export interface DesignCanvasProps {
   readonly isAdding: boolean;
   readonly tool: CanvasTool;
   readonly canEdit: boolean;
+  /** Whether the server keeps what the ends of a line hang on. */
+  readonly canAttach?: boolean;
   readonly size: DesignSize | null;
   readonly onResize: (size: DesignSize) => void;
   readonly onSelect: (ids: ReadonlyArray<string>) => void;
@@ -243,6 +250,7 @@ export function DesignCanvas({
   isAdding,
   tool,
   canEdit,
+  canAttach = false,
   size,
   onResize,
   onSelect,
@@ -376,7 +384,11 @@ export function DesignCanvas({
   }, [ref, camera]);
 
   const under = (view: DesignCamera, point: DesignPoint) =>
-    tree === null ? [] : nodesAt(tree.top, point, REACH / view.zoom);
+    tree === null
+      ? []
+      : nodesAt(tree.top, point, REACH / view.zoom, {
+          isOpen: (id) => selectedIds.some((each) => isInside(tree, each, id)),
+        });
   const picked = (view: DesignCamera, event: PointerEvent | MouseEvent, point: DesignPoint) => {
     const label = event.target instanceof Element && event.target.closest("[data-design-label]");
     if (tree === null) return null;
@@ -461,7 +473,7 @@ export function DesignCanvas({
         const [node] = movable(now, ids);
         const gradient = node === undefined || fillId === null ? null : gradientIn(node, fillId);
         if (node === undefined || fillId === null || gradient === null) return NO_GESTURE;
-        const place = placeOf(now, node);
+        const place = outlinePlace(now, node);
         const still = pointOfShare(place, gradient[grip.end === "from" ? "to" : "from"]);
         const { x, y } = shareOfPoint(place, lineEndAt(still, point, shift));
         const moved = { fills: { [fillId]: { [grip.end]: { x, y } } } };
@@ -469,9 +481,13 @@ export function DesignCanvas({
       });
       return;
     }
-    begin(ids, from, (now, { point, shift }) => {
+    begin(ids, from, (now, { point, shift, free }) => {
       const [node] = movable(now, ids);
       if (node === undefined) return NO_GESTURE;
+      if (canAttach) {
+        const pulled = { point, straight: shift, isFree: free };
+        return { operations: pullEnd(now, node, grip.type, pulled), guides: null };
+      }
       const ends = lineEnds(placeOf(now, node));
       const still = grip.type === "start" ? ends.end : ends.start;
       const to = lineEndAt(still, point, shift);
@@ -482,10 +498,14 @@ export function DesignCanvas({
         : { operations: placeAt(now, id, next, parentId ?? now.page), guides: null };
     });
   };
-  const beginDraw = (within: DesignTree, drawn: Exclude<DesignDrawTool, "text">, from: Aim) => {
+  const beginDraw = (
+    within: DesignTree,
+    drawn: Exclude<DesignDrawTool, "text" | "note">,
+    from: Aim,
+  ) => {
     const id = randomUUID();
-    const change = (now: DesignTree, { at, point, shift }: Aim) => ({
-      operations: draw(now, holderAt(now, from.point), {
+    const change = (now: DesignTree, { at, point, shift, free }: Aim) => ({
+      operations: (canAttach && !free ? drawAttached : draw)(now, holderAt(now, from.point), {
         tool: drawn,
         id,
         from: from.point,
@@ -613,7 +633,7 @@ export function DesignCanvas({
       return;
     }
     if (tool !== "select") {
-      if (tool === "text") gesture.current = { type: "write", from: from.at };
+      if (tool === "text" || tool === "note") gesture.current = { type: "write", from: from.at };
       else beginDraw(tree, tool, from);
       aim.current = from;
       return;
@@ -727,7 +747,8 @@ export function DesignCanvas({
         if (text?.element.type === "text") write(tree, text);
         else {
           const holder = holderAt(tree, start);
-          const props = newText(tree, holder, start, isClick ? null : to.point);
+          const create = tool === "note" ? newNote : newText;
+          const props = create(tree, holder, start, isClick ? null : to.point);
           setWriting({ id: null, holder, props, revision });
           onSelect([]);
         }
@@ -953,7 +974,7 @@ export function DesignCanvas({
           {landing?.held.map(({ node, place: at }) => (
             <DesignShape
               key={`held ${node.element.id}`}
-              node={{ ...node, box: boxAt(PAGE_SPACE, at) }}
+              node={nodeAt(node, boxAt(PAGE_SPACE, at))}
               writingId={null}
             />
           ))}
@@ -1004,8 +1025,13 @@ export function DesignCanvas({
             area !== undefined ? null : (
               <DesignLayoutSpaces tree={drawnTree} node={only} zoom={region.zoom} />
             )}
+            {drawnTree === null || only === undefined || !isLine || draft === undefined ? null : (
+              <DesignOutlines places={heldPlaces(drawnTree, only)} />
+            )}
+            {drawnTree === null ? null : <CombinedOutlines tree={drawnTree} selected={selected} />}
             <DesignSelection
               place={place}
+              curve={isLine && only?.curve !== undefined ? outlinePath(only) : null}
               isLine={isLine}
               isThin={selected.length > 1}
               hasGrips={
