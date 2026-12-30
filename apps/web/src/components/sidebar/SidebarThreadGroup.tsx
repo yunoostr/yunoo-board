@@ -63,7 +63,13 @@ type Thread = EnvironmentThreadShell;
 interface Outline {
   readonly id: string;
   readonly group: ThreadGroup;
+  /** The rows under the heading. */
   readonly members: readonly Thread[];
+  /**
+   * What the heading counts and its menu acts on: the rows under it, and in Active the group's
+   * threads listed elsewhere too, in another project's folder or behind its "Show more".
+   */
+  readonly actionThreads: readonly Thread[];
   /** The Settled page lists only some of the group's loaded settled threads. */
   readonly partial: boolean;
   readonly section: SidebarSection;
@@ -73,6 +79,12 @@ interface Outline {
   readonly sharedWakeAt: string | null;
 }
 
+/**
+ * The threads of one section, or of one project folder in it. A group with threads in two folders
+ * has a heading in each, so a folder names itself in the ids of its headings.
+ */
+type OutlineSection = readonly [SidebarSection, readonly Thread[], folder?: string];
+
 /** The group of a heading's row id. Undefined for a thread row. */
 export const outlineGroupId = (rowId: string) => /^group:[a-z]+:(.+)$/.exec(rowId)?.[1];
 /** The section a heading's row id lists in. */
@@ -80,27 +92,30 @@ export const outlineSection = (rowId: string) => /^group:([a-z]+):/.exec(rowId)?
 
 // One outline for each group in each section. `collapsed` holds group ids.
 function sidebarOutlines(
-  sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
+  sections: ReadonlyArray<OutlineSection>,
   collapsed: ReadonlySet<string>,
   activeKey: string | null,
   projects: ReadonlyMap<string, string>,
+  activeThreads: readonly Thread[],
   settledThreads: readonly Thread[],
 ) {
   const result = new Map<string, Outline>();
+  const activeGroups = threadGroups(activeThreads);
   const settledGroups = threadGroups(settledThreads);
   const projectKey = (t: Thread) => {
     const key = `${t.environmentId}:${t.projectId}`;
     return projects.get(key) ?? key;
   };
-  for (const [section, threads] of sections) {
+  for (const [section, threads, folder] of sections) {
     for (const [groupId, members] of threadGroups(threads)) {
       const keys = members.map((t) => scopedThreadKey(scopeThreadRef(t.environmentId, t.id)));
-      const id = `group:${section}:${groupId}`;
+      const id = `group:${section}:${folder === undefined ? "" : `${folder}:`}${groupId}`;
       const outline = {
         id,
         group: members[0]!.group!,
         section,
         members,
+        actionThreads: (section === "active" ? activeGroups.get(groupId) : undefined) ?? members,
         partial:
           section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
         active: activeKey !== null && keys.includes(activeKey),
@@ -128,12 +143,14 @@ const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
  * sides of a hook call stops the compiler from caching the drag callbacks.
  */
 export function useSidebarOutlines(input: {
-  readonly sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>;
+  readonly sections: ReadonlyArray<OutlineSection>;
   readonly routeKey: string | null;
   /** Every thread key the sections list, in order. */
   readonly threadKeys: readonly string[];
   /** The logical project of each `environmentId:projectId`. */
   readonly projects: ReadonlyMap<string, string>;
+  /** Every active thread, those the sections leave out too. */
+  readonly activeThreads: readonly Thread[];
   /** Every loaded settled thread, to tell a group the Settled page shows in part. */
   readonly settledThreads: readonly Thread[];
 }) {
@@ -161,6 +178,7 @@ export function useSidebarOutlines(input: {
     collapsed,
     routeKey,
     input.projects,
+    input.activeThreads,
     input.settledThreads,
   );
   // The route can arrive before its thread loads, so it stays pending until its row is listed.
@@ -209,9 +227,13 @@ export function SidebarThreadGroup(props: {
   /** Read when the menu opens: the projects and machines a new thread in the group can start in. */
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
+  /** The tree row of the project folder this heading sits in. */
+  navigationParent?: string | undefined;
+  /** The new design's look: a quiet title, its actions on hover or right click. */
+  quiet?: boolean;
 }) {
   const gt = useGT();
-  const { group, active, collapsed, members, id, section } = props.outline;
+  const { group, active, collapsed, members, actionThreads, id, section } = props.outline;
   const settled = section === "settled";
   const snoozed = section === "snoozed";
   // Pinning promotes snoozed and settled threads, so those sections do not offer it.
@@ -231,7 +253,7 @@ export function SidebarThreadGroup(props: {
   const sharedWake = props.outline.sharedWakeAt
     ? snoozeWakeLabel(props.outline.sharedWakeAt, { now: props.snoozeNow }, m)
     : null;
-  const dot = collapsed ? resolveSidebarFolderDot(members) : null;
+  const dot = collapsed ? resolveSidebarFolderDot(actionThreads) : null;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
     disabled: props.draggable ? SIDEBAR_SORTABLE_DRAG_ENABLED : SIDEBAR_SORTABLE_DRAG_DISABLED,
@@ -258,7 +280,8 @@ export function SidebarThreadGroup(props: {
       ref={setNodeRef}
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
-        "flex h-9 shrink-0 list-none items-center gap-1 pt-1",
+        "flex shrink-0 list-none items-center gap-1",
+        props.quiet ? "group/heading relative h-8.5" : "h-9 pt-1",
         dragging && "relative z-20 rounded-md bg-sidebar shadow-lg",
       )}
       style={{
@@ -284,7 +307,8 @@ export function SidebarThreadGroup(props: {
         type="button"
         data-sidebar-row={id}
         data-sidebar-parent={
-          section === "active" || section === "pinned" ? undefined : `shelf:${section}`
+          props.navigationParent ??
+          (section === "active" || section === "pinned" ? undefined : `shelf:${section}`)
         }
         aria-expanded={!collapsed}
         onClick={props.onToggle}
@@ -293,6 +317,8 @@ export function SidebarThreadGroup(props: {
           active
             ? "text-sidebar-foreground"
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
+          props.quiet &&
+            "rounded-nd-row px-2.5 text-nd-body font-normal text-nd-text-muted hover:text-nd-text",
         )}
       >
         <ChevronDownIcon
@@ -319,8 +345,14 @@ export function SidebarThreadGroup(props: {
             {sharedWake}
           </span>
         ) : null}
-        <span className="text-xs font-normal text-secondary-label tabular-nums">
-          {members.length}
+        <span
+          className={cn(
+            "text-xs font-normal text-secondary-label tabular-nums",
+            props.quiet &&
+              "group-focus-within/heading:opacity-0 group-hover/heading:opacity-0 pointer-coarse:opacity-0",
+          )}
+        >
+          {actionThreads.length}
           {props.outline.partial ? "+" : null}
         </span>
       </button>
@@ -340,6 +372,12 @@ export function SidebarThreadGroup(props: {
               data-sidebar-action-for={id}
               size="icon-xs"
               variant="ghost-muted"
+              {...(props.quiet
+                ? {
+                    className:
+                      "absolute end-1.5 opacity-0 group-focus-within/heading:opacity-100 group-hover/heading:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100",
+                  }
+                : {})}
               aria-label={gt`Group actions for ${{ name: group.name }}`}
             />
           }
@@ -408,7 +446,8 @@ export function SidebarThreadGroup(props: {
             <MenuSub>
               <MenuSubTrigger
                 disabled={
-                  !props.canSettle || !members.every((t) => canSnooze(t, { now: props.snoozeNow }))
+                  !props.canSettle ||
+                  !actionThreads.every((t) => canSnooze(t, { now: props.snoozeNow }))
                 }
               >
                 <ClockIcon />

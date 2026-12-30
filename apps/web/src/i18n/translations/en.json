@@ -25385,6 +25385,7 @@
   "842d1da3568f931c": ["Changes apply to ", ["destination"]],
   "e9c2ea712df2dc1c": "Discard pending changes",
   "a96c8598ac960564": "Discard changes",
+  "275c55fe603970de": "Settled and snoozed threads",
   "94bad292dda970dc": "Retry failed saves",
   "444207c5e39fb191": "Custom model prices",
   "551ebfb727b3c9a4": "Prices and mappings apply to all past and future usage on the environments you select.",
