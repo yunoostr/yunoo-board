@@ -24,6 +24,7 @@ import {
   shownSizes,
   statesAround,
 } from "@yunoo/shared/designCopies";
+import { isAttachedLine } from "@yunoo/shared/designArrows";
 import { DESIGN_KEPT } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 import { designLinkOf, relinkedDesignProps } from "@yunoo/shared/designScreens";
@@ -138,7 +139,7 @@ export function insertCopy(
 
 /**
  * Makes a copy a frame like any other, which looks the same and follows nothing any more. What opened
- * the copy opens the frame.
+ * the copy opens the frame, and the lines that hang on it go there.
  */
 export function detach(
   saved: DesignElements,
@@ -158,9 +159,16 @@ export function detach(
     if (element.type === "page" && element.props.start === copy.id) {
       return updateOf(element, { start: frame });
     }
-    return designLinkOf(element.props)?.to === copy.id
-      ? updateOf(element, { link: { to: frame } })
-      : [];
+    // A line that hangs on the copy goes on to the frame.
+    const ends = (["from", "to"] as const).filter(
+      (end) => isAttachedLine(element) && element.props[end] === copy.id,
+    );
+    const isOpener = designLinkOf(element.props)?.to === copy.id;
+    if (ends.length === 0 && !isOpener) return [];
+    return updateOf(element, {
+      ...Object.fromEntries(ends.map((end) => [end, frame])),
+      ...(isOpener && { link: { to: frame } }),
+    });
   });
   return {
     id: frame,

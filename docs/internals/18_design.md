@@ -576,6 +576,38 @@ A component may have several states, such as normal and hovered
   Deleting it another way, as a bot does, keeps it for its copies as any deleted component.
 - **All the states stay together** when their frame is deleted and a copy still shows one of them.
 
+## Notes and arrows
+
+A note is a text with a color behind it (`note`), and an arrow is a line whose ends may hang on
+elements (`from`, `to`). Neither is a type of its own. The rules are in
+[`designNotes.ts`](../../packages/shared/src/designNotes.ts) and
+[`designArrows.ts`](../../packages/shared/src/designArrows.ts), what a hand does in
+[`designLines.ts`](../../apps/web/src/components/design/designLines.ts).
+
+- **A note is as tall as its words**, with room around them and a least height that follow the size of
+  its letters. Nobody sets its height.
+- **Where an arrow goes is worked out, never saved.** `routeLine` gives it from the places of what its
+  ends hang on, the same on the screen and on the server. So a box that moves writes nothing on its
+  arrows, and two people who move two boxes are never in conflict over the arrow between them.
+- **Its own place is for an end with nothing to hang on.** An end whose element is gone, or on another
+  page, is where that place says. Deleting an element therefore writes, in the same batch, where its
+  arrows are, and leaves `from` and `to` as they are: undoing hangs them on it again.
+- **An arrow takes no room**: a frame does not lay it out (`isInDesignFlow`), and it does not make
+  its group larger.
+- **It is in what holds both of its ends**, or a frame would cut it. An element that goes into another
+  frame takes its arrows along.
+- **An arrow between two parts of a component joins the parts of each copy.** The ids of its ends are
+  renamed wherever those of elements are: in a copy, a paste, a new state, a detached copy and a page
+  copied from a version (`withLineEnds`). A copy itself is one element to an arrow, not its parts.
+- **It does not go around what is between its ends.**
+- **The first note, attached or curved line takes the file to format 5**, whether it is created or an
+  element becomes one. A client that asks for less gets a note as a frame with a text in it, and an
+  arrow as a straight line where it goes (`plainNotes.ts`), and may look at them only. Format 4 is not
+  used here.
+- **A server without `designNotes`** is offered none of it: no note tool, and lines hang on nothing.
+- **A bot joins two elements by their ids or keys**, and gives no place (`arrows.ts` beside the tools).
+  The list says `a→b` for such a line.
+
 ## From screen to screen
 
 An element may open a screen when it is tapped, and "Try" goes through the screens of a page. The

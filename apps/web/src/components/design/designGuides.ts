@@ -2,6 +2,8 @@
  * The guides of a gesture: what is moved or resized stops at the edges and the middles of what is
  * around it. All of it is worked out in the space of what holds it, so a turned frame has guides too.
  */
+import { isRoutedLine } from "@yunoo/shared/designArrows";
+
 import {
   type DesignPlace,
   type DesignSpace,
@@ -68,7 +70,7 @@ export function surroundingsOf(
   const around = (nodes: ReadonlyArray<DesignNode>): ReadonlyArray<DesignNode> =>
     nodes.flatMap((node) => {
       const { id, type, props } = node.element;
-      if (isMoving.has(id) || props.hidden === true) return [];
+      if (isMoving.has(id) || props.hidden === true || isRoutedLine(node.element)) return [];
       // The group that holds what is moved changes with it.
       const isAround = type === "group" && moving.some((each) => isInside(tree, each, id));
       return isAround ? around(node.children) : [node];

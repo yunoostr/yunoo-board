@@ -4,11 +4,12 @@
  * what seems wrong with it. Sizes of text are estimates.
  */
 import type { DesignElement } from "@yunoo/contracts";
+import { isAttachedLine, isInDesignFlow, isRoutedLine } from "@yunoo/shared/designArrows";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { designLinkOf, isDesignScreen } from "@yunoo/shared/designScreens";
 
 import { missingFonts } from "./botSettings.ts";
-import { boxOf, type DesignTree, quoted, shown, sizeShown, textOf } from "./designTree.ts";
+import { boxOf, type DesignTree, joinsOf, quoted, shown, sizeShown, textOf } from "./designTree.ts";
 import { isObject } from "./json.ts";
 import { withEstimate } from "./textSizes.ts";
 
@@ -41,6 +42,7 @@ const fixedBox = (element: DesignElement, parent: DesignElement | undefined): Bo
   const isFixed =
     parent !== undefined &&
     !laysOut(parent) &&
+    !isRoutedLine(element) &&
     (rotation === undefined || rotation === 0) &&
     (!isObject(sizing) ||
       ((sizing.horizontal ?? "fixed") === "fixed" && (sizing.vertical ?? "fixed") === "fixed"));
@@ -86,6 +88,7 @@ const holds = (outer: Box, inner: Box) =>
 
 /** The plain color right behind an element; undefined when it is something else, or not known. */
 const colorBehind = (tree: DesignTree, element: DesignElement): string | undefined => {
+  if (typeof element.props.note === "string") return element.props.note;
   let at = element;
   let box = fixedBox(withEstimate(element), parentOf(tree, at));
   while (box !== undefined) {
@@ -94,7 +97,7 @@ const colorBehind = (tree: DesignTree, element: DesignElement): string | undefin
     const siblings = tree.childrenOf(parent.id);
     const under = siblings.slice(0, siblings.indexOf(at)).toReversed();
     for (const sibling of under) {
-      if (!isSeen(sibling)) continue;
+      if (!isSeen(sibling) || isRoutedLine(sibling)) continue;
       const other = fixedBox(sibling, parent);
       const isApart =
         other !== undefined &&
@@ -158,7 +161,7 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
       type === "text"
         ? props.grow !== "width" && !width
         : type === "line"
-          ? !width
+          ? !width && !isAttachedLine(element)
           : type === "path"
             ? !width && !height
             : type !== "group" && (!width || !height);
@@ -245,15 +248,15 @@ export const describeDesign = (tree: DesignTree, element: DesignElement): string
     if (isSeen(each)) for (const child of tree.childrenOf(each.id)) look(child);
   };
   look(element);
-  const measured = sizeShown(element, autoLayoutOf(parent));
+  const measured = isAttachedLine(element) ? undefined : sizeShown(element, autoLayoutOf(parent));
   const size = measured === undefined ? "" : `, ${measured}`;
   const siblings = parent === undefined ? [] : tree.childrenOf(parent.id);
   const place =
     parent === undefined
       ? ""
-      : laysOut(parent)
+      : laysOut(parent) && isInDesignFlow(element)
         ? `, number ${siblings.indexOf(element) + 1} of ${siblings.length} in ${nameOf(parent)}, which places it itself`
-        : `, at ${shown(x)},${shown(y)} in ${nameOf(parent)}`;
+        : `, ${isAttachedLine(element) ? joinsOf(tree, element) : `at ${shown(x)},${shown(y)}`} in ${nameOf(parent)}`;
   return [
     "A description, not a picture: this server draws no image of an element.",
     `${nameOf(element)}: ${element.type}${size}${place}${inside === undefined ? "" : `, holds ${inside.count}`}.`,

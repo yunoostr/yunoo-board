@@ -3,6 +3,15 @@
  * or back. The server cannot measure a text: it takes the size the screen saved, or estimates it.
  */
 import { DesignElementId, type DesignElement, type DesignOperation } from "@yunoo/contracts";
+import {
+  type DesignArrowBox,
+  type DesignSpot,
+  isInDesignFlow,
+  isRoutedLine,
+  lineTarget,
+  routeLine,
+  turned,
+} from "@yunoo/shared/designArrows";
 import { patchDesignProps } from "@yunoo/shared/designElement";
 import {
   autoLayoutOf,
@@ -29,7 +38,7 @@ const STILL = 0.5;
 
 const numberOr = (value: DesignElement["props"][string] | undefined, other: number) =>
   typeof value === "number" ? value : other;
-const isShown = ({ props }: DesignElement) => props.hidden !== true;
+const isShown = isInDesignFlow;
 const isPutWhole = ({ type, props }: DesignElement) =>
   type === "group" || numberOr(props.rotation, 0) !== 0;
 
@@ -45,7 +54,38 @@ const around = (rects: ReadonlyArray<DesignLayoutRect>): DesignLayoutRect => {
   };
 };
 
-const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
+/** The space inside an element: how far it is turned on the page, and where its 0,0 is there. */
+interface Space extends DesignSpot {
+  readonly angle: number;
+}
+const PAGE_SPACE: Space = { x: 0, y: 0, angle: 0 };
+const outOf = ({ x, y, angle }: Space, spot: DesignSpot): DesignSpot => {
+  const at = turned(spot, angle);
+  return { x: x + at.x, y: y + at.y };
+};
+const into = ({ x, y, angle }: Space, spot: DesignSpot) =>
+  turned({ x: spot.x - x, y: spot.y - y }, -angle);
+/** Inside what is at `place` in `space`, and turned there around the middle of its size. */
+const turnedSpace = (
+  space: Space,
+  place: DesignSpot,
+  size: DesignLayoutSize,
+  angle: number,
+): Space => {
+  const middle = { x: size.width / 2, y: size.height / 2 };
+  const back = turned(middle, angle);
+  const corner = { x: place.x + middle.x - back.x, y: place.y + middle.y - back.y };
+  return { ...outOf(space, corner), angle: space.angle + angle };
+};
+
+/** The settings that put a line somewhere. */
+interface LinePlace extends DesignSpot {
+  readonly width: number;
+  readonly rotation: number | null;
+}
+const rounded = (value: number) => Math.round(value * 1000) / 1000 + 0;
+
+export const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
   /** Texts whose size nobody saved. */
   const guessed = new Set<string>();
   const measure = (element: DesignElement, width: number | null): DesignLayoutSize => {
@@ -59,16 +99,21 @@ const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
 
   /** Worked out once: a frame asks for what it holds several times, and so does each around it. */
   const known = new Map<string, DesignLayoutRect>();
+  const laidOut = new Map<string, ReadonlyMap<string, DesignLayoutRect>>();
+  const spaces = new Map<string, { inside: DesignLayoutRect; space: Space }>();
   /** The upright box around an element where its settings put it, in what holds it. */
   function upright(element: DesignElement): DesignLayoutRect {
     const rect = known.get(element.id) ?? uprightOf(element);
     known.set(element.id, rect);
     return rect;
   }
-  function uprightOf(element: DesignElement): DesignLayoutRect {
-    const { x, y, width = 0, height = 0 } = boxOf(element);
+  /** Its own size, which it turns around the middle of, and the rectangle it covers in that. */
+  function sizesOf(element: DesignElement) {
+    const { width = 0, height = 0 } = boxOf(element);
     const { type, props } = element;
-    const held = type === "group" ? tree.childrenOf(element.id).map(upright) : [];
+    const children = type === "group" ? tree.childrenOf(element.id) : [];
+    const others = children.filter((child) => !isRoutedLine(child));
+    const held = (others.length === 0 ? children : others).map(upright);
     const size =
       type === "line"
         ? { width, height: 0 }
@@ -79,20 +124,21 @@ const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
               height,
             };
     const inside = held.length > 0 ? around(held) : { x: 0, y: 0, ...size };
-    const angle = (numberOr(props.rotation, 0) * Math.PI) / 180;
-    if (angle === 0) return { ...inside, x: x + inside.x, y: y + inside.y };
     const own = type === "group" && size.width === 0 ? around([inside, NOTHING]) : size;
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const middle = { x: own.width / 2, y: own.height / 2 };
+    return { inside, own };
+  }
+  function uprightOf(element: DesignElement): DesignLayoutRect {
+    const { x, y } = boxOf(element);
+    const { inside, own } = sizesOf(element);
+    const angle = numberOr(element.props.rotation, 0);
+    if (angle === 0) return { ...inside, x: x + inside.x, y: y + inside.y };
+    const space = turnedSpace(PAGE_SPACE, { x, y }, own, angle);
     const corners = [inside.x, inside.x + inside.width].flatMap((across) =>
-      [inside.y, inside.y + inside.height].map((down) => {
-        const [dx, dy] = [across - middle.x, down - middle.y];
-        const spot = {
-          x: x + middle.x + dx * cos - dy * sin,
-          y: y + middle.y + dx * sin + dy * cos,
-        };
-        return { ...spot, width: 0, height: 0 };
-      }),
+      [inside.y, inside.y + inside.height].map((down) => ({
+        ...outOf(space, { x: across, y: down }),
+        width: 0,
+        height: 0,
+      })),
     );
     return around(corners);
   }
@@ -105,9 +151,74 @@ const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
       if (parent === undefined || autoLayoutOf(parent) === null) break;
       root = parent;
     }
-    return layOut(root);
+    const places = laidOut.get(root.id) ?? layOut(root);
+    laidOut.set(root.id, places);
+    return places;
   };
-  return { guessed, upright, within };
+
+  /** What an element covers in its own space, and that space on the page. */
+  const onPage = (element: DesignElement): { inside: DesignLayoutRect; space: Space } => {
+    const before = spaces.get(element.id);
+    if (before !== undefined) return before;
+    const parent = element.parentId === null ? undefined : tree.get(element.parentId);
+    const around = parent === undefined ? PAGE_SPACE : onPage(parent).space;
+    const given =
+      parent !== undefined && isShown(element) && autoLayoutOf(parent) !== null
+        ? within(parent).get(element.id)
+        : undefined;
+    const { x, y } = boxOf(element);
+    const { inside, own } = sizesOf(element);
+    const from = given === undefined ? NOTHING : upright(element);
+    const to = given ?? NOTHING;
+    const place = { x: x + to.x - from.x, y: y + to.y - from.y };
+    const isResized = given !== undefined && !isPutWhole(element);
+    const now = {
+      inside: isResized ? { ...NOTHING, width: given.width, height: given.height } : inside,
+      space:
+        element.type === "page"
+          ? PAGE_SPACE
+          : turnedSpace(around, place, own, numberOr(element.props.rotation, 0)),
+    };
+    spaces.set(element.id, now);
+    return now;
+  };
+
+  /** Where a line goes that is curved or hangs on others, as its own settings would say it. */
+  const lineAt = (line: DesignElement): LinePlace => {
+    const parent = line.parentId === null ? undefined : tree.get(line.parentId);
+    const space = parent === undefined ? PAGE_SPACE : onPage(parent).space;
+    const own = onPage(line).space;
+    const endAt = (end: "from" | "to", free: DesignSpot): DesignArrowBox | DesignSpot => {
+      const target = lineTarget(tree.get, line, end);
+      if (target === null) return outOf(own, free);
+      const { inside, space: its } = onPage(target);
+      const { x, y, width, height } = inside;
+      return {
+        middle: outOf(its, { x: x + width / 2, y: y + height / 2 }),
+        angle: its.angle,
+        width,
+        height,
+        isRound: target.type === "ellipse",
+      };
+    };
+    const { props } = line;
+    const { start, end } = routeLine(
+      endAt("from", { x: 0, y: 0 }),
+      endAt("to", { x: boxOf(line).width ?? 0, y: 0 }),
+      props.curved === true,
+      { start: props.start === "arrow", end: props.end === "arrow" },
+    );
+    const [first, last] = [into(space, start), into(space, end)];
+    const width = Math.hypot(last.x - first.x, last.y - first.y);
+    const angle = (Math.atan2(last.y - first.y, last.x - first.x) * 180) / Math.PI;
+    return {
+      x: rounded((first.x + last.x - width) / 2),
+      y: rounded((first.y + last.y) / 2),
+      width: rounded(width),
+      rotation: rounded(angle) === 0 ? null : rounded(angle),
+    };
+  };
+  return { guessed, upright, within, lineAt };
 };
 
 /** What `frame` lays out, with the elements whose height an estimate has a part in. */
@@ -241,7 +352,6 @@ const freedProps = (
 ): DesignElement["props"] => {
   const { x, y } = boxOf(child);
   const { sizing } = child.props;
-  const rounded = (value: number) => Math.round(value * 1000) / 1000 + 0;
   // What is turned and a group keep their size, and go where the box around them is.
   const from = isPutWhole(child) ? upright(child) : { x, y };
   const to = { x: rounded(x + place.x - from.x), y: rounded(y + place.y - from.y) };

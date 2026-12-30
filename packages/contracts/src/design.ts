@@ -18,10 +18,11 @@ import { BotId } from "./bots.ts";
 
 /**
  * The newest format this version reads and writes: 2 has saved colors and text styles, 3 copies of
- * components. A file takes it with the first of them, so an older app goes on changing the others.
+ * components, 5 notes and lines that hang on elements. 4 is for combined shapes. A file takes it with
+ * the first of them, so an older app goes on changing the others.
  * Raised only when an older version would misread a file: a server refuses to write a newer format.
  */
-export const DESIGN_FORMAT = 3;
+export const DESIGN_FORMAT = 5;
 
 export const DESIGN_LIMITS = {
   operations: 500,
@@ -321,6 +322,13 @@ const PROPS = {
     strokes: paint.strokes,
     start: optional(lineEnd),
     end: optional(lineEnd),
+    /**
+     * The elements its ends hang on. It then goes from one to the other wherever they are: its own box
+     * only says where an end is without one. See `@yunoo/shared/designArrows`.
+     */
+    from: optional(DesignElementId),
+    to: optional(DesignElementId),
+    curved: optional(Schema.Boolean),
   }),
   polygon: Schema.Struct({
     ...box,
@@ -369,6 +377,8 @@ const PROPS = {
     list: optional(Schema.Literals(["none", "bullet", "number"])),
     /** What grows with the text: its width, its height, or nothing. */
     grow: optional(Schema.Literals(["width", "height", "none"])),
+    /** The color of the note it is written on, which is as tall as the text. */
+    note: optional(OpaqueColor),
   }),
   /** A saved color, for `colorId` to name. Without `dark`, it is the same in dark frames. */
   color: Schema.Struct({ ...name, light: optional(OpaqueColor), dark: optional(OpaqueColor) }),

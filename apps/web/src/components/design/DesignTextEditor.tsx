@@ -1,8 +1,10 @@
 import type { DesignProps } from "@yunoo/contracts";
+import { DESIGN_NOTE, isDesignNote } from "@yunoo/shared/designNotes";
 import { useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { DesignPlace } from "./designGeometry";
+import { noteStyle } from "./DesignShape";
 import { textOf, textStyle } from "./designText";
 import { DesignListLines } from "./text/DesignListLines";
 import { listItems } from "./text/designLists";
@@ -37,6 +39,7 @@ export function DesignTextEditor({
   }, []);
   const style = textStyle(props);
   const isGrowing = props.grow === "width";
+  const isNote = isDesignNote({ type: "text", props });
   const items = listItems(props, [{ id: "typed", order: "a0", text, settings: {} }]);
   return (
     <div
@@ -45,6 +48,7 @@ export function DesignTextEditor({
       style={{
         left: place.middle.x - place.width / 2,
         top: place.middle.y - place.height / 2,
+        ...noteStyle({ type: "text", props }),
         minWidth: isGrowing ? 2 : undefined,
         width: isGrowing ? undefined : place.width,
         ...(place.angle !== 0 && {
@@ -85,9 +89,12 @@ export function DesignTextEditor({
         className="absolute inset-x-0 w-full resize-none select-text overflow-hidden bg-transparent px-0 outline-none"
         style={{
           ...style,
-          paddingInlineStart: items?.[0]?.style.marginInlineStart,
+          ...(isNote && { padding: undefined, paddingInlineEnd: `${DESIGN_NOTE.padding}em` }),
+          paddingInlineStart: isNote
+            ? `calc(${DESIGN_NOTE.padding}em + ${items?.[0]?.style.marginInlineStart ?? "0px"})`
+            : items?.[0]?.style.marginInlineStart,
           // A field cuts what goes past it, and the letters of some fonts go past their line.
-          paddingBlock: ROOM,
+          paddingBlock: isNote ? `calc(${ROOM} + ${DESIGN_NOTE.padding}em)` : ROOM,
           top: `-${ROOM}`,
           height: `calc(100% + 2 * ${ROOM})`,
         }}

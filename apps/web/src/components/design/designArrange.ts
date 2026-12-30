@@ -7,6 +7,7 @@
  */
 import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { isInDesignFlow } from "@yunoo/shared/designArrows";
 import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
@@ -52,6 +53,7 @@ import {
   stepToGuide,
   surroundingsOf,
 } from "./designGuides";
+import { followedInto, isHeldInPlace, leftWhere } from "./designLines";
 import {
   type DesignNode,
   type DesignTree,
@@ -93,6 +95,10 @@ export function outermost(tree: DesignTree, ids: Ids): Nodes {
 /** Those of them that a hand may change. */
 export const movable = (tree: DesignTree, ids: Ids): Nodes =>
   outermost(tree, ids).filter((node) => !isLocked(tree, idOf(node)));
+
+/** Those of them that a hand puts somewhere: a line goes where both of its ends hang. */
+const placeable = (tree: DesignTree, ids: Ids): Nodes =>
+  movable(tree, ids).filter((node) => !isHeldInPlace(tree, node));
 
 /** The space of what holds them all, or the page's when they are in different ones. */
 const sharedSpace = (tree: DesignTree, nodes: Nodes): DesignSpace => {
@@ -202,13 +208,16 @@ export function moveAll(
 ): DesignGesture {
   const nodes = movable(tree, ids);
   const held = nodes.find((node) => isInside(tree, lead, idOf(node)));
-  if (held === undefined) return { operations: [], guides: null };
+  if (held === undefined || nodes.every((node) => isHeldInPlace(tree, node))) {
+    return { operations: [], guides: null };
+  }
   const moving = nodes.map(idOf);
   const stays = (node: DesignNode) => staysPut(tree, node);
   const own = holderOf(tree, held);
   const holder = stays(held) ? own : holderAt(tree, point, moving, held);
   const step = wholeStep(by, straight);
-  if (!stays(held) && autoLayoutOf(tree.nodes.get(holder)?.element) !== null) {
+  const isInLayout = autoLayoutOf(tree.nodes.get(holder)?.element) !== null;
+  if (!stays(held) && isInLayout && isInDesignFlow(held.element)) {
     return moveInLayout(tree, nodes, { held, holder, point, step });
   }
   const around = surroundingsOf(tree, holder, moving, snap.seen);
@@ -226,13 +235,17 @@ export function moveAll(
     operations: beside(
       tree,
       nodes,
-      placeAll(
+      withLines(
         tree,
-        nodes.map((node) => ({
-          id: idOf(node),
-          place: movedPlace(placeOf(tree, node), total),
-          holder: holder === own || stays(node) ? holderOf(tree, node) : holder,
-        })),
+        moving,
+        placeAll(
+          tree,
+          nodes.map((node) => ({
+            id: idOf(node),
+            place: movedPlace(placeOf(tree, node), total),
+            holder: holder === own || stays(node) ? holderOf(tree, node) : holder,
+          })),
+        ),
       ),
     ),
     guides:
@@ -240,6 +253,18 @@ export function moveAll(
         ? guidesOf(around, { ...rect, x: rect.x + (x ?? 0), y: rect.y + (y ?? 0) })
         : null,
   };
+}
+
+/** With the lines that hang on what comes into another frame. */
+function withLines(tree: DesignTree, moving: Ids, operations: Operations): Operations {
+  const comes = operations.some(
+    (operation) =>
+      operation.type === "move" &&
+      operation.parentId !== tree.nodes.get(operation.id)?.element.parentId,
+  );
+  if (!comes) return operations;
+  const followed = followedInto(tree, treeAfter(tree, operations), moving);
+  return followed.length === 0 ? operations : asOneBatch(tree, [...operations, ...followed]);
 }
 
 /** They take a place among what the frame lays out, and none that a hand chooses. */
@@ -274,13 +299,18 @@ function moveInLayout(
       place: movedPlace(placeOf(tree, node), step),
       holder: into ?? holderOf(tree, node),
     }));
-  const operations = beside(tree, nodes, [
-    ...(isAtIndex(tree, holder, moving, index)
-      ? []
-      : placeAll(tree, placed(coming, holder), index)),
-    ...placeAll(tree, placed(beyond)),
-  ]);
-  const landing = landingIn(tree, treeAfter(tree, operations), holder, coming, step);
+  const operations = beside(
+    tree,
+    nodes,
+    withLines(tree, moving, [
+      ...(isAtIndex(tree, holder, moving, index)
+        ? []
+        : placeAll(tree, placed(coming, holder), index)),
+      ...placeAll(tree, placed(beyond)),
+    ]),
+  );
+  const shown = coming.filter(({ element }) => isInDesignFlow(element));
+  const landing = landingIn(tree, treeAfter(tree, operations), holder, shown, step);
   const around = placeAround(tree, nodes);
   return {
     operations,
@@ -540,13 +570,13 @@ function alignedIn(tree: DesignTree, nodes: Nodes, rects: ReadonlyArray<DesignRe
 export const isLaidOut = (tree: DesignTree, ids: Ids) =>
   outermost(tree, ids).some(({ element }) => layoutAround(tree, element) !== null);
 export const canAlign = (tree: DesignTree, ids: Ids) => {
-  const nodes = movable(tree, ids);
+  const nodes = placeable(tree, ids);
   return alignedIn(tree, nodes, rectsIn(tree, PAGE_SPACE, nodes)) !== null;
 };
 
 /** Lines elements up on one side of the box around them, or on their middles. */
 export function align(tree: DesignTree, ids: Ids, edge: DesignEdge): Operations {
-  const nodes = movable(tree, ids);
+  const nodes = placeable(tree, ids);
   const space = sharedSpace(tree, nodes);
   const rects = rectsIn(tree, space, nodes);
   const box = alignedIn(tree, nodes, rects);
@@ -563,7 +593,7 @@ export function align(tree: DesignTree, ids: Ids, edge: DesignEdge): Operations 
 
 /** Elements along an axis, in the order of their middles, and the room between each two. */
 function inRow(tree: DesignTree, ids: Ids, axis: Axis) {
-  const nodes = movable(tree, ids);
+  const nodes = placeable(tree, ids);
   const space = sharedSpace(tree, nodes);
   const length = LENGTH[axis];
   const row = rectsIn(tree, space, nodes)
@@ -727,7 +757,9 @@ export function holdTogether(
       };
     }),
   );
-  const all = withoutEmptied(tree, asOneBatch(tree, [...create, ...put]), seenRevision);
+  const lines = followedInto(tree, treeAfter(after, put), nodes.map(idOf));
+  const whole = asOneBatch(tree, [...create, ...put, ...lines]);
+  const all = withoutEmptied(tree, whole, seenRevision);
   return beside(tree, nodes, all, [holder]);
 }
 
@@ -749,7 +781,8 @@ export function ungroup(tree: DesignTree, ids: Ids, seenRevision: number): Opera
       group.children.map((child) => ({ id: idOf(child), place: placeOf(now, child), holder })),
       index,
     );
-    operations.push(...out, deleteOf(element, seenRevision));
+    const left = leftWhere(now, (id) => id === element.id);
+    operations.push(...left, ...out, deleteOf(element, seenRevision));
     now = treeAfter(tree, operations);
   }
   return beside(tree, groupsIn(tree, ids), asOneBatch(tree, operations));
@@ -764,11 +797,10 @@ export function deleteAll(tree: DesignTree, ids: Ids, seenRevision: number): Ope
   const inTurn = nodes.toSorted(
     (one, other) => Number(isDesignCopy(other.element)) - Number(isDesignCopy(one.element)),
   );
-  return beside(
-    tree,
-    nodes,
-    inTurn.map(({ element }) => deleteOf(element, seenRevision)),
-  );
+  return beside(tree, nodes, [
+    ...leftWhere(tree, (id) => nodes.some((node) => isInside(tree, id, idOf(node)))),
+    ...inTurn.map(({ element }) => deleteOf(element, seenRevision)),
+  ]);
 }
 
 /** What is beside the chosen elements, to choose all of it: they are among it. */

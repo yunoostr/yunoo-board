@@ -1946,3 +1946,107 @@ it.effect("joins and deletes a thread beside a project whose journal cannot be r
     assert.deepStrictEqual(yield* elements, ["one", "two"]);
   }).pipe(Effect.provide(layerRealThreads)),
 );
+
+/** Two boxes with a curved arrow from one to the other, then moved apart, and a note. */
+const withNotes = (files: Files, target: DesignTarget) =>
+  Effect.gen(function* () {
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("a", page, "rectangle", { x: 0, y: 0, width: 100, height: 60 }),
+      add("b", page, "rectangle", { x: 200, y: 0, width: 100, height: 60 }),
+      add("arrow", page, "line", { x: 100, y: 30, width: 100, end: "arrow" }),
+      add("note", page, "text", { x: 0, y: 300, width: 200, height: 120, ...text("Low tide") }),
+    ]);
+    return page;
+  });
+
+it.effect.each([
+  { name: "note", props: { note: "#f6d978" } },
+  { name: "arrow", props: { from: id("a"), to: id("b") } },
+])("needs a newer app for a file with a new kind of $name", ({ name, props }) =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    yield* withNotes(files, target);
+    assert.equal((yield* files.read(target, owner)).format, 1);
+    yield* change(files, target, [patch(name, 1, props)]);
+    assert.equal((yield* files.read(target, owner)).format, 5);
+    // Once written, it is what any version of the file may hold.
+    yield* change(files, target, [patch(name, 2, { x: 1 })]);
+    assert.equal((yield* files.read(target, owner)).format, 5);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("shows an older app notes as sheets with a text, and arrows where they go", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    yield* withNotes(files, target);
+    yield* change(files, target, [
+      patch("arrow", 1, { from: id("a"), to: id("b"), curved: true }),
+      patch("note", 1, { note: "#f6d978", grow: "height" }),
+      patch("b", 1, { x: 400 }),
+    ]);
+    const heard = yield* Queue.unbounded<DesignEvent>();
+    yield* files.events({ target, format: 3 }).pipe(
+      Stream.runForEach((event) => Queue.offer(heard, event)),
+      Effect.forkScoped,
+    );
+    const first = yield* Queue.take(heard);
+    assert(first.type === "snapshot");
+    assert.equal(first.format, 5);
+    const find = (name: string) => first.elements.find((element) => element.id === name)!;
+    assert.deepEqual(find("arrow").props, {
+      x: 100,
+      y: 30,
+      width: 296,
+      rotation: 0,
+      end: "arrow",
+    });
+    const sheet = find("note");
+    assert.equal(sheet.type, "frame");
+    assert.deepInclude(sheet.props, {
+      x: 0,
+      y: 300,
+      width: 200,
+      height: 120,
+      fills: { note: { order: "a0", kind: "solid", color: "#f6d978" } },
+    });
+    const words = first.elements.find(({ parentId }) => parentId === "note")!;
+    assert.equal(words.type, "text");
+    assert.deepInclude(words.props, { x: 16, y: 16, width: 168, ...text("Low tide") });
+    // The file itself is as it was drawn.
+    const { elements } = yield* files.read(target, owner);
+    assert.equal(elements.find((element) => element.id === "arrow")!.props.to, "b");
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("copies a page of a version with its arrows on the copies of its boxes", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* withNotes(files, target);
+    yield* change(files, target, [
+      patch("arrow", 1, { from: id("a"), to: id("nobody") }),
+      add("other", page, "line", { from: id("a"), to: id("b") }),
+    ]);
+    const [version] = yield* versionsOf(files, target);
+    yield* files.copyVersion({
+      target,
+      versionId: version!.id,
+      revision: version!.revision,
+      pageId: page,
+      name: "Copy",
+      batchId: "copy",
+    });
+    const { elements } = yield* files.read(target, owner);
+    const made = elements.find(({ props }) => props.name === "Copy")!;
+    const copied = elements.filter(({ parentId }) => parentId === made.id);
+    const boxes = copied.filter(({ type }) => type === "rectangle").map((each) => String(each.id));
+    const lines = copied.filter(({ type }) => type === "line").map(({ props }) => props);
+    const whole = lines.find(({ to }) => to !== undefined)!;
+    assert.sameMembers([whole.from, whole.to].map(String), boxes);
+    const half = lines.find(({ to }) => to === undefined)!;
+    assert.include(boxes, String(half.from));
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);

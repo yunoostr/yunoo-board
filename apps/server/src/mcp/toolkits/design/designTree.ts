@@ -3,6 +3,7 @@
 import * as NodeCrypto from "node:crypto";
 
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { isAttachedLine, isInDesignFlow, lineTarget } from "@yunoo/shared/designArrows";
 import { DESIGN_COPY, holdsDesignStates, isDesignComponent } from "@yunoo/shared/designCopies";
 import {
   autoLayoutOf,
@@ -134,6 +135,10 @@ export const sizeShown = (element: DesignElement, holder: DesignAutoLayout | nul
   return across === undefined || down === undefined ? undefined : `${across}×${down}`;
 };
 
+/** `a1→b2`: what the ends of a line hang on, nothing for a free one. */
+export const joinsOf = (tree: DesignTree, line: DesignElement) =>
+  (["from", "to"] as const).map((end) => lineTarget(tree.get, line, end)?.id ?? "").join("→");
+
 /** `k3f9 text "Title" v2 24,60 342×32 "Good morning"` */
 const line = (
   element: DesignElement,
@@ -141,6 +146,7 @@ const line = (
   inside: DesignInside | undefined,
   holder: DesignAutoLayout | null,
   component: string | undefined,
+  joins: string | undefined,
 ) => {
   const { id, type, version, props } = element;
   const { x, y } = boxOf(element);
@@ -156,8 +162,10 @@ const line = (
     component !== undefined && component !== props.name ? `of ${quoted(component)}` : undefined,
     `v${version}`,
     // Where its frame puts it, its x and y say nothing.
-    type === "page" || isSaved || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
-    sizeShown(element, holder),
+    type === "page" || isSaved || holder !== null || joins !== undefined
+      ? undefined
+      : `${shown(x)},${shown(y)}`,
+    joins ?? sizeShown(element, holder),
     ...(type === "color" ? [says(props.light), says(props.dark, "dark ")] : []),
     ...(type === "text-style"
       ? [says(props.fontSize), says(props.fontFamily), says(props.fontWeight)]
@@ -166,6 +174,7 @@ const line = (
     autoLayoutOf(element)?.direction,
     props.hidden === true ? "hidden" : undefined,
     props.locked === true ? "locked" : undefined,
+    says(props.note, "note "),
     type === "text" ? `text ${quoted(textOf(props))}` : undefined,
     inside === undefined ? undefined : `holds ${inside.count} #${inside.code}`,
   ]
@@ -206,7 +215,9 @@ export const listDesign = (
         const shows =
           element.type === DESIGN_COPY ? tree.get(String(element.props.component)) : undefined;
         const component = shows && (componentName(tree, shows) ?? shows.id);
-        return line(element, depth, tree.insideOf(element.id), autoLayoutOf(holder), component);
+        const layout = isInDesignFlow(element) ? autoLayoutOf(holder) : null;
+        const joins = isAttachedLine(element) ? joinsOf(tree, element) : undefined;
+        return line(element, depth, tree.insideOf(element.id), layout, component, joins);
       })
       .join("\n"),
     ...(last !== undefined && start + limit < all.length && { next: last.element.id }),

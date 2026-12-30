@@ -23,7 +23,7 @@ import {
   svgStops,
   tintOf,
 } from "./designPaint";
-import { runsOf, runStyle, textStyle } from "./designText";
+import { noteOf, runsOf, runStyle, textStyle } from "./designText";
 import type { DesignNode } from "./designTree";
 import type { DesignSize } from "./designView";
 import { BoxFills, ImageContent, ShapeImage } from "./images/DesignImagePaint";
@@ -159,7 +159,11 @@ export const DesignShape = memo(function DesignShape({
       );
     case "text":
       return (
-        <div data-design-element={element.id} className="absolute" style={style}>
+        <div
+          data-design-element={element.id}
+          className="absolute"
+          style={{ ...style, ...noteStyle(element) }}
+        >
           {shadows}
           <DesignText props={props} size={box} />
         </div>
@@ -227,6 +231,14 @@ export const DesignShape = memo(function DesignShape({
       );
   }
 });
+
+/** The sheet of a note, behind its letters. */
+export const noteStyle = (
+  element: Pick<DesignNode["element"], "type" | "props">,
+): CSSProperties | undefined => {
+  const note = noteOf(element);
+  return note === null ? undefined : { background: note.color, borderRadius: note.radius };
+};
 
 /** Farther than any shadow goes. The browser itself works out only what is in view. */
 const EVERYWHERE = { x: -1e5, y: -1e5, width: 2e5, height: 2e5 };

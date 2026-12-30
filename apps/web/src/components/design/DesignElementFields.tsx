@@ -1,5 +1,6 @@
 import type { DesignElement, DesignOperation } from "@yunoo/contracts";
 import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import { designColorMode } from "@yunoo/shared/designLibrary";
 import { useGT } from "gt-react";
 import { MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
@@ -9,7 +10,7 @@ import { DesignLayoutFields, DesignSizingMenu } from "./autolayout/DesignLayoutF
 import { cornerTo, rewrite, sizeTo, updateOf } from "./designChanges";
 import { DesignField, DesignNumberField, readLength, readNumber, SideLetter } from "./DesignFields";
 import { cornerIn, plainAngle } from "./designGeometry";
-import { type DesignNode, type DesignTree, layoutAround } from "./designTree";
+import { type DesignNode, type DesignTree, layoutAround, lineHolds } from "./designTree";
 import { DesignImageFields } from "./images/DesignImageFields";
 import type { DesignImages } from "./images/useDesignImages";
 import { ColorModeChoice } from "./library/ColorModeChoice";
@@ -17,6 +18,7 @@ import { DesignLibraryContext } from "./library/designLibrary";
 import { DesignCornerFields } from "./style/DesignCornerFields";
 import { DesignEffectFields } from "./style/DesignEffectFields";
 import { DesignFillFields } from "./style/DesignFillFields";
+import { DesignLineFields, DesignNoteFields } from "./style/DesignNoteFields";
 import { DesignLayerFields } from "./style/DesignLayerFields";
 import { DesignStrokeFields } from "./style/DesignStrokeFields";
 import { DesignSection, type DesignSectionProps } from "./style/DesignStyleParts";
@@ -79,6 +81,7 @@ export function DesignElementFields({
   placeOnDrawing,
   images,
   onFont,
+  hasNotes,
 }: DesignSectionProps & {
   readonly tree: DesignTree;
   readonly node: DesignNode;
@@ -90,6 +93,8 @@ export function DesignElementFields({
   /** Null where no image can be added. */
   readonly images: DesignImages | null;
   readonly onFont: WriteWithFont;
+  /** Whether the server keeps notes, and lines that bend or hang on elements. */
+  readonly hasNotes: boolean;
 }) {
   const gt = useGT();
   const { element, box } = node;
@@ -99,7 +104,11 @@ export function DesignElementFields({
   // Its component says where a part of a copy is, how it is laid out and how its letters look.
   const isPart = readCopyPart(element.id) !== null;
   const isOwnFrame = type === "frame" && !isPart && !isDesignCopy(element);
-  const isLaidOut = layoutAround(tree, element) !== null;
+  const holds = lineHolds(tree, element);
+  // What it hangs on says where a line goes.
+  const isAttached = holds.from !== null || holds.to !== null;
+  const isLaidOut = layoutAround(tree, element) !== null || isAttached;
+  const isNote = isDesignNote(element);
   const sizing = { tree, node, disabled, onChange };
   const elements = { element, saved };
   const section = { disabled, onPreview, onSet, fileColors };
@@ -137,7 +146,7 @@ export function DesignElementFields({
               sign={<MoveHorizontalIcon />}
               value={box.width}
               read={readLength}
-              disabled={disabled}
+              disabled={disabled || isAttached}
               onCommit={(value) => onChange(sizeTo(tree, node, "width", value))}
               end={<DesignSizingMenu {...sizing} side="horizontal" />}
             />
@@ -149,7 +158,8 @@ export function DesignElementFields({
                 sign={<SideLetter side={side} />}
                 value={box[side]}
                 read={readLength}
-                disabled={disabled}
+                // A note is as tall as its words.
+                disabled={disabled || (isNote && side === "height")}
                 onCommit={(value) => onChange(sizeTo(tree, node, side, value))}
                 end={
                   <DesignSizingMenu
@@ -165,7 +175,7 @@ export function DesignElementFields({
             sign={<RotateCwIcon />}
             value={plainAngle(box.rotation)}
             read={readNumber}
-            disabled={disabled}
+            disabled={disabled || isAttached}
             onCommit={(value) => {
               const rotation = plainAngle(value);
               onChange([updateOf(element, { rotation: rotation === 0 ? null : rotation })]);
@@ -189,6 +199,12 @@ export function DesignElementFields({
         <FrameColorsField tree={tree} {...section} element={element} />
       ) : null}
       {isPart ? null : <DesignLayerFields element={element} disabled={disabled} onSet={onSet} />}
+      {isNote && !isPart ? (
+        <DesignNoteFields props={props} disabled={disabled} onSet={onSet} />
+      ) : null}
+      {isLine && !isPart && hasNotes ? (
+        <DesignLineFields props={props} disabled={disabled} onSet={onSet} />
+      ) : null}
       {type === "text" && !isPart ? (
         <DesignTextFields
           props={props}

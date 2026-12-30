@@ -10,8 +10,10 @@ import {
   type DesignElementType,
   type DesignProps,
 } from "@yunoo/contracts";
+import { isAttachedLine } from "@yunoo/shared/designArrows";
 import { isDesignElementType, patchDesignProps } from "@yunoo/shared/designElement";
 import { DESIGN_FONTS, designFontNamed } from "@yunoo/shared/designFonts";
+import { DESIGN_NOTE_COLORS, isDesignNote, NEW_DESIGN_NOTE } from "@yunoo/shared/designNotes";
 import {
   designPathBounds,
   designPathFromSvg,
@@ -286,6 +288,41 @@ const pathSettings = (
   );
 };
 
+const NOTE_COLORS: Readonly<Record<string, string>> = DESIGN_NOTE_COLORS;
+
+/** What a text gets besides what the bot names when it is a note, or becomes one. */
+const noteSettings = (
+  current: DesignProps,
+  settings: DesignProps,
+): Result.Result<DesignProps, string> => {
+  const { note = current.note, grow = "height" } = settings;
+  if (note === undefined || note === null) return Result.succeed(settings);
+  if (grow !== "height") return Result.fail("grow: a note is always as tall as its words.");
+  if (settings.note === undefined) return Result.succeed(settings);
+  const color = typeof note === "string" ? (NOTE_COLORS[note.trim().toLowerCase()] ?? note) : "";
+  if (!/^#[0-9a-f]{6}$/i.test(color)) {
+    return Result.fail(
+      `note: expected ${Object.keys(NOTE_COLORS).join(", ")} or a color as "#f6d978".`,
+    );
+  }
+  if (isDesignNote({ type: "text", props: current })) {
+    return Result.succeed({ ...settings, note: color });
+  }
+  const has = (setting: string) =>
+    (settings[setting] ?? current[setting]) !== undefined && settings[setting] !== null;
+  const isInked = has("fill") || has("fills");
+  const defaults = Object.entries(NEW_DESIGN_NOTE).filter(([setting]) => !has(setting));
+  return Result.succeed({
+    ...Object.fromEntries(defaults),
+    ...(!isInked && { fill: INK }),
+    ...settings,
+    note: color,
+    grow: "height",
+  });
+};
+/** Read on every color of note. */
+const INK = "#171717";
+
 /** `SchemaError(Expected number\n  at ["x"])` as `x: expected number`. */
 const readable = (failure: string) => {
   const inside = /^SchemaError\(([\s\S]*)\)$/.exec(failure)?.[1];
@@ -320,7 +357,12 @@ export const fromBotSettings = (
   if (Object.hasOwn(settings, "locked")) {
     return Result.fail("locked: only the user locks and unlocks an element.");
   }
-  const drawn = type === "path" ? pathSettings(current, settings) : Result.succeed(settings);
+  const drawn =
+    type === "path"
+      ? pathSettings(current, settings)
+      : type === "text"
+        ? noteSettings(current, settings)
+        : Result.succeed(settings);
   if (Result.isFailure(drawn)) return drawn;
   let patch: Record<string, Json> = {};
   for (const [setting, value] of Object.entries(drawn.success)) {
@@ -339,6 +381,10 @@ export const fromBotSettings = (
       return Result.fail('stroke: expected {"color": "#1a2b3c", "width": 1}, or null for none.');
     }
     patch[short.stored] = short.toStored(value, current[short.stored]);
+  }
+  // Without a stroke, nothing of an arrow shows.
+  if (isAttachedLine({ type, props: patch }) && (patch.strokes ?? current.strokes) === undefined) {
+    patch.strokes = { main: { order: "a0", color: INK, width: 2 } };
   }
   if (fontLevels(patch).some((level) => Object.hasOwn(level, "fontFile"))) {
     return Result.fail("fontFile: name the font as fontFamily, and nothing more.");

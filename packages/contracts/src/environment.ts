@@ -275,6 +275,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designLibrary: Schema.optionalKey(Schema.Boolean),
   /** The server takes components and their copies in a design. */
   designComponents: Schema.optionalKey(Schema.Boolean),
+  /** The server takes notes in a design, and lines that bend or hang on elements. */
+  designNotes: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
   appSignIn: Schema.optionalKey(Schema.Boolean),
   /** Keeps a bot's shape and the newer colors and accessories. Yunoo 0.8.0 does, unannounced. */

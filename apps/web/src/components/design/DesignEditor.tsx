@@ -17,6 +17,7 @@ import {
   showComponent,
 } from "@yunoo/shared/designCopies";
 import { DESIGN_KEPT, designColorMode, resolveDesign } from "@yunoo/shared/designLibrary";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import { designLinkOf, startScreen } from "@yunoo/shared/designScreens";
 import { part, plural, T, useGT, useMessages } from "gt-react";
@@ -151,7 +152,7 @@ import {
 import { DesignElementFields } from "./DesignElementFields";
 import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
-import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
+import { elementKind, NOTE, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
 import { layerName, textOf } from "./designText";
 import { DesignLibraryContext, designLibrary } from "./library/designLibrary";
 import { DesignLibraryPanel } from "./library/DesignLibraryPanel";
@@ -179,6 +180,7 @@ import {
 } from "./designView";
 import { DesignWelcome } from "./DesignWelcome";
 import { pointOfShare, uprightAround } from "./designGeometry";
+import { leftWhere } from "./designLines";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
 import "./fonts/designFontFiles";
 import { useFontWriter } from "./fonts/useFontWriter";
@@ -230,6 +232,7 @@ const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | und
   { tool: "hand", key: "h" },
   { tool: "frame", key: "f" },
   { tool: "text", key: "t" },
+  { tool: "note", key: "n" },
   { tool: "pen", key: "p" },
   { tool: "comment", key: "c" },
   ...SHAPE_TOOLS.flatMap(({ tool, key, shift }) =>
@@ -255,6 +258,7 @@ export function DesignEditor({
   review,
 }: DesignEditorProps) {
   const gt = useGT();
+  const translated = useMessages();
   const target = messages?.design;
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<DesignSize | null>(null);
@@ -301,6 +305,7 @@ export function DesignEditor({
   const capabilities = useServerConfigs().get(environmentId)?.environment.capabilities;
   const hasLibrary = capabilities?.designLibrary === true;
   const hasComponents = capabilities?.designComponents === true;
+  const hasNotes = capabilities?.designNotes === true;
   const library = hasLibrary
     ? designLibrary(elements, designColorMode(seen, selected?.element.id ?? null))
     : null;
@@ -371,6 +376,7 @@ export function DesignEditor({
 
   const focusCanvas = () => canvas.current?.focus({ preventScroll: true });
   const chooseTool = (next: DesignTool) => {
+    if (next === "note" && !hasNotes) return;
     if (next === "comment") {
       if (!canComment) return;
       history?.onClose?.();
@@ -548,6 +554,7 @@ export function DesignEditor({
             return component !== undefined && isDesignComponent(component);
           }
         : null,
+      hasNotes,
     );
     if (!change(operations) || !isHere || (place !== undefined && isBusy())) return;
     setSelection(ids);
@@ -827,7 +834,8 @@ export function DesignEditor({
   };
   const write: DesignCanvasProps["onWrite"] = ({ holder, id, props, revision, text, isKept }) => {
     if (tree === null || !canEdit) return;
-    const isEmpty = text.trim() === "";
+    // A note without a word is still a sheet on the drawing.
+    const isEmpty = text.trim() === "" && !isDesignNote({ type: "text", props });
     if (id === null) {
       if (isEmpty) return;
       const newId = randomUUID();
@@ -841,7 +849,11 @@ export function DesignEditor({
     if (element === undefined || text === textOf(props)) return;
     // Emptied, it goes, unless someone changed it since it was opened. One in a copy only says nothing.
     const isGone = isEmpty && readCopyPart(id) === null;
-    change(isGone ? [deleteOf(element, revision)] : retype(tree, id, props, isEmpty ? "" : text));
+    change(
+      isGone
+        ? [...leftWhere(tree, (each) => each === id), deleteOf(element, revision)]
+        : retype(tree, id, props, isEmpty ? "" : text),
+    );
   };
 
   const pageActions: DesignPageActions = {
@@ -1080,6 +1092,7 @@ export function DesignEditor({
             placeOnDrawing={copyPart === null ? placeOnDrawing : undefined}
             images={images.fields}
             onFont={writeWithFont}
+            hasNotes={hasNotes}
           />
         )}
       </div>
@@ -1257,6 +1270,7 @@ export function DesignEditor({
               crop={crop.open}
               onOpenImage={crop.start}
               canEdit={canEdit}
+              canAttach={hasNotes}
               size={size}
               onResize={setSize}
               onSelect={(ids) => {
@@ -1446,6 +1460,16 @@ export function DesignEditor({
                     disabled={!canEdit}
                     onClick={() => chooseTool("text")}
                   />
+                  {hasNotes ? (
+                    <ToolButton
+                      icon={NOTE.icon}
+                      label={translated(NOTE.label)}
+                      shortcut="N"
+                      active={tool === "note"}
+                      disabled={!canEdit}
+                      onClick={() => chooseTool("note")}
+                    />
+                  ) : null}
                   {images.tool}
                   {hasCommentTool ? (
                     <>
