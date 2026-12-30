@@ -1144,6 +1144,7 @@
       }
     ]
   ],
+  "e2550d1d5f21fd6c": "El código",
   "be312db081b4428f": [
     [
       "count",
@@ -5702,6 +5703,7 @@
     "; su uso se excluye de los totales."
   ],
   "c0866aaf188ceac1": ["Hoy a las ", ["hour"]],
+  "0ad6e26fba455611": "Archivos modificados",
   "0104ebdbc1ec7df1": ["Ayer a las ", ["hour"]],
   "d940d01c67aba38b": "General",
   "94edf69eaf5edc87": "Todo el uso de tu plan en este ciclo de facturación.",
@@ -8952,6 +8954,7 @@
   "549a59d72a25fcb7": "Todo",
   "62d108a1c0910cf0": "Apps",
   "25197516bf749b63": "Crear con un bot",
+  "7b884e706655aa55": "Más acciones del terminal",
   "d7715e5da50c6184": "Escribir un skill a mano",
   "17cbe8c6de5fa470": ["Escribir un skill para ", ["name"]],
   "db43b1ebcfe2909e": "Importar una carpeta",
@@ -14361,6 +14364,7 @@
   "66dffd5ccc368fb8": "Revisa lo que se ejecuta en este entorno antes de usar simuladores y emuladores.",
   "8c17dca2ebf5a65a": "Simuladores",
   "fe07417ad744e88c": "Acceso de los agentes",
+  "a2e0a54e208cbf35": "Conversación",
   "aef0117743a4cfda": "Activar el device hub",
   "3e49cb6102c735e1": "Permitir que los agentes controlen dispositivos",
   "bb13948928f4ce11": "Instalando…",
@@ -16805,6 +16809,7 @@
   ],
   "99a4e269ab300c6e": "Cerrando...",
   "2fe52a7e71cfd348": "Cerrar con comentario",
+  "d2153eefca9f01ef": [["done"], " de ", ["total"]],
   "0757781b553d5bb3": "Reabriendo...",
   "6d4506b6f3c8fade": "Reabrir con comentario",
   "aaa212f81aa6483f": "Publicando...",
@@ -20464,6 +20469,7 @@
   "d157682b994030ef": "Adaptable",
   "9f35421f6edb658c": "Tu navegador predeterminado",
   "351355c7f6227ad5": "Personalizado",
+  "9def2843bdda4fe1": "Ocultar el terminal",
   "daf626d7e9b8f321": "Tamaño de pestaña para ti y los agentes. Llenar se ajusta al panel; los demás tamaños muestran la barra de dispositivo.",
   "5a4923b4bc6f78a1": "Restablecer la ventana predeterminada del navegador al valor predeterminado",
   "4af5c9dc0ff277e5": "Viewport predeterminado del navegador",
@@ -20575,6 +20581,7 @@
     "»?"
   ],
   "e913ae62f3907911": "Se cerrará tu sesión en sus sitios. Las pestañas del navegador del servidor abiertas en este perfil se cierran ahora.",
+  "40e87b26054f143d": "Cerrar panel",
   "7a4464dfc6c856e5": "Borrar datos",
   "0ff355c5815483cf": "Clave de API personal",
   "c70da95957fbc4d7": "Token de API",
@@ -21153,6 +21160,7 @@
   "492e983fffbd2d95": "Notificaciones de hilos",
   "09b131a81b2a523b": "No se pudo iniciar sesión con OpenRouter. Inténtalo de nuevo.",
   "02157f2744ed96c4": "OpenRouter no aceptó este inicio de sesión. Vuelve a iniciar sesión.",
+  "b37ce41edd72b91c": "Terminales",
   "293d38ac52586556": "No se pudo contactar con OpenRouter. Inténtalo de nuevo.",
   "e395a22746810e5d": "Este inicio de sesión de OpenRouter caducó. Vuelve a iniciar sesión.",
   "f4abbd30baa9742f": "OpenRouter no aceptó este código. Vuelve a iniciar sesión.",
@@ -21784,6 +21792,7 @@
   "fb86ececef091faa": ["Actualiza este entorno para gestionar ", ["name"], "."],
   "4737b0dad5c901c7": ["Comprobando ", ["name"], "."],
   "194825587b4774fd": ["Descargando ", ["downloaded"], " MB de ", ["total"], " MB."],
+  "70c959a28eca0202": "Elige qué muestra la pestaña Detalles. En la pestaña, haz clic derecho para ver esta lista o arrastra un elemento para moverlo.",
   "db6a463e0ab588d4": ["Extrayendo ", ["name"], "."],
   "0d638292306b307d": "Instalado.",
   "724c25945d4c04d5": ["El binario configurado de ", ["name"], " no está disponible."],
@@ -24596,6 +24605,7 @@
   "cfc0a563a750ab00": "Hora de ejecución no válida",
   "8717a38de691b3cc": "Elige una fecha y una hora.",
   "445228987d55156c": "Esa hora no existe en tu zona horaria.",
+  "e04f13145dc71ca0": "Pasos",
   "d06cdbf2d15062e4": "Elige una hora.",
   "cc10e21581cfcf1b": "Límite de antigüedad no válido",
   "7e3fe38a53ce718a": ["Introduce minutos enteros del 1 al ", ["max"], ", o déjalo en blanco."],
@@ -26198,6 +26208,7 @@
   "fc761c897452637a": "Lo que pueden hacer sus bots",
   "62c129c37a743b9e": "Escribir",
   "51b3fb5e9bc904a2": "Antes de conectar",
+  "79a836452d013ac9": [["usedTokens"], " tokens"],
   "4f7ed62079e62bf4": [
     "Composio no tiene una app propia para ",
     {
@@ -26937,6 +26948,7 @@
   "9dcb18a39ba4ef62": "Archivos de esta parada",
   "82e38af285845cd4": "Cargando el diff...",
   "834913554fc51dd1": "Este archivo no está en el diff cargado.",
+  "6bec74bca6af9f44": "Dónde se ejecuta",
   "272aeef8deaa6a25": "Pregunta a un agente: ",
   "d288c7daac339ced": [
     "Parada ",
@@ -27595,6 +27607,7 @@
     " oculta lo guardado, que puede contener una clave. Déjelo para conservarlo o escríbalo todo de nuevo."
   ],
   "1d86fa069a984b62": "El comando se ejecuta en el ordenador, solo para esta prueba.",
+  "956dcca4ccfb9ba6": [["used"], " % llena"],
   "7c56f79945b8c2fe": "Añadir de todos modos",
   "c3efcb7958d35246": "Guardar de todos modos",
   "db2d3157d47dd6ec": "Probar",
@@ -27821,6 +27834,7 @@
   "6d13b6edc6f37deb": "El servidor no ha respondido. Mira el diseño para ver si ha cambiado.",
   "c2355922344515ed": "Listo",
   "0f5b6a7c975014bf": "Conservar todo",
+  "19fdff6f58e677ea": "El hilo",
   "638c3ea426f827bb": "Deshecho. El elemento está como antes.",
   "c1ad11d131631c63": "Este elemento, o algo a su alrededor, ha cambiado desde entonces. Deshacer perdería ese cambio, así que no se ha deshecho nada.",
   "680b5f8d81be21dd": "Este cambio es demasiado antiguo para deshacerlo.",

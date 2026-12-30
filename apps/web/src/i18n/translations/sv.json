@@ -1135,6 +1135,7 @@
       }
     ]
   ],
+  "e2550d1d5f21fd6c": "Koden",
   "be312db081b4428f": [
     [
       "count",
@@ -5666,6 +5667,7 @@
     "; dess användning räknas inte med i totalerna."
   ],
   "c0866aaf188ceac1": [["hour"], " i dag"],
+  "0ad6e26fba455611": "Ändrade filer",
   "0104ebdbc1ec7df1": [["hour"], " i går"],
   "d940d01c67aba38b": "Totalt",
   "94edf69eaf5edc87": "All användning i din plan under den här faktureringsperioden.",
@@ -8906,6 +8908,7 @@
   "549a59d72a25fcb7": "Alla",
   "62d108a1c0910cf0": "Appar",
   "25197516bf749b63": "Skapa med en bot",
+  "7b884e706655aa55": "Fler terminalåtgärder",
   "d7715e5da50c6184": "Skriv en skill för hand",
   "17cbe8c6de5fa470": ["Skriv en skill för ", ["name"]],
   "db43b1ebcfe2909e": "Importera en mapp",
@@ -14279,6 +14282,7 @@
   "66dffd5ccc368fb8": "Granska vad som körs i den här miljön innan du använder simulatorer och emulatorer.",
   "8c17dca2ebf5a65a": "Simulatorer",
   "fe07417ad744e88c": "Agentåtkomst",
+  "a2e0a54e208cbf35": "Konversation",
   "aef0117743a4cfda": "Aktivera enhetshubben",
   "3e49cb6102c735e1": "Låt agenter styra enheter",
   "bb13948928f4ce11": "Installerar…",
@@ -16691,6 +16695,7 @@
   ],
   "99a4e269ab300c6e": "Stänger...",
   "2fe52a7e71cfd348": "Stäng med kommentar",
+  "d2153eefca9f01ef": [["done"], " av ", ["total"]],
   "0757781b553d5bb3": "Öppnar igen...",
   "6d4506b6f3c8fade": "Öppna igen med kommentar",
   "aaa212f81aa6483f": "Publicerar...",
@@ -20320,6 +20325,7 @@
   "d157682b994030ef": "Responsiv",
   "9f35421f6edb658c": "Din standardwebbläsare",
   "351355c7f6227ad5": "Anpassad",
+  "9def2843bdda4fe1": "Dölj terminalen",
   "daf626d7e9b8f321": "Flikstorlek för dig och agenter. Fyll anpassas till panelen; andra storlekar visar enhetsverktygsfältet.",
   "5a4923b4bc6f78a1": "Återställ webbläsarens standardvisningsområde till standard",
   "4af5c9dc0ff277e5": "Standardvisningsyta för webbläsaren",
@@ -20431,6 +20437,7 @@
     "”?"
   ],
   "e913ae62f3907911": "Du loggas ut från dess webbplatser. Serverns webbläsarflikar som är öppna i profilen stängs nu.",
+  "40e87b26054f143d": "Stäng panelen",
   "7a4464dfc6c856e5": "Rensa data",
   "0ff355c5815483cf": "Personlig API-nyckel",
   "c70da95957fbc4d7": "API-token",
@@ -20983,6 +20990,7 @@
   "492e983fffbd2d95": "Trådaviseringar",
   "09b131a81b2a523b": "Det gick inte att börja logga in med OpenRouter. Försök igen.",
   "02157f2744ed96c4": "OpenRouter godtog inte den här inloggningen. Logga in igen.",
+  "b37ce41edd72b91c": "Terminaler",
   "293d38ac52586556": "Det gick inte att nå OpenRouter. Försök igen.",
   "e395a22746810e5d": "Den här OpenRouter-inloggningen har gått ut. Logga in igen.",
   "f4abbd30baa9742f": "OpenRouter godtog inte den här koden. Logga in igen.",
@@ -21606,6 +21614,7 @@
   "fb86ececef091faa": ["Uppdatera den här miljön för att hantera ", ["name"], "."],
   "4737b0dad5c901c7": ["Kontrollerar ", ["name"], "."],
   "194825587b4774fd": ["Laddar ned ", ["downloaded"], " MB av ", ["total"], " MB."],
+  "70c959a28eca0202": "Välj vad fliken Detaljer visar. Högerklicka i fliken för den här listan eller dra ett objekt för att flytta det.",
   "db6a463e0ab588d4": ["Packar upp ", ["name"], "."],
   "0d638292306b307d": "Installerad.",
   "724c25945d4c04d5": ["Den konfigurerade binärfilen för ", ["name"], " är inte tillgänglig."],
@@ -24426,6 +24435,7 @@
   "cfc0a563a750ab00": "Ogiltig körtid",
   "8717a38de691b3cc": "Välj ett datum och en tid.",
   "445228987d55156c": "Den tiden finns inte i din tidszon.",
+  "e04f13145dc71ca0": "Steg",
   "d06cdbf2d15062e4": "Välj en tid.",
   "cc10e21581cfcf1b": "Ogiltig åldersgräns",
   "7e3fe38a53ce718a": ["Ange hela minuter från 1 till ", ["max"], ", eller lämna tomt."],
@@ -26010,6 +26020,7 @@
   "fc761c897452637a": "Vad dina bottar kan göra",
   "62c129c37a743b9e": "Skriva",
   "51b3fb5e9bc904a2": "Innan du ansluter",
+  "79a836452d013ac9": [["usedTokens"], " token"],
   "4f7ed62079e62bf4": [
     "Composio har ingen egen app för ",
     {
@@ -26744,6 +26755,7 @@
   "9dcb18a39ba4ef62": "Filer i det här stoppet",
   "82e38af285845cd4": "Läser in diffen...",
   "834913554fc51dd1": "Filen finns inte i den inlästa diffen.",
+  "6bec74bca6af9f44": "Var det körs",
   "272aeef8deaa6a25": "Fråga en agent: ",
   "d288c7daac339ced": [
     "Stopp ",
@@ -27376,6 +27388,7 @@
     " döljer det som är sparat och kan innehålla en nyckel. Låt det stå för att behålla det, eller skriv om allt."
   ],
   "1d86fa069a984b62": "Kommandot körs på datorn, bara för det här testet.",
+  "956dcca4ccfb9ba6": [["used"], " % full"],
   "7c56f79945b8c2fe": "Lägg till ändå",
   "c3efcb7958d35246": "Spara ändå",
   "db2d3157d47dd6ec": "Testa",
@@ -27598,6 +27611,7 @@
   "6d13b6edc6f37deb": "Servern svarade inte. Titta på designen för att se om den har ändrats.",
   "c2355922344515ed": "Klar",
   "0f5b6a7c975014bf": "Behåll alla",
+  "19fdff6f58e677ea": "Tråden",
   "638c3ea426f827bb": "Ångrat. Elementet är som förut.",
   "c1ad11d131631c63": "Det här elementet, eller något runt det, har ändrats sedan dess. Den ändringen skulle gå förlorad, så inget ångrades.",
   "680b5f8d81be21dd": "Den här ändringen är för gammal för att ångras.",
