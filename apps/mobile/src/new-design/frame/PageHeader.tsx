@@ -40,7 +40,7 @@ export function FrameSearchField(props: { readonly children: ReactNode }) {
   );
 }
 
-export function searchItem(search: FrameSearch): FrameHeaderItem {
+function searchItem(search: FrameSearch): FrameHeaderItem {
   return {
     kind: "button",
     key: "frame-search",

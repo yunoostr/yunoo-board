@@ -5,7 +5,14 @@ import { AppearancePreferencesContext } from "../../features/settings/appearance
 import type { MobileThemeVariables } from "../../lib/mobileTheme";
 import { getNewDesignColors, type NewDesignColors } from "../colors";
 import { useInFramePage } from "../frame/new-frame-context";
-import { RowFormContext } from "./row-form-context";
+import { RowFormContext, type RowFormParts } from "./row-form-context";
+import { RowFormChevron, RowFormLayout, RowFormSection } from "./RowFormParts";
+
+const PARTS: RowFormParts = {
+  Section: RowFormSection,
+  Layout: RowFormLayout,
+  Chevron: RowFormChevron,
+};
 
 /** The colors today's settings pieces are written with, given the new design's values. */
 export function rowFormVariables(
@@ -66,7 +73,7 @@ export function RowFormSurface(props: { readonly children: ReactNode }) {
   if (!wrapped || !value) return props.children;
   return (
     <AppearancePreferencesContext value={value}>
-      <RowFormContext value={active}>
+      <RowFormContext value={active ? PARTS : null}>
         <ScopedVariables variables={value.themeVariables}>{props.children}</ScopedVariables>
       </RowFormContext>
     </AppearancePreferencesContext>

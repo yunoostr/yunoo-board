@@ -23,6 +23,7 @@ import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "~/env";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
 import { workflowRunLink } from "~/lib/workflowRunLink";
@@ -39,8 +40,11 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { botStepRun, useAnswerText, useStepBots } from "./AutomationBotStep";
-import { CanvasView, NodeView, type RanCard } from "./AutomationCanvas";
-import { type CanvasNode, canvasTree, type Place } from "./automationCanvas.logic";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { NodeView } from "../new-design/automations/AutomationGraph";
+import { AutomationPanels } from "../new-design/automations/AutomationPanels";
+import { CanvasView, type RanCard } from "./AutomationCanvas";
+import { type CanvasNode, canvasTree, drawnOrder, type Place } from "./automationCanvas.logic";
 import { AutomationHistory } from "./AutomationHistory";
 import { useRunDetail } from "./AutomationLastRun";
 import {
@@ -87,11 +91,14 @@ function RunCanvas(
     readonly detail: WorkflowRunFollowed;
     /** Reads the run again. */
     readonly onRefresh: () => void;
+    /** On top of the steps, in the new design. */
+    readonly header: ReactNode;
   },
 ) {
   const gt = useGT();
   const m = useMessages();
   const { detail, environmentId, showHistory, source } = props;
+  const framed = useAppFrame() !== null;
   const { graph } = source;
   const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
     .data?.services;
@@ -223,7 +230,7 @@ function RunCanvas(
   const openText =
     open === null || open === undefined ? text.trigger(graph.trigger) : text.step(open);
   const shown = selected !== null && open !== undefined && !showHistory;
-  return (
+  const notices = (
     <>
       {source.publishedVersion === source.version ? null : (
         <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
@@ -310,117 +317,150 @@ function RunCanvas(
           />
         </div>
       ) : null}
-      <div className="relative flex min-h-0 flex-1">
-        <CanvasView tools={null}>
-          <NodeView
-            node={root}
-            selected={shown ? selected : null}
-            problems={NO_PROBLEMS}
-            readOnly
-            afterName={() => ""}
-            ran={{ card, link }}
-            choices={[]}
-            bots={bots}
-            runOf={(id) => botStepRun(detail, id, environmentId)}
-            textOf={({ step }) => (step === null ? text.trigger(graph.trigger) : text.step(step))}
-            nameOf={(step) => text.step(step).name}
-            onSelect={select}
-            onAdd={() => {}}
-          />
-        </CanvasView>
-        {movedOn !== null && isNow ? (
-          movedOn.asked === "stop" && detail.run.endedAt === null ? (
-            <StopAgain
-              key={movedOn.from}
-              environmentId={environmentId}
-              run={detail.run}
-              failure={failed?.failure}
-              isAtWork={isAtWork}
-              latest={latest}
-              onOver={(outcome) => {
-                props.onRefresh();
-                const from = detail.run.updatedAt;
-                setMovedOn(
-                  outcome === "kept"
-                    ? null
-                    : {
-                        asked: OVER[outcome],
-                        from: outcome === "failed" || outcome === "lost" ? "" : from,
-                      },
-                );
-              }}
-            />
-          ) : (movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped)) ||
-            (movedOn.asked === "lost" && wasStopped) ||
-            (movedOn.asked === "resumeLost" &&
-              (detail.run.status !== "paused" || detail.run.pauses !== movedOn.pauses)) ? null : (
-            <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
-              {movedOn.asked === "failed"
-                ? gt`The run could not be stopped. Try again.`
-                : movedOn.asked === "notResumed"
-                  ? gt`The run could not be resumed. Try again.`
-                  : movedOn.asked === "lost" || movedOn.asked === "resumeLost"
-                    ? noAnswer
-                    : movedOn.asked === "resume"
-                      ? workflowMovedOnText("resume", m)
-                      : movedOn.asked === "paused"
-                        ? workflowMovedOnText("stop", m)
-                        : gt`The run had already ended: there was nothing left to stop.`}
-            </Note>
-          )
-        ) : resumed === null || wasStopped || hasFailedAgain ? null : (
-          <Note key={resumed.at} done onOver={() => setResumed(null)}>
-            {resumed.before === 0
-              ? gt`Resumed at “${{ step: resumed.step }}”.`
-              : gt`Resumed at “${{ step: resumed.step }}”. The steps before it were not done again.`}
-          </Note>
-        )}
-        {!shown || open === undefined ? null : (
-          <AutomationRunStep
-            key={`${selected}@${detail.run.pauses}`}
+    </>
+  );
+  const steps = (
+    <>
+      <CanvasView tools={null}>
+        <NodeView
+          node={root}
+          selected={shown ? selected : null}
+          problems={NO_PROBLEMS}
+          readOnly
+          afterName={() => ""}
+          ran={{ card, link }}
+          choices={[]}
+          bots={bots}
+          runOf={(id) => botStepRun(detail, id, environmentId)}
+          textOf={({ step }) => (step === null ? text.trigger(graph.trigger) : text.step(step))}
+          nameOf={(step) => text.step(step).name}
+          onSelect={select}
+          onAdd={() => {}}
+        />
+      </CanvasView>
+      {movedOn !== null && isNow ? (
+        movedOn.asked === "stop" && detail.run.endedAt === null ? (
+          <StopAgain
+            key={movedOn.from}
             environmentId={environmentId}
-            automationId={AutomationId.make(props.automationId)}
-            graph={graph}
-            detail={detail}
-            item={item}
-            results={ranResults(graph, detail, source.trigger)}
-            bots={bots}
-            step={open}
-            fixed={open !== null && (source.fixed ?? []).includes(open.id)}
-            text={openText}
-            connection={connection}
-            draft={open === null ? undefined : drafts[open.id]}
-            onDraft={(change) => {
-              if (open === null) return;
-              setDrafts((before) => ({ ...before, [open.id]: change(before[open.id]) }));
-            }}
-            onResumed={() => {
-              setDrafts({});
-              setResumed({
-                at: Date.now(),
-                step: openText.name,
-                before: doneSteps(graph, detail).length,
-                pauses: detail.run.pauses,
-              });
-              // The panel closes, and opens by itself if the run fails again.
-              setChosen(undefined);
-            }}
-            onMovedOn={(asked) => {
-              setResumed(null);
-              setMovedOn({ asked, from: detail.run.updatedAt });
+            run={detail.run}
+            failure={failed?.failure}
+            isAtWork={isAtWork}
+            latest={latest}
+            onOver={(outcome) => {
               props.onRefresh();
+              const from = detail.run.updatedAt;
+              setMovedOn(
+                outcome === "kept"
+                  ? null
+                  : {
+                      asked: OVER[outcome],
+                      from: outcome === "failed" || outcome === "lost" ? "" : from,
+                    },
+              );
             }}
-            onClose={() => setChosen(null)}
           />
-        )}
-        {showHistory ? (
-          <AutomationHistory
-            environmentId={environmentId}
-            automationId={props.automationId}
-            current={props.runId}
-            onClose={() => props.onHistory(false)}
-          />
-        ) : null}
+        ) : (movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped)) ||
+          (movedOn.asked === "lost" && wasStopped) ||
+          (movedOn.asked === "resumeLost" &&
+            (detail.run.status !== "paused" || detail.run.pauses !== movedOn.pauses)) ? null : (
+          <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
+            {movedOn.asked === "failed"
+              ? gt`The run could not be stopped. Try again.`
+              : movedOn.asked === "notResumed"
+                ? gt`The run could not be resumed. Try again.`
+                : movedOn.asked === "lost" || movedOn.asked === "resumeLost"
+                  ? noAnswer
+                  : movedOn.asked === "resume"
+                    ? workflowMovedOnText("resume", m)
+                    : movedOn.asked === "paused"
+                      ? workflowMovedOnText("stop", m)
+                      : gt`The run had already ended: there was nothing left to stop.`}
+          </Note>
+        )
+      ) : resumed === null || wasStopped || hasFailedAgain ? null : (
+        <Note key={resumed.at} done onOver={() => setResumed(null)}>
+          {resumed.before === 0
+            ? gt`Resumed at “${{ step: resumed.step }}”.`
+            : gt`Resumed at “${{ step: resumed.step }}”. The steps before it were not done again.`}
+        </Note>
+      )}
+    </>
+  );
+  const stepPanel =
+    !shown || open === undefined ? null : (
+      <AutomationRunStep
+        key={`${selected}@${detail.run.pauses}`}
+        environmentId={environmentId}
+        automationId={AutomationId.make(props.automationId)}
+        graph={graph}
+        detail={detail}
+        item={item}
+        results={ranResults(graph, detail, source.trigger)}
+        bots={bots}
+        step={open}
+        fixed={open !== null && (source.fixed ?? []).includes(open.id)}
+        text={openText}
+        connection={connection}
+        draft={open === null ? undefined : drafts[open.id]}
+        onDraft={(change) => {
+          if (open === null) return;
+          setDrafts((before) => ({ ...before, [open.id]: change(before[open.id]) }));
+        }}
+        onResumed={() => {
+          setDrafts({});
+          setResumed({
+            at: Date.now(),
+            step: openText.name,
+            before: doneSteps(graph, detail).length,
+            pauses: detail.run.pauses,
+          });
+          // The panel closes, and opens by itself if the run fails again.
+          setChosen(undefined);
+        }}
+        onMovedOn={(asked) => {
+          setResumed(null);
+          setMovedOn({ asked, from: detail.run.updatedAt });
+          props.onRefresh();
+        }}
+        onClose={() => setChosen(null)}
+      />
+    );
+  const history = (
+    <AutomationHistory
+      environmentId={environmentId}
+      automationId={props.automationId}
+      current={props.runId}
+      onClose={() => props.onHistory(false)}
+    />
+  );
+  if (framed) {
+    return (
+      <AutomationPanels
+        tab={stepPanel === null ? "runs" : "step"}
+        tabs={["step", "runs"]}
+        onTab={(tab) => {
+          if (tab === "step" && selected === null) {
+            setChosen(drawnOrder(graph)[1] ?? AUTOMATION_TRIGGER_ID);
+          }
+          props.onHistory(tab === "runs");
+        }}
+        isSideOpen={showHistory || stepPanel !== null}
+        header={props.header}
+        side={stepPanel ?? history}
+      >
+        {notices}
+        <div className="relative flex min-h-0 flex-1">{steps}</div>
+      </AutomationPanels>
+    );
+  }
+  return (
+    <>
+      {notices}
+      <div className="relative flex min-h-0 flex-1">
+        {steps}
+        {stepPanel}
+        {showHistory ? history : null}
       </div>
     </>
   );
@@ -506,6 +546,57 @@ export function AutomationRunPage(props: RunPageProps) {
   const unread = [source, steps].filter((query) => query.error !== null);
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const name = listed.data?.automations.find((each) => each.id === automationId)?.name;
+  const framed = useAppFrame() !== null;
+  const wide = useMediaQuery("md");
+  const startedAt =
+    detail === null ? null : (
+      <WorkspaceBreadcrumbText className={PHRASE}>
+        {moment(detail.run.startedAt)}
+      </WorkspaceBreadcrumbText>
+    );
+  const toAutomation = (
+    <Link
+      to="/automations/$environmentId/$automationId"
+      params={{ environmentId, automationId }}
+      className="min-w-0 hover:text-foreground"
+    >
+      <WorkspaceBreadcrumbText>{name ?? gt`The automation`}</WorkspaceBreadcrumbText>
+    </Link>
+  );
+  const historyButton = (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-pressed={props.showHistory}
+      onClick={() => props.onHistory(!props.showHistory)}
+    >
+      <HistoryIcon />
+      <span className="max-md:sr-only">
+        <T>History</T>
+      </span>
+    </Button>
+  );
+  const header = (
+    <>
+      <h2 className="flex min-w-0 font-semibold">{toAutomation}</h2>
+      <span className="shrink-0 text-nd-text-muted">{startedAt}</span>
+      <div className="ms-auto flex shrink-0 items-center gap-2">
+        {wide ? null : historyButton}
+        <Button
+          variant="outline"
+          size="sm"
+          render={
+            <Link
+              to="/automations/$environmentId/$automationId"
+              params={{ environmentId, automationId }}
+            />
+          }
+        >
+          <T>Back to the steps</T>
+        </Button>
+      </div>
+    </>
+  );
 
   const body = ((): ReactNode => {
     const wasDeleted = isDeleted(source.failure);
@@ -519,62 +610,78 @@ export function AutomationRunPage(props: RunPageProps) {
           source={source.data}
           detail={detail}
           onRefresh={steps.refresh}
+          header={header}
         />
       );
     }
-    return (
+    const history = (
+      <AutomationHistory
+        environmentId={environmentId}
+        automationId={automationId}
+        current={runId}
+        onClose={() => props.onHistory(false)}
+      />
+    );
+    const said = (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3">
+        {unread.length === 0 && !wasDeleted ? (
+          <Spinner size="lg" tone="muted" />
+        ) : (
+          <>
+            <p className="max-w-lg px-6 text-center text-sm text-muted-foreground">
+              {wasDeleted
+                ? gt`This automation was deleted.`
+                : cannotBeRead
+                  ? [
+                      gt`The version of the automation this run follows can no longer be read, so its steps cannot be shown.`,
+                      // It went on by those steps: with none to read, nothing does it.
+                      ...(detail?.run.endedAt === null
+                        ? [
+                            gt`The run cannot go on.`,
+                            gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`,
+                          ]
+                        : []),
+                    ].join(" ")
+                  : isOver
+                    ? gt`This run is no longer kept.`
+                    : gt`This run could not be read.`}
+            </p>
+            {cannotBeRead && detail?.run.endedAt === null ? (
+              <StopStuckRun
+                key={runId}
+                environmentId={environmentId}
+                run={detail.run}
+                onOver={steps.refresh}
+              />
+            ) : null}
+            {isOver ? null : (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => unread.forEach((query) => query.refresh())}
+              >
+                <T>Try again</T>
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    );
+    return framed ? (
+      <AutomationPanels
+        tab="runs"
+        tabs={["runs"]}
+        onTab={() => {}}
+        isSideOpen={props.showHistory}
+        header={header}
+        side={history}
+      >
+        {said}
+      </AutomationPanels>
+    ) : (
       <div className="relative flex min-h-0 flex-1">
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          {unread.length === 0 && !wasDeleted ? (
-            <Spinner size="lg" tone="muted" />
-          ) : (
-            <>
-              <p className="max-w-lg px-6 text-center text-sm text-muted-foreground">
-                {wasDeleted
-                  ? gt`This automation was deleted.`
-                  : cannotBeRead
-                    ? [
-                        gt`The version of the automation this run follows can no longer be read, so its steps cannot be shown.`,
-                        // It went on by those steps: with none to read, nothing does it.
-                        ...(detail?.run.endedAt === null
-                          ? [
-                              gt`The run cannot go on.`,
-                              gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`,
-                            ]
-                          : []),
-                      ].join(" ")
-                    : isOver
-                      ? gt`This run is no longer kept.`
-                      : gt`This run could not be read.`}
-              </p>
-              {cannotBeRead && detail?.run.endedAt === null ? (
-                <StopStuckRun
-                  key={runId}
-                  environmentId={environmentId}
-                  run={detail.run}
-                  onOver={steps.refresh}
-                />
-              ) : null}
-              {isOver ? null : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => unread.forEach((query) => query.refresh())}
-                >
-                  <T>Try again</T>
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-        {props.showHistory ? (
-          <AutomationHistory
-            environmentId={environmentId}
-            automationId={automationId}
-            current={runId}
-            onClose={() => props.onHistory(false)}
-          />
-        ) : null}
+        {said}
+        {props.showHistory ? history : null}
       </div>
     );
   })();
@@ -583,58 +690,41 @@ export function AutomationRunPage(props: RunPageProps) {
     <SidebarInset
       {...workspaceAreaProps("automation-run", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+      panels
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-          <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
-            <WorkspaceBreadcrumbItem className="max-md:shrink-0">
-              <Link
-                to="/automations"
-                className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
-              >
-                <WorkflowIcon aria-hidden className="size-4 shrink-0" />
-                <WorkspaceBreadcrumbText className="max-md:sr-only">
-                  <T>Automations</T>
-                </WorkspaceBreadcrumbText>
-              </Link>
-            </WorkspaceBreadcrumbItem>
-            <WorkspaceBreadcrumbSeparator />
-            <WorkspaceBreadcrumbItem className="shrink">
-              <Link
-                to="/automations/$environmentId/$automationId"
-                params={{ environmentId, automationId }}
-                className="min-w-0 hover:text-foreground"
-              >
-                <WorkspaceBreadcrumbText>{name ?? gt`The automation`}</WorkspaceBreadcrumbText>
-              </Link>
-            </WorkspaceBreadcrumbItem>
-            {detail === null ? null : (
-              <>
-                <WorkspaceBreadcrumbSeparator />
-                <WorkspaceBreadcrumbItem current className="shrink-0">
-                  <WorkspaceBreadcrumbText className={PHRASE}>
-                    {moment(detail.run.startedAt)}
+      {framed ? (
+        body
+      ) : (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+          <WorkspacePageHeader electron={isElectron} className="relative bg-background">
+            <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
+              <WorkspaceBreadcrumbItem className="max-md:shrink-0">
+                <Link
+                  to="/automations"
+                  className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
+                >
+                  <WorkflowIcon aria-hidden className="size-4 shrink-0" />
+                  <WorkspaceBreadcrumbText className="max-md:sr-only">
+                    <T>Automations</T>
                   </WorkspaceBreadcrumbText>
-                </WorkspaceBreadcrumbItem>
-              </>
-            )}
-          </WorkspaceBreadcrumb>
-          <div className="ms-auto flex shrink-0 items-center">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={props.showHistory}
-              onClick={() => props.onHistory(!props.showHistory)}
-            >
-              <HistoryIcon />
-              <span className="max-md:sr-only">
-                <T>History</T>
-              </span>
-            </Button>
-          </div>
-        </WorkspacePageHeader>
-        {body}
-      </div>
+                </Link>
+              </WorkspaceBreadcrumbItem>
+              <WorkspaceBreadcrumbSeparator />
+              <WorkspaceBreadcrumbItem className="shrink">{toAutomation}</WorkspaceBreadcrumbItem>
+              {detail === null ? null : (
+                <>
+                  <WorkspaceBreadcrumbSeparator />
+                  <WorkspaceBreadcrumbItem current className="shrink-0">
+                    {startedAt}
+                  </WorkspaceBreadcrumbItem>
+                </>
+              )}
+            </WorkspaceBreadcrumb>
+            <div className="ms-auto flex shrink-0 items-center">{historyButton}</div>
+          </WorkspacePageHeader>
+          {body}
+        </div>
+      )}
     </SidebarInset>
   );
 }
