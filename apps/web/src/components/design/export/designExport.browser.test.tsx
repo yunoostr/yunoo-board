@@ -40,6 +40,30 @@ const board = (id: string, more: Props = {}) =>
   element(id, "frame", "page", { ...at(20, 20, 300, 200), fills: fill("#e8f1ef"), ...more });
 
 /** One drawing for each kind of thing the canvas draws, each under one element. */
+const round = (radius: number) => ({
+  topLeft: radius,
+  topRight: radius,
+  bottomRight: radius,
+  bottomLeft: radius,
+});
+const gradient = (kind: string, from: DesignPoint, to: DesignPoint, colors: string[]) => ({
+  order: "a0",
+  kind,
+  from: { ...from },
+  to: { ...to },
+  stops: Object.fromEntries(
+    colors.map((color, index) => [`s${index}`, { at: index / (colors.length - 1), color }]),
+  ),
+});
+const shadow = (order: string, x: number, y: number, blur: number, color: string, more = {}) => ({
+  order,
+  kind: "shadow",
+  x,
+  y,
+  blur,
+  color,
+  ...more,
+});
 const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
   boxes: [
     board("boxes", { corners: { topLeft: 24, topRight: 0, bottomRight: 60, bottomLeft: 8 } }),
@@ -171,6 +195,133 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       hidden: true,
     }),
   ],
+  gradients: [
+    board("gradients", {
+      fills: { one: gradient("linear", { x: 0, y: 0 }, { x: 1, y: 1 }, ["#e8f1ef", "#ffd9a0"]) },
+    }),
+    element("a", "rectangle", "gradients", {
+      ...at(20, 20, 120, 60),
+      corners: round(14),
+      fills: {
+        one: gradient("linear", { x: 0.2, y: 0 }, { x: 0.9, y: 1 }, ["#ff0000", "#00ff0000"]),
+        two: {
+          ...gradient("radial", { x: 0.3, y: 0.5 }, { x: 0.6, y: 0.5 }, ["#0033ff", "#ffffff00"]),
+          order: "a1",
+          opacity: 0.7,
+        },
+      },
+    }),
+    element("bb", "ellipse", "gradients", {
+      ...at(170, 20, 90, 60),
+      fills: {
+        one: gradient("radial", { x: 0.5, y: 0.5 }, { x: 1, y: 0.5 }, [
+          "#ffffff",
+          "#ffb400",
+          "#0b5c5c",
+        ]),
+      },
+    }),
+    element("ccc", "star", "gradients", {
+      ...at(20, 95, 90, 90),
+      fills: {
+        ...fill("#ffb400"),
+        two: {
+          ...gradient("linear", { x: 0, y: 0.5 }, { x: 1, y: 0.5 }, ["#7a5cff", "#7a5cff00"]),
+          order: "a1",
+        },
+      },
+      strokes: stroke("#112233", 3),
+    }),
+    element("dddd", "text", "gradients", {
+      ...at(130, 100, 150, 60),
+      ...words("Letters of two colors", { fontSize: 26, fontWeight: 800 }),
+      fills: {
+        one: gradient("linear", { x: 0, y: 0 }, { x: 1, y: 0 }, ["#ff0000", "#0033ff"]),
+      },
+    }),
+  ],
+  strokes: [
+    board("strokes", { strokes: stroke("#112233", 6, { align: "inside" }), corners: round(20) }),
+    element("a", "rectangle", "strokes", {
+      ...at(40, 30, 90, 50),
+      fills: fill("#ffffff"),
+      corners: round(12),
+      strokes: {
+        one: { order: "a0", color: "#ff5a46", width: 16, align: "outside" },
+        two: { order: "a1", color: "#0b5c5c", width: 8, align: "outside" },
+        six: { order: "a2", color: "#ffb400", width: 4, align: "inside", opacity: 0.6 },
+      },
+    }),
+    element("bb", "ellipse", "strokes", {
+      ...at(180, 30, 90, 60),
+      strokes: stroke("#112233", 6, { style: "dotted", align: "outside" }),
+    }),
+    element("ccc", "line", "strokes", {
+      ...at(40, 130, 200, 0),
+      strokes: stroke("#112233", 8, { style: "dotted" }),
+    }),
+  ],
+  shadows: [
+    // Past the edge of the board, which cuts nothing here: the file is larger than it.
+    board("shadows", {
+      ...at(60, 60, 240, 160),
+      overflow: true,
+      effects: { cast: shadow("a0", 6, 12, 30, "#00000080", { spread: 4 }) },
+    }),
+    element("a", "rectangle", "shadows", {
+      ...at(20, 20, 80, 50),
+      // Seen through: a box has no shadow under itself.
+      fills: fill("#ffffff80"),
+      corners: round(10),
+      effects: {
+        one: shadow("a0", 10, 10, 0, "#ff5a46"),
+        two: shadow("a1", 0, 0, 12, "#0033ff", { kind: "inner-shadow", spread: 3 }),
+      },
+    }),
+    element("bb", "star", "shadows", {
+      ...at(130, 10, 80, 80),
+      fills: fill("#ffb400"),
+      effects: {
+        one: shadow("a0", 14, 14, 6, "#0033ff80"),
+        two: shadow("a1", -8, 8, 0, "#ff5a46"),
+        six: shadow("a2", 0, 0, 10, "#112233"),
+      },
+    }),
+    element("ccc", "text", "shadows", {
+      ...at(20, 100, 200, 30),
+      ...words("Cast by letters", {
+        fontSize: 22,
+        effects: { one: shadow("a0", 3, 4, 4, "#ff000080") },
+      }),
+    }),
+  ],
+  layers: [
+    board("layers", { corners: round(24) }),
+    element("a", "rectangle", "layers", {
+      ...at(-20, 20, 140, 70),
+      fills: fill("#ffb400"),
+      blend: "multiply",
+    }),
+    element("bb", "ellipse", "layers", {
+      ...at(60, 40, 100, 100),
+      fills: fill("#7a5cff"),
+      blend: "multiply",
+      opacity: 0.8,
+    }),
+    element("ccc", "group", "layers", {
+      ...at(170, 40, 100, 100),
+      effects: {
+        blur: { order: "a0", kind: "blur", radius: 3 },
+        one: shadow("a1", 8, 8, 0, "#00000060"),
+      },
+    }),
+    element("dddd", "rectangle", "ccc", { ...at(0, 0, 60, 60), fills: fill("#ff5a46") }),
+    element("eeeee", "rectangle", "ccc", {
+      ...at(30, 30, 60, 60),
+      fills: fill("#0b5c5c"),
+      blend: "screen",
+    }),
+  ],
   past: [
     board("past", { overflow: true, ...at(60, 60, 200, 120) }),
     element("a", "ellipse", "past", { ...at(-30, -20, 90, 90), fills: fill("#ff5a46") }),
@@ -183,6 +334,24 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
   ],
 };
 const PAGE = { width: 400, height: 300 };
+/** Which an SVG cannot say: only its image has it. */
+const IMAGE_ONLY: Record<string, ReadonlyArray<DesignElement>> = {
+  blurBehind: [
+    board("blurBehind"),
+    element("a", "rectangle", "blurBehind", { ...at(40, 20, 60, 160), fills: fill("#ff5a46") }),
+    element("bb", "rectangle", "blurBehind", {
+      ...at(20, 60, 160, 80),
+      fills: fill("#ffffff40"),
+      corners: round(20),
+      effects: { behind: { order: "a0", kind: "background-blur", radius: 6 } },
+    }),
+    element("ccc", "star", "blurBehind", {
+      ...at(60, 100, 90, 90),
+      fills: fill("#0b5c5c40"),
+      effects: { behind: { order: "a0", kind: "background-blur", radius: 6 } },
+    }),
+  ],
+};
 
 const treeOf = (drawn: ReadonlyArray<DesignElement>) => {
   const elements = new Map(drawn.map((each) => [each.id as string, each]));
@@ -271,11 +440,12 @@ const drawingOf = (drawn: ReadonlyArray<DesignElement>, id: string) => {
   return exportDrawing(node, aloneBox(tree, node));
 };
 
-it.each(Object.keys(DRAWINGS))("exports %s as the canvas shows them", async (name) => {
+const ALL_DRAWINGS = { ...DRAWINGS, ...IMAGE_ONLY };
+it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async (name) => {
   await document.fonts.load('16px "Inter Variable"', "abc");
   await page.viewport(1000, 800);
-  const { elements, tree } = treeOf(DRAWINGS[name]!);
-  const drawing = await drawingOf(DRAWINGS[name]!, name);
+  const { elements, tree } = treeOf(ALL_DRAWINGS[name]!);
+  const drawing = await drawingOf(ALL_DRAWINGS[name]!, name);
   const { area, size } = drawing;
   const camera = designCamera(`export-${name}`);
   camera.set({ x: PAGE.width / 2, y: PAGE.height / 2, zoom: 2 }, { saved: false });
@@ -285,7 +455,7 @@ it.each(Object.keys(DRAWINGS))("exports %s as the canvas shows them", async (nam
       {/* What the canvas adds around a frame, which is not part of the drawing. And letters without
           the colored edges that some machines give those on an opaque ground: an image has none. */}
       <style>
-        {`[data-design-label]{visibility:hidden}.shadow-md{box-shadow:none!important}
+        {`[data-design-label]{visibility:hidden}.shadow-md:not([style*="box-shadow"]){box-shadow:none}
           [data-testid=paper]>*{will-change:transform}`}
       </style>
       <DesignCanvas
@@ -329,9 +499,11 @@ it.each(Object.keys(DRAWINGS))("exports %s as the canvas shows them", async (nam
   const png = await paintPng(drawingPage(drawing), size, 2, "#ffffff");
   using address = blobAddress(png);
   expect(offShare(shown, await pixels(address.url, pixelSize))).toBeLessThan(0.0005);
-  // Other shapes than CSS boxes, so a smoothed edge or a dash may be a little beside.
+  expect(drawing.shown.hasBlurBehind).toBe(name in IMAGE_ONLY);
+  if (name in IMAGE_ONLY) return;
+  // Other shapes than CSS boxes, so a smoothed edge may be a little beside.
   const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);
-  expect(offShare(shown, svg)).toBeLessThan(name === "dashes" ? 0.02 : 0.005);
+  expect(offShare(shown, svg)).toBeLessThan(0.005);
 });
 
 it("gives a text alone the size it has on the canvas, and room for letters that go past", async () => {
@@ -345,7 +517,10 @@ it("gives a text alone the size it has on the canvas, and room for letters that 
   expect(tight.height).toBeGreaterThan(50);
 });
 
-const TAGS = ["svg", "title", "style", "g", "path", "ellipse", "text", "clipPath"];
+const TAGS =
+  "svg title style g path text clipPath linearGradient stop filter feColorMatrix feOffset feGaussianBlur feMerge feMergeNode".split(
+    " ",
+  );
 const MARKUP = `</text></title><script>alert(1)</script><a href="https://example.invalid">&"'`;
 
 it("writes what someone typed as text, and nothing that runs or loads", async () => {
@@ -363,7 +538,10 @@ it("writes what someone typed as text, and nothing that runs or loads", async ()
         element("bb", "star", "root", {
           name: MARKUP,
           ...at(100, 50, 90, 90),
-          fills: fill("#ffb400"),
+          fills: {
+            [MARKUP]: gradient("linear", { x: 0, y: 0 }, { x: 1, y: 0 }, ["#ffb400", "#0b5c5c"]),
+          },
+          effects: { [MARKUP]: shadow("a0", 2, 2, 4, "#00000080") },
         }),
       ],
       "root",
@@ -375,7 +553,9 @@ it("writes what someone typed as text, and nothing that runs or loads", async ()
     expect(TAGS).toContain(each.tagName);
     for (const { name, value } of each.attributes) {
       expect(name).not.toMatch(/^on|href|^src$|^style$/i);
-      if (name === "clip-path") expect(value).toBe("url(#clip-1)");
+      // Only what the file itself holds, by a name that says nothing.
+      if (/^(clip-path|fill|filter)$/.test(name) && value.includes("url"))
+        expect(value).toMatch(/^url\(#(clip|gradient|filter)-1\)$/);
     }
   }
   expect(file.querySelector("title")!.textContent).toBe(MARKUP);
@@ -427,6 +607,51 @@ it("keeps a text that is cut in part whole, and knows of it", async () => {
   );
   expect(drawingSvg({ ...drawing, shown })).toContain("Halfway through");
   expect(shown.isTextCut).toBe(true);
+});
+
+it("makes room for a shadow past the edge, and cuts none", async () => {
+  const cast = { cast: shadow("a0", 0, 10, 20, "#00000080") };
+  const one = (type: string) =>
+    element("a", type, "page", { ...at(0, 0, 100, 100), fills: fill("#ffb400"), effects: cast });
+  // Three deviations of the blur, which is two of them.
+  const area = { x: -30, y: -20, width: 160, height: 160 };
+  expect((await drawingOf([one("rectangle")], "a")).area).toEqual(area);
+  expect((await drawingOf([one("star")], "a")).area.y).toBe(-20);
+});
+
+it("keeps what only its shadow shows of, and nothing farther than that", async () => {
+  const beside = (id: string, y: number) =>
+    say(id, "root", id, {
+      x: 10,
+      y,
+      effects: { cast: shadow("a0", 0, -40, 4, "#ff0000") },
+    });
+  const drawing = await drawingOf(
+    [board("root", at(0, 0, 200, 100)), beside("near", 110), beside("distant", 170)],
+    "root",
+  );
+  const written = wordsOfFile(drawingSvg(drawing)).map(({ text }) => text);
+  expect(written).toEqual(["near"]);
+  // The file holds the letters, which the drawing does not show.
+  expect(drawing.shown.isTextCut).toBe(true);
+});
+
+it("keeps a text that a clear fill or a clear color is in front of", async () => {
+  const clear = { order: "a1", kind: "solid", color: "#ffffff00" };
+  const two = gradient("linear", { x: 0, y: 0 }, { x: 1, y: 0 }, ["#ff0000", "#0033ff"]);
+  const colored = (text: string) => ({ runs: { base: { order: "a0", text, color: "#ff000000" } } });
+  const svg = drawingSvg(
+    await drawingOf(
+      [
+        board("root"),
+        say("a", "root", "Under", { fills: { ...fill("#1c2b4a"), clear } }),
+        say("bb", "root", "", { y: 30, fills: { two }, ...colored("Gradient") }),
+        say("ccc", "root", "", { y: 60, ...colored("Gone") }),
+      ],
+      "root",
+    ),
+  );
+  expect(wordsOfFile(svg).map(({ text }) => text)).toEqual(["under", "gradient"]);
 });
 
 it("holds no transparent part and no layer name but that of the file", async () => {

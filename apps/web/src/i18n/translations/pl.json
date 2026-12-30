@@ -26252,6 +26252,7 @@
   "cda52a7a185a768c": "Przesunięcie w pionie",
   "79c055022622a680": "Rozszerzenie",
   "12867cfe2031f14f": "Krycie",
+  "00c2e5ad265afd28": "Ten rodzaj kształtu pokazuje tylko przednie cienie, aby rysunek działał płynnie. Pozostałe są zachowane.",
   "936463f2946c5e1b": "Zmniejsz krycie wypełnienia, aby je zobaczyć.",
   "c35618ebb9d81442": "Wypełnienie",
   "caa58db42e30d676": "Dodaj wypełnienie",
@@ -28361,6 +28362,7 @@
     ". Obraz pokazuje tekst inną czcionką, tak jak rysunek tutaj."
   ],
   "7a373bac3a08e738": "Ramka ucina część tekstu. Plik zawiera ten tekst w całości, także część, której nie widzisz.",
+  "f81d202c10796b34": "SVG nie może rozmyć tego, co jest za elementem. Wyeksportuj PNG, aby zachować to rozmycie.",
   "50d3631a8d7c9bd4": [
     "Niektóre znaki używają czcionek tego urządzenia, których nie ma w pliku: ",
     ["characters"],

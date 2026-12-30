@@ -24670,6 +24670,7 @@
   "cda52a7a185a768c": "Vertikaler Versatz",
   "79c055022622a680": "Ausdehnung",
   "12867cfe2031f14f": "Deckkraft",
+  "00c2e5ad265afd28": "Diese Art von Form zeigt nur ihre vorderen Schatten, damit die Zeichnung flüssig bleibt. Die anderen bleiben erhalten.",
   "936463f2946c5e1b": "Verringern Sie die Deckkraft der Füllung, um sie zu sehen.",
   "c35618ebb9d81442": "Füllung",
   "caa58db42e30d676": "Füllung hinzufügen",
@@ -26650,6 +26651,7 @@
     ". Das Bild zeigt den Text in einer anderen Schrift, so wie die Zeichnung hier."
   ],
   "7a373bac3a08e738": "Ein Rahmen schneidet einen Teil des Textes ab. Die Datei enthält diesen Text vollständig, auch den Teil, den du nicht siehst.",
+  "f81d202c10796b34": "Eine SVG-Datei kann nicht weichzeichnen, was hinter einem Element liegt. Exportieren Sie ein PNG, um diese Unschärfe zu behalten.",
   "50d3631a8d7c9bd4": [
     "Einige Zeichen nutzen die Schriften dieses Geräts, die nicht in der Datei sind: ",
     ["characters"],

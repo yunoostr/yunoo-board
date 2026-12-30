@@ -6,21 +6,31 @@
  */
 import type { DesignProps } from "@yunoo/contracts";
 
-import type { DesignBox } from "../designGeometry";
-import { outlineDashes, outlinePath } from "../designOutline";
+import { type DesignBox, PAGE_SPACE } from "../designGeometry";
+import { outlinePath } from "../designOutline";
 import {
-  boxStroke,
-  cornerRadii,
+  blendOf,
+  boxEdge,
+  castShadows,
+  dashOf,
+  type DesignFlatPaint,
+  type DesignGradientPaint,
   type DesignPaint,
+  type DesignShadow,
   type DesignStroke,
-  fittedRadii,
+  effectsOf,
+  effectStyle,
   isClear,
-  solidFills,
-  strokeOutset,
+  isDesignBox,
+  outsideOf,
+  shapePaints,
   strokesOf,
+  svgStops,
+  tintOf,
 } from "../designPaint";
 import type { DesignNode } from "../designTree";
-import type { DesignRect } from "../designView";
+import { boundsOf, type DesignRect, grown } from "../designView";
+import { inkOf } from "./drawingInk";
 import { type PreparedDrawing, xmlText } from "./exportDrawing";
 import type { TextPiece } from "./textLayout";
 
@@ -31,60 +41,55 @@ const tidy = (value: number) => Math.round(value * 1000) / 1000 + 0;
 
 /** The attributes that say a color. SVG has the opacity apart, and other apps read no `#rrggbbaa`. */
 function paintAs(
-  name: "fill" | "stroke",
-  { color, opacity }: Pick<DesignPaint, "color" | "opacity">,
+  name: "fill" | "stroke" | "stop",
+  { color, opacity }: Pick<DesignFlatPaint, "color" | "opacity">,
 ) {
+  const colorName = name === "stop" ? "stop-color" : name;
   const said = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
-  if (said === null) return { [name]: "none" };
+  if (said === null) return { [colorName]: "none" };
   const alpha = tidy(opacity * (said[2] === undefined ? 1 : Number.parseInt(said[2], 16) / 255));
-  return { [name]: `#${said[1]}`, [`${name}-opacity`]: alpha === 1 ? undefined : alpha };
+  return { [colorName]: `#${said[1]}`, [`${name}-opacity`]: alpha === 1 ? undefined : alpha };
 }
 
-/** A box with rounded corners, clockwise from the end of its top left one. */
-function boxPath({ x, y, width, height }: DesignRect, radii: ReadonlyArray<number>): string {
-  const [a = 0, b = 0, c = 0, d = 0] = radii;
-  const [right, bottom] = [x + width, y + height];
-  const arc = (radius: number, toX: number, toY: number) =>
-    radius === 0 ? "" : `A${tidy(radius)},${tidy(radius)},0,0,1,${tidy(toX)},${tidy(toY)}`;
-  return [
-    `M${tidy(x + a)},${tidy(y)}`,
-    `H${tidy(right - b)}`,
-    arc(b, right, y + b),
-    `V${tidy(bottom - c)}`,
-    arc(c, right - c, bottom),
-    `H${tidy(x + d)}`,
-    arc(d, x, bottom - d),
-    `V${tidy(y + a)}`,
-    arc(a, x + a, y),
-    "Z",
-  ].join("");
+const shadowsOf = (
+  { effects }: DesignProps,
+  wanted: DesignShadow["kind"],
+): ReadonlyArray<DesignShadow> =>
+  effectsOf(effects).flatMap((effect) =>
+    effect.kind === wanted && !isClear(effect.color, 1) ? [effect] : [],
+  );
+const blurOf = ({ effects }: DesignProps) =>
+  effectsOf(effects).reduce(
+    (sum, effect) => (effect.kind === "blur" ? sum + effect.radius : sum),
+    0,
+  );
+
+/** Whether CSS keeps the blends inside an element from what is behind it, where SVG would not. */
+function isApart({ element: { type, props }, box: { x, y, rotation } }: DesignNode): boolean {
+  const { filter, backdropFilter } = effectStyle(type, props.effects, "");
+  return (
+    rotation !== 0 ||
+    !Number.isInteger(x) ||
+    !Number.isInteger(y) ||
+    filter !== undefined ||
+    backdropFilter !== undefined
+  );
 }
+/** Whether something it holds mixes with what the element itself paints. */
+const holdsBlend = ({ children }: DesignNode): boolean =>
+  children.some((child) => {
+    const { props } = child.element;
+    if (props.hidden === true) return false;
+    if (blendOf(props) !== "normal") return true;
+    const isFaded = typeof props.opacity === "number" && props.opacity < 1;
+    return !isFaded && !isApart(child) && holdsBlend(child);
+  });
 
-/** The room between dashes that lets a whole number of them fit, as browsers choose it. */
-function dashGap(length: number, dash: number, gap: number, closed: boolean): number {
-  const fewest = Math.max(1, Math.floor((closed ? length : length + gap) / (dash + gap)));
-  const gapFor = (dashes: number) => {
-    const gaps = closed ? dashes : dashes - 1;
-    return gaps <= 0 ? 0 : (length - dashes * dash) / gaps;
-  };
-  const [wide, narrow] = [gapFor(fewest), gapFor(fewest + 1)];
-  return narrow <= 0 || Math.abs(wide - gap) < Math.abs(narrow - gap) ? wide : narrow;
-}
+const rectPath = ({ x, y, width, height }: DesignRect) =>
+  `M${tidy(x)},${tidy(y)}h${tidy(width)}v${tidy(height)}h${tidy(-width)}Z`;
 
-/** How a CSS outline cuts its line: dots are round, and dashes are longer on a thin line. */
-function cssDashes({ style, width }: DesignStroke, length: number, closed: boolean) {
-  if (style === "solid") return {};
-  if (style === "dotted") {
-    const gap = dashGap(length, width, width, closed);
-    return { "stroke-dasharray": `0 ${tidy(gap + width)}`, "stroke-linecap": "round" };
-  }
-  const [dash, gap] = width >= 3 ? [2 * width, width] : [3 * width, 2 * width];
-  return { "stroke-dasharray": `${tidy(dash)} ${tidy(dashGap(length, dash, gap, closed))}` };
-}
-
-const isEllipse = ({ element }: DesignNode) => element.type === "ellipse";
-
-export function drawingSvg({ node, area, size, texts, shown, fontRules }: PreparedDrawing): string {
+export function drawingSvg(drawing: PreparedDrawing): string {
+  const { node, area, size, texts, shown, fontRules } = drawing;
   const file = document.implementation.createDocument(SVG, "svg");
   const make = (tag: string, attributes: Record<string, Value>, held: ReadonlyArray<Node> = []) => {
     const made = file.createElementNS(SVG, tag);
@@ -99,86 +104,180 @@ export function drawingSvg({ node, area, size, texts, shown, fontRules }: Prepar
   const written = (tag: string, text: string) =>
     make(tag, {}, [file.createTextNode(xmlText(text))]);
 
-  /** What a box is filled with, and its outline, which CSS puts past the edge without moving it. */
-  const boxShapes = (shape: DesignNode): Array<Node> => {
-    const { element, box } = shape;
-    const { props } = element;
-    const around = (by: number): Node | string => {
-      const rect = {
-        x: -by,
-        y: -by,
-        width: box.width + 2 * by,
-        height: box.height + 2 * by,
-      };
-      if (rect.width <= 0 || rect.height <= 0) return "";
-      const radii = fittedRadii(box, cornerRadii(props.corners) ?? []);
-      return boxPath(
-        rect,
-        // A sharp corner stays sharp, however far from the edge.
-        radii.map((radius) => (radius === 0 ? 0 : Math.max(0, radius + by))),
-      );
-    };
-    const drawnAs = (by: number, attributes: Record<string, Value>) => {
-      if (!isEllipse(shape)) return make("path", { d: String(around(by)), ...attributes });
-      const [rx, ry] = [box.width / 2, box.height / 2];
-      return make("ellipse", {
-        cx: rx,
-        cy: ry,
-        rx: Math.max(0, rx + by),
-        ry: Math.max(0, ry + by),
-        ...attributes,
-      });
-    };
-    const fills = solidFills(props.fills)
-      .filter((fill) => !isClear(fill))
-      .map((fill) => drawnAs(0, paintAs("fill", fill)));
-    const stroke = boxStroke(props.strokes);
-    if (stroke === undefined || isClear(stroke)) return fills;
-    const by = strokeOutset(stroke) - stroke.width / 2;
-    const look = { fill: "none", ...paintAs("stroke", stroke), "stroke-width": stroke.width };
-    const radii = cornerRadii(props.corners) ?? [];
-    const isSharp = !isEllipse(shape) && radii.every((radius) => radius === 0);
-    if (stroke.style === "solid" || !isSharp) {
-      const [width, height] = [box.width + 2 * by, box.height + 2 * by];
-      const length = isEllipse(shape)
-        ? ellipseLength(width / 2, height / 2)
-        : 2 * (width + height) -
-          fittedRadii(box, radii).reduce(
-            (sum, radius) => sum + (radius === 0 ? 0 : (2 - Math.PI / 2) * (radius + by)),
-            0,
-          );
-      return [...fills, drawnAs(by, { ...look, ...cssDashes(stroke, length, true) })];
-    }
+  const counts = new Map<string, number>();
+  /** Never the id of an element, which may say what the part is. */
+  const newId = (kind: string) => {
+    const count = (counts.get(kind) ?? 0) + 1;
+    counts.set(kind, count);
+    return `${kind}-${count}`;
+  };
+  /** The name of each class is its rule's. */
+  const classes = new Map<string, string>();
+
+  const gradientAs = (id: string, { gradient, line, opacity }: DesignGradientPaint) => {
+    const { from, to, length } = line;
+    const stops = svgStops(gradient).map(({ at, color }) =>
+      make("stop", { offset: at, ...paintAs("stop", { color, opacity }) }),
+    );
+    const units = { id, gradientUnits: "userSpaceOnUse" };
+    return gradient.kind === "linear"
+      ? make("linearGradient", { ...units, x1: from.x, y1: from.y, x2: to.x, y2: to.y }, stops)
+      : make("radialGradient", { ...units, cx: from.x, cy: from.y, r: length }, stops);
+  };
+  /** Each paint as the attributes that use it, with the gradients they name. */
+  const paintsAs = (paints: ReadonlyArray<DesignPaint>) => {
+    const gradients: Array<Node> = [];
+    const looks = paints.map((paint): Record<string, Value> => {
+      if ("color" in paint) return paintAs("fill", paint);
+      const id = newId("gradient");
+      gradients.push(gradientAs(id, paint));
+      return { fill: `url(#${id})` };
+    });
+    return { gradients, looks };
+  };
+  const strokeAs = (stroke: DesignStroke, d: string) => {
+    const { strokeDasharray, strokeLinecap } = dashOf(stroke);
+    return make("path", {
+      d,
+      fill: "none",
+      ...paintAs("stroke", stroke),
+      "stroke-width": stroke.width,
+      "stroke-dasharray": strokeDasharray,
+      "stroke-linecap": strokeLinecap,
+    });
+  };
+  const clipped = (path: Record<string, Value>, held: ReadonlyArray<Node>): ReadonlyArray<Node> => {
+    const id = newId("clip");
     return [
-      ...fills,
-      ...sideLines(box, by, stroke).map(({ d, length }) =>
-        make("path", { d, ...look, ...cssDashes(stroke, length, false) }),
-      ),
+      make("clipPath", { id }, [make("path", path)]),
+      make("g", { "clip-path": `url(#${id})` }, held),
+    ];
+  };
+  const filterIn = (region: DesignRect, held: ReadonlyArray<Node>) => {
+    const id = newId("filter");
+    const made = make(
+      "filter",
+      { id, filterUnits: "userSpaceOnUse", ...region, "color-interpolation-filters": "sRGB" },
+      held,
+    );
+    return { made, use: `url(#${id})` };
+  };
+
+  /** The shadow of a box, as CSS casts it: only outside the box, or only inside. */
+  const boxShadow = ({ element, box }: DesignNode, shadow: DesignShadow): ReadonlyArray<Node> => {
+    const { type, props } = element;
+    const { kind, x, y, blur, spread, color } = shadow;
+    const isInner = kind === "inner-shadow";
+    const edge = boxEdge(type, box, props.corners);
+    const cast = boxEdge(type, box, props.corners, isInner ? -spread : spread);
+    const own = { x: 0, y: 0, width: box.width, height: box.height };
+    const reach = 1.5 * blur + Math.abs(spread) + Math.max(Math.abs(x), Math.abs(y)) + 1;
+    const all = grown(own, reach, reach);
+    // Past what the clip shows, so the blur of its own edge stays out of sight.
+    const around = rectPath(grown(all, reach, reach));
+    const softened =
+      blur > 0 ? filterIn(all, [make("feGaussianBlur", { stdDeviation: blur / 2 })]) : null;
+    const shade = make("path", {
+      d: isInner ? `${around}${cast}` : cast,
+      "fill-rule": isInner ? "evenodd" : undefined,
+      ...paintAs("fill", { color, opacity: 1 }),
+      transform: x === 0 && y === 0 ? undefined : `translate(${tidy(x)} ${tidy(y)})`,
+    });
+    return [
+      ...(softened === null ? [] : [softened.made]),
+      ...clipped(isInner ? { d: edge } : { d: `${rectPath(all)}${edge}`, "clip-rule": "evenodd" }, [
+        softened === null ? shade : make("g", { filter: softened.use }, [shade]),
+      ]),
     ];
   };
 
-  const outline = (shape: DesignNode): Array<Node> => {
+  /** Everything but its strokes, apart from what is outside its edge. */
+  const boxShapes = (shape: DesignNode) => {
+    const { element, box } = shape;
+    const { type, props } = element;
+    const { gradients, looks } = paintsAs(shapePaints(props.fills, box));
+    const edge = boxEdge(type, box, props.corners);
+    return {
+      outside: shadowsOf(props, "shadow").flatMap((shadow) => boxShadow(shape, shadow)),
+      inside: [
+        ...gradients,
+        ...looks.map((look) => make("path", { d: edge, ...look })),
+        ...shadowsOf(props, "inner-shadow").flatMap((shadow) => boxShadow(shape, shadow)),
+      ],
+    };
+  };
+  /** CSS puts an outline past the edge without moving it. */
+  const boxStrokes = ({ element: { type, props }, box }: DesignNode) =>
+    strokesOf(props.strokes).map((stroke) =>
+      strokeAs(stroke, boxEdge(type, box, props.corners, outsideOf(stroke))),
+    );
+  /** A box, then what it holds, cut at its edge when it is a frame that cuts. */
+  const boxParts = (shape: DesignNode, held: ReadonlyArray<Node>): ReadonlyArray<Node> => {
+    const { element, box, clips } = shape;
+    const isShown = shown.ids.has(element.id);
+    const { outside, inside } = isShown ? boxShapes(shape) : { outside: [], inside: [] };
+    const strokes = () => (isShown ? boxStrokes(shape) : []);
+    if (!clips || held.length === 0) return [...outside, ...inside, ...strokes(), ...held];
+    const edge = boxEdge(element.type, box, element.props.corners);
+    if (!holdsBlend(shape)) {
+      return [...outside, ...inside, ...strokes(), ...clipped({ d: edge }, held)];
+    }
+    // SVG mixes nothing across a clip, so what is mixed with goes inside it too.
+    const reach = Math.max(0, ...strokesOf(element.props.strokes).map(({ width }) => width)) + 1;
+    const all = grown({ x: 0, y: 0, width: box.width, height: box.height }, reach, reach);
+    const past = strokes();
+    return [
+      ...outside,
+      ...(past.length === 0
+        ? []
+        : clipped({ d: `${rectPath(all)}${edge}`, "clip-rule": "evenodd" }, past)),
+      ...clipped({ d: edge }, [...inside, ...strokes(), ...held]),
+    ];
+  };
+
+  const outline = (shape: DesignNode): ReadonlyArray<Node> => {
     const { type, props } = shape.element;
     const rule = props.fillRule === "evenodd" ? "evenodd" : undefined;
-    const fills = type === "line" ? [] : solidFills(props.fills).filter((fill) => !isClear(fill));
-    const strokes = strokesOf(props.strokes).filter((stroke) => !isClear(stroke));
+    const fills = type === "line" ? [] : shapePaints(props.fills, shape.box);
+    const { gradients, looks } = paintsAs(fills);
     return [
-      ...fills.map((fill) =>
-        make("path", { d: outlinePath(shape), ...paintAs("fill", fill), "fill-rule": rule }),
-      ),
-      ...strokes.map((stroke) =>
-        make("path", {
-          d: outlinePath(shape, stroke.width),
-          fill: "none",
-          ...paintAs("stroke", stroke),
-          "stroke-width": stroke.width,
-          "stroke-dasharray": outlineDashes(stroke),
-        }),
+      ...gradients,
+      ...looks.map((look) => make("path", { d: outlinePath(shape), ...look, "fill-rule": rule })),
+      ...strokesOf(props.strokes).map((stroke) =>
+        strokeAs(stroke, outlinePath(shape, stroke.width)),
       ),
     ];
   };
 
-  const letters = (piece: TextPiece, props: DesignProps, isRightToLeft: boolean) => {
+  /** The shadows of all that is drawn, then a blur of it with its shadows, as `DesignShape` has them. */
+  const filterOf = (shape: DesignNode) => {
+    const { element, box } = shape;
+    const { type, props } = element;
+    const cast = isDesignBox(type) ? [] : castShadows(props.effects);
+    const blur = blurOf(props);
+    if (cast.length === 0 && blur === 0) return null;
+    const nameOf = (index: number) => `shadow-${index + 1}`;
+    const steps = cast.flatMap(({ x, y, blur: soft, color }, index) => [
+      make("feColorMatrix", { in: "SourceAlpha", values: tintOf(color) }),
+      ...(soft === 0 ? [] : [make("feGaussianBlur", { stdDeviation: soft / 2 })]),
+      make("feOffset", { dx: x, dy: y, result: nameOf(index) }),
+    ]);
+    if (cast.length > 0) {
+      const under = cast.map((_, index) => make("feMergeNode", { in: nameOf(index) })).toReversed();
+      steps.push(make("feMerge", {}, [...under, make("feMergeNode", { in: "SourceGraphic" })]));
+    }
+    // What came before it, or the drawing itself.
+    if (blur > 0) steps.push(make("feGaussianBlur", { stdDeviation: blur }));
+    const alone = { ...shape, box: { ...box, x: 0, y: 0, rotation: 0 } };
+    return filterIn(grown(boundsOf(inkOf(alone, PAGE_SPACE, drawing))!, 1, 1), steps);
+  };
+
+  const letters = (
+    piece: TextPiece,
+    look: Record<string, Value>,
+    props: DesignProps,
+    isRightToLeft: boolean,
+  ) => {
     const { run, font } = piece;
     const lines = [props.decoration, run.settings.decoration].filter(
       (each, index, all) =>
@@ -187,7 +286,7 @@ export function drawingSvg({ node, area, size, texts, shown, fontRules }: Prepar
     const made = make("text", {
       x: piece.x,
       y: piece.baseline,
-      ...paintAs("fill", piece.paint),
+      ...look,
       // Its name before it was one file for every weight, which other apps know it by.
       "font-family": font.family.replace('"Inter Variable"', '"Inter Variable", Inter'),
       "font-size": Number.parseFloat(font.size),
@@ -202,46 +301,59 @@ export function drawingSvg({ node, area, size, texts, shown, fontRules }: Prepar
     return made;
   };
 
-  let clipCount = 0;
+  const textShapes = ({ element: { id, props } }: DesignNode): ReadonlyArray<Node> => {
+    const { pieces, isRightToLeft } = texts.get(id) ?? { pieces: [], isRightToLeft: false };
+    // One gradient for all the pieces that share it.
+    const used = [...new Set(pieces.flatMap(({ paints }) => paints))];
+    const { gradients, looks } = paintsAs(used);
+    return [
+      ...gradients,
+      ...pieces.flatMap((piece) =>
+        piece.paints.map((paint) =>
+          letters(piece, looks[used.indexOf(paint)]!, props, isRightToLeft),
+        ),
+      ),
+    ];
+  };
+
   /** The part itself only when it shows: what a frame cuts away is not in the file either. */
   const drawn = (shape: DesignNode): ReadonlyArray<Node> => {
-    const { element, box, children, clips } = shape;
-    const { id, type, props } = element;
-    const own: Array<Node> = [];
-    if (shown.ids.has(id)) {
-      if (type === "text") {
-        const layout = texts.get(id);
-        own.push(
-          ...(layout?.pieces ?? []).map((piece) => letters(piece, props, layout!.isRightToLeft)),
-        );
-      } else if (type === "line" || type === "polygon" || type === "star" || type === "path") {
-        own.push(...outline(shape));
-      } else if (type === "frame" || type === "rectangle" || type === "ellipse") {
-        own.push(...boxShapes(shape));
-      }
-    }
+    const { element, box, children } = shape;
+    const { type, props } = element;
     const held = children.flatMap(drawn);
-    if (clips && held.length > 0) {
-      const radii = fittedRadii(box, cornerRadii(props.corners) ?? []);
-      // Not its id, which may say what the part is.
-      const clip = `clip-${(clipCount += 1)}`;
-      own.push(
-        make("clipPath", { id: clip }, [
-          make("path", { d: boxPath({ x: 0, y: 0, width: box.width, height: box.height }, radii) }),
-        ]),
-        make("g", { "clip-path": `url(#${clip})` }, held),
-      );
-    } else own.push(...held);
-    if (own.length === 0) return [];
+    const isOutlined = type === "line" || type === "polygon" || type === "star" || type === "path";
+    const parts = isDesignBox(type)
+      ? boxParts(shape, held)
+      : !shown.ids.has(element.id)
+        ? held
+        : type === "text"
+          ? textShapes(shape)
+          : isOutlined
+            ? outline(shape)
+            : held;
+    if (parts.length === 0) return [];
     const { opacity } = props;
+    const blend = blendOf(props);
+    const filter = filterOf(shape);
+    const named = [
+      ...(blend === "normal" ? [] : [["blend", `mix-blend-mode:${blend}`, blend] as const]),
+      ...(isApart(shape) && holdsBlend(shape) ? [["apart", "isolation:isolate", ""] as const] : []),
+    ].map(([kind, rule, more]) => {
+      const name = more === "" ? kind : `${kind}-${more}`;
+      classes.set(name, rule);
+      return name;
+    });
     return [
+      ...(filter === null ? [] : [filter.made]),
       make(
         "g",
         {
+          class: named.length === 0 ? undefined : named.join(" "),
           transform: placeAttribute(box, type === "line"),
+          filter: filter?.use,
           opacity: typeof opacity === "number" && opacity !== 1 ? opacity : undefined,
         },
-        own,
+        parts,
       ),
     ];
   };
@@ -253,12 +365,14 @@ export function drawingSvg({ node, area, size, texts, shown, fontRules }: Prepar
   root.setAttribute("viewBox", `${area.x} ${area.y} ${width} ${height}`);
   const { name } = node.element.props;
   if (typeof name === "string" && name !== "") root.append(written("title", name));
+  const parts = drawn(node);
+  const rules = [...classes].map(([name, rule]) => `.${name}{${rule}}`);
   if ([...texts.keys()].some((id) => shown.ids.has(id))) {
     // Every space counts, and letters are as wide at every size.
-    const rule = "text{white-space:pre;text-rendering:geometricPrecision}";
-    root.append(written("style", `${rule}\n${fontRules}`));
+    rules.push("text{white-space:pre;text-rendering:geometricPrecision}", fontRules);
   }
-  root.append(...drawn(node));
+  if (rules.length > 0) root.append(written("style", rules.join("\n")));
+  root.append(...parts);
   return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(file)}\n`;
 }
 
@@ -270,34 +384,4 @@ function placeAttribute({ x, y, width, height, rotation }: DesignBox, isLine: bo
       ? []
       : [`rotate(${tidy(rotation)} ${tidy(width / 2)} ${tidy(isLine ? 0 : height / 2)})`];
   return [...moved, ...turned].join(" ") || undefined;
-}
-
-/** Ramanujan's, to a thousandth. */
-const ellipseLength = (a: number, b: number) =>
-  Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
-
-/** A sharp box is outlined side by side, each with a whole number of dashes. */
-function sideLines({ width, height }: DesignBox, by: number, stroke: DesignStroke) {
-  const [left, top, right, bottom] = [-by, -by, width + by, height + by];
-  const thickness = stroke.width;
-  // The first and the last dot are round, and stand on the corners.
-  const half = stroke.style === "dotted" ? 0 : thickness / 2;
-  return [
-    {
-      d: `M${tidy(left - half)},${tidy(top)}H${tidy(right + half)}`,
-      length: right - left + thickness,
-    },
-    {
-      d: `M${tidy(right)},${tidy(top - half)}V${tidy(bottom + half)}`,
-      length: bottom - top + thickness,
-    },
-    {
-      d: `M${tidy(left - half)},${tidy(bottom)}H${tidy(right + half)}`,
-      length: right - left + thickness,
-    },
-    {
-      d: `M${tidy(left)},${tidy(top - half)}V${tidy(bottom + half)}`,
-      length: bottom - top + thickness,
-    },
-  ];
 }

@@ -90,8 +90,13 @@ const RULES = [
   "*{box-sizing:border-box;margin:0;padding:0;border:0 solid}",
   "svg{display:block}",
   ".absolute{position:absolute}",
+  ".inset-0{inset:0}",
+  ".top-0{top:0}",
+  ".left-0{left:0}",
   ".grid{display:grid}",
   ".h-full{height:100%}",
+  ".size-full{width:100%;height:100%}",
+  ".size-0{width:0;height:0}",
   ".overflow-visible{overflow:visible}",
 ].join("");
 
@@ -136,10 +141,11 @@ function drawn(node: DesignNode): ExportDrawing {
       const kept = xmlText(text.data);
       if (kept !== text.data) text.data = kept;
     }
-    const measure = ({ element, children }: DesignNode) => {
+    const measure = (node: DesignNode) => {
+      const { element, children } = node;
       const shape = elements.get(element.id);
       if (shape === undefined) return;
-      if (element.type === "text") texts.set(element.id, textLayout(element, shape, ascents));
+      if (element.type === "text") texts.set(element.id, textLayout(node, shape, ascents));
       if (element.type === "path") {
         const path = shape.querySelector("path");
         if (path !== null) {

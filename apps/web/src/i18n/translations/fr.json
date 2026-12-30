@@ -24693,6 +24693,7 @@
   "cda52a7a185a768c": "Décalage vertical",
   "79c055022622a680": "Étendue",
   "12867cfe2031f14f": "Opacité",
+  "00c2e5ad265afd28": "Ce type de forme n’affiche que ses ombres de devant, pour que le dessin reste fluide. Les autres sont conservées.",
   "936463f2946c5e1b": "Baissez l'opacité du fond pour le voir.",
   "c35618ebb9d81442": "Fond",
   "caa58db42e30d676": "Ajouter un fond",
@@ -26659,6 +26660,7 @@
     ". L’image montre le texte dans une autre police, comme le dessin ici."
   ],
   "7a373bac3a08e738": "Un cadre coupe une partie du texte. Le fichier contient ce texte en entier, même la partie que vous ne voyez pas.",
+  "f81d202c10796b34": "Un SVG ne peut pas flouter ce qui est derrière un élément. Exportez un PNG pour garder ce flou.",
   "50d3631a8d7c9bd4": [
     "Certains caractères utilisent les polices de cet appareil, absentes du fichier : ",
     ["characters"],

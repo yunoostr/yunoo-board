@@ -24535,6 +24535,7 @@
   "cda52a7a185a768c": "Deslocamento vertical",
   "79c055022622a680": "Expansão",
   "12867cfe2031f14f": "Opacidade",
+  "00c2e5ad265afd28": "Este tipo de forma mostra apenas as sombras da frente, para que o desenho continue fluido. As outras são mantidas.",
   "936463f2946c5e1b": "Reduza a opacidade do preenchimento para vê-lo.",
   "c35618ebb9d81442": "Preenchimento",
   "caa58db42e30d676": "Adicionar um preenchimento",
@@ -26492,6 +26493,7 @@
     ". A imagem mostra o texto em outra fonte, como o desenho aqui."
   ],
   "7a373bac3a08e738": "Um quadro corta parte do texto. O arquivo contém esse texto por inteiro, até a parte que você não vê.",
+  "f81d202c10796b34": "Um SVG não pode desfocar o que está atrás de um elemento. Exporte um PNG para manter esse desfoque.",
   "50d3631a8d7c9bd4": [
     "Alguns caracteres usam as fontes deste dispositivo, que não estão no arquivo: ",
     ["characters"],

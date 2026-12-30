@@ -24514,6 +24514,7 @@
   "cda52a7a185a768c": "Desplazamiento vertical",
   "79c055022622a680": "Extensión",
   "12867cfe2031f14f": "Opacidad",
+  "00c2e5ad265afd28": "Este tipo de forma solo muestra sus sombras delanteras, para que el dibujo siga siendo fluido. Las demás se conservan.",
   "936463f2946c5e1b": "Reduce la opacidad del relleno para verlo.",
   "c35618ebb9d81442": "Relleno",
   "caa58db42e30d676": "Añadir un relleno",
@@ -26486,6 +26487,7 @@
     ". La imagen muestra el texto con otra fuente, igual que el dibujo aquí."
   ],
   "7a373bac3a08e738": "Un marco corta parte del texto. El archivo contiene ese texto completo, incluso la parte que no ves.",
+  "f81d202c10796b34": "Un SVG no puede desenfocar lo que hay detrás de un elemento. Exporte un PNG para conservar ese desenfoque.",
   "50d3631a8d7c9bd4": [
     "Algunos caracteres usan las fuentes de este dispositivo, que no están en el archivo: ",
     ["characters"],

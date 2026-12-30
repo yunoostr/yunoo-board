@@ -24156,6 +24156,7 @@
   "cda52a7a185a768c": "Vertical offset",
   "79c055022622a680": "Spread",
   "12867cfe2031f14f": "Opacity",
+  "00c2e5ad265afd28": "This kind of shape shows only its front shadows, so the drawing stays fast. The others are kept.",
   "936463f2946c5e1b": "Lower the opacity of the fill to see it.",
   "c35618ebb9d81442": "Fill",
   "caa58db42e30d676": "Add a fill",
@@ -26104,6 +26105,7 @@
     ". The image shows the text in another font, as the drawing does here."
   ],
   "7a373bac3a08e738": "A frame cuts some of the text. The file holds that text in full, even the part you do not see.",
+  "f81d202c10796b34": "An SVG cannot blur what is behind an element. Export a PNG to keep that blur.",
   "50d3631a8d7c9bd4": [
     "Some characters use this device's own fonts, which are not in the file: ",
     ["characters"],

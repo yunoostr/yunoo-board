@@ -24341,6 +24341,7 @@
   "cda52a7a185a768c": "Lodrät förskjutning",
   "79c055022622a680": "Spridning",
   "12867cfe2031f14f": "Opacitet",
+  "00c2e5ad265afd28": "Den här typen av form visar bara sina främre skuggor, så att ritningen förblir snabb. De andra finns kvar.",
   "936463f2946c5e1b": "Sänk fyllningens opacitet för att se den.",
   "c35618ebb9d81442": "Fyllning",
   "caa58db42e30d676": "Lägg till en fyllning",
@@ -26297,6 +26298,7 @@
     ". Bilden visar texten i ett annat typsnitt, precis som ritningen här."
   ],
   "7a373bac3a08e738": "En ram skär av en del av texten. Filen innehåller hela den texten, även den del du inte ser.",
+  "f81d202c10796b34": "En SVG kan inte göra det som finns bakom ett element suddigt. Exportera en PNG för att behålla oskärpan.",
   "50d3631a8d7c9bd4": [
     "Vissa tecken använder den här enhetens egna typsnitt, som inte finns i filen: ",
     ["characters"],
