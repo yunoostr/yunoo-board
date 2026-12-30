@@ -230,6 +230,7 @@ export interface DesignHistory {
 export function makeDesignHistory(): DesignHistory {
   const stacks: Record<DesignHistoryWay, Array<DesignHistoryEntry>> = { undo: [], redo: [] };
   const dropped = new WeakSet<DesignHistoryEntry>();
+  const refused = new WeakSet<DesignHistoryEntry>();
   const listeners = new Set<() => void>();
   let made = 0;
   const tell = () => {
@@ -276,7 +277,12 @@ export function makeDesignHistory(): DesignHistory {
         if (dropped.has(entry)) return;
         dropped.add(turned);
         remove(entry.at);
-        put(way, entry);
+        // Refused again, it would be each time, and nothing before it could be undone.
+        if (refused.has(entry)) dropped.add(entry);
+        else {
+          refused.add(entry);
+          put(way, entry);
+        }
         tell();
       };
     },

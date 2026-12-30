@@ -4,6 +4,7 @@ import {
   type DesignEvent,
   type DesignOperation,
   type DesignProps,
+  type DesignReadVersionInput,
   WS_METHODS,
 } from "@yunoo/contracts";
 import { patchDesignProps } from "@yunoo/shared/designElement";
@@ -16,9 +17,12 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { runStream } from "../rpc/client.ts";
 import { EnvironmentSupervisor } from "../connection/supervisor.ts";
 import {
+  createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
 
@@ -44,6 +48,7 @@ interface Following {
   readonly arriving: ReadonlyArray<DesignElement>;
 }
 
+const VERSION_FRESH_MS = 24 * 60 * 60_000;
 const NOTHING: Following = { file: null, arriving: [] };
 
 export function followDesign(state: Following, event: DesignEvent): Following {
@@ -133,21 +138,22 @@ export function withDesignOperations(
 export function createDesignEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  /** The design file of a project or a thread, kept current by `design.subscribe`. */
+  const file = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:design:file",
+    tag: WS_METHODS.designSubscribe,
+    retryFailureOnNewSession: true,
+    transform: (events) =>
+      events.pipe(
+        Stream.scan(() => NOTHING, followDesign),
+        Stream.map((state) => state.file),
+        Stream.filter((file) => file !== null),
+        // The parts of a new snapshot leave the shown file as it is.
+        Stream.changesWith((before, after) => before === after),
+      ),
+  });
   return {
-    /** The design file of a project or a thread, kept current by `design.subscribe`. */
-    file: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:design:file",
-      tag: WS_METHODS.designSubscribe,
-      retryFailureOnNewSession: true,
-      transform: (events) =>
-        events.pipe(
-          Stream.scan(() => NOTHING, followDesign),
-          Stream.map((state) => state.file),
-          Stream.filter((file) => file !== null),
-          // The parts of a new snapshot leave the shown file as it is.
-          Stream.changesWith((before, after) => before === after),
-        ),
-    }),
+    file,
     /** The bots at work in the server's designs. None once the connection is lost. */
     bots: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:design:bots",
@@ -169,6 +175,32 @@ export function createDesignEnvironmentAtoms<R, E>(
     apply: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:design:apply",
       tag: WS_METHODS.designApply,
+    }),
+    /** With the `designVersions` capability, like all that follows. Asked again as the file changes. */
+    versions: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:design:versions",
+      tag: WS_METHODS.designVersions,
+      staleTimeMs: 0,
+      refreshTrigger: file,
+    }),
+    /** A version at one revision never changes. Kept for a minute: it is as large as the file. */
+    version: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:design:version",
+      staleTimeMs: VERSION_FRESH_MS,
+      idleTtlMs: 60_000,
+      execute: (input: DesignReadVersionInput) =>
+        runStream(WS_METHODS.designReadVersion, input).pipe(
+          Stream.runFold(() => NOTHING, followDesign),
+          Effect.map((state) => state.file),
+        ),
+    }),
+    restoreVersion: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:design:restore-version",
+      tag: WS_METHODS.designRestoreVersion,
+    }),
+    copyVersion: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:design:copy-version",
+      tag: WS_METHODS.designCopyVersion,
     }),
   };
 }

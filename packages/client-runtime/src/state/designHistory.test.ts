@@ -219,4 +219,14 @@ describe("makeDesignHistory", () => {
     history.drop(history.last("undo")!);
     expect(last(history)).toEqual([2, null]);
   });
+
+  it("gives up an undo that is refused twice, so the one before it can be undone", () => {
+    const history = makeDesignHistory();
+    history.add(step);
+    history.add(step);
+    history.turn("undo", history.last("undo")!, step)();
+    expect(last(history)).toEqual([2, null]);
+    history.turn("undo", history.last("undo")!, step)();
+    expect(last(history)).toEqual([1, null]);
+  });
 });

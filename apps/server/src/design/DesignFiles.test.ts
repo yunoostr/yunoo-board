@@ -6,15 +6,18 @@ import {
   BotNotFoundError,
   CommandId,
   DESIGN_FORMAT,
+  type DesignElement,
   DesignElementId,
   type DesignError,
   type DesignEvent,
   type DesignOperation,
   type DesignTarget,
+  type DesignVersion,
   type OrchestrationV2ThreadShell,
   type Project,
   ProjectId,
   ProviderInstanceId,
+  RunId,
   ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
@@ -42,6 +45,7 @@ import { scratchFolderRoot } from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DesignFiles from "./DesignFiles.ts";
+import { DESIGN_HISTORY_LIMITS } from "./designVersions.ts";
 
 const app = ProjectId.make("project:app");
 const site = ProjectId.make("project:site");
@@ -60,6 +64,8 @@ const asPainter = (name: string): DesignFiles.DesignCaller => ({
 /** Threads `one` and `two` are in the app's project; `loose` and `other` have none. */
 const makeWorld = () => {
   const threads = new Map<ThreadId, OrchestrationV2ThreadShell>();
+  /** What each run was asked. */
+  const requests = new Map<RunId, string>();
   const put = (name: string, change: Partial<OrchestrationV2ThreadShell>) => {
     const key = threadId(name);
     threads.set(key, { ...(threads.get(key) ?? liveThreadShell(key)), ...change });
@@ -69,7 +75,12 @@ const makeWorld = () => {
   put("elsewhere", { projectId: site });
   put("loose", { projectId: scratch });
   put("other", { projectId: scratch });
-  return { threads, put };
+  /** The bot's thread gets a new request. */
+  const ask = (name: string, run: string, text: string) => {
+    requests.set(RunId.make(run), text);
+    put(name, { botId: painter, activeRunId: RunId.make(run), latestRunId: RunId.make(run) });
+  };
+  return { threads, requests, put, ask };
 };
 
 /** Everything but the threads. */
@@ -121,7 +132,12 @@ const layerAround = (designEnabled = true) =>
 const layerWorld = (world: ReturnType<typeof makeWorld>, designEnabled = true) =>
   Layer.mock(ThreadManagementService.ThreadManagementService)({
     getThreadShell: (key) => Effect.succeed(world.threads.get(key) ?? null),
-    getThreadRecords: (key) => Effect.succeed({ thread: world.threads.get(key) } as never),
+    getThreadRecords: (key) =>
+      Effect.succeed({
+        thread: world.threads.get(key),
+        runs: [...world.requests.keys()].map((run) => ({ id: run, userMessageId: run })),
+        messages: [...world.requests].map(([run, text]) => ({ id: run, text })),
+      } as never),
     streamDomainEvents: Stream.never,
   }).pipe(Layer.provideMerge(layerAround(designEnabled)));
 
@@ -769,14 +785,15 @@ it.effect("saves nothing of a batch that fails while it is written", () =>
     const page = yield* pageIn(files, target);
     yield* change(files, target, [add("box", page)]);
     const before = yield* files.read(target, owner);
-    yield* sql`
-      CREATE TRIGGER disk_full BEFORE INSERT ON design_changes
-      BEGIN SELECT RAISE(ABORT, 'disk full'); END
-    `;
     const batch = change(files, target, [add("lost", page)], owner, "retried");
-    assert.equal(yield* reasonOf(batch), "storage");
-    assert.deepStrictEqual(yield* files.read(target, owner), before);
-    yield* sql`DROP TRIGGER disk_full`;
+    for (const event of ["INSERT ON design_changes", "UPDATE ON design_versions"]) {
+      yield* sql.unsafe(
+        `CREATE TRIGGER disk_full BEFORE ${event} BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
+      );
+      assert.equal(yield* reasonOf(batch), "storage");
+      assert.deepStrictEqual(yield* files.read(target, owner), before);
+      yield* sql`DROP TRIGGER disk_full`;
+    }
     yield* batch;
     assert.include(yield* idsIn(files, target), "lost");
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
@@ -805,3 +822,496 @@ it.effect("forgets deleted elements only once old and far behind, and batches ne
     assert.notInclude(yield* idsIn(files, target), "box");
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
+
+const patch = (
+  element: string,
+  expectedVersion: number,
+  props: Extract<DesignOperation, { type: "update" }>["props"],
+): DesignOperation => ({ type: "update", id: id(element), expectedVersion, props });
+
+/** The drawing: everything but how often each element was touched. */
+const drawingOf = (elements: ReadonlyArray<DesignElement>) =>
+  elements
+    .map(({ version: _version, ...element }) => element)
+    .toSorted((a, b) => (a.id < b.id ? -1 : 1));
+const drawing = (files: Files, target: DesignTarget) =>
+  files.read(target, owner).pipe(Effect.map(({ elements }) => drawingOf(elements)));
+const versionsOf = (files: Files, target: DesignTarget) =>
+  files.versions(target).pipe(Effect.map(({ versions }) => versions));
+const readAt = (files: Files, target: DesignTarget, version: DesignVersion) =>
+  files.readVersion({ target, versionId: version.id, revision: version.revision }).pipe(
+    Stream.runCollect,
+    Effect.map((parts) =>
+      drawingOf([...parts].flatMap((part) => (part.type === "snapshot" ? part.elements : []))),
+    ),
+  );
+const restore = (
+  files: Files,
+  target: DesignTarget,
+  version: DesignVersion,
+  seenRevision: number,
+  batchId = `batch-${++batches}`,
+) =>
+  files.restoreVersion({
+    target,
+    versionId: version.id,
+    revision: version.revision,
+    seenRevision,
+    batchId,
+  });
+
+it.effect("keeps one version per request to a bot and per series of changes by hand", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const seen = versionsOf(files, target).pipe(
+      Effect.map((versions) =>
+        versions.map(({ by, title, changes }) => [by.type, title, changes] as const),
+      ),
+    );
+    assert.deepStrictEqual(yield* seen, []);
+
+    yield* change(files, target, [add("a", page)]);
+    yield* TestClock.adjust("4 minutes");
+    yield* change(files, target, [add("b", page)]);
+    // A pause ends the series.
+    yield* TestClock.adjust("6 minutes");
+    yield* change(files, target, [add("c", page)]);
+
+    world.ask("one", "run-1", "\n  Draw the way back  \nin orange, please");
+    yield* change(files, target, [add("d", page)], asPainter("one"));
+    // So does a bot that begins, however soon: what was there before it stays in the list.
+    yield* change(files, target, [add("e", page)]);
+    // The bot goes on, then the person: neither began again.
+    yield* change(files, target, [add("f", page)], asPainter("one"));
+    yield* change(files, target, [add("g", page)]);
+
+    world.ask("one", "run-2", "Handoff from Gojo, message 1.\nSubject: An icon\n\nThis comes from");
+    yield* change(files, target, [add("h", page)], asPainter("one"));
+    // Its turn is over, its background subagent is not.
+    world.put("one", { activeRunId: null });
+    yield* TestClock.adjust("1 hour");
+    yield* change(files, target, [add("i", page)], asPainter("one"));
+    assert.deepStrictEqual(yield* seen, [
+      ["bot", "An icon", 2],
+      ["owner", null, 2],
+      ["bot", "Draw the way back", 2],
+      ["owner", null, 1],
+      ["owner", null, 2],
+    ]);
+    const { revision, versions } = yield* files.versions(target);
+    assert.equal(versions[0]!.revision, revision);
+
+    // Never one series without an end.
+    for (let minute = 0; minute < 40; minute += 4) {
+      yield* change(files, target, [add(`long-${minute}`, page)]);
+      yield* TestClock.adjust("4 minutes");
+    }
+    assert.deepStrictEqual(
+      (yield* seen).slice(0, 3).map(([, , changes]) => changes),
+      [2, 8, 2],
+    );
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("restores an old version, then the last one, to exactly the same drawing", () => {
+  const world = makeWorld();
+  world.ask("one", "run", "Draw");
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const pause = TestClock.adjust("10 minutes");
+    const fill = (color: string) => ({
+      fills: { one: { order: "a0", kind: "solid", color } },
+    });
+    const seen: Array<Effect.Success<ReturnType<typeof drawing>>> = [];
+    const step = (...operations: ReadonlyArray<DesignOperation>) =>
+      change(files, target, operations).pipe(
+        Effect.andThen(drawing(files, target)),
+        Effect.map((now) => seen.push(now)),
+        Effect.andThen(pause),
+      );
+    const move = (element: string, expectedVersion: number, parentId: string, order = "a1") =>
+      ({ type: "move", id: id(element), expectedVersion, parentId: id(parentId), order }) as const;
+
+    yield* step(
+      add("outer", page, "frame", { name: "Home", corners: { topLeft: 4 }, ...fill("#ff0000") }),
+      add("inner", "outer", "frame"),
+      add("box", "inner", "rectangle", { x: 1, ...fill("#00ff00") }),
+      add("label", "inner", "text", { runs: { r1: { order: "a0", text: 'Déjà "vu" 🌊' } } }),
+    );
+    // Another kind of fill, an entry and a setting gone, and what was outside goes inside.
+    yield* step(
+      patch("outer", 1, {
+        corners: null,
+        fills: {
+          one: {
+            color: null,
+            kind: "linear",
+            from: { x: 0, y: 0 },
+            to: { x: 1, y: 1 },
+            stops: { s: { at: 0.5, color: "#0000ff" } },
+          },
+        },
+      }),
+      patch("label", 1, { runs: { r1: null, r2: { order: "a1", text: "" } } }),
+      move("inner", 1, page),
+      move("outer", 1, "inner"),
+    );
+    const { revision } = yield* files.read(target, owner);
+    const remove = (element: string, expectedVersion: number): DesignOperation => ({
+      type: "delete",
+      id: id(element),
+      expectedVersion,
+      seenRevision: revision + 10,
+    });
+    yield* step(add("bin", page, "frame"), move("box", 1, "bin"), add("extra", "bin"));
+    yield* step(remove("bin", 1));
+    // The only page goes too, with all that was left of the first version.
+    yield* step(add("page-2", null, "page", { name: "Two" }), add("lone", "page-2", "star"));
+    yield* step(remove(page, 1));
+
+    const versions = (yield* versionsOf(files, target)).toReversed();
+    assert.lengthOf(versions, seen.length);
+    for (const [at, version] of versions.entries()) {
+      assert.deepStrictEqual(yield* readAt(files, target, version), seen[at]);
+    }
+    const last = versions.at(-1)!;
+    for (const [at, version] of versions.entries()) {
+      const before = (yield* files.read(target, owner)).revision;
+      yield* restore(files, target, version, before);
+      assert.deepStrictEqual(yield* drawing(files, target), seen[at]);
+      yield* restore(files, target, last, (yield* files.read(target, owner)).revision);
+      assert.deepStrictEqual(yield* drawing(files, target), seen.at(-1));
+    }
+    // From any one to any other, and after a restart.
+    const restarted = yield* boot;
+    for (const at of [0, 3, 1, 4, 2, 5, 0]) {
+      const now = (yield* restarted.read(target, owner)).revision;
+      yield* restore(restarted, target, versions[at]!, now);
+      assert.deepStrictEqual(yield* drawing(restarted, target), seen[at]);
+    }
+    // Nothing was erased: every step is still there, unchanged.
+    for (const [at, version] of versions.entries()) {
+      assert.deepStrictEqual(yield* readAt(restarted, target, version), seen[at]);
+    }
+    const [newest] = yield* versionsOf(restarted, target);
+    assert.deepInclude(newest, { kind: "restored", sourceAt: versions[0]!.endedAt });
+
+    // The bot that goes on after a restored version starts another one.
+    yield* change(files, target, [add("more", "outer")], asPainter("one"));
+    assert.equal((yield* versionsOf(files, target))[1]!.id, newest!.id);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("says what changed since the person looked, and undoes none of it", () => {
+  const world = makeWorld();
+  world.ask("one", "run", "Draw");
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [add("box", page, "rectangle", { x: 1 })]);
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [patch("box", 1, { x: 2 })]);
+    const old = (yield* versionsOf(files, target))[1]!;
+
+    // Looking keeps the bot from nothing, and the bot does not change what is looked at.
+    const looked = yield* readAt(files, target, old);
+    yield* change(files, target, [add("new", page)], asPainter("one"));
+    assert.deepStrictEqual(yield* readAt(files, target, old), looked);
+
+    const before = yield* files.read(target, owner);
+    const refused = yield* restore(files, target, old, 2).pipe(Effect.flip);
+    assert.equal(refused.reason, "conflict");
+    assert.deepStrictEqual(
+      refused.elements?.map((element) => String(element.id)),
+      ["new"],
+    );
+    assert.deepStrictEqual(yield* files.read(target, owner), before);
+
+    // Having seen it, the person decides. Sent twice, it is done once.
+    const once = yield* restore(files, target, old, before.revision, "again");
+    assert.deepStrictEqual(yield* restore(files, target, old, before.revision, "again"), once);
+    assert.deepStrictEqual(yield* drawing(files, target), looked);
+    assert.equal((yield* files.read(target, owner)).revision, before.revision + 1);
+    // What the bot read is out of date: it is told, and overwrites nothing.
+    assert.equal(
+      yield* reasonOf(change(files, target, [patch("new", 1, { x: 9 })], asPainter("one"))),
+      "conflict",
+    );
+    // The same drawing again is no change.
+    const same = yield* restore(files, target, old, before.revision + 1);
+    assert.equal(same.revision, before.revision + 1);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("copies a page of a version next to the others, and touches nothing else", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("frame", page, "frame", { x: 5 }),
+      add("box", "frame", "rectangle", { x: 1 }),
+    ]);
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [patch("box", 1, { x: 2 }), add("page-2", null, "page")]);
+    const old = (yield* versionsOf(files, target))[1]!;
+    const before = (yield* files.read(target, owner)).elements;
+    const copy = (pageId: string, batchId: string) =>
+      files.copyVersion({
+        target,
+        versionId: old.id,
+        revision: old.revision,
+        pageId: id(pageId),
+        name: "Copy",
+        batchId,
+      });
+    const made = yield* copy(page, "copy");
+    assert.deepStrictEqual(yield* copy(page, "copy"), made);
+    const after = (yield* files.read(target, owner)).elements;
+    const added = after.filter(({ id }) => !before.some((element) => element.id === id));
+    assert.deepStrictEqual(
+      after.filter((element) => !added.includes(element)),
+      before,
+    );
+    const [copied, frame, box] = ["page", "frame", "rectangle"].map((type) =>
+      added.find((element) => element.type === type)!,
+    );
+    assert.lengthOf(added, 3);
+    assert.deepStrictEqual(made.versions, { [copied!.id]: 1 });
+    assert.deepStrictEqual(copied!.props, { name: "Copy" });
+    assert.isTrue(before.every(({ type, order }) => type !== "page" || order < copied!.order));
+    assert.deepInclude(frame, { parentId: copied!.id, props: { x: 5 } });
+    assert.deepInclude(box, { parentId: frame!.id, props: { x: 1 } });
+    assert.deepInclude((yield* versionsOf(files, target))[0], {
+      kind: "copied",
+      sourceAt: old.endedAt,
+    });
+    // The second page was not there yet.
+    assert.equal(yield* reasonOf(copy("page-2", "absent")), "invalid");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("forgets the oldest versions first past the limit, never the file as it is", () => {
+  const world = makeWorld();
+  const { bytes } = DESIGN_HISTORY_LIMITS;
+  DESIGN_HISTORY_LIMITS.bytes = 10_000;
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const sql = yield* SqlClient.SqlClient;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const text = (letter: string, length = 3000) => ({
+      name: letter.repeat(200),
+      data: "M".repeat(length),
+    });
+    yield* change(files, target, [add("path", page, "path", text("a"))]);
+    const seen = [yield* drawing(files, target)];
+    for (let version = 1; version <= 8; version++) {
+      yield* TestClock.adjust("10 minutes");
+      yield* change(files, target, [patch("path", version, text(String(version)))]);
+      seen.push(yield* drawing(files, target));
+    }
+    const [held] = yield* sql<{ readonly bytes: number }>`
+      SELECT SUM(octet_length(before_json)) AS "bytes" FROM design_changes
+    `;
+    assert.isAtMost(held!.bytes, 10_000);
+    const versions = yield* versionsOf(files, target);
+    assert.lengthOf(versions, 4);
+    for (const [at, version] of versions.entries()) {
+      assert.deepStrictEqual(yield* readAt(files, target, version), seen.at(-1 - at));
+    }
+    // One change larger than the limit: the present file is whole, and still the first version.
+    yield* change(files, target, [patch("path", 9, text("b", 50_000))]);
+    yield* change(files, target, [patch("path", 10, text("c"))]);
+    const now = yield* drawing(files, target);
+    const [only, ...others] = yield* versionsOf(files, target);
+    assert.deepStrictEqual(others, []);
+    assert.deepStrictEqual(yield* readAt(files, target, only!), now);
+    assert.equal(
+      yield* reasonOf(restore(files, target, versions[1]!, only!.revision)),
+      "not-found",
+    );
+  }).pipe(
+    Effect.ensuring(Effect.sync(() => void (DESIGN_HISTORY_LIMITS.bytes = bytes))),
+    Effect.provide(layerWorld(world)),
+  );
+});
+
+it.effect("lets a newer format be looked at, and neither restored nor copied", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const sql = yield* SqlClient.SqlClient;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [add("box", page)]);
+    const first = yield* drawing(files, target);
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [patch("box", 1, { x: 2 })]);
+    yield* sql`UPDATE design_files SET format = ${DESIGN_FORMAT + 1}`;
+    const { format, versions } = yield* files.versions(target);
+    assert.equal(format, DESIGN_FORMAT + 1);
+    const old = versions[1]!;
+    assert.deepStrictEqual(yield* readAt(files, target, old), first);
+    assert.equal(yield* reasonOf(restore(files, target, old, 2)), "newer-format");
+    assert.equal(
+      yield* reasonOf(
+        files.copyVersion({
+          target,
+          versionId: old.id,
+          revision: old.revision,
+          pageId: page,
+          name: "Copy",
+          batchId: "copy",
+        }),
+      ),
+      "newer-format",
+    );
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("names what was drawn before versions were kept", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const sql = yield* SqlClient.SqlClient;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [add("box", page)]);
+    const first = yield* drawing(files, target);
+    yield* sql`DELETE FROM design_versions`;
+    yield* change(files, target, [patch("box", 1, { x: 2 })]);
+    const versions = yield* versionsOf(files, target);
+    assert.deepStrictEqual(
+      versions.map(({ kind }) => kind),
+      ["drawn", "earlier"],
+    );
+    assert.deepStrictEqual(yield* readAt(files, target, versions[1]!), first);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("lets a person restore over what is locked, and gives a version its locks back", () => {
+  const world = makeWorld();
+  world.put("one", { botId: painter });
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const byBot = (expectedVersion: number) =>
+      change(
+        files,
+        target,
+        [{ type: "update", id: id("inside"), expectedVersion, props: { name: "by a bot" } }],
+        asPainter("one"),
+      );
+    yield* change(files, target, [
+      add("card", page, "frame", { locked: true }),
+      add("inside", "card"),
+    ]);
+    const locked = yield* drawing(files, target);
+    assert.equal(yield* reasonOf(byBot(1)), "not-allowed");
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [
+      { type: "update", id: id("card"), expectedVersion: 1, props: { locked: null } },
+    ]);
+    yield* byBot(1);
+    const open = yield* drawing(files, target);
+    const [drawnByBot, , first] = yield* versionsOf(files, target);
+
+    const { revision } = yield* files.read(target, owner);
+    yield* restore(files, target, first!, revision);
+    assert.deepStrictEqual(yield* drawing(files, target), locked);
+    // The lock is back, for the bot that drew in there a moment ago too.
+    assert.equal(yield* reasonOf(byBot(3)), "not-allowed");
+    yield* restore(files, target, drawnByBot!, revision + 1);
+    assert.deepStrictEqual(yield* drawing(files, target), open);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("keeps a project's versions when a thread's pages join it", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const project = { type: "project", projectId: app } as const;
+    yield* change(files, project, [add("theirs", yield* pageIn(files, project))]);
+    const alone = yield* drawing(files, project);
+    const page = yield* pageIn(files, inThread("loose"));
+    yield* change(files, inThread("loose"), [add("mine", page), add("gone", page)]);
+    yield* change(files, inThread("loose"), [
+      { type: "delete", id: id("gone"), expectedVersion: 1, seenRevision: 1 },
+    ]);
+    world.put("loose", { projectId: app });
+    const together = yield* drawing(files, inThread("loose"));
+    const versions = yield* versionsOf(files, project);
+    assert.deepStrictEqual(
+      versions.map(({ kind }) => kind),
+      ["joined", "drawn"],
+    );
+    assert.deepStrictEqual(yield* readAt(files, project, versions[0]!), together);
+    assert.deepStrictEqual(yield* readAt(files, project, versions[1]!), alone);
+    const { revision } = yield* files.read(project, owner);
+    yield* restore(files, project, versions[1]!, revision);
+    assert.deepStrictEqual(yield* drawing(files, project), alone);
+    yield* restore(files, project, versions[0]!, revision + 1);
+    assert.deepStrictEqual(yield* drawing(files, project), together);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("keeps a project's versions when a thread that forgot some of its past joins it", () => {
+  const world = makeWorld();
+  const { versions: kept } = DESIGN_HISTORY_LIMITS;
+  const project = { type: "project", projectId: app } as const;
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    yield* change(files, project, [add("theirs", yield* pageIn(files, project))]);
+    const drawings = [yield* drawing(files, project)];
+    // The thread joins, leaves with a file of its own again, and joins once more.
+    for (const time of ["first", "second"]) {
+      world.put("loose", { projectId: scratch });
+      yield* change(files, inThread("loose"), [
+        add(`${time}-0`, yield* pageIn(files, inThread("loose"))),
+      ]);
+      DESIGN_HISTORY_LIMITS.versions = 1;
+      for (const at of [1, 2, 3]) {
+        yield* TestClock.adjust("6 minutes");
+        const page = yield* pageIn(files, inThread("loose"));
+        yield* change(files, inThread("loose"), [add(`${time}-${at}`, page)]);
+      }
+      assert.lengthOf(yield* versionsOf(files, inThread("loose")), 1);
+      DESIGN_HISTORY_LIMITS.versions = kept;
+      world.put("loose", { projectId: app });
+      drawings.unshift(yield* drawing(files, inThread("loose")));
+    }
+    const versions = yield* versionsOf(files, project);
+    assert.deepStrictEqual(
+      versions.map(({ kind }) => kind),
+      ["joined", "joined", "drawn"],
+    );
+    for (const [at, version] of versions.entries()) {
+      assert.deepStrictEqual(yield* readAt(files, project, version), drawings[at]);
+    }
+    const { revision } = yield* files.read(project, owner);
+    yield* restore(files, project, versions[2]!, revision);
+    assert.deepStrictEqual(yield* drawing(files, project), drawings[2]);
+
+    // The project still forgets, from its own oldest version on.
+    DESIGN_HISTORY_LIMITS.versions = 2;
+    yield* TestClock.adjust("6 minutes");
+    yield* change(files, project, [add("later", yield* pageIn(files, project))]);
+    const left = yield* versionsOf(files, project);
+    assert.deepStrictEqual(
+      left.map(({ kind }) => kind),
+      ["drawn", "restored"],
+    );
+    assert.deepStrictEqual(yield* readAt(files, project, left[1]!), drawings[2]);
+    const gone = yield* Effect.flip(readAt(files, project, versions[0]!));
+    assert.strictEqual(gone.reason, "not-found");
+  }).pipe(
+    Effect.ensuring(Effect.sync(() => void (DESIGN_HISTORY_LIMITS.versions = kept))),
+    Effect.provide(layerWorld(world)),
+  );
+});
