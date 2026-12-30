@@ -37,7 +37,7 @@ import { useConnectionsReady } from "../../state/workspace";
 import { useActiveScheduledTaskCount } from "../more/useMoreCounts";
 import { AutomationIcon } from "./AutomationIcon";
 import { useApprovalLine, useAutomationLine, useHoldLine } from "./automationLine";
-import { AutomationsNotListed } from "./AutomationNotices";
+import { AutomationsNotListed, AutomationsUnread } from "./AutomationNotices";
 import { AutomationPublishAgain } from "./AutomationPublishAgain";
 import { AutomationsByBot, type UnderHeading } from "./AutomationsByBot";
 import { AutomationsPauseAll } from "./AutomationsPauseAll";
@@ -278,6 +278,9 @@ function Machine(props: {
         <AutomationsNotListed machine={machine} />
       ) : (
         <>
+          {machine.isStale ? (
+            <AutomationsUnread environmentId={machine.environmentId} isListed />
+          ) : null}
           {machine.isAway
             ? note(gt`${{ machine: machine.label }} is offline. Its items may be out of date.`)
             : machine.list.stopped === true
@@ -308,7 +311,11 @@ function Machine(props: {
             ? null
             : machine.list.automations.length + codeCount > 0 || codeState !== "read"
               ? note(gt`No automation matches.`)
-              : note(gt`Nothing runs yet. Create an automation on a computer, and it shows here.`)}
+              : machine.isStale
+                ? null
+                : note(
+                    gt`Nothing runs yet. Create an automation on a computer, and it shows here.`,
+                  )}
         </>
       )}
       {isPlain ? codeRows : null}

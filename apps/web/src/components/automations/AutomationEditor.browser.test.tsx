@@ -103,6 +103,8 @@ const server = vi.hoisted(() => ({
   /** Set, a name change has had no answer in time once it resolves. */
   tooLate: null as Promise<void> | null,
   deletedIds: [] as Array<string>,
+  /** How many times the list was asked for again. */
+  listAsked: 0,
   /** The item each try was asked on, and the try each run for real was asked for. */
   tried: [] as Array<string | undefined>,
   ran: [] as Array<string | undefined>,
@@ -268,8 +270,14 @@ vi.mock(import("~/state/query"), async (original) => {
   const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
     const view = real.useEnvironmentQuery(atom, resolve);
     const label = String(atom?.label?.[0] ?? "");
-    if (label.includes("automations:list") && server.list !== null) {
-      return { ...view, data: server.list as typeof view.data };
+    if (label.includes("automations:list")) {
+      const refresh = () => {
+        server.listAsked += 1;
+        view.refresh();
+      };
+      return server.list === null
+        ? { ...view, refresh }
+        : { ...view, refresh, data: server.list as typeof view.data };
     }
     if (label.includes("scheduled-tasks:live")) {
       const data = { tasks: server.tasks, timeZone: "Europe/Paris" };
@@ -527,6 +535,7 @@ const freshServer = () => {
   server.nameHeld = null;
   server.tooLate = null;
   server.deletedIds = [];
+  server.listAsked = 0;
   server.tried = [];
   server.ran = [];
   server.runHeld = null;
@@ -1118,6 +1127,8 @@ it("renames from the breadcrumb and from its menu, at once, and deletes after as
   // The list of runs is not read here: it does not claim nothing runs.
   expect(host.asked).toEqual(["Delete “Point du lundi”? A run going on would stop now."]);
   await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
+  // The page it goes back to must not show it still.
+  expect(server.listAsked).toBe(1);
 });
 
 it("keeps an info of an earlier step as a chip while text is written around it", async () => {
@@ -4486,9 +4497,11 @@ it("nobody can read it: says why, and deletes it once its owner knows what goes 
   using _yes = confirmHost(true);
   await userEvent.click(remove);
   await expect.element(screen.getByText("It could not be deleted.")).toBeVisible();
+  expect(server.listAsked).toBe(0);
   server.staysThere = false;
   await userEvent.click(remove);
   await vi.waitFor(() => expect(server.deletedIds).toEqual(["a1"]));
+  await vi.waitFor(() => expect(server.listAsked).toBe(1));
 });
 
 it("only its draft cannot be read: says that it still runs, or that it is paused", async () => {

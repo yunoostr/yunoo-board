@@ -86,7 +86,10 @@ export function AutomationUnreadable(props: {
     ) ?? Promise.resolve(false));
     if (sure) {
       const result = await remove({ environmentId, input: { id } });
-      if (result._tag === "Success") return void navigate({ to: "/automations" });
+      if (result._tag === "Success") {
+        listed.refresh();
+        return void navigate({ to: "/automations" });
+      }
       setFailed("delete");
     }
     setBusy(false);
