@@ -7,6 +7,7 @@
  */
 import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import { type DesignLanding, isAtIndex, landingIn, layoutIndexAt } from "./autolayout/layoutDrag";
@@ -114,11 +115,16 @@ export function placeAround(tree: DesignTree, nodes: Nodes): DesignPlace | null 
 export const isDrawnToScale = (nodes: Nodes) =>
   nodes.length > 1 || nodes[0]?.element.type === "group";
 
-/** Whether something they hold is locked: they can be moved and turned with it, not resized. */
+/**
+ * Whether something they hold is locked, or drawn by a component: they can be moved and turned with
+ * it, not resized.
+ */
 export const holdsLocked = (nodes: Nodes): boolean =>
   nodes.some(
     ({ children }) =>
-      children.some(({ element }) => element.props.locked === true) || holdsLocked(children),
+      children.some(
+        ({ element }) => element.props.locked === true || readCopyPart(element.id) !== null,
+      ) || holdsLocked(children),
   );
 
 /** The elements with a change, to work out what comes after it in the same batch. */
@@ -160,7 +166,7 @@ const beside = (tree: DesignTree, nodes: Nodes, operations: Operations, into: Id
   ]);
 
 const isLaidOnPage = (tree: DesignTree, { element }: DesignNode) =>
-  element.type === "frame" && element.parentId === tree.page;
+  element.type === "frame" && !isDesignCopy(element) && element.parentId === tree.page;
 
 /** A frame laid on the page and what is in a group keep what holds them. */
 const staysPut = (tree: DesignTree, node: DesignNode) =>
@@ -754,10 +760,14 @@ export function deleteAll(tree: DesignTree, ids: Ids, seenRevision: number): Ope
   const gone = movable(tree, ids).map(({ element }) => deleteOf(element, seenRevision));
   const all = withoutEmptied(tree, gone, seenRevision).map(({ id }) => id);
   const nodes = outermost(tree, all);
+  // Copies first: a component that goes with all its copies is not kept for them.
+  const inTurn = nodes.toSorted(
+    (one, other) => Number(isDesignCopy(other.element)) - Number(isDesignCopy(one.element)),
+  );
   return beside(
     tree,
     nodes,
-    nodes.map(({ element }) => deleteOf(element, seenRevision)),
+    inTurn.map(({ element }) => deleteOf(element, seenRevision)),
   );
 }
 
