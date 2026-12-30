@@ -285,7 +285,8 @@ it("combines a large page in several goes, and none of its icons stays wrong", (
     const id = `icon${index}`;
     return [
       [id, "page", "combination", { operation: "subtract", x: index * 200 }],
-      [`${id}-back`, id, "ellipse", { width: 100, height: 100 }],
+      // Each of its own size: the same ones are worked out once.
+      [`${id}-back`, id, "ellipse", { width: 100 + index / 100, height: 100 }],
       ...[1, 2, 3, 4].map((at): Drawn => [
         `${id}-${at}`,
         id,
@@ -318,10 +319,9 @@ it("combines a large page in several goes, and none of its icons stays wrong", (
   let tree = first;
   for (let index = 0; index < 3; index++) tree = go();
   expect(tree.isPending).toBe(false);
-  const { data } = asDrawn(tree.nodes.get("icon0")!).element.props;
   for (const node of tree.top) {
-    expect(asDrawn(node).element).toMatchObject({ type: "path", props: { data } });
-    expect(flattenProblem(node)).toBeNull();
+    expect(asDrawn(node).element.type).toBe("path");
+    expect(node.combined!.result.path).toEqual(combinedEachWay(node)[1]!.path);
   }
   // Done once and for all: the first go has nothing left to do.
   expect(designTree(file, "page", 0, () => true).top).toEqual(tree.top);

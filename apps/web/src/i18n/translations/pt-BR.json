@@ -13064,6 +13064,7 @@
     ]
   ],
   "0ac46648469c172c": [["used"], " / ", ["total"], " usados (", ["percent"], "%)"],
+  "cc7145f2d0b4da13": "Algumas formas desta página ainda não foram combinadas.",
   "dad537d19fd2b20d": [["free"], " livres de ", ["total"]],
   "db135655b9ec1f23": [["percent"], "% usado · 1 disco · ", ["name"]],
   "5e392fe6184a9cfd": [["percent"], "% usado"],
@@ -15784,6 +15785,7 @@
   "2095109f28cf40e5": "Pré-visualização do vídeo indisponível",
   "9fb98cdaf4b1fde3": "Carregando o vídeo",
   "98ee8f5ba993e3fd": "Reproduzir vídeo",
+  "268ec7e42e5e9e51": "Algumas formas desta página ainda não foram combinadas.",
   "0d28925bafe62ee3": "Abrir original",
   "9dbc2a4add6ed9b7": "Baixar vídeo",
   "19a6b04527769b10": "Falta o conteúdo da data URL.",

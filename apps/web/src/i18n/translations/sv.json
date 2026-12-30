@@ -12959,6 +12959,7 @@
     ]
   ],
   "0ac46648469c172c": [["used"], " / ", ["total"], " använt (", ["percent"], "%)"],
+  "cc7145f2d0b4da13": "Vissa former på sidan är inte kombinerade än.",
   "dad537d19fd2b20d": [["free"], " ledigt av ", ["total"]],
   "db135655b9ec1f23": [["percent"], "% använt · 1 disk · ", ["name"]],
   "5e392fe6184a9cfd": [["percent"], "% använt"],
@@ -15635,6 +15636,7 @@
   "2095109f28cf40e5": "Videoförhandsvisning är inte tillgänglig",
   "9fb98cdaf4b1fde3": "Läser in video",
   "98ee8f5ba993e3fd": "Spela upp video",
+  "268ec7e42e5e9e51": "Vissa former på sidan är inte kombinerade än.",
   "0d28925bafe62ee3": "Öppna original",
   "9dbc2a4add6ed9b7": "Ladda ned video",
   "19a6b04527769b10": "Data-URL:ens innehåll saknas.",

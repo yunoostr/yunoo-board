@@ -1,35 +1,31 @@
 import { combineTime } from "@yunoo/shared/designCombine";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-/** In milliseconds, how long a page may go on combining its shapes. Past it, the others wait. */
+/** In milliseconds, how long it goes on without an end. The others then wait for a change. */
 const MOST = 30_000;
-const started = (subject: string | null) => ({
-  subject,
-  round: 0,
-  isOver: combineTime(MOST),
-  hasGivenUp: false,
-});
 
 /**
- * What `draw` makes, again and again until no combination is left for another go. `isWorking` says
- * that there will be one. Another `subject` starts over.
+ * What `draw` makes, again and again while it has combinations left for another go. The time counts
+ * from when there are some, for one `subject`.
  */
 export function useCombining<Drawn extends { readonly isPending: boolean } | null>(
   subject: string | null,
   draw: (round: number) => Drawn,
-): { readonly drawn: Drawn; readonly isWorking: boolean } {
-  const [state, setState] = useState(() => started(subject));
-  if (state.subject !== subject) setState(started(subject));
+): Drawn {
+  const [round, setRound] = useState(0);
+  const since = useRef<{ readonly subject: string | null; readonly isOver: () => boolean }>(null);
   // Given the round, so that what is drawn is not the one kept from the last.
-  const drawn = draw(state.round);
-  const isWorking = drawn?.isPending === true && !state.hasGivenUp;
+  const drawn = draw(round);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that lets the page answer before the next go
   useEffect(() => {
-    if (!isWorking) return;
-    const timer = setTimeout(() =>
-      setState({ ...state, round: state.round + 1, hasGivenUp: state.isOver() }),
-    );
+    if (drawn?.isPending !== true) {
+      since.current = null;
+      return;
+    }
+    if (since.current?.subject !== subject) since.current = { subject, isOver: combineTime(MOST) };
+    if (since.current.isOver()) return;
+    const timer = setTimeout(() => setRound((last) => last + 1));
     return () => clearTimeout(timer);
-  }, [isWorking, state]);
-  return { drawn, isWorking };
+  }, [drawn, subject]);
+  return drawn;
 }

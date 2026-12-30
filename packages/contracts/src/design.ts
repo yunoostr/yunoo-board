@@ -37,12 +37,11 @@ export const DESIGN_LIMITS = {
   /** Of what one path is written as, in letters. */
   pathLength: 200_000,
   /**
-   * Of one combination: what it holds, the points of all its shapes, and how often these cross. Past
-   * the last two, what the shapes make is not worked out.
+   * Of one combination: what it holds, and the points of all its shapes. Past the last, what the shapes
+   * make is not worked out.
    */
   combinedShapes: 100,
   combinedPoints: 4_000,
-  combinedCrossings: 1_000,
 } as const;
 
 /** An image that goes in a design. The rest is read from its first bytes, before it is decoded. */

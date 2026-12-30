@@ -130,6 +130,13 @@ function ExportSettings({ tree, nodes }: DesignExportProps) {
       </p>
     );
   }
+  if (tree.isPending) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        <T>Some shapes of this page are not combined yet.</T>
+      </p>
+    );
+  }
   if (seen.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
