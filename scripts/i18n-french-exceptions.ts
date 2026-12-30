@@ -179,6 +179,8 @@ const sameInFrench = [
   "app",
   "marketing",
   "auto",
+  "rectangle",
+  "ellipse",
 ];
 
 const normalize = (text: string): string =>

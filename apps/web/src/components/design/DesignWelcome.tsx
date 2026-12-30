@@ -17,6 +17,9 @@ import { useBotsOf } from "~/state/bots";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { type DesignConversation, DesignConversationContext } from "./designConversation";
 
+/** A text being written on the canvas is no element yet, and has the canvas to itself. */
+const HIDDEN_WHILE_WRITING = "[[data-design-panel]:has([role=application]_textarea)_&]:invisible";
+
 interface DesignWelcomeProps {
   readonly environmentId: EnvironmentId;
   readonly elements: ReadonlyMap<string, DesignElement>;
@@ -64,7 +67,12 @@ export function DesignWelcome({
   }
   if (!isPageEmpty || isDrawing) return null;
   return (
-    <p className="pointer-events-none absolute inset-x-6 top-1/2 text-center text-muted-foreground text-sm">
+    <p
+      className={cn(
+        "pointer-events-none absolute inset-x-6 top-1/2 text-center text-muted-foreground text-sm",
+        HIDDEN_WHILE_WRITING,
+      )}
+    >
       {canEdit ? (
         <T>Nothing on this page yet. Draw a frame or pick a format.</T>
       ) : (
@@ -173,6 +181,7 @@ function DesignQuestion({
       className={cn(
         // Isolated, so the tools below stay over the composer.
         "pointer-events-none absolute inset-0 isolate flex flex-col overflow-y-auto scrollbar-gutter-both px-4 pb-20 before:shrink-0 before:basis-[max(1.5rem,calc(50%-12rem))] @min-[40rem]/design:px-8",
+        HIDDEN_WHILE_WRITING,
         isDrawing && "invisible",
       )}
     >

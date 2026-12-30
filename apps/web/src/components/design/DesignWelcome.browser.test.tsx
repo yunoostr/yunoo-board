@@ -19,6 +19,7 @@ import "./DesignPanel";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   dispatchedCommands,
   ENVIRONMENT_ID,
@@ -78,6 +79,8 @@ async function open(
   await using stack = new AsyncDisposableStack();
   const thread = threadWithHistory(threadId, 1);
   const ref = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  // The threads share a project, so its design would stay from one test to the next.
+  stack.defer(() => appAtomRegistry.reset());
   stack.use(
     installFakeEnvironment([thread], {
       acceptCommands: true,
@@ -198,6 +201,18 @@ it("leaves for good with the first element, but not under someone's words", asyn
   expect(editor()).toBe(box);
 });
 
+it("stays out of the way of a text written on the canvas", async () => {
+  await using _ = await open("thread-text");
+  await expect.element(question).toBeVisible();
+  await page.getByRole("button", { name: "Text", exact: true }).click();
+  await page.getByRole("application").click({ position: { x: 700, y: 450 } });
+  const text = page.getByRole("application").getByRole("textbox");
+  await expect.element(text).toHaveFocus();
+  await userEvent.keyboard("Hello");
+  await expect.element(text).toHaveValue("Hello");
+  await expect.element(question).not.toBeInTheDocument();
+});
+
 it("leaves the composer in a conversation that is in sight", async () => {
   await using _ = await open("thread-beside", { isBeside: true });
   await expect.element(question).toBeVisible();
@@ -209,7 +224,7 @@ it("leaves the composer in a conversation that is in sight", async () => {
 
 it("asks nothing in a design that holds something", async () => {
   await using _ = await open("thread-drawn", { elements: [emptyPage, frame] });
-  await expect.poll(() => document.querySelector("[data-design-frame]")).not.toBeNull();
+  await expect.poll(() => document.querySelector("[data-design-element]")).not.toBeNull();
   await expect.element(question).not.toBeInTheDocument();
   expect(isInDesign()).toBe(false);
 });
