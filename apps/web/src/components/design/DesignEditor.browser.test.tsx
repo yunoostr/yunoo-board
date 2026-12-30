@@ -4,7 +4,7 @@ import {
   type DesignOperation,
   EnvironmentId,
 } from "@yunoo/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -876,19 +876,33 @@ describe("several elements", () => {
     ]);
   });
 
-  it("are not exported together: the export says so and makes no file", async () => {
-    await using _ = await open(LARGE);
+  it("are exported as a file each, all of them or none", async () => {
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    onTestFinished(() => saved.mockRestore());
+    const named = new Map(elements)
+      .set("left", {
+        ...elements.get("left")!,
+        props: { ...elements.get("left")!.props, name: "Card" },
+      })
+      .set("right", {
+        ...elements.get("right")!,
+        props: { ...elements.get("right")!.props, name: "Card" },
+      });
+    await using _ = await open(LARGE, named);
     await ready();
-    const several = page.getByText(/^One element, group or frame is exported at a time/);
-    const preview = page.getByRole("img", { name: "Preview of the export" });
     await drawn("left").click({ force: true });
     await page.getByRole("button", { name: "Export" }).click();
-    await expect.element(preview).toBeVisible();
+    await expect.element(page.getByRole("img", { name: "Preview of the export" })).toBeVisible();
     await drawn("right").click(shift);
-    await expect.element(several).toBeVisible();
-    await expect.element(preview).not.toBeInTheDocument();
-    await drawn("right").click(shift);
-    await expect.element(preview).toBeVisible();
+    await page.getByRole("button", { name: "PDF" }).click();
+    await expect.element(page.getByRole("img", { name: "Preview of Card.pdf" })).toBeVisible();
+    await expect.element(page.getByRole("img", { name: "Preview of Card 2.pdf" })).toBeVisible();
+    await page.getByRole("button", { name: "Export 2 files" }).click();
+    await expect.element(page.getByText("2 files exported")).toBeInTheDocument();
+    const names = saved.mock.contexts.flatMap((each) =>
+      each instanceof HTMLAnchorElement && each.download !== "" ? [each.download] : [],
+    );
+    expect(names).toEqual(["Card.pdf", "Card 2.pdf"]);
   });
 
   it("show no color and no effect, which are those of one element", async () => {

@@ -6,13 +6,13 @@ import { runsOf } from "../designText";
 import { fontNameOf } from "../fonts/fontsOfText";
 import { listItems } from "../text/designLists";
 
-const familyOf = (name: string) =>
+export const familyOf = (name: string) =>
   name
     .trim()
     .replace(/^(["'])(.*)\1$/, "$2")
     .toLowerCase();
 
-interface FontFile {
+export interface FontFile {
   readonly family: string;
   readonly rule: CSSFontFaceRule;
   /** From and to, both held. None for a font that says nothing of its characters. */
@@ -26,7 +26,7 @@ const rangesOf = (range: string): FontFile["ranges"] =>
   ]);
 
 /** Each font file this page declares. */
-function declaredFonts(): ReadonlyArray<FontFile> {
+export function declaredFonts(): ReadonlyArray<FontFile> {
   const found: Array<FontFile> = [];
   const read = (rules: CSSRuleList) => {
     for (const rule of rules) {
@@ -49,7 +49,7 @@ function declaredFonts(): ReadonlyArray<FontFile> {
   return found;
 }
 
-const holds = ({ ranges }: FontFile, code: number) =>
+export const holds = ({ ranges }: FontFile, code: number) =>
   ranges.length === 0 || ranges.some(([from, to]) => code >= from && code <= to);
 
 export interface ExportFonts {
@@ -112,9 +112,17 @@ export function exportFonts(node: DesignNode, shown?: ReadonlySet<string>): Expo
   };
 }
 
-const read = new Map<string, Promise<string>>();
-/** A font file as a `data:` address, read once. */
-function fontData(url: string): Promise<string> {
+interface FontData {
+  readonly bytes: Uint8Array;
+  /** The same as a `data:` address. */
+  readonly address: string;
+}
+const read = new Map<string, Promise<FontData>>();
+/** A font file, read once. */
+export function fontData({ style, parentStyleSheet }: CSSFontFaceRule): Promise<FontData> {
+  const [, address] = /url\((["']?)(.*?)\1\)/.exec(style.getPropertyValue("src"))?.slice(1) ?? [];
+  if (address === undefined) return Promise.reject(new Error("A font without a file"));
+  const url = new URL(address, parentStyleSheet?.href ?? document.baseURI).href;
   const known = read.get(url);
   if (known !== undefined) return known;
   const reading = (async () => {
@@ -125,7 +133,7 @@ function fontData(url: string): Promise<string> {
     for (let at = 0; at < bytes.length; at += 0x8000) {
       text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
     }
-    return `data:font/woff2;base64,${btoa(text)}`;
+    return { bytes, address: `data:font/woff2;base64,${btoa(text)}` };
   })();
   read.set(url, reading);
   // Asked again the next time, once the connection is back.
@@ -138,18 +146,13 @@ const DESCRIPTORS = ["font-family", "font-style", "font-weight", "font-stretch",
 /** The style sheet that carries the files. Fails when one cannot be read. */
 export async function fontSheet(files: ExportFonts["files"]): Promise<string> {
   const rules = await Promise.all(
-    files.map(async ({ style, parentStyleSheet }) => {
-      const [, address] =
-        /url\((["']?)(.*?)\1\)/.exec(style.getPropertyValue("src"))?.slice(1) ?? [];
-      if (address === undefined) throw new Error("A font without a file");
-      const data = await fontData(
-        new URL(address, parentStyleSheet?.href ?? document.baseURI).href,
-      );
+    files.map(async (file) => {
+      const { address } = await fontData(file);
       const said = DESCRIPTORS.flatMap((name) => {
-        const value = style.getPropertyValue(name);
+        const value = file.style.getPropertyValue(name);
         return value === "" ? [] : [`${name}:${value}`];
       });
-      return `@font-face{${said.join(";")};src:url(${data}) format("woff2")}`;
+      return `@font-face{${said.join(";")};src:url(${address}) format("woff2")}`;
     }),
   );
   return rules.join("\n");

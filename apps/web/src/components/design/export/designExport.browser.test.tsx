@@ -5,6 +5,7 @@ import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { openPdf } from "~/components/files/pdfDocument";
 import { render } from "../../../../test/render";
 import { DesignCanvas } from "../DesignCanvas";
 import { designCamera } from "../designCameras";
@@ -14,6 +15,8 @@ import "../fonts/designFontFiles";
 import { drawingSvg } from "./drawingSvg";
 import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
+import { drawingPdf } from "./pdf/drawingPdf";
+import { type ExportPaper, sheetOf } from "./pdf/paper";
 
 type Props = DesignElement["props"];
 const element = (id: string, type: string, parentId: string, props: Props): DesignElement => ({
@@ -578,6 +581,29 @@ function offShare(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   return (4 * off) / a.length;
 }
 
+/** The file as another reader than this browser's own shows it, with what can be copied from it. */
+async function readPdf(file: Blob, scale: number) {
+  const task = openPdf(await file.arrayBuffer());
+  const read = await task.promise;
+  const sheet = await read.getPage(1);
+  const viewport = sheet.getViewport({ scale });
+  const { width, height } = viewport;
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  await sheet.render({ canvas, viewport }).promise;
+  const { items } = await sheet.getTextContent();
+  const { info } = await read.getMetadata();
+  const made = {
+    data: canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data,
+    text: items.map((item) => ("str" in item ? item.str : "")).join(" "),
+    title: "Title" in info ? info.Title : undefined,
+    size: { width: viewport.rawDims.pageWidth, height: viewport.rawDims.pageHeight },
+  };
+  await task.destroy();
+  return made;
+}
+const pdfOf = (drawing: Awaited<ReturnType<typeof drawingOf>>, paper: ExportPaper = "own") =>
+  drawingPdf(drawing, sheetOf(drawing.size, paper));
+
 const drawingOf = (drawn: ReadonlyArray<DesignElement>, id: string) => {
   const { tree } = treeOf(drawn);
   const node = tree.nodes.get(id)!;
@@ -654,7 +680,13 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
   // Other shapes than CSS boxes, so a smoothed edge may be a little beside.
   const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);
   // And a line under or through a text has its exact thickness, where a page has whole pixels.
-  expect(offShare(shown, svg)).toBeLessThan(name === "letters" ? 0.02 : 0.005);
+  const most = name === "letters" ? 0.02 : 0.005;
+  expect(offShare(shown, svg)).toBeLessThan(most);
+  // Two pixels a unit, as in the shot: a point of a PDF is more than a unit.
+  const pdf = await readPdf(await pdfOf(drawing), (2 * 96) / 72);
+  expect(offShare(shown, pdf.data)).toBeLessThan(most);
+  const inPdf = pdf.text.toLowerCase().replace(/\s+/g, "");
+  if (name !== "layers") for (const { text } of words) expect(inPdf).toContain(text);
 });
 
 it("gives a text alone the size it has on the canvas, and room for letters that go past", async () => {
@@ -733,6 +765,45 @@ it("writes what someone typed as text, and nothing that runs or loads", async ()
   expect(written.join("").replaceAll(" ", "")).toBe(MARKUP.replaceAll(" ", ""));
   const addresses = file.querySelector("style")!.textContent.match(/url\((?!data:font)/g);
   expect(addresses).toBeNull();
+});
+
+it("makes a PDF of the paper that is asked for, with letters that can be copied and no picture of them", async () => {
+  const drawn = [
+    board("root", { name: "Poster (1) é", ...at(0, 0, 400, 200) }),
+    element("a", "text", "root", {
+      ...at(20, 20, 300, 60),
+      ...words("AVATAR ) Tj (office", { fontSize: 24 }),
+    }),
+  ];
+  const file = await readPdf(await pdfOf(await drawingOf(drawn, "root"), "a4"), 1);
+  // On its side, as the drawing is.
+  expect(file.size.width).toBeCloseTo(841.89, 1);
+  expect(file.size.height).toBeCloseTo(595.28, 1);
+  expect(file).toMatchObject({ title: "Poster (1) é", text: "AVATAR ) Tj (office" });
+  // The paper above the drawing, then the drawing.
+  const at4 = (y: number) => [...file.data.slice((y * 841 + 400) * 4, (y * 841 + 400) * 4 + 3)];
+  expect([at4(20), at4(400)]).toEqual([
+    [255, 255, 255],
+    [232, 241, 239],
+  ]);
+});
+
+it("puts a text that no font of the app can write into a PDF as a picture", async () => {
+  const drawing = await drawingOf(
+    [
+      board("root"),
+      element("a", "text", "root", {
+        ...at(20, 20, 200, 60),
+        ...words("潮 tide", { fontSize: 40 }),
+      }),
+    ],
+    "root",
+  );
+  const { data, text } = await readPdf(await pdfOf(drawing), 96 / 72);
+  expect(text).toBe("");
+  let dark = 0;
+  for (let index = 0; index < data.length; index += 4) if (data[index]! < 100) dark++;
+  expect(dark).toBeGreaterThan(200);
 });
 
 const say = (id: string, parent: string, text: string, place: Props) =>

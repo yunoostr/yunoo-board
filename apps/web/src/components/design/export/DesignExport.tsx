@@ -1,4 +1,4 @@
-import { T, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -6,47 +6,61 @@ import { downloadBlob } from "~/components/media/mediaContent";
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
+import { Select, SelectItem, SelectPopup, SelectTrigger } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { elementKind } from "../DesignShapeTools";
-import type { DesignBox } from "../designGeometry";
 import type { DesignNode, DesignTree } from "../designTree";
+import type { DesignSize } from "../designView";
 import { useDesignSize } from "../useDesignSize";
 import { drawingSvg } from "./drawingSvg";
-import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
-import type { ShownParts } from "./drawingInk";
-import type { ExportFonts } from "./exportFonts";
+import {
+  aloneBox,
+  drawingPage,
+  exportDrawing,
+  isHidden,
+  type PreparedDrawing,
+} from "./exportDrawing";
 import {
   EXPORT_SCALES,
+  type ExportFormat,
+  exportFileNames,
   type ExportScale,
-  exportFileName,
   fitsImage,
   largestScale,
   paintPng,
   pixelsOf,
   svgAddress,
+  WHITE,
 } from "./exportFile";
-import { useExportDrawing } from "./useExportDrawing";
+import { FileNotes, TooLarge } from "./ExportNotes";
+import { ExportPreview } from "./ExportPreview";
+import { EXPORT_PAPERS, type ExportPaper, fitsPdf, paperOf, sheetOf } from "./pdf/paper";
+import { type ExportItem, useExportDrawings } from "./useExportDrawings";
 
-const WHITE = "#ffffff";
-/** Shows through what is transparent. The theme's own colors would pass for the drawing's. */
-const SQUARES =
-  "conic-gradient(#e4e4e7 25%, #ffffff 0 50%, #e4e4e7 0 75%, #ffffff 0) 0 0 / 16px 16px";
+const FORMATS: ReadonlyArray<ExportFormat> = ["png", "svg", "pdf"];
+/** A browser asks, or stops, when a page saves too many files at once. */
+const MOST_FILES = 50;
 
-type ExportFormat = "png" | "svg";
-/** How an export ended, for one choice of element, format and scale. */
+/** How an export ended, for one choice of elements and settings. */
 interface Outcome {
   readonly wanted: string;
-  /** Null when no file could be made. */
-  readonly file: string | null;
+  /** Null when the files could not be made: then none is saved. */
+  readonly files: ReadonlyArray<string> | null;
+}
+interface ExportChoice {
+  readonly format: ExportFormat;
+  readonly scale: ExportScale;
+  readonly isTransparent: boolean;
+  /** Null for the one each drawing has the size of. */
+  readonly paper: ExportPaper | null;
 }
 
 export interface DesignExportProps {
   readonly tree: DesignTree | null;
-  /** What is selected, when it is only one. */
-  readonly node: DesignNode | null;
-  readonly isSeveral: boolean;
+  /** What is selected: one file for each. */
+  readonly nodes: ReadonlyArray<DesignNode>;
 }
 
 /** The export in the side panel. Closed, it prepares nothing. */
@@ -99,43 +113,76 @@ export function DesignExportButton({
   );
 }
 
-function ExportSettings({ tree, node, isSeveral }: DesignExportProps) {
-  if (isSeveral) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        <T>One element, group or frame is exported at a time. Select only one.</T>
-      </p>
-    );
-  }
-  if (tree === null || node === null) {
+function ExportSettings({ tree, nodes }: DesignExportProps) {
+  const gt = useGT();
+  const seen = tree === null ? [] : nodes.filter((node) => !isHidden(tree, node));
+  if (tree === null || nodes.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
         <T>Select something in the drawing to export it.</T>
       </p>
     );
   }
-  if (isHidden(tree, node)) {
+  if (seen.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
         <T>This is hidden, so there is nothing to export.</T>
       </p>
     );
   }
-  return <ElementExport node={node} box={aloneBox(tree, node)} />;
+  if (seen.length > MOST_FILES) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        {gt`Up to ${{ count: MOST_FILES }} files are made at a time. Select fewer elements, or a frame or group that holds them.`}
+      </p>
+    );
+  }
+  const items = seen.map((node) => ({ node, box: aloneBox(tree, node) }));
+  return <FilesExport items={items} hiddenCount={nodes.length - seen.length} />;
 }
 
-function ElementExport({ node, box }: { readonly node: DesignNode; readonly box: DesignBox }) {
+const sheetFor = (size: DesignSize, { paper }: ExportChoice) =>
+  sheetOf(size, paper ?? paperOf(size));
+
+async function fileOf(drawing: PreparedDrawing, choice: ExportChoice): Promise<Blob> {
+  const { format, scale, isTransparent } = choice;
+  if (format === "png") {
+    return paintPng(drawingPage(drawing), drawing.size, scale, isTransparent ? null : WHITE);
+  }
+  if (format === "svg") return new Blob([drawingSvg(drawing)], { type: "image/svg+xml" });
+  // Read only now: it brings what reads font files with it.
+  const { drawingPdf } = await import("./pdf/drawingPdf");
+  return drawingPdf(drawing, sheetFor(drawing.size, choice));
+}
+const fits = (size: DesignSize, choice: ExportChoice) =>
+  choice.format === "png"
+    ? fitsImage(size, choice.scale)
+    : choice.format === "svg" || fitsPdf(sheetFor(size, choice));
+
+function FilesExport({
+  items,
+  hiddenCount,
+}: {
+  readonly items: ReadonlyArray<ExportItem>;
+  readonly hiddenCount: number;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const sizeText = useDesignSize();
-  const switchId = useId();
-  const [format, setFormat] = useState<ExportFormat>("png");
-  const [scale, setScale] = useState<ExportScale>(2);
-  const [isTransparent, setIsTransparent] = useState(true);
+  const [choice, setChoice] = useState<ExportChoice>({
+    format: "png",
+    scale: 2,
+    isTransparent: true,
+    paper: null,
+  });
   const [attempt, setAttempt] = useState(0);
   const [isBusy, setIsBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const wanted = `${format} ${scale} ${node.element.id}`;
+  const { format, scale } = choice;
+  const wanted = [
+    ...Object.values(choice).map(String),
+    ...items.map(({ node }) => node.element.id),
+  ].join(" ");
   // What came of another choice says nothing of this one.
   const shown = outcome?.wanted === wanted ? outcome : null;
   // A panel closed meanwhile wants no file any more.
@@ -147,61 +194,217 @@ function ElementExport({ node, box }: { readonly node: DesignNode; readonly box:
       isOpen.current = false;
     };
   }, []);
-  const prepared = useExportDrawing(node, box, attempt);
-  const drawing = prepared?.drawing ?? null;
-  const isUnread = prepared !== null && drawing === null;
-  const fits = drawing === null || format === "svg" || fitsImage(drawing.size, scale);
-  const address =
-    drawing === null
-      ? null
-      : svgAddress(format === "png" ? drawingPage(drawing) : drawingSvg(drawing));
+  const prepared = useExportDrawings(items, attempt);
+  const names = exportFileNames(
+    items.map(({ node: { element } }) => ({
+      name: typeof element.props.name === "string" ? element.props.name : null,
+      kind: messages(elementKind(element).label),
+    })),
+    format,
+    scale,
+  );
+  const files = items.map(({ node }, index) => ({
+    id: node.element.id,
+    name: names[index]!,
+    drawing: prepared.get(node.element.id),
+  }));
+  const drawings = files.flatMap(({ drawing }) => drawing ?? []);
+  const isReady = drawings.length === files.length;
+  const isUnread = files.some(({ drawing }) => drawing === null);
+  const tooLarge = drawings.filter(({ size }) => !fits(size, choice));
 
   const make = async (): Promise<Outcome | null> => {
-    // The element as it is now: the preview may be a moment behind.
-    const latest = await exportDrawing(node, box);
-    // The preview says so once it has caught up.
-    if (format === "png" && !fitsImage(latest.size, scale)) return null;
-    const { name } = node.element.props;
-    const kind = messages(elementKind(node.element).label);
-    const file = exportFileName(typeof name === "string" ? name : null, kind, format, scale);
-    const blob =
-      format === "png"
-        ? await paintPng(drawingPage(latest), latest.size, scale, isTransparent ? null : WHITE)
-        : new Blob([drawingSvg(latest)], { type: "image/svg+xml" });
-    if (!isOpen.current) return null;
-    downloadBlob(blob, file);
-    return { wanted, file };
+    const made: Array<Blob> = [];
+    for (const { node, box } of items) {
+      // The element as it is now: the preview may be a moment behind.
+      const drawing = await exportDrawing(node, box);
+      // The preview says so once it has caught up.
+      if (!fits(drawing.size, choice)) return null;
+      made.push(await fileOf(drawing, choice));
+      if (!isOpen.current) return null;
+    }
+    made.forEach((blob, index) => downloadBlob(blob, names[index]!));
+    return { wanted, files: names };
   };
   const run = async () => {
     setIsBusy(true);
     setOutcome(null);
-    setOutcome(await make().catch(() => ({ wanted, file: null })));
+    setOutcome(await make().catch(() => ({ wanted, files: null })));
     setIsBusy(false);
   };
 
-  const pixels = drawing === null ? null : pixelsOf(drawing.size, format === "png" ? scale : 1);
+  const sizeOf = ({ size }: PreparedDrawing) => {
+    if (format !== "pdf")
+      return gt`${{ size: sizeText.size(pixelsOf(size, format === "png" ? scale : 1)) }} px`;
+    const sheet = sheetFor(size, choice);
+    const said = sizeText.size(sheet.size);
+    return sheet.unit === "mm"
+      ? gt({ context: "a size in millimeters" })`${{ size: said }} mm`
+      : gt({ context: "a size in inches" })`${{ size: said }} in`;
+  };
+  const previewOf = (
+    drawing: PreparedDrawing | null | undefined,
+    label: string,
+    isSmall: boolean,
+  ) => (
+    <ExportPreview
+      address={
+        drawing == null
+          ? null
+          : svgAddress(format === "png" ? drawingPage(drawing) : drawingSvg(drawing))
+      }
+      size={drawing?.size ?? null}
+      sheet={drawing != null && format === "pdf" ? sheetFor(drawing.size, choice) : null}
+      isTransparent={format === "svg" || choice.isTransparent}
+      label={label}
+      className={isSmall ? "h-10 w-13 p-1" : "h-40 p-3"}
+    />
+  );
+  const [only] = files;
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <div
-        className="flex h-40 items-center justify-center overflow-hidden rounded-lg border border-border p-3"
-        style={{ background: format === "svg" || isTransparent ? SQUARES : WHITE }}
-      >
-        {address === null ? null : (
-          <img src={address} alt={gt`Preview of the export`} className="max-h-full max-w-full" />
-        )}
-      </div>
+      {files.length === 1 ? (
+        previewOf(only!.drawing, gt`Preview of the export`, false)
+      ) : (
+        <ul
+          aria-label={gt`Files to export`}
+          className="flex max-h-60 flex-col gap-2 overflow-y-auto"
+        >
+          {files.map(({ id, name, drawing }) => (
+            <li key={id} className="flex items-center gap-2">
+              {previewOf(drawing, gt`Preview of ${{ name }}`, true)}
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 wrap-anywhere">{name}</p>
+                <p className="min-h-4 text-muted-foreground text-xs tabular-nums">
+                  {drawing == null ? null : sizeOf(drawing)}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormatFields
+        choice={choice}
+        paper={
+          choice.paper ??
+          (files.length === 1 && only!.drawing ? paperOf(only!.drawing.size) : "own")
+        }
+        onChange={(next) => setChoice({ ...choice, ...next })}
+      />
+      {files.length > 1 ? null : (
+        // Keeps its line while the drawing is measured.
+        <p className="min-h-5 text-muted-foreground tabular-nums">
+          {only!.drawing == null ? null : sizeOf(only!.drawing)}
+        </p>
+      )}
+      {tooLarge.length === 0 ? (
+        <FileNotes format={format} drawings={drawings} hiddenCount={hiddenCount} />
+      ) : (
+        <TooLarge
+          format={format}
+          scale={scale}
+          largest={
+            EXPORT_SCALES.findLast((each) =>
+              tooLarge.every(({ size }) => (largestScale(size) ?? 0) >= each),
+            ) ?? null
+          }
+        />
+      )}
+      {isUnread ? (
+        <p role="alert" className="text-destructive-foreground text-xs">
+          <T>The preview could not be made. Check your connection, then try again.</T>
+        </p>
+      ) : shown?.files === null ? (
+        <p role="alert" className="text-destructive-foreground text-xs">
+          {format === "png"
+            ? gt`The image could not be made. Try a smaller scale.`
+            : gt`The file could not be made. Try again.`}
+        </p>
+      ) : null}
+      {isUnread ? (
+        <Button variant="outline" onClick={() => setAttempt(attempt + 1)}>
+          <T>Try again</T>
+        </Button>
+      ) : (
+        <Button
+          variant="outline"
+          disabled={!isReady || tooLarge.length > 0 || isBusy}
+          onClick={run}
+        >
+          <DownloadIcon />
+          {isBusy ? (
+            <T context="a file of a drawing is being made">Exporting…</T>
+          ) : files.length > 1 ? (
+            gt`${plural({ count: files.length }, { one: part`Export ${{ count: files.length }} file`, other: part`Export ${{ count: files.length }} files` })}`
+          ) : (
+            <T context="make a file of a drawing">Export</T>
+          )}
+        </Button>
+      )}
+      <p role="status" className="sr-only">
+        {shown?.files == null
+          ? null
+          : shown.files.length === 1
+            ? gt`Exported as ${{ name: shown.files[0]! }}`
+            : gt`${plural({ count: shown.files.length }, { one: part`${{ count: shown.files.length }} file exported`, other: part`${{ count: shown.files.length }} files exported` })}`}
+      </p>
+    </div>
+  );
+}
+
+function FormatFields({
+  choice: { format, scale, isTransparent },
+  paper,
+  onChange,
+}: {
+  readonly choice: ExportChoice;
+  /** The one that is used now, chosen or not. */
+  readonly paper: ExportPaper;
+  readonly onChange: (next: Partial<ExportChoice>) => void;
+}) {
+  const gt = useGT();
+  const switchId = useId();
+  const ownSize = gt`Size of the drawing`;
+  return (
+    <>
       <ToggleGroup
         aria-label={gt`Format`}
         className="w-full *:flex-1"
         value={[format]}
         onValueChange={([next]) => {
-          if (next === "png" || next === "svg") setFormat(next);
+          const chosen = FORMATS.find((each) => each === next);
+          if (chosen !== undefined) onChange({ format: chosen });
         }}
       >
-        <Toggle value="png">PNG</Toggle>
-        <Toggle value="svg">SVG</Toggle>
+        {FORMATS.map((each) => (
+          <Toggle key={each} value={each}>
+            {each.toUpperCase()}
+          </Toggle>
+        ))}
       </ToggleGroup>
-      {format === "svg" ? null : (
+      {format === "pdf" ? (
+        <Select
+          value={paper}
+          onValueChange={(next) => {
+            if (next !== null) onChange({ paper: next });
+          }}
+        >
+          <SelectTrigger size="sm" aria-label={gt`Paper`} className="min-w-0">
+            <span className="min-w-0 truncate">
+              {EXPORT_PAPERS.find(({ id }) => id === paper)?.name ?? ownSize}
+            </span>
+          </SelectTrigger>
+          <SelectPopup alignItemWithTrigger={false}>
+            <SelectItem value="own">{ownSize}</SelectItem>
+            {EXPORT_PAPERS.map(({ id, name }) => (
+              <SelectItem key={id} value={id}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      ) : null}
+      {format === "png" ? (
         <>
           <ToggleGroup
             aria-label={gt`Scale`}
@@ -209,7 +412,7 @@ function ElementExport({ node, box }: { readonly node: DesignNode; readonly box:
             value={[String(scale)]}
             onValueChange={([next]) => {
               const chosen = EXPORT_SCALES.find((each) => String(each) === next);
-              if (chosen !== undefined) setScale(chosen);
+              if (chosen !== undefined) onChange({ scale: chosen });
             }}
           >
             {EXPORT_SCALES.map((each) => (
@@ -226,97 +429,11 @@ function ElementExport({ node, box }: { readonly node: DesignNode; readonly box:
               id={switchId}
               size="sm"
               checked={isTransparent}
-              onCheckedChange={setIsTransparent}
+              onCheckedChange={(next) => onChange({ isTransparent: next })}
             />
           </div>
         </>
-      )}
-      {/* Keeps its line while the drawing is measured. */}
-      <p className="min-h-5 text-muted-foreground tabular-nums">
-        {pixels === null ? null : gt`${{ size: sizeText.size(pixels) }} px`}
-      </p>
-      {drawing === null ? null : fits ? (
-        <FileNotes format={format} fonts={drawing.fonts} shown={drawing.shown} />
-      ) : (
-        <TooLarge scale={scale} largest={largestScale(drawing.size)} />
-      )}
-      {isUnread ? (
-        <p role="alert" className="text-destructive-foreground text-xs">
-          <T>The preview could not be made. Check your connection, then try again.</T>
-        </p>
-      ) : shown?.file === null ? (
-        <p role="alert" className="text-destructive-foreground text-xs">
-          {format === "png"
-            ? gt`The image could not be made. Try a smaller scale.`
-            : gt`The file could not be made. Try again.`}
-        </p>
       ) : null}
-      {isUnread ? (
-        <Button variant="outline" onClick={() => setAttempt(attempt + 1)}>
-          <T>Try again</T>
-        </Button>
-      ) : (
-        <Button variant="outline" disabled={drawing === null || !fits || isBusy} onClick={run}>
-          <DownloadIcon />
-          {isBusy ? (
-            <T context="a file of a drawing is being made">Exporting…</T>
-          ) : (
-            <T context="make a file of a drawing">Export</T>
-          )}
-        </Button>
-      )}
-      <p role="status" className="sr-only">
-        {shown?.file == null ? null : gt`Exported as ${{ name: shown.file }}`}
-      </p>
-    </div>
+    </>
   );
-}
-
-function TooLarge({
-  scale,
-  largest,
-}: {
-  readonly scale: ExportScale;
-  readonly largest: ExportScale | null;
-}) {
-  const gt = useGT();
-  return (
-    <p role="alert" className="text-xs">
-      {largest === null
-        ? gt`This is too large for an image, even at 1×. Export it as SVG, or select a smaller part.`
-        : gt`This is too large for an image at ${{ scale }}×. It fits up to ${{ largest }}×.`}
-    </p>
-  );
-}
-
-/** What the file will not show as this screen does, and what it holds that the screen does not show. */
-function FileNotes({
-  format,
-  fonts: { missing, strays },
-  shown: { isTextCut, hasBlurBehind },
-}: {
-  readonly format: ExportFormat;
-  readonly fonts: ExportFonts;
-  readonly shown: ShownParts;
-}) {
-  const gt = useGT();
-  const notes = [
-    format === "svg" && isTextCut
-      ? gt`A frame cuts some of the text. The file holds that text in full, even the part you do not see.`
-      : null,
-    format === "svg" && hasBlurBehind
-      ? gt`An SVG cannot blur what is behind an element. Export a PNG to keep that blur.`
-      : null,
-    missing.length === 0
-      ? null
-      : gt`Missing fonts: ${{ names: missing.join(", ") }}. Their text is in Inter in the file, as on the drawing.`,
-    format === "svg" && strays !== ""
-      ? gt`Some characters use this device's own fonts, which are not in the file: ${{ characters: strays }}. They may look different elsewhere.`
-      : null,
-  ].filter((note) => note !== null);
-  return notes.map((note) => (
-    <p key={note} className="wrap-anywhere text-muted-foreground text-xs">
-      {note}
-    </p>
-  ));
 }

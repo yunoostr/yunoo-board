@@ -88,7 +88,11 @@ const holdsBlend = ({ children }: DesignNode): boolean =>
 const rectPath = ({ x, y, width, height }: DesignRect) =>
   `M${tidy(x)},${tidy(y)}h${tidy(width)}v${tidy(height)}h${tidy(-width)}Z`;
 
-export function drawingSvg(drawing: PreparedDrawing): string {
+export const drawingSvg = (drawing: PreparedDrawing): string =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(drawingDocument(drawing))}\n`;
+
+/** The same before it is written: a PDF is made of it too (`pdf/drawingPdf.ts`). */
+export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
   const { node, area, size, texts, shown, fontRules } = drawing;
   const file = document.implementation.createDocument(SVG, "svg");
   const make = (tag: string, attributes: Record<string, Value>, held: ReadonlyArray<Node> = []) => {
@@ -375,7 +379,7 @@ export function drawingSvg(drawing: PreparedDrawing): string {
   }
   if (rules.length > 0) root.append(written("style", rules.join("\n")));
   root.append(...parts);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(file)}\n`;
+  return file;
 }
 
 /** A line turns around its own middle, whatever height it is given. */
