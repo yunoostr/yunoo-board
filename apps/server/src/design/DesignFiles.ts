@@ -30,7 +30,7 @@ import {
   type ProjectId,
   ThreadId,
 } from "@yunoo/contracts";
-import { withoutCombinations } from "@yunoo/shared/designCombine";
+import { combineMemory, combineTime, withoutCombinations } from "@yunoo/shared/designCombine";
 import { DESIGN_COPY } from "@yunoo/shared/designCopies";
 import { designFormatOf, drawnDesign } from "@yunoo/shared/designLibrary";
 import { withoutMasks } from "@yunoo/shared/designMask";
@@ -175,6 +175,9 @@ export class DesignFiles extends Context.Service<
 /** A part of a snapshot stays under both. */
 const PART_ELEMENTS = 500;
 const PART_BYTES = 1024 * 1024;
+/** In milliseconds, for shapes that are combined for an older app: in one go, and for a whole file. */
+const COMBINE_SLICE = 80;
+const MOST_COMBINING = 30_000;
 /** The batches a snapshot names: more than a client can have on their way at once. */
 const KNOWN_BATCHES = 100;
 
@@ -1204,7 +1207,7 @@ const make = Effect.gen(function* () {
           snapshot({
             format: file.format,
             revision: input.revision,
-            elements: shownIn(input.format, { ...file, elements, revision: input.revision }),
+            elements: yield* shownIn(input.format, { ...file, elements, revision: input.revision }),
           }),
         );
       }),
@@ -1288,14 +1291,20 @@ const make = Effect.gen(function* () {
     );
 
   /** A file for a client that reads up to `known`: past it, only the drawing, as it is seen. */
-  const shownIn = (known: number | undefined, { format, revision, elements }: DesignFile) =>
-    format > (known ?? FIRST_FORMAT)
-      ? withoutMasks(
-          withoutCombinations(
-            drawnDesign(new Map(elements.map((element) => [element.id, element])), revision),
-          ),
-        )
-      : elements;
+  const shownIn = Effect.fn("DesignFiles.shownIn")(function* (
+    known: number | undefined,
+    { format, revision, elements }: DesignFile,
+  ) {
+    if (format <= (known ?? FIRST_FORMAT)) return elements;
+    const whole = drawnDesign(new Map(elements.map((element) => [element.id, element])), revision);
+    const combine = combineMemory();
+    const isOver = combineTime(MOST_COMBINING);
+    while (true) {
+      const { drawn, isPending } = withoutCombinations(whole, combine, combineTime(COMBINE_SLICE));
+      if (!isPending || isOver()) return withoutMasks(drawn, whole);
+      yield* Effect.yieldNow;
+    }
+  });
 
   const snapshot = (
     file: DesignFile,
@@ -1337,7 +1346,8 @@ const make = Effect.gen(function* () {
           yield* settleOwner(target, owner);
           const { file, elements, batches } = yield* load(owner);
           shown = file;
-          return snapshot({ ...file, elements: shownIn(known, { ...file, elements }) }, batches);
+          const drawn = yield* shownIn(known, { ...file, elements });
+          return snapshot({ ...file, elements: drawn }, batches);
         });
         const moved = resolve(target, { type: "owner" }, false).pipe(
           Effect.flatMap((owner) => storage(readFile(owner))),

@@ -20,6 +20,7 @@ import {
   designPathBounds,
   designPathFromSvg,
   fittedDesignPath,
+  writtenDesignPath,
   mapDesignPath,
   readDesignPath,
 } from "./designPath.ts";
@@ -43,9 +44,15 @@ export interface DesignCombined {
   readonly bounds: Rect | null;
   /** What the shapes cover before they are combined. Null when none has an inside. */
   readonly around: Rect | null;
-  /** The shapes could not be combined: `path` is all of them, as they are. */
+  /** The shapes are too much to combine, for good: they are drawn as they are. */
   readonly hasFailed: boolean;
+  /** There was no time left for them. Until they are combined, they are drawn as they are too. */
+  readonly isPending: boolean;
 }
+const NOTHING_MADE = { path: [], bounds: null, around: null };
+const FAILED: DesignCombined = { ...NOTHING_MADE, hasFailed: true, isPending: false };
+const PENDING: DesignCombined = { ...NOTHING_MADE, hasFailed: false, isPending: true };
+export const isCombined = ({ hasFailed, isPending }: DesignCombined) => !hasFailed && !isPending;
 
 const OPERATIONS: Readonly<Record<DesignCombineOperation, PathBooleanOperation>> = {
   unite: PathBooleanOperation.Union,
@@ -122,37 +129,46 @@ const isAt = (one: DesignCurve["from"], other: DesignCurve["from"]) =>
   one.x === other.x && one.y === other.y;
 /** Pairs of steps looked at, before the count is given up. */
 const MOST_LOOKS = 2_000_000;
-/** What one point takes to be combined, in pairs looked at. */
-const POINT_WORK = 500;
-/** What a combination takes whatever it holds, in crossings. */
-const COST = 4;
 
-/** What is left to spend on combinations. Each one takes its part, also when it is given up. */
-export interface CombineBudget {
-  /** How often curves may cross. */
-  crossings: number;
-  /** Pairs of steps that may be looked at. */
-  work: number;
-  /** Points that may be read, or carried from a combination to the one around it. */
-  points: number;
-}
-/** For one combination, for all of a file on the server, or for a page on the screen. */
-export const combineBudget = (what: "one" | "file" | "page"): CombineBudget => {
-  const times = what === "page" ? 4 : 1;
-  return {
-    crossings: times * DESIGN_LIMITS.combinedCrossings,
-    work: what === "one" ? 2 * MOST_LOOKS : times * 5 * MOST_LOOKS,
-    points: times * 100_000,
-  };
-};
+/** The library cuts a drawing in this many parts across and down, where many curves are close. */
+const PARTS = 256;
+/** Parts that two curves share, over all the pairs. The library takes about a second for these. */
+const MOST_SHARED = 8_000_000;
 
 /**
- * How often the curves cross: the time to combine them goes by that, and not by how many there are. The
- * count is given up, as too high, past what is left of `budget`.
+ * Whether many long curves go through the same place, as the sides of a star with a hundred points:
+ * the library compares each with all the others in every part of the drawing that both are in.
  */
-function crossingsOf(curves: ReadonlyArray<DesignCurve>, budget: CombineBudget): number {
-  const most = Math.min(budget.crossings, DESIGN_LIMITS.combinedCrossings);
-  const mostLooks = Math.min(budget.work, MOST_LOOKS);
+function isTangled(curves: ReadonlyArray<DesignCurve>, around: Rect): boolean {
+  const part = (length: number, whole: number) => (whole === 0 ? 0 : (length / whole) * PARTS);
+  const boxes = curves
+    .map((curve) => {
+      const spots = Array.from({ length: STEPS + 1 }, (_, at) => curveAt(curve, at / STEPS));
+      const [across, down] = [spots.map(({ x }) => x), spots.map(({ y }) => y)];
+      const [left, top] = [Math.min(...across), Math.min(...down)];
+      return { left, top, right: Math.max(...across), bottom: Math.max(...down) };
+    })
+    .sort((one, other) => one.left - other.left);
+  let shared = 0;
+  for (const [index, { right, top, bottom }] of boxes.entries()) {
+    for (let next = index + 1; next < boxes.length; next++) {
+      const other = boxes[next]!;
+      if (other.left > right) break;
+      const tall = Math.min(bottom, other.bottom) - Math.max(top, other.top);
+      if (tall < 0) continue;
+      const wide = Math.min(right, other.right) - other.left;
+      shared += (part(wide, around.width) + 1) * (part(tall, around.height) + 1);
+      if (shared > MOST_SHARED) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether the curves cross too often: the time to combine them goes by that more than by how many
+ * there are. Too many to be counted is too often as well.
+ */
+function crossesTooOften(curves: ReadonlyArray<DesignCurve>): boolean {
   const steps = curves
     .flatMap((curve) => {
       const count = segmentOf(curve)[0] === "L" ? 1 : STEPS;
@@ -169,8 +185,7 @@ function crossingsOf(curves: ReadonlyArray<DesignCurve>, budget: CombineBudget):
     for (let next = index + 1; next < steps.length; next++) {
       const other = steps[next]!;
       if (other.from.x > to.x) break;
-      budget.work--;
-      if (++looks > mostLooks) return Number.POSITIVE_INFINITY;
+      if (++looks > MOST_LOOKS) return true;
       if (Math.max(from.y, to.y) < Math.min(other.from.y, other.to.y)) continue;
       if (Math.max(other.from.y, other.to.y) < Math.min(from.y, to.y)) continue;
       // One goes on from the other. Two that have both ends in common are one over the other.
@@ -179,10 +194,10 @@ function crossingsOf(curves: ReadonlyArray<DesignCurve>, budget: CombineBudget):
       const [wide, tall] = [other.to.x - other.from.x, other.to.y - other.from.y];
       const start = wide * (from.y - other.from.y) - tall * (from.x - other.from.x);
       const end = wide * (to.y - other.from.y) - tall * (to.x - other.from.x);
-      if (start * end <= 0 && ++crossings > most) return Number.POSITIVE_INFINITY;
+      if (start * end <= 0 && ++crossings > DESIGN_LIMITS.combinedCrossings) return true;
     }
   }
-  return crossings;
+  return false;
 }
 
 /** Without the points in the middle of a straight side, which shapes that touch leave behind. */
@@ -244,30 +259,19 @@ function pathOfSegments(paths: ReadonlyArray<Path>): DesignPath | null {
   return made;
 }
 
-/**
- * One for each operation asked for, worked out in one go. The first area is the one at the back.
- * `budget` says what is left of it.
- */
+/** One for each operation asked for, worked out in one go. The first area is the one at the back. */
 export function combineDesignAreas(
   areas: ReadonlyArray<DesignArea>,
   operations: ReadonlyArray<DesignCombineOperation>,
-  budget: CombineBudget = combineBudget("one"),
 ): ReadonlyArray<DesignCombined> {
   const all = areas.flatMap(({ path }) => path);
   const around = designPathBounds(all);
-  const failed: DesignCombined = { path: all, bounds: around, around, hasFailed: true };
-  if (around === null) return operations.map(() => ({ ...failed, hasFailed: false }));
-  const count = pointsIn(all);
-  const isLarge =
-    areas.length > DESIGN_LIMITS.combinedShapes || count > DESIGN_LIMITS.combinedPoints;
-  // Before anything is counted: with nothing left, the count itself would take the time.
-  if (isLarge || budget.crossings <= 0 || budget.work < count * POINT_WORK) {
-    return operations.map(() => failed);
+  if (around === null) {
+    return operations.map(() => ({ ...NOTHING_MADE, hasFailed: false, isPending: false }));
   }
-  budget.work -= count * POINT_WORK;
-  const crossings = crossingsOf(edgesOf(all), budget);
-  if (crossings > budget.crossings) return operations.map(() => failed);
-  budget.crossings -= crossings + COST;
+  if (pointsIn(all) > DESIGN_LIMITS.combinedPoints) return operations.map(() => FAILED);
+  const edges = edgesOf(all);
+  if (isTangled(edges, around) || crossesTooOften(edges)) return operations.map(() => FAILED);
   try {
     const made = new PathBoolean(
       areas.map(({ path, isEvenOdd }) => ({
@@ -278,11 +282,11 @@ export function combineDesignAreas(
     return operations.map((operation) => {
       const path = pathOfSegments(made.get(OPERATIONS[operation]));
       return path === null
-        ? failed
-        : { path, bounds: designPathBounds(path), around, hasFailed: false };
+        ? FAILED
+        : { path, bounds: designPathBounds(path), around, hasFailed: false, isPending: false };
     });
   } catch {
-    return operations.map(() => failed);
+    return operations.map(() => FAILED);
   }
 }
 
@@ -292,46 +296,56 @@ export interface CombinedShape {
   readonly made: DesignCombined | null;
 }
 
-/** Letters that one point of a path takes at least, or nearly. */
-const POINT_LETTERS = 8;
 /**
- * The one shape that a combination makes of those it holds, from the back to the front, each with what
- * it makes itself when it is one too. Past the points of `budget`, paths are left out.
+ * What a combination makes with each of `operations`, of the shapes it holds from the back to the
+ * front. One that holds another that could not be worked out cannot be either.
  */
 export function combineDesignShapes(
   held: ReadonlyArray<CombinedShape>,
-  operation: DesignCombineOperation,
-  budget: CombineBudget,
-): DesignCombined {
-  let isWhole = true;
-  const areas = held.flatMap(({ shape, made }) => {
-    const { data } = shape.props;
-    // A path by its letters, before it is read. Other shapes have a few points.
-    const letters = typeof data === "string" ? data.length : 0;
-    const points = made === null ? letters / POINT_LETTERS : pointsIn(made.path);
-    budget.points -= points;
-    if (points > 0 && budget.points < 0) {
-      isWhole = false;
-      return [];
-    }
-    return designAreaOf(shape, made) ?? [];
-  });
-  const [combined] = combineDesignAreas(areas, [operation], budget);
-  return isWhole ? combined! : { ...combined!, hasFailed: true };
+  operations: ReadonlyArray<DesignCombineOperation>,
+): ReadonlyArray<DesignCombined> {
+  // A hidden one is left out, whatever it makes.
+  const within = held.flatMap(({ shape, made }) =>
+    made === null || shape.props.hidden === true ? [] : [made],
+  );
+  if (within.some(({ hasFailed }) => hasFailed)) return operations.map(() => FAILED);
+  if (within.some(({ isPending }) => isPending)) return operations.map(() => PENDING);
+  // Before any path is read, which takes time too.
+  const letters = held.reduce(
+    (sum, { shape: { props } }) => sum + (typeof props.data === "string" ? props.data.length : 0),
+    0,
+  );
+  if (held.length > DESIGN_LIMITS.combinedShapes || letters > DESIGN_LIMITS.pathLength) {
+    return operations.map(() => FAILED);
+  }
+  return combineDesignAreas(
+    held.flatMap(({ shape, made }) => designAreaOf(shape, made) ?? []),
+    operations,
+  );
 }
 
+/** Says when `duration`, in milliseconds, is over. */
+export const combineTime = (duration: number): (() => boolean) => {
+  const end = performance.now() + duration;
+  return () => performance.now() >= end;
+};
+
 /**
- * `combineDesignShapes`, which works out once what the same shapes make: the copies of a component
- * share the settings of what it holds.
+ * Works out what a combination makes, once for the same shapes: the copies of a component share the
+ * settings of what it holds. When `isOver` says so before it starts, the result is pending, and it is
+ * worked out when it is asked for again.
  */
-export function combineMemory(): typeof combineDesignShapes {
+export function combineMemory() {
   type Known = { readonly held: ReadonlyArray<CombinedShape>; readonly made: DesignCombined };
   const known = new WeakMap<DesignProps, Map<DesignCombineOperation, Known>>();
-  return (held, operation, budget) => {
+  return (
+    held: ReadonlyArray<CombinedShape>,
+    operation: DesignCombineOperation,
+    isOver: () => boolean,
+  ): DesignCombined => {
     const [back] = held;
-    if (back === undefined) return combineDesignShapes(held, operation, budget);
+    if (back === undefined) return combineDesignShapes(held, [operation])[0]!;
     const ways = known.get(back.shape.props) ?? new Map<DesignCombineOperation, Known>();
-    known.set(back.shape.props, ways);
     const before = ways.get(operation);
     const isSame =
       before?.held.length === held.length &&
@@ -342,9 +356,12 @@ export function combineMemory(): typeof combineDesignShapes {
         );
       });
     if (isSame) return before.made;
-    const made = combineDesignShapes(held, operation, budget);
-    ways.set(operation, { held, made });
-    return made;
+    if (isOver()) return PENDING;
+    const [made] = combineDesignShapes(held, [operation]);
+    if (made!.isPending) return PENDING;
+    ways.set(operation, { held, made: made! });
+    known.set(back.shape.props, ways);
+    return made!;
   };
 }
 
@@ -359,28 +376,45 @@ export function combinationBox(props: DesignProps, { around }: DesignCombined) {
   };
 }
 
-/** The path that looks the same as a combination, in its place. */
-export function combinedPath(element: DesignElement, result: DesignCombined): DesignElement {
+/** What a combination takes from the shape at the back, the one that others are taken out of. */
+export const COMBINED_LOOKS = ["fills", "strokes", "effects", "opacity", "blend"] as const;
+
+/** What each result is written as, for all the copies that have it. */
+const writtenResults = new WeakMap<DesignCombined, ReturnType<typeof writtenDesignPath>>();
+
+/** What looks the same as a combination, in its place: a path, or a group of shapes left as they are. */
+export function combinedAs(element: DesignElement, result: DesignCombined): DesignElement {
   const { operation: _, ...looks } = element.props;
+  if (!isCombined(result)) {
+    // The shapes still have their own looks.
+    const place = Object.entries(looks).filter(
+      ([name]) => !COMBINED_LOOKS.some((look) => look === name),
+    );
+    return { ...element, type: "group", props: Object.fromEntries(place) };
+  }
+  const written = writtenResults.get(result) ?? writtenDesignPath(result.path);
+  writtenResults.set(result, written);
+  const box = combinationBox(element.props, result);
   return {
     ...element,
     type: "path",
-    props: {
-      ...looks,
-      ...fittedDesignPath(result.path, combinationBox(element.props, result)),
-      fillRule: result.hasFailed ? "nonzero" : "evenodd",
-    },
+    props: { ...looks, ...fittedDesignPath(result.path, box, written), fillRule: "evenodd" },
   };
 }
 
 /**
  * The elements with a path in the place of each combination and of all it holds, for an app that does
- * not know them. Past a budget for the whole file, the shapes of the others are left as they are.
+ * not know them. Those that `isOver` left no time for are groups: with the same `combine`, another go
+ * has them.
  */
 export function withoutCombinations(
   elements: ReadonlyArray<DesignElement>,
-): ReadonlyArray<DesignElement> {
-  if (!elements.some(({ type }) => type === "combination")) return elements;
+  combine: ReturnType<typeof combineMemory>,
+  isOver: () => boolean,
+): { readonly drawn: ReadonlyArray<DesignElement>; readonly isPending: boolean } {
+  if (!elements.some(({ type }) => type === "combination")) {
+    return { drawn: elements, isPending: false };
+  }
   const held = new Map<string, Array<DesignElement>>();
   for (const element of elements) {
     if (element.parentId === null) continue;
@@ -388,24 +422,33 @@ export function withoutCombinations(
     if (siblings === undefined) held.set(element.parentId, [element]);
     else siblings.push(element);
   }
-  const budget = combineBudget("file");
-  const combine = combineMemory();
-  const gone = new Set<string>();
-  const combined = ({ id, props }: DesignElement): DesignCombined => {
-    const shapes = [...(held.get(id) ?? [])].sort(compareDesignSiblings);
-    const made = shapes.map((shape) => {
-      gone.add(shape.id);
-      return { shape, made: shape.type === "combination" ? combined(shape) : null };
-    });
-    return combine(made, combineOperationOf(props), budget);
+  const results = new Map<string, DesignCombined>();
+  const resultOf = ({ id, props }: DesignElement): DesignCombined => {
+    const before = results.get(id);
+    if (before !== undefined) return before;
+    const shapes = [...(held.get(id) ?? [])]
+      .sort(compareDesignSiblings)
+      .map((shape) => ({ shape, made: shape.type === "combination" ? resultOf(shape) : null }));
+    const result = combine(shapes, combineOperationOf(props), isOver);
+    results.set(id, result);
+    return result;
   };
-  const isInside = new Set(
-    elements.flatMap(({ id, type }) => (type === "combination" ? (held.get(id) ?? []) : [])),
-  );
-  const drawn = elements.map((element) =>
-    element.type === "combination" && !isInside.has(element)
-      ? combinedPath(element, combined(element))
-      : element,
-  );
-  return drawn.filter(({ id }) => !gone.has(id));
+  const gone = new Set<string>();
+  const leaveOut = (id: string) => {
+    for (const shape of held.get(id) ?? []) {
+      if (gone.has(shape.id)) continue;
+      gone.add(shape.id);
+      leaveOut(shape.id);
+    }
+  };
+  const drawn = elements.map((element) => {
+    if (element.type !== "combination") return element;
+    const result = resultOf(element);
+    if (isCombined(result)) leaveOut(element.id);
+    return combinedAs(element, result);
+  });
+  return {
+    drawn: drawn.filter(({ id }) => !gone.has(id)),
+    isPending: [...results.values()].some(({ isPending }) => isPending),
+  };
 }

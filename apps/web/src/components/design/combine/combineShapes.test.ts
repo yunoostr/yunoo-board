@@ -3,12 +3,12 @@ import type { DesignOperation } from "@yunoo/contracts";
 import { showComponent } from "@yunoo/shared/designCopies";
 import { describe, expect, it } from "vite-plus/test";
 
-import { fileOf, treeOf } from "../../../../test/designFile";
+import { type Drawn, fileOf, treeOf } from "../../../../test/designFile";
 import { holdTogether, resizeAll, turnAll, ungroup } from "../designArrange";
 import { detach, makeComponent, ownOperations } from "../copies/designCopies";
 import { addState } from "../copies/designStates";
 import { copyDesign, pasteDesign } from "../designClipboard";
-import { nodesAt, outlinePlace, pickedNode } from "../designTree";
+import { designTree, nodesAt, outlinePlace, pickedNode } from "../designTree";
 import { asDrawn, nodeAt } from "./combinedNode";
 import {
   canCombine,
@@ -278,4 +278,51 @@ it("is copied whole, and put down as a path where the server knows no combinatio
   expect([...alone.values()].map(({ type }) => type)).toEqual(["page", "path"]);
   expect(nodeOf(alone, ids[0]).box).toEqual(nodeOf(whole, ids[0]).combined!.node.box);
   expect(drawnAlone(tree, [])).toEqual([]);
+});
+
+it("combines a large page in several goes, and none of its icons stays wrong", () => {
+  const icons = Array.from({ length: 1_500 }, (_, index): Array<Drawn> => {
+    const id = `icon${index}`;
+    return [
+      [id, "page", "combination", { operation: "subtract", x: index * 200 }],
+      [`${id}-back`, id, "ellipse", { width: 100, height: 100 }],
+      ...[1, 2, 3, 4].map((at): Drawn => [
+        `${id}-${at}`,
+        id,
+        "rectangle",
+        { x: at * 20, y: at * 20, width: 100, height: 100 },
+      ]),
+    ];
+  });
+  const file: DesignElements = new Map(
+    [...fileOf(...icons.flat())].map(([id, element], index) => [
+      id,
+      { ...element, order: `a${String(index).padStart(5, "0")}` },
+    ]),
+  );
+  const go = () => {
+    let left = 400;
+    return designTree(file, "page", 0, () => left-- <= 0);
+  };
+  const first = go();
+  expect(first.isPending).toBe(true);
+  // Its shapes are drawn as they are until its turn comes, and it cannot be flattened yet.
+  const last = first.nodes.get("icon1499")!;
+  expect(asDrawn(last)).toMatchObject({ element: { type: "group" }, box: { x: 299_800 } });
+  expect(asDrawn(last).children).toHaveLength(5);
+  expect(flattenProblem(last)).toBe("pending");
+  const under = nodesAt(first.top, { x: 299_810, y: 50 }, 1);
+  expect(under.map(({ element }) => element.id)).toEqual(["icon1499", "icon1499-back"]);
+  expect(nodesAt(first.top, { x: 299_975, y: 5 }, 1)).toEqual([]);
+  expect(flatten(first, last, "flat", 0)).toEqual([]);
+  let tree = first;
+  for (let index = 0; index < 3; index++) tree = go();
+  expect(tree.isPending).toBe(false);
+  const { data } = asDrawn(tree.nodes.get("icon0")!).element.props;
+  for (const node of tree.top) {
+    expect(asDrawn(node).element).toMatchObject({ type: "path", props: { data } });
+    expect(flattenProblem(node)).toBeNull();
+  }
+  // Done once and for all: the first go has nothing left to do.
+  expect(designTree(file, "page", 0, () => true).top).toEqual(tree.top);
 });

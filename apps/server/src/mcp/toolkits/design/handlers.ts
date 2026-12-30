@@ -13,6 +13,7 @@ import { designHoldProblem } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { DESIGN_LIBRARY, isSavedDesign, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
+import { designLinkOf, relinkedDesignProps } from "@yunoo/shared/designScreens";
 import * as Effect from "effect/Effect";
 import * as Random from "effect/Random";
 import * as Result from "effect/Result";
@@ -435,13 +436,35 @@ const handlers = {
       const saved = [...savedIn(tree.childrenOf(DESIGN_LIBRARY))];
       const typeOf = new Map<string, string>();
       const idOfKey = new Map<string, DesignElementId>();
+      /** A link may name a screen that comes after it. */
+      const linkable = new Map(
+        input.elements.flatMap(({ key }, at) => (key === undefined ? [] : [[key, ids[at]!]])),
+      );
       const stored: Array<DesignProps> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
         const wrong = (message: string) =>
           refuse("invalid_request", `Nothing was drawn. ${nameOf(at)}: ${message}`);
-        const { props: named, added } = yield* bot
+        const { props: attached, added } = yield* bot
           .attach(settings ?? {})
           .pipe(Effect.mapError(({ message }) => wrong(message)));
+        const start =
+          type === "page" && typeof attached.start === "string" ? attached.start : undefined;
+        for (const [setting, screen] of [
+          ["link.to", designLinkOf(attached)?.to] as const,
+          ["start", start] as const,
+        ]) {
+          if (screen === undefined || linkable.has(screen) || tree.get(screen) !== undefined) {
+            continue;
+          }
+          return yield* wrong(
+            `${setting} ${quoted(screen, 64)} is neither an element of this file nor a key of this call.`,
+          );
+        }
+        const idOfScreen = (to: string) => linkable.get(to) ?? to;
+        const named = {
+          ...relinkedDesignProps(attached, idOfScreen),
+          ...(start !== undefined && { start: idOfScreen(start) }),
+        };
         for (const { asset } of added) assets.add(asset);
         const { width, height } = added[0] ?? {};
         const isSized = named.width !== undefined || named.height !== undefined;

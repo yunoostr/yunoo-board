@@ -282,20 +282,23 @@ back, what they have in common, or what an odd number of them cover.
 - **What the shapes make is never in the file.** It would be wrong as soon as someone else, a bot or an
   undo changed one of them. Each side works it out from the shapes, and the screen keeps it until one
   of them changes.
-- **It is drawn as a path** (`combinedPath`): `node.combined.node` is that path, under the id of the
+- **It is drawn as a path** (`combinedAs`): `node.combined.node` is that path, under the id of the
   combination. The canvas, clicks and outlines read it, and an export gets it from `asDrawn`. Nothing
   that draws knows of combinations.
 - **For the rest it is a group** (`isDesignGroup`): its own box only says what it turns around, it is
   drawn larger with its shapes, and Ungroup gives them back as they were. The server gives it the edges
   of all its shapes, which is close enough for what a bot is told.
 - **It holds shapes only**, those `isCombinable` names. Their fill and stroke do not count.
-- **The time goes by how often the curves cross**, not by how many points there are. Past
-  `DESIGN_LIMITS.combinedCrossings`, nothing is worked out: the shapes are shown one over the other and
-  the panel says so. The same happens when the library fails. The library is slowest with the same
-  curve many times over, so sides that lie on each other count too.
-- **A file and a page have a budget for all their combinations** (`combineBudget`): crossings, pairs of
-  curves compared and points read. What comes after it is spent is shown as it is, one over the other,
-  and what holds more points than are left loses some.
+- **The time goes by how often the curves cross, and by how many long ones share a place**, not by how
+  many points there are. Past `DESIGN_LIMITS.combinedCrossings`, or a second of work (`isTangled`),
+  nothing is worked out: the shapes are drawn as they are, as in a group, and the panel says so
+  (`hasFailed`). The same happens when the library fails, and to a combination that holds such a one.
+  Sides that lie on each other count too.
+- **A page combines its shapes a slice at a time**, so that one with thousands of icons opens at once.
+  Those that a slice has no time for are `isPending`: also drawn as they are, never kept, and worked out
+  at one of the next renders (`useCombining`). Nothing is exported or flattened before. The server does
+  the same for an older app, and answers others in between.
+- **Copies share the result** (`combineMemory`), and what it is written as.
 - **The first of them takes the file to format 4**, after 3 for components. A client that asks for less
   gets a path in the place of each (`withoutCombinations`). So does a server without the
   `designCombine` capability when a copy is put down there (`drawnAlone`), and the panel does not
@@ -638,6 +641,30 @@ A component may have several states, such as normal and hovered
 - **Deleting a state that copies show asks which one they take instead**, and both are one batch.
   Deleting it another way, as a bot does, keeps it for its copies as any deleted component.
 - **All the states stay together** when their frame is deleted and a copy still shows one of them.
+
+## From screen to screen
+
+An element may open a screen when it is tapped, and "Try" goes through the screens of a page. The
+rules are in [`designScreens.ts`](../../packages/shared/src/designScreens.ts), for every app, and the
+screen of the computer in [`links/`](../../apps/web/src/components/design/links).
+
+- **A screen is a frame, or a copy, that the page itself holds.** The frame around the states of a
+  component is none.
+- **A link is one setting of the element that is tapped** (`link`: the screen, the transition, its
+  duration and direction), and the first screen one of the page (`start`). Both are optional, so the
+  file keeps its format. A server or an app from before keeps them and does not show them.
+- **A link to a screen that is gone stays**, for when an undo brings the screen back. It is marked on
+  the drawing and in the panel, `design_look` names it, and a tap in a trial says so and opens nothing.
+- **The link of a component is not that of its copies**: two buttons made from one rarely open the same
+  screen. A link on a part of the component is in each copy.
+- **A copy that is a screen stays one when it is detached**: what opened it, and the page that starts
+  with it, name the new frame in the same change. A copy that goes back to its original keeps its link.
+- **What is copied together stays linked together.** Pasted elements, and a page taken from a version,
+  open the new screens. A link to a screen that is not on the page it is put on is left out.
+- **A trial changes nothing and saves nothing.** It is drawn over the editor, which stays as it was
+  under it, so quitting shows the same place. A tap opens the link of the nearest element around what
+  is under the pointer. The keys have one button for each link, in reading order. When someone deletes
+  the screen that is shown, the one before it is.
 
 ## What a bot draws with
 

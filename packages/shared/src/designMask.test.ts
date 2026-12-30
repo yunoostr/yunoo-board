@@ -53,3 +53,19 @@ it("keeps a mask in a mask, whichever comes first in the file", () => {
     expect(shown.get("6")).toMatchObject({ type: "frame", parentId: "7" });
   }
 });
+
+it("cuts nothing along a combination that could not be made", () => {
+  const whole = [
+    element("mask", "mask", null),
+    element("1", "rectangle", "mask", PHOTO),
+    element("2", "combination", "mask"),
+  ];
+  const elements = whole.map((each) =>
+    each.type === "combination" ? { ...each, type: "group" } : each,
+  );
+  expect(withoutMasks(elements, whole).map(({ type }) => type)).toEqual([
+    "group",
+    "rectangle",
+    "group",
+  ]);
+});

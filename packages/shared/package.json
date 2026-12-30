@@ -15,6 +15,7 @@
     "./designOrder": "./src/designOrder.ts",
     "./designPath": "./src/designPath.ts",
     "./designRuns": "./src/designRuns.ts",
+    "./designScreens": "./src/designScreens.ts",
     "./designShapes": "./src/designShapes.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",

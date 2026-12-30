@@ -22,9 +22,13 @@ const numberOr = (value: DesignProps[string] | undefined, other: number) =>
 
 /**
  * The elements with a group in the place of each mask, for an app that knows none: a frame around the
- * shape cuts the others there, along straight sides. Combinations are paths by then.
+ * shape cuts the others there, along straight sides. Combinations are paths by then, or groups, which
+ * cut nothing: `whole` says which were shapes.
  */
-export function withoutMasks(elements: ReadonlyArray<DesignElement>): ReadonlyArray<DesignElement> {
+export function withoutMasks(
+  elements: ReadonlyArray<DesignElement>,
+  whole: ReadonlyArray<DesignElement> = elements,
+): ReadonlyArray<DesignElement> {
   if (!elements.some(({ type }) => type === "mask")) return elements;
   const held = new Map<string, Array<DesignElement>>();
   for (const element of elements) {
@@ -33,6 +37,7 @@ export function withoutMasks(elements: ReadonlyArray<DesignElement>): ReadonlyAr
     if (siblings === undefined) held.set(element.parentId, [element]);
     else siblings.push(element);
   }
+  const typeOf = new Map(whole.map(({ id, type }) => [id, type]));
   const changed = new Map<string, DesignElement>();
   // The copies of a component read its paths again: past what a file may hold, nothing is cut.
   let letters = 0;
@@ -40,7 +45,14 @@ export function withoutMasks(elements: ReadonlyArray<DesignElement>): ReadonlyAr
     if (mask.type !== "mask") continue;
     changed.set(mask.id, { ...(changed.get(mask.id) ?? mask), type: "group" });
     const siblings = (held.get(mask.id) ?? []).sort(compareDesignSiblings);
-    const shape = maskShapeOf(siblings);
+    const chosen = maskShapeOf(
+      siblings.map((each) => ({
+        id: each.id,
+        type: typeOf.get(each.id) ?? each.type,
+        props: each.props,
+      })),
+    );
+    const shape = siblings.find(({ id }) => id === chosen?.id);
     letters += typeof shape?.props.data === "string" ? shape.props.data.length : 0;
     const area = shape && letters <= DESIGN_LIMITS.fileBytes ? designAreaOf(shape, null) : null;
     const bounds = area && designPathBounds(area.path);
