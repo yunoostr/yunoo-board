@@ -15,6 +15,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
+import { StoredName } from "./Automations.ts";
+
 const GraphJson = Schema.fromJsonString(AutomationGraph);
 export const encodeGraph = Schema.encodeEffect(GraphJson);
 
@@ -37,7 +39,7 @@ const ProposalRow = Schema.Struct({
   createdAt: Schema.String,
   updatedAt: Schema.String,
   // The automation as it is now; null for a new one.
-  ownName: Schema.NullOr(Schema.String),
+  ownName: Schema.NullOr(StoredName),
   ownRevision: Schema.NullOr(Schema.Number),
   ownVersion: Schema.NullOr(Schema.Number),
 });
@@ -102,7 +104,7 @@ export const isStale = (row: ProposalRow) =>
 export const appliedName = (row: ProposalRow) =>
   row.automation === null || (row.name !== "" && row.baseName === row.ownName)
     ? row.name
-    : (row.ownName ?? "");
+    : (row.ownName ?? row.name);
 
 /**
  * All that applying it changes and rests on, as text. When it was begun is part of it: one made

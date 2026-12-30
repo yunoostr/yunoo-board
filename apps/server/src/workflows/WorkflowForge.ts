@@ -686,6 +686,8 @@ export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) =
   });
 };
 
+const readProjectId = Schema.decodeOption(ProjectId);
+
 export const layer = Layer.effect(
   WorkflowForge,
   Effect.gen(function* () {
@@ -699,7 +701,13 @@ export const layer = Layer.effect(
     const creations = yield* Effect.serviceOption(WorkflowCreations);
 
     const projectIdOf = Effect.fn("WorkflowForge.projectIdOf")(function* (project: string) {
-      if (!isProjectPath(project)) return ProjectId.make(project);
+      if (!isProjectPath(project)) {
+        // A draft keeps a project that is still to choose: it is asked for, and not there.
+        const id = readProjectId(project);
+        return Option.isSome(id)
+          ? id.value
+          : yield* new WorkflowForgeError({ reason: "No project is chosen." });
+      }
       const found = yield* projects
         .getByWorkspaceRoot(project)
         .pipe(Effect.mapError((cause) => forgeFailure("Could not read the project", cause)));
