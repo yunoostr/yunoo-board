@@ -4,9 +4,10 @@
  * what seems wrong with it. Sizes of text are estimates.
  */
 import type { DesignElement } from "@yunoo/contracts";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import { isObject } from "./botSettings.ts";
-import { boxOf, type DesignTree, quoted, shown, textOf } from "./designTree.ts";
+import { boxOf, type DesignTree, quoted, shown, sizeShown, textOf } from "./designTree.ts";
 
 const MAX_PROBLEMS = 20;
 /** Each is compared with those around it, so a crowded page takes long. */
@@ -21,10 +22,7 @@ const nameOf = ({ id, type, props }: DesignElement) =>
   typeof props.name === "string" ? `${quoted(props.name)} (${id})` : `the ${type} ${id}`;
 
 /** Whether the element places what it holds itself, whatever their x and y. */
-const laysOut = ({ type, props }: DesignElement) =>
-  type === "frame" &&
-  isObject(props.layout) &&
-  (props.layout.mode === "row" || props.layout.mode === "column");
+const laysOut = (element: DesignElement) => autoLayoutOf(element) !== null;
 
 interface Box {
   readonly x: number;
@@ -198,7 +196,7 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
 
 export const describeDesign = (tree: DesignTree, element: DesignElement): string => {
   const parent = parentOf(tree, element);
-  const { x, y, width, height } = boxOf(element);
+  const { x, y } = boxOf(element);
   const inside = tree.insideOf(element.id);
   const problems: Array<string> = [];
   let more = 0;
@@ -218,8 +216,8 @@ export const describeDesign = (tree: DesignTree, element: DesignElement): string
     if (isSeen(each)) for (const child of tree.childrenOf(each.id)) look(child);
   };
   look(element);
-  const size =
-    width === undefined || height === undefined ? "" : `, ${shown(width)}×${shown(height)}`;
+  const measured = sizeShown(element, autoLayoutOf(parent));
+  const size = measured === undefined ? "" : `, ${measured}`;
   const siblings = parent === undefined ? [] : tree.childrenOf(parent.id);
   const place =
     parent === undefined

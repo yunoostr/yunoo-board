@@ -8,6 +8,7 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@yunoo/contracts";
 import { holdsDesignElements } from "@yunoo/shared/designElement";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Effect from "effect/Effect";
 import * as Random from "effect/Random";
@@ -21,6 +22,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
 import { assetsIn, fromBotSettings, isObject, toBotSettings } from "./botSettings.ts";
 import { describeDesign } from "./describeDesign.ts";
+import { layoutChange, sizeOutside } from "./designPlaces.ts";
 import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts";
 import { DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
 
@@ -408,7 +410,7 @@ const handlers = {
   design_update: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { element, elements } = yield* bot.readAt(input);
+      const { element, elements, tree } = yield* bot.readAt(input);
       const props = fromBotSettings(
         element.type,
         element.props,
@@ -422,6 +424,13 @@ const handlers = {
       if (settings.length === 0) {
         return yield* refuse("invalid_request", "Name at least one setting to change.");
       }
+      const layout = layoutChange(tree, elements, element, props.success);
+      if (layout !== undefined && layout.moved.length > 0) {
+        return yield* refuse(
+          "capability_denied",
+          `Nothing was changed. The user locked ${layout.moved.map((id) => quoted(id, 64)).join(", ")} in this frame, and this layout would move it. Ask the user to unlock it first.`,
+        );
+      }
       const version = yield* bot.apply(
         element.id,
         [
@@ -429,8 +438,9 @@ const handlers = {
             type: "update",
             id: element.id,
             expectedVersion: input.version,
-            props: props.success,
+            props: { ...layout?.props, ...props.success },
           },
+          ...(layout?.operations ?? []),
         ],
         isObject(props.success.runs)
           ? "write"
@@ -438,7 +448,13 @@ const handlers = {
             ? "move"
             : "grab",
       );
-      return { version };
+      return {
+        version,
+        ...(layout !== undefined &&
+          layout.guessed > 0 && {
+            note: `What it holds stays where it was, as far as this server can tell: it cannot measure text, and the size of ${layout.guessed} ${layout.guessed === 1 ? "text" : "texts"} was estimated. Tell the user that places may be a little off.`,
+          }),
+      };
     }),
   ),
   design_move: McpToolAccess.actsAsCaller((input) =>
@@ -447,10 +463,12 @@ const handlers = {
       const { element, elements, tree } = yield* bot.readAt(input);
       const { x, y, parent, before } = input;
       const operations: Array<DesignOperation> = [];
+      let holder = element.parentId;
       if (parent !== undefined || before !== undefined) {
         const place = yield* Effect.fromResult(
           placeFor(tree, element.type, { parent, before }, element.id),
         );
+        holder = place.parentId;
         operations.push(
           {
             type: "move",
@@ -462,8 +480,13 @@ const handlers = {
           ...place.moves,
         );
       }
-      if (x !== undefined || y !== undefined) {
-        const settings = { ...(x !== undefined && { x }), ...(y !== undefined && { y }) };
+      const isLaidOut = autoLayoutOf(tree.get(holder ?? "")) !== null;
+      const settings = {
+        ...(!isLaidOut && holder !== element.parentId && sizeOutside(tree, element)),
+        ...(x !== undefined && { x }),
+        ...(y !== undefined && { y }),
+      };
+      if (Object.keys(settings).length > 0) {
         const props = fromBotSettings(element.type, element.props, settings, assetsIn(elements));
         if (Result.isFailure(props)) {
           return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
@@ -474,6 +497,12 @@ const handlers = {
           expectedVersion: input.version,
           props: props.success,
         });
+      }
+      if ((x !== undefined || y !== undefined) && isLaidOut) {
+        return yield* refuse(
+          "invalid_request",
+          "Nothing was changed: that frame places what it holds, whatever their x and y. Say which one it goes before, or change the frame's layout.",
+        );
       }
       if (operations.length === 0) {
         return yield* refuse("invalid_request", "Say where to: x, y, parent or before.");

@@ -3,6 +3,12 @@
 import * as NodeCrypto from "node:crypto";
 
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import {
+  autoLayoutOf,
+  type DesignAutoLayout,
+  type DesignSizing,
+  sizingOf,
+} from "@yunoo/shared/designLayout";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
 import { isObject } from "./botSettings.ts";
@@ -88,16 +94,34 @@ export const boxOf = ({ props }: DesignElement) => ({
   height: numberOf(props, "height"),
 });
 
+/** `342×32`, with fill or hug for a side that follows its frame or what it holds. */
+export const sizeShown = (element: DesignElement, holder: DesignAutoLayout | null) => {
+  const { width, height } = boxOf(element);
+  const sizing = sizingOf(element, holder);
+  const isAuto = holder !== null || autoLayoutOf(element) !== null;
+  const side = (follows: DesignSizing, length: number | undefined) =>
+    isAuto && follows !== "fixed" ? follows : length === undefined ? undefined : shown(length);
+  const [across, down] = [side(sizing.horizontal, width), side(sizing.vertical, height)];
+  return across === undefined || down === undefined ? undefined : `${across}×${down}`;
+};
+
 /** `k3f9 text "Title" v2 24,60 342×32 "Good morning"` */
-const line = (element: DesignElement, depth: number, inside: DesignInside | undefined) => {
+const line = (
+  element: DesignElement,
+  depth: number,
+  inside: DesignInside | undefined,
+  holder: DesignAutoLayout | null,
+) => {
   const { id, type, version, props } = element;
-  const { x, y, width, height } = boxOf(element);
+  const { x, y } = boxOf(element);
   return [
     `${" ".repeat(depth)}${id} ${quoted(type).slice(1, -1)}`,
     typeof props.name === "string" ? quoted(props.name) : undefined,
     `v${version}`,
-    type === "page" ? undefined : `${shown(x)},${shown(y)}`,
-    width === undefined || height === undefined ? undefined : `${shown(width)}×${shown(height)}`,
+    // Where its frame puts it, its x and y say nothing.
+    type === "page" || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
+    sizeShown(element, holder),
+    autoLayoutOf(element)?.direction,
     props.hidden === true ? "hidden" : undefined,
     props.locked === true ? "locked" : undefined,
     type === "text" ? `text ${quoted(textOf(props))}` : undefined,
@@ -135,7 +159,10 @@ export const listDesign = (
   return {
     total: all.length,
     elements: part
-      .map(({ element, depth }) => line(element, depth, tree.insideOf(element.id)))
+      .map(({ element, depth }) => {
+        const holder = element.parentId === null ? undefined : tree.get(element.parentId);
+        return line(element, depth, tree.insideOf(element.id), autoLayoutOf(holder));
+      })
       .join("\n"),
     ...(last !== undefined && start + limit < all.length && { next: last.element.id }),
   };
