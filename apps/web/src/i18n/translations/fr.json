@@ -6404,6 +6404,7 @@
   "ceedf38fa845ab44": "Actualisez les modèles Antigravity dans les paramètres des fournisseurs avant d’envoyer.",
   "b2ef3cadd5361b90": "Ce modèle Antigravity n’est plus disponible. Choisissez-en un autre.",
   "f4a1ee0e0096e94d": "L’environnement a renvoyé une URL de pièce jointe non valide.",
+  "55c1f1fbda09abfe": ["Projet : ", ["project"]],
   "c7b7ceb884664b8e": "Ce message contient une pièce jointe qui ne peut pas être restaurée.",
   "0b183e0210f2132e": ["Impossible de restaurer la pièce jointe : ", ["name"]],
   "cee91d3bcc035e5b": [
@@ -12935,6 +12936,7 @@
   "d636ea8968d17cf4": "Modifier le message en file d’attente",
   "2dc9aa6d357cd5bd": "Retirer le message de la file d’attente",
   "c40dd083ef2241c1": "Afficher moins",
+  "88d6ef5c57943bb2": "Aucun bot correspondant.",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -27087,6 +27089,7 @@
   "3c1b7cb5b0ae0669": "À regarder de près",
   "b4c1ea2f33787ddd": "Un compromis à évaluer",
   "77e43456845c79a6": "Un contrat à vérifier",
+  "ec4b6d358a02aa94": ["D’après les réglages de ", ["name"]],
   "3e2bfa1bf4ad5551": "Une décision produit",
   "639eca5ec1a73f26": "Un risque à juger",
   "391039d1a7a1a337": "Une décision d’accessibilité",

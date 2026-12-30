@@ -6334,6 +6334,7 @@
   "ceedf38fa845ab44": "Uppdatera Antigravity-modellerna i leverantörsinställningarna innan du skickar.",
   "b2ef3cadd5361b90": "Den Antigravity-modellen är inte längre tillgänglig. Välj en annan modell.",
   "f4a1ee0e0096e94d": "Miljön returnerade en ogiltig URL för bilagan.",
+  "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "c7b7ceb884664b8e": "Det här meddelandet har en bilaga som inte kan återställas.",
   "0b183e0210f2132e": ["Kunde inte återställa bilagan: ", ["name"]],
   "cee91d3bcc035e5b": [
@@ -12775,6 +12776,7 @@
   "d636ea8968d17cf4": "Redigera köat meddelande",
   "2dc9aa6d357cd5bd": "Ta bort köat meddelande",
   "c40dd083ef2241c1": "Visa färre",
+  "88d6ef5c57943bb2": "Inga matchande botar.",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -26735,6 +26737,7 @@
   "3c1b7cb5b0ae0669": "Titta noga",
   "b4c1ea2f33787ddd": "En avvägning att väga",
   "77e43456845c79a6": "Ett kontrakt att kontrollera",
+  "ec4b6d358a02aa94": ["Från inställningarna för ", ["name"]],
   "3e2bfa1bf4ad5551": "Ett produktbeslut",
   "639eca5ec1a73f26": "En risk att bedöma",
   "391039d1a7a1a337": "Ett tillgänglighetsbeslut",

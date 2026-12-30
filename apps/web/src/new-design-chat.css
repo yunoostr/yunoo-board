@@ -140,7 +140,7 @@ html[data-new-design] {
     font-weight: 400;
 
     &:hover {
-      background: var(--color-nd-control);
+      background: var(--nd-control);
     }
   }
 
@@ -189,7 +189,7 @@ html[data-new-design] {
   & [data-composer-send] {
     border: 1px solid var(--color-nd-line-selected);
     border-radius: 8px;
-    background: var(--color-nd-control);
+    background: var(--nd-control);
     color: var(--color-nd-text);
     box-shadow: none;
     scale: none;
@@ -256,6 +256,23 @@ html[data-new-design] {
     }
   }
 
+  /* A new thread's faces: one name at a time, the one pointed at before the chosen one. */
+  & [data-new-thread-team] {
+    & [data-place-name] {
+      opacity: 0;
+    }
+
+    & :is([data-pressed], :hover, :focus-visible) > [data-place-name] {
+      opacity: 1;
+    }
+
+    &:has(button:not([data-pressed]):is(:hover, :focus-visible))
+      [data-pressed]:not(:hover)
+      > [data-place-name] {
+      opacity: 0;
+    }
+  }
+
   /* What the next message runs on: one pill at each end of the row under the field. */
   & [data-composer-pill] {
     display: flex;
@@ -285,7 +302,7 @@ html[data-new-design] {
       font-weight: 400;
 
       &:is(button):is(:hover, [data-popup-open], [data-pressed]) {
-        background: var(--color-nd-control);
+        background: var(--nd-control);
         color: var(--color-nd-text);
       }
     }
@@ -309,7 +326,7 @@ html[data-new-design] {
     & [data-composer-effort] {
       padding: 0 0.3125rem;
       border-radius: 5px;
-      background: var(--color-nd-control);
+      background: var(--nd-control);
       font-size: 0.6875rem;
       line-height: 1rem;
       text-box: normal;

@@ -86,6 +86,7 @@ import {
 import { Separator } from "./ui/separator";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
+import { DraftProjectControl } from "./chat/DraftProjectPicker";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import { cn } from "~/lib/utils";
@@ -848,6 +849,12 @@ export const BranchToolbar = memo(function BranchToolbar({
       : m(msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`);
 
   if (newLayout) {
+    // A new thread picks its project here; a started one names it, unless it has none.
+    const choosesProject = draftId !== undefined && !isServerThread;
+    const inNoProject = activeProject.isScratch === true;
+    if (!choosesProject && inNoProject && !showGitControls && !showEnvironmentIndicator) {
+      return null;
+    }
     return (
       <ComposerSurface.ContextStrip
         ref={attachStrip}
@@ -866,9 +873,16 @@ export const BranchToolbar = memo(function BranchToolbar({
               {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
             />
           ) : null}
+          {choosesProject ? (
+            <DraftProjectControl
+              draftId={draftId}
+              activeProjectRef={activeProjectRef}
+              activeProjectTitle={activeProject.title}
+            />
+          ) : null}
           {showGitControls ? (
             <BranchToolbarEnvModeSelector
-              projectTitle={activeProject.title}
+              projectTitle={choosesProject ? undefined : activeProject.title}
               forceNewWorktree={forceNewWorktree}
               envLocked={envModeLocked}
               effectiveEnvMode={effectiveEnvMode}
@@ -878,7 +892,7 @@ export const BranchToolbar = memo(function BranchToolbar({
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
               onUsePreviousWorktree={onUsePreviousWorktree}
             />
-          ) : (
+          ) : choosesProject || inNoProject ? null : (
             <span
               className="inline-flex min-w-0 items-center gap-1.5"
               data-composer-context-control
