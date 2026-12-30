@@ -21,13 +21,14 @@ import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/auto
 import type { AutomationWaits, KnownBots } from "@yunoo/client-runtime/state/automations-by-bot";
 import { type CodeWorkflow, codeWorkflows } from "@yunoo/client-runtime/workflows";
 import { page, userEvent } from "vite-plus/test/browser";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { useAutomationListStore } from "~/automationListStore";
 import type { EnvironmentProposal, UnreadAutomations, WaitingApproval } from "~/state/automations";
 import type { LinkedMachine } from "~/state/linkedMachines";
 import type { EnvironmentCodeWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { render } from "../../../test/render";
 
 const mac = "mac" as EnvironmentId;
@@ -203,6 +204,10 @@ vi.mock("~/state/use-atom-command", () => ({
   },
 }));
 
+import { FrameList } from "../new-design/appFrameSlots";
+import { AutomationsBar } from "../new-design/automations/AutomationsBar";
+import { AutomationsHome } from "../new-design/automations/AutomationsHome";
+import { useAutomationsView } from "../new-design/automations/automationsView";
 import { AutomationsPage } from "./AutomationsPage";
 
 /** The narrowest window the page is made for. */
@@ -1548,4 +1553,88 @@ it("keeps the bot's name in view while its automations scroll, clear of the focu
   await vi.waitFor(() =>
     expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(stuck().bottom),
   );
+});
+
+describe("in the new design", () => {
+  const bar = () => (
+    <NewDesignFrame>
+      <FrameList title="Automations">
+        <AutomationsBar />
+      </FrameList>
+    </NewDesignFrame>
+  );
+  const seedBar = () => {
+    seed();
+    store.unread = [];
+    useAutomationsView.setState({ show: "all", query: null, machines: [], last: null });
+  };
+
+  it("lists what waits for its owner, what is on and what is paused, and searches them", async () => {
+    seedBar();
+    store.proposals = [
+      {
+        environmentId: mac,
+        proposal: proposal("p1", "Rappel des stages"),
+      },
+    ];
+    await using _viewport = await narrowDesktop();
+    await using screen = await render(bar());
+    const list = screen.getByRole("navigation", { name: "The page's list" });
+    await expect.element(list.getByRole("heading", { name: "To approve" })).toBeVisible();
+    await expect
+      .element(list.getByRole("link", { name: /^Rappel des stages/ }))
+      .toHaveAttribute("href", "/automations/mac/p1/proposal");
+    await expect.element(list.getByRole("heading", { name: "Paused" })).toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "Paused 1" }));
+    await expect.element(list.getByRole("link")).toHaveAccessibleName(/^Surveiller la CI de nuit/);
+    await userEvent.click(screen.getByRole("tab", { name: "All" }));
+    await userEvent.click(screen.getByRole("button", { name: "Search an automation" }));
+    await userEvent.keyboard("rapport");
+    await expect.element(list.getByRole("link")).toHaveAccessibleName(/^Rapport du lundi/);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(list.getByRole("link", { name: /^Doublons/ })).toBeVisible();
+  });
+
+  it("names one that can no longer be read, among the others", async () => {
+    seedBar();
+    store.entries = [
+      ...store.entries,
+      {
+        environmentId: mac,
+        automation: automation("a9", "Vieille", { cannotStart: "unreadable" }),
+      },
+    ];
+    store.unread = [{ environmentId: vps, isListed: true }];
+    await using _viewport = await narrowDesktop();
+    await using screen = await render(bar());
+    await expect
+      .element(screen.getByRole("link", { name: /^Vieille.*It can no longer be read/ }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("link", { name: /^Rapport du lundi/ })).toBeVisible();
+    await expect.element(screen.getByText(/automations on VPS could not be read/)).toBeVisible();
+    store.unread = [];
+  });
+
+  it("opens on the first one that is on, and says first that all were paused", async () => {
+    seedBar();
+    await using _viewport = await narrowDesktop();
+    const home = (
+      <NewDesignFrame>
+        <AutomationsHome search={{}} />
+      </NewDesignFrame>
+    );
+    {
+      await using screen = await render(home);
+      await vi.waitFor(() =>
+        expect(screen.router?.state.location.pathname).toBe("/automations/mac/a1"),
+      );
+    }
+    store.entries = store.entries.map(({ automation: each, environmentId }) => ({
+      environmentId,
+      automation: { ...each, enabled: false, pausedTogether: true },
+    }));
+    await using screen = await render(home);
+    await expect.element(screen.getByText(/paused with “Pause all” on Mac/)).toBeVisible();
+    expect(screen.router?.state.location.pathname).toBe("/");
+  });
 });

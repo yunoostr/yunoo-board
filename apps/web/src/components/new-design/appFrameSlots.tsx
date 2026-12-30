@@ -1,4 +1,4 @@
-import { createContext, use, type ReactNode } from "react";
+import { createContext, use, useLayoutEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** The new frame's places that a page fills from inside its own tree. Null until they mount. */
@@ -9,6 +9,10 @@ export interface AppFrameSlots {
   readonly tools: HTMLElement | null;
   /** Everything under the top row beside the icon column: Settings and Usage cover it. */
   readonly page: HTMLElement | null;
+  /** The bar's panel, while a page shows its own list there. */
+  readonly list: HTMLElement | null;
+  /** Names the open page above its list, which takes the bot bar's place. Null gives it back. */
+  readonly setListTitle: (title: string | null) => void;
 }
 
 export const AppFrameContext = createContext<AppFrameSlots | null>(null);
@@ -29,7 +33,7 @@ function FrameSlot({
   name,
   children,
 }: {
-  readonly name: keyof AppFrameSlots;
+  readonly name: "topRow" | "tools" | "list";
   readonly children: ReactNode;
 }) {
   const frame = useAppFrame();
@@ -46,4 +50,22 @@ export function FrameTopRow({ children }: { readonly children: ReactNode }) {
 /** Puts a page's tools at the end of the new frame's top row. */
 export function FrameTools({ children }: { readonly children: ReactNode }) {
   return <FrameSlot name="tools">{children}</FrameSlot>;
+}
+
+/** Puts a page's own list, such as its projects, in the bar's panel, under the page's title. */
+export function FrameList({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  const setListTitle = useAppFrame()?.setListTitle;
+  // Before the first paint, so the bot bar never shows through a page that has its own list.
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the frame is above the page that names itself
+  useLayoutEffect(() => {
+    setListTitle?.(title);
+    return () => setListTitle?.(null);
+  }, [setListTitle, title]);
+  return <FrameSlot name="list">{children}</FrameSlot>;
 }
