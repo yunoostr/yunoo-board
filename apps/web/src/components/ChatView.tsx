@@ -68,6 +68,7 @@ import {
   deriveProactiveSubagentsKey,
   hasActiveFamilySubagents,
 } from "./chat/threadSubagentsPanel.logic";
+import { threadTakesReactions } from "@yunoo/client-runtime/state/message-reactions";
 import { subagentRequest } from "@yunoo/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
 import { isScratchProject } from "@yunoo/client-runtime/state/projects";
@@ -1537,13 +1538,12 @@ export default function ChatView(props: ChatViewProps) {
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
     : (primaryEnvironment?.serverConfig ?? null);
-  const threadHandoffState = serverThread?.handoff?.state;
-  const canReact =
-    canOperateThread &&
-    serverConfig?.environment.capabilities.messageReactions === true &&
-    !isProviderSubagent &&
-    threadHandoffState !== "departing" &&
-    threadHandoffState !== "departed";
+  const canReact = threadTakesReactions({
+    canOperateThread,
+    supported: serverConfig?.environment.capabilities.messageReactions,
+    isProviderSubagent,
+    handoffState: serverThread?.handoff?.state,
+  });
   const resumableRunId =
     !isServerThread || serverProjection === null
       ? null

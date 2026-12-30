@@ -86,6 +86,15 @@ function citationSegments(
   });
 }
 
+/** The words a reader sees in a reply, without its markup. */
+export function assistantMessageWords(markdown: string): string {
+  const words = citationSegments(markdown)
+    .map((segment) => segment.text)
+    .filter((text) => text.trim().length > 0)
+    .join("\n");
+  return words.trim().length > 0 ? words : markdown;
+}
+
 function occurrences(text: string, quote: string): number[] {
   const result: number[] = [];
   for (let index = text.indexOf(quote); index !== -1; index = text.indexOf(quote, index + 1))
