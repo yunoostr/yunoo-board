@@ -494,6 +494,8 @@ export interface ChatComposerProps {
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
+  /** Told whether there is something to send. Null while nobody needs to know. */
+  onUnsentChange: ((hasUnsent: boolean) => void) | null;
   pendingUserInputs: PendingUserInput[];
   activePendingIsResponding: boolean;
   respondingRequestIds: RuntimeRequestId[];
@@ -673,6 +675,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingApproval: incomingPendingApproval,
     pendingApprovals,
     onHeldRequestIdsChange,
+    onUnsentChange,
     pendingUserInputs: incomingPendingUserInputs,
     activePendingIsResponding: incomingPendingIsResponding,
     respondingRequestIds,
@@ -1491,6 +1494,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     : null;
   const hasMessageToSend = composerSendState.hasSendableContent || messageHasPreparingImages;
+  const hasUnsent =
+    hasMessageToSend ||
+    composerDraftHasUserContent(composerDraft) ||
+    allPreparingComposerImages.length > 0 ||
+    (activePendingProgress !== null &&
+      Object.values(activePendingDraftAnswers).some(
+        ({ customAnswer, selectedOptionValues, attachmentCount }) =>
+          (customAnswer ?? "").trim() !== "" ||
+          (selectedOptionValues?.length ?? 0) > 0 ||
+          (attachmentCount ?? 0) > 0,
+      ));
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- tells a panel that shows the composer, without lifting what is typed
+  useLayoutEffect(() => {
+    onUnsentChange?.(hasUnsent);
+  }, [hasUnsent, onUnsentChange]);
   const showResumeAction =
     canResume &&
     !composerDraftHasUserContent(composerDraft) &&

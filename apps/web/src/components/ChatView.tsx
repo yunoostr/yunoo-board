@@ -694,6 +694,7 @@ export default function ChatView(props: ChatViewProps) {
   const localComposerRef = useRef<ChatComposerHandle | null>(null);
   const composerRef = useComposerHandleContext() ?? localComposerRef;
   const composerPlace = useComposerPlace();
+  const [hasUnsent, setHasUnsent] = useState(false);
   const queuedRunEdit = useQueuedRunEdit({
     environmentId,
     routeThreadRef,
@@ -3980,6 +3981,9 @@ export default function ChatView(props: ChatViewProps) {
             composerMounted && rightPanelOpen && (rightPanelMaximized || shouldUsePlanSidebarSheet)
               ? composerPlace.slot
               : null,
+          isComposerInUse: composerPlace.isInUse,
+          hasUnsent,
+          isSending: isSendBusy || optimisticUserMessages.length > 0,
           canAsk: composerMounted && canOperateThread && !isThreadHeldInQueue(activeThreadShell),
           isKnown: !threadDetailLoading,
           work: isWorking
@@ -4484,6 +4488,11 @@ export default function ChatView(props: ChatViewProps) {
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
+                                onUnsentChange={
+                                  rightPanelOpen && renderedRightPanelSurface?.kind === "design"
+                                    ? setHasUnsent
+                                    : null
+                                }
                                 pendingUserInputs={pendingUserInputs}
                                 activePendingIsResponding={activePendingIsResponding}
                                 respondingRequestIds={respondingRequestIds}

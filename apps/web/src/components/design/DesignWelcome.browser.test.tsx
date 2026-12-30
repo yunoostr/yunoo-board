@@ -255,6 +255,73 @@ it("leaves for good with the first element, but not under someone's words", asyn
   expect(editor()).toBe(box);
 });
 
+it("stays under an answer that is being written", async () => {
+  await using design = await open("thread-answer", { given: asking });
+  await expect.element(page.getByText("Which colour do you want?")).toBeVisible();
+  await userEvent.click(editor());
+  await userEvent.keyboard("Teal, li");
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  await userEvent.keyboard("ke the sea");
+  expect(isInDesign()).toBe(true);
+  expect(written()).toBe("Teal, like the sea");
+
+  await page.getByRole("button", { name: "Hand" }).click();
+  await expect.poll(isInDesign).toBe(false);
+});
+
+it.each([
+  { words: "With a blue title", staysAfter: true },
+  { words: "", staysAfter: false },
+])("stays while a menu of the composer is open, with '$words'", async ({ words, staysAfter }) => {
+  await using design = await open(`thread-menu-${words.length}`);
+  await userEvent.click(editor());
+  if (words !== "") await userEvent.keyboard(words);
+  await page.getByRole("button", { name: /GPT/ }).click();
+  const menu = page.getByRole("listbox");
+  await expect.element(menu).toBeVisible();
+  await expect.poll(() => document.activeElement?.closest("[data-design-panel]")).toBeNull();
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  expect(isInDesign()).toBe(true);
+  await expect.element(menu).toBeVisible();
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.poll(isInDesign).toBe(staysAfter);
+});
+
+it("stays with an image that has no words yet", async () => {
+  await using design = await open("thread-image");
+  await userEvent.click(editor());
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 8;
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done));
+  const data = new DataTransfer();
+  data.items.add(new File([blob!], "sketch.png", { type: "image/png" }));
+  editor().dispatchEvent(
+    new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+  );
+  await expect.element(page.getByRole("img", { name: "sketch.png" })).toBeVisible();
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  expect(isInDesign()).toBe(true);
+  expect(document.activeElement).toBe(editor());
+});
+
+it("shows why a request was refused when a drawing came while it was sent", async () => {
+  await using design = await open("thread-late-refusal", { isHeld: true });
+  await userEvent.click(editor());
+  await userEvent.keyboard("a bakery{Enter}");
+  await expect.poll(() => turns().length).toBe(1);
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  await rejectPendingCommand("The disk is full.");
+  await expect.element(page.getByText("The disk is full.")).toBeVisible();
+  await expect.poll(written).toBe("a bakery");
+  expect(isInDesign()).toBe(true);
+});
+
 it("stays out of the way of a text written on the canvas", async () => {
   await using _ = await open("thread-text");
   await expect.element(question).toBeVisible();
@@ -305,6 +372,9 @@ it("does not say that nothing was drawn before the request has run", async () =>
         canAsk: true,
         isKnown: true,
         work,
+        isComposerInUse: () => false,
+        hasUnsent: false,
+        isSending: false,
         banners: null,
         onStart: () => {},
       }}

@@ -12,6 +12,12 @@ export interface DesignConversation {
    * in sight beside the panel, with its composer, and in a thread without one.
    */
   readonly composerSlot: RefCallback<HTMLElement> | null;
+  /** Someone is at that composer or in one of its menus. */
+  readonly isComposerInUse: () => boolean;
+  /** The composer holds something to send: a text, a file, an answer to a question. */
+  readonly hasUnsent: boolean;
+  /** What was sent has neither arrived nor been refused. */
+  readonly isSending: boolean;
   /** False where no request can be written: a read-only device, a closed thread. */
   readonly canAsk: boolean;
   /** False until the thread is there, so nothing is offered that a moment later goes away. */

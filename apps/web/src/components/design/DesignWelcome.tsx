@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { type RefObject, use, useLayoutEffect, useRef, useState } from "react";
 
-import { useComposerDraftStore } from "~/composerDraftStore";
+import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
 import { cn } from "~/lib/utils";
 import { useBotsOf } from "~/state/bots";
 import { StillBotAvatar } from "../bots/BotAvatar";
@@ -134,11 +134,13 @@ function DesignQuestion({
   readonly isEmpty: boolean;
   readonly onEnd: () => void;
 }) {
-  const { botId, composerSlot, draftTarget, work } = conversation;
+  const { botId, composerSlot, draftTarget, isComposerInUse, isSending, work } = conversation;
   const place = useRef<HTMLDivElement>(null);
-  const hasDraft = useComposerDraftStore(
-    (store) => (store.getComposerDraft(draftTarget)?.prompt ?? "").trim() !== "",
+  // Read here too: a refused request is back in the draft one render before the composer says so.
+  const hasDraft = useComposerDraftStore((store) =>
+    composerDraftHasUserContent(store.getComposerDraft(draftTarget)),
   );
+  const hasUnsent = conversation.hasUnsent || hasDraft;
   const { bots, loaded: areBotsLoaded } = useBotsOf(botId === null ? null : environmentId);
   const bot = bots.find(({ id }) => id === botId);
   // The thread a request was sent in, null for one that its first message is about to start.
@@ -156,18 +158,25 @@ function DesignQuestion({
   useLayoutEffect(() => {
     if (isEmpty) return;
     const composer = place.current;
-    const isWriting = composer?.contains(document.activeElement) === true;
-    if (!isWriting || !hasDraft) {
-      if (isWriting) canvas.current?.focus({ preventScroll: true });
+    const focused = document.activeElement;
+    const isInComposer = composer?.contains(focused) === true;
+    const isInMenu = !isInComposer && focused !== document.body;
+    if (!isComposerInUse() || !(hasUnsent || isSending || isInMenu)) {
+      if (isInComposer) canvas.current?.focus({ preventScroll: true });
       onEnd();
       return;
     }
-    // Someone is in the middle of a sentence: the composer alone stays, where it is, until the
-    // sentence is sent or they go on to something else in Design.
+    // Someone is in the middle of a sentence or in a menu: the composer alone stays, where it is,
+    // until the sentence has gone or they go on to something else in Design. A refused one comes
+    // back there, with the reason.
     const panel = canvas.current?.closest("[data-design-panel]");
-    const onElsewhere = ({ target }: Event) => {
-      if (!(target instanceof Node) || composer?.contains(target)) return;
-      if (panel?.contains(target)) onEnd();
+    const onElsewhere = ({ target, type }: Event) => {
+      if (!(target instanceof Node) || !panel?.contains(target)) return;
+      if (composer?.contains(target) !== true) onEnd();
+      // Back from a menu with nothing written: the canvas takes the focus, which ends it.
+      else if (type === "focusin" && !hasUnsent && !isSending) {
+        canvas.current?.focus({ preventScroll: true });
+      }
     };
     document.addEventListener("pointerdown", onElsewhere, true);
     document.addEventListener("focusin", onElsewhere, true);
@@ -221,7 +230,7 @@ function DesignQuestion({
             ) : (
               <>
                 {conversation.canAsk ? <Starters conversation={conversation} /> : null}
-                {asked !== null && work === "ended" && !hasDraft ? (
+                {asked !== null && work === "ended" && !hasUnsent ? (
                   <p className="px-1 pt-2 text-muted-foreground text-sm">
                     <T>Nothing is drawn yet. The conversation says what happened.</T>
                   </p>
