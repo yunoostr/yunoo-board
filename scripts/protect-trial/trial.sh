@@ -19,7 +19,7 @@ secret=FAKE-SECRET-7f3a91
 
 # The mounted folder may be readable by root only: the owner reads the scripts from a copy, as the
 # server hands them over in its arguments rather than from a file.
-mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/aside.sh /work/worktree.sh /work/commit.sh /work/chat.sh /opt/trial/
+mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/aside.sh /work/worktree.sh /work/commit.sh /work/chat.sh /work/read.sh /opt/trial/
 chmod 755 /opt/trial && chmod 644 /opt/trial/*
 id owner >/dev/null 2>&1 || useradd -m -s /bin/sh owner
 id other >/dev/null 2>&1 || useradd -m -s /bin/sh other
@@ -233,6 +233,11 @@ in_copy() { su yunoo-bots -s /bin/sh -c "git -C $1"; }
 bring
 check "the bots' copy has the owner's branches as owner/* only" "in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null && in_copy '$copy rev-parse -q --verify refs/remotes/owner/feature' >/dev/null && [ -z \"\$(in_copy '$copy for-each-ref refs/heads/')\" ]"
 check "the copy is the bots' alone" "[ \"\$(stat -c '%U %a' $copy)\" = 'yunoo-bots 700' ]"
+# A file of the bots', read as Yunoo does for the app: $1 the folder, $2 the file.
+reads() { su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/read.sh)\" yunoo-read $1 $2 1000" 2>/dev/null; }
+su yunoo-bots -s /bin/sh -c "cd $copy && mkdir -p ~/.codex && echo FAKE-SIGN-IN >~/.codex/auth.json && ln -s ~/.codex/auth.json linked && ln ~/.codex/auth.json hard"
+check "the owner reads the bots' files, but never a sign-in, under any name" "reads $copy HEAD | grep -q 'refs/heads/' && ! { reads $copy linked; reads $copy hard; reads /var/lib/yunoo-bots .codex/auth.json; } | grep -q ."
+su yunoo-bots -s /bin/sh -c "cd $copy && rm -rf linked hard ~/.codex"
 check "the copy holds no untracked file and no stash" "! in_copy '$copy log --all --format=%H -- .env; git -C $copy rev-parse -q --verify refs/stash' | grep -q ."
 check "the copy pushes where the owner's repository does, without its token" "[ \"\$(in_copy '$copy remote get-url origin')\" = https://example.invalid/demo.git ]"
 check "the token is in no command line and not in sudo's log" "! grep -q FAKETOKEN42 /var/log/sudo.log && ! in_copy '$copy config --list' | grep -q FAKETOKEN42"
@@ -409,5 +414,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 123 || echo 112)
+expected=$([ "$mode" = plain ] && echo 124 || echo 113)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

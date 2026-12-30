@@ -20,7 +20,7 @@ import { BOT_CANNOT_START_ERROR_CODE, type ProviderInstanceConfig } from "@yunoo
 import type { ProviderAdapterV2BotFolders } from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerConfig from "../config.ts";
 import { give, givenRoot, givenServerRoot } from "./botFolders.ts";
-import { opensBotsFolder } from "./botsCommand.ts";
+import { opensBotsFolder, ownersFolder } from "./botsCommand.ts";
 import { blockedInstance, blockedText, isSignInVariable, runsProtected } from "./botReadiness.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeSignIns, type SignIns } from "./signIns.ts";
@@ -35,6 +35,7 @@ import {
   BOT_ASIDES_MAX,
   BOT_CHAT_SCRIPT,
   BOT_COPY_SCRIPT,
+  BOT_READ_NAMED_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
@@ -432,12 +433,20 @@ export const make = Effect.gen(function* () {
     }
     const failed = (why: string) =>
       new BotAccountError({ reason: `The bots' copy of ${repository} ${why}.` });
+    // Read as the owner, so from a folder of the owner's, and the same one all along.
+    const from = yield* ownersFolder(repository).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+    );
+    if (Option.isNone(from)) {
+      return yield* failed("can't be made: that folder is already the bots'");
+    }
     const run = `${prefix}copy-${NodeCrypto.createHash("sha256").update(copy).digest("hex").slice(0, 12)}`;
     const asOwner = (args: ReadonlyArray<string>, stdin?: string) =>
       runner
         .run({
           command: "git",
-          args: ["-C", repository, ...args],
+          args: ["-C", from.value, ...args],
           timeout: "1 minute",
           ...(stdin === undefined ? {} : { stdin }),
         })
@@ -498,7 +507,7 @@ export const make = Effect.gen(function* () {
             "git",
             [
               "-C",
-              repository,
+              from.value,
               "pack-objects",
               "--stdout",
               "--revs",
@@ -727,6 +736,19 @@ export const make = Effect.gen(function* () {
     }) {
       const state = !botThread || !protects(platform) ? Option.none() : yield* readState;
       if (Option.isNone(state)) {
+        // An agent of the owner's obeys the instructions and settings of the folder it starts in.
+        const owners =
+          cwd == null || !protects(platform)
+            ? Option.some(cwd)
+            : yield* ownersFolder(cwd).pipe(
+                Effect.provideService(FileSystem.FileSystem, fs),
+                Effect.provideService(Path.Path, path),
+              );
+        if (Option.isNone(owners)) {
+          return yield* new BotAccountError({
+            reason: `This thread is open in ${cwd}, a folder of the protected bots, and would run under your account: its agent didn't start. Start a new thread in the project.`,
+          });
+        }
         settle(threadId, providerSessionId, "owner");
         return;
       }
@@ -899,7 +921,7 @@ export const make = Effect.gen(function* () {
             "--",
             "/bin/sh",
             "-c",
-            'test -f "$1" && exec head -c "$2" -- "$1"',
+            BOT_READ_NAMED_SCRIPT,
             "yunoo-read",
             file,
             String(maxBytes + 1),
@@ -909,6 +931,11 @@ export const make = Effect.gen(function* () {
           outputMode: "truncate",
         })
         .pipe(Effect.option);
+      if (Option.isSome(result) && Number(result.value.code) === 4) {
+        return yield* new BotAccountError({
+          reason: `${file} is among the hidden files ${state.account} keeps to itself in its home. Write the file in the thread's folder.`,
+        });
+      }
       if (Option.isNone(result) || result.value.code !== 0) {
         return yield* new BotAccountError({
           reason: `${file} isn't a file ${state.account} can read.`,
