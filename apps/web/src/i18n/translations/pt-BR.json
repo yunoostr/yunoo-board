@@ -16486,6 +16486,7 @@
     ]
   ],
   "435d00256ca16f9e": "Abrindo...",
+  "b5f6e56f45b31c3a": "Perguntar a um bot",
   "353cf4b9aaab5043": "Fazer uma pergunta",
   "84deec4023218146": [
     "Adiciona ",
@@ -16534,6 +16535,7 @@
   "591d0c71e4717e80": "Confirmar o merge?",
   "4da923a8a4e1a3ee": "Mesclar agora",
   "d795226536612d09": "Confirmar o merge automático?",
+  "c04a36e4552e29d5": "Mesclar quando tudo estiver verde",
   "407cf5c07f44ac11": "Ativar merge automático",
   "b820d1850204d197": "Confirmar o fechamento?",
   "1b4dcafee2f07c18": [
@@ -16553,6 +16555,8 @@
   "2e499c9f5bdb7959": "Excluindo o branch...",
   "24894c6827082fb9": "Excluir branch",
   "7cbc47dbf1db8280": "Reconecte para excluir este branch",
+  "eafb764cfdd0859f": ["Trazer ", ["branch"], " de novo com rebase"],
+  "e84f922f02b1cb58": ["Trazer ", ["branch"], " de novo"],
   "1a573846e5637317": "Atualizar",
   "15eb78d09462585e": "Um passeio pelo diff e pelo que ler com atenção.",
   "8b4eec0d51aba17c": "Permitir edições dos mantenedores",
@@ -16590,6 +16594,11 @@
       }
     }
   ],
+  "c6fb29d6cf53fd2b": "Escolher quem revisa",
+  "7f5c93624a6010b0": "Ver a pilha",
+  "ca8c46445f81f38d": "Visualização em duas colunas",
+  "17c95978a968c151": "Ocultar arquivos de teste",
+  "af75b636c7563b54": "Mais ações",
   "6d68e5b480f74ad2": [
     "Não foi possível carregar a atividade",
     " ",
@@ -16740,6 +16749,7 @@
   "c6f9bb1c747cc0f0": "Quebrar linhas",
   "cc988b75573bfe24": "Empilhado",
   "1ca9279177fc7377": "Lado a lado",
+  "e8733ed2bde21c42": "Mostrar os arquivos",
   "17767b6a57f72117": [
     "Linha ",
     {
@@ -16829,6 +16839,8 @@
       }
     ]
   ],
+  "287ee6e9e88190a9": "Dar minha opinião",
+  "871016980bc30e69": "Comentar",
   "af431acfc9a22dfc": [
     "Editor de mensagens ",
     [
@@ -17143,6 +17155,7 @@
   ],
   "becf3e34a74397c7": "Não foi possível verificar a participação na pilha",
   "6b9d2b7e175ebfa0": "Verificando a participação na pilha…",
+  "7b0fa4e0522cb15e": ["Passar para ", ["bot"]],
   "d3e7281c3d7f33f1": "Merge automático",
   "d37a348d26551bcc": [
     "Recolher o painel ",
@@ -26733,6 +26746,9 @@
   "366bcd21c36be92b": "Fechados",
   "91700efa272e0c6c": "Para você revisar",
   "5629aa0a8565efb4": "Abertos",
+  "08c3ec83d61496da": "Adicionado",
+  "28ff1060a1e3b127": "Excluído",
+  "955a3b682fa6a334": "Voltar aos pull requests",
   "54be3592ceac7c09": [
     [
       "total",

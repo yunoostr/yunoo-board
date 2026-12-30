@@ -29,7 +29,10 @@ export function PullRequestComposer({
   onCommented,
   onReviewSubmitted,
   openReviewRequest,
+  inHeader = false,
 }: {
+  /** The new design's button in the header: it opens on the review, whose name it carries. */
+  inHeader?: boolean;
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   detail: PullRequestDetailView;
@@ -78,13 +81,19 @@ export function PullRequestComposer({
     <Popover
       open={open}
       onOpenChange={(next) => {
-        if (next) setRequestedMode(reviewStarted ? "review" : "comment");
+        if (next) setRequestedMode(reviewStarted || inHeader ? "review" : "comment");
         setOpen(next);
       }}
     >
       {open ? <OpenPopupRegistration /> : null}
       <PopoverTrigger
-        render={<Button size="icon" variant="floating" />}
+        render={
+          inHeader ? (
+            <Button size="xs" variant="outline" />
+          ) : (
+            <Button size="icon" variant="floating" />
+          )
+        }
         aria-label={
           pendingComments.length > 0
             ? gt`${plural(
@@ -127,19 +136,37 @@ export function PullRequestComposer({
                 )}`
         }
       >
-        <MessageSquareIcon className="size-4" />
-        {pendingComments.length > 0 ? (
-          <span
-            aria-hidden
-            className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
-          >
-            {pendingComments.length}
-          </span>
-        ) : null}
+        {inHeader ? (
+          <>
+            <span className="@max-[30rem]/pr-header:hidden">
+              {verdicts.length > 0
+                ? gt`Give my opinion`
+                : gt({ context: "verb, write a comment" })`Comment`}
+            </span>
+            <MessageSquareIcon aria-hidden className="size-3.5 @min-[30rem]/pr-header:hidden" />
+            {pendingComments.length > 0 ? (
+              <span aria-hidden className="text-nd-text-muted tabular-nums">
+                {pendingComments.length}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <MessageSquareIcon className="size-4" />
+            {pendingComments.length > 0 ? (
+              <span
+                aria-hidden
+                className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
+              >
+                {pendingComments.length}
+              </span>
+            ) : null}
+          </>
+        )}
       </PopoverTrigger>
       <PopoverPopup
         keepMounted
-        side="top"
+        side={inHeader ? "bottom" : "top"}
         align="end"
         sideOffset={8}
         width="lg"

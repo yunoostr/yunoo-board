@@ -16332,6 +16332,7 @@
     ]
   ],
   "435d00256ca16f9e": "Öppnar...",
+  "b5f6e56f45b31c3a": "Fråga en bot",
   "353cf4b9aaab5043": "Ställ en fråga",
   "84deec4023218146": [
     "Lägger till ",
@@ -16380,6 +16381,7 @@
   "591d0c71e4717e80": "Bekräfta merge?",
   "4da923a8a4e1a3ee": "Merga nu",
   "d795226536612d09": "Bekräfta automatisk merge?",
+  "c04a36e4552e29d5": "Slå samman när allt är grönt",
   "407cf5c07f44ac11": "Aktivera automatisk merge",
   "b820d1850204d197": "Bekräfta stängning?",
   "1b4dcafee2f07c18": [
@@ -16399,6 +16401,8 @@
   "2e499c9f5bdb7959": "Tar bort gren...",
   "24894c6827082fb9": "Ta bort gren",
   "7cbc47dbf1db8280": "Återanslut för att ta bort den här grenen",
+  "eafb764cfdd0859f": ["Hämta in ", ["branch"], " igen med rebase"],
+  "e84f922f02b1cb58": ["Hämta in ", ["branch"], " igen"],
   "1a573846e5637317": "Uppdatera",
   "15eb78d09462585e": "En genomgång av diffen och vad som är värt att läsa noga.",
   "8b4eec0d51aba17c": "Tillåt ändringar från underhållare",
@@ -16440,6 +16444,11 @@
     " ",
     "igen"
   ],
+  "c6fb29d6cf53fd2b": "Välj granskare",
+  "7f5c93624a6010b0": "Visa stapeln",
+  "ca8c46445f81f38d": "Vy med två kolumner",
+  "17c95978a968c151": "Dölj testfiler",
+  "af75b636c7563b54": "Fler åtgärder",
   "6d68e5b480f74ad2": [
     "Kunde inte läsa in aktivitet för",
     " ",
@@ -16591,6 +16600,7 @@
   "c6f9bb1c747cc0f0": "Bryt rader",
   "cc988b75573bfe24": "Staplad",
   "1ca9279177fc7377": "Delad",
+  "e8733ed2bde21c42": "Visa filerna",
   "17767b6a57f72117": [
     "Rad ",
     {
@@ -16680,6 +16690,8 @@
       }
     ]
   ],
+  "287ee6e9e88190a9": "Ge min åsikt",
+  "871016980bc30e69": "Kommentera",
   "af431acfc9a22dfc": [
     "Inmatningsfält för ",
     [
@@ -16993,6 +17005,7 @@
   ],
   "becf3e34a74397c7": "Kunde inte kontrollera medlemskap i stacken",
   "6b9d2b7e175ebfa0": "Kontrollerar medlemskap i stacken…",
+  "7b0fa4e0522cb15e": ["Lämna till ", ["bot"]],
   "d3e7281c3d7f33f1": "Automatisk merge",
   "d37a348d26551bcc": [
     "Fäll ihop panelen för ",
@@ -26542,6 +26555,9 @@
   "366bcd21c36be92b": "Stängda",
   "91700efa272e0c6c": "Att granska av dig",
   "5629aa0a8565efb4": "Öppna",
+  "08c3ec83d61496da": "Tillagd",
+  "28ff1060a1e3b127": "Borttagen",
+  "955a3b682fa6a334": "Tillbaka till pull requests",
   "54be3592ceac7c09": [
     [
       "total",

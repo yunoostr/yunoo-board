@@ -16449,6 +16449,7 @@
     ]
   ],
   "435d00256ca16f9e": "Abriendo...",
+  "b5f6e56f45b31c3a": "Preguntar a un bot",
   "353cf4b9aaab5043": "Hacer una pregunta",
   "84deec4023218146": [
     "Añade la ",
@@ -16497,6 +16498,7 @@
   "591d0c71e4717e80": "¿Confirmar la fusión?",
   "4da923a8a4e1a3ee": "Fusionar ahora",
   "d795226536612d09": "¿Confirmar la fusión automática?",
+  "c04a36e4552e29d5": "Fusionar cuando todo esté en verde",
   "407cf5c07f44ac11": "Activar la fusión automática",
   "b820d1850204d197": "¿Confirmar el cierre?",
   "1b4dcafee2f07c18": [
@@ -16516,6 +16518,8 @@
   "2e499c9f5bdb7959": "Eliminando la rama...",
   "24894c6827082fb9": "Eliminar rama",
   "7cbc47dbf1db8280": "Vuelve a conectar para eliminar esta rama",
+  "eafb764cfdd0859f": ["Volver a traer ", ["branch"], " con un rebase"],
+  "e84f922f02b1cb58": ["Volver a traer ", ["branch"]],
   "1a573846e5637317": "Actualizar",
   "15eb78d09462585e": "Un recorrido por el diff y lo que conviene leer con atención.",
   "8b4eec0d51aba17c": "Permitir ediciones de los mantenedores",
@@ -16553,6 +16557,11 @@
       }
     }
   ],
+  "c6fb29d6cf53fd2b": "Elegir quién revisa",
+  "7f5c93624a6010b0": "Ver la pila",
+  "ca8c46445f81f38d": "Vista en dos columnas",
+  "17c95978a968c151": "Ocultar archivos de prueba",
+  "af75b636c7563b54": "Más acciones",
   "6d68e5b480f74ad2": [
     "No se pudo cargar la actividad de la",
     " ",
@@ -16704,6 +16713,7 @@
   "c6f9bb1c747cc0f0": "Ajustar líneas",
   "cc988b75573bfe24": "Apilado",
   "1ca9279177fc7377": "Dividido",
+  "e8733ed2bde21c42": "Mostrar los archivos",
   "17767b6a57f72117": [
     "Línea ",
     {
@@ -16793,6 +16803,8 @@
       }
     ]
   ],
+  "287ee6e9e88190a9": "Dar mi opinión",
+  "871016980bc30e69": "Comentar",
   "af431acfc9a22dfc": [
     "Cuadro de mensaje de la ",
     [
@@ -17110,6 +17122,7 @@
   ],
   "becf3e34a74397c7": "No se pudo comprobar la pertenencia a la pila",
   "6b9d2b7e175ebfa0": "Comprobando la pertenencia a la pila…",
+  "7b0fa4e0522cb15e": ["Encargar a ", ["bot"]],
   "d3e7281c3d7f33f1": "Fusión automática",
   "d37a348d26551bcc": [
     "Contraer el panel de la ",
@@ -26727,6 +26740,9 @@
   "366bcd21c36be92b": "Cerradas",
   "91700efa272e0c6c": "Por revisar por usted",
   "5629aa0a8565efb4": "Abiertas",
+  "08c3ec83d61496da": "Añadido",
+  "28ff1060a1e3b127": "Eliminado",
+  "955a3b682fa6a334": "Volver a las pull requests",
   "54be3592ceac7c09": [
     [
       "total",

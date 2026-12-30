@@ -17764,6 +17764,7 @@
     ]
   ],
   "435d00256ca16f9e": "Otwieranie...",
+  "b5f6e56f45b31c3a": "Zapytaj bota",
   "353cf4b9aaab5043": "Zadaj pytanie",
   "84deec4023218146": [
     "Dodaje ",
@@ -17812,6 +17813,7 @@
   "591d0c71e4717e80": "Potwierdzić scalenie?",
   "4da923a8a4e1a3ee": "Scal teraz",
   "d795226536612d09": "Potwierdzić automatyczne scalanie?",
+  "c04a36e4552e29d5": "Scal, gdy wszystko będzie zielone",
   "407cf5c07f44ac11": "Włącz automatyczne scalanie",
   "b820d1850204d197": "Potwierdzić zamknięcie?",
   "1b4dcafee2f07c18": [
@@ -17831,6 +17833,8 @@
   "2e499c9f5bdb7959": "Usuwanie gałęzi...",
   "24894c6827082fb9": "Usuń gałąź",
   "7cbc47dbf1db8280": "Połącz się ponownie, aby usunąć tę gałąź",
+  "eafb764cfdd0859f": ["Pobierz ponownie ", ["branch"], " przez rebase"],
+  "e84f922f02b1cb58": ["Pobierz ponownie ", ["branch"]],
   "1a573846e5637317": "Odśwież",
   "15eb78d09462585e": "Przewodnik po różnicach i wskazówki, co czytać uważnie.",
   "8b4eec0d51aba17c": "Zezwalaj opiekunom na edycje",
@@ -17870,6 +17874,11 @@
       }
     }
   ],
+  "c6fb29d6cf53fd2b": "Wybierz recenzentów",
+  "7f5c93624a6010b0": "Zobacz stos",
+  "ca8c46445f81f38d": "Widok dwukolumnowy",
+  "17c95978a968c151": "Ukryj pliki testów",
+  "af75b636c7563b54": "Więcej działań",
   "6d68e5b480f74ad2": [
     "Nie udało się wczytać",
     " ",
@@ -18053,6 +18062,7 @@
   "c6f9bb1c747cc0f0": "Zawijaj wiersze",
   "cc988b75573bfe24": "Jeden pod drugim",
   "1ca9279177fc7377": "Obok siebie",
+  "e8733ed2bde21c42": "Pokaż pliki",
   "17767b6a57f72117": [
     "Wiersz ",
     {
@@ -18172,6 +18182,8 @@
       }
     ]
   ],
+  "287ee6e9e88190a9": "Wyraź opinię",
+  "871016980bc30e69": "Skomentuj",
   "af431acfc9a22dfc": [
     "Edytor ",
     [
@@ -18485,6 +18497,7 @@
   ],
   "becf3e34a74397c7": "Nie udało się sprawdzić przynależności do stacka",
   "6b9d2b7e175ebfa0": "Sprawdzanie przynależności do stacka…",
+  "7b0fa4e0522cb15e": ["Przekaż: ", ["bot"]],
   "d3e7281c3d7f33f1": "Automatyczne scalanie",
   "d37a348d26551bcc": [
     "Zwiń panel ",
@@ -28614,6 +28627,9 @@
   "366bcd21c36be92b": "Zamknięte",
   "91700efa272e0c6c": "Do Twojej recenzji",
   "5629aa0a8565efb4": "Otwarte",
+  "08c3ec83d61496da": "Dodano",
+  "28ff1060a1e3b127": "Usunięto",
+  "955a3b682fa6a334": "Wróć do pull requestów",
   "54be3592ceac7c09": [
     [
       "total",

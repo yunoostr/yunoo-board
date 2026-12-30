@@ -16660,6 +16660,7 @@
     ]
   ],
   "435d00256ca16f9e": "Wird geöffnet...",
+  "b5f6e56f45b31c3a": "Einen Bot fragen",
   "353cf4b9aaab5043": "Eine Frage stellen",
   "84deec4023218146": [
     [
@@ -16703,6 +16704,7 @@
   "591d0c71e4717e80": "Merge bestätigen?",
   "4da923a8a4e1a3ee": "Jetzt mergen",
   "d795226536612d09": "Auto-Merge bestätigen?",
+  "c04a36e4552e29d5": "Zusammenführen, sobald alles grün ist",
   "407cf5c07f44ac11": "Auto-Merge aktivieren",
   "b820d1850204d197": "Schließen bestätigen?",
   "1b4dcafee2f07c18": [
@@ -16721,6 +16723,8 @@
   "2e499c9f5bdb7959": "Branch wird gelöscht...",
   "24894c6827082fb9": "Branch löschen",
   "7cbc47dbf1db8280": "Verbinde dich neu, um diesen Branch zu löschen",
+  "eafb764cfdd0859f": [["branch"], " per Rebase erneut übernehmen"],
+  "e84f922f02b1cb58": [["branch"], " erneut übernehmen"],
   "1a573846e5637317": "Aktualisieren",
   "15eb78d09462585e": "Ein Rundgang durch den Diff und was du genau lesen solltest.",
   "8b4eec0d51aba17c": "Änderungen durch Maintainer erlauben",
@@ -16757,6 +16761,11 @@
     " ",
     "wieder öffnen"
   ],
+  "c6fb29d6cf53fd2b": "Reviewer auswählen",
+  "7f5c93624a6010b0": "Stapel ansehen",
+  "ca8c46445f81f38d": "Zweispaltige Ansicht",
+  "17c95978a968c151": "Testdateien ausblenden",
+  "af75b636c7563b54": "Weitere Aktionen",
   "6d68e5b480f74ad2": [
     "Aktivität für",
     " ",
@@ -16903,6 +16912,7 @@
   "c6f9bb1c747cc0f0": "Zeilen umbrechen",
   "cc988b75573bfe24": "Untereinander",
   "1ca9279177fc7377": "Nebeneinander",
+  "e8733ed2bde21c42": "Dateien anzeigen",
   "17767b6a57f72117": [
     "Zeile ",
     {
@@ -16989,6 +16999,8 @@
       }
     ]
   ],
+  "287ee6e9e88190a9": "Meinung abgeben",
+  "871016980bc30e69": "Kommentieren",
   "af431acfc9a22dfc": [
     [
       "term",
@@ -17277,6 +17289,7 @@
   ],
   "becf3e34a74397c7": "Zugehörigkeit zum Stack konnte nicht geprüft werden",
   "6b9d2b7e175ebfa0": "Zugehörigkeit zum Stack wird geprüft…",
+  "7b0fa4e0522cb15e": ["An ", ["bot"], " übergeben"],
   "d3e7281c3d7f33f1": "Auto-Merge",
   "d37a348d26551bcc": [
     [
@@ -26891,6 +26904,9 @@
   "366bcd21c36be92b": "Geschlossen",
   "91700efa272e0c6c": "Von Ihnen zu prüfen",
   "5629aa0a8565efb4": "Offen",
+  "08c3ec83d61496da": "Hinzugefügt",
+  "28ff1060a1e3b127": "Gelöscht",
+  "955a3b682fa6a334": "Zurück zu den Pull Requests",
   "54be3592ceac7c09": [
     [
       "total",

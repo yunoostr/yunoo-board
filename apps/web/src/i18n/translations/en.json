@@ -16180,6 +16180,7 @@
     " actions"
   ],
   "435d00256ca16f9e": "Opening...",
+  "b5f6e56f45b31c3a": "Ask a bot",
   "353cf4b9aaab5043": "Ask a question",
   "84deec4023218146": [
     "Adds the ",
@@ -16228,6 +16229,7 @@
   "591d0c71e4717e80": "Confirm merge?",
   "4da923a8a4e1a3ee": "Merge now",
   "d795226536612d09": "Confirm auto-merge?",
+  "c04a36e4552e29d5": "Merge once everything is green",
   "407cf5c07f44ac11": "Enable auto-merge",
   "b820d1850204d197": "Confirm close?",
   "1b4dcafee2f07c18": [
@@ -16247,6 +16249,8 @@
   "2e499c9f5bdb7959": "Deleting branch...",
   "24894c6827082fb9": "Delete branch",
   "7cbc47dbf1db8280": "Reconnect to delete this branch",
+  "eafb764cfdd0859f": ["Take ", ["branch"], " again with a rebase"],
+  "e84f922f02b1cb58": ["Take ", ["branch"], " again"],
   "1a573846e5637317": "Refresh",
   "15eb78d09462585e": "A walk through the diff and what to read closely.",
   "8b4eec0d51aba17c": "Allow edits from maintainers",
@@ -16286,6 +16290,11 @@
       }
     }
   ],
+  "c6fb29d6cf53fd2b": "Choose who reviews",
+  "7f5c93624a6010b0": "See the stack",
+  "ca8c46445f81f38d": "Two-column view",
+  "17c95978a968c151": "Hide test files",
+  "af75b636c7563b54": "More actions",
   "6d68e5b480f74ad2": [
     "Could not load",
     " ",
@@ -16451,6 +16460,7 @@
   "c6f9bb1c747cc0f0": "Wrap lines",
   "cc988b75573bfe24": "Stacked",
   "1ca9279177fc7377": "Split",
+  "e8733ed2bde21c42": "Show the files",
   "17767b6a57f72117": [
     "Line ",
     {
@@ -16540,6 +16550,8 @@
       }
     ]
   ],
+  "287ee6e9e88190a9": "Give my opinion",
+  "871016980bc30e69": "Comment",
   "af431acfc9a22dfc": [
     [
       "term",
@@ -16859,6 +16871,7 @@
   ],
   "becf3e34a74397c7": "Couldn't check stack membership",
   "6b9d2b7e175ebfa0": "Checking stack membership…",
+  "7b0fa4e0522cb15e": ["Hand to ", ["bot"]],
   "d3e7281c3d7f33f1": "Auto-merge",
   "d37a348d26551bcc": [
     "Collapse ",
@@ -26349,6 +26362,9 @@
   "366bcd21c36be92b": "Closed",
   "91700efa272e0c6c": "To review by you",
   "5629aa0a8565efb4": "Open",
+  "08c3ec83d61496da": "Added",
+  "28ff1060a1e3b127": "Deleted",
+  "955a3b682fa6a334": "Back to pull requests",
   "54be3592ceac7c09": [
     [
       "total",
