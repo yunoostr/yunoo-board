@@ -1,0 +1,215 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import {
+  type DesignElement,
+  DesignElementId,
+  type DesignEvent,
+  type OrchestrationV2Command,
+} from "@yunoo/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
+import type * as Context from "effect/Context";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { AppRoot } from "~/AppRoot";
+// The route loads both lazily; importing them here keeps their first transform out of the timeout.
+import "~/components/ChatView";
+import "./DesignPanel";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { useRightPanelStore } from "~/rightPanelStore";
+import { getRouter } from "~/router";
+import {
+  dispatchedCommands,
+  ENVIRONMENT_ID,
+  type FakeDriver,
+  installFakeEnvironment,
+  rejectPendingCommand,
+  serveStream,
+  threadWithHistory,
+} from "../../../test/fakeEnvironment";
+import { render } from "../../../test/render";
+
+// The socket is the only fake layer.
+vi.mock(
+  "../../../../../packages/client-runtime/src/connection/driver.ts",
+  async (importOriginal) => {
+    const [actual, { fakeDriver }, Layer] = await Promise.all([
+      importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+      import("../../../test/fakeEnvironment"),
+      import("effect/Layer"),
+    ]);
+    return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+  },
+);
+vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
+  ...(await original()),
+  trackRpcRequestSent: () => {},
+}));
+vi.mock(import("./designAvailability"), () => ({ designAvailability: () => "on" as const }));
+
+const element = (id: string, parentId: string | null, name: string): DesignElement => ({
+  id: DesignElementId.make(id),
+  parentId: parentId === null ? null : DesignElementId.make(parentId),
+  order: "a0",
+  type: parentId === null ? "page" : "frame",
+  version: 1,
+  props: parentId === null ? { name } : { name, x: -100, y: -100, width: 200, height: 200 },
+});
+const emptyPage = element("page", null, "Home");
+const frame = element("frame", "page", "Screen");
+
+const isTurn = (command: OrchestrationV2Command) => JSON.stringify(command).includes('"text"');
+
+/** Opens a thread with its design, which covers the conversation unless `isBeside`. */
+async function open(
+  threadId: string,
+  {
+    elements = [emptyPage],
+    isBeside = false,
+    isHeld = false,
+  }: {
+    readonly elements?: ReadonlyArray<DesignElement>;
+    readonly isBeside?: boolean;
+    readonly isHeld?: boolean;
+  } = {},
+) {
+  await page.viewport(1600, 1000);
+  await using stack = new AsyncDisposableStack();
+  const thread = threadWithHistory(threadId, 1);
+  const ref = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  stack.use(
+    installFakeEnvironment([thread], {
+      acceptCommands: true,
+      holdCommand: (command) => isHeld && isTurn(command),
+    }),
+  );
+  const file = stack.use(
+    serveStream<DesignEvent>("design.subscribe", () => [
+      { type: "snapshot", format: 1, revision: 1, elements, first: true, last: true },
+    ]),
+  );
+  stack.use(serveStream("design.bots", () => []));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  stack.use(await render(<AppRoot router={router} />, { router: false }));
+  await expect.element(page.getByText(`Answer 0 for ${threadId}.`)).toBeVisible();
+  useRightPanelStore.getState().open(ref, "design");
+  if (!isBeside) useRightPanelStore.getState().setMaximized(ref, true);
+  await expect.element(page.getByRole("application")).toBeVisible();
+  const app = stack.move();
+  let revision = 1;
+  return {
+    [Symbol.asyncDispose]: () => app.disposeAsync(),
+    showConversation: () => useRightPanelStore.getState().setMaximized(ref, false),
+    change: (change: Partial<Extract<DesignEvent, { type: "changed" }>>) => {
+      revision += 1;
+      file.push({
+        type: "changed",
+        revision,
+        batchId: `batch-${revision}`,
+        by: { type: "owner" },
+        at: "2026-03-17T19:12:28.000Z",
+        elements: [],
+        deleted: [],
+        ...change,
+      });
+    },
+  };
+}
+
+const question = page.getByRole("heading", { name: "What shall we draw?" });
+const starter = (name: RegExp) => page.getByRole("button", { name });
+const composers = () => [...document.querySelectorAll("[data-chat-composer-stack]")];
+const isInDesign = () => composers()[0]?.closest("[data-design-panel]") !== null;
+const editor = () => composers()[0]!.querySelector<HTMLElement>("[contenteditable=true]")!;
+const written = () => editor().innerText.replaceAll("\u00a0", " ").trim();
+const turns = () => dispatchedCommands().filter(isTurn);
+
+it("sends what is asked in an empty design to the thread, once", async () => {
+  await using _ = await open("thread-ask");
+  await expect.element(question).toBeVisible();
+  expect(composers()).toHaveLength(1);
+  expect(isInDesign()).toBe(true);
+
+  await starter(/^A diagram/).click();
+  await expect.poll(written).toBe("In Design, draw a diagram with shapes and arrows:");
+  expect(turns()).toEqual([]);
+  // Another one takes the place of the first, since nothing was added to it.
+  await starter(/^A website/).click();
+  await expect.poll(written).toBe("In Design, draw a website for computer and phone:");
+  await expect.poll(() => document.activeElement).toBe(editor());
+  await userEvent.keyboard("a bakery");
+  await starter(/^A diagram/).click();
+  await expect
+    .poll(written)
+    .toBe(
+      "In Design, draw a website for computer and phone: a bakery In Design, draw a diagram with shapes and arrows:",
+    );
+
+  await expect.poll(() => document.activeElement).toBe(editor());
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(written).toBe("");
+  expect(turns()).toHaveLength(1);
+  expect(JSON.stringify(turns()[0])).toContain("a bakery");
+});
+
+it("keeps the draft and says why when the request is refused", async () => {
+  await using _ = await open("thread-refused", { isHeld: true });
+  await starter(/^An app screen/).click();
+  await expect.poll(() => document.activeElement).toBe(editor());
+  await userEvent.keyboard("weather{Enter}");
+  await expect.poll(() => turns().length).toBe(1);
+  await rejectPendingCommand("The disk is full.");
+  await expect.element(page.getByText("The disk is full.")).toBeVisible();
+  await expect.poll(written).toBe("In Design, draw an app screen: weather");
+  await expect.element(question).toBeVisible();
+  expect(isInDesign()).toBe(true);
+});
+
+it("leaves for good with the first element, but not under someone's words", async () => {
+  await using design = await open("thread-leave");
+  await expect.element(question).toBeVisible();
+  const box = editor();
+  await userEvent.click(box);
+  await userEvent.keyboard("With a bl");
+  const before = box.getBoundingClientRect();
+  design.change({ elements: [frame] });
+
+  await expect.element(question).not.toBeInTheDocument();
+  expect(document.activeElement).toBe(box);
+  expect(box.getBoundingClientRect()).toEqual(before);
+  await userEvent.keyboard("ue title");
+
+  await page.getByRole("button", { name: "Hand" }).click();
+  await expect.poll(isInDesign).toBe(false);
+  design.change({ deleted: [frame.id] });
+  await expect.element(page.getByText(/^Nothing on this page yet/)).toBeVisible();
+  expect(isInDesign()).toBe(false);
+
+  design.showConversation();
+  await expect.element(page.getByText("With a blue title")).toBeVisible();
+  expect(editor()).toBe(box);
+});
+
+it("leaves the composer in a conversation that is in sight", async () => {
+  await using _ = await open("thread-beside", { isBeside: true });
+  await expect.element(question).toBeVisible();
+  expect(isInDesign()).toBe(false);
+  await starter(/^A poster/).click();
+  await expect.poll(written).toBe("In Design, draw a poster or a logo:");
+  expect(composers()).toHaveLength(1);
+});
+
+it("asks nothing in a design that holds something", async () => {
+  await using _ = await open("thread-drawn", { elements: [emptyPage, frame] });
+  await expect.poll(() => document.querySelector("[data-design-frame]")).not.toBeNull();
+  await expect.element(question).not.toBeInTheDocument();
+  expect(isInDesign()).toBe(false);
+});

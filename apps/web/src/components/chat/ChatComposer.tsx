@@ -379,7 +379,12 @@ export interface ChatComposerHandle {
   hasPendingAttachments: () => boolean;
   insertTextAtEnd: (
     text: string,
-    options?: { ensureLeadingBoundary?: boolean; clipboardPaste?: PastedComposerClipboard },
+    options?: {
+      ensureLeadingBoundary?: boolean;
+      clipboardPaste?: PastedComposerClipboard;
+      /** Takes the place of the whole text when it is just this. */
+      replaces?: string | null;
+    },
   ) => boolean;
   pasteTextAtEnd: (
     clipboardData: DataTransfer,
@@ -457,6 +462,8 @@ export interface ChatComposerProps {
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
   readPromptHistory: () => ComposerPromptHistory;
   forceExpandedOnMobile: boolean;
+  /** Shown in place of the usual hint while nothing is written. */
+  emptyHint: string | null;
   projectSelectionRequired: boolean;
   /** Why nothing can be written here, shown in place of the prompt. Null: the composer is open. */
   closedReason: string | null;
@@ -650,6 +657,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadRuns,
     readPromptHistory,
     forceExpandedOnMobile,
+    emptyHint,
     projectSelectionRequired,
     closedReason,
     phase,
@@ -3119,6 +3127,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       citationCommentAnchor?: AssistantCitationSourceAnchor;
       clipboardPaste?: PastedComposerClipboard;
       focus?: boolean;
+      replaces?: string | null;
     },
   ): boolean => {
     if (
@@ -3132,6 +3141,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       text = importPastedComposerText(options.clipboardPaste, importContextFragment);
     }
     const prompt = promptRef.current;
+    if (options?.replaces != null && prompt === options.replaces) {
+      return applyPromptReplacement(0, prompt.length, text);
+    }
     const cursor = position === "cursor" ? readLiveComposerSelection().start : prompt.length;
     const needsLeadingSpace =
       (options?.ensureLeadingBoundary ?? false) &&
@@ -4589,7 +4601,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                 ? gt`Enable a provider in Settings to send a message`
                                 : replyTo !== null
                                   ? gt`Your reply`
-                                  : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                  : (offeredPromptSuggestion ??
+                                    emptyHint ??
+                                    m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

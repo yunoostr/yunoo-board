@@ -18,6 +18,7 @@ import { useEnvironmentScopeDenied } from "~/state/session";
 
 import { DesignBotsProvider } from "./cursor/DesignBots";
 import type { DesignAvailability } from "./designAvailability";
+import { type DesignConversation, DesignConversationContext } from "./designConversation";
 import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
 import { useDesignFile } from "./useDesignFile";
 
@@ -32,6 +33,7 @@ export interface DesignPanelProps extends Pick<
   readonly projectId: ProjectId | null;
   /** Before its first message, the server does not know the thread. */
   readonly threadStarted: boolean;
+  readonly conversation: DesignConversation;
 }
 
 export function DesignPanel({
@@ -40,6 +42,7 @@ export function DesignPanel({
   threadId,
   projectId,
   threadStarted,
+  conversation,
   ...layout
 }: DesignPanelProps) {
   const gt = useGT();
@@ -82,13 +85,15 @@ export function DesignPanel({
     );
   }
   return (
-    <OpenDesign
-      key={fileKey}
-      {...layout}
-      environmentId={environmentId}
-      fileKey={fileKey}
-      target={projectId === null ? { type: "thread", threadId } : { type: "project", projectId }}
-    />
+    <DesignConversationContext value={conversation}>
+      <OpenDesign
+        key={fileKey}
+        {...layout}
+        environmentId={environmentId}
+        fileKey={fileKey}
+        target={projectId === null ? { type: "thread", threadId } : { type: "project", projectId }}
+      />
+    </DesignConversationContext>
   );
 }
 
