@@ -114,6 +114,12 @@ const SETTLE_SCRIPT_QUEUED = "settle script is queued";
 const SETTLED_MOMENTS_AGO = "settled moments ago";
 const OPEN_SESSION = "provider session is still open";
 const ACTIVE_SINCE_CHECK = "thread activity or shared worktree changed since check";
+/**
+ * What Git writes in a log when it only moves to a commit made elsewhere. Anything else counts as a
+ * commit of the checkout's own.
+ */
+const REFLOG_MOVE =
+  /^(?:$|checkout: |reset: |clone: |fetch\b|branch: (?:Created from|Reset to) |Branch: renamed |(?:merge|pull)\b.*: Fast-forward$)/;
 const REFLOG_LINE = /^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) [^\t]*(?:\t(.*))?$/;
 // pnpm 11 writes this file as JSON, older versions as YAML.
 const LastCleanupJson = Schema.fromJsonString(WorktreeLastCleanup);
@@ -170,6 +176,9 @@ const worktreeCleanupEnabled = (rules: WorktreeCleanupRules) =>
   rules.worktreeOnMerge ||
   rules.worktreeOnDelete ||
   rules.worktreeUnchanged;
+
+const removesFinishedMailTasks = (rules: WorktreeCleanupRules) =>
+  rules.worktreeOnMerge || rules.worktreeSettledAfterDays !== null || rules.worktreeUnchanged;
 
 /** Untracked files are never deleted, whatever an older "tracked-changes" setting asked for. */
 function cleanupRules(settings: ServerSettings, projectId: ProjectId): WorktreeCleanupRules {
@@ -394,7 +403,7 @@ function worktreeSettlementChain(
   return chain;
 }
 
-/** Squash/rebase merges require the merged PR to name this exact head commit. */
+/** Squash/rebase merges require the merged PR to hold this head commit. */
 export function storageCleanupPullRequestMerged(
   pullRequest: Pick<
     GitManager.GitBranchPullRequest,
@@ -405,6 +414,8 @@ export function storageCleanupPullRequestMerged(
     readonly defaultBranch: string;
     readonly headSha: string;
     readonly integrated: boolean;
+    /** The pull request's head descends from this commit: "Update branch" on the host adds one. */
+    readonly contained?: boolean;
     /** yunoo checked this pull request out onto the branch, under a fork-safe name. */
     readonly checkedOut?: boolean;
   },
@@ -414,7 +425,7 @@ export function storageCleanupPullRequestMerged(
     (worktree.integrated ||
       ((pullRequest.headRef === worktree.branch || worktree.checkedOut === true) &&
         pullRequest.baseRef === worktree.defaultBranch &&
-        pullRequest.headSha === worktree.headSha))
+        (pullRequest.headSha === worktree.headSha || worktree.contained === true)))
   );
 }
 
@@ -450,6 +461,13 @@ export interface ThreadWorkingCopy {
   readonly branch: string | null;
   readonly projectId: ProjectId;
   readonly projectRoot: string;
+}
+
+interface SentCheckout {
+  readonly worktreePath: string;
+  readonly repositoryPath: string;
+  /** The thread's branch, whose pull request may hold the commits. */
+  readonly branch?: string | null;
 }
 
 export interface UnsentWork {
@@ -497,6 +515,16 @@ export const scheduledThreadIds = (sql: SqlClient.SqlClient) =>
   `.pipe(
     NodeSqliteClient.readOnly,
     Effect.map((rows) => rows.map(({ threadId }) => threadId)),
+  );
+
+/** The tasks a bot's message opened, such as a review or a trial. */
+const botMailTaskIds = (sql: SqlClient.SqlClient) =>
+  sql<{ readonly threadId: string }>`
+    SELECT DISTINCT to_thread_id AS "threadId" FROM bot_messages
+    WHERE type != 'reply' AND to_thread_id IS NOT NULL
+  `.pipe(
+    NodeSqliteClient.readOnly,
+    Effect.map((rows) => new Set(rows.map(({ threadId }) => threadId))),
   );
 
 const make = Effect.gen(function* () {
@@ -1466,28 +1494,61 @@ const make = Effect.gen(function* () {
       );
   });
 
-  /**
-   * Every commit this checkout was ever on, whatever moved it off, from its own HEAD log: the log
-   * goes with the checkout. Null when the log cannot be read or has a hole.
-   */
-  const earlierCommits = Effect.fn("StorageCleanup.earlierCommits")(function* (
-    cwd: string,
-    head: string,
-  ) {
+  /** A checkout's own HEAD log, which goes with it. Null when it cannot be read or has a hole. */
+  const headLog = Effect.fn("StorageCleanup.headLog")(function* (cwd: string, head: string) {
     const log = yield* fs.readFileString(path.join(yield* worktreeAdminDir(cwd), "logs", "HEAD"));
-    const commits = new Set<string>();
+    const moves: Array<{ readonly from: string; readonly message: string }> = [];
     let current: string | null = null;
     for (const line of log.split("\n").filter((line) => line !== "")) {
       const [, from, to, message = ""] = REFLOG_LINE.exec(line) ?? [];
       if (from === undefined || to === undefined) return null;
       if (current !== null && from !== current) return null;
-      // Git wrote these with the commit that replaces the one it was on.
-      if (!/^(commit \(amend\)|rebase \((fixup|squash)\)): /.test(message)) commits.add(from);
+      moves.push({ from, message });
       current = to;
     }
-    if (current !== head) return null;
+    return current === head ? moves : null;
+  });
+  /** Every commit this checkout was ever on, whatever moved it off. Null when its log cannot say. */
+  const earlierCommits = Effect.fn("StorageCleanup.earlierCommits")(function* (
+    cwd: string,
+    head: string,
+  ) {
+    const moves = yield* headLog(cwd, head);
+    if (moves === null) return null;
+    const commits = new Set(
+      moves
+        // Git wrote these with the commit that replaces the one it was on.
+        .filter(({ message }) => !/^(commit \(amend\)|rebase \((fixup|squash)\)): /.test(message))
+        .map(({ from }) => from),
+    );
     return [...commits].filter((commit) => !/^0+$/.test(commit));
   });
+  /**
+   * Whether this checkout and its thread's branch only ever moved to commits made elsewhere, as a
+   * review or a trial does. False when a log is missing, cut short or says anything else.
+   */
+  const madeNoCommit = Effect.fn("StorageCleanup.madeNoCommit")(
+    function* (cwd: string, head: string, branch: string) {
+      const moves = yield* headLog(cwd, head);
+      if (!moves?.[0] || !/^0+$/.test(moves[0].from)) return false;
+      if (!moves.every(({ message }) => REFLOG_MOVE.test(message))) return false;
+      // A checkout made again starts a new log of its own; its branch's log says what came before.
+      const branchLog = yield* git.execute({
+        operation: "StorageCleanup.branchLog",
+        cwd,
+        args: ["log", "-g", "--format=%gs", `refs/heads/${branch}`, "--"],
+        maxOutputBytes: 1024 * 1024,
+        appendTruncationMarker: true,
+      });
+      const messages = branchLog.stdout.replace(/\n$/, "").split("\n");
+      return (
+        !branchLog.stdoutTruncated &&
+        messages.at(-1)?.startsWith("branch: Created from ") === true &&
+        messages.every((message) => REFLOG_MOVE.test(message))
+      );
+    },
+    Effect.orElseSucceed(() => false),
+  );
   /** The newest of the commits that nothing but this checkout holds, or null once there is none. */
   const unheldCommit = Effect.fn("StorageCleanup.unheldCommit")(function* (
     cwd: string,
@@ -1696,9 +1757,19 @@ const make = Effect.gen(function* () {
     branchPullRequests: new Map<string, GitManager.GitBranchPullRequest | null>(),
   });
   /** Whether work left this machine, for one round of host and remote answers. */
-  const sentWorkChecks = (answers: ReturnType<typeof newHostAnswers>) => {
-    const { refreshedDefaultRefs, defaultBranches, pullRequestHeads, notMerged, mergedCommits } =
-      answers;
+  const sentWorkChecks = (
+    answers: ReturnType<typeof newHostAnswers>,
+    /** Also ask again a host whose last failure is recent, for work the user started. */
+    retryFailure: boolean,
+  ) => {
+    const {
+      refreshedDefaultRefs,
+      defaultBranches,
+      pullRequestHeads,
+      notMerged,
+      mergedCommits,
+      branchPullRequests,
+    } = answers;
     /** What a repository's work lands on: its remote's default branch, freshly fetched, or
      * without a remote the branch its own checkout is on. */
     const landingBranch = Effect.fn("StorageCleanup.landingBranch")(function* (
@@ -1787,6 +1858,90 @@ const make = Effect.gen(function* () {
       });
       return missing.exitCode === 0 && trimAsciiWhitespace(missing.stdout) === "";
     });
+    const branchPullRequest = Effect.fnUntraced(function* (
+      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
+      branch: string,
+      commit: string,
+    ) {
+      const key = [checkout.repositoryPath, branch, commit].join("\0");
+      const known = branchPullRequests.get(key);
+      if (known !== undefined) return known;
+      const pullRequest = yield* gitManager.branchPullRequest(
+        { cwd: checkout.worktreePath, branch },
+        { refresh: true, retryFailure, includeHeadRepository: true },
+      );
+      branchPullRequests.set(key, pullRequest);
+      return pullRequest;
+    });
+    /**
+     * Whether a pull request's head is this commit or descends from it. The host adds commits this
+     * repository never fetched ("Update branch"), so a missing head is asked for. One that cannot
+     * be read proves nothing.
+     */
+    const pullRequestHolds = Effect.fn("StorageCleanup.pullRequestHolds")(function* (
+      cwd: string,
+      commit: string,
+      pullRequest: GitManager.GitBranchPullRequest,
+    ) {
+      const { headSha } = pullRequest;
+      if (typeof headSha !== "string" || !/^[0-9a-f]{40,64}$/i.test(headSha)) return false;
+      if (headSha === commit) return true;
+      const known = yield* git.execute({
+        operation: "StorageCleanup.pullRequestHeadKnown",
+        cwd,
+        args: ["cat-file", "-e", `${headSha}^{commit}`],
+        allowNonZeroExit: true,
+      });
+      if (known.exitCode !== 0) {
+        const fetched = yield* gitManager
+          .fetchPullRequestHead({ cwd, number: pullRequest.number, headSha })
+          .pipe(
+            Effect.catch((error) =>
+              Effect.logInfo("storage cleanup could not fetch a pull request's head", {
+                cwd,
+                error,
+              }).pipe(Effect.as(false)),
+            ),
+          );
+        if (!fetched) return false;
+      }
+      const held = yield* git.execute({
+        operation: "StorageCleanup.pullRequestHolds",
+        cwd,
+        args: ["merge-base", "--is-ancestor", commit, headSha],
+        allowNonZeroExit: true,
+      });
+      return held.exitCode === 0;
+    });
+    /** Whether the pull request of a checkout's own branch merged with this commit in it. */
+    const branchMerged = Effect.fn("StorageCleanup.branchMerged")(function* (
+      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
+      branch: string,
+      commit: string,
+      defaultBranch: string,
+      integrated: boolean,
+    ) {
+      const cwd = checkout.worktreePath;
+      const pullRequest = yield* branchPullRequest(checkout, branch, commit);
+      if (pullRequest?.state !== "merged") return { merged: false, holds: false };
+      const checkedOut =
+        pullRequest.headRef !== branch &&
+        (yield* gitManager.checkedOutPullRequest({ cwd, branch, url: pullRequest.url }));
+      const holdsWhen = (contained: boolean) =>
+        storageCleanupPullRequestMerged(pullRequest, {
+          branch,
+          defaultBranch,
+          headSha: commit,
+          integrated,
+          contained,
+          checkedOut,
+        });
+      const holds =
+        holdsWhen(false) ||
+        (holdsWhen(true) && (yield* pullRequestHolds(cwd, commit, pullRequest)));
+      if (holds) mergedCommits.add(commit);
+      return { merged: true, holds };
+    });
     /**
      * Whether a pull request merged into the default branch holds this commit: its head on the
      * host is the commit or descends from it. Names and titles prove nothing.
@@ -1847,7 +2002,7 @@ const make = Effect.gen(function* () {
     });
     /** Whether a commit is on a remote, landed, or in a merged pull request. */
     const commitSent = Effect.fn("StorageCleanup.commitSent")(function* (
-      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
+      checkout: SentCheckout,
       commit: string,
     ) {
       const cwd = checkout.worktreePath;
@@ -1872,6 +2027,18 @@ const make = Effect.gen(function* () {
           (yield* mergedPullRequestHolds(cwd, checkout.repositoryPath, commit, landing))
         )
           return true;
+        // That goes by the heads this repository has. A host that publishes some can be asked for
+        // the one of the branch's own pull request.
+        const heads = pullRequestHeads.get(checkout.repositoryPath);
+        if (
+          landing.branch !== null &&
+          checkout.branch != null &&
+          heads !== undefined &&
+          Exit.isSuccess(heads) &&
+          heads.value.size > 0
+        )
+          return (yield* branchMerged(checkout, checkout.branch, commit, landing.branch, false))
+            .holds;
       }
       return false;
     });
@@ -1881,10 +2048,7 @@ const make = Effect.gen(function* () {
      * Git or the host not answering is a reason too.
      */
     const unsentWorkReason = Effect.fn("StorageCleanup.unsentWorkReason")(
-      function* (
-        checkout: { readonly worktreePath: string; readonly repositoryPath: string },
-        commit: string,
-      ) {
+      function* (checkout: SentCheckout, commit: string) {
         if (!(yield* commitSent(checkout, commit))) return UNSENT_COMMITS;
         const cwd = checkout.worktreePath;
         // A paused rebase is on commits of its own, so this is the reason that helps.
@@ -1906,7 +2070,16 @@ const make = Effect.gen(function* () {
         ),
       ),
     );
-    return { landingBranch, landedOn, mergedPullRequestHolds, commitSent, unsentWorkReason };
+    return {
+      landingBranch,
+      landedOn,
+      branchPullRequest,
+      pullRequestHolds,
+      branchMerged,
+      mergedPullRequestHolds,
+      commitSent,
+      unsentWorkReason,
+    };
   };
   const nestedCheckoutsOf = (taskFolder: TaskFolder, holder: string): ReadonlySet<string> =>
     new Set(
@@ -1925,7 +2098,7 @@ const make = Effect.gen(function* () {
       ),
     );
   const unsentWorkInspector: StorageCleanup["Service"]["unsentWorkInspector"] = Effect.sync(() => {
-    const { commitSent, unsentWorkReason } = sentWorkChecks(newHostAnswers());
+    const { commitSent, unsentWorkReason } = sentWorkChecks(newHostAnswers(), false);
     const keep = (reason: string): UnsentWork => ({ reason, recheck: Effect.succeed(reason) });
     const orReason = Effect.catch((error: Parameters<typeof cleanupFailureReason>[0]) =>
       Effect.succeed(`could not be checked: ${cleanupFailureReason(error)}`),
@@ -1974,7 +2147,10 @@ const make = Effect.gen(function* () {
       )
         return keep("worktree is missing");
       const tip = yield* branchTip(cwd, branch);
-      if (tip !== null && !(yield* commitSent({ worktreePath: cwd, repositoryPath: cwd }, tip)))
+      if (
+        tip !== null &&
+        !(yield* commitSent({ worktreePath: cwd, repositoryPath: cwd, branch }, tip))
+      )
         return keep(UNSENT_COMMITS);
       return {
         reason: null,
@@ -2003,11 +2179,11 @@ const make = Effect.gen(function* () {
         .resolveCommit({ cwd, revision: "HEAD" })
         .pipe(Effect.map(({ commitSha }) => commitSha));
       const head = yield* headCommit;
-      const unsent = yield* unsentWorkReason(checkout, head);
+      const unsent = yield* unsentWorkReason({ ...checkout, branch }, head);
       if (unsent !== null) return keep(unsent);
       // The agent may have moved on to another branch and left commits on the thread's own.
       const tip = yield* branchTip(cwd, branch);
-      if (tip !== null && tip !== head && !(yield* commitSent(checkout, tip)))
+      if (tip !== null && tip !== head && !(yield* commitSent({ ...checkout, branch }, tip)))
         return keep(UNSENT_COMMITS);
       const submodules = yield* submoduleRemoval(cwd, rules);
       if (submodules.reason !== null) return keep(submodules.reason);
@@ -2099,9 +2275,17 @@ const make = Effect.gen(function* () {
   ) {
     if (preview === undefined && !anyWorktreePolicy(serverSettings, worktreeCleanupEnabled))
       return { waiting: false, kept: [] };
-    const { mergedCommits, branchPullRequests } = answers;
-    const { landingBranch, landedOn, mergedPullRequestHolds, unsentWorkReason } =
-      sentWorkChecks(answers);
+    const { mergedCommits } = answers;
+    const {
+      landingBranch,
+      landedOn,
+      branchPullRequest,
+      pullRequestHolds,
+      branchMerged,
+      mergedPullRequestHolds,
+      commitSent,
+      unsentWorkReason,
+    } = sentWorkChecks(answers, trigger === "manual");
     let waiting = false;
     const kept: string[] = [];
     const roots = yield* managedRoots(serverSettings);
@@ -2134,22 +2318,6 @@ const make = Effect.gen(function* () {
       );
       if (!linked) return "not a linked worktree";
       return null;
-    });
-    const branchPullRequest = Effect.fnUntraced(function* (
-      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
-      branch: string,
-      commit: string,
-    ) {
-      const key = [checkout.repositoryPath, branch, commit].join("\0");
-      const known = branchPullRequests.get(key);
-      // Only a preview may go by an earlier answer.
-      if (preview !== undefined && known !== undefined) return known;
-      const pullRequest = yield* gitManager.branchPullRequest(
-        { cwd: checkout.worktreePath, branch },
-        { refresh: true, retryFailure: trigger === "manual", includeHeadRepository: true },
-      );
-      branchPullRequests.set(key, pullRequest);
-      return pullRequest;
     });
     // The checks a single worktree passes before removal, for one checkout of a task folder.
     const inspectCheckout = Effect.fn("StorageCleanup.inspectCheckout")(
@@ -2241,6 +2409,7 @@ const make = Effect.gen(function* () {
               ),
             ),
     );
+    const mailTasks = yield* botMailTaskIds(sql);
     const snapshot = yield* readThreads();
     const threadsById = new Map(snapshot.threads.map((thread) => [thread.id, thread]));
     // A cwd in a deleted folder cannot be resolved, so stored spellings are compared too.
@@ -2410,6 +2579,15 @@ const make = Effect.gen(function* () {
         // A worktree is unchanged before its first commit, so only finished threads qualify.
         const unchangedApplies =
           settings.worktreeUnchanged && (settledThread !== undefined || thread.archivedAt !== null);
+        // A review or a trial another bot asked for has no pull request of its own to wait for, so
+        // any rule for finished work takes a copy it committed nothing in.
+        const mailTaskApplies =
+          !deleted &&
+          mailTasks.has(thread.id) &&
+          (settledThread !== undefined || thread.archivedAt !== null) &&
+          removesFinishedMailTasks(settings) &&
+          (preview === undefined ||
+            !removesFinishedMailTasks(cleanupRules(serverSettings, thread.projectId)));
         let eligible = deleted || old || settled;
         let removalReason = deleted
           ? "thread was deleted"
@@ -2439,7 +2617,8 @@ const make = Effect.gen(function* () {
               : "no rules apply",
           );
         // Only Git-based rules can make a not-yet-due worktree eligible, so skip Git otherwise.
-        if (!eligible && !unchangedApplies && !settings.worktreeOnMerge) return leave(notDueReason);
+        if (!eligible && !unchangedApplies && !mailTaskApplies && !settings.worktreeOnMerge)
+          return leave(notDueReason);
         // Re-read this path's threads and sessions so new activity cancels removal; full per-worktree snapshots take seconds.
         const blockedSinceCheck = Effect.fnUntraced(function* () {
           const latestProjects = yield* projectStore.listShells();
@@ -2678,12 +2857,16 @@ const make = Effect.gen(function* () {
           return keep("repository or branch changed");
         }
         const head = yield* git.resolveCommit({ cwd: worktreePath, revision: "HEAD" });
-        const checkout = { worktreePath, repositoryPath: path.resolve(project.workspaceRoot) };
+        const checkout = {
+          worktreePath,
+          repositoryPath: path.resolve(project.workspaceRoot),
+          branch: thread.branch,
+        };
         if (!eligible) {
           const repositoryCwd = path.resolve(project.workspaceRoot);
           const landing = yield* landingBranch(repositoryCwd);
           const { remote, branch } = landing;
-          if (remote === null && !unchangedApplies)
+          if (remote === null && !unchangedApplies && !mailTaskApplies)
             return leave(
               settings.worktreeUnchanged
                 ? notDueReason
@@ -2711,26 +2894,17 @@ const make = Effect.gen(function* () {
             removalReason = "work is on the default branch";
           }
           if (!eligible && branch !== null && settings.worktreeOnMerge && thread.branch !== null) {
-            const pullRequest = yield* branchPullRequest(checkout, thread.branch, head.commitSha);
-            const checkedOut =
-              pullRequest?.state === "merged" &&
-              pullRequest.headRef !== thread.branch &&
-              (yield* gitManager.checkedOutPullRequest({
-                cwd: worktreePath,
-                branch: thread.branch,
-                url: pullRequest.url,
-              }));
-            if (pullRequest?.state === "merged") finished = true;
-            eligible = storageCleanupPullRequestMerged(pullRequest, {
-              branch: thread.branch,
-              defaultBranch: branch,
-              headSha: head.commitSha,
+            const own = yield* branchMerged(
+              checkout,
+              thread.branch,
+              head.commitSha,
+              branch,
               integrated,
-              checkedOut,
-            });
-            if (eligible) {
+            );
+            if (own.merged) finished = true;
+            if (own.holds) {
+              eligible = true;
               removalReason = "pull request was merged";
-              mergedCommits.add(head.commitSha);
             }
           }
           // A review checkout sits on a commit of someone's pull request, on no branch of its own.
@@ -2759,26 +2933,23 @@ const make = Effect.gen(function* () {
               child = parent;
               if (parent.branch === null || parent.branch === thread.branch) continue;
               const pullRequest = yield* branchPullRequest(checkout, parent.branch, head.commitSha);
-              const headSha = pullRequest?.headSha;
-              if (
-                pullRequest?.state !== "merged" ||
-                pullRequest.baseRef !== branch ||
-                typeof headSha !== "string" ||
-                !/^[0-9a-f]{40,64}$/i.test(headSha)
-              )
-                continue;
-              const shipped = yield* git.execute({
-                operation: "StorageCleanup.shippedThroughParent",
-                cwd: worktreePath,
-                args: ["merge-base", "--is-ancestor", head.commitSha, headSha],
-                allowNonZeroExit: true,
-              });
-              eligible = shipped.exitCode === 0;
+              if (pullRequest?.state !== "merged" || pullRequest.baseRef !== branch) continue;
+              eligible = yield* pullRequestHolds(worktreePath, head.commitSha, pullRequest);
               if (eligible) {
                 removalReason = "parent's pull request was merged";
                 mergedCommits.add(head.commitSha);
               }
             }
+          }
+          if (
+            !eligible &&
+            mailTaskApplies &&
+            thread.branch !== null &&
+            (yield* madeNoCommit(worktreePath, head.commitSha, thread.branch)) &&
+            (integrated || (yield* commitSent(checkout, head.commitSha)))
+          ) {
+            eligible = true;
+            removalReason = "task from a bot's message made no commits";
           }
           if (!eligible && remote === null)
             return leave(integrated ? notDueReason : "has commits beyond the project branch");
