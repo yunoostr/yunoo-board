@@ -9,10 +9,11 @@ export { useSpaceHeaderItems } from "../spaces/SpaceButton";
 export function useDiscussionsSpace() {
   const { environments } = useEnvironmentScope();
   const view = useSpaceView();
-  const environmentId = view.open?.environmentId ?? null;
+  const selection = view.open?.parts ?? null;
   return {
-    environmentId,
+    /** The machines of the open space; null for all of them. */
+    selection,
     environments,
-    directory: directoryOfSpaces(view, useBotDirectory(environmentId)),
+    directory: directoryOfSpaces(view, useBotDirectory(selection)),
   };
 }

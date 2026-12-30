@@ -15840,5 +15840,13 @@
   ],
   "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
   "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
-  "2280f9324b5b06c6": "Excluir com a cópia de trabalho"
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho",
+  "ed2cbf3f12b54959": ["Não foi possível adicionar os bots de ", ["server"]],
+  "6ec2b1c9c975bf5c": "Estes bots estão em várias máquinas. Dois bots só escrevem um ao outro na mesma máquina.",
+  "c4955b010c0c6a0a": "Desconectado",
+  "0ba61fab4fe51475": ["De volta ao primeiro espaço da máquina deles: ", ["bots"], "."],
+  "b5322c313deb90db": [
+    ["bots"],
+    ": de volta ao primeiro espaço da máquina deles, com suas conversas e automações. Nada se perde."
+  ]
 }

@@ -62,7 +62,11 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
     resolveCreationEnvironmentId(
       options,
       chosenEnvironmentId,
-      openSpace?.environmentId ?? route.params?.environmentId ?? null,
+      openSpace?.parts.find((part) =>
+        options.some((option) => option.environmentId === part && option.canCreate),
+      ) ??
+        route.params?.environmentId ??
+        null,
     );
   const space = useNewBotSpace(environmentId);
   const environment = options.find((option) => option.environmentId === environmentId);

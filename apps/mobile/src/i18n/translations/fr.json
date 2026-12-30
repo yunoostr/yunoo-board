@@ -15902,5 +15902,13 @@
   ],
   "92b9b72e2e61787f": "La copie de travail reste, sauf si vous la supprimez aussi",
   "25a02aff339f1fb5": "Supprimer avec les copies de travail",
-  "2280f9324b5b06c6": "Supprimer avec la copie de travail"
+  "2280f9324b5b06c6": "Supprimer avec la copie de travail",
+  "ed2cbf3f12b54959": ["Impossible d’ajouter les bots de ", ["server"]],
+  "6ec2b1c9c975bf5c": "Ces bots sont sur plusieurs machines. Deux bots ne s’écrivent que s’ils sont sur la même.",
+  "c4955b010c0c6a0a": "Déconnecté",
+  "0ba61fab4fe51475": ["De retour dans le premier espace de leur machine : ", ["bots"], "."],
+  "b5322c313deb90db": [
+    ["bots"],
+    " : retour dans le premier espace de leur machine, avec leurs fils et leurs automatisations. Rien n’est perdu."
+  ]
 }

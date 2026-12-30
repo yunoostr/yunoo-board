@@ -16,11 +16,7 @@ export function useNewBotSpace(environmentId: EnvironmentId | null) {
   const server = environmentId === null ? undefined : servers.get(environmentId);
   const several = server !== undefined && server.spaces.length > 1;
   const find = (id: string | null | undefined) => server?.spaces.find((space) => space.id === id);
-  const space = several
-    ? (find(chosen) ??
-      (open?.environmentId === environmentId ? find(open.id) : undefined) ??
-      find(server.defaultId))
-    : undefined;
+  const space = several ? (find(chosen) ?? find(open?.id) ?? find(server.defaultId)) : undefined;
   return {
     spaceId: space?.id,
     /** The groups of that space only: a bot in another's would show outside any group. */

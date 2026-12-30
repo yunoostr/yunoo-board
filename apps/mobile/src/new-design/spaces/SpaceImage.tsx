@@ -43,6 +43,7 @@ const GLYPHS: Readonly<Record<SpaceGlyphName, Icon>> = {
 
 /** On every color a space can have, in both themes. */
 const MARK = "#fbeee3";
+const AWAY_COLOR = "#6b6b6b";
 
 /** The icon of a space when this version knows it; one that is newer shows the letter instead. */
 export const knownSpaceIcon = (icon: string | null): SpaceIconName | null =>
@@ -75,8 +76,10 @@ const corner = (size: number) => Math.round(size * 0.28);
 export function SpaceImage(props: {
   readonly space: Pick<ListedSpace, "name" | "color" | "icon">;
   readonly size: number;
+  /** Every machine that holds it is away: it turns gray. */
+  readonly away?: boolean;
 }) {
-  const { space, size } = props;
+  const { space, size, away = false } = props;
   const icon = knownSpaceIcon(space.icon);
   return (
     <View
@@ -87,7 +90,8 @@ export function SpaceImage(props: {
         width: size,
         height: size,
         borderRadius: corner(size),
-        backgroundColor: space.color,
+        backgroundColor: away ? AWAY_COLOR : space.color,
+        opacity: away ? 0.5 : 1,
       }}
     >
       {icon === null ? (

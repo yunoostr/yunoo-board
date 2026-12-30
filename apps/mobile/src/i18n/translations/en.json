@@ -15543,5 +15543,13 @@
   ],
   "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
   "25a02aff339f1fb5": "Delete with working copies",
-  "2280f9324b5b06c6": "Delete with working copy"
+  "2280f9324b5b06c6": "Delete with working copy",
+  "ed2cbf3f12b54959": ["Could not add the bots of ", ["server"]],
+  "6ec2b1c9c975bf5c": "These bots are on several machines. Two bots only write to each other on the same one.",
+  "c4955b010c0c6a0a": "Disconnected",
+  "0ba61fab4fe51475": ["Back in the first space of their machine: ", ["bots"], "."],
+  "b5322c313deb90db": [
+    ["bots"],
+    ": back to the first space of their machine, with their threads and automations. Nothing is lost."
+  ]
 }

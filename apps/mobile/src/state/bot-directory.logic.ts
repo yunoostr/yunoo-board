@@ -40,6 +40,13 @@ export interface DirectoryEnvironment {
   readonly fromCache: boolean;
 }
 
+/** The environments a list shows: one, several (the servers of a shared space), or all for null. */
+export type EnvironmentSelection = EnvironmentId | ReadonlyArray<EnvironmentId> | null;
+
+export const isSelected = (selection: EnvironmentSelection, environmentId: EnvironmentId) =>
+  selection === null ||
+  (typeof selection === "string" ? selection === environmentId : selection.includes(environmentId));
+
 /** The bots of every machine in the owner's order, with the machines whose list says which were deleted. */
 export const knownBots = (environments: ReadonlyArray<DirectoryEnvironment>): KnownBots => ({
   entries: environments.flatMap(({ environmentId, bots, layout }) => {
@@ -180,17 +187,17 @@ const blockBots = (block: DirectoryBlock): ReadonlyArray<DirectoryBot> => [
 ];
 
 /**
- * The bots of the chosen environment (null: all) as blocks in the order of `environments`, each
+ * The bots of the chosen environments as blocks in the order of `environments`, each
  * with its ungrouped bots then its groups, as the desktop orders them.
  */
 export function buildBotDirectory(input: {
   readonly environments: ReadonlyArray<DirectoryEnvironment>;
   readonly shells: ReadonlyArray<BotThread>;
-  readonly selection: EnvironmentId | null;
+  readonly selection: EnvironmentSelection;
   readonly now: number;
 }): BotDirectory {
-  const shown = input.environments.filter(
-    (environment) => input.selection === null || environment.environmentId === input.selection,
+  const shown = input.environments.filter(({ environmentId }) =>
+    isSelected(input.selection, environmentId),
   );
   const blocks = shown.map((environment) => directoryBlock(environment, input.shells, input.now));
   return {
@@ -263,7 +270,7 @@ export function nextMoodExpiry(bots: ReadonlyArray<Pick<DirectoryBot, "moodExpir
 export function threadsWithoutBot(
   shells: ReadonlyArray<BotThread>,
   environments: ReadonlyArray<Pick<DirectoryEnvironment, "environmentId" | "bots">>,
-  selection: EnvironmentId | null,
+  selection: EnvironmentSelection,
 ): ReadonlyArray<BotThread> {
   const loaded = environments.every((environment) => environment.bots !== null);
   const bots = loaded
@@ -279,11 +286,11 @@ export function threadsWithoutBot(
 /** The threads a list may show: of the chosen environment, neither archived nor deleted nor a subagent's. */
 export function listedThreads<T extends BotThread>(
   shells: ReadonlyArray<T>,
-  selection: EnvironmentId | null,
+  selection: EnvironmentSelection,
 ): ReadonlyArray<T> {
   return shells.filter(
     (thread) =>
-      (selection === null || thread.environmentId === selection) &&
+      isSelected(selection, thread.environmentId) &&
       thread.archivedAt === null &&
       thread.deletedAt === null &&
       isListedThreadLineage(thread.lineage),

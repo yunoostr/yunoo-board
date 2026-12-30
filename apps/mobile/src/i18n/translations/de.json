@@ -15921,5 +15921,13 @@
   ],
   "92b9b72e2e61787f": "Die Arbeitskopie bleibt, außer Sie löschen sie auch",
   "25a02aff339f1fb5": "Mit Arbeitskopien löschen",
-  "2280f9324b5b06c6": "Mit Arbeitskopie löschen"
+  "2280f9324b5b06c6": "Mit Arbeitskopie löschen",
+  "ed2cbf3f12b54959": ["Bots von ", ["server"], " konnten nicht hinzugefügt werden"],
+  "6ec2b1c9c975bf5c": "Diese Bots laufen auf mehreren Rechnern. Zwei Bots schreiben sich nur auf demselben Rechner.",
+  "c4955b010c0c6a0a": "Getrennt",
+  "0ba61fab4fe51475": ["Zurück im ersten Bereich ihres Rechners: ", ["bots"], "."],
+  "b5322c313deb90db": [
+    ["bots"],
+    ": zurück in den ersten Bereich ihres Rechners, mit ihren Threads und Automatisierungen. Nichts geht verloren."
+  ]
 }

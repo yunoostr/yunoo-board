@@ -104,7 +104,8 @@ export function DiscussionsList(props: {
   const gt = useGT();
   const { projectFilter, visible } = props;
   const space = useDiscussionsSpace();
-  const { directory, environmentId } = space;
+  const { directory, selection } = space;
+  const scopeKey = selection?.join(" ") ?? null;
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const { collapsed, toggle } = useCollapsedKeys("botGroupsCollapsed");
   const now = useNowMinuteMs();
@@ -140,22 +141,20 @@ export function DiscussionsList(props: {
   });
 
   const { section, showMore } = useWithoutBotSection(
-    environmentId,
+    selection,
     collapsed.has(WITHOUT_BOT_COLLAPSE_KEY),
     projectFilter,
     searching,
   );
   const search = useBotsSearch({
     query: props.query,
-    selection: environmentId,
+    selection,
     filter: projectFilter,
     directory,
   });
   const pressure = useHostPressureWarning();
   const away = useDisconnectedEnvironments(
-    environmentId === null
-      ? space.environments
-      : space.environments.filter((environment) => environment.environmentId === environmentId),
+    space.environments.filter(({ environmentId }) => isSelected(selection, environmentId)),
   );
   const items = discussionItems({
     items: buildBotsListItems(directory, collapsed, section, search),
@@ -208,7 +207,7 @@ export function DiscussionsList(props: {
   const { bindContainer, maintainVisibleContentPosition } = useListScrollAnchor(
     items,
     visible && !searching && !threadSelection.selectionMode,
-    environmentId,
+    scopeKey,
     projectFilter.selectedKey,
     () => {
       const state = listRef.current?.getState();
@@ -244,7 +243,7 @@ export function DiscussionsList(props: {
         return (
           <DiscussionRow
             entry={item.bot}
-            showEnvironment={directory.showEnvironment && environmentId === null}
+            showEnvironment={directory.showEnvironment && selection?.length !== 1}
             visible={visible && viewableKeys.has(item.key)}
             now={now}
             onOpen={openBot}

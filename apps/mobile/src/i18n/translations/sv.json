@@ -15694,5 +15694,13 @@
   ],
   "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
   "25a02aff339f1fb5": "Ta bort med arbetskopior",
-  "2280f9324b5b06c6": "Ta bort med arbetskopian"
+  "2280f9324b5b06c6": "Ta bort med arbetskopian",
+  "ed2cbf3f12b54959": ["Det gick inte att lägga till bottarna från ", ["server"]],
+  "6ec2b1c9c975bf5c": "De här bottarna finns på flera datorer. Två bottar skriver bara till varandra på samma dator.",
+  "c4955b010c0c6a0a": "Frånkopplad",
+  "0ba61fab4fe51475": ["Tillbaka i det första utrymmet på sin dator: ", ["bots"], "."],
+  "b5322c313deb90db": [
+    ["bots"],
+    ": tillbaka till det första utrymmet på sin dator, med sina trådar och automatiseringar. Inget går förlorat."
+  ]
 }

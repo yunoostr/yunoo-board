@@ -2,7 +2,13 @@ import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { useEditableSpaceMachines, useKeepSpaces, useSpaceView } from "../../state/spaces";
+import {
+  useEditableSpaceMachines,
+  useIsSpaceAway,
+  useKeepSpaces,
+  useRepairSpaces,
+  useSpaceView,
+} from "../../state/spaces";
 import { FrameIconButton } from "../frame/FrameHeaderItems";
 import type { FrameHeaderItem } from "../frame/header-items";
 import { ND } from "../metrics";
@@ -15,6 +21,7 @@ const IMAGE = 36;
 function SpaceButton() {
   const gt = useGT();
   const view = useSpaceView();
+  const isSpaceAway = useIsSpaceAway();
   const [choosing, setChoosing] = useState(false);
   const alone = view.spaces.length < 2;
   const name =
@@ -29,7 +36,7 @@ function SpaceButton() {
           {view.open === null ? (
             <NoSpaceImage all={!alone} size={IMAGE} />
           ) : (
-            <SpaceImage space={view.open} size={IMAGE} />
+            <SpaceImage space={view.open} size={IMAGE} away={isSpaceAway(view.open)} />
           )}
         </View>
       </FrameIconButton>
@@ -41,6 +48,7 @@ function SpaceButton() {
 /** Nothing there while there is one space and this phone cannot make another. */
 export function useSpaceHeaderItems(): ReadonlyArray<FrameHeaderItem> {
   useKeepSpaces();
+  useRepairSpaces();
   const view = useSpaceView();
   const editable = useEditableSpaceMachines();
   return view.spaces.length > 1 || editable.length > 0

@@ -35,7 +35,7 @@ export function SpacesSheet(props: { readonly open: boolean; readonly onClose: (
   };
   const alone = view.spaces.length < 2;
   const menu = view.spaces.find((space) => spaceKey(spaceRefOf(space)) === menuKey) ?? null;
-  const order = useSpaceOrder(menu?.environmentId ?? null);
+  const order = useSpaceOrder();
   const enter = (space: ListedSpace | null) => {
     openSpace(space === null ? null : spaceRefOf(space));
     props.onClose();
@@ -67,11 +67,10 @@ export function SpacesSheet(props: { readonly open: boolean; readonly onClose: (
               <SpaceRow
                 key={key}
                 space={space}
-                among={view.spaces}
                 current={current}
                 waiting={!current && waiting.has(key)}
                 onPress={() => (alone ? props.onClose() : enter(space))}
-                {...(editable.includes(space.environmentId)
+                {...(space.parts.some((part) => editable.includes(part))
                   ? { onLongPress: () => setMenuKey(key) }
                   : {})}
               />

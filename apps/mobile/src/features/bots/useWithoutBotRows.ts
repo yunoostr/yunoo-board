@@ -5,7 +5,6 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@yunoo/client-runtime/state/thread-list";
-import type { EnvironmentId } from "@yunoo/contracts";
 import { createContext, use, useMemo, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useNativeGesture } from "react-native-gesture-handler";
@@ -16,6 +15,7 @@ import { useStableCallback } from "../../lib/useStableCallback";
 import { uuidv4 } from "../../lib/uuid";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useThreadsWithoutBot } from "../../state/bot-directory";
+import { type EnvironmentSelection, isSelected } from "../../state/bot-directory.logic";
 import { useProjects } from "../../state/entities";
 import {
   showMoreOlderSettled,
@@ -41,12 +41,12 @@ type ThreadRoute = ReactNavigation.RootParamList["Thread"];
 type ThreadActions = ReturnType<typeof useThreadListActions>;
 
 /**
- * The threads without a bot and the tasks waiting to be sent, of the chosen environment and
+ * The threads without a bot and the tasks waiting to be sent, of the chosen environments and
  * project, in the order of a messenger: pinned first, then the newest. `showMore` loads the
  * older settled threads a page at a time.
  */
 export function useWithoutBotSection(
-  selection: EnvironmentId | null,
+  selection: EnvironmentSelection,
   collapsed: boolean,
   filter: BotsProjectFilter,
   searching: boolean,
@@ -62,7 +62,7 @@ export function useWithoutBotSection(
     projectKeys,
   );
   const pending = inProjects(
-    usePendingNewTasks().filter((task) => selection === null || task.environmentId === selection),
+    usePendingNewTasks().filter((task) => isSelected(selection, task.environmentId)),
     projectKeys,
   );
   const projects = useProjects();
@@ -80,7 +80,7 @@ export function useWithoutBotSection(
     () =>
       resolveOlderSettledScopes({
         environmentIds:
-          selection === null ? [...environments.settlementEnvironmentIds] : [selection],
+          selection === null ? [...environments.settlementEnvironmentIds] : [selection].flat(),
         projectRefs,
       }),
     [selection, environments.settlementEnvironmentIds, projectRefs],

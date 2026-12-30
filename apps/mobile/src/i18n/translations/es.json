@@ -15843,5 +15843,13 @@
   ],
   "92b9b72e2e61787f": "La copia de trabajo se queda, a menos que también la elimines",
   "25a02aff339f1fb5": "Eliminar con las copias de trabajo",
-  "2280f9324b5b06c6": "Eliminar con la copia de trabajo"
+  "2280f9324b5b06c6": "Eliminar con la copia de trabajo",
+  "ed2cbf3f12b54959": ["No se pudieron añadir los bots de ", ["server"]],
+  "6ec2b1c9c975bf5c": "Estos bots están en varias máquinas. Dos bots solo se escriben si están en la misma.",
+  "c4955b010c0c6a0a": "Desconectado",
+  "0ba61fab4fe51475": ["De vuelta en el primer espacio de su máquina: ", ["bots"], "."],
+  "b5322c313deb90db": [
+    ["bots"],
+    ": de vuelta al primer espacio de su máquina, con sus hilos y automatizaciones. No se pierde nada."
+  ]
 }
