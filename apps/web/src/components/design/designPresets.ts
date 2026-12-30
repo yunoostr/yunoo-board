@@ -1,8 +1,11 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { isDesignComponent, isDesignCopy } from "@yunoo/shared/designCopies";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { msg, type Msg } from "gt-react";
 import {
+  ComponentIcon,
   ContactIcon,
+  DiamondIcon,
   FileIcon,
   FrameIcon,
   type LucideIcon,
@@ -110,6 +113,9 @@ const ICONS = new Map(
 export const presetIcon = (preset: DesignProps[string] | undefined): LucideIcon =>
   (typeof preset === "string" ? ICONS.get(preset) : undefined) ?? FrameIcon;
 
-/** A frame that lays out what it holds has an icon of its own, whatever its format. */
-export const frameIcon = (frame: Pick<DesignElement, "type" | "props">): LucideIcon =>
-  autoLayoutOf(frame) === null ? presetIcon(frame.props.preset) : Rows3Icon;
+/** A component, a copy, and a frame that lays out what it holds have icons of their own. */
+export const frameIcon = (frame: Pick<DesignElement, "type" | "props">): LucideIcon => {
+  if (isDesignComponent(frame)) return ComponentIcon;
+  if (isDesignCopy(frame)) return DiamondIcon;
+  return autoLayoutOf(frame) === null ? presetIcon(frame.props.preset) : Rows3Icon;
+};

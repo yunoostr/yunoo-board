@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./read-aloud": "./src/readAloud.ts",
+    "./designCopies": "./src/designCopies.ts",
     "./designElement": "./src/designElement.ts",
     "./designFonts": "./src/designFonts.ts",
     "./designImage": "./src/designImage.ts",
@@ -11,6 +12,7 @@
     "./designLibrary": "./src/designLibrary.ts",
     "./designOrder": "./src/designOrder.ts",
     "./designPath": "./src/designPath.ts",
+    "./designRuns": "./src/designRuns.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
