@@ -120,7 +120,8 @@ html[data-new-design][data-theme-id] {
   --color-nd-panel: var(--nd-panel);
   --color-nd-hover: var(--nd-hover);
   --color-nd-raised: var(--nd-raised);
-  --color-nd-control: var(--nd-control);
+  /* A background only: as a color it would take the name of the text size below. */
+  --background-color-nd-control: var(--nd-control);
   --color-nd-selected: var(--nd-selected);
   --color-nd-selected-in-panel: var(--nd-selected-in-panel);
   --color-nd-line: color-mix(
