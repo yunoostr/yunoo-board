@@ -2,6 +2,8 @@ import type { ClientSettings } from "@yunoo/contracts";
 import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 
+import { isNewDesign } from "../../hooks/useNewDesign";
+
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
   { id: "environment", label: msg("Environment and worktree"), defaultVisible: true },
@@ -44,12 +46,11 @@ type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
 type ThreadDetailsItemSettings = Pick<
   ClientSettings,
   "threadDetailsItems" | "threadDetailsUsageEnabled"
-> &
-  Partial<Pick<ClientSettings, "newDesignEnabled">>;
+>;
 
 // People who turned on the retired Labs toggle keep Usage and Context until they change them here.
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
-  if (settings.newDesignEnabled && (item.id === "tasks" || item.id === "context")) return true;
+  if (isNewDesign() && (item.id === "tasks" || item.id === "context")) return true;
   if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
   if (item.id === "repositories") return settings.threadDetailsItems.gitActions ?? true;
   return item.defaultVisible;
@@ -79,13 +80,9 @@ export function setThreadDetailsItem(
     : next;
 }
 
-export function isDefaultThreadDetailsVisibility(
-  visibility: ThreadDetailsVisibility,
-  settings: Partial<Pick<ClientSettings, "newDesignEnabled">> = {},
-) {
-  const initial = { ...RESET_THREAD_DETAILS_ITEMS, ...settings };
+export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
   return THREAD_DETAILS_ITEMS.every(
-    (item) => visibility[item.id] === defaultVisible(item, initial),
+    (item) => visibility[item.id] === defaultVisible(item, RESET_THREAD_DETAILS_ITEMS),
   );
 }
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { FormSheet } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
+import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
 import { AppBar } from "./AppBar";
 import { BottomSheetContext } from "./BottomSheetContext";
 import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
@@ -10,7 +11,7 @@ import { SheetOpenContext } from "./SheetOpenContext";
 import type { SheetProps } from "./Sheet.types";
 export type { SheetProps } from "./Sheet.types";
 
-export function Sheet(props: SheetProps) {
+function SheetView(props: SheetProps) {
   const containerStyle = useResolveClassNames("bg-header");
   const [isOpen, setIsOpen] = useState(true);
   return (
@@ -44,5 +45,13 @@ export function Sheet(props: SheetProps) {
         </RoutedFormSheetContext>
       </BottomSheetContext>
     </FormSheet>
+  );
+}
+
+export function Sheet(props: SheetProps) {
+  return (
+    <OutsideFrameSurface>
+      <SheetView {...props} />
+    </OutsideFrameSurface>
   );
 }

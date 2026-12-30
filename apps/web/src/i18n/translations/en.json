@@ -27455,5 +27455,6 @@
   "b37ce41edd72b91c": "Terminals",
   "7b884e706655aa55": "More terminal actions",
   "9def2843bdda4fe1": "Hide the terminal",
-  "70c959a28eca0202": "Choose what the Details tab shows. In the tab, right-click for this list or drag an item to move it."
+  "70c959a28eca0202": "Choose what the Details tab shows. In the tab, right-click for this list or drag an item to move it.",
+  "f12bbe46d1da71a2": "Applies after a reload."
 }

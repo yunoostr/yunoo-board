@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../native/native-glass";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { useDeviceType, useNativeLayoutMetrics } from "../../../native/native-layout-metrics";
+import { useNewFrame } from "../../../new-design/frame/new-frame-context";
 import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import { workspaceUsesColumns } from "./workspace-tabs-state";
 
@@ -32,9 +33,11 @@ export function useSidebarWorkspaceTabs(): "picker" | "toolbar" | null {
 export function useCompactWorkspaceTabs() {
   const { layout } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
+  const newFrame = useNewFrame();
   // The compact glass picker reserves the trailing edge for a separate compose button.
   return (
     Platform.OS === "ios" &&
+    !newFrame &&
     deviceType !== "pad" &&
     !layout.usesSplitView &&
     !isDuoDevice(deviceType)

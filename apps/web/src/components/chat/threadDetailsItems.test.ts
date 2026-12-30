@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   isDefaultThreadDetailsVisibility,
@@ -8,6 +8,9 @@ import {
   setThreadDetailsItem,
   THREAD_DETAILS_ITEMS,
 } from "./threadDetailsItems";
+
+const design = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../../hooks/useNewDesign", () => ({ isNewDesign: () => design.isNew }));
 
 describe("thread details items", () => {
   it.each([
@@ -39,9 +42,11 @@ describe("thread details items", () => {
 
   it("shows steps and the conversation's fill by default in the new design only", () => {
     const settings = { threadDetailsItems: {}, threadDetailsUsageEnabled: false };
-    const visibility = resolveThreadDetailsVisibility({ ...settings, newDesignEnabled: true });
+    design.isNew = true;
+    const visibility = resolveThreadDetailsVisibility(settings);
     expect(visibility).toMatchObject({ tasks: true, context: true, usage: false });
-    expect(isDefaultThreadDetailsVisibility(visibility, { newDesignEnabled: true })).toBe(true);
+    expect(isDefaultThreadDetailsVisibility(visibility)).toBe(true);
+    design.isNew = false;
     expect(isDefaultThreadDetailsVisibility(visibility)).toBe(false);
     expect(resolveThreadDetailsVisibility(settings)).toMatchObject({
       tasks: false,

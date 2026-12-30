@@ -147,7 +147,8 @@
         "src/features/browser/preview-stream.browser.ts!",
       ],
       // The inbox hooks the Inbox tab, its item page and the chat decision block adopt next; nothing reads them yet.
-      "ignore": ["src/state/inbox.ts"],
+      // The pieces of the new design, which its screens adopt one after the other.
+      "ignore": ["src/state/inbox.ts", "src/new-design/*.{ts,tsx}"],
       // Fonts are configured as asset paths; Expo autolinks the native packages.
       "ignoreDependencies": [
         "@expo-google-fonts/dm-sans",

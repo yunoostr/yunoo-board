@@ -1,4 +1,5 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
+import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomValue } from "@effect/atom-react";
@@ -423,243 +424,251 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       (!targetRow.thread || destination?.placement === "after" ? targetRow.height : 0)
     : sourceRow?.offset;
   return (
-    <Modal
-      visible
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={props.onClose}
-    >
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        {/* A Modal is its own native hierarchy, so measure its own safe area, including side
+    <OutsideFrameSurface>
+      <Modal
+        visible
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={props.onClose}
+      >
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          {/* A Modal is its own native hierarchy, so measure its own safe area, including side
             insets for the camera, instead of the presenting screen's. */}
-        <SafeAreaProvider style={{ flex: 1 }}>
-          <View className="flex-1 bg-screen">
-            <SafeAreaView style={{ flex: 1 }}>
-              <SheetHeader
-                presentation="inline"
-                title={gt`Arrange threads`}
-                onClose={props.onClose}
-                accessibilityLabel={gt`Close arrange threads`}
-              />
-              <Text className="px-5 pb-3 text-sm text-foreground-muted">
-                <T>Drag to reorder, pin, or settle. Changes save when you drop.</T>
-              </Text>
-              <View
-                onLayout={(event) => {
-                  geometry.current.height = event.nativeEvent.layout.height;
-                }}
-                className="flex-1"
-                style={{ overflow: "hidden" }}
-              >
-                {/* oxlint-disable-next-line yunoo/require-registered-list-scroll -- A full-screen Modal with an inline header; there is no navigation header to register with. */}
-                <LegendList
-                  ref={list}
-                  data={rows}
-                  keyExtractor={(row) => row.key}
-                  extraData={{
-                    visiblePreview,
-                    insertionOffset,
-                    dropBusy,
-                    pendingOrder,
-                    listEnvironments,
-                    planners,
-                    configs,
-                    activeAutoSorted,
-                  }}
-                  // Rows hold their drag gesture, so each keeps its own view.
-                  recycleItems={false}
-                  scrollEnabled={visiblePreview === null}
-                  onScroll={(event) => {
-                    geometry.current.offset = event.nativeEvent.contentOffset.y;
-                  }}
-                  scrollEventThrottle={16}
-                  getFixedItemSize={(row) => row.height}
-                  renderItem={({ item }) => {
-                    const thread = item.thread;
-                    const planner =
-                      item.section === "pinned" || item.section === "active"
-                        ? planners[item.section]
-                        : null;
-                    const configLoaded = thread ? configs.has(thread.environmentId) : false;
-                    const sectionActions = thread
-                      ? (["pinned", "active", "settled"] as const).flatMap<{
-                          name: "pinned" | "active" | "settled";
-                          label: string;
-                        }>((section) => {
-                          if (section === item.section) return [];
-                          const label = threadDragAction(item.section, section, m);
-                          if (!label) return [];
-                          if (section === "settled" || (section === "active" && activeAutoSorted))
-                            return configLoaded ? [{ name: section, label }] : [];
-                          if (
-                            ((section === "pinned" || thread.pinnedAt != null) && !configLoaded) ||
-                            (section === "active" && item.section === "settled" && !configLoaded) ||
-                            (section === "active" && item.section === "snoozed" && !configLoaded)
-                          )
-                            return [];
-                          return planners[section](item.key, {
-                            section,
-                            targetId: null,
-                            placement: "before",
-                          })
-                            ? [{ name: section, label }]
-                            : [];
-                        })
-                      : [];
-                    return (
-                      <ArrangementRow
-                        height={item.height}
-                        dragging={visiblePreview !== null}
-                        lifted={item.key === sourceRow?.key}
-                        offset={
-                          sourceRow && insertionOffset !== undefined
-                            ? threadDragGapOffset(
-                                item.offset,
-                                sourceRow.offset,
-                                sourceRow.height,
-                                insertionOffset,
-                              )
-                            : 0
-                        }
-                      >
-                        {thread ? (
-                          <>
-                            <Text numberOfLines={2} className="flex-1 text-base">
-                              {thread.title}
-                            </Text>
-                            <DragHandle
-                              title={thread.title}
-                              disabled={
-                                dropBusy ||
-                                pendingOrder !== null ||
-                                holdingRows ||
-                                (!listEnvironments.pinReorderEnvironmentIds.has(
-                                  thread.environmentId,
-                                ) &&
-                                  !listEnvironments.activeReorderEnvironmentIds.has(
-                                    thread.environmentId,
-                                  ))
-                              }
-                              sectionActions={sectionActions}
-                              onSectionMove={(section) => {
-                                void moveThread(
-                                  thread,
-                                  {
-                                    section,
-                                    targetId: null,
-                                    placement: "before",
-                                  },
-                                  section === "active" && activeAutoSorted
-                                    ? { skipActiveReorder: true }
-                                    : undefined,
-                                );
-                              }}
-                              canMoveUp={planner?.(item.key, "up") != null}
-                              canMoveDown={planner?.(item.key, "down") != null}
-                              onStep={(direction) => {
-                                void moveThread(thread, direction);
-                              }}
-                              onStart={() => start(item)}
-                              onMove={update}
-                              onEnd={(cancelled) => {
-                                const current = drag.current;
-                                if (cancelled || !current?.destination) {
-                                  stop();
-                                  return;
-                                }
-                                if (frame.current !== null) cancelAnimationFrame(frame.current);
-                                frame.current = null;
-                                drag.current = null;
-                                void moveThread(
-                                  current.thread,
-                                  current.destination,
-                                  current.destination.section === "active" &&
-                                    latest.current.activeAutoSorted
-                                    ? { skipActiveReorder: true }
-                                    : undefined,
-                                ).finally(stop);
-                              }}
-                            />
-                          </>
-                        ) : item.more ? (
-                          <Pressable
-                            disabled={olderSettledShelf.loading}
-                            className="flex-1 justify-center self-stretch"
-                            onPress={() =>
-                              showMoreOlderSettled(olderSettledShelf, () =>
-                                setSettledVisibleCount(
-                                  (count) => count + THREAD_LIST_V2_SETTLED_PAGE_COUNT,
-                                ),
-                              )
-                            }
-                          >
-                            <Text className="text-sm text-foreground-muted">
-                              {olderSettledShelf.loading
-                                ? gt({ context: "older threads are loading" })`Loading`
-                                : olderSettledShelf.failed
-                                  ? gt`Could not load older threads. Retry`
-                                  : gt`${plural(
-                                      { count: settledCount - visibleSettled.length },
-                                      {
-                                        one: part`Show more (${{ count: settledCount - visibleSettled.length }} settled hidden)`,
-                                        other: part`Show more (${{ count: settledCount - visibleSettled.length }} settled hidden)`,
-                                      },
-                                    )}`}
-                            </Text>
-                          </Pressable>
-                        ) : (
-                          <Pressable
-                            disabled={item.section === "pinned" || item.section === "active"}
-                            className="flex-1 justify-center self-stretch"
-                            onPress={() => {
-                              const section = item.section;
-                              if (section === "snoozed" || section === "settled")
-                                setExpanded((value) => ({ ...value, [section]: !value[section] }));
-                            }}
-                          >
-                            <Text className="text-sm font-yunoo-semibold text-foreground-muted">
-                              {gt`${{ section: m(SECTION_LABELS[item.section]) }} (${{
-                                count:
-                                  item.section === "settled"
-                                    ? settledCount
-                                    : sections[item.section].length,
-                              }})`}
-                            </Text>
-                          </Pressable>
-                        )}
-                      </ArrangementRow>
-                    );
-                  }}
+          <SafeAreaProvider style={{ flex: 1 }}>
+            <View className="flex-1 bg-screen">
+              <SafeAreaView style={{ flex: 1 }}>
+                <SheetHeader
+                  presentation="inline"
+                  title={gt`Arrange threads`}
+                  onClose={props.onClose}
+                  accessibilityLabel={gt`Close arrange threads`}
                 />
-                {visiblePreview ? (
-                  <Animated.View
-                    pointerEvents="none"
-                    className="absolute left-5 right-5 justify-center rounded-xl border border-border bg-screen px-4"
-                    style={{ top: 0, height: rowHeight, transform: [{ translateY }] }}
-                  >
-                    <Text
-                      numberOfLines={visiblePreview.destination?.section ? 1 : 2}
-                      className="text-base font-yunoo-medium"
+                <Text className="px-5 pb-3 text-sm text-foreground-muted">
+                  <T>Drag to reorder, pin, or settle. Changes save when you drop.</T>
+                </Text>
+                <View
+                  onLayout={(event) => {
+                    geometry.current.height = event.nativeEvent.layout.height;
+                  }}
+                  className="flex-1"
+                  style={{ overflow: "hidden" }}
+                >
+                  {/* oxlint-disable-next-line yunoo/require-registered-list-scroll -- A full-screen Modal with an inline header; there is no navigation header to register with. */}
+                  <LegendList
+                    ref={list}
+                    data={rows}
+                    keyExtractor={(row) => row.key}
+                    extraData={{
+                      visiblePreview,
+                      insertionOffset,
+                      dropBusy,
+                      pendingOrder,
+                      listEnvironments,
+                      planners,
+                      configs,
+                      activeAutoSorted,
+                    }}
+                    // Rows hold their drag gesture, so each keeps its own view.
+                    recycleItems={false}
+                    scrollEnabled={visiblePreview === null}
+                    onScroll={(event) => {
+                      geometry.current.offset = event.nativeEvent.contentOffset.y;
+                    }}
+                    scrollEventThrottle={16}
+                    getFixedItemSize={(row) => row.height}
+                    renderItem={({ item }) => {
+                      const thread = item.thread;
+                      const planner =
+                        item.section === "pinned" || item.section === "active"
+                          ? planners[item.section]
+                          : null;
+                      const configLoaded = thread ? configs.has(thread.environmentId) : false;
+                      const sectionActions = thread
+                        ? (["pinned", "active", "settled"] as const).flatMap<{
+                            name: "pinned" | "active" | "settled";
+                            label: string;
+                          }>((section) => {
+                            if (section === item.section) return [];
+                            const label = threadDragAction(item.section, section, m);
+                            if (!label) return [];
+                            if (section === "settled" || (section === "active" && activeAutoSorted))
+                              return configLoaded ? [{ name: section, label }] : [];
+                            if (
+                              ((section === "pinned" || thread.pinnedAt != null) &&
+                                !configLoaded) ||
+                              (section === "active" &&
+                                item.section === "settled" &&
+                                !configLoaded) ||
+                              (section === "active" && item.section === "snoozed" && !configLoaded)
+                            )
+                              return [];
+                            return planners[section](item.key, {
+                              section,
+                              targetId: null,
+                              placement: "before",
+                            })
+                              ? [{ name: section, label }]
+                              : [];
+                          })
+                        : [];
+                      return (
+                        <ArrangementRow
+                          height={item.height}
+                          dragging={visiblePreview !== null}
+                          lifted={item.key === sourceRow?.key}
+                          offset={
+                            sourceRow && insertionOffset !== undefined
+                              ? threadDragGapOffset(
+                                  item.offset,
+                                  sourceRow.offset,
+                                  sourceRow.height,
+                                  insertionOffset,
+                                )
+                              : 0
+                          }
+                        >
+                          {thread ? (
+                            <>
+                              <Text numberOfLines={2} className="flex-1 text-base">
+                                {thread.title}
+                              </Text>
+                              <DragHandle
+                                title={thread.title}
+                                disabled={
+                                  dropBusy ||
+                                  pendingOrder !== null ||
+                                  holdingRows ||
+                                  (!listEnvironments.pinReorderEnvironmentIds.has(
+                                    thread.environmentId,
+                                  ) &&
+                                    !listEnvironments.activeReorderEnvironmentIds.has(
+                                      thread.environmentId,
+                                    ))
+                                }
+                                sectionActions={sectionActions}
+                                onSectionMove={(section) => {
+                                  void moveThread(
+                                    thread,
+                                    {
+                                      section,
+                                      targetId: null,
+                                      placement: "before",
+                                    },
+                                    section === "active" && activeAutoSorted
+                                      ? { skipActiveReorder: true }
+                                      : undefined,
+                                  );
+                                }}
+                                canMoveUp={planner?.(item.key, "up") != null}
+                                canMoveDown={planner?.(item.key, "down") != null}
+                                onStep={(direction) => {
+                                  void moveThread(thread, direction);
+                                }}
+                                onStart={() => start(item)}
+                                onMove={update}
+                                onEnd={(cancelled) => {
+                                  const current = drag.current;
+                                  if (cancelled || !current?.destination) {
+                                    stop();
+                                    return;
+                                  }
+                                  if (frame.current !== null) cancelAnimationFrame(frame.current);
+                                  frame.current = null;
+                                  drag.current = null;
+                                  void moveThread(
+                                    current.thread,
+                                    current.destination,
+                                    current.destination.section === "active" &&
+                                      latest.current.activeAutoSorted
+                                      ? { skipActiveReorder: true }
+                                      : undefined,
+                                  ).finally(stop);
+                                }}
+                              />
+                            </>
+                          ) : item.more ? (
+                            <Pressable
+                              disabled={olderSettledShelf.loading}
+                              className="flex-1 justify-center self-stretch"
+                              onPress={() =>
+                                showMoreOlderSettled(olderSettledShelf, () =>
+                                  setSettledVisibleCount(
+                                    (count) => count + THREAD_LIST_V2_SETTLED_PAGE_COUNT,
+                                  ),
+                                )
+                              }
+                            >
+                              <Text className="text-sm text-foreground-muted">
+                                {olderSettledShelf.loading
+                                  ? gt({ context: "older threads are loading" })`Loading`
+                                  : olderSettledShelf.failed
+                                    ? gt`Could not load older threads. Retry`
+                                    : gt`${plural(
+                                        { count: settledCount - visibleSettled.length },
+                                        {
+                                          one: part`Show more (${{ count: settledCount - visibleSettled.length }} settled hidden)`,
+                                          other: part`Show more (${{ count: settledCount - visibleSettled.length }} settled hidden)`,
+                                        },
+                                      )}`}
+                              </Text>
+                            </Pressable>
+                          ) : (
+                            <Pressable
+                              disabled={item.section === "pinned" || item.section === "active"}
+                              className="flex-1 justify-center self-stretch"
+                              onPress={() => {
+                                const section = item.section;
+                                if (section === "snoozed" || section === "settled")
+                                  setExpanded((value) => ({
+                                    ...value,
+                                    [section]: !value[section],
+                                  }));
+                              }}
+                            >
+                              <Text className="text-sm font-yunoo-semibold text-foreground-muted">
+                                {gt`${{ section: m(SECTION_LABELS[item.section]) }} (${{
+                                  count:
+                                    item.section === "settled"
+                                      ? settledCount
+                                      : sections[item.section].length,
+                                }})`}
+                              </Text>
+                            </Pressable>
+                          )}
+                        </ArrangementRow>
+                      );
+                    }}
+                  />
+                  {visiblePreview ? (
+                    <Animated.View
+                      pointerEvents="none"
+                      className="absolute left-5 right-5 justify-center rounded-xl border border-border bg-screen px-4"
+                      style={{ top: 0, height: rowHeight, transform: [{ translateY }] }}
                     >
-                      {visiblePreview.thread.title}
-                    </Text>
-                    {visiblePreview.destination?.section ? (
-                      <Text className="text-xs text-foreground-muted">
-                        {threadDragAction(
-                          visiblePreview.sourceSection,
-                          visiblePreview.destination.section,
-                          m,
-                        )}
+                      <Text
+                        numberOfLines={visiblePreview.destination?.section ? 1 : 2}
+                        className="text-base font-yunoo-medium"
+                      >
+                        {visiblePreview.thread.title}
                       </Text>
-                    ) : null}
-                  </Animated.View>
-                ) : null}
-              </View>
-            </SafeAreaView>
-          </View>
-        </SafeAreaProvider>
-      </GestureHandlerRootView>
-    </Modal>
+                      {visiblePreview.destination?.section ? (
+                        <Text className="text-xs text-foreground-muted">
+                          {threadDragAction(
+                            visiblePreview.sourceSection,
+                            visiblePreview.destination.section,
+                            m,
+                          )}
+                        </Text>
+                      ) : null}
+                    </Animated.View>
+                  ) : null}
+                </View>
+              </SafeAreaView>
+            </View>
+          </SafeAreaProvider>
+        </GestureHandlerRootView>
+      </Modal>
+    </OutsideFrameSurface>
   );
 }
 
