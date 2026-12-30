@@ -2,6 +2,8 @@ import type { ClientSettings } from "@yunoo/contracts";
 import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 
+import { isNewDesign } from "../../hooks/useNewDesign";
+
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
   { id: "environment", label: msg("Environment and worktree"), defaultVisible: true },
@@ -48,6 +50,7 @@ type ThreadDetailsItemSettings = Pick<
 
 // People who turned on the retired Labs toggle keep Usage and Context until they change them here.
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
+  if (isNewDesign() && (item.id === "tasks" || item.id === "context")) return true;
   if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
   if (item.id === "repositories") return settings.threadDetailsItems.gitActions ?? true;
   return item.defaultVisible;
@@ -78,7 +81,9 @@ export function setThreadDetailsItem(
 }
 
 export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
-  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
+  return THREAD_DETAILS_ITEMS.every(
+    (item) => visibility[item.id] === defaultVisible(item, RESET_THREAD_DETAILS_ITEMS),
+  );
 }
 
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.
