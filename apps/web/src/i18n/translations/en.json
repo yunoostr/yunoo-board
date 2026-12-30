@@ -26009,6 +26009,44 @@
   "11df87d172b810ef": ["Lock ", ["name"]],
   "8b03cb50b35c5a36": ["Hide ", ["name"]],
   "3ba901f36a7bda52": "Name of the layer",
+  "213d93dfbe0d5344": "Export",
+  "d3912a169d8fbb5a": "Preview of the export",
+  "6ef73e9e77062285": "Format",
+  "ad8eae2f56c869c7": "Scale",
+  "f5b941c80affa265": [["size"], " px"],
+  "7564358f27f6aa67": "The image could not be made. Try a smaller scale.",
+  "38a9565c53f02086": "The file could not be made. Try again.",
+  "9e9b1fbd35fa129a": ["Exported as ", ["name"]],
+  "69e0d636a9f4f1b4": "This is too large for an image, even at 1×. Export it as SVG, or select a smaller part.",
+  "aac880d486874081": [
+    "This is too large for an image at ",
+    ["scale"],
+    "×. It fits up to ",
+    ["largest"],
+    "×."
+  ],
+  "065ad4c39a1fcae4": [
+    "Fonts that are not in the file: ",
+    ["names"],
+    ". Where they are not installed, the text will look different."
+  ],
+  "2753c392d7fbe3e2": [
+    "Fonts this device does not have: ",
+    ["names"],
+    ". The image shows the text in another font, as the drawing does here."
+  ],
+  "7a373bac3a08e738": "A frame cuts some of the text. The file holds that text in full, even the part you do not see.",
+  "50d3631a8d7c9bd4": [
+    "Some characters use this device's own fonts, which are not in the file: ",
+    ["characters"],
+    ". They may look different elsewhere."
+  ],
+  "b24901753a3dfb71": "Export",
+  "9c66be455ff0161d": "Select something in the drawing to export it.",
+  "c1380dfdf785daaa": "This is hidden, so there is nothing to export.",
+  "473eeef1e20fe572": "Transparent background",
+  "4bcfd7aa33541119": "The preview could not be made. Check your connection, then try again.",
+  "b61b3078d9cca2f0": "Exporting…",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "This browser cannot draw slides.",
   "687612b219717474": "Preview limited to presentations with 1 to 500 slides.",
