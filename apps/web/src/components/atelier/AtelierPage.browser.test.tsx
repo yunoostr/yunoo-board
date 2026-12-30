@@ -34,6 +34,8 @@ const state = vi.hoisted(() => ({
   /** The servers added by hand. */
   byHand: [] as Array<unknown>,
   canAdd: true,
+  /** Since when every app is cut; null on a server that cannot cut them. */
+  cutAt: null as string | null,
   server: 0,
   /** What was asked of the server, in order. */
   asked: [] as Array<string>,
@@ -131,7 +133,9 @@ vi.mock(import("~/state/entities"), async (original) => ({
       [
         here,
         {
-          environment: { capabilities: state.capable ? { apps: true } : {} },
+          environment: {
+            capabilities: state.capable ? { apps: true, appHistory: state.cutAt !== null } : {},
+          },
           settings: { appsEnabled: state.enabled },
         },
       ],
@@ -163,6 +167,8 @@ vi.mock(import("~/state/apps"), async () => ({
   appEnvironment: {
     catalog: await answers("catalog", () => state.catalog),
     accounts: await answers("accounts", () => state.accounts),
+    status: await answers("status", () => ({ cutAt: state.cutAt })),
+    restore: { label: "restore" },
   } as never,
 }));
 vi.mock(import("~/state/issueTrackers"), async () => ({
@@ -202,6 +208,7 @@ const open = (changes: Partial<typeof state>, at = "/atelier") => {
       catalog: { apps: [] } satisfies AppsCatalog,
       byHand: [],
       canAdd: true,
+      cutAt: null,
       server: state.server + 1,
       asked: [],
     },
@@ -332,6 +339,19 @@ it.each([
     }
   },
 );
+
+it.each([
+  ["its plan is used up", { pausedAt: "2026-12-21T09:00:00.000Z" }, /plan has no calls left/],
+  ["its key is refused", { problem: "rejected-key" }, /no longer accepts your key/],
+] as const)("says that every app is cut, and the way back, when %s too", async (_, why, text) => {
+  await using screen = await open({
+    accounts: { accounts: [connected("a1", "gmail")], ...why } satisfies AppAccounts,
+    cutAt: "2026-12-21T09:00:00.000Z",
+  });
+  await expect.element(screen.getByText(text)).toBeVisible();
+  await expect.element(screen.getByText(/Composio have been cut since/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Restore" })).toBeVisible();
+});
 
 it("shows nothing that the person's apps would push down once they are read", async () => {
   await using screen = await open({ accounts: null });

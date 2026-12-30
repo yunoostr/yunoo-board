@@ -4,7 +4,7 @@ import {
   type LiveStatusFeedRow,
   type ThreadWorkFold,
 } from "@yunoo/client-runtime/work-log/arrange-thread-feed";
-import type { ThreadFeedEntry } from "@yunoo/client-runtime/work-log/thread-feed";
+import { feedRowOutcome, type ThreadFeedEntry } from "@yunoo/client-runtime/work-log/thread-feed";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { threadHasCaughtUpTo } from "@yunoo/client-runtime/state/threads";
 import { resolveUserMessageGrouping } from "@yunoo/client-runtime/user-message";
@@ -21,6 +21,8 @@ export type PendingThreadFeedEntry = ThreadFeedEntry & {
   readonly acknowledged?: boolean;
   /** The work that led to this reply. */
   readonly workFold?: ThreadWorkFold;
+  /** This error directly follows its message: no work stands above it. */
+  readonly nothingAbove?: true;
 };
 
 // An acknowledged row stops being pending once the thread catches up to it,
@@ -181,7 +183,10 @@ export function createLiveStatusAppender() {
       return [...feed, sending];
     }
     if (!options.hasBot) return feed;
-    if (!options.preparingWorktree) return [...feed, RESTING_STATUS_ROW];
+    // An error or a stop on the last line carries the bot's face itself.
+    if (!options.preparingWorktree) {
+      return feedRowOutcome(last) === null ? [...feed, RESTING_STATUS_ROW] : feed;
+    }
     const label = resolve(msg("Setting up worktree…"));
     if (preparing?.activity?.label !== label) {
       preparing = { ...RESTING_STATUS_ROW, activity: { label } };

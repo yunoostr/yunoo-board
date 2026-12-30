@@ -5,6 +5,7 @@ import { pickLiveActivity, type LiveStatusActivity, type LiveStatusItem } from "
 import type { WorkLogPresentationEntry } from "./presentation.ts";
 import {
   continuedWorkLogRow,
+  feedRowOutcome,
   isContextCompactionActivityGroup,
   isWorkLogFeedRow,
   startsResponse,
@@ -45,6 +46,8 @@ export type ArrangedFeedEntry =
   | (ThreadFeedEntry & {
       /** The work that led to this reply. */
       readonly workFold?: ThreadWorkFold;
+      /** This error directly follows its message: no work stands above it. */
+      readonly nothingAbove?: true;
     })
   | LiveStatusFeedRow;
 
@@ -356,6 +359,41 @@ function attachFoldsToReplies(
   return result;
 }
 
+const errorsWithNothingAbove = new WeakMap<ActivityGroupRow, ArrangedFeedEntry>();
+
+/** Tells each error that directly follows its message, so its card does not speak of work above. */
+function markErrorsWithNothingAbove(
+  rows: ReadonlyArray<ArrangedFeedEntry>,
+  feed: ReadonlyArray<ThreadFeedEntry>,
+): ReadonlyArray<ArrangedFeedEntry> {
+  return rows.map((row) => {
+    if (row.type !== "activity-group") return row;
+    const outcome = feedRowOutcome(row);
+    if (outcome?.projectedItem.item.type !== "error" || outcome.runId === null) return row;
+    const { runId } = outcome;
+    const above = feed.slice(0, Math.max(0, feed.indexOf(row)));
+    const last = above.at(-1);
+    if (
+      last?.type !== "message" ||
+      last.message.role !== "user" ||
+      // A message sent during the work has that work above it.
+      above.some(
+        (entry) =>
+          !(entry.type === "message" && entry.message.role === "user") &&
+          (entry.type === "message" ? entry.message.runId : entry.runId) === runId,
+      )
+    ) {
+      return row;
+    }
+    let marked = errorsWithNothingAbove.get(row);
+    if (marked === undefined) {
+      marked = { ...row, nothingAbove: true };
+      errorsWithNothingAbove.set(row, marked);
+    }
+    return marked;
+  });
+}
+
 /** The work log draws its rows as one block; rows that became neighbors join it. */
 function joinWorkLog(rows: ReadonlyArray<ArrangedFeedEntry>): ReadonlyArray<ArrangedFeedEntry> {
   return rows.map((row, index) => {
@@ -379,6 +417,6 @@ export function arrangeThreadFeed(
   rows: ReadonlyArray<ThreadFeedEntry>,
   input: ArrangeThreadFeedInput,
 ): ReadonlyArray<ArrangedFeedEntry> {
-  const arranged = attachFoldsToReplies(rows, input.feed);
+  const arranged = markErrorsWithNothingAbove(attachFoldsToReplies(rows, input.feed), input.feed);
   return joinWorkLog(input.isWorking ? arrangeLiveTurn(arranged, input) : arranged);
 }

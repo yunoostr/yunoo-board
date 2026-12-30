@@ -189,8 +189,15 @@ export interface TrackedBotRequest extends BotRequest {
   readonly task: BotTaskState | null;
 }
 
-export const isStillWaiting = ({ outcome, task }: TrackedBotRequest) =>
-  outcome === "waiting" && task?.kind !== "stopped" && task?.kind !== "closed";
+/** The person told the bot that asked to go on: a late reply still comes, but nobody waits for it. */
+export const isGivenUp = ({ message, outcome }: BotRequest) =>
+  outcome === "waiting" && message.continuedWithout === true;
+
+export const isStillWaiting = (request: TrackedBotRequest) =>
+  request.outcome === "waiting" &&
+  !isGivenUp(request) &&
+  request.task?.kind !== "stopped" &&
+  request.task?.kind !== "closed";
 
 const endedAt = ({ message, reply, task }: TrackedBotRequest): string =>
   reply?.createdAt ??
@@ -201,8 +208,9 @@ const endedAt = ({ message, reply, task }: TrackedBotRequest): string =>
  * them. Asking again after an answer came starts another wait, so an old answer is not counted in it.
  */
 export function requestsInWait<R extends TrackedBotRequest>(
-  requests: ReadonlyArray<R>,
+  tracked: ReadonlyArray<R>,
 ): ReadonlyArray<R> {
+  const requests = tracked.filter((request) => !isGivenUp(request));
   const ends = requests
     .filter((request) => !isStillWaiting(request))
     .map(endedAt)

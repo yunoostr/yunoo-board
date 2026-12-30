@@ -601,6 +601,8 @@ import {
   BotLayout,
   BotExchangeDecisionError,
   BotExchangeDecisionInput,
+  BotSilentTaskError,
+  BotSilentTaskInput,
   BotIdInput,
   BotImportSkillInput,
   BotList,
@@ -1004,6 +1006,7 @@ export const WS_METHODS = {
   botsSetLayout: "bots.setLayout",
   botMailSubscribe: "botMail.subscribe",
   botsDecideExchange: "bots.decideExchange",
+  botsHandleSilentTask: "bots.handleSilentTask",
   inboxList: "inbox.list",
   inboxSubscribe: "inbox.subscribe",
   inboxMarkRead: "inbox.markRead",
@@ -3695,6 +3698,11 @@ const WsBotsDecideExchangeRpc = Rpc.make(WS_METHODS.botsDecideExchange, {
   error: Schema.Union([BotExchangeDecisionError, EnvironmentAuthorizationError]),
 });
 
+const WsBotsHandleSilentTaskRpc = Rpc.make(WS_METHODS.botsHandleSilentTask, {
+  payload: BotSilentTaskInput,
+  error: Schema.Union([BotSilentTaskError, EnvironmentAuthorizationError]),
+});
+
 const InboxRpcError = Schema.Union([InboxStorageError, EnvironmentAuthorizationError]);
 
 const WsInboxListRpc = Rpc.make(WS_METHODS.inboxList, {
@@ -4104,6 +4112,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetLayoutRpc,
   WsBotMailSubscribeRpc,
   WsBotsDecideExchangeRpc,
+  WsBotsHandleSilentTaskRpc,
   WsInboxListRpc,
   WsInboxSubscribeRpc,
   WsInboxMarkReadRpc,

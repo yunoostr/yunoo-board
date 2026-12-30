@@ -18,6 +18,7 @@ import { AppRows, AppsNotice, OwnApps, PopularApps, useCatalogCount } from "./At
 import { type AtelierApp, inCategory, pausedApps } from "./atelierApps.logic";
 import type { AtelierServer } from "../servers/useAtelierServers";
 import { AppsPausedLine } from "./AppTrouble";
+import { AppsCutNotice } from "./AppsCutDialogs";
 import type { AtelierAppsView } from "./useAtelierApps";
 
 const HOME_USED = 12;
@@ -195,8 +196,12 @@ export function AppsBody(props: {
             servers={servers}
             notice={<AppsPausedLine apps={apps.own} />}
           />
-          {/* The line above already says it, and what it stops. */}
-          {pausedApps(own)[0]?.connection?.paused === "key" ? null : <AppsNotice view={apps} />}
+          {/* The line above already says it, and what it stops; not that every app is cut too. */}
+          {pausedApps(own)[0]?.connection?.paused !== "key" ? (
+            <AppsNotice view={apps} />
+          ) : apps.cut === null ? null : (
+            <AppsCutNotice cut={apps.cut} />
+          )}
         </div>
       )}
       {own.length + servers.length === 0 ? <AppsNotice view={apps} /> : null}
