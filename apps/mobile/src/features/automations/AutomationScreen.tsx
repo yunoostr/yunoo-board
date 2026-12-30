@@ -42,7 +42,7 @@ interface Notice extends AutomationLine {
 }
 
 /** What its owner has to know before anything else, under the switch; null when all is well. */
-function useNotice() {
+export function useNotice() {
   const gt = useGT();
   const trouble = useTroubleLine();
   const held = useHeldText();
