@@ -632,6 +632,28 @@ screen of the computer in [`links/`](../../apps/web/src/components/design/links)
   is under the pointer. The keys have one button for each link, in reading order. When someone deletes
   the screen that is shown, the one before it is.
 
+## Tracks
+
+A bot that is asked for several directions draws them side by side, and one is kept or some are mixed.
+The panel's part is in [`tracks/`](../../apps/web/src/components/design/tracks).
+
+- **A track is a frame that the page itself holds, with one setting** (`track`: its idea, in a
+  sentence). Its title is its name. The setting is optional, so the file keeps its format. An app from
+  before shows plain frames. One track alone, or a hidden one, offers no choice and is not marked.
+- **Each track is a frame of its own**, drawn on its own. One that comes out empty or half drawn, or
+  that the server refuses, leaves the others as they are.
+- **Keeping one deletes the others and takes the mark away, in one change**: one undo brings all of it
+  back. A track the user locked is not deleted, and stays as a plain frame.
+- **That change is a version of its own** (`keepsDesignTrack`), even right after another change by the
+  same hand, and a bot still at its request goes on in another one. The version before it thus has every
+  track as it was last changed, for as long as versions are kept.
+- **A copy of a component that is a track is none**: `track` is left out like the other settings of the
+  frame alone.
+- **A request about the tracks is a message to the bot of the thread**, with one label for each track,
+  from left to right, so "the first" means the same to both. It waits for its turn behind the work in
+  progress. Without an answer from the server its words stay in the field, and the same message goes
+  again, which the server takes once. The words last as long as the window.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,

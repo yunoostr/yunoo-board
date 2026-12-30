@@ -33,6 +33,7 @@ import {
 import { DESIGN_COPY } from "@yunoo/shared/designCopies";
 import { designFormatOf, drawnDesign } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
+import { keepsDesignTrack } from "@yunoo/shared/designTracks";
 import { truncate } from "@yunoo/shared/String";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -96,6 +97,7 @@ import {
   type DesignWork,
   forgetOldDesign,
   HAND_WORK,
+  keptTrackWork,
   insertDesignVersion,
   readDesignAt,
   recordDesignVersion,
@@ -980,9 +982,13 @@ const make = Effect.gen(function* () {
               () => refuse("conflict", "This thread's design file is now another one."),
             ),
           );
-    const work = yield* workOf(caller);
-    const commented = yield* commentedFor(caller);
     const { batchId, operations } = input;
+    // The version before still has the tracks, as they were last changed.
+    const work =
+      caller.type === "owner" && keepsDesignTrack(operations)
+        ? keptTrackWork(batchId)
+        : yield* workOf(caller);
+    const commented = yield* commentedFor(caller);
     return yield* save(
       owner,
       {

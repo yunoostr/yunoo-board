@@ -103,6 +103,7 @@ import {
   visibleRect,
   zoomedAt,
 } from "./designView";
+import { roomUnderTracks } from "./tracks/designTracks";
 import type { PenPress, PenState } from "./pen/penGestures";
 import { PenOverlay } from "./pen/PenOverlay";
 import type { DesignPen } from "./pen/usePen";
@@ -314,7 +315,10 @@ export function DesignCanvas({
   useLayoutEffect(() => {
     if (camera === null || tree === null || size === null || camera.get() !== null) return;
     const bounds = boundsOf(tree.top.map(({ extent }) => extent));
-    camera.set(bounds === null ? { x: 0, y: 0, zoom: 1 } : fitted(bounds, size), { saved: false });
+    camera.set(
+      bounds === null ? { x: 0, y: 0, zoom: 1 } : fitted(bounds, size, 1, roomUnderTracks(tree)),
+      { saved: false },
+    );
   }, [camera, size, tree]);
 
   // Moves both layers without a render: only what comes into view is drawn by React.

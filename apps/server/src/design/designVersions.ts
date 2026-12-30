@@ -69,6 +69,13 @@ export const HAND_WORK: DesignWork = {
   sourceAt: null,
 };
 
+const KEPT_TRACK = "kept:";
+/** One track is kept, and the others deleted: a version of its own, which nothing goes on over. */
+export const keptTrackWork = (batchId: string): DesignWork => ({
+  ...HAND_WORK,
+  series: `${KEPT_TRACK}${batchId}`,
+});
+
 interface VersionRow {
   readonly id: string;
   readonly kind: string;
@@ -157,11 +164,13 @@ export const recordDesignVersion = Effect.fn("designVersions.record")(function* 
         (at - Date.parse(last.endedAt) > HAND_PAUSE_MS ||
           at - Date.parse(last.startedAt) > HAND_LENGTH_MS);
       // A request stays one version while others draw too, but nothing goes on over a restored
-      // version: what was there before it must stay in the list.
+      // version or a kept track: what was there before it must stay in the list.
       const since = yield* sql`
         SELECT 1 FROM design_versions
         WHERE file_id = ${fileId} AND first_revision > ${last.last}
-          AND (${work.isRequest ? 0 : 1} = 1 OR kind <> 'drawn')
+          AND (
+            ${work.isRequest ? 0 : 1} = 1 OR kind <> 'drawn' OR series LIKE ${`${KEPT_TRACK}%`}
+          )
         LIMIT 1
       `;
       if (!isOver && since.length === 0) {

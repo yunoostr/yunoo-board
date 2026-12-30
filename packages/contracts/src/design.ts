@@ -286,6 +286,8 @@ const PROPS = {
     preset: optional(Schema.String.check(Schema.isMaxLength(40))),
     /** A component is a frame that copies show. The components in a frame of variants are its states. */
     role: optional(Schema.Literals(["component", "variants"])),
+    /** The frame is one of several directions to choose from: its idea, in a sentence. */
+    track: optional(Schema.String.check(Schema.isMaxLength(300))),
   }),
   /**
    * A copy of a component: drawn as that frame is now, with what this one says instead. What it holds
