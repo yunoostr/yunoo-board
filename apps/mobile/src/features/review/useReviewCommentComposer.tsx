@@ -30,10 +30,10 @@ const REVIEW_COMMENT_PREVIEW_MAX_LINES = 5;
 const NO_LINES: ReadonlyArray<ReviewRenderableLineRow> = [];
 const NO_HIGHLIGHTS: ReturnType<typeof highlightReviewSelectedLines> = {};
 
-export interface ReviewCommentParams {
+export type ReviewCommentParams = {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-}
+};
 
 /** A comment being written on lines of a diff. It goes to the draft of the next message. */
 export function useReviewCommentComposer(params: ReviewCommentParams) {
