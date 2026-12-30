@@ -11,7 +11,7 @@ export const designAssetsFolder = (stateDir: string, path: Path.Path) =>
 type Json = DesignProps[string];
 
 /** Every setting that names a kept file is an `asset`, however deep it is. */
-export function assetsNamedIn(value: Json | DesignProps, found = new Set<string>()): Set<string> {
+function assetsNamedIn(value: Json | DesignProps, found = new Set<string>()): Set<string> {
   if (typeof value !== "object" || value === null) return found;
   for (const [key, inside] of Object.entries(value)) {
     if (key === "asset" && typeof inside === "string") found.add(inside);
