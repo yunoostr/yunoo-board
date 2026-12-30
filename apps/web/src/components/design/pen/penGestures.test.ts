@@ -171,7 +171,7 @@ describe("the points of a path under the pointer", () => {
     const tree = treeOf(file);
     const { path } = penPathOnPage(tree, editing(file, "path", 1));
     const points = path[0]!.points;
-    // Seven pixels away is still on it, nine is not.
+    // Seven pixels away is still on it.
     for (const [index, point] of points.entries()) {
       const press = (away: number) =>
         penPress(tree, editing(file, "path"), aim(point.x, point.y - away / zoom), {
@@ -191,6 +191,22 @@ describe("the points of a path under the pointer", () => {
     const [line] = designCurves(path[0]!).slice(1);
     const middle = { x: (line!.from.x + line!.to.x) / 2, y: (line!.from.y + line!.to.y) / 2 };
     expect(hover(middle.x, middle.y).isNew).toBe(true);
+  });
+
+  it.each([
+    [true, 7, 9],
+    [false, 17, 19],
+  ])("are taken from further by a finger (mouse: %s)", (isMouse, near, far) => {
+    const file = fileOf([
+      "path",
+      "page",
+      "path",
+      { x: 0, y: 0, width: 100, height: 100, data: "M0,0L100,0L100,100" },
+    ]);
+    const mark = (away: number) =>
+      penHover(treeOf(file), editing(file, "path"), aim(-away / 2, 0), { zoom: 2, isMouse }).mark;
+    expect(mark(near)).toEqual(expect.objectContaining({ x: 0, y: 0 }));
+    expect(mark(far)).toBeNull();
   });
 
   it("go where they are dragged, and nothing else moves", () => {
