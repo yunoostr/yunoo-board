@@ -1121,17 +1121,20 @@ const make = Effect.gen(function* () {
             input.graph === undefined ? undefined : yield* storable(input.graph, row.draft);
           // A name alone is not what runs: it neither waits for nor moves the draft's revision,
           // so renaming in one window never makes another one's next save a conflict.
-          const graphChanged = json !== undefined;
-          if (graphChanged && row.revision !== input.revision) {
+          if (json !== undefined && row.revision !== input.revision) {
             return yield* new AutomationConflictError({ what: "draft" });
           }
           const now = yield* nowIso;
+          // Only what is given: `row` shows a damaged column as another, which must not replace it.
           yield* sql`
             UPDATE automations SET
-              name = ${input.name ?? row.name},
-              draft_json = ${json ?? row.draft},
-              draft_revision = ${graphChanged ? row.revision + 1 : row.revision},
-              draft_updated_at = ${json === undefined ? row.draftUpdatedAt : now},
+              ${input.name === undefined ? sql`` : sql`name = ${input.name},`}
+              ${
+                json === undefined
+                  ? sql``
+                  : sql`draft_json = ${json}, draft_revision = ${row.revision + 1},
+                      draft_updated_at = ${now},`
+              }
               updated_at = ${now}
             WHERE automation_id = ${input.id}
           `;

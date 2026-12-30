@@ -141,6 +141,75 @@ describe("a damaged automation", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  // What is shown in place of a damaged column is never stored: the rest of it could be lost.
+  it.effect.each<[string, string]>([
+    ["a blank name", "name = '  '"],
+    ["an endless name", `name = '${"n".repeat(400)}'`],
+    ["a name that is no text", "name = x'00ff'"],
+    ["a draft that is no text", "draft_json = x'00ff'"],
+    ["a draft that is blank", "draft_json = ''"],
+    ["a revision that is none", "draft_revision = -3"],
+    ["no time", "created_at = '', draft_updated_at = '', paused_at = 'soon'"],
+    ["a version that is none", "published_version = -3"],
+  ])("with %s keeps as stored all that a change does not give", ([, damage]) =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const sql = yield* SqlClient.SqlClient;
+      const id = yield* turnedOn("Damaged", MANUAL);
+      yield* sql`UPDATE automations SET ${sql.literal(damage)} WHERE automation_id = ${id}`;
+      const stored = Effect.map(
+        sql<Record<string, string | number | null>>`
+          SELECT hex(name) AS name, hex(draft_json) AS draft, draft_revision AS revision,
+            draft_updated_at AS "draftAt", created_at AS "createdAt", published_version AS version,
+            enabled, paused_at AS "pausedAt"
+          FROM automations WHERE automation_id = ${id}
+        `,
+        ([row]) => ({ ...row }),
+      );
+      /** What `change` leaves of the row, but for what it is to write. */
+      const keeps = Effect.fnUntraced(function* <E>(
+        written: ReadonlyArray<string>,
+        change: Effect.Effect<unknown, E>,
+      ) {
+        const rest = (row: Record<string, string | number | null>) =>
+          Object.entries(row).filter(([column]) => !written.includes(column));
+        const before = rest(yield* stored);
+        yield* Effect.exit(change);
+        assert.deepStrictEqual(rest(yield* stored), before);
+      });
+
+      yield* keeps(["enabled", "pausedAt"], automations.setEnabled({ id, enabled: false }));
+      const { revision, version } = yield* stored;
+      yield* keeps(
+        ["version"],
+        automations.publish({
+          id,
+          baseVersion: Number(version) < 1 ? null : Number(version),
+          revision: Math.max(0, Number(revision)),
+        }),
+      );
+      yield* keeps(["name"], automations.updateDraft({ id, name: "Renamed", revision: 0 }));
+      assert.strictEqual((yield* stored).name, "52656E616D6564");
+      yield* sql`UPDATE automations SET ${sql.literal(damage)} WHERE automation_id = ${id}`;
+      yield* keeps(
+        ["draft", "revision", "draftAt"],
+        automations.updateDraft({
+          id,
+          graph: watching(web),
+          revision: Math.max(0, Number((yield* stored).revision)),
+        }),
+      );
+      assert.notStrictEqual((yield* stored).draftAt, "");
+      assert.deepStrictEqual(
+        yield* sql`
+        SELECT 1 FROM automations
+        WHERE automation_id = ${id} AND draft_json LIKE '%issueOpened%' AND draft_revision > 0
+      `,
+        [{ "1": 1 }],
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("whose name is no text still starts, and is paused and resumed with the others", () =>
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;

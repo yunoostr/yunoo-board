@@ -100,11 +100,14 @@ export const isStale = (row: ProposalRow) =>
   row.automation !== null &&
   (row.baseRevision !== row.ownRevision || row.baseVersion !== row.ownVersion);
 
-/** The name it has once applied: one the owner gave since the bot's stays. */
-export const appliedName = (row: ProposalRow) =>
+/** The name the bot gives it, if it does: one the owner gave since stays. */
+export const givenName = (row: ProposalRow) =>
   row.automation === null || (row.name !== "" && row.baseName === row.ownName)
     ? row.name
-    : (row.ownName ?? row.name);
+    : undefined;
+
+/** The name it has once applied, to show: only `givenName` is written. */
+export const appliedName = (row: ProposalRow) => givenName(row) ?? row.ownName ?? row.name;
 
 /**
  * All that applying it changes and rests on, as text. When it was begun is part of it: one made
