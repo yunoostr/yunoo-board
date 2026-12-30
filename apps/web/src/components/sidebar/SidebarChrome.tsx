@@ -221,9 +221,8 @@ function SidebarUtilityItem({
 }
 
 /** The automations' accessible name, which says how many need the person. */
-export function useAutomationsEntry() {
+export function useAutomationsEntry(needingOwner: number) {
   const gt = useGT();
-  const needingOwner = useAutomationsNeedingOwner();
   const label =
     needingOwner === 0
       ? gt`Automations`
@@ -293,7 +292,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     offered: automationsOffered,
     needingOwner,
     label: automationsLabel,
-  } = useAutomationsEntry();
+  } = useAutomationsEntry(useAutomationsNeedingOwner());
 
   const handleBackClick = () => {
     closeMobileSidebar();
