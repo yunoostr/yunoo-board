@@ -15854,5 +15854,15 @@
   ],
   "92b9b72e2e61787f": "Die Arbeitskopie bleibt, außer Sie löschen sie auch",
   "25a02aff339f1fb5": "Mit Arbeitskopien löschen",
-  "2280f9324b5b06c6": "Mit Arbeitskopie löschen"
+  "2280f9324b5b06c6": "Mit Arbeitskopie löschen",
+  "2d65018bab3cc387": "Zeigt die Threads des Bots",
+  "db9fd6853442261f": "Hauptunterhaltung",
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " älterer Thread"], "other": [["count"], " ältere Threads"] }
+    ]
+  ],
+  "da35fe3a419e9691": "Verschieben"
 }

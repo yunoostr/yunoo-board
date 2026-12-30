@@ -15627,5 +15627,15 @@
   ],
   "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
   "25a02aff339f1fb5": "Ta bort med arbetskopior",
-  "2280f9324b5b06c6": "Ta bort med arbetskopian"
+  "2280f9324b5b06c6": "Ta bort med arbetskopian",
+  "2d65018bab3cc387": "Visar botens trådar",
+  "db9fd6853442261f": "Huvudkonversation",
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " äldre tråd"], "other": [["count"], " äldre trådar"] }
+    ]
+  ],
+  "da35fe3a419e9691": "Flytta"
 }

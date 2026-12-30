@@ -15776,5 +15776,15 @@
   ],
   "92b9b72e2e61787f": "La copia de trabajo se queda, a menos que también la elimines",
   "25a02aff339f1fb5": "Eliminar con las copias de trabajo",
-  "2280f9324b5b06c6": "Eliminar con la copia de trabajo"
+  "2280f9324b5b06c6": "Eliminar con la copia de trabajo",
+  "2d65018bab3cc387": "Muestra sus hilos",
+  "db9fd6853442261f": "Conversación principal",
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " hilo más antiguo"], "other": [["count"], " hilos más antiguos"] }
+    ]
+  ],
+  "da35fe3a419e9691": "Mover"
 }
