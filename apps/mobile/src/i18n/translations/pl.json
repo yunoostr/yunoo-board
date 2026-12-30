@@ -670,6 +670,7 @@
   "675a7f43fe2f3eea": "Zmień nazwę",
   "3c857a9759c68dc6": "Ponowne generowanie…",
   "a63790d180d14271": "Wygeneruj tytuł ponownie",
+  "6ec2b1c9c975bf5c": "Te boty są na kilku komputerach. Dwa boty piszą do siebie tylko na tym samym.",
   "9d28d58651b90271": "Oznacz jako nieprzeczytane",
   "be9c6f9e4e9bd781": "Zamień w projekt",
   "b4ed06cfd051c3f4": "Obudź wątek",
@@ -2555,6 +2556,7 @@
   "812caeae93029258": "Na Macu klonuj nowe worktree z checkoutu zapisanego w pamięci podręcznej w folderze domowym Yunoo zamiast zapisywać każdy plik. Używa normalnego checkoutu Gita, gdy się nie da. Wyłączenie usuwa pamięć podręczną.",
   "e16a9dad2a2b646f": "Connect an environment to try its betas.",
   "2e9a0d339c3466d9": "Dolny pasek pokazuje pierwsze trzy włączone sekcje obok Ustawień. Pozostałe sekcje pojawiają się na górze Ustawień. Ukryte sekcje pojawiają się tylko tutaj. Ustawienia zawsze są ostatnie. Zapisane na tym urządzeniu.",
+  "0ba61fab4fe51475": ["Z powrotem w pierwszej przestrzeni na ich komputerze: ", ["bots"], "."],
   "55e1dbf06069a49a": "Kolejność kart",
   "2d1af586539c9b77": "Ukryte",
   "4679260d9418bfce": ["Karta ", ["position"]],
@@ -4047,6 +4049,7 @@
   "ea582287833b8fde": "Kolejka",
   "0f9ee33c83dbc5da": "Steruj teraz",
   "ddc0929c7efc970d": "Uruchom wymianę ponownie",
+  "c4955b010c0c6a0a": "Rozłączono",
   "3b22f02b2bbd49c2": "Uruchom po bieżącej wymianie",
   "6522a7e905640488": "Przerwij to, co robi agent",
   "80169c716c793021": "Rozpocznij wymianę od nowa tą wiadomością",
@@ -8452,6 +8455,10 @@
   "f4edc93b154d3800": "Kciuk w górę",
   "dd1b83ddc99d5efb": "Serce",
   "1d7af2c14e0022d7": "Świętowanie",
+  "b5322c313deb90db": [
+    ["bots"],
+    ": powrót do pierwszej przestrzeni na ich komputerze, z wątkami i automatyzacjami. Nic nie zginie."
+  ],
   "b7ce6f3b526cf561": "Śmiech",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
@@ -15450,6 +15457,7 @@
   "6981a79a41fb2188": "Zapisz",
   "58ca2fa0558f5710": "Gotowe",
   "44e006e05711cd76": "Opcja",
+  "ed2cbf3f12b54959": ["Nie udało się dodać botów z ", ["server"]],
   "7e1628e78b2e4870": "Opcje",
   "2574e185996a611b": ["Nie udało się przenieść: ", ["space"]],
   "33b3a991b631fde5": ["Otwórz czat boczny ", ["title"]],
@@ -17165,13 +17173,5 @@
   ],
   "92b9b72e2e61787f": "Kopia robocza zostanie, chyba że też ją usuniesz",
   "25a02aff339f1fb5": "Usuń z kopiami roboczymi",
-  "2280f9324b5b06c6": "Usuń z kopią roboczą",
-  "ed2cbf3f12b54959": ["Nie udało się dodać botów z ", ["server"]],
-  "6ec2b1c9c975bf5c": "Te boty są na kilku komputerach. Dwa boty piszą do siebie tylko na tym samym.",
-  "c4955b010c0c6a0a": "Rozłączono",
-  "0ba61fab4fe51475": ["Z powrotem w pierwszej przestrzeni na ich komputerze: ", ["bots"], "."],
-  "b5322c313deb90db": [
-    ["bots"],
-    ": powrót do pierwszej przestrzeni na ich komputerze, z wątkami i automatyzacjami. Nic nie zginie."
-  ]
+  "2280f9324b5b06c6": "Usuń z kopią roboczą"
 }

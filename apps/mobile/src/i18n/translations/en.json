@@ -607,6 +607,7 @@
   "675a7f43fe2f3eea": "Rename",
   "3c857a9759c68dc6": "Regenerating…",
   "a63790d180d14271": "Regenerate title",
+  "6ec2b1c9c975bf5c": "These bots are on several machines. Two bots only write to each other on the same one.",
   "9d28d58651b90271": "Mark unread",
   "be9c6f9e4e9bd781": "Turn into project",
   "b4ed06cfd051c3f4": "Wake thread",
@@ -2416,6 +2417,7 @@
   "812caeae93029258": "On a Mac, clone new worktrees from a checkout cached in the Yunoo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "e16a9dad2a2b646f": "Connect an environment to try its betas.",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
+  "0ba61fab4fe51475": ["Back in the first space of their machine: ", ["bots"], "."],
   "55e1dbf06069a49a": "Tab order",
   "2d1af586539c9b77": "Hidden",
   "4679260d9418bfce": ["Tab ", ["position"]],
@@ -3861,6 +3863,7 @@
   "ea582287833b8fde": "Queue",
   "0f9ee33c83dbc5da": "Steer now",
   "ddc0929c7efc970d": "Restart turn",
+  "c4955b010c0c6a0a": "Disconnected",
   "3b22f02b2bbd49c2": "Run after the current turn",
   "6522a7e905640488": "Interrupt what the agent is doing",
   "80169c716c793021": "Start the turn over with this message",
@@ -7576,6 +7579,10 @@
   "f4edc93b154d3800": "Thumbs up",
   "dd1b83ddc99d5efb": "Heart",
   "1d7af2c14e0022d7": "Party",
+  "b5322c313deb90db": [
+    ["bots"],
+    ": back to the first space of their machine, with their threads and automations. Nothing is lost."
+  ],
   "b7ce6f3b526cf561": "Laugh",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
@@ -14041,6 +14048,7 @@
   "6981a79a41fb2188": "Save",
   "58ca2fa0558f5710": "Done",
   "44e006e05711cd76": "Option",
+  "ed2cbf3f12b54959": ["Could not add the bots of ", ["server"]],
   "7e1628e78b2e4870": "Options",
   "2574e185996a611b": ["Could not move ", ["space"]],
   "33b3a991b631fde5": ["Open side chat ", ["title"]],
@@ -15543,13 +15551,5 @@
   ],
   "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
   "25a02aff339f1fb5": "Delete with working copies",
-  "2280f9324b5b06c6": "Delete with working copy",
-  "ed2cbf3f12b54959": ["Could not add the bots of ", ["server"]],
-  "6ec2b1c9c975bf5c": "These bots are on several machines. Two bots only write to each other on the same one.",
-  "c4955b010c0c6a0a": "Disconnected",
-  "0ba61fab4fe51475": ["Back in the first space of their machine: ", ["bots"], "."],
-  "b5322c313deb90db": [
-    ["bots"],
-    ": back to the first space of their machine, with their threads and automations. Nothing is lost."
-  ]
+  "2280f9324b5b06c6": "Delete with working copy"
 }

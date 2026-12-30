@@ -612,6 +612,7 @@
   "675a7f43fe2f3eea": "Renombrar",
   "3c857a9759c68dc6": "Regenerando…",
   "a63790d180d14271": "Regenerar título",
+  "6ec2b1c9c975bf5c": "Estos bots están en varias máquinas. Dos bots solo se escriben si están en la misma.",
   "9d28d58651b90271": "Marcar como no leído",
   "be9c6f9e4e9bd781": "Convertir en proyecto",
   "b4ed06cfd051c3f4": "Reactivar hilo",
@@ -2428,6 +2429,7 @@
   "812caeae93029258": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de Yunoo en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "e16a9dad2a2b646f": "Conecta un entorno para probar sus betas.",
   "2e9a0d339c3466d9": "La barra inferior muestra las tres primeras secciones activadas junto a Ajustes. Las demás secciones aparecen arriba en Ajustes. Las secciones ocultas solo aparecen aquí. Ajustes siempre queda al final. Se guarda en este dispositivo.",
+  "0ba61fab4fe51475": ["De vuelta en el primer espacio de su máquina: ", ["bots"], "."],
   "55e1dbf06069a49a": "Orden de las pestañas",
   "2d1af586539c9b77": "Oculta",
   "4679260d9418bfce": ["Pestaña ", ["position"]],
@@ -3914,6 +3916,7 @@
   "ea582287833b8fde": "Poner en cola",
   "0f9ee33c83dbc5da": "Redirigir ahora",
   "ddc0929c7efc970d": "Reiniciar turno",
+  "c4955b010c0c6a0a": "Desconectado",
   "3b22f02b2bbd49c2": "Se ejecuta tras el turno actual",
   "6522a7e905640488": "Interrumpe lo que está haciendo el agente",
   "80169c716c793021": "Empieza el turno de nuevo con este mensaje",
@@ -7712,6 +7715,10 @@
   "f4edc93b154d3800": "Pulgar arriba",
   "dd1b83ddc99d5efb": "Corazón",
   "1d7af2c14e0022d7": "Fiesta",
+  "b5322c313deb90db": [
+    ["bots"],
+    ": de vuelta al primer espacio de su máquina, con sus hilos y automatizaciones. No se pierde nada."
+  ],
   "b7ce6f3b526cf561": "Risa",
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
@@ -14273,6 +14280,7 @@
   "6981a79a41fb2188": "Guardar",
   "58ca2fa0558f5710": "Hecho",
   "44e006e05711cd76": "Opción",
+  "ed2cbf3f12b54959": ["No se pudieron añadir los bots de ", ["server"]],
   "7e1628e78b2e4870": "Opciones",
   "2574e185996a611b": ["No se pudo mover ", ["space"]],
   "33b3a991b631fde5": ["Abrir el chat lateral ", ["title"]],
@@ -15843,13 +15851,5 @@
   ],
   "92b9b72e2e61787f": "La copia de trabajo se queda, a menos que también la elimines",
   "25a02aff339f1fb5": "Eliminar con las copias de trabajo",
-  "2280f9324b5b06c6": "Eliminar con la copia de trabajo",
-  "ed2cbf3f12b54959": ["No se pudieron añadir los bots de ", ["server"]],
-  "6ec2b1c9c975bf5c": "Estos bots están en varias máquinas. Dos bots solo se escriben si están en la misma.",
-  "c4955b010c0c6a0a": "Desconectado",
-  "0ba61fab4fe51475": ["De vuelta en el primer espacio de su máquina: ", ["bots"], "."],
-  "b5322c313deb90db": [
-    ["bots"],
-    ": de vuelta al primer espacio de su máquina, con sus hilos y automatizaciones. No se pierde nada."
-  ]
+  "2280f9324b5b06c6": "Eliminar con la copia de trabajo"
 }

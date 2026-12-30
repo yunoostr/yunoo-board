@@ -619,6 +619,7 @@
   "675a7f43fe2f3eea": "Renommer",
   "3c857a9759c68dc6": "Régénération…",
   "a63790d180d14271": "Régénérer le titre",
+  "6ec2b1c9c975bf5c": "Ces bots sont sur plusieurs machines. Deux bots ne s’écrivent que s’ils sont sur la même.",
   "9d28d58651b90271": "Marquer comme non lu",
   "be9c6f9e4e9bd781": "Transformer en projet",
   "b4ed06cfd051c3f4": "Réveiller le fil",
@@ -2435,6 +2436,7 @@
   "812caeae93029258": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier Yunoo home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "e16a9dad2a2b646f": "Connectez un environnement pour essayer ses bêtas.",
   "2e9a0d339c3466d9": "La barre du bas affiche les trois premières sections activées à côté de Réglages. Les autres sections apparaissent en haut de Réglages. Les sections masquées n’apparaissent qu’ici. Réglages reste toujours en dernier. Enregistré sur cet appareil.",
+  "0ba61fab4fe51475": ["De retour dans le premier espace de leur machine : ", ["bots"], "."],
   "55e1dbf06069a49a": "Ordre des onglets",
   "2d1af586539c9b77": "Masqué",
   "4679260d9418bfce": ["Onglet ", ["position"]],
@@ -3920,6 +3922,7 @@
   "ea582287833b8fde": "Mettre en file d’attente",
   "0f9ee33c83dbc5da": "Réorienter maintenant",
   "ddc0929c7efc970d": "Redémarrer le tour",
+  "c4955b010c0c6a0a": "Déconnecté",
   "3b22f02b2bbd49c2": "Exécuter après le tour actuel",
   "6522a7e905640488": "Interrompre ce que fait l’agent",
   "80169c716c793021": "Recommencer le tour avec ce message",
@@ -7731,6 +7734,10 @@
   "f4edc93b154d3800": "Pouce levé",
   "dd1b83ddc99d5efb": "Cœur",
   "1d7af2c14e0022d7": "Fête",
+  "b5322c313deb90db": [
+    ["bots"],
+    " : retour dans le premier espace de leur machine, avec leurs fils et leurs automatisations. Rien n’est perdu."
+  ],
   "b7ce6f3b526cf561": "Rire",
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
@@ -14328,6 +14335,7 @@
   "6981a79a41fb2188": "Enregistrer",
   "58ca2fa0558f5710": "Terminé",
   "44e006e05711cd76": "Option",
+  "ed2cbf3f12b54959": ["Impossible d’ajouter les bots de ", ["server"]],
   "7e1628e78b2e4870": "Options",
   "2574e185996a611b": ["Impossible de déplacer ", ["space"]],
   "33b3a991b631fde5": ["Ouvrir la discussion annexe ", ["title"]],
@@ -15902,13 +15910,5 @@
   ],
   "92b9b72e2e61787f": "La copie de travail reste, sauf si vous la supprimez aussi",
   "25a02aff339f1fb5": "Supprimer avec les copies de travail",
-  "2280f9324b5b06c6": "Supprimer avec la copie de travail",
-  "ed2cbf3f12b54959": ["Impossible d’ajouter les bots de ", ["server"]],
-  "6ec2b1c9c975bf5c": "Ces bots sont sur plusieurs machines. Deux bots ne s’écrivent que s’ils sont sur la même.",
-  "c4955b010c0c6a0a": "Déconnecté",
-  "0ba61fab4fe51475": ["De retour dans le premier espace de leur machine : ", ["bots"], "."],
-  "b5322c313deb90db": [
-    ["bots"],
-    " : retour dans le premier espace de leur machine, avec leurs fils et leurs automatisations. Rien n’est perdu."
-  ]
+  "2280f9324b5b06c6": "Supprimer avec la copie de travail"
 }

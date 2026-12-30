@@ -612,6 +612,7 @@
   "675a7f43fe2f3eea": "Renomear",
   "3c857a9759c68dc6": "Gerando novamente…",
   "a63790d180d14271": "Gerar título novamente",
+  "6ec2b1c9c975bf5c": "Estes bots estão em várias máquinas. Dois bots só escrevem um ao outro na mesma máquina.",
   "9d28d58651b90271": "Marcar como não lida",
   "be9c6f9e4e9bd781": "Transformar em projeto",
   "b4ed06cfd051c3f4": "Despertar thread",
@@ -2435,6 +2436,7 @@
   "812caeae93029258": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta Yunoo home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "e16a9dad2a2b646f": "Conecte um ambiente para experimentar os betas dele.",
   "2e9a0d339c3466d9": "A barra inferior mostra as três primeiras seções ativadas ao lado de Configurações. As demais seções aparecem no topo de Configurações. As seções ocultas aparecem só aqui. Configurações fica sempre por último. Salvo neste dispositivo.",
+  "0ba61fab4fe51475": ["De volta ao primeiro espaço da máquina deles: ", ["bots"], "."],
   "55e1dbf06069a49a": "Ordem das abas",
   "2d1af586539c9b77": "Oculta",
   "4679260d9418bfce": ["Aba ", ["position"]],
@@ -3911,6 +3913,7 @@
   "ea582287833b8fde": "Enfileirar",
   "0f9ee33c83dbc5da": "Direcionar agora",
   "ddc0929c7efc970d": "Reiniciar turno",
+  "c4955b010c0c6a0a": "Desconectado",
   "3b22f02b2bbd49c2": "Executar após o turno atual",
   "6522a7e905640488": "Interromper o que o agente está fazendo",
   "80169c716c793021": "Recomeçar o turno com esta mensagem",
@@ -7687,6 +7690,10 @@
   "f4edc93b154d3800": "Joinha",
   "dd1b83ddc99d5efb": "Coração",
   "1d7af2c14e0022d7": "Festa",
+  "b5322c313deb90db": [
+    ["bots"],
+    ": de volta ao primeiro espaço da máquina deles, com suas conversas e automações. Nada se perde."
+  ],
   "b7ce6f3b526cf561": "Risada",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "min"],
@@ -14271,6 +14278,7 @@
   "6981a79a41fb2188": "Salvar",
   "58ca2fa0558f5710": "Concluído",
   "44e006e05711cd76": "Opção",
+  "ed2cbf3f12b54959": ["Não foi possível adicionar os bots de ", ["server"]],
   "7e1628e78b2e4870": "Opções",
   "2574e185996a611b": ["Não foi possível mover ", ["space"]],
   "33b3a991b631fde5": ["Abrir chat paralelo ", ["title"]],
@@ -15840,13 +15848,5 @@
   ],
   "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
   "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
-  "2280f9324b5b06c6": "Excluir com a cópia de trabalho",
-  "ed2cbf3f12b54959": ["Não foi possível adicionar os bots de ", ["server"]],
-  "6ec2b1c9c975bf5c": "Estes bots estão em várias máquinas. Dois bots só escrevem um ao outro na mesma máquina.",
-  "c4955b010c0c6a0a": "Desconectado",
-  "0ba61fab4fe51475": ["De volta ao primeiro espaço da máquina deles: ", ["bots"], "."],
-  "b5322c313deb90db": [
-    ["bots"],
-    ": de volta ao primeiro espaço da máquina deles, com suas conversas e automações. Nada se perde."
-  ]
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho"
 }

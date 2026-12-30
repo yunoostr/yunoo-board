@@ -610,6 +610,7 @@
   "675a7f43fe2f3eea": "Byt namn",
   "3c857a9759c68dc6": "Genererar om…",
   "a63790d180d14271": "Generera om titel",
+  "6ec2b1c9c975bf5c": "De här bottarna finns på flera datorer. Två bottar skriver bara till varandra på samma dator.",
   "9d28d58651b90271": "Markera som oläst",
   "be9c6f9e4e9bd781": "Gör om till projekt",
   "b4ed06cfd051c3f4": "Väck tråd",
@@ -2413,6 +2414,7 @@
   "812caeae93029258": "På en Mac klonas nya worktrees från en utcheckning som cachas i Yunoo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "e16a9dad2a2b646f": "Anslut en miljö för att prova dess betafunktioner.",
   "2e9a0d339c3466d9": "Det nedre fältet visar de tre första aktiverade avsnitten bredvid Inställningar. Övriga avsnitt visas överst i Inställningar. Dolda avsnitt visas bara här. Inställningar står alltid sist. Sparas på den här enheten.",
+  "0ba61fab4fe51475": ["Tillbaka i det första utrymmet på sin dator: ", ["bots"], "."],
   "55e1dbf06069a49a": "Flikordning",
   "2d1af586539c9b77": "Dold",
   "4679260d9418bfce": ["Flik ", ["position"]],
@@ -3874,6 +3876,7 @@
   "ea582287833b8fde": "Köa",
   "0f9ee33c83dbc5da": "Styr om nu",
   "ddc0929c7efc970d": "Starta om omgången",
+  "c4955b010c0c6a0a": "Frånkopplad",
   "3b22f02b2bbd49c2": "Kör efter den aktuella omgången",
   "6522a7e905640488": "Avbryt det agenten gör",
   "80169c716c793021": "Börja om omgången med det här meddelandet",
@@ -7641,6 +7644,10 @@
   "f4edc93b154d3800": "Tummen upp",
   "dd1b83ddc99d5efb": "Hjärta",
   "1d7af2c14e0022d7": "Fest",
+  "b5322c313deb90db": [
+    ["bots"],
+    ": tillbaka till det första utrymmet på sin dator, med sina trådar och automatiseringar. Inget går förlorat."
+  ],
   "b7ce6f3b526cf561": "Skratt",
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
@@ -14152,6 +14159,7 @@
   "6981a79a41fb2188": "Spara",
   "58ca2fa0558f5710": "Klar",
   "44e006e05711cd76": "Alternativ",
+  "ed2cbf3f12b54959": ["Det gick inte att lägga till bottarna från ", ["server"]],
   "7e1628e78b2e4870": "Alternativ",
   "2574e185996a611b": ["Det gick inte att flytta ", ["space"]],
   "33b3a991b631fde5": ["Öppna sidochatten ", ["title"]],
@@ -15694,13 +15702,5 @@
   ],
   "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
   "25a02aff339f1fb5": "Ta bort med arbetskopior",
-  "2280f9324b5b06c6": "Ta bort med arbetskopian",
-  "ed2cbf3f12b54959": ["Det gick inte att lägga till bottarna från ", ["server"]],
-  "6ec2b1c9c975bf5c": "De här bottarna finns på flera datorer. Två bottar skriver bara till varandra på samma dator.",
-  "c4955b010c0c6a0a": "Frånkopplad",
-  "0ba61fab4fe51475": ["Tillbaka i det första utrymmet på sin dator: ", ["bots"], "."],
-  "b5322c313deb90db": [
-    ["bots"],
-    ": tillbaka till det första utrymmet på sin dator, med sina trådar och automatiseringar. Inget går förlorat."
-  ]
+  "2280f9324b5b06c6": "Ta bort med arbetskopian"
 }
