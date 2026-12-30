@@ -19,7 +19,9 @@ import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
 import { AppState } from "react-native";
 
+import { environmentCatalog } from "../../connection/catalog";
 import { uuidv4 } from "../../lib/uuid";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironmentBots } from "../../state/bot-directory";
 import { designEnvironment } from "../../state/design";
 import { useEnvironmentServerConfig, useThreadShell } from "../../state/entities";
@@ -115,7 +117,11 @@ export function useDesignCommenting({
   };
 
   // What is being typed is kept when the page or the app goes away.
-  const save = useEffectEvent(() => void (writing !== null && keep(writing)));
+  const save = useEffectEvent(() => {
+    // A machine that was removed took its comments along.
+    const { entries } = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
+    if (writing !== null && entries.has(environmentId)) keep(writing);
+  });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the phone may end the app once it is hidden, with no other warning
   useEffect(() => {
     const watch = AppState.addEventListener("change", (next) => {
