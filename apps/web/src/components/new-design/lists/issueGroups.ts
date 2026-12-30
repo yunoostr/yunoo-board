@@ -1,7 +1,7 @@
 import type { IssueState, YunooIssueStatus } from "@yunoo/contracts";
 
 /** What waits for the person first, then what is under way; finished work last. */
-export const ISSUE_GROUP_ORDER: ReadonlyArray<YunooIssueStatus> = [
+const ISSUE_GROUP_ORDER: ReadonlyArray<YunooIssueStatus> = [
   "in_review",
   "in_progress",
   "todo",

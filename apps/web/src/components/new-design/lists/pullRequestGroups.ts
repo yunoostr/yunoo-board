@@ -18,16 +18,13 @@ const GROUP_ORDER = [
   "merged",
   "closed",
 ] as const satisfies ReadonlyArray<PullRequestGroupKey>;
-export type PullRequestPageGroupKey = (typeof GROUP_ORDER)[number];
+type PullRequestPageGroupKey = (typeof GROUP_ORDER)[number];
 
 /**
  * "Waiting on you" holds the open pull requests the person can act on now: theirs, or one that
  * asks for their review, once it left draft and its checks stopped running.
  */
-export function pullRequestPageGroup(
-  entry: Entry,
-  viewers: PullRequestViewers,
-): PullRequestPageGroupKey {
+function pullRequestPageGroup(entry: Entry, viewers: PullRequestViewers): PullRequestPageGroupKey {
   if (entry.state === "merged") return "merged";
   if (entry.state === "closed") return "closed";
   if (entry.isDraft || entry.checksState === "pending") return "inProgress";

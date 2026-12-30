@@ -41,7 +41,7 @@ import {
 import { ProjectPlaces } from "./ProjectPlaces";
 import { countLabel, type ListCounts } from "./useHeldCounts";
 
-export type IssueListItem =
+type IssueListItem =
   | { readonly kind: "tracker"; readonly row: EnvironmentIssueEntry }
   | { readonly kind: "yunoo"; readonly issue: EnvironmentYunooIssue };
 
