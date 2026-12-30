@@ -7,27 +7,38 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { appBarMenuItemsFromActions } from "../../components/ui/menuActionItems";
-import { IssuesScreen } from "../../features/issues/IssuesScreen";
+import { IssuesScreen, type IssueListView } from "../../features/issues/IssuesScreen";
 import { useHardwareKeyboardCommand } from "../../features/keyboard/hardwareKeyboardCommands";
+import {
+  useSavedViewsMenu,
+  type SavedViewsMenuProps,
+} from "../../features/layout/workspace/SavedViewsMenu";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
   WorkspaceTabsContext,
 } from "../../features/layout/workspace/WorkspaceTabsContext";
 import type { PullRequestFilterMenu } from "../../features/pull-requests/PullRequestListFilters";
-import { PullRequestsScreen } from "../../features/pull-requests/PullRequestsScreen";
+import {
+  PullRequestsScreen,
+  type PullRequestListView,
+} from "../../features/pull-requests/PullRequestsScreen";
 import { useHardwareBack } from "../../lib/backHandler";
+import { IssuesPageList } from "../lists/IssuesPage";
+import { PullRequestsPageList } from "../lists/PullRequestsPage";
 
 type ListTab = "issues" | "pullRequests";
 
-function ListPage(props: {
+function ListPage<Scope extends object>(props: {
   readonly tab: ListTab;
   readonly filters: PullRequestFilterMenu | null;
+  readonly savedViews: SavedViewsMenuProps<Scope>;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
   const { tab, filters } = props;
+  const views = useSavedViewsMenu(props.savedViews);
   const { dispatch, cancelSearch, getScrollOffset } = useWorkspaceTabControls()!;
   const { query, searchMode } = useWorkspaceTabsSelector((state) => state.tabs[tab])!;
   const searching = searchMode !== "resting";
@@ -73,19 +84,22 @@ function ListPage(props: {
           onOpen: openSearch,
           onClose: closeSearch,
         }}
-        menus={
-          filters
-            ? [
-                {
-                  title: tab === "issues" ? gt`Filter issues` : gt`Filter pull requests`,
-                  icon: filters.customized
-                    ? "line.3.horizontal.decrease.circle.fill"
-                    : "line.3.horizontal.decrease.circle",
-                  items: appBarMenuItemsFromActions(filters.actions, filters.onSelect),
-                },
-              ]
-            : undefined
-        }
+        menus={[
+          {
+            title: gt`Filter and sort`,
+            icon: filters?.customized
+              ? "line.3.horizontal.decrease.circle.fill"
+              : "line.3.horizontal.decrease.circle",
+            items: [
+              {
+                id: "views",
+                title: views.label,
+                items: appBarMenuItemsFromActions(views.actions, views.onSelect),
+              },
+              ...(filters ? appBarMenuItemsFromActions(filters.actions, filters.onSelect) : []),
+            ],
+          },
+        ]}
       />
       {props.children}
     </View>
@@ -111,17 +125,27 @@ function useListControls(tab: ListTab) {
   );
 }
 
+function IssuesPage({ view }: { readonly view: IssueListView }) {
+  return (
+    <ListPage tab="issues" filters={view.filters} savedViews={view.savedViews}>
+      <IssuesPageList view={view} />
+    </ListPage>
+  );
+}
+
+function PullRequestsPage({ view }: { readonly view: PullRequestListView }) {
+  return (
+    <ListPage tab="pullRequests" filters={view.filters} savedViews={view.savedViews}>
+      <PullRequestsPageList view={view} />
+    </ListPage>
+  );
+}
+
 /** The issues as a page over the root, rather than a tab. */
 export function ListIssuesScreen() {
   return (
     <WorkspaceTabsContext value={useListControls("issues")}>
-      <IssuesScreen
-        renderFrame={(filters, list) => (
-          <ListPage tab="issues" filters={filters}>
-            {list}
-          </ListPage>
-        )}
-      />
+      <IssuesScreen Page={IssuesPage} />
     </WorkspaceTabsContext>
   );
 }
@@ -130,13 +154,7 @@ export function ListIssuesScreen() {
 export function ListPullRequestsScreen() {
   return (
     <WorkspaceTabsContext value={useListControls("pullRequests")}>
-      <PullRequestsScreen
-        renderFrame={(filters, list) => (
-          <ListPage tab="pullRequests" filters={filters}>
-            {list}
-          </ListPage>
-        )}
-      />
+      <PullRequestsScreen Page={PullRequestsPage} />
     </WorkspaceTabsContext>
   );
 }
