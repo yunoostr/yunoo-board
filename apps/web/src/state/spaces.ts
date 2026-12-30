@@ -47,11 +47,11 @@ import { useSpaceStore } from "../spaceStore";
 import { useAppTroubles } from "./appTroubles";
 import { needsOwner, useAutomationProposals, useAutomations } from "./automations";
 import { useWorkflowQuestions } from "./codeWorkflows";
-import { readThreadShell, useQuietThreadShellsWhile } from "./entities";
+import { readThreadShell, readThreadShells, useQuietThreadShellsWhile } from "./entities";
 import { useAutomationInbox, useEnvironmentInbox, useInboxBadgeCount } from "./inbox";
 import { readFileAsDataUrl } from "../lib/imageCompression";
 import { assetEnvironment } from "./assets";
-import { AWAY_PHASES, type SidebarBots, useEnvironmentBots } from "./bots";
+import { AWAY_PHASES, readSidebarBots, type SidebarBots, useEnvironmentBots } from "./bots";
 import { environmentSummaries } from "./presentation";
 import { readPreparedConnection } from "./session";
 
@@ -319,6 +319,10 @@ export function useIsProjectInSpace() {
   const threads = useQuietThreadShellsWhile(view.open !== null);
   return projectsInOpenSpace(view, entries, threads, parentShell);
 }
+
+/** The same for an action outside React, as things are when it runs. */
+export const readIsProjectInSpace = () =>
+  projectsInOpenSpace(readSpaceView(), readSidebarBots().entries, readThreadShells(), parentShell);
 
 /** Every space an entry of the inbox shows in. */
 export function useInboxSpaces(view: SpaceView) {

@@ -163,6 +163,7 @@ import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
+import { startNewMessage } from "../hooks/startNewMessage";
 import { useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
@@ -3829,6 +3830,11 @@ export default function Sidebar({
     : null;
 
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
+    if (botBar !== undefined && event?.shiftKey !== true) {
+      if (isMobile) setOpenMobile(false);
+      void startNewMessage(handleNewThread);
+      return;
+    }
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
       shiftKey: event?.shiftKey ?? false,
       // The folder sidebar's header button always opens the picker.

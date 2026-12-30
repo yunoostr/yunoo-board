@@ -1,3 +1,4 @@
+import { scheduleTimeZoneLabel } from "@yunoo/client-runtime/scheduled-task-time-zone";
 import type { ScheduledTask } from "@yunoo/contracts";
 import { useGT, useLocale, useMessages } from "gt-react";
 
@@ -6,6 +7,7 @@ import { useRelativeTimeState } from "~/hooks/useRelativeTimeState";
 import { useClientSettings } from "~/hooks/useSettings";
 import { formatShortTimestamp } from "~/timestampFormat";
 import { daysAgo } from "../../atelier/apps/appHistory.logic";
+import { useTimeOf } from "../../automations/automationHeld";
 import { scheduleLabel } from "../../settings/scheduledTasksSettings.logic";
 
 /** "12 December": the day alone, and its year once it is another one. */
@@ -51,11 +53,24 @@ export function ShortTime({ at }: { readonly at: string }) {
   return time.status === "relative" ? time.value : null;
 }
 
-/** When a scheduled task runs, in words. */
+/** When a scheduled task runs, in words. Its zone is named only where it is not this device's. */
 export function useScheduleText(timeZone: string | undefined) {
+  const timeOf = useTimeOf();
   const messages = useMessages();
   const locale = useLocale();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  return (task: ScheduledTask) =>
-    scheduleLabel(task.schedule, timestampFormat, timeZone, task.nextRunAt, messages, locale);
+  const deviceZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return ({ nextRunAt, schedule }: ScheduledTask) => {
+    const isDeviceZone =
+      scheduleTimeZoneLabel(timeZone, nextRunAt) === scheduleTimeZoneLabel(deviceZone, nextRunAt);
+    return scheduleLabel(
+      schedule,
+      timestampFormat,
+      isDeviceZone ? undefined : timeZone,
+      nextRunAt,
+      messages,
+      locale,
+      (timeOfDay) => timeOf(new Date(`2000-01-01T${timeOfDay.padStart(5, "0")}`)),
+    );
+  };
 }

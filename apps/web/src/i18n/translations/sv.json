@@ -26279,6 +26279,14 @@
   "f16b54b9650e0609": "Ingen pull request är länkad än",
   "7ba231312dd7854f": "ingen",
   "aafff7419638bdb2": "Du",
+  "69de2db31a20d79f": "Du skapade ärendet",
+  "c811546ae4bb15db": ["Du flyttade ärendet från ", ["from"], " till ", ["to"]],
+  "49cab5ed2c3ee8b9": ["Du ändrade prioriteten från ", ["from"], " till ", ["to"]],
+  "86d773e94ab81bce": ["Du ändrade tilldelad från ", ["from"], " till ", ["to"]],
+  "7c30aee2c98a6a52": "Du tog bort länken till pull requesten",
+  "260036d355ae21b7": "Du länkade en pull request",
+  "2575292e5421160f": "Du började arbeta med ärendet",
+  "dd35a39916e36bda": "Du slutade arbeta med ärendet",
   "0be86f49613d7066": "En borttagen bot",
   "999f23e3d03f1bde": [
     [

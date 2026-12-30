@@ -88,8 +88,9 @@ import {
   getClientSettings,
   updateClientSettings,
 } from "~/hooks/useSettings";
-import { useHandleNewThread } from "~/hooks/useHandleNewThread";
+import { LAST_USED_PROJECT_STORAGE_KEY, useHandleNewThread } from "~/hooks/useHandleNewThread";
 import {
+  readProjects,
   useProjects,
   useQuietThreadShells,
   useServerConfigs,
@@ -143,6 +144,7 @@ const setUp = (sidebarMode: "bots" | "threads", threads: ReadonlyArray<Environme
   __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: true, sidebarMode });
   const handleNewThread = vi.fn().mockResolvedValue(null);
   vi.mocked(useProjects).mockReturnValue([web, shop]);
+  vi.mocked(readProjects).mockReturnValue([web, shop]);
   vi.mocked(useQuietThreadShells).mockReturnValue(threads);
   vi.mocked(useVisibleThreadShells).mockReturnValue(threads);
   // Known, so its threads can be settled.
@@ -206,10 +208,16 @@ it("ignores the project left in the current design, in both modes, and keeps it 
       expect.objectContaining({ params: { environmentId: LOCAL, botId: arthur.id } }),
     ),
   );
-  // With no project chosen and two to pick from, a new thread asks which.
+  // A new thread starts on the last project used, without asking which: its page can change it.
+  localStorage.setItem(LAST_USED_PROJECT_STORAGE_KEY, JSON.stringify(`${LOCAL}:${shop.id}`));
   await screen.getByRole("button", { name: "New thread", exact: true }).click();
-  expect(setup.handleNewThread).not.toHaveBeenCalled();
-  expect(openCommandPalette).toHaveBeenCalledWith({ open: "new-thread-in" });
+  await vi.waitFor(() =>
+    expect(setup.handleNewThread).toHaveBeenCalledWith({
+      environmentId: LOCAL,
+      projectId: shop.id,
+    }),
+  );
+  expect(openCommandPalette).not.toHaveBeenCalled();
   expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(scope);
 });
 

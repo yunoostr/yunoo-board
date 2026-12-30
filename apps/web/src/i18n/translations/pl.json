@@ -28362,6 +28362,14 @@
   "f16b54b9650e0609": "Nie powiązano jeszcze żadnego pull requesta",
   "7ba231312dd7854f": "nikt",
   "aafff7419638bdb2": "Ty",
+  "69de2db31a20d79f": "Tworzysz zgłoszenie",
+  "c811546ae4bb15db": ["Przenosisz zgłoszenie z ", ["from"], " do ", ["to"]],
+  "49cab5ed2c3ee8b9": ["Zmieniasz priorytet z ", ["from"], " na ", ["to"]],
+  "86d773e94ab81bce": ["Zmieniasz osobę przypisaną z ", ["from"], " na ", ["to"]],
+  "7c30aee2c98a6a52": "Odłączasz pull request",
+  "260036d355ae21b7": "Wiążesz pull request",
+  "2575292e5421160f": "Zaczynasz pracę nad zgłoszeniem",
+  "dd35a39916e36bda": "Przestajesz pracować nad zgłoszeniem",
   "0be86f49613d7066": "Usunięty bot",
   "999f23e3d03f1bde": [
     [

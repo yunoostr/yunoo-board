@@ -53,6 +53,7 @@ const issue = (id: string, fields: Partial<YunooIssue> = {}): YunooIssue => ({
 const state = vi.hoisted(() => ({
   update: vi.fn(),
   comment: vi.fn(),
+  activity: [] as ReadonlyArray<object>,
 }));
 
 vi.mock(import("@tanstack/react-router"), async (original) => ({
@@ -63,7 +64,7 @@ vi.mock(import("~/state/yunooIssues"), async (original) => ({
   ...(await original()),
   useYunooIssueDetail: () =>
     ({
-      data: { comments: [], activity: [] },
+      data: { comments: [], activity: state.activity },
       error: null,
       isPending: false,
       refresh: () => {},
@@ -132,6 +133,26 @@ it("keeps a comment being written while another issue or page is open, until it 
     environmentId,
     input: { id: "one", body: "Half a sentence" },
   });
+});
+
+it("says in French what you did, and what a bot did", async () => {
+  const task = (id: string, actor: object) => ({
+    id,
+    actor,
+    change: { field: "task", state: "started", threadId: "thread-1" },
+    createdAt: at,
+  });
+  using _activity = {
+    [Symbol.dispose]: () => {
+      state.activity = [];
+    },
+  };
+  state.activity = [task("a", { type: "owner" }), task("b", { type: "bot", botId: felix.id })];
+  await using screen = await render(ticket(issue("french")), { locale: "fr" });
+  const timeline = screen.getByTestId("yunoo-issue-timeline");
+  await expect.element(timeline).toMatchTextContent(/Vous avez créé le ticket/);
+  await expect.element(timeline).toMatchTextContent(/Vous avez commencé à travailler/);
+  await expect.element(timeline).toMatchTextContent(/Félix a commencé à travailler/);
 });
 
 it("changes the status, the priority, the labels and the pull request", async () => {

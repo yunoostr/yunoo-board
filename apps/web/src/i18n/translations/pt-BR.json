@@ -26473,6 +26473,14 @@
   "f16b54b9650e0609": "Nenhuma pull request vinculada ainda",
   "7ba231312dd7854f": "ninguém",
   "aafff7419638bdb2": "Você",
+  "69de2db31a20d79f": "Você criou a issue",
+  "c811546ae4bb15db": ["Você moveu a issue de ", ["from"], " para ", ["to"]],
+  "49cab5ed2c3ee8b9": ["Você mudou a prioridade de ", ["from"], " para ", ["to"]],
+  "86d773e94ab81bce": ["Você mudou o responsável de ", ["from"], " para ", ["to"]],
+  "7c30aee2c98a6a52": "Você desvinculou a pull request",
+  "260036d355ae21b7": "Você vinculou uma pull request",
+  "2575292e5421160f": "Você começou a trabalhar na issue",
+  "dd35a39916e36bda": "Você parou de trabalhar na issue",
   "0be86f49613d7066": "Um bot excluído",
   "999f23e3d03f1bde": [
     [

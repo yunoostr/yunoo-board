@@ -26615,6 +26615,14 @@
   "f16b54b9650e0609": "Noch kein Pull Request verknüpft",
   "7ba231312dd7854f": "niemand",
   "aafff7419638bdb2": "Du",
+  "69de2db31a20d79f": "Du hast das Issue erstellt",
+  "c811546ae4bb15db": ["Du hast das Issue von ", ["from"], " nach ", ["to"], " verschoben"],
+  "49cab5ed2c3ee8b9": ["Du hast die Priorität von ", ["from"], " auf ", ["to"], " gesetzt"],
+  "86d773e94ab81bce": ["Du hast die Zuweisung von ", ["from"], " zu ", ["to"], " geändert"],
+  "7c30aee2c98a6a52": "Du hast die Verknüpfung zum Pull Request entfernt",
+  "260036d355ae21b7": "Du hast einen Pull Request verknüpft",
+  "2575292e5421160f": "Du hast mit der Arbeit am Issue begonnen",
+  "dd35a39916e36bda": "Du hast die Arbeit am Issue beendet",
   "0be86f49613d7066": "Ein gelöschter Bot",
   "999f23e3d03f1bde": [
     [

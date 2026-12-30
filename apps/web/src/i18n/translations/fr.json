@@ -26634,6 +26634,14 @@
   "f16b54b9650e0609": "Aucune pull request liée",
   "7ba231312dd7854f": "personne",
   "aafff7419638bdb2": "Vous",
+  "69de2db31a20d79f": "Vous avez créé le ticket",
+  "c811546ae4bb15db": ["Vous avez déplacé le ticket de ", ["from"], " vers ", ["to"]],
+  "49cab5ed2c3ee8b9": ["Vous avez changé la priorité de ", ["from"], " à ", ["to"]],
+  "86d773e94ab81bce": ["Vous avez changé l’assigné de ", ["from"], " à ", ["to"]],
+  "7c30aee2c98a6a52": "Vous avez dissocié la pull request",
+  "260036d355ae21b7": "Vous avez lié une pull request",
+  "2575292e5421160f": "Vous avez commencé à travailler sur le ticket",
+  "dd35a39916e36bda": "Vous avez arrêté de travailler sur le ticket",
   "0be86f49613d7066": "Un bot supprimé",
   "999f23e3d03f1bde": [
     [
