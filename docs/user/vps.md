@@ -30,7 +30,7 @@ Yunoo does not run as `root`, so the script asks:
 Create a user named yunoo and install Yunoo there? [Y/n]
 ```
 
-Answer `Y`. It creates the user `yunoo`, copies the SSH keys of `root` to it, turns on lingering so Yunoo keeps running after you log out, makes `yunoo` the operator of Tailscale when Tailscale is installed, and installs Yunoo as that user. Without a terminal, set `YUNOO_CREATE_USER=1` to skip the question.
+Answer `Y`. It creates the user `yunoo`, closes its home folder to other accounts, copies the SSH keys of `root` to it, turns on lingering so Yunoo keeps running after you log out, makes `yunoo` the operator of Tailscale when Tailscale is installed, and installs Yunoo as that user. Without a terminal, set `YUNOO_CREATE_USER=1` to skip the question.
 
 Once Yunoo is installed, it asks whether to protect your apps:
 

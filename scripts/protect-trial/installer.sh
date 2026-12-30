@@ -16,7 +16,7 @@ if id yunoo >/dev/null 2>&1 || id yunoo-bots >/dev/null 2>&1 || [ -e /home/yunoo
 fi
 agents=/var/lib/yunoo-bots.agents
 password=trial-password
-useradd -m -s /bin/bash -G sudo trialsudo && echo "trialsudo:$password" | chpasswd
+useradd -m -K HOME_MODE=0750 -s /bin/bash -G sudo trialsudo && echo "trialsudo:$password" | chpasswd
 
 # Two releases that offer protection, and one from before, whose help doesn't say so. `up` is not
 # what is tried here: it only says who ran it.
@@ -144,6 +144,12 @@ interrupt=$(printf '\003')
 person_installs trialsudo 9.0.0 "$protect=y" "$sudo_asks=$interrupt" "$setup=y"
 check "so does Ctrl-C at the password" "said 'Your apps are not protected.' && said 'up ran as trialsudo' && unprotected trialsudo"
 again
+chmod 755 /home/trialsudo
+person_installs trialsudo 9.0.0 "$protect=y" "$sudo_asks=$password" "$setup=y"
+check "an older account's open home stops protection, not the install, and says how to close it" "said 'Close it with: chmod o-rwx /home/trialsudo. Then try again.' && said 'Your apps are not protected. Yunoo is installed' && said 'up ran as trialsudo' && unprotected trialsudo && works trialsudo"
+check "and that home is left as it was" "[ \"\$(stat -c %a /home/trialsudo)\" = 755 ]"
+chmod 750 /home/trialsudo
+again
 stand_ins trialsudo
 person_installs trialsudo 9.0.0 "$protect=" "$sudo_asks=$password" "$setup=n"
 check "Enter and the password turn protection on, asking for the password once" "said 'Your apps are protected.' && [ \"\$(printf '%s' \"\$out\" | grep -c '$sudo_asks')\" -eq 1 ] && id yunoo-bots >/dev/null 2>&1"
@@ -181,14 +187,21 @@ no_yunoo() {
   userdel -r yunoo 2>/dev/null
   ! id yunoo >/dev/null 2>&1 && [ ! -e /home/yunoo ]
 }
+# Homes are born open from here, as on Debian.
+sed -i '/^[[:space:]]*HOME_MODE/d' /etc/login.defs && echo 'HOME_MODE 0755' >>/etc/login.defs
+useradd -m -s /bin/bash yunoo
+script_install root 9.0.0 YUNOO_CREATE_USER=1
+check "root installs for a yunoo account that was there, and leaves its open home as it was" "said 'Using the existing user yunoo.' && works yunoo && unprotected yunoo && [ \"\$(stat -c %a /home/yunoo)\" = 755 ]"
+check "that account goes away for the next try" "no_yunoo"
 script_install root 9.0.0 YUNOO_CREATE_USER=1
 check "root without a terminal gets the command to run later, and no protection" "! said '[Y/n]' && said 'Run /home/yunoo/.local/bin/yunoo protect --user yunoo to protect them, as root.' && unprotected yunoo && works yunoo"
-check "that account goes away for the next try" "no_yunoo"
+check "the home it made is closed to other accounts" "[ \"\$(stat -c %a /home/yunoo)\" = 750 ]"
+check "that account goes away too" "no_yunoo"
 # Agents that aren't yunoo's: the activation stops once the bots' account is made, and undoes it.
 stand_ins root
 person_installs root 9.0.0 "$create=y" "$protect=y" "$setup=y"
 check "an activation that fails halfway leaves yunoo working as without protection" "said 'Your apps are not protected.' && said 'up ran as yunoo' && unprotected yunoo && works yunoo && yunoo yunoo | grep -q 'Protection is off'"
-check "that account goes away too" "no_yunoo"
+check "and that one" "no_yunoo"
 rm -rf $agents
 # The agents themselves, from their publishers.
 person_installs root 9.0.0 "$create=y" "$protect=y" "$setup=n"
@@ -207,4 +220,4 @@ check "off leaves nothing of it" "unprotected yunoo && [ ! -e /var/lib/yunoo-bot
 kill "$service"
 rm -rf "$www"
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 23 ]; then echo "DONE installer $passed"; else echo "FAIL $passed of 23 checks passed"; exit 1; fi
+if [ "$passed" -eq 28 ]; then echo "DONE installer $passed"; else echo "FAIL $passed of 28 checks passed"; exit 1; fi

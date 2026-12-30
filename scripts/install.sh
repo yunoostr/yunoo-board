@@ -321,6 +321,9 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
   fi
   # As yunoo, so a link planted in its home cannot make root write elsewhere.
   yunoo_dir=~yunoo
+  # Some systems create it open to every account, and protection refuses a home the bots could read.
+  # Only the one made just now; if this fails, protection says how to close it.
+  if "$created"; then runuser -u yunoo -- chmod o-rwx "$yunoo_dir" || :; fi
   if [ -f /root/.ssh/authorized_keys ]; then
     runuser -u yunoo -- sh -c 'cd "$1" && { [ -e .ssh/authorized_keys ] || { umask 077 && mkdir -p .ssh && cat > .ssh/authorized_keys; }; }' \
       sh "$yunoo_dir" < /root/.ssh/authorized_keys || fail "could not copy root's SSH keys to yunoo"

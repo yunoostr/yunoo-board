@@ -745,6 +745,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh as 
     expect(result.output).not.toContain(ROOT_QUESTION);
     expect(result.calls).toEqual([
       "useradd --create-home --shell /bin/bash yunoo",
+      // Its home is closed before anything goes there.
+      expect.stringMatching(/^runuser -u yunoo -- chmod o-rwx \S+$/),
+      "url http://127.0.0.1:9/install.sh asks ",
       "loginctl enable-linger yunoo",
       "tailscale set --operator=yunoo",
       'runuser -l yunoo -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL,YUNOO_NO_SETUP,YUNOO_ROOT_ASKS -c curl -fsSL "$YUNOO_INSTALL_SCRIPT_URL" | sh',

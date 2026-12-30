@@ -91,6 +91,12 @@ jobs:
           exit 1
           SH
 
+      # As on some systems, so that the script has to close the home it makes.
+      - name: Have homes born open to every account
+        run: |
+          vps root "sed -i '/^[[:space:]]*HOME_MODE/d' /etc/login.defs && echo 'HOME_MODE 0755' >> /etc/login.defs &&
+            useradd -m probe && test \"\$(stat -c %a /home/probe)\" = 755 && userdel -r probe" < /dev/null
+
       - name: Install as root without a terminal
         run: |
           vps root 'cat > /tmp/install.sh' < scripts/install.sh
@@ -98,6 +104,9 @@ jobs:
           [ -z "$RELEASE_TAG" ] || version=${RELEASE_TAG#v}
           vps root "YUNOO_CREATE_USER=1 YUNOO_NO_SETUP=1 YUNOO_VERSION='$version' \
             YUNOO_INSTALL_SCRIPT_URL=file:///tmp/install.sh sh -c 'curl -fsSL file:///tmp/install.sh | sh'" < /dev/null
+
+      - name: Check yunoo's home is closed to other accounts
+        run: vps root 'test "$(stat -c %a /home/yunoo)" = 750' < /dev/null
 
       - name: yunoo up --ssh as yunoo
         run: |

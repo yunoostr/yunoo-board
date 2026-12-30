@@ -10,7 +10,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import { BOT_RUN_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, inBotsHome } from "./scripts.ts";
-import { protects } from "./system.ts";
+import { MAC_JOB_FILE } from "./macLaunch.ts";
+import { asBots } from "./system.ts";
 
 export const BOTS_PUSH_REFUSED =
   "Yunoo doesn't push from the protected bots' copy. Ask the bot to push from its thread, signed in as itself.";
@@ -51,6 +52,8 @@ export const LookAt = Context.Reference<(file: string) => Promise<Entry | undefi
 
 /** Git's options that take the next argument as their value. */
 const VALUED = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
+/** On macOS, groups every account is in: everyone, and the accounts of this Mac. */
+const MAC_ALL_GROUPS: ReadonlyArray<number> = [12, 61];
 /** As many links as Linux follows in one path. */
 const MAX_LINKS = 40;
 
@@ -79,6 +82,7 @@ const makeFollow = Effect.gen(function* () {
   const path = yield* Path.Path;
   const ownerId = yield* HostProcess.UserId;
   const lookAt = yield* LookAt;
+  const isMac = (yield* HostProcess.Platform) === "darwin";
   // One command names the same folders several times.
   const seen = new Map<string, Entry | undefined>();
   const look = Effect.fnUntraced(function* (file: string) {
@@ -109,6 +113,10 @@ const makeFollow = Effect.gen(function* () {
   const ownedByBots = Effect.fnUntraced(function* (entry: Entry | undefined) {
     if (entry === undefined || entry.uid === ownerId) return false;
     const home = yield* homesOwner;
+    if (isMac && Option.isNone(home)) {
+      // No file names a Mac's accounts: their home gone, any hidden one may be theirs.
+      return entry.uid >= 400 && entry.uid < 500 && (yield* look(MAC_JOB_FILE)) !== undefined;
+    }
     const bots = Option.isSome(home) ? Option.some(home.value.uid) : yield* accountsId;
     return Option.isSome(bots) && bots.value === entry.uid;
   });
@@ -160,7 +168,8 @@ const makeFollow = Effect.gen(function* () {
   const allows = (bots: Entry, entry: Entry, bit: 1 | 2) =>
     entry.uid === bots.uid ||
     (entry.mode & bit) !== 0 ||
-    (entry.gid === bots.gid && (entry.mode & (bit << 3)) !== 0);
+    ((entry.gid === bots.gid || (isMac && MAC_ALL_GROUPS.includes(entry.gid))) &&
+      (entry.mode & (bit << 3)) !== 0);
   /**
    * What the bots' account may have written of what git obeys in `gitDirs`, folders of the owner's:
    * its settings and hooks, theirs or open to them. Git runs the programs these name.
@@ -209,7 +218,6 @@ const makeFollow = Effect.gen(function* () {
 const place = Effect.fn("protect.place")(function* (input: CommandInput) {
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
-  const pins = protects(platform);
   const git = isGit(input.command, path.basename);
   const { folders, subcommand } = git
     ? gitFolders(input.args)
@@ -226,6 +234,9 @@ const place = Effect.fn("protect.place")(function* (input: CommandInput) {
   });
   if (platform === "win32") return placed(false);
   const { follow, look, fs, settingsOfBots } = yield* makeFollow;
+  // A Mac without bots of their own runs its commands as they are written.
+  const pins =
+    platform === "linux" || (platform === "darwin" && (yield* look(BOTS_HOME)) !== undefined);
   // The spawner enters the folder's resolved path.
   const start = yield* follow("/", path.resolve(input.cwd));
   let dir = start.real;
@@ -356,22 +367,7 @@ export const placeCommand = Effect.fn("protect.placeCommand")(function* (input: 
   );
   return {
     asBots: true,
-    command: "sudo",
-    args: [
-      "-n",
-      "-H",
-      "-u",
-      BOTS_ACCOUNT,
-      "--",
-      "/bin/sh",
-      "-c",
-      BOT_RUN_SCRIPT,
-      "yunoo-bot",
-      input.cwd,
-      ...passed,
-      input.command,
-      ...input.args,
-    ],
+    ...asBots(BOTS_ACCOUNT, BOT_RUN_SCRIPT, [input.cwd, ...passed, input.command, ...input.args]),
     cwd: "/",
     env,
   };

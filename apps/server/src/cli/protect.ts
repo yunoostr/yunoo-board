@@ -27,15 +27,19 @@ import {
 import { installedVersion } from "../protect/BotAgents.ts";
 import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
 import { chatsKept, deactivate, leaveGitHub, offReport } from "../protect/deactivation.ts";
+import { PERL } from "../protect/macLaunch.ts";
 import {
   BOT_ASIDES_SCRIPT,
   BOTS_ACCOUNT,
   type BotsAgent,
   BOTS_HOME,
+  closeHomeCommand,
+  onMac,
+  openHomeText,
   ROOT_SCRIPT,
 } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
-import { asBots, protects } from "../protect/system.ts";
+import { asBots, holdsProtection, offersProtection } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { confirm } from "./confirm.ts";
 import { loginCommand, logoutCommand } from "./protectLogin.ts";
@@ -90,10 +94,19 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
   }
   const owner = flags.user.value;
   const entry = yield* runner
-    .run({ command: "getent", args: ["passwd", owner], timeout: "10 seconds" })
+    .run({
+      ...(onMac
+        ? // As getent does: macOS keeps its accounts in no file.
+          {
+            command: PERL,
+            args: ["-e", 'print join(":", (getpwnam($ARGV[0]))[0 .. 3, 6 .. 8])', owner],
+          }
+        : { command: "getent", args: ["passwd", owner] }),
+      timeout: "10 seconds",
+    })
     .pipe(Effect.option);
   const fields = Option.isSome(entry) ? entry.value.stdout.trim().split(":") : [];
-  if (fields.length < 6) {
+  if (fields.length < 6 || fields[0] === "") {
     // An account removed since: turning off still removes what protection made for it.
     if (flags.off) return { owner, dirs: Option.none(), root: true };
     return yield* userError(
@@ -121,7 +134,8 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
   const asOwner = (script: string, args: ReadonlyArray<string>, stdin?: string) =>
     runner
       .run({
-        command: "runuser",
+        // macOS has no runuser: there, root's own sudo does the same.
+        command: onMac ? "sudo" : "runuser",
         args: ["-u", target.owner, "--", "/bin/sh", "-c", script, "yunoo-protect", ...args],
         timeout: "20 seconds",
         ...(stdin === undefined ? {} : { stdin }),
@@ -285,7 +299,7 @@ const asRoot = Effect.fn("cli.protect.asRoot")(function* (
 /** Runs the root script once. */
 const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   root: boolean,
-  action: "on" | "off" | "check" | "count",
+  action: "on" | "ready" | "off" | "check" | "count",
   owner: string,
   /** `delete` for off, the folder of agents to install for on. */
   extra = "",
@@ -332,9 +346,6 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
   Command.withDescription("Show whether bots run under their own account."),
   Command.withHandler(
     Effect.fn("cli.protect.status")(function* (flags) {
-      if (!protects(yield* HostProcess.Platform)) {
-        return yield* Console.log(`${LINUX_ONLY}: bots run under your account.`);
-      }
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel);
@@ -343,6 +354,9 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
         .pipe(Effect.flatMap(decodeProtectState), Effect.option);
       const runner = yield* ProcessRunner.make();
       if (Option.isNone(state)) {
+        if (!(yield* offersProtection)) {
+          return yield* Console.log(`${LINUX_ONLY}: bots run under your account.`);
+        }
         return yield* Console.log(
           (yield* botsAccountExists(runner))
             ? `Protection is off for this Yunoo: bots run under your account. The account ${BOTS_ACCOUNT} exists on this machine, for another account or an earlier activation.`
@@ -357,6 +371,18 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
         })
         .pipe(Effect.option);
       const works = Option.isSome(check) && check.value.code === 0;
+      const { homedir } = NodeOS.userInfo();
+      const opensHome =
+        works &&
+        (yield* runner
+          .run({
+            ...asBots(state.value.account, '[ -x "$1" ] || [ -r "$1" ]', [homedir]),
+            timeout: "10 seconds",
+          })
+          .pipe(
+            Effect.map(({ code }) => code === 0),
+            Effect.orElseSucceed(() => false),
+          ));
       // Copies set aside because they couldn't be brought up to date, kept for their work.
       const asides = works
         ? yield* runner
@@ -400,10 +426,15 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
           `Protection is on since ${state.value.since}: bots' tasks run as ${state.value.account}.`,
           state.value.systemd
             ? "Each task runs in a systemd scope of that account; stopping it stops all its processes."
-            : "Without systemd, a stopped task's processes are found by a mark they carry; one that clears its environment survives until protection goes off.",
+            : onMac
+              ? "A stopped task's processes are found by a mark they carry; one that clears its environment survives until protection goes off."
+              : "Without systemd, a stopped task's processes are found by a mark they carry; one that clears its environment survives until protection goes off.",
           works
             ? "This account can start them."
             : `This account can't start them as ${state.value.account}: run yunoo protect again.`,
+          ...(opensHome
+            ? [`${openHomeText(homedir)} Close it with: ${closeHomeCommand(homedir)}`]
+            : []),
           `The bots' own agents: ${agents.join(", ")}.`,
           ...(signedIn.length === 0 ? [] : [`The bots' own sign-in: ${signedIn.join(", ")}.`]),
           ...(asides.length === 0
@@ -446,8 +477,18 @@ export const protectCommand = Command.make("protect", {
     Effect.fn("cli.protect")(function* (flags) {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      if (!protects(yield* HostProcess.Platform)) {
-        return yield* userError(`${LINUX_ONLY}.`);
+      const isOffered = yield* offersProtection;
+      // Turned on in a trial, it can still be turned off.
+      const isLeft =
+        flags.off &&
+        holdsProtection(yield* HostProcess.Platform) &&
+        (yield* fs.exists(BOTS_HOME).pipe(Effect.orElseSucceed(() => false)));
+      if (!isOffered && !isLeft) {
+        return yield* userError(
+          onMac
+            ? "Protection isn't available on macOS yet. It runs on Linux only for now."
+            : `${LINUX_ONLY}.`,
+        );
       }
       const target = yield* resolveTarget(flags);
       const files = yield* ownerFiles(target);
@@ -580,8 +621,8 @@ export const protectCommand = Command.make("protect", {
           const folder = yield* makeStagingFolder().pipe(
             Effect.mapError((error) => userError(error.message)),
           );
-          // An account that can't go on learns it before a long download.
-          yield* asRoot(target.root, target.owner, "/bin/true", []);
+          // A machine or an account that can't go on learns it before a long download.
+          yield* runAsRoot(target.root, "ready", target.owner);
           const staged = yield* stageAgents(folder, Console.log).pipe(
             Effect.provide([FetchHttpClient.layer, ProcessRunner.layer]),
             Effect.mapError((error) => userError(error.message)),

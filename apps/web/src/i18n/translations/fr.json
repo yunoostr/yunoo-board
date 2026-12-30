@@ -16401,6 +16401,7 @@
   "0e2988212144170c": "Personne n’a tapé le mot de passe en dix minutes, donc rien n’a changé : vos bots travaillent comme avant.",
   "4075d6c8a65eb0a8": "Claude et Codex n’ont pas pu être téléchargés pour vos bots. Vérifiez la connexion internet de l’ordinateur. Rien n’a changé : vos bots travaillent comme avant.",
   "5406a0237899ac91": "L’ordinateur n’a pas pu mettre la protection en place. Vos bots travaillent comme avant.",
+  "ff3b171f776bf352": "Tous les comptes de l’ordinateur peuvent ouvrir votre dossier personnel : vos bots pourraient y lire vos fichiers. Rien n’a changé. Fermez-le avec cette commande dans un terminal de cet ordinateur, puis réessayez.",
   "ec84ac117c5dae81": "Fermer",
   "9092a1b2355dd4bb": [
     "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",

@@ -126,9 +126,19 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32" || isRoot)("yuno
       assert.include(result.said, "3 incorrect password attempts");
       assert.isUndefined(result.state);
       assert.deepEqual(
-        result.sudo.map(({ args, options }) => [args[0], options.detached]),
-        [["/bin/true", false]],
+        result.sudo.map((command) => [asked(command), command.options.detached]),
+        [["ready", false]],
       );
+    }),
+  );
+
+  it.effect("downloads nothing when the machine can't hold it, and says why", () =>
+    Effect.gen(function* () {
+      const why = "Every account on this computer can open /home/me. Close it, then try again.";
+      const result = yield* protect([], false, () => [1, why]);
+      assert.equal(result.said, why);
+      assert.equal(result.sudo.length, 1);
+      assert.isUndefined(result.state);
     }),
   );
 

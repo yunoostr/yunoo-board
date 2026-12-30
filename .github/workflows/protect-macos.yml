@@ -1,0 +1,87 @@
+name: Protect on macOS
+
+# Checks, on GitHub's throwaway Macs, what turning protection on holds there: the bots' hidden
+# account, what launchd starts under it, what it can't reach of the person's session and files, and
+# turning it off; then the Linux trial's own checks. Runs when protection's code or the trial change.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - apps/server/src/protect/**
+      - apps/server/src/cli/protect.ts
+      - apps/server/scripts/protect-scripts.ts
+      - apps/server/scripts/protect-trial-server.ts
+      - scripts/protect-trial/agent.sh
+      - scripts/protect-trial/mac-cli.sh
+      - scripts/protect-trial/mac.sh
+      - scripts/protect-trial/trial.sh
+      - .github/workflows/protect-macos.yml
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: protect-macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  trial:
+    name: Trial (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            package.json
+            apps/server/src/protect/macCommands.ts
+            apps/server/src/protect/macLaunch.ts
+            apps/server/src/protect/scripts.ts
+            apps/server/scripts/protect-scripts.ts
+            scripts/protect-trial
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+
+      # As root on the runner, which is thrown away after the job.
+      - name: Run the trial
+        run: |
+          node apps/server/scripts/protect-scripts.ts "$RUNNER_TEMP/scripts"
+          sudo sh scripts/protect-trial/mac.sh "$RUNNER_TEMP/scripts"
+
+  cli:
+    name: CLI
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter yunoo...
+          restore-pnpm-store: "false"
+          save-pnpm-store: "false"
+
+      - name: Test the scripts
+        run: vp test run src/protect/{chat,mac,read,worktree}Scripts.test.ts src/protect/system.test.ts
+        working-directory: apps/server
+
+      - name: Run the CLI trial
+        if: ${{ !cancelled() }}
+        run: sh scripts/protect-trial/mac-cli.sh
