@@ -94,6 +94,8 @@ export function ThreadApproval({
   const name = subAgent === undefined ? (bot?.name ?? null) : gt`“${{ title: subAgent }}”`;
   const words = useApprovalWords(approval.requestKind, name);
   const { pushHooks } = approval;
+  // Nobody allows what they cannot read yet.
+  const detailPending = approval.detailPending === true;
   const card = approval.appCall === undefined ? null : appCallCard(approval.appCall, m);
   const title =
     card?.title ?? (pushHooks === undefined ? words.title : m(PUSH_HOOKS_APPROVAL_QUESTION));
@@ -109,7 +111,7 @@ export function ThreadApproval({
     DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const optionOf = (decision: "accept" | "decline") =>
     options.find((option) => option.decision === decision);
-  const allow = optionOf("accept");
+  const allow = detailPending ? undefined : optionOf("accept");
   const refuse = optionOf("decline");
   const answerable = approval.responseCapability === "live";
   const answer = async (decision: ProviderApprovalDecision) => {
@@ -141,6 +143,17 @@ export function ThreadApproval({
         answerable ? (
           <ApprovalAnswers
             className={ASK_FOOTER_CLASS}
+            shown={JSON.stringify([
+              approval.requestId,
+              approval.requestKind,
+              approval.detail,
+              approval.reason,
+              approval.appName,
+              approval.appCall,
+              approval.pushHooks,
+              approval.fullAccessOverride,
+              approval.options,
+            ])}
             allow={
               allow === undefined
                 ? null
@@ -153,7 +166,7 @@ export function ThreadApproval({
             }
             // An app is allowed one call at a time.
             more={
-              card === null
+              card === null && !detailPending
                 ? options.filter(({ decision }) => decision !== "accept" && decision !== "decline")
                 : []
             }
@@ -213,7 +226,11 @@ export function ThreadApproval({
             <ExactText text={approval.detail} kind={words.kind} author={words.author} />
           ) : (
             <RequestNote>
-              <T>The agent does not say more about this request.</T>
+              {detailPending ? (
+                <T>The text of this request has not arrived yet.</T>
+              ) : (
+                <T>The agent does not say more about this request.</T>
+              )}
             </RequestNote>
           )}
         </>

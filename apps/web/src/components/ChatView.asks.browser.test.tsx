@@ -222,6 +222,32 @@ it("lets nothing leave on a double click or as the request opens", async () => {
   expect(answers()[1]).toMatchObject({ requestId: "second", decision: "decline" });
 });
 
+it("waits for a request's text before offering to allow it", async () => {
+  const ask = approval("fire", 1, { prompt: "kiln fire" });
+  const asking = threadAsking([ask]);
+  const early = { ...asking, items: asking.items.filter((item) => item.id !== ask.item.id) };
+  await using _app = await open([early]);
+  await expect.element(card()).toMatchTextContent("The text of this request has not arrived yet.");
+  await expect.element(button("Refuse")).toBeEnabled();
+  await expect.element(button("Allow")).not.toBeInTheDocument();
+  await expect.element(button("Other answers")).not.toBeInTheDocument();
+
+  // A press that lands as the text arrives was not meant for it: here the clock stands still.
+  settle();
+  const now = realNow() + clock.ahead;
+  const still = vi.spyOn(performance, "now").mockImplementation(() => now);
+  updateThreads([asking]);
+  await expect.element(card()).toMatchTextContent("kiln fire");
+  await button("Allow").click();
+  await button("Refuse").click();
+  expect(answers()).toEqual([]);
+
+  still.mockImplementation(() => realNow() + clock.ahead);
+  settle();
+  await button("Allow").click();
+  await expect.poll(answers).toMatchObject([{ requestId: "fire", decision: "accept" }]);
+});
+
 it("offers what the provider offers, with the same decisions", async () => {
   await using _app = await open([
     threadAsking([
