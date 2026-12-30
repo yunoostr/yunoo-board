@@ -2,8 +2,16 @@
    framed rows with their control on the right. Only the frame carries `data-nd-settings`. */
 
 [data-nd-settings] {
+  /* Every text of the current sections, buttons and menus included, follows these two. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(20 / 13);
+
   font-size: 0.8125rem;
   line-height: calc(20 / 13);
+
+  [data-slot="settings-scope"] {
+    padding-inline: 0;
+  }
 
   /* The title of a section starts on the edge of its frame. */
   [data-slot="settings-section"] {
