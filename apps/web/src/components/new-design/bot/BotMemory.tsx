@@ -1,3 +1,4 @@
+import { withoutNoteLinks } from "@yunoo/client-runtime/state/bot-memory";
 import type { Bot, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
 import { FileTextIcon, FolderIcon } from "lucide-react";
@@ -12,7 +13,7 @@ import { ListRow } from "../ListRow";
 import { PageButton } from "../PageButton";
 import { PageListHeading } from "../PageList";
 import { useDayText } from "./botTimes";
-import { withoutNoteLinks, withoutTitle } from "./memoryText";
+import { withoutTitle } from "./memoryText";
 
 const INDEX = "MEMORY.md" as BotMemoryPath;
 

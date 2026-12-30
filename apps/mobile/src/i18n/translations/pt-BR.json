@@ -470,7 +470,6 @@
   ],
   "d39f4427827563b3": "Carregar mais",
   "e97a2d246812a23c": "Imagem indisponível",
-  "3f47bedb2de9accf": "Fechar as instruções",
   "4349281c5fbbf97e": "Não foi possível salvar a reação",
   "d87189f4efe88d9a": "Tente novamente em instantes.",
   "4a0fe16bbac8d9cf": "Adicionar uma reação",
@@ -16861,5 +16860,7 @@
   "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
   "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
   "ad1486feb4ef5f5b": "Recusar",
-  "2280f9324b5b06c6": "Excluir com a cópia de trabalho"
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho",
+  "fa5d0b7358cef6d2": "O índice",
+  "1142cbc45f3ec10c": "Esta nota está vazia."
 }

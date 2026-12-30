@@ -478,7 +478,6 @@
   ],
   "d39f4427827563b3": "Wczytaj więcej",
   "e97a2d246812a23c": "Obraz niedostępny",
-  "3f47bedb2de9accf": "Zamknij instrukcje",
   "4349281c5fbbf97e": "Nie udało się zapisać reakcji",
   "d87189f4efe88d9a": "Spróbuj ponownie za chwilę.",
   "4a0fe16bbac8d9cf": "Dodaj reakcję",
@@ -18242,5 +18241,7 @@
   "92b9b72e2e61787f": "Kopia robocza zostanie, chyba że też ją usuniesz",
   "25a02aff339f1fb5": "Usuń z kopiami roboczymi",
   "ad1486feb4ef5f5b": "Odmów",
-  "2280f9324b5b06c6": "Usuń z kopią roboczą"
+  "2280f9324b5b06c6": "Usuń z kopią roboczą",
+  "fa5d0b7358cef6d2": "Spis",
+  "1142cbc45f3ec10c": "Ta notatka jest pusta."
 }

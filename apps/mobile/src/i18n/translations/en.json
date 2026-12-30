@@ -466,7 +466,6 @@
   ],
   "d39f4427827563b3": "Load more",
   "e97a2d246812a23c": "Image unavailable",
-  "3f47bedb2de9accf": "Close instructions",
   "4349281c5fbbf97e": "Couldn't save the reaction",
   "d87189f4efe88d9a": "Try again in a moment.",
   "4a0fe16bbac8d9cf": "Add a reaction",
@@ -16528,5 +16527,7 @@
   "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
   "25a02aff339f1fb5": "Delete with working copies",
   "ad1486feb4ef5f5b": "Refuse",
-  "2280f9324b5b06c6": "Delete with working copy"
+  "2280f9324b5b06c6": "Delete with working copy",
+  "fa5d0b7358cef6d2": "The index",
+  "1142cbc45f3ec10c": "This note is empty."
 }

@@ -477,7 +477,6 @@
   ],
   "d39f4427827563b3": "Charger plus",
   "e97a2d246812a23c": "Image indisponible",
-  "3f47bedb2de9accf": "Fermer les consignes",
   "4349281c5fbbf97e": "Impossible d’enregistrer la réaction",
   "d87189f4efe88d9a": "Réessayez dans un instant.",
   "4a0fe16bbac8d9cf": "Ajouter une réaction",
@@ -16919,5 +16918,7 @@
   "92b9b72e2e61787f": "La copie de travail reste, sauf si vous la supprimez aussi",
   "25a02aff339f1fb5": "Supprimer avec les copies de travail",
   "ad1486feb4ef5f5b": "Refuser",
-  "2280f9324b5b06c6": "Supprimer avec la copie de travail"
+  "2280f9324b5b06c6": "Supprimer avec la copie de travail",
+  "fa5d0b7358cef6d2": "Le sommaire",
+  "1142cbc45f3ec10c": "Cette note est vide."
 }

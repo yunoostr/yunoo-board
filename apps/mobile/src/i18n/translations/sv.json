@@ -469,7 +469,6 @@
   ],
   "d39f4427827563b3": "Läs in fler",
   "e97a2d246812a23c": "Bilden är inte tillgänglig",
-  "3f47bedb2de9accf": "Stäng instruktionerna",
   "4349281c5fbbf97e": "Kunde inte spara reaktionen",
   "d87189f4efe88d9a": "Försök igen om en stund.",
   "4a0fe16bbac8d9cf": "Lägg till en reaktion",
@@ -16687,5 +16686,7 @@
   "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
   "25a02aff339f1fb5": "Ta bort med arbetskopior",
   "ad1486feb4ef5f5b": "Neka",
-  "2280f9324b5b06c6": "Ta bort med arbetskopian"
+  "2280f9324b5b06c6": "Ta bort med arbetskopian",
+  "fa5d0b7358cef6d2": "Innehållet",
+  "1142cbc45f3ec10c": "Den här anteckningen är tom."
 }

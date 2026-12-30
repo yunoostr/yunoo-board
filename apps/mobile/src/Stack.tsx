@@ -69,6 +69,8 @@ import { PullRequestGuidePage } from "./new-design/review/PullRequestGuidePage";
 import { PullRequestTimelineScreen } from "./new-design/review/PullRequestTimelineScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { BotInstructionsPage } from "./new-design/bot/BotInstructionsPage";
+import { BotMemoryPage, BotNotePage } from "./new-design/bot/BotMemoryPages";
 import { BotSettingsScreen } from "./new-design/bot/BotSettingsScreen";
 import { TeamScreen } from "./new-design/team/TeamScreen";
 import { NewIssueScreen } from "./new-design/lists/NewIssueScreen";
@@ -108,11 +110,7 @@ import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScree
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { EnvironmentScopeSheet } from "./features/bots/EnvironmentScopeSheet";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
-import {
-  BotInstructionsSheet,
-  BotMemorySheet,
-  BotProjectsSheet,
-} from "./features/bots/BotInfoSheets";
+import { BotMemorySheet, BotProjectsSheet } from "./features/bots/BotInfoSheets";
 import { BotPageScreen } from "./features/bots/BotPageScreen";
 import { BotSheet } from "./features/bots/BotSheet";
 import { EditBotScreen } from "./features/bots/EditBotScreen";
@@ -216,6 +214,9 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
   ListTeam: msg("The team"),
   BotSettings: msg("Settings"),
+  BotInstructions: msg({ context: "what a bot is told about its work, on its page" })`Instructions`,
+  BotMemoryPage: msg("Memory"),
+  BotNote: msg("Memory"),
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
@@ -1026,8 +1027,17 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: pageRoute(),
     }),
     BotInstructions: createNativeStackScreen({
-      screen: BotInstructionsSheet,
-      options: sheetRoute({ detent: 0.75, androidMaxDetent: 0.95 }),
+      screen: BotInstructionsPage,
+      options: pageRoute(),
+    }),
+    // `BotMemory` as pages of the new design.
+    BotMemoryPage: createNativeStackScreen({
+      screen: BotMemoryPage,
+      options: pageRoute(),
+    }),
+    BotNote: createNativeStackScreen({
+      screen: BotNotePage,
+      options: pageRoute(),
     }),
     BotProjects: createNativeStackScreen({
       screen: BotProjectsSheet,
