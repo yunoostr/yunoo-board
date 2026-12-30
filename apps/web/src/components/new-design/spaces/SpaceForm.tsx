@@ -32,7 +32,7 @@ import { Button } from "../../ui/button";
 import { Dialog, DialogPopup } from "../../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
-import { FlatFace } from "../BotBarRow";
+import { FlatFace } from "../FlatFace";
 import { SpaceIcon, spaceGlyph, spaceLetter } from "./SpaceIcon";
 import { type SpaceForm, useSpaceFormStore } from "./spaceFormStore";
 import { useSpaceOutcome } from "./useSpaceActions";
@@ -385,7 +385,13 @@ function SpaceFields({
                   label={label}
                 >
                   <span>
-                    <FlatFace environmentId={environmentId!} bot={bot} size={30} still />
+                    <FlatFace
+                      environmentId={environmentId!}
+                      bot={bot}
+                      mood="idle"
+                      size={30}
+                      still
+                    />
                   </span>
                 </SharedTooltipTrigger>
               );
