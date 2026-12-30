@@ -124,7 +124,7 @@ const YunooRow = memo(function YunooRow({
       ) : null}
       <RowProject project={project} />
       {/* The menu's button draws its icons small and marks nobody with one: here a bot shows whole. */}
-      <span className="relative z-10 flex w-7 shrink-0 justify-center [&_.lucide-user]:hidden [&_svg:not([class*='size-'])]:size-5!">
+      <span className="relative z-10 flex w-7 shrink-0 justify-center [&_.border-dashed]:border-nd-text-faint [&_.lucide-user]:hidden [&_svg:not([class*='size-'])]:size-5!">
         <YunooIssueAssigneeMenu issue={issue} environmentId={issue.environmentId} bots={bots} />
       </span>
       <RowAge timestamp={byCreation ? issue.createdAt : issue.updatedAt} />
