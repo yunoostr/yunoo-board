@@ -19,7 +19,7 @@ const GLEAM_MIN_SIZE = 24;
 /** Under this size an accessory loses its shades, glints and prints. */
 const FINE_MIN_SIZE = 32;
 /** From this size the badge shrinks, to leave more of the figure in sight. */
-const LARGE_SIZE = 48;
+export const LARGE_SIZE = 48;
 
 type Point = readonly [x: number, y: number];
 type Outline = ReadonlyArray<Point>;

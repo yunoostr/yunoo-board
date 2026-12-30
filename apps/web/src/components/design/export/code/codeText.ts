@@ -106,7 +106,8 @@ export function reactCode({ root, images }: DesignCode, name: string): string {
       .map(([setting, value]) => {
         const image = IMAGE_STYLE.exec(value)?.[1];
         const said = image === undefined ? asString(value) : `\`url(\${${constant(image)}})\``;
-        return `${inCamel(setting)}: ${said}`;
+        // A variable keeps its name: only a setting has one in JavaScript.
+        return `${setting.startsWith("--") ? asString(setting) : inCamel(setting)}: ${said}`;
       })
       .join(", ");
   const written = (tag: CodeTag, indent: string): string => {
