@@ -45,8 +45,7 @@ export function useNewBot(props: NewBotProps) {
   const setPicture = useAtomCommand(botEnvironment.setPicture, { reportFailure: false });
   const createSkill = useAtomCommand(botEnvironment.createSkill, { reportFailure: false });
   const [startedFromLead, setStartedFromLead] = useState(false);
-  const template =
-    props.template === undefined && !startedFromLead ? null : TEAM_LEAD_TEMPLATE;
+  const template = props.template === undefined && !startedFromLead ? null : TEAM_LEAD_TEMPLATE;
   // Drawn once, when the page opens, so the preview shows the accessory the bot is created with.
   const [drawn] = useState(
     () => RANDOM_BOT_ACCESSORIES[Math.floor(Math.random() * RANDOM_BOT_ACCESSORIES.length)]!,

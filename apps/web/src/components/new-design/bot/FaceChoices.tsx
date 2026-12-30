@@ -131,12 +131,7 @@ export function FaceChoices(props: {
         {BOT_COLORS.map((color) => {
           const { label, wearer } = wornColor(color);
           return (
-            <Choice
-              key={color}
-              value={color}
-              label={label}
-              className={compact ? "h-9" : "h-10"}
-            >
+            <Choice key={color} value={color} label={label} className={compact ? "h-9" : "h-10"}>
               <span className="relative flex">
                 <span
                   className="size-5.5 rounded-full border border-nd-text/12"

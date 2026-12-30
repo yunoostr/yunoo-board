@@ -21,20 +21,24 @@ export function FaceDialog(props: {
   return (
     // What is on screen while it is saved is what is saved, so it closes only once it is known.
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogPopup className="max-w-140 text-nd-body text-nd-text">
+      <DialogPopup className="max-w-140">
         <form
-          className="@container flex min-h-0 flex-col"
+          className="@container flex min-h-0 flex-col text-nd-body text-nd-text"
           onSubmit={(event) => {
             event.preventDefault();
             void save();
           }}
         >
           <div className="min-h-0 overflow-y-auto px-5 pt-5">
-            <DialogTitle className="pe-8 text-[15px] leading-5.5">
-              {gt`${{ name: bot.name }}'s face`}
+            <DialogTitle>
+              <span className="block truncate pe-8 text-base text-nd-text">
+                {gt`${{ name: bot.name }}'s face`}
+              </span>
             </DialogTitle>
-            <DialogDescription className="mt-1.5 text-nd-body text-nd-text-muted">
-              {gt`Only its face changes. Its threads and its memory stay the same.`}
+            <DialogDescription className="mt-1">
+              <span className="text-nd-body text-nd-text-muted">
+                {gt`Only its face changes. Its threads and its memory stay the same.`}
+              </span>
             </DialogDescription>
             <div className="mt-3 mb-5 flex justify-center">
               {keepsPhoto ? (

@@ -39,12 +39,7 @@ export function EditLookDialog(props: {
         state={still ? "idle" : mood}
       />
     ) : (
-      <DraftFace
-        draft={draft}
-        size={size}
-        still={still}
-        state={still ? "idle" : mood}
-      />
+      <DraftFace draft={draft} size={size} still={still} state={still ? "idle" : mood} />
     );
 
   return (

@@ -14,6 +14,7 @@ import { type NewBotProps, useNewBot } from "../../bots/useNewBot";
 import { useBotMood } from "../../sidebar/useBotMood";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../../ui/menu";
 import { SidebarInset } from "../../ui/sidebar";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { FrameTopRow } from "../appFrameSlots";
 import { useLastActive } from "../BotBarRow";
 import { FlatDraftFace, FlatFace } from "../FlatFace";
@@ -78,31 +79,34 @@ function StartingSkills(props: {
         {shown.map((skill) => {
           const on = isOn(skill.name);
           return (
-            <button
-              key={skill.name}
-              type="button"
-              aria-pressed={on}
-              title={skill.description}
-              disabled={props.disabled}
-              onClick={() => toggle(skill.name)}
-              className={cn(
-                "flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-nd-control border border-nd-line ps-2 pe-2.5 text-nd-control text-nd-text-muted outline-none hover:text-nd-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
-                on && "border-nd-line-selected bg-nd-selected-in-panel text-nd-text",
-              )}
-            >
-              {on ? (
-                <CheckIcon aria-hidden className="size-3 shrink-0" />
-              ) : (
-                <PlusIcon aria-hidden className="size-3 shrink-0" />
-              )}
-              <span className="truncate">{skill.name}</span>
-            </button>
+            <Tooltip key={skill.name}>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    disabled={props.disabled}
+                    onClick={() => toggle(skill.name)}
+                    className={cn(
+                      "flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-nd-control border border-nd-line ps-2 pe-2.5 text-nd-control text-nd-text-muted outline-none hover:text-nd-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
+                      on && "border-nd-line-selected bg-nd-selected-in-panel text-nd-text",
+                    )}
+                  />
+                }
+              >
+                {on ? (
+                  <CheckIcon aria-hidden className="size-3 shrink-0" />
+                ) : (
+                  <PlusIcon aria-hidden className="size-3 shrink-0" />
+                )}
+                <span className="truncate">{skill.name}</span>
+              </TooltipTrigger>
+              <TooltipPopup className="max-w-80">{skill.description}</TooltipPopup>
+            </Tooltip>
           );
         })}
         {others === 0 ? null : (
-          <PageButton onClick={() => setAll(true)}>
-            {gt`Show ${{ count: others }} more`}
-          </PageButton>
+          <PageButton onClick={() => setAll(true)}>{gt`Show ${{ count: others }} more`}</PageButton>
         )}
       </div>
     </Block>
@@ -287,7 +291,7 @@ export function NewBot(props: NewBotProps) {
               if (name !== "") void bot.submit(starting.chosen);
             }}
           >
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
               <div className="@container mx-auto w-full max-w-(--nd-page-width) p-8 max-md:p-4">
                 <header className="mb-7 flex flex-wrap items-start justify-between gap-3">
                   <div>
