@@ -1116,7 +1116,7 @@ export function NewTaskDraftScreen(props: {
           editorRef: promptInputRef,
           sendBlockedReason: setupBlockReason,
           interactionLocked: isComposerInteractionLocked,
-          ...(newDesign && messageBot !== null
+          ...(messageBot !== null
             ? { placeholder: gt`Write to ${{ name: messageBot.bot.name }}` }
             : {}),
         }}

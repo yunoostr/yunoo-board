@@ -59,6 +59,10 @@ function TeamFaces(props: { readonly locked: boolean }) {
     directoryBots(directory),
     directory.showEnvironment && environmentId === null,
     chosen,
+  ).filter(
+    // A report's guide exists only on the machine that prepared it.
+    ({ environmentId: machineId }) =>
+      !isTriagePrompt(flow.prompt) || machineId === flow.projectWithoutBot?.environmentId,
   );
 
   const choose = (face: MessageBot) => {
