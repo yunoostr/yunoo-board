@@ -29,6 +29,7 @@ import {
 import { useIssueFilterCandidates } from "~/state/issues";
 import { useDebouncedValue } from "~/state/queries";
 
+import type { FilterTool } from "../new-design/lists/ListTools";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 
 import {
@@ -59,6 +60,8 @@ export function IssueFiltersMenu(props: {
   projects: ReadonlyArray<ProjectFaviconProject & { readonly id: ProjectId }>;
   hiddenProjects: ReadonlySet<string>;
   onHiddenProjects: (hidden: ReadonlyArray<readonly [EnvironmentId, ProjectId]>) => void;
+  /** The new design's single button for filters and sort, whose tabs already hold the state. */
+  tool?: FilterTool;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -73,24 +76,32 @@ export function IssueFiltersMenu(props: {
   const scopes = open ? props.scopes : [];
   return (
     <Menu onOpenChange={setOpen}>
-      <MenuTrigger render={<Button variant="outline" />}>
-        <ListFilterIcon className="size-4" />
-        <span>
-          <T>Filters</T>
-        </span>
-        {count > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
-            {count}
+      {props.tool ? (
+        <MenuTrigger render={props.tool.trigger}>{props.tool.icon}</MenuTrigger>
+      ) : (
+        <MenuTrigger render={<Button variant="outline" />}>
+          <ListFilterIcon className="size-4" />
+          <span>
+            <T>Filters</T>
           </span>
-        ) : null}
-      </MenuTrigger>
+          {count > 0 ? (
+            <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+              {count}
+            </span>
+          ) : null}
+        </MenuTrigger>
+      )}
       <MenuPopup align="end" side="bottom">
-        <PullRequestFilterRadioSubmenu
-          label={gt({ context: "issue state filter" })`State`}
-          value={props.state}
-          options={props.stateOptions}
-          onChange={props.onState}
-        />
+        {props.tool ? (
+          props.tool.items
+        ) : (
+          <PullRequestFilterRadioSubmenu
+            label={gt({ context: "issue state filter" })`State`}
+            value={props.state}
+            options={props.stateOptions}
+            onChange={props.onState}
+          />
+        )}
         <PullRequestFilterRadioSubmenu
           label={gt`Involvement`}
           value={props.involvement}

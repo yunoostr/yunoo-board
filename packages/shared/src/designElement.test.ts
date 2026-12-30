@@ -79,7 +79,7 @@ describe("patchDesignProps", () => {
     ["a path of too many points", "path", { data: "M0 0".padEnd(40_004, "L1 1") }],
     ["a path that goes too far", "path", { data: "M0,0L2000000,0" }],
     ["a setting in place of a map", "rectangle", { fills: [solid] }],
-    ["a type this version does not know", "instance", { x: 1 }],
+    ["a type this version does not know", "hologram", { x: 1 }],
   ])("refuses %s", (_, type, patch) => {
     expect(Result.isFailure(patched(type, {}, patch))).toBe(true);
   });

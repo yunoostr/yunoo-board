@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  BotId,
   EnvironmentId,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
@@ -16,7 +17,10 @@ import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
+import { moveBots } from "../bots/spaceMates.testkit.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
@@ -336,6 +340,105 @@ it.effect.each([
       probeServer(
         Layer.mock(ThreadManagement.ThreadManagementService)({
           getThreadShell: (threadId) => Effect.succeed(shells.get(threadId) ?? null),
+        }),
+      ),
+    ),
+  ),
+);
+
+const [hugo, megumi] = [BotId.make("hugo"), BotId.make("megumi")];
+/** Threads of the two bots, or opened from the work of one, here or on a linked environment. */
+const botShells = new Map(
+  Object.entries({
+    hugo: { botId: hugo },
+    hugos: { botId: hugo },
+    "from-hugo": { originBot: { botId: hugo } },
+    megumi: { botId: megumi },
+    "from-megumi": { originBot: { botId: megumi } },
+    "linked-megumi": { originBot: { botId: megumi, linkSessionId: "laptop" } },
+    plain: {},
+  }).map(([name, bots]) => {
+    const id = ThreadId.make(`thread:${name}`);
+    return [id, { ...liveThreadShell(id), ...bots }] as const;
+  }),
+);
+const inBotThread = (name: string) => threadCaller(ThreadId.make(`thread:${name}`));
+const senderBotOf = (bot: BotId): McpInvocationContext.McpInvocationScope => ({
+  ...fullAccessLinkedClient,
+  client: { ...fullAccessLinkedClient.client!, senderBotId: bot },
+});
+const guardedProbe = McpHttpServer.layerBotToolGuard.pipe(
+  Layer.provideMerge(
+    probeServer(
+      Layer.mock(ThreadManagement.ThreadManagementService)({
+        getThreadShell: (threadId) => Effect.succeed(botShells.get(threadId) ?? null),
+      }),
+    ),
+  ),
+  Layer.provide(
+    Layer.mock(BotAccount.BotAccount)({
+      bound: () => false,
+      launch: () => undefined,
+      runsAsOwner: () => false,
+      release: () => {},
+    }),
+  ),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+);
+
+// What each caller may write to while both bots share a space, then once Megumi left it.
+it.effect.each([
+  ["hugo", inBotThread("hugo"), "megumi", "capability_denied"],
+  ["hugo", inBotThread("hugo"), "from-megumi", "capability_denied"],
+  ["hugo", inBotThread("hugo"), "hugos", "ran"],
+  ["hugo", inBotThread("hugo"), "plain", "ran"],
+  ["hugo", inBotThread("hugo"), "linked-megumi", "ran"],
+  ["a thread Hugo opened", inBotThread("from-hugo"), "megumi", "capability_denied"],
+  ["megumi", inBotThread("megumi"), "hugo", "capability_denied"],
+  ["megumi", inBotThread("megumi"), "from-megumi", "ran"],
+  // A bot of a linked environment is in no space here, whatever its id.
+  ["a linked Hugo", senderBotOf(hugo), "hugo", "capability_denied"],
+  ["a linked Megumi", senderBotOf(megumi), "megumi", "capability_denied"],
+  // The owner, and their agents that work for no bot, write to all.
+  ["a thread without a bot", inBotThread("plain"), "megumi", "ran"],
+  ["the owner's own client", fullAccessClient, "megumi", "ran"],
+] as const)("two spaces: %s, %o, writes to %s: %s", ([, scope, to, apart]) =>
+  Effect.gen(function* () {
+    const threadId = `thread:${to}`;
+    expect(yield* call("writes_threads", scope, { threadId })).toBe("ran");
+    yield* moveBots("shop", megumi);
+    expect(yield* call("writes_threads", scope, { threadId })).toBe(apart);
+    // Reads stay as they were.
+    expect(yield* call("reads", scope)).toBe("ran");
+  }).pipe(Effect.provide(guardedProbe)),
+);
+
+it.effect("a thread of another space is refused by its id, never by its bot's name", () =>
+  Effect.gen(function* () {
+    yield* moveBots("shop", megumi);
+    const server = yield* McpServer.McpServer;
+    const { content } = yield* server
+      .callTool({ name: "writes_threads", arguments: { threadId: "thread:from-megumi" } })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, inBotThread("hugo")),
+        Effect.provideService(McpSchema.McpServerClient, mcpClient),
+      );
+    const text = content.map((part) => (part.type === "text" ? part.text : "")).join("");
+    expect(text).toContain("outside your space");
+    expect(text.replaceAll("thread:from-megumi", "")).not.toMatch(/megumi/i);
+  }).pipe(Effect.provide(guardedProbe)),
+);
+
+it.effect("without the guard, a bot writes to its own threads and no other bot's", () =>
+  Effect.gen(function* () {
+    const write = (threadId: string) => call("writes_threads", inBotThread("hugo"), { threadId });
+    expect(yield* write("thread:hugos")).toBe("ran");
+    expect(yield* write("thread:megumi")).toBe("capability_denied");
+  }).pipe(
+    Effect.provide(
+      probeServer(
+        Layer.mock(ThreadManagement.ThreadManagementService)({
+          getThreadShell: (threadId) => Effect.succeed(botShells.get(threadId) ?? null),
         }),
       ),
     ),

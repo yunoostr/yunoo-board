@@ -1,12 +1,16 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  isDefaultThreadDetailsVisibility,
   moveThreadDetailsBlock,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   setThreadDetailsItem,
   THREAD_DETAILS_ITEMS,
 } from "./threadDetailsItems";
+
+const design = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../../hooks/useNewDesign", () => ({ isNewDesign: () => design.isNew }));
 
 describe("thread details items", () => {
   it.each([
@@ -34,6 +38,20 @@ describe("thread details items", () => {
     expect(visibility.servers).toBe(true);
     expect(visibility.gitActions).toBe(row.gitActions);
     expect(visibility.repositories).toBe(false);
+  });
+
+  it("shows steps and the conversation's fill by default in the new design only", () => {
+    const settings = { threadDetailsItems: {}, threadDetailsUsageEnabled: false };
+    design.isNew = true;
+    const visibility = resolveThreadDetailsVisibility(settings);
+    expect(visibility).toMatchObject({ tasks: true, context: true, usage: false });
+    expect(isDefaultThreadDetailsVisibility(visibility)).toBe(true);
+    design.isNew = false;
+    expect(isDefaultThreadDetailsVisibility(visibility)).toBe(false);
+    expect(resolveThreadDetailsVisibility(settings)).toMatchObject({
+      tasks: false,
+      context: false,
+    });
   });
 
   it.each([{}, { gitActions: false }])(

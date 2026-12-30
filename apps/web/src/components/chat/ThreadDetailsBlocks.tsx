@@ -12,11 +12,12 @@ import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-
 import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { useGT, useMessages } from "gt-react";
 import { GripVerticalIcon } from "lucide-react";
-import { memo, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { updateClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
+import { DetailsSection } from "../new-design/DetailsTab";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS } from "./threadDetailsPanelStyles";
 import {
@@ -26,6 +27,24 @@ import {
 } from "./threadDetailsItems";
 
 type Block = (typeof THREAD_DETAILS_BLOCKS)[number];
+
+/** The new design's titled group of blocks. A block moves within its section. */
+export interface ThreadDetailsTitledSection {
+  readonly id: string;
+  readonly title: string;
+  readonly blocks: ReadonlyArray<ThreadDetailsBlockId>;
+  /** Rows on top of the blocks, which do not move. */
+  readonly lead?: ReactNode;
+  /** A section of its own right after this one. */
+  readonly after?: ReactNode;
+}
+
+function sectionOf(
+  sections: ReadonlyArray<ThreadDetailsTitledSection> | undefined,
+  id: string | number,
+) {
+  return sections?.find((section) => section.blocks.some((block) => block === id));
+}
 
 // A new items array re-renders every grip through the sortable context, and the card renders
 // often, so each list of ids is reused while it stays the same.
@@ -44,6 +63,8 @@ export function ThreadDetailsBlocks(props: {
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
   readonly density: "full" | "compact" | "essential";
+  /** Groups the blocks under titles; without it they follow each other as the card lays them out. */
+  readonly sections?: ReadonlyArray<ThreadDetailsTitledSection>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -90,13 +111,32 @@ export function ThreadDetailsBlocks(props: {
     });
   };
   const groupTitles = { workspace: gt`Workspace`, versionControl: gt`Version Control` };
+  const displayed = props.sections
+    ? props.sections.flatMap((section) =>
+        shown.filter((block) => section.blocks.includes(block.id)),
+      )
+    : shown;
   const sortableIds = sameIdsAsBefore(
-    shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
+    displayed.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
   );
   const blockName = (id: string | number) => {
     const block = THREAD_DETAILS_BLOCKS.find((candidate) => candidate.id === id);
     return block ? m(block.label) : String(id);
   };
+
+  // Plain DOM around the block: a wrapper component would re-render with every card render,
+  // since the block's content is a new element each time. Only the grip uses the drag state.
+  const renderRows = (run: ReadonlyArray<Block>, inset: "section" | "row") =>
+    run.map((block) => (
+      <div
+        key={block.id}
+        data-thread-details-block-id={block.id}
+        className="group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
+      >
+        <BlockGrip block={block} inset={inset} disabled={hiddenWhileDragging.has(block.id)} />
+        <div data-thread-details-block>{props.blocks[block.id]}</div>
+      </div>
+    ));
 
   return (
     <DndContext
@@ -122,7 +162,19 @@ export function ThreadDetailsBlocks(props: {
           onDragCancel: ({ active }) => gt`Put ${{ item: blockName(active.id) }} back.`,
         },
       }}
-      collisionDetection={closestCenter}
+      collisionDetection={
+        props.sections
+          ? (args) => {
+              const section = sectionOf(props.sections, args.active.id);
+              return closestCenter({
+                ...args,
+                droppableContainers: args.droppableContainers.filter(
+                  (container) => sectionOf(props.sections, container.id) === section,
+                ),
+              });
+            }
+          : closestCenter
+      }
       modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
       onDragStart={(event) => {
         syncHiddenBlocks();
@@ -142,24 +194,21 @@ export function ThreadDetailsBlocks(props: {
         strategy={() => null}
       >
         <div ref={listRef} className="contents">
-          {runs.map((run, index) => {
+          {props.sections?.map((section) => (
+            <Fragment key={section.id}>
+              <DetailsSection id={section.id} title={section.title}>
+                {section.lead}
+                {renderRows(
+                  shown.filter((block) => section.blocks.includes(block.id)),
+                  "row",
+                )}
+              </DetailsSection>
+              {section.after}
+            </Fragment>
+          ))}
+          {(props.sections ? [] : runs).map((run, index) => {
             const group = run[0]!.group;
-            const rows = run.map((block) => (
-              // Plain DOM around the block: a wrapper component would re-render with every card render,
-              // since the block's content is a new element each time. Only the grip uses the drag state.
-              <div
-                key={block.id}
-                data-thread-details-block-id={block.id}
-                className="group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
-              >
-                <BlockGrip
-                  block={block}
-                  inset={group === null ? "section" : "row"}
-                  disabled={hiddenWhileDragging.has(block.id)}
-                />
-                <div data-thread-details-block>{props.blocks[block.id]}</div>
-              </div>
-            ));
+            const rows = renderRows(run, group === null ? "section" : "row");
             return (
               <div
                 // Stable while blocks move within a run, so the section keeps its children's state.

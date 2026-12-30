@@ -2847,6 +2847,7 @@ it.effect(
       const realPolicy = () =>
         RuntimePolicy.layerFromProjectStore.pipe(
           Layer.provide(realBots()),
+          Layer.provide(SqlitePersistence.layerMemory),
           Layer.provide(ServerSettings.layerTest({})),
           Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
           Layer.provide(NodeServices.layer),

@@ -1,7 +1,8 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { View } from "react-native";
 
-import type { ListRowContentProps } from "../../components/ui/ListRowLayout";
+import type { ListRowLayoutProps } from "../../components/ui/ListRowLayout.types";
+import type { ListSectionProps } from "../../components/ui/ListSection.types";
 import { cn } from "../../lib/cn";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
@@ -16,13 +17,7 @@ import { useLargeText } from "../useLargeText";
 const ROW_PADDING = 16;
 
 /** `ListSection` in the row form: a title in faint text over rows that lie on the page. */
-export function RowFormSection(props: {
-  readonly title?: string;
-  readonly titleIcon?: ReactNode;
-  readonly trailing?: ReactNode;
-  readonly children: ReactNode;
-  readonly footer?: string;
-}) {
+export function RowFormSection(props: ListSectionProps) {
   return (
     <View>
       {props.title ? (
@@ -48,12 +43,7 @@ export function RowFormNote(props: ComponentProps<typeof NdText>) {
 }
 
 /** `ListRowLayout` in the row form. The enclosing row owns the touch and what is read aloud. */
-export function RowFormLayout(
-  props: ListRowContentProps & {
-    readonly accessory?: ReactNode;
-    readonly tone?: "default" | "danger";
-  },
-) {
+export function RowFormLayout(props: ListRowLayoutProps) {
   const large = useLargeText();
   const { icon, leading, description, detail } = props;
   const danger = props.tone === "danger";
