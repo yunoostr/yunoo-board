@@ -333,6 +333,8 @@ it("stays out of the way of a text written on the canvas", async () => {
   await userEvent.keyboard("Hello");
   await expect.element(text).toHaveValue("Hello");
   await expect.element(question).not.toBeInTheDocument();
+  // Nothing saves it here, and what is not saved yet outlives the panel: the next tests would show it.
+  await userEvent.clear(text);
 });
 
 it("leaves the composer in a conversation that is in sight", async () => {
