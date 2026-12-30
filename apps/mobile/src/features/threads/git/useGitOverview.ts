@@ -1,0 +1,471 @@
+import * as Dialog from "../../../components/ui/Dialog";
+import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
+import {
+  type GitActionRequestInput,
+  buildMenuItems,
+  getGitActionDisabledReason,
+  requiresDefaultBranchConfirmation,
+} from "@yunoo/client-runtime/state/vcs";
+import type { ThreadRepositorySection } from "@yunoo/client-runtime/state/thread-repositories";
+import { EnvironmentId, ThreadId } from "@yunoo/contracts";
+import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
+import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
+import { CommonActions, StackActions, useNavigation } from "@react-navigation/native";
+import { useGT, useMessages, plural, part, select } from "gt-react-native";
+import { use, useEffect, useState } from "react";
+
+import { InspectorSheetContext } from "../../layout/workspace-inspector-sheet";
+import { filesystemEnvironment } from "../../../state/filesystem";
+import { useEnvironmentQuery } from "../../../state/query";
+import {
+  gitRepositoryRouteParams,
+  gitRepositoryTargetFromRoute,
+  type GitRepositoryRouteParams,
+} from "../../../state/thread-git-target";
+import {
+  unpinRepositoryFromThread,
+  useThreadRepositoryPins,
+} from "../../../state/thread-repository-pins";
+import { useThreadSelection } from "../../../state/use-thread-selection";
+import { useSelectedThreadGitActions } from "../../../state/use-selected-thread-git-actions";
+import { useSelectedThreadGitState } from "../../../state/use-selected-thread-git-state";
+import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-worktree";
+import { vcsEnvironment } from "../../../state/vcs";
+import { statusSummary } from "./gitSheetComponents";
+import { useLinkedPullRequestLines } from "../LinkedPullRequestList";
+import { useLinkedPullRequestActions } from "../useLinkedPullRequestActions";
+
+export type GitOverviewParams = {
+  readonly environmentId: string;
+  readonly threadId: string;
+} & GitRepositoryRouteParams;
+
+/** Whether the link that opened the sheet names no thread. It then closes. */
+export function useClosesOnBlankLink(params: GitOverviewParams): boolean {
+  const navigation = useNavigation();
+  const isBlankLink =
+    params.environmentId.trim().length === 0 || params.threadId.trim().length === 0;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pops the navigator when the route link names a blank environment or thread
+  useEffect(() => {
+    if (isBlankLink) navigation.goBack();
+  }, [isBlankLink, navigation]);
+  return isBlankLink;
+}
+
+/**
+ * The branch of a thread, or of one repository it tracks: what can be done with it, and why not.
+ * The screens over it only draw.
+ */
+export function useGitOverview(params: GitOverviewParams, presentation: "sheet" | "inspector") {
+  const gt = useGT();
+  const m = useMessages();
+  const navigation = useNavigation();
+  const isInspector = presentation === "inspector";
+  const closeInspectorSheet = use(InspectorSheetContext);
+  const presentRoute = (present: () => void) =>
+    closeInspectorSheet ? closeInspectorSheet(present) : present();
+  const environmentId = EnvironmentId.make(params.environmentId);
+  const threadId = ThreadId.make(params.threadId);
+  const { selectedThread, selectedThreadProject, selectedEnvironmentRuntime } =
+    useThreadSelection();
+  const openPullRequest = useOpenPullRequest({
+    replace: presentation === "sheet",
+    context: selectedThread ?? undefined,
+  });
+  // A tracked repository instead of the thread's own folder: thread-only rows stay off for it.
+  const repository = gitRepositoryTargetFromRoute(params);
+  const repositoryParams = gitRepositoryRouteParams(repository);
+  const threadWorktree = useSelectedThreadWorktree();
+  const { selectedThreadWorktreePath } = threadWorktree;
+  const selectedThreadCwd = repository?.cwd ?? threadWorktree.selectedThreadCwd;
+  const threadRef = { environmentId, threadId };
+  const pinnedRepositories = useThreadRepositoryPins(threadRef);
+  const isPinnedRepository =
+    repository !== undefined &&
+    pinnedRepositories.some((pin) => pin.repositoryPath === repository.key);
+  const linkedPrLines = useLinkedPullRequestLines(selectedThread, selectedEnvironmentRuntime);
+  const linkedPrActions = useLinkedPullRequestActions({
+    thread: selectedThread,
+    project: selectedThreadProject,
+    runtime: selectedEnvironmentRuntime,
+  });
+  const gitState = useSelectedThreadGitState(repository);
+  const gitActions = useSelectedThreadGitActions(repository);
+  const { canWriteSourceControl, canChangeThreadBranch } = gitActions;
+
+  const gitStatus = useEnvironmentQuery(
+    selectedThread !== null && selectedThreadCwd !== null
+      ? vcsEnvironment.status({
+          environmentId: selectedThread.environmentId,
+          input: { cwd: selectedThreadCwd },
+        })
+      : null,
+  );
+
+  const isRepo = gitStatus.data?.isRepo ?? true;
+  // A plain folder that tracks repositories has no branch of its own; its turns still have diffs.
+  const projectRepositoryCount = selectedThreadProject?.trackedFolders?.length ?? 0;
+  const trackedRepositoryCount = isRepo || repository !== undefined ? 0 : projectRepositoryCount;
+  // A worktree thread reaches tracked repositories only through its own task folder.
+  const taskFolderQuery = useEnvironmentQuery(
+    selectedThread !== null && selectedThreadWorktreePath !== null && projectRepositoryCount > 0
+      ? filesystemEnvironment.taskFolder({
+          environmentId: selectedThread.environmentId,
+          input: { worktreePath: selectedThreadWorktreePath },
+        })
+      : null,
+  );
+  const taskFolder = taskFolderQuery.data?.taskFolder ?? null;
+  // Also for a project that tracks nothing: a thread can change a submodule.
+  const listsRepositories = repository === undefined && selectedThreadProject !== null;
+  const reachesTracked =
+    projectRepositoryCount > 0 && (selectedThreadWorktreePath === null || taskFolder !== null);
+  const currentBranchLabel =
+    repository !== undefined
+      ? repository.name
+      : trackedRepositoryCount > 0
+        ? // A task folder's plain project folder has no branch; its repositories are on the thread's.
+          ((taskFolder === null ? null : selectedThread?.branch) ??
+          selectedThreadProject?.title ??
+          gt`Repositories`)
+        : (gitStatus.data?.refName ?? selectedThread?.branch ?? gt`Detached HEAD`);
+  const currentStatusSummary =
+    repository !== undefined
+      ? gitStatus.data?.isRepo
+        ? `${gitStatus.data.refName ?? gt`Detached HEAD`} · ${statusSummary(gitStatus.data, m)}`
+        : statusSummary(gitStatus.data, m)
+      : taskFolder !== null && trackedRepositoryCount > 0
+        ? gt`${plural(
+            { count: taskFolder.repositories.length },
+            {
+              one: part`${{ count: taskFolder.repositories.length }} repository worktree`,
+              other: part`${{ count: taskFolder.repositories.length }} repository worktrees`,
+            },
+          )}`
+        : trackedRepositoryCount > 0
+          ? gt`${plural(
+              { count: trackedRepositoryCount },
+              {
+                one: part`${{ count: trackedRepositoryCount }} repository`,
+                other: part`${{ count: trackedRepositoryCount }} repositories`,
+              },
+            )}`
+          : statusSummary(gitStatus.data, m);
+  const currentWorktreePath = repository === undefined ? selectedThreadWorktreePath : null;
+  const gitOperationLabel = gitState.gitOperationLabel;
+  const busy = gitOperationLabel !== null;
+  const hasPrimaryRemote = gitStatus.data?.hasPrimaryRemote ?? false;
+  const isDefaultRef = gitStatus.data?.isDefaultRef ?? false;
+
+  const menuItems = isRepo ? buildMenuItems(gitStatus.data, busy, hasPrimaryRemote, m) : [];
+
+  const sheetMenuItems = menuItems.map((item) => ({
+    item: {
+      ...item,
+      disabled: item.disabled || (!canWriteSourceControl && item.kind !== "open_pr"),
+    },
+    disabledReason:
+      !canWriteSourceControl && item.kind !== "open_pr"
+        ? gt`This connection cannot change source control.`
+        : getGitActionDisabledReason(
+            {
+              item,
+              gitStatus: gitStatus.data,
+              isBusy: busy,
+              hasOriginRemote: hasPrimaryRemote,
+            },
+            m,
+          ),
+  }));
+
+  const term = changeRequestTermKind(
+    sourceControlClients.get(gitStatus.data?.sourceControlProvider?.kind).changeRequest,
+  );
+
+  const openExistingPr = async () => {
+    const prUrl = gitStatus.data?.pr?.state === "open" ? gitStatus.data.pr.url : null;
+    if (!prUrl) {
+      Dialog.alert(
+        gt`${select(
+          { term },
+          {
+            mr: "No open MR",
+            cr: "No open change request",
+            other: "No open PR",
+          },
+        )}`,
+        gt`${select(
+          { term },
+          {
+            mr: "This branch does not have an open merge request.",
+            cr: "This branch does not have an open change request.",
+            other: "This branch does not have an open pull request.",
+          },
+        )}`,
+      );
+      return;
+    }
+    if (!(await openPullRequest(prUrl))) {
+      Dialog.alert(
+        gt`${select(
+          { term },
+          {
+            mr: "Unable to open MR",
+            cr: "Unable to open change request",
+            other: "Unable to open PR",
+          },
+        )}`,
+        gt`${select(
+          { term },
+          {
+            mr: "The merge request could not be opened.",
+            cr: "The change request could not be opened.",
+            other: "The pull request could not be opened.",
+          },
+        )}`,
+      );
+    }
+  };
+
+  const runActionWithPrompt = async (input: GitActionRequestInput) => {
+    if (!canWriteSourceControl) return;
+    const confirmableAction =
+      input.action === "push" ||
+      input.action === "create_pr" ||
+      input.action === "commit_push" ||
+      input.action === "commit_push_pr"
+        ? input.action
+        : null;
+    const branchName = gitStatus.data?.refName;
+    if (
+      branchName &&
+      confirmableAction &&
+      !input.featureBranch &&
+      requiresDefaultBranchConfirmation(input.action, isDefaultRef)
+    ) {
+      presentRoute(() =>
+        navigation.navigate("GitConfirm", {
+          environmentId: String(environmentId),
+          threadId: String(threadId),
+          ...repositoryParams,
+          confirmAction: confirmableAction,
+        }),
+      );
+      return;
+    }
+
+    // Close a sheet so the thread shows the action's progress.
+    if (!isInspector) navigation.goBack();
+    else closeInspectorSheet?.();
+    await gitActions.onRunSelectedThreadGitAction(input);
+  };
+
+  const onPressMenuItem = async (item: (typeof menuItems)[number]) => {
+    if (item.disabled) return;
+    if (item.kind === "open_pr") {
+      await openExistingPr();
+      return;
+    }
+    if (!canWriteSourceControl) return;
+    if (item.dialogAction === "commit") {
+      presentRoute(() =>
+        navigation.navigate("GitCommit", {
+          environmentId: String(environmentId),
+          threadId: String(threadId),
+          ...repositoryParams,
+        }),
+      );
+      return;
+    }
+    if (item.dialogAction === "push") {
+      await runActionWithPrompt({ action: "push" });
+      return;
+    }
+    if (item.dialogAction === "create_pr") {
+      await runActionWithPrompt({ action: "create_pr" });
+    }
+  };
+
+  const rowStatusDetail = (item: (typeof menuItems)[number]): string | undefined => {
+    const status = gitStatus.data;
+    if (status == null) {
+      return undefined;
+    }
+    if (item.dialogAction === "commit" && status.hasWorkingTreeChanges) {
+      const fileCount = status.workingTree?.fileCount ?? status.workingTree?.files.length ?? 0;
+      return gt`${plural(
+        { count: fileCount },
+        {
+          one: part`${{ count: fileCount }} file changed`,
+          other: part`${{ count: fileCount }} files changed`,
+        },
+      )}`;
+    }
+    if (item.dialogAction === "push" && (status.aheadCount ?? 0) > 0) {
+      const ahead = status.aheadCount ?? 0;
+      return gt`${plural(
+        { count: ahead },
+        {
+          one: part`${{ count: ahead }} commit ahead`,
+          other: part`${{ count: ahead }} commits ahead`,
+        },
+      )}`;
+    }
+    if (item.kind === "open_pr" && status.pr?.number != null) {
+      return gt`${select(
+        { term },
+        {
+          mr: part`MR #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+          cr: part`change request #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+          other: part`PR #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+        },
+      )}`;
+    }
+    return undefined;
+  };
+
+  const behindCount = gitStatus.data?.behindCount ?? 0;
+
+  const openRepository = (section: ThreadRepositorySection) => {
+    const params = {
+      environmentId: String(environmentId),
+      threadId: String(threadId),
+      repositoryCwd: section.cwd,
+      repositoryName: section.name,
+    };
+    // A sheet swaps in place, so closing the repository or running an action lands on the thread.
+    if (presentation === "sheet") {
+      navigation.dispatch(StackActions.replace("GitOverview", params));
+    } else {
+      presentRoute(() => navigation.dispatch(StackActions.push("GitOverview", params)));
+    }
+  };
+
+  // Background refreshes also report pending; using that query flag would stick the RefreshControl spinner.
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await gitActions.refreshSelectedThreadGitStatus();
+    setIsRefreshing(false);
+  };
+
+  const openReview = () => {
+    const params = { environmentId, threadId };
+    if (presentation === "sheet") {
+      navigation.dispatch(StackActions.replace("ThreadReview", params));
+    } else {
+      presentRoute(() => navigation.dispatch(CommonActions.navigate("ThreadReview", params)));
+    }
+  };
+  const openBranches = () =>
+    presentRoute(() =>
+      navigation.navigate("GitBranches", {
+        environmentId: String(environmentId),
+        threadId: String(threadId),
+      }),
+    );
+
+  return {
+    title: currentBranchLabel,
+    summary: currentStatusSummary,
+    linkedPrLines: repository === undefined ? linkedPrLines : [],
+    linkedPrActions,
+    linkedPrTerm: changeRequestTermKind(linkedPrActions.terminology),
+    openPullRequest,
+    actions: sheetMenuItems.map(({ item, disabledReason }) => ({
+      key: `${item.id}-${item.label}`,
+      icon: item.icon,
+      label: item.label,
+      description: disabledReason ?? rowStatusDetail(item),
+      disabled: item.disabled,
+      onPress: () => void onPressMenuItem(item),
+    })),
+    pull:
+      behindCount > 0
+        ? {
+            description: canWriteSourceControl
+              ? gt`${plural(
+                  { count: behindCount },
+                  {
+                    one: part`${{ count: behindCount }} commit behind upstream`,
+                    other: part`${{ count: behindCount }} commits behind upstream`,
+                  },
+                )}`
+              : gt`This connection cannot change source control.`,
+            disabled: !canWriteSourceControl || busy || !isRepo,
+            onPress: () => void gitActions.onPullSelectedThreadBranch(),
+          }
+        : null,
+    repositories: listsRepositories
+      ? {
+          threadRef,
+          projectId: selectedThreadProject.id,
+          threadCwd: selectedThreadCwd,
+          taskFolder,
+          reachesTracked,
+          onTaskFolderChange: taskFolderQuery.refresh,
+          explainsEmpty: !isRepo,
+          onOpen: openRepository,
+        }
+      : null,
+    /** The rows of the thread itself, which a tracked repository does not have. */
+    threadRows:
+      repository === undefined
+        ? {
+            review: {
+              description:
+                trackedRepositoryCount > 0
+                  ? gt`Inspect turn diffs`
+                  : gt`Inspect changes, uncommitted edits, and turn diffs`,
+              disabled: busy || !(isRepo || trackedRepositoryCount > 0),
+              onPress: openReview,
+            },
+            branches: {
+              description: canChangeThreadBranch
+                ? gt`Switch branch, create branch, or move to a worktree`
+                : gt`View branches and worktrees`,
+              disabled: busy || !isRepo,
+              onPress: openBranches,
+            },
+          }
+        : null,
+    unpin:
+      repository !== undefined && isPinnedRepository
+        ? {
+            disabled: busy,
+            onPress: () => {
+              unpinRepositoryFromThread(threadRef, repository.key);
+              navigation.goBack();
+            },
+          }
+        : null,
+    worktreePath: currentWorktreePath,
+    isRefreshing,
+    refreshDisabled: busy || isRefreshing,
+    refresh: () => void handleRefresh(),
+  };
+}

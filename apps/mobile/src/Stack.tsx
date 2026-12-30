@@ -73,6 +73,12 @@ import { BotSettingsScreen } from "./new-design/bot/BotSettingsScreen";
 import { TeamScreen } from "./new-design/team/TeamScreen";
 import { NewIssueScreen } from "./new-design/lists/NewIssueScreen";
 import { YunooIssueScreen } from "./new-design/lists/YunooIssueScreen";
+import {
+  GitBranchesRoute,
+  GitCommitRoute,
+  GitConfirmRoute,
+  GitOverviewRoute,
+} from "./new-design/git/git-routes";
 import { DevicesScreen } from "./new-design/tools/DevicesScreen";
 import { SubagentsScreen } from "./new-design/tools/SubagentsScreen";
 import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
@@ -87,10 +93,6 @@ import { ThreadTerminalRouteScreen } from "./features/terminal/ThreadTerminalRou
 import { DevicePreviewRouteScreen } from "./features/devices/DevicePreviewRouteScreen";
 import { BrowserPreviewRouteScreen } from "./features/browser/BrowserPreviewRouteScreen";
 import { LocalPreviewRouteScreen } from "./features/browser/LocalPreviewRouteScreen";
-import { GitBranchesSheet } from "./features/threads/git/GitBranchesSheet";
-import { GitCommitSheet } from "./features/threads/git/GitCommitSheet";
-import { GitConfirmSheet } from "./features/threads/git/GitConfirmSheet";
-import { GitOverviewSheet } from "./features/threads/git/GitOverviewSheet";
 import { ThreadPullRequestsSheet } from "./features/threads/ThreadPullRequestsSheet";
 import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
 import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";
@@ -977,7 +979,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
     }),
     GitOverview: createNativeStackScreen({
-      screen: GitOverviewSheet,
+      screen: GitOverviewRoute,
       linking: `${THREAD_LINKING_PREFIX}/git`,
       options: sheetRoute({ detent: 0.55 }),
     }),
@@ -987,17 +989,17 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.55 }),
     }),
     GitCommit: createNativeStackScreen({
-      screen: GitCommitSheet,
+      screen: GitCommitRoute,
       linking: `${THREAD_LINKING_PREFIX}/git/commit`,
       options: sheetRoute({ detent: 0.8, androidFit: true }),
     }),
     GitBranches: createNativeStackScreen({
-      screen: GitBranchesSheet,
+      screen: GitBranchesRoute,
       linking: `${THREAD_LINKING_PREFIX}/git/branches`,
       options: sheetRoute({ detent: 0.55, androidFit: true }),
     }),
     GitConfirm: createNativeStackScreen({
-      screen: GitConfirmSheet,
+      screen: GitConfirmRoute,
       linking: `${THREAD_LINKING_PREFIX}/git-confirm`,
       options: sheetRoute({ detent: 0.55, maxDetent: 0.7, androidFit: true }),
     }),
