@@ -461,7 +461,7 @@ const handlers = {
           );
         }
         const idOfScreen = (to: string) => linkable.get(to) ?? to;
-        const named = {
+        const named: DesignProps = {
           ...relinkedDesignProps(attached, idOfScreen),
           ...(start !== undefined && { start: idOfScreen(start) }),
         };
