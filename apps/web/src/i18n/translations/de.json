@@ -2996,6 +2996,7 @@
   "9de35f14a75f98a8": "Du hast die Steuerung",
   "643c9b87c32198a6": "Der Agent hat die Steuerung",
   "d7e20b83b8345d80": "Ein anderer Betrachter hat die Steuerung",
+  "7ad50a7f395e560c": "Teil einer Kopie",
   "19dd7c79d1e9f4bd": "Zuschauen",
   "92e9afbfdc86045e": "Der Host dieses Servers blockiert die Sandbox, in der sein Browser läuft. Führe dies einmal auf dem Host aus und versuche es dann erneut:",
   "edb75d060a9d1e01": "Auf dem Host dieses Servers fehlen Bibliotheken, die sein Browser braucht. Führe dies einmal auf dem Host aus und versuche es dann erneut:",
@@ -3902,6 +3903,7 @@
       }
     ]
   ],
+  "75e6ec430dafba38": "Vereinen",
   "946012c2d263ccd3": "Denkt nach",
   "e9425ec49c42b470": "Gedanke",
   "547f96861c267f10": "Datei gelesen",
@@ -5706,6 +5708,7 @@
   "d940d01c67aba38b": "Gesamt",
   "94edf69eaf5edc87": "Gesamte Nutzung deines Tarifs in diesem Abrechnungszeitraum.",
   "9de99270831274a7": "Cursor-Modelle",
+  "4a0831c4f61a2121": "Diese Formen sind zu komplex zum Kombinieren. Sie werden übereinander angezeigt, keine geht verloren.",
   "897828fd7229e34a": "Grok, Composer und Auto nutzen dieses Kontingent.",
   "d434264a12bbb47c": "Andere Modelle",
   "8fd193dc021bfb86": "Nutzungskontingent für Modelle von Drittanbietern wie Claude, GPT und Gemini.",
@@ -5870,6 +5873,7 @@
   "4409a4deca3eda41": "Projekte auflisten",
   "f9e808763f69d497": "Projekt lesen",
   "ad8c5f05f0abd6e4": "Projekt registrieren",
+  "59f5a8485a3ab99b": "Komponente erstellen",
   "84ec642b2291157b": "Projekt aktualisieren",
   "c275e8272e382a4b": "Projekt löschen",
   "69cb2e4ce24a942c": "Repository klonen",
@@ -7641,6 +7645,7 @@
   "4155b76a259950e4": ["Erledigen (", ["count"], ")"],
   "09c559484f1464e3": ["Zurückstellen (", ["count"], ")"],
   "bc5ec5a92e253965": "Benutzerdefiniert…",
+  "d3dbfcc811b516f6": "Keine Komponente hat diesen Namen.",
   "0dd9c50df357f591": ["Als ungelesen markieren (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Löschen (", ["count"], ")"],
   "67b15904fced4288": [
@@ -7965,6 +7970,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Linienstärke",
   "6b76175b7c5c7080": [
     [
       "others",
@@ -8979,6 +8985,7 @@
   "53f324024adc06ba": "Die anderen Apps",
   "e438d87b5c0da7e0": [["name"], " hat noch keine App."],
   "ee545dc4dbc139dc": "Seine Apps werden gelesen…",
+  "5ead2bc1f978c75f": "Komponenten",
   "baa01b147265cdc2": "Seine Apps konnten nicht gelesen werden.",
   "642d75aa46baf053": "Diese Liste ist möglicherweise nicht aktuell.",
   "a5c6881995ca1395": "Dieses Gerät darf die Apps Ihrer Bots nicht sehen.",
@@ -8993,6 +9000,7 @@
   "f5267ba5cb1f9e77": "Atelier",
   "7795632e043be080": "Verbinden Sie Ihre Tools und geben Sie sie Ihren Bots.",
   "93118d58f9baf240": "Geben Sie Ihre Skills Ihren Bots.",
+  "59d2c11db8d9d01c": "Ihr Original ist nicht in diesem Design.",
   "99b5581db9761fe1": [
     "In Arbeit mit ",
     {
@@ -9022,6 +9030,7 @@
   "dea2502f06f15321": ["Antworten Sie ", ["name"]],
   "ce3ab78c217d6376": [["name"], " um eine Änderung bitten"],
   "3c1b66a2c683daa3": "Senden",
+  "0219a0a3c95db7fa": "Schnittmenge",
   "ee2e4562ff3c6874": "Wartet",
   "0be6b2546df12f66": "Stoppen",
   "5f0b99b28452e27f": [
@@ -9173,6 +9182,7 @@
     ["file"],
     " hat denselben Namen wie eine andere Datei, sobald die Buchstaben gleich geschrieben sind. Nichts wurde installiert."
   ],
+  "2648150afc10432a": "Verknüpfte Kopie",
   "1269bfc6fa0b5260": [
     ["file"],
     " unterscheidet sich von einer anderen Datei nur durch Großbuchstaben, was unter macOS und Windows eine Datei ist. Nichts wurde installiert."
@@ -9459,6 +9469,7 @@
   "4fe0b9b034d6538b": [["count"], " Versionen"],
   "2ba3f59dcca9bf8a": "SKILL.md unlesbar",
   "3ab5b2450ada719d": "SKILL.md-Kopf zu lang",
+  "3b96a71c6b2d5d46": "In einen Pfad umwandeln",
   "7a76508139c4d63a": "SKILL.md-Kopf unlesbar",
   "281a91c15c8b0b53": ["für ", ["name"]],
   "cbb0ab0547a749c5": "Nur lesen",
@@ -10101,6 +10112,7 @@
   "72ed675c5f85f4df": "Nur diese Adresse wird geöffnet, nicht der Rest von Yunoo.",
   "7e5ff3a9f251b88f": "Der Name des Rechners wird öffentlich: Er steht in der Adresse und in öffentlichen Listen von Zertifikaten.",
   "b091368063f9ed70": "Die Adresse bleibt auch mit späteren Änderungen offen, bis du sie schließt.",
+  "659c9f147d22b2d3": "Art der Kombination",
   "40e66c62c35adf3a": "Besser: Übernimm zuerst deine Änderungen. Sie prüfen die Signatur der Aufrufe, die aktive Version tut das nicht.",
   "01fd9b5984ac4b89": "Besser: Prüfe in den erweiterten Optionen die Signatur der Aufrufe, wenn dein Dienst sie signiert.",
   "7238814f92f78c17": "Ich akzeptiere, dass Aufrufe ohne Signatur diese Automatisierung starten",
@@ -10202,6 +10214,7 @@
   "0ac69b4c19bd9649": ["Nach „", ["name"], "“"],
   "fed337dacd27b985": ["Nach einem „Ja“ zu „", ["name"], "“"],
   "3cbf8b95cfbdd24b": ["Nach einem „Nein“ zu „", ["name"], "“"],
+  "c9299e142f810b29": "Ausschließen",
   "7faadb9a3821ed4d": "Kein anderer bisheriger Schritt folgt",
   "0951c78daa7555e6": "Die ganze Automatisierung",
   "0bb3477fe4533a5d": [["name"], " schlägt eine Änderung vor"],
@@ -10332,6 +10345,7 @@
       }
     ]
   ],
+  "94c959c9980a6f23": "Als Maske verwenden",
   "931f0d79c386331b": [
     [
       "count",
@@ -11680,6 +11694,7 @@
   "6823cb9c4dc67228": ["Antwort von ", ["name"], " erhalten"],
   "ba8d5d38bac36bdf": "Gesendet",
   "4d7d4a6112f85310": "Beantwortet",
+  "5f9ac1c189b8ef89": "Eine Komponente kann sich nicht selbst enthalten",
   "a069b8e067b76254": "Wartet auf dich",
   "aaef6fa87c838969": "Nicht zugestellt",
   "7bda92d9ff428e9c": "Abgelehnt: Diese Bots haben sich in einer Stunde zu viele Nachrichten geschrieben. Sie müssen nichts tun.",
@@ -11824,6 +11839,7 @@
   "f7e84e462521d51e": "Minze",
   "a09aa39e1b788039": "Flieder",
   "448fdfcbddee88fa": "Pfirsich",
+  "09f35f441d2b2729": "Zurück zu den Einstellungen des Originals",
   "4c633cc33f458239": "Erde",
   "d19a0c655fe3a76a": "Indigo",
   "dfc1bee56ac11a66": "Schiefer",
@@ -12251,6 +12267,7 @@
   "5247616dc4bf5c38": "Aus",
   "d8f19562174b57a4": "Optionen",
   "3fbd7249c987df12": "Aufwand",
+  "8e123ec5d6f9b063": "Original wiederherstellen",
   "0ed645b93e33d0b7": "Schnell",
   "12cf096dc7f93d43": "Standard",
   "1ed68d1bf9db2d7a": "Keine Aufwandsstufen",
@@ -12425,6 +12442,7 @@
   "e89f7d6b263386e0": "Was sollen wir bauen?",
   "2c283e575bd29741": "Medien",
   "b03fcaabf3fbb5a4": "Screenshot anzeigen",
+  "a2231c4c9475e8a7": "Subtrahieren",
   "f25f86888fdd2484": "Barrierefreiheits-JSON anzeigen",
   "1751980789931c79": "Extrahierten Text anzeigen",
   "51e0f242bd644054": "Vergrößerte Videovorschau",
@@ -12760,6 +12778,7 @@
     ]
   ],
   "08434be2072a0dad": "Noch keine Favoriten",
+  "55323bae28386bdb": "Weitere Aktionen für die Kopie",
   "a6979d1580d6e58e": "Projektmodelle werden durchsucht...",
   "1c0ea80db888744e": "Keine Modelle gefunden",
   "1b4fa45dbaca4b1d": "Anbietereinstellungen",
@@ -15316,8 +15335,10 @@
     " entscheidet die Automatisierung selbst."
   ],
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
+  "474df2882e8257c9": "Original anzeigen",
   "72e7c6715f434c10": "Automatisierung ansehen",
   "7265cc88f80607f7": "Automatisierung bearbeiten",
+  "e6806a18cc7845ca": "Komponente",
   "d27377e3d05dde53": "Ablegen",
   "2ec581c9a0c56c00": [["service"], " ist getrennt"],
   "f7673f0a0b3c0848": [
@@ -16230,6 +16251,7 @@
   "7a48cfcf7874524b": "Zurück",
   "be1e716fc1201e27": "Vorwärts",
   "e1bb8dd93a8c2c91": "Stoppen",
+  "e80253f315ff42d9": "Diese Formen sind zu komplex zum Kombinieren.",
   "7c20e6c6352ddf03": "Suchen oder URL eingeben",
   "c9fc09daec3f3771": "Anmerkung abbrechen",
   "555e4395693d7abe": "Vorschau kommentieren",
@@ -16271,6 +16293,7 @@
       "v": "v"
     }
   ],
+  "8d3351f5a9cea365": "Kombinierte Form",
   "ea8745cfdf25286d": "Cookies löschen",
   "2f7b5572591cd41e": "Cache leeren",
   "834a260f4434488e": "Die Vorschau ist nur in der Yunoo-Desktop-App verfügbar.",
@@ -17202,6 +17225,7 @@
       }
     ]
   ],
+  "2d37bc40dc9cdae6": "Kopie",
   "22c11a0a71dcce05": "Hier ausgecheckt",
   "08fe3f80641d31db": "Ausgecheckt",
   "24d1d792809b5562": [
@@ -19377,6 +19401,7 @@
   "4c5ece9751576cc4": [["company"], "-API-Schlüssel"],
   "0dc44541671c825b": ["Referenz auf ", ["company"], "-API-Schlüssel"],
   "3bb51add3e84fb82": "API-Schlüssel eingeben",
+  "4c92504a9c207b8c": "Kombinieren",
   "715783d9968a9d2d": "Gib einen API-Schlüssel ein, keine URL oder Geheimnisreferenz.",
   "8edea18701ee8b41": "Beim Aktualisieren des Schlüssels bleibt das Diktat aktiviert.",
   "92c8d5032c9246f6": "Leer lassen, um den gespeicherten Schlüssel zu behalten.",
@@ -19861,6 +19886,7 @@
   "7d5e32a4ea254394": "WSL-Distribution wechseln?",
   "25514bc3306419ab": "WSL-Backend starten",
   "05274816cd0b8669": "Nur das WSL-Backend ausführen?",
+  "98e7b9b21b91621e": "Doppelklicken Sie auf den Inhalt, um ihn zu verschieben oder zuzuschneiden. Beim Entfernen der Maske geht nichts verloren.",
   "c3e67c8230a47a12": "Windows-Backend wieder aktivieren?",
   "24b55a5e322d17b4": "Yunoo startet mit dem Windows-Backend neu. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution und sind wieder verfügbar, wenn du WSL erneut aktivierst.",
   "2d54ffbd07cabb45": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in Yunoo aber nicht verfügbar, bis du WSL erneut aktivierst.",
@@ -20771,6 +20797,7 @@
   "123d5a1dc0423a93": ["Kollidiert mit ", ["commands"], "."],
   "365ff741c462662c": "Bedingung",
   "8650e93d25b476e7": [["condition"], " negieren"],
+  "0b99ffc78d64d606": "Sie steckt bereits in dem, was du hier einfügst, oder in einer der Kopien darin.",
   "62a378947588af40": "Nicht",
   "2a9aff63222e38ba": "Gruppe negieren",
   "245bb766fc1a769f": "und",
@@ -20778,6 +20805,7 @@
   "fdcca0534c6be5cc": "Bedingung",
   "4ca899fc9f087a9e": "Gruppe",
   "a8719ef28bc70f35": "Wenn",
+  "0262e0086f40c2de": "So bleibt von diesen Formen nichts übrig. Sie sind weiterhin in den Ebenen.",
   "f6000f71c73b475d": "Immer",
   "43f352fb68f0096a": "When-Ausdruck",
   "9ccdc3db777ed5db": ["Tastenkürzel für ", ["command"], " bearbeiten: ", ["shortcut"]],
@@ -21085,6 +21113,7 @@
   "b0923967c1b81c03": "Lokale Umgebung einschalten?",
   "56ff7271f9f3dcb0": "Yunoo startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
   "12ff5637400e62a5": "Yunoo startet neu und führt wieder einen Server auf diesem Computer aus.",
+  "83365a307f9f1676": "Bleistift",
   "ad4c0dc7cb149010": "Neu starten und ausschalten",
   "6cf55bab5d92fa90": "Neu starten und einschalten",
   "46d479d1b152442f": [["server"], " gespeichert"],
@@ -22315,6 +22344,7 @@
   "9d1b5fc49478c312": "Wird bei der ersten Ausführung gestartet",
   "1855d5d0f7f62b9e": "Jede Ausführung startet einen neuen Thread mit dem Arbeitsbereich und Modell unten.",
   "30cac4300861b79b": "Die erste Ausführung startet einen Thread mit dem Arbeitsbereich und Modell unten. Spätere Ausführungen setzen diese Unterhaltung fort.",
+  "05dfbe68df1c4caa": [["name"], " einfügen"],
   "407884d418462d6c": "Die erste Ausführung startet einen Thread mit dem Arbeitsbereich und Modell unten. Spätere Ausführungen posten dort, jeweils in einer neuen Sitzung ohne den Kontext früherer Ausführungen.",
   "245d7f75e82193d6": "Jede Ausführung setzt diese Unterhaltung fort, in ihrem Arbeitsbereich und mit ihrem aktuellen Modell.",
   "a75a0689bcb3fae9": "Jede Ausführung startet eine neue Sitzung in diesem Thread, ohne den Kontext früherer Ausführungen.",
@@ -22338,6 +22368,7 @@
   "6e6233b42c10bd09": "Diese Umgebung verwendet eine ältere Version von Yunoo. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "99799e968e7056d2": "Checkout-Pfad ist erforderlich",
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
+  "c333ae19c2655791": "Maske",
   "cd00cc7ea97fd2aa": "Änderungen speichern?",
   "e762366777a1fde3": "Änderungen speichern",
   "e9cb2528597b7ea5": "Geplante Aufgabe konnte nicht gespeichert werden",
@@ -22369,6 +22400,7 @@
   "8df605370a81a1fa": "Anfragen überspringen, die älter sind als",
   "dc16de3948864be0": "Minuten, optional",
   "731eb6db78ec1eeb": "Jede Anfrage ausführen",
+  "11cc36a1e5964570": "Ihr Original wurde gelöscht. Die Kopie bleibt, wie sie ist.",
   "80d426b3ede86087": "Schlüssel für doppelte Anfragen",
   "805ab2a23801be1d": "Vorlage, optional",
   "bd129acbdbfac7e9": "Zusammenfassungsschlüssel",
@@ -22697,6 +22729,7 @@
   "7491cc58f654e0eb": "entfernen geschlossene erledigte alte Threads automatisch Tage Bereinigung endgültig",
   "0b9bf3c26e587da8": "Nach Nutzungslimits fortsetzen",
   "f969738f6417c716": "Bis zum Zurücksetzen der Limits zurückstellen",
+  "940c8734279b4aca": "Hier schneidet keine Form etwas zu: Sie ist ausgeblendet oder gelöscht.",
   "d5110e041bd41b25": "Optionen zum Zurückstellen",
   "ce4c1599719b5fd0": "Zeilenumbruch",
   "50ae4184e50fc9f0": "Kontext im Eingabefeld",
@@ -22713,6 +22746,7 @@
   "a9790e6e86fd66cb": "Screenreader-Ansagen",
   "b885cead8901c361": "Fenstertitel für Screenreader",
   "6e01051c277edcf0": "Antwort-Streaming",
+  "8a5e7118d9008f59": "Das Ergebnis hat zu viele Punkte für einen einzigen Pfad.",
   "bcc780e6b128c078": "Update-Prüfungen für Anbieter",
   "57f49234792f5ab8": "Threads nach Neustarts fortsetzen",
   "786cf46a0c226dc5": "Hintergrundaktivität",
@@ -24515,6 +24549,7 @@
   "668fb6a958fc31ba": "Füllwörter entfernen",
   "0d6a19b554e8592c": "Mit Apple Speech nicht verfügbar.",
   "a72926e04273ad08": "„Äh“ und „ähm“ aus Transkripten entfernen.",
+  "82b5522cb61dd348": "Die Kopien bleiben, wie sie sind",
   "d1ea42d0cb13accf": "Wörterbuch",
   "855880dd1df18bb9": "Dein Wörterbuch",
   "4aff6a945816a99f": "Namen und Begriffe in deiner Schreibweise, auf diesem Gerät gespeichert.",
@@ -24895,6 +24930,7 @@
   "87826b0c9c56666e": "tool-aufrufe ausblenden befehle bearbeitungen suchen arbeitsprotokoll aktivität ruhiger chat zen nur endgültige antworten",
   "c5fe746ec731243f": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe ansagen vorlesen nachrichten aktivität schritte",
   "6a6e92b79568d715": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe fenstertitel tab-titel alt tab taskleiste thread status reihenfolge arbeitet genehmigung",
+  "65058c34e2396bef": "Maske entfernen",
   "5100b41c18d510a4": "beta anderen rechner verknüpfen vps peer agenten dort arbeiten delegieren",
   "7e4e0b984dd8e00d": "beta tab autovervollständigung nächste nachricht vorhersagen claude codex ghost text",
   "68cb5aca87d53d1d": "beta mcp server gateway anmelden oauth token claude codex connector proxy",
@@ -25047,6 +25083,7 @@
   "f1d6eafab620f7a8": "neu 1password tresor op cli konto",
   "3ef2f40a87c9dfca": "Archivierte Threads",
   "bdf0ae3b21ae39bf": "wiederherstellen wieder öffnen gelöscht verlauf projekte",
+  "4b4c48806ae15ad2": "Komponente",
   "848e3a957d60d93d": "Gib dem Host eine Bezeichnung.",
   "86b5603ea9b67297": "Gib den Origin des Gateways ein, etwa https://gateway.example.ts.net:4700.",
   "95cd621651262be3": "Halte die Limits innerhalb der angezeigten Bereiche.",
@@ -25400,6 +25437,7 @@
   "38f796092bf8ccab": "Schließen",
   "01b207e2441ffb52": "Seitenleiste einblenden",
   "5cf7212ba26f2046": "Seitenleiste skalieren",
+  "6296c88e6e7861ef": ["Stärke ", ["width"]],
   "8f4c3f16439debac": "Seitenleiste umschalten",
   "5e7d5c2a89f66d14": "Ziehen, um die Seitenleiste zu skalieren",
   "0cf0be5f9640aeb9": "Zeigt die mobile Seitenleiste an.",
@@ -25500,6 +25538,7 @@
   "d2ab31a194e6bdba": "Cache-Treffer",
   "b8edb943bfbbf168": [["share"], " der Kosten"],
   "3a736de489f995bd": "Kosten nach Typ",
+  "79a9d41bc433900e": "Mache einen Rahmen zur Komponente: Seine Kopien folgen jeder Änderung.",
   "9be2f7b6831b596e": "Tokens nach Typ",
   "c29302a15d3678f6": "Kosten nach Geschwindigkeit",
   "aba7794d3615402e": [
@@ -26104,6 +26143,7 @@
   "0788f9a949d11ea1": "Pull Requests und ihre Prüfungen lesen",
   "18a1698736b7f0fd": "Issues auflisten und lesen",
   "df0bdbe958a26a68": "Pull Requests öffnen, ändern und kommentieren",
+  "48f41a8b68e5d7ec": "Komponenten durchsuchen",
   "8fc34768c5a74baf": "Pull Requests prüfen und mergen",
   "02f1ec813e79fbb4": "Issues erstellen und kommentieren",
   "5ba4bb30a3c4fdd4": "Tickets auflisten und lesen",
@@ -26343,6 +26383,7 @@
   ],
   "ebd53a008f288241": "Was sie gerade tun, wird beendet, und sie verlieren ihre Verbindung zu GitHub.",
   "71352c61c50bb141": "Führen Sie diesen Befehl in einem Terminal auf diesem Computer aus: Er fragt nach dem Passwort des Computers. Dieses Fenster schließt sich dann von selbst.",
+  "3f0a55371835a1ac": "Lösen",
   "1175f5830d8b4e6b": [
     "Führen Sie diesen Befehl in einem Terminal auf ",
     {
@@ -26697,6 +26738,7 @@
   "7df53d18d13296de": "Ihre E-Mails lesen, sortieren und schreiben",
   "82558e13586dfa87": "In Ihren Kanälen lesen und schreiben",
   "f43e7e18c4a8f512": "Ihre Kontakte, Unternehmen und Deals",
+  "4c3dea067230474b": "Die vorderste Form schneidet den Rest zu und wird selbst nicht mehr gezeichnet.",
   "1a901ef3518455ec": "Ihre Dateien suchen, lesen und ordnen",
   "71e5ad3449d0d518": "Google Kalender",
   "2e74296ef9a98982": "Freie Zeiten sehen, Termine planen",
@@ -27489,6 +27531,7 @@
   "3df0b29e0cfed1a8": "Arbeitet...",
   "62df10b10ae136dd": "Kolben",
   "b6bb8608005a77a2": "Etikett",
+  "6140bc2873676462": ["Komponente ", ["number"]],
   "b7a369bd90dbb793": "Bleistift",
   "e9c653d39be29470": "Mütze",
   "b45ee32b0cbdc39e": "Keines",
@@ -27881,6 +27924,7 @@
   "625d10b713424a3c": "Form des Teils, der bleibt",
   "56ff64d5e7a80b32": "Frei",
   "edee911402f9442b": "Zuschneiden",
+  "31fcf9771486ef6e": "Ihr Original wurde gelöscht. Wähle eine Kopie aus, um es wiederherzustellen.",
   "303cb919cb68a646": "Anpassungen",
   "40c80df8244109a8": "Licht",
   "fef4c45c9eb4304f": "Farbe",
@@ -28067,26 +28111,5 @@
   "168558706dc71323": "Diese speichern",
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Kein gespeicherter Stil",
-  "a50751f7bbaa8a3d": "Als Stil speichern",
-  "65058c34e2396bef": "Maske entfernen",
-  "94c959c9980a6f23": "Als Maske verwenden",
-  "83365a307f9f1676": "Bleistift",
-  "8d3351f5a9cea365": "Kombinierte Form",
-  "c333ae19c2655791": "Maske",
-  "75e6ec430dafba38": "Vereinen",
-  "a2231c4c9475e8a7": "Subtrahieren",
-  "0219a0a3c95db7fa": "Schnittmenge",
-  "c9299e142f810b29": "Ausschließen",
-  "4a0831c4f61a2121": "Diese Formen sind zu komplex zum Kombinieren. Sie werden übereinander angezeigt, keine geht verloren.",
-  "0262e0086f40c2de": "So bleibt von diesen Formen nichts übrig. Sie sind weiterhin in den Ebenen.",
-  "8a5e7118d9008f59": "Das Ergebnis hat zu viele Punkte für einen einzigen Pfad.",
-  "4c92504a9c207b8c": "Kombinieren",
-  "659c9f147d22b2d3": "Art der Kombination",
-  "e80253f315ff42d9": "Diese Formen sind zu komplex zum Kombinieren.",
-  "3b96a71c6b2d5d46": "In einen Pfad umwandeln",
-  "4c3dea067230474b": "Die vorderste Form schneidet den Rest zu und wird selbst nicht mehr gezeichnet.",
-  "940c8734279b4aca": "Hier schneidet keine Form etwas zu: Sie ist ausgeblendet oder gelöscht.",
-  "98e7b9b21b91621e": "Doppelklicken Sie auf den Inhalt, um ihn zu verschieben oder zuzuschneiden. Beim Entfernen der Maske geht nichts verloren.",
-  "2ff163ba5c10c417": "Linienstärke",
-  "6296c88e6e7861ef": ["Stärke ", ["width"]]
+  "a50751f7bbaa8a3d": "Als Stil speichern"
 }

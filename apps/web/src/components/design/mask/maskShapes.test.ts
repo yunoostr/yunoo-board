@@ -62,6 +62,31 @@ it("gives everything back where it was", () => {
   }
 });
 
+it("cuts in the copies of a component too, and is changed in the component only", () => {
+  const file = fileOf(
+    ["card", "page", "frame", { width: 300, height: 200, role: "component" }],
+    ["m", "card", "mask", {}],
+    ["photo", "m", "image", { x: 0, y: 0, width: 300, height: 200 }],
+    ["round", "m", "ellipse", { x: 50, y: 50, width: 100, height: 100, cuts: true }],
+    ["mug", "page", "instance", { component: "card", x: 400 }],
+  );
+  const { nodes } = treeOf(file);
+  expect(nodes.get("mug/m")!.mask).toMatchObject({
+    shape: "mug/round",
+    d: nodes.get("m")!.mask!.d,
+  });
+  expect(canMask(treeOf(file), ["mug/photo", "mug/round"])).toBe(false);
+  // A copy can be cut like anything else.
+  const both = fileOf(
+    ["card", "page", "frame", { width: 300, height: 200, role: "component" }],
+    ["mug", "page", "instance", { component: "card", x: 400 }],
+    ["round", "page", "ellipse", { x: 450, y: 50, width: 100, height: 100 }],
+  );
+  const made = after(both, mask(treeOf(both), ["mug", "round"], "mask", 1));
+  expect(made.get("mug")).toMatchObject({ type: "instance", parentId: "mask" });
+  expect(treeOf(made).nodes.get("mask")!.extent).toMatchObject({ width: 100, height: 100 });
+});
+
 it("puts a group down on a server that knows no mask, without its settings", () => {
   const create = (id: string, parentId: string, type: string, props = {}): DesignOperation => ({
     type: "create",

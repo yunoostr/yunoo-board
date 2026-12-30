@@ -1,5 +1,5 @@
 /** A `mask`: one of the shapes it holds is not drawn, and cuts all the others along its edge. */
-import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { DESIGN_LIMITS, type DesignElement, type DesignProps } from "@yunoo/contracts";
 
 import { designAreaOf } from "./designCombine.ts";
 import { isCombinable } from "./designElement.ts";
@@ -34,12 +34,15 @@ export function withoutMasks(elements: ReadonlyArray<DesignElement>): ReadonlyAr
     else siblings.push(element);
   }
   const changed = new Map<string, DesignElement>();
+  // The copies of a component read its paths again: past what a file may hold, nothing is cut.
+  let letters = 0;
   for (const mask of elements) {
     if (mask.type !== "mask") continue;
     changed.set(mask.id, { ...(changed.get(mask.id) ?? mask), type: "group" });
     const siblings = (held.get(mask.id) ?? []).sort(compareDesignSiblings);
     const shape = maskShapeOf(siblings);
-    const area = shape && designAreaOf(shape, null);
+    letters += typeof shape?.props.data === "string" ? shape.props.data.length : 0;
+    const area = shape && letters <= DESIGN_LIMITS.fileBytes ? designAreaOf(shape, null) : null;
     const bounds = area && designPathBounds(area.path);
     if (shape === undefined || !bounds) continue;
     const isUpright = numberOr(shape.props.rotation, 0) === 0;
@@ -51,10 +54,12 @@ export function withoutMasks(elements: ReadonlyArray<DesignElement>): ReadonlyAr
     });
     for (const other of siblings) {
       if (other === shape) continue;
-      const { props } = other;
+      // One that is a mask too may be a group by now.
+      const now = changed.get(other.id) ?? other;
+      const { props } = now;
       const x = numberOr(props.x, 0) - bounds.x;
       const y = numberOr(props.y, 0) - bounds.y;
-      changed.set(other.id, { ...other, parentId: shape.id, props: { ...props, x, y } });
+      changed.set(other.id, { ...now, parentId: shape.id, props: { ...props, x, y } });
     }
   }
   return elements.map((element) => changed.get(element.id) ?? element);

@@ -74,7 +74,7 @@ export const mergeDesignProps = (props: DesignProps, patch: DesignProps): Design
 };
 
 /** The settings that are maps of entries, checked one entry at a time. */
-const ENTRIES = ["fills", "strokes", "effects", "runs"];
+const ENTRIES = ["fills", "strokes", "effects", "runs", "overrides"];
 
 const decoders = new Map(
   Object.entries(DESIGN_ELEMENT_PROPS).map(([type, schema]) => [

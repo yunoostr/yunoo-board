@@ -5,6 +5,7 @@
   "exports": {
     "./read-aloud": "./src/readAloud.ts",
     "./designCombine": "./src/designCombine.ts",
+    "./designCopies": "./src/designCopies.ts",
     "./designElement": "./src/designElement.ts",
     "./designFonts": "./src/designFonts.ts",
     "./designImage": "./src/designImage.ts",
@@ -13,6 +14,7 @@
     "./designMask": "./src/designMask.ts",
     "./designOrder": "./src/designOrder.ts",
     "./designPath": "./src/designPath.ts",
+    "./designRuns": "./src/designRuns.ts",
     "./designShapes": "./src/designShapes.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",

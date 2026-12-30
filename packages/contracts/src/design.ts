@@ -17,8 +17,9 @@ import { BotId } from "./bots.ts";
  */
 
 /**
- * Raised only when an older version would misread a file: the first element that needs a format takes
- * its file there. 2: saved colors and text styles. 3: components. 4: combinations and masks.
+ * The newest format this version reads and writes: 2 has saved colors and text styles, 3 copies of
+ * components, 4 combinations and masks. A file takes it with the first of them, so an older app goes
+ * on changing the others. Raised only when an older version would misread a file.
  */
 export const DESIGN_FORMAT = 4;
 
@@ -69,6 +70,9 @@ export type DesignElementId = typeof DesignElementId.Type;
 
 /** Sorts among its siblings as plain text; see `@yunoo/shared/designOrder`. */
 export const DesignOrderKey = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9]{1,512}$/));
+
+/** A part of a copy: what its component calls it, and what each copy that it is inside is called there. */
+const PART = /^(?:\.|[A-Za-z0-9][A-Za-z0-9_-]{0,63}(?:\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}){0,63})$/;
 
 const Entries = <Entry extends Schema.Top>(entry: Entry) =>
   Schema.Record(Schema.String.check(Schema.isPattern(ID)), entry);
@@ -227,6 +231,45 @@ const corners = {
 /** In a mask, this is the shape that cuts the others. It says nothing anywhere else. */
 const cuts = { cuts: optional(Schema.Boolean) };
 const lineEnd = Schema.Literals(["none", "arrow"]);
+const holder = {
+  ...corners,
+  /** Shows what goes past its edges. */
+  overflow: optional(Schema.Boolean),
+  /** Which value of the saved colors it and what it holds take. Else that of the frame around it, or light. */
+  colorMode: optional(Schema.Literals(["light", "dark"])),
+  layout: optional(
+    Schema.Struct({
+      mode: Schema.Literals(["free", "row", "column"]),
+      wrap: optional(Schema.Boolean),
+      gap: optional(Length),
+      crossGap: optional(Length),
+      padding: optional(
+        Schema.Struct({
+          top: optional(Length),
+          right: optional(Length),
+          bottom: optional(Length),
+          left: optional(Length),
+        }),
+      ),
+      align: optional(Schema.Literals(["start", "center", "end", "stretch"])),
+      justify: optional(Schema.Literals(["start", "center", "end", "space-between"])),
+    }),
+  ),
+};
+const picture = {
+  asset: optional(Asset),
+  fit: optional(Schema.Literals(["cover", "contain", "stretch"])),
+  /** The part that is shown, in shares of the image. */
+  crop: optional(Schema.Struct({ x: Share, y: Share, width: Share, height: Share })),
+  adjust: optional(
+    Schema.Struct({
+      brightness: optional(between(-1, 1)),
+      contrast: optional(between(-1, 1)),
+      saturation: optional(between(-1, 1)),
+    }),
+  ),
+};
+const { effects, ...placed } = box;
 
 /** `subtract` takes all the others out of the shape at the back; `exclude` keeps what an odd number cover. */
 export const DesignCombineOperation = Schema.Literals([
@@ -237,39 +280,42 @@ export const DesignCombineOperation = Schema.Literals([
 ]);
 export type DesignCombineOperation = typeof DesignCombineOperation.Type;
 
-/**
- * The closed list of element types, each with every setting it may have. `component` and `instance`
- * are set aside for later: no other meaning may be given to these names.
- */
+/** The closed list of element types, each with every setting it may have. */
 const PROPS = {
   page: Schema.Struct(name),
   frame: Schema.Struct({
     ...box,
     ...paint,
-    ...corners,
+    ...holder,
     /** The format it was made from, as `phone`; only its icon follows. */
     preset: optional(Schema.String.check(Schema.isMaxLength(40))),
-    /** Shows what goes past its edges. */
-    overflow: optional(Schema.Boolean),
-    /** Which value of the saved colors it and what it holds take. Else that of the frame around it, or light. */
-    colorMode: optional(Schema.Literals(["light", "dark"])),
-    layout: optional(
-      Schema.Struct({
-        mode: Schema.Literals(["free", "row", "column"]),
-        wrap: optional(Schema.Boolean),
-        gap: optional(Length),
-        crossGap: optional(Length),
-        padding: optional(
-          Schema.Struct({
-            top: optional(Length),
-            right: optional(Length),
-            bottom: optional(Length),
-            left: optional(Length),
-          }),
-        ),
-        align: optional(Schema.Literals(["start", "center", "end", "stretch"])),
-        justify: optional(Schema.Literals(["start", "center", "end", "space-between"])),
-      }),
+    /** A component is a frame that copies show. */
+    role: optional(Schema.Literal("component")),
+  }),
+  /**
+   * A copy of a component: drawn as that frame is now, with what this one says instead. What it holds
+   * is no element of the file, see `@yunoo/shared/designCopies`.
+   */
+  instance: Schema.Struct({
+    ...placed,
+    ...holder,
+    /** The frame it shows. */
+    component: optional(DesignElementId),
+    /**
+     * What it has of its own, by part, "." for the copy itself. A list is whole: the component's own
+     * no longer counts there. A part that the component no longer has is kept, and shown nowhere.
+     */
+    overrides: optional(
+      Schema.Record(
+        Schema.String.check(Schema.isPattern(PART)),
+        Schema.Struct({
+          /** All the words of a text. */
+          text: optional(Schema.String.check(Schema.isMaxLength(100_000))),
+          ...paint,
+          effects,
+          ...picture,
+        }),
+      ),
     ),
   }),
   group: Schema.Struct(box),
@@ -356,17 +402,7 @@ const PROPS = {
     ...box,
     ...corners,
     strokes: paint.strokes,
-    asset: optional(Asset),
-    fit: optional(Schema.Literals(["cover", "contain", "stretch"])),
-    /** The part that is shown, in shares of the image. */
-    crop: optional(Schema.Struct({ x: Share, y: Share, width: Share, height: Share })),
-    adjust: optional(
-      Schema.Struct({
-        brightness: optional(between(-1, 1)),
-        contrast: optional(between(-1, 1)),
-        saturation: optional(between(-1, 1)),
-      }),
-    ),
+    ...picture,
   }),
 } as const;
 export const DESIGN_ELEMENT_PROPS = PROPS;

@@ -40,3 +40,16 @@ it("is a group with a frame around the shape for an app that knows no mask", () 
   const plain = file.slice(0, 1);
   expect(withoutMasks(plain)).toBe(plain);
 });
+
+it("keeps a mask in a mask, whichever comes first in the file", () => {
+  const outer = [element("9", "mask", "page"), element("8", "star", "9", STAR)];
+  const inner = [element("7", "mask", "9", { x: 60 }), element("6", "rectangle", "7", STAR)];
+  for (const file of [
+    [...outer, ...inner],
+    [...inner, ...outer],
+  ]) {
+    const shown = new Map(withoutMasks(file).map((each) => [String(each.id), each]));
+    expect(shown.get("7")).toMatchObject({ type: "group", parentId: "8", props: { x: 10 } });
+    expect(shown.get("6")).toMatchObject({ type: "frame", parentId: "7" });
+  }
+});

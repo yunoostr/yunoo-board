@@ -1,4 +1,5 @@
 /** Makes one shape of several, changes how, and turns the result into a path of its own. */
+import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import {
   DESIGN_LIMITS,
   type DesignCombineOperation,
@@ -6,12 +7,13 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 import { combineDesignAreas, type DesignCombined } from "@yunoo/shared/designCombine";
+import { renamedPart } from "@yunoo/shared/designCopies";
 import { isCombinable } from "@yunoo/shared/designElement";
 import { designFormatOf } from "@yunoo/shared/designLibrary";
 import * as Struct from "effect/Struct";
 
 import { asOneBatch, holdTogether, movable, outermost, treeAfter } from "../designArrange";
-import { createAll, deleteOf, heldBy } from "../designChanges";
+import { createAll, deleteOf, heldBy, updateOf } from "../designChanges";
 import { entriesOf } from "../designPaint";
 import type { DesignNode, DesignTree } from "../designTree";
 import { areasOf } from "./combinedNode";
@@ -82,9 +84,13 @@ export function flattenProblem({ combined }: DesignNode): "failed" | "empty" | "
     : null;
 }
 
-/** Puts a path that looks the same in the place of a combination and of its shapes. */
+/**
+ * Puts a path that looks the same in the place of a combination and of its shapes. `saved` has the
+ * copies of its component: those with colors of their own for it keep them.
+ */
 export function flatten(
   tree: DesignTree,
+  saved: DesignElements,
   node: DesignNode,
   id: string,
   seenRevision: number,
@@ -94,10 +100,17 @@ export function flatten(
   const holder = element.parentId ?? tree.page;
   const index = heldBy(tree, holder).findIndex((sibling) => sibling.id === element.id);
   const { props } = node.combined.node.element;
-  return asOneBatch(tree, [
-    ...createAll(tree, holder, [{ id, type: "path", props }], index),
-    deleteOf(element, seenRevision),
-  ]);
+  const copies = [...saved.values()].flatMap((copy) => {
+    const patch = renamedPart(copy, element.id, id);
+    return patch === null ? [] : [updateOf(copy, patch)];
+  });
+  return [
+    ...asOneBatch(tree, [
+      ...createAll(tree, holder, [{ id, type: "path", props }], index),
+      deleteOf(element, seenRevision),
+    ]),
+    ...copies,
+  ];
 }
 
 /** Without the settings that came with masks and the pencil: a server refuses those it does not know. */
@@ -130,7 +143,7 @@ export function drawnAlone(tree: DesignTree, asked: Operations): Operations {
     }
   };
   for (const node of nodes.values()) if (node.combined !== undefined) enter(node);
-  return operations.flatMap((operation) => {
+  return operations.flatMap((operation): Operations => {
     if (operation.type !== "create") return [operation];
     if (inside.has(operation.id)) return [];
     if (operation.elementType === "mask") return [{ ...operation, elementType: "group" }];

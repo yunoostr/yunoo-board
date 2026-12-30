@@ -9,6 +9,7 @@ import {
   type DesignSubscribeInput,
   WS_METHODS,
 } from "@yunoo/contracts";
+import { componentsThatStay, DESIGN_COPY, designShown } from "@yunoo/shared/designCopies";
 import { patchDesignProps } from "@yunoo/shared/designElement";
 import { DESIGN_KEPT, DESIGN_LIBRARY } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
@@ -145,9 +146,14 @@ export function withDesignOperations(
     } else if (operation.type === "delete") {
       const removed = new Set<string>([element.id]);
       for (const id of removed) {
-        next.delete(id);
         for (const child of next.values()) if (child.parentId === id) removed.add(child.id);
       }
+      // Nor does a copy whose component goes.
+      const { tops, staying } = [...next.values()].some(({ type }) => type === DESIGN_COPY)
+        ? componentsThatStay([...next.values()].map(designShown), removed)
+        : { tops: [], staying: new Set<string>() };
+      for (const id of tops) put(next.get(id)!, { parentId: DESIGN_KEPT });
+      for (const id of removed) if (!staying.has(id)) next.delete(id);
     }
   }
   return next;

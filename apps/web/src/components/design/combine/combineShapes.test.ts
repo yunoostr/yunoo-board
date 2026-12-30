@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { fileOf, treeOf } from "../../../../test/designFile";
 import { holdTogether, resizeAll, turnAll, ungroup } from "../designArrange";
+import { detach, makeComponent, ownOperations } from "../copies/designCopies";
 import { copyDesign, pasteDesign } from "../designClipboard";
 import { nodesAt, outlinePlace, pickedNode } from "../designTree";
 import { asDrawn, nodeAt } from "./combinedNode";
@@ -126,7 +127,7 @@ describe("flattening", () => {
   it("leaves one path that looks the same, at the same place among the others", () => {
     const turned = after(cut, turnAll(treeOf(cut), ["one"], { x: 10, y: 20 }, 33));
     const before = nodeOf(turned);
-    const flat = after(turned, flatten(treeOf(turned), before, "path", 99));
+    const flat = after(turned, flatten(treeOf(turned), turned, before, "path", 99));
     expect([...flat.keys()].toSorted()).toEqual(["page", "path", "word"]);
     const node = nodeOf(flat, "path");
     const { id: _, order: __, version: ___, ...drawn } = before.combined!.node.element;
@@ -143,7 +144,7 @@ describe("flattening", () => {
     );
     const node = nodeOf(far);
     expect(flattenProblem(node)).toBe("empty");
-    expect(flatten(treeOf(far), node, "path", 99)).toEqual([]);
+    expect(flatten(treeOf(far), far, node, "path", 99)).toEqual([]);
     // It can still be found where its shapes are.
     expect(node.outline).toMatchObject({ x: 0, y: 0, width: 100, height: 10 });
   });
@@ -156,6 +157,80 @@ describe("flattening", () => {
     );
     expect(flattenProblem(nodeOf(many))).toBe("failed");
     expect(nodeOf(many).outline).toMatchObject(circle);
+  });
+});
+
+describe("in a component", () => {
+  const own = fills("#00aa55");
+  const inFrame = (id: string, x: number) =>
+    [
+      id,
+      "one",
+      "rectangle",
+      { x, y: 0, width: 100, height: 100, fills: fills("#ff8800") },
+    ] as const;
+  const file = fileOf(
+    ["card", "page", "frame", { x: 0, y: 0, width: 300, height: 200, role: "component" }],
+    ["one", "card", "combination", { operation: "unite", fills: fills("#ff8800") }],
+    inFrame("sun", 0),
+    inFrame("wave", 50),
+    ["mug", "page", "instance", { component: "card", x: 400, overrides: { one: { fills: own } } }],
+    ["cup", "page", "instance", { component: "card", x: 800 }],
+  );
+  const drawnIn = (elements: DesignElements, id: string) =>
+    nodeOf(elements, id).combined!.node.element.props;
+
+  it("is drawn in each copy, worked out once, with the colors of that copy", () => {
+    expect(drawnIn(file, "mug/one")).toMatchObject({ data: drawnIn(file, "one").data, fills: own });
+    const result = nodeOf(file).combined!.result;
+    expect(nodeOf(file, "mug/one").combined!.result).toBe(result);
+    expect(nodeOf(file, "cup/one").combined!.result).toBe(result);
+    const wave = file.get("wave")!;
+    const moved = after(file, [
+      { type: "update", id: wave.id, expectedVersion: 1, props: { x: 90 } },
+    ]);
+    expect(nodeOf(moved, "mug/one").combined!.result.bounds).toMatchObject({ width: 190 });
+  });
+
+  it("is changed in the component only, but for its colors", () => {
+    const tree = treeOf(file);
+    expect(canCombine(tree, ["mug/sun", "mug/wave"])).toBe(false);
+    const part = nodeOf(file, "cup/one");
+    const change = (props: DesignOperation & { type: "update" }) => ownOperations(file, [props]);
+    const update = { type: "update", id: part.element.id, expectedVersion: 1 } as const;
+    expect(change({ ...update, props: { operation: "exclude" } })).toEqual([]);
+    expect(change({ ...update, props: { fills: own } })).toMatchObject([{ id: "cup" }]);
+  });
+
+  it("keeps the colors of a copy when it becomes a path", () => {
+    const flat = after(file, flatten(treeOf(file), file, nodeOf(file), "path", 99));
+    const { data } = drawnIn(file, "one");
+    expect(nodeOf(flat, "mug/path").element.props).toMatchObject({ data, fills: own });
+    expect(nodeOf(flat, "cup/path").element.props).toMatchObject({ data, fills: fills("#ff8800") });
+    expect(flat.get("mug")!.props.overrides).toEqual({ path: { fills: own } });
+    expect(flat.get("cup")).toBe(file.get("cup"));
+  });
+
+  it("stays one when a copy is detached", () => {
+    const { operations } = detach(file, file.get("mug")!, 99);
+    const tree = treeOf(after(file, operations));
+    const [loose] = [...tree.nodes.values()].filter(
+      ({ element }) =>
+        element.type === "combination" && element.id !== "one" && !element.id.includes("/"),
+    );
+    expect(loose!.combined!.node.element.props).toMatchObject({
+      data: drawnIn(file, "one").data,
+      fills: own,
+    });
+  });
+
+  it("takes no component among its shapes, and becomes one with all of them", () => {
+    expect(canCombine(treeOf(file), ["card", "mug"])).toBe(false);
+    expect(makeComponent(treeOf(cut), ["sun"], "Sun", 99)).toBeNull();
+    const { operations, id } = makeComponent(treeOf(cut), ["one"], "Moon", 99)!;
+    const made = after(cut, operations);
+    expect(made.get("one")!.parentId).toBe(id);
+    expect(dataOf(made)).toBe(dataOf(cut));
   });
 });
 
