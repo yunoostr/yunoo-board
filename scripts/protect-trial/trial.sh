@@ -78,8 +78,16 @@ if [ "$mode" = plain ]; then
   printf '#!/bin/sh\nkill -KILL $PPID\n' >/usr/local/bin/chown && chmod +x /usr/local/bin/chown
   sh /work/root.sh on owner /opt/agents >/dev/null 2>&1
   rm -f /usr/local/bin/chown
-  check "an activation cut short leaves the account without its folder" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(stat -c %U /var/lib/yunoo-bots)\" = root ]"
+  check "an activation cut short leaves the account without its folder, closed already" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(stat -c '%U %a' /var/lib/yunoo-bots)\" = 'root 700' ]"
   check "and the next one finishes it" "sh /work/root.sh on owner /opt/agents >/dev/null && [ \"\$(stat -c '%U %G %a' /var/lib/yunoo-bots)\" = 'yunoo-bots yunoo-work 700' ] && [ -d /var/lib/yunoo-bots/work ]"
+  # The same over files kept from before: they still are the first owner's bots'.
+  su yunoo-bots -s /bin/sh -c 'echo kept >/var/lib/yunoo-bots/keep'
+  sh /work/root.sh off owner >/dev/null
+  printf '#!/bin/sh\nkill -KILL $PPID\n' >/usr/local/bin/chmod && /bin/chmod +x /usr/local/bin/chmod
+  sh /work/root.sh on owner /opt/agents >/dev/null 2>&1
+  rm -f /usr/local/bin/chmod
+  sh /work/root.sh on other /opt/agents >/tmp/other.out 2>&1
+  check "one cut short over kept files is finished by its owner alone" "[ $? -ne 0 ] && grep -q 'kept from owner' /tmp/other.out && id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ] && sh /work/root.sh on owner /opt/agents >/dev/null && [ \"\$(stat -c %U /var/lib/yunoo-bots/keep)\" = yunoo-bots ]"
   sh /work/root.sh off owner delete >/dev/null
 fi
 
@@ -90,6 +98,8 @@ check "account has no login shell" "getent passwd yunoo-bots | grep -q nologin"
 check "sudo rule lets owner run as bots only" "grep -qx 'owner ALL=(yunoo-bots) NOPASSWD: ALL' /etc/sudoers.d/yunoo-protect"
 check "owner still can't become root" "! su owner -s /bin/sh -c 'sudo -n true' 2>/dev/null"
 check "on again changes nothing, with the agents already there" "sh /work/root.sh on owner >/dev/null"
+chmod 755 /var/lib/yunoo-bots
+check "on again closes the bots' folder, were it left open" "sh /work/root.sh on owner >/dev/null && [ \"\$(stat -c %a /var/lib/yunoo-bots)\" = 700 ]"
 chmod 755 /home/owner
 check "a home opened since stops a new activation, and protection stays on" "! sh /work/root.sh on owner /opt/agents >/dev/null 2>&1 && id yunoo-bots >/dev/null 2>&1 && [ -e /etc/sudoers.d/yunoo-protect ]"
 chmod 750 /home/owner
@@ -433,5 +443,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 132 || echo 119)
+expected=$([ "$mode" = plain ] && echo 134 || echo 120)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

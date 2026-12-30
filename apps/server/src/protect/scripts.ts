@@ -22,7 +22,7 @@ export const TAR_FILES_ALONE: ReadonlyArray<string> = onMac ? MAC_TAR_FLAGS : []
 
 /** The account bots run under, and the group it shares projects through. */
 export const BOTS_ACCOUNT = "yunoo-bots";
-const BOTS_GROUP = "yunoo-work";
+export const BOTS_GROUP = "yunoo-work";
 /** Where the bots' account keeps its files; kept when protection goes off, so nothing is lost. */
 export const BOTS_HOME = onMac ? "/private/var/yunoo-bots" : "/var/lib/yunoo-bots";
 /** Where the bots keep their own copies of the owner's repositories; theirs alone. */
@@ -1095,7 +1095,7 @@ ${
   exit 0
 fi
 # The files kept from one owner's bots never go to another owner's.
-if [ -e "$home" ] && ! id -u "$account" >/dev/null 2>&1; then
+if [ -e "$home" ]; then
   previous=$(cat "$homeowner" 2>/dev/null || true)
   # A home kept before owners were noted (no note) goes back to whoever turns protection on.
   if [ -n "$previous" ] && [ "$previous" != "$owner" ]; then
@@ -1106,21 +1106,21 @@ if ! getent group "$group" >/dev/null 2>&1; then
   groupadd --system "$group" || fail "Could not create the group $group."
   done="group $done"
 fi
+if [ ! -d "$home" ]; then
+  mkdir -p "$home" || fail "Could not create $home."
+  done="home $done"
+fi
 if ! id -u "$account" >/dev/null 2>&1; then
-  if [ ! -d "$home" ]; then
-    mkdir -p "$home" || fail "Could not create $home."
-    done="home $done"
-  fi
   nologin=$(command -v nologin || echo /usr/sbin/nologin)
   useradd --system --gid "$group" --home-dir "$home" --no-create-home --shell "$nologin" "$account" \\
     || fail "Could not create the account $account."
   done="user $done"
-  # A home kept from an earlier activation goes to the new account.
-  chown -R "$account:$group" "$home" && chmod 700 "$home" || fail "Could not give $home to $account."
 fi
-# One an activation cut short made the account for, but not yet gave it.
-if [ "$(stat -c %U "$home")" != "$account" ]; then
-  chown -R "$account:$group" "$home" && chmod 700 "$home" || fail "Could not give $home to $account."
+# Closed before it is given, and again if it was left open. It goes to the account when it is new,
+# kept from an earlier one, or left by an activation cut short: the folder itself comes last.
+chmod 700 "$home" || fail "Could not close $home."
+if [ "$(stat -c '%U %G' "$home")" != "$account $group" ]; then
+  chown -R "$account:$group" "$home" || fail "Could not give $home to $account."
 fi
 # A home made now starts a new note, whatever an older one said.
 case " $done " in *" home "*) rm -rf "$homeowner" "$signins" ;; esac
