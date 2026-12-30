@@ -35,7 +35,6 @@ import {
   type BotId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
-  InboxItemId,
   isProviderNativeSubagentThread,
   MessageId,
   type RunId,
@@ -112,6 +111,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
 import { useThreadInboxDecision } from "../../state/thread-inbox-decision";
+import { parseInboxItemParams } from "../inbox/inbox-item-route";
 import { InboxBotExchange } from "../inbox/InboxBotExchange";
 import { ThreadInboxDecision } from "../inbox/ThreadInboxDecision";
 import { useSelectedThreadRequests } from "../../state/use-selected-thread-requests";
@@ -1012,7 +1012,13 @@ function ThreadRouteContent(
   const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
   const threadId = firstRouteParam(params.threadId);
   const inboxItemId = newFrame ? firstRouteParam(params.inboxItemId) : null;
-  const openedItemId = inboxItemId === null ? null : InboxItemId.make(inboxItemId);
+  // A link can carry anything: what is not an id opens the conversation alone.
+  const openedItemId =
+    environmentIdRaw === null || inboxItemId === null
+      ? null
+      : (Option.getOrNull(
+          parseInboxItemParams({ environmentId: environmentIdRaw, itemId: inboxItemId }),
+        )?.itemId ?? null);
   const routeThreadIdentity =
     environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
   // The chosen mode survives thread switches; "route" only applies while the route
