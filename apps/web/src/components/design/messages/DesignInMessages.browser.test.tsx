@@ -18,7 +18,7 @@ import {
   type ComposerPromptEditorHandle,
 } from "~/components/ComposerPromptEditorTiptap";
 import { toastManager } from "~/components/ui/toast";
-import { useComposerDraftStore } from "~/composerDraftStore";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { designElementContextReference } from "~/lib/composerContextRecords";
 import { formatInlineContextReference } from "~/lib/composerContextReferences";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -79,6 +79,8 @@ interface Given {
   readonly shown?: Elements;
   readonly isLooking?: boolean;
   readonly canPointAt?: boolean;
+  /** Another message than the thread's, as one of the queue that is edited. */
+  readonly draft?: DraftId;
   readonly width?: number;
 }
 const open = async (first: Given = {}) => {
@@ -93,6 +95,7 @@ const open = async (first: Given = {}) => {
     shown = saved,
     isLooking = false,
     canPointAt = true,
+    draft,
     width = 700,
   }: Given) => {
     server.elements = saved;
@@ -116,7 +119,7 @@ const open = async (first: Given = {}) => {
           maximized
           onToggleMaximized={undefined}
           history={{ button: null, isLooking, onLeave }}
-          messages={{ design, threadId, draftTarget: canPointAt ? threadRef : null }}
+          messages={{ design, threadId, draftTarget: canPointAt ? (draft ?? threadRef) : null }}
         />
       </div>
     );
@@ -153,6 +156,11 @@ const selected = () =>
   document
     .querySelector("[data-design-label][aria-pressed='true']")
     ?.getAttribute("data-design-label");
+
+const selectedCount = () =>
+  document.querySelectorAll("[data-design-label][aria-pressed='true']").length;
+const chipOf = (record: Parameters<typeof designElementContextReference>[0]) =>
+  formatInlineContextReference(designElementContextReference(record));
 
 describe("selecting an element in Design", () => {
   it("puts it in the message with its version, and the next one takes its place", async () => {
@@ -213,6 +221,55 @@ describe("selecting an element in Design", () => {
     expect(screen.draft()?.prompt).toBe("are too dark");
     await press("home", ["Shift"]);
     await expect.poll(screen.pointedAt).toEqual(["cart"]);
+  });
+
+  it.each([
+    ["one of several", ["home", "cart"], "align these two"],
+    ["the only one", ["home"], ""],
+  ])("does not change when %s is deleted and comes back", async (_, ids, words) => {
+    await using screen = await open();
+    for (const id of ids) await press(id, ["Shift"]);
+    await expect.poll(screen.pointedAt).toEqual(ids.length > 1 ? [] : ["home"]);
+    if (words !== "") screen.write(words);
+    const written = screen.draft()?.prompt;
+    await screen.show({ saved: all(ids.at(-1)!) });
+    expect(screen.draft()?.prompt).toBe(written);
+    await screen.show({ saved: new Map(all()) });
+    await expect.poll(selectedCount).toBe(ids.length);
+    expect(screen.draft()?.prompt).toBe(written);
+  });
+
+  it("leaves every other message alone", async () => {
+    const store = useComposerDraftStore.getState();
+    const edited = DraftId.make("edited");
+    const readEdited = () => useComposerDraftStore.getState().getComposerDraft(edited)?.prompt;
+    await using screen = await open();
+    const far = `${chipOf(screen.record("far"))} is too dark`;
+    store.setDesignElements(edited, [screen.record("far")], far);
+    await press("home");
+    await press("cart", ["Shift"]);
+    await expect.poll(selectedCount).toBe(2);
+    await screen.show({ draft: edited });
+    await screen.show({ draft: edited, saved: all("cart") });
+    expect(readEdited()).toBe(far);
+    await screen.show({ draft: edited });
+    expect(readEdited()).toBe(far);
+    // It is for the message that was there, even when that one could not take it yet.
+    await press("home");
+    await expect.poll(readEdited).toContain("[home]");
+    store.setDesignElements(edited, [screen.record("far")], far);
+    await screen.show({ saved: all("cart"), shown: all() });
+    await press("cart");
+    await expect.poll(selected).toBe("cart");
+    await screen.show({ draft: edited });
+    await screen.show({ draft: edited, saved: new Map(all()) });
+    expect(readEdited()).toBe(far);
+    // And one selected while nobody could read it.
+    await screen.show({ canPointAt: false });
+    await press("home");
+    await expect.poll(selected).toBe("home");
+    await screen.show({ draft: edited });
+    expect(readEdited()).toBe(far);
   });
 
   it("waits until the server has an element that was just drawn", async () => {

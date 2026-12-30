@@ -236,8 +236,9 @@ editor calls it at one place, `useDesignInMessages`.
   in the marker among the user's words, which says the type.
 - **A command still comes first.** A label goes before the text by itself, so `commandBeforeElements`
   puts a `/` command ahead of it at the send, and drops the label for a command that takes none.
-- **A selection is told once.** Only a change of selection touches the message: a label that was taken
-  away or sent does not come back by itself. Alone, a label is neither a draft nor a message.
+- **A selection is told once**, to the message that was there. Only a selection made by hand touches a
+  message, never an element that goes or comes back, nor another draft: a label that was taken away or
+  sent does not come back by itself. Alone, a label is neither a draft nor a message.
 - **Several selected elements give no label.** One label would name a single element and pass for all
   of them, so the one that is there leaves, even from a written message.
 - **An element just drawn waits for the server**, so its version is a real one.

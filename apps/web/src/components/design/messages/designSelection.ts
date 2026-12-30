@@ -46,21 +46,24 @@ export function selectInDraft(
   };
 }
 
-/** A label names one element. Beside several it would pass for all of them, so it leaves. */
-export function selectSeveralInDraft({
-  prompt,
-}: DesignElementsInDraft): DesignElementsInDraft | null {
+/** The words without their labels, nor the line that was opened for them after a first one. */
+export function wordsWithoutElements(prompt: string): string {
   const known = collectComposerContextReferences(prompt).filter(
     ({ kind }) => kind === "design-element",
   );
-  const [first] = known;
-  if (first === undefined) return null;
   const left = known.reduce(
     (text, { contextId }) => removeInlineContextReference(text, contextId).prompt,
     prompt,
   );
-  // The line that was opened for the words after it goes too.
-  return { prompt: first.start === 0 ? left.replace(/^\n/, "") : left, designElements: [] };
+  return known[0]?.start === 0 ? left.replace(/^\n/, "") : left;
+}
+
+/** A label names one element. Beside several it would pass for all of them, so it leaves. */
+export function selectSeveralInDraft({
+  prompt,
+}: DesignElementsInDraft): DesignElementsInDraft | null {
+  const words = wordsWithoutElements(prompt);
+  return words === prompt ? null : { prompt: words, designElements: [] };
 }
 
 /** The element leaves with its selection, unless the message says something about it. */

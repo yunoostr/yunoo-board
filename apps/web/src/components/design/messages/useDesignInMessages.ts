@@ -5,7 +5,11 @@ import { useGT } from "gt-react";
 import { useEffect, useRef } from "react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
+import {
+  type ComposerThreadTarget,
+  composerTargetKey,
+  useComposerDraftStore,
+} from "~/composerDraftStore";
 
 import { designCamera, showDesignPage } from "../designCameras";
 import { uprightAround } from "../designGeometry";
@@ -16,6 +20,15 @@ import { settleDesignElementRequest, useDesignElementRequest } from "./designEle
 import { deselectInDraft, selectInDraft, selectSeveralInDraft } from "./designSelection";
 
 const SEVERAL = Symbol("several");
+
+interface Told {
+  readonly selection: ReadonlyArray<string>;
+  /** The server does not have its element yet. */
+  readonly isWaiting: boolean;
+  /** The message it was told to, and what it stood for there. */
+  readonly draftKey: string | null;
+  readonly chosen: string | typeof SEVERAL | null;
+}
 
 export interface DesignInMessages {
   readonly design: DesignTarget;
@@ -33,8 +46,8 @@ export function useDesignInMessages({
   elements,
   fonts,
   size,
-  selectedId,
-  hasSeveral,
+  selection,
+  chosenIds,
   isLooking,
   onLeaveVersion,
   onSelect,
@@ -47,9 +60,10 @@ export function useDesignInMessages({
   readonly elements: DesignElements;
   readonly fonts: number;
   readonly size: DesignSize | null;
-  /** Null for none, and for several. */
-  readonly selectedId: string | null;
-  readonly hasSeveral: boolean;
+  /** The list as it was last set by hand. It stays the same one when an element of it goes. */
+  readonly selection: ReadonlyArray<string>;
+  /** What it stands for now: what is still there, without what is inside another one of it. */
+  readonly chosenIds: ReadonlyArray<string>;
   /** A version is shown in place of the present drawing. */
   readonly isLooking: boolean;
   readonly onLeaveVersion: (() => void) | undefined;
@@ -59,30 +73,42 @@ export function useDesignInMessages({
   const design = messages?.design ?? null;
   const draftTarget = messages?.draftTarget ?? null;
 
-  const selection = hasSeveral ? SEVERAL : selectedId;
-  /** The selection the message has heard of: the same one is not put there twice. */
-  const told = useRef<string | typeof SEVERAL | null>(null);
+  const draftKey = draftTarget === null ? null : composerTargetKey(draftTarget);
+  const chosen = chosenIds.length > 1 ? SEVERAL : (chosenIds[0] ?? null);
+  /** The selection the messages have heard of. Only another one, set by hand, changes a message. */
+  const told = useRef<Told>({ selection, isWaiting: false, draftKey, chosen: null });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the draft lives outside React, and an element just drawn is only put there once the server has saved it
   useEffect(() => {
-    if (design === null || draftTarget === null || isLooking || told.current === selection) return;
-    const element =
-      selection === null || selection === SEVERAL ? null : file?.elements.get(selection);
-    if (element === undefined) return;
-    const before = told.current;
-    told.current = selection;
+    const last = told.current;
+    const isSameDraft = last.draftKey === draftKey;
+    if (last.selection === selection && !last.isWaiting) return;
+    // It was for the message that was there when it was made.
+    const isMissed = last.selection === selection && !isSameDraft;
+    if (isMissed || design === null || draftTarget === null || isLooking) {
+      told.current = { ...last, selection, isWaiting: false };
+      return;
+    }
+    const before = isSameDraft ? last.chosen : null;
+    const element = typeof chosen === "string" ? file?.elements.get(chosen) : null;
+    if (element === undefined || (chosen === null && selection.length > 0)) {
+      told.current = { selection, isWaiting: true, draftKey, chosen: before };
+      return;
+    }
+    told.current = { selection, isWaiting: false, draftKey, chosen };
+    if (chosen === before) return;
     const store = useComposerDraftStore.getState();
     const { prompt = "", designElements = [] } = store.getComposerDraft(draftTarget) ?? {};
     const draft = { prompt, designElements };
     const next =
       element !== null
         ? selectInDraft(draft, designElementRecord({ environmentId, design, element }))
-        : selection === SEVERAL
+        : chosen === SEVERAL
           ? selectSeveralInDraft(draft)
-          : before === null || before === SEVERAL
-            ? null
-            : deselectInDraft(draft, before);
+          : typeof before === "string"
+            ? deselectInDraft(draft, before)
+            : null;
     if (next !== null) store.setDesignElements(draftTarget, next.designElements, next.prompt);
-  }, [design, draftTarget, environmentId, file, isLooking, selection]);
+  }, [chosen, design, draftKey, draftTarget, environmentId, file, isLooking, selection]);
 
   const request = useDesignElementRequest(
     messages === undefined ? "" : scopedThreadKey({ environmentId, threadId: messages.threadId }),

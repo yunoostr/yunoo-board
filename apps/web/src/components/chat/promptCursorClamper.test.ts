@@ -20,6 +20,16 @@ describe("the caret when the text changes outside the editor", () => {
     expect(caretAfter("", 0, `${label} `)).toBe(2);
   });
 
+  it("stays with its words when a label leaves", () => {
+    // "is| too dark" and "- one|"
+    expect(caretAfter(`${label} is too dark`, 4, "is too dark")).toBe(2);
+    expect(caretAfter(`${label}\n- one\n- two`, 7, "- one\n- two")).toBe(5);
+    expect(caretAfter(`Make ${label} blue`, 7, "Make blue")).toBe(5);
+    expect(caretAfter(`Make ${label} blue`, 2, "Make blue")).toBe(2);
+    expect(caretAfter(`/compact ${label} `, 3, "/compact")).toBe(3);
+    expect(caretAfter(`${label} `, 2, "")).toBe(0);
+  });
+
   it("stays where it is when a label takes the place of another, or comes after", () => {
     const other = label.replaceAll("ome", "at");
     expect(caretAfter(`${label} is dark`, 5, `${other} is dark`)).toBe(5);
