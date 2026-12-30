@@ -20,6 +20,14 @@ import { type DesignConversation, DesignConversationContext } from "./designConv
 /** A text being written on the canvas is no element yet, and has the canvas to itself. */
 const HIDDEN_WHILE_WRITING = "[[data-design-panel]:has([role=application]_textarea)_&]:invisible";
 
+/** A field over the message, such as an answer to a bot that waits, keeps its text to itself. */
+const hasWrittenField = (composer: HTMLElement) =>
+  [
+    ...composer.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "textarea, input:not([type=file], [type=checkbox], [type=radio], [type=hidden])",
+    ),
+  ].some(({ value }) => value.trim() !== "");
+
 interface DesignWelcomeProps {
   readonly environmentId: EnvironmentId;
   readonly elements: ReadonlyMap<string, DesignElement>;
@@ -158,16 +166,18 @@ function DesignQuestion({
   useLayoutEffect(() => {
     if (isEmpty) return;
     const composer = place.current;
-    const focused = document.activeElement;
-    const isInComposer = composer?.contains(focused) === true;
-    const isInMenu = !isInComposer && focused !== document.body;
-    const isHeld =
-      composerSlot !== null && isComposerInUse() && (hasUnsent || isSending || isInMenu);
-    if (!isHeld) {
-      if (isInComposer) canvas.current?.focus({ preventScroll: true });
+    const hasWords = () =>
+      hasUnsent || isSending || (composer !== null && hasWrittenField(composer));
+    const isInComposer = () => composer?.contains(document.activeElement) === true;
+    const isInMenu = () => !isInComposer() && document.activeElement !== document.body;
+    /** Ends the welcome unless the composer is held. */
+    const settle = () => {
+      if (composerSlot !== null && isComposerInUse() && (hasWords() || isInMenu())) return true;
+      if (isInComposer()) canvas.current?.focus({ preventScroll: true });
       onEnd();
-      return;
-    }
+      return false;
+    };
+    if (!settle() || composer === null) return;
     // Someone is in the middle of a sentence or in a menu: the composer alone stays, where it is,
     // until the sentence has gone or they go on to something else in Design. A refused one comes
     // back there, with the reason.
@@ -176,13 +186,17 @@ function DesignQuestion({
       if (!(target instanceof Node) || !panel?.contains(target)) return;
       if (composer?.contains(target) !== true) onEnd();
       // Back from a menu with nothing written: the canvas takes the focus, which ends it.
-      else if (type === "focusin" && !hasUnsent && !isSending) {
+      else if (type === "focusin" && !hasWords()) {
         canvas.current?.focus({ preventScroll: true });
       }
     };
     document.addEventListener("pointerdown", onElsewhere, true);
     document.addEventListener("focusin", onElsewhere, true);
+    // A field goes away once its text has gone, and nothing is rendered here for it.
+    const fields = new MutationObserver(settle);
+    fields.observe(composer, { childList: true, subtree: true });
     return () => {
+      fields.disconnect();
       document.removeEventListener("pointerdown", onElsewhere, true);
       document.removeEventListener("focusin", onElsewhere, true);
     };

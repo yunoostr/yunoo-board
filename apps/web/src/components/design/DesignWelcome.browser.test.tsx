@@ -22,11 +22,13 @@ import { AppRoot } from "~/AppRoot";
 // The route loads both lazily; importing them here keeps their first transform out of the timeout.
 import "~/components/ChatView";
 import "./DesignPanel";
+import { expandBotWait } from "~/botWaitPanelStore";
 import { DraftId } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { ASKER, serveBotTeam } from "../../../test/botTeam";
 import {
   dispatchedCommands,
   ENVIRONMENT_ID,
@@ -112,6 +114,38 @@ function asking(thread: FakeThread): FakeThread {
   };
 }
 
+/** Léa's thread, over whose message field Marin's question stands. */
+function waitingTeam(requestId: string) {
+  expandBotWait({ environmentId: ENVIRONMENT_ID, threadId: ASKER });
+  const team = serveBotTeam();
+  team.ask({ marin: "Find a printer" });
+  team.say("said", "I asked the team.");
+  const ask = () =>
+    team.botAsks("marin", requestId, [
+      {
+        id: "q1",
+        header: "Question",
+        question: "Should the paper count?",
+        options: [
+          { label: "Yes", description: "Yes" },
+          { label: "No", description: "No" },
+        ],
+      },
+    ]);
+  return { threads: team.threads, ask, isAnswered: () => team.botAsks("marin", requestId, null) };
+}
+
+/** Opens the field for an answer of one's own. */
+async function writeToMarin(team: ReturnType<typeof waitingTeam>) {
+  team.ask();
+  await page.getByRole("button", { name: "Another answer" }).click();
+  const field = page.getByRole("textbox", { name: "Your answer for Marin" });
+  await expect.element(field).toHaveFocus();
+  expect(isInDesign()).toBe(true);
+  return field;
+}
+
+const isAnswer = (command: OrchestrationV2Command) => command.type === "runtime-request.respond";
 const isTurn = (command: OrchestrationV2Command) => JSON.stringify(command).includes('"text"');
 
 /** Opens a thread with its design, which covers the conversation unless `isBeside`. */
@@ -122,23 +156,29 @@ async function open(
     isBeside = false,
     isHeld = false,
     given = (thread) => thread,
+    team,
   }: {
     readonly elements?: ReadonlyArray<DesignElement>;
     readonly isBeside?: boolean;
     readonly isHeld?: boolean;
     readonly given?: (thread: FakeThread) => FakeThread;
+    /** Opens the thread that asked them, whatever `threadId` says. */
+    readonly team?: ReturnType<typeof waitingTeam>;
   } = {},
 ) {
   await page.viewport(1600, 1000);
   await using stack = new AsyncDisposableStack();
-  const thread = given(threadWithHistory(threadId, 1));
+  const threads = team?.threads() ?? [given(threadWithHistory(threadId, 1))];
+  const thread = threads[0]!;
   const ref = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   // The threads share a project, so its design would stay from one test to the next.
   stack.defer(() => appAtomRegistry.reset());
+  // Two tests can open the same thread, which keeps its panel as it was.
+  stack.defer(() => useRightPanelStore.getState().setMaximized(ref, false));
   stack.use(
-    installFakeEnvironment([thread], {
+    installFakeEnvironment(threads, {
       acceptCommands: true,
-      holdCommand: (command) => isHeld && isTurn(command),
+      holdCommand: (command) => isHeld && (isTurn(command) || isAnswer(command)),
     }),
   );
   const file = stack.use(
@@ -156,7 +196,9 @@ async function open(
   );
   await router.load();
   stack.use(await render(<AppRoot router={router} />, { router: false }));
-  await expect.element(page.getByText(`Answer 0 for ${threadId}.`)).toBeVisible();
+  await expect
+    .element(page.getByText(team ? "I asked the team." : `Answer 0 for ${threadId}.`))
+    .toBeVisible();
   useRightPanelStore.getState().open(ref, "design");
   if (!isBeside) useRightPanelStore.getState().setMaximized(ref, true);
   await expect.element(page.getByRole("application")).toBeVisible();
@@ -321,6 +363,45 @@ it("shows why a request was refused when a drawing came while it was sent", asyn
   await expect.element(page.getByText("The disk is full.")).toBeVisible();
   await expect.poll(written).toBe("a bakery");
   expect(isInDesign()).toBe(true);
+});
+
+it("stays under an answer to a bot that waits, until it has gone", async () => {
+  const team = waitingTeam("wait-1");
+  await using design = await open(ASKER, { team, isHeld: true });
+  const field = await writeToMarin(team);
+  await userEvent.keyboard("Only for the la");
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  await userEvent.keyboard("rge one");
+  await expect.element(field).toHaveValue("Only for the large one");
+  expect(isInDesign()).toBe(true);
+
+  // An answer counts once its question has stood there for a moment.
+  const answers = () => dispatchedCommands().filter(isAnswer).length;
+  const send = async () => {
+    await userEvent.keyboard("{Enter}");
+    return answers();
+  };
+  await expect.poll(send).toBe(1);
+  await rejectPendingCommand("The provider is gone.");
+  await expect.element(page.getByText("The provider is gone.")).toBeVisible();
+  await expect.element(field).toHaveValue("Only for the large one");
+  expect(isInDesign()).toBe(true);
+
+  await field.click();
+  await expect.poll(send).toBe(2);
+  expect(isInDesign()).toBe(true);
+  team.isAnswered();
+  await expect.poll(isInDesign).toBe(false);
+});
+
+it("goes when the answer to a bot that waits is not begun", async () => {
+  const team = waitingTeam("wait-2");
+  await using design = await open(ASKER, { team });
+  await writeToMarin(team);
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  await expect.poll(isInDesign).toBe(false);
 });
 
 it("stays out of the way of a text written on the canvas", async () => {
