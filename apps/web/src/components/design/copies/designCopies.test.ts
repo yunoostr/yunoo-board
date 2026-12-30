@@ -71,7 +71,7 @@ it("makes a frame a component as it is, and puts one around anything else", () =
   const made = makeComponent(treeOf(FILE), ["sign"], "Component 2", 0)!;
   const after = withDesignOperations(FILE, made.operations);
   expect(after.get("sign")!.parentId).toBe(made.id);
-  expect(componentsIn(after).map(({ props }) => props.name)).toEqual(["Card", "Component 2"]);
+  expect(componentsIn(after).map(({ name }) => name)).toEqual(["Card", "Component 2"]);
 });
 
 it("knows a component that would show itself, even through another", () => {

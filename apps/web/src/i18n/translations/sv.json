@@ -27699,5 +27699,25 @@
   "48f41a8b68e5d7ec": "Sök bland komponenterna",
   "05dfbe68df1c4caa": ["Infoga ", ["name"]],
   "79a9d41bc433900e": "Gör en ram till en komponent: dess kopior följer varje ändring.",
-  "d3dbfcc811b516f6": "Ingen komponent har det här namnet."
+  "d3dbfcc811b516f6": "Ingen komponent har det här namnet.",
+  "b1d9413eab17e251": "Normal",
+  "4c53e22e39267d0f": ["Tillstånd ", ["number"]],
+  "80fb0ccf30e8d63a": "Tillstånd",
+  "502c2928cca1b269": "Tillstånd",
+  "436c7c8ee0f0a482": "Lägg till ett tillstånd",
+  "26d8a32dad9a13ca": ["Namn på tillståndet ", ["name"]],
+  "137adfe616a23567": ["Ta bort tillståndet ", ["name"]],
+  "a88e9dc928e6208a": ["Ta bort tillståndet ”", ["name"], "”?"],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " kopia visar det."], "other": [["count"], " kopior visar det."] }
+    ],
+    " Välj tillståndet som ska visas i stället. Kopiornas egna texter och färger finns kvar."
+  ],
+  "3bfe1e8e2771791b": "Tillstånd att visa i stället",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " variant"], "other": [["count"], " varianter"] }]
+  ]
 }

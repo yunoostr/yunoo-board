@@ -52,7 +52,7 @@ it.effect("a bot makes a component, shows it again by its name, and changes one 
     });
     const { data: list } = yield* ask("design_list", {});
     assert.match(list.elements, /component frame "Card"/);
-    assert.match(list.elements, /instance .*of "Card"/);
+    assert.match(list.elements, /instance "Card"/);
     assert.match((yield* ask("design_look", { id: mug })).data.description, /Mug/);
 
     // The component changes: the copy follows, and keeps its text.
@@ -105,5 +105,36 @@ it.effect("tells a bot what a copy cannot do", () =>
       elements: [{ type: "instance", parent: ids.get("card"), settings: { component: "Card" } }],
     });
     assert.equal((yield* inFile(ids.get("mug")))?.version, 1);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("a bot draws the states of a component, and gives a copy another one", () =>
+  Effect.gen(function* () {
+    const state = (key: string, name: string, text: string) => [
+      { key, type: "frame", parent: "set", settings: { name, role: "component", width: 80 } },
+      { type: "text", parent: key, settings: { name: "Label", text } },
+    ];
+    const ids = yield* created([
+      { key: "set", type: "frame", settings: { name: "Button", role: "variants" } },
+      ...state("normal", "Normal", "Send"),
+      ...state("off", "Off", "Sent"),
+      {
+        key: "buy",
+        type: "instance",
+        settings: { component: "Button/Normal", parts: { Label: { text: "Buy" } } },
+      },
+    ]);
+    const buy = ids.get("buy");
+    assert.match((yield* ask("design_list", {})).data.elements, /"Button" of "Button\/Normal"/);
+    const answer = yield* ask("design_update", {
+      id: buy,
+      version: 1,
+      settings: { component: "Button/Off" },
+    });
+    assert.isFalse(answer.isError, answer.text);
+    assert.deepInclude((yield* read(buy)).settings, {
+      component: "Button/Off",
+      parts: { Label: { text: "Buy" } },
+    });
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );

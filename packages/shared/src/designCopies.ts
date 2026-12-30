@@ -1,10 +1,7 @@
 /**
- * Components: a frame drawn once (`role: "component"`) and shown by its copies, elements of type
- * `instance`. A copy says which component it shows and what it has of its own, by part. Its parts are
- * no elements of the file: `expandDesignCopies` draws them from the component as it is now, so a
- * change of the component reaches every copy, and what a copy has of its own stays.
- *
- * A component with several states is a frame (`role: "variants"`) that holds one component for each.
+ * Components: a frame (`role: "component"`) that copies show, elements of type `instance` that say only
+ * what they have of their own, by part. `expandDesignCopies` draws the parts, no elements of the file,
+ * from the component as it is now. A frame of `role: "variants"` holds one component for each state.
  */
 import { type DesignElement, DesignElementId, type DesignProps } from "@yunoo/contracts";
 
@@ -195,6 +192,16 @@ function insideOf(
   const inside = [...(held.get(id) ?? [])];
   for (const element of inside) inside.push(...(held.get(element.id) ?? []));
   return inside;
+}
+
+/** All that a component holds, each parent before what it holds, with what copies call it. */
+export function elementsInComponent(
+  elements: Elements,
+  id: string,
+): ReadonlyArray<{ readonly element: DesignElement; readonly name: string }> {
+  const inside = insideOf(childrenIn(elements), id);
+  const nameOf = partNames(inside);
+  return inside.map((element) => ({ element, name: nameOf(element) }));
 }
 
 /** Reads the components of a file, each once. */

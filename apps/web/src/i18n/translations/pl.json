@@ -29899,5 +29899,39 @@
   "48f41a8b68e5d7ec": "Szukaj w komponentach",
   "05dfbe68df1c4caa": ["Wstaw ", ["name"]],
   "79a9d41bc433900e": "Zamień ramkę w komponent: jego kopie będą przejmować każdą zmianę.",
-  "d3dbfcc811b516f6": "Żaden komponent nie ma tej nazwy."
+  "d3dbfcc811b516f6": "Żaden komponent nie ma tej nazwy.",
+  "b1d9413eab17e251": "Normalny",
+  "4c53e22e39267d0f": ["Stan ", ["number"]],
+  "80fb0ccf30e8d63a": "Stan",
+  "502c2928cca1b269": "Stany",
+  "436c7c8ee0f0a482": "Dodaj stan",
+  "26d8a32dad9a13ca": ["Nazwa stanu ", ["name"]],
+  "137adfe616a23567": ["Usuń stan ", ["name"]],
+  "a88e9dc928e6208a": ["Usunąć stan „", ["name"], "”?"],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia go pokazuje."],
+        "few": [["count"], " kopie go pokazują."],
+        "many": [["count"], " kopii go pokazuje."],
+        "other": [["count"], " kopii go pokazuje."]
+      }
+    ],
+    " Wybierz stan, który ma być pokazany zamiast niego. Własne teksty i kolory kopii pozostaną."
+  ],
+  "3bfe1e8e2771791b": "Stan pokazywany zamiast niego",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wariant"],
+        "few": [["count"], " warianty"],
+        "many": [["count"], " wariantów"],
+        "other": [["count"], " wariantu"]
+      }
+    ]
+  ]
 }

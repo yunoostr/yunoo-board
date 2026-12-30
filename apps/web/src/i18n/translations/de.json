@@ -28090,5 +28090,25 @@
   "48f41a8b68e5d7ec": "Komponenten durchsuchen",
   "05dfbe68df1c4caa": [["name"], " einfügen"],
   "79a9d41bc433900e": "Mache einen Rahmen zur Komponente: Seine Kopien folgen jeder Änderung.",
-  "d3dbfcc811b516f6": "Keine Komponente hat diesen Namen."
+  "d3dbfcc811b516f6": "Keine Komponente hat diesen Namen.",
+  "b1d9413eab17e251": "Normal",
+  "4c53e22e39267d0f": ["Zustand ", ["number"]],
+  "80fb0ccf30e8d63a": "Zustand",
+  "502c2928cca1b269": "Zustände",
+  "436c7c8ee0f0a482": "Zustand hinzufügen",
+  "26d8a32dad9a13ca": ["Name des Zustands ", ["name"]],
+  "137adfe616a23567": ["Zustand ", ["name"], " löschen"],
+  "a88e9dc928e6208a": ["Zustand „", ["name"], "“ löschen?"],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Kopie zeigt ihn."], "other": [["count"], " Kopien zeigen ihn."] }
+    ],
+    " Wähle den Zustand, der stattdessen gezeigt wird. Eigene Texte und Farben bleiben."
+  ],
+  "3bfe1e8e2771791b": "Stattdessen gezeigter Zustand",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " Variante"], "other": [["count"], " Varianten"] }]
+  ]
 }

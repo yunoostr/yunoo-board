@@ -11,24 +11,29 @@ import {
   isDesignComponent,
   patchBetween,
   readCopyPart,
+  showComponent,
 } from "@yunoo/shared/designCopies";
 import { mergeDesignProps, patchDesignProps } from "@yunoo/shared/designElement";
 import { resolveDesign } from "@yunoo/shared/designLibrary";
 import * as Result from "effect/Result";
 
 import { fromBotSettings, type ImportedFonts, toBotSettings } from "./botSettings.ts";
-import type { DesignTree } from "./designTree.ts";
+import { componentName, type DesignTree } from "./designTree.ts";
 import { isObject, type Json } from "./json.ts";
 import { type SavedStyles, savedStylesIn } from "./savedStyles.ts";
 
 type Elements = ReadonlyMap<string, DesignElement>;
 
-/** The components on the pages, which a bot may name. */
+/** The components on the pages, which a bot may name. A state is "Card/Hover". */
 export const componentsNamed = (elements: Iterable<DesignElement>, tree: DesignTree) =>
   savedStylesIn(
     [...elements]
       .filter((element) => isDesignComponent(element) && isOnPage(tree, element))
-      .map(({ id, props }) => ({ id, type: "component", props })),
+      .map((element) => ({
+        id: element.id,
+        type: "component",
+        props: { name: componentName(tree, element) ?? "" },
+      })),
   );
 const isOnPage = (tree: DesignTree, { type, parentId }: DesignElement): boolean => {
   if (parentId === null) return type === "page";
@@ -118,7 +123,7 @@ export function copyFromBot(
           : `component: expected one of ${labels.join(", ")}.`,
       );
     }
-    take({ component: shown.id });
+    take(showComponent(elements, now, shown.id));
   }
   const seenNow = () => resolveDesign(new Map([...elements, [copy.id, now]]));
   if (Object.keys(settings).length > 0) {

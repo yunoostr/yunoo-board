@@ -27924,5 +27924,37 @@
   "48f41a8b68e5d7ec": "Buscar nos componentes",
   "05dfbe68df1c4caa": ["Inserir ", ["name"]],
   "79a9d41bc433900e": "Transforme um quadro em componente: as cópias seguem cada mudança dele.",
-  "d3dbfcc811b516f6": "Nenhum componente tem esse nome."
+  "d3dbfcc811b516f6": "Nenhum componente tem esse nome.",
+  "b1d9413eab17e251": "Normal",
+  "4c53e22e39267d0f": ["Estado ", ["number"]],
+  "80fb0ccf30e8d63a": "Estado",
+  "502c2928cca1b269": "Estados",
+  "436c7c8ee0f0a482": "Adicionar um estado",
+  "26d8a32dad9a13ca": ["Nome do estado ", ["name"]],
+  "137adfe616a23567": ["Excluir o estado ", ["name"]],
+  "a88e9dc928e6208a": ["Excluir o estado “", ["name"], "”?"],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia o mostra."],
+        "many": [["count"], " cópias o mostram."],
+        "other": [["count"], " cópias o mostram."]
+      }
+    ],
+    " Escolha o estado a mostrar no lugar. Os textos e as cores próprios das cópias ficam."
+  ],
+  "3bfe1e8e2771791b": "Estado a mostrar no lugar",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " variante"],
+        "many": [["count"], " variantes"],
+        "other": [["count"], " variantes"]
+      }
+    ]
+  ]
 }

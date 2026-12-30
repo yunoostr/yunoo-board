@@ -28122,5 +28122,37 @@
   "48f41a8b68e5d7ec": "Rechercher dans les composants",
   "05dfbe68df1c4caa": ["Insérer ", ["name"]],
   "79a9d41bc433900e": "Faites d’un cadre un composant : ses copies suivent chacun de ses changements.",
-  "d3dbfcc811b516f6": "Aucun composant ne porte ce nom."
+  "d3dbfcc811b516f6": "Aucun composant ne porte ce nom.",
+  "b1d9413eab17e251": "Normal",
+  "4c53e22e39267d0f": ["État ", ["number"]],
+  "80fb0ccf30e8d63a": "État",
+  "502c2928cca1b269": "États",
+  "436c7c8ee0f0a482": "Ajouter un état",
+  "26d8a32dad9a13ca": ["Nom de l’état ", ["name"]],
+  "137adfe616a23567": ["Supprimer l’état ", ["name"]],
+  "a88e9dc928e6208a": ["Supprimer l’état « ", ["name"], " » ?"],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie l’affiche."],
+        "many": [["count"], " copies l’affichent."],
+        "other": [["count"], " copies l’affichent."]
+      }
+    ],
+    " Choisissez l’état à afficher à la place. Leurs propres textes et couleurs restent."
+  ],
+  "3bfe1e8e2771791b": "État à afficher à la place",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " variante"],
+        "many": [["count"], " variantes"],
+        "other": [["count"], " variantes"]
+      }
+    ]
+  ]
 }

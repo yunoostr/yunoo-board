@@ -27484,5 +27484,25 @@
   "48f41a8b68e5d7ec": "Search the components",
   "05dfbe68df1c4caa": ["Insert ", ["name"]],
   "79a9d41bc433900e": "Make a frame a component: its copies follow each change of it.",
-  "d3dbfcc811b516f6": "No component has this name."
+  "d3dbfcc811b516f6": "No component has this name.",
+  "b1d9413eab17e251": "Normal",
+  "4c53e22e39267d0f": ["State ", ["number"]],
+  "80fb0ccf30e8d63a": "State",
+  "502c2928cca1b269": "States",
+  "436c7c8ee0f0a482": "Add a state",
+  "26d8a32dad9a13ca": ["Name of the state ", ["name"]],
+  "137adfe616a23567": ["Delete the state ", ["name"]],
+  "a88e9dc928e6208a": ["Delete the state “", ["name"], "”?"],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " copy shows it."], "other": [["count"], " copies show it."] }
+    ],
+    " Choose the state to show instead. Texts and colors of their own stay."
+  ],
+  "3bfe1e8e2771791b": "State to show instead",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " variant"], "other": [["count"], " variants"] }]
+  ]
 }
