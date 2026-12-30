@@ -21,7 +21,7 @@ const unit = (point: DesignPoint): DesignPoint => {
 };
 
 /** Without those a hand did not mean to tell apart. The last one stays: the line ends there. */
-function spaced(points: Points, least: number): Array<DesignPoint> {
+export function spaced(points: Points, least: number): Array<DesignPoint> {
   const kept: Array<DesignPoint> = [];
   for (const point of points) {
     const before = kept.at(-1);
@@ -32,11 +32,13 @@ function spaced(points: Points, least: number): Array<DesignPoint> {
   return kept;
 }
 
+/** Points to look at for a way: a hand that scribbles in one place never gets far from it. */
+const MOST_LOOKS = 32;
 /** The way from one of the points, `step` by `step`, as far as `reach`: one point alone may be off. */
 function wayFrom(points: Points, index: number, step: 1 | -1, reach: number): DesignPoint {
   const from = points[index]!;
   let at = index;
-  while (points[at + step] !== undefined) {
+  while (points[at + step] !== undefined && Math.abs(at - index) < MOST_LOOKS) {
     at += step;
     if (lengthOf(minus(points[at]!, from)) >= reach) break;
   }
@@ -75,6 +77,7 @@ const curve = (from: DesignPoint, out: DesignPoint, into: DesignPoint, to: Desig
 function nearestCurve(
   points: Points,
   shares: ReadonlyArray<number>,
+  length: number,
   leaving: DesignPoint,
   coming: DesignPoint,
 ): DesignCurve {
@@ -97,20 +100,40 @@ function nearestCurve(
   const span = lengthOf(minus(to, from));
   const [out, into] =
     Math.abs(size) < 1e-12 ? [0, 0] : [(d * c - e * b) / size, (a * e - b * d) / size];
-  // Handles that go back, or that are lost: a third of the way is what a plain curve has.
-  const isPlain = out < span * 1e-3 || into < span * 1e-3;
+  // Handles that go back, are lost or are longer than the line: a third of the way is what a plain
+  // curve has.
+  const isPlain = Math.min(out, into) < span * 1e-3 || Math.max(out, into) > length;
   const [one, other] = isPlain ? [span / 3, span / 3] : [out, into];
   return curve(from, plus(from, scaled(leaving, one)), plus(to, scaled(coming, other)), to);
 }
 
-const sharesAlong = (points: Points): ReadonlyArray<number> => {
+/** Between two points alone, a curve that goes no farther than `room` from the line between them. */
+function shortCurve(
+  from: DesignPoint,
+  to: DesignPoint,
+  leaving: DesignPoint,
+  coming: DesignPoint,
+  room: number,
+): DesignCurve {
+  const span = lengthOf(minus(to, from));
+  const along = unit(minus(to, from));
+  const handle = (way: DesignPoint, ahead: DesignPoint) => {
+    const forth = dot(way, ahead);
+    const aside = forth <= 0 ? 1 : Math.sqrt(Math.max(0, 1 - forth * forth));
+    return scaled(way, Math.min(span / 3, aside === 0 ? span : room / aside));
+  };
+  const back = scaled(along, -1);
+  return curve(from, plus(from, handle(leaving, along)), plus(to, handle(coming, back)), to);
+}
+
+function alongLine(points: Points) {
   let length = 0;
   const lengths = points.map((point, index) => {
     length += index === 0 ? 0 : lengthOf(minus(point, points[index - 1]!));
     return length;
   });
-  return lengths.map((each) => each / length);
-};
+  return { length, shares: lengths.map((each): number => each / length) };
+}
 
 /** Newton's step towards the place of the curve that is nearest to `point`. */
 function nearerShare(fitted: DesignCurve, point: DesignPoint, share: number): number {
@@ -148,6 +171,33 @@ function farthest(points: Points, fitted: DesignCurve, shares: ReadonlyArray<num
   return { most, at };
 }
 
+const offLine = (from: DesignPoint, to: DesignPoint, point: DesignPoint) => {
+  const way = minus(to, from);
+  const share = dot(minus(point, from), way) / dot(way, way);
+  return lengthOf(minus(point, plus(from, scaled(way, Math.min(1, Math.max(0, share))))));
+};
+/**
+ * The other way round: where the curve leaves the line from one point to the next by more than `room`,
+ * as the hand did not go there. Null when it does nowhere.
+ */
+function straysAt(
+  points: Points,
+  fitted: DesignCurve,
+  shares: ReadonlyArray<number>,
+  room: number,
+): number | null {
+  let [most, at]: [number, number | null] = [room, null];
+  for (let index = 1; index < points.length; index++) {
+    const [before, after] = [shares[index - 1]!, shares[index]!];
+    for (const part of [0.25, 0.5, 0.75]) {
+      const place = curveAt(fitted, before + (after - before) * part);
+      const off = offLine(points[index - 1]!, points[index]!, place);
+      if (off > most) [most, at] = [off, Math.min(index, points.length - 2)];
+    }
+  }
+  return at;
+}
+
 const TRIES = 5;
 /** At 80 letters each, which is more than one takes, a path can still be written. */
 const MOST_CURVES = DESIGN_LIMITS.pathLength / 80;
@@ -158,32 +208,32 @@ function curvesAlong(
   tolerance: number,
 ): ReadonlyArray<DesignCurve> {
   const made: Array<DesignCurve> = [];
+  const room = 2 * tolerance;
   // A list instead of calls: a long line may be cut thousands of times.
   const left = [{ points: all, leaving: leavingFirst, coming: comingLast }];
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
     const { points, leaving, coming } = next;
     if (points.length === 2) {
-      made.push(nearestCurve(points, [0, 1], leaving, coming));
+      made.push(shortCurve(points[0]!, points[1]!, leaving, coming, room));
       continue;
     }
-    let shares = sharesAlong(points);
-    let fitted = nearestCurve(points, shares, leaving, coming);
+    const { length, shares: first } = alongLine(points);
+    let shares = first;
+    let fitted = nearestCurve(points, shares, length, leaving, coming);
     let off = farthest(points, fitted, shares);
     for (let index = 0; index < TRIES && off.most > tolerance ** 2; index++) {
       // Too far for a few steps to change that.
       if (off.most > (6 * tolerance) ** 2) break;
       shares = shares.map((share, at) => nearerShare(fitted, points[at]!, share));
-      fitted = nearestCurve(points, shares, leaving, coming);
+      fitted = nearestCurve(points, shares, length, leaving, coming);
       off = farthest(points, fitted, shares);
     }
-    if (off.most <= tolerance ** 2) {
+    const at = off.most > tolerance ** 2 ? off.at : straysAt(points, fitted, shares, room);
+    if (at === null) {
       made.push(fitted);
       continue;
     }
-    const { at } = off;
-    const through = unit(
-      minus(wayFrom(points, at, 1, 2 * tolerance), wayFrom(points, at, -1, 2 * tolerance)),
-    );
+    const through = unit(minus(wayFrom(points, at, 1, room), wayFrom(points, at, -1, room)));
     left.push(
       { points: points.slice(at), leaving: through, coming },
       { points: points.slice(0, at + 1), leaving, coming: scaled(through, -1) },

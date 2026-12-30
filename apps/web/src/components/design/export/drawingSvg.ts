@@ -350,9 +350,14 @@ export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
 
   /** The part itself only when it shows: what a frame cuts away is not in the file either. */
   const drawn = (shape: DesignNode): ReadonlyArray<Node> => {
-    const { element, box, children } = shape;
+    const { element, box, children, mask } = shape;
     const { type, props } = element;
-    const held = children.flatMap(drawn);
+    const inside = children.flatMap(drawn);
+    // Here, as a mask itself leaves nothing to see and is not among what shows.
+    const held =
+      mask === undefined || inside.length === 0
+        ? inside
+        : clipped({ d: mask.d, "clip-rule": mask.isEvenOdd ? "evenodd" : undefined }, inside);
     const isOutlined = type === "line" || type === "polygon" || type === "star" || type === "path";
     const parts = isDesignBox(type)
       ? boxParts(shape, held)
@@ -364,12 +369,7 @@ export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
             ? [...pictures.content(props, box), ...boxStrokes(shape)]
             : isOutlined
               ? outline(shape)
-              : shape.mask !== undefined && held.length > 0
-                ? clipped(
-                    { d: shape.mask.d, "clip-rule": shape.mask.isEvenOdd ? "evenodd" : undefined },
-                    held,
-                  )
-                : held;
+              : held;
     if (parts.length === 0) return [];
     const { opacity } = props;
     const blend = blendOf(props);

@@ -5,7 +5,7 @@ import type { DesignTree } from "../designTree";
 import type { DesignPoint } from "../designView";
 import { drawPath } from "../pen/penChanges";
 import { freeHolderAt } from "../pen/penGestures";
-import { fitStroke, roughStroke } from "./fitStroke";
+import { fitStroke, roughStroke, spaced } from "./fitStroke";
 
 export interface DesignPencil {
   readonly width: number;
@@ -16,10 +16,8 @@ export interface DesignPencil {
 /** How far a hand has to go for another point, and how far the curves may be from it, on screen. */
 const STEP = 0.5;
 const TOLERANCE = 1.2;
-/** Of one stroke: minutes of drawing without a stop. Past it, one in two is left out. */
-const MOST_POINTS = 20_000;
-/** As many as can be shown while the hand goes on. */
-const MOST_SHOWN = 4_000;
+/** Of one stroke, however long a hand scribbles: past it, points are farther from each other. */
+const MOST_POINTS = 4_000;
 
 export interface PencilStroke {
   readonly id: string;
@@ -38,21 +36,25 @@ export function pencilStroke(
   }: { readonly id: string; readonly zoom: number; readonly pencil: DesignPencil },
 ): PencilStroke {
   let points = [from];
+  let latest = from;
+  let step = STEP / zoom;
   const { width, isRound } = pencil;
   return {
     id,
     add: (more) => {
       for (const point of more) {
         const last = points.at(-1)!;
-        if (Math.hypot(point.x - last.x, point.y - last.y) * zoom >= STEP) points.push(point);
+        if (Math.hypot(point.x - last.x, point.y - last.y) >= step) points.push(point);
+        latest = point;
       }
-      if (points.length > MOST_POINTS) points = points.filter((_, index) => index % 2 === 0);
+      while (points.length > MOST_POINTS) {
+        step *= 2;
+        points = spaced(points, step);
+      }
     },
     draw: (tree, isDone) => {
-      const every = Math.ceil(points.length / MOST_SHOWN);
-      const path = isDone
-        ? fitStroke(points, TOLERANCE / zoom)
-        : roughStroke(points.filter((_, index) => index % every === 0));
+      const all = points.at(-1) === latest ? points : [...points, latest];
+      const path = isDone ? fitStroke(all, TOLERANCE / zoom) : roughStroke(all);
       const stroke = { width, ...(isRound && { isRound }) };
       return drawPath(tree, freeHolderAt(tree, from), id, path, stroke).operations;
     },

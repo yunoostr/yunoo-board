@@ -15,6 +15,23 @@ const farthest = (points: ReadonlyArray<DesignPoint>, path: DesignPath) => {
     ...points.map(({ x, y }) => Math.min(...spots.map((at) => Math.hypot(at.x - x, at.y - y)))),
   );
 };
+/** How far the path goes at most from the straight lines between `points`. */
+const strays = (points: ReadonlyArray<DesignPoint>, path: DesignPath) => {
+  const lines = points.slice(1).map((to, index) => ({ from: points[index]!, to }));
+  const off = (at: DesignPoint) =>
+    Math.min(
+      ...lines.map(({ from, to }) => {
+        const [x, y] = [to.x - from.x, to.y - from.y];
+        const share = ((at.x - from.x) * x + (at.y - from.y) * y) / (x * x + y * y || 1);
+        const near = Math.min(1, Math.max(0, share));
+        return Math.hypot(at.x - from.x - x * near, at.y - from.y - y * near);
+      }),
+    );
+  const spots = path
+    .flatMap(designCurves)
+    .flatMap((curve) => Array.from({ length: 41 }, (_, step) => curveAt(curve, step / 40)));
+  return Math.max(...spots.map(off));
+};
 const drawn = (count: number, at: (share: number) => DesignPoint) =>
   Array.from({ length: count }, (_, index) => at(index / (count - 1)));
 const wave = (share: number) => ({ x: 400 * share, y: 60 * Math.sin(share * 4 * Math.PI) });
@@ -32,6 +49,38 @@ describe("a pencil stroke", () => {
   it("goes through the few points of a fast gesture", () => {
     const points = drawn(12, wave);
     expect(farthest(points, fitStroke(points, 1.2))).toBeLessThan(1.4);
+  });
+
+  it("goes nowhere the hand did not, however fast it was", () => {
+    const quick = [
+      { x: 0, y: 0 },
+      { x: 1, y: -32 },
+      { x: 3, y: -59 },
+      { x: 3, y: -78 },
+      { x: 2, y: -107 },
+      { x: 2, y: -116 },
+    ];
+    expect(strays(quick, fitStroke(quick, 1.2))).toBeLessThan(3);
+    let seed = 7;
+    const some = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let stroke = 0; stroke < 300; stroke++) {
+      let [angle, bend] = [some() * 7, 0];
+      const speed = 4 + some() * 40;
+      const points = [{ x: 0, y: 0 }];
+      for (let left = 4 + some() * 40; left > 0; left--) {
+        bend = (bend + (some() - 0.5) / 2) * 0.85;
+        // A sharp turn now and then.
+        angle += bend + (some() < 0.05 ? (some() - 0.5) * 5 : 0);
+        const [last, length] = [points.at(-1)!, speed * (0.4 + some())];
+        points.push({
+          x: Math.round(last.x + length * Math.cos(angle)),
+          y: Math.round(last.y + length * Math.sin(angle)),
+        });
+      }
+      const path = fitStroke(points, 1.2);
+      expect(strays(points, path)).toBeLessThan(3);
+      expect(farthest(points, path)).toBeLessThan(3);
+    }
   });
 
   it("keeps a sharp turn sharp", () => {
