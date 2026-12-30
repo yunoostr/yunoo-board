@@ -4,7 +4,7 @@ export interface ReadingView {
   readonly height: number;
   /** The room between the header and the answers. */
   readonly room: number;
-  /** What is left to scroll before the end of the conversation, where the text ends. */
+  /** What is left to scroll before the text ends. Below 0 once its end is higher than the answers. */
   readonly below: number;
 }
 

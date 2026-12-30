@@ -22,7 +22,7 @@ export function usePageReading(onRead: () => void) {
 
   const view = () => {
     const { height, room, scroll } = place.current;
-    return { height, room, below: Math.max(0, height - scroll - room) };
+    return { height, room, below: height - scroll - room };
   };
   const look = () => {
     if (drawing.current > 0 || performance.now() < settledAt.current) return;
