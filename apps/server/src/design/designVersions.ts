@@ -23,6 +23,7 @@ import {
   unlinkedDesignProps,
 } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
+import { relinkedDesignProps } from "@yunoo/shared/designScreens";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -66,6 +67,13 @@ export const HAND_WORK: DesignWork = {
   title: Effect.succeed(null),
   sourceAt: null,
 };
+
+const KEPT_TRACK = "kept:";
+/** One track is kept, and the others deleted: a version of its own, which nothing goes on over. */
+export const keptTrackWork = (batchId: string): DesignWork => ({
+  ...HAND_WORK,
+  series: `${KEPT_TRACK}${batchId}`,
+});
 
 interface VersionRow {
   readonly id: string;
@@ -155,11 +163,13 @@ export const recordDesignVersion = Effect.fn("designVersions.record")(function* 
         (at - Date.parse(last.endedAt) > HAND_PAUSE_MS ||
           at - Date.parse(last.startedAt) > HAND_LENGTH_MS);
       // A request stays one version while others draw too, but nothing goes on over a restored
-      // version: what was there before it must stay in the list.
+      // version or a kept track: what was there before it must stay in the list.
       const since = yield* sql`
         SELECT 1 FROM design_versions
         WHERE file_id = ${fileId} AND first_revision > ${last.last}
-          AND (${work.isRequest ? 0 : 1} = 1 OR kind <> 'drawn')
+          AND (
+            ${work.isRequest ? 0 : 1} = 1 OR kind <> 'drawn' OR series LIKE ${`${KEPT_TRACK}%`}
+          )
         LIMIT 1
       `;
       if (!isOver && since.length === 0) {
@@ -459,9 +469,21 @@ export const designCopyOperations = (input: {
     if (source.type !== DESIGN_COPY || changed.has(source.id)) return element;
     return source.id === element.id ? source : [];
   });
+  // The screens of the new page open each other, not those of the page it was made from.
+  const screens = new Set(
+    drawn.filter(({ parentId }) => parentId === page.id).map(({ id }) => id as string),
+  );
+  const screenOf = (id: string) => (screens.has(id) ? copyId(id) : null);
+  const { start, ...pageProps } = page.props;
+  const newStart = typeof start === "string" ? screenOf(start) : null;
   const propsOf = ({ type, props }: DesignElement) => {
     // The component is the one that is on its page.
-    const { role: _role, part: _part, component, ...rest } = unlinkedDesignProps(props, isKnown);
+    const {
+      role: _role,
+      part: _part,
+      component,
+      ...rest
+    } = relinkedDesignProps(unlinkedDesignProps(props, isKnown), screenOf);
     return type === DESIGN_COPY ? { ...rest, component: component! } : rest;
   };
   return downwards(byParent(drawn), [seen.get(page.id)!]).map((element) => ({
@@ -471,7 +493,10 @@ export const designCopyOperations = (input: {
     order:
       element.id === page.id ? placeDesignElements(pages, pages.length).orders[0]! : element.order,
     elementType: element.type,
-    props: element.id === page.id ? { ...element.props, name: input.name } : propsOf(element),
+    props:
+      element.id === page.id
+        ? { ...pageProps, name: input.name, ...(newStart !== null && { start: newStart }) }
+        : propsOf(element),
   }));
 };
 

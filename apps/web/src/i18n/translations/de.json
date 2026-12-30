@@ -28,6 +28,7 @@
   "aa7a3de97e94ec43": [["organization"], " beschränkt Threads auf „Vollzugriff“."],
   "c1e039b61ec84041": "Die Claude-Einstellungen deiner Organisation schalten den Auto-Modus ab.",
   "d9d985895fec59a3": "Deine Claude-Einstellungen schalten den Auto-Modus ab.",
+  "8af59ef83f6686d7": "Testen",
   "ee9ff58cbf4e181d": "Die Claude-Einstellungen dieses Projekts schalten den Auto-Modus ab.",
   "4066a6fa46581d96": "Die Claude-Einstellungen schalten den Auto-Modus ab.",
   "38a44e5419e8155a": [
@@ -424,6 +425,7 @@
     ["tool"],
     " auf dem Server-Host an oder speichere hier ein Token."
   ],
+  "afbfa957956277c3": "Der Server hat nicht geantwortet",
   "98ab3de98919a4ea": [["provider"], " konnte nicht überprüft werden. ", ["detail"]],
   "5887433c45d03e78": "Thread kopiert",
   "f8dd92a3549f906f": "Thread konnte nicht kopiert werden",
@@ -3087,6 +3089,7 @@
   "0c2ec130fcde3ee4": [["host"], " hat eine inkompatible Serverkonfiguration gesendet."],
   "e64a058cde21bcdc": "Aktualisiere Client und Server auf kompatible Versionen.",
   "2682ac8c9cb59733": "Upload fehlgeschlagen. Zum Wiederholen tippen.",
+  "47325292222d5f70": "Zu diesen Varianten, von links nach rechts:",
   "e8e07f50232cd188": "0 Byte",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -3541,6 +3544,7 @@
   "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
   "6c9cb181dee397d3": ["Wartet · ", ["label"]],
   "d6e16bc660376879": ["Läuft · ", ["label"]],
+  "4276b480878954c7": "Dieser Bildschirm ist nicht mehr auf dieser Seite: Tippen öffnet nichts.",
   "82aeb2358dc16045": ["Wartet auf ", ["groups"]],
   "1bd9dfcadea4c554": ["Führt ", ["groups"], " aus"],
   "d0a56145cb89b208": "Wartet auf einen Subagenten",
@@ -3558,6 +3562,7 @@
   "756cd5b9680a8ab3": "Ziel hat ein Nutzungslimit erreicht",
   "f3ab6e5bf749dd05": "Ziel hat sein Token-Budget erreicht",
   "caf3f25b645c4205": "Ziel erreicht",
+  "1cc5e186304463c9": ["Öffnet ", ["name"]],
   "c2c6dc4b52093b02": [["used"], " Tokens"],
   "7c23536b145592bd": [["used"], " / ", ["budget"], " Tokens"],
   "74af4f04a85b01e1": [
@@ -4951,6 +4956,7 @@
       }
     ]
   ],
+  "52ad46f5fa6462bf": "Link entfernen",
   "9eb22a422b56c8e6": [
     [
       "status",
@@ -4993,6 +4999,7 @@
       }
     ]
   ],
+  "dcada85726c8bf08": "Behalten",
   "234510187025cc9d": [
     [
       "status",
@@ -6304,6 +6311,7 @@
   "1559aff73eae2b24": "Gespeicherte Browsereinstellungen konnten nicht geladen werden.",
   "34c59c18996e6305": "Der integrierte Browser ist in dieser Laufzeitumgebung nicht verfügbar.",
   "1045cbe6ba1ca0f2": "Links können nicht geöffnet werden.",
+  "5783fbf779884c44": "Richtung der Bewegung",
   "d59edc0d2a9000c6": [
     "localhost:",
     ["port"],
@@ -7235,6 +7243,7 @@
       }
     ]
   ],
+  "4774bdba242e12ec": "Größe des Bildschirms",
   "dd0d376a9100cb49": ["Git-Aktionen für ", ["name"]],
   "2baafdd458681dbe": "Git-Aktionen",
   "ef55448144914e38": "Optionen für Git-Aktionen",
@@ -9462,6 +9471,7 @@
   "da538f16f19de0d3": "Wird geladen…",
   "dacf6177fe6548f3": "Bearbeiten",
   "b67f7e6a8a77ed20": "Dieser Skill ist nicht mehr auf diesem Computer. Seine Bots haben ihn noch aktiviert.",
+  "b1b315bfbcb10f94": ["Zurück zu ", ["name"]],
   "b7821f48d0e9e7fb": "Von seinen Bots entfernen",
   "55988449bff9f444": "Meine Bots",
   "8c295c50ce8690f3": [
@@ -9936,6 +9946,7 @@
   "dea11b383a64a7fb": "Bis Sie Ihre Änderungen übernehmen, werden Aufrufe nicht geprüft.",
   "7722c14ec6e17f96": "Bis Sie Ihre Änderungen übernehmen, werden Aufrufe weiterhin geprüft.",
   "04e27bd1d893015f": "Einen doppelt erhaltenen Aufruf ignorieren",
+  "74e6807ba8d98c07": "Mit einem Bildschirm verknüpfen",
   "3db924ad1f25318b": "Grenze",
   "1edc4c99d071ca67": "60 Aufrufe pro Minute",
   "54a91ff60df73f67": "Läuft auf",
@@ -10672,6 +10683,7 @@
   "24cb27df6ff1c9fc": "Zustimmen",
   "29325e1346ffb396": "Die Schaltfläche, die ablehnt",
   "baa1c705e0cb047d": "Nichts weiter",
+  "f296758d97a0d66e": "Nach rechts",
   "cff9792d57706a8a": "Wenn",
   "49c0e6e171cf7247": "oder",
   "4938dad2120bb082": "und",
@@ -10818,6 +10830,7 @@
   "42c83fa0806f7253": "Dort endet sie.",
   "7b20edcf86001346": [["service"], " ist nicht verbunden"],
   "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
+  "36e4678d098cd9b4": "Übergang",
   "4287a6222ead896e": ["„", ["name"], "“ aktivieren?"],
   "3890f6880b176409": "Was sie tun wird",
   "d1e37949be64f38d": "Schließen",
@@ -11044,6 +11057,7 @@
     ]
   ],
   "7462418729bde5ae": "Was eingegangen ist und noch nicht gelesen wurde, startet nichts.",
+  "4fc80f0e29e0cd40": "Der Bildschirm dieses Links ist nicht mehr auf dieser Seite.",
   "4379c75c7454a452": [
     ["count"],
     " Durchläufe warten, bis sie an der Reihe sind, das ist das Maximum."
@@ -11189,6 +11203,7 @@
   "4e5d11053839eb30": "das Projekt existiert nicht mehr",
   "eab6f4cffa02b820": "das Issue oder der Pull Request wurde nicht gefunden",
   "0fb02f578def3218": ["der Status „", ["state"], "“ existiert nicht mehr"],
+  "e49390b86b6d6c6b": "Test beenden",
   "1644b974a74f0209": ["der Workflow „", ["workflow"], "“ wurde nicht gefunden"],
   "9e793f640d0e7916": ["der Workflow „", ["workflow"], "“ nimmt nicht an, was er erhält"],
   "524a3cd508fb343b": [["service"], " lässt dieses Konto nur lesen"],
@@ -11628,6 +11643,7 @@
   ],
   "a261d1f326412f89": ["das Repository ", ["repository"], " antwortet wieder für ", ["project"]],
   "2834177aa234bcc2": ["das Jira-Projekt ", ["jiraProject"], " antwortet wieder für ", ["project"]],
+  "d3e5ae0cf6cb2474": "Link",
   "abb69e091f6eb732": ["das Team ", ["team"], " antwortet wieder für ", ["project"]],
   "acc5e99b66a970b8": [["project"], " kann wieder gelesen werden"],
   "b3c5588e814a0982": [["service"], " antwortet wieder für ", ["project"]],
@@ -11901,6 +11917,7 @@
   "8dced8b10fa156e7": "Der Bot oder der Thread, der sie gesendet hat, existiert nicht mehr",
   "5607ef00c3517fe5": "Sie hatten diesen Austausch gestoppt",
   "7e99f872cb2fd64d": "ein gelöschter Bot",
+  "e51b0cbeb3a47ad6": ["Gesendet an ", ["name"]],
   "378d7fad5b775524": "Richtung",
   "cc61c0e08d01bcfe": "Alle",
   "332943320400df11": "Empfangen",
@@ -12014,6 +12031,7 @@
   "eddae624c2e82f98": "Foto importieren",
   "2eccbe7e23b8cee9": "Gib ihm einen Namen und eine Rolle und wähle dann sein Gesicht.",
   "d32f7558cb7a7910": "Seine Rolle",
+  "08ee90ad98121cd7": "Nach unten",
   "aae266e082dc11df": "Neben deinem Team",
   "b0ad61f8425cc096": "Zufällig",
   "11a2eef5a8333f19": "Foto entfernen",
@@ -12443,6 +12461,7 @@
   "0e40afc9b250553b": "Projekt",
   "e77138751ebb3336": "Projekt-Skill",
   "fafab0bfb3ad9d97": "Persönlich",
+  "4e51b97958477b37": "Test hier beginnen",
   "d97769037cd3f5c1": "Persönlicher Skill",
   "73c7d011dc4a1460": "System",
   "aa1023c0da042671": "System-Skill",
@@ -13758,6 +13777,7 @@
   "0f8308bcf13f9677": "Kontextübergabe in diesem Chat öffnen",
   "f1026d907399cab9": "Subagent öffnen",
   "6742274b2a6874d7": "Übergeordneten Agenten in diesem Chat öffnen",
+  "7d11881e9a9134cd": "Nach links",
   "2f99392641dd648d": "Fork in diesem Chat öffnen",
   "d953677bb0d9bf59": "Übergeordneten Thread in diesem Chat öffnen",
   "9700c9049eca60f7": "Verwandte Threads",
@@ -13784,6 +13804,7 @@
   "205aebd39280171b": "Abstammung",
   "06dea1c0b1c820eb": "Subagenten im Panel öffnen",
   "e9cc11706d0f04d4": "Weitere Thread-Aktionen",
+  "9f7e11e10f43ec0f": "Neu starten",
   "e570baebc968676c": ["Nebenchats · ", ["runningSideChats"], " laufen"],
   "f3867dc4375508d8": "Nebenchats",
   "89dbdb4e59a009c0": [
@@ -15349,6 +15370,7 @@
   "118c1c3478dc67f9": "Diese EPUB-Datei enthält keine lesbaren Kapitel oder Bildseiten.",
   "38ddc7b1336999bb": "Eine Notebook-Zelle ist zu groß für die Vorschau.",
   "0215dca0f25dada7": "Die Vorschau unterstützt Notebooks der Version 4 mit bis zu 500 Zellen.",
+  "3ee840333c37fba7": "Auf dieser Seite ist kein Bildschirm mehr.",
   "aa896fe79afbd359": "Eine Notebook-Zelle hat zu viele Ausgaben für die Vorschau.",
   "e21a8418bb3ade45": "Dies ist kein gültiges Rich-Text-Dokument.",
   "d99058ae41ef9e3f": "Die Rich-Text-Vorschau ist auf 500 Seiten beschränkt.",
@@ -15544,6 +15566,7 @@
   "ab4993bda49324a2": "Diese Nachricht ist abgelegt: Ihre Ausführungen gingen weiter oder wurden gestoppt, oder du hast sie abgelegt.",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
   "5a82e9a79fe278f7": "Diese Nachricht ist abgelegt.",
+  "44463a200e61f56b": "Dieser Link öffnet nichts",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
   "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
@@ -16357,6 +16380,7 @@
   "271368293f28803c": "Willkommen",
   "6736fa884520a914": "Projekte · nach deinem ersten bereiten Agenten",
   "20ef7845b99603bb": "Wird importiert…",
+  "f45c69c2c1532a94": "Dauer des Übergangs",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -17209,6 +17233,7 @@
     ]
   ],
   "050b22cc7940fd2c": "Größe der PR-Code-Dateien ändern",
+  "7163adf2bddeb6fa": [["value"], " ms"],
   "c55f7505a683844c": [
     [
       "term",
@@ -17661,6 +17686,7 @@
       }
     ]
   ],
+  "049d5221d83c90c0": "Schieben",
   "f02a7d2cb457ef60": "Branch-Name kopiert",
   "a6881a37378baf12": [
     "Neue Commits wurden gepusht. Ein Merge oder Review gilt weiterhin für ",
@@ -19176,6 +19202,7 @@
   "a71dbfe78544267d": [["title"], " löschen"],
   "e2bc2d1444889418": "Aktion für archivierten Thread fehlgeschlagen",
   "b248f0d328e78d43": "Archivierte Threads werden geladen",
+  "512fb5b4fd72f94d": [["name"], " zu diesen Varianten fragen"],
   "27c561953cf60eb0": "Archivierte Threads konnten nicht geladen werden",
   "e15dec65e9af7991": "Keine archivierten Threads",
   "d0091af66f464127": "Verbundene Umgebungen werden geprüft.",
@@ -19341,6 +19368,7 @@
   "da583f96e4c5b5b7": "Mehr Threads gleichzeitig",
   "c62bdb086fa144a4": "Speicherordner",
   "cd57bf61f8f39db7": ["Schreibe an ", ["name"]],
+  "7079474816e2533f": [["name"], " behalten"],
   "7c755515d2f3b923": "Eine Datei pro Thema und Datum, verlinkt aus MEMORY.md.",
   "7a239ad2f0a2f18c": [
     ["path"],
@@ -19358,6 +19386,7 @@
   "54cc409f4767ddae": [["name"], " löschen?"],
   "7e4363f5e04a61b6": "Der Ordner wird in den Papierkorb verschoben.",
   "44c29ee7efda44de": ["Der Ordner wird in ", ["path"], " in den Papierkorb verschoben."],
+  "917d41b30449d842": "Was die Seite verlassen hat, ist im Verlauf.",
   "058644f54de0edb1": [
     "Der Ordner wird in ",
     ["path"],
@@ -19559,6 +19588,7 @@
       }
     ]
   ],
+  "b12dcbefd1207cca": "Test",
   "efe0ddbb5f1a3c1c": "Keine Cookies gefunden",
   "5fd9f76e33025ce5": [
     [
@@ -21016,6 +21046,7 @@
   "0b433751692060bb": "Verbinde dich mit einer Umgebung, bevor du dieses Profil entfernst.",
   "57b2f819950c1dde": "Profildaten konnten nicht gelöscht werden. Versuch es erneut.",
   "92644435a810d293": "Profile trennen Cookies und Anmeldungen. Inkognito-Daten werden beim Schließen der App gelöscht.",
+  "3ab69f08a72fc69f": "Überblenden",
   "a866672a57307df4": "Schritt",
   "12ba7656499a5d7b": [["name"], " umbenennen"],
   "45c58c290029a7fc": "Standard",
@@ -21144,6 +21175,7 @@
   "2088f1033f6d45d1": "Terminal: Neu",
   "a58649c28e8f64d7": "Terminal: Schließen",
   "05feec65e7f5810d": "Terminal: Vorheriges",
+  "a921d570a8be83b1": "Fehlender Bildschirm",
   "858b9ea6cbe49e7a": "Terminal: Nächstes",
   "9d853fd8bf0cc584": "Rechter Bereich: Umschalten",
   "bed514eecd80caa8": "Rechter Bereich: Neu",
@@ -22208,6 +22240,7 @@
   "5de5b5e2925cbf52": "Auf ein Repository, Projekt oder einen Arbeitsbereich beschränkt. Erstelle es in den Bitbucket-Einstellungen dieses Elements.",
   "9e5b039959e38eb3": "Mit einem API-Token statt eines Zugriffstokens.",
   "cdeb60d92a16086a": "Erreicht jedes Repository, auf das dein Atlassian-Konto zugreifen kann. Gib ihm Lese- und Schreibzugriff auf Repositorys und Pull Requests sowie read:user:bitbucket und read:workspace:bitbucket.",
+  "43ae1cd4589b0fcc": "Neu starten",
   "733db4a56e82c7a4": "Ein git.cafe-Token, das vor CAFE_TOKEN und dem cafe-Login verwendet wird, damit GitCafe ohne angemeldete CLI funktioniert.",
   "cac6fd72a138de86": "z. B. --chrome",
   "517b443f80c8d58e": "z. B. 300000",
@@ -22324,6 +22357,7 @@
   "b745d481a18e6108": "Aus",
   "66767f7dc1521327": "PRs lesen",
   "37db37a785bc7fb1": "Lesen und handeln",
+  "08b93bbe64946973": "Sie ist noch hier. Versuche es erneut.",
   "317762e783657573": [["machines"], ": lesen und handeln"],
   "c82a15f54997ea5c": [["machines"], ": PRs lesen"],
   "db1e3734340dd332": "Berechtigung für Pull-Request-Routing konnte nicht gespeichert werden",
@@ -23883,6 +23917,7 @@
   "e5ff1b8fe8ba62ee": "Auswahlmöglichkeiten in jedem Zurückstellen-Menü, die nächste zuerst. Wochentage meinen den nächsten nach heute.",
   "afdaed9cb0f89a4b": "Optionen zum Zurückstellen auf Standard zurücksetzen",
   "66a753ad66627601": "Für heute vorbei",
+  "41b6cb179ed4770b": "Testen",
   "39ec5f23729e7744": "Duplikat einer Option oben",
   "63bd95277a1e654f": "Gleiche Zeit wie eine Option oben",
   "82d83c6a4bb63a77": ["Zurückstellen-Option ", ["number"]],
@@ -24705,6 +24740,7 @@
   "9762cbaa0b29aea6": "Open-VSX-Suche fehlgeschlagen.",
   "693e7e95fa5c8b8a": "Installierte Designs konnten nicht gelesen werden.",
   "0dd4b1666157a2cd": "Dieses Design konnte nicht hinzugefügt werden.",
+  "8b3f080f5946b73a": "Nach oben",
   "aefee9de33b20e49": "Open-VSX-Designs durchsuchen",
   "f9a96943b2430d2b": "Designs suchen...",
   "ac8133513996336f": "Designs sortieren",
@@ -25387,6 +25423,7 @@
   "de49cfcb60d69e75": "Unten links",
   "b266af5ba2f74dba": "Unten",
   "a759af96b412b7eb": "Unten rechts",
+  "1998f9a5338d33f6": "Zu öffnender Bildschirm",
   "f1e6c96c8e7aa119": "Position der Elemente im Rahmen",
   "5350e6c33c6501ac": "Feste Größe",
   "1217c28c885eefc0": "Rahmen in dieser Größe hinzufügen",
@@ -25519,6 +25556,7 @@
   "0c4d2d7a98d21e38": "vorher fragen thread zweiter klick inline aktion",
   "897996e9c77ad677": "vorher fragen thread chatverlauf",
   "d5a157cc8a5c372f": "bestätigung desktop app beenden direkt halten doppelklick zweimal drücken",
+  "c0b16c1ba34928fe": "Keiner",
   "2446344cc0192553": "generierte thread-titel versionskontrolle inhalt standard anbieter",
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "f62679be23ad43cc": "über version update quellcode neu bauen",
@@ -25745,6 +25783,7 @@
   "c153f5c952ec25fd": [["count"], " Rechner brauchen Aufmerksamkeit"],
   "dbf65348c52b51c2": [["count"], " Rechner haben wenig Arbeitsspeicher"],
   "a7bebb258ce00a08": [["count"], " Rechnern geht der Speicherplatz aus"],
+  "4986d3a75824bb24": "Ein Test beginnt mit diesem Bildschirm",
   "363c45212a7c270b": [["count"], " Rechner sind überlastet"],
   "a5f1381358ff85c4": "Wenig Arbeitsspeicher",
   "17cd422cc04c96ad": [["name"], " hat wenig Arbeitsspeicher"],
@@ -27265,6 +27304,7 @@
   "ecb107d506998f40": "Automatisierungen",
   "689baf309a6fc45a": "Die Anmeldeseite wurde nicht geöffnet",
   "6573eecc76e8bb7a": "Ihr Browser hat sie möglicherweise blockiert. Wählen Sie „Erneut öffnen“ auf der Seite der App.",
+  "2178b31f05f7ad62": "Beim Tippen",
   "a89d430ac7d6ed44": [["name"], " wurde nicht verbunden"],
   "a9a3c898a288427d": "Sie hatten die Anmeldung bereits abgeschlossen",
   "439df7b1891176f0": "Das Konto ist verbunden, und kein Bot hat es.",
@@ -27376,6 +27416,7 @@
   ],
   "37a75ca8fe49dc6e": "Zeichnungen",
   "d3912a169d8fbb5a": "Vorschau des Exports",
+  "f218a16237c47bfb": "Diese Variante bleibt",
   "4c2f0e92d19e2f5a": "Zu exportierende Dateien",
   "99c6b5d64dc872d1": ["Vorschau von ", ["name"]],
   "dbd550bfff482c0a": "Adresse einfügen",
@@ -27530,6 +27571,7 @@
     " sind nicht im geladenen Diff."
   ],
   "400e883fd0e1a9b6": "In Code öffnen",
+  "cb67a4206ac2b3d7": "Die Farben der ersten mit den Formen der zweiten…",
   "67d8d81163c601bc": [
     [
       "count",
@@ -28286,6 +28328,7 @@
   "b8843e3e16e2f1e5": "Dieser Bot existiert nicht mehr oder ist nicht lesbar",
   "d6d351a65acbabdd": "Deaktiviert",
   "320b55f76accc3e6": "Bereit",
+  "2abbd0c2873b36a8": "Start",
   "8475dec9c7cd5e61": "Läuft auf dem Computer",
   "e5aad568c0bc289c": "Wird geprüft…",
   "e180f8027a1c3897": "Nicht geprüft",
@@ -28376,6 +28419,7 @@
   ],
   "4899b90a60ba4fe8": "Die Verbindung wurde unterbrochen: Prüfen Sie den Verlauf, bevor Sie es erneut versuchen.",
   "f835dcf07261e917": "Der Verlauf konnte nicht gelöscht werden. Versuchen Sie es erneut.",
+  "2232fa96c6e79249": "Deine Anfrage wurde nicht gesendet",
   "a22fd8a2626a5f44": "Alle Zeilen werden endgültig gelöscht, für alle Ihre Bots und alle Ihre Apps.",
   "c2f14b6f184b2d59": "Nach Bot filtern",
   "475585a29bbc9ea2": "Nach App filtern",
