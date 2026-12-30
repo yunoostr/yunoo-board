@@ -59,11 +59,18 @@ export function ComposerBotRun(props: {
     : formatModelSlugName(selection.model);
   const effort = formatModelSelectionEffort(selection, entry?.models);
   const { icon: ModeIcon, label } = runtimeModeConfig[mode];
+  const blockClass = "inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap";
   const ownSettings = gt`From the settings of ${{ name: bot.name }}`;
   return (
     <>
       <SharedTooltipTrigger
-        render={<span data-composer-context-control data-testid="composer-bot-model" />}
+        render={
+          <span
+            className={blockClass}
+            data-composer-context-control
+            data-testid="composer-bot-model"
+          />
+        }
         label={ownSettings}
       >
         {entry === undefined ? null : (
@@ -81,7 +88,13 @@ export function ComposerBotRun(props: {
         {effort === null ? null : <span data-composer-effort>{effort}</span>}
       </SharedTooltipTrigger>
       <SharedTooltipTrigger
-        render={<span data-composer-context-control data-testid="composer-bot-permissions" />}
+        render={
+          <span
+            className={blockClass}
+            data-composer-context-control
+            data-testid="composer-bot-permissions"
+          />
+        }
         label={ownSettings}
       >
         <ModeIcon aria-hidden className="size-3 shrink-0" />

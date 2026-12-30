@@ -122,7 +122,7 @@ it("starts a thread with the bot picked from the faces, however many there are",
   await expect.element(page.getByText("Write to Félix")).toBeVisible();
 
   // The bots past the row are found by name, and the one picked joins it.
-  await page.getByRole("button", { name: "All bots" }).click();
+  await page.getByRole("combobox", { name: "All bots" }).click();
   await userEvent.keyboard("Extra 31");
   await page.getByRole("option", { name: "Extra 31" }).click();
   await expect

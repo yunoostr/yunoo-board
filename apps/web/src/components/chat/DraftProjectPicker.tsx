@@ -13,7 +13,7 @@ import { shortcutLabelForCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
-import { moveDraftToProject } from "~/lib/moveDraftToProject";
+import { moveDraftToProject, openProjectDraftFrom } from "~/lib/moveDraftToProject";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -61,8 +61,6 @@ interface DraftProjectInput {
   readonly draftId: DraftId | null;
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectTitle: string | null;
-  /** Keeps the chosen bot when the move opens the other project's own draft. */
-  readonly keepsBot?: boolean;
 }
 
 /** The project of a new thread, the ones it can move to, and the moves. */
@@ -70,7 +68,6 @@ export function useDraftProject({
   draftId,
   activeProjectRef,
   activeProjectTitle,
-  keepsBot = false,
 }: DraftProjectInput) {
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
@@ -140,14 +137,11 @@ export function useDraftProject({
     }
     pendingScratchRef.current = null;
     if (moveDraftToProject(draftId, project)) return;
-    const projectRef = scopeProjectRef(project.environmentId, project.id);
-    const store = useComposerDraftStore.getState();
-    const session = store.getDraftSession(draftId);
-    const group = session?.group;
-    const opened = await openProjectDraft(projectRef, ...(group ? [{ group }] : []));
-    if (keepsBot && opened && session?.botId && session.environmentId === project.environmentId) {
-      store.setDraftThreadContext(opened.draftId, { botId: session.botId });
-    }
+    await openProjectDraftFrom(
+      draftId,
+      scopeProjectRef(project.environmentId, project.id),
+      openProjectDraft,
+    );
   };
   const startScratch = async (): Promise<boolean> => {
     if (scratchTargetEnvironmentId === null || isScratchDraft) {
@@ -360,7 +354,7 @@ export function DraftProjectCombobox(props: {
 /** The project of a new thread, in the row under the message field. */
 export function DraftProjectControl(props: DraftProjectInput) {
   const gt = useGT();
-  const project = useDraftProject({ ...props, keepsBot: true });
+  const project = useDraftProject(props);
   const label = project.isScratchDraft
     ? gt`No project`
     : (project.resolvedProjectTitle ?? gt`Choose a project`);
