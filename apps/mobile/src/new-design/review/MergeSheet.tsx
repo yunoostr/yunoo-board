@@ -65,6 +65,13 @@ function usePointsBeforeMerge(props: {
 
 type Step = "merge" | "auto" | "method";
 
+interface Session {
+  readonly open: boolean;
+  readonly step: Step;
+  readonly headSha: string | undefined;
+  readonly layers: NonNullable<Merge["scope"]>["heads"] | null;
+}
+
 /**
  * Asks before merging, now or once the host allows it. It says which head goes where and how, and
  * what is still open. The merge itself starts once the sheet is gone, so a second touch finds
@@ -86,7 +93,7 @@ export function MergeSheet(props: {
   const { open, pr, merge } = props;
   const first: Step = merge.canMerge && merge.status === null ? "merge" : "auto";
   // The heads it was opened on: what the person read is what is merged.
-  const opened = () => ({
+  const opened = (): Session => ({
     open,
     step: first,
     headSha: pr.headSha,
