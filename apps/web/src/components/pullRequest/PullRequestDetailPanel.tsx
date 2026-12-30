@@ -84,7 +84,7 @@ import { FoldedBar } from "../new-design/review/FoldedBar";
 import { ReviewComment } from "../new-design/review/ReviewComment";
 import { ReviewHead, ReviewNotice } from "../new-design/review/ReviewHead";
 import { ReviewSummarySlots } from "../new-design/review/ReviewSummarySlots";
-import { ReviewHeader, ReviewTabTools } from "../new-design/review/ReviewHeader";
+import { ReviewHeader, ReviewRowPlace, ReviewTabTools } from "../new-design/review/ReviewHeader";
 import { useThreadBotName } from "../new-design/review/useThreadBotName";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
@@ -183,6 +183,7 @@ import {
   PullRequestActorLabel,
   PullRequestMetaLine,
   PullRequestReviewOutcomeIcon,
+  pullRequestChecksCountLabel,
   pullRequestChecksState,
   pullRequestChecksStatePresentation,
   pullRequestReviewOutcomeToneClassName,
@@ -1844,6 +1845,7 @@ export function PullRequestDetailPanel({
         autoMergeArmed={autoMergeArmed}
         armedAutoMergeLabel={armedAutoMergeLabel}
         pendingAutoMergeLabel={pendingAutoMergeLabel}
+        inRow={framed}
         selectedMergeMethod={selectedMergeMethod}
         selectedMergeMethodLabel={selectedMergeMethodLabel}
         statePresentation={statePresentation}
@@ -1853,6 +1855,16 @@ export function PullRequestDetailPanel({
         resolveConflicts={framed && tab === "summary" ? null : resolveConflictsControl}
       />
     );
+  const opinionLabel =
+    detail === null
+      ? null
+      : detail.capabilities.review.verdicts.some((verdict) =>
+            detail.viewerPermissions.verdicts.includes(verdict),
+          )
+        ? gt`Give my opinion`
+        : detail.capabilities.comment && detail.viewerPermissions.comment
+          ? gt({ context: "verb, write a comment" })`Comment`
+          : null;
   const actionsMenu =
     detail === null ? null : (
       <PullRequestActionsMenu
@@ -1916,6 +1928,23 @@ export function PullRequestDetailPanel({
                 onSeeStack: nativeStack
                   ? () => setMenuPicker({ key: tabScopeKey, name: "stack" })
                   : null,
+                onRetryStack: stackRetry ? nativeStackQuery.refresh : null,
+                opinion:
+                  opinionLabel === null
+                    ? null
+                    : {
+                        label: opinionLabel,
+                        onGive: () => setOpenReviewRequest((count) => count + 1),
+                      },
+                checks:
+                  checksState === null
+                    ? null
+                    : {
+                        state: checksState,
+                        // The summary lists them.
+                        label: pullRequestChecksCountLabel(detail.checks, resolve),
+                        onSee: () => selectTab("summary"),
+                      },
                 baseBranch: detail.baseBranch,
                 updateMethods: freshness?.methods ?? [],
               }
@@ -2374,7 +2403,7 @@ export function PullRequestDetailPanel({
         />
       ) : null}
       {framed ? (
-        <div className={cn("@container/pr-header shrink-0", !detail && !onClose && "hidden")}>
+        <div className={cn("shrink-0", !detail && !onClose && "hidden")}>
           <ReviewHeader
             tabs={detail ? reviewTabs : []}
             value={tab}
@@ -2385,18 +2414,21 @@ export function PullRequestDetailPanel({
             closeLabel={closeLabel}
           >
             {detail && checksState !== null ? (
-              <PullRequestChecksPopover
-                variant="count"
-                render={<Button size="xs" variant="ghost-muted" />}
-                checks={detail.checks}
-                stale={checksStale}
-                checksState={checksState}
-                threadRef={threadRef}
-              />
+              <ReviewRowPlace part="checks">
+                <PullRequestChecksPopover
+                  variant="count"
+                  render={<Button size="xs" variant="ghost-muted" />}
+                  checks={detail.checks}
+                  stale={checksStale}
+                  checksState={checksState}
+                  threadRef={threadRef}
+                />
+              </ReviewRowPlace>
             ) : null}
-            {stackRetry}
-            {stackMenu}
-            {composer}
+            {stackRetry || stackMenu ? (
+              <ReviewRowPlace part="stack">{stackRetry ?? stackMenu}</ReviewRowPlace>
+            ) : null}
+            {composer ? <ReviewRowPlace part="opinion">{composer}</ReviewRowPlace> : null}
             {primaryControl}
             {actionsMenu}
           </ReviewHeader>

@@ -5,7 +5,7 @@ import type {
   PullRequestUpdateMethod,
 } from "@yunoo/contracts";
 import { CheckIcon, ChevronDownIcon, FolderGit2Icon, GitBranchIcon, PlayIcon } from "lucide-react";
-import { Select, T, useGT } from "gt-react";
+import { Select, T, useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
 import { AnimatedWidth } from "~/components/AnimatedWidth";
@@ -23,7 +23,10 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import type { resolvePullRequestPrimaryControl } from "./pullRequestDetail.logic";
+import {
+  PULL_REQUEST_MERGE_METHOD_LABELS,
+  type resolvePullRequestPrimaryControl,
+} from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import type { resolvePullRequestState } from "./pullRequestPresentation";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
@@ -187,14 +190,22 @@ export function PullRequestResolveConflictsButton({
             aria-label={handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
           >
             <PullRequestGlyph.conflicting aria-hidden className="size-3.5" />
-            <span className="@max-[30rem]/pr-header:hidden">
-              {handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
-            </span>
+            <RowLabel long={handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`} />
           </Button>
         </span>
       }
       label={handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
     />
+  );
+}
+
+/** A button's words, as long as its header has room for them. */
+function RowLabel({ long, short = long }: { readonly long: string; readonly short?: string }) {
+  return (
+    <span className="@max-[30rem]/pr-header:hidden group-data-[without~=text]/review-row:hidden">
+      <span className="group-data-[without~=long]/review-row:hidden">{long}</span>
+      <span className="hidden group-data-[without~=long]/review-row:inline">{short}</span>
+    </span>
   );
 }
 
@@ -206,6 +217,7 @@ export function PullRequestPrimaryAction({
   autoMergeArmed,
   armedAutoMergeLabel,
   pendingAutoMergeLabel,
+  inRow = false,
   selectedMergeMethod,
   selectedMergeMethodLabel,
   statePresentation,
@@ -219,6 +231,8 @@ export function PullRequestPrimaryAction({
   autoMergeArmed: boolean;
   armedAutoMergeLabel: string;
   pendingAutoMergeLabel: string;
+  /** In the new design's row, whose words shorten before any button leaves it. */
+  inRow?: boolean;
   selectedMergeMethod: PullRequestMergeMethod;
   selectedMergeMethodLabel: string;
   statePresentation: ReturnType<typeof resolvePullRequestState> | null;
@@ -227,8 +241,11 @@ export function PullRequestPrimaryAction({
   resolveConflicts: ReactNode;
 }) {
   const gt = useGT();
+  const resolve = useMessages();
   const inlineConfirm = useInlineActionConfirm(pullRequestKey);
   const actionPending = pendingAction !== null;
+  const shortAutoMergeLabel = gt({ context: "short, on a small button" })`Auto-merge`;
+  const shortConfirmLabel = gt({ context: "short, on a small button" })`Confirm?`;
   return (
     <>
       {autoMergeArmed && primaryAction !== "auto-merge-armed" ? (
@@ -236,7 +253,7 @@ export function PullRequestPrimaryAction({
           render={
             <Badge size="control" variant="info" role="img" aria-label={armedAutoMergeLabel}>
               <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-              <span className="@max-[30rem]/pr-header:hidden">{armedAutoMergeLabel}</span>
+              <RowLabel long={armedAutoMergeLabel} short={shortAutoMergeLabel} />
             </Badge>
           }
           label={gt`${{ label: armedAutoMergeLabel }}: the host will merge this on its own once its requirements are met`}
@@ -256,9 +273,7 @@ export function PullRequestPrimaryAction({
                 aria-label={gt`Ready for review`}
               >
                 <PullRequestGlyph.pullRequest aria-hidden className="size-3.5" />
-                <span className="@max-[30rem]/pr-header:hidden">
-                  <T>Ready for review</T>
-                </span>
+                <RowLabel long={gt`Ready for review`} />
               </Button>
             </span>
           }
@@ -297,20 +312,30 @@ export function PullRequestPrimaryAction({
                 ) : (
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
                 )}
-                <AnimatedWidth className="@max-[30rem]/pr-header:hidden">
-                  <span className="grid">
-                    <span aria-hidden className="invisible col-start-1 row-start-1">
-                      {pendingAutoMergeLabel}
+                {inRow ? (
+                  pendingAction === "enable-auto-merge" ? (
+                    <RowLabel long={gt`Enabling...`} />
+                  ) : inlineConfirm.isArmed("enable-auto-merge") ? (
+                    <RowLabel long={gt`Confirm auto-merge?`} short={shortConfirmLabel} />
+                  ) : (
+                    <RowLabel long={pendingAutoMergeLabel} short={shortAutoMergeLabel} />
+                  )
+                ) : (
+                  <AnimatedWidth className="@max-[30rem]/pr-header:hidden">
+                    <span className="grid">
+                      <span aria-hidden className="invisible col-start-1 row-start-1">
+                        {pendingAutoMergeLabel}
+                      </span>
+                      <span className="col-start-1 row-start-1">
+                        {pendingAction === "enable-auto-merge"
+                          ? gt`Enabling...`
+                          : inlineConfirm.isArmed("enable-auto-merge")
+                            ? gt`Confirm auto-merge?`
+                            : pendingAutoMergeLabel}
+                      </span>
                     </span>
-                    <span className="col-start-1 row-start-1">
-                      {pendingAction === "enable-auto-merge"
-                        ? gt`Enabling...`
-                        : inlineConfirm.isArmed("enable-auto-merge")
-                          ? gt`Confirm auto-merge?`
-                          : pendingAutoMergeLabel}
-                    </span>
-                  </span>
-                </AnimatedWidth>
+                  </AnimatedWidth>
+                )}
               </Button>
             </span>
           }
@@ -328,7 +353,7 @@ export function PullRequestPrimaryAction({
           render={
             <Badge size="control" variant="info" role="img" aria-label={armedAutoMergeLabel}>
               <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-              <span className="@max-[30rem]/pr-header:hidden">{armedAutoMergeLabel}</span>
+              <RowLabel long={armedAutoMergeLabel} short={shortAutoMergeLabel} />
             </Badge>
           }
           label={gt`${{ label: armedAutoMergeLabel }}: the host will merge this on its own once its requirements are met`}
@@ -359,20 +384,33 @@ export function PullRequestPrimaryAction({
                 ) : (
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
                 )}
-                <AnimatedWidth className="@max-[30rem]/pr-header:hidden">
-                  <span className="grid">
-                    <span aria-hidden className="invisible col-start-1 row-start-1">
-                      {selectedMergeMethodLabel}
+                {inRow ? (
+                  pendingAction === "merge" ? (
+                    <RowLabel long={gt`Merging...`} />
+                  ) : inlineConfirm.isArmed("merge") ? (
+                    <RowLabel long={gt`Confirm merge?`} short={shortConfirmLabel} />
+                  ) : (
+                    <RowLabel
+                      long={selectedMergeMethodLabel}
+                      short={resolve(PULL_REQUEST_MERGE_METHOD_LABELS.merge)}
+                    />
+                  )
+                ) : (
+                  <AnimatedWidth className="@max-[30rem]/pr-header:hidden">
+                    <span className="grid">
+                      <span aria-hidden className="invisible col-start-1 row-start-1">
+                        {selectedMergeMethodLabel}
+                      </span>
+                      <span className="col-start-1 row-start-1">
+                        {pendingAction === "merge"
+                          ? gt`Merging...`
+                          : inlineConfirm.isArmed("merge")
+                            ? gt`Confirm merge?`
+                            : selectedMergeMethodLabel}
+                      </span>
                     </span>
-                    <span className="col-start-1 row-start-1">
-                      {pendingAction === "merge"
-                        ? gt`Merging...`
-                        : inlineConfirm.isArmed("merge")
-                          ? gt`Confirm merge?`
-                          : selectedMergeMethodLabel}
-                    </span>
-                  </span>
-                </AnimatedWidth>
+                  </AnimatedWidth>
+                )}
               </Button>
             </span>
           }
