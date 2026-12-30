@@ -67,7 +67,7 @@ describe("the open space", () => {
   it("gives way to the default one once deleted, and to everything once its server is gone", () => {
     const deleted = { environmentId: mac, spaceId: SpaceId.make("deleted") };
     expect(spaceView(servers, deleted).open?.id).toBe(home);
-    const gone = { environmentId: EnvironmentId.make("gone"), spaceId: home };
+    const gone = { environmentId: EnvironmentId.make("gone"), spaceId: SpaceId.make("garden") };
     expect(spaceView(servers, gone).open).toBeNull();
   });
 });

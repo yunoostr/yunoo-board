@@ -93,7 +93,9 @@ const make = Effect.gen(function* () {
       Effect.map((now) =>
         known.reduce<string>((latest, version) => {
           if (version === undefined || version < latest) return latest;
-          return DateTime.formatIso(DateTime.add(DateTime.makeUnsafe(version), { millis: 1 }));
+          return DateTime.formatIso(
+            DateTime.add(DateTime.makeUnsafe(version), { milliseconds: 1 }),
+          );
         }, now),
       ),
     );
