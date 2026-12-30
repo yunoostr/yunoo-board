@@ -160,4 +160,109 @@ describe("the layout of a frame", () => {
     const [longer, pushed] = places("last", "under");
     expect(pushed![1]! - under![1]!).toBe(longer![3]! - text![3]!);
   });
+
+  it("shows the margins and the room between, and says what a side follows", async () => {
+    await using _ = await open(BY_HAND);
+    expect(document.querySelector("[data-design-spaces]")).toBeNull();
+    await button("Automatic").click();
+    await expect
+      .poll(() => document.querySelectorAll("[data-design-space-between]").length)
+      .toBe(3);
+    const [first, second] = places("first", "second");
+    const labels = [...document.querySelectorAll("[data-design-space]")].map((each) =>
+      Number(each.textContent),
+    );
+    expect(labels).toContain(first![0]);
+    expect(labels).toContain(second![1]! - first![1]! - first![3]!);
+    await button("What the height follows").click();
+    await page.getByRole("menuitemradio", { name: "Fit to content" }).click();
+    await expect.element(button("Settings, 300 × Fit")).toBeInTheDocument();
+  });
+});
+
+describe("a hand in a frame that lays out what it holds", () => {
+  /** A drag by a mouse from the middle of an element, in units of the page. */
+  const drag = (id: string, x: number, y: number) => {
+    const surface = page.getByRole("application").element();
+    surface.setPointerCapture = () => {};
+    const seen = document.querySelector(`[data-design-element="${id}"]`)!.getBoundingClientRect();
+    const list = document.querySelector("[data-design-element='list']")!.getBoundingClientRect();
+    const zoom = list.width / 300;
+    const point = (kind: string, share: number) =>
+      surface.dispatchEvent(
+        new PointerEvent(kind, {
+          bubbles: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          buttons: kind === "pointerup" ? 0 : 1,
+          clientX: seen.x + seen.width / 2 + x * zoom * share,
+          clientY: seen.y + seen.height / 2 + y * zoom * share,
+        }),
+      );
+    point("pointerdown", 0);
+    point("pointermove", 0.5);
+    point("pointermove", 1);
+    return () => point("pointerup", 1);
+  };
+  const line = () => document.querySelector("[data-design-landing]");
+  const automatic = async (chosen: string) => {
+    const screen = await open(BY_HAND);
+    await button("Automatic").click();
+    await expect.element(page.getByRole("group", { name: "Direction" })).toBeVisible();
+    await page
+      .elementLocator(document.querySelector(`[data-design-element="${chosen}"]`)!)
+      .click({ force: true });
+    await expect.poll(() => document.querySelector("[data-design-spaces]")).toBeNull();
+    sent.mockClear();
+    return screen;
+  };
+
+  it("sees where it lands while the others make room, and drops it in one change", async () => {
+    await using _ = await automatic("first");
+    const [first, second] = places("first", "second");
+    const end = drag("first", 40, 75);
+    await expect.poll(line).not.toBeNull();
+    // The next one took its place, and its own is after it, empty, with the line in it.
+    const [room, moved] = places("first", "second");
+    expect(moved![1]).toBe(first![1]);
+    expect(room![1]).toBeGreaterThan(moved![1]!);
+    const [inFrame, inHand] = document.querySelectorAll("[data-design-element='first']");
+    expect(getComputedStyle(inFrame!).opacity).toBe("0");
+    const { y, height } = inFrame!.getBoundingClientRect();
+    expect(line()!.getBoundingClientRect().y).toBeCloseTo(y + height / 2 - 1, 0);
+    expect(inHand!.getBoundingClientRect().x).toBeGreaterThan(inFrame!.getBoundingClientRect().x);
+    expect(sent).not.toHaveBeenCalled();
+    end();
+    await expect.poll(line).toBeNull();
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(document.querySelectorAll("[data-design-element='first']")).toHaveLength(1);
+    expect(places("first", "second")).toEqual([room, moved]);
+    expect(second![1]).toBeGreaterThan(moved![1]!);
+  });
+
+  it("puts all back with Escape", async () => {
+    await using _ = await automatic("first");
+    const before = places(...ALL);
+    const end = drag("first", 0, 75);
+    await expect.poll(line).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(line).toBeNull();
+    end();
+    expect(places(...ALL)).toEqual(before);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("takes one out, and puts it back in", async () => {
+    await using _ = await automatic("second");
+    const [second] = places("second");
+    drag("second", 330, 0)();
+    await expect.poll(() => sent.mock.calls.length).toBe(1);
+    expect(line()).toBeNull();
+    const [out] = places("second");
+    expect(out!.slice(2)).toEqual(second!.slice(2));
+    // Over the middle of the one that came up in its place.
+    drag("second", -330, -40)();
+    await expect.poll(() => sent.mock.calls.length).toBe(2);
+    await expect.poll(() => places("second")).toEqual([second]);
+  });
 });

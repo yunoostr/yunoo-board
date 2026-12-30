@@ -225,6 +225,10 @@ canvas, the crop and both exports ask it.
   SVG or a PDF once. It is there whole: what a crop hides can be found again in the file.
 - **A photo goes into a PDF as the JPEG it is** (`export/pdf/pdfImages.ts`). It is painted again only
   when its colors are adjusted or follow a profile of its own.
+- **An SVG is read, never shown.** `pastedSvg.ts` parses its text apart from the page and makes new path
+  elements from the numbers and colors of the shapes it knows. Nothing of the text itself is kept: what
+  is not a known shape is left out, and the app says how many elements were. Its length, its elements
+  and its depth have a limit. Add a kind of element to that list, never one to refuse.
 
 ### Paths
 
@@ -359,6 +363,11 @@ settings there are, without a browser. The canvas and the server both use it.
   would correct the other without end. Places and sizes are written only when an element leaves such a
   frame or when the frame is free again (`freeFrame`), from what is on the screen of whoever does it.
   A side its frame stretched then no longer follows its content (`unstretched`), or it would shrink.
+  A text whose words are not at the top then stops growing by itself too, or they would move up.
+- **What a hand drags in such a frame takes a place in the order, never an `x` or a `y`**
+  (`moveInLayout`). The place is worked out on the drawing from before the drag, since the others make
+  room meanwhile: from the middle of what was already in the frame, from the pointer for what comes
+  from elsewhere. Until it is let go, only the draft has it there, and a line shows where it goes.
 - **The order of the elements is the layout's.** The first one is also drawn under the others.
 - **`sizing` says what each side follows**: its own number, the room left in the frame (`fill`), or
   what is inside (`hug`). Read it with `sizingOf`, which knows what cannot follow: a group, a free

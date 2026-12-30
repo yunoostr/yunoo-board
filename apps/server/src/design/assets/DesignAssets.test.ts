@@ -413,6 +413,19 @@ it.effect("lets a bot place an image of its own conversation, and no other", () 
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
+it.effect("reads an attached image once under its name and its path", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const attachment = yield* withPhoto(world, "own");
+    const assets = yield* DesignAssets.DesignAssets;
+    const kept = new Map();
+    const add = (name: string) => assets.addAttached(inApp, asPainter("own"), "image", name, kept);
+    const first = yield* add(attachment);
+    yield* (yield* FileSystem.FileSystem).remove(attachment);
+    assert.deepStrictEqual(yield* add("cat.png"), first);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
 it.effect("reads an attached image once in a call, however many elements show it", () => {
   const world = makeWorld();
   return Effect.gen(function* () {
