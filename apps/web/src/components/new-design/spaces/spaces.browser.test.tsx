@@ -470,7 +470,7 @@ it("makes one space with the bots of two servers, and says who can write to whom
   await page.getByTestId("space-new").click();
   await page.getByRole("textbox", { name: "Name of the space" }).fill("Summer");
   await page.getByRole("checkbox", { name: "Inès, now in Pottery" }).click();
-  const note = page.getByText("Two bots only write to each other on the same one.");
+  const note = page.getByText(/Two bots only write to each other on the same one\.$/);
   await expect.element(note).not.toBeInTheDocument();
   await page.getByRole("checkbox", { name: "Léa, now in Garden" }).click();
   await expect.element(note).toBeVisible();
