@@ -3,7 +3,7 @@ import type { DesignProps } from "@yunoo/contracts";
 
 import { borderRadius, boxEdge, type DesignImagePaint } from "../designPaint";
 import type { DesignRect, DesignSize } from "../designView";
-import type { DesignImageFile } from "./imageFiles";
+import type { DesignImageFile } from "./imageStore";
 import {
   adjustOf,
   cropOf,

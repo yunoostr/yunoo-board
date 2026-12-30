@@ -68,11 +68,11 @@ function SortMenu(props: { readonly sort: TeamSort; readonly onSort: (sort: Team
           value={props.sort}
           onValueChange={(next: TeamSort) => props.onSort(next)}
         >
-          <MenuRadioItem value="order">{gt`Your order`}</MenuRadioItem>
-          <MenuRadioItem value="activity">
+          <MenuRadioItem value="order" closeOnClick>{gt`Your order`}</MenuRadioItem>
+          <MenuRadioItem value="activity" closeOnClick>
             {gt({ context: "sorts a list by its latest activity" })`Latest activity`}
           </MenuRadioItem>
-          <MenuRadioItem value="name">
+          <MenuRadioItem value="name" closeOnClick>
             {gt({ context: "sorts a list by name" })`Name`}
           </MenuRadioItem>
         </MenuRadioGroup>

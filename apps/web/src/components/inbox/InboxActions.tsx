@@ -37,6 +37,8 @@ export function InboxActions(props: {
   } | null;
   disabled: boolean;
   error: string | null;
+  /** All that the answer is about, when it can change while the item is open: `Y` then waits again. */
+  shown?: string;
   /** Off, `Y` and `R` do nothing: the row sits on a page that is not the inbox. */
   shortcuts?: boolean;
 }) {
@@ -48,9 +50,11 @@ export function InboxActions(props: {
   const canAct = !disabled && !held && !replying;
   const shortcuts = props.shortcuts !== false;
   // A second press of Y meant for the last item must not accept this one unread.
-  const [openedAt] = useState(() => Date.now());
+  const { shown } = props;
+  const [opened, setOpened] = useState(() => ({ shown, at: Date.now() }));
+  if (opened.shown !== shown) setOpened(() => ({ shown, at: Date.now() }));
   useInboxShortcut("y", () => {
-    if (shortcuts && canAct && Date.now() - openedAt >= Y_GUARD_MS) primary?.onPress();
+    if (shortcuts && canAct && Date.now() - opened.at >= Y_GUARD_MS) primary?.onPress();
   });
   useInboxShortcut("r", () => {
     if (shortcuts && canAct && reply) setReplying(true);

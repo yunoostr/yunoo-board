@@ -14,6 +14,7 @@ import {
   botTaskMessage,
   botTaskTitle,
   botThreadGroupKey,
+  showsBotThreads,
   shownBotThreads,
   threadRowIsFaded,
 } from "./bot-page.logic";
@@ -331,5 +332,15 @@ describe("botTaskAccessibilityLabel", () => {
         time: "10:12",
       }),
     ).toBe("Done, Task, Settled, Snoozed, Pinned, Merged., 10:12");
+  });
+});
+
+describe("showsBotThreads", () => {
+  it("opens the profile unless the threads or their composer were asked for", () => {
+    expect(showsBotThreads({})).toBe(false);
+    expect(showsBotThreads({ focusComposer: false })).toBe(false);
+    expect(showsBotThreads({ view: "threads" })).toBe(true);
+    expect(showsBotThreads({ focusComposer: true })).toBe(true);
+    expect(showsBotThreads({ openChat: true })).toBe(true);
   });
 });

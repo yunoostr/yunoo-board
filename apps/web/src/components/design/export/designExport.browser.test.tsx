@@ -18,7 +18,7 @@ import { DesignCanvas } from "../DesignCanvas";
 import { designCamera } from "../designCameras";
 import { designTree } from "../designTree";
 import type { DesignPoint, DesignRect, DesignSize } from "../designView";
-import { keepImage } from "../images/imageFiles";
+import { keepImage } from "../images/imageStore";
 import "../fonts/designFontFiles";
 import { ofHtml, ofReact } from "./code/codeTest";
 import { htmlCode, reactCode } from "./code/codeText";

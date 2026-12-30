@@ -352,6 +352,10 @@
       "types": "./src/state/appCallAnswer.ts",
       "default": "./src/state/appCallAnswer.ts"
     },
+    "./state/approval-text-arrival": {
+      "types": "./src/state/approvalTextArrival.ts",
+      "default": "./src/state/approvalTextArrival.ts"
+    },
     "./state/app-call-approval": {
       "types": "./src/state/appCallApproval.ts",
       "default": "./src/state/appCallApproval.ts"
@@ -395,6 +399,10 @@
     "./state/automations-by-bot": {
       "types": "./src/state/automationsByBot.ts",
       "default": "./src/state/automationsByBot.ts"
+    },
+    "./state/bot-memory": {
+      "types": "./src/state/botMemory.ts",
+      "default": "./src/state/botMemory.ts"
     },
     "./state/inbox": {
       "types": "./src/state/inbox.ts",
@@ -483,6 +491,10 @@
     "./state/design": {
       "types": "./src/state/design.ts",
       "default": "./src/state/design.ts"
+    },
+    "./state/design-availability": {
+      "types": "./src/state/designAvailability.ts",
+      "default": "./src/state/designAvailability.ts"
     },
     "./state/design-history": {
       "types": "./src/state/designHistory.ts",

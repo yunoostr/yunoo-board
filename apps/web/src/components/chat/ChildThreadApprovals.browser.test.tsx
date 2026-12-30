@@ -90,3 +90,47 @@ it("shows a bot's call to an app as its card, and answers with it", async () => 
   });
   await expect.element(card.getByRole("alert")).toHaveTextContent("Child environment offline");
 });
+
+it("only refuses a request whose text has not arrived, and allows it a moment after it has", async () => {
+  const thread = setup();
+  state.respond.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+  const requestId = RuntimeRequestId.make("early");
+  const written: ChildThreadApproval["approval"] = {
+    requestId,
+    requestKind: "command",
+    createdAt: "2026-11-01T00:00:00.000Z",
+    responseCapability: "live",
+  };
+  const show = (approval: ChildThreadApproval["approval"]) => {
+    state.approvalsAtom = Atom.make([{ thread, title: "Compile task", approval }]);
+    return <ChildThreadApprovals threadRef={{ ...thread }} />;
+  };
+  await using screen = await render(show({ ...written, detailPending: true }));
+  await expect
+    .element(screen.getByText("The text of this request has not arrived yet."))
+    .toBeVisible();
+  expect(
+    screen
+      .getByRole("button")
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual(["Decline"]);
+  await screen.getByRole("button", { name: "Decline" }).click();
+  const input = { threadId: thread.threadId, requestId };
+  expect(state.respond.mock.calls).toEqual([
+    [{ environmentId: thread.environmentId, input: { ...input, decision: "decline" } }],
+  ]);
+  state.respond.mockClear();
+
+  using clock = vi.spyOn(performance, "now").mockReturnValue(1_000_000);
+  await screen.rerender(show({ ...written, detail: "Run compiler" }));
+  const approve = screen.getByRole("button", { name: "Approve", exact: true });
+  await expect.element(approve).toBeEnabled();
+  (approve.element() as HTMLElement).click();
+  expect(state.respond).not.toHaveBeenCalled();
+  clock.mockReturnValue(1_000_500);
+  (approve.element() as HTMLElement).click();
+  expect(state.respond.mock.calls).toEqual([
+    [{ environmentId: thread.environmentId, input: { ...input, decision: "accept" } }],
+  ]);
+});

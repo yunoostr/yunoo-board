@@ -1,124 +1,33 @@
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
-import { useAtomCommand } from "~/state/use-atom-command";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@yunoo/contracts";
 import { SendIcon } from "lucide-react";
-import { msg, T, useGT, select } from "gt-react";
-import { useEffect, useState, type RefObject } from "react";
+import { T, useGT, select } from "gt-react";
 
-import { m } from "~/i18n/messages";
-
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
-import { pullRequestEnvironment } from "~/state/pullRequests";
+import { TextFieldSpeechControls } from "~/speech/useTextFieldSpeech";
 
 import { Button } from "../ui/button";
-import { toastManager } from "../ui/toast";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import {
   PullRequestMarkdownTextarea,
   pullRequestCompletionScope,
 } from "./PullRequestMarkdownTextarea";
-import { pullRequestReviewKey, usePullRequestReviewStore } from "./pullRequestReviewStore";
-import { useInlineActionConfirm } from "./useInlineActionConfirm";
+import { usePullRequestComment, type PullRequestCommentInput } from "./usePullRequestComment";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 
-export function PullRequestCommentForm({
-  environmentId,
-  active,
-  reference,
-  detail,
-  actionPending,
-  textareaRef,
-  onCommentAction,
-  onCommented,
-  onClose,
-}: {
-  environmentId: EnvironmentId;
-  /** False while the form stays mounted but hidden; dictation is cancelled then. */
-  active: boolean;
-  reference: PullRequestRef;
-  detail: PullRequestDetailView;
-  actionPending: boolean;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
-  onCommentAction: (
-    body: string,
-    action: "close" | "reopen",
-  ) => Promise<{ readonly commentPosted: boolean }>;
-  onCommented: () => void;
-  onClose: () => void;
-}) {
+export function PullRequestCommentForm(props: PullRequestCommentInput) {
+  const { environmentId, reference, detail, textareaRef } = props;
   const gt = useGT();
-  const reviewKey = pullRequestReviewKey(reference);
-  // Kept outside the form, which unmounts when the user leaves the pull request.
-  const body = usePullRequestReviewStore((store) => store.commentBodies[reviewKey] ?? "");
-  const setCommentBody = usePullRequestReviewStore((store) => store.setCommentBody);
-  const clearCommentBody = usePullRequestReviewStore((store) => store.clearCommentBody);
-  const setBody = (next: string) => setCommentBody(reviewKey, next);
-  const [submitting, setSubmitting] = useState<"comment" | "close" | "reopen" | null>(null);
-  const locked = submitting !== null || actionPending;
-  const speech = useTextFieldSpeech({
-    environmentId,
-    projectId: reference.projectId,
-    ownerKey: JSON.stringify(["pr-comment", environmentId, reference]),
-    text: body,
-    textareaRef,
-    onTextChange: setBody,
-    disabled: !active || locked,
-  });
-  const { cancel } = speech;
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- discards a recording when the hidden form can no longer be submitted
-  useEffect(() => {
-    if (!active) cancel();
-  }, [active, cancel]);
-  const postComment = useAtomCommand(pullRequestEnvironment.comment, {
-    reportFailure: false,
-  });
-  const inlineConfirm = useInlineActionConfirm(reviewKey);
-  const followUpAction =
-    detail.state === "open" &&
-    detail.capabilities.actions.includes("close") &&
-    detail.viewerPermissions.actions.includes("close")
-      ? ("close" as const)
-      : detail.state === "closed" &&
-          detail.capabilities.actions.includes("reopen") &&
-          detail.viewerPermissions.actions.includes("reopen")
-        ? ("reopen" as const)
-        : null;
-
-  const submit = async (action: "comment" | "close" | "reopen", text: string) => {
-    const trimmed = text.trim();
-    if (trimmed.length === 0 || submitting !== null || actionPending) return;
-    setSubmitting(action);
-    if (action !== "comment") {
-      const result = await onCommentAction(trimmed, action);
-      if (result.commentPosted) {
-        clearCommentBody(reviewKey, text);
-        onClose();
-      }
-      setSubmitting(null);
-      return;
-    }
-    const result = await postComment({
-      environmentId,
-      input: {
-        ...reference,
-        body: trimmed,
-      },
-    });
-    if (result._tag === "Failure") {
-      setSubmitting(null);
-      toastManager.add({ type: "error", title: m(msg("Could not post the comment")) });
-      return;
-    }
-    clearCommentBody(reviewKey, text);
-    setSubmitting(null);
-    onClose();
-    onCommented();
-  };
-  const submitAfterDictation = (action: "comment" | "close" | "reopen") =>
-    speech.submitAfterDictation((text) => void submit(action, text));
-  const submitDisabled =
-    speech.preparing || (body.trim().length === 0 && !speech.blocksSubmission) || locked;
+  const {
+    body,
+    setBody,
+    speech,
+    locked,
+    submitting,
+    submitDisabled,
+    followUpAction,
+    inlineConfirm,
+    submit: submitAfterDictation,
+  } = usePullRequestComment(props);
 
   return (
     <div className="space-y-2">

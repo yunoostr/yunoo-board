@@ -4,6 +4,7 @@ import {
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@yunoo/client-runtime/state/thread-requests";
+import type { ProviderApprovalDecision, RuntimeRequestId } from "@yunoo/contracts";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
@@ -17,6 +18,7 @@ import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { ToolActivityIconView, type WorkEntryIconName } from "./TimelineToolActivityIcon";
 import { TimelineRowCtx } from "./timelineRowContext";
+import { useApprovalTextGuard } from "./useApprovalTextGuard";
 import { WorkLogRow } from "./WorkLog";
 
 const APPROVAL_PRESENTATION = {
@@ -53,6 +55,11 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
 }) {
   const { respondingRequestIds, canOperateThread, onRespondToApproval, activeThreadEnvironmentId } =
     use(TimelineRowCtx);
+  const isMeant = useApprovalTextGuard(approval);
+  const respond =
+    onRespondToApproval &&
+    (async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) =>
+      isMeant(decision) ? onRespondToApproval(requestId, decision) : undefined);
   const m = useMessages();
   const askedBelow = use(AsksBelowContext);
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
@@ -60,6 +67,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
+  const detailPending = approval.detailPending === true;
   if (askedBelow) return null;
   if (approval.appCall) {
     return (
@@ -68,10 +76,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           appCall={approval.appCall}
           environmentId={activeThreadEnvironmentId}
           disabled={!canOperateThread || respondingRequestIds.includes(approval.requestId)}
-          onAnswer={
-            onRespondToApproval &&
-            ((decision) => void onRespondToApproval(approval.requestId, decision))
-          }
+          onAnswer={respond && ((decision) => void respond(approval.requestId, decision))}
           closed={
             canRespond ? undefined : (
               <T>Provider process is gone. Interrupt or restart the run to respond.</T>
@@ -100,6 +105,10 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           <span className="block min-w-0 text-foreground select-text! wrap-anywhere">
             {m(PUSH_HOOKS_APPROVAL_QUESTION)}
           </span>
+        ) : detailPending ? (
+          <span className="block min-w-0 text-foreground wrap-anywhere">
+            <T>The text of this request has not arrived yet.</T>
+          </span>
         ) : (
           <ApprovalText
             text={approval.detail || m(presentation.label)}
@@ -123,15 +132,16 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
                 <ShieldIcon aria-hidden className="size-3 shrink-0" />
                 <T>Waiting for approval</T>
               </span>
-              {onRespondToApproval ? (
+              {respond ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <ComposerPendingApprovalActions
                     requestId={approval.requestId}
                     disabled={!canOperateThread}
                     isResponding={respondingRequestIds.includes(approval.requestId)}
                     canRespond={canRespond}
+                    refuseOnly={detailPending}
                     options={approval.options}
-                    onRespondToApproval={onRespondToApproval}
+                    onRespondToApproval={respond}
                   />
                 </div>
               ) : null}

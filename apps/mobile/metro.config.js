@@ -18,6 +18,7 @@ const licenseGeneratorSource = path.join(
 const escapedWorkspaceRoot = workspaceRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-stream");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
+const generatedDesignViewRoot = path.join(__dirname, ".generated", "design-view");
 
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), workspaceRoot])];
 config.resolver = {
@@ -35,6 +36,7 @@ config.resolver = {
     "@yunoo/mobile-third-party-licenses": generatedLicenseModuleRoot,
     "@yunoo/mobile-device-stream": generatedDeviceStreamRoot,
     "@yunoo/mobile-preview-stream": generatedPreviewStreamRoot,
+    "@yunoo/mobile-design-view": generatedDesignViewRoot,
   },
 };
 
@@ -110,11 +112,22 @@ async function prepareStreamScripts() {
   }
 }
 
-module.exports = Promise.all([generateMobileThirdPartyLicenses(), prepareStreamScripts()]).then(
-  () =>
-    withUniwindConfig(config, {
-      cssEntryFile: "./global.css",
-      extraThemes,
-      polyfills: { rem: 14 },
-    }),
+/** Rebuilt when Metro starts: a change of the drawing on the computer needs a restart to show here. */
+async function prepareDesignView() {
+  const { generateDesignView } = await import(
+    pathToFileURL(path.join(__dirname, "scripts", "generate-design-view.mts")).href
+  );
+  await generateDesignView();
+}
+
+module.exports = Promise.all([
+  generateMobileThirdPartyLicenses(),
+  prepareStreamScripts(),
+  prepareDesignView(),
+]).then(() =>
+  withUniwindConfig(config, {
+    cssEntryFile: "./global.css",
+    extraThemes,
+    polyfills: { rem: 14 },
+  }),
 );

@@ -4,6 +4,9 @@ export function newTaskDraftKey(draftId: string): string {
   return `${NEW_TASK_DRAFT_PREFIX}${draftId}`;
 }
 
+/** The one draft of the new design's "New message" page: leaving the page keeps it for the next time. */
+export const NEW_MESSAGE_DRAFT_KEY = newTaskDraftKey("new-message");
+
 export function isNewTaskDraftKey(draftKey: string): boolean {
   return draftKey.startsWith(NEW_TASK_DRAFT_PREFIX);
 }

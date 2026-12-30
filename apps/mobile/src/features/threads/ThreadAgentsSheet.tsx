@@ -1,7 +1,6 @@
-import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import {
-  deriveThreadSubagentsOverview,
   hasAnyThreadSubagents,
   subagentThreadTarget,
   type SubagentThreadTarget,
@@ -9,19 +8,14 @@ import {
   type ThreadTurnSubagents,
 } from "@yunoo/client-runtime/state/thread-subagents";
 import {
-  isOrchestrationV2WorkActive,
   type EnvironmentId,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
 } from "@yunoo/contracts";
-import { deriveSubagentElapsedMs } from "@yunoo/shared/orchestrationTiming";
-import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
-import { T, useGT, useMessages } from "gt-react-native";
+import { T, useGT } from "gt-react-native";
 import { use } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,23 +24,24 @@ import { AppBar } from "../../components/ui/AppBar";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SheetPane } from "../../components/ui/SheetPane";
 import { AppText as Text } from "../../components/ui/AppText";
-import {
-  environmentThreadDetails,
-  environmentThreadShells,
-  threadFamilies,
-} from "../../state/threads";
+import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { SubagentsSheet } from "../../new-design/tools/SubagentsScreen";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { SubagentRow } from "./SubagentRow";
-import { useVisibleSecondClock } from "./use-visible-second-clock";
+import {
+  type AgentsTarget,
+  useMountThreadFamily,
+  useSubagentElapsed,
+  useThreadSubagentsOverview,
+} from "./useThreadSubagents";
 import { SubagentStopButton } from "./SubagentStopButton";
 import { ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
 import { ScreenContent } from "../../components/ui/ScreenContent";
-import { useLinkedThreadReach } from "../../state/linkedThread";
+import type { useLinkedThreadReach } from "../../state/linkedThread";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
-
-type AgentsTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
 type ThreadAgentsSheetProps = StaticScreenProps<AgentsTarget> & {
   readonly presentation?: "sheet" | "inspector";
@@ -65,18 +60,6 @@ const EMPTY_DESCENDANT_SUBAGENTS_ATOM = Atom.make<ReadonlyArray<OrchestrationV2T
 const EMPTY_THREAD_SHELL_ATOM = Atom.make<EnvironmentThreadShell | null>(null).pipe(
   Atom.withLabel("mobile-thread-running-subagents:empty"),
 );
-const NO_FAMILY_MOUNT_ATOM = Atom.make(null).pipe(
-  Atom.withLabel("mobile-thread-family-mount:empty"),
-);
-
-function useMountThreadFamily(target: AgentsTarget | null, scope: "badge" | "sheet"): void {
-  useAtomMount(
-    target === null
-      ? NO_FAMILY_MOUNT_ATOM
-      : threadFamilies.mountAtom(target.environmentId, target.threadId, scope),
-  );
-}
-
 export function useThreadTurnSubagents(target: AgentsTarget | null): ThreadTurnSubagents | null {
   return useAtomValue(
     target === null
@@ -113,6 +96,15 @@ export function useThreadHasSubagents(target: AgentsTarget | null): boolean {
 }
 
 export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
+  const newFrame = useNewFrame();
+  return newFrame && props.presentation !== "inspector" ? (
+    <SubagentsSheet {...props.route.params} />
+  ) : (
+    <CurrentThreadAgentsSheet {...props} />
+  );
+}
+
+function CurrentThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const target = props.route.params;
   const isInspector = props.presentation === "inspector";
   const navigation = useNavigation();
@@ -121,25 +113,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const closeInspectorSheet = use(InspectorSheetContext);
   const insets = useSafeAreaInsets();
   const gt = useGT();
-  const messages = useMessages();
-
-  useMountThreadFamily(target, "sheet");
-
-  const subagentsSource = useAtomValue(environmentThreadDetails.subagentsSourceAtom(target));
-  const descendantShells = useAtomValue(environmentThreadShells.descendantSubagentsAtom(target));
-  const overview = deriveThreadSubagentsOverview({
-    currentThreadId: target.threadId,
-    projection: subagentsSource,
-    shells: descendantShells,
-    resolve: messages,
-  });
-  const reachSubagents = [
-    ...overview.rows.flatMap((row) => (row.subagent === null ? [] : [row.subagent])),
-    ...[...overview.workflowMemberDescendants.values()].flatMap((descendants) =>
-      descendants.flatMap((row) => (row.subagent === null ? [] : [row.subagent])),
-    ),
-  ];
-  const reach = useLinkedThreadReach(target.environmentId, reachSubagents);
+  const { overview, reach } = useThreadSubagentsOverview(target);
   const hasLiveAgent = overview.liveCount > 0;
 
   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
@@ -369,22 +343,4 @@ function AgentElapsed(props: {
   return elapsed === null ? null : (
     <Text className="shrink-0 text-xs tabular-nums text-foreground-muted">{elapsed}</Text>
   );
-}
-
-function useSubagentElapsed(
-  timing: Pick<ThreadSubagentOverviewRow, "status" | "startedAt" | "completedAt">,
-  tickSeconds: boolean,
-): string | null {
-  const running = isOrchestrationV2WorkActive(timing.status);
-  const nowMs = useVisibleSecondClock(tickSeconds && running);
-  const messages = useMessages();
-  const elapsedMs = deriveSubagentElapsedMs(
-    {
-      status: timing.status,
-      startedAt: timing.startedAt === null ? null : DateTime.formatIso(timing.startedAt),
-      completedAt: timing.completedAt === null ? null : DateTime.formatIso(timing.completedAt),
-    },
-    nowMs,
-  );
-  return elapsedMs === null || elapsedMs === 0 ? null : formatDuration(elapsedMs, messages);
 }

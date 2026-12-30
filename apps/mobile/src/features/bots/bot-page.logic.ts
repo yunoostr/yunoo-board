@@ -18,6 +18,17 @@ import {
 
 import { lastKnown } from "../../state/bot-directory.logic";
 
+/**
+ * Whether a bot's page shows its threads rather than its profile. A page opened to write, or to
+ * wait for a chat, does: the composer is there.
+ */
+export const showsBotThreads = (params: {
+  readonly view?: "threads" | undefined;
+  readonly focusComposer?: boolean | undefined;
+  readonly openChat?: boolean | undefined;
+}): boolean =>
+  params.view === "threads" || params.focusComposer === true || params.openChat === true;
+
 /** Whether a row is grey: the thread is done or put away. A failure never is, so it always shows. */
 export const threadRowIsFaded = (
   dot: ThreadDot,

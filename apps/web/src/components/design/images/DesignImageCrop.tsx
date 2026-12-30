@@ -14,7 +14,7 @@ import { type DesignTree, placeOf } from "../designTree";
 import type { DesignPoint, DesignRect } from "../designView";
 import { useDesignSize } from "../useDesignSize";
 import { cropSetting, draggedPart, partOfRatio, placeOfPart, seenPart } from "./imageCrop";
-import { type DesignImageFile, useImageFile } from "./imageFiles";
+import { type DesignImageFile, useImageFile } from "./imageStore";
 import {
   adjustFilter,
   cropOf,

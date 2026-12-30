@@ -59,6 +59,12 @@ export function useFramePages(): readonly FramePage[] {
       open: () => navigation.navigate("Automations"),
     },
     {
+      id: "team",
+      label: gt`The team`,
+      icon: "person.2",
+      open: () => navigation.navigate("ListTeam"),
+    },
+    {
       id: "atelier",
       label: gt`Atelier`,
       icon: "square.grid.2x2",

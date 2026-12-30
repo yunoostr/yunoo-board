@@ -60,7 +60,7 @@ import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnviron
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
-import { designAvailability } from "./design/designAvailability";
+import { designAvailability } from "@yunoo/client-runtime/state/design-availability";
 import type { DesignConversation } from "./design/designConversation";
 import {
   filterNonRolledBackSubagentShells,
@@ -201,7 +201,12 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
-import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
+import {
+  composerRequiresModifier,
+  formatAssistantCitationForComposer,
+  type ComposerSubmissionIntent,
+} from "../composer-logic";
+import type { ComposerDispatchMode } from "@yunoo/client-runtime/state/composer-dispatch";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   derivePhase,
@@ -262,7 +267,7 @@ import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { AsksBelowContext } from "./new-design/requests/asksBelow";
 import { useClosedElsewhere } from "./new-design/requests/useClosedElsewhere";
-import { waitingPlanId } from "./new-design/requests/waitingPlan";
+import { isOpenPlan, type PlanRef, waitingPlan } from "./new-design/requests/waitingPlan";
 import { NewThreadTeam, useShowsNewThreadTeam } from "./chat/NewThreadTeam";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
 import { useNewDesign } from "../hooks/useNewDesign";
@@ -2176,11 +2181,13 @@ export default function ChatView(props: ChatViewProps) {
         );
   const newDesign = useNewDesign();
   const newComposerLayout = useNewComposerLayout();
-  const planWaits =
-    newComposerLayout &&
-    phase !== "running" &&
-    phase !== "connecting" &&
-    waitingPlanId(serverVisibleTurnItems) !== null;
+  const planToAccept =
+    newComposerLayout && phase !== "running" && phase !== "connecting"
+      ? waitingPlan(serverVisibleTurnItems)
+      : null;
+  const planToAcceptIsOpen =
+    planToAccept !== null &&
+    isOpenPlan(planToAccept, activeThreadId, serverProjection?.plans ?? []);
   useClosedElsewhere({
     enabled: newComposerLayout,
     threadRef: activeThreadRef,
@@ -3633,7 +3640,13 @@ export default function ChatView(props: ChatViewProps) {
     });
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
-  const onComposerSendStable = useStableCallback(onSend);
+  const onComposerSend = (
+    event?: { preventDefault: () => void },
+    dispatchMode?: ComposerDispatchMode,
+    submissionIntent?: ComposerSubmissionIntent,
+    acceptedPlan?: PlanRef,
+  ) => onSend(event, dispatchMode, submissionIntent, undefined, undefined, acceptedPlan);
+  const onComposerSendStable = useStableCallback(onComposerSend);
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -4640,7 +4653,9 @@ export default function ChatView(props: ChatViewProps) {
                                 environmentUnavailable={activeEnvironmentUnavailableState}
                                 activePendingApproval={activePendingApproval}
                                 onRespondToApproval={onRespondToApprovalStable}
-                                planWaits={planWaits}
+                                planToAccept={planToAccept}
+                                planToAcceptIsOpen={planToAcceptIsOpen}
+                                childAsks={childAsks}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
                                 onUnsentChange={

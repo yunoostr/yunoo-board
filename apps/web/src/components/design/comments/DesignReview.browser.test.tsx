@@ -22,7 +22,7 @@ import { act, render } from "../../../../test/render";
 import { DesignPanel } from "../DesignPanel";
 import { importedFont } from "../fonts/designFonts";
 import { keepImportedFont } from "../fonts/importedFonts";
-import { keepImage } from "../images/imageFiles";
+import { keepImage } from "../images/imageStore";
 import { addComment } from "./commentStore";
 
 const server = vi.hoisted(() => ({

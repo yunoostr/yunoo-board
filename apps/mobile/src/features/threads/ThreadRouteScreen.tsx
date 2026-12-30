@@ -118,6 +118,7 @@ import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { resolveMergeBackTargetThreadId } from "@yunoo/client-runtime/state/thread-relationships";
 import { needsDecision } from "@yunoo/client-runtime/state/botStatus";
+import { sideThreadKindOf } from "@yunoo/client-runtime/side-thread";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import { resolveProjectDisplayTitle } from "@yunoo/client-runtime/state/project-grouping";
 import { type EnvironmentProject, SYNCING_SHOW_DELAY_MS } from "@yunoo/client-runtime/state/shell";
@@ -149,6 +150,7 @@ import {
   threadUnavailableReason,
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
+import { SideQuestionHeader, SubagentHeader } from "../../new-design/tools/SideThreadHeader";
 import { ThreadHeader } from "./ThreadHeader";
 import { lastReadableReply } from "./thread-read-aloud";
 import { threadHeaderSubtitle } from "./thread-header-subtitle";
@@ -691,11 +693,42 @@ function ThreadRouteHeader(
     readonly originLabel: string | null;
   },
 ) {
+  const newFrame = useNewFrame();
+  const sideThread = newFrame ? sideThreadKindOf(props.thread) : null;
   const { botId } = props.thread.source;
+  if (sideThread !== null) return <SideThreadRouteHeader {...props} kind={sideThread} />;
   return botId === undefined ? (
     <ThreadRouteHeaderContent {...props} bot={null} />
   ) : (
     <BotThreadRouteHeader {...props} botId={botId} />
+  );
+}
+
+/** A subagent or a side question, which the new design names for what it is. */
+function SideThreadRouteHeader(
+  props: ComponentProps<typeof ThreadRouteHeader> & {
+    readonly kind: NonNullable<ReturnType<typeof sideThreadKindOf>>;
+  },
+) {
+  const gt = useGT();
+  const {
+    kind,
+    thread,
+    project: _project,
+    statusLabel,
+    statusAccent,
+    environmentLabel: _environmentLabel,
+    originLabel: _originLabel,
+    ...headerProps
+  } = props;
+  const Header = kind === "side-chat" ? SideQuestionHeader : SubagentHeader;
+  return (
+    <Header
+      {...headerProps}
+      thread={thread}
+      status={statusLabel ?? (needsDecision(thread) ? gt`Waiting for your decision` : null)}
+      subtitleAccent={statusLabel !== null && statusAccent}
+    />
   );
 }
 
