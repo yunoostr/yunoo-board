@@ -205,10 +205,7 @@ export function TeamScreen() {
             accessibilityLabel: gt`New bot`,
             icon: "plus",
             onPress: () =>
-              navigation.navigate(
-                "NewBot",
-                environmentId === null ? undefined : { environmentId: String(environmentId) },
-              ),
+              navigation.navigate("NewBot", environmentId === null ? undefined : { environmentId }),
           },
         ]}
       />
