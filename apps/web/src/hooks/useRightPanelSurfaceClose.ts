@@ -8,7 +8,6 @@ import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { getTerminalLabel } from "@yunoo/shared/terminalLabelsCopy";
 import { agentControlledBrowserCloseConfirmation } from "../components/ChatView.logic";
 import { useClosedViewStore } from "../closedViewStore";
-import { useAppFrame } from "../components/new-design/appFrameSlots";
 import { closePreviewSession } from "../components/preview/closePreviewSession";
 import { useThreadTerminalActions } from "../components/terminal/useThreadTerminalActions";
 import { m } from "../i18n/messages";
@@ -17,7 +16,6 @@ import { focusPanelTerminalAfterClose } from "../lib/terminalFocus";
 import { readLocalApi } from "../localApi";
 import { setActivePreviewTab, useThreadPreviewState } from "../previewStateStore";
 import {
-  isRightPanelOpen,
   selectActiveRightPanelSurface,
   selectThreadRightPanelState,
   useRightPanelStore,
@@ -40,7 +38,6 @@ export function useRightPanelSurfaceClose(input: {
   readonly terminalLabelsById: ReadonlyMap<string, string>;
 }) {
   const { threadRef, terminalLabelsById } = input;
-  const framed = useAppFrame() !== null;
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
   const deleteThread = useAtomCommand(threadEnvironment.delete, "side chat delete");
   const canOperatePreview = useEnvironmentScope(
@@ -114,10 +111,7 @@ export function useRightPanelSurfaceClose(input: {
   const finishClose = (toClose: readonly RightPanelSurface[]) => {
     if (!threadRef) return;
     const store = useRightPanelStore.getState();
-    const { activeSurfaceId, isOpen, surfaces } = selectThreadRightPanelState(
-      store.byThreadKey,
-      threadRef,
-    );
+    const { activeSurfaceId, surfaces } = selectThreadRightPanelState(store.byThreadKey, threadRef);
     const openIds = new Set(surfaces.map((surface) => surface.id));
     const closingSurfaces = toClose.filter((surface) => openIds.has(surface.id));
     if (closingSurfaces.length === 0) return;
@@ -126,8 +120,6 @@ export function useRightPanelSurfaceClose(input: {
       threadRef,
       closingSurfaces.map((surface) => surface.id),
     );
-    // The new design's panel still holds the thread's details once its last tab is closed.
-    if (framed && isOpen && !isRightPanelOpen(threadRef)) store.showDetails(threadRef);
     // The active tab's session closes last so reopening restores it first.
     const releaseOrder = closingSurfaces.toSorted(
       (left, right) => Number(left.id === activeSurfaceId) - Number(right.id === activeSurfaceId),

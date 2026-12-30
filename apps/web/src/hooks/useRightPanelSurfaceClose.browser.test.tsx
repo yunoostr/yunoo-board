@@ -2,7 +2,6 @@ import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@yunoo/contracts"
 import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
-import { AppFrameContext } from "../components/new-design/appFrameSlots";
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useRightPanelSurfaceClose } from "./useRightPanelSurfaceClose";
@@ -156,27 +155,5 @@ it.each([
     expect(
       useRightPanelStore.getState().byThreadKey[scopedThreadKey(other)]?.surfaces,
     ).toHaveLength(1);
-  },
-);
-
-it.each([
-  { framed: false, isOpen: false },
-  { framed: true, isOpen: true },
-])(
-  "after its last tab closes, the panel is open: $isOpen (new design: $framed)",
-  async ({ framed, isOpen }) => {
-    const { original, Harness, resolve } = setup("single");
-    await using screen = await render(
-      <AppFrameContext value={framed ? { topRow: null, tools: null, page: null } : null}>
-        <Harness threadRef={original} />
-      </AppFrameContext>,
-    );
-    await screen.getByRole("button").click();
-    await act(async () => {
-      resolve(true);
-    });
-    expect(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, original),
-    ).toMatchObject({ isOpen, activeSurfaceId: null, surfaces: [] });
   },
 );
