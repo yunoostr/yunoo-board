@@ -1542,6 +1542,27 @@ it.effect("takes components back with a version, and copies a page as it looked 
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("takes back a component that was kept for its copy, and is a plain frame since", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* withCopy(files, target);
+    yield* change(files, target, [remove("card", 1)]);
+    assert.equal(placeOf((yield* files.read(target, owner)).elements, "card"), id("library-kept"));
+    const first = yield* drawing(files, target);
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [
+      { type: "move", id: id("card"), expectedVersion: 2, parentId: page, order: "a5" },
+    ]);
+    yield* change(files, target, [remove("one", 3)]);
+    yield* change(files, target, [patch("card", 3, { role: null })]);
+    const old = (yield* versionsOf(files, target)).at(-1)!;
+    const { revision } = yield* files.read(target, owner);
+    yield* restore(files, target, old, revision);
+    assert.deepStrictEqual(yield* drawing(files, target), first);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("lets a newer format be looked at, and neither restored nor copied", () =>
   Effect.gen(function* () {
     const files = yield* boot;
