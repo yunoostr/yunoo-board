@@ -5,7 +5,10 @@ import { expect, it, vi } from "vite-plus/test";
 import { NewMessageFaces } from "./NewMessageFaces";
 
 const Box = vi.hoisted(() => (props: { readonly children?: ReactNode }) => props.children);
-const state = vi.hoisted(() => ({ environmentId: null as string | null, navigate: vi.fn() }));
+const state = vi.hoisted(() => ({
+  selection: null as ReadonlyArray<string> | null,
+  navigate: vi.fn(),
+}));
 
 vi.mock("gt-react-native", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react-native")>();
@@ -38,7 +41,7 @@ vi.mock("../../features/threads/new-task-flow-provider", () => ({
 vi.mock("../../state/bot-directory.logic", () => ({ directoryBots: () => [] }));
 vi.mock("../../state/entities", () => ({ useProjects: () => [] }));
 vi.mock("../discussions/discussions-space", () => ({
-  useDiscussionsSpace: () => ({ directory: {}, environmentId: state.environmentId }),
+  useDiscussionsSpace: () => ({ directory: {}, selection: state.selection }),
 }));
 vi.mock("../NdIcon", () => ({ NdIcon: () => null }));
 vi.mock("../NdText", () => ({ NdText: Box }));
@@ -47,11 +50,11 @@ vi.mock("./new-message.logic", () => ({ messageBots: () => [] }));
 vi.mock("./useMessageBot", () => ({ useMessageBot: () => null }));
 
 it.each([
-  { environmentId: null, params: {} },
-  { environmentId: "workshop", params: { environmentId: "workshop" } },
-])("opens the new bot page from its tile, on $environmentId", async ({ environmentId, params }) => {
+  { selection: null, params: undefined },
+  { selection: ["workshop", "studio"], params: { environmentId: "workshop" } },
+])("opens the new bot page from its tile, on $selection", async ({ selection, params }) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  state.environmentId = environmentId;
+  state.selection = selection;
   state.navigate.mockClear();
   const container = document.createElement("div");
   const root = createRoot(container);
