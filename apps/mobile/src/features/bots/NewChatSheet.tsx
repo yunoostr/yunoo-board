@@ -10,7 +10,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/cn";
 import { uuidv4 } from "../../lib/uuid";
-import { useNewChatDirectory } from "../../new-design/spaces/new-chat-space";
+import { useNewChatDirectory, useNewChatScope } from "../../new-design/spaces/new-chat-space";
 import { directoryBots } from "../../state/bot-directory.logic";
 import {
   createNewTaskDraft,
@@ -71,6 +71,7 @@ export function NewChatSheet() {
   const selectDetail = useSelectWorkspaceDetail();
   const selection = useNewChatSelection(route.key);
   const { project, environment, agent, picked } = selection;
+  const scope = useNewChatScope();
   const tiles = newChatBotTiles(directoryBots(useNewChatDirectory()));
 
   const openBot = (tile: NewChatBotTile) => {
@@ -138,10 +139,7 @@ export function NewChatSheet() {
             accessibilityLabel={gt`New bot`}
             className="w-1/4 items-center gap-2 py-2 active:opacity-70"
             onPress={() =>
-              navigation.navigate(
-                "NewBot",
-                selection.scope ? { environmentId: selection.scope } : {},
-              )
+              navigation.navigate("NewBot", scope === null ? {} : { environmentId: scope })
             }
           >
             <View
