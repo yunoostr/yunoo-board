@@ -3007,6 +3007,7 @@
   "165f1cc0e76420b5": "Transkribering är inte tillgänglig",
   "5f6a1e43c1257d01": "Skicka färdiga inspelningar till den här miljön.",
   "5a1f61c9b646f88c": ["Skicka mikrofonljud till ", ["environment"], "?"],
+  "bb5fa793e6bb64b1": ["Börjar om den ", ["date"]],
   "bc2aada34c7782ff": [
     "Färdiga inspelningar skickas till ",
     ["destination"],
@@ -3365,6 +3366,7 @@
   "ef6e33947cebd566": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
   "4a60f0faf05b4ef1": "Dator",
   "172369da3b8a662e": "Inte länkad än",
+  "d6e962af98accf31": ["den ", ["day"]],
   "4fe8a3bf8d87dc66": [
     "Den här enheten får inte skapa en länk på ",
     ["machine"],
@@ -3547,6 +3549,7 @@
   "3e6dabf84db3ba18": "Skicka svar",
   "2e34de0062311a6e": "Skicka svar",
   "2b5e43938bc6c7cf": "Stäng frågan utan att svara",
+  "9dd9369033578c3f": "Vid debitering enligt fulla API-priser",
   "c6fddc4b4b84daae": "Den här anslutningen kan inte skicka svar.",
   "2cbc00fbd0a5f4eb": "Stoppa arbetsflödet?",
   "db2eeccf47a34fa3": "Stoppa agenten?",
@@ -3645,6 +3648,7 @@
       }
     ]
   ],
+  "ac3f3da36f8f4889": ["Period, ", ["period"]],
   "7160327ea6c0726c": "Öppna i webbläsaren",
   "37cf0f199f9afac1": "Sluta bevaka",
   "7d81dfc4935197f7": "Bevaka ändringar",
@@ -3738,6 +3742,7 @@
   "cebc83d08a9ca1ac": "Utdata är inte längre tillgängliga.",
   "2a114c4f5385d50d": "Läser in utdata…",
   "98766e54ad2d4470": "Inga utdata.",
+  "0f31682a17c49180": [["used"], " % använt"],
   "6c7a46304d5a10a9": ["Användningsgränsen har nåtts. Försök igen efter ", ["resetTime"], "."],
   "1879b8ed43369156": "Användningsgränsen har nåtts.",
   "8657b4fbc05cc08e": "Verifiera Google-konto",
@@ -4650,6 +4655,7 @@
   "15dd6ee655517763": "Det gick inte att återuppta uppläsningen.",
   "49c0b3dbdb117aa1": "Text",
   "51e81f3498050b5e": "Dokument",
+  "8cac834ea48e3bdc": "24 timmar",
   "d11e7e7945d53843": "Kalkylblad",
   "d9ee6bc55737dc8f": "Presentation",
   "19a62b09a683d309": "Bild",
@@ -4748,6 +4754,7 @@
   "f00677a25c67c859": "Avbruten",
   "ad45a833487361a1": ["Frågar: ", ["question"], " och ", ["more"], " till"],
   "afbd60f79b703561": ["Frågar: ", ["question"]],
+  "93d384ff0d947c17": [["share"], ", ", ["cost"]],
   "794853f6ca41f68e": "Ett steg misslyckades",
   "fad02ca165bc267f": "Kör sina egna steg",
   "a341e665c0919cf8": [["step"], " arbetar"],
@@ -7196,6 +7203,7 @@
   "1519e7e4a83d00bb": "Det gick inte att ansluta. Återansluter...",
   "279a88b41264b2ee": "Inställningar för routning av pull requests är inte tillgängliga i den här klienten.",
   "6321741d2a855181": "Den här miljön har ingen sparad anslutningsslutpunkt.",
+  "56762ad978d09226": ["Börjar om på ", ["weekday"]],
   "d1e6755c9ba29266": [
     "Den adressen påstår sig vara ",
     ["host"],
@@ -8893,6 +8901,7 @@
       }
     ]
   ],
+  "8d19ceded1cd7695": "30 dagar",
   "e9b63d6b3c0d76d8": [
     [
       "status",
@@ -10227,6 +10236,7 @@
   "351268d8c7a203d7": "Den här anslutningen kan inte ladda upp bilagor.",
   "8f4c4946ba647529": ["Uppladdningen misslyckades för '", ["name"], "' (", ["status"], ")."],
   "6d25f6996ff2f18f": ["Uppladdningen misslyckades för '", ["name"], "'."],
+  "2e144f7b0b0cd601": ["Börjar om kl. ", ["time"]],
   "79da500ca91c35a5": ["Ta bort kontextobjekt tills det finns högst ", ["max"], "."],
   "01a507dd2f1371f2": "Utkastet har för mycket kontext för att skickas. Ta bort några kontextobjekt och försök igen.",
   "b62a86a779ee0f28": "Det här kontexturvalet är för stort att kopiera. Välj färre objekt.",
@@ -10981,6 +10991,7 @@
       }
     ]
   ],
+  "e1e1855d69212bbc": [["used"], " %"],
   "e173facf157c9ad6": ["med ", ["bots"]],
   "bc8499522e77eb2f": "Andra automatiseringar",
   "8e4277cf7192b12d": "Något gick fel.",
@@ -12050,6 +12061,14 @@
   "3def8ad09982590d": "Filsökvägen är ogiltig.",
   "e2428d6c91729176": ["Öppna helskärmsförhandsvisning av ", ["name"]],
   "b9743b02c1cb496d": "Bilden kunde inte återges.",
+  "401be300f211a8ed": [
+    "Kostnad över tid, totalt ",
+    ["total"],
+    ", högst ",
+    ["amount"],
+    ", ",
+    ["day"]
+  ],
   "d7b9e42894b5f221": "Förbereder bildförhandsvisning...",
   "1ab7e046a358fe79": "Miljö",
   "8ee720af9d54a762": "Förhandsvisningen är inte tillgänglig",
@@ -12168,6 +12187,7 @@
   "329d67fc77d64054": ["Yunoo kunde inte kontrollera det: ", ["service"], " svarar inte."],
   "1f4a649a55a78b9a": ["Yunoo kunde inte kontrollera det på ", ["service"], "."],
   "4c2cd9cc5b2f23ed": "Nytt ärende",
+  "f404b7bd3f30377a": "Färger",
   "12bea37f6f90c141": ["Nytt ärende: ", ["title"]],
   "535943ddadd9ae9b": "En pull request som inte är känd än",
   "cc599fc3fb66e427": "Ett ärende som inte är känt än",
@@ -12198,6 +12218,7 @@
   "72e7c6715f434c10": "Visa automatiseringen",
   "86e7d5254a4ccf15": ["Visa automatiseringen ", ["automation"]],
   "9b3a47f376d19968": "Automatiseringen väntar på ditt godkännande för att fortsätta.",
+  "3adbdb7115b605a7": ["från ", ["since"], " till ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " väntar på ditt godkännande för att fortsätta."],
   "fad6916d0976b676": "and",
   "4c1cbf09df577d5b": [
@@ -12522,6 +12543,7 @@
   "fc080539514cc277": "Sök kommandon, projekt och trådar",
   "dbc0288da29ce1d4": "Söker i meddelanden…",
   "7b073faf6d51f8a6": "I meddelanden",
+  "83fbf4b40de57692": "7 dagar",
   "cf0225a9a4404255": "Sidofältet kunde inte visas",
   "861840a810a02123": "Dölj sidofältet",
   "41fc6175c37f316c": "Select an item",
@@ -13245,6 +13267,7 @@
   "50d79ea1c7d1128d": "Det gick inte att uppdatera aviseringarna på alla maskiner. Försök igen.",
   "5446e5374cd0f737": "Sök licenser för öppen källkod",
   "4a80e125de9c47ab": "Rensa paketsökningen",
+  "f824145864474aa0": "90 dagar",
   "3b9f6d1b64931317": "Öppnar projektets webbplats",
   "52e489b7fd529344": "Licensmeddelanden är inte tillgängliga i den här versionen.",
   "dfabc4c20ab78d41": "Inga licenser matchar sökningen.",
@@ -13506,6 +13529,7 @@
       }
     ]
   ],
+  "b34f7472d81d93cc": [["share"], ", ", ["tokens"], " tokens"],
   "0bcb2ff59a02b896": [
     [
       "count",
@@ -14592,43 +14616,6 @@
   ],
   "f86e230035fbc5eb": "Filtrera ärenden",
   "34bb3200495d37ad": "Filtrera pull requests",
-  "cad42e9fe252c7c4": "Följ telefonen",
-  "f404b7bd3f30377a": "Färger",
-  "2e144f7b0b0cd601": ["Börjar om kl. ", ["time"]],
-  "56762ad978d09226": ["Börjar om på ", ["weekday"]],
-  "bb5fa793e6bb64b1": ["Börjar om den ", ["date"]],
-  "e1e1855d69212bbc": [["used"], " %"],
-  "0f31682a17c49180": [["used"], " % använt"],
-  "5efaed67edc1073c": ["Redan använt hos ", ["provider"]],
-  "8cac834ea48e3bdc": "24 timmar",
-  "83fbf4b40de57692": "7 dagar",
-  "8d19ceded1cd7695": "30 dagar",
-  "f824145864474aa0": "90 dagar",
-  "c871d8c84550df37": "Period",
-  "e0ae24df1184bb07": "Räkna i",
-  "ca8b9ddbad0cbdbd": ["kl. ", ["hour"]],
-  "d6e962af98accf31": ["den ", ["day"]],
-  "3adbdb7115b605a7": ["från ", ["since"], " till ", ["until"]],
-  "9dd9369033578c3f": "Vid debitering enligt fulla API-priser",
-  "401be300f211a8ed": [
-    "Kostnad över tid, totalt ",
-    ["total"],
-    ", högst ",
-    ["amount"],
-    ", ",
-    ["day"]
-  ],
-  "b24830d3851c5dc7": [
-    "Tokens över tid, totalt ",
-    ["total"],
-    ", högst ",
-    ["amount"],
-    ", ",
-    ["day"]
-  ],
-  "b34f7472d81d93cc": [["share"], ", ", ["tokens"], " tokens"],
-  "93d384ff0d947c17": [["share"], ", ", ["cost"]],
-  "ac3f3da36f8f4889": ["Period, ", ["period"]],
   "51e4c77f8ed218f0": [
     [
       "list",
@@ -14729,6 +14716,7 @@
   ],
   "d606b361f740ba74": "Filer som Git ignorerar, som .env, försvinner också.",
   "e9d6500acbb57a26": "Arbetskopior",
+  "e0ae24df1184bb07": "Räkna i",
   "57318d5bb461172c": "Inga arbetskopior",
   "cab781fab6aaf5f4": [
     [
@@ -15202,6 +15190,7 @@
   "b6413f018e34bc0b": "Den startar inte av sig själv: den är markerad som klar.",
   "8801581702bc8a3f": ["”", ["title"], "” väntar på ditt svar."],
   "cb80ed10c0faa80e": ["Den startar inte så länge ”", ["title"], "” är misslyckad."],
+  "c871d8c84550df37": "Period",
   "c6ae124a277303a4": ["Den startar inte av sig själv: ”", ["title"], "” har tagits bort."],
   "503ca4f9310e3a9c": [
     "Den startar inte av sig själv: pull requesten för ”",
@@ -15253,6 +15242,7 @@
       }
     ]
   ],
+  "5efaed67edc1073c": ["Redan använt hos ", ["provider"]],
   "bb5a6fb7fa79fbdd": ["De här trådarna skulle vänta på varandra: ", ["threads"], "."],
   "7fe5aba70155eded": "Klar",
   "9102cb28311fb590": "Granskas",
@@ -15323,6 +15313,7 @@
     " på datorn där Yunoo körs och skicka sedan ditt meddelande igen."
   ],
   "cafd27a84718a7ad": "En uppdatering är klar. Stäng Yunoo helt och öppna det igen för att använda den.",
+  "ca8b9ddbad0cbdbd": ["kl. ", ["hour"]],
   "a145bd84864d0f2f": "Uppdatering",
   "0821e76afb490d3d": "Installerad version",
   "58ed033cca5d7eb0": "Från",
@@ -15451,6 +15442,7 @@
   "c2c167358f4f235e": "Skapa boten",
   "12e31d2d0bf2d466": ["Skapa ", ["name"]],
   "c8b6c7ca81ee7d34": "Rund",
+  "cad42e9fe252c7c4": "Följ telefonen",
   "52da9a8983508ef9": "Droppe",
   "34d3f1ee989c0285": "Öron",
   "120a52be17038172": "Hand",
@@ -15465,6 +15457,14 @@
   "999952dc4d91d466": "Violett",
   "53bcd94d25d18606": "Äng",
   "50d7b857e4735089": "Korall",
+  "b24830d3851c5dc7": [
+    "Tokens över tid, totalt ",
+    ["total"],
+    ", högst ",
+    ["amount"],
+    ", ",
+    ["day"]
+  ],
   "c5014b86cce31a6b": "Krita",
   "cf766a60fd711ea9": "Citron",
   "369f2a5a5db6d603": "Anis",

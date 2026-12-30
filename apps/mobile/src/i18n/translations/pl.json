@@ -3143,6 +3143,7 @@
   "165f1cc0e76420b5": "Transkrypcja niedostępna",
   "5f6a1e43c1257d01": "Wysyłaj ukończone nagrania do tego środowiska.",
   "5a1f61c9b646f88c": ["Wysyłać audio z mikrofonu do ", ["environment"], "?"],
+  "bb5fa793e6bb64b1": ["Odnowienie: ", ["date"]],
   "bc2aada34c7782ff": [
     "Ukończone nagrania będą wysyłane do ",
     ["destination"],
@@ -3525,6 +3526,7 @@
   "ef6e33947cebd566": "Tylko osoba, która może uruchamiać agentów na tym komputerze, może go przenieść lub odmówić.",
   "4a60f0faf05b4ef1": "Maszyna",
   "172369da3b8a662e": "Jeszcze niepowiązany",
+  "d6e962af98accf31": [["day"]],
   "4fe8a3bf8d87dc66": [
     "To urządzenie nie może utworzyć powiązania na ",
     ["machine"],
@@ -3716,6 +3718,7 @@
   "3e6dabf84db3ba18": "Prześlij odpowiedzi",
   "2e34de0062311a6e": "Prześlij odpowiedź",
   "2b5e43938bc6c7cf": "Zamknij pytanie bez udzielania odpowiedzi",
+  "9dd9369033578c3f": "Przy rozliczeniu według pełnych stawek API",
   "c6fddc4b4b84daae": "To połączenie nie może przesłać odpowiedzi.",
   "2cbc00fbd0a5f4eb": "Zatrzymać workflow?",
   "db2eeccf47a34fa3": "Zatrzymać agenta?",
@@ -3814,6 +3817,7 @@
       }
     ]
   ],
+  "ac3f3da36f8f4889": ["Okres, ", ["period"]],
   "7160327ea6c0726c": "Otwórz w przeglądarce",
   "37cf0f199f9afac1": "Przestań obserwować",
   "7d81dfc4935197f7": "Obserwuj zmiany",
@@ -3905,6 +3909,7 @@
   "cebc83d08a9ca1ac": "Wyjście nie jest już dostępne.",
   "2a114c4f5385d50d": "Ładowanie wyjścia…",
   "98766e54ad2d4470": "Brak wyjścia.",
+  "0f31682a17c49180": ["Wykorzystano ", ["used"], "%"],
   "6c7a46304d5a10a9": ["Osiągnięto limit użycia. Ponów po ", ["resetTime"], "."],
   "1879b8ed43369156": "Osiągnięto limit użycia.",
   "8657b4fbc05cc08e": "Zweryfikuj konto Google",
@@ -4851,6 +4856,7 @@
   "15dd6ee655517763": "Nie udało się wznowić mowy.",
   "49c0b3dbdb117aa1": "Tekst",
   "51e81f3498050b5e": "Dokument",
+  "8cac834ea48e3bdc": "24 godziny",
   "d11e7e7945d53843": "Arkusz",
   "d9ee6bc55737dc8f": "Prezentacja",
   "19a62b09a683d309": "Obraz",
@@ -4945,6 +4951,7 @@
   "f00677a25c67c859": "Anulowane",
   "ad45a833487361a1": ["Pyta: ", ["question"], " i jeszcze ", ["more"]],
   "afbd60f79b703561": ["Pyta: ", ["question"]],
+  "93d384ff0d947c17": [["share"], ", ", ["cost"]],
   "794853f6ca41f68e": "Krok nie powiódł się",
   "fad02ca165bc267f": "Uruchamia własne kroki",
   "a341e665c0919cf8": [["step"], " pracuje"],
@@ -7974,6 +7981,7 @@
   "1519e7e4a83d00bb": "Nie udało się połączyć. Łączenie ponownie...",
   "279a88b41264b2ee": "Preferencje routingu pull requestów są niedostępne na tym kliencie.",
   "6321741d2a855181": "To środowisko nie ma zapisanego punktu końcowego połączenia.",
+  "56762ad978d09226": ["Odnowienie: ", ["weekday"]],
   "d1e6755c9ba29266": [
     "Ten adres podaje się za ",
     ["host"],
@@ -9756,6 +9764,7 @@
       }
     ]
   ],
+  "8d19ceded1cd7695": "30 dni",
   "e9b63d6b3c0d76d8": [
     [
       "status",
@@ -11105,6 +11114,7 @@
   "351268d8c7a203d7": "To połączenie nie może wysyłać załączników.",
   "8f4c4946ba647529": ["Wysyłka '", ["name"], "' nie powiodła się (", ["status"], ")."],
   "6d25f6996ff2f18f": ["Wysyłka '", ["name"], "' nie powiodła się."],
+  "2e144f7b0b0cd601": ["Odnowienie o ", ["time"]],
   "79da500ca91c35a5": ["Usuń elementy kontekstu, aż będzie ich co najwyżej ", ["max"], "."],
   "01a507dd2f1371f2": "Ten szkic ma za dużo kontekstu, by go wysłać. Usuń niektóre elementy kontekstu i spróbuj ponownie.",
   "b62a86a779ee0f28": "To zaznaczenie kontekstu jest zbyt duże, by je skopiować. Wybierz mniej elementów.",
@@ -12076,6 +12086,7 @@
       }
     ]
   ],
+  "e1e1855d69212bbc": [["used"], "%"],
   "e173facf157c9ad6": ["razem z: ", ["bots"]],
   "bc8499522e77eb2f": "Inne automatyzacje",
   "8e4277cf7192b12d": "Coś poszło nie tak.",
@@ -13278,6 +13289,14 @@
   "3def8ad09982590d": "Ta ścieżka pliku jest nieprawidłowa.",
   "e2428d6c91729176": ["Otwórz pełnoekranowy podgląd ", ["name"]],
   "b9743b02c1cb496d": "Nie udało się wyrenderować obrazu.",
+  "401be300f211a8ed": [
+    "Koszt w czasie, łącznie ",
+    ["total"],
+    ", najwięcej ",
+    ["amount"],
+    ", ",
+    ["day"]
+  ],
   "d7b9e42894b5f221": "Przygotowywanie podglądu obrazu...",
   "1ab7e046a358fe79": "Środowisko",
   "8ee720af9d54a762": "Podgląd niedostępny",
@@ -13404,6 +13423,7 @@
   "329d67fc77d64054": ["Yunoo nie mógł tego sprawdzić: ", ["service"], " nie odpowiada."],
   "1f4a649a55a78b9a": ["Yunoo nie mógł tego sprawdzić w ", ["service"], "."],
   "4c2cd9cc5b2f23ed": "Nowe zgłoszenie",
+  "f404b7bd3f30377a": "Kolory",
   "12bea37f6f90c141": ["Nowe zgłoszenie: ", ["title"]],
   "535943ddadd9ae9b": "Jeszcze nieznany pull request",
   "cc599fc3fb66e427": "Jeszcze nieznane zgłoszenie",
@@ -13439,6 +13459,7 @@
   "72e7c6715f434c10": "Zobacz automatyzację",
   "86e7d5254a4ccf15": ["Zobacz automatyzację ", ["automation"]],
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
+  "3adbdb7115b605a7": ["od ", ["since"], " do ", ["until"]],
   "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "fad6916d0976b676": "and",
   "4c1cbf09df577d5b": [
@@ -13762,6 +13783,7 @@
   "fc080539514cc277": "Szukaj poleceń, projektów i wątków",
   "dbc0288da29ce1d4": "Przeszukiwanie wiadomości…",
   "7b073faf6d51f8a6": "W wiadomościach",
+  "83fbf4b40de57692": "7 dni",
   "cf0225a9a4404255": "Nie udało się wyświetlić paska bocznego",
   "861840a810a02123": "Ukryj pasek boczny",
   "41fc6175c37f316c": "Select an item",
@@ -14514,6 +14536,7 @@
   "50d79ea1c7d1128d": "Nie udało się zaktualizować powiadomień na wszystkich maszynach. Spróbuj ponownie.",
   "5446e5374cd0f737": "Szukaj licencji open source",
   "4a80e125de9c47ab": "Wyczyść wyszukiwanie pakietów",
+  "f824145864474aa0": "90 dni",
   "3b9f6d1b64931317": "Otwiera stronę projektu",
   "52e489b7fd529344": "Zawiadomienia licencyjne są niedostępne w tej wersji.",
   "dfabc4c20ab78d41": "Żadna licencja nie pasuje do tego wyszukiwania.",
@@ -14781,6 +14804,7 @@
       }
     ]
   ],
+  "b34f7472d81d93cc": [["share"], ", tokeny: ", ["tokens"]],
   "0bcb2ff59a02b896": [
     [
       "count",
@@ -15937,43 +15961,6 @@
   ],
   "f86e230035fbc5eb": "Filtruj zgłoszenia",
   "34bb3200495d37ad": "Filtruj pull requesty",
-  "cad42e9fe252c7c4": "Jak w telefonie",
-  "f404b7bd3f30377a": "Kolory",
-  "2e144f7b0b0cd601": ["Odnowienie o ", ["time"]],
-  "56762ad978d09226": ["Odnowienie: ", ["weekday"]],
-  "bb5fa793e6bb64b1": ["Odnowienie: ", ["date"]],
-  "e1e1855d69212bbc": [["used"], "%"],
-  "0f31682a17c49180": ["Wykorzystano ", ["used"], "%"],
-  "5efaed67edc1073c": ["Już wykorzystane w ", ["provider"]],
-  "8cac834ea48e3bdc": "24 godziny",
-  "83fbf4b40de57692": "7 dni",
-  "8d19ceded1cd7695": "30 dni",
-  "f824145864474aa0": "90 dni",
-  "c871d8c84550df37": "Okres",
-  "e0ae24df1184bb07": "Licz w",
-  "ca8b9ddbad0cbdbd": ["o ", ["hour"]],
-  "d6e962af98accf31": [["day"]],
-  "3adbdb7115b605a7": ["od ", ["since"], " do ", ["until"]],
-  "9dd9369033578c3f": "Przy rozliczeniu według pełnych stawek API",
-  "401be300f211a8ed": [
-    "Koszt w czasie, łącznie ",
-    ["total"],
-    ", najwięcej ",
-    ["amount"],
-    ", ",
-    ["day"]
-  ],
-  "b24830d3851c5dc7": [
-    "Tokeny w czasie, łącznie ",
-    ["total"],
-    ", najwięcej ",
-    ["amount"],
-    ", ",
-    ["day"]
-  ],
-  "b34f7472d81d93cc": [["share"], ", tokeny: ", ["tokens"]],
-  "93d384ff0d947c17": [["share"], ", ", ["cost"]],
-  "ac3f3da36f8f4889": ["Okres, ", ["period"]],
   "51e4c77f8ed218f0": [
     [
       "list",
@@ -16084,6 +16071,7 @@
   ],
   "d606b361f740ba74": "Pliki ignorowane przez Git, takie jak .env, też są usuwane.",
   "e9d6500acbb57a26": "Kopie robocze",
+  "e0ae24df1184bb07": "Licz w",
   "57318d5bb461172c": "Brak kopii roboczych",
   "cab781fab6aaf5f4": [
     [
@@ -16669,6 +16657,7 @@
   "b6413f018e34bc0b": "Nie uruchomi się sam: jest dokończony.",
   "8801581702bc8a3f": ["„", ["title"], "” czeka na Twoją odpowiedź."],
   "cb80ed10c0faa80e": ["Nie uruchomi się, dopóki „", ["title"], "” ma błąd."],
+  "c871d8c84550df37": "Okres",
   "c6ae124a277303a4": ["Nie uruchomi się sam: „", ["title"], "” został usunięty."],
   "503ca4f9310e3a9c": [
     "Nie uruchomi się sam: pull request wątku „",
@@ -16710,6 +16699,7 @@
       }
     ]
   ],
+  "5efaed67edc1073c": ["Już wykorzystane w ", ["provider"]],
   "bb5a6fb7fa79fbdd": ["Te wątki czekałyby na siebie nawzajem: ", ["threads"], "."],
   "7fe5aba70155eded": "Gotowe",
   "9102cb28311fb590": "W recenzji",
@@ -16782,6 +16772,7 @@
     " na komputerze, na którym działa Yunoo, a potem wyślij wiadomość ponownie."
   ],
   "cafd27a84718a7ad": "Aktualizacja jest gotowa. Zamknij całkowicie Yunoo, a potem otwórz ponownie, aby z niej skorzystać.",
+  "ca8b9ddbad0cbdbd": ["o ", ["hour"]],
   "a145bd84864d0f2f": "Aktualizacja",
   "0821e76afb490d3d": "Zainstalowana wersja",
   "58ed033cca5d7eb0": "Od",
@@ -16910,6 +16901,7 @@
   "c2c167358f4f235e": "Utwórz bota",
   "12e31d2d0bf2d466": ["Utwórz ", ["name"]],
   "c8b6c7ca81ee7d34": "Okrągły",
+  "cad42e9fe252c7c4": "Jak w telefonie",
   "52da9a8983508ef9": "Kropla",
   "34d3f1ee989c0285": "Uszy",
   "120a52be17038172": "Dłoń",
@@ -16924,6 +16916,14 @@
   "999952dc4d91d466": "Fiolet",
   "53bcd94d25d18606": "Łąka",
   "50d7b857e4735089": "Koral",
+  "b24830d3851c5dc7": [
+    "Tokeny w czasie, łącznie ",
+    ["total"],
+    ", najwięcej ",
+    ["amount"],
+    ", ",
+    ["day"]
+  ],
   "c5014b86cce31a6b": "Kreda",
   "cf766a60fd711ea9": "Cytryna",
   "369f2a5a5db6d603": "Anyż",
