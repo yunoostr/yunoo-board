@@ -1,14 +1,16 @@
 import type { EnvironmentId } from "@yunoo/contracts";
 import { plural, part, useGT } from "gt-react-native";
 import { useNavigationState } from "@react-navigation/native";
-import { useState } from "react";
-import { View } from "react-native";
+import { useRef, useState } from "react";
+import { View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { useFrameScrollToTop } from "../../new-design/frame/scroll-to-top";
 import { useAutomationInbox } from "../../state/automation-inbox";
 import { useWorkflowQuestions } from "../../state/code-workflows";
 import { useInbox } from "../../state/inbox";
@@ -77,9 +79,14 @@ export function InboxScreen() {
   // A workflow's run keeps what it was answered: its question is not listed again.
   const done = inboxPage(inbox.done, automations.done, [], "doneAt");
   const [list, setList] = useState<InboxList>("for-you");
+  // The new design's header has the title.
+  const newFrame = useNewFrame();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useFrameScrollToTop(() => scrollRef.current?.scrollTo({ y: 0, animated: true }));
   const entries = list === "for-you" ? pending : done;
   return (
     <ScrollView
+      ref={scrollRef}
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
       className="flex-1 bg-screen"
@@ -88,13 +95,15 @@ export function InboxScreen() {
         paddingBottom: Math.max(Math.max(insets.bottom, 18) + 18, workspace?.bottomClearance ?? 0),
       }}
     >
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={1.2}
-        className="mb-4 text-[34px] font-yunoo-bold leading-[40px]"
-      >
-        {gt`Inbox`}
-      </Text>
+      {newFrame ? null : (
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.2}
+          className="mb-4 text-[34px] font-yunoo-bold leading-[40px]"
+        >
+          {gt`Inbox`}
+        </Text>
+      )}
       <PushPermissionRow />
       <SegmentedControl
         options={[
