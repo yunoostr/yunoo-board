@@ -29,8 +29,6 @@ import {
   MessageSquarePlusIcon,
   MessageSquareTextIcon,
   MousePointer2Icon,
-  PencilIcon,
-  PenToolIcon,
   PlayIcon,
   ShapesIcon,
   TypeIcon,
@@ -158,7 +156,14 @@ import {
 import { DesignElementFields } from "./DesignElementFields";
 import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
-import { elementKind, NOTE, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
+import {
+  elementKind,
+  NOTE,
+  PenTools,
+  SHAPE_TOOLS,
+  ShapeTools,
+  ToolButton,
+} from "./DesignShapeTools";
 import { layerName, textOf } from "./designText";
 import { DesignLibraryContext, designLibrary } from "./library/designLibrary";
 import { DesignLibraryPanel } from "./library/DesignLibraryPanel";
@@ -208,6 +213,10 @@ import { useDesignSize } from "./useDesignSize";
 import { useImageCrop } from "./images/DesignImageCrop";
 import { type DesignPagePlace, useDesignImages } from "./images/useDesignImages";
 import { DesignExport, DesignExportButton } from "./export/DesignExport";
+
+/** How wide the canvas has to be for its tools to stay on one line with the hand, and with both pens. */
+const HAND_ROOM = 388;
+const PENS_ROOM = 424;
 
 export interface DesignEditorProps {
   readonly environmentId: EnvironmentId;
@@ -275,6 +284,7 @@ export function DesignEditor({
   const target = messages?.design;
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<DesignSize | null>(null);
+  const hasRoomFor = (width: number) => size === null || size.width >= width;
   const [tool, setTool] = useState<DesignTool>("select");
   const [selection, setSelection] = useState<ReadonlyArray<string>>([]);
   const [isAdding, setIsAdding] = useState(false);
@@ -1526,7 +1536,7 @@ export function DesignEditor({
                   role="toolbar"
                   aria-label={gt`Tools`}
                   // Closer together on a small phone, where every tool still has to fit.
-                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[28rem]/tools:gap-0.5 @max-[28rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[28rem]/tools:[&>button]:w-8 @max-[28rem]/tools:[&>button[aria-haspopup]]:w-6"
+                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[30rem]/tools:gap-0.5 @max-[30rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[30rem]/tools:[&>button]:w-8 @max-[30rem]/tools:[&>button[aria-haspopup]]:w-6"
                 >
                   <ToolButton
                     icon={MousePointer2Icon}
@@ -1535,15 +1545,16 @@ export function DesignEditor({
                     active={tool === "select"}
                     onClick={() => chooseTool("select")}
                   />
-                  <ToolButton
-                    icon={HandIcon}
-                    label={gt({ context: "design tool, moves the canvas" })`Hand`}
-                    shortcut="H"
-                    active={tool === "hand"}
-                    onClick={() => chooseTool("hand")}
-                    // A finger moves the page without it, and a small phone has no room for all.
-                    className="pointer-coarse:@max-[26rem]/tools:hidden"
-                  />
+                  {/* A finger or a wheel moves the page without it. */}
+                  {hasRoomFor(HAND_ROOM) ? (
+                    <ToolButton
+                      icon={HandIcon}
+                      label={gt({ context: "design tool, moves the canvas" })`Hand`}
+                      shortcut="H"
+                      active={tool === "hand"}
+                      onClick={() => chooseTool("hand")}
+                    />
+                  ) : null}
                   <Separator orientation="vertical" className="mx-1 h-5" />
                   <ToolButton
                     icon={FrameIcon}
@@ -1555,21 +1566,11 @@ export function DesignEditor({
                   />
                   <FrameFormats disabled={!canEdit} onChoose={chooseFrame} />
                   <ShapeTools tool={tool} disabled={!canEdit} onChoose={chooseTool} />
-                  <ToolButton
-                    icon={PenToolIcon}
-                    label={gt({ context: "design tool, draws curves" })`Pen`}
-                    shortcut="P"
-                    active={tool === "pen"}
+                  <PenTools
+                    tool={tool}
+                    isOneButton={!hasRoomFor(PENS_ROOM)}
                     disabled={!canEdit}
-                    onClick={() => chooseTool("pen")}
-                  />
-                  <ToolButton
-                    icon={PencilIcon}
-                    label={gt({ context: "design tool, draws by hand" })`Pencil`}
-                    shortcut="⇧P"
-                    active={tool === "pencil"}
-                    disabled={!canEdit}
-                    onClick={() => chooseTool("pencil")}
+                    onChoose={chooseTool}
                   />
                   <ToolButton
                     icon={TypeIcon}

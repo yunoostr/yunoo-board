@@ -8,7 +8,17 @@ import { openDesign } from "../../../../test/designEditor";
 vi.mock("~/state/entities", async (original) => ({
   ...(await original<object>()),
   useServerConfigs: () => ({
-    get: () => ({ environment: { capabilities: { designMasks: true } } }),
+    get: () => ({
+      environment: {
+        capabilities: {
+          designMasks: true,
+          designNotes: true,
+          designImages: true,
+          designInMessages: true,
+          designComments: true,
+        },
+      },
+    }),
   }),
 }));
 
@@ -70,4 +80,37 @@ it("makes a dot of a click, and nothing of a line that is given up", async () =>
   await design.press("{Escape}");
   design.point("pointerup", [100, 40]);
   expect(design.all().filter(({ type }) => type === "path")).toHaveLength(1);
+});
+
+it("shares one button with the pen on a phone, which has every tool on one line", async () => {
+  await using design = await openDesign();
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  const button = (name: string) => tools.getByRole("button", { name, exact: true });
+  await expect.element(button("Pen")).toBeVisible();
+  await expect.element(button("Pencil")).toBeVisible();
+
+  for (const width of [360, 390, 412, 430, 464, 480]) {
+    await page.viewport(width, 860);
+    await expect.element(button("Comment")).toBeVisible();
+    const lines = () =>
+      new Set(
+        [...tools.element().children].map((tool) => {
+          const { top, height } = tool.getBoundingClientRect();
+          return Math.round(top + height / 2);
+        }),
+      ).size;
+    await expect.poll(lines, { message: `lines at ${width}` }).toBe(1);
+  }
+
+  await page.viewport(360, 860);
+  await expect.element(button("Pencil")).not.toBeInTheDocument();
+  await button("Pen").click();
+  await page.getByRole("menuitem", { name: /^Pencil/ }).click();
+  await expect.element(page.getByRole("toolbar", { name: "Pencil" })).toBeVisible();
+  // It stands for the last one, whichever tool is chosen next.
+  await button("Select").click();
+  await expect.element(button("Pencil")).toBeVisible();
+  await expect.element(button("Pen")).not.toBeInTheDocument();
+  await design.press("p");
+  await expect.element(button("Pen")).toBeVisible();
 });

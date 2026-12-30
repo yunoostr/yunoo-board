@@ -51,7 +51,7 @@ export const openDesign = async (...drawn: ReadonlyArray<Drawn>) => {
     );
   }
   const screen = await render(
-    <div style={{ display: "flex", width: 1200, height: 860 }}>
+    <div style={{ display: "flex", width: "min(1200px, 100vw)", height: 860 }}>
       <Editor />
     </div>,
   );

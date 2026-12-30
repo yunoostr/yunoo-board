@@ -15,6 +15,8 @@ import {
   type LucideIcon,
   MinusIcon,
   MoveUpRightIcon,
+  PencilIcon,
+  PenToolIcon,
   ShapesIcon,
   SplineIcon,
   SquareIcon,
@@ -36,14 +38,14 @@ interface Kind {
   readonly label: string | Msg;
   readonly icon: LucideIcon;
 }
-export const SHAPE_TOOLS: ReadonlyArray<
-  Kind & {
-    readonly tool: DesignShapeTool;
-    /** In small letters. Pressed with Shift when `shift` says so. */
-    readonly key?: string;
-    readonly shift?: boolean;
-  }
-> = [
+interface ToolChoice<Tool extends string> extends Kind {
+  readonly tool: Tool;
+  /** In small letters. Pressed with Shift when `shift` says so. */
+  readonly key?: string;
+  readonly shift?: boolean;
+}
+
+export const SHAPE_TOOLS: ReadonlyArray<ToolChoice<DesignShapeTool>> = [
   { tool: "rectangle", label: msg("Rectangle"), icon: SquareIcon, key: "r" },
   { tool: "ellipse", label: msg("Ellipse"), icon: CircleIcon, key: "o" },
   {
@@ -110,6 +112,101 @@ export function elementKind(element: DesignElement): Kind {
 const shortcutOf = ({ key, shift }: { readonly key?: string; readonly shift?: boolean }) =>
   key === undefined ? undefined : `${shift === true ? "⇧" : ""}${key.toUpperCase()}`;
 
+/** The one of `tools` that is chosen or was last, for the button that stands for them all. */
+function useLastTool<Tool extends string>(tools: ReadonlyArray<ToolChoice<Tool>>, tool: string) {
+  const active = tools.find((each) => each.tool === tool);
+  const [last, setLast] = useState(tools[0]!);
+  // Its key chooses one too.
+  if (active !== undefined && active !== last) setLast(active);
+  return { active, shown: active ?? last };
+}
+
+function ToolChoices<Tool extends string>({
+  tools,
+  onChoose,
+}: {
+  readonly tools: ReadonlyArray<ToolChoice<Tool>>;
+  readonly onChoose: (tool: Tool) => void;
+}) {
+  const messages = useMessages();
+  return (
+    // The chosen tool draws with the canvas's keys: they go there, not back to the button.
+    <MenuPopup side="top" align="center" sideOffset={10} finalFocus={false}>
+      {tools.map((each) => (
+        <MenuItem key={each.tool} onClick={() => onChoose(each.tool)}>
+          <each.icon />
+          {messages(each.label)}
+          <MenuShortcut>{shortcutOf(each)}</MenuShortcut>
+        </MenuItem>
+      ))}
+    </MenuPopup>
+  );
+}
+
+const PEN_TOOLS: ReadonlyArray<ToolChoice<"pen" | "pencil">> = [
+  {
+    tool: "pen",
+    label: msg({ context: "design tool, draws curves" })`Pen`,
+    icon: PenToolIcon,
+    key: "p",
+  },
+  {
+    tool: "pencil",
+    label: msg({ context: "design tool, draws by hand" })`Pencil`,
+    icon: PencilIcon,
+    key: "p",
+    shift: true,
+  },
+];
+
+/** The pen and the pencil, or one button that opens a menu of both where there is no room. */
+export function PenTools({
+  tool,
+  isOneButton,
+  disabled,
+  onChoose,
+}: {
+  readonly tool: string;
+  readonly isOneButton: boolean;
+  readonly disabled: boolean;
+  readonly onChoose: (tool: "pen" | "pencil") => void;
+}) {
+  const messages = useMessages();
+  const { active, shown } = useLastTool(PEN_TOOLS, tool);
+  if (!isOneButton) {
+    return PEN_TOOLS.map((each) => (
+      <ToolButton
+        key={each.tool}
+        icon={each.icon}
+        label={messages(each.label)}
+        shortcut={shortcutOf(each)}
+        active={each === active}
+        disabled={disabled}
+        onClick={() => onChoose(each.tool)}
+      />
+    ));
+  }
+  return (
+    <Menu>
+      <MenuTrigger
+        disabled={disabled}
+        render={
+          <Button
+            size="icon"
+            variant={active === undefined ? "ghost" : "default"}
+            aria-label={messages(shown.label)}
+            className="w-8!"
+          />
+        }
+      >
+        <shown.icon />
+        <ChevronDownIcon className="absolute end-0.5 bottom-0 size-2.5" />
+      </MenuTrigger>
+      <ToolChoices tools={PEN_TOOLS} onChoose={onChoose} />
+    </Menu>
+  );
+}
+
 /** The shape that was drawn last, and the others in a menu. */
 export function ShapeTools({
   tool,
@@ -122,11 +219,7 @@ export function ShapeTools({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const active = SHAPE_TOOLS.find((each) => each.tool === tool);
-  const [last, setLast] = useState(SHAPE_TOOLS[0]!);
-  // Its key chooses one too.
-  if (active !== undefined && active !== last) setLast(active);
-  const shown = active ?? last;
+  const { active, shown } = useLastTool(SHAPE_TOOLS, tool);
   return (
     <>
       <ToolButton
@@ -144,16 +237,7 @@ export function ShapeTools({
         >
           <ChevronDownIcon />
         </MenuTrigger>
-        {/* The chosen tool draws with the canvas's keys: they go there, not back to this arrow. */}
-        <MenuPopup side="top" align="center" sideOffset={10} finalFocus={false}>
-          {SHAPE_TOOLS.map((each) => (
-            <MenuItem key={each.tool} onClick={() => onChoose(each.tool)}>
-              <each.icon />
-              {messages(each.label)}
-              <MenuShortcut>{shortcutOf(each)}</MenuShortcut>
-            </MenuItem>
-          ))}
-        </MenuPopup>
+        <ToolChoices tools={SHAPE_TOOLS} onChoose={onChoose} />
       </Menu>
     </>
   );
