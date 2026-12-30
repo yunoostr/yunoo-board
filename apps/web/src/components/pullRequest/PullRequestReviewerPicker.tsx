@@ -50,12 +50,20 @@ const TRUNCATED_LABELS: Record<
     resolve(msg("More people match than the host returned. Keep typing to narrow it down.")),
 };
 
+export interface PickerOpenState {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}
+
 export function PullRequestReviewerPicker({
   environmentId,
   reference,
   allowed,
   searchable,
+  openFromMenu,
 }: {
+  /** The new design's actions menu opens the picker too. */
+  openFromMenu?: PickerOpenState | undefined;
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   allowed: boolean;
@@ -63,7 +71,9 @@ export function PullRequestReviewerPicker({
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openFromMenu?.open ?? ownOpen;
+  const setOpen = openFromMenu?.onOpenChange ?? setOwnOpen;
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState(emptySelection<PullRequestReviewerCandidate>);
 

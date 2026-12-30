@@ -406,7 +406,8 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
   // The new frame has its pages in the icon column.
   const framed = useAppFrame() !== null;
   return (
-    <SidebarFooter className="relative">
+    // A bar folded to its faces has no room for a notice; it shows once the bar opens.
+    <SidebarFooter className="relative group-data-[collapsible=icon]:hidden">
       <SidebarThreadUndoNotice />
       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
       <div className="-mb-1 flex flex-col gap-2 empty:hidden">

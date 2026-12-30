@@ -87,3 +87,37 @@ it("leaves IME keys in a review reply to the composition", async () => {
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
   expect(onReply).toHaveBeenCalledExactlyOnceWith("Draft");
 });
+
+it("puts what to do with a remark under it in the new design", async () => {
+  const onFix = vi.fn();
+  await using screen = await render(
+    <ReviewThreadCard
+      framed
+      fixLabel="Hand to Felix"
+      onFix={onFix}
+      thread={thread}
+      workspaceRoot="/workspace"
+      canReply
+      canResolve={false}
+      canReact={false}
+      environmentId={EnvironmentId.make("environment")}
+      reference={{ projectId: ProjectId.make("project"), repository: "owner/repo", number: 1 }}
+      completionScope={null}
+      pending={false}
+      onReply={async () => true}
+      onLoadMore={async () => null}
+      canEditComment={() => false}
+      onEditComment={async () => false}
+      onToggleResolved={() => {}}
+      onReacted={() => {}}
+    />,
+  );
+  const remark = screen.getByText("Rename this.").element().getBoundingClientRect();
+  const hand = screen.getByRole("button", { name: "Hand to Felix" });
+  const reply = screen.getByRole("button", { name: "Reply", exact: true });
+  for (const button of [hand, reply]) {
+    expect(button.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(remark.bottom);
+  }
+  await hand.click();
+  expect(onFix).toHaveBeenCalledOnce();
+});
