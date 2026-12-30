@@ -201,7 +201,12 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
-import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
+import {
+  composerRequiresModifier,
+  formatAssistantCitationForComposer,
+  type ComposerSubmissionIntent,
+} from "../composer-logic";
+import type { ComposerDispatchMode } from "@yunoo/client-runtime/state/composer-dispatch";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   derivePhase,
