@@ -15,7 +15,10 @@ import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -23,6 +26,7 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as AgentSessionImporter from "../project/AgentSessionImporter.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { ownersFolder } from "../protect/botsCommand.ts";
 import * as ServerRuntimeStartup from "../serverRuntimeStartup.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
@@ -65,6 +69,8 @@ export class AcpRegistrySessions extends Context.Service<
 >()("yunoo/provider/AcpRegistrySessions") {}
 
 const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const projectService = yield* ProjectService.ProjectService;
   const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
@@ -115,7 +121,7 @@ const make = Effect.gen(function* () {
           }),
       ),
     );
-    return yield* Effect.fromOption(
+    const known = yield* Effect.fromOption(
       found,
       () =>
         new AcpRegistryOperationError({
@@ -123,6 +129,19 @@ const make = Effect.gen(function* () {
           message: `Project ${projectId} was not found.`,
         }),
     );
+    // The agent that lists or opens these sessions starts in the project, as the owner.
+    const owners = yield* ownersFolder(known.workspaceRoot).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+    );
+    if (Option.isNone(owners)) {
+      return yield* new AcpRegistryOperationError({
+        reason: "session_list_unsupported",
+        message:
+          "This project is in a folder of the protected bots, and its agent would run there under your account.",
+      });
+    }
+    return known;
   });
 
   const sessionManager = Effect.fn("AcpRegistrySessions.sessionManager")(function* (

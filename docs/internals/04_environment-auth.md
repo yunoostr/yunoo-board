@@ -542,17 +542,25 @@ turn it on. The `yunoo protect` command does the same.
   is the choice made here.
 - **Programs Yunoo runs in the bots' folders** ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts),
   asked by `VcsProcess` and by the git driver's own spawn): a command runs as the bots' account
-  when a folder it opens is theirs, on real paths: in their home or owned by their account
-  anywhere else (a machine's git may be set to open any folder). It looks at where it starts, and for git at every parent of it and of what `-C`, `--git-dir`, `--work-tree`, `GIT_DIR` and `GIT_WORK_TREE` name, up to the root, and at what a `.git` file names. A path that
-  doesn't resolve is decided on its nearest folder that does. Whether protection is on doesn't
+  when a folder it opens is theirs, in their home or owned by their account anywhere else (a
+  machine's git may be set to open any folder), or is reached through a link or a folder of theirs.
+  It looks at where it starts, and for git at what `-C`, `--git-dir`, `--work-tree`, `GIT_DIR`,
+  `GIT_WORK_TREE` and `GIT_COMMON_DIR` name, at the repository git finds from there, and at that
+  one's own when it is a worktree. A path that doesn't exist is decided on its nearest folder that
+  does. On Linux, the command then gets the paths that were looked at, without a link: one that
+  leads elsewhere meanwhile changes nothing. Whether protection is on doesn't
   matter: there a command never runs as the owner, and without protection sudo refuses it. It
   gets an empty environment but git's settings and the language, and no terminal, so a
   repository's own configuration and hooks run nothing as the owner. Yunoo pushes nothing from
   there and says to ask the bot, signed in as itself. Git's refusal of a folder another account
   owns (`safe.directory`) is never turned off either.
   Git started by any other means in the server or its packages is listed with its reason in
-  `vcs/gitLaunches.test.ts`, which fails on a new one. The project's setup script doesn't run
-  in these folders.
+  `vcs/gitLaunches.test.ts`, which fails on a new one. The owner's other programs don't start in
+  these folders (`ownersFolder`): no setup script, terminal, editor or agent of the owner's, nor its
+  look for a project's skills; a title or a commit message is written from an empty folder.
+- **Reading a bots' file** for the app or a page (`BOT_READ_SCRIPT`, `BOT_READ_NAMED_SCRIPT`) runs as
+  their account, on the file once it is open: a regular one, inside the thread's folder for the app,
+  and never a hidden file of their home nor one of their sign-ins under another name.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its

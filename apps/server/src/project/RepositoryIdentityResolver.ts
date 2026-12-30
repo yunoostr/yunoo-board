@@ -16,8 +16,7 @@ import * as Path from "effect/Path";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
-import { explicitBareRepositoryEnv, unsetInheritedRepositoryEnv } from "../vcs/VcsProcess.ts";
-import * as HostProcess from "@yunoo/shared/HostProcess";
+import { gitIn } from "../vcs/VcsProcess.ts";
 
 const DEFAULT_REPOSITORY_IDENTITY_CACHE_CAPACITY = 512;
 // Minute-by-minute sweeps need cached hits; clone, publish and PR discovery force refresh.
@@ -262,17 +261,11 @@ class RepositoryIdentityCacheKey extends Data.Class<{
   readonly isBare: boolean;
 }> {}
 
-const gitEnv = (platform: NodeJS.Platform): NodeJS.ProcessEnv => ({
-  ...unsetInheritedRepositoryEnv(process.env, platform),
-  ...explicitBareRepositoryEnv(process.env, platform),
-});
-
 const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.resolveCacheKey")(
   function* (cwd: string) {
     const processRunner = yield* ProcessRunner.ProcessRunner;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const env = gitEnv(yield* HostProcess.Platform);
 
     // `git -C` cannot enter a missing folder or a file, so every probe below would fail.
     const isFolder = yield* fileSystem.stat(cwd).pipe(
@@ -285,9 +278,7 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
     // git is always a real executable; cmd shell mode would split spaced paths on re-tokenization.
     const topLevelResult = yield* processRunner
       .run({
-        command: "git",
-        args: ["-C", cwd, "rev-parse", "--show-toplevel"],
-        env,
+        ...(yield* gitIn(cwd, ["rev-parse", "--show-toplevel"])),
         timeoutBehavior: "timedOutResult",
       })
       .pipe(Effect.option);
@@ -324,16 +315,12 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
       if (!hasEntry) continue;
       const bareResult = yield* processRunner
         .run({
-          command: "git",
-          args: [
-            "-C",
-            cwd,
+          ...(yield* gitIn(cwd, [
             `--git-dir=${gitDir}`,
             "rev-parse",
             "--is-bare-repository",
             "--absolute-git-dir",
-          ],
-          env,
+          ])),
           timeoutBehavior: "timedOutResult",
         })
         .pipe(Effect.option);
@@ -355,18 +342,17 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
   "RepositoryIdentityResolver.resolveFromCacheKey",
 )(function* (
   cacheKey: RepositoryIdentityCacheKey,
-): Effect.fn.Return<RepositoryIdentity | null, never, ProcessRunner.ProcessRunner> {
+): Effect.fn.Return<
+  RepositoryIdentity | null,
+  never,
+  ProcessRunner.ProcessRunner | FileSystem.FileSystem | Path.Path
+> {
   const processRunner = yield* ProcessRunner.ProcessRunner;
-  const env = gitEnv(yield* HostProcess.Platform);
   const runGit = (args: ReadonlyArray<string>) =>
-    processRunner
-      .run({
-        command: "git",
-        args: ["-C", cacheKey.rootPath, ...(cacheKey.isBare ? ["--git-dir=."] : []), ...args],
-        env,
-        timeoutBehavior: "timedOutResult",
-      })
-      .pipe(Effect.option);
+    gitIn(cacheKey.rootPath, [...(cacheKey.isBare ? ["--git-dir=."] : []), ...args]).pipe(
+      Effect.flatMap((git) => processRunner.run({ ...git, timeoutBehavior: "timedOutResult" })),
+      Effect.option,
+    );
   const [remoteResult, configResult] = yield* Effect.all(
     [
       runGit(["remote", "-v"]),
@@ -434,6 +420,8 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
     (cacheKey) =>
       resolveRepositoryIdentityFromCacheKey(cacheKey).pipe(
         Effect.provideService(ProcessRunner.ProcessRunner, processRunner),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
         Effect.filterOrElse(
           (identity): identity is null => identity === null,
           (identity) => refine(identity).pipe(Effect.orElseSucceed(() => identity)),

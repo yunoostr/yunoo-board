@@ -46,6 +46,8 @@ const layerCodexTextGenerationTest = ServerConfig.ServerConfig.layerTest(process
   prefix: "yunoo-codex-text-generation-test-",
 }).pipe(Layer.provideMerge(NodeServices.layer));
 
+const layerFolders = Layer.fresh(layerCodexTextGenerationTest);
+
 interface FakeCodexInput {
   output: string;
   lifecycle?: { port: number; command: "exec" | "mcp list" };
@@ -669,6 +671,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
             resolveLink: () => Effect.die("unused"),
           }),
           ProviderInstallationGate.layer,
+          layerFolders,
         ),
       ),
     );
@@ -782,6 +785,7 @@ it.effect(
                 resolveLink: () => Effect.die("unused"),
               }),
               ProviderInstallationGate.layer,
+              layerFolders,
             ),
           ),
         );

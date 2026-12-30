@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off -- a folder of the owner's that is there.
+import * as NodeOS from "node:os";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProviderDriverKind, type ProviderInstanceConfig } from "@yunoo/contracts";
@@ -398,7 +401,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         providerSessionId: "session-owner",
         botThread: false,
         driver: "codex",
-        cwd: botsFolder,
+        cwd: NodeOS.tmpdir(),
       });
       assert.isTrue(account.runsAsOwner("owner"));
       assert.isFalse(account.runsAsOwner("bot"));
@@ -496,7 +499,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         providerSessionId: "session-thread-3",
         botThread: false,
         driver: "codex",
-        cwd: botsFolder,
+        cwd: NodeOS.tmpdir(),
       });
       assert.isFalse(account.bound("thread-3"));
     }).pipe(Effect.provide(layer(true))),
@@ -536,7 +539,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         providerSessionId: "session-thread-1",
         botThread: true,
         driver: "claudeAgent",
-        cwd: botsFolder,
+        cwd: NodeOS.tmpdir(),
       });
       assert.isFalse(account.bound("thread-1"));
       assert.isUndefined(
@@ -547,6 +550,17 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
           env: {},
         }),
       );
+      // But never in a folder of the bots', whose settings the owner's agent would obey.
+      const refused = yield* Effect.flip(
+        account.prepare({
+          threadId: "thread-2",
+          providerSessionId: "session-thread-2",
+          botThread: true,
+          driver: "claudeAgent",
+          cwd: botsFolder,
+        }),
+      );
+      assert.include(refused.message, "a folder of the protected bots");
     }).pipe(Effect.provide(layer(false))),
   );
 
