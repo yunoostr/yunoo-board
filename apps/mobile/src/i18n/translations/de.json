@@ -3104,15 +3104,7 @@
   "6584426816280685": "Umgebung nicht verbunden",
   "70db8b135e278033": "Schlüssel konnten nicht geladen werden · Erneut versuchen",
   "ba58854bab834273": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change Request",
-        "mr": "Merge Request",
-        "other": "Pull Request"
-      }
-    ]
+    ["term", "select", { "cr": "Change Request", "mr": "Merge Request", "other": "Pull Request" }]
   ],
   "6c91097864a2f81e": "API-Schlüssel werden geprüft…",
   "f48e45a740513248": ["Audio wird über ", ["environment"], " mit deren API-Schlüssel gesendet."],
@@ -3582,11 +3574,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Änderungsanfrage",
-        "mr": "Merge Request",
-        "other": "Pull Request"
-      }
+      { "cr": "Änderungsanfrage", "mr": "Merge Request", "other": "Pull Request" }
     ],
     " #",
     ["number"],
@@ -12563,10 +12551,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " älterer Thread"],
-        "other": [["count"], " ältere Threads"]
-      }
+      { "one": [["count"], " älterer Thread"], "other": [["count"], " ältere Threads"] }
     ]
   ],
   "ab4993bda49324a2": "Diese Nachricht ist abgelegt: Ihre Ausführungen gingen weiter oder wurden gestoppt, oder du hast sie abgelegt.",
@@ -15386,20 +15371,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " braucht Sie"],
-        "other": [["names"], " brauchen Sie"]
-      }
+      { "one": [["names"], " braucht Sie"], "other": [["names"], " brauchen Sie"] }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " reagiert nicht mehr"],
-        "other": [["names"], " reagieren nicht mehr"]
-      }
+      { "one": [["names"], " reagiert nicht mehr"], "other": [["names"], " reagieren nicht mehr"] }
     ]
   ],
   "368b2184ebf5b6a5": ["Ich warte auf ", ["names"]],
@@ -15420,10 +15399,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " Antwort erwartet"],
-        "other": [["count"], " Antworten erwartet"]
-      }
+      { "one": [["count"], " Antwort erwartet"], "other": [["count"], " Antworten erwartet"] }
     ]
   ],
   "07792407ab4818e8": [
@@ -15450,10 +15426,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " weitere Anfrage"],
-        "other": [["count"], " weitere Anfragen"]
-      }
+      { "one": [["count"], " weitere Anfrage"], "other": [["count"], " weitere Anfragen"] }
     ]
   ],
   "4d7d4a6112f85310": "Beantwortet",

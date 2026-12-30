@@ -3142,15 +3142,7 @@
   "6584426816280685": "Ambiente não conectado",
   "70db8b135e278033": "Não foi possível carregar as chaves · Tentar novamente",
   "ba58854bab834273": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ]
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
   ],
   "6c91097864a2f81e": "Verificando chaves de API…",
   "f48e45a740513248": ["O áudio é enviado por ", ["environment"], " usando a chave de API dele."],
@@ -3605,11 +3597,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Solicitação de alteração",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
+      { "cr": "Solicitação de alteração", "mr": "Merge request", "other": "Pull request" }
     ],
     " #",
     ["number"]
@@ -3618,11 +3606,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Solicitação de alteração",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
+      { "cr": "Solicitação de alteração", "mr": "Merge request", "other": "Pull request" }
     ],
     " #",
     ["number"],
@@ -12524,10 +12508,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " thread mais antiga"],
-        "other": [["count"], " threads mais antigas"]
-      }
+      { "one": [["count"], " thread mais antiga"], "other": [["count"], " threads mais antigas"] }
     ]
   ],
   "ab4993bda49324a2": "Esta mensagem está arquivada: as execuções continuaram ou foram paradas, ou você a arquivou.",
@@ -15320,20 +15301,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " precisa de você"],
-        "other": [["names"], " precisam de você"]
-      }
+      { "one": [["names"], " precisa de você"], "other": [["names"], " precisam de você"] }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " parou de responder"],
-        "other": [["names"], " pararam de responder"]
-      }
+      { "one": [["names"], " parou de responder"], "other": [["names"], " pararam de responder"] }
     ]
   ],
   "368b2184ebf5b6a5": ["Estou esperando ", ["names"]],
@@ -15354,10 +15329,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " resposta esperada"],
-        "other": [["count"], " respostas esperadas"]
-      }
+      { "one": [["count"], " resposta esperada"], "other": [["count"], " respostas esperadas"] }
     ]
   ],
   "07792407ab4818e8": [
@@ -15384,10 +15356,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Mais ", ["count"], " pedido"],
-        "other": ["Mais ", ["count"], " pedidos"]
-      }
+      { "one": ["Mais ", ["count"], " pedido"], "other": ["Mais ", ["count"], " pedidos"] }
     ]
   ],
   "4d7d4a6112f85310": "Respondido",

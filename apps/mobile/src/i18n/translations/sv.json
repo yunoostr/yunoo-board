@@ -3121,15 +3121,7 @@
   "6584426816280685": "Miljön är inte ansluten",
   "70db8b135e278033": "Kunde inte läsa in nycklar · Försök igen",
   "ba58854bab834273": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ]
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
   ],
   "6c91097864a2f81e": "Kontrollerar API-nycklar…",
   "f48e45a740513248": ["Ljudet skickas via ", ["environment"], " med dess API-nyckel."],
@@ -3577,28 +3569,12 @@
   "f2f39aa9e6e2816d": "mergad",
   "7677de21a6966d57": "stängd",
   "097873d204a07603": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Ändringsbegäran",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
+    ["term", "select", { "cr": "Ändringsbegäran", "mr": "Merge request", "other": "Pull request" }],
     " #",
     ["number"]
   ],
   "4bb41c5c2ba63eee": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Ändringsbegäran",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
+    ["term", "select", { "cr": "Ändringsbegäran", "mr": "Merge request", "other": "Pull request" }],
     " #",
     ["number"],
     ", ",
@@ -12416,10 +12392,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " äldre tråd"],
-        "other": [["count"], " äldre trådar"]
-      }
+      { "one": [["count"], " äldre tråd"], "other": [["count"], " äldre trådar"] }
     ]
   ],
   "ab4993bda49324a2": "Meddelandet är undanlagt: körningarna fortsatte eller stoppades, eller så lade du undan det.",
@@ -15193,20 +15166,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " behöver dig"],
-        "other": [["names"], " behöver dig"]
-      }
+      { "one": [["names"], " behöver dig"], "other": [["names"], " behöver dig"] }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " har slutat svara"],
-        "other": [["names"], " har slutat svara"]
-      }
+      { "one": [["names"], " har slutat svara"], "other": [["names"], " har slutat svara"] }
     ]
   ],
   "368b2184ebf5b6a5": ["Jag väntar på ", ["names"]],
@@ -15227,10 +15194,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " svar väntas"],
-        "other": [["count"], " svar väntas"]
-      }
+      { "one": [["count"], " svar väntas"], "other": [["count"], " svar väntas"] }
     ]
   ],
   "07792407ab4818e8": [
@@ -15257,10 +15221,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " förfrågan till"],
-        "other": [["count"], " förfrågningar till"]
-      }
+      { "one": [["count"], " förfrågan till"], "other": [["count"], " förfrågningar till"] }
     ]
   ],
   "4d7d4a6112f85310": "Besvarad",

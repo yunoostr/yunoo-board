@@ -3154,11 +3154,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Demande de modification",
-        "mr": "Demande de fusion",
-        "other": "Pull request"
-      }
+      { "cr": "Demande de modification", "mr": "Demande de fusion", "other": "Pull request" }
     ]
   ],
   "6c91097864a2f81e": "Vérification des clés d’API…",
@@ -3614,11 +3610,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Demande de modification",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
+      { "cr": "Demande de modification", "mr": "Merge request", "other": "Pull request" }
     ],
     " #",
     ["number"]
@@ -3627,11 +3619,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Demande de modification",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
+      { "cr": "Demande de modification", "mr": "Merge request", "other": "Pull request" }
     ],
     " #",
     ["number"],
@@ -12578,10 +12566,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " fil plus ancien"],
-        "other": [["count"], " fils plus anciens"]
-      }
+      { "one": [["count"], " fil plus ancien"], "other": [["count"], " fils plus anciens"] }
     ]
   ],
   "ab4993bda49324a2": "Ce message est rangé : ses exécutions ont repris ou ont été arrêtées, ou vous l'avez rangé.",
@@ -15386,20 +15371,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " a besoin de vous"],
-        "other": [["names"], " ont besoin de vous"]
-      }
+      { "one": [["names"], " a besoin de vous"], "other": [["names"], " ont besoin de vous"] }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " ne répond plus"],
-        "other": [["names"], " ne répondent plus"]
-      }
+      { "one": [["names"], " ne répond plus"], "other": [["names"], " ne répondent plus"] }
     ]
   ],
   "368b2184ebf5b6a5": ["J’attends ", ["names"]],
@@ -15420,10 +15399,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " réponse attendue"],
-        "other": [["count"], " réponses attendues"]
-      }
+      { "one": [["count"], " réponse attendue"], "other": [["count"], " réponses attendues"] }
     ]
   ],
   "07792407ab4818e8": [
@@ -15450,10 +15426,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " autre demande"],
-        "other": [["count"], " autres demandes"]
-      }
+      { "one": [["count"], " autre demande"], "other": [["count"], " autres demandes"] }
     ]
   ],
   "4d7d4a6112f85310": "Répondu",

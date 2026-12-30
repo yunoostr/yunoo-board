@@ -3111,15 +3111,7 @@
   "6584426816280685": "Environment not connected",
   "70db8b135e278033": "Could not load keys · Retry",
   "ba58854bab834273": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ]
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
   ],
   "6c91097864a2f81e": "Checking API keys…",
   "f48e45a740513248": ["Audio is sent through ", ["environment"], " using its API key."],
@@ -3566,28 +3558,12 @@
   "f2f39aa9e6e2816d": "merged",
   "7677de21a6966d57": "closed",
   "097873d204a07603": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
     " #",
     ["number"]
   ],
   "4bb41c5c2ba63eee": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
     " #",
     ["number"],
     ", ",
@@ -12313,10 +12289,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " older thread"],
-        "other": [["count"], " older threads"]
-      }
+      { "one": [["count"], " older thread"], "other": [["count"], " older threads"] }
     ]
   ],
   "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
@@ -15066,23 +15039,13 @@
   ],
   "01e0d41be6d964b8": "Workflow files are not paused: they are stopped from their own page.",
   "9a19587375907c0b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " needs you"],
-        "other": [["names"], " need you"]
-      }
-    ]
+    ["count", "plural", { "one": [["names"], " needs you"], "other": [["names"], " need you"] }]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " stopped responding"],
-        "other": [["names"], " stopped responding"]
-      }
+      { "one": [["names"], " stopped responding"], "other": [["names"], " stopped responding"] }
     ]
   ],
   "368b2184ebf5b6a5": ["I'm waiting for ", ["names"]],
@@ -15103,40 +15066,28 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " reply expected"],
-        "other": [["count"], " replies expected"]
-      }
+      { "one": [["count"], " reply expected"], "other": [["count"], " replies expected"] }
     ]
   ],
   "07792407ab4818e8": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " more reply expected"],
-        "other": [["count"], " more replies expected"]
-      }
+      { "one": [["count"], " more reply expected"], "other": [["count"], " more replies expected"] }
     ]
   ],
   "ec5558620979af56": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " other bot replied"],
-        "other": [["count"], " other bots replied"]
-      }
+      { "one": [["count"], " other bot replied"], "other": [["count"], " other bots replied"] }
     ]
   ],
   "4f4cef7b1250a4ca": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " other request"],
-        "other": [["count"], " other requests"]
-      }
+      { "one": [["count"], " other request"], "other": [["count"], " other requests"] }
     ]
   ],
   "4d7d4a6112f85310": "Replied",
@@ -15149,10 +15100,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["No news for ", ["count"], " min"],
-        "other": ["No news for ", ["count"], " min"]
-      }
+      { "one": ["No news for ", ["count"], " min"], "other": ["No news for ", ["count"], " min"] }
     ]
   ],
   "c80cc4f1a88177d6": [["name"], " no longer has to reply"],

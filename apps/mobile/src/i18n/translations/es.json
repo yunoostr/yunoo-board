@@ -3141,15 +3141,7 @@
   "6584426816280685": "Entorno no conectado",
   "70db8b135e278033": "No se pudieron cargar las claves · Reintentar",
   "ba58854bab834273": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ]
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
   ],
   "6c91097864a2f81e": "Comprobando claves de API…",
   "f48e45a740513248": ["El audio se envía a través de ", ["environment"], " con su clave de API."],
@@ -3604,11 +3596,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Solicitud de cambios",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
+      { "cr": "Solicitud de cambios", "mr": "Merge request", "other": "Pull request" }
     ],
     " #",
     ["number"]
@@ -3617,11 +3605,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Solicitud de cambios",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
+      { "cr": "Solicitud de cambios", "mr": "Merge request", "other": "Pull request" }
     ],
     " #",
     ["number"],
@@ -12538,10 +12522,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " hilo más antiguo"],
-        "other": [["count"], " hilos más antiguos"]
-      }
+      { "one": [["count"], " hilo más antiguo"], "other": [["count"], " hilos más antiguos"] }
     ]
   ],
   "ab4993bda49324a2": "Este mensaje está archivado: sus ejecuciones continuaron o se detuvieron, o lo archivaste tú.",
@@ -15333,20 +15314,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " te necesita"],
-        "other": [["names"], " te necesitan"]
-      }
+      { "one": [["names"], " te necesita"], "other": [["names"], " te necesitan"] }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      {
-        "one": [["names"], " ya no responde"],
-        "other": [["names"], " ya no responden"]
-      }
+      { "one": [["names"], " ya no responde"], "other": [["names"], " ya no responden"] }
     ]
   ],
   "368b2184ebf5b6a5": ["Espero a ", ["names"]],
@@ -15367,10 +15342,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " respuesta esperada"],
-        "other": [["count"], " respuestas esperadas"]
-      }
+      { "one": [["count"], " respuesta esperada"], "other": [["count"], " respuestas esperadas"] }
     ]
   ],
   "07792407ab4818e8": [
@@ -15387,20 +15359,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " bot más respondió"],
-        "other": [["count"], " bots más respondieron"]
-      }
+      { "one": [["count"], " bot más respondió"], "other": [["count"], " bots más respondieron"] }
     ]
   ],
   "4f4cef7b1250a4ca": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " petición más"],
-        "other": [["count"], " peticiones más"]
-      }
+      { "one": [["count"], " petición más"], "other": [["count"], " peticiones más"] }
     ]
   ],
   "4d7d4a6112f85310": "Respondido",

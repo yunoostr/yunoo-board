@@ -3257,15 +3257,7 @@
   "6584426816280685": "Środowisko nie jest połączone",
   "70db8b135e278033": "Nie udało się wczytać kluczy · Ponów",
   "ba58854bab834273": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ]
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
   ],
   "6c91097864a2f81e": "Sprawdzanie kluczy API…",
   "f48e45a740513248": [
@@ -3739,11 +3731,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Zgłoszenie zmian",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
+      { "cr": "Zgłoszenie zmian", "mr": "Merge request", "other": "Pull request" }
     ],
     " #",
     ["number"]
@@ -3752,11 +3740,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Zgłoszenie zmian",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
+      { "cr": "Zgłoszenie zmian", "mr": "Merge request", "other": "Pull request" }
     ],
     " #",
     ["number"],
