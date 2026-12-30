@@ -935,11 +935,11 @@ function LinearWorkspaceIssues(props: {
               ? createPortal(<TicketTab>{selected.identifier}</TicketTab>, props.tabSlot)
               : null}
             <LinearIssueDetail
-            key={selected.id}
-            issue={selected}
-            target={target}
-            workspace={workspace}
-          />
+              key={selected.id}
+              issue={selected}
+              target={target}
+              workspace={workspace}
+            />
           </>
         )}
       </div>

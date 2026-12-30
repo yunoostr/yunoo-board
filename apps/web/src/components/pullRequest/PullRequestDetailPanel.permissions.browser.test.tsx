@@ -606,10 +606,10 @@ it("keeps a comment and an answer being written from one tab to another", async 
   const answer = screen.getByRole("textbox", { name: "Reply" });
   await userEvent.fill(answer, "Half an answer");
 
-  // The Timeline has the same field, and the Guide has none.
+  // The Timeline has the same field, and the Code tab has none.
   await screen.getByRole("tab", { name: "Timeline" }).click();
   await expect.element(comment).toHaveValue("Half a comment");
-  await screen.getByRole("tab", { name: "Guide" }).click();
+  await screen.getByRole("tab", { name: "Code" }).click();
   await expect.element(screen.getByPlaceholder("Write a comment")).not.toBeVisible();
   await screen.getByRole("tab", { name: "Summary" }).click();
   await expect.element(answer).toHaveValue("Half an answer");
@@ -641,7 +641,7 @@ it("gives an opinion with a word, and takes a label off", async () => {
   );
   await screen.getByRole("button", { name: "Give my opinion" }).click();
   await page.getByRole("button", { name: "Request changes" }).click();
-  await userEvent.fill(page.getByPlaceholder("A word, if you like"), "Check both lists");
+  await userEvent.fill(page.getByRole("textbox", { name: "Review summary" }), "Check both lists");
   await page.getByRole("button", { name: "Request changes" }).last().click();
   await vi.waitFor(() =>
     expect(sentInputs()).toContainEqual(
