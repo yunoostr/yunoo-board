@@ -2916,6 +2916,7 @@
   "9de35f14a75f98a8": "You have control",
   "643c9b87c32198a6": "Agent has control",
   "d7e20b83b8345d80": "Another viewer has control",
+  "7ad50a7f395e560c": "Part of a copy",
   "19dd7c79d1e9f4bd": "Watching",
   "92e9afbfdc86045e": "This server's host blocks the sandbox its browser runs in. Run this once on the host, then try again:",
   "edb75d060a9d1e01": "This server's host is missing libraries its browser needs. Run this once on the host, then try again:",
@@ -5722,6 +5723,7 @@
   "4409a4deca3eda41": "List projects",
   "f9e808763f69d497": "Read a project",
   "ad8c5f05f0abd6e4": "Register a project",
+  "59f5a8485a3ab99b": "Create a component",
   "84ec642b2291157b": "Update a project",
   "c275e8272e382a4b": "Delete a project",
   "69cb2e4ce24a942c": "Clone a repository",
@@ -7476,6 +7478,7 @@
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "Custom…",
+  "d3dbfcc811b516f6": "No component has this name.",
   "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
   "67b15904fced4288": [
@@ -8798,6 +8801,7 @@
   "53f324024adc06ba": "The other apps",
   "e438d87b5c0da7e0": [["name"], " has no app yet."],
   "ee545dc4dbc139dc": "Reading their apps…",
+  "5ead2bc1f978c75f": "Components",
   "baa01b147265cdc2": "Their apps could not be read.",
   "642d75aa46baf053": "This list may be out of date.",
   "a5c6881995ca1395": "This device is not allowed to see the apps of your bots.",
@@ -8812,6 +8816,7 @@
   "f5267ba5cb1f9e77": "Atelier",
   "7795632e043be080": "Connect your tools and give them to your bots.",
   "93118d58f9baf240": "Give your skills to your bots.",
+  "59d2c11db8d9d01c": "Its original is not in this design.",
   "99b5581db9761fe1": [
     "In progress with ",
     {
@@ -8984,6 +8989,7 @@
     ["file"],
     " has the same name as another file once its letters are written the same way. Nothing was installed."
   ],
+  "2648150afc10432a": "Linked copy",
   "1269bfc6fa0b5260": [
     ["file"],
     " differs from another file only by its capitals, which is one file on macOS and Windows. Nothing was installed."
@@ -11366,6 +11372,7 @@
   "6823cb9c4dc67228": ["Received a reply from ", ["name"]],
   "ba8d5d38bac36bdf": "Sent",
   "4d7d4a6112f85310": "Replied",
+  "5f9ac1c189b8ef89": "A component cannot hold itself",
   "a069b8e067b76254": "Waiting for you",
   "aaef6fa87c838969": "Not delivered",
   "7bda92d9ff428e9c": "Refused: these bots wrote each other too many messages in an hour. You have nothing to do.",
@@ -11506,6 +11513,7 @@
   "f7e84e462521d51e": "Mint",
   "a09aa39e1b788039": "Lilac",
   "448fdfcbddee88fa": "Peach",
+  "09f35f441d2b2729": "Back to the original’s settings",
   "4c633cc33f458239": "Earth",
   "d19a0c655fe3a76a": "Indigo",
   "dfc1bee56ac11a66": "Slate",
@@ -11913,6 +11921,7 @@
   "5247616dc4bf5c38": "Off",
   "d8f19562174b57a4": "Options",
   "3fbd7249c987df12": "Effort",
+  "8e123ec5d6f9b063": "Restore the original",
   "0ed645b93e33d0b7": "Fast",
   "12cf096dc7f93d43": "Standard",
   "1ed68d1bf9db2d7a": "No effort levels",
@@ -12405,6 +12414,7 @@
     ]
   ],
   "08434be2072a0dad": "No favorites yet",
+  "55323bae28386bdb": "More actions for the copy",
   "a6979d1580d6e58e": "Searching project models...",
   "1c0ea80db888744e": "No models found",
   "1b4fa45dbaca4b1d": "Provider settings",
@@ -14860,8 +14870,10 @@
     ", the automation decides by itself."
   ],
   "3541971c5ccfa397": "This request no longer waits for you.",
+  "474df2882e8257c9": "See the original",
   "72e7c6715f434c10": "See the automation",
   "7265cc88f80607f7": "Edit the automation",
+  "e6806a18cc7845ca": "Component",
   "d27377e3d05dde53": "Put away",
   "2ec581c9a0c56c00": [["service"], " is disconnected"],
   "f7673f0a0b3c0848": [
@@ -16776,6 +16788,7 @@
     ],
     " checkout"
   ],
+  "2d37bc40dc9cdae6": "Copy",
   "22c11a0a71dcce05": "Checked out here",
   "08fe3f80641d31db": "Checked out",
   "24d1d792809b5562": [
@@ -20328,6 +20341,7 @@
   "123d5a1dc0423a93": ["Conflicts with ", ["commands"], "."],
   "365ff741c462662c": "Condition",
   "8650e93d25b476e7": ["Negate ", ["condition"]],
+  "0b99ffc78d64d606": "This one is already in what you put here, or in one of its copies.",
   "62a378947588af40": "Not",
   "2a9aff63222e38ba": "Negate group",
   "245bb766fc1a769f": "and",
@@ -21858,6 +21872,7 @@
   "9d1b5fc49478c312": "Started by the first run",
   "1855d5d0f7f62b9e": "Each run starts a new thread with the workspace and model below.",
   "30cac4300861b79b": "The first run starts a thread with the workspace and model below. Later runs continue that conversation.",
+  "05dfbe68df1c4caa": ["Insert ", ["name"]],
   "407884d418462d6c": "The first run starts a thread with the workspace and model below. Later runs post there, each in a fresh session without earlier runs' context.",
   "245d7f75e82193d6": "Each run continues this conversation, in its workspace and with its current model.",
   "a75a0689bcb3fae9": "Each run starts a fresh session in this thread, without earlier runs' context.",
@@ -21912,6 +21927,7 @@
   "8df605370a81a1fa": "Skip requests older than",
   "dc16de3948864be0": "minutes, optional",
   "731eb6db78ec1eeb": "Run every request",
+  "11cc36a1e5964570": "Its original was deleted. The copy stays as it is.",
   "80d426b3ede86087": "Duplicate request key",
   "805ab2a23801be1d": "template, optional",
   "bd129acbdbfac7e9": "Coalesce key",
@@ -24011,6 +24027,7 @@
   "668fb6a958fc31ba": "Remove filler words",
   "0d6a19b554e8592c": "Not available with Apple Speech.",
   "a72926e04273ad08": "Drop “um” and “uh” from transcripts.",
+  "82b5522cb61dd348": "The copies stay as they are",
   "d1ea42d0cb13accf": "Dictionary",
   "855880dd1df18bb9": "Your dictionary",
   "4aff6a945816a99f": "Names and terms to spell your way, saved on this device.",
@@ -24537,6 +24554,7 @@
   "f1d6eafab620f7a8": "new 1password vault op cli account",
   "3ef2f40a87c9dfca": "Archived threads",
   "bdf0ae3b21ae39bf": "restore reopen deleted history projects",
+  "4b4c48806ae15ad2": "Component",
   "848e3a957d60d93d": "Give the host a label.",
   "86b5603ea9b67297": "Enter the gateway's origin, such as https://gateway.example.ts.net:4700.",
   "95cd621651262be3": "Keep the limits within the ranges shown.",
@@ -24972,6 +24990,7 @@
   "d2ab31a194e6bdba": "Cache hit",
   "b8edb943bfbbf168": [["share"], " of cost"],
   "3a736de489f995bd": "Cost by type",
+  "79a9d41bc433900e": "Make a frame a component: its copies follow each change of it.",
   "9be2f7b6831b596e": "Tokens by type",
   "c29302a15d3678f6": "Cost by speed",
   "aba7794d3615402e": [
@@ -25567,6 +25586,7 @@
   "0788f9a949d11ea1": "Read pull requests and their checks",
   "18a1698736b7f0fd": "List and read issues",
   "df0bdbe958a26a68": "Open, change and comment on pull requests",
+  "48f41a8b68e5d7ec": "Search the components",
   "8fc34768c5a74baf": "Review and merge pull requests",
   "02f1ec813e79fbb4": "Create issues and comment on them",
   "5ba4bb30a3c4fdd4": "List and read tickets",
@@ -25795,6 +25815,7 @@
   ],
   "ebd53a008f288241": "What they are doing now stops, and they lose their connection to GitHub.",
   "71352c61c50bb141": "In a terminal on this computer, run this command: it asks for the computer’s password. This window then closes by itself.",
+  "3f0a55371835a1ac": "Detach",
   "1175f5830d8b4e6b": [
     "In a terminal on ",
     {
@@ -26895,6 +26916,7 @@
   ],
   "62df10b10ae136dd": "Flask",
   "b6bb8608005a77a2": "Tag",
+  "6140bc2873676462": ["Component ", ["number"]],
   "b7a369bd90dbb793": "Pencil",
   "e9c653d39be29470": "Cap",
   "b45ee32b0cbdc39e": "None",
@@ -27287,6 +27309,7 @@
   "625d10b713424a3c": "Shape of the part that stays",
   "56ff64d5e7a80b32": "Free",
   "edee911402f9442b": "Crop",
+  "31fcf9771486ef6e": "Their original was deleted. Select a copy to restore it.",
   "303cb919cb68a646": "Adjustments",
   "40c80df8244109a8": "Light",
   "fef4c45c9eb4304f": "Color",

@@ -2991,6 +2991,7 @@
   "9de35f14a75f98a8": "Vous avez le contrôle",
   "643c9b87c32198a6": "L’agent a le contrôle",
   "d7e20b83b8345d80": "Un autre spectateur a le contrôle",
+  "7ad50a7f395e560c": "Partie d’une copie",
   "19dd7c79d1e9f4bd": "Visionnage",
   "92e9afbfdc86045e": "L’hôte de ce serveur bloque le bac à sable dans lequel tourne son navigateur. Exécutez ceci une fois sur l’hôte, puis réessayez :",
   "edb75d060a9d1e01": "Il manque à l’hôte de ce serveur des bibliothèques nécessaires à son navigateur. Exécutez ceci une fois sur l’hôte, puis réessayez :",
@@ -5841,6 +5842,7 @@
   "4409a4deca3eda41": "Lister les projets",
   "f9e808763f69d497": "Lire un projet",
   "ad8c5f05f0abd6e4": "Enregistrer un projet",
+  "59f5a8485a3ab99b": "Créer un composant",
   "84ec642b2291157b": "Mettre à jour un projet",
   "c275e8272e382a4b": "Supprimer un projet",
   "69cb2e4ce24a942c": "Cloner un dépôt",
@@ -7631,6 +7633,7 @@
   "4155b76a259950e4": ["Clore (", ["count"], ")"],
   "09c559484f1464e3": ["Reporter (", ["count"], ")"],
   "bc5ec5a92e253965": "Personnalisé…",
+  "d3dbfcc811b516f6": "Aucun composant ne porte ce nom.",
   "0dd9c50df357f591": ["Marquer comme non lu (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Supprimer (", ["count"], ")"],
   "67b15904fced4288": [
@@ -8964,6 +8967,7 @@
   "53f324024adc06ba": "Les autres apps",
   "e438d87b5c0da7e0": [["name"], " n’a pas encore d’app."],
   "ee545dc4dbc139dc": "Lecture de ses apps…",
+  "5ead2bc1f978c75f": "Composants",
   "baa01b147265cdc2": "Impossible de lire ses apps.",
   "642d75aa46baf053": "Cette liste n’est peut-être pas à jour.",
   "a5c6881995ca1395": "Cet appareil n’a pas le droit de voir les apps de vos bots.",
@@ -8978,6 +8982,7 @@
   "f5267ba5cb1f9e77": "Atelier",
   "7795632e043be080": "Connectez vos outils et donnez-les à vos bots.",
   "93118d58f9baf240": "Donnez vos skills à vos bots.",
+  "59d2c11db8d9d01c": "Son original n’est pas dans ce design.",
   "99b5581db9761fe1": [
     "En cours avec ",
     {
@@ -9150,6 +9155,7 @@
     ["file"],
     " a le même nom qu’un autre fichier une fois ses lettres écrites de la même façon. Rien n’a été installé."
   ],
+  "2648150afc10432a": "Copie liée",
   "1269bfc6fa0b5260": [
     ["file"],
     " ne diffère d’un autre fichier que par ses majuscules, ce qui fait un seul fichier sous macOS et Windows. Rien n’a été installé."
@@ -11628,6 +11634,7 @@
   "6823cb9c4dc67228": ["Réponse reçue de ", ["name"]],
   "ba8d5d38bac36bdf": "Envoyé",
   "4d7d4a6112f85310": "Répondu",
+  "5f9ac1c189b8ef89": "Un composant ne peut pas se contenir lui-même",
   "a069b8e067b76254": "Attend votre décision",
   "aaef6fa87c838969": "Non distribué",
   "7bda92d9ff428e9c": "Refusé : ces bots se sont écrit trop de messages en une heure. Vous n'avez rien à faire.",
@@ -11768,6 +11775,7 @@
   "f7e84e462521d51e": "Menthe",
   "a09aa39e1b788039": "Lilas",
   "448fdfcbddee88fa": "Pêche",
+  "09f35f441d2b2729": "Revenir aux réglages de l’original",
   "4c633cc33f458239": "Terre",
   "d19a0c655fe3a76a": "Indigo",
   "dfc1bee56ac11a66": "Ardoise",
@@ -12188,6 +12196,7 @@
   "5247616dc4bf5c38": "Désactivé",
   "d8f19562174b57a4": "Options",
   "3fbd7249c987df12": "Effort",
+  "8e123ec5d6f9b063": "Rétablir l’original",
   "0ed645b93e33d0b7": "Rapide",
   "12cf096dc7f93d43": "Standard",
   "1ed68d1bf9db2d7a": "Aucun niveau d’effort",
@@ -12699,6 +12708,7 @@
     ]
   ],
   "08434be2072a0dad": "Pas encore de favori",
+  "55323bae28386bdb": "Autres actions pour la copie",
   "a6979d1580d6e58e": "Recherche des modèles du projet...",
   "1c0ea80db888744e": "Aucun modèle trouvé",
   "1b4fa45dbaca4b1d": "Paramètres des fournisseurs",
@@ -15217,8 +15227,10 @@
   "f17daf52bb2f774b": "Elles se sont arrêtées pour la même raison, et chacune vous attend. Ce message montre la dernière.",
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
+  "474df2882e8257c9": "Voir l’original",
   "72e7c6715f434c10": "Voir l'automatisation",
   "7265cc88f80607f7": "Modifier l'automatisation",
+  "e6806a18cc7845ca": "Composant",
   "d27377e3d05dde53": "Ranger",
   "2ec581c9a0c56c00": [["service"], " est déconnecté"],
   "f7673f0a0b3c0848": [
@@ -17137,6 +17149,7 @@
       }
     ]
   ],
+  "2d37bc40dc9cdae6": "Copie",
   "22c11a0a71dcce05": "Récupérée ici",
   "08fe3f80641d31db": "Récupérée",
   "24d1d792809b5562": [
@@ -20734,6 +20747,7 @@
   "123d5a1dc0423a93": ["En conflit avec ", ["commands"], "."],
   "365ff741c462662c": "Condition",
   "8650e93d25b476e7": ["Inverser ", ["condition"]],
+  "0b99ffc78d64d606": "Il est déjà dans ce que vous placez ici, ou dans l’une de ses copies.",
   "62a378947588af40": "Non",
   "2a9aff63222e38ba": "Inverser le groupe",
   "245bb766fc1a769f": "et",
@@ -22309,6 +22323,7 @@
   "9d1b5fc49478c312": "Démarré par la première exécution",
   "1855d5d0f7f62b9e": "Chaque exécution démarre un nouveau fil avec l’espace de travail et le modèle ci-dessous.",
   "30cac4300861b79b": "La première exécution démarre un fil avec l’espace de travail et le modèle ci-dessous. Les suivantes poursuivent cette conversation.",
+  "05dfbe68df1c4caa": ["Insérer ", ["name"]],
   "407884d418462d6c": "La première exécution démarre un fil avec l’espace de travail et le modèle ci-dessous. Les suivantes y publient, chacune dans une nouvelle session sans le contexte des exécutions précédentes.",
   "245d7f75e82193d6": "Chaque exécution poursuit cette conversation, dans son espace de travail et avec son modèle actuel.",
   "a75a0689bcb3fae9": "Chaque exécution démarre une nouvelle session dans ce fil, sans le contexte des exécutions précédentes.",
@@ -22363,6 +22378,7 @@
   "8df605370a81a1fa": "Ignorer les requêtes de plus de",
   "dc16de3948864be0": "minutes, facultatif",
   "731eb6db78ec1eeb": "Exécuter chaque requête",
+  "11cc36a1e5964570": "Son original a été supprimé. La copie reste telle quelle.",
   "80d426b3ede86087": "Clé de requête en double",
   "805ab2a23801be1d": "modèle, facultatif",
   "bd129acbdbfac7e9": "Clé de regroupement",
@@ -24534,6 +24550,7 @@
   "668fb6a958fc31ba": "Supprimer les mots de remplissage",
   "0d6a19b554e8592c": "Indisponible avec Apple Speech.",
   "a72926e04273ad08": "Retire les « euh » et « hum » des transcriptions.",
+  "82b5522cb61dd348": "Les copies restent telles quelles",
   "d1ea42d0cb13accf": "Dictionnaire",
   "855880dd1df18bb9": "Votre dictionnaire",
   "4aff6a945816a99f": "Noms et termes à orthographier à votre façon, enregistrés sur cet appareil.",
@@ -25070,6 +25087,7 @@
   "f1d6eafab620f7a8": "nouveau coffre 1password op cli compte",
   "3ef2f40a87c9dfca": "Fils archivés",
   "bdf0ae3b21ae39bf": "restaurer rouvrir supprimés historique projets",
+  "4b4c48806ae15ad2": "Composant",
   "848e3a957d60d93d": "Donnez un libellé à l’hôte.",
   "86b5603ea9b67297": "Saisissez l’origine de la passerelle, comme https://gateway.example.ts.net:4700.",
   "95cd621651262be3": "Gardez les limites dans les plages indiquées.",
@@ -25517,6 +25535,7 @@
   "d2ab31a194e6bdba": "Succès de cache",
   "b8edb943bfbbf168": [["share"], " du coût"],
   "3a736de489f995bd": "Coût par type",
+  "79a9d41bc433900e": "Faites d’un cadre un composant : ses copies suivent chacun de ses changements.",
   "9be2f7b6831b596e": "Tokens par type",
   "c29302a15d3678f6": "Coût par vitesse",
   "aba7794d3615402e": [
@@ -26116,6 +26135,7 @@
   "0788f9a949d11ea1": "Lire les pull requests et leurs vérifications",
   "18a1698736b7f0fd": "Lister et lire les issues",
   "df0bdbe958a26a68": "Ouvrir, modifier et commenter les pull requests",
+  "48f41a8b68e5d7ec": "Rechercher dans les composants",
   "8fc34768c5a74baf": "Relire et fusionner les pull requests",
   "02f1ec813e79fbb4": "Créer des issues et les commenter",
   "5ba4bb30a3c4fdd4": "Lister et lire les tickets",
@@ -26345,6 +26365,7 @@
   ],
   "ebd53a008f288241": "Ce qu’ils font en ce moment s’arrête, et ils perdent leur connexion à GitHub.",
   "71352c61c50bb141": "Dans un terminal de cet ordinateur, lancez cette commande : elle demande le mot de passe de l’ordinateur. Cette fenêtre se ferme ensuite toute seule.",
+  "3f0a55371835a1ac": "Détacher",
   "1175f5830d8b4e6b": [
     "Dans un terminal de ",
     {
@@ -27502,6 +27523,7 @@
   "3df0b29e0cfed1a8": "Travail en cours...",
   "62df10b10ae136dd": "Fiole",
   "b6bb8608005a77a2": "Étiquette",
+  "6140bc2873676462": ["Composant ", ["number"]],
   "b7a369bd90dbb793": "Crayon",
   "e9c653d39be29470": "Casquette",
   "b45ee32b0cbdc39e": "Aucun",
@@ -27912,6 +27934,7 @@
   "625d10b713424a3c": "Forme de la partie qui reste",
   "56ff64d5e7a80b32": "Libre",
   "edee911402f9442b": "Recadrer",
+  "31fcf9771486ef6e": "Leur original a été supprimé. Sélectionnez une copie pour le rétablir.",
   "303cb919cb68a646": "Réglages",
   "40c80df8244109a8": "Lumière",
   "fef4c45c9eb4304f": "Couleur",

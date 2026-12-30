@@ -3624,6 +3624,7 @@
   "9de35f14a75f98a8": "Masz kontrolę",
   "643c9b87c32198a6": "Agent ma kontrolę",
   "d7e20b83b8345d80": "Inny widz ma kontrolę",
+  "7ad50a7f395e560c": "Część kopii",
   "19dd7c79d1e9f4bd": "Ogląda",
   "92e9afbfdc86045e": "Host tego serwera blokuje piaskownicę, w której działa jego przeglądarka. Uruchom to raz na hoście, a następnie spróbuj ponownie:",
   "edb75d060a9d1e01": "Hostowi tego serwera brakuje bibliotek potrzebnych jego przeglądarce. Uruchom to raz na hoście, a następnie spróbuj ponownie:",
@@ -6540,6 +6541,7 @@
   "4409a4deca3eda41": "Wyświetl listę projektów",
   "f9e808763f69d497": "Przeczytaj projekt",
   "ad8c5f05f0abd6e4": "Zarejestruj projekt",
+  "59f5a8485a3ab99b": "Utwórz komponent",
   "84ec642b2291157b": "Zaktualizuj projekt",
   "c275e8272e382a4b": "Usuń projekt",
   "69cb2e4ce24a942c": "Sklonuj repozytorium",
@@ -8360,6 +8362,7 @@
   "4155b76a259950e4": ["Dokończ (", ["count"], ")"],
   "09c559484f1464e3": ["Uśpij (", ["count"], ")"],
   "bc5ec5a92e253965": "Niestandardowe…",
+  "d3dbfcc811b516f6": "Żaden komponent nie ma tej nazwy.",
   "0dd9c50df357f591": ["Oznacz jako nieprzeczytane (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Usuń (", ["count"], ")"],
   "67b15904fced4288": [
@@ -9863,6 +9866,7 @@
   "53f324024adc06ba": "Pozostałe aplikacje",
   "e438d87b5c0da7e0": [["name"], " nie ma jeszcze żadnej aplikacji."],
   "ee545dc4dbc139dc": "Wczytywanie jego aplikacji…",
+  "5ead2bc1f978c75f": "Komponenty",
   "baa01b147265cdc2": "Nie udało się wczytać jego aplikacji.",
   "642d75aa46baf053": "Ta lista może być nieaktualna.",
   "a5c6881995ca1395": "To urządzenie nie ma uprawnień do wyświetlania aplikacji Twoich botów.",
@@ -9877,6 +9881,7 @@
   "f5267ba5cb1f9e77": "Atelier",
   "7795632e043be080": "Połącz swoje narzędzia i przekaż je swoim botom.",
   "93118d58f9baf240": "Przekaż swoje skille swoim botom.",
+  "59d2c11db8d9d01c": "Jej oryginału nie ma w tym projekcie.",
   "99b5581db9761fe1": [
     "W toku z ",
     {
@@ -10054,6 +10059,7 @@
     ["file"],
     " ma tę samą nazwę co inny plik, gdy litery zapisze się tak samo. Nic nie zainstalowano."
   ],
+  "2648150afc10432a": "Połączona kopia",
   "1269bfc6fa0b5260": [
     ["file"],
     " różni się od innego pliku tylko wielkością liter, co w macOS i Windows jest jednym plikiem. Nic nie zainstalowano."
@@ -12642,6 +12648,7 @@
   "6823cb9c4dc67228": ["Otrzymano odpowiedź od ", ["name"]],
   "ba8d5d38bac36bdf": "Wysłane",
   "4d7d4a6112f85310": "Odpowiedziano",
+  "5f9ac1c189b8ef89": "Komponent nie może zawierać samego siebie",
   "a069b8e067b76254": "Czeka na Ciebie",
   "aaef6fa87c838969": "Nie dostarczono",
   "7bda92d9ff428e9c": "Odrzucono: te boty napisały do siebie zbyt wiele wiadomości w ciągu godziny. Nie musisz nic robić.",
@@ -12788,6 +12795,7 @@
   "f7e84e462521d51e": "Mięta",
   "a09aa39e1b788039": "Liliowy",
   "448fdfcbddee88fa": "Brzoskwinia",
+  "09f35f441d2b2729": "Wróć do ustawień oryginału",
   "4c633cc33f458239": "Ziemia",
   "d19a0c655fe3a76a": "Indygo",
   "dfc1bee56ac11a66": "Łupek",
@@ -13260,6 +13268,7 @@
   "5247616dc4bf5c38": "Wyłączone",
   "d8f19562174b57a4": "Opcje",
   "3fbd7249c987df12": "Wysiłek",
+  "8e123ec5d6f9b063": "Przywróć oryginał",
   "0ed645b93e33d0b7": "Szybki",
   "12cf096dc7f93d43": "Standardowy",
   "1ed68d1bf9db2d7a": "Brak poziomów wysiłku",
@@ -13782,6 +13791,7 @@
     ]
   ],
   "08434be2072a0dad": "Nie masz jeszcze ulubionych",
+  "55323bae28386bdb": "Więcej działań dla kopii",
   "a6979d1580d6e58e": "Wyszukiwanie modeli projektu...",
   "1c0ea80db888744e": "Nie znaleziono modeli",
   "1b4fa45dbaca4b1d": "Ustawienia dostawcy",
@@ -16377,8 +16387,10 @@
   "f17daf52bb2f774b": "Zatrzymały się z tego samego powodu i każde czeka na Ciebie. Ta wiadomość dotyczy ostatniego.",
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
+  "474df2882e8257c9": "Pokaż oryginał",
   "72e7c6715f434c10": "Zobacz automatyzację",
   "7265cc88f80607f7": "Edytuj automatyzację",
+  "e6806a18cc7845ca": "Komponent",
   "d27377e3d05dde53": "Odłóż",
   "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
   "f7673f0a0b3c0848": [
@@ -18404,6 +18416,7 @@
       }
     ]
   ],
+  "2d37bc40dc9cdae6": "Kopia",
   "22c11a0a71dcce05": "Wykonano checkout tutaj",
   "08fe3f80641d31db": "Wykonano checkout",
   "24d1d792809b5562": [
@@ -22237,6 +22250,7 @@
   "123d5a1dc0423a93": ["Konflikt z ", ["commands"], "."],
   "365ff741c462662c": "Warunek",
   "8650e93d25b476e7": ["Zaneguj ", ["condition"]],
+  "0b99ffc78d64d606": "Jest już w tym, co tu umieszczasz, lub w jednej z kopii w środku.",
   "62a378947588af40": "Nie",
   "2a9aff63222e38ba": "Zaneguj grupę",
   "245bb766fc1a769f": "i",
@@ -23835,6 +23849,7 @@
   "9d1b5fc49478c312": "Rozpoczęty przez pierwsze uruchomienie",
   "1855d5d0f7f62b9e": "Każde uruchomienie tworzy nowy wątek z poniższym workspace i modelem.",
   "30cac4300861b79b": "Pierwsze uruchomienie tworzy wątek z poniższym workspace i modelem. Kolejne uruchomienia kontynuują tę rozmowę.",
+  "05dfbe68df1c4caa": ["Wstaw ", ["name"]],
   "407884d418462d6c": "Pierwsze uruchomienie tworzy wątek z poniższym workspace i modelem. Kolejne uruchomienia piszą tam, każde w nowej sesji bez kontekstu wcześniejszych uruchomień.",
   "245d7f75e82193d6": "Każde uruchomienie kontynuuje tę rozmowę, w swoim workspace i z bieżącym modelem.",
   "a75a0689bcb3fae9": "Każde uruchomienie rozpoczyna nową sesję w tym wątku, bez kontekstu wcześniejszych uruchomień.",
@@ -23889,6 +23904,7 @@
   "8df605370a81a1fa": "Pomiń żądania starsze niż",
   "dc16de3948864be0": "minuty, opcjonalnie",
   "731eb6db78ec1eeb": "Uruchamiaj każde żądanie",
+  "11cc36a1e5964570": "Jej oryginał został usunięty. Kopia pozostaje bez zmian.",
   "80d426b3ede86087": "Klucz duplikowania żądań",
   "805ab2a23801be1d": "szablon, opcjonalnie",
   "bd129acbdbfac7e9": "Klucz scalania",
@@ -26091,6 +26107,7 @@
   "668fb6a958fc31ba": "Usuwanie słów wypełniaczy",
   "0d6a19b554e8592c": "Niedostępne z Apple Speech.",
   "a72926e04273ad08": "Usuwa z transkrypcji „yyy” i „eee”.",
+  "82b5522cb61dd348": "Kopie pozostają bez zmian",
   "d1ea42d0cb13accf": "Słownik",
   "855880dd1df18bb9": "Twój słownik",
   "4aff6a945816a99f": "Nazwy i terminy zapisywane po Twojemu, zapisane na tym urządzeniu.",
@@ -26633,6 +26650,7 @@
   "f1d6eafab620f7a8": "nowy 1password sejf op cli konto",
   "3ef2f40a87c9dfca": "Zarchiwizowane wątki",
   "bdf0ae3b21ae39bf": "przywróć otwórz ponownie usunięte historia projekty",
+  "4b4c48806ae15ad2": "Komponent",
   "848e3a957d60d93d": "Nadaj hostowi etykietę.",
   "86b5603ea9b67297": "Podaj origin bramy, na przykład https://gateway.example.ts.net:4700.",
   "95cd621651262be3": "Utrzymuj limity w podanych zakresach.",
@@ -27184,6 +27202,7 @@
   "d2ab31a194e6bdba": "Trafienie w cache",
   "b8edb943bfbbf168": [["share"], " kosztu"],
   "3a736de489f995bd": "Koszt według typu",
+  "79a9d41bc433900e": "Zamień ramkę w komponent: jego kopie będą przejmować każdą zmianę.",
   "9be2f7b6831b596e": "Tokeny według typu",
   "c29302a15d3678f6": "Koszt według szybkości",
   "aba7794d3615402e": [
@@ -27808,6 +27827,7 @@
   "0788f9a949d11ea1": "Czytanie pull requestów i ich kontroli",
   "18a1698736b7f0fd": "Wyświetlanie i czytanie issues",
   "df0bdbe958a26a68": "Otwieranie, zmienianie i komentowanie pull requestów",
+  "48f41a8b68e5d7ec": "Szukaj w komponentach",
   "8fc34768c5a74baf": "Recenzowanie i scalanie pull requestów",
   "02f1ec813e79fbb4": "Tworzenie i komentowanie issues",
   "5ba4bb30a3c4fdd4": "Wyświetlanie i czytanie zgłoszeń",
@@ -28053,6 +28073,7 @@
   ],
   "ebd53a008f288241": "To, co teraz robią, zostanie przerwane i stracą połączenie z GitHub.",
   "71352c61c50bb141": "W terminalu na tym komputerze uruchom to polecenie: poprosi o hasło komputera. Potem to okno zamknie się samo.",
+  "3f0a55371835a1ac": "Odłącz",
   "1175f5830d8b4e6b": [
     "W terminalu na ",
     {
@@ -29279,6 +29300,7 @@
   "3df0b29e0cfed1a8": "Działa...",
   "62df10b10ae136dd": "Kolba",
   "b6bb8608005a77a2": "Metka",
+  "6140bc2873676462": ["Komponent ", ["number"]],
   "b7a369bd90dbb793": "Ołówek",
   "e9c653d39be29470": "Czapka",
   "b45ee32b0cbdc39e": "Brak",
@@ -29690,6 +29712,7 @@
   "625d10b713424a3c": "Kształt części, która zostaje",
   "56ff64d5e7a80b32": "Dowolny",
   "edee911402f9442b": "Przytnij",
+  "31fcf9771486ef6e": "Ich oryginał został usunięty. Zaznacz kopię, aby go przywrócić.",
   "303cb919cb68a646": "Korekty",
   "40c80df8244109a8": "Światło",
   "fef4c45c9eb4304f": "Kolor",
