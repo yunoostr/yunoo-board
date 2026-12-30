@@ -22,6 +22,7 @@ import {
   TypeIcon,
 } from "lucide-react";
 import {
+  createElement,
   type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -130,6 +131,8 @@ import { usePen } from "./pen/usePen";
 import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
+import { useFollowedSides } from "./autolayout/DesignLayoutFields";
+import { frameIcon } from "./designPresets";
 import { useDesignSize } from "./useDesignSize";
 import { DesignExport, DesignExportButton } from "./export/DesignExport";
 
@@ -198,6 +201,7 @@ export function DesignEditor({
   const [isAdding, setIsAdding] = useState(false);
   const [menuAt, setMenuAt] = useState<DesignMenuPlace | null>(null);
   const sizeText = useDesignSize();
+  const followedSides = useFollowedSides();
   const shownPageId = useShownDesignPage(fileKey);
 
   const file = design?.file ?? null;
@@ -806,7 +810,14 @@ export function DesignEditor({
             onPoint={onPoint}
             renderPins={renderPins}
             renderSize={({ width, height, count, isLine, isStill }) => {
-              const size = isLine ? sizeText.length(width) : sizeText.size({ width, height });
+              // While a hand changes it, only its numbers say how large it gets.
+              const followed =
+                isStill && selected !== null && tree !== null
+                  ? followedSides(tree, selected.element)
+                  : null;
+              const size = isLine
+                ? sizeText.length(width)
+                : `${followed?.width ?? sizeText.length(width)} × ${followed?.height ?? sizeText.length(height)}`;
               const text = count > 1 ? gt`${{ elements: severalText }}, ${{ size }}` : size;
               const label = <span className={DESIGN_SIZE_CLASS}>{text}</span>;
               // Settings that are open stay so while a handle of their gradient is dragged.
@@ -1023,11 +1034,13 @@ function SelectedElement({
   readonly children: ReactNode;
 }) {
   const messages = useMessages();
-  const { icon: Icon, label } = elementKind(element);
+  const { icon, label } = elementKind(element);
   return (
     <section aria-label={messages(label)} className="flex flex-col gap-3 p-4">
       <h2 className="flex items-center gap-2 font-medium text-sm">
-        <Icon className="size-4 text-muted-foreground" />
+        {createElement(element.type === "frame" ? frameIcon(element) : icon, {
+          className: "size-4 text-muted-foreground",
+        })}
         {messages(label)}
       </h2>
       {children}

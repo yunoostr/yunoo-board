@@ -84,6 +84,28 @@ function FieldMenu<Value extends string>({
   );
 }
 
+/** What a side follows, in one short word. A fixed one is only its number. */
+function useSizingWords(): Readonly<Record<DesignSizing, string | null>> {
+  const gt = useGT();
+  return {
+    fixed: null,
+    fill: gt({ context: "an element takes the room left in its frame" })`Fill`,
+    hug: gt({ context: "an element is as large as its content, in one short word" })`Fit`,
+  };
+}
+
+/** The words for the sides of an element that follow something, null for one that is a number. */
+export function useFollowedSides() {
+  const words = useSizingWords();
+  return (tree: DesignTree, element: DesignElement) => {
+    const holder = layoutAround(tree, element);
+    // A free text always takes the room of its words: there its size says more.
+    if (holder === null && autoLayoutOf(element) === null) return { width: null, height: null };
+    const { horizontal, vertical } = sizingOf(element, holder);
+    return { width: words[horizontal], height: words[vertical] };
+  };
+}
+
 /** What the width or the height of an element follows. Nothing when it can only be a number. */
 export function DesignSizingMenu({
   tree,
@@ -99,6 +121,7 @@ export function DesignSizingMenu({
   readonly onChange: OnChange;
 }) {
   const gt = useGT();
+  const words = useSizingWords();
   const offered = sizingsFor(tree, node, side);
   if (offered.length < 2) return null;
   const isWidth = side === "horizontal";
@@ -106,11 +129,6 @@ export function DesignSizingMenu({
     fixed: isWidth ? gt`Fixed width` : gt`Fixed height`,
     fill: gt({ context: "an element takes the room left in its frame" })`Fill`,
     hug: gt`Fit to content`,
-  };
-  const words: Readonly<Record<DesignSizing, string | null>> = {
-    fixed: null,
-    fill: labels.fill,
-    hug: gt({ context: "an element is as large as its content, in one short word" })`Fit`,
   };
   const value = sizingOf(node.element, layoutAround(tree, node.element))[side];
   return (

@@ -1,4 +1,5 @@
-import type { DesignProps } from "@yunoo/contracts";
+import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { msg, type Msg } from "gt-react";
 import {
   ContactIcon,
@@ -8,6 +9,7 @@ import {
   MonitorIcon,
   RectangleHorizontalIcon,
   RectangleVerticalIcon,
+  Rows3Icon,
   ScrollTextIcon,
   SmartphoneIcon,
   SquareIcon,
@@ -107,3 +109,7 @@ const ICONS = new Map(
 
 export const presetIcon = (preset: DesignProps[string] | undefined): LucideIcon =>
   (typeof preset === "string" ? ICONS.get(preset) : undefined) ?? FrameIcon;
+
+/** A frame that lays out what it holds has an icon of its own, whatever its format. */
+export const frameIcon = (frame: Pick<DesignElement, "type" | "props">): LucideIcon =>
+  autoLayoutOf(frame) === null ? presetIcon(frame.props.preset) : Rows3Icon;

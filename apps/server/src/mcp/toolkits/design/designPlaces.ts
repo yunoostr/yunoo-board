@@ -14,6 +14,7 @@ import {
   naturalSides,
   readingOrder,
   sizingOf,
+  stretchedSides,
   unstretched,
 } from "@yunoo/shared/designLayout";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
@@ -234,10 +235,8 @@ const freedProps = (
   const fills = isObject(sizing)
     ? Object.keys(sizing).filter((side) => sizing[side] === "fill")
     : [];
-  const unsaid = {
-    ...Object.fromEntries(fills.map((side) => [side, null])),
-    ...unstretched(child, layout),
-  };
+  const { sizing: stretched } = unstretched(child, stretchedSides(child, layout));
+  const unsaid = { ...Object.fromEntries(fills.map((side) => [side, null])), ...stretched };
   // One that lays out what it holds goes on following it, and the screen knows how large that is.
   const natural = autoLayoutOf(child) === null ? [] : naturalSides(child, layout);
   const size: DesignElement["props"] =

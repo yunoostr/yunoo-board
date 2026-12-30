@@ -9,6 +9,7 @@ import {
   type DesignSizing,
   layoutFrom,
   sizingOf,
+  stretchedSides,
   unstretched,
 } from "@yunoo/shared/designLayout";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
@@ -136,9 +137,11 @@ export function freeFrame(tree: DesignTree, id: string): Operations {
     const isGroup = element.type === "group";
     const settings = isGroup ? (["x", "y"] as const) : (["x", "y", "width", "height"] as const);
     const moved = settings.filter((setting) => box[setting] !== (element.props[setting] ?? 0));
-    const stale = { ...unsaid(fillsOf(node)), ...unstretched(element, layout) };
+    const { sizing, ...kept } = unstretched(element, stretchedSides(element, layout));
+    const stale = { ...unsaid(fillsOf(node)), ...sizing };
     const patch: DesignProps = {
       ...Object.fromEntries(moved.map((setting) => [setting, box[setting]])),
+      ...kept,
       ...(Object.keys(stale).length > 0 && { sizing: stale }),
     };
     return Object.keys(patch).length === 0 ? [] : [updateOf(element, patch)];

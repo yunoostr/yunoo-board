@@ -251,12 +251,13 @@ it.effect("a text that says nothing of its size is measured by the screen once i
       ["free", "text", { text: "Welcome", fontSize: 32 }],
       ["wide", "text", { text: "Welcome", fontSize: 32, width: 120 }],
       ["filled", "text", { text: "Welcome", sizing: { horizontal: "fill" } }],
+      ["tall", "text", { text: "Welcome", grow: "height" }],
       ["fixed", "text", { text: "Welcome", width: 120, height: 50 }],
     );
     const id = yield* draw;
     for (const _ of [1, 2]) {
       const answer = yield* update(id("frame"), { layout: null });
-      assert.include(answer.data.note, "the size of 3 texts was estimated");
+      assert.include(answer.data.note, "the size of 4 texts was estimated");
       const free = yield* settingsOf(id("free"));
       assert.include(free, { grow: "width" });
       assert.notProperty(free, "width");
@@ -267,6 +268,9 @@ it.effect("a text that says nothing of its size is measured by the screen once i
       const filled = yield* settingsOf(id("filled"));
       assert.include(filled, { grow: "height", width: 300 });
       assert.notProperty(filled, "height");
+      const tall = yield* settingsOf(id("tall"));
+      assert.include(tall, { grow: "width" });
+      assert.notProperty(tall, "width");
       const fixed = yield* settingsOf(id("fixed"));
       assert.include(fixed, { width: 120, height: 50 });
       assert.notProperty(fixed, "grow");
@@ -324,6 +328,17 @@ it.effect.each(["row", "column"] as const)(
         assert.deepInclude(yield* settingsOf(inner), size);
       }
     }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("words in the middle of a tall row stay there once it is let go", () =>
+  Effect.gen(function* () {
+    const id = yield* drawn(
+      { width: 300, height: 200, layout: { mode: "row", align: "stretch" } },
+      ["low", "text", { width: 90, text: "Low tide", grow: "height", verticalAlign: "middle" }],
+    );
+    yield* update(id("frame"), { layout: null });
+    assert.deepInclude(yield* settingsOf(id("low")), { width: 90, height: 200, grow: "none" });
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
 it("works each of 64 frames in each other out once", () => {

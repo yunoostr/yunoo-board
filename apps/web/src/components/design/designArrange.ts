@@ -9,6 +9,7 @@ import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
+import { type DesignLanding, isAtIndex, landingIn, layoutIndexAt } from "./autolayout/layoutDrag";
 import {
   createAll,
   deleteOf,
@@ -161,9 +162,15 @@ const beside = (tree: DesignTree, nodes: Nodes, operations: Operations, into: Id
 const isLaidOnPage = (tree: DesignTree, { element }: DesignNode) =>
   element.type === "frame" && element.parentId === tree.page;
 
+/** A frame laid on the page and what is in a group keep what holds them. */
+const staysPut = (tree: DesignTree, node: DesignNode) =>
+  isLaidOnPage(tree, node) || tree.nodes.get(holderOf(tree, node))?.element.type === "group";
+
 export interface DesignGesture {
   readonly operations: Operations;
   readonly guides: DesignGuides | null;
+  /** For what goes into a frame that lays out what it holds. */
+  readonly landing?: DesignLanding | null;
 }
 
 /**
@@ -191,14 +198,13 @@ export function moveAll(
   const held = nodes.find((node) => isInside(tree, lead, idOf(node)));
   if (held === undefined) return { operations: [], guides: null };
   const moving = nodes.map(idOf);
-  const stays = (node: DesignNode) =>
-    isLaidOnPage(tree, node) || tree.nodes.get(holderOf(tree, node))?.element.type === "group";
+  const stays = (node: DesignNode) => staysPut(tree, node);
   const own = holderOf(tree, held);
-  const holder = stays(held) ? own : holderAt(tree, point, moving);
-  // It takes no place there, so nothing to stop at either.
-  const isLaidOut = autoLayoutOf(tree.nodes.get(holder)?.element) !== null;
-
+  const holder = stays(held) ? own : holderAt(tree, point, moving, held.box);
   const step = wholeStep(by, straight);
+  if (!stays(held) && autoLayoutOf(tree.nodes.get(holder)?.element) !== null) {
+    return moveInLayout(tree, nodes, { held, holder, point, step });
+  }
   const around = surroundingsOf(tree, holder, moving, snap.seen);
   const { space } = around;
   const before = boundsOf(rectsIn(tree, space, nodes))!;
@@ -206,7 +212,7 @@ export function moveAll(
   const rect = { ...before, x: before.x + local.x, y: before.y + local.y };
   // Kept straight, it stops only along its way, which a turned frame has no guide for.
   const stops = (axis: Axis) =>
-    snap.reach > 0 && !isLaidOut && (!straight || (space.angle === 0 && step[axis] !== 0));
+    snap.reach > 0 && (!straight || (space.angle === 0 && step[axis] !== 0));
   const x = stops("x") ? stepToGuide(around, rect, "x", snap.reach) : null;
   const y = stops("y") ? stepToGuide(around, rect, "y", snap.reach) : null;
   const total = plus(step, turned({ x: x ?? 0, y: y ?? 0 }, space.angle));
@@ -224,9 +230,57 @@ export function moveAll(
       ),
     ),
     guides:
-      snap.reach > 0 && !isLaidOut
+      snap.reach > 0
         ? guidesOf(around, { ...rect, x: rect.x + (x ?? 0), y: rect.y + (y ?? 0) })
         : null,
+  };
+}
+
+/** They take a place among what the frame lays out, and none that a hand chooses. */
+function moveInLayout(
+  tree: DesignTree,
+  nodes: Nodes,
+  {
+    held,
+    holder,
+    point,
+    step,
+  }: {
+    readonly held: DesignNode;
+    readonly holder: string;
+    readonly point: DesignPoint;
+    readonly step: DesignPoint;
+  },
+): DesignGesture {
+  const isOwn = holderOf(tree, held) === holder;
+  // Each stays in its own frame when the held one does, and hidden ones take no place.
+  const [coming, beyond] = [
+    nodes.filter((node) => holderOf(tree, node) === holder || (!isOwn && !staysPut(tree, node))),
+    nodes.filter((node) => holderOf(tree, node) !== holder && (isOwn || staysPut(tree, node))),
+  ];
+  const moving = coming.map(idOf);
+  // What is in the frame goes by its middle, or it would jump when it is taken near an edge.
+  const spot = isOwn ? plus(outlinePlace(tree, held).middle, step) : point;
+  const index = layoutIndexAt(tree, holder, moving, spot);
+  const placed = (each: Nodes, into?: string) =>
+    each.map((node) => ({
+      id: idOf(node),
+      place: movedPlace(placeOf(tree, node), step),
+      holder: into ?? holderOf(tree, node),
+    }));
+  const operations = beside(tree, nodes, [
+    ...(isAtIndex(tree, holder, moving, index)
+      ? []
+      : placeAll(tree, placed(coming, holder), index)),
+    ...placeAll(tree, placed(beyond)),
+  ]);
+  const landing = landingIn(tree, treeAfter(tree, operations), holder, coming, step);
+  const around = placeAround(tree, nodes);
+  return {
+    operations,
+    guides: null,
+    landing:
+      landing === null || around === null ? null : { ...landing, around: movedPlace(around, step) },
   };
 }
 

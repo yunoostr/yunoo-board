@@ -2,12 +2,13 @@ import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { at, fileOf, treeOf } from "../../../../test/designFile";
+import { at, type Drawn, fileOf, treeOf } from "../../../../test/designFile";
 import { align, holdTogether, moveAll, resizeAll, ungroup } from "../designArrange";
 import { createIn, placeAt, sizeTo } from "../designChanges";
 import { copyDesign, pasteDesign } from "../designClipboard";
 import type { DesignTree } from "../designTree";
 import { freeFrame, layOutFrame, sizeAs, sizingsFor } from "./autoLayout";
+import { layoutGaps } from "./layoutLines";
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const after = (file: DesignElements, operations: ReadonlyArray<DesignOperation>) =>
@@ -208,6 +209,58 @@ describe("from automatic to free", () => {
     expectStill(tree, now);
   });
 
+  it("puts a turned frame whole, and lets it follow what it holds once it is free", () => {
+    const file = fileOf(
+      [
+        "f",
+        "page",
+        "frame",
+        { ...box(0, 0, 300, 200), ...layout({ mode: "column", gap: 10, align: "stretch" }) },
+      ],
+      [
+        "in",
+        "f",
+        "frame",
+        {
+          rotation: 90,
+          sizing: { horizontal: "hug", vertical: "hug" },
+          ...layout({ mode: "row" }),
+        },
+      ],
+      ["x", "in", "rectangle", box(0, 0, 40, 30)],
+      ["next", "f", "rectangle", box(0, 0, 40, 30)],
+    );
+    const tree = treeOf(file);
+    // 30 wide and 40 high once turned, so what follows is under it.
+    expect(at(tree, "in").middle.y).toBeCloseTo(20);
+    expect(boxes(tree, "next")).toEqual([[0, 50, 40, 30]]);
+    const now = treeOf(after(file, freeFrame(tree, "f")));
+    expectStill(tree, now);
+    expect(now.nodes.get("in")!.element.props.sizing).toEqual({
+      horizontal: "hug",
+      vertical: "hug",
+    });
+  });
+
+  it.each(["middle", "bottom"])("leaves words at the %s of a tall row where they are", (place) => {
+    const text = { ...box(0, 0, 90, 40), grow: "height", verticalAlign: place };
+    const file = fileOf(
+      [
+        "f",
+        "page",
+        "frame",
+        { ...box(0, 0, 300, 200), ...layout({ mode: "row", align: "stretch" }) },
+      ],
+      ["low", "f", "text", text],
+      ["top", "f", "text", { ...text, verticalAlign: "top" }],
+    );
+    const tree = treeOf(file);
+    const now = treeOf(after(file, freeFrame(tree, "f")));
+    expect(now.nodes.get("low")!.box.height).toBe(200);
+    expect(now.nodes.get("low")!.element.props.grow).toBe("none");
+    expect(now.nodes.get("top")!.element.props.grow).toBe("height");
+  });
+
   it("moves nothing when it goes back and forth", () => {
     const tree = treeOf(BY_HAND);
     const tidy = after(BY_HAND, layOutFrame(tree, "f", ids()));
@@ -296,10 +349,7 @@ describe("a hand in a frame that lays out what it holds", () => {
     });
 
   it("writes no place that the frame would not follow", () => {
-    expect(drag("b", { x: 30, y: 30 }, { x: 50, y: 100 })).toEqual({
-      operations: [],
-      guides: null,
-    });
+    expect(drag("b", { x: 30, y: 30 }, { x: 50, y: 100 }).operations).toEqual([]);
     expect(align(treeOf(LIST), ["b"], "right")).toEqual([]);
   });
 
@@ -311,9 +361,13 @@ describe("a hand in a frame that lays out what it holds", () => {
     ]);
   });
 
-  it("puts what comes in after the others", () => {
-    const now = treeOf(after(LIST, drag("out", { x: -300, y: 0 }, { x: 120, y: 20 }).operations));
-    expect(boxes(now, "out")).toEqual([[0, 100, 50, 40]]);
+  it.each([
+    [10, ["out", "a", "b"]],
+    [45, ["a", "out", "b"]],
+    [290, ["a", "b", "out"]],
+  ])("puts what comes in where the pointer is, at %d", (y, expected) => {
+    const { operations } = drag("out", { x: -300, y: 0 }, { x: 120, y });
+    expect(order(treeOf(after(LIST, operations)), "f")).toEqual(expected);
   });
 
   it.each(["group", "frame"] as const)("holds elements together in a %s, and lets go", (type) => {
@@ -323,5 +377,154 @@ describe("a hand in a frame that lays out what it holds", () => {
     if (type === "group") {
       expectStill(tree, treeOf(after(held, ungroup(treeOf(held), ["new"], 1))));
     }
+  });
+});
+
+const three = (settings: DesignProps, width: number, ...more: ReadonlyArray<Drawn>) =>
+  fileOf(
+    ["f", "page", "frame", { ...box(100, 0, width, 300), ...layout(settings) }],
+    ["a", "f", "rectangle", box(0, 0, 50, 40)],
+    ["gone", "f", "rectangle", { ...box(0, 0, 50, 40), hidden: true }],
+    ["b", "f", "rectangle", box(0, 0, 50, 40)],
+    ["c", "f", "rectangle", box(0, 0, 50, 40)],
+    ...more,
+  );
+const COLUMN = three({ mode: "column", gap: 10 }, 200);
+
+describe("a drag in a frame that lays out what it holds", () => {
+  const drag = (file: DesignElements, ids: ReadonlyArray<string>, by: { x: number; y: number }) => {
+    const tree = treeOf(file);
+    const lead = at(tree, ids[0]!).middle;
+    const point = { x: lead.x + by.x, y: lead.y + by.y };
+    const made = moveAll(tree, ids, ids[0]!, {
+      by,
+      point,
+      straight: false,
+      snap: { reach: 6, seen: box(-500, -500, 2000, 2000) },
+    });
+    const now = treeOf(after(file, made.operations));
+    return {
+      ...made,
+      now,
+      shown: order(now, "f").filter((id) => id !== "gone"),
+    };
+  };
+
+  it.each([
+    ["a", 10, ["a", "b", "c"]],
+    ["a", 49, ["a", "b", "c"]],
+    ["a", 51, ["b", "a", "c"]],
+    ["a", 101, ["b", "c", "a"]],
+    ["c", -49, ["a", "b", "c"]],
+    ["c", -51, ["a", "c", "b"]],
+    ["c", -115, ["c", "a", "b"]],
+  ])("takes %s past another once it goes over its middle: %d", (id, y, expected) => {
+    expect(drag(COLUMN, [id], { x: 0, y }).shown).toEqual(expected);
+  });
+
+  it("changes nothing when it comes back", () => {
+    expect(drag(COLUMN, ["b"], { x: 12, y: 8 }).operations).toEqual([]);
+  });
+
+  it("shows what is held under the hand, and a line in the room that is made", () => {
+    const { landing, now } = drag(COLUMN, ["a"], { x: 20, y: 60 });
+    expect(landing?.held.map(({ node, place }) => [node.element.id, place.middle])).toEqual([
+      ["a", { x: 145, y: 80 }],
+    ]);
+    expect(landing?.line).toEqual({ from: { x: 100, y: 70 }, to: { x: 300, y: 70 } });
+    expect(boxes(now, "b", "a", "c")).toEqual([
+      [0, 0, 50, 40],
+      [0, 50, 50, 40],
+      [0, 100, 50, 40],
+    ]);
+  });
+
+  it.each([
+    ["one", { x: 0, y: 65 }, "f", ["two", "one", "three"]],
+    ["from", { x: -300, y: 45 }, "f", ["one", "from", "two", "three"]],
+    ["chip", { x: -300, y: 0 }, "two", ["one", "two", "three"]],
+  ])("takes %s among cards, and into one only when it is smaller", (id, by, holder, expected) => {
+    const card = box(0, 0, 200, 50);
+    const file = fileOf(
+      ["f", "page", "frame", { ...box(0, 0, 200, 300), ...layout({ mode: "column", gap: 10 }) }],
+      ["one", "f", "frame", card],
+      ["two", "f", "frame", card],
+      ["three", "f", "frame", card],
+      ["other", "page", "frame", { ...box(300, 0, 200, 300), ...layout({ mode: "column" }) }],
+      ["from", "other", "frame", card],
+      ["chip", "page", "rectangle", box(380, 65, 40, 20)],
+    );
+    const { now, shown } = drag(file, [id], by);
+    expect(now.nodes.get(id)?.element.parentId).toBe(holder);
+    expect(shown).toEqual(expected);
+  });
+
+  it("takes several along, one after the other", () => {
+    const { shown, landing } = drag(COLUMN, ["a", "b"], { x: 0, y: 120 });
+    expect(shown).toEqual(["c", "a", "b"]);
+    expect(landing?.held).toHaveLength(2);
+  });
+
+  it("goes from line to line in a row that wraps", () => {
+    // Two on the first line, one under them.
+    const wrapped = three({ mode: "row", wrap: true, gap: 10 }, 115);
+    expect(boxes(treeOf(wrapped), "a", "b", "c")).toEqual([
+      [0, 0, 50, 40],
+      [60, 0, 50, 40],
+      [0, 50, 50, 40],
+    ]);
+    expect(drag(wrapped, ["c"], { x: 0, y: 5 }).operations).toEqual([]);
+    expect(drag(wrapped, ["c"], { x: -5, y: -50 }).shown).toEqual(["c", "a", "b"]);
+    expect(drag(wrapped, ["c"], { x: 40, y: -50 }).shown).toEqual(["a", "c", "b"]);
+    expect(drag(wrapped, ["a"], { x: 5, y: 50 }).shown).toEqual(["b", "c", "a"]);
+    const { line } = drag(wrapped, ["c"], { x: 40, y: -50 }).landing!;
+    expect(line).toEqual({ from: { x: 185, y: 0 }, to: { x: 185, y: 40 } });
+  });
+
+  it("follows a turned frame", () => {
+    const turned = fileOf(
+      [
+        "f",
+        "page",
+        "frame",
+        { ...box(0, 0, 200, 200), rotation: 90, ...layout({ mode: "column" }) },
+      ],
+      ["a", "f", "rectangle", box(0, 0, 50, 40)],
+      ["b", "f", "rectangle", box(0, 0, 50, 40)],
+    );
+    // Down in the frame is to the left on the page.
+    expect(drag(turned, ["a"], { x: -50, y: 0 }).shown).toEqual(["b", "a"]);
+    expect(drag(turned, ["a"], { x: 0, y: 50 }).operations).toEqual([]);
+  });
+});
+
+describe("the room a frame leaves between what it holds", () => {
+  const gaps = (settings: DesignProps, width = 200) =>
+    layoutGaps(treeOf(three(settings, width)).nodes.get("f")!).map(
+      ({ along, rect }) => [along, rect.x, rect.y, rect.width, rect.height] as const,
+    );
+
+  it("goes from margin to margin, and skips what is hidden", () => {
+    const padding = { left: 20, right: 30, top: 5 };
+    expect(gaps({ mode: "column", gap: 10, padding })).toEqual([
+      ["y", 20, 45, 150, 10],
+      ["y", 20, 95, 150, 10],
+    ]);
+    expect(gaps({ mode: "row", gap: 10, padding })).toEqual([
+      ["x", 70, 5, 10, 295],
+      ["x", 130, 5, 10, 295],
+    ]);
+  });
+
+  it("is what is seen when it is spread, on each line and between lines", () => {
+    expect(gaps({ mode: "row", justify: "space-between" })).toEqual([
+      ["x", 50, 0, 25, 300],
+      ["x", 125, 0, 25, 300],
+    ]);
+    expect(gaps({ mode: "row", wrap: true, gap: 10, crossGap: 7 }, 115)).toEqual([
+      ["x", 50, 0, 10, 40],
+      ["y", 0, 40, 115, 7],
+    ]);
+    expect(gaps({ mode: "column" })).toEqual([]);
   });
 });

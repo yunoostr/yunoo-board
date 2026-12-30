@@ -10,7 +10,7 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 import { patchDesignProps } from "@yunoo/shared/designElement";
-import { autoLayoutOf, unstretched } from "@yunoo/shared/designLayout";
+import { autoLayoutOf, stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import { type DesignSibling, placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
@@ -174,10 +174,10 @@ export function placeAll(
         !(isLaidOut && (setting === "x" || setting === "y")) &&
         (box[setting] !== before[setting] || isFixed(setting) || isUnsaid(setting)),
     );
-    const unsaid = isLeaving ? unstretched(element, layoutAround(tree, element)) : {};
+    const stretched = isLeaving ? stretchedSides(element, layoutAround(tree, element)) : [];
     const props = {
       ...Object.fromEntries(changed.map((setting) => [setting, box[setting]])),
-      ...(Object.keys(unsaid).length > 0 && { sizing: unsaid }),
+      ...unstretched(element, stretched),
       ...more,
     };
     if (Object.keys(props).length > 0) updates.push(updateOf(element, props));

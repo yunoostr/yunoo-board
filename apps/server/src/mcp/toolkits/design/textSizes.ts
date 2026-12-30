@@ -9,6 +9,8 @@ import {
   type DesignAutoLayout,
   type DesignLayoutSize,
   naturalSides,
+  stretchedSides,
+  unstretched,
 } from "@yunoo/shared/designLayout";
 import * as Result from "effect/Result";
 
@@ -77,6 +79,14 @@ export function freedText(
   place: DesignLayoutSize,
 ): DesignProps {
   const { props } = element;
+  const natural = naturalSides(element, layout);
+  const isWideKnown =
+    props.grow === "width"
+      ? savedSize(element, null) !== undefined
+      : !natural.includes("horizontal");
+  const { grow } = unstretched(element, stretchedSides(element, layout));
+  if (grow !== undefined && isWideKnown) return { grow, width: place.width, height: place.height };
+  if (props.grow !== "width" && !isWideKnown) return { grow: "width", width: null, height: null };
   if (measuredSides(props).length > 0) {
     const isKept = savedSize(element, props.grow === "width" ? null : place.width) !== undefined;
     return {
@@ -87,9 +97,7 @@ export function freedText(
       ),
     };
   }
-  const follows = naturalSides(element, layout);
-  if (follows.includes("horizontal")) return { grow: "width", width: null, height: null };
-  return follows.includes("vertical")
+  return natural.includes("vertical")
     ? { grow: "height", width: place.width, height: null }
     : { width: place.width, height: place.height };
 }

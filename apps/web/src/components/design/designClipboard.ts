@@ -7,8 +7,8 @@ import {
   DesignElementId,
   type DesignOperation,
 } from "@yunoo/contracts";
-import { holdsDesignElements } from "@yunoo/shared/designElement";
-import { stretchedSides } from "@yunoo/shared/designLayout";
+import { holdsDesignElements, mergeDesignProps } from "@yunoo/shared/designElement";
+import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -147,22 +147,21 @@ export function pasteDesign(
       ? { x: typeof x === "number" ? x : 0, y: typeof y === "number" ? y : 0 }
       : { x: box.x, y: box.y };
     const at = { x: start.x + further.x, y: start.y + further.y };
-    const followed = Object.entries(root.props.sizing ?? {}).filter(
-      ([side]) => !stretched.some((each) => each === side),
-    );
     const element = {
       id: ids.get(from)!,
       type: root.type,
-      props: {
-        ...root.props,
-        ...at,
-        ...(!isAtHome && {
-          rotation: box.rotation,
-          // The frame it comes from may have given it another size than its own.
-          ...(root.type !== "group" && { width: box.width, height: box.height }),
-          ...(stretched.length > 0 && { sizing: Object.fromEntries(followed) }),
-        }),
-      },
+      props: isAtHome
+        ? { ...root.props, ...at }
+        : mergeDesignProps(
+            {
+              ...root.props,
+              ...at,
+              rotation: box.rotation,
+              // The frame it comes from may have given it another size than its own.
+              ...(root.type !== "group" && { width: box.width, height: box.height }),
+            },
+            unstretched(root, stretched),
+          ),
     };
     const others = made.get(holder);
     if (others === undefined) made.set(holder, [element]);

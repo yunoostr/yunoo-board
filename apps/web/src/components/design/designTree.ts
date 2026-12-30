@@ -433,21 +433,31 @@ export function nodesTouching(tree: DesignTree, area: DesignRect): ReadonlyArray
   });
 }
 
-/** The frame, or else the page, that takes what is put down at `point`, but none of `moving`. */
+/**
+ * The frame, or else the page, that takes what is put down at `point`, but none of `moving`. Among
+ * what a frame lays out, one takes only what is smaller than itself, of the size of `held`: a card
+ * goes before or after another card, not into it.
+ */
 export function holderAt(
   tree: DesignTree,
   point: DesignPoint,
   moving: ReadonlyArray<string> = [],
+  held: { readonly width: number; readonly height: number } = { width: 0, height: 0 },
 ): string {
-  const deepest = (nodes: ReadonlyArray<DesignNode>, at: DesignPoint): string | null => {
+  const deepest = (
+    nodes: ReadonlyArray<DesignNode>,
+    at: DesignPoint,
+    isLaidOut = false,
+  ): string | null => {
     for (const { element, box, children } of nodes.toReversed()) {
       const { hidden, locked } = element.props;
       if (element.type !== "frame" || moving.includes(element.id)) continue;
       if (hidden === true || locked === true) continue;
+      if (isLaidOut && (held.width >= box.width || held.height >= box.height)) continue;
       const inside = into(box, at);
       const spot = { ...inside, width: 0, height: 0 };
       if (contains({ x: 0, y: 0, width: box.width, height: box.height }, spot)) {
-        return deepest(children, inside) ?? element.id;
+        return deepest(children, inside, autoLayoutOf(element) !== null) ?? element.id;
       }
     }
     return null;
