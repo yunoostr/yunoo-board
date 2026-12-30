@@ -9,7 +9,12 @@ import {
   EnvironmentId,
 } from "@yunoo/contracts";
 import { holdsDesignElements, isDesignGroup, mergeDesignProps } from "@yunoo/shared/designElement";
-import { designLinksOf, resolveDesign, unlinkedDesignProps } from "@yunoo/shared/designLibrary";
+import {
+  designFormatOf,
+  designLinksOf,
+  resolveDesign,
+  unlinkedDesignProps,
+} from "@yunoo/shared/designLibrary";
 import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -28,7 +33,7 @@ export const DESIGN_CLIPBOARD = "application/x-yunoo-design+json";
 
 const CopiedDesign = Schema.Struct({
   /**
-   * As for a file: 2 for a copy that follows what its file has saved, 4 for one with a combination.
+   * As for a file: 2 for a copy that follows what its file has saved, 4 for one with a combination or a mask.
    * An app from before that cannot read it.
    */
   format: Schema.Literals([1, 2, 4]),
@@ -89,7 +94,7 @@ export function copyDesign(
   });
   if (root === undefined || first === undefined) return null;
   return {
-    format: [first, ...others].some(({ type }) => type === "combination")
+    format: [first, ...others].some(({ type }) => designFormatOf(type) === 4)
       ? 4
       : [first, ...others].some(followsSaved)
         ? 2

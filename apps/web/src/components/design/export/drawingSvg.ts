@@ -155,7 +155,7 @@ export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
       return [...gradients, ...looks.map((look) => make("path", { ...path, ...look }))];
     });
   const strokeAs = (stroke: DesignStroke, d: string) => {
-    const { strokeDasharray, strokeLinecap } = dashOf(stroke);
+    const { strokeDasharray, strokeLinecap, strokeLinejoin } = dashOf(stroke);
     return make("path", {
       d,
       fill: "none",
@@ -163,6 +163,7 @@ export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
       "stroke-width": stroke.width,
       "stroke-dasharray": strokeDasharray,
       "stroke-linecap": strokeLinecap,
+      "stroke-linejoin": strokeLinejoin,
     });
   };
   const clipped = (path: Record<string, Value>, held: ReadonlyArray<Node>): ReadonlyArray<Node> => {
@@ -348,7 +349,12 @@ export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
             ? [...pictures.content(props, box), ...boxStrokes(shape)]
             : isOutlined
               ? outline(shape)
-              : held;
+              : shape.mask !== undefined && held.length > 0
+                ? clipped(
+                    { d: shape.mask.d, "clip-rule": shape.mask.isEvenOdd ? "evenodd" : undefined },
+                    held,
+                  )
+                : held;
     if (parts.length === 0) return [];
     const { opacity } = props;
     const blend = blendOf(props);

@@ -37,6 +37,7 @@ import {
   designFormatOf,
   drawnDesign,
 } from "@yunoo/shared/designLibrary";
+import { withoutMasks } from "@yunoo/shared/designMask";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
 import { truncate } from "@yunoo/shared/String";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
@@ -1250,8 +1251,10 @@ const make = Effect.gen(function* () {
   /** A file for a client that reads up to `known`: past it, only the drawing, as it is seen. */
   const shownIn = (known: number | undefined, { format, revision, elements }: DesignFile) =>
     format > (known ?? FIRST_FORMAT)
-      ? withoutCombinations(
-          drawnDesign(new Map(elements.map((element) => [element.id, element])), revision),
+      ? withoutMasks(
+          withoutCombinations(
+            drawnDesign(new Map(elements.map((element) => [element.id, element])), revision),
+          ),
         )
       : elements;
 

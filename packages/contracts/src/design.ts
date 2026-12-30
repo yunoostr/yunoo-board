@@ -18,7 +18,7 @@ import { BotId } from "./bots.ts";
 
 /**
  * Raised only when an older version would misread a file: the first element that needs a format takes
- * its file there. 2: saved colors and text styles. 3: components. 4: combinations.
+ * its file there. 2: saved colors and text styles. 3: components. 4: combinations and masks.
  */
 export const DESIGN_FORMAT = 4;
 
@@ -127,6 +127,8 @@ const Stroke = Schema.Struct({
   opacity: optional(Share),
   style: optional(Schema.Literals(["solid", "dashed", "dotted"])),
   align: optional(Schema.Literals(["center", "inside", "outside"])),
+  /** Round at its ends and where it turns, as a pencil draws. */
+  isRound: optional(Schema.Boolean),
 });
 
 const Effect = Schema.Union([
@@ -222,6 +224,8 @@ const corners = {
     }),
   ),
 };
+/** In a mask, this is the shape that cuts the others. It says nothing anywhere else. */
+const cuts = { cuts: optional(Schema.Boolean) };
 const lineEnd = Schema.Literals(["none", "arrow"]);
 
 /** `subtract` takes all the others out of the shape at the back; `exclude` keeps what an odd number cover. */
@@ -273,9 +277,16 @@ const PROPS = {
    * One shape made of those it holds, which stay as they are and are not drawn themselves. What they
    * make is worked out by `@yunoo/shared/designCombine` and never written here.
    */
-  combination: Schema.Struct({ ...box, ...paint, operation: optional(DesignCombineOperation) }),
-  rectangle: Schema.Struct({ ...box, ...paint, ...corners }),
-  ellipse: Schema.Struct({ ...box, ...paint }),
+  combination: Schema.Struct({
+    ...box,
+    ...paint,
+    ...cuts,
+    operation: optional(DesignCombineOperation),
+  }),
+  /** What it holds, cut along one of the shapes among it (`@yunoo/shared/designMask`). */
+  mask: Schema.Struct(box),
+  rectangle: Schema.Struct({ ...box, ...paint, ...corners, ...cuts }),
+  ellipse: Schema.Struct({ ...box, ...paint, ...cuts }),
   /** From the left to the right of its box, whose height is 0. An arrow is a line with an end. */
   line: Schema.Struct({
     ...box,
@@ -286,17 +297,20 @@ const PROPS = {
   polygon: Schema.Struct({
     ...box,
     ...paint,
+    ...cuts,
     sides: optional(Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 100 }))),
   }),
   star: Schema.Struct({
     ...box,
     ...paint,
+    ...cuts,
     points: optional(Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 100 }))),
     innerRadius: optional(Share),
   }),
   path: Schema.Struct({
     ...box,
     ...paint,
+    ...cuts,
     /**
      * Absolute moves, lines, cubic curves and closes only, in the element's own box: 0,0 is its top
      * left corner. Each move starts another part, and one inside another makes a hole. Read and

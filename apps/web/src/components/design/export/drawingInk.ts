@@ -1,4 +1,5 @@
 /** Where the parts of a drawing leave something to see, and which of them do. */
+import { isDesignGroup } from "@yunoo/shared/designElement";
 import { fittedRadii } from "@yunoo/shared/designShapes";
 
 import {
@@ -86,16 +87,19 @@ function inkWithEffects(
 
 /** What an element covers with all it shows, each part as an upright rectangle on the page. */
 export function inkOf(node: DesignNode, space: DesignSpace, measured: Measured): Array<DesignRect> {
-  const { element, box, children, clips } = node;
+  const { element, box, children, clips, mask } = node;
   if (element.props.hidden === true) return [];
   const inside = spaceInside(space, box);
   // A group's own box says what it turns around, not where it is seen.
-  const own =
-    element.type === "group" ? [] : [{ x: 0, y: 0, width: box.width, height: box.height }];
+  const own = isDesignGroup(element.type)
+    ? mask === undefined
+      ? []
+      : [mask.bounds]
+    : [{ x: 0, y: 0, width: box.width, height: box.height }];
   const ink = [...own, ...ownInk(node, measured)];
-  // What a frame cuts is inside its own box.
+  // What a frame or a mask cuts is inside its own edge.
   const heldIn = (holder: DesignSpace) =>
-    clips ? [] : children.flatMap((child) => inkOf(child, holder, measured));
+    clips || mask !== undefined ? [] : children.flatMap((child) => inkOf(child, holder, measured));
   const hasEffects = effectsOf(element.props.effects).length > 0;
   return [
     ...(hasEffects ? inkWithEffects(node, ink, heldIn(PAGE_SPACE)) : ink).map((rect) =>
@@ -213,7 +217,7 @@ export function shownParts(drawing: DesignNode, measured: Measured): ShownParts 
   const ids = new Set<string>();
   let [isTextCut, hasBlurBehind] = [false, false];
   const visit = (node: DesignNode, space: DesignSpace, within: Room | null) => {
-    const { element, box, children, clips } = node;
+    const { element, box, children, clips, mask } = node;
     const { type, props } = element;
     const { hidden, opacity } = props;
     if (hidden === true || (typeof opacity === "number" && opacity <= 0)) return;
@@ -236,7 +240,9 @@ export function shownParts(drawing: DesignNode, measured: Measured): ShownParts 
     }
     const reach = effectReach(type, props);
     const around = within && { ...within, reached: widened(within.reached, reach) };
-    const edge = clips ? onPage(edgeOf(node), inside) : null;
+    // Around a mask, never inside: its own edge may have hollows.
+    const cut = clips ? edgeOf(node) : mask === undefined ? null : cornersOf(mask.bounds);
+    const edge = cut && onPage(cut, inside);
     const room =
       edge === null
         ? around

@@ -141,6 +141,36 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
     element("one", "ellipse", "in", at(200, 70, 30, 40)),
     element("two", "ellipse", "in", at(215, 80, 35, 30)),
   ],
+  masks: [
+    board("masks"),
+    // The one that says so cuts, though another shape is in front of it.
+    element("a", "mask", "masks", { rotation: 15 }),
+    element("star", "star", "a", { ...at(20, 20, 140, 140), rotation: 10, cuts: true }),
+    element("wash", "rectangle", "a", {
+      ...at(0, 0, 200, 200),
+      fills: { base: gradient("linear", { x: 0, y: 0 }, { x: 1, y: 1 }, ["#ff8800", "#5522cc"]) },
+    }),
+    // One inside another.
+    element("bb", "mask", "masks", { opacity: 0.8 }),
+    element("back", "rectangle", "bb", { ...at(170, 30, 110, 110), fills: fill("#1c7a5a") }),
+    element("inner", "mask", "bb", {}),
+    element("two", "rectangle", "inner", { ...at(200, 60, 60, 60), fills: fill("#ffcc00") }),
+    element("three", "ellipse", "inner", at(190, 70, 60, 60)),
+    element("front", "ellipse", "bb", at(170, 30, 110, 110)),
+  ],
+  pencil: [
+    board("pencil"),
+    element("a", "path", "pencil", {
+      ...at(30, 40, 200, 80),
+      data: "M0,80C20,0 60,0 80,60L100,0L130,80C160,80 180,40 200,0",
+      strokes: stroke("#c2410c", 14, { isRound: true }),
+    }),
+    element("dot", "path", "pencil", {
+      ...at(250, 140, 0.01, 0),
+      data: "M0,0L0.01,0",
+      strokes: stroke("#1c2b4a", 20, { isRound: true }),
+    }),
+  ],
   // Lines of whole pixels: a file and a page round the others apart.
   lists: [
     board("lists", at(20, 20, 300, 260)),

@@ -243,6 +243,7 @@ export const make = Effect.gen(function* () {
       designFonts: true,
       designLibrary: true,
       designCombine: true,
+      designMasks: true,
       appSignIn: true,
       botLooks: true,
       botProtection: true,

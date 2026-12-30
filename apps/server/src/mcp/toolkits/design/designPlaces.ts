@@ -17,6 +17,7 @@ import {
   stretchedSides,
   unstretched,
 } from "@yunoo/shared/designLayout";
+import { maskShapeOf } from "@yunoo/shared/designMask";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
@@ -68,7 +69,10 @@ const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
   function uprightOf(element: DesignElement): DesignLayoutRect {
     const { x, y, width = 0, height = 0 } = boxOf(element);
     const { type, props } = element;
-    const held = isDesignGroup(type) ? tree.childrenOf(element.id).map(upright) : [];
+    const children = isDesignGroup(type) ? tree.childrenOf(element.id) : [];
+    // All that a mask shows is inside its shape.
+    const shape = type === "mask" ? maskShapeOf(children) : undefined;
+    const held = (shape === undefined ? children : [shape]).map(upright);
     const size =
       type === "line"
         ? { width, height: 0 }

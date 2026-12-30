@@ -2,6 +2,7 @@ import type { DesignElement } from "@yunoo/contracts";
 import { msg, type Msg, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
+  CircleDashedIcon,
   CircleIcon,
   FrameIcon,
   GroupIcon,
@@ -64,6 +65,10 @@ const OTHER_KINDS: Readonly<Record<string, Kind>> = {
   combination: {
     label: msg({ context: "one shape made of several" })`Combined shape`,
     icon: SquaresUniteIcon,
+  },
+  mask: {
+    label: msg({ context: "a shape that cuts what is with it" })`Mask`,
+    icon: CircleDashedIcon,
   },
   path: { label: msg({ context: "a free shape made of curves" })`Path`, icon: SplineIcon },
   image: { label: msg("Image"), icon: ImageIcon },
@@ -139,6 +144,7 @@ export function ToolButton({
   active,
   disabled = false,
   onClick,
+  className,
 }: {
   readonly icon: LucideIcon;
   readonly label: string;
@@ -146,12 +152,14 @@ export function ToolButton({
   readonly active: boolean;
   readonly disabled?: boolean;
   readonly onClick: () => void;
+  readonly className?: string;
 }) {
   return (
     <SharedTooltipTrigger
       render={
         <Button
           size="icon"
+          className={className}
           variant={active ? "default" : "ghost"}
           aria-label={label}
           aria-pressed={active}

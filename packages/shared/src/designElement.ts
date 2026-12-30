@@ -28,6 +28,7 @@ const CONTAINERS: ReadonlyArray<string> = [
   "frame",
   "group",
   "combination",
+  "mask",
 ] satisfies ReadonlyArray<DesignElementType>;
 /** Whether an element of this type can hold others. One of an unknown type takes no new one. */
 export const holdsDesignElements = (type: string): boolean => CONTAINERS.includes(type);
@@ -53,7 +54,8 @@ export const canHoldDesign = (holder: string, type: string): boolean =>
   designHoldProblem(holder, type) === null;
 
 /** What is where the elements it holds are, and goes with them: its own box says what it turns around. */
-export const isDesignGroup = (type: string): boolean => type === "group" || type === "combination";
+export const isDesignGroup = (type: string): boolean =>
+  type === "group" || type === "combination" || type === "mask";
 
 /**
  * JSON Merge Patch (RFC 7396): `null` removes a setting, an object changes only the fields it

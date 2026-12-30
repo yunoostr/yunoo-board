@@ -691,7 +691,7 @@ export function holdTogether(
   ids: Ids,
   made: {
     readonly id: string;
-    readonly type: "group" | "frame" | "combination";
+    readonly type: "group" | "frame" | "combination" | "mask";
     readonly props: DesignProps;
   },
   seenRevision: number,

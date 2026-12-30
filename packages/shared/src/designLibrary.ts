@@ -32,7 +32,7 @@ const SAVED: ReadonlyArray<string> = ["color", "text-style"];
 export const isSavedDesign = (type: string): boolean => SAVED.includes(type);
 /** The format that a file needs to hold an element of this type. */
 export const designFormatOf = (type: string): number =>
-  type === "combination" ? 4 : isSavedDesign(type) ? 2 : 1;
+  type === "combination" || type === "mask" ? 4 : isSavedDesign(type) ? 2 : 1;
 
 export type DesignColorMode = "light" | "dark";
 

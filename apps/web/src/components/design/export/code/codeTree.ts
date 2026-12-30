@@ -3,6 +3,7 @@
  * the canvas's own component drew, so nothing is drawn a second time here. What a frame lays out then
  * takes the rules of CSS in the place of the places they gave.
  */
+import { isDesignGroup } from "@yunoo/shared/designElement";
 import { autoLayoutOf, designLayoutCss, designSizeCss } from "@yunoo/shared/designLayout";
 
 import { PAGE_SPACE, placeIn, uprightAround } from "../../designGeometry";
@@ -40,7 +41,7 @@ const TAGS = new Set(
   ),
 );
 const ATTRIBUTES = new Set(
-  "id d fill opacity fill-rule clip-rule clip-path stroke-width stroke-dasharray stroke-linecap offset x y x1 y1 x2 y2 cx cy r width height gradientUnits patternUnits filterUnits color-interpolation-filters in result values stdDeviation dx dy href preserveAspectRatio".split(
+  "id d fill opacity fill-rule clip-rule clip-path stroke-width stroke-dasharray stroke-linecap stroke-linejoin offset x y x1 y1 x2 y2 cx cy r width height gradientUnits patternUnits filterUnits color-interpolation-filters in result values stdDeviation dx dy href preserveAspectRatio".split(
     " ",
   ),
 );
@@ -280,7 +281,7 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
   const roomOf = ({ element, box, outline }: DesignNode): CodeTag | null => {
     const holder = autoLayoutOf(holders.get(element.id)?.element);
     if (holder === null) return null;
-    const isPutWhole = element.type === "group" || box.rotation !== 0;
+    const isPutWhole = isDesignGroup(element.type) || box.rotation !== 0;
     const room = isPutWhole ? uprightAround(placeIn(PAGE_SPACE, outline)) : box;
     const size = { ...designSizeCss(element, holder, room) };
     if (size.width !== undefined) hasFixedParts = true;
@@ -295,7 +296,7 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
     const own = autoLayoutOf(node.element);
     const isTop = node === top;
     const { element: said, box } = node;
-    const isPutWhole = said.type === "group" || box.rotation !== 0;
+    const isPutWhole = isDesignGroup(said.type) || box.rotation !== 0;
     // Where it was put, unless a frame lays it out or it is laid out for the page itself.
     const isPlaced = isPutWhole || (isTop ? own === null : around === null);
     if (isPlaced) {
