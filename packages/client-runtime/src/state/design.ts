@@ -66,7 +66,7 @@ export function followDesign(state: Following, event: DesignEvent): Following {
             return [element.id, before?.version === element.version ? before : element];
           }),
         ),
-        batches: state.file?.batches ?? [],
+        batches: event.batches ?? state.file?.batches ?? [],
       },
       arriving: [],
     };
