@@ -8,15 +8,17 @@ const choice = (value: boolean) => ({ value, onChange: vi.fn<(value: boolean) =>
 it("keeps every choice on how the changes show, and says which are on", async () => {
   const split = choice(false);
   const refresh = vi.fn<() => void>();
-  const screen = await render(
+  const menu = (refreshing: boolean) => (
     <DiffOptionsMenu
       split={split}
       wrap={choice(true)}
       hideWhitespace={choice(false)}
       hideTests={null}
       onRefresh={refresh}
-    />,
+      refreshing={refreshing}
+    />
   );
+  await using screen = await render(menu(false));
 
   await screen.getByRole("button", { name: "Diff options" }).click();
   await expect
@@ -31,4 +33,10 @@ it("keeps every choice on how the changes show, and says which are on", async ()
 
   await screen.getByRole("menuitem", { name: "Refresh diff" }).click();
   expect(refresh).toHaveBeenCalledOnce();
+
+  // The menu is closed by then: its button is what shows the refresh.
+  const button = screen.getByRole("button", { name: "Diff options" });
+  await expect.element(button).toHaveAttribute("aria-busy", "false");
+  await screen.rerender(menu(true));
+  await expect.element(button).toHaveAttribute("aria-busy", "true");
 });

@@ -10,7 +10,7 @@ describe("railPageOf", () => {
     ["/bots/mac/felix", "threads"],
     ["/bots/mac/felix/profile", "threads"],
     ["/bots", "team"],
-    ["/bots/new", "threads"],
+    ["/bots/new", "team"],
     ["/inbox", "inbox"],
     ["/automations/mac/run-1", "automations"],
     ["/settings/general", "settings"],

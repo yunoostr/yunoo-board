@@ -28,8 +28,6 @@ const PAGE_BY_SEGMENT: Readonly<Record<string, RailPage>> = {
 export function railPageOf(pathname: string): RailPage {
   // A bot's own address opens its main chat, and its profile opens from there.
   if (/^\/bots\/[^/]+\/[^/]+/.test(pathname)) return "threads";
-  // A bot in the making opens from the list of bots, and becomes one of them.
-  if (pathname === "/bots/new") return "threads";
   const segment = pathname.split("/")[1] ?? "";
   return Object.hasOwn(PAGE_BY_SEGMENT, segment) ? PAGE_BY_SEGMENT[segment]! : "threads";
 }

@@ -1882,6 +1882,7 @@ export default function DiffPanel({
               testFileCount > 0 ? { value: hideTestFiles, onChange: setHideTestFiles } : null
             }
             onRefresh={canRefreshGitDiff ? refreshDiffFromUserAction : null}
+            refreshing={isRefreshingDiff}
           />
         ) : null}
       </div>

@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 import { EllipsisIcon } from "lucide-react";
 
+import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   Menu,
   MenuCheckboxItem,
@@ -23,6 +24,7 @@ export function DiffOptionsMenu({
   hideWhitespace,
   hideTests,
   onRefresh,
+  refreshing,
 }: {
   readonly split: Choice;
   readonly wrap: Choice;
@@ -31,6 +33,8 @@ export function DiffOptionsMenu({
   readonly hideTests: Choice | null;
   /** Null when these changes cannot be read again. */
   readonly onRefresh: (() => void) | null;
+  /** The menu closes on a refresh, so its button is what shows that one is running. */
+  readonly refreshing: boolean;
 }) {
   const gt = useGT();
   const item = (label: string, choice: Choice) => (
@@ -41,9 +45,16 @@ export function DiffOptionsMenu({
   return (
     <Menu>
       <MenuTrigger
-        render={<button type="button" aria-label={gt`Diff options`} className={PANEL_TOOL_CLASS} />}
+        render={
+          <button
+            type="button"
+            aria-label={gt`Diff options`}
+            aria-busy={refreshing}
+            className={PANEL_TOOL_CLASS}
+          />
+        }
       >
-        <EllipsisIcon aria-hidden />
+        {refreshing ? <RefreshIcon refreshing /> : <EllipsisIcon aria-hidden />}
       </MenuTrigger>
       <MenuPopup align="end">
         {item(gt`Split diff view`, split)}
@@ -53,7 +64,9 @@ export function DiffOptionsMenu({
         {onRefresh === null ? null : (
           <>
             <MenuSeparator />
-            <MenuItem onClick={onRefresh}>{gt`Refresh diff`}</MenuItem>
+            <MenuItem onClick={onRefresh}>
+              {refreshing ? gt`Refreshing diff…` : gt`Refresh diff`}
+            </MenuItem>
           </>
         )}
       </MenuPopup>

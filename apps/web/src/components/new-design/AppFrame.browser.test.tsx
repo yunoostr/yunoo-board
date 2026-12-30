@@ -57,6 +57,14 @@ it("puts a page's header in the top row and keeps every page in reach", async ()
   }
 });
 
+it("lights Chats while a bot is being made", async () => {
+  await page.viewport(1280, 800);
+  await using screen = await render(<AppFrame>{null}</AppFrame>, { router: "/bots/new" });
+  await expect
+    .element(screen.getByRole("button", { name: "Chats", exact: true }))
+    .toHaveAttribute("aria-current", "page");
+});
+
 it.each(["/projects/project-1", "/bots/mac/felix/profile", "/inbox"])(
   "goes back to the conversation from %s with Chats",
   async (path) => {

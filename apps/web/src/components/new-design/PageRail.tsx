@@ -88,7 +88,11 @@ export function PageRail({ className }: { readonly className?: string }) {
   const navigate = useNavigate();
   const { goToChats } = useSpaceNavigation();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const page = useLocation({ select: (location) => railPageOf(location.pathname) });
+  const page = useLocation({
+    // A bot in the making opens from the list of bots, and becomes one of them. Only its icon says
+    // so: for a change of space, its page is not a conversation to leave.
+    select: ({ pathname }) => (pathname === "/bots/new" ? "threads" : railPageOf(pathname)),
+  });
   // A project's page and a bot's profile light Chats without being a conversation.
   const inConversation = useLocation({
     select: ({ pathname }) => railPageOf(pathname) === "threads" && !isSidebarUtilityPage(pathname),
