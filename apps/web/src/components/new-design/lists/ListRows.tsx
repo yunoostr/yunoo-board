@@ -1,6 +1,7 @@
 import { TagIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { useRelativeTimeState } from "~/hooks/useRelativeTimeState";
 import { cn } from "~/lib/utils";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 
@@ -22,6 +23,16 @@ export function ListRowCell({ className, ...props }: ComponentProps<"span">) {
       className={cn("shrink-0 text-xs text-nd-text-muted tabular-nums", className)}
       {...props}
     />
+  );
+}
+
+/** How long ago, without the "ago": the column says it, and has little room. */
+export function RowAge({ timestamp }: { readonly timestamp: string }) {
+  const relative = useRelativeTimeState(timestamp);
+  return (
+    <ListRowCell className="w-16 truncate text-end text-nd-text-faint">
+      {relative.status === "relative" ? relative.value : null}
+    </ListRowCell>
   );
 }
 

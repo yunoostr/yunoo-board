@@ -16,7 +16,6 @@ import { ProjectFavicon } from "../../ProjectFavicon";
 import { PullRequestGlyph } from "../../pullRequest/pullRequestIcons";
 import { pullRequestProjectKey } from "../../pullRequest/PullRequestListFilters";
 import { PullRequestActorAvatar } from "../../pullRequest/pullRequestPresentation";
-import { RelativeTime } from "../../RelativeTime";
 import { YunooIssueAssigneeMenu } from "../../yunooIssues/YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "../../yunooIssues/YunooIssueIcons";
 import {
@@ -35,6 +34,7 @@ import {
   ListGroup,
   ListRowCell,
   NobodyMark,
+  RowAge,
   RowHint,
   RowLabels,
 } from "./ListRows";
@@ -68,14 +68,6 @@ function RowProject({ project }: { readonly project: EnvironmentProject | undefi
           <span className="truncate">{project.title}</span>
         </>
       )}
-    </ListRowCell>
-  );
-}
-
-function RowAge({ timestamp }: { readonly timestamp: string }) {
-  return (
-    <ListRowCell className="w-13 truncate text-end text-nd-text-faint">
-      <RelativeTime timestamp={timestamp} />
     </ListRowCell>
   );
 }
@@ -131,7 +123,8 @@ const YunooRow = memo(function YunooRow({
         </span>
       ) : null}
       <RowProject project={project} />
-      <span className="relative z-10 flex w-7 shrink-0 justify-center">
+      {/* The menu's button draws its icons small and marks nobody with one: here a bot shows whole. */}
+      <span className="relative z-10 flex w-7 shrink-0 justify-center [&_.lucide-user]:hidden [&_svg:not([class*='size-'])]:size-5!">
         <YunooIssueAssigneeMenu issue={issue} environmentId={issue.environmentId} bots={bots} />
       </span>
       <RowAge timestamp={byCreation ? issue.createdAt : issue.updatedAt} />

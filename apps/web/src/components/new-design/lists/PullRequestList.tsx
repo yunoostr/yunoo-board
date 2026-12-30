@@ -45,7 +45,6 @@ import {
 } from "../../pullRequest/PullRequestSpeedActions";
 import { PullRequestStackPopover } from "../../pullRequest/PullRequestStackPopover";
 import { pullRequestPanelReference } from "../../pullRequest/usePullRequestDetail";
-import { RelativeTime } from "../../RelativeTime";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { PageListItem } from "../PageList";
 import type { LinkedBot } from "./linkedBots";
@@ -54,6 +53,7 @@ import {
   LIST_ROW_OPENER_CLASS,
   ListGroup,
   ListRowCell,
+  RowAge,
   RowHint,
   RowLabels,
 } from "./ListRows";
@@ -197,7 +197,7 @@ const Row = memo(function Row({
         {environmentLabel === undefined ? null : (
           <ListRowCell className="max-w-28 truncate max-lg:hidden">{environmentLabel}</ListRowCell>
         )}
-        <ListRowCell className="flex w-30 items-center gap-1.5 max-md:hidden">
+        <ListRowCell className="flex w-42 items-center gap-1.5 max-md:hidden">
           <span className="truncate">{missing === null ? "" : missingLabels[missing]}</span>
           {entry.checksState === undefined ? null : (
             // The label says it already: the mark opens the checks one by one.
@@ -233,9 +233,7 @@ const Row = memo(function Row({
             </RowHint>
           )}
         </span>
-        <ListRowCell className="w-13 truncate text-end text-nd-text-faint">
-          <RelativeTime timestamp={byCreation ? entry.createdAt : entry.updatedAt} />
-        </ListRowCell>
+        <RowAge timestamp={byCreation ? entry.createdAt : entry.updatedAt} />
         {hostActions.size > 0 ? (
           <span className="relative z-10 -ms-3 shrink-0 *:ps-3 *:pr-0">
             <PullRequestSpeedActions
