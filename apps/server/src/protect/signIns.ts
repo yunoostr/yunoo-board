@@ -21,7 +21,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as ProcessRunner from "../processRunner.ts";
 import { isClaudeSignedOut } from "../provider/Drivers/ClaudeHome.ts";
 import { makeGitHubState } from "./BotGitHub.ts";
-import { agentProgram, BOT_SIGN_IN_STATE_SCRIPT, type BotsAgent } from "./scripts.ts";
+import { agentProgram, BOT_SIGN_IN_STATE_SCRIPT, BOTS_PATH, type BotsAgent } from "./scripts.ts";
 import { asBots } from "./system.ts";
 
 /** In the state folder: the sign-ins found expired, so a restart still says so. */
@@ -137,7 +137,7 @@ export const makeSignIns = Effect.fn("protect.makeSignIns")(function* (
                 agent,
                 run,
                 "plain",
-                "/usr/local/bin:/usr/bin:/bin",
+                BOTS_PATH,
                 "DISABLE_AUTOUPDATER",
                 agentProgram(agent),
                 ...STATUS_ARGS[agent],

@@ -39,7 +39,7 @@ import * as BotAccount from "./BotAccount.ts";
 import { GITHUB_KEYS_FILE, kindsOf, makeGitHubKeys } from "./BotGitHub.ts";
 import { deactivate, leaveGitHub, leavesSomething, offReport } from "./deactivation.ts";
 import { ROOT_SCRIPT } from "./scripts.ts";
-import { protects, releaseTargets } from "./system.ts";
+import { offersProtection, releaseTargets } from "./system.ts";
 
 type Failure = NonNullable<BotProtectionSetup["failure"]>;
 
@@ -120,7 +120,7 @@ export const make = Effect.gen(function* () {
   const one = yield* Semaphore.make(1);
   const { homedir, username } = NodeOS.userInfo();
   const supported =
-    protects(yield* HostProcess.Platform) &&
+    (yield* offersProtection) &&
     (yield* releaseTargets) !== undefined &&
     // The command wants the account Yunoo runs under, and none was tried as root.
     (yield* HostProcess.UserId) !== 0;

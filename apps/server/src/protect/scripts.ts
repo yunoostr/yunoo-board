@@ -1,11 +1,30 @@
-// The shell scripts protection runs, as root and as the bots' account. No imports: the Linux
-// trial (scripts/protect-trial) writes them out with plain node.
+// The shell scripts protection runs, as root and as the bots' account. No package here: the trials
+// (scripts/protect-trial) write them out with plain node.
+import {
+  MAC_COMMANDS,
+  MAC_OPEN_FILE,
+  MAC_ROOT_COMMANDS,
+  MAC_RUNS,
+  MAC_TAR_FLAGS,
+  MAC_TIMEOUT,
+} from "./macCommands.ts";
+import { MAC_JOB_FILE, macJob, PERL } from "./macLaunch.ts";
+
+// oxlint-disable-next-line yunoo/no-global-process-runtime -- Plain node writes these scripts too.
+export const onMac = process.platform === "darwin";
+/** A script as this system runs it: written for Linux, with what macOS lacks put before it. */
+const here = (script: string) => (onMac ? `${MAC_COMMANDS}${script}` : script);
+/** What only a system with systemd does. */
+const withSystemd = (script: string) => (onMac ? "" : script);
+
+/** Before what a `tar` run outside these scripts is asked: the files alone, as the scripts take them. */
+export const TAR_FILES_ALONE: ReadonlyArray<string> = onMac ? MAC_TAR_FLAGS : [];
 
 /** The account bots run under, and the group it shares projects through. */
 export const BOTS_ACCOUNT = "yunoo-bots";
 const BOTS_GROUP = "yunoo-work";
 /** Where the bots' account keeps its files; kept when protection goes off, so nothing is lost. */
-export const BOTS_HOME = "/var/lib/yunoo-bots";
+export const BOTS_HOME = onMac ? "/private/var/yunoo-bots" : "/var/lib/yunoo-bots";
 /** Where the bots keep their own copies of the owner's repositories; theirs alone. */
 export const BOTS_WORK = `${BOTS_HOME}/work`;
 /** Where each bot's main chat works under protection: `<server>/<bot>`; theirs alone. */
@@ -52,6 +71,10 @@ export const BOT_FILE_SLOTS = 3;
  */
 export const BOT_INPUT_FD = 5;
 
+/** Where the programs bots may use are, theirs and the machine's; never the owner's own PATH. */
+export const BOTS_PATH = `${onMac ? "/opt/homebrew/bin:" : ""}/usr/local/bin:/usr/bin:/bin`;
+const TIMEOUT = onMac ? MAC_TIMEOUT : "timeout";
+
 const NOT_GITHUB = `Bots can push and fetch only at github.com, written as such. This address is elsewhere, or is a short name from the SSH settings of the owner, which bots cannot read. The owner pushes it, or sets the address to https://github.com/<owner>/<repository>.`;
 const NO_GITHUB = `The bots have no sign-in to GitHub that works. The owner gives it with: yunoo protect login github`;
 
@@ -75,7 +98,7 @@ const BOT_GITCONFIG = `[include]
 	helper = "!refuse() { [ $1 != get ] || echo '${NOT_GITHUB}' >&2; }; refuse"
 [credential "https://github.com"]
 	helper =
-	helper = "!give() { [ $1 = get ] || return 0; PATH=$PATH:/usr/local/bin:/usr/bin:/bin gh auth git-credential get 2>/dev/null || echo '${NO_GITHUB}' >&2; }; give"
+	helper = "!give() { [ $1 = get ] || return 0; PATH=$PATH:${BOTS_PATH} gh auth git-credential get 2>/dev/null || echo '${NO_GITHUB}' >&2; }; give"
 [include]
 	path = ~/${GITHUB_IDENTITY}
 `;
@@ -86,7 +109,7 @@ const BOT_GITCONFIG = `[include]
  * owner can't enter; no terminal, no other variable. A systemd run is a scope a stop empties; a
  * plain one marks each process with the run's name.
  */
-export const BOT_LAUNCH_SCRIPT = `umask 002
+const LAUNCH = `umask 002
 run="$1"
 mode="$2"
 PATH="$3"
@@ -102,7 +125,7 @@ export CLAUDE_CODE_OAUTH_TOKEN
 shift
 exec "$@"' yunoo-agent "$HOME/${CLAUDE_TOKEN}" "$@"
 fi
-[ -z "\${yunoo_limit-}" ] || set -- timeout "$yunoo_limit" "$@"
+[ -z "\${yunoo_limit-}" ] || set -- ${TIMEOUT} "$yunoo_limit" "$@"
 yunoo_cwd=""
 if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
   eval "$(cat <&${BOT_INPUT_FD})"
@@ -144,11 +167,11 @@ for name in $names; do
   eval "isset=\\\${yunoo_env_$name+x}"
   [ -n "$isset" ] && eval "set -- \\"\\$@\\" \\"$name=\\\${yunoo_env_$name}\\""
 done
-if [ "$mode" = systemd ]; then
+${withSystemd(`if [ "$mode" = systemd ]; then
   set -- "$@" "XDG_RUNTIME_DIR=/run/user/$(id -u)" systemd-run --user --scope --quiet --collect \\
     --property=TimeoutStopSec=10s --unit="$run" --
 fi
-while [ "$count" -gt 0 ]; do
+`)}while [ "$count" -gt 0 ]; do
   arg="$1"
   shift
   set -- "$@" "$arg"
@@ -156,23 +179,24 @@ while [ "$count" -gt 0 ]; do
 done
 exec env -i "$@"
 `;
+export const BOT_LAUNCH_SCRIPT = here(LAUNCH);
 
 /**
  * As the bots' account, from sudo: a program of an agent's that signs it in or out, with the
  * arguments BOT_LAUNCH_SCRIPT takes. It starts from their home, opens no browser, and never uses a
  * token given earlier.
  */
-export const BOT_SIGN_IN_SCRIPT = `cd || exit 1
+export const BOT_SIGN_IN_SCRIPT = here(`cd || exit 1
 yunoo_signing_in=1
 yunoo_env_BROWSER=true
 yunoo_env_DISABLE_AUTOUPDATER=1
-${BOT_LAUNCH_SCRIPT}`;
+${LAUNCH}`);
 
 /**
  * As the bots' account: prints a line that changes with the sign-in files of the agent `$1`, then
  * runs what follows as BOT_LAUNCH_SCRIPT does, for half a minute at most: whether it is signed in.
  */
-export const BOT_SIGN_IN_STATE_SCRIPT = `cd || exit 1
+export const BOT_SIGN_IN_STATE_SCRIPT = here(`cd || exit 1
 case "$1" in
 ${Object.entries(SIGN_IN_FILES)
   .map(
@@ -186,7 +210,7 @@ echo
 shift
 yunoo_env_DISABLE_AUTOUPDATER=1
 yunoo_limit=30
-${BOT_LAUNCH_SCRIPT}`;
+${LAUNCH}`);
 
 /** As the bots' account: keeps the token on the standard input, or without `$1` forgets it. */
 export const BOT_TOKEN_SCRIPT = `cd || exit 1
@@ -209,7 +233,7 @@ limit=20
 # Nothing of whoever called reaches gh: a key in its variables would stand in for the bots'.
 hub() {
   env -i HOME="$HOME" PATH="$PATH" YUNOO_BOT_RUN="\${YUNOO_BOT_RUN-}" GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 \\
-    NO_COLOR=1 BROWSER=true timeout -k 2 "$limit" "$gh" "$@"
+    NO_COLOR=1 BROWSER=true ${onMac ? TIMEOUT : "timeout -k 2"} "$limit" "$gh" "$@"
 }
 knows() { hub auth "$1" --help 2>/dev/null | grep -q -e "$2"; }
 key() { hub auth token --hostname github.com 2>/dev/null; }
@@ -269,14 +293,13 @@ esac
 exit 0
 `;
 
-/**
- * As the bots' account: kills the runs whose name starts with `$1` (scopes, then marked
- * processes) and deletes their files, and those of any run older than a minute with no process
- * left, whichever server started it.
- */
-export const BOT_STOP_SCRIPT = `run="$1"
-case "$run" in '' | */* | .*) exit 2 ;; esac
-if [ "$2" = systemd ]; then
+/** Kills the processes of the runs whose name starts with `$run`. */
+const KILL_RUNS = onMac
+  ? `${MAC_RUNS} | while read -r pid name; do
+  case "$name" in "$run"*) kill -KILL "$pid" 2>/dev/null ;; esac
+done
+`
+  : `if [ "$2" = systemd ]; then
   XDG_RUNTIME_DIR="/run/user/$(id -u)"; export XDG_RUNTIME_DIR
   systemctl --user kill --signal=SIGKILL -- "$run*" 2>/dev/null
   systemctl --user stop -- "$run*" 2>/dev/null
@@ -286,15 +309,29 @@ for dir in /proc/[0-9]*; do
     kill -KILL "\${dir#/proc/}" 2>/dev/null
   fi
 done
-rm -rf "$HOME/${RUNS_DIR}/$run"*
-# The runs still alive, noted once: by the name their processes carry, and their active scopes.
-live=$(
-  for dir in /proc/[0-9]*; do
+`;
+/** Prints the names of the runs with a process left. */
+const LIVE_RUNS = onMac
+  ? `  ${MAC_RUNS} | cut -d" " -f2
+`
+  : `  for dir in /proc/[0-9]*; do
     { tr "\\000" "\\n" <"$dir/environ"; } 2>/dev/null | sed -n "s/^YUNOO_BOT_RUN=//p"
   done
   [ "$2" = systemd ] && systemctl --user list-units --type=scope --state=active --no-legend --plain \\
     "yunoo-bot-*" 2>/dev/null | cut -d" " -f1
-)
+`;
+
+/**
+ * As the bots' account: kills the runs whose name starts with `$1` (scopes, then marked
+ * processes) and deletes their files, and those of any run older than a minute with no process
+ * left, whichever server started it.
+ */
+export const BOT_STOP_SCRIPT = here(`run="$1"
+case "$run" in '' | */* | .*) exit 2 ;; esac
+${KILL_RUNS}rm -rf "$HOME/${RUNS_DIR}/$run"*
+# The runs still alive, noted once: by the name their processes carry, and their active scopes.
+live=$(
+${LIVE_RUNS})
 for left in "$HOME/${RUNS_DIR}"/yunoo-bot-*.scope; do
   name=\${left##*/}
   case "$name" in *[!A-Za-z0-9.-]*) continue ;; esac
@@ -302,7 +339,7 @@ for left in "$HOME/${RUNS_DIR}"/yunoo-bot-*.scope; do
   printf '%s\\n' "$live" | grep -qxF "$name" || rm -rf -- "$left"
 done
 exit 0
-`;
+`);
 
 /**
  * As the bots' account, one at a time per copy `$1` (Yunoo's lock): stdin is a pack, BOT_INPUT_FD `yunoo_refs` (`<sha> <ref>` lines) and `yunoo_origin` (empty:
@@ -377,7 +414,7 @@ if ( : </dev/tty ) 2>/dev/null; then
   exit 1
 fi
 cd "$dir" || exit 1
-exec env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/local/bin:/usr/bin:/bin LANGUAGE=C LC_ALL=C "$@"
+exec env -i HOME="$HOME" USER="$(id -un)" PATH=${BOTS_PATH} LANGUAGE=C LC_ALL=C "$@"
 `;
 
 /** `$copy` and `$path`: the bots' copy `$1` and a task's worktree `$2` of it. */
@@ -431,7 +468,7 @@ const quoted = (script: string) => `'${script.replaceAll("'", `'\\''`)}'`;
  * `$3` it only looks: exits 3 when the files must come. A folder already there that differs is set
  * aside whole as `<folder>.aside-<$3>`, with its mark if it has one: without, off brings it back.
  */
-export const BOT_CHAT_SCRIPT = `umask 077
+export const BOT_CHAT_SCRIPT = here(`umask 077
 chat="$1"
 since="$2"
 stamp="$3"
@@ -452,14 +489,15 @@ if [ -e "$chat" ] || [ -L "$chat" ]; then
 fi
 rm -f "$chat.returned"
 mv "$fresh" "$chat" && printf '%s\\n' "$since" >"$chat.since"
-`;
+`);
 
 /**
  * What never comes back from a bot's chat folder to the owner's, as find's tests: what a program
  * run there by the owner would obey by itself. Hidden files (git's, the shell's, editors' and
  * agents' settings), a `HEAD`, and agents' and their runtimes' instructions and settings.
  */
-const NEVER_BACK = `-name ".*" -o -name HEAD ${[
+// Where names differ by more than case, macOS still takes these letters for an s, a k and "fi".
+const NEVER_BACK = `-name ".*" -o ${onMac ? `-iname HEAD ${["ſ", "\u212a", "ﬁ"].map((letter) => `-o -name "*${letter}*"`).join(" ")}` : "-name HEAD"} ${[
   "AGENT.md",
   "AGENTS.md",
   "AGENTS.*.md",
@@ -481,23 +519,24 @@ const NEVER_BACK = `-name ".*" -o -name HEAD ${[
 const STAYS_THERE = `\\( ${NEVER_BACK} -o -type d -exec test -e {}/HEAD -o -L {}/HEAD \\; \\) -prune`;
 
 /** As the bots, in their chat folder `$1`: how many entries STAYS_THERE or their type keeps there. */
-export const CHAT_STAYS = `[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" || exit 1
+export const CHAT_STAYS = here(`[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" || exit 1
 if [ -e HEAD ] || [ -L HEAD ]; then echo all; exit 0; fi
-find . -mindepth 1 ${STAYS_THERE} -print0 -o ! -type d ! -type f -print0 | tr -dc '\\000' | wc -c`;
+find . -mindepth 1 ${STAYS_THERE} -print0 -o ! -type d ! -type f -print0 | tr -dc '\\000' | wc -c`);
 
 /**
  * As the bots: their chat folder `$1`'s plain files, as a tar, or their names alone when `$2` is
  * `names`. A link is never followed.
  */
-export const CHAT_SEND = `[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" && chmod -R u+rwX . || exit 1
+export const CHAT_SEND =
+  here(`[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" && chmod -R u+rwX . || exit 1
 list() {
   [ -e HEAD ] || [ -L HEAD ] || find . -mindepth 1 ${STAYS_THERE} -o -type f -print0
 }
 if [ "\${2-}" = names ]; then
   list
 else
-  list | tar --null --no-recursion --hard-dereference --mode=0600 -cf - -T -
-fi`;
+  list | tar --null --no-recursion ${onMac ? "" : "--hard-dereference --mode=0600 "}-cf - -T -
+fi`);
 
 /** Whether the owner's `$chat`, or a folder in it on the way to the file `$1`, holds a `$2`. */
 const UNDER = `under() {
@@ -512,11 +551,18 @@ const UNDER = `under() {
 }`;
 
 /** As the owner: how many of the files named on stdin their chat folder `$1` can't take. */
-export const CHAT_HELD = `export chat="$1"
+export const CHAT_HELD = here(`export chat="$1"
 xargs -0r sh -c '${UNDER}
 for file do
   if under "\${file#./}" HEAD; then printf x; fi
-done' yunoo-held | wc -c`;
+done' yunoo-held | wc -c`);
+
+/** What tar there can't do as it sends: each file for itself, that nobody can start. */
+const MADE_PLAIN = onMac
+  ? `find . -type f -links +1 -exec sh -c 'for file do cp -- "$file" "$file.one" && mv -f -- "$file.one" "$file" || exit 1; done' yunoo-one {} + || exit 1
+find . -type f -exec chmod 600 {} + || exit 1
+`
+  : "";
 
 /**
  * As the owner: takes that tar into the bot's own chat folder `$1`, dated `$2`, after checking
@@ -525,7 +571,7 @@ done' yunoo-held | wc -c`;
  */
 // Under `from-protection-<$2>`, printed as `apart=<folder>`: a file whose place is a link or a
 // folder, or which a program started there could take for its own; all of them when `$3` is `aside`.
-export const CHAT_RECEIVE = `umask 077
+export const CHAT_RECEIVE = here(`umask 077
 chat="$1"
 stamp="$2"
 aside="\${3-}"
@@ -535,7 +581,7 @@ fresh=$(mktemp -d "\${chat%/*}/chat.back.XXXXXX") || exit 1
 trap 'rm -rf "$fresh"' EXIT
 tar --no-same-owner --no-same-permissions -xf - -C "$fresh" || exit 1
 cd "$fresh" || exit 1
-[ -z "$(find . -mindepth 1 \\( ${NEVER_BACK} -o ! -type d ! -type f \\) -print | head -n 1)" ] || exit 1
+${MADE_PLAIN}[ -z "$(find . -mindepth 1 \\( ${NEVER_BACK} -o ! -type d ! -type f \\) -print | head -n 1)" ] || exit 1
 export chat stamp aside
 find . -type f -exec sh -c '
   ${UNDER}
@@ -555,7 +601,7 @@ find . -type f -exec sh -c '
   # settings in the folder they start in, which is the chat for its agent.
   fits() {
     [ -z "$aside" ] || return 1
-    case "$1" in
+    case "${onMac ? '$(printf %s "$1" | tr A-Z a-z)' : "$1"}" in
       */*/*) ;;
       */__init__.*) return 1 ;;
       */*) ;;
@@ -598,7 +644,7 @@ find . -type f -exec sh -c '
   done
   exit $bad
 ' yunoo-back {} + || exit 1
-if [ -d "$chat/from-protection-$stamp" ]; then printf 'apart=%s\\n' "$chat/from-protection-$stamp"; fi`;
+if [ -d "$chat/from-protection-$stamp" ]; then printf 'apart=%s\\n' "$chat/from-protection-$stamp"; fi`);
 
 /**
  * As the owner: takes the agent `$2`, version `$3`, out of the folder `$4` (`<agent>/<version>` in
@@ -610,23 +656,33 @@ to="$1/$2"
 from="$4/$2"
 mkdir -p "$to" || exit 1
 if [ -e "$to/$3" ]; then mv -- "$to/$3" "$from/replaced" || exit 1; fi
-mv -- "$from/$3" "$to/$3" && ln -s "$3" "$from/current" && mv -Tf -- "$from/current" "$to/current"
+mv -- "$from/$3" "$to/$3" && ln -s "$3" "$from/current" && mv ${onMac ? "-hf" : "-Tf"} -- "$from/current" "$to/current"
 `;
 
 /**
  * As the bots' account: starts the program `$1` once, which prints its version. It gets nothing of
  * the owner's, and a minute.
  */
-export const AGENT_TRY_SCRIPT = `cd / && exec env -i HOME=/nonexistent PATH=/usr/bin:/bin timeout 60 "$1" --version`;
+export const AGENT_TRY_SCRIPT = `cd / && exec env -i HOME=/nonexistent PATH=/usr/bin:/bin ${TIMEOUT} 60 "$1" --version`;
 
 /** As the bots' account: the programs in BOTS_AGENTS its processes run, one path per line. */
-export const AGENTS_USED_SCRIPT = `for dir in /proc/[0-9]*; do
+export const AGENTS_USED_SCRIPT = `${
+  onMac
+    ? `/usr/sbin/lsof -nP -a -u "$(id -u)" -d txt -Fn 2>/dev/null | sed -n "s/^n//p"`
+    : `for dir in /proc/[0-9]*; do
   readlink "$dir/exe" 2>/dev/null
-done | grep "^${BOTS_AGENTS}/" | sort -u
+done`
+} | grep "^${BOTS_AGENTS}/" | sort -u
 exit 0
 `;
 
-const SUDO_RULE = "/etc/sudoers.d/yunoo-protect";
+/** What lets the owner start something as the bots, and nothing else: root's file. */
+const RULE = onMac ? MAC_JOB_FILE : "/etc/sudoers.d/yunoo-protect";
+const WHAT_RULE = onMac ? "launchd job" : "sudo rule";
+/** Held while protection changes. */
+const LOCK = `${onMac ? "/private/var" : ""}/run/yunoo-protect.lock`;
+/** The group of root's files. */
+const ROOT_GROUP = onMac ? "wheel" : "root";
 /** Whose bots' files the kept home holds; outside the home, which the bots' account controls. */
 const HOME_OWNER = `${BOTS_HOME}.owner`;
 /** Sign-ins the bots' account may hold, removed when protection goes off. */
@@ -721,6 +777,7 @@ fi
 exit 0
 `;
 
+const OPEN_FILE = onMac ? MAC_OPEN_FILE : "/proc/self/fd/3";
 /**
  * Opens the regular file `$named` on descriptor 3 as `$file`, its real path. What follows is about
  * the file that is open, so a name that leads elsewhere since changes nothing. Exits 4 for what the
@@ -728,12 +785,12 @@ exit 0
  */
 const OPEN_TO_READ = `[ -f "$named" ] || exit 5
 exec 3<"$named" || exit 1
-file=$(readlink /proc/self/fd/3) || exit 1
-[ -f "$file" ] && [ "$(stat -Lc %d:%i /proc/self/fd/3)" = "$(stat -c %d:%i -- "$file")" ] || exit 1
+file=$(readlink ${OPEN_FILE}) || exit 1
+[ -f "$file" ] && [ "$(stat -Lc %d:%i ${OPEN_FILE})" = "$(stat -c %d:%i -- "$file")" ] || exit 1
 home=$(realpath -e -- "${BOTS_HOME}") || home="${BOTS_HOME}"
 case "$file" in "$home"/.*) exit 4 ;; esac
 for secret in ${[...KEPT_SIGN_INS, ...SIGN_INS].join(" ")}; do
-  [ "$(stat -Lc %d:%i /proc/self/fd/3)" != "$(stat -Lc %d:%i -- "$home/$secret" 2>/dev/null)" ] || exit 4
+  [ "$(stat -Lc %d:%i ${OPEN_FILE})" != "$(stat -Lc %d:%i -- "$home/$secret" 2>/dev/null)" ] || exit 4
 done`;
 
 /**
@@ -741,21 +798,21 @@ done`;
  * size on a line then at most `$3` bytes. Exits 3 when it is missing, 4 when it leads out of the
  * folder or is theirs alone (see OPEN_TO_READ), 5 when it isn't a regular file.
  */
-export const BOT_READ_SCRIPT = `root=$(realpath -e -- "$1") || exit 3
+export const BOT_READ_SCRIPT = here(`root=$(realpath -e -- "$1") || exit 3
 named=$(cd "$root" && realpath -e -- "$2") || exit 3
 inside() { case "$1" in "$root" | "$root"/*) ;; *) exit 4 ;; esac; }
 inside "$named"
 ${OPEN_TO_READ}
 inside "$file"
-stat -Lc %s /proc/self/fd/3 || exit 1
+stat -Lc %s ${OPEN_FILE} || exit 1
 exec head -c "$3" <&3
-`;
+`);
 
 /** The same for a file `$1` a bot names, in no folder in particular: at most `$2` bytes, no size. */
-export const BOT_READ_NAMED_SCRIPT = `named=$(realpath -e -- "$1") || exit 3
+export const BOT_READ_NAMED_SCRIPT = here(`named=$(realpath -e -- "$1") || exit 3
 ${OPEN_TO_READ}
 exec head -c "$2" <&3
-`;
+`);
 
 /** As the bots' account: `<KiB>\t<path>` for each copy set aside. */
 export const BOT_ASIDES_SCRIPT = `for aside in "${BOTS_WORK}"/*-aside-*.git; do
@@ -775,7 +832,8 @@ exit 0
 // what doesn't come back (count says it too), `apart=<folder>` as CHAT_RECEIVE does,
 // `lost=<sign-in removed but not kept>`, and `unreturned=<chat>`, and then nothing is erased. On
 // prints `unrestored=<sign-in that could not be put back>`.
-export const ROOT_SCRIPT = `set -u
+export const ROOT_SCRIPT =
+  here(`${onMac ? `${MAC_ROOT_COMMANDS}${macJob(BOTS_ACCOUNT, BOTS_GROUP, BOTS_PATH)}` : ""}set -u
 action="$1"
 owner="$2"
 erase="\${3-}"
@@ -787,7 +845,7 @@ homeowner=${HOME_OWNER}
 given=${BOTS_GIVEN}
 agents=${BOTS_AGENTS}
 signins=${BOTS_SIGN_INS}
-rule=${SUDO_RULE}
+rule=${RULE}
 done=""
 kept=""
 tmp=""
@@ -797,9 +855,9 @@ trap 'rm -f "$tmp" "$kept" "$sent"; [ -z "$fresh" ] || as_owner rm -rf -- "$fres
 undo() {
   for step in $done; do
     case "$step" in
-      linger) loginctl disable-linger "$account" 2>/dev/null ;;
-      rule) if [ -n "$kept" ]; then mv -f "$kept" "$rule"; else rm -f "$rule"; fi ;;
-      marker) rm -f "$homeowner" ;;
+${withSystemd(`      linger) loginctl disable-linger "$account" 2>/dev/null ;;
+`)}      rule) if [ -n "$kept" ]; then mv -f "$kept" "$rule"; else rm -f "$rule"; fi${onMac ? '; unload; [ ! -e "$rule" ] || load' : ""} ;;
+${onMac ? '      job) [ ! -e "$rule" ] || load ;;\n' : ""}      marker) rm -f "$homeowner" ;;
       user) userdel "$account" 2>/dev/null ;;
       home) rm -rf "$home" ;;
       given) rm -rf "$given" ;;
@@ -907,16 +965,21 @@ if [ "$action" = on ] && ! id -u "$owner" >/dev/null 2>&1; then
 fi
 # Off still goes without flock: it only takes things away.
 if command -v flock >/dev/null 2>&1; then
-  ( : 9>/run/yunoo-protect.lock ) 2>/dev/null || fail "Could not open /run/yunoo-protect.lock to change protection."
-  exec 9>/run/yunoo-protect.lock
+  ( : 9>${LOCK} ) 2>/dev/null || fail "Could not open ${LOCK} to change protection."
+  exec 9>${LOCK}
   flock -n 9 || fail "Protection is changing from another command: try again when it ends."
 elif [ "$action" = on ]; then
   fail "This needs flock (from util-linux): install it, then try again."
 fi
-wanted=$(printf '%s\\n' "Defaults>$account !requiretty, !use_pty, closefrom_override" "$owner ALL=($account) NOPASSWD: ALL")
+${
+  onMac
+    ? `case "$owner" in *[!A-Za-z0-9._-]*) fail "Yunoo can't protect the apps of an account named $owner on macOS." ;; esac
+wanted=$(job)`
+    : `wanted=$(printf '%s\\n' "Defaults>$account !requiretty, !use_pty, closefrom_override" "$owner ALL=($account) NOPASSWD: ALL")`
+}
 same=no
 if [ -e "$rule" ]; then
-  other=$(sed -n 's/^\\([^ ]*\\) ALL=.*/\\1/p' "$rule" | head -n 1)
+  other=$(sed -n '${onMac ? "s/.*<string>owner=\\(.*\\)<.string>.*/\\1/p" : "s/^\\([^ ]*\\) ALL=.*/\\1/p"}' "$rule" | head -n 1)
   if [ "$other" != "$owner" ]; then
     fail "Protection is on for \${other:-another account} on this machine. Turn it off first: as that account, or with sudo yunoo protect --off --user \${other:-<account>}."
   fi
@@ -924,7 +987,19 @@ if [ -e "$rule" ]; then
 fi
 [ "$action" != check ] || exit 0
 if [ "$action" = off ]; then
-  if id -u "$account" >/dev/null 2>&1; then
+${
+  onMac
+    ? `  unload || fail "macOS doesn't stop what runs as the bots: try again."
+  done=job
+  # What launchd and macOS keep for the account while it works.
+  temporary=""
+  if uid=$(id -u "$account" 2>/dev/null); then
+    temporary=$(runuser -u "$account" -- getconf DARWIN_USER_DIR 2>/dev/null)
+    launchctl bootout "user/$uid" 2>/dev/null
+  fi
+`
+    : ""
+}  if id -u "$account" >/dev/null 2>&1; then
     # Until none is left: one could start another meanwhile, and none may touch its files after.
     for try in 1 2 3 4 5 6 7 8 9 10; do
       pkill -KILL -u "$account" 2>/dev/null || break
@@ -932,7 +1007,7 @@ if [ "$action" = off ]; then
     done
     # As the account, so a link it made can't point a deletion elsewhere.
     # The agents' go where root alone reads: the account's id may serve another one later.
-    install -d -m 0700 -o root -g root "$signins"
+    install -d -m 0700 -o root -g ${ROOT_GROUP} "$signins"
     for file in ${KEPT_SIGN_INS.join(" ")}; do
       runuser -u "$account" -- test -f "$home/$file" 2>/dev/null || continue
       name=$(printf '%s' "$file" | tr / _)
@@ -947,14 +1022,23 @@ if [ "$action" = off ]; then
       runuser -u "$account" -- test -e "$home/$file" 2>/dev/null && echo "kept=$home/$file"
     done
     runuser -u "$account" -- rm -rf -- "$home/.yunoo-runs" 2>/dev/null
-    if command -v loginctl >/dev/null 2>&1; then
+${withSystemd(`    if command -v loginctl >/dev/null 2>&1; then
       loginctl disable-linger "$account" 2>/dev/null
       loginctl terminate-user "$account" 2>/dev/null
     fi
-    userdel "$account" || fail "Could not remove the account $account."
+`)}    userdel "$account" || fail "Could not remove the account $account.${onMac ? " In System Settings, Privacy & Security, give Full Disk Access to the app you run this from, then try again." : ""}"
   fi
   rm -f "$rule"
-  rm -rf "$agents"
+${
+  onMac
+    ? `  done=""
+  # Those an activation cut short left without a number.
+  forget_record "/Users/$account"
+  forget_record "/Groups/$group"
+  case "$temporary" in *..*) ;; /var/folders/??/?*/0/) rm -rf "\${temporary%/0/}" ;; esac
+`
+    : ""
+}  rm -rf "$agents"
   unreturned=""
   if [ -d "$home/chats" ]; then
     if find_bots && sent=$(mktemp); then
@@ -1021,7 +1105,15 @@ if [ -d "$agents" ] && [ "$(stat -c %U "$agents")" != "$owner" ]; then rm -rf "$
 if [ ! -d "$agents" ]; then done="agents $done"; fi
 install -d -m 0750 -o "$owner" -g "$group" "$agents" || fail "Could not make $agents."
 uid=$(id -u "$account") && gid=$(getent group "$group" | cut -d: -f3) || fail "Could not read the account $account."
-try() {
+${
+  onMac
+    ? `ohome=$(${PERL} -e 'print((getpwnam($ARGV[0]))[7])' "$owner")
+if [ -n "$ohome" ] && as_bots test -x "$ohome"; then
+  fail "Every account of this Mac can enter $ohome, so the bots could read files there. Close it with: chmod 750 $ohome. Then try again."
+fi
+`
+    : ""
+}try() {
   said=$(exec 9>&-; as_bots sh -c ${quoted(AGENT_TRY_SCRIPT)} yunoo-try "$2" 2>&1) && return 0
   said=$(printf '%s' "$said" | tail -n 1 | tr -d '\\000-\\037\\177' | cut -c 1-300)
   fail "$1 doesn't start on this machine as $account, so protection did not change: \${said:-no answer}"
@@ -1049,14 +1141,24 @@ done
 if [ "$same" = no ]; then
   # A rule from an earlier Yunoo comes back if this one can't go in.
   if [ -e "$rule" ]; then
-    kept=$(mktemp) && cp -p "$rule" "$kept" || fail "Could not keep the current sudo rule."
+    kept=$(mktemp) && cp -p "$rule" "$kept" || fail "Could not keep the current ${WHAT_RULE}."
   fi
-  tmp=$(mktemp) || fail "Could not write the sudo rule."
+  tmp=$(mktemp) || fail "Could not write the ${WHAT_RULE}."
   printf '%s\\n' "$wanted" >"$tmp"
-  visudo -cf "$tmp" >/dev/null || fail "The sudo rule did not pass visudo."
-  install -m 0440 -o root -g root "$tmp" "$rule" || fail "Could not install the sudo rule."
+${
+  onMac
+    ? `  plutil -lint "$tmp" >/dev/null || fail "The bots' launchd job did not pass plutil."
   done="rule $done"
+  unload || fail "macOS doesn't stop what runs as the bots: try again."
+  install -m 0644 -o root -g ${ROOT_GROUP} "$tmp" "$rule" || fail "Could not install the bots' launchd job."
 fi
+loaded || load
+said=$(answers 2>&1) || fail "macOS doesn't let Yunoo start the bots, so protection did not change. In System Settings, General, Login Items & Extensions, allow Yunoo's item in the background, then try again. $said"`
+    : `  visudo -cf "$tmp" >/dev/null || fail "The sudo rule did not pass visudo."
+  install -m 0440 -o root -g ${ROOT_GROUP} "$tmp" "$rule" || fail "Could not install the sudo rule."
+  done="rule $done"
+fi`
+}
 # Each agent tried above is the one bots start from now on. Before the account gets a systemd
 # manager, whose processes would keep a failure here from removing it.
 for agent in ${Object.keys(AGENT_PROGRAMS).join(" ")}; do
@@ -1068,7 +1170,7 @@ for agent in ${Object.keys(AGENT_PROGRAMS).join(" ")}; do
   done
 done
 systemd=no
-if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
+${withSystemd(`if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
   if [ ! -e "/var/lib/systemd/linger/$account" ]; then
     loginctl enable-linger "$account" || fail "Could not start a systemd manager for $account."
     done="linger $done"
@@ -1077,7 +1179,7 @@ if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
   systemctl start "user@$(id -u "$account").service" 2>/dev/null
   systemd=yes
 fi
-# The sign-ins kept from an earlier activation, but one made since stays.
+`)}# The sign-ins kept from an earlier activation, but one made since stays.
 for file in ${KEPT_SIGN_INS.join(" ")}; do
   name=$(printf '%s' "$file" | tr / _)
   [ -f "$signins/$name" ] || continue
@@ -1089,4 +1191,4 @@ for file in ${KEPT_SIGN_INS.join(" ")}; do
 done
 [ -z "$kept" ] || rm -f "$kept"
 echo "systemd=$systemd"
-`;
+`);

@@ -161,8 +161,9 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       // A file the bot names is read as the bots' account, and no further than asked.
       runs.length = 0;
       assert.strictEqual(yield* account.read("thread-1", "/srv/page.html", 10), "");
-      assert.deepStrictEqual(runs[0]?.args.slice(0, 5), [
+      assert.deepStrictEqual(runs[0]?.args.slice(0, 6), [
         "-n",
+        "-H",
         "-u",
         "yunoo-bots",
         "--",
