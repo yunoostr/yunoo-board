@@ -3,6 +3,7 @@
  * goes, what changes and what the pen is at after: shown as it goes and sent once, at the end.
  */
 import type { DesignOperation } from "@yunoo/contracts";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import {
   type DesignPath,
   type DesignPathPoint,
@@ -11,7 +12,7 @@ import {
 } from "@yunoo/shared/designPath";
 
 import { intoSpace, lineEndAt, minus, ontoPage, plus } from "../designGeometry";
-import { type DesignTree, holderAt, isLocked, spaceOf } from "../designTree";
+import { type DesignTree, holderAt, isLocked, layoutAround, spaceOf } from "../designTree";
 import type { DesignPoint } from "../designView";
 import { pathShape } from "./pathShape";
 import { drawPath, type PenChange, repath } from "./penChanges";
@@ -75,6 +76,21 @@ const stepOf = ({ zoom }: PenView, { free }: PenAim) =>
 const distance = (one: DesignPoint, other: DesignPoint) =>
   Math.hypot(one.x - other.x, one.y - other.y);
 
+/**
+ * What a path is drawn in. Not a frame that lays out what it holds: that would move the path away
+ * from the pointer between two presses.
+ */
+function freeHolderAt(tree: DesignTree, point: DesignPoint): string {
+  let holder = tree.nodes.get(holderAt(tree, point))?.element;
+  while (holder !== undefined && autoLayoutOf(holder) !== null) {
+    holder = tree.nodes.get(holder.parentId ?? "")?.element;
+  }
+  return holder?.id ?? tree.page;
+}
+const isLaidOut = (tree: DesignTree, id: string) => {
+  const element = tree.nodes.get(id)?.element;
+  return element !== undefined && layoutAround(tree, element) !== null;
+};
 /** The points of a path, unless they are no longer `data` or it takes no change any more. */
 const pathWith = (tree: DesignTree, id: string, data: string): DesignPath | null => {
   const element = tree.nodes.get(id)?.element;
@@ -120,7 +136,10 @@ export function penStateIn(
   const isOnly = selectedIds.length === 1 && selectedIds[0] === id;
   if (node?.element.type !== "path" || !isOnly || isLocked(tree, id)) return null;
   const { path } = pathShape(node.element);
-  if (state.type === "draw") return tool === "pen" && path.at(-1)?.closed === false ? state : null;
+  if (state.type === "draw") {
+    const isOpen = path.at(-1)?.closed === false;
+    return tool === "pen" && isOpen && !isLaidOut(tree, id) ? state : null;
+  }
   if (tool !== "select" && tool !== "hand") return null;
   const data = dataOf(tree, id);
   if (state.data === data) return state;
@@ -199,7 +218,7 @@ export function penPress(
       if (now.page !== state.page) return null;
       const drawn = withNext(begun, next, pulled(next, aim, isClick));
       return {
-        operations: drawPath(now, holderAt(now, state.point), view.newId, drawn).operations,
+        operations: drawPath(now, freeHolderAt(now, state.point), view.newId, drawn).operations,
         state: { type: "draw", id: view.newId },
       };
     };
@@ -213,7 +232,7 @@ export function penPress(
   }
   return (now, aim, isClick) => {
     const drawn = pathWith(now, id, data);
-    if (drawn === null) return null;
+    if (drawn === null || isLaidOut(now, id)) return null;
     const space = spaceOf(now, id);
     const to = end === "first" ? path.at(-1)!.points[0]! : next;
     const handle = pulled(to, aim, isClick);

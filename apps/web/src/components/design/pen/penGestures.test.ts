@@ -1,4 +1,5 @@
 import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
+import type { DesignProps } from "@yunoo/contracts";
 import { designCurves } from "@yunoo/shared/designPath";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -119,6 +120,79 @@ describe("a path drawn with the pen", () => {
     expect(pen.elements().get(id)!.parentId).toBe("frame");
     const points = pointsOnPage(treeOf(pen.elements()), id);
     places.forEach(([x, y], index) => expectAt(points[index], x, y));
+  });
+
+  it("stays where it is drawn over a frame that lays out what it holds", () => {
+    const size = { x: 0, y: 0, width: 400, height: 300 };
+    const column = { layout: { mode: "column", paddingTop: 16, paddingLeft: 16 } };
+    const box: Drawn = ["box", "inner", "rectangle", { x: 0, y: 0, width: 50, height: 50 }];
+    const drawnIn = (
+      clicks: ReadonlyArray<readonly [number, number]>,
+      outer: DesignProps,
+      inner: DesignProps,
+    ) => {
+      const pen = hand(
+        fileOf(
+          ["outer", "page", "frame", { ...size, ...outer }],
+          ["inner", "outer", "frame", { ...size, ...inner }],
+          box,
+        ),
+      );
+      for (const [x, y] of clicks) pen.click(x, y);
+      const made = [...pen.elements().values()].find(({ type }) => type === "path")!;
+      const tree = treeOf(pen.elements());
+      const { path } = pathShape(made);
+      // In front of the frame it is over.
+      const beside = tree.nodes.get(made.parentId!)?.children ?? tree.top;
+      expect(beside.at(-1)?.element.id).toBe(made.id);
+      return {
+        holder: made.parentId,
+        points: pointsOnPage(tree, made.id),
+        closed: path[0]!.closed,
+        state: pen.state()?.type,
+      };
+    };
+    const suites = [
+      // A double click ends it.
+      [
+        [100, 100],
+        [200, 100],
+        [200, 100],
+      ],
+      // The first point closes it.
+      [
+        [100, 100],
+        [200, 100],
+        [200, 200],
+        [100, 100],
+      ],
+    ] as const;
+    for (const clicks of suites) {
+      const free = drawnIn(clicks, {}, {});
+      expect(free).toMatchObject({ holder: "inner", state: "edit" });
+      expect(free.points).toHaveLength(clicks.length - 1);
+      expect(drawnIn(clicks, {}, column)).toEqual({ ...free, holder: "outer" });
+      expect(drawnIn(clicks, column, column)).toEqual({ ...free, holder: "page" });
+    }
+  });
+
+  it("ends when its frame begins to lay out what it holds", () => {
+    const frame = (more: DesignProps): Drawn => [
+      "frame",
+      "page",
+      "frame",
+      { x: 0, y: 0, width: 400, height: 300, ...more },
+    ];
+    const path: Drawn = ["path", "frame", "path", { x: 100, y: 100, data: "M0,0L100,0" }];
+    const [free, auto] = [{}, { layout: { mode: "column" } }].map((more) =>
+      treeOf(fileOf(frame(more), path)),
+    );
+    const draw: PenState = { type: "draw", id: "path" };
+    expect(penStateIn(free!, draw, ["path"], "pen")).toBe(draw);
+    expect(penStateIn(auto!, draw, ["path"], "pen")).toBeNull();
+    const press = penPress(free!, draw, aim(200, 200), { zoom: 1, isMouse: true, newId: "new" })!;
+    expect(press(free!, aim(200, 200), true)).not.toBeNull();
+    expect(press(auto!, aim(200, 200), true)).toBeNull();
   });
 
   it("goes straight or slanted with Shift, and in small steps up close", () => {

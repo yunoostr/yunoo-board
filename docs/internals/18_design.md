@@ -208,6 +208,9 @@ point, a path being drawn, or one being corrected.
 - **A press gives a function of the pointer**, as the other gestures do: shown as it goes, sent once
   at the end. One gesture or one button is one batch, so one undo.
 - **The first point is not in the file.** Alone it draws nothing. The second one creates the path.
+- **A path is not drawn into a frame that lays out what it holds**, which would move it between two
+  presses. It goes in the closest free frame around that one, or on the page, in front. When its own
+  frame begins to lay things out meanwhile, the drawing ends.
 - **The points are aimed at in the path's own space**, from the page's point under the pointer, with
   a reach in pixels divided by the zoom. Turned frames and groups need nothing more. The closest
   wins, a point before the curve under it, and only the chosen point has handles to take.
