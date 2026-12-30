@@ -293,6 +293,9 @@ back, what they have in common, or what an odd number of them cover.
   `DESIGN_LIMITS.combinedCrossings`, nothing is worked out: the shapes are shown one over the other and
   the panel says so. The same happens when the library fails. The library is slowest with the same
   curve many times over, so sides that lie on each other count too.
+- **A file and a page have a budget for all their combinations** (`combineBudget`): crossings, pairs of
+  curves compared and points read. What comes after it is spent is shown as it is, one over the other,
+  and what holds more points than are left loses some.
 - **The first of them takes the file to format 4**, after 3 for components. A client that asks for less
   gets a path in the place of each (`withoutCombinations`). So does a server without the
   `designCombine` capability when a copy is put down there (`drawnAlone`), and the panel does not

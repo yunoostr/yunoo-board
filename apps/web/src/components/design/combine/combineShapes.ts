@@ -112,7 +112,7 @@ export function drawnAlone(tree: DesignTree, operations: Operations): Operations
     }
   };
   for (const node of nodes.values()) if (node.combined !== undefined) enter(node);
-  return operations.flatMap((operation) => {
+  return operations.flatMap((operation): Operations => {
     if (operation.type !== "create") return [operation];
     if (inside.has(operation.id)) return [];
     const path = nodes.get(operation.id)?.combined?.node.element;

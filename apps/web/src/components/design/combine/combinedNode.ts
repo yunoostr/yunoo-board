@@ -2,7 +2,8 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import {
   combinationBox,
-  combineDesignAreas,
+  combineBudget,
+  combineDesignShapes,
   combinedPath,
   combineOperationOf,
   type DesignArea,
@@ -33,6 +34,12 @@ export interface CombinedNode {
 export const areasOf = (held: ReadonlyArray<DesignNode>): ReadonlyArray<DesignArea> =>
   held.flatMap(({ element, combined }) => designAreaOf(element, combined?.result ?? null) ?? []);
 
+let budget = combineBudget("page");
+/** What the combinations of one page may take in all, so that one with too many still opens. */
+export const renewCombineBudget = () => {
+  budget = combineBudget("page");
+};
+
 /** By the shape at the back: they are combined again only when one of them changes. */
 const known = new WeakMap<
   DesignNode,
@@ -53,7 +60,11 @@ function combined(props: DesignProps, held: ReadonlyArray<DesignNode>): DesignCo
   ) {
     return before.made;
   }
-  const made = combineDesignAreas(areasOf(held), [operation])[0]!;
+  const made = combineDesignShapes(
+    held.map((node) => ({ shape: node.element, made: node.combined?.result ?? null })),
+    operation,
+    budget,
+  );
   if (back !== undefined) known.set(back, { held, operation, made });
   return made;
 }

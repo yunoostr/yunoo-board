@@ -122,11 +122,37 @@ const isAt = (one: DesignCurve["from"], other: DesignCurve["from"]) =>
   one.x === other.x && one.y === other.y;
 /** Pairs of steps looked at, before the count is given up. */
 const MOST_LOOKS = 2_000_000;
+/** What one point takes to be combined, in pairs looked at. */
+const POINT_WORK = 500;
+/** What a combination takes whatever it holds, in crossings. */
+const COST = 4;
+
+/** What is left to spend on combinations. Each one takes its part, also when it is given up. */
+export interface CombineBudget {
+  /** How often curves may cross. */
+  crossings: number;
+  /** Pairs of steps that may be looked at. */
+  work: number;
+  /** Points that may be read, or carried from a combination to the one around it. */
+  points: number;
+}
+/** For one combination, for all of a file on the server, or for a page on the screen. */
+export const combineBudget = (what: "one" | "file" | "page"): CombineBudget => {
+  const times = what === "page" ? 4 : 1;
+  return {
+    crossings: times * DESIGN_LIMITS.combinedCrossings,
+    work: what === "one" ? 2 * MOST_LOOKS : times * 5 * MOST_LOOKS,
+    points: times * 100_000,
+  };
+};
+
 /**
  * How often the curves cross: the time to combine them goes by that, and not by how many there are. The
- * count is given up, as too high, past `most`.
+ * count is given up, as too high, past what is left of `budget`.
  */
-function crossingsOf(curves: ReadonlyArray<DesignCurve>, most: number): number {
+function crossingsOf(curves: ReadonlyArray<DesignCurve>, budget: CombineBudget): number {
+  const most = Math.min(budget.crossings, DESIGN_LIMITS.combinedCrossings);
+  const mostLooks = Math.min(budget.work, MOST_LOOKS);
   const steps = curves
     .flatMap((curve) => {
       const count = segmentOf(curve)[0] === "L" ? 1 : STEPS;
@@ -143,7 +169,8 @@ function crossingsOf(curves: ReadonlyArray<DesignCurve>, most: number): number {
     for (let next = index + 1; next < steps.length; next++) {
       const other = steps[next]!;
       if (other.from.x > to.x) break;
-      if (++looks > MOST_LOOKS) return Number.POSITIVE_INFINITY;
+      budget.work--;
+      if (++looks > mostLooks) return Number.POSITIVE_INFINITY;
       if (Math.max(from.y, to.y) < Math.min(other.from.y, other.to.y)) continue;
       if (Math.max(other.from.y, other.to.y) < Math.min(from.y, to.y)) continue;
       // One goes on from the other. Two that have both ends in common are one over the other.
@@ -219,24 +246,28 @@ function pathOfSegments(paths: ReadonlyArray<Path>): DesignPath | null {
 
 /**
  * One for each operation asked for, worked out in one go. The first area is the one at the back.
- * `budget` is how often the curves may cross, and says what is left of it.
+ * `budget` says what is left of it.
  */
 export function combineDesignAreas(
   areas: ReadonlyArray<DesignArea>,
   operations: ReadonlyArray<DesignCombineOperation>,
-  budget: { left: number } = { left: DESIGN_LIMITS.combinedCrossings },
+  budget: CombineBudget = combineBudget("one"),
 ): ReadonlyArray<DesignCombined> {
   const all = areas.flatMap(({ path }) => path);
   const around = designPathBounds(all);
   const failed: DesignCombined = { path: all, bounds: around, around, hasFailed: true };
   if (around === null) return operations.map(() => ({ ...failed, hasFailed: false }));
+  const count = pointsIn(all);
   const isLarge =
-    areas.length > DESIGN_LIMITS.combinedShapes || pointsIn(all) > DESIGN_LIMITS.combinedPoints;
-  const crossings = isLarge
-    ? Number.POSITIVE_INFINITY
-    : crossingsOf(edgesOf(all), Math.min(budget.left, DESIGN_LIMITS.combinedCrossings));
-  if (crossings > budget.left) return operations.map(() => failed);
-  budget.left -= crossings;
+    areas.length > DESIGN_LIMITS.combinedShapes || count > DESIGN_LIMITS.combinedPoints;
+  // Before anything is counted: with nothing left, the count itself would take the time.
+  if (isLarge || budget.crossings <= 0 || budget.work < count * POINT_WORK) {
+    return operations.map(() => failed);
+  }
+  budget.work -= count * POINT_WORK;
+  const crossings = crossingsOf(edgesOf(all), budget);
+  if (crossings > budget.crossings) return operations.map(() => failed);
+  budget.crossings -= crossings + COST;
   try {
     const made = new PathBoolean(
       areas.map(({ path, isEvenOdd }) => ({
@@ -253,6 +284,37 @@ export function combineDesignAreas(
   } catch {
     return operations.map(() => failed);
   }
+}
+
+/** Letters that one point of a path takes at least, or nearly. */
+const POINT_LETTERS = 8;
+/**
+ * The one shape that a combination makes of those it holds, from the back to the front, each with what
+ * it makes itself when it is one too. Past the points of `budget`, paths are left out.
+ */
+export function combineDesignShapes(
+  held: ReadonlyArray<{
+    readonly shape: Pick<DesignElement, "type" | "props">;
+    readonly made: DesignCombined | null;
+  }>,
+  operation: DesignCombineOperation,
+  budget: CombineBudget,
+): DesignCombined {
+  let isWhole = true;
+  const areas = held.flatMap(({ shape, made }) => {
+    const { data } = shape.props;
+    // A path by its letters, before it is read. Other shapes have a few points.
+    const letters = typeof data === "string" ? data.length : 0;
+    const points = made === null ? letters / POINT_LETTERS : pointsIn(made.path);
+    budget.points -= points;
+    if (points > 0 && budget.points < 0) {
+      isWhole = false;
+      return [];
+    }
+    return designAreaOf(shape, made) ?? [];
+  });
+  const [combined] = combineDesignAreas(areas, [operation], budget);
+  return isWhole ? combined! : { ...combined!, hasFailed: true };
 }
 
 /** The box of a combination, which says what it turns around. */
@@ -280,8 +342,6 @@ export function combinedPath(element: DesignElement, result: DesignCombined): De
   };
 }
 
-/** What a combination takes of the budget whatever it holds, in crossings. */
-const COST = 4;
 /**
  * The elements with a path in the place of each combination and of all it holds, for an app that does
  * not know them. Past a budget for the whole file, the shapes of the others are left as they are.
@@ -297,16 +357,15 @@ export function withoutCombinations(
     if (siblings === undefined) held.set(element.parentId, [element]);
     else siblings.push(element);
   }
-  const budget = { left: DESIGN_LIMITS.combinedCrossings };
+  const budget = combineBudget("file");
   const gone = new Set<string>();
   const combined = ({ id, props }: DesignElement): DesignCombined => {
     const shapes = [...(held.get(id) ?? [])].sort(compareDesignSiblings);
-    const areas = shapes.flatMap((shape) => {
+    const made = shapes.map((shape) => {
       gone.add(shape.id);
-      return designAreaOf(shape, shape.type === "combination" ? combined(shape) : null) ?? [];
+      return { shape, made: shape.type === "combination" ? combined(shape) : null };
     });
-    budget.left -= COST;
-    return combineDesignAreas(areas, [combineOperationOf(props)], budget)[0]!;
+    return combineDesignShapes(made, combineOperationOf(props), budget);
   };
   const isInside = new Set(
     elements.flatMap(({ id, type }) => (type === "combination" ? (held.get(id) ?? []) : [])),

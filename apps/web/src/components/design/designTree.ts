@@ -12,7 +12,12 @@ import { isDesignGroup } from "@yunoo/shared/designElement";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 import { shapeCorners } from "@yunoo/shared/designShapes";
 
-import { type CombinedNode, combinedNode, nodeAt } from "./combine/combinedNode";
+import {
+  type CombinedNode,
+  combinedNode,
+  nodeAt,
+  renewCombineBudget,
+} from "./combine/combinedNode";
 
 import {
   type DesignBox,
@@ -223,6 +228,7 @@ const isSameRect = (one: DesignRect | undefined, other: DesignRect | undefined) 
  */
 export function designTree(elements: DesignElements, page: string, fonts: number): DesignTree {
   if (known.fonts !== fonts) known = nothingKnown(fonts);
+  renewCombineBudget();
   const held = new Map<string, Array<DesignElement>>();
   for (const element of resolveDesign(elements).values()) {
     if (element.parentId === null) continue;

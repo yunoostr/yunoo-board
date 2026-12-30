@@ -2,7 +2,9 @@ import { type DesignCombineOperation, DesignElementId, type DesignProps } from "
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  combineBudget,
   combineDesignAreas,
+  combineDesignShapes,
   designAreaOf,
   type DesignCombined,
   withoutCombinations,
@@ -165,5 +167,42 @@ describe("a file for an app that does not know combinations", () => {
     // Past the budget, the two shapes are one path that is not combined.
     expect(drawn.at(-1)!.props).toMatchObject({ fillRule: "nonzero", width: 150 });
     expect(drawn[1]!.props).toMatchObject({ fillRule: "evenodd", width: 150 });
+  });
+
+  it("spends one budget on a whole file, whatever its combinations are made of", () => {
+    // Wide curves, one over the other: hardly any of them cross, and all have to be compared.
+    const wide = Array.from(
+      { length: 80 },
+      (_, row) => `M0,${4 * row}C300,${4 * row + 1} 600,${4 * row + 1} 900,${4 * row}Z`,
+    ).join("");
+    const many = Array.from({ length: 1_000 }, (_, index) => [
+      element(`c${index}`, "page", "combination", {}),
+      element(`p${index}`, `c${index}`, "path", { data: wide }),
+    ]).flat();
+    const drawn = withoutCombinations([page, ...many]);
+    expect(drawn).toHaveLength(1_001);
+    expect(drawn[1]!.props.fillRule).toBe("evenodd");
+    expect(drawn.at(-1)!.props.fillRule).toBe("nonzero");
+  });
+
+  it("carries only so many points from a combination to the one around it", () => {
+    const budget = combineBudget("file");
+    const made = combine("unite", square(0, 0));
+    const whole = { ...made, path: Array.from({ length: 9_000 }, () => made.path[0]!) };
+    const inside = { shape: { type: "combination", props: {} }, made: whole };
+    // Too many to combine, and still all there.
+    const first = combineDesignShapes([inside], "unite", budget);
+    expect(first).toMatchObject({ hasFailed: true, bounds: made.bounds });
+    combineDesignShapes([inside], "unite", budget);
+    const third = combineDesignShapes([inside], "unite", budget);
+    expect(third).toMatchObject({ hasFailed: true, path: [] });
+  });
+
+  it("counts nothing once the budget is spent", () => {
+    const budget = { ...combineBudget("file"), crossings: 0 };
+    const { work } = budget;
+    const [made] = combineDesignAreas([square(0, 0), square(50, 50)], ["unite"], budget);
+    expect(made!.hasFailed).toBe(true);
+    expect(budget.work).toBe(work);
   });
 });
