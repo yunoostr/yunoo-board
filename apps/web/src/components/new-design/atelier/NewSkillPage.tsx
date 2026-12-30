@@ -23,6 +23,7 @@ import {
   InfoRow,
   RowFrame,
 } from "./DetailParts";
+import { SHELF_CATEGORIES } from "./shelfCategories";
 import { Shelf, ShelfGrid, SkillTile } from "./Shelf";
 
 const NEAR = 3;
@@ -194,7 +195,7 @@ export function NewSkillPage(props: { readonly name: string; readonly env: strin
   return (
     <AtelierFrame
       page={page}
-      category={skill?.category}
+      category={SHELF_CATEGORIES.find((id) => id === skill?.category)}
       onEnvironment={(env) =>
         void navigate({
           to: "/atelier/skills/$name",

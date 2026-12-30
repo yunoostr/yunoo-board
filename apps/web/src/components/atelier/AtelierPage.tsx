@@ -46,7 +46,7 @@ import {
 import { AppEntryPoints } from "./apps/appEntryPoints";
 import { AppsBody } from "./apps/AppsBody";
 import { AppsNotice, OwnApps, PopularApps } from "./apps/AtelierApps";
-import { usedBy } from "./apps/atelierApps.logic";
+import { searchApps, usedBy } from "./apps/atelierApps.logic";
 import { serverUsedBy } from "./servers/atelierServers.logic";
 import { useAtelierPage } from "./useAtelierPage";
 import { useGiveSkill } from "./useGiveSkill";
