@@ -65,6 +65,7 @@ import {
   TerminalSquare,
   Volume2Icon,
   VolumeOffIcon,
+  X,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -1180,7 +1181,9 @@ function RightPanelTab(
   const iconless = framed && !props.pending && tabActivityState === null;
   const closeButton = (
     <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => onClose(surface)}>
-      {iconless ? null : (
+      {iconless ? (
+        <X className="hidden size-3 pointer-coarse:block" />
+      ) : (
         <SurfaceIcon
           surface={surface}
           previewUrl={props.previewUrl}
@@ -1202,7 +1205,15 @@ function RightPanelTab(
   const content = (
     <>
       {iconless ? (
-        <span className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center rounded-r-nd-control bg-linear-to-r from-transparent to-nd-selected-in-panel to-35% pr-1 pl-2 opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/tab:pointer-events-auto group-hover/tab:opacity-100">
+        <span
+          className={cn(
+            "absolute inset-y-0 right-0 z-10 flex items-center rounded-r-nd-control bg-linear-to-r from-transparent to-nd-selected-in-panel to-35% pr-1 pl-2 opacity-0 focus-within:opacity-100 group-hover/tab:opacity-100",
+            // Without a mouse nothing reveals it, so the open tab keeps it beside its name.
+            props.active
+              ? "pointer-coarse:static pointer-coarse:order-last pointer-coarse:bg-none pointer-coarse:p-0 pointer-coarse:opacity-100"
+              : "pointer-coarse:hidden",
+          )}
+        >
           {closeButton}
         </span>
       ) : (
