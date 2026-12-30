@@ -16,7 +16,7 @@ import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 
 import { DesignBotMarks } from "../cursor/DesignBots";
-import { presetIcon } from "../designPresets";
+import { frameIcon } from "../designPresets";
 import { elementKind } from "../DesignShapeTools";
 import { useUnsentText } from "../useUnsentText";
 import type { LayerRow as Row } from "./layerRows";
@@ -29,7 +29,7 @@ export const layerStart = (level: number) =>
   4 + (Math.min(level, INDENTED_LEVELS) - 1) * LAYER_INDENT;
 
 const layerIcon = (element: DesignElement): LucideIcon =>
-  element.type === "frame" ? presetIcon(element.props.preset) : elementKind(element).icon;
+  element.type === "frame" ? frameIcon(element) : elementKind(element).icon;
 
 export function LayerRow({
   row,
