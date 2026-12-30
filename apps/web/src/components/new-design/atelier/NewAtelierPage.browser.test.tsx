@@ -259,7 +259,7 @@ it("puts a category on a shelf and opens the whole of it", async () => {
   );
   await expect
     .element(places.getByRole("button", { name: /^Messages and email/ }))
-    .toHaveAttribute("aria-current", "page");
+    .toHaveAttribute("aria-current", "true");
   await expect.element(page.getByText("Discord", { exact: true })).toBeVisible();
 
   await places.getByRole("button", { name: /^In your Atelier/ }).click();
