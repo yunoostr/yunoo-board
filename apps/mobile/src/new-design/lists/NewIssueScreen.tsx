@@ -1,4 +1,4 @@
-import { useAtom, useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { holdIssuePages, issueFilterScopes } from "@yunoo/client-runtime/issue-list";
 import { trackerIssueStatus } from "@yunoo/client-runtime/list-groups";
@@ -9,9 +9,9 @@ import {
 } from "@yunoo/client-runtime/new-issue-destinations";
 import { YUNOO_ISSUE_STATUSES } from "@yunoo/client-runtime/yunoo-issues";
 import type { IssuePriority, YunooIssueActor, YunooIssueStatus } from "@yunoo/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import { View, type TextInputInstance } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
@@ -35,13 +35,14 @@ import { NdText } from "../NdText";
 import { ChoiceRow, type ChoiceGroup } from "./ChoiceRow";
 import { ActorRow, IssueTextFields, issueTrackerName, PriorityRow } from "./issueFields";
 import { IssueStatusIcon, useIssueStatusLabels } from "./IssueParts";
+import {
+  beginNewIssue,
+  editNewIssueDraft,
+  finishNewIssue,
+  newIssueDraftAtom,
+  useNewIssuePlace,
+} from "./newIssueDraft";
 import { TypedLabelsRow } from "./TypedLabelsRow";
-
-/** What was typed, kept until the issue is created: leaving the page by accident loses nothing. */
-const draftAtom = Atom.make({ title: "", description: "", destination: "" }).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("mobile-new-issue-draft"),
-);
 
 /** The projects Yunoo can keep an issue of. */
 function useYunooProjects() {
@@ -93,39 +94,46 @@ export function NewIssueScreen() {
   const navigation = useNavigation();
   const projects = useYunooProjects();
   const { trackers, isPending } = useTrackerDestinations();
-  const [draft, setDraft] = useAtom(draftAtom);
+  const registry = use(RegistryContext);
+  const draft = useAtomValue(newIssueDraftAtom);
+  const busy = draft.posting;
   const titleRef = useRef<TextInputInstance>(null);
   const [another, setAnother] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const inFlight = useRef(false);
-  const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
 
-  const chosenProject = projects.find((project) => projectKey(project) === draft.destination);
-  const chosenTracker = trackers.find(
-    (tracker) => trackerDestinationKey(tracker) === draft.destination,
+  const severalEnvironments = projects.some(
+    (entry) => entry.environmentId !== projects[0]?.environmentId,
   );
-  // A place that was chosen and is not there is said, never replaced: the issue would be filed
-  // somewhere else.
-  const missing = draft.destination !== "" && !chosenProject && !chosenTracker;
-  const project = missing || chosenTracker ? undefined : (chosenProject ?? projects[0]);
-  const tracker = missing || project ? undefined : (chosenTracker ?? trackers[0]);
+  const { environments } = useWorkspaceState();
+  const yunooPlaces = projects.map((project) => ({
+    key: projectKey(project),
+    label: severalEnvironments
+      ? `${project.title} · ${environments.find((candidate) => candidate.environmentId === project.environmentId)?.environmentLabel ?? ""}`
+      : project.title,
+    project,
+    tracker: null,
+  }));
+  const trackerPlaces = trackers.map((tracker) => ({
+    key: trackerDestinationKey(tracker),
+    label: `${issueTrackerName(tracker.input.tracker)} · ${tracker.input.scope}`,
+    project: null,
+    tracker,
+  }));
+  const { place, reachable } = useNewIssuePlace(
+    [...yunooPlaces, ...trackerPlaces],
+    draft.destination,
+  );
 
-  /** Files the issue once, whatever is touched meanwhile. Returns what to call it, or null. */
+  /** Files the issue once, whatever is touched meanwhile, even on this page opened again. */
   const submit = async (file: () => Promise<{ name: string } | { error: string }>) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    setError(null);
+    const pending = beginNewIssue(registry);
+    if (pending === null) return;
     setCreated(null);
     const result = await file();
-    inFlight.current = false;
-    setBusy(false);
-    if ("error" in result) {
-      setError(result.error);
-      return;
-    }
-    setDraft((current) => ({ ...current, title: "", description: "" }));
+    const refused = "error" in result;
+    finishNewIssue(registry, pending, refused ? result.error : null);
+    // The page may have been left since: going back would leave another one.
+    if (refused || !navigation.isFocused()) return;
     if (!another) {
       navigation.goBack();
       return;
@@ -134,42 +142,20 @@ export function NewIssueScreen() {
     titleRef.current?.focus();
   };
 
-  const severalEnvironments = projects.some(
-    (entry) => entry.environmentId !== projects[0]?.environmentId,
-  );
-  const { environments } = useWorkspaceState();
-  const projectLabel = (entry: YunooProject) =>
-    severalEnvironments
-      ? `${entry.title} · ${environments.find((candidate) => candidate.environmentId === entry.environmentId)?.environmentLabel ?? ""}`
-      : entry.title;
-  const trackerLabel = (entry: TrackerDestination) =>
-    `${issueTrackerName(entry.input.tracker)} · ${entry.input.scope}`;
-  const goTo = (destination: string) => () => setDraft((current) => ({ ...current, destination }));
-  const places: ReadonlyArray<ChoiceGroup> = [
-    {
-      title: gt`In Yunoo`,
-      choices: projects.map((entry) => ({
-        key: projectKey(entry),
-        label: projectLabel(entry),
-        icon: "folder" as const,
-        selected: entry === project,
-        onPick: goTo(projectKey(entry)),
-      })),
-    },
-    {
-      title: gt`In a tracker`,
-      choices: trackers.map((entry) => ({
-        key: trackerDestinationKey(entry),
-        label: trackerLabel(entry),
-        icon: "folder" as const,
-        selected: entry === tracker,
-        onPick: goTo(trackerDestinationKey(entry)),
-      })),
-    },
+  const choice = (entry: { readonly key: string; readonly label: string }) => ({
+    key: entry.key,
+    label: entry.label,
+    icon: "folder" as const,
+    selected: entry.key === place?.key,
+    onPick: () => editNewIssueDraft(registry, { destination: entry.key }),
+  });
+  const groups: ReadonlyArray<ChoiceGroup> = [
+    { title: gt`In Yunoo`, choices: yunooPlaces.map(choice) },
+    { title: gt`In a tracker`, choices: trackerPlaces.map(choice) },
   ];
   const form: IssueFormProps = {
     draft,
-    canSubmit: draft.title.trim() !== "" && !busy,
+    canSubmit: draft.title.trim() !== "" && !busy && reachable,
     busy,
     submit,
     another: (
@@ -192,40 +178,36 @@ export function NewIssueScreen() {
           title={draft.title}
           onTitleChange={(title) => {
             setCreated(null);
-            setDraft((current) => ({ ...current, title }));
+            editNewIssueDraft(registry, { title });
           }}
-          titleMaxLength={tracker ? 1024 : 300}
+          titleMaxLength={place?.tracker ? 1024 : 300}
           description={draft.description}
-          onDescriptionChange={(description) =>
-            setDraft((current) => ({ ...current, description }))
-          }
+          onDescriptionChange={(description) => editNewIssueDraft(registry, { description })}
           disabled={busy}
           autoFocus
         />
-        {error === null && created === null ? null : (
+        {draft.error === null && created === null ? null : (
           <NdText
             selectable
             size="secondary"
             accessibilityLiveRegion="polite"
-            className={error === null ? "text-nd-muted" : "text-nd-negative"}
+            className={draft.error === null ? "text-nd-muted" : "text-nd-negative"}
             style={{ paddingHorizontal: ND.gutter, paddingBottom: 8 }}
           >
-            {error ?? gt`${{ name: created ?? "" }} is created`}
+            {draft.error ?? gt`${{ name: created ?? "" }} is created`}
           </NdText>
         )}
         <ChoiceRow
           title={gt`Project`}
           icon="folder"
           value={
-            project
-              ? projectLabel(project)
-              : tracker
-                ? trackerLabel(tracker)
-                : isPending
-                  ? gt`Loading…`
-                  : gt({ context: "the project chosen before cannot be reached" })`Unavailable`
+            place && reachable
+              ? place.label
+              : isPending && !place
+                ? gt`Loading…`
+                : gt({ context: "the project chosen before cannot be reached" })`Unavailable`
           }
-          groups={places}
+          groups={groups}
           disabled={busy}
         />
       </>
@@ -234,11 +216,11 @@ export function NewIssueScreen() {
   return (
     <View className="flex-1 bg-nd-canvas">
       <AppBar title={gt`New issue`} onBack={() => navigation.goBack()} />
-      {project ? (
-        <YunooIssueForm key={project.environmentId} {...form} project={project} />
-      ) : tracker ? (
-        <TrackerIssueForm key={trackerDestinationKey(tracker)} {...form} tracker={tracker} />
-      ) : missing ? (
+      {place?.project ? (
+        <YunooIssueForm key={place.project.environmentId} {...form} project={place.project} />
+      ) : place?.tracker ? (
+        <TrackerIssueForm key={place.key} {...form} tracker={place.tracker} />
+      ) : draft.destination !== "" ? (
         <FormPage {...form} fields={null} onSubmit={null} />
       ) : isPending ? (
         <View className="flex-1 items-center justify-center">
