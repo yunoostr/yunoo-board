@@ -29479,7 +29479,6 @@
     ". Ich tekst jest w pliku zapisany czcionką Inter, tak jak na rysunku."
   ],
   "3741468b0dd10165": ["Nie udało się wczytać czcionki ", ["font"]],
-  "34a4b294e52df6f4": "Tekst zachowuje swoją czcionkę. Sprawdź połączenie i wybierz ją ponownie.",
   "04d6fb8cbeb10b67": "Czcionka",
   "cb5f2101a3d2bc1c": [
     "Brakujące czcionki: ",
@@ -29493,5 +29492,15 @@
   ],
   "56429643f7a29309": "Lista",
   "ddca30cbd8fd6ce8": "Lista punktowana",
-  "80420869800efa4f": "Lista numerowana"
+  "80420869800efa4f": "Lista numerowana",
+  "9ddc553b79434f0d": "Importuj czcionkę…",
+  "80f0ce8dce31befd": "Tekst zachowuje swoją czcionkę. Odśwież Yunoo i wybierz ją ponownie.",
+  "6bccc6623ab106bc": ["Ta czcionka jest za duża: może mieć najwyżej ", ["size"], " MB."],
+  "48c6539535c7115f": "Ten projekt zawiera już tyle plików, ile może.",
+  "96f235dddeb51e6c": "Nie udało się zaimportować czcionki. Sprawdź połączenie i spróbuj ponownie.",
+  "ad65383fd42905bf": "Tego pliku nie da się odczytać jako czcionki. Wybierz plik TTF, OTF, WOFF lub WOFF2.",
+  "bc077857055f6a45": "Importuj czcionkę",
+  "21179599c152e042": "Importuj tylko czcionkę, do której używania masz prawo: zostaje ona z tym projektem i trafia do eksportowanych plików.",
+  "0bdeabed8ec20fdb": ["TTF, OTF, WOFF lub WOFF2, do ", { "i": 1, "k": "size", "v": "v" }, " MB."],
+  "5a990a64ced19c24": "Wybierz plik"
 }

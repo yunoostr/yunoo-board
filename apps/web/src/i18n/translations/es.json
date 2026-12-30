@@ -27527,7 +27527,6 @@
     ". Su texto está en Inter en el archivo, como en el dibujo."
   ],
   "3741468b0dd10165": ["No se pudo cargar ", ["font"]],
-  "34a4b294e52df6f4": "El texto conserva su fuente. Comprueba tu conexión y vuelve a elegirla.",
   "04d6fb8cbeb10b67": "Fuente",
   "cb5f2101a3d2bc1c": ["Fuentes que faltan: ", ["names"], ". Su texto se muestra en Inter."],
   "146af122d335c63e": [
@@ -27537,5 +27536,15 @@
   ],
   "56429643f7a29309": "Lista",
   "ddca30cbd8fd6ce8": "Lista con viñetas",
-  "80420869800efa4f": "Lista numerada"
+  "80420869800efa4f": "Lista numerada",
+  "9ddc553b79434f0d": "Importar una fuente…",
+  "80f0ce8dce31befd": "El texto conserva su fuente. Recarga Yunoo y vuelve a elegirla.",
+  "6bccc6623ab106bc": ["Esta fuente es demasiado grande: puede ocupar hasta ", ["size"], " MB."],
+  "48c6539535c7115f": "Este diseño ya contiene todos los archivos que puede.",
+  "96f235dddeb51e6c": "No se pudo importar la fuente. Comprueba tu conexión e inténtalo de nuevo.",
+  "ad65383fd42905bf": "Este archivo no es una fuente que se pueda leer. Elige un archivo TTF, OTF, WOFF o WOFF2.",
+  "bc077857055f6a45": "Importar una fuente",
+  "21179599c152e042": "Importa solo una fuente que tengas derecho a usar: se queda con este diseño y va en los archivos que exportas.",
+  "0bdeabed8ec20fdb": ["TTF, OTF, WOFF o WOFF2, hasta ", { "i": 1, "k": "size", "v": "v" }, " MB."],
+  "5a990a64ced19c24": "Elegir un archivo"
 }

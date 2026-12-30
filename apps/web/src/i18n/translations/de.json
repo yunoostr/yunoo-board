@@ -27684,7 +27684,6 @@
     ". Ihr Text steht in der Datei in Inter, wie auf der Zeichnung."
   ],
   "3741468b0dd10165": [["font"], " konnte nicht geladen werden"],
-  "34a4b294e52df6f4": "Der Text behält seine Schrift. Prüfe deine Verbindung und wähle sie dann noch einmal.",
   "04d6fb8cbeb10b67": "Schrift",
   "cb5f2101a3d2bc1c": ["Fehlende Schriften: ", ["names"], ". Ihr Text wird in Inter angezeigt."],
   "146af122d335c63e": [
@@ -27694,5 +27693,23 @@
   ],
   "56429643f7a29309": "Liste",
   "ddca30cbd8fd6ce8": "Aufzählung",
-  "80420869800efa4f": "Nummerierte Liste"
+  "80420869800efa4f": "Nummerierte Liste",
+  "9ddc553b79434f0d": "Schrift importieren …",
+  "80f0ce8dce31befd": "Der Text behält seine Schrift. Lade Yunoo neu und wähle sie dann noch einmal.",
+  "6bccc6623ab106bc": [
+    "Diese Schrift ist zu groß: Sie darf höchstens ",
+    ["size"],
+    " MB groß sein."
+  ],
+  "48c6539535c7115f": "Dieses Design enthält bereits so viele Dateien wie möglich.",
+  "96f235dddeb51e6c": "Die Schrift konnte nicht importiert werden. Prüfe deine Verbindung und versuche es noch einmal.",
+  "ad65383fd42905bf": "Diese Datei ist keine lesbare Schrift. Wähle eine TTF-, OTF-, WOFF- oder WOFF2-Datei.",
+  "bc077857055f6a45": "Schrift importieren",
+  "21179599c152e042": "Importiere nur eine Schrift, die du verwenden darfst: Sie bleibt bei diesem Design und kommt in die Dateien, die du exportierst.",
+  "0bdeabed8ec20fdb": [
+    "TTF, OTF, WOFF oder WOFF2, bis zu ",
+    { "i": 1, "k": "size", "v": "v" },
+    " MB."
+  ],
+  "5a990a64ced19c24": "Datei wählen"
 }

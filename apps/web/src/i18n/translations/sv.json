@@ -27305,7 +27305,6 @@
     ". Deras text är i Inter i filen, precis som på ritningen."
   ],
   "3741468b0dd10165": [["font"], " kunde inte läsas in"],
-  "34a4b294e52df6f4": "Texten behåller sitt typsnitt. Kontrollera anslutningen och välj det igen.",
   "04d6fb8cbeb10b67": "Typsnitt",
   "cb5f2101a3d2bc1c": ["Typsnitt som saknas: ", ["names"], ". Deras text visas i Inter."],
   "146af122d335c63e": [
@@ -27315,5 +27314,19 @@
   ],
   "56429643f7a29309": "Lista",
   "ddca30cbd8fd6ce8": "Punktlista",
-  "80420869800efa4f": "Numrerad lista"
+  "80420869800efa4f": "Numrerad lista",
+  "9ddc553b79434f0d": "Importera ett typsnitt …",
+  "80f0ce8dce31befd": "Texten behåller sitt typsnitt. Ladda om Yunoo och välj det igen.",
+  "6bccc6623ab106bc": ["Typsnittet är för stort: det får vara högst ", ["size"], " MB."],
+  "48c6539535c7115f": "Designen innehåller redan så många filer som den kan.",
+  "96f235dddeb51e6c": "Typsnittet kunde inte importeras. Kontrollera anslutningen och försök igen.",
+  "ad65383fd42905bf": "Filen är inte ett typsnitt som går att läsa. Välj en TTF-, OTF-, WOFF- eller WOFF2-fil.",
+  "bc077857055f6a45": "Importera ett typsnitt",
+  "21179599c152e042": "Importera bara ett typsnitt som du har rätt att använda: det sparas med designen och följer med i filerna du exporterar.",
+  "0bdeabed8ec20fdb": [
+    "TTF, OTF, WOFF eller WOFF2, upp till ",
+    { "i": 1, "k": "size", "v": "v" },
+    " MB."
+  ],
+  "5a990a64ced19c24": "Välj en fil"
 }
