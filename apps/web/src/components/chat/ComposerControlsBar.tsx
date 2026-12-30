@@ -6,6 +6,7 @@ import { useGT, useMessages } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerBotPicker, useComposerBot } from "./ComposerBotPicker";
+import { ComposerBotRun } from "./ComposerBotRun";
 import { ComposerControl } from "./ComposerControl";
 import {
   ComposerFooterModeControls,
@@ -32,6 +33,7 @@ import {
 } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
+import { useShowsNewThreadTeam } from "./NewThreadTeam";
 import { useNewComposerLayout } from "./useNewComposerLayout";
 
 /**
@@ -154,6 +156,10 @@ export function ComposerControlsBar(props: {
   });
   const controlSize = startAligned ? "xs" : "sm";
   const botState = useComposerBot({ environmentId, routeKind, routeThreadRef, draftId });
+  const showsTeam = useShowsNewThreadTeam(draftId ?? null);
+  // The faces over a new thread's field pick its bot, and a bot's main chat is always its own.
+  const hidesBotPicker =
+    showsTeam || (newLayout && botState.bot?.mainThreadId === routeThreadRef.threadId);
   const gt = useGT();
   const m = useMessages();
   const applyThreadModelPick = useApplyThreadModelPick();
@@ -272,14 +278,26 @@ export function ComposerControlsBar(props: {
     </ComposerControl>
   ) : (
     <>
-      <ComposerBotPicker
-        state={botState}
-        size={controlSize}
-        disabled={isSendBusy}
-        onSelect={() => onMultipleModelSelectionsChange(null)}
-      />
+      {hidesBotPicker ? null : (
+        <ComposerBotPicker
+          state={botState}
+          size={controlSize}
+          disabled={isSendBusy}
+          onSelect={() => onMultipleModelSelectionsChange(null)}
+        />
+      )}
       {/* A bot's model, effort and permissions are its own. */}
-      {botState.bot === null ? composerModelPicker : null}
+      {botState.bot === null ? (
+        composerModelPicker
+      ) : newLayout ? (
+        <ComposerBotRun
+          bot={botState.bot}
+          started={routeKind === "server"}
+          selection={selectedModelSelection}
+          runtimeMode={compatibleRuntimeMode}
+          entries={providerInstanceEntries}
+        />
+      ) : null}
 
       {botState.bot !== null ? null : (
         <>

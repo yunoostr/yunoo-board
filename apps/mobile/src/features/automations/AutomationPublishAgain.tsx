@@ -229,7 +229,7 @@ export function AutomationPublishAgain(props: {
 }
 
 /** Why publishing closes an address open to the Internet, as the server decides; null when it does not. */
-const closesAddress = (
+export const closesAddress = (
   internet: AutomationInternet | undefined,
   next: AutomationTrigger | null,
 ): "noCall" | "unsigned" | null => {

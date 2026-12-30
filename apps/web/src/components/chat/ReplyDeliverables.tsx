@@ -20,7 +20,7 @@ import { DownloadIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
-import { useClientSettings } from "~/hooks/useSettings";
+import { useNewDesign } from "~/hooks/useNewDesign";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -141,7 +141,7 @@ function DeliverableRow({
   /** The link to show instead, at the height the row already had. */
   link?: ReactNode;
 }) {
-  const newDesign = useClientSettings((settings) => settings.newDesignEnabled);
+  const newDesign = useNewDesign();
   return (
     <li className="grid items-center text-sm *:[grid-area:1/1]">
       <div
@@ -233,7 +233,7 @@ function ReplyFileRow({
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
-  const newDesign = useClientSettings((settings) => settings.newDesignEnabled);
+  const newDesign = useNewDesign();
   const { environmentId, threadId } = threadRef;
   const access = useFilesystemReadAccess(environmentId, m);
   const targetAt = (path: string) => {
@@ -393,7 +393,7 @@ function ReplyChangeRequestRow({
   const gt = useGT();
   const m = useMessages();
   const openPrLink = useOpenPrLink(threadRef);
-  const newDesign = useClientSettings((settings) => settings.newDesignEnabled);
+  const newDesign = useNewDesign();
   const thread = useQuietThreadShell(threadRef);
   const link = sourceControlClients.parseChangeRequestUrl(url)?.link ?? null;
   // Only what Yunoo already holds: the thread's saved link and the answers other views got.
