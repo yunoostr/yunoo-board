@@ -150,6 +150,34 @@ while the panel is open, even when that element is deleted.
 - **A color under a drag is shown and not sent.** Work out what is sent from the saved elements: the
   shown ones already have some of what the change adds.
 
+### Several elements
+
+What is selected is a list of ids. What acts on it is in
+[`designArrange.ts`](../../apps/web/src/components/design/designArrange.ts), and each action is one
+batch, so one undo.
+
+- **Such a batch is never put on top of someone else's change** (`isOnTop` is false). If one element
+  changed meanwhile, all of it is refused and a message says so: half of an alignment is no
+  alignment.
+- **Every action starts from `outermost` or `movable`.** The first leaves out an element that is
+  chosen with its holder, or it would move twice. The second also leaves out what is locked, by
+  itself or by what holds it. Only copying, hiding and locking take locked elements.
+- **A group has no edges of its own on the screen.** Its `outline` is around what it holds now; its
+  `box` says only what it turns around. Use `outlinePlace` for what a person sees and `placeOf` for
+  what is saved.
+- **Several elements, or a group, change size to scale**: places, strokes, corners, effects and
+  letters alike. A new setting that is a length goes into `looksToScale`. A group with something
+  locked in it can be moved and turned, not resized.
+- **A group goes when it holds nothing**, in the batch that emptied it: nobody could select it.
+- **An area does not take the frame it is drawn in.** A frame on the page that holds something is
+  taken only whole; otherwise the area was meant for what is in it.
+- **Guides are worked out in the space of the frame that takes the element**
+  ([`designGuides.ts`](../../apps/web/src/components/design/designGuides.ts)), so they follow a turned
+  frame. They come from what is on screen, except what is hidden or moving. Control or Command leaves
+  them out while it is held.
+- **The keys of the drawing go before those of the app.** The editor lists them in
+  `data-own-shortcuts`, and the app's own handler, which hears a key first, lets them through.
+
 ### Sending a change
 
 A change is shown at once, on top of the file, and sent by
@@ -189,7 +217,8 @@ Each window keeps its own history, in memory, for as long as the app is open
   place goes back together or not at all: half of it would be nowhere the element ever was. The rest
   of its place is not the step's, so a move is undone though someone resized the element since.
 - **A new element goes away only with nothing of someone else in it**; a deleted one comes back with
-  `restore`, which returns exactly what went along.
+  `restore`, which returns exactly what went along. What was taken out of a group goes back into it
+  after the group is back; what was put into a new one leaves it before it goes.
 - **An undo is never put on top of someone else's change.** Refused, it is back in the history, and
   refused again it leaves it, or nothing before it could be undone.
 - **Undoing is a change like any other**, and what it did is the step to redo.
@@ -270,6 +299,9 @@ under the pages. What is in front comes first, the reverse of the order keys.
 [`export/`](../../apps/web/src/components/design/export) makes a PNG or an SVG of the selected
 element, in the browser and from what is shown: an old version exports that version, and someone who
 may only read can export too. Nothing is sent to the server.
+
+One element is exported at a time. With several selected, the panel says so and makes no file. A group
+is exported around what it holds, not with its own box.
 
 - **A PNG is drawn by the canvas's own component.** `DesignShape` is rendered apart, written as HTML
   in an SVG `foreignObject`, and the browser paints that at the chosen scale. Do not draw shapes a

@@ -43,8 +43,9 @@ interface Outcome {
 
 export interface DesignExportProps {
   readonly tree: DesignTree | null;
-  /** What is selected. */
+  /** What is selected, when it is only one. */
   readonly node: DesignNode | null;
+  readonly isSeveral: boolean;
 }
 
 /** The export in the side panel. Closed, it prepares nothing. */
@@ -97,7 +98,14 @@ export function DesignExportButton({
   );
 }
 
-function ExportSettings({ tree, node }: DesignExportProps) {
+function ExportSettings({ tree, node, isSeveral }: DesignExportProps) {
+  if (isSeveral) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        <T>One element, group or frame is exported at a time. Select only one.</T>
+      </p>
+    );
+  }
   if (tree === null || node === null) {
     return (
       <p className="text-muted-foreground text-sm">
