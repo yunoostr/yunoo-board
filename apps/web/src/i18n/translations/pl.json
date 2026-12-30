@@ -4189,7 +4189,6 @@
   "50a7302620702fd1": "Wysyłanie opinii do OpenAI...",
   "56b08973f1be2a25": "Opinia wysłana do OpenAI",
   "46192a8d0101dc1d": ["Identyfikator wątku: ", ["feedbackId"]],
-  "f401263313450c8f": ["Nowy wątek: ", ["name"]],
   "dd07bcf545851ad4": "Nie udało się wysłać opinii do OpenAI",
   "b194c0c461e28712": ["Opinia wysłana do OpenAI.\n\nIdentyfikator wątku: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Nie udało się wysłać opinii do OpenAI.\n\n", ["errorMessage"]],
@@ -6114,7 +6113,6 @@
       }
     ]
   ],
-  "19fdff6f58e677ea": "Wątek",
   "7791742364cd45b9": [
     [
       "status",
@@ -6129,6 +6127,7 @@
       }
     ]
   ],
+  "19fdff6f58e677ea": "Wątek",
   "27ed0fe1082a5cd1": [
     [
       "status",
@@ -8204,8 +8203,8 @@
     "..."
   ],
   "599453e38fabc528": "Przygotowywanie lokalnego...",
-  "9def2843bdda4fe1": "Ukryj terminal",
   "409d4e3b30b7277b": "Lokalnie",
+  "9def2843bdda4fe1": "Ukryj terminal",
   "114edde9e2c5b90c": "Przygotowywanie katalogu roboczego...",
   "c9f1f42e42062d68": "Katalog roboczy",
   "342fce3f0f370020": [
@@ -11084,8 +11083,8 @@
   "4d1965d44659d1a7": ["Poproś o przygotowanie ponownie: ", ["name"]],
   "b3082759ca96ce75": ["Zmianę proponuje ", ["name"]],
   "f6b2557e2920c3d1": ["Propozycja od ", ["name"]],
-  "70c959a28eca0202": "Wybierz, co pokazuje karta Szczegóły. Na karcie kliknij prawym przyciskiem, aby otworzyć tę listę, lub przeciągnij element, aby go przenieść.",
   "b50c422a07bb97f2": "Propozycja",
+  "70c959a28eca0202": "Wybierz, co pokazuje karta Szczegóły. Na karcie kliknij prawym przyciskiem, aby otworzyć tę listę, lub przeciągnij element, aby go przenieść.",
   "247c4d3576d732db": ["To, co proponuje ", ["name"], ", zostało odrzucone."],
   "26258467e9153704": "Nie ma tu już nic do sprawdzenia.",
   "ad2bc041963136b3": [["name"], " przygotowuje ją ponownie. Pojawi się tutaj, gdy będzie gotowa."],
@@ -11637,8 +11636,8 @@
   "93efe2d31392f93f": "Wstrzymano",
   "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
   "f8b9525ede6a6bf5": "Ostatni zaplanowany termin został pominięty: Yunoo było wyłączone",
-  "d2153eefca9f01ef": [["done"], " z ", ["total"]],
   "418c1721efc9c9e5": ["Działa od ", ["when"]],
+  "d2153eefca9f01ef": [["done"], " z ", ["total"]],
   "97df44dab3fd5a35": [["when"], ": zakończona"],
   "eab07709f5ffa2ef": [["when"], ": zatrzymana przed końcem"],
   "b2626189c12d1495": ["Zatrzymana ", ["when"], ": krok się nie powiódł"],
@@ -13493,8 +13492,8 @@
   "2c283e575bd29741": "Multimedia",
   "b03fcaabf3fbb5a4": "Pokaż zrzut ekranu",
   "f25f86888fdd2484": "Pokaż JSON dostępności",
-  "a2e0a54e208cbf35": "Rozmowa",
   "1751980789931c79": "Pokaż wyodrębniony tekst",
+  "a2e0a54e208cbf35": "Rozmowa",
   "51e0f242bd644054": "Rozwinięty podgląd wideo",
   "3ec8b826fe5d5456": "Rozwinięty podgląd obrazu",
   "d9a3a57899d29e65": "Anuluj rysowanie",
@@ -17145,8 +17144,8 @@
   "33d42c9d59f5feb3": "Nie udało się zapisać ustawień. Spróbuj ponownie.",
   "271368293f28803c": "Witamy",
   "6736fa884520a914": "Projekty · gdy pierwszy agent będzie gotowy",
-  "6bec74bca6af9f44": "Gdzie działa",
   "20ef7845b99603bb": "Importowanie…",
+  "6bec74bca6af9f44": "Gdzie działa",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -17593,6 +17592,7 @@
   "6d3317b4cf8f0db7": "Checkout",
   "904fe8fd1930af4f": "Otwórz ponownie",
   "7e9bfc5116140d9e": "Użyj bez projektu",
+  "f401263313450c8f": ["Nowy wątek: ", ["name"]],
   "27642c7640321f3b": "Nie udało się otworzyć podlinkowanego promptu",
   "261991dd979b4b5a": "Nie udało się skopiować linku do promptu",
   "c677c4eeee78cf78": "Ten prompt zawierał ukryte znaki, może być złośliwy",

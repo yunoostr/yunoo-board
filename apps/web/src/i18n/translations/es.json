@@ -3519,7 +3519,6 @@
   "50a7302620702fd1": "Enviando comentarios a OpenAI...",
   "56b08973f1be2a25": "Comentarios enviados a OpenAI",
   "46192a8d0101dc1d": ["ID del hilo: ", ["feedbackId"]],
-  "f401263313450c8f": ["Nuevo hilo con ", ["name"]],
   "dd07bcf545851ad4": "No se pudieron enviar los comentarios a OpenAI",
   "b194c0c461e28712": ["Comentarios enviados a OpenAI.\n\nID del hilo: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["No se pudieron enviar los comentarios a OpenAI.\n\n", ["errorMessage"]],
@@ -5413,7 +5412,6 @@
       }
     ]
   ],
-  "19fdff6f58e677ea": "El hilo",
   "7791742364cd45b9": [
     [
       "status",
@@ -5428,6 +5426,7 @@
       }
     ]
   ],
+  "19fdff6f58e677ea": "El hilo",
   "27ed0fe1082a5cd1": [
     [
       "status",
@@ -7454,8 +7453,8 @@
     "..."
   ],
   "599453e38fabc528": "Preparando local...",
-  "9def2843bdda4fe1": "Ocultar el terminal",
   "409d4e3b30b7277b": "Local",
+  "9def2843bdda4fe1": "Ocultar el terminal",
   "114edde9e2c5b90c": "Preparando el worktree...",
   "c9f1f42e42062d68": "Worktree",
   "342fce3f0f370020": [
@@ -10127,8 +10126,8 @@
   "4d1965d44659d1a7": ["Pedir a ", ["name"], " que la rehaga"],
   "b3082759ca96ce75": ["Cambio propuesto por ", ["name"]],
   "f6b2557e2920c3d1": ["La propuesta de ", ["name"]],
-  "70c959a28eca0202": "Elige qué muestra la pestaña Detalles. En la pestaña, haz clic derecho para ver esta lista o arrastra un elemento para moverlo.",
   "b50c422a07bb97f2": "Una propuesta",
+  "70c959a28eca0202": "Elige qué muestra la pestaña Detalles. En la pestaña, haz clic derecho para ver esta lista o arrastra un elemento para moverlo.",
   "247c4d3576d732db": ["Se rechazó lo que ", ["name"], " había preparado."],
   "26258467e9153704": "Ya no hay nada que revisar aquí.",
   "ad2bc041963136b3": [["name"], " la está rehaciendo. Aparecerá aquí cuando esté lista."],
@@ -10663,8 +10662,8 @@
   "93efe2d31392f93f": "En pausa",
   "f0448589a20f31cc": ["En pausa desde ", ["when"]],
   "f8b9525ede6a6bf5": "Se perdió la última hora prevista: Yunoo estaba apagado",
-  "d2153eefca9f01ef": [["done"], " de ", ["total"]],
   "418c1721efc9c9e5": ["En curso desde ", ["when"]],
+  "d2153eefca9f01ef": [["done"], " de ", ["total"]],
   "97df44dab3fd5a35": [["when"], ": terminada"],
   "eab07709f5ffa2ef": [["when"], ": detenida antes del final"],
   "b2626189c12d1495": ["Detenida ", ["when"], ": un paso falló"],
@@ -12322,8 +12321,8 @@
   "2c283e575bd29741": "Multimedia",
   "b03fcaabf3fbb5a4": "Mostrar captura de pantalla",
   "f25f86888fdd2484": "Mostrar JSON de accesibilidad",
-  "a2e0a54e208cbf35": "Conversación",
   "1751980789931c79": "Mostrar texto extraído",
+  "a2e0a54e208cbf35": "Conversación",
   "51e0f242bd644054": "Vista previa ampliada del vídeo",
   "3ec8b826fe5d5456": "Vista previa ampliada de la imagen",
   "d9a3a57899d29e65": "Cancelar dibujo",
@@ -15865,8 +15864,8 @@
   "33d42c9d59f5feb3": "No se pudieron guardar tus ajustes. Vuelve a intentarlo.",
   "271368293f28803c": "Te damos la bienvenida",
   "6736fa884520a914": "Proyectos · cuando tu primer agente esté listo",
-  "6bec74bca6af9f44": "Dónde se ejecuta",
   "20ef7845b99603bb": "Importando…",
+  "6bec74bca6af9f44": "Dónde se ejecuta",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -16280,6 +16279,7 @@
   "6d3317b4cf8f0db7": "Hacer checkout",
   "904fe8fd1930af4f": "Volver a abrirlo",
   "7e9bfc5116140d9e": "Usar sin proyecto",
+  "f401263313450c8f": ["Nuevo hilo con ", ["name"]],
   "27642c7640321f3b": "No se pudo abrir el prompt enlazado",
   "261991dd979b4b5a": "No se pudo copiar el enlace del prompt",
   "c677c4eeee78cf78": "Este prompt tenía caracteres ocultos; puede ser malicioso",

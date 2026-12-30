@@ -3521,7 +3521,6 @@
   "50a7302620702fd1": "Envoi des commentaires à OpenAI...",
   "56b08973f1be2a25": "Commentaires envoyés à OpenAI",
   "46192a8d0101dc1d": ["ID du fil : ", ["feedbackId"]],
-  "f401263313450c8f": ["Nouveau fil avec ", ["name"]],
   "dd07bcf545851ad4": "Impossible d’envoyer les commentaires à OpenAI",
   "b194c0c461e28712": ["Commentaires envoyés à OpenAI.\n\nID du fil : `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Impossible d’envoyer les commentaires à OpenAI.\n\n", ["errorMessage"]],
@@ -5415,7 +5414,6 @@
       }
     ]
   ],
-  "19fdff6f58e677ea": "Le fil",
   "7791742364cd45b9": [
     [
       "status",
@@ -5430,6 +5428,7 @@
       }
     ]
   ],
+  "19fdff6f58e677ea": "Le fil",
   "27ed0fe1082a5cd1": [
     [
       "status",
@@ -7474,8 +7473,8 @@
     "..."
   ],
   "599453e38fabc528": "Préparation en local...",
-  "9def2843bdda4fe1": "Masquer le terminal",
   "409d4e3b30b7277b": "Local",
+  "9def2843bdda4fe1": "Masquer le terminal",
   "114edde9e2c5b90c": "Préparation du worktree...",
   "c9f1f42e42062d68": "Worktree",
   "342fce3f0f370020": [
@@ -10177,8 +10176,8 @@
   "4d1965d44659d1a7": ["Demander à ", ["name"], " de la refaire"],
   "b3082759ca96ce75": ["Changement proposé par ", ["name"]],
   "f6b2557e2920c3d1": ["La proposition de ", ["name"]],
-  "70c959a28eca0202": "Choisissez ce qu'affiche l'onglet Détails. Dans l'onglet, faites un clic droit pour retrouver cette liste, ou faites glisser un élément pour le déplacer.",
   "b50c422a07bb97f2": "Une proposition",
+  "70c959a28eca0202": "Choisissez ce qu'affiche l'onglet Détails. Dans l'onglet, faites un clic droit pour retrouver cette liste, ou faites glisser un élément pour le déplacer.",
   "247c4d3576d732db": ["Ce que ", ["name"], " avait préparé a été refusé."],
   "26258467e9153704": "Il n'y a plus rien à relire ici.",
   "ad2bc041963136b3": [["name"], " la refait. Elle s'affichera ici dès qu'elle sera prête."],
@@ -10720,8 +10719,8 @@
   "93efe2d31392f93f": "En pause",
   "f0448589a20f31cc": ["En pause depuis ", ["when"]],
   "f8b9525ede6a6bf5": "La dernière fois prévue a été manquée : Yunoo était éteint",
-  "d2153eefca9f01ef": [["done"], " sur ", ["total"]],
   "418c1721efc9c9e5": ["En cours depuis ", ["when"]],
+  "d2153eefca9f01ef": [["done"], " sur ", ["total"]],
   "97df44dab3fd5a35": [["when"], " : terminée"],
   "eab07709f5ffa2ef": [["when"], " : arrêtée avant la fin"],
   "b2626189c12d1495": ["Arrêtée ", ["when"], " : une étape a échoué"],
@@ -12412,8 +12411,8 @@
   "2c283e575bd29741": "Médias",
   "b03fcaabf3fbb5a4": "Afficher la capture d’écran",
   "f25f86888fdd2484": "Afficher le JSON d’accessibilité",
-  "a2e0a54e208cbf35": "Conversation",
   "1751980789931c79": "Afficher le texte extrait",
+  "a2e0a54e208cbf35": "Conversation",
   "51e0f242bd644054": "Aperçu vidéo agrandi",
   "3ec8b826fe5d5456": "Aperçu d’image agrandi",
   "d9a3a57899d29e65": "Annuler le dessin",
@@ -15972,8 +15971,8 @@
   "33d42c9d59f5feb3": "Impossible d’enregistrer vos paramètres. Réessayez.",
   "271368293f28803c": "Bienvenue",
   "6736fa884520a914": "Projets · après votre premier agent prêt",
-  "6bec74bca6af9f44": "Où ça tourne",
   "20ef7845b99603bb": "Import…",
+  "6bec74bca6af9f44": "Où ça tourne",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -16383,6 +16382,7 @@
   "6d3317b4cf8f0db7": "Récupérer",
   "904fe8fd1930af4f": "L’ouvrir à nouveau",
   "7e9bfc5116140d9e": "Utiliser sans projet",
+  "f401263313450c8f": ["Nouveau fil avec ", ["name"]],
   "27642c7640321f3b": "Impossible d’ouvrir le prompt lié",
   "261991dd979b4b5a": "Impossible de copier le lien du prompt",
   "c677c4eeee78cf78": "Ce prompt contenait des caractères cachés, il est peut-être malveillant",

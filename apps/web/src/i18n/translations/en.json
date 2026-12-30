@@ -3430,7 +3430,6 @@
   "50a7302620702fd1": "Sending feedback to OpenAI...",
   "56b08973f1be2a25": "Feedback sent to OpenAI",
   "46192a8d0101dc1d": ["Thread ID: ", ["feedbackId"]],
-  "f401263313450c8f": ["New thread with ", ["name"]],
   "dd07bcf545851ad4": "Could not send feedback to OpenAI",
   "b194c0c461e28712": ["Feedback sent to OpenAI.\n\nThread ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Could not send feedback to OpenAI.\n\n", ["errorMessage"]],
@@ -5306,7 +5305,6 @@
       }
     ]
   ],
-  "19fdff6f58e677ea": "The thread",
   "7791742364cd45b9": [
     [
       "status",
@@ -5321,6 +5319,7 @@
       }
     ]
   ],
+  "19fdff6f58e677ea": "The thread",
   "27ed0fe1082a5cd1": [
     [
       "status",
@@ -7318,8 +7317,8 @@
     "..."
   ],
   "599453e38fabc528": "Preparing local...",
-  "9def2843bdda4fe1": "Hide the terminal",
   "409d4e3b30b7277b": "Local",
+  "9def2843bdda4fe1": "Hide the terminal",
   "114edde9e2c5b90c": "Preparing worktree...",
   "c9f1f42e42062d68": "Worktree",
   "342fce3f0f370020": [
@@ -9981,8 +9980,8 @@
   "4d1965d44659d1a7": ["Ask ", ["name"], " to make it again"],
   "b3082759ca96ce75": ["Change proposed by ", ["name"]],
   "f6b2557e2920c3d1": [["name"], "'s proposal"],
-  "70c959a28eca0202": "Choose what the Details tab shows. In the tab, right-click for this list or drag an item to move it.",
   "b50c422a07bb97f2": "A proposal",
+  "70c959a28eca0202": "Choose what the Details tab shows. In the tab, right-click for this list or drag an item to move it.",
   "247c4d3576d732db": ["What ", ["name"], " prepared was refused."],
   "26258467e9153704": "There is nothing to review here any more.",
   "ad2bc041963136b3": [["name"], " is making it again. It will show here once it is ready."],
@@ -10505,8 +10504,8 @@
   "93efe2d31392f93f": "Paused",
   "f0448589a20f31cc": ["Paused since ", ["when"]],
   "f8b9525ede6a6bf5": "The last planned time was missed: Yunoo was off",
-  "d2153eefca9f01ef": [["done"], " of ", ["total"]],
   "418c1721efc9c9e5": ["Running since ", ["when"]],
+  "d2153eefca9f01ef": [["done"], " of ", ["total"]],
   "97df44dab3fd5a35": [["when"], ": finished"],
   "eab07709f5ffa2ef": [["when"], ": stopped before the end"],
   "b2626189c12d1495": ["Stopped ", ["when"], ": a step failed"],
@@ -12116,8 +12115,8 @@
   "2c283e575bd29741": "Media",
   "b03fcaabf3fbb5a4": "Show screenshot",
   "f25f86888fdd2484": "Show accessibility JSON",
-  "a2e0a54e208cbf35": "Conversation",
   "1751980789931c79": "Show extracted text",
+  "a2e0a54e208cbf35": "Conversation",
   "51e0f242bd644054": "Expanded video preview",
   "3ec8b826fe5d5456": "Expanded image preview",
   "d9a3a57899d29e65": "Cancel drawing",
@@ -15588,8 +15587,8 @@
   "33d42c9d59f5feb3": "Your settings could not be saved. Try again.",
   "271368293f28803c": "Welcome",
   "6736fa884520a914": "Projects · after your first agent is ready",
-  "6bec74bca6af9f44": "Where it runs",
   "20ef7845b99603bb": "Importing…",
+  "6bec74bca6af9f44": "Where it runs",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -16000,6 +15999,7 @@
   "6d3317b4cf8f0db7": "Check out",
   "904fe8fd1930af4f": "Open it again",
   "7e9bfc5116140d9e": "Use without project",
+  "f401263313450c8f": ["New thread with ", ["name"]],
   "27642c7640321f3b": "Could not open the linked prompt",
   "261991dd979b4b5a": "Could not copy the prompt link",
   "c677c4eeee78cf78": "This prompt had hidden characters, it may be malicious",

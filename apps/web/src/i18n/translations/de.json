@@ -3539,7 +3539,6 @@
   "50a7302620702fd1": "Feedback wird an OpenAI gesendet...",
   "56b08973f1be2a25": "Feedback an OpenAI gesendet",
   "46192a8d0101dc1d": ["Thread-ID: ", ["feedbackId"]],
-  "f401263313450c8f": ["Neuer Thread mit ", ["name"]],
   "dd07bcf545851ad4": "Feedback konnte nicht an OpenAI gesendet werden",
   "b194c0c461e28712": ["Feedback an OpenAI gesendet.\n\nThread-ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Feedback konnte nicht an OpenAI gesendet werden.\n\n", ["errorMessage"]],
@@ -5453,7 +5452,6 @@
       }
     ]
   ],
-  "19fdff6f58e677ea": "Der Thread",
   "7791742364cd45b9": [
     [
       "status",
@@ -5468,6 +5466,7 @@
       }
     ]
   ],
+  "19fdff6f58e677ea": "Der Thread",
   "27ed0fe1082a5cd1": [
     [
       "status",
@@ -7490,8 +7489,8 @@
     ]
   ],
   "599453e38fabc528": "Lokal wird vorbereitet...",
-  "9def2843bdda4fe1": "Terminal ausblenden",
   "409d4e3b30b7277b": "Lokal",
+  "9def2843bdda4fe1": "Terminal ausblenden",
   "114edde9e2c5b90c": "Worktree wird vorbereitet...",
   "c9f1f42e42062d68": "Worktree",
   "342fce3f0f370020": [
@@ -10219,8 +10218,8 @@
   "4d1965d44659d1a7": [["name"], " bitten, ihn neu zu machen"],
   "b3082759ca96ce75": ["Änderung vorgeschlagen von ", ["name"]],
   "f6b2557e2920c3d1": ["Vorschlag von ", ["name"]],
-  "70c959a28eca0202": "Wählen Sie, was der Tab „Details“ zeigt. Im Tab öffnet ein Rechtsklick diese Liste; ziehen Sie ein Element, um es zu verschieben.",
   "b50c422a07bb97f2": "Ein Vorschlag",
+  "70c959a28eca0202": "Wählen Sie, was der Tab „Details“ zeigt. Im Tab öffnet ein Rechtsklick diese Liste; ziehen Sie ein Element, um es zu verschieben.",
   "247c4d3576d732db": ["Was ", ["name"], " vorbereitet hat, wurde abgelehnt."],
   "26258467e9153704": "Hier gibt es nichts mehr zu prüfen.",
   "ad2bc041963136b3": [["name"], " macht ihn neu. Er erscheint hier, sobald er bereit ist."],
@@ -10774,8 +10773,8 @@
   "93efe2d31392f93f": "Pausiert",
   "f0448589a20f31cc": ["Pausiert seit ", ["when"]],
   "f8b9525ede6a6bf5": "Der letzte geplante Zeitpunkt wurde verpasst: Yunoo war aus",
-  "d2153eefca9f01ef": [["done"], " von ", ["total"]],
   "418c1721efc9c9e5": ["Läuft seit ", ["when"]],
+  "d2153eefca9f01ef": [["done"], " von ", ["total"]],
   "97df44dab3fd5a35": [["when"], ": beendet"],
   "eab07709f5ffa2ef": [["when"], ": vor dem Ende gestoppt"],
   "b2626189c12d1495": ["Angehalten ", ["when"], ": ein Schritt ist fehlgeschlagen"],
@@ -12482,8 +12481,8 @@
   "2c283e575bd29741": "Medien",
   "b03fcaabf3fbb5a4": "Screenshot anzeigen",
   "f25f86888fdd2484": "Barrierefreiheits-JSON anzeigen",
-  "a2e0a54e208cbf35": "Unterhaltung",
   "1751980789931c79": "Extrahierten Text anzeigen",
+  "a2e0a54e208cbf35": "Unterhaltung",
   "51e0f242bd644054": "Vergrößerte Videovorschau",
   "3ec8b826fe5d5456": "Vergrößerte Bildvorschau",
   "d9a3a57899d29e65": "Zeichnen abbrechen",
@@ -16079,8 +16078,8 @@
   "33d42c9d59f5feb3": "Deine Einstellungen konnten nicht gespeichert werden. Versuche es erneut.",
   "271368293f28803c": "Willkommen",
   "6736fa884520a914": "Projekte · nach deinem ersten bereiten Agenten",
-  "6bec74bca6af9f44": "Wo es läuft",
   "20ef7845b99603bb": "Wird importiert…",
+  "6bec74bca6af9f44": "Wo es läuft",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -16496,6 +16495,7 @@
   "6d3317b4cf8f0db7": "Auschecken",
   "904fe8fd1930af4f": "Erneut öffnen",
   "7e9bfc5116140d9e": "Ohne Projekt verwenden",
+  "f401263313450c8f": ["Neuer Thread mit ", ["name"]],
   "27642c7640321f3b": "Der verlinkte Prompt konnte nicht geöffnet werden",
   "261991dd979b4b5a": "Der Prompt-Link konnte nicht kopiert werden",
   "c677c4eeee78cf78": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",

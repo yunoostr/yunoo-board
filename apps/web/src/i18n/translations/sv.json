@@ -3489,7 +3489,6 @@
   "50a7302620702fd1": "Skickar feedback till OpenAI...",
   "56b08973f1be2a25": "Feedback skickad till OpenAI",
   "46192a8d0101dc1d": ["Tråd-ID: ", ["feedbackId"]],
-  "f401263313450c8f": ["Ny tråd med ", ["name"]],
   "dd07bcf545851ad4": "Kunde inte skicka feedback till OpenAI",
   "b194c0c461e28712": ["Feedback skickad till OpenAI.\n\nTråd-ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Kunde inte skicka feedback till OpenAI.\n\n", ["errorMessage"]],
@@ -5379,7 +5378,6 @@
       }
     ]
   ],
-  "19fdff6f58e677ea": "Tråden",
   "7791742364cd45b9": [
     [
       "status",
@@ -5394,6 +5392,7 @@
       }
     ]
   ],
+  "19fdff6f58e677ea": "Tråden",
   "27ed0fe1082a5cd1": [
     [
       "status",
@@ -7398,8 +7397,8 @@
     "..."
   ],
   "599453e38fabc528": "Förbereder lokalt...",
-  "9def2843bdda4fe1": "Dölj terminalen",
   "409d4e3b30b7277b": "Lokalt",
+  "9def2843bdda4fe1": "Dölj terminalen",
   "114edde9e2c5b90c": "Förbereder worktree...",
   "c9f1f42e42062d68": "Worktree",
   "342fce3f0f370020": [
@@ -10071,8 +10070,8 @@
   "4d1965d44659d1a7": ["Be ", ["name"], " göra om det"],
   "b3082759ca96ce75": ["Ändring föreslagen av ", ["name"]],
   "f6b2557e2920c3d1": ["Förslag från ", ["name"]],
-  "70c959a28eca0202": "Välj vad fliken Detaljer visar. Högerklicka i fliken för den här listan eller dra ett objekt för att flytta det.",
   "b50c422a07bb97f2": "Ett förslag",
+  "70c959a28eca0202": "Välj vad fliken Detaljer visar. Högerklicka i fliken för den här listan eller dra ett objekt för att flytta det.",
   "247c4d3576d732db": ["Det som ", ["name"], " förberedde avböjdes."],
   "26258467e9153704": "Det finns inget kvar att granska här.",
   "ad2bc041963136b3": [["name"], " gör om det. Det visas här när det är klart."],
@@ -10608,8 +10607,8 @@
   "93efe2d31392f93f": "Pausad",
   "f0448589a20f31cc": ["Pausad sedan ", ["when"]],
   "f8b9525ede6a6bf5": "Den senaste planerade tiden missades: Yunoo var avstängt",
-  "d2153eefca9f01ef": [["done"], " av ", ["total"]],
   "418c1721efc9c9e5": ["Körs sedan ", ["when"]],
+  "d2153eefca9f01ef": [["done"], " av ", ["total"]],
   "97df44dab3fd5a35": [["when"], ": klar"],
   "eab07709f5ffa2ef": [["when"], ": stoppad före slutet"],
   "b2626189c12d1495": ["Stoppad ", ["when"], ": ett steg misslyckades"],
@@ -12250,8 +12249,8 @@
   "2c283e575bd29741": "Media",
   "b03fcaabf3fbb5a4": "Visa skärmbild",
   "f25f86888fdd2484": "Visa tillgänglighets-JSON",
-  "a2e0a54e208cbf35": "Konversation",
   "1751980789931c79": "Visa extraherad text",
+  "a2e0a54e208cbf35": "Konversation",
   "51e0f242bd644054": "Expanderad videoförhandsvisning",
   "3ec8b826fe5d5456": "Expanderad bildförhandsvisning",
   "d9a3a57899d29e65": "Avbryt ritning",
@@ -15756,8 +15755,8 @@
   "33d42c9d59f5feb3": "Dina inställningar kunde inte sparas. Försök igen.",
   "271368293f28803c": "Välkommen",
   "6736fa884520a914": "Projekt · när din första agent är redo",
-  "6bec74bca6af9f44": "Var det körs",
   "20ef7845b99603bb": "Importerar…",
+  "6bec74bca6af9f44": "Var det körs",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -16160,6 +16159,7 @@
   "6d3317b4cf8f0db7": "Checka ut",
   "904fe8fd1930af4f": "Öppna den igen",
   "7e9bfc5116140d9e": "Använd utan projekt",
+  "f401263313450c8f": ["Ny tråd med ", ["name"]],
   "27642c7640321f3b": "Kunde inte öppna den länkade prompten",
   "261991dd979b4b5a": "Kunde inte kopiera promptlänken",
   "c677c4eeee78cf78": "Den här prompten hade dolda tecken och kan vara skadlig",
