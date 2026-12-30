@@ -291,6 +291,9 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
     };
     // One machine is told of the look; the repairs copy it to the others, now or once they are back.
     const at = look.name === null ? defaultAt : space.parts.find((part) => editable.includes(part));
+    // A copy of a machine's own space has the name that machine had: sent as it is now, for the
+    // machine to know its own name when this version reaches it.
+    const nameNow = defaultAt === undefined || at === defaultAt ? {} : { name: space.name };
     const first = Object.keys(look).length > 0 && at !== undefined ? [at] : [];
     for (const environmentId of new Set([...first, ...removed.keys(), ...added.keys()])) {
       const addBots = added.get(environmentId);
@@ -301,7 +304,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
             environmentId,
             input: {
               id: space.id,
-              ...(isFirst ? look : {}),
+              ...(isFirst ? { ...nameNow, ...look } : {}),
               ...(isFirst && space.parts.length > 1 ? { after: space.updatedAt } : {}),
               ...(addBots === undefined ? {} : { addBots }),
               ...(removeBots === undefined ? {} : { removeBots }),

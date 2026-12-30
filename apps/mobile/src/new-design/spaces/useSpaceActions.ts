@@ -72,7 +72,8 @@ export function useAddBotsToSpace() {
 }
 
 /** The spaces a bot can go in, whichever machine they are on. */
-const openToBots = (view: SpaceView) => view.spaces.filter((space) => space.id !== UNSENT_SPACE_ID);
+const openToBots = (view: SpaceView) =>
+  view.spaces.filter((space) => space.id !== UNSENT_SPACE_ID && space.isLeaving === undefined);
 
 /**
  * The spaces a bot can go in, and the move, which offers to be taken back. Null while there is no

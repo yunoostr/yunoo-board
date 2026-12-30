@@ -17,7 +17,7 @@ import {
   shownSpaces,
   spacesStatus,
 } from "@yunoo/client-runtime/state/spaces";
-import { type EnvironmentId, inboxBadgeCount } from "@yunoo/contracts";
+import { type EnvironmentId, inboxBadgeCount, type SpaceUpdateInput } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -26,6 +26,7 @@ import { appAtomRegistry } from "./atom-registry";
 import { useInbox } from "./inbox";
 import { mobilePreferencesAtom, saveMobilePreferences } from "./preferences";
 import { environmentPresentations } from "./presentation";
+import { readSpaceImage } from "./space-image-copy";
 import { liveSpaces, type MachineSpaceList, spacesToKeep } from "./spaces.logic";
 import { useAtomCommand } from "./use-atom-command";
 
@@ -197,22 +198,20 @@ export const useEditableSpaceMachines = () =>
 const repairSpacesAtom = Atom.make((get) => {
   const { registry } = get;
   const options = { reportFailure: false };
-  // One that fails gets another try at the next change of either machine.
+  // One that fails gets another try at the next change of either machine, or its return.
   const repair = createSpaceRepairer((change) => {
     const { environmentId } = change;
-    void (change.kind === "update"
-      ? runAtomCommand(
-          registry,
-          spaceEnvironment.update,
-          { environmentId, input: change.input },
-          options,
-        )
-      : runAtomCommand(
-          registry,
-          spaceEnvironment.remove,
-          { environmentId, input: change.input },
-          options,
-        ));
+    if (change.kind === "delete") {
+      const input = { environmentId, input: change.input };
+      void runAtomCommand(registry, spaceEnvironment.remove, input, options);
+      return;
+    }
+    const send = (input: SpaceUpdateInput) =>
+      void runAtomCommand(registry, spaceEnvironment.update, { environmentId, input }, options);
+    if (change.image === undefined) return send(change.input);
+    void readSpaceImage(change.image.from, change.image.name).then((image) =>
+      image === null ? undefined : send({ ...change.input, image }),
+    );
   });
   get.subscribe(
     liveSpacesAtom,

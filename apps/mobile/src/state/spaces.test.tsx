@@ -10,6 +10,7 @@ const asked = vi.hoisted(() => vi.fn<(environmentId: string) => void>());
 
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: {} }));
 vi.mock("./use-atom-command", () => ({ useAtomCommand: () => async () => undefined }));
+vi.mock("./space-image-copy", () => ({ readSpaceImage: async () => null }));
 vi.mock("./inbox", () => ({ useInbox: () => ({ pending: [] }) }));
 vi.mock("./presentation", async () => {
   const { Atom } = await import("effect/reactivity");
