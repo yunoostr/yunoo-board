@@ -15,6 +15,8 @@ export async function buildDesignView() {
     configFile: false,
     logLevel: "silent",
     define: { "process.env.NODE_ENV": '"production"' },
+    // Metro runs this in development too, where the default is a call that React's own build lacks.
+    oxc: { jsx: { runtime: "automatic", development: false } },
     resolve: { alias: { "~": webSource } },
     build: {
       write: false,
