@@ -766,6 +766,11 @@ it.effect("says what a look at the drawing would show, and that it is no picture
     assert.include(wrong, "neither fill nor stroke");
     assert.match(wrong, /"Flat" \(\w+\) has no size/);
     assert.include(yield* look(pale), "is hard to read: #ffffff on #f7f5f0, a contrast of 1.1");
+    // Also once it was written again, before any screen has measured it.
+    const settings = { text: "Hello again", grow: "height" };
+    yield* ask("design_update", { id: pale, version: 1, settings });
+    assert.notProperty((yield* inFile(pale))!.props, "height");
+    assert.include(yield* look(pale), "is hard to read");
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 

@@ -1,9 +1,11 @@
 // What a bot does with a frame that lays out what it holds.
 import { assert, it } from "@effect/vitest";
-import { DesignElementId, type DesignProps } from "@yunoo/contracts";
+import { type DesignElement, DesignElementId, type DesignProps } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 
+import { layoutChange } from "./designPlaces.ts";
 import { ask, byHand, inFile, layerWorld, makeWorld, theFile } from "./designTools.testkit.ts";
+import { designTree } from "./designTree.ts";
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 
@@ -31,12 +33,15 @@ const update = (id: string, settings: object) =>
     return yield* ask("design_update", { id, version, settings });
   });
 const settingsOf = (id: string) => Effect.map(inFile(id), (element) => element!.props);
-const lock = (id: string) =>
+const setByHand = (id: string, props: DesignProps) =>
   Effect.gen(function* () {
     const { version } = (yield* inFile(id))!;
     const operation = { type: "update", id: DesignElementId.make(id) } as const;
-    yield* byHand({ ...operation, expectedVersion: version, props: { locked: true } });
+    yield* byHand({ ...operation, expectedVersion: version, props });
   });
+const lock = (id: string) => setByHand(id, { locked: true });
+/** What a screen saves with a text it has measured. */
+const measured = setByHand;
 /** The ids listed in an element, with their lines. */
 const listed = (inside: string) =>
   Effect.map(ask("design_list", { inside }), ({ data }) => data.elements.split("\n"));
@@ -124,14 +129,18 @@ it.effect("says when the size of a text had to be estimated", () =>
   Effect.gen(function* () {
     const id = yield* drawn(
       { width: 300, layout: COLUMN },
-      ["seen", "text", { ...box(0, 0, 90, 21), text: "Seen once", grow: "width" }],
+      ["seen", "text", { text: "Seen once", grow: "width" }],
       ["new", "text", { text: "Never seen", grow: "width" }],
       ["under", "rectangle", { width: 10, height: 10 }],
     );
+    yield* measured(id("seen"), { width: 90, height: 21 });
     const answer = yield* update(id("frame"), { layout: null });
     assert.include(answer.data.note, "the size of 1 text was estimated");
     assert.deepInclude(yield* settingsOf(id("seen")), box(20, 20, 90, 21));
-    assert.deepInclude(yield* settingsOf(id("new")), { x: 20, y: 51 });
+    const settings = yield* settingsOf(id("new"));
+    assert.deepInclude(settings, { x: 20, y: 51 });
+    // An estimate is not written down as if it had been measured.
+    assert.notProperty(settings, "height");
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
@@ -140,14 +149,14 @@ it.effect("estimates a text word by word, and one without room for a word", () =
     const text = { fontSize: 10, grow: "height", sizing: { horizontal: "fill" } };
     const id = yield* drawn(
       { width: 100, layout: { mode: "column" } },
-      // 5.3 a letter: three words of 5 letters do not go on one line of 100.
+      // 4.6 a letter: three words of 5 letters go on one line of 100, not four.
       ["words", "text", { ...text, text: "aaaaa aaaaa aaaaa aaaaa\nb" }],
       ["long", "text", { ...text, text: "a".repeat(40) }],
       ["under", "rectangle", { width: 10, height: 10 }],
     );
     yield* update(id("frame"), { layout: null });
-    assert.deepInclude(yield* settingsOf(id("long")), { y: 36, height: 36 });
-    assert.deepInclude(yield* settingsOf(id("under")), { y: 72 });
+    assert.deepInclude(yield* settingsOf(id("long")), { y: 36, width: 100 });
+    assert.deepInclude(yield* settingsOf(id("under")), { y: 60 });
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
@@ -196,3 +205,94 @@ it.effect("places an element of a layout by its order, and lets it out with its 
     assert.deepInclude(yield* settingsOf(id("one")), box(400, 5, 280, 40));
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
+
+it.effect.each([
+  { text: "Much longer than it was, on several lines from now on" },
+  { fontSize: 40 },
+  { lineHeight: 3 },
+  { fontFamily: "JetBrains Mono" },
+  { list: "bullet" },
+  { width: 60 },
+  // Not measured either: a bot cannot know it.
+  { text: "Longer than it was before", height: 20 },
+])("does not take a size measured before a bot set %o", (settings) =>
+  Effect.gen(function* () {
+    const id = yield* drawn(
+      { width: 300, layout: { mode: "column", gap: 10 } },
+      ["words", "text", { width: 90, text: "Seen once", grow: "height" }],
+      ["under", "rectangle", { width: 10, height: 10 }],
+    );
+    yield* measured(id("words"), { height: 7 });
+    // Its look has nothing to do with its size.
+    yield* update(id("words"), { fill: "#112233" });
+    assert.deepInclude(yield* settingsOf(id("words")), { height: 7 });
+    assert.isFalse((yield* update(id("words"), settings)).isError);
+    // Another call, which knows nothing of the one before.
+    const answer = yield* update(id("frame"), { layout: null });
+    assert.include(answer.data.note, "the size of 1 text was estimated");
+    const { y } = yield* settingsOf(id("under"));
+    assert.isAbove(Number(y), 25);
+    // Nor does the one after take the estimate for a measure.
+    yield* update(id("frame"), { layout: { mode: "column", gap: 10 } });
+    const again = yield* update(id("frame"), { layout: null });
+    assert.include(again.data.note, "the size of 1 text was estimated");
+    assert.deepInclude(yield* settingsOf(id("under")), { y });
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect.each(["row", "column"] as const)(
+  "a frame that a %s stretches stays as large once it is let go",
+  (mode) =>
+    Effect.gen(function* () {
+      const outer = { width: 300, height: 200, layout: { mode, align: "stretch" } };
+      const hug = { sizing: { horizontal: "hug", vertical: "hug" } };
+      const size = mode === "row" ? { width: 40, height: 200 } : { width: 300, height: 30 };
+      const make = drawn(
+        outer,
+        ["in", "frame", { ...hug, layout: { mode, align: "end", justify: "end" } }],
+        ["x", "rectangle", { width: 40, height: 30 }, "in"],
+      );
+      const id = yield* make;
+      yield* update(id("frame"), { layout: null });
+      const other = yield* make;
+      const page = (yield* inFile(other("frame")))!.parentId!;
+      const out = { id: other("in"), version: 1, parent: page, x: 400, y: 5 };
+      const moved = yield* ask("design_move", out);
+      assert.isFalse(moved.isError, moved.text);
+      const stretched = mode === "row" ? "vertical" : "horizontal";
+      for (const inner of [id("in"), other("in")]) {
+        const settings = yield* settingsOf(inner);
+        assert.deepInclude(settings, size);
+        assert.notNestedProperty(settings, `sizing.${stretched}`);
+      }
+    }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it("works each of 64 frames in each other out once", () => {
+  const LEVELS = 64;
+  const frame = (level: number, props: DesignProps): DesignElement => ({
+    id: DesignElementId.make(`f${level}`),
+    parentId: level === 0 ? null : DesignElementId.make(`f${level - 1}`),
+    order: "a0",
+    type: "frame",
+    version: 1,
+    props,
+  });
+  const elements = Array.from({ length: LEVELS }, (_, level) =>
+    // One side is fixed, so each asks the next one for its size.
+    frame(level, { height: 20, layout: { mode: "row", padding: { left: 1 } } }),
+  );
+  const tree = designTree(elements);
+  let asked = 0;
+  const counted = {
+    ...tree,
+    childrenOf: (id: string | null) => {
+      asked++;
+      // Before the time it would take is what fails.
+      if (asked > 40 * LEVELS ** 2) throw new Error("worked out again and again");
+      return tree.childrenOf(id);
+    },
+  };
+  const change = layoutChange(counted, elements, elements[0]!, { layout: null });
+  assert.deepInclude(change?.props, { width: LEVELS });
+});

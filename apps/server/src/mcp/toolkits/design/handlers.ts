@@ -24,6 +24,7 @@ import { assetsIn, fromBotSettings, isObject, toBotSettings } from "./botSetting
 import { describeDesign } from "./describeDesign.ts";
 import { layoutChange, sizeOutside } from "./designPlaces.ts";
 import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts";
+import { withoutMeasured } from "./textSizes.ts";
 import { DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
 
 /** Longer settings are named, not shown. */
@@ -336,7 +337,7 @@ const handlers = {
           refuse("invalid_request", `Nothing was drawn. ${nameOf(at)}: ${message}`);
         const props = fromBotSettings(type, {}, settings ?? {}, assets);
         if (Result.isFailure(props)) return yield* wrong(props.failure);
-        stored.push(props.success);
+        stored.push(withoutMeasured(type, {}, props.success));
         for (const [argument, named] of [
           ["parent", parent] as const,
           ["before", before] as const,
@@ -438,7 +439,10 @@ const handlers = {
             type: "update",
             id: element.id,
             expectedVersion: input.version,
-            props: { ...layout?.props, ...props.success },
+            props: {
+              ...layout?.props,
+              ...withoutMeasured(element.type, element.props, props.success),
+            },
           },
           ...(layout?.operations ?? []),
         ],

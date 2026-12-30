@@ -6,21 +6,22 @@ import { DesignElementId, type DesignElement, type DesignOperation } from "@yuno
 import { patchDesignProps } from "@yunoo/shared/designElement";
 import {
   autoLayoutOf,
+  type DesignAutoLayout,
   type DesignLayoutRect,
   type DesignLayoutSize,
   isLaidOutWithin,
   layOutDesign,
   readingOrder,
   sizingOf,
+  unstretched,
 } from "@yunoo/shared/designLayout";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
 import { isObject } from "./botSettings.ts";
-import { boxOf, designTree, type DesignTree, textOf } from "./designTree.ts";
+import { boxOf, designTree, type DesignTree } from "./designTree.ts";
+import { estimatedSize, savedSize, measuredOnly } from "./textSizes.ts";
 
-/** Of a usual font, as a share of its size. */
-const CHARACTER_WIDTH = 0.53;
 /** Under it, an element is said to stay where it is. */
 const STILL = 0.5;
 
@@ -29,34 +30,6 @@ const numberOr = (value: DesignElement["props"][string] | undefined, other: numb
 const isShown = ({ props }: DesignElement) => props.hidden !== true;
 const isPutWhole = ({ type, props }: DesignElement) =>
   type === "group" || numberOr(props.rotation, 0) !== 0;
-
-const estimated = ({ props }: DesignElement, width: number | null): DesignLayoutSize => {
-  const size = numberOr(props.fontSize, 16);
-  const character = size * CHARACTER_WIDTH;
-  const lines = textOf(props).split("\n");
-  let count = 0;
-  for (const line of lines) {
-    count++;
-    if (width === null) continue;
-    let used = 0;
-    for (const word of line.split(" ")) {
-      const long = word.length * character;
-      if (used > 0 && used + character + long > width) {
-        count++;
-        used = long;
-      } else used += (used > 0 ? character : 0) + long;
-      // A word longer than a line is cut.
-      if (used > width && width > 0) {
-        count += Math.ceil(used / width) - 1;
-        used %= width;
-      }
-    }
-  }
-  return {
-    width: Math.ceil(width ?? Math.max(...lines.map((line) => line.length)) * character),
-    height: Math.ceil(count * size * numberOr(props.lineHeight, 1.2)),
-  };
-};
 
 /** Around all of `rects`. */
 const around = (rects: ReadonlyArray<DesignLayoutRect>): DesignLayoutRect => {
@@ -74,22 +47,23 @@ const placesOf = (tree: DesignTree) => {
   /** Texts whose size nobody saved. */
   const guessed = new Set<string>();
   const measure = (element: DesignElement, width: number | null): DesignLayoutSize => {
-    const saved = boxOf(element);
-    const isSaved =
-      width === null
-        ? element.props.grow === "width"
-        : saved.width !== undefined && Math.abs(saved.width - width) < 1;
-    if (isSaved && saved.width !== undefined && saved.height !== undefined) {
-      return { width: width ?? saved.width, height: saved.height };
-    }
+    const saved = savedSize(element, width);
+    if (saved !== undefined) return saved;
     guessed.add(element.id);
-    return estimated(element, width);
+    return estimatedSize(element, width);
   };
   const layOut = (root: DesignElement) =>
     layOutDesign(root, { childrenOf: tree.childrenOf, roomOf: upright, measure });
 
+  /** Worked out once: a frame asks for what it holds several times, and so does each around it. */
+  const known = new Map<string, DesignLayoutRect>();
   /** The upright box around an element where its settings put it, in what holds it. */
   function upright(element: DesignElement): DesignLayoutRect {
+    const rect = known.get(element.id) ?? uprightOf(element);
+    known.set(element.id, rect);
+    return rect;
+  }
+  function uprightOf(element: DesignElement): DesignLayoutRect {
     const { x, y, width = 0, height = 0 } = boxOf(element);
     const { type, props } = element;
     const held = type === "group" ? tree.childrenOf(element.id).map(upright) : [];
@@ -214,7 +188,7 @@ export function layoutChange(
   const operations: Array<DesignOperation> = [];
   const moved: Array<string> = [];
   for (const child of children) {
-    const props = freedProps(child, places.get(child.id)!, now.upright);
+    const props = freedProps(child, was!, places.get(child.id)!, now.upright);
     if (Object.keys(props).length === 0) continue;
     if (isLocked(child)) moved.push(child.id);
     else operations.push(updateOf(child, props));
@@ -238,13 +212,14 @@ const isSameRect = (one: DesignLayoutRect, other: DesignLayoutRect) =>
     (side) => Math.abs(one[side] - other[side]) < STILL,
   );
 
-/** What an element says once no frame lays it out, to stay at `place`. */
+/** What an element says once the frame of `layout` lets it go, to stay at `place`. */
 const freedProps = (
   child: DesignElement,
+  layout: DesignAutoLayout,
   place: DesignLayoutRect,
   upright: (element: DesignElement) => DesignLayoutRect,
 ): DesignElement["props"] => {
-  const { x, y, width, height } = boxOf(child);
+  const { x, y } = boxOf(child);
   const { sizing } = child.props;
   const rounded = (value: number) => Math.round(value * 1000) / 1000 + 0;
   // What is turned and a group keep their size, and go where the box around them is.
@@ -253,14 +228,23 @@ const freedProps = (
   const fills = isObject(sizing)
     ? Object.keys(sizing).filter((side) => sizing[side] === "fill")
     : [];
+  const unsaid = {
+    ...Object.fromEntries(fills.map((side) => [side, null])),
+    ...unstretched(child, layout),
+  };
+  const lengths: DesignElement["props"] = {
+    width: place.width,
+    ...(child.type !== "line" && { height: place.height }),
+    ...measuredOnly(child, place.width),
+  };
   return {
     ...(to.x !== x && { x: to.x }),
     ...(to.y !== y && { y: to.y }),
-    ...(!isPutWhole(child) && {
-      ...(place.width !== width && { width: place.width }),
-      ...(place.height !== height && child.type !== "line" && { height: place.height }),
-    }),
-    ...(fills.length > 0 && { sizing: Object.fromEntries(fills.map((side) => [side, null])) }),
+    ...(!isPutWhole(child) &&
+      Object.fromEntries(
+        Object.entries(lengths).filter(([side, length]) => length !== (child.props[side] ?? null)),
+      )),
+    ...(Object.keys(unsaid).length > 0 && { sizing: unsaid }),
   };
 };
 
@@ -270,10 +254,11 @@ const freedProps = (
  */
 export function sizeOutside(tree: DesignTree, element: DesignElement): DesignElement["props"] {
   const holder = element.parentId === null ? undefined : tree.get(element.parentId);
-  if (holder === undefined || autoLayoutOf(holder) === null || !isShown(element)) return {};
+  const layout = autoLayoutOf(holder);
+  if (holder === undefined || layout === null || !isShown(element)) return {};
   const now = placesOf(tree);
   const place = now.within(holder).get(element.id);
   if (place === undefined) return {};
-  const { x: _x, y: _y, ...size } = freedProps(element, place, now.upright);
+  const { x: _x, y: _y, ...size } = freedProps(element, layout, place, now.upright);
   return size;
 }

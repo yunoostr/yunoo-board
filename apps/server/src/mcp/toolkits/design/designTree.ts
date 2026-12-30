@@ -69,18 +69,28 @@ export const quoted = (text: string, longest = 40) => {
 
 export const shown = (value: number) => String(Math.round(value * 100) / 100);
 
-export const textOf = (props: DesignProps): string =>
-  isObject(props.runs)
-    ? Object.entries(props.runs)
+interface Run {
+  readonly text: string;
+  /** Only where it differs from the whole text. */
+  readonly settings: DesignProps;
+}
+
+/** The parts of a text, in order. */
+export const runsOf = ({ runs }: DesignProps): ReadonlyArray<Run> =>
+  isObject(runs)
+    ? Object.entries(runs)
         .flatMap(([id, run]) =>
           isObject(run) && typeof run.order === "string" && typeof run.text === "string"
-            ? [{ id, order: run.order, text: run.text }]
+            ? [{ id, order: run.order, text: run.text, settings: run }]
             : [],
         )
         .toSorted(compareDesignSiblings)
-        .map(({ text }) => text)
-        .join("")
-    : "";
+    : [];
+
+export const textOf = (props: DesignProps): string =>
+  runsOf(props)
+    .map(({ text }) => text)
+    .join("");
 
 const numberOf = (props: DesignProps, setting: string) => {
   const value = props[setting];

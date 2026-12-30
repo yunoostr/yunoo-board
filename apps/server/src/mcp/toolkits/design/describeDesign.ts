@@ -9,6 +9,7 @@ import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import { isObject, valuesOf } from "./botSettings.ts";
 import { boxOf, type DesignTree, quoted, shown, sizeShown, textOf } from "./designTree.ts";
+import { estimatedSize } from "./textSizes.ts";
 
 const MAX_PROBLEMS = 20;
 /** Each is compared with those around it, so a crowded page takes long. */
@@ -85,7 +86,18 @@ const holds = (outer: Box, inner: Box) =>
 /** The plain color right behind an element; undefined when it is something else, or not known. */
 const colorBehind = (tree: DesignTree, element: DesignElement): string | undefined => {
   let at = element;
-  let box = fixedBox(at, parentOf(tree, at));
+  // A text that nobody has measured since it changed is about there.
+  const sized: DesignElement =
+    element.type === "text"
+      ? {
+          ...element,
+          props: {
+            ...estimatedSize(element, boxOf(element).width ?? null),
+            ...element.props,
+          },
+        }
+      : element;
+  let box = fixedBox(sized, parentOf(tree, at));
   while (box !== undefined) {
     const parent = parentOf(tree, at);
     if (parent === undefined) return;

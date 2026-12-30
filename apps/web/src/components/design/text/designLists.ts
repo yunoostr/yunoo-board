@@ -1,5 +1,6 @@
 /** The lines of a list. The canvas, the ruler, the field and the export all lay them out from here. */
 import type { DesignProps } from "@yunoo/contracts";
+import { designListIndent } from "@yunoo/shared/designFonts";
 import type { CSSProperties } from "react";
 
 import type { DesignRun } from "../designText";
@@ -18,17 +19,6 @@ const NO_WIDTH = "\u200b";
 export const MARKER_SPACE = "\u00a0";
 const NO_RUN: DesignRun = { id: "none", order: "a0", text: "", settings: {} };
 
-/**
- * How far in the text of a list starts, in shares of its size. The same for all its lines and on every
- * device, and wide enough for the widest number in a font whose letters are all of one width.
- */
-const indentOf = ({ list, letterSpacing }: DesignProps, count: number) => {
-  const characters = list === "bullet" ? 2 : String(count).length + 2;
-  const spacing = typeof letterSpacing === "number" ? Math.max(0, letterSpacing) : 0;
-  const width = list === "bullet" ? 1.25 : 0.65 * characters;
-  return Math.round((width + spacing * characters) * 1000) / 1000;
-};
-
 /** One item for each line that was typed, or null for a text that is no list. */
 export function listItems(
   props: DesignProps,
@@ -46,7 +36,7 @@ export function listItems(
     });
   }
   // A margin: a marker goes outside of its line, padding included.
-  const marginInlineStart = `${indentOf(props, lines.length)}em`;
+  const marginInlineStart = `${designListIndent(props, lines.length)}em`;
   return lines.map(({ parts, from }, index) => {
     const marker = list === "bullet" ? "•" : `${index + 1}.`;
     const [first] = parts;
