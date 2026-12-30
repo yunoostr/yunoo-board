@@ -188,6 +188,30 @@
       "types": "./src/automationLoss.ts",
       "default": "./src/automationLoss.ts"
     },
+    "./atelier/appActions": {
+      "types": "./src/atelier/appActions.ts",
+      "default": "./src/atelier/appActions.ts"
+    },
+    "./atelier/apps": {
+      "types": "./src/atelier/apps.ts",
+      "default": "./src/atelier/apps.ts"
+    },
+    "./atelier/servers": {
+      "types": "./src/atelier/servers.ts",
+      "default": "./src/atelier/servers.ts"
+    },
+    "./atelier/skills": {
+      "types": "./src/atelier/skills.ts",
+      "default": "./src/atelier/skills.ts"
+    },
+    "./automation-review": {
+      "types": "./src/automationReview.ts",
+      "default": "./src/automationReview.ts"
+    },
+    "./automation-tree": {
+      "types": "./src/automationTree.ts",
+      "default": "./src/automationTree.ts"
+    },
     "./scheduled-task-changed": {
       "types": "./src/scheduledTaskChanged.ts",
       "default": "./src/scheduledTaskChanged.ts"
