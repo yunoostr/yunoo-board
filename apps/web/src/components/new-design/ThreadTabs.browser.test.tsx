@@ -167,6 +167,8 @@ const listed = () =>
 const forty = Array.from({ length: 40 }, (_, index) => thread(index + 1));
 /** The row on one of the bot's threads, with nothing done yet. */
 const renderRow = (threadId: string, shells: ReadonlyArray<ReturnType<typeof thread>> = forty) => {
+  // The browser keeps the settings another test file saved, and the bar's choice changes this row.
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
   state.shells = [main, ...shells];
   state.mail = [];
   state.settle.mockReset().mockImplementation((ref: { readonly threadId: string }) => {
@@ -430,7 +432,6 @@ it("finds the closed threads", async () => {
 
 it("names the open bot before its tabs only while the bar lists the threads", async () => {
   using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarMode: "bots" });
   const own = thread(3, { source: { ...thread(3).source, botId: null } });
   await using screen = await renderRow("t1", [thread(1), thread(2), own]);
   const bot = screen.getByTestId("open-bot");
@@ -441,6 +442,12 @@ it("names the open bot before its tabs only while the bar lists the threads", as
   await expect.element(bot).toHaveTextContent("Félix");
   const [firstTab] = places(screen);
   expect(bot.element().getBoundingClientRect().right).toBeLessThanOrEqual(firstTab!);
+
+  // In a narrow row its face is enough, and the open tab keeps its place.
+  const strip = screen.container.querySelector("[data-thread-tabs]")!;
+  await screen.rerender(row("t1", 150));
+  expect(names(screen)).toEqual(["Thread 1"]);
+  expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
 
   // A thread with no bot names nobody.
   state.shells = [own];

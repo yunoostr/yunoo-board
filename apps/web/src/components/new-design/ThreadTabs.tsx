@@ -188,7 +188,7 @@ function OpenBot({ environmentId, bot }: { environmentId: EnvironmentId; bot: Bo
       <span aria-hidden className="flex shrink-0">
         <FlatFace environmentId={environmentId} bot={bot} mood="idle" size={20} still />
       </span>
-      <bdi className="truncate">{bot.name}</bdi>
+      <bdi className="truncate @max-sm/tabs:sr-only">{bot.name}</bdi>
     </div>
   );
 }
@@ -204,7 +204,7 @@ function DraftTab({
   const title = gt`New thread`;
   return (
     <div
-      className="flex min-w-0 flex-1 items-center gap-2"
+      className="@container/tabs flex min-w-0 flex-1 items-center gap-2"
       onContextMenu={(event) => {
         const api = readLocalApi();
         if (onOpenProjectSettings === undefined || !api) return;
@@ -565,7 +565,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
   const byId = new Map(tabs.map((tab) => [tab.thread.id as string, tab]));
   return (
     <div
-      className="flex min-w-0 flex-1 items-center gap-2"
+      className="@container/tabs flex min-w-0 flex-1 items-center gap-2"
       // The rest of the row stands for the open thread: a bot's main chat has no tab to click.
       onContextMenu={(event) => {
         if (activeShell !== null) openMenuAt(event, activeThreadId);
