@@ -181,7 +181,14 @@ export function DesignOutlines({
 /** Set colors, not the theme's: guides are drawn over a person's design, the same on every theme. */
 const GUIDE_COLOR = "#db2777";
 
-/** The guides of a gesture, with how far the neighbours are. */
+/** The most there is at once: three lines along each axis, and the room on both sides of one. */
+const LINES = [0, 1, 2, 3, 4, 5] as const;
+const GAPS = [0, 1, 2, 3] as const;
+
+/**
+ * The guides of a gesture, with how far the neighbours are. They come and go at each step, so they
+ * keep their places in the page: one more element in it has the whole app's `:has()` rules checked.
+ */
 export function DesignGuideLines({
   guides: { space, lines, gaps },
 }: {
@@ -194,29 +201,43 @@ export function DesignGuideLines({
   };
   return (
     <div aria-hidden className="pointer-events-none">
-      {lines.map((line) => (
-        <div
-          key={`${line.along} ${line.at}`}
-          data-design-guide={line.along}
-          className="absolute h-px origin-left"
-          style={{
-            ...at(line, line.from),
-            width: zoomed(line.to - line.from),
-            background: GUIDE_COLOR,
-            transform: `translateY(-0.5px) rotate(${space.angle + (line.along === "y" ? 90 : 0)}deg)`,
-          }}
-        />
-      ))}
-      {gaps.map((gap) => (
-        <span
-          key={`${gap.along} ${gap.from}`}
-          data-design-gap={gap.along}
-          className="absolute -translate-1/2 whitespace-nowrap rounded-sm px-1 py-0.5 font-medium text-2xs text-white tabular-nums"
-          style={{ ...at(gap, (gap.from + gap.to) / 2), background: GUIDE_COLOR }}
-        >
-          {length(gap.to - gap.from)}
-        </span>
-      ))}
+      {LINES.map((index) => {
+        const line = lines[index];
+        return (
+          <div
+            key={index}
+            data-design-guide={line?.along}
+            className="absolute h-px origin-left"
+            style={
+              line === undefined
+                ? { display: "none" }
+                : {
+                    ...at(line, line.from),
+                    width: zoomed(line.to - line.from),
+                    background: GUIDE_COLOR,
+                    transform: `translateY(-0.5px) rotate(${space.angle + (line.along === "y" ? 90 : 0)}deg)`,
+                  }
+            }
+          />
+        );
+      })}
+      {GAPS.map((index) => {
+        const gap = gaps[index];
+        return (
+          <span
+            key={index}
+            data-design-gap={gap?.along}
+            className="absolute -translate-1/2 whitespace-nowrap rounded-sm px-1 py-0.5 font-medium text-2xs text-white tabular-nums"
+            style={
+              gap === undefined
+                ? { display: "none" }
+                : { ...at(gap, (gap.from + gap.to) / 2), background: GUIDE_COLOR }
+            }
+          >
+            {gap === undefined ? null : length(gap.to - gap.from)}
+          </span>
+        );
+      })}
     </div>
   );
 }
