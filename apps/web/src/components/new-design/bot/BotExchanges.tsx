@@ -204,7 +204,7 @@ export function BotExchanges(props: {
             { value: "sent", label: gt`Sent` },
             { value: "received", label: gt`Received` },
           ]}
-          onChange={(next) => {
+          onValueChange={(next) => {
             setDirection(next);
             // A thread is neither sent nor received.
             if (kind === "task") setKind("all");

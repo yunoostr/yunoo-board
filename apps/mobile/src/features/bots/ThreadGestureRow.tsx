@@ -19,7 +19,7 @@ import {
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
-import { ThreadListV2Row } from "../threads/thread-list-v2-items";
+import { ThreadListV2Row, type ThreadRowMenu } from "../threads/thread-list-v2-items";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import type { ThreadGroupActions } from "../threads/useThreadGroupActions";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
@@ -122,9 +122,11 @@ export function ThreadGestureRow(props: {
   readonly accessibilityLabel?: (info: ThreadGestureRowInfo) => string;
   /** The name of the dot before the title, for a row that keeps the thread list's own label. */
   readonly dotLabel?: string;
-  readonly renderBody: (input: ThreadRowBodyInput, info: ThreadGestureRowInfo) => ReactElement;
+  /** Draws the thread's menu alone, in place of the row. */
+  readonly renderMenu?: (menu: ThreadRowMenu) => ReactElement;
+  readonly renderBody?: (input: ThreadRowBodyInput, info: ThreadGestureRowInfo) => ReactElement;
 }) {
-  const { thread, now } = props;
+  const { thread, now, renderBody } = props;
   const actions = useThreadRowActions();
   const selection = useThreadRowSelection();
   const rowLayout = useThreadRowLayout();
@@ -222,7 +224,8 @@ export function ThreadGestureRow(props: {
       dotLabel={props.dotLabel}
       hideNewThreadOnBranch={props.hideNewThreadOnBranch}
       groupActions={props.groupActions}
-      renderBody={(input) => props.renderBody(input, info)}
+      renderMenu={props.renderMenu}
+      renderBody={renderBody && ((input) => renderBody(input, info))}
     />
   );
 }

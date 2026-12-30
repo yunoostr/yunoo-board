@@ -146,6 +146,7 @@ export function BotAutomations(props: {
           <div className="mb-5 flex items-center justify-between gap-3">
             <p className="min-w-0 text-nd-text-muted">
               {gt`What ${{ name: bot.name }} does without being asked.`}
+              {hasProject ? null : <> {gt`Add a project to ${{ name: bot.name }} first.`}</>}
             </p>
             {add}
           </div>
