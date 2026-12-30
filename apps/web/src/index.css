@@ -3,6 +3,7 @@
 @import "./new-design.css";
 @import "./new-design-chat.css";
 @import "./new-design-settings.css";
+@import "./new-design-atelier.css";
 
 /* Resizing changes this value every frame. Only width consumers opt into inheriting it. */
 @property --resizable-width {

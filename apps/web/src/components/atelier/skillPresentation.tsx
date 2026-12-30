@@ -7,24 +7,14 @@ import type {
   SkillVersion,
 } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import {
-  CodeIcon,
-  DatabaseIcon,
-  FolderIcon,
-  ImageIcon,
-  ListTodoIcon,
-  PenLineIcon,
-  SearchIcon,
-  ShapesIcon,
-  ShieldIcon,
-  SmartphoneIcon,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import { FolderIcon } from "lucide-react";
+import { type ReactNode, use } from "react";
 
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { BotStack } from "../catalog/BotStack";
 import { CatalogRow } from "../catalog/Catalog";
 import { ClaudeAI, OpenAI } from "../Icons";
+import { ShelvesContext, SkillTile } from "../new-design/atelier/Shelf";
 import { cn } from "~/lib/utils";
 
 /** One version per file: a folder linked to another one is the same version, found twice. */
@@ -38,18 +28,6 @@ export const fileVersions = (versions: ReadonlyArray<SkillVersion>) =>
 
 export const SOURCES = ["claude", "plugin", "agents", "codex", "omp", "project", "bot"] as const;
 export type SkillSource = (typeof SOURCES)[number];
-
-export const CATEGORY_ICONS: Record<SkillCategory, ReactNode> = {
-  code: <CodeIcon />,
-  projects: <ListTodoIcon />,
-  writing: <PenLineIcon />,
-  design: <ImageIcon />,
-  data: <DatabaseIcon />,
-  security: <ShieldIcon />,
-  research: <SearchIcon />,
-  mobile: <SmartphoneIcon />,
-  other: <ShapesIcon />,
-};
 
 export function useCategoryLabels(): Record<SkillCategory, string> {
   const gt = useGT();
@@ -107,6 +85,9 @@ export function SkillIcon(props: {
   readonly bots: ReadonlyMap<string, Bot>;
   readonly large?: boolean;
 }) {
+  if (use(ShelvesContext)) {
+    return <SkillTile category={props.skill.category} large={props.large === true} />;
+  }
   return (
     <span
       className={cn(

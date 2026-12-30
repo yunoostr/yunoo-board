@@ -10,6 +10,7 @@ import {
   type Bot,
   type EnvironmentId,
   type SkillLibraryEntry,
+  type SkillVersion,
 } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -74,7 +75,7 @@ function Fact(props: { readonly label: ReactNode; readonly children: ReactNode }
   );
 }
 
-function SkillMenu(props: {
+export function SkillMenu(props: {
   readonly skill: SkillLibraryEntry;
   readonly environmentId: EnvironmentId;
   readonly owner: Bot | undefined;
@@ -140,7 +141,7 @@ function SkillMenu(props: {
 }
 
 /** "Modify": reads the folder fresh, then opens it in the editor. */
-function EditSkill(props: { readonly environmentId: EnvironmentId; readonly path: string }) {
+export function EditSkill(props: { readonly environmentId: EnvironmentId; readonly path: string }) {
   const gt = useGT();
   const m = useMessages();
   const read = useAtomCommand(botEnvironment.readSkillFiles, { reportFailure: false });
@@ -190,26 +191,21 @@ function EditSkill(props: { readonly environmentId: EnvironmentId; readonly path
   );
 }
 
-function SkillBody(props: {
-  readonly skill: SkillLibraryEntry;
-  readonly environmentId: EnvironmentId;
-  readonly bots: ReadonlyArray<Bot>;
-}) {
+/** One skill as its page shows it: the version read, the bots that have it, where it comes from. */
+export function useSkillDetails(
+  environmentId: EnvironmentId,
+  skill: SkillLibraryEntry,
+  bots: ReadonlyArray<Bot>,
+) {
   const gt = useGT();
-  const locale = useLocale();
-  const categoryLabels = useCategoryLabels();
   const sourceLabels = useSourceLabels();
-  const { give, giveAll, error: giveError } = useGiveSkill(props.environmentId);
+  const { give, giveAll, error: giveError } = useGiveSkill(environmentId);
   const [menuError, setMenuError] = useState<string | null>(null);
-  const layout =
-    useBotLayouts().find((entry) => entry.environmentId === props.environmentId)?.layout ??
-    EMPTY_LAYOUT;
-  const library = useSkillLibrary(props.environmentId).data ?? [];
-  const { skill, bots } = props;
+  const library = useSkillLibrary(environmentId).data ?? [];
   // The version the page reads and "Modify" changes: the first, or the one clicked.
   const [shownPath, setShownPath] = useState<string | null>(null);
   const first = skill.versions.find((version) => version.path === shownPath) ?? skill.versions[0];
-  const content = useSkillContent(props.environmentId, first?.path ?? null);
+  const content = useSkillContent(environmentId, first?.path ?? null);
   const botsById = new Map(bots.map((bot) => [bot.id, bot]));
   const main = skill.versions[0];
   const owner = main?.botId === undefined ? undefined : botsById.get(main.botId);
@@ -230,6 +226,154 @@ function SkillBody(props: {
               first.origin === "plugin" ? "claude" : (first.origin as keyof typeof sourceLabels)
             ] ?? first.origin);
   const addedAt = content.data?.addedAt;
+  return {
+    addedAt,
+    botsById,
+    content,
+    error,
+    first,
+    give,
+    giveAll,
+    has,
+    near,
+    owner,
+    setMenuError,
+    setShownPath,
+    writtenFor,
+  };
+}
+
+type SkillDetails = ReturnType<typeof useSkillDetails>;
+
+/** What keeps the skill from working, its updates on GitHub and its versions, when there are any. */
+export function SkillProblems(props: {
+  readonly environmentId: EnvironmentId;
+  readonly skill: SkillLibraryEntry;
+  readonly details: SkillDetails;
+}) {
+  const gt = useGT();
+  const { skill } = props;
+  const { botsById, first, giveAll, has, setShownPath } = props.details;
+  return (
+    <>
+      {first === undefined ? (
+        <div className="flex items-center gap-3 rounded-xl border px-4 py-3">
+          <AlertTriangleIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
+          <span className="min-w-0 flex-1 text-sm">
+            <T>This skill is no longer on this computer. Its bots still have it on.</T>
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void giveAll(
+                has.map((bot) => bot.id),
+                skill.name,
+                false,
+              )
+            }
+          >
+            <T>Take it off its bots</T>
+          </Button>
+        </div>
+      ) : null}
+      {skill.versions
+        .filter((version) => version.broken !== undefined)
+        .map((version) => (
+          <div key={version.path} className="flex items-start gap-3 rounded-xl border px-4 py-3">
+            <AlertTriangleIcon
+              aria-hidden
+              className="mt-0.5 size-4 shrink-0 text-warning-foreground"
+            />
+            <span className="min-w-0 flex-1 text-sm">
+              {version.broken === "unreadable"
+                ? gt`This SKILL.md cannot be read.`
+                : version.broken === "too-large"
+                  ? gt`The header of this SKILL.md is too long to read.`
+                  : gt`The header of this SKILL.md does not parse.`}
+              <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">
+                {version.path}
+              </span>
+            </span>
+          </div>
+        ))}
+      {isSkillName(skill.name) ? (
+        <SkillGithubUpdates environmentId={props.environmentId} name={skill.name} />
+      ) : null}
+      {fileVersions(skill.versions).length > 1 && isSkillName(skill.name) ? (
+        <SkillVersions
+          name={skill.name}
+          versions={skill.versions}
+          environmentId={props.environmentId}
+          bots={botsById}
+          shown={first?.path ?? ""}
+          onShow={setShownPath}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** The text of a skill's SKILL.md. */
+export function SkillText(props: {
+  readonly version: SkillVersion;
+  readonly content: SkillDetails["content"];
+}) {
+  const gt = useGT();
+  const { content, version: first } = props;
+  return content.data === null ? (
+    <p className="text-sm text-muted-foreground">{content.error ?? gt`Loading…`}</p>
+  ) : first.broken !== undefined && content.data.text === "" ? (
+    <p className="text-sm text-muted-foreground">
+      <T>This SKILL.md cannot be read.</T>
+    </p>
+  ) : (
+    <>
+      <ChatMarkdown
+        text={
+          // A project's or a plugin's skill is someone else's text: its pictures
+          // from the web are links, not fetched when the page opens.
+          first.origin === "project" || first.origin === "plugin"
+            ? withoutRemoteImages(body(content.data.text))
+            : body(content.data.text)
+        }
+        cwd={folderOf(first.path)}
+      />
+      {content.data.truncated ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          <T>The rest of the file is too long to show here.</T>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function SkillBody(props: {
+  readonly skill: SkillLibraryEntry;
+  readonly environmentId: EnvironmentId;
+  readonly bots: ReadonlyArray<Bot>;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const categoryLabels = useCategoryLabels();
+  const layout =
+    useBotLayouts().find((entry) => entry.environmentId === props.environmentId)?.layout ??
+    EMPTY_LAYOUT;
+  const { skill, bots } = props;
+  const details = useSkillDetails(props.environmentId, skill, bots);
+  const {
+    addedAt,
+    botsById,
+    content,
+    error,
+    first,
+    give,
+    has,
+    near,
+    owner,
+    setMenuError,
+    writtenFor,
+  } = details;
 
   return (
     <div className="flex flex-col">
@@ -260,63 +404,7 @@ function SkillBody(props: {
       )}
       <div className="grid grid-cols-1 gap-10 pt-8 @4xl:grid-cols-[minmax(0,1fr)_220px] @4xl:gap-16">
         <div className="flex min-w-0 flex-col gap-11">
-          {first === undefined ? (
-            <div className="flex items-center gap-3 rounded-xl border px-4 py-3">
-              <AlertTriangleIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
-              <span className="min-w-0 flex-1 text-sm">
-                <T>This skill is no longer on this computer. Its bots still have it on.</T>
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  void giveAll(
-                    has.map((bot) => bot.id),
-                    skill.name,
-                    false,
-                  )
-                }
-              >
-                <T>Take it off its bots</T>
-              </Button>
-            </div>
-          ) : null}
-          {skill.versions
-            .filter((version) => version.broken !== undefined)
-            .map((version) => (
-              <div
-                key={version.path}
-                className="flex items-start gap-3 rounded-xl border px-4 py-3"
-              >
-                <AlertTriangleIcon
-                  aria-hidden
-                  className="mt-0.5 size-4 shrink-0 text-warning-foreground"
-                />
-                <span className="min-w-0 flex-1 text-sm">
-                  {version.broken === "unreadable"
-                    ? gt`This SKILL.md cannot be read.`
-                    : version.broken === "too-large"
-                      ? gt`The header of this SKILL.md is too long to read.`
-                      : gt`The header of this SKILL.md does not parse.`}
-                  <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">
-                    {version.path}
-                  </span>
-                </span>
-              </div>
-            ))}
-          {isSkillName(skill.name) ? (
-            <SkillGithubUpdates environmentId={props.environmentId} name={skill.name} />
-          ) : null}
-          {fileVersions(skill.versions).length > 1 && isSkillName(skill.name) ? (
-            <SkillVersions
-              name={skill.name}
-              versions={skill.versions}
-              environmentId={props.environmentId}
-              bots={botsById}
-              shown={first?.path ?? ""}
-              onShow={setShownPath}
-            />
-          ) : null}
+          <SkillProblems environmentId={props.environmentId} skill={skill} details={details} />
           <section>
             <h2 className="mb-2 text-base font-semibold">
               <T>My bots</T>
@@ -374,31 +462,7 @@ function SkillBody(props: {
                 <T>What it tells your bots</T>
               </h2>
               <div className="mt-3 rounded-2xl border bg-card/50 px-7 py-6">
-                {content.data === null ? (
-                  <p className="text-sm text-muted-foreground">{content.error ?? gt`Loading…`}</p>
-                ) : first.broken !== undefined && content.data.text === "" ? (
-                  <p className="text-sm text-muted-foreground">
-                    <T>This SKILL.md cannot be read.</T>
-                  </p>
-                ) : (
-                  <>
-                    <ChatMarkdown
-                      text={
-                        // A project's or a plugin's skill is someone else's text: its pictures
-                        // from the web are links, not fetched when the page opens.
-                        first.origin === "project" || first.origin === "plugin"
-                          ? withoutRemoteImages(body(content.data.text))
-                          : body(content.data.text)
-                      }
-                      cwd={folderOf(first.path)}
-                    />
-                    {content.data.truncated ? (
-                      <p className="mt-3 text-sm text-muted-foreground">
-                        <T>The rest of the file is too long to show here.</T>
-                      </p>
-                    ) : null}
-                  </>
-                )}
+                <SkillText version={first} content={content} />
               </div>
             </section>
           )}

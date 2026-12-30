@@ -1,34 +1,17 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import {
-  APP_CATEGORIES,
-  type AppCategory,
   type Bot,
   type BotId,
   type EnvironmentId,
   SKILL_CATEGORIES,
-  type SkillCategory,
   type SkillDraft as BotSkillDraft,
   type SkillLibraryEntry,
 } from "@yunoo/contracts";
 import { T, useGT, Var } from "gt-react";
-import {
-  BotIcon,
-  FolderInputIcon,
-  HistoryIcon,
-  LayoutGridIcon,
-  LinkIcon,
-  ListFilterIcon,
-  LockIcon,
-  PencilLineIcon,
-  ShapesIcon,
-  MessagesSquareIcon,
-  XIcon,
-} from "lucide-react";
+import { HistoryIcon, ListFilterIcon, LockIcon, ShapesIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { useLiveRefresh } from "~/hooks/useLiveRefresh";
-import { useBotsOf, useSkillDrafts, useSkillLibrary } from "~/state/bots";
-import { useEnvironmentSessionAnswered } from "~/state/session";
+import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import {
   CatalogCategories,
@@ -43,108 +26,47 @@ import { Checkbox } from "../ui/checkbox";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { WorkspaceBreadcrumbItem, WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
+import { AtelierDialogs } from "./AtelierDialogs";
+import { AtelierEnvironmentPicker } from "./AtelierEnvironment";
+import { type AtelierSearch, kept } from "./atelierSearch";
 import {
-  filterSkills,
   givenToNone,
   isFiltered,
   mostUsed,
-  NO_FILTER,
   type SkillFilter,
   sortedByName,
 } from "./atelierSkills.logic";
+import { CATEGORY_ICONS } from "./skillCategories";
 import {
-  CATEGORY_ICONS,
   SkillRow,
   type SkillSource,
-  SOURCES,
   useCategoryLabels,
   useSourceLabels,
 } from "./skillPresentation";
-import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
-import { ImportSkillFolder } from "./ImportSkillFolder";
-import { type SkillDraft, SkillEditor } from "./SkillEditor";
-import { GitIcon } from "../Icons";
-import { SkillFromGithub } from "./SkillFromGithub";
-import { SkillWithBot } from "./SkillWithBot";
 import { AppEntryPoints } from "./apps/appEntryPoints";
 import { AppsBody } from "./apps/AppsBody";
 import { AppsNotice, OwnApps, PopularApps } from "./apps/AtelierApps";
-import { filterOwnApps, searchApps, usedBy } from "./apps/atelierApps.logic";
-import { useAppCategoryLabels } from "./apps/appCategories";
-import { useAppsShown, useAtelierApps } from "./apps/useAtelierApps";
-import { useKeepsAppHistory } from "./apps/useAppsCut";
-import { filterServers, searchServers, serverUsedBy } from "./servers/atelierServers.logic";
-import { useAtelierServers } from "./servers/useAtelierServers";
-import { AddMcpServerDialog } from "../settings/McpServerDialog";
+import { usedBy } from "./apps/atelierApps.logic";
+import { serverUsedBy } from "./servers/atelierServers.logic";
+import { useAtelierPage } from "./useAtelierPage";
 import { useGiveSkill } from "./useGiveSkill";
 
-export type AtelierView = "used" | "unused" | "popular" | SkillCategory | AppCategory;
-
-/** What the Atelier shows, once it has apps; both when the address names none. */
-export type AtelierTab = "all" | "apps" | "skills";
-
-const isSkillCategory = (value: AtelierView): value is SkillCategory =>
-  SKILL_CATEGORIES.some((id) => id === value);
-const isAppCategory = (value: AtelierView): value is AppCategory =>
-  APP_CATEGORIES.some((id) => id === value);
-
-/** The view the address asks for, when the open tab has it. */
-const viewIn = (tab: AtelierTab, view: AtelierView | undefined): AtelierView | undefined =>
-  view !== undefined &&
-  ((tab !== "apps" && (view === "used" || view === "unused" || isSkillCategory(view))) ||
-    (tab !== "skills" && (view === "popular" || isAppCategory(view))))
-    ? view
-    : undefined;
-
-export interface AtelierSearch {
-  readonly q?: string | undefined;
-  readonly view?: AtelierView | undefined;
-  /** Shows what one bot has, with a switch per skill. */
-  readonly bot?: string | undefined;
-  /** The computer whose skills show; this one when absent. */
-  readonly env?: string | undefined;
-  readonly show?: "given" | "unused" | undefined;
-  /** Origins, comma-separated. */
-  readonly source?: string | undefined;
-  /** Only where the Atelier has apps. */
-  readonly tab?: "apps" | "skills" | undefined;
-  /** Only the apps whose connection no longer works. */
-  readonly reconnect?: true | undefined;
-}
-
-/** What the address keeps from one view to the next: the computer, the tab and the filter. */
-const kept = (search: AtelierSearch): AtelierSearch => ({
-  ...(search.env === undefined ? {} : { env: search.env }),
-  ...(search.show === undefined ? {} : { show: search.show }),
-  ...(search.source === undefined ? {} : { source: search.source }),
-  ...(search.tab === undefined ? {} : { tab: search.tab }),
-  ...(search.reconnect === undefined ? {} : { reconnect: search.reconnect }),
-});
-
-const filterOf = (search: AtelierSearch): SkillFilter => ({
-  ...NO_FILTER,
-  given: search.show === "given",
-  unused: search.show === "unused",
-  sources: search.source?.split(",").filter((source) => source !== "") ?? [],
-});
-
-const filterSearch = (filter: SkillFilter): AtelierSearch => ({
-  ...(filter.given === filter.unused ? {} : { show: filter.given ? "given" : "unused" }),
-  ...(filter.sources.length === 0 ? {} : { source: filter.sources.join(",") }),
-});
+export type { AtelierSearch } from "./atelierSearch";
 
 const HOME_USED = 12;
 const HOME_UNUSED = 8;
 const OTHERS_SHOWN = 10;
 
-function SkillFilterMenu(props: {
+export function SkillFilterMenu(props: {
   readonly filter: SkillFilter;
   readonly onChange: (filter: SkillFilter) => void;
   readonly sources: ReadonlyArray<SkillSource>;
   readonly bots: ReadonlyArray<Bot>;
   readonly environmentId: EnvironmentId | null;
   readonly botId: BotId | null;
-  readonly onBot: (botId: BotId | null) => void;
+  readonly size?: "icon-lg" | "icon-xs";
+  /** Left out where the bots have a menu of their own. */
+  readonly onBot?: (botId: BotId | null) => void;
   /** Where the Atelier has apps: whether only those to reconnect show. */
   readonly reconnect?: {
     readonly checked: boolean;
@@ -153,7 +75,7 @@ function SkillFilterMenu(props: {
 }) {
   const gt = useGT();
   const sourceLabels = useSourceLabels();
-  const { filter } = props;
+  const { filter, onBot } = props;
   const option = (label: string, checked: boolean, onChange: (checked: boolean) => void) => (
     <label key={label} className="flex cursor-pointer items-center gap-2.5 py-1.5 text-sm">
       <Checkbox checked={checked} onCheckedChange={onChange} />
@@ -170,7 +92,7 @@ function SkillFilterMenu(props: {
                 ? "secondary"
                 : "ghost"
             }
-            size="icon-lg"
+            size={props.size ?? "icon-lg"}
             aria-label={gt`Filters`}
           />
         }
@@ -178,7 +100,12 @@ function SkillFilterMenu(props: {
         <ListFilterIcon />
       </PopoverTrigger>
       <PopoverPopup align="end" aria-label={gt`Filters`}>
-        <div className="grid w-[26rem] max-w-[calc(100vw-2rem)] grid-cols-2 gap-6">
+        <div
+          className={cn(
+            "grid max-w-[calc(100vw-2rem)] gap-6",
+            props.onBot === undefined ? "w-52" : "w-[26rem] grid-cols-2",
+          )}
+        >
           <div>
             <div className="mb-1 text-xs font-medium text-muted-foreground">
               <T>Show</T>
@@ -208,54 +135,46 @@ function SkillFilterMenu(props: {
               ),
             )}
           </div>
-          <div>
-            <div className="mb-1 text-xs font-medium text-muted-foreground">
-              <T>What a bot has</T>
+          {onBot === undefined ? null : (
+            <div>
+              <div className="mb-1 text-xs font-medium text-muted-foreground">
+                <T>What a bot has</T>
+              </div>
+              {/* Eight and a half rows: the cut one says the list scrolls. */}
+              <div className="flex max-h-[17rem] flex-col overflow-y-auto">
+                {props.bots.map((bot) => (
+                  <button
+                    key={bot.id}
+                    type="button"
+                    aria-pressed={props.botId === bot.id}
+                    onClick={() => onBot(props.botId === bot.id ? null : bot.id)}
+                    className="flex items-center gap-2.5 rounded-lg px-1 py-1.5 text-start text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-accent aria-pressed:font-medium"
+                  >
+                    <StillBotAvatar environmentId={props.environmentId} bot={bot} size={20} />
+                    <span className="truncate">{bot.name}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            {/* Eight and a half rows: the cut one says the list scrolls. */}
-            <div className="flex max-h-[17rem] flex-col overflow-y-auto">
-              {props.bots.map((bot) => (
-                <button
-                  key={bot.id}
-                  type="button"
-                  aria-pressed={props.botId === bot.id}
-                  onClick={() => props.onBot(props.botId === bot.id ? null : bot.id)}
-                  className="flex items-center gap-2.5 rounded-lg px-1 py-1.5 text-start text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-accent aria-pressed:font-medium"
-                >
-                  <StillBotAvatar environmentId={props.environmentId} bot={bot} size={20} />
-                  <span className="truncate">{bot.name}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
       </PopoverPopup>
     </Popover>
   );
 }
 
-/** One bot's skills with a switch each; a skill written for it stays on, with a lock. */
-function BotSkills(props: {
-  readonly bot: Bot;
-  readonly skills: ReadonlyArray<SkillLibraryEntry>;
-  readonly environmentId: EnvironmentId | null;
-  readonly bots: ReadonlyMap<string, Bot>;
-  /** The apps the bot has, above its skills; absent where the Atelier has no apps. */
-  readonly apps?: ReactNode;
-  /** The Apps tab leaves the skills out. */
-  readonly appsOnly?: boolean;
-  readonly showAllOthers: boolean;
-  readonly onShowAllOthers: () => void;
-  readonly onClose: () => void;
-}) {
-  const gt = useGT();
-  const { give, error } = useGiveSkill(props.environmentId);
+/** One bot's skills and the others it can take, and the switch of each. */
+export function useBotSkills(
+  environmentId: EnvironmentId | null,
+  bot: Bot,
+  skills: ReadonlyArray<SkillLibraryEntry>,
+) {
+  const { give, error } = useGiveSkill(environmentId);
   // A switch shows the choice at once and keeps it until the bot's own list moves, so it never
   // flips back between the answer and the bot's event.
   const [pending, setPending] = useState<
     ReadonlyMap<string, { readonly on: boolean; readonly list: string }>
   >(new Map());
-  const { bot } = props;
   const list = bot.skills.join("\n");
   const own = (skill: SkillLibraryEntry) =>
     skill.versions.some((version) => version.botId === bot.id);
@@ -275,17 +194,39 @@ function BotSkills(props: {
       });
     }
   };
-  const has = sortedByName(
-    props.skills.filter((skill) => own(skill) || bot.skills.includes(skill.name)),
-  );
+  const has = sortedByName(skills.filter((skill) => own(skill) || bot.skills.includes(skill.name)));
   // Another bot's own skill cannot be turned on here: it is shared from its page first.
   const others = sortedByName(
-    props.skills.filter(
+    skills.filter(
       (skill) =>
         !(own(skill) || bot.skills.includes(skill.name)) &&
         skill.versions.length > 0 &&
         skill.versions.every((version) => version.botId === undefined),
     ),
+  );
+  return { has, others, own, on, toggle, error };
+}
+
+/** One bot's skills with a switch each; a skill written for it stays on, with a lock. */
+function BotSkills(props: {
+  readonly bot: Bot;
+  readonly skills: ReadonlyArray<SkillLibraryEntry>;
+  readonly environmentId: EnvironmentId | null;
+  readonly bots: ReadonlyMap<string, Bot>;
+  /** The apps the bot has, above its skills; absent where the Atelier has no apps. */
+  readonly apps?: ReactNode;
+  /** The Apps tab leaves the skills out. */
+  readonly appsOnly?: boolean;
+  readonly showAllOthers: boolean;
+  readonly onShowAllOthers: () => void;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const { bot } = props;
+  const { error, has, on, others, own, toggle } = useBotSkills(
+    props.environmentId,
+    bot,
+    props.skills,
   );
   const shownOthers = props.showAllOthers ? others : others.slice(0, OTHERS_SHOWN);
   const row = (skill: SkillLibraryEntry) => {
@@ -351,79 +292,40 @@ function BotSkills(props: {
 
 export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const gt = useGT();
-  const navigate = useNavigate();
   const categoryLabels = useCategoryLabels();
-  const appCategoryLabels = useAppCategoryLabels();
-  const { environmentId, connected } = useAtelierEnvironment(props.search.env);
-  const appsShown = useAppsShown(environmentId);
-  const keepsHistory = useKeepsAppHistory(environmentId);
-  const tab: AtelierTab = appsShown ? (props.search.tab ?? "all") : "skills";
-  const apps = useAtelierApps(tab === "skills" ? null : environmentId);
-  // Without it, the page would first show as if it had no apps, then move to make room for them.
-  const answered = useEnvironmentSessionAnswered(environmentId);
-  const byHand = useAtelierServers(appsShown ? environmentId : null, tab !== "skills");
-  const library = useSkillLibrary(environmentId);
-  // A skill added on disk shows when the window comes back, not only on the next visit.
-  useLiveRefresh(environmentId === null ? null : library.refresh, { intervalMs: null });
-  const { bots } = useBotsOf(environmentId);
-  const filter = filterOf(props.search);
+  const page = useAtelierPage(props.search);
+  const {
+    all,
+    answered,
+    apps,
+    appsFiltered,
+    appsShown,
+    bots,
+    botsById,
+    connected,
+    drafts,
+    environmentId,
+    filter,
+    forBot,
+    here,
+    keepsHistory,
+    library,
+    open,
+    openTab,
+    ownApps,
+    query,
+    reconnect,
+    servers,
+    setAdding,
+    setFilter,
+    setSearch,
+    skills,
+    sources,
+    tab,
+    view,
+    viewTitle,
+  } = page;
   const [showAllOthers, setShowAllOthers] = useState(false);
-  const [adding, setAdding] = useState<
-    | "import"
-    | "with-bot"
-    | "github"
-    | "server"
-    | SkillDraft
-    | { readonly botDraft: BotSkillDraft }
-    | null
-  >(null);
-  const drafts = useSkillDrafts(environmentId);
-  const query = props.search.q ?? "";
-  const view = viewIn(tab, props.search.view);
-  const reconnect = tab !== "skills" && props.search.reconnect === true;
-  const forBot = bots.find((bot) => bot.id === props.search.bot) ?? null;
-
-  const botsById = new Map(bots.map((bot) => [bot.id, bot]));
-  const all = library.data ?? [];
-  const skills = filterSkills(all, filter, query);
-  const sources = SOURCES.filter((source) =>
-    all.some((skill) => skill.versions.some((version) => version.origin === source)),
-  );
-  const setSearch = (next: AtelierSearch) =>
-    void navigate({ to: "/atelier", search: { ...kept(props.search), ...next }, replace: true });
-  const open = (next: AtelierView) =>
-    void navigate({ to: "/atelier", search: { ...kept(props.search), view: next } });
-  const here = {
-    ...(view === undefined ? {} : { view }),
-    ...(forBot === null ? {} : { bot: forBot.id }),
-    ...(query === "" ? {} : { q: query }),
-  };
-  /** The search, the bot and, where the tab has it, the open view stay. */
-  const openTab = (next: AtelierTab) => {
-    const nextView = viewIn(next, view);
-    void navigate({
-      to: "/atelier",
-      search: {
-        ...kept(props.search),
-        ...here,
-        view: nextView,
-        tab: next === "all" ? undefined : next,
-      },
-      replace: true,
-    });
-  };
-  const setFilter = (next: SkillFilter) =>
-    void navigate({
-      to: "/atelier",
-      search: {
-        ...(props.search.env === undefined ? {} : { env: props.search.env }),
-        ...here,
-        ...(props.search.tab === undefined ? {} : { tab: props.search.tab }),
-        ...(props.search.reconnect === undefined ? {} : { reconnect: props.search.reconnect }),
-        ...filterSearch(next),
-      },
-      replace: true,
-    });
   const rows = (list: ReadonlyArray<SkillLibraryEntry>) =>
     list.map((skill) => (
       <SkillRow key={skill.name} skill={skill} environmentId={environmentId} bots={botsById} />
@@ -431,18 +333,6 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
 
   const used = mostUsed(skills);
   const unused = givenToNone(skills);
-  const viewTitle =
-    view === "used"
-      ? gt`Most used`
-      : view === "unused"
-        ? gt`Given to no bot`
-        : view === "popular"
-          ? gt`Popular apps`
-          : view === undefined
-            ? undefined
-            : isSkillCategory(view)
-              ? categoryLabels[view]
-              : appCategoryLabels[view];
   const viewSkills =
     view === "used"
       ? used
@@ -452,12 +342,6 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           ? []
           : sortedByName(skills.filter((skill) => skill.category === view));
 
-  const ownApps = filterOwnApps(searchApps(apps.own, query), { ...filter, reconnect });
-  const servers = filterServers(searchServers(byHand.servers, query), botsById, {
-    ...filter,
-    reconnect,
-  });
-  const appsFiltered = reconnect || filter.given !== filter.unused;
   const skillsNotice =
     tab === "apps" || library.data !== null ? null : library.error !== null ? (
       <p className="px-2 text-sm text-destructive-foreground">{library.error}</p>
@@ -698,85 +582,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
                   </Button>
                 ) : null}
                 {environmentId === null ? null : (
-                  <CatalogAddMenu
-                    label={gt`Add`}
-                    groups={[
-                      [
-                        {
-                          id: "with-bot",
-                          label: gt`Create with a bot`,
-                          icon: <MessagesSquareIcon />,
-                          onSelect: () => setAdding("with-bot"),
-                        },
-                        {
-                          id: "write",
-                          label: gt`Write a skill by hand`,
-                          icon: <PencilLineIcon />,
-                          onSelect: () =>
-                            setAdding({
-                              name: "",
-                              description: "",
-                              files: [{ path: "SKILL.md", content: "" }],
-                            }),
-                        },
-                        // On one bot, as the bot sheet's old dialog did: a skill written for it alone.
-                        ...(forBot === null
-                          ? []
-                          : [
-                              {
-                                id: "write-for-bot",
-                                label: gt`Write a skill for ${{ name: forBot.name }}`,
-                                icon: <BotIcon />,
-                                onSelect: () =>
-                                  setAdding({
-                                    name: "",
-                                    description: "",
-                                    files: [{ path: "SKILL.md", content: "" }],
-                                    forBot: { id: forBot.id, name: forBot.name },
-                                  }),
-                              },
-                            ]),
-                      ],
-                      [
-                        {
-                          id: "import",
-                          label: gt`Import a folder`,
-                          icon: <FolderInputIcon />,
-                          onSelect: () => setAdding("import"),
-                        },
-                        {
-                          id: "github",
-                          label: gt`From GitHub`,
-                          icon: <GitIcon />,
-                          onSelect: () => setAdding("github"),
-                        },
-                      ],
-                      appsShown
-                        ? [
-                            {
-                              id: "connect-app",
-                              label: gt`Connect an app`,
-                              icon: <LayoutGridIcon />,
-                              onSelect: () =>
-                                void navigate({
-                                  to: "/atelier",
-                                  search: { env: environmentId, tab: "apps", view: "popular" },
-                                }),
-                            },
-                            ...(byHand.canAdd
-                              ? [
-                                  {
-                                    id: "server",
-                                    label: gt`Add a server by hand`,
-                                    icon: <LinkIcon />,
-                                    onSelect: () => setAdding("server"),
-                                  },
-                                ]
-                              : []),
-                          ]
-                        : [],
-                    ]}
-                  />
+                  <CatalogAddMenu label={gt`Add`} groups={page.addGroups} />
                 )}
               </>
             }
@@ -799,76 +605,13 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           </AppEntryPoints>
         </>
       )}
-      {environmentId === null || adding === null ? null : adding === "github" ? (
-        <SkillFromGithub
-          environmentId={environmentId}
-          bots={bots}
-          onClose={() => setAdding(null)}
-          onInstalled={(name) => {
-            setAdding(null);
-            void navigate({
-              to: "/atelier/skills/$name",
-              params: { name },
-              search: { env: environmentId },
-            });
-          }}
-        />
-      ) : adding === "server" ? (
-        <AddMcpServerDialog
-          environmentId={environmentId}
-          configs={byHand.configs}
-          addedFor="no-one"
-          onClose={() => setAdding(null)}
-          onAdded={(name) =>
-            void navigate({
-              to: "/atelier/servers/$name",
-              params: { name },
-              search: { env: environmentId },
-            })
-          }
-        />
-      ) : adding === "import" ? (
-        <ImportSkillFolder onClose={() => setAdding(null)} onRead={setAdding} />
-      ) : adding === "with-bot" ? (
-        <SkillWithBot
-          environmentId={environmentId}
-          bots={bots}
-          botId={forBot?.id ?? null}
-          onClose={() => setAdding(null)}
-          onStarted={(botDraft) => setAdding({ botDraft })}
-        />
-      ) : (
-        <SkillEditor
-          environmentId={environmentId}
-          initial={"botDraft" in adding ? { name: "", description: "", files: [] } : adding}
-          {...("botDraft" in adding
-            ? {
-                withBot: {
-                  draft: adding.botDraft,
-                  botName: botsById.get(adding.botDraft.botId)?.name ?? "",
-                },
-              }
-            : {})}
-          onClose={() => {
-            setAdding(null);
-            drafts.refresh();
-          }}
-          onSaved={(name) => {
-            setAdding(null);
-            void navigate({
-              to: "/atelier/skills/$name",
-              params: { name },
-              search: { env: environmentId },
-            });
-          }}
-        />
-      )}
+      <AtelierDialogs page={page} />
     </CatalogPage>
   );
 }
 
 /** Skills a bot was writing when its window closed: each one can be resumed. */
-function DraftsInProgress(props: {
+export function DraftsInProgress(props: {
   readonly environmentId: EnvironmentId;
   readonly drafts: ReadonlyArray<BotSkillDraft>;
   readonly bots: ReadonlyMap<string, Bot>;
@@ -942,10 +685,3 @@ export function AtelierBreadcrumb(props: {
     </>
   );
 }
-
-export const isAtelierView = (value: unknown): value is AtelierView =>
-  value === "used" ||
-  value === "unused" ||
-  value === "popular" ||
-  SKILL_CATEGORIES.some((id) => id === value) ||
-  APP_CATEGORIES.some((id) => id === value);
