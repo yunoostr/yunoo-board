@@ -1,5 +1,6 @@
 import { T, useGT } from "gt-react-native";
 
+import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
 import { Button } from "./Button";
 import * as Dialog from "./Dialog";
 import { createContext, useContext, useEffect, useEffectEvent, useRef } from "react";
@@ -50,57 +51,59 @@ function PdfDocumentPreview(props: {
   const save = media.actions.find((action) => action.id === "save");
   const addToChat = media.actions.find((action) => action.id === "add-to-chat");
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={props.onRequestClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
-      <View
-        className="flex-1 bg-card"
-        style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+    <OutsideFrameSurface>
+      <Modal
+        animationType="slide"
+        onRequestClose={props.onRequestClose}
+        statusBarTranslucent
+        navigationBarTranslucent
       >
-        <SheetHeader
-          presentation="inline"
-          title={props.source.name ?? gt`PDF`}
-          onClose={props.onRequestClose}
-          actions={[
-            ...(addToChat
-              ? [
-                  {
-                    accessibilityLabel: addToChat.title,
-                    icon: "plus.bubble" as const,
-                    disabled: addToChat.disabled,
-                    onPress: addToChat.run,
+        <View
+          className="flex-1 bg-card"
+          style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+        >
+          <SheetHeader
+            presentation="inline"
+            title={props.source.name ?? gt`PDF`}
+            onClose={props.onRequestClose}
+            actions={[
+              ...(addToChat
+                ? [
+                    {
+                      accessibilityLabel: addToChat.title,
+                      icon: "plus.bubble" as const,
+                      disabled: addToChat.disabled,
+                      onPress: addToChat.run,
+                    },
+                  ]
+                : []),
+              ...(save
+                ? [
+                    {
+                      accessibilityLabel: gt`Save or share`,
+                      icon: "square.and.arrow.up" as const,
+                      disabled: save.disabled,
+                      loading: media.sharing,
+                      onPress: () => void save.run(),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          <PdfPreview
+            uri={props.source.uri}
+            {...(remote
+              ? {
+                  refreshUri: async () => {
+                    const url = await refreshAssetUrl();
+                    return url ? url + (props.source.srcFragment ?? "") : null;
                   },
-                ]
-              : []),
-            ...(save
-              ? [
-                  {
-                    accessibilityLabel: gt`Save or share`,
-                    icon: "square.and.arrow.up" as const,
-                    disabled: save.disabled,
-                    loading: media.sharing,
-                    onPress: () => void save.run(),
-                  },
-                ]
-              : []),
-          ]}
-        />
-        <PdfPreview
-          uri={props.source.uri}
-          {...(remote
-            ? {
-                refreshUri: async () => {
-                  const url = await refreshAssetUrl();
-                  return url ? url + (props.source.srcFragment ?? "") : null;
-                },
-              }
-            : {})}
-        />
-      </View>
-    </Modal>
+                }
+              : {})}
+          />
+        </View>
+      </Modal>
+    </OutsideFrameSurface>
   );
 }
 
@@ -144,21 +147,23 @@ function DocumentPreview(props: {
     return () => controller.abort();
   }, [uri, name, props.source.mimeType, props.source.kind]);
   return (
-    <Modal transparent animationType="fade" onRequestClose={props.onRequestClose}>
-      <View className="flex-1 items-center justify-center bg-backdrop p-6">
-        <View className="w-full max-w-sm gap-4 rounded-2xl bg-sheet-solid p-6">
-          <Text className="font-yunoo-semibold text-foreground">
-            <T>Opening document…</T>
-          </Text>
-          <Text className="text-foreground-muted" numberOfLines={2}>
-            {name ?? gt`Document`}
-          </Text>
-          <View className="items-end">
-            <Button label={gt`Cancel`} tone="text" onPress={props.onRequestClose} />
+    <OutsideFrameSurface>
+      <Modal transparent animationType="fade" onRequestClose={props.onRequestClose}>
+        <View className="flex-1 items-center justify-center bg-backdrop p-6">
+          <View className="w-full max-w-sm gap-4 rounded-2xl bg-sheet-solid p-6">
+            <Text className="font-yunoo-semibold text-foreground">
+              <T>Opening document…</T>
+            </Text>
+            <Text className="text-foreground-muted" numberOfLines={2}>
+              {name ?? gt`Document`}
+            </Text>
+            <View className="items-end">
+              <Button label={gt`Cancel`} tone="text" onPress={props.onRequestClose} />
+            </View>
           </View>
         </View>
-      </View>
-    </Modal>
+      </Modal>
+    </OutsideFrameSurface>
   );
 }
 

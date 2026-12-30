@@ -4,6 +4,7 @@ import { Platform, View } from "react-native";
 import { FormSheet, ScreenStack } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
 
+import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
 import { nativeHeaderScrollEdgeEffects } from "../../native/StackHeader";
 import { formSheetDetents } from "../../native/sheet-surface";
 import { NativeHeader, NativeScreen } from "../../native/ThemedScreenStack";
@@ -14,8 +15,7 @@ const HEADER_SCROLL_EDGE_EFFECTS = nativeHeaderScrollEdgeEffects(Platform.OS, Pl
 export type { SheetProps } from "./Sheet.types";
 import type { SheetProps } from "./Sheet.types";
 
-/** Native presentation. Scrollable children use automatic insets beneath the iOS header. */
-export function Sheet(props: SheetProps) {
+function SheetView(props: SheetProps) {
   const gt = useGT();
   const containerStyle = useResolveClassNames("bg-sheet");
   const screenId = useId();
@@ -73,5 +73,14 @@ export function Sheet(props: SheetProps) {
         </ScreenStack>
       </View>
     </FormSheet>
+  );
+}
+
+/** Native presentation. Scrollable children use automatic insets beneath the iOS header. */
+export function Sheet(props: SheetProps) {
+  return (
+    <OutsideFrameSurface>
+      <SheetView {...props} />
+    </OutsideFrameSurface>
   );
 }
