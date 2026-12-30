@@ -1,0 +1,25 @@
+name: Protect on macOS
+on:
+  push:
+    branches: ["yunoo/yb-490-*"]
+permissions:
+  contents: read
+concurrency:
+  group: protect-macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    name: Probe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-26]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/protect-trial
+          sparse-checkout-cone-mode: false
+      - run: sudo sh scripts/protect-trial/probe.sh
