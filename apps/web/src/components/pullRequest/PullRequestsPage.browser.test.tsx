@@ -3,6 +3,7 @@ import {
   type PullRequestDetail,
   type PullRequestListInput,
   type PullRequestListResult,
+  SourceControlProviderKind,
   WS_METHODS,
 } from "@yunoo/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
@@ -49,9 +50,10 @@ vi.mock("~/hooks/useNewDesign", () => ({
   useNewDesign: () => design.isNew,
 }));
 
+const github = SourceControlProviderKind.make("github");
 const author = { login: "nour", name: "Nour", avatarUrl: null };
 const pullRequest = {
-  provider: "github",
+  provider: github,
   projectId: PROJECT_ID,
   projectTitle: "render",
   repository: "pottery/render",
@@ -76,7 +78,7 @@ const list = ({ involvement }: PullRequestListInput): PullRequestListResult => (
   providers: [
     {
       host: "github.com",
-      kind: "github",
+      kind: github,
       searchesOnHost: true,
       actions: ["merge", "close"],
       projectCount: 1,
@@ -116,7 +118,6 @@ const detail = {
     updateMethods: [],
     search: true,
     reactions: false,
-    viewedFiles: "none",
     stacks: false,
     checksAlwaysReport: true,
     review: { inlineComment: true, reply: true, resolve: true, verdicts: ["comment"] },
@@ -131,7 +132,7 @@ const detail = {
     requestReviewers: false,
     updateMethods: [],
   },
-} as unknown as PullRequestDetail;
+} satisfies PullRequestDetail;
 
 it.each([
   { name: "new", isNew: true },
