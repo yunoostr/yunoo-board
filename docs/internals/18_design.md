@@ -212,7 +212,7 @@ it, cropping it and its settings. `imageLayout.ts` alone says where an image goe
 canvas, the crop and both exports ask it.
 
 - **A crop is a part of the image, in shares of it**, never of the box. Another image put in the same
-  element therefore keeps the frame and the settings, and the crop starts again from the whole image.
+  element therefore keeps the frame, the crop and the settings: only `asset` changes.
 - **The bytes are read once and kept by their asset** (`imageFiles.ts`), as object URLs. An asset never
   changes, so nothing has to be read again while the page is open, and those no longer shown go first.
 - **An image that is not there yet keeps its place.** The element has its size from the file, so
