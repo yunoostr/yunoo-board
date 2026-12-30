@@ -13,7 +13,7 @@ import { CSS } from "@dnd-kit/utilities";
 import type { DesignElement } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { EllipsisIcon, FileIcon, PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -44,10 +44,13 @@ export function DesignPages({
   onRename,
   onMove,
   onDelete,
+  layers,
 }: DesignPageActions & {
   readonly pages: ReadonlyArray<DesignElement>;
   readonly shownId: string | null;
   readonly disabled: boolean;
+  /** What the shown page holds, under the pages. */
+  readonly layers: ReactNode;
 }) {
   const gt = useGT();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -61,53 +64,56 @@ export function DesignPages({
     if (page !== undefined && index !== -1 && active.id !== over?.id) onMove(page, index);
   };
   return (
-    <section aria-label={gt`Pages`} className="px-2 py-2">
-      <div className="flex h-8 items-center justify-between ps-2">
-        <h3 className="font-medium text-xs">
-          <T>Pages</T>
-        </h3>
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          disabled={disabled}
-          aria-label={gt`New page`}
-          onClick={onAdd}
+    <>
+      <section aria-label={gt`Pages`} className="max-h-1/2 shrink-0 overflow-y-auto px-2 py-2">
+        <div className="flex h-8 items-center justify-between ps-2">
+          <h3 className="font-medium text-xs">
+            <T>Pages</T>
+          </h3>
+          <Button
+            size="icon-xs"
+            variant="ghost-muted"
+            disabled={disabled}
+            aria-label={gt`New page`}
+            onClick={onAdd}
+          >
+            <PlusIcon />
+          </Button>
+        </div>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+          onDragEnd={onDragEnd}
         >
-          <PlusIcon />
-        </Button>
-      </div>
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-        onDragEnd={onDragEnd}
-      >
-        <SortableContext
-          items={pages.map(({ id }) => id)}
-          strategy={verticalListSortingStrategy}
-          disabled={disabled}
-        >
-          <ul>
-            {pages.map((page, index) => (
-              <PageRow
-                key={page.id}
-                page={page}
-                index={index}
-                count={pages.length}
-                shown={page.id === shownId}
-                disabled={disabled}
-                renaming={renaming === page.id}
-                onRenaming={(on) => setRenaming(on ? page.id : null)}
-                onShow={onShow}
-                onRename={onRename}
-                onMove={onMove}
-                onDelete={onDelete}
-              />
-            ))}
-          </ul>
-        </SortableContext>
-      </DndContext>
-    </section>
+          <SortableContext
+            items={pages.map(({ id }) => id)}
+            strategy={verticalListSortingStrategy}
+            disabled={disabled}
+          >
+            <ul>
+              {pages.map((page, index) => (
+                <PageRow
+                  key={page.id}
+                  page={page}
+                  index={index}
+                  count={pages.length}
+                  shown={page.id === shownId}
+                  disabled={disabled}
+                  renaming={renaming === page.id}
+                  onRenaming={(on) => setRenaming(on ? page.id : null)}
+                  onShow={onShow}
+                  onRename={onRename}
+                  onMove={onMove}
+                  onDelete={onDelete}
+                />
+              ))}
+            </ul>
+          </SortableContext>
+        </DndContext>
+      </section>
+      {layers}
+    </>
   );
 }
 
