@@ -26840,6 +26840,7 @@
   "4bcfd7aa33541119": "Die Vorschau konnte nicht erstellt werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "be5356b9940e51e0": "Ein Teil des Textes ist in der PDF-Datei ein Bild und lässt sich dort nicht auswählen.",
   "b61b3078d9cca2f0": "Wird exportiert …",
+  "e39f4a19d0363515": "Code",
   "b10c32722fb81062": ["Folie ", ["number"]],
   "d27c0abf15356201": "Dieser Browser kann keine Folien darstellen.",
   "687612b219717474": "Vorschau nur für Präsentationen mit 1 bis 500 Folien.",
@@ -26990,6 +26991,18 @@
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
   "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "460cdabfed9bdbaf": "Sprache",
+  "f96b566329fc39c2": "Der Code konnte nicht kopiert werden",
+  "cf9b3f2f9b4b818a": "Code kopiert",
+  "c980ee20964df32b": "Dieser Code behält auf jedem Bildschirm die Größe der Zeichnung. Damit er der Breite einer Seite folgt, verwenden Sie einen Rahmen mit automatischer Anordnung.",
+  "489813bc626ea9c9": "Dieser Code folgt der Breite einer Seite, aber was darin von Hand platziert ist, behält seine Größe.",
+  "25c8d1368369d4f5": [
+    "Der Code nennt seine Schriften, enthält sie aber nicht: ",
+    ["names"],
+    ". Fügen Sie sie Ihrer Seite hinzu."
+  ],
+  "6803ae536417f41c": "Dieser Code ist zu lang zum Kopieren. Exportieren Sie ihn als Datei.",
+  "ab434390e13eb566": "Das enthält etwas, das sich nicht als Code schreiben lässt. Exportieren Sie stattdessen ein Bild.",
   "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
   "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
   "5910e3d8b2c6c044": [

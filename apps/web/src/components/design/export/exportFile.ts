@@ -1,5 +1,6 @@
 /** The files an export makes: how large, under which name, and the picture itself. */
 import type { DesignSize } from "../designView";
+import type { CodeLanguage } from "./code/codeText";
 
 /** Behind a picture that is not to be seen through, and what paper is. */
 export const WHITE = "#ffffff";
@@ -27,7 +28,7 @@ export const largestScale = (size: DesignSize): ExportScale | null =>
 // which would show another end than the real one.
 const NOT_IN_NAME = /[\\/:*?"<>|\p{C}\p{Zl}\p{Zp}]+/gu;
 const LONGEST_NAME = 80;
-export type ExportFormat = "png" | "svg" | "pdf";
+export type ExportFormat = "png" | "svg" | "pdf" | CodeLanguage;
 export interface ExportName {
   /** The element's own. */
   readonly name: string | null;

@@ -7,7 +7,7 @@ import compression from "compression";
 import { playwright } from "vite-plus/test/browser-playwright";
 import { defineProject, type TestProjectInlineConfiguration } from "vite-plus/test/config";
 import "vite-plus/test/config";
-import { defineConfig, type Connect, type Plugin } from "vite-plus";
+import { type Connect, defineConfig, type Plugin, transformWithOxc } from "vite-plus";
 import * as Hash from "effect/Hash";
 import pkg from "./package.json" with { type: "json" };
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
@@ -166,6 +166,8 @@ const browserTestProject = {
           const base64 = Buffer.concat(parts).toString("base64");
           return { name: download.suggestedFilename(), base64 };
         },
+        compiledJsx: async (_context, code: string) =>
+          (await transformWithOxc(code, "code.jsx", { jsx: { runtime: "classic" } })).code,
       },
     },
   },

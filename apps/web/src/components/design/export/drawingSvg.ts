@@ -31,9 +31,9 @@ import {
 } from "../designPaint";
 import type { DesignNode } from "../designTree";
 import { boundsOf, type DesignRect, grown } from "../designView";
-import { importedByFace } from "../fonts/importedFonts";
 import { inkOf } from "./drawingInk";
 import { type PreparedDrawing, xmlText } from "./exportDrawing";
+import { withKnownNames } from "./exportFonts";
 import { svgImages } from "../images/imageSvg";
 import type { TextPiece } from "./textLayout";
 
@@ -304,13 +304,7 @@ export function drawingDocument(drawing: PreparedDrawing): XMLDocument {
       x: piece.x,
       y: piece.baseline,
       ...look,
-      // And the name that other apps know it by.
-      "font-family": font.family
-        .replace(/"([^"]+) Variable"/g, '$&, "$1"')
-        .replace(/^"?(design-font-[0-9a-f]+)"?/, (face, plain: string) => {
-          const name = importedByFace(plain)?.font.name.replace(/["\\\\]/g, "");
-          return name === undefined ? face : `${face}, "${name}"`;
-        }),
+      "font-family": withKnownNames(font.family),
       "font-size": Number.parseFloat(font.size),
       "font-weight": font.weight === "400" ? undefined : font.weight,
       "font-style": font.italic ? "italic" : undefined,

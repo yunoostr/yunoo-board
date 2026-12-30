@@ -187,6 +187,15 @@ export function fontData({ style, parentStyleSheet }: CSSFontFaceRule): Promise<
 
 const DESCRIPTORS = ["font-family", "font-style", "font-weight", "font-stretch", "unicode-range"];
 
+/** A list of families as CSS has it, each with the name that other apps know it by as well. */
+export const withKnownNames = (families: string): string =>
+  families
+    .replace(/"([^"]+) Variable"/g, '$&, "$1"')
+    .replace(/^"?(design-font-[0-9a-f]+)"?/, (face, plain: string) => {
+      const name = importedByFace(plain)?.font.name.replace(/["\\\p{Cc}]/gu, "");
+      return name === undefined ? face : `${face}, "${name}"`;
+    });
+
 const importedRules = new Map<string, string>();
 function importedRule(face: string): string {
   const known = importedRules.get(face);

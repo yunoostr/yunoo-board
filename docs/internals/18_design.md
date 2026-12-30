@@ -564,7 +564,7 @@ under the pages. What is in front comes first, the reverse of the order keys.
 
 ## Exporting
 
-[`export/`](../../apps/web/src/components/design/export) makes a PNG, an SVG or a PDF of each selected
+[`export/`](../../apps/web/src/components/design/export) makes a PNG, an SVG, a PDF or the code of each selected
 element, in the browser and from what is shown: an old version exports that version, and someone who
 may only read can export too. Nothing is sent to the server.
 
@@ -611,6 +611,18 @@ around what it holds, not with its own box.
   An SVG has each line at its place, as text that can still be selected.
 - **A file holds the fonts it uses.** The panel says before the export which ones are missing, and
   which characters none of the fonts has.
+- **Code is the canvas's own HTML, said for another page** ([`code/`](../../apps/web/src/components/design/export/code)).
+  `codeTree.ts` reads what `DesignShape` drew for the PNG, keeps the tags, attributes and classes it
+  knows, and refuses the rest: the panel then says that no code can be written. Something new in
+  `DesignShape` has to be added there, or the comparison with the canvas fails.
+- **In code, a frame with an automatic layout follows the width of the page**, by the CSS that
+  `designLayoutCss` and `designSizeCss` give. Everything else has the place and the size it was drawn
+  with, and the panel says so.
+- **What someone typed is a value in the code**, never a part of it. `codeText.ts` alone writes HTML
+  and React, escapes each value, and gives ids and the component names of its own. The code has no
+  script, and no address but its images as `data:`. Past a million characters it is only a file.
+- **Code names its fonts and does not hold them**, which the panel says. An imported one has the name
+  it was imported with.
 - **The size is that of what shows**, not of the box: outlines, letters and what goes past a frame
   that does not cut are in it. Hidden elements are not, in either file.
 - **Limits are checked before painting** (`exportFile.ts`). A browser gives an empty image past its

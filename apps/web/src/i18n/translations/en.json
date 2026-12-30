@@ -26298,6 +26298,7 @@
   "4bcfd7aa33541119": "The preview could not be made. Check your connection, then try again.",
   "be5356b9940e51e0": "Some of the text is a picture in the PDF, and cannot be selected there.",
   "b61b3078d9cca2f0": "Exporting…",
+  "e39f4a19d0363515": "Code",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "This browser cannot draw slides.",
   "687612b219717474": "Preview limited to presentations with 1 to 500 slides.",
@@ -26449,6 +26450,18 @@
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
   "f105ebba00bd4f07": "Could not start a review guide",
+  "460cdabfed9bdbaf": "Language",
+  "f96b566329fc39c2": "The code could not be copied",
+  "cf9b3f2f9b4b818a": "Code copied",
+  "c980ee20964df32b": "This code keeps the size of the drawing on every screen. To follow the width of a page, use a frame with an automatic layout.",
+  "489813bc626ea9c9": "This code follows the width of a page, but what is placed by hand inside keeps its size.",
+  "25c8d1368369d4f5": [
+    "The code names its fonts but does not hold them: ",
+    ["names"],
+    ". Add them to your page."
+  ],
+  "6803ae536417f41c": "This code is too long to copy. Export it as a file.",
+  "ab434390e13eb566": "This holds something that cannot be written as code. Export an image instead.",
   "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],
   "d648db4ea330b610": "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
   "5910e3d8b2c6c044": [

@@ -911,6 +911,30 @@ describe("several elements", () => {
     await expect.element(page.getByText("12 files exported")).toBeInTheDocument();
   });
 
+  it("are copied one at a time as code, in the language that is chosen", async () => {
+    const copied = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await using _ = await open(LARGE);
+    await ready();
+    await drawn("left").click({ force: true });
+    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByRole("button", { name: "Code" }).click();
+    await expect.element(page.getByText(/keeps the size of the drawing/)).toBeVisible();
+    await page.getByRole("button", { name: "Copy code" }).click();
+    expect(copied.mock.lastCall![0]).toMatch(/^<!doctype html>[^]*<\/html>\n$/);
+    await page.getByRole("button", { name: "React" }).click();
+    await page.getByRole("button", { name: /Copy code|Copied/ }).click();
+    expect(copied.mock.lastCall![0]).toMatch(/^export default function \w+\(\) \{/);
+    const saving = commands.savedFile();
+    await page.getByRole("button", { name: "Export", exact: true }).last().click();
+    expect((await saving).name).toMatch(/\.jsx$/);
+    await drawn("right").click(shift);
+    await expect.element(page.getByRole("button", { name: "Export 2 files" })).toBeEnabled();
+    await expect
+      .element(page.getByRole("button", { name: /Copy code|Copied/ }))
+      .not.toBeInTheDocument();
+    copied.mockRestore();
+  });
+
   it("show no color and no effect, which are those of one element", async () => {
     await using _ = await open(LARGE);
     await ready();
