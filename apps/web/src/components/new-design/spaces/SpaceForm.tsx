@@ -300,7 +300,7 @@ function SpaceFields({
         aria-label={gt`Icon`}
         value={spaceGlyph(icon) === null ? LETTER : icon}
         onValueChange={(value: string) => setIcon(value === LETTER ? null : value)}
-        className="-mx-1.25 mt-1.5 flex flex-wrap gap-0.5"
+        className="-ms-1.25 -me-1.5 mt-1.5 flex flex-wrap gap-x-px gap-y-0.5"
       >
         <Swatch name={gt`First letter`} value={LETTER}>
           <span className="font-semibold">{spaceLetter(name)}</span>

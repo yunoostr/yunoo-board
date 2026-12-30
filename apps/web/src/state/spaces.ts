@@ -19,7 +19,7 @@ import { type EnvironmentId, inboxBadgeCount, type SpaceList } from "@yunoo/cont
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { useClientSettings } from "../hooks/useSettings";
+import { useNewDesign } from "../hooks/useNewDesign";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useSpaceStore } from "../spaceStore";
 import type { SidebarBots } from "./bots";
@@ -90,7 +90,7 @@ const noSpaceListsAtom = Atom.make<ReadonlyArray<ServerSpaceList>>([]);
 
 /** Every space, and the open one. What a page shows goes through `isInOpenSpace`. */
 export function useSpaceView(): SpaceView {
-  const newDesign = useClientSettings((settings) => settings.newDesignEnabled);
+  const newDesign = useNewDesign();
   const lists = useAtomValue(newDesign ? serverSpaceListsAtom : noSpaceListsAtom);
   const known = useSpaceStore((state) => state.known);
   const open = useSpaceStore((state) => state.open);
@@ -172,7 +172,7 @@ const noneEditableAtom = Atom.make<ReadonlyArray<EnvironmentId>>([]);
 
 /** The connected servers that have spaces and let this device change them. */
 export function useEditableSpaceServers(): ReadonlyArray<EnvironmentId> {
-  const newDesign = useClientSettings((settings) => settings.newDesignEnabled);
+  const newDesign = useNewDesign();
   return useAtomValue(newDesign ? editableAtom : noneEditableAtom);
 }
 

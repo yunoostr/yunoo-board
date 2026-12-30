@@ -32,6 +32,7 @@ import {
 } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
+import { useNewComposerLayout } from "./useNewComposerLayout";
 
 /**
  * The composer footer controls: the model picker (which also holds effort, speed and
@@ -135,6 +136,8 @@ export function ComposerControlsBar(props: {
     modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
+  const newLayout = useNewComposerLayout();
+  const startAligned = composerControlsCollapsed || newLayout;
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   const {
     accessDisplay,
@@ -144,11 +147,12 @@ export function ComposerControlsBar(props: {
     overflowShowsPermissions,
     pickerOwnsModeShortcut,
   } = resolveComposerControlsOwnership({
-    matchesDefault: accessMatchesDefault || props.permissionsShownInStrip,
+    // The new design always names the permissions, right here.
+    matchesDefault: !newLayout && (accessMatchesDefault || props.permissionsShownInStrip),
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
   });
-  const controlSize = composerControlsCollapsed ? "xs" : "sm";
+  const controlSize = startAligned ? "xs" : "sm";
   const botState = useComposerBot({ environmentId, routeKind, routeThreadRef, draftId });
   const gt = useGT();
   const m = useMessages();
@@ -195,7 +199,7 @@ export function ComposerControlsBar(props: {
       compact={false}
       isComposerOwned
       // The trigger grows away from this edge when its model or effort label changes.
-      popupAlign={composerControlsCollapsed ? "start" : "end"}
+      popupAlign={startAligned ? "start" : "end"}
       disabled={providerCatalogPending || isSendBusy}
       multipleModelsEnabled={multipleModelsEnabled}
       multipleModelSelections={multipleModelSelections}
@@ -221,7 +225,7 @@ export function ComposerControlsBar(props: {
       triggerClassName={cn(
         "group/model-trigger",
         MODEL_TRIGGER_STATES,
-        composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
+        startAligned ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
       triggerSuffix={effort.suffix}
       triggerDetail={effort.detail}
@@ -240,7 +244,7 @@ export function ComposerControlsBar(props: {
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
       instanceIndicatorBackground={
-        composerControlsCollapsed ? "var(--chat-composer-surface)" : "var(--contrast-input)"
+        startAligned ? "var(--chat-composer-surface)" : "var(--contrast-input)"
       }
       {...(modelPickerIconClassName
         ? { activeProviderIconClassName: modelPickerIconClassName }

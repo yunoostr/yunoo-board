@@ -11,6 +11,7 @@ import type { DesignNode } from "../../designTree";
 import type { DesignSize } from "../../designView";
 import type { PreparedDrawing } from "../exportDrawing";
 import { withKnownNames } from "../exportFonts";
+import { codeColors } from "./codeColors";
 
 type CodeStyle = ReadonlyMap<string, string>;
 export interface CodeTag {
@@ -78,7 +79,8 @@ const NOTHING_SAID: Readonly<Record<string, string>> = {
   gap: "0px",
   padding: "0px 0px 0px 0px",
 };
-const ONE_COLOR = /^linear-gradient\((#[0-9a-f]+|rgba\([^)]*\)), \1\)$/;
+const ONE_COLOR =
+  /^linear-gradient\((#[0-9a-f]+|rgba\([^)]*\)|var\([^)]*\)|color-mix\(in srgb, var\([^)]*\) [\d.]+%, transparent\)), \1\)$/;
 /** The same in fewer words, for who reads the code. */
 const brief = (tag: CodeTag): CodeTag => {
   if (tag.tag !== "div") return tag;
@@ -150,6 +152,10 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
   visit(top);
   const isSeen = ({ element, children }: DesignNode): boolean =>
     seen.ids.has(element.id) || children.some(isSeen);
+  const colors = codeColors(top, isSeen);
+  /** The element that a tag draws, or draws a part of. */
+  const nodeOf = (element: Element) =>
+    nodes.get(element.closest("[data-design-element]")?.getAttribute("data-design-element") ?? "");
 
   const page = new DOMParser().parseFromString(html, "application/xhtml+xml").documentElement;
   const drawn = page.firstElementChild;
@@ -192,15 +198,22 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
       if (does === undefined) throw new Error("A class that no code says");
       for (const [setting, value] of Object.entries(does)) style.set(setting, value);
     }
+    const node = nodeOf(element);
+    if (node !== undefined && element.hasAttribute("data-design-element")) {
+      for (const [name, value] of colors.changedBy(node)) style.set(name, value);
+    }
     const { cssText } = (element as HTMLElement | SVGElement).style;
     for (const [setting, value] of settingsIn(withoutImages(cssText))) {
-      style.set(
-        setting,
+      if (setting === "font-family") {
         // Under the names a page can have them by: that of an imported one here is worth nothing there.
-        setting === "font-family"
-          ? withKnownNames(known(value)).replace(/^"?design-font-[0-9a-f]+"?, /, "")
-          : tidied(known(value.replace(PART_IN_STYLE, partOf))),
-      );
+        style.set(
+          setting,
+          withKnownNames(known(value)).replace(/^"?design-font-[0-9a-f]+"?, /, ""),
+        );
+        continue;
+      }
+      const said = tidied(known(value.replace(PART_IN_STYLE, partOf)));
+      style.set(setting, node === undefined ? said : colors.named(node, setting, said));
     }
     return style;
   };
@@ -393,7 +406,7 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
     ([setting, value]) => setting in USUAL && USUAL[setting] !== value,
   );
   return {
-    root: brief({ ...shown, style: new Map([...shown.style, ...text]) }),
+    root: brief({ ...shown, style: new Map([...colors.variables, ...shown.style, ...text]) }),
     images,
     isFluid: autoLayoutOf(top.element) !== null && top.box.rotation === 0,
     hasFixedParts,

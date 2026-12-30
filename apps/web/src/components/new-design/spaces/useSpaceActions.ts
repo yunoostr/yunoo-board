@@ -53,7 +53,7 @@ export function useSpaceOutcome() {
 }
 
 /** Moves a bot to another space, and offers to take it back. */
-export function useMoveBotToSpace() {
+function useMoveBotToSpace() {
   const gt = useGT();
   const succeeded = useSpaceOutcome();
   const update = useAtomCommand(spaceEnvironment.update, { reportFailure: false });
