@@ -64,7 +64,7 @@ write. Changing them takes `settings:write`; no MCP tool does it.
   server and has the one filter of the pages, `isInOpenSpace`.
 - A space can be on several servers, under one id. Each keeps its own row and only its own bots, and
   servers never talk to each other: the connected app joins the parts, and copies the latest name,
-  color, icon or deletion to the servers that missed it, also when one comes back
+  color, icon, image or deletion to the servers that missed it, also when one comes back
   ([`sharedSpaces.ts`](../../packages/client-runtime/src/state/sharedSpaces.ts)). `updatedAt` is the
   version and the last change wins whole. A server writes one later than every version the app
   knows, so a clock far ahead does not win forever. `deleted_spaces` keeps when a space was deleted.

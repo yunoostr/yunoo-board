@@ -18,7 +18,7 @@ import {
   UNSENT_SPACE_ID,
   withBotLayoutOfSpace,
 } from "./spaces.ts";
-import { isLaterSpace } from "./sharedSpaces.ts";
+import { isLaterSpace, partWithImage } from "./sharedSpaces.ts";
 
 /**
  * Names a space, and one server that holds it. Several can hold a part of the same one, under the
@@ -34,6 +34,8 @@ export interface ListedSpace extends ShownSpace {
   readonly environmentId: EnvironmentId;
   /** Every server that holds a part of it, with its own bots. */
   readonly parts: ReadonlyArray<EnvironmentId>;
+  /** The server to load `image` from. */
+  readonly imageAt?: EnvironmentId;
 }
 
 /** The spaces of every server this app knows, and the one the person is in. */
@@ -74,21 +76,28 @@ function byAge(
 function joinedSpaces(
   servers: ReadonlyArray<readonly [EnvironmentId, ShownSpaces]>,
 ): ReadonlyArray<ListedSpace> {
-  const joined = new Map<string, ListedSpace>();
+  const joined = new Map<string, Array<{ environmentId: EnvironmentId; space: ShownSpace }>>();
   for (const [environmentId, server] of servers) {
     for (const space of server.spaces) {
       const key = spaceKey({ environmentId, spaceId: space.id });
-      const known = joined.get(key);
-      const latest = known === undefined || isLaterSpace(space, known) ? space : known;
-      joined.set(key, {
-        ...latest,
-        environmentId: known?.environmentId ?? environmentId,
-        parts: [...(known?.parts ?? []), environmentId],
-        isDefault: space.isDefault || known?.isDefault === true,
-      });
+      joined.set(key, [...(joined.get(key) ?? []), { environmentId, space }]);
     }
   }
-  return [...joined.values()];
+  return [...joined.values()].map((held): ListedSpace => {
+    const { image: _image, ...latest } = held
+      .map(({ space }) => space)
+      .reduce((a, b) => (isLaterSpace(b, a) ? b : a));
+    const shown = partWithImage(held, latest);
+    return {
+      ...latest,
+      ...(shown?.space.image === undefined
+        ? {}
+        : { image: shown.space.image, imageAt: shown.environmentId }),
+      environmentId: held[0]!.environmentId,
+      parts: held.map(({ environmentId }) => environmentId),
+      isDefault: held.some(({ space }) => space.isDefault),
+    };
+  });
 }
 
 /**

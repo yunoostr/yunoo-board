@@ -4,6 +4,7 @@ import {
   type BotLayout,
   EnvironmentId,
   SpaceId,
+  SpaceImage,
   type SpaceList,
 } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -188,6 +189,34 @@ describe("several servers", () => {
       ]);
       expect(spaces[1]).toMatchObject({ color: "#3f6f8f", environmentId: mac });
     }
+  });
+
+  it("shows the picture of the latest version, from a server that has it", () => {
+    const image = SpaceImage.make(`${"a".repeat(64)}.webp`);
+    const shopOf = (ofMac: SpaceImage | null, ofVps: SpaceImage | null, macDay: number) => {
+      const withShop = (name: string, day: number, picture: SpaceImage | null) =>
+        shownSpaces(
+          {
+            spaces: [
+              { ...space(SpaceId.make(name), null, true), createdAt: at(name === "Mac" ? 1 : 2) },
+              { ...space(shop, "Shop"), updatedAt: at(day), ...(picture && { image: picture }) },
+            ],
+            bots: [],
+          },
+          name,
+        );
+      const servers = new Map([
+        [mac, withShop("Mac", macDay, ofMac)],
+        [vps, withShop("Server", 20, ofVps)],
+      ]);
+      const found = spaceView(servers, null).spaces.find(({ id }) => id === shop);
+      return [found?.image, found?.imageAt];
+    };
+    // The one that just joined has the version, not the picture yet.
+    expect(shopOf(null, image, 20)).toEqual([image, vps]);
+    expect(shopOf(image, null, 20)).toEqual([image, mac]);
+    // Taken away since on the other.
+    expect(shopOf(image, null, 19)).toEqual([undefined, undefined]);
   });
 
   it("changes nothing of the spaces there are when a server is added, or taken away", () => {
