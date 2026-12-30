@@ -294,11 +294,25 @@ export function botTasks(
   /** Whether the settled threads of a group stay, for a list that shows all a group holds. */
   options: { readonly settledInGroups?: boolean } = {},
 ): ReadonlyArray<BotTask> {
-  const { live, isTask, placeOf, taskOf } = placement(shells, environmentId);
+  const place = placement(shells, environmentId);
+  return tasksAmong(
+    place,
+    place.live.filter((thread) => place.isTask(thread) && place.placeOf(thread).bot === botId),
+    mainThreadId,
+    options,
+  );
+}
+
+/** The tasks made of `own`, the threads filed under one bot. */
+function tasksAmong(
+  { live, taskOf }: Pick<ReturnType<typeof placement>, "live" | "taskOf">,
+  own: ReadonlyArray<BotThread>,
+  mainThreadId: ThreadId | undefined,
+  options: { readonly settledInGroups?: boolean },
+): ReadonlyArray<BotTask> {
+  if (own.length === 0) return [];
   const roots = new Map<ThreadId, { children: Array<BotThread>; orphan: BotTask["orphan"] }>();
-  for (const thread of live) {
-    if (!isTask(thread)) continue;
-    if (placeOf(thread).bot !== botId) continue;
+  for (const thread of own) {
     const { top, orphan } = taskOf(thread);
     const entry = roots.get(top.id) ?? { children: [], orphan };
     roots.set(top.id, entry);
@@ -324,6 +338,32 @@ export function botTasks(
     }
     return [{ thread, children: entry.children, dimmed: settled, orphan: entry.orphan }];
   });
+}
+
+/**
+ * `botThreads` and `botTasks` for every bot of an environment, for a list of them all: each thread's
+ * place is found once, not once per bot.
+ */
+export function botRoster(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentId) {
+  const place = placement(shells, environmentId);
+  const threads = new Map<BotId, Array<BotThread>>();
+  const filed = new Map<BotId, Array<BotThread>>();
+  const add = (to: Map<BotId, Array<BotThread>>, bot: BotId | undefined, thread: BotThread) => {
+    if (bot === undefined) return;
+    const known = to.get(bot);
+    if (known === undefined) to.set(bot, [thread]);
+    else known.push(thread);
+  };
+  for (const thread of place.live) {
+    const { bot } = place.placeOf(thread);
+    add(threads, thread.source.botId ?? bot, thread);
+    if (place.isTask(thread)) add(filed, bot, thread);
+  }
+  return {
+    threadsOf: (botId: BotId): ReadonlyArray<BotThread> => threads.get(botId) ?? [],
+    tasksOf: (botId: BotId, mainThreadId?: ThreadId): ReadonlyArray<BotTask> =>
+      tasksAmong(place, filed.get(botId) ?? [], mainThreadId, {}),
+  };
 }
 
 /** The states that show through a folded task, most urgent first. */

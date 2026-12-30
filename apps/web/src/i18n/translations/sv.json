@@ -27656,5 +27656,10 @@
   "c28af9ca36ae37ef": ["Hem, ", ["server"]],
   "159b2296d14d5928": "Chattar",
   "e0817aa107ea1d3d": "Teamet",
-  "d1c2b2f918ea6131": "Välj kolumnens ikoner"
+  "d1c2b2f918ea6131": "Välj kolumnens ikoner",
+  "8270275112a6c294": ["Sidan för ", ["name"]],
+  "f401263313450c8f": ["Ny tråd med ", ["name"]],
+  "7b849d630fec0b1a": "Botens inställningar",
+  "ddf2427f396f01c7": [["name"], ": ", ["position"], " av ", ["count"]],
+  "058277ae678aeac3": [["name"], ": ", ["position"], " av ", ["count"], " i ", ["group"]]
 }

@@ -1,0 +1,304 @@
+import type { Bot, BotGroupId, BotId, BotLayout, EnvironmentId, ThreadId } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { act, render } from "../../../test/render";
+
+const ENV = "primary" as EnvironmentId;
+const DEV = "dev" as BotGroupId;
+const bot = (id: string, name: string, role = ""): Bot => ({
+  id: id as BotId,
+  name,
+  role,
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+  projects: [],
+  model: null,
+  effort: null,
+  permissions: "full-access",
+  skills: [],
+  mergesAlone: false,
+  createdAt: "2026-12-10T00:00:00.000Z",
+  updatedAt: "2026-12-10T00:00:00.000Z",
+});
+const colette = bot("colette", "Colette", "Announcements");
+const felix = { ...bot("felix", "Félix"), mainThreadId: "felix-main" as ThreadId };
+const nour = bot("nour", "Nour");
+
+const mocks = vi.hoisted(() => ({
+  shells: [] as ReadonlyArray<object>,
+  save: vi.fn(),
+  menu: vi.fn(),
+  update: vi.fn(),
+  start: vi.fn(),
+}));
+vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAtomCommand: (() => mocks.update) as never,
+}));
+vi.mock(import("~/state/bots"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useSaveBotLayout: () => mocks.save,
+  useBotMail: () => [],
+  useCanCreateBot: () => true,
+}));
+vi.mock(import("~/hooks/useStartBotThread"), () => ({
+  useStartBotThread: () => ({ start: mocks.start, ready: true }) as never,
+}));
+vi.mock(import("~/localApi"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readLocalApi: () => ({ contextMenu: { show: mocks.menu } }) as never,
+}));
+vi.mock(import("~/state/entities"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useVisibleThreadShells: () => mocks.shells as never,
+  useProjects: () =>
+    [
+      { id: "site", environmentId: ENV, title: "Pottery site", archivedAt: null },
+      { id: "old", environmentId: ENV, title: "Old site", archivedAt: "2026-01-01" },
+      { id: "far", environmentId: "other", title: "Elsewhere", archivedAt: null },
+    ] as never,
+}));
+
+import { useBotListStore } from "~/botListStore";
+import { SharedTooltipProvider } from "../ui/shared-tooltip";
+import { SidebarProvider } from "../ui/sidebar";
+import { BotBarList, type BotBarListProps } from "./BotBarList";
+
+const thread = (id: string, botId: BotId, fields: object = {}, text: string | null = null) => ({
+  id: id as ThreadId,
+  environmentId: ENV,
+  projectId: "site",
+  title: id,
+  createdAt: "2026-12-10T10:00:00.000Z",
+  updatedAt: "2026-12-10T10:00:00.000Z",
+  settledAt: null,
+  archivedAt: null,
+  deletedAt: null,
+  hasActionableProposedPlan: false,
+  hasPendingApprovals: false,
+  hasPendingUserInput: false,
+  interactionMode: "default",
+  latestRun: null,
+  lastVisitedAt: null,
+  runtime: null,
+  lineage: { parentThreadId: null, relationshipToParent: null },
+  source: {
+    botId,
+    latestVisibleMessage:
+      text === null
+        ? null
+        : { text, role: "assistant", updatedAt: DateTime.makeUnsafe("2026-12-10T10:00:00.000Z") },
+  },
+  ...fields,
+});
+
+const LAYOUT: BotLayout = {
+  ungrouped: [colette.id, felix.id],
+  groups: [{ id: DEV, name: "Dev", botIds: [nour.id] }],
+};
+const barProps = (
+  bots: ReadonlyArray<Bot> = [colette, felix, nour],
+  layout = LAYOUT,
+  list: { live?: boolean; away?: boolean } = {},
+): BotBarListProps => ({
+  bots: {
+    entries: bots.map((entry) => ({ environmentId: ENV, bot: entry })),
+    lists: [{ environmentId: ENV, layout, live: true, away: false, ...list }],
+    waiting: [],
+    unanswered: [],
+    notes: [],
+    nobody: false,
+  },
+  pinned: [],
+  threadActions: {} as never,
+  selectedBotKey: null,
+  routeThreadRef: null,
+  jumpLabelByBotKey: null,
+  onOpenBot: vi.fn(),
+  onOpenThread: vi.fn(),
+});
+const bar = (props: BotBarListProps, open = true) => (
+  <SidebarProvider defaultOpen={open}>
+    <SharedTooltipProvider>
+      <div style={{ width: open ? 272 : 72 }}>
+        <BotBarList {...props} />
+      </div>
+    </SharedTooltipProvider>
+  </SidebarProvider>
+);
+
+/** A bar with these threads, cleared of the test before. */
+const setUp = (shells: ReadonlyArray<object> = [], collapsedGroups: ReadonlyArray<string> = []) => {
+  vi.clearAllMocks();
+  mocks.shells = shells;
+  useBotListStore.setState({ collapsedGroups });
+};
+
+it("shows one row per bot: its state, its name and what it said last, or its role", async () => {
+  setUp([thread("ask", felix.id, { hasPendingUserInput: true }, "Which price\n for the class?")]);
+  await using screen = await render(bar(barProps()));
+  await expect
+    .element(screen.getByTestId("bot-bar-felix"))
+    .toHaveTextContent(/Your turn · Which price for the class\?/);
+  await expect.element(screen.getByTestId("bot-bar-colette")).toHaveTextContent(/Announcements/);
+  await expect.element(screen.getByRole("img", { name: "1 waiting for you" })).toBeVisible();
+  // Its threads are tabs above the conversation, not rows.
+  expect(screen.container.querySelectorAll("li")).toHaveLength(3);
+});
+
+it("opens the bot, and marks the one whose thread is open", async () => {
+  setUp([thread("site", felix.id)]);
+  const props = barProps();
+  await using screen = await render(
+    bar({ ...props, routeThreadRef: { environmentId: ENV, threadId: "site" as ThreadId } }),
+  );
+  await expect.element(screen.getByTestId("bot-bar-felix")).toHaveAttribute("aria-current", "page");
+  await userEvent.click(screen.getByTestId("bot-bar-nour"));
+  expect(props.onOpenBot).toHaveBeenCalledWith(ENV, nour.id);
+});
+
+it("says a thread finished until it is opened", async () => {
+  setUp();
+  const latestRun = {
+    status: "completed",
+    startedAt: "2026-12-10T10:00:00.000Z",
+    completedAt: "2026-12-10T10:05:00.000Z",
+  };
+  mocks.shells = [
+    thread("new", felix.id, { latestRun, lastVisitedAt: "2026-12-10T09:00:00.000Z" }),
+    thread("seen", nour.id, { latestRun, lastVisitedAt: "2026-12-10T11:00:00.000Z" }),
+  ];
+  await using screen = await render(bar(barProps()));
+  await expect.element(screen.getByTestId("bot-bar-felix")).toHaveTextContent(/Unread/);
+  await expect.element(screen.getByTestId("bot-bar-nour")).not.toHaveTextContent(/Unread/);
+});
+
+it("offers every action of a bot by keyboard, and applies the one chosen", async () => {
+  setUp();
+  mocks.menu.mockResolvedValueOnce("project:site");
+  await using screen = await render(bar(barProps()));
+  screen.getByTestId("bot-bar-felix").element().focus();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await vi.waitFor(() =>
+    expect(mocks.update).toHaveBeenCalledWith({
+      environmentId: ENV,
+      input: { id: felix.id, addProjects: ["site"] },
+    }),
+  );
+  const [items, , source] = mocks.menu.mock.calls[0]!;
+  expect(source).toBe("keyboard");
+  expect(items.map((item: { label: string }) => item.label)).toEqual([
+    "Félix's page",
+    "New thread with Félix",
+    "Projects",
+    "Move to group",
+    "Bot settings",
+  ]);
+  expect(items[2].children.map((item: { label: string }) => item.label)).toEqual(["Pottery site"]);
+
+  mocks.menu.mockResolvedValueOnce("new-thread");
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await vi.waitFor(() =>
+    expect(mocks.start).toHaveBeenCalledWith({ environmentId: ENV, bot: felix }),
+  );
+
+  mocks.menu.mockResolvedValueOnce("group:dev");
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await vi.waitFor(() =>
+    expect(mocks.save).toHaveBeenCalledWith(ENV, {
+      ungrouped: [colette.id],
+      groups: [{ id: DEV, name: "Dev", botIds: [nour.id, felix.id] }],
+    }),
+  );
+});
+
+it("walks the rows with the arrows and moves a bot with Alt", async () => {
+  setUp();
+  await using screen = await render(bar(barProps()));
+  screen.getByTestId("bot-bar-colette").element().focus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(screen.getByTestId("bot-bar-felix")).toHaveFocus();
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+  expect(mocks.save).toHaveBeenCalledWith(ENV, {
+    ungrouped: [colette.id],
+    groups: [{ id: DEV, name: "Dev", botIds: [felix.id, nour.id] }],
+  });
+  await expect.element(screen.getByText("Félix: 1 of 2 in Dev")).toBeInTheDocument();
+});
+
+it("changes nothing of a layout the server has not sent, nor of a machine that is away", async () => {
+  setUp();
+  mocks.menu.mockResolvedValue(null);
+  await using screen = await render(bar(barProps(undefined, undefined, { live: false })));
+  screen.getByTestId("bot-bar-felix").element().focus();
+  await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}{Shift>}{F10}{/Shift}");
+  expect(mocks.save).not.toHaveBeenCalled();
+  const labels = mocks.menu.mock.calls[0]![0].map((item: { label: string }) => item.label);
+  expect(labels).toEqual(["Félix's page", "New thread with Félix", "Bot settings"]);
+  await screen.rerender(bar(barProps(undefined, undefined, { live: false, away: true })));
+  await expect.element(screen.getByTestId("bot-bar-felix")).toBeDisabled();
+});
+
+it("folds a group and keeps it folded", async () => {
+  setUp();
+  await using screen = await render(bar(barProps()));
+  await userEvent.click(screen.getByRole("button", { name: "Dev" }));
+  await expect.element(screen.getByTestId("bot-bar-nour")).not.toBeInTheDocument();
+  expect(useBotListStore.getState().collapsedGroups).toEqual([`${ENV}\u0000${DEV}`]);
+});
+
+it("keeps the faces and their names when the bar is folded", async () => {
+  // A small window has no folded bar.
+  await page.viewport(1280, 800);
+  setUp(
+    [thread("ask", felix.id, { hasPendingUserInput: true }, "Which price?")],
+    [`${ENV}\u0000${DEV}`],
+  );
+  await using screen = await render(bar(barProps(), false));
+  await expect.element(screen.getByRole("button", { name: /Félix/ })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "1 waiting for you" })).toBeVisible();
+  await expect.element(screen.getByTestId("bot-bar-nour")).toBeVisible();
+  await expect.element(screen.getByTestId("bot-bar-felix")).not.toHaveTextContent(/Which price\?/);
+  await userEvent.hover(screen.getByTestId("bot-bar-felix"));
+  await expect.element(screen.getByTestId("bot-bar-felix")).toHaveAccessibleName(/Félix/);
+});
+
+it("moves neither the list nor the scroll when one of 60 bots gets a message", async () => {
+  setUp();
+  const many = Array.from({ length: 60 }, (_, index) => bot(`bot-${index}`, `Bot ${index}`));
+  const props = barProps(many, { ungrouped: many.map((entry) => entry.id), groups: [] });
+  const quiet = many.map((entry) => thread(`t-${entry.id}`, entry.id, {}, "Ready."));
+  mocks.shells = quiet;
+  const view = () => (
+    <div data-testid="scroller" style={{ height: 400, overflowY: "auto" }}>
+      {bar(props)}
+    </div>
+  );
+  await using screen = await render(view());
+  const scroller = screen.getByTestId("scroller").element();
+  await act(() => {
+    scroller.scrollTop = 1200;
+  });
+  const places = () =>
+    many.map((entry) =>
+      Math.round(screen.getByTestId(`bot-bar-${entry.id}`).element().getBoundingClientRect().top),
+    );
+  await vi.waitFor(() => expect(scroller.scrollTop).toBe(1200));
+  const before = places();
+  mocks.shells = quiet.map((shell, index) =>
+    index === 3
+      ? thread(
+          "t-bot-3",
+          many[3]!.id,
+          { hasPendingUserInput: true },
+          "A much longer question? ".repeat(20),
+        )
+      : shell,
+  );
+  await screen.rerender(view());
+  await expect.element(screen.getByTestId("bot-bar-bot-3")).toHaveTextContent(/Your turn/);
+  expect(places()).toEqual(before);
+  expect(scroller.scrollTop).toBe(1200);
+});
