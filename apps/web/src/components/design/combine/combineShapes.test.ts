@@ -80,7 +80,7 @@ describe("a combination", () => {
     expect(nodeOf(cut).outline).toMatchObject({ x: 0, y: 0, width: 100, height: 100 });
     const tree = treeOf(cut);
     const at = (x: number, y: number, isEntered = false) =>
-      nodesAt(tree.top, { x, y }, 1, () => isEntered).map(({ element }) => element.id);
+      nodesAt(tree.top, { x, y }, 1, { isOpen: () => isEntered }).map(({ element }) => element.id);
     expect(at(20, 20)).toEqual(["one", "sun"]);
     expect(at(120, 120)).toEqual([]);
     expect(at(120, 120, true)).toEqual(["one", "wave"]);
