@@ -99,6 +99,7 @@ it("keeps what was changed without a connection, and sends each change once, in 
         {
           target,
           file: { format: 1, revision: 4, elements: new Map(), batches: [] },
+          madeOn: [],
           apply: async (input) => {
             if (!isConnected) return { type: "lost" };
             received.push(input);

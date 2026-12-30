@@ -95,6 +95,8 @@ function seenWithOwn(seen: number, own: ReadonlySet<number>): number {
 }
 
 export interface PendingBatch {
+  /** Names it here for good. */
+  readonly key: string;
   /** The one it was sent with last: put on top of someone else's change, it gets another. */
   readonly batchId: string;
   readonly operations: ReadonlyArray<DesignOperation>;
@@ -109,16 +111,30 @@ export const isShown = (batch: PendingBatch, file: DesignFile) =>
   file.batches.includes(batch.batchId) ||
   (batch.revision !== null && batch.revision <= file.revision);
 
+type Change = Pick<PendingBatch, "operations" | "restored">;
+
+const changedIn = ({ operations, restored }: Change): ReadonlySet<string> =>
+  new Set([...operations, ...restored].map(({ id }) => id));
+/** What it is put into counts too: its place was worked out from there. */
+const countsOn = ({ operations }: Change): ReadonlyArray<string> =>
+  operations.flatMap((operation) =>
+    "parentId" in operation && operation.parentId !== null
+      ? [operation.id, operation.parentId]
+      : [operation.id],
+  );
+
 export interface DesignOutbox {
   readonly history: DesignHistory;
   readonly pending: () => ReadonlyArray<PendingBatch>;
   readonly subscribe: (listener: () => void) => () => void;
   /** Shows a change on top of `file` and sends it, after those before it. */
   readonly send: (
-    change: Pick<PendingBatch, "operations" | "restored">,
+    change: Change,
     options: {
       readonly target: DesignTarget;
       readonly file: DesignFile;
+      /** The changes on their way that it was made on, by their `key`. */
+      readonly madeOn: ReadonlyArray<string>;
       readonly apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>;
       readonly isOnTop: boolean;
       readonly onRefused: () => void;
@@ -137,6 +153,8 @@ export function makeDesignOutbox(): DesignOutbox {
   const own = new Set<number>();
   // One batch at a time: the next one is made on the versions this one leaves.
   let line = Promise.resolve();
+  /** The elements of each change that was not saved, by its `key`. */
+  const unsaved = new Map<string, ReadonlySet<string>>();
   const history = makeDesignHistory();
 
   return {
@@ -146,28 +164,38 @@ export function makeDesignOutbox(): DesignOutbox {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    send: (change, { target, file, apply, isOnTop, onRefused }) => {
+    send: (change, { target, file, madeOn, apply, isOnTop, onRefused }) => {
       const batchId = randomUUID();
+      const key = batchId;
+      const takeOff = () => {
+        unsaved.set(key, changedIn(change));
+        setPending(pending.filter((each) => each.key !== key));
+        onRefused();
+      };
       setPending([
         ...pending.filter((each) => !isShown(each, file)),
-        { batchId, ...change, revision: null },
+        { key, batchId, ...change, revision: null },
       ]);
       line = line.then(async () => {
+        // It counts on the versions that those before it leave, and a version is only a number: when
+        // one was not saved, someone else's change may have taken it. The message is about them all.
+        const elements = countsOn(change);
+        if (madeOn.some((each) => elements.some((id) => unsaved.get(each)?.has(id) === true))) {
+          takeOff();
+          return;
+        }
         const operations = change.operations.map((operation) =>
           operation.type === "delete"
             ? { ...operation, seenRevision: seenWithOwn(operation.seenRevision, own) }
             : operation,
         );
-        let sentAs = batchId;
         let late: ReturnType<typeof showLate> | undefined;
         const answer = await sendDesignBatch(
           (input) => {
-            const before = sentAs;
-            sentAs = input.batchId;
-            if (sentAs !== before) {
+            if (input.batchId !== batchId) {
               setPending(
                 pending.map((each) =>
-                  each.batchId === before ? { ...each, batchId: input.batchId } : each,
+                  each.key === key ? { ...each, batchId: input.batchId } : each,
                 ),
               );
             }
@@ -185,13 +213,10 @@ export function makeDesignOutbox(): DesignOutbox {
         if (answer.type === "saved") {
           const { revision } = answer.result;
           own.add(revision);
-          setPending(
-            pending.map((each) => (each.batchId === sentAs ? { ...each, revision } : each)),
-          );
+          setPending(pending.map((each) => (each.key === key ? { ...each, revision } : each)));
           return;
         }
-        setPending(pending.filter((each) => each.batchId !== sentAs));
-        onRefused();
+        takeOff();
         toastManager.add(
           stackedThreadToast({
             type: "error",

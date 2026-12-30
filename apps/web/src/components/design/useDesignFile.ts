@@ -48,15 +48,14 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
   const canUndo = useSyncExternalStore(history.subscribe, () => history.last("undo") !== null);
   const canRedo = useSyncExternalStore(history.subscribe, () => history.last("redo") !== null);
   const file = query.data;
+  const onTop = file === null ? [] : pending.filter((batch) => !isShown(batch, file));
   const elements: DesignElements | null =
     file === null
       ? null
-      : pending
-          .filter((batch) => !isShown(batch, file))
-          .reduce<DesignElements>(
-            (shown, batch) => withDesignOperations(shown, batch.operations, batch.restored),
-            file.elements,
-          );
+      : onTop.reduce<DesignElements>(
+          (shown, batch) => withDesignOperations(shown, batch.operations, batch.restored),
+          file.elements,
+        );
 
   const applyOnce = async (input: DesignApplyInput): Promise<DesignSendOutcome> => {
     const result = await apply({ environmentId, input });
@@ -77,13 +76,15 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     if (file === null) return;
     // The last thing done is what the undo shortcut takes back, here or in the list of threads.
     releaseThreadUndoShortcut();
-    outbox.send(batch, { target, file, apply: applyOnce, isOnTop, onRefused });
+    const madeOn = onTop.map(({ key }) => key);
+    outbox.send(batch, { target, file, madeOn, apply: applyOnce, isOnTop, onRefused });
   };
 
-  const change = (operations: ReadonlyArray<DesignOperation>) => {
+  /** Over someone else's change of the same element, it goes on top, unless `isOnTop` is false. */
+  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true) => {
     if (elements === null) return;
     const entry = history.add(designStep(elements, withDesignOperations(elements, operations)));
-    send({ operations, restored: [] }, true, () => history.drop(entry));
+    send({ operations, restored: [] }, isOnTop, () => history.drop(entry));
   };
 
   /** Undoes the last change of this window, or does it again. Returns the page that shows it. */

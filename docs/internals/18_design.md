@@ -142,6 +142,10 @@ A change is shown at once, on top of the file, and sent by
   They are in memory: what was not sent when the app closes is lost.
 - **The news of a batch can come before its answer.** The file names its last batches, so that one is
   not counted twice.
+- **What was made on a change that is refused does not go either.** It counts on the version that
+  change would have left, and a version is only a number: someone else's change may have it by then.
+  This holds for a gesture, an undo and what is put into the element, and is said once. The rest goes
+  in order.
 
 ### Undo and redo
 
