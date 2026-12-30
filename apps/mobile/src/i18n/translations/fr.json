@@ -307,6 +307,7 @@
   "b2a7d77844630500": "Ouvrez-le dans Safari ou partagez-le vers une autre app.",
   "fce66601871797c5": "Aperçu",
   "fa845d24c3cb96c3": "Source",
+  "db9fd6853442261f": "Conversation principale",
   "2986641f41a54a69": "Désactiver le retour à la ligne",
   "c8a123ec7e3693d5": "Ce qu’il fait sans demander",
   "cd5b9b44450869c0": "Activer le retour à la ligne",
@@ -10268,6 +10269,7 @@
   "669ab9125fd81a10": "Sélecteur",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Styles",
+  "da35fe3a419e9691": "Déplacer",
   "2b4bba10fa47d233": "Chemin",
   "f9c26ab7f31b864b": "Fil",
   "9387a8d2fa579d7d": "Machine",
@@ -12468,6 +12470,13 @@
   ],
   "c9c000c7afae13bd": "Vous avez répondu.",
   "9bd09744be886094": ["Vous avez répondu : ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " fil plus ancien"], "other": [["count"], " fils plus anciens"] }
+    ]
+  ],
   "ab4993bda49324a2": "Ce message est rangé : ses exécutions ont repris ou ont été arrêtées, ou vous l'avez rangé.",
   "ee05afef10050397": "Dossier",
   "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
@@ -13701,6 +13710,7 @@
   "42fe2a15ae1a545c": "navigateur d’aperçu",
   "04999b7c7a17727c": "clore",
   "5d505dd46f6e4654": "supprimer les fils clos",
+  "2d65018bab3cc387": "Affiche ses fils",
   "fdd539ba2fe4dd04": "report",
   "c574c9ec59fa6145": "limites d’utilisation",
   "0fd8b9a4441ca901": "reprise automatique",

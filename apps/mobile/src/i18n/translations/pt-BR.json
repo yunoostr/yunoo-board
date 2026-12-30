@@ -300,6 +300,7 @@
   "b2a7d77844630500": "Abra no Safari ou compartilhe com outro app.",
   "fce66601871797c5": "Pré-visualização",
   "fa845d24c3cb96c3": "Código-fonte",
+  "db9fd6853442261f": "Conversa principal",
   "2986641f41a54a69": "Desativar quebra automática",
   "c8a123ec7e3693d5": "O que faz sem perguntar",
   "cd5b9b44450869c0": "Ativar quebra automática",
@@ -10232,6 +10233,7 @@
   "669ab9125fd81a10": "Seletor",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Estilos",
+  "da35fe3a419e9691": "Mover",
   "2b4bba10fa47d233": "Caminho",
   "f9c26ab7f31b864b": "Thread",
   "9387a8d2fa579d7d": "Máquina",
@@ -12414,6 +12416,13 @@
   ],
   "c9c000c7afae13bd": "Você respondeu.",
   "9bd09744be886094": ["Você respondeu: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " thread mais antiga"], "other": [["count"], " threads mais antigas"] }
+    ]
+  ],
   "ab4993bda49324a2": "Esta mensagem está arquivada: as execuções continuaram ou foram paradas, ou você a arquivou.",
   "ee05afef10050397": "Pasta",
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
@@ -13633,6 +13642,7 @@
   "42fe2a15ae1a545c": "navegador de pré-visualização",
   "04999b7c7a17727c": "concluir",
   "5d505dd46f6e4654": "excluir threads concluídas",
+  "2d65018bab3cc387": "Mostra as threads do bot",
   "fdd539ba2fe4dd04": "adiar",
   "c574c9ec59fa6145": "limites de uso",
   "0fd8b9a4441ca901": "retomada automática",

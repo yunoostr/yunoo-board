@@ -372,11 +372,14 @@ export const designRestoreOperations = (input: {
   const tops = [null, DESIGN_LIBRARY, DESIGN_KEPT].flatMap((holder) => held.get(holder) ?? []);
   for (const { id, parentId, order } of downwards(held, tops)) {
     const node = nodes.get(id)!;
-    if (node.parentId !== parentId || node.order !== order) {
-      operations.push({ type: "move", ...expected(id), parentId, order });
-    }
     const props = patches.get(id);
-    if (props !== undefined) operations.push({ type: "update", ...expected(id), props });
+    const changes: Array<DesignOperation> = [];
+    if (node.parentId !== parentId || node.order !== order) {
+      changes.push({ type: "move", ...expected(id), parentId, order });
+    }
+    if (props !== undefined) changes.push({ type: "update", ...expected(id), props });
+    // Only a component is kept there, so the frame is one again before it goes.
+    operations.push(...(parentId === DESIGN_KEPT ? changes.toReversed() : changes));
   }
 
   // What was not there goes last, once all that stays has left it.
@@ -458,7 +461,7 @@ export const designCopyOperations = (input: {
   });
   const propsOf = ({ type, props }: DesignElement) => {
     // The component is the one that is on its page.
-    const { role: _role, component, ...rest } = unlinkedDesignProps(props, isKnown);
+    const { role: _role, part: _part, component, ...rest } = unlinkedDesignProps(props, isKnown);
     return type === DESIGN_COPY ? { ...rest, component: component! } : rest;
   };
   return downwards(byParent(drawn), [seen.get(page.id)!]).map((element) => ({
