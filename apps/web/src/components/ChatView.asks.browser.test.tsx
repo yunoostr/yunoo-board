@@ -184,13 +184,13 @@ it("shows all a command would run, where, who wrote it, and sends one answer", a
     threadAsking([approval("fire", 1, { prompt: SCRIPT, reason: "The bowls are dry." })]),
   ]);
   await expect.element(card()).toHaveAccessibleName("Léa wants to run a command");
-  await expect.element(card()).toHaveTextContent("The bowls are dry.");
-  await expect.element(card()).toHaveTextContent("61 lines, in this order");
-  await expect.element(card()).toHaveTextContent("Written by Léa");
-  await expect.element(card()).toHaveTextContent("Scroll to read all of it.");
+  await expect.element(card()).toMatchTextContent("The bowls are dry.");
+  await expect.element(card()).toMatchTextContent("61 lines, in this order");
+  await expect.element(card()).toMatchTextContent("Written by Léa");
+  await expect.element(card()).toMatchTextContent("Scroll to read all of it.");
   const text = card().getByLabelText("The exact text");
-  await expect.element(text).toHaveTextContent('kiln set 0 --bowl "row 0"');
-  await expect.element(text).toHaveTextContent("kiln fire --all");
+  await expect.element(text).toMatchTextContent('kiln set 0 --bowl "row 0"');
+  await expect.element(text).toMatchTextContent("kiln fire --all");
   // The timeline does not ask a second time.
   expect(page.getByLabelText("The exact text").elements()).toHaveLength(1);
 });
@@ -199,9 +199,9 @@ it("lets nothing leave on a double click or as the request opens", async () => {
   const first = approval("first", 1, { prompt: "kiln fire" });
   const second = approval("second", 2, { prompt: "kiln cool" });
   await using _app = await open([threadAsking([first, second])]);
-  await expect.element(card()).toHaveTextContent("kiln fire");
-  await expect.element(card()).toHaveTextContent("1 of 2");
-  await expect.element(card()).not.toHaveTextContent("kiln cool");
+  await expect.element(card()).toMatchTextContent("kiln fire");
+  await expect.element(card()).toMatchTextContent("1 of 2");
+  await expect.element(card()).not.toMatchTextContent("kiln cool");
 
   // As it opens, a press was meant for something else.
   clock.ahead -= 60_000;
@@ -215,7 +215,7 @@ it("lets nothing leave on a double click or as the request opens", async () => {
   expect(answers()[0]).toMatchObject({ requestId: "first", decision: "accept" });
 
   updateThreads([threadAsking([settled(first, "accept"), second])]);
-  await expect.element(card()).toHaveTextContent("kiln cool");
+  await expect.element(card()).toMatchTextContent("kiln cool");
   settle();
   await button("Refuse").click();
   await expect.poll(answers).toHaveLength(2);
@@ -267,7 +267,7 @@ it("offers to close the run of a request nothing can answer", async () => {
   ]);
   await expect
     .element(card())
-    .toHaveTextContent("The agent has stopped: this request can no longer be answered.");
+    .toMatchTextContent("The agent has stopped: this request can no longer be answered.");
   await expect.element(button("Allow")).not.toBeInTheDocument();
   await expect.element(button("Close this run")).toBeVisible();
 });
@@ -289,8 +289,8 @@ it("asks a question before an approval, and a number answers it", async () => {
       ]),
     ]),
   ]);
-  await expect.element(card()).toHaveTextContent("Which glaze for the bowls?");
-  await expect.element(card()).toHaveTextContent("Another request comes after this one.");
+  await expect.element(card()).toMatchTextContent("Which glaze for the bowls?");
+  await expect.element(card()).toMatchTextContent("Another request comes after this one.");
   expect(card().elements()).toHaveLength(1);
   settle();
   await userEvent.keyboard("2");
@@ -334,17 +334,18 @@ it("accepts a plan with one message, once nothing else is written", async () => 
 it("asks for a sub-agent in the same card, in its own name", async () => {
   const child = ThreadId.make("poster-helper");
   const asks = threadAsking([approval("print", 1, { prompt: "lpstat -p" })], child);
+  const { botId: _botId, ...shell }: NonNullable<FakeThread["shell"]> = asks.shell ?? {};
   await using _app = await open([
     threadAsking([]),
     {
       ...asks,
       title: "Printer search",
       providerSubagentOf: ASKER,
-      shell: { ...asks.shell, botId: null },
+      shell,
     },
   ]);
-  await expect.element(card()).toHaveTextContent("“Printer search” wants to run a command");
-  await expect.element(card()).toHaveTextContent("Léa gave this part to a sub-agent.");
+  await expect.element(card()).toMatchTextContent("“Printer search” wants to run a command");
+  await expect.element(card()).toMatchTextContent("Léa gave this part to a sub-agent.");
   settle();
   await button("Allow").click();
   await expect.poll(answers).toMatchObject([{ requestId: "print", decision: "accept" }]);
