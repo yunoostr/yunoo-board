@@ -1,6 +1,6 @@
 import { T, useGT } from "gt-react-native";
 
-import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
+import { OutsideFrameSurface } from "../../new-design/frame/OutsideFrameSurface";
 import { Button } from "./Button";
 import * as Dialog from "./Dialog";
 import { createContext, useContext, useEffect, useEffectEvent, useRef } from "react";

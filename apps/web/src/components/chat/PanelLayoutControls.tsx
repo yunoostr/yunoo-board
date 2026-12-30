@@ -12,6 +12,7 @@ import { cn } from "~/lib/utils";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
+import { FrameTools, useAppFrame } from "../new-design/appFrameSlots";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
@@ -230,6 +231,7 @@ export function WorkspaceTitlebarControls(props: {
   readonly children: ReactNode;
 }) {
   const { rightPanelOpen, maximized } = props;
+  const framed = useAppFrame() !== null;
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const previous = useRef({ rightPanelOpen, maximized });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- starts the toggle's slide before the commit that swapped it in paints; the animation is cancelled on change or unmount.
@@ -252,6 +254,22 @@ export function WorkspaceTitlebarControls(props: {
   }, [rightPanelOpen, maximized]);
 
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
+  if (framed) {
+    return (
+      <FrameTools>
+        <div className="flex h-full items-center gap-1" data-workspace-titlebar-controls>
+          {props.showMaximizeControl && rightPanelOpen ? (
+            <RightPanelMaximizeControl
+              maximized={maximized}
+              onToggle={props.onToggleMaximized}
+              shortcutLabel={props.maximizeShortcutLabel}
+            />
+          ) : null}
+          {props.children}
+        </div>
+      </FrameTools>
+    );
+  }
   return (
     <div
       ref={controlsRef}

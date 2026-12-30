@@ -10,8 +10,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 // Shared by every mounted entry, so a remount or a second sidebar never says a count twice.
 let spokenCount: number | null = null;
 
-/** The inbox in the sidebar footer, with the count of decisions waiting. */
-export function SidebarInboxEntry(props: { active: boolean; onOpen: () => void }) {
+/** The count of decisions waiting, with the inbox's accessible name. Speaks a changed count. */
+export function useInboxEntry() {
   const gt = useGT();
   const count = useInboxBadgeCount();
   const loaded = useInboxLoaded();
@@ -29,13 +29,24 @@ export function SidebarInboxEntry(props: { active: boolean; onOpen: () => void }
     spokenCount = count;
   }, [count, loaded, waiting]);
   const name = gt`Inbox`;
+  return {
+    count,
+    name,
+    label: count > 0 ? gt`${{ name }}, ${{ count }} waiting for you` : name,
+    badge: count > 99 ? "99+" : String(count),
+  };
+}
+
+/** The inbox in the sidebar footer, with the count of decisions waiting. */
+export function SidebarInboxEntry(props: { active: boolean; onOpen: () => void }) {
+  const { count, name, label, badge } = useInboxEntry();
   return (
     <SidebarMenuItem className="shrink-0">
       <SharedTooltipTrigger
         render={
           <SidebarMenuButton
             data-testid="sidebar-inbox"
-            aria-label={count > 0 ? gt`${{ name }}, ${{ count }} waiting for you` : name}
+            aria-label={label}
             aria-current={props.active ? "page" : undefined}
             isActive={props.active}
             onClick={props.onOpen}
@@ -47,7 +58,7 @@ export function SidebarInboxEntry(props: { active: boolean; onOpen: () => void }
                 aria-hidden
                 className="h-4 min-w-4 shrink-0 rounded-full bg-primary px-0.5 text-center text-2xs leading-4 font-medium tabular-nums text-primary-foreground"
               >
-                {count > 99 ? "99+" : count}
+                {badge}
               </span>
             ) : null}
           </SidebarMenuButton>
