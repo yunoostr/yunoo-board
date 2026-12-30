@@ -184,6 +184,7 @@ import Migration0171 from "./Migrations/171_AutomationBotPrompts.ts";
 import Migration0172 from "./Migrations/172_WorkflowRunSources.ts";
 import Migration0173 from "./Migrations/173_DesignFiles.ts";
 import Migration0174 from "./Migrations/174_AppHistory.ts";
+import Migration0175 from "./Migrations/175_DesignVersions.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -361,6 +362,7 @@ const migrationEntries = [
   [172, "WorkflowRunSources", Migration0172],
   [173, "DesignFiles", Migration0173],
   [174, "AppHistory", Migration0174],
+  [175, "DesignVersions", Migration0175],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

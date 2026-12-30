@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
+  DESIGN_FORMAT,
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
@@ -20,7 +21,9 @@ import { DesignBotsProvider } from "./cursor/DesignBots";
 import type { DesignAvailability } from "./designAvailability";
 import { type DesignConversation, DesignConversationContext } from "./designConversation";
 import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
+import { DesignHistoryBanner, DesignHistoryButton, DesignHistoryPanel } from "./DesignHistory";
 import { useDesignFile } from "./useDesignFile";
+import { useDesignHistory, useDesignVersionsKnown } from "./useDesignHistory";
 
 export interface DesignPanelProps extends Pick<
   DesignEditorProps,
@@ -81,6 +84,7 @@ export function DesignPanel({
         fileKey={fileKey}
         design={null}
         readOnly={false}
+        history={{ button: <DesignHistoryButton history={null} />, isLooking: false }}
       />
     );
   }
@@ -105,6 +109,9 @@ function OpenDesign({
 }) {
   const gt = useGT();
   const design = useDesignFile(props.environmentId, target);
+  const { environmentId, fileKey } = props;
+  const history = useDesignHistory({ environmentId, target, fileKey, design });
+  const hasVersions = useDesignVersionsKnown(environmentId);
   const readOnly = useEnvironmentScopeDenied(props.environmentId, AuthOrchestrationOperateScope);
   if (design.error !== null) {
     return (
@@ -117,11 +124,36 @@ function OpenDesign({
   }
   return (
     <DesignBotsProvider
-      environmentId={props.environmentId}
-      fileKey={props.fileKey}
-      elements={design.elements}
+      environmentId={environmentId}
+      fileKey={fileKey}
+      // A bot draws in the present, not in the version that is shown.
+      elements={history.isPast ? null : design.elements}
     >
-      <DesignEditor {...props} design={design} readOnly={readOnly} />
+      <DesignEditor
+        {...props}
+        design={history.shown}
+        readOnly={readOnly}
+        history={
+          hasVersions
+            ? {
+                button: <DesignHistoryButton history={history} />,
+                isLooking: history.looking !== null,
+                banner:
+                  history.isPast && history.looking !== null ? (
+                    <DesignHistoryBanner version={history.looking} />
+                  ) : undefined,
+                panel: history.isOpen ? (
+                  <DesignHistoryPanel
+                    history={history}
+                    environmentId={environmentId}
+                    readOnly={readOnly}
+                    isNewer={design.file !== null && design.file.format > DESIGN_FORMAT}
+                  />
+                ) : undefined,
+              }
+            : undefined
+        }
+      />
     </DesignBotsProvider>
   );
 }

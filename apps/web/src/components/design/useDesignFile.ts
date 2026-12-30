@@ -28,7 +28,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 const isDesignError = Schema.is(DesignError);
 
 /** Waits between two tries at a batch whose answer was lost, in milliseconds. */
-const RETRY_WAITS = [500, 1500, 4000, 8000];
+export const RETRY_WAITS = [500, 1500, 4000, 8000];
 const REBASES = 3;
 
 export type DesignSendOutcome =

@@ -234,6 +234,7 @@ export const make = Effect.gen(function* () {
       composioKey: true,
       mcpServerAccess: true,
       design: true,
+      designVersions: true,
       designBots: true,
       appSignIn: true,
       botLooks: true,

@@ -1,10 +1,15 @@
 import {
   DesignApplyInput,
   DesignApplyResult,
+  DesignCopyVersionInput,
   DesignBotsEvent,
   DesignError,
   DesignEvent,
+  DesignReadVersionInput,
+  DesignRestoreVersionInput,
   DesignSubscribeInput,
+  DesignVersions,
+  DesignVersionsInput,
 } from "./design.ts";
 import {
   AppAccessError,
@@ -1020,6 +1025,10 @@ export const WS_METHODS = {
   yunooIssuesDecidePlan: "yunooIssues.decidePlan",
   designSubscribe: "design.subscribe",
   designApply: "design.apply",
+  designVersions: "design.versions",
+  designReadVersion: "design.readVersion",
+  designRestoreVersion: "design.restoreVersion",
+  designCopyVersion: "design.copyVersion",
   designBots: "design.bots",
 
   pullRequestsList: "pullRequests.list",
@@ -3819,6 +3828,31 @@ const WsDesignApplyRpc = Rpc.make(WS_METHODS.designApply, {
   error: DesignRpcError,
 });
 
+const WsDesignVersionsRpc = Rpc.make(WS_METHODS.designVersions, {
+  payload: DesignVersionsInput,
+  success: DesignVersions,
+  error: DesignRpcError,
+});
+
+const WsDesignReadVersionRpc = Rpc.make(WS_METHODS.designReadVersion, {
+  payload: DesignReadVersionInput,
+  success: DesignEvent,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignRestoreVersionRpc = Rpc.make(WS_METHODS.designRestoreVersion, {
+  payload: DesignRestoreVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
+const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
+  payload: DesignCopyVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
 const WsDesignBotsRpc = Rpc.make(WS_METHODS.designBots, {
   payload: Schema.Struct({}),
   success: DesignBotsEvent,
@@ -4099,6 +4133,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesDecidePlanRpc,
   WsDesignSubscribeRpc,
   WsDesignApplyRpc,
+  WsDesignVersionsRpc,
+  WsDesignReadVersionRpc,
+  WsDesignRestoreVersionRpc,
+  WsDesignCopyVersionRpc,
   WsDesignBotsRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
