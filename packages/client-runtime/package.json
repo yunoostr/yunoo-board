@@ -140,6 +140,10 @@
       "types": "./src/projectFaviconCache.ts",
       "default": "./src/projectFaviconCache.ts"
     },
+    "./message-reply": {
+      "types": "./src/messageReply.ts",
+      "default": "./src/messageReply.ts"
+    },
     "./user-message": {
       "types": "./src/userMessage.ts",
       "default": "./src/userMessage.ts"
@@ -555,6 +559,18 @@
     "./state/subagentRuntime": {
       "types": "./src/state/subagentRuntime.ts",
       "default": "./src/state/subagentRuntime.ts"
+    },
+    "./state/cited-thread": {
+      "types": "./src/state/citedThread.ts",
+      "default": "./src/state/citedThread.ts"
+    },
+    "./state/message-reactions": {
+      "types": "./src/state/messageReactions.ts",
+      "default": "./src/state/messageReactions.ts"
+    },
+    "./state/wait-for-atom-value": {
+      "types": "./src/state/waitForAtomValue.ts",
+      "default": "./src/state/waitForAtomValue.ts"
     },
     "./state/thread-sort": {
       "types": "./src/state/threadSort.ts",

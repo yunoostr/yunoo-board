@@ -1,4 +1,5 @@
 import { PrimaryConnectionTarget } from "@yunoo/client-runtime/connection";
+import { messageWithReply, responseContextRecord } from "@yunoo/client-runtime/message-reply";
 import { createEnvironmentThreadShellAtoms } from "@yunoo/client-runtime/state/threads";
 import {
   applyShellStreamEvent,
@@ -23,6 +24,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ThreadId,
+  TurnItemId,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ShellSnapshot,
   type ModelSelection,
@@ -1751,6 +1753,73 @@ describe("mobile composer drafts", () => {
 
     expect(JSON.parse(composerDraftFileMocks.getDocument())).toMatchObject({
       drafts: { [draftKey]: { text: "typed right before the restart" } },
+    });
+  });
+
+  describe("a reply in the draft", () => {
+    const draftKey = "environment-1:thread-1";
+    const replyTo = (id: string) =>
+      responseContextRecord({
+        citation: {
+          version: 1,
+          environmentId: EnvironmentId.make("environment-1"),
+          threadId: ThreadId.make("thread-1"),
+          messageId: MessageId.make(id),
+          text: "Seven sign-ups cover it.",
+          prefix: "",
+          suffix: "",
+          start: 0,
+          end: 24,
+        },
+        itemId: TurnItemId.make(`item-${id}`),
+        subagents: [],
+      });
+
+    it("survives a restart, even with nothing typed yet", () => {
+      const draft: ComposerDraft = { text: "", attachments: [], replyTo: replyTo("message-1") };
+      const stored = decodePersistedComposerState(
+        JSON.parse(JSON.stringify({ schemaVersion: 1, drafts: { [draftKey]: draft } })),
+      );
+      expect(stored.drafts[draftKey]?.replyTo).toEqual(draft.replyTo);
+    });
+
+    it("leaves with the message it was sent with", () => {
+      const draft: ComposerDraft = {
+        text: "yes",
+        attachments: [],
+        replyTo: replyTo("message-1"),
+      };
+      expect(clearComposerDraftContentState({ [draftKey]: draft }, draftKey)).toEqual({});
+    });
+
+    it("comes back above the field when its message returns to the draft", () => {
+      const sent = messageWithReply("yes", undefined, replyTo("message-1"));
+      const merged = mergeComposerDraftContentState({}, draftKey, { ...sent, attachments: [] });
+      expect(merged[draftKey]).toMatchObject({ text: "yes", replyTo: replyTo("message-1") });
+      expect(merged[draftKey]?.context).toBeUndefined();
+    });
+
+    it("gives way to the reply already being written, and leaves again with an undone merge", () => {
+      const sent = messageWithReply("yes", undefined, replyTo("message-1"));
+      const content = { ...sent, attachments: [] };
+      const writing: ComposerDraft = {
+        text: "",
+        attachments: [],
+        replyTo: replyTo("message-2"),
+      };
+      expect(
+        mergeComposerDraftContentState({ [draftKey]: writing }, draftKey, content)[draftKey]
+          ?.replyTo,
+      ).toEqual(replyTo("message-2"));
+
+      const before: ComposerDraft = { text: "typed", attachments: [] };
+      const merged = mergeComposerDraftContentState({ [draftKey]: before }, draftKey, content);
+      const edited = { ...merged[draftKey]!, text: `${merged[draftKey]!.text} more` };
+      expect(
+        undoComposerDraftMergeState({ [draftKey]: edited }, draftKey, before, merged[draftKey]!)[
+          draftKey
+        ]?.replyTo,
+      ).toBeUndefined();
     });
   });
 
