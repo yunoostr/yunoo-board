@@ -130,7 +130,7 @@ it("says what a finger pressed, even beside a tiny element, and outlines what th
   phone.tell({ type: "marks", selectedId: "icon", isWriting: false, pins });
   await expect.element(phone.getByText("1", { exact: true })).toBeInTheDocument();
   const title = phone.at("title");
-  press(title.right + 4, title.top + title.height / 2);
+  press(title.right + 12, title.top + title.height / 2 - 12);
   expect(pressed()).toMatchObject({ pinId: "one" });
   // A comment is written on it: it comes in the middle, large, and its screen is back after.
   phone.tell({ type: "marks", selectedId: "icon", isWriting: true, pins });

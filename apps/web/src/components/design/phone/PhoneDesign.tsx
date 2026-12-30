@@ -20,14 +20,15 @@ import { importedState } from "../fonts/importedFonts";
 import { imageFileOf, imagesOf, showImages } from "../images/imageStore";
 import { useDesignFonts } from "../useDesignFonts";
 import type { PhoneHost } from "./phoneHost";
-import { PhoneMarks } from "./PhoneMarks";
+import { PhoneMarks, PIN } from "./PhoneMarks";
 import { currentScreen, phoneScreens, WHOLE_PAGE } from "./phoneScreens";
 import { usePhoneCamera } from "./usePhoneCamera";
 
 /** Past this many bytes, the images of the other pages are let go: a phone has little room. */
 const MOST_KEPT = 48 * 1024 * 1024;
-/** How far from a tiny element, or from a pin, a finger still takes it, in pixels. */
+/** How far from a tiny element, and from the middle of a pin, a finger still takes it, in pixels. */
 const REACH = 16;
+const PIN_REACH = 22;
 
 /**
  * A page of a design on a phone: the drawing itself, to look at. What is around it (names, pages,
@@ -67,7 +68,9 @@ export function PhoneDesign({ host }: { readonly host: PhoneHost }) {
       const node = tree.nodes.get(elementId);
       if (node === undefined) return false;
       const { x, y } = pointOfShare(outlinePlace(tree, node), at);
-      return Math.hypot(x - point.x, y - point.y) * zoom <= REACH;
+      const right = (point.x - x) * zoom - PIN / 2;
+      const up = (y - point.y) * zoom - PIN / 2;
+      return Math.hypot(right, up) <= PIN_REACH;
     });
     const node = pickedNode(
       tree,

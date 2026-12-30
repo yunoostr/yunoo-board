@@ -5,7 +5,8 @@ import type { PhoneMarks as Marks } from "./phoneHost";
 
 /** The blue of the computer's canvas, which reads on every drawing. */
 const COLOR = "#2f66e6";
-const PIN = 24;
+/** The side of a pin, whose lower left corner is on what it is about. */
+export const PIN = 24;
 
 /** The outline of what was pressed, and the numbers of the comments, as large at every zoom. */
 export function PhoneMarks({ tree, marks }: { readonly tree: DesignTree; readonly marks: Marks }) {

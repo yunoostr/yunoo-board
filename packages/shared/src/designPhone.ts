@@ -16,7 +16,6 @@ const DesignPhonePin = Schema.Struct({
   at: Share,
   number: PositiveInt,
 });
-export type DesignPhonePin = typeof DesignPhonePin.Type;
 
 /** From the app to the drawing. */
 export const DesignPhoneCommand = Schema.Union([

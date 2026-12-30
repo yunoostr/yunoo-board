@@ -211,7 +211,8 @@ export function useDesignCommenting({
     press: ({ elementId, at, pinId }: DesignPressed) => {
       setNote(null);
       const pin = comments.find(({ id }) => id === pinId);
-      if (pin !== undefined && pin.id !== writing?.id) return edit(pin);
+      if (writing !== null && pinId === writing.id) return;
+      if (pin !== undefined) return edit(pin);
       if (elementId === null) {
         select(null);
         return stop(true);
