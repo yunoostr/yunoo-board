@@ -257,6 +257,28 @@ describe("a group", () => {
     expect(after(file, scaleTo(was, ["g"], "x", 400)).get("two")!.props.x).toBe(300);
   });
 
+  it("without a size of its own stays where it is while something in it changes", () => {
+    const file = fileOf(
+      ["g", "page", "group", { x: 300, y: 200, rotation: 40 }],
+      ["one", "g", "rectangle", box(0, 0)],
+      ["two", "g", "rectangle", box(150, 90)],
+      ["three", "g", "ellipse", box(40, 200)],
+    );
+    const tree = treeOf(file);
+    const by = { x: 80, y: 30 };
+    const changes = [
+      drag(file, ["two"], "two", by).operations,
+      align(tree, ["one", "two"], "right"),
+      deleteAll(tree, ["two"], 1),
+      holdTogether(tree, ["two"], { id: "new", type: "frame", props: {} }, 1),
+      resizeAll(tree, ["two"], { x: 1, y: 1 }, { by, keepsShape: false, snap: FREE }).operations,
+    ];
+    for (const operations of changes) {
+      const now = treeOf(after(file, operations));
+      expectPlace(at(now, "three"), at(tree, "three"));
+    }
+  });
+
   it("is not resized while something in it is locked", () => {
     const file = fileOf(
       ["g", "page", "group", { x: 0, y: 0 }],

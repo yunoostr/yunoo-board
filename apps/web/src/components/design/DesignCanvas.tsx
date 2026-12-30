@@ -685,6 +685,12 @@ export function DesignCanvas({
                 : "cursor-crosshair",
       )}
       onPointerDown={onPointerDown}
+      onMouseDown={(event) => {
+        // With Shift, the browser would select the text of the app up to here.
+        if (!event.shiftKey || !isOnCanvas(event) || isEditableFocused(event.target)) return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+      }}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={endGesture}

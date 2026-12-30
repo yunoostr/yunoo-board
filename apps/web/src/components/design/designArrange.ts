@@ -17,6 +17,7 @@ import {
   resize,
   scaledPath,
   updateOf,
+  withGroupsStill,
 } from "./designChanges";
 import {
   cornerIn,
@@ -146,6 +147,12 @@ function withoutEmptied(tree: DesignTree, operations: Operations, seenRevision: 
   ];
 }
 
+/** Without moving the rest of the groups that hold them, or that take them in. */
+const beside = (tree: DesignTree, nodes: Nodes, operations: Operations, into: Ids = []) =>
+  withGroupsStill(tree, operations, [
+    ...new Set([...nodes.map((node) => holderOf(tree, node)), ...into]),
+  ]);
+
 const isLaidOnPage = (tree: DesignTree, { element }: DesignNode) =>
   element.type === "frame" && element.parentId === tree.page;
 
@@ -197,13 +204,17 @@ export function moveAll(
   const y = stops("y") ? stepToGuide(around, rect, "y", snap.reach) : null;
   const total = plus(step, turned({ x: x ?? 0, y: y ?? 0 }, space.angle));
   return {
-    operations: placeAll(
+    operations: beside(
       tree,
-      nodes.map((node) => ({
-        id: idOf(node),
-        place: movedPlace(placeOf(tree, node), total),
-        holder: holder === own || stays(node) ? holderOf(tree, node) : holder,
-      })),
+      nodes,
+      placeAll(
+        tree,
+        nodes.map((node) => ({
+          id: idOf(node),
+          place: movedPlace(placeOf(tree, node), total),
+          holder: holder === own || stays(node) ? holderOf(tree, node) : holder,
+        })),
+      ),
     ),
     guides:
       snap.reach > 0
@@ -259,7 +270,11 @@ export function resizeAll(
       local[axis] = handle[axis] * (stop.length - box[LENGTH[axis]]);
       exact[axis] = true;
     }
-    const operations = resize(tree, idOf(first), handle, turned(local, box.angle), false, exact);
+    const operations = beside(
+      tree,
+      nodes,
+      resize(tree, idOf(first), handle, turned(local, box.angle), false, exact),
+    );
     return { operations, guides: guides(placeAfter(tree, first, operations)) };
   }
 
@@ -288,13 +303,13 @@ export function resizeAll(
     y: handle.y * (scale - 1) * box.height,
   };
   const isStopped = stop !== undefined;
-  const operations = resize(
+  const operations = beside(
     tree,
-    idOf(first),
-    handle,
-    isStopped ? turned(further, box.angle) : by,
-    true,
-    { x: isStopped, y: isStopped },
+    nodes,
+    resize(tree, idOf(first), handle, isStopped ? turned(further, box.angle) : by, true, {
+      x: isStopped,
+      y: isStopped,
+    }),
   );
   return { operations, guides: guides(placeAfter(tree, first, operations)) };
 }
@@ -374,7 +389,7 @@ function scaleAll(tree: DesignTree, nodes: Nodes, still: DesignPoint, scale: num
     holder: holderOf(tree, node),
     more: looksToScale(node.element, scale),
   }));
-  return [...placeAll(tree, placed), ...nodes.flatMap(inside)];
+  return beside(tree, nodes, [...placeAll(tree, placed), ...nodes.flatMap(inside)]);
 }
 
 /** Elements turned together around a point of the page. */
@@ -384,9 +399,10 @@ export function turnAll(
   center: DesignPoint,
   degrees: number,
 ): Operations {
-  return placeAll(
+  const nodes = movable(tree, ids);
+  const placed = placeAll(
     tree,
-    movable(tree, ids).map((node) => {
+    nodes.map((node) => {
       const { element, box } = node;
       // Without a size of its own, a turned group moves each time something in it does.
       const isLoose = element.type === "group" && element.props.width === undefined;
@@ -401,6 +417,7 @@ export function turnAll(
       };
     }),
   );
+  return beside(tree, nodes, placed);
 }
 /** Elements turned by a hand that went from one point to another around the middle of them all. */
 export function turnByHand(
@@ -420,13 +437,17 @@ const moveEach = (
   space: DesignSpace,
   steps: ReadonlyArray<{ readonly node: DesignNode; readonly step: DesignPoint }>,
 ): Operations =>
-  placeAll(
+  beside(
     tree,
-    steps.map(({ node, step }): DesignPlaced => ({
-      id: idOf(node),
-      place: movedPlace(placeOf(tree, node), turned(step, space.angle)),
-      holder: holderOf(tree, node),
-    })),
+    steps.map(({ node }) => node),
+    placeAll(
+      tree,
+      steps.map(({ node, step }): DesignPlaced => ({
+        id: idOf(node),
+        place: movedPlace(placeOf(tree, node), turned(step, space.angle)),
+        holder: holderOf(tree, node),
+      })),
+    ),
   );
 
 export type DesignEdge = "left" | "center" | "right" | "top" | "middle" | "bottom";
@@ -626,7 +647,8 @@ export function holdTogether(
       holder: made.id,
     })),
   );
-  return withoutEmptied(tree, asOneBatch(tree, [...create, ...put]), seenRevision);
+  const all = withoutEmptied(tree, asOneBatch(tree, [...create, ...put]), seenRevision);
+  return beside(tree, nodes, all, [holder]);
 }
 
 export const groupsIn = (tree: DesignTree, ids: Ids): Nodes =>
@@ -650,14 +672,19 @@ export function ungroup(tree: DesignTree, ids: Ids, seenRevision: number): Opera
     operations.push(...out, deleteOf(element, seenRevision));
     now = treeAfter(tree, operations);
   }
-  return asOneBatch(tree, operations);
+  return beside(tree, groupsIn(tree, ids), asOneBatch(tree, operations));
 }
 
 /** Deletes elements, with the groups that would be left with nothing. */
 export function deleteAll(tree: DesignTree, ids: Ids, seenRevision: number): Operations {
   const gone = movable(tree, ids).map(({ element }) => deleteOf(element, seenRevision));
   const all = withoutEmptied(tree, gone, seenRevision).map(({ id }) => id);
-  return outermost(tree, all).map(({ element }) => deleteOf(element, seenRevision));
+  const nodes = outermost(tree, all);
+  return beside(
+    tree,
+    nodes,
+    nodes.map(({ element }) => deleteOf(element, seenRevision)),
+  );
 }
 
 /** What is beside the chosen elements, to choose all of it: they are among it. */

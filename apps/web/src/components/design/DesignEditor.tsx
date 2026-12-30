@@ -102,7 +102,9 @@ import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
 import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
 import { textOf } from "./designText";
-import { designTree } from "./designTree";
+import { DesignLayers } from "./layers/DesignLayers";
+import { useOpenLayers } from "./layers/useOpenLayers";
+import { designTree, outlinePlace } from "./designTree";
 import {
   boundsOf,
   type DesignCamera,
@@ -111,6 +113,8 @@ import {
   newFramePlace,
   nextZoom,
   revealed,
+  touches,
+  visibleRect,
   zoomedAt,
 } from "./designView";
 import { uprightAround } from "./designGeometry";
@@ -197,6 +201,7 @@ export function DesignEditor({
   const changeable = tree === null ? [] : movable(tree, selectedIds);
   /** The selected element, when there is only one. */
   const selected = chosen.length === 1 ? chosen[0]! : null;
+  const openLayers = useOpenLayers(tree, selected?.element.id ?? null);
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const isPast = history?.banner !== undefined;
   const isLooking = history?.isLooking ?? false;
@@ -228,6 +233,17 @@ export function DesignEditor({
     move((_, within) => fitted(bounds, within, 4));
   };
 
+  /** A layer's row tells nothing of a view that is elsewhere: this goes there. */
+  const selectLayer = (id: string) => {
+    setSelection([id]);
+    const node = tree?.nodes.get(id);
+    if (tree === null || node === undefined) return;
+    const bounds = uprightAround(outlinePlace(tree, node));
+    move((view, within) =>
+      touches(visibleRect(view, within), bounds) ? view : revealed(view, bounds, within),
+    );
+  };
+
   const frameName = gt`Frame ${{ number: frameCount + 1 }}`;
   const chooseFrame = ({ name, preset, ...wanted }: NewDesignFrame) => {
     if (design === null || tree === null || !canEdit) return;
@@ -244,18 +260,21 @@ export function DesignEditor({
     setTool("select");
     move((view, within) => revealed(view, rect, within));
   };
+  const sayTooMuch = () => {
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`This is too much at once`,
+        description: gt`One change can be of ${{ most: DESIGN_LIMITS.operations }} elements at most, with what they hold.`,
+      }),
+    );
+  };
   /** `isOnTop` is false for what several elements do together. Returns whether it was sent. */
   const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true): boolean => {
     setPreview(undefined);
     if (!canEdit || operations.length === 0) return false;
     if (operations.length > DESIGN_LIMITS.operations) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`This is too much at once`,
-          description: gt`One change can be of ${{ most: DESIGN_LIMITS.operations }} elements at most, with what they hold.`,
-        }),
-      );
+      sayTooMuch();
       return false;
     }
     design?.change(operations, isOnTop);
@@ -352,6 +371,8 @@ export function DesignEditor({
     const copied = copySelected(isCut);
     if (copied === null) return;
     event.preventDefault();
+    // It could not be pasted in one change.
+    if (isCut && copied.elements.length > DESIGN_LIMITS.operations) return sayTooMuch();
     remember(copied);
     event.clipboardData.setData(DESIGN_CLIPBOARD, writeCopied(copied));
     event.clipboardData.setData("text/plain", textOfCopied(copied));
@@ -513,7 +534,25 @@ export function DesignEditor({
       </div>
     );
   const severalText = gt`${plural({ count: chosen.length }, { one: part`${{ count: chosen.length }} element`, other: part`${{ count: chosen.length }} elements` })}`;
-  const pagesProps = { ...pageActions, pages, shownId: page?.id ?? null, disabled: !canEdit };
+  const pagesProps = {
+    ...pageActions,
+    pages,
+    shownId: page?.id ?? null,
+    disabled: !canEdit,
+    layers:
+      tree === null || page === null ? null : (
+        <DesignLayers
+          key={page.id}
+          {...openLayers}
+          tree={tree}
+          pageName={pageName(page) ?? gt`Untitled`}
+          selectedId={selected?.element.id ?? null}
+          canEdit={canEdit}
+          onSelect={selectLayer}
+          onChange={change}
+        />
+      ),
+  };
   return (
     <div
       className="@container/design flex min-h-0 flex-1 flex-col"
@@ -540,7 +579,9 @@ export function DesignEditor({
             )}
           </PopoverTrigger>
           <PopoverPopup align="start" padding="none" width="sm">
-            <DesignPages {...pagesProps} />
+            <div className="flex max-h-[min(32rem,var(--available-height))] flex-col">
+              <DesignPages {...pagesProps} />
+            </div>
           </PopoverPopup>
         </Popover>
         {/* What follows stays where it is once the name of the page is there. */}
@@ -591,7 +632,7 @@ export function DesignEditor({
           history?.panel !== undefined && "flex-col @min-[40rem]/design:flex-row",
         )}
       >
-        <aside className="@min-[60rem]/design:block hidden w-58 shrink-0 overflow-y-auto border-border border-e">
+        <aside className="@min-[60rem]/design:flex hidden w-58 shrink-0 flex-col border-border border-e">
           <DesignPages {...pagesProps} />
         </aside>
         <div className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50">

@@ -465,6 +465,7 @@ describe("several elements", () => {
     await using _ = await open(LARGE);
     await selectAll();
     await expect.element(page.getByRole("heading", { name: "3 elements" })).toBeVisible();
+    expect(getSelection()!.toString()).toBe("");
     await expect.element(page.getByText("Selected: 3 elements")).toBeInTheDocument();
     await drawn("right").click(shift);
     await expect.poll(chosen).toEqual(["left", "note"]);

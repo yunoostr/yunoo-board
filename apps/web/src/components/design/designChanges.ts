@@ -2,6 +2,7 @@
  * The operations of what a hand does on the canvas. A gesture shows them on the elements that are
  * there and sends them when it ends, so what is seen while dragging is what is saved.
  */
+import { withDesignOperations } from "@yunoo/client-runtime/state/design";
 import {
   type DesignElement,
   DesignElementId,
@@ -21,12 +22,14 @@ import {
   intoSpace,
   lineEndAt,
   linePlace,
+  PAGE_SPACE,
   resizedPlace,
   rounded,
   sizedPlace,
+  spaceInside,
 } from "./designGeometry";
 import { editedRuns, measuredText, mergedText, newRuns, textOf } from "./designText";
-import { type DesignNode, type DesignTree, placeOf, spaceOf } from "./designTree";
+import { type DesignNode, type DesignTree, designTree, placeOf, spaceOf } from "./designTree";
 import { type DesignPoint, type DesignRect, drawnRect, type DesignSize } from "./designView";
 
 type Operations = ReadonlyArray<DesignOperation>;
@@ -169,14 +172,48 @@ export function placeAll(
   return [...moves, ...updates];
 }
 
-/** Puts one element at a place on the page, held by `holder`. */
+/** Puts one element at a place on the page, as `placeAll` does. */
 export const placeAt = (
   tree: DesignTree,
   id: string,
   place: DesignPlace,
   holder: string,
   more: DesignProps = {},
-): Operations => placeAll(tree, [{ id, place, holder, more }]);
+  index?: number,
+): Operations => placeAll(tree, [{ id, place, holder, more }], index);
+
+/**
+ * A group without a size of its own is as large as what it holds, and turns around its middle: with
+ * something more or less in it, a turned one would take all the rest along. `holders` are those that
+ * `operations` change something in.
+ */
+export function withGroupsStill(
+  tree: DesignTree,
+  operations: Operations,
+  holders: ReadonlyArray<string>,
+): Operations {
+  const elements = new Map([...tree.nodes].map(([id, { element }]) => [id, element]));
+  const all = [...operations];
+  for (const start of holders) {
+    for (let at: string | null = start; at !== null;) {
+      const before = tree.nodes.get(at);
+      if (before === undefined) break;
+      const { element, box } = before;
+      if (element.type === "group" && box.rotation !== 0) {
+        const now = designTree(withDesignOperations(elements, all), tree.page, tree.fonts);
+        const after = now.nodes.get(at)?.box ?? box;
+        const [was, is] = [spaceInside(PAGE_SPACE, box), spaceInside(PAGE_SPACE, after)];
+        const x = rounded(after.x + was.x - is.x, 3);
+        const y = rounded(after.y + was.y - is.y, 3);
+        if (x !== rounded(after.x, 3) || y !== rounded(after.y, 3)) {
+          all.push(updateOf(element, { x, y }));
+        }
+      }
+      at = element.parentId;
+    }
+  }
+  return all;
+}
 
 const solid = (color: string): DesignProps => ({ base: { order: "a0", kind: "solid", color } });
 export const FRAME_FILLS = solid("#ffffff");

@@ -204,6 +204,29 @@ describe("takeBackDesignStep", () => {
   });
 });
 
+describe("an element that would end up inside itself", () => {
+  const before = withDesignOperations(FILE, [create("frameA", "frame")]);
+  const moved = withDesignOperations(before, [move(before, "frameA", "page")]);
+  // Someone put what held it into it.
+  const now = withDesignOperations(moved, [move(moved, "frame", "frameA")]);
+  const step = designStep(before, moved);
+
+  it("is not put back into what it holds now", () => {
+    expect(at(now, "frame").parentId).toBe("frameA");
+    const { operations, isWhole } = takeBackDesignStep(now, step, 1);
+    expect(operations).toEqual([]);
+    expect(isWhole).toBe(false);
+  });
+
+  it("is not shown there, nor is it looked for without end", () => {
+    const shown = withDesignOperations(now, [move(now, "frameA", "frame")]);
+    expect(at(shown, "frameA").parentId).toBe("page");
+    expect(withDesignOperations(now, [move(now, "frameA", "frameA")])).toEqual(now);
+    const loop = new Map(now).set("frameA", { ...at(now, "frameA"), parentId: id("frame") });
+    expect(designStepPage(step, now, loop)).toBeNull();
+  });
+});
+
 it("names the page that shows a step, unless it is gone", () => {
   const moved = withDesignOperations(FILE, [update(FILE, "shape", { x: 0 })]);
   expect(designStepPage(designStep(FILE, moved), FILE, moved)).toBe("page");
