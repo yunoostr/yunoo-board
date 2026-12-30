@@ -579,6 +579,7 @@
     ]
   ],
   "db288a3e41ae5691": "Pendant ce temps, les nouvelles exécutions attendent.",
+  "1b3a3d2cc3b82e55": "Replier le plan",
   "519787a8f6955151": "Pendant ce temps, les nouveaux départs sont ignorés.",
   "051d6f91ce18723f": "Cette étape est peut-être déjà faite, l'exécution n'a donc pas été reprise. Lisez ce qui en est dit, puis choisissez.",
   "677848cdaca8362a": "Votre réponse n'a pas été prise : cette exécution ne peut pas continuer, car la version de l'automatisation qu'elle suit ne peut pas tourner. Si le Yunoo sur lequel elle tourne n'est pas à jour, mettez-le d'abord à jour : cela peut suffire. Sinon, ouvrez l'exécution pour l'arrêter.",
@@ -601,7 +602,6 @@
   "5981ef597085937e": "Ce qui a arrêté cette exécution n'a pas encore pu être lu. Lisez-le avant de reprendre.",
   "4eb868e7a22f2530": "L'exécution avait déjà continué, elle n'a donc pas été reprise d'ici. Voici où elle en est.",
   "425b7fcd586082d5": "L'exécution avait déjà continué, elle n'a donc pas été arrêtée. Voici où elle en est.",
-  "7eaaed35e1ba6ea2": "Vos fils, rangés par projet",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -2647,6 +2647,7 @@
       }
     ]
   ],
+  "9ab378a4fd25f558": [["name"], " s'y met dès la création."],
   "9b854f5e338441ec": [
     [
       "count",
@@ -3627,6 +3628,7 @@
   "07bd953b903252a7": "Cet après-midi",
   "b5943dd2cffc2eaa": "Ce soir",
   "e1196451c6b504c9": "Demain",
+  "0faf657712a9d10a": "Plan",
   "504971142f6036b6": "La semaine prochaine",
   "cba52a6b34d8905d": "Indéfiniment",
   "2f6c81d757321d23": "maintenant",
@@ -4568,6 +4570,7 @@
       }
     ]
   ],
+  "3d586ccd9ac8a460": "Délier la pull request",
   "60ee21cddc4b38d4": [
     [
       "status",
@@ -5241,6 +5244,7 @@
       }
     ]
   ],
+  "767e1cc1adc555b9": ["Retirer le libellé ", ["name"]],
   "fd52e169100bb009": [
     [
       "status",
@@ -5724,6 +5728,7 @@
   "0ad6e26fba455611": "Fichiers modifiés",
   "0104ebdbc1ec7df1": [["hour"], " hier"],
   "d940d01c67aba38b": "Global",
+  "5f6fb0b90d0db999": "Refaire le plan",
   "94edf69eaf5edc87": "Toute l’utilisation de votre forfait sur ce cycle de facturation.",
   "9de99270831274a7": "Modèles Cursor",
   "897828fd7229e34a": "Grok, Composer et Auto utilisent ce quota.",
@@ -7226,6 +7231,7 @@
   "c65de112b48a66ed": "Ajouter un lien d’appairage",
   "bc8ab792af1d656f": "Exécutez sur votre ordinateur :",
   "0ba14e4e920cfa00": "Ou téléchargez l’app desktop",
+  "6f8b97c331958c78": "Afficher le plan",
   "ba27e7c4e7a7e907": "Impossible d’ouvrir le fichier des raccourcis clavier",
   "36c667ef3056f8c7": "Erreur inconnue à l’ouverture du fichier.",
   "72a2da9567734e5e": [
@@ -8018,6 +8024,7 @@
       }
     ]
   ],
+  "f4eb326fa5d93727": "D'où il vient",
   "6b76175b7c5c7080": [
     [
       "others",
@@ -9245,6 +9252,7 @@
   "d5bd66d8ec8f5a5b": ["Réglages que Yunoo ne connaît pas : ", ["names"]],
   "79f4218516c508df": "En-tête inhabituel",
   "01126715964efa0e": "Contient des caractères cachés",
+  "999e98070ce01f91": "Approuver le plan",
   "c4b25ec9f319c32d": "Des lettres qui se font passer pour d’autres",
   "8bfb4556ea4eb317": "Lettres inhabituelles dans du code",
   "ec723f1442301b2b": "Un script que le bot pourra lancer",
@@ -10490,6 +10498,7 @@
   "3999555e1ce0fb23": "Quand un service l’appelle",
   "3506d6a4687d91af": "À",
   "b447d6cc43e835b5": "Le",
+  "bac36b0d6b7c54fb": "La barre",
   "c54f6a38703a272b": "Aucun jour choisi : tous les jours.",
   "7885a29cabcf65ed": "Toutes les … minutes",
   "2a90658852b19c67": "Son état",
@@ -11627,6 +11636,7 @@
   "11e8df860bd4b920": "Un essai n'attend pas",
   "70f18a99d0c638f1": "Consigne prête, bot pas lancé",
   "9aab07384bef70fa": "Un essai ne le lance pas",
+  "9d429d05a9c3c397": "Corriger",
   "1bc24e583bd63a62": "Message prêt, pas envoyé",
   "2411afffdf0db90e": "Prompt prêt, pas envoyé",
   "bd6eaff750112e8a": "Question prête, pas posée ; la suite comme si vous aviez accepté",
@@ -11867,6 +11877,7 @@
   "ecb78de0a1d317b6": "Aucun bot",
   "272cd9735483f823": "Tout voir",
   "4ece402ab42212cd": [["seconds"], " s"],
+  "51022f60e804c0d8": "Une ligne par bot, ses fils en onglets",
   "8e4c1631604e90ae": [["minutes"], " min ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " h ", ["minutes"], " min"],
   "d982aa7a55f924d6": [["minutes"], " min"],
@@ -11887,6 +11898,7 @@
   "66d7c8b47243bc61": ["Aller à la réponse citée : ", ["label"]],
   "f0dee97ffafeeb7d": ["Voir le texte cité de l’assistant : ", ["label"]],
   "df82478034ae69c6": "Modifier le commentaire de la citation",
+  "284ae2eaf045b282": "Fermé",
   "5eeb203080dd342c": "Ajouter un commentaire à la citation",
   "8203f2f0724e25c3": "Commenter le texte sélectionné",
   "392f151cfaf9c7cc": "Enter pour enregistrer le commentaire de la citation ; Command/Ctrl+Enter pour enregistrer et envoyer ; Shift+Enter pour une nouvelle ligne.",
@@ -12065,6 +12077,7 @@
   "ec537f9a128255ed": "L’instantané n’est plus disponible.",
   "ea6854b703167275": "L’instantané n’est pas prêt à être copié.",
   "27462e1470f4846e": "Préparation de la saisie vocale",
+  "4cbc18735ccab7c6": ["PR ", ["number"]],
   "3711f35d0ee40449": "Ajout du contexte joint à ce message en cours.",
   "1d6c2422201ab3f4": "Renvoyez quand sa puce est résolue.",
   "10f20fe7ed18a8e2": "Annuler la réponse",
@@ -13017,6 +13030,7 @@
   "19a62b09a683d309": "Image",
   "eade691ca9025c33": "Fichier",
   "b81295fea9233ab2": "Vidéo",
+  "6a75263f882954df": "a créé le ticket",
   "49e6829e0b44c180": "Son",
   "4b9f21b77e0b6bd6": "PDF",
   "26a1f3afd3aaaa11": "Page web",
@@ -13631,6 +13645,7 @@
   "477d148a74f0ac47": "Approbation de modification de fichier",
   "869abeccaab20e89": "Approbation de lecture de fichier",
   "4c02201b4a55b4e9": "Fichier à lire",
+  "02c3b9eb95aeed92": [["actor"], " a créé le ticket"],
   "aeb4576691e3b4e5": "Approbation d’autorisation d’app",
   "77dfbefcf82a7a2e": "Demande d’autorisation",
   "d59f43c16eeb635a": "Approbation d’accès d’app",
@@ -14948,6 +14963,7 @@
   "44dfefcb4f24688d": ["Page ", ["page"], " sur ", ["count"]],
   "21038ca17de5679a": ["Feuille ", ["page"], " sur ", ["count"]],
   "145d4a6bf1680bd2": "Valeurs des cellules uniquement. Les graphiques, les images et la mise en forme ne sont pas affichés. Limité à 500 lignes et 50 colonnes.",
+  "c250e7baa84197cf": "Ajouter des libellés",
   "15c077af28a80771": "Valeurs des cellules uniquement. Les graphiques, les images et la mise en forme ne sont pas affichés. Aperçu limité à 250 000 lignes, 1 024 colonnes et un texte de cellule borné.",
   "05222a2449fdb67e": "Valeurs des cellules uniquement. Les graphiques, les images et la mise en forme ne sont pas affichés.",
   "9fd5e1a67eef8abb": "Texte et images. La mise en page et les objets incorporés peuvent différer de l’original.",
@@ -21232,6 +21248,7 @@
   "12ff5637400e62a5": "Yunoo va redémarrer et exécuter à nouveau un serveur sur cet ordinateur.",
   "ad4c0dc7cb149010": "Redémarrer et désactiver",
   "6cf55bab5d92fa90": "Redémarrer et activer",
+  "7eaaed35e1ba6ea2": "Vos fils, rangés par projet",
   "46d479d1b152442f": [["server"], " enregistré"],
   "d4a54e392cc7b9aa": [["server"], " ajouté"],
   "d3262164682ff1f5": ["Modifier ", ["server"]],
@@ -21435,6 +21452,7 @@
   "4151c479194b4590": "Pull automatique par défaut",
   "afcc7d5b90debb54": "Retire les lignes de crédit d’agent reconnues des messages de fusion et de squash sur les hébergeurs qui le permettent, en gardant les co-auteurs humains. Inclut la fusion automatique. Exclut les files de fusion, les fusions de pile et les commits existants.",
   "159b2296d14d5928": "Discussions",
+  "4ce7da2fff92ccdd": ["Écrit par ", ["name"]],
   "ad503706e1739f5f": "Réinitialiser la suppression des crédits d’agent à la valeur par défaut",
   "657c5f528413deee": "Garder les crédits d’agent",
   "e2c145d54ad3df58": "Retirer les crédits d’agent lors de la fusion",
@@ -21479,6 +21497,7 @@
   "bf3283f05a785a2d": "Dossier",
   "e9e59cea46148bff": "Introuvable",
   "880416cf8c4578ec": "Échec de l’ajout du dossier",
+  "6e714151b84ea081": "Fermer le ticket",
   "4e75e24839ff0af8": ["Retirer ", ["name"], " du projet"],
   "a2aa9ead8070e476": "Échec du retrait du dossier",
   "ef0e6fc93fbefb08": ["Ajouter ", ["name"], " au projet"],
@@ -21574,7 +21593,6 @@
   "067beea7d8f6e2c9": "Afficher tous les environnements",
   "eb576a5feda7b535": "Ouvrir",
   "e134599f9e75ef5e": "Teinte de la couleur d’accent",
-  "51022f60e804c0d8": "Une ligne par bot, ses fils en onglets",
   "340fc68974240080": "Couleur d’accent hexadécimale personnalisée",
   "85d7a63aefd8fb99": ["Changer la couleur d’accent de ", ["provider"]],
   "df9aaa22af7d85f6": ["Ajouter une couleur d’accent pour ", ["provider"]],
@@ -21753,6 +21771,7 @@
   "a75d7b59cdac8aa8": "Aucun modèle signalé pour ce fournisseur pour l’instant.",
   "3771eea5f0948aef": "Tous",
   "b6fe0eff47b6e3ff": "Masqué dans le sélecteur",
+  "faefe2bc88991c84": [["name"], " s'y met dès votre accord."],
   "97b6b88a5ee56086": "Ajouter",
   "8108b43f25cfe8f1": "Les modèles personnalisés sont toujours affichés dans le sélecteur",
   "aabe73827bb155fc": "Affiché dans le sélecteur",
@@ -22190,6 +22209,7 @@
   "2c50aed59a4f08c7": [["value"], " min"],
   "7fd6e543b3d475d1": [["value"], " h"],
   "f0d5a188e60dd51a": "Échantillonnage à la demande",
+  "949775ace82cd9ae": "Écrire un commentaire",
   "b0e5817c14c6f615": ["Échantillonnage toutes les ", ["ms"], " ms"],
   "bc3ae76f5d649085": [
     [
@@ -24258,7 +24278,6 @@
     " » n’a pas de palette sombre. Créez un thème du même nom pour en ajouter une."
   ],
   "e34c0cf9c4be0faf": ["« ", ["label"], " » a déjà une palette claire."],
-  "bac36b0d6b7c54fb": "La barre",
   "adde00a9aed5e0c0": ["« ", ["label"], " » a déjà une palette sombre."],
   "31a5d0d40a2acad4": "Nommez d’abord votre thème.",
   "50abd8033ed14ca4": [
@@ -24542,6 +24561,7 @@
   "3b7f35692d960ae2": "Non pris en charge",
   "3247a9d98557ffd4": "Ajouter",
   "885c3f0f158e54e3": "Monospace du système",
+  "8efc2edc75170f3b": ["Ce que vous changez ici change aussi sur ", ["provider"], "."],
   "fcb3d30a4941a9ff": "Réinitialiser la police de l’interface à la valeur par défaut",
   "cd06083d34011f56": "Tout ce qui est hors des blocs de code et du terminal.",
   "aba2a272447af3df": "Taille de police de l’interface",
@@ -25884,7 +25904,6 @@
   "04dbd50dba035a4c": "USD / million de tokens",
   "d35fe55664fb3c2c": "ID du modèle",
   "3ace8fd09305b601": "Faire correspondre à",
-  "275c55fe603970de": "Fils clos et en veille",
   "cb4c62402fe1409a": "Tarification automatique après l’enregistrement",
   "30a1e6aebc984cc5": [
     "Compté comme ",
@@ -26147,6 +26166,7 @@
       "v": "v"
     }
   ],
+  "d324c5de0f28a2fe": "Commentaire",
   "8cebd63fc4c967d5": "Seule l’étape en échec est relancée ; ce qui s’est terminé avant est conservé.",
   "bc1e0a2a0f1e9552": "Vous attendent",
   "baafd874834e2074": "Aller à la décision",
@@ -26302,6 +26322,7 @@
   "ee2ebc71cc2f4aef": "Lire les tableaux et les fiches",
   "d91dc28ab14e6bee": "Voir les membres et les équipes",
   "9d00a5e2c0652894": "Voir les rapports et les chiffres",
+  "275c55fe603970de": "Fils clos et en veille",
   "9687ae1ade713d21": "Préparer des brouillons",
   "4388646c51fbe9d1": "Répondre, envoyer et publier",
   "e95ed82bb103eee6": "Créer et ajouter",
@@ -27004,6 +27025,7 @@
   "d3912a169d8fbb5a": "Aperçu de l’export",
   "4c2f0e92d19e2f5a": "Fichiers à exporter",
   "99c6b5d64dc872d1": ["Aperçu de ", ["name"]],
+  "dbd550bfff482c0a": "Collez son adresse",
   "787e4cd6d0820741": ["Enregistrés ensemble dans ", ["name"], "."],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Échelle",
@@ -28136,6 +28158,7 @@
     ]
   ],
   "d3b5185afaf07bda": "Changements d’un bot annulés",
+  "8f6d195d6f42f8ae": "Mis à jour",
   "c449b3f6d89a581e": "La partie de l’image qui reste",
   "c57e384501cc15b6": "Recadrer l’image",
   "625d10b713424a3c": "Forme de la partie qui reste",
