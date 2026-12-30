@@ -191,6 +191,23 @@ html[data-new-design] {
     }
   }
 
+  /* The conversation scrolls behind the field and must not come out below it: the page's color goes
+     from inside the field, past its round corners, to the bottom, as wide as the rows can paint. */
+  & [data-chat-composer-overlay] [data-composer-card] + * {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset-block: -1.5rem calc(-1.25rem - env(safe-area-inset-bottom));
+      inset-inline-start: min(-0.5rem, var(--html-preview-lane-offset, 0px));
+      width: max(100% + 1rem, var(--html-preview-lane-width, 0px));
+      background: var(--color-nd-panel);
+      pointer-events: none;
+    }
+  }
+
   & [data-composer-send] {
     border: 1px solid var(--color-nd-line-selected);
     border-radius: 8px;
