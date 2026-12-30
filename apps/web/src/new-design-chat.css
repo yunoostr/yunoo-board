@@ -291,7 +291,7 @@ html[data-new-design] {
     }
 
     & > :is(button, [data-composer-context-control]) + :is(button, [data-composer-context-control]),
-    & > :not([data-composer-context-control]) > * + span {
+    & > div > * + span {
       border-inline-start: 1px solid var(--color-nd-line);
     }
 
