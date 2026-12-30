@@ -20,13 +20,19 @@ import { type DesignConversation, DesignConversationContext } from "./designConv
 /** A text being written on the canvas is no element yet, and has the canvas to itself. */
 const HIDDEN_WHILE_WRITING = "[[data-design-panel]:has([role=application]_textarea)_&]:invisible";
 
+/**
+ * The fields a person types in. Menus, switches and file pickers keep their choice in an input too,
+ * and that of a menu has no type: it is only hidden from everyone.
+ */
+const TYPED_FIELDS =
+  "textarea, input:is(:not([type]), [type=text], [type=search], [type=email], [type=url], [type=tel], [type=password])";
+
 /** A field over the message, such as an answer to a bot that waits, keeps its text to itself. */
 const hasWrittenField = (composer: HTMLElement) =>
-  [
-    ...composer.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-      "textarea, input:not([type=file], [type=checkbox], [type=radio], [type=hidden])",
-    ),
-  ].some(({ value }) => value.trim() !== "");
+  [...composer.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(TYPED_FIELDS)].some(
+    (field) =>
+      field.ariaHidden !== "true" && !field.hasAttribute("readonly") && field.value.trim() !== "",
+  );
 
 interface DesignWelcomeProps {
   readonly environmentId: EnvironmentId;

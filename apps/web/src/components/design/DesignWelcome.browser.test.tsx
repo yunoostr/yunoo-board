@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@yunoo/client-runtime/environment";
 import {
   type DesignElement,
   DesignElementId,
@@ -23,7 +23,7 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import "./DesignPanel";
 import { expandBotWait } from "~/botWaitPanelStore";
-import { DraftId } from "~/composerDraftStore";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
@@ -35,6 +35,7 @@ import {
   type FakeDriver,
   type FakeThread,
   installFakeEnvironment,
+  PROJECT_ID,
   rejectPendingCommand,
   serveStream,
   threadWithHistory,
@@ -157,6 +158,8 @@ async function open(
     isHeld = false,
     given = (thread) => thread,
     team,
+    isNew = false,
+    hasContextStrip = false,
   }: {
     readonly elements?: ReadonlyArray<DesignElement>;
     readonly isBeside?: boolean;
@@ -164,13 +167,26 @@ async function open(
     readonly given?: (thread: FakeThread) => FakeThread;
     /** Opens the thread that asked them, whatever `threadId` says. */
     readonly team?: ReturnType<typeof waitingTeam>;
+    /** Opens a new conversation of the project instead, which waits for its first message. */
+    readonly isNew?: boolean;
+    /** Keeps the folder and the branch under the message field in a started thread. */
+    readonly hasContextStrip?: boolean;
   } = {},
 ) {
   await page.viewport(1600, 1000);
   await using stack = new AsyncDisposableStack();
   const threads = team?.threads() ?? [given(threadWithHistory(threadId, 1))];
   const thread = threads[0]!;
-  const ref = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const draftId = DraftId.make(`draft-${threadId}`);
+  const newId = ThreadId.make(`new-${threadId}`);
+  if (isNew) {
+    useComposerDraftStore
+      .getState()
+      .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+        threadId: newId,
+      });
+  }
+  const ref = scopeThreadRef(ENVIRONMENT_ID, isNew ? newId : thread.id);
   // The threads share a project, so its design would stay from one test to the next.
   stack.defer(() => appAtomRegistry.reset());
   // Two tests can open the same thread, which keeps its panel as it was.
@@ -190,14 +206,21 @@ async function open(
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    persistComposerContextStrip: hasContextStrip,
   });
   const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+    createMemoryHistory({
+      initialEntries: [isNew ? `/draft/${draftId}` : `/${ENVIRONMENT_ID}/${thread.id}`],
+    }),
   );
   await router.load();
   stack.use(await render(<AppRoot router={router} />, { router: false }));
   await expect
-    .element(page.getByText(team ? "I asked the team." : `Answer 0 for ${threadId}.`))
+    .element(
+      isNew
+        ? page.getByTestId("composer-editor")
+        : page.getByText(team ? "I asked the team." : `Answer 0 for ${threadId}.`),
+    )
     .toBeVisible();
   useRightPanelStore.getState().open(ref, "design");
   if (!isBeside) useRightPanelStore.getState().setMaximized(ref, true);
@@ -402,6 +425,26 @@ it("goes when the answer to a bot that waits is not begun", async () => {
   design.change({ elements: [frame] });
   await expect.element(question).not.toBeInTheDocument();
   await expect.poll(isInDesign).toBe(false);
+});
+
+it.each([
+  { where: "a new conversation", given: { isNew: true } },
+  { where: "a thread that keeps its folder in sight", given: { hasContextStrip: true } },
+])("leaves an empty box in $where, whatever its menus are set to", async ({ given }) => {
+  await using design = await open(given.isNew ? "thread-first" : "thread-strip", given);
+  await expect.element(question).toBeVisible();
+  // The folder and the branch keep their choice in a field nobody sees.
+  const chosen = () =>
+    [...composers()[0]!.querySelectorAll("input")].filter(({ value }) => value !== "").length;
+  await expect.poll(chosen).toBeGreaterThan(0);
+  await userEvent.click(editor());
+  expect(isInDesign()).toBe(true);
+  design.change({ elements: [frame] });
+  await expect.element(question).not.toBeInTheDocument();
+  await expect.poll(isInDesign).toBe(false);
+  design.change({ deleted: [frame.id] });
+  await expect.element(page.getByText(/^Nothing on this page yet/)).toBeVisible();
+  await expect.element(question).not.toBeInTheDocument();
 });
 
 it("stays out of the way of a text written on the canvas", async () => {
