@@ -2219,7 +2219,15 @@ function ThreadDetailBody(
                   ) : (
                     <>
                       {props.draftMode ? null : <BotHomeWorkRow thread={props.selectedThread} />}
-                      {waitPanelJoined ? waitPanel : null}
+                      {waitPanelJoined ? (
+                        // Over the composer's own ground, opaque on Android: they touch.
+                        <View
+                          className="z-10 w-full self-center"
+                          style={{ maxWidth: contentMaxWidth }}
+                        >
+                          {waitPanel}
+                        </View>
+                      ) : null}
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
