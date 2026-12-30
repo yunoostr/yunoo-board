@@ -150,6 +150,7 @@
   "1dde5015333c008e": "hat dies wieder geöffnet",
   "5e7879b0689aad4c": ["hat das Label ", ["label"], " hinzugefügt"],
   "9ab86e201b2ca9e1": "hat ein Label hinzugefügt",
+  "130064d3eefe40e6": "Diese Anfrage wartet nicht mehr.",
   "37c363ef09a08a15": ["hat das Label ", ["label"], " entfernt"],
   "01fbee32560fd36f": "hat ein Label entfernt",
   "c014d27805c34e8e": ["hat ", ["person"], " zugewiesen"],
@@ -484,6 +485,7 @@
   "9857884318f5d36c": ["Führt ", ["run"], " aus"],
   "b587ba15d20394a8": [["count"], " Ausführungen laufen"],
   "6826ad7049c1da32": "Wartet",
+  "a68cb1ffefd195f8": "Der Plan steht oben in der Unterhaltung.",
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
@@ -1985,7 +1987,6 @@
       }
     ]
   ],
-  "1573bb630cdd7303": "Um zum vorherigen Design zurückzukehren, öffne die Einstellungen und dann Labs.",
   "d8865a052fc68f70": [
     [
       "count",
@@ -2958,6 +2959,7 @@
   "edbadcca4a0c9770": "Screenshot",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Verbinde...",
+  "057d9fb27cf637a5": "Passt dieser Plan für dich?",
   "ad23f0f364e5ddc1": ["Verbindung fehlgeschlagen. Verbinde neu... Grund: ", ["error"]],
   "41fc7348cf720a15": "Verbinde neu...",
   "3f7a4f552eb9ee75": "Verbunden",
@@ -3014,6 +3016,7 @@
   ],
   "4db44b94b0c2ae1c": "Der Gerätestream hat eine ungültige Antwort zurückgegeben. Neuer Versuch…",
   "4097734a0f6ae3b6": "Wechsel zu WebRTC.",
+  "89cf80b84f3ec4cc": ["Er bleibt grau, bis ", ["servers"], " wieder verbunden ist."],
   "725e0b814b03df29": "Simulatoreingabe ist nicht verfügbar",
   "e76a38e390ab5ba8": "beendet",
   "4f334daae8d6f5fd": "Dieser Browser kann den WebRTC-Stream des Geräts nicht empfangen.",
@@ -3694,7 +3697,6 @@
       }
     ]
   ],
-  "95377dd5b198fab4": "Yunoo hat ein neues Design",
   "7aeb4495850c05f1": [
     [
       "kind",
@@ -5753,6 +5755,7 @@
   "dab133a3ab30d8e1": "Bild platzieren",
   "68a6002c522ab033": ["Datei gelesen +", ["count"], " weitere"],
   "27b24e3e8eaada60": [["path"], " gelesen +", ["count"], " weitere"],
+  "5f94e66c687d5d4d": "Klicke mit der rechten Maustaste auf einen Tab, um alles zu sehen, was du mit seinem Thread tun kannst.",
   "1eda8f0046341481": [["path"], " gelesen"],
   "730cbd27813906fc": [
     [
@@ -6076,6 +6079,7 @@
   "cb54450eca2eafaa": "Web",
   "f8d861b1a30a9c26": "Mobil",
   "974cda9838d9f22d": "Desktop",
+  "275c55fe603970de": "Erledigte und zurückgestellte Threads",
   "a49c674cb3929708": "Tastatur",
   "ae6f351d081f2eb1": "Zahnrad",
   "4a01165f8b389d92": "Datenbank",
@@ -6087,6 +6091,7 @@
   "ffcd3b68b4fe0b17": "Spiel",
   "2a76ba4c4696a120": "Musik",
   "84523e4bc89b6c95": "Film",
+  "2174d61a3bcf0a4e": "Der Agent beginnt, sobald du zustimmst.",
   "347ed011ccf92113": "Bild",
   "143cfe80090c5c1f": "Einkaufen",
   "60d9ed20e2651553": "Feuer",
@@ -6104,6 +6109,7 @@
   "c1301f048c3acc87": "Die Umgebung, für die sie bestimmt war, ist auf diesem Gerät nicht verfügbar.",
   "6e4e458bf87aab2f": "Kehre zum Anbieter zurück und versuche es erneut.",
   "6201064c845571c1": "Verbinde dich erneut mit der Umgebung und versuche es noch einmal.",
+  "132c30775822118a": "Anfrage anzeigen",
   "973ddef4f49f2163": "Gerät",
   "8d7d4c2cb1e435e6": ["Anbieter wird erneut versucht (", ["progress"], ")"],
   "bbcaa620cee86923": [
@@ -6464,8 +6470,10 @@
   "cdb305d7c5065a39": "Thread",
   "51739a26cade1165": "Pull Request kann nicht verknüpft werden",
   "18d85c7136c84604": "Verknüpfung des Pull Requests kann nicht gelöst werden",
+  "28ace71c6c542680": [["name"], " hat diesen Teil einem Unteragenten übergeben."],
   "4a2528bddfc4b083": "Die Anfrage ist fehlgeschlagen.",
   "89345e9a975112a8": "Mermaid-Diagramm",
+  "498c6b3bc4e61548": "Schreibe, um abzulehnen und zu sagen, was stattdessen zu tun ist",
   "075797c48575b7e8": "Markdown-Quelltext anzeigen",
   "20df453ecfaeffbd": "Gerendertes Markdown anzeigen",
   "6175dd43131634a3": "Vorlage verwenden",
@@ -6583,6 +6591,7 @@
   "8000324897b0612e": "Archivierter Thread",
   "ca2d1b0ec390a5b5": "Remote",
   "85d5e261e96d9d94": "Aktueller Thread",
+  "c1dc67b3981fc132": "Diese Anfrage wurde anderswo erlaubt.",
   "c3d067503b300cdb": "Vorschläge",
   "ecba5df38e97ffdd": "Projekte",
   "5c9546c1890c92e4": "Einstellungen",
@@ -8536,6 +8545,7 @@
     ["appVersion"],
     " verwendet, und versuche es dann erneut."
   ],
+  "d94846f6fe581c5c": "Öffne zum Suchen die Befehlspalette.",
   "584160a2f4e6cbc8": [
     "Die primären Anmeldedaten des Desktops konnten nicht geladen werden: ",
     ["cause"]
@@ -8730,7 +8740,6 @@
   "e1670cb909e66935": [["name"], " erstellt"],
   "d13cfe60eca8e859": [["name"], " ohne ersten Commit erstellt"],
   "9415847bb6dca558": [["error"], " Das Projekt liegt in ", ["path"], "."],
-  "98d8f03a14da148f": ["Drücke zum Suchen ", ["shortcut"], "."],
   "6d9a543832f6486a": [
     ["error"],
     " Es erscheint in der Seitenleiste, sobald dieser Client aufgeholt hat."
@@ -9005,7 +9014,6 @@
     " neu, um die Einstellungen zu ändern."
   ],
   "886648d451e3a22e": "Vorschau nur auf dem Desktop",
-  "9a4f2fc08b459744": "Neutrale Farben, feine Linien und keine Schatten. Schalte es aus, um zum vorherigen Design zurückzukehren.",
   "54e8ea261c0e83ab": "Öffne Yunoo in der Desktop-App, um die App-Vorschau zu nutzen.",
   "ea57f4b5a0a6b25f": [
     [
@@ -10154,6 +10162,7 @@
   "aba29e77e52bca46": "Löschen",
   "22039ec2757b28f9": "Meine Version behalten",
   "5a4a5aaa960b24f9": "Den neuen ansehen",
+  "eaae9a415998f2b6": "Der Plan passt für mich. Leg los.",
   "08d1795a916cb673": "Diese Automatisierung wurde in einem anderen Fenster geändert.",
   "6e32f8f1015a0a7a": "Die andere übernehmen",
   "c8358fa8f2841a40": "Neuen Test machen",
@@ -10252,6 +10261,7 @@
   "49035d9b3ea350d8": "Es kam keine Antwort, und die Adresse ist nicht offen. Versuche es noch einmal.",
   "8032a383d2052f36": "Zum Internet öffnen",
   "f5591903c47b9e5c": "Diese Adresse zum Internet schließen?",
+  "98d8f03a14da148f": ["Drücke zum Suchen ", ["shortcut"], "."],
   "d58f7becc3934975": "Onlinedienste können sie dann nicht mehr aufrufen. Deine Geräte weiterhin.",
   "2753f9e924d71656": "Zum Internet schließen",
   "032a9775bac866b1": [
@@ -10283,7 +10293,6 @@
   "ad12bb645ac898c8": "Nichts zu schreiben: Der Text war leer",
   "0b3aa9010662430d": ["Kommentar zu ", ["item"], " als bereits veröffentlicht markiert"],
   "8d5bf9548766c607": [["name"], " ist fertig"],
-  "5f94e66c687d5d4d": "Klicke mit der rechten Maustaste auf einen Tab, um alles zu sehen, was du mit seinem Thread tun kannst.",
   "b5152cef75404bae": "Ein Schritt konnte nicht fertig werden",
   "217e3cf1f7980d49": [["name"], " wartet auf Ihre Antwort zu ", ["item"]],
   "ef5edd2b47698b04": "Wartet auf Ihre Antwort",
@@ -12015,6 +12024,11 @@
     " Der Text endet mit:"
   ],
   "011b1ef726fa9928": "Scrolle in beiden Teilen, um alles zu lesen.",
+  "921f1df0e57cb7b1": [
+    "Schreibe, um die ",
+    ["count"],
+    " Anfragen abzulehnen und zu sagen, was stattdessen zu tun ist"
+  ],
   "6c6e16b9488f8b91": "Scrolle, um alles zu lesen.",
   "66d7c8b47243bc61": ["Zur zitierten Antwort: ", ["label"]],
   "f0dee97ffafeeb7d": ["Zitierten Assistententext anzeigen: ", ["label"]],
@@ -12370,6 +12384,7 @@
   "366e6c777b0ab795": ["Details anzeigen: ", ["title"]],
   "270f946b0b1a240b": "Hinweisdetails anzeigen",
   "6088a58ddd9117da": "Warnung schließen",
+  "46aeb6f4cdfa83ae": "Anfrage ausblenden",
   "db18b334ef5cbebe": "You can switch bots once the thread's work finishes.",
   "d5eca96cd685d430": ["You can switch bots once ", ["name"], " finishes."],
   "8af18b4dc099e213": ["Codesprache: ", ["language"]],
@@ -13164,6 +13179,7 @@
   "17c95978a968c151": "Testdateien ausblenden",
   "3cbe2c0085e80233": "Jetzt starten",
   "2d11c43556c2108b": "Wieder einreihen",
+  "6ea64dac7a097177": [["step"], " von ", ["total"]],
   "b195bb265ce51ca1": "Ändern",
   "a5f0bcfda41e0b8c": "Vorlesen fortsetzen",
   "945aec5c9eb93728": "Vorlesen pausieren",
@@ -13481,6 +13497,7 @@
   "d493b42285367fe2": "Beheben",
   "d3f2f3307e6c9af6": "Behebung wird vorbereitet",
   "451565a3fbe62ebe": "Die fehlgeschlagenen Checks in einem neuen Thread beheben",
+  "0ba61fab4fe51475": ["Zurück im ersten Bereich ihres Rechners: ", ["bots"], "."],
   "6f744f67d3675b25": "Die fehlgeschlagenen Checks in diesem Thread beheben",
   "bb74439dfc2567b5": "Mergen",
   "6643d9343ab7b374": "Noch keine Entscheidungen",
@@ -13758,6 +13775,7 @@
     },
     " auf diesem Rechner weitergeleitet. Klicke zum Beenden."
   ],
+  "a322bf6709158b2d": "Nach dieser kommt noch eine Anfrage.",
   "92347683e33e9f02": "An diesen Rechner weiterleiten, für jede App hier",
   "3c7763243445b28d": "Server stoppen",
   "ab3eb29c2afd79f9": "Eingabe erforderlich",
@@ -14008,6 +14026,7 @@
   "46119b67f9a0235a": ["Wird ", ["time"], " fortgesetzt"],
   "d476966d0432c477": ["Wurde ", ["time"], " zurückgesetzt"],
   "48ccf4190b671dc7": ["Wird ", ["time"], " zurückgesetzt"],
+  "3d4237998e6d0845": "Sende oder lösche deine Nachricht, um den Plan anzunehmen.",
   "80dfbd830cae1af9": "Zeitpunkt der Zurücksetzung nicht verfügbar; manuell erneut versuchen",
   "79a3055f03746fc2": "ChatGPT-Nutzungslimit erreicht",
   "17c5901350cb0438": "Du hast das Limit deines Workspaces für die Nutzung deines ChatGPT-Abos in anderen Apps erreicht.",
@@ -14589,6 +14608,7 @@
   "1b47646e9cbdde4c": "Klein",
   "bfe26ebd9eb97d4f": "Standard",
   "29d01a21b68f3db0": "Groß",
+  "ff3cd72f5b25ab2d": "Korrigieren",
   "fe5152e353840f46": "Sehr groß",
   "316ac452c3c225a4": "Hochformat",
   "82a09d4d33882f96": "Querformat",
@@ -15383,6 +15403,7 @@
   "f0b65813aec60dc8": ["wird beim Commit ", ["commit"], " zusammengeführt, und keinem späteren"],
   "5e903ad8b646ff26": "geändert",
   "8c64acb67c8d85ce": "wird geändert",
+  "843eb833c85fcfa2": "Diese Anfrage wurde anderswo abgelehnt.",
   "b55734cbe1c8382d": [
     [
       "count",
@@ -17431,6 +17452,7 @@
   "c0ddf3d7c5c08ac1": "Thread konnte nicht geöffnet werden",
   "6c94b1dc306cf78f": "Versuche es erneut aus dem Projekt oder öffne zuerst einen Thread.",
   "5ead2bc1f978c75f": "Komponenten",
+  "2769e4f0094eccbb": "Diesen Lauf schließen",
   "a95055a8bc99c595": "In einem Thread gefragt",
   "7730aee3dee27102": [
     [
@@ -17688,6 +17710,7 @@
   "6c14b6f2efbf820c": "Prüfe das Modell für den Review-Leitfaden unter Einstellungen → Versionskontrolle & Issues.",
   "0ca61af04ea4ec60": "Die Änderung wird gelesen...",
   "8ef41b4800721c82": "Review-Leitfaden wird geschrieben",
+  "73a550ee3cbe89ba": "Antworten senden",
   "0c73e4c861a65a24": "Noch kein Review-Leitfaden",
   "da5fce0e699f036b": "Review-Leitfaden konnte nicht geschrieben werden",
   "62130ebf52fc7259": "Ein Agent liest die Änderung. Eine große dauert ein paar Minuten. Du kannst gehen; du wirst benachrichtigt, wenn er fertig ist.",
@@ -17920,6 +17943,10 @@
   ],
   "4d5082ed0b0d6cfc": "Sofort schließen oder über Zeilen ziehen, um mehrere zu schließen",
   "82c10a877d1455e8": "Möglicherweise veraltet",
+  "b5322c313deb90db": [
+    ["bots"],
+    ": zurück in den ersten Bereich ihres Rechners, mit ihren Threads und Automatisierungen. Nichts geht verloren."
+  ],
   "5ce2bc280d4ade08": [
     "Stack #",
     {
@@ -17927,6 +17954,7 @@
       "v": "v"
     }
   ],
+  "c4955b010c0c6a0a": "Getrennt",
   "4c4f2c77259ba591": "Stack wird gemergt...",
   "ec57a04292f780c5": "Auto-Merge für den Stack wird aktiviert...",
   "ed96875ff06f129b": "Stack wird rebased...",
@@ -18894,7 +18922,6 @@
   "2586a4f199e1b2ab": "Jedes Konto hat eine eigene Codex-Instanz und Anmeldung. Wähle auf der Anmeldeseite das andere Konto.",
   "0708395b968a9c69": "Codex-Laufzeit",
   "67aa733858141cde": "Verwaltete Einrichtung wird vorbereitet.",
-  "c6a99272a5ede4a0": "Die Threads eines Bots sind Tabs über der Unterhaltung. Gibt es weitere, listet ein Pfeil daneben sie auf.",
   "9c239cd8bbce4799": "Kontoname",
   "e15b371d6fbeeadd": "Wird in der Anbieterliste und der Modellauswahl angezeigt.",
   "47ccc853f0820a36": "z. B. Privat oder Arbeit",
@@ -20106,6 +20133,7 @@
   "cb0f6b15004a8e41": "Backend konnte nicht eingeschaltet werden",
   "1ef62094cb3f667b": "Backend konnte nicht ausgeschaltet werden",
   "5323bc0a3c5da090": "Das Backend konnte nicht entfernt werden.",
+  "f12fd2fc03d75e75": [["name"], " beginnt, sobald du zustimmst."],
   "530b136a993dd25b": "Backend konnte nicht entfernt werden",
   "8ddea165459c1f2a": [
     ["environment"],
@@ -21180,8 +21208,8 @@
       }
     ]
   ],
-  "9db636c03bd2e7af": ["Etwa ", ["size"], " können frei werden"],
   "d723dfb2e90b9903": "Bereich löschen",
+  "9db636c03bd2e7af": ["Etwa ", ["size"], " können frei werden"],
   "2602e36655318959": [
     [
       "count",
@@ -21227,6 +21255,7 @@
   "1fdf38562bbcf86e": "Nach einer Claude- oder Codex-Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen. Tab übernimmt sie. Jede ist eine zusätzliche gecachte Anfrage in deinem Tarif. Erfordert Codex 0.165+. Claude-Threads werden nach einem Neustart aktualisiert.",
   "ab8c13ed56c1c28b": "Nächsten Prompt vorschlagen",
   "95afbf76479b6ceb": "Agenten erreichen HTTP-MCP-Server über Yunoo, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
+  "c6a99272a5ede4a0": "Die Threads eines Bots sind Tabs über der Unterhaltung. Gibt es weitere, listet ein Pfeil daneben sie auf.",
   "889c35cc22f62748": "MCP-Gateway",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
   "6ae92c50fe76f20d": "Zeigt im Atelier neben den Skills auch die Apps, die Ihre Bots nutzen können, und verbindet sie über Composio. Noch im Aufbau. Ausgeschaltet verlieren die Bots die App-Tools, der Composio-Schlüssel bleibt gespeichert.",
@@ -21470,8 +21499,8 @@
   "dd2d9da97c1faf1f": "Aufnahmezeit",
   "83c37cddd0c83e83": "Mikrofonpegel",
   "42477c06fd4c7f42": "Mikrofon testen",
-  "13b2645dcf3f466a": "Zehn Sekunden aufnehmen und abspielen. Der Ton bleibt auf diesem Gerät.",
   "c670c5c8bce3256f": "Musik",
+  "13b2645dcf3f466a": "Zehn Sekunden aufnehmen und abspielen. Der Ton bleibt auf diesem Gerät.",
   "c78dc0538d1b2375": "Aufnahme verwerfen",
   "e4595b357d43aeeb": "Mikrofontest abbrechen",
   "4da9ab93c5161448": "Aufnahme pausieren",
@@ -21479,8 +21508,8 @@
   "ff2669e4562b9ec4": "Wiedergabeposition der Aufnahme",
   "7dbd7e8943e8931f": "Mikrofon wird geöffnet…",
   "efa31f38b611e912": "Diese Aufnahme konnte nicht abgespielt werden. Versuch erneut aufzunehmen.",
-  "5e863511e8af63b1": "iPhone und iPad",
   "126c9a803707beac": [["space"], " bearbeiten"],
+  "5e863511e8af63b1": "iPhone und iPad",
   "9c44d877725e13a7": "Verbinde dich von deinem Smartphone oder Tablet mit deinem Server.",
   "a70037f5ab490816": [["store"], "-Link"],
   "cdcdc54a444a3636": "Mit der Kamera deines Smartphones scannen.",
@@ -21973,8 +22002,8 @@
   "a8fd504da364df78": "Horizontale Position des Punkts",
   "3df01dc50d9f1b79": "Vertikale Position des Punkts",
   "b2363cba7dc2c787": "Griffe des Punkts",
-  "aae7d61e705c59b0": "Enden des Pfads",
   "18c762c508cf6054": "Neuer Bereich",
+  "aae7d61e705c59b0": "Enden des Pfads",
   "372a2f4f86c43fb7": "Punkte bearbeiten",
   "56e43781271144f5": "Offen",
   "1f35e850ab93cd2b": "Geschlossen",
@@ -22011,6 +22040,7 @@
   "6d53a699e50aca4e": "Nur ein Teil wurde geändert",
   "5ff7291f8eac0e18": "Es ist nicht mehr so, wie du es hinterlassen hast, und bleibt deshalb unverändert.",
   "e6b397d1679aee2e": "Der Rest ist nicht mehr so, wie du ihn hinterlassen hast, und bleibt deshalb unverändert.",
+  "0d8f3ad3e89e0072": "Diese Anfrage wurde anderswo beantwortet.",
   "c7a2ba26d9e95a0f": "Design ist auf diesem Server ausgeschaltet.",
   "27835fb545907321": "Dieses Design gibt es nicht mehr.",
   "179d7e9a5a64ee3f": "Du kannst dieses Design von hier aus nicht ändern.",
@@ -22159,8 +22189,8 @@
   "a910641d182b4244": "Nicht installiert.",
   "cd5668bfc4cbc581": "Anbietereinrichtung fehlgeschlagen. Versuch es erneut.",
   "f12bbe46d1da71a2": "Gilt nach dem Neuladen.",
-  "5eea4fa67809479c": "Anbietereinrichtung fehlgeschlagen.",
   "f2b2460520de9623": "Ein Thread ohne Bot",
+  "5eea4fa67809479c": "Anbietereinrichtung fehlgeschlagen.",
   "fb5a760be0ab6e2c": [
     "Die heruntergeladene Antigravity-Laufzeit von ",
     ["environment"],
@@ -22503,8 +22533,8 @@
   "271a68d16e86b149": "Gruppe löschen",
   "29f12928c6d2982d": "Lesen/s",
   "65714e6054512281": "Schreiben/s",
-  "07907e17fcc4625b": "Gelesen gesamt",
   "1d46fe3caed27d03": "Zu platzierendes Bild",
+  "07907e17fcc4625b": "Gelesen gesamt",
   "e0191eb096848be5": "Geschrieben gesamt",
   "8799017564b99353": "Warte auf den nativen Prozessmonitor.",
   "1cb10014a915111e": "CPU-Spitze",
@@ -22566,6 +22596,7 @@
   "b0c86b3130480d20": [["label"], " ausschalten"],
   "84cc62623bcaa084": [["label"], " einschalten"],
   "9e36adf4dc5897ed": "Ausschalten",
+  "d92a88f170a79257": "Du kannst mehrere auswählen.",
   "257f2edb4e1d924d": "Einschalten",
   "587680cf8c576047": ["Weitere Aktionen für ", ["label"]],
   "72d9ee76f49fdc3f": "Routen ausblenden",
@@ -22661,8 +22692,8 @@
   "a75a0689bcb3fae9": "Jede Ausführung startet eine neue Sitzung in diesem Thread, ohne den Kontext früherer Ausführungen.",
   "5c4e7c23312b0d86": "Ziel-Thread",
   "8b479a8cc85ec5d8": "Threads durchsuchen",
-  "332189ae2033dfae": "Dieser Thread startet nach",
   "5418dd145fc5fee1": "Oder sag, was sich ändern soll",
+  "332189ae2033dfae": "Dieser Thread startet nach",
   "e2a3a4aa27b4d4d9": "Ohne ausgewählten Thread startet er, sobald ein Platz frei ist.",
   "82199f16002511da": "Er startet von selbst, sobald alle fertig sind: Pull Request gemergt oder, wenn es keinen gibt, Thread erledigt.",
   "9dd339243a3740ae": "Es gibt keinen anderen Thread, auf den er warten könnte.",
@@ -22692,8 +22723,8 @@
   "7fb7c49543b38696": "z. B. Nach Sentry-Issues suchen",
   "fcc3128b08de70fe": "Projekt auswählen",
   "855b8ea5de8616f2": "Checkout-Pfad",
-  "e5e19dc51cb59522": "Was soll der Agent bei jeder Ausführung tun?",
   "4949ccfdeb49373d": "Diesen Lauf stoppen",
+  "e5e19dc51cb59522": "Was soll der Agent bei jeder Ausführung tun?",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Stelle diese Aufgabe auf eine Uhrzeit oder ein Intervall um oder schalte sie aus, um sie zu speichern."
@@ -22725,8 +22756,8 @@
   "4d1ce2c25d0cde77": "Präfix",
   "cfee91ca237c457d": "Kodierung",
   "d8506254b2ca66a2": "Geheimnis",
-  "0f9749e966e8230f": "Unverändert",
   "c416827ceef87334": "Seine Bots",
+  "0f9749e966e8230f": "Unverändert",
   "b0ffaf688e9721b9": "Gemeinsames Geheimnis",
   "62d0df8d35434fb6": "Ausführungstage",
   "637537952d2b1f0a": [
@@ -22918,8 +22949,8 @@
   "747a2a601e144c99": "Modell für Textgenerierung",
   "a0eb7688cfcce321": "Modell für Versionskontrolltexte",
   "efc2eb36edee473b": "Übernehmen",
-  "2cceb4a0925c8b62": "An",
   "43258e7f35c83899": "Nichts wartet auf dich.",
+  "2cceb4a0925c8b62": "An",
   "a11352ac52199199": "Aus",
   "999562c318a5feab": [
     [
@@ -22987,8 +23018,8 @@
   "a5c1aee697204304": "Erstellungsdatum",
   "cf75eca753221a56": "12-Stunden-Format",
   "c9c17730fd1e34cc": "24-Stunden-Format",
-  "b20f155f055c7bce": "Untereinander",
   "a505801a9ec13a6f": "In diesem Projekt immer erlauben…",
+  "b20f155f055c7bce": "Untereinander",
   "81d62ef87a847a55": "Nebeneinander",
   "f636a06002e8be68": "Direkt",
   "3f661cf6f276edfa": "Gedrückt halten",
@@ -23066,6 +23097,7 @@
   "a9790e6e86fd66cb": "Screenreader-Ansagen",
   "b885cead8901c361": "Fenstertitel für Screenreader",
   "6e01051c277edcf0": "Antwort-Streaming",
+  "9acfae6898591435": "App",
   "bcc780e6b128c078": "Update-Prüfungen für Anbieter",
   "57f49234792f5ab8": "Threads nach Neustarts fortsetzen",
   "786cf46a0c226dc5": "Hintergrundaktivität",
@@ -23149,8 +23181,8 @@
     ["modifier"],
     "-Klick oder Mittelklick öffnet ihn stattdessen in der Seitenleiste."
   ],
-  "18b71ad624469523": "Öffnungsort für Subagenten und Nebenchats auf Standard zurücksetzen",
   "a38f2cba7a305880": "Ziehen Sie es, um es zu zentrieren.",
+  "18b71ad624469523": "Öffnungsort für Subagenten und Nebenchats auf Standard zurücksetzen",
   "8467ff4782eb3d00": "Seitenleiste",
   "2843b5e02c1d158e": "Hauptansicht",
   "67ade6d93560c517": "Screenreader",
@@ -23201,8 +23233,8 @@
   "8875da1dd20012e8": "Antwort-Streaming auf Standard zurücksetzen",
   "474db3fce8eb73f9": "Updates",
   "c509b1f3f867965e": "Installierte Anbieter-CLIs auf neuere Versionen prüfen und Aktualisierungen des Modellkatalogs abrufen. Wenn aus, erscheinen neue Modelle eventuell nicht.",
-  "0f07e21a024523ec": "Update-Prüfung für Anbieter auf Standard zurücksetzen",
   "02d837a89151d435": [{ "i": 1, "v": "v" }, " ", "in", " ", { "i": 2, "v": "v" }],
+  "0f07e21a024523ec": "Update-Prüfung für Anbieter auf Standard zurücksetzen",
   "be59e72e2dd9153b": "Anbieterversionen prüfen",
   "300f34b1fe2a3b6a": "Unterbrochene Threads nach einem Update, Absturz oder Neustart des Rechners in den ausgewählten Umgebungen automatisch fortsetzen.",
   "e65136ce506339f5": "Alle ausgewählten verbundenen Umgebungen müssen das Fortsetzen nach Neustarts unterstützen.",
@@ -23222,7 +23254,6 @@
   "4caaafb5bd6e5556": "Rechtliches",
   "3b803462548eb0f3": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die Yunoo verwendet.",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",
-  "d94846f6fe581c5c": "Öffne zum Suchen die Befehlspalette.",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
   "b4c541137a76b351": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken im Posteingang wieder nach oben, sobald sie dich brauchen. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
@@ -23433,6 +23464,7 @@
   "776b57ff6b80a04d": "Einstellungen durchsuchen",
   "9576ed9e37ba8a78": "Einstellungssuche leeren",
   "df39fd80b3b9e7e7": "Suchergebnisse in den Einstellungen",
+  "1573bb630cdd7303": "Um zum vorherigen Design zurückzukehren, öffne die Einstellungen und dann Labs.",
   "be82bbfef472ab44": "Keine Einstellungen gefunden",
   "6dc60d2bf74253b3": "Alle Navigationseinträge anzeigen",
   "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"],
@@ -23451,8 +23483,8 @@
   ],
   "f9f538bd9cc68303": "Lege fest, was Thread-Karten in der Seitenleiste zeigen und wo.",
   "333f3ccf5decfe2b": "Thread-Zeilen der Seitenleiste auf Standard zurücksetzen",
-  "5493cf82a84deb83": [["item"], " entfernt."],
   "f1ddb7106afe4e27": "Zurück",
+  "5493cf82a84deb83": [["item"], " entfernt."],
   "003cad5b2c49ed2b": [
     ["item"],
     " nach ",
@@ -23498,6 +23530,7 @@
   "7e36fa960692e061": "Simlock-Host bearbeiten",
   "f605747d4ffbc063": "Der Server jeder ausgewählten Umgebung leiht Geräte mit seinem eigenen Agent-Token von deinem Simlock-Gateway und gibt sie beim Schließen frei.",
   "7f192f48583b5dd5": "Der Server der Umgebung leiht Geräte von deinem Simlock-Gateway und gibt sie beim Schließen frei.",
+  "95377dd5b198fab4": "Yunoo hat ein neues Design",
   "911b93b1f5237e0a": ["Agent-Token · ", ["label"]],
   "497919553714c876": "Agent-Token",
   "a88e9dc928e6208a": ["Zustand „", ["name"], "“ löschen?"],
@@ -23695,7 +23728,6 @@
   "435b1ca4e061c17d": "Dieser Schritt konnte nicht abgeschlossen werden. Versuch es erneut oder sieh unter „Erweitert“ nach Hilfe.",
   "d6b92fd09e49b8c9": "In Yunoo enthalten. Kein Download nötig.",
   "e67452f247cc5272": "Erweiterung deaktivieren",
-  "199401965e68b97b": "Aufnahme-Hilfsprogramm entfernen",
   "4e202b88517b5db6": [
     [
       "count",
@@ -23706,6 +23738,7 @@
       }
     ]
   ],
+  "199401965e68b97b": "Aufnahme-Hilfsprogramm entfernen",
   "1da20f6040c60f86": [
     [
       "count",
@@ -24048,8 +24081,8 @@
   "dec43e2a35a7a286": "Modell für Review-Leitfäden",
   "6250776b73dd2d26": "Modell für Review-Leitfäden nicht gespeichert",
   "74892f6cb1b355a4": "Separates Modell für Review-Leitfäden verwenden",
-  "d1f96a83a6c484a2": "Deine Vorlieben für Review-Leitfäden: was zuerst gezeigt, vertieft oder übersprungen werden soll. Format und Umfang des Leitfadens bleiben gleich.",
   "3446074c74542d30": "Neuer Bereich…",
+  "d1f96a83a6c484a2": "Deine Vorlieben für Review-Leitfäden: was zuerst gezeigt, vertieft oder übersprungen werden soll. Format und Umfang des Leitfadens bleiben gleich.",
   "4b3db949f2222922": "Anweisungen für Review-Leitfäden auf Standard zurücksetzen",
   "4d26c41ab19b17bb": "Anweisungen für Review-Leitfäden",
   "e9ac4ff71923dfa0": "Service-Schnittstellen vor Implementierungen zeigen. Testdateien überspringen, außer sie ändern Verhalten. Zusammenfassungen auf zwei Sätze beschränken.",
@@ -24193,8 +24226,8 @@
   "4b2f52e1b5de48cb": "Aktualisiere die ausgewählten Umgebungen, um die Speicherbereinigung zu nutzen, oder wähle einen Rechner, der sie unterstützt.",
   "322ac4ef68a717f0": "Unterschiedlich auf den ausgewählten Rechnern",
   "5fbcb53641bf6fa4": "Aktualisiere die ausgewählten Rechner, um die Worktree-Bereinigung für Projekte zu konfigurieren.",
-  "37942967966d87ea": "Automatische Bereinigung der Arbeitskopien",
   "7d2c690a1f270a14": ["Dieses Bild ist zu groß. Wählen Sie eines unter ", ["size"], " MB."],
+  "37942967966d87ea": "Automatische Bereinigung der Arbeitskopien",
   "a1bcb4daed97c273": "Die Arbeitskopien dieses Projekts behalten, bis Sie sie selbst löschen.",
   "aefb897336d83a00": "Diese Regeln für dieses Projekt verwenden.",
   "6eaccfd06c596ecf": "Die Bereinigungseinstellungen der jeweiligen Maschine verwenden.",
@@ -24217,8 +24250,8 @@
   "c024ff49817a9c10": "Löscht Arbeitskopien, die dem Standard-Branch nichts hinzufügen.",
   "57b6da999c6ba69d": "Löscht nicht versionierte und ignorierte Dateien, einschließlich .env.",
   "3a8efe91af5691da": "Einschließlich ignorierter Dateien, außer node_modules.",
-  "1076a32182269155": "Behält Bearbeitungen und nicht versionierte Dateien. Löscht ignorierte Dateien, einschließlich .env.",
   "c7ec91ef1c281aab": "Bild hinzufügen",
+  "1076a32182269155": "Behält Bearbeitungen und nicht versionierte Dateien. Löscht ignorierte Dateien, einschließlich .env.",
   "bd38244b6f41a761": "Arbeitskopien mit lokalen Änderungen behalten",
   "4c9d23857ae8ff93": "Artefakte und Logs",
   "e065d797ff57c64b": "Alte Browser-Artefakte löschen",
@@ -24379,8 +24412,8 @@
   "89d6e86f80c8fc6b": "Hintergrund der Werkzeugleiste",
   "27fa2e889df0f1ce": "Text der Werkzeugleiste",
   "3d6d8e586fa21d85": "Rahmen der Werkzeugleiste",
-  "0397766de82eb2e9": "Bedienelement der Werkzeugleiste",
   "db2df9066b10301d": [["name"], " möchte eine Datei lesen"],
+  "0397766de82eb2e9": "Bedienelement der Werkzeugleiste",
   "3c8915c9260b5385": "Text der Bedienelemente der Werkzeugleiste",
   "11c917963ef91177": "Hover der Bedienelemente der Werkzeugleiste",
   "2fb782bec62626a2": "Fehlertext",
@@ -24545,8 +24578,8 @@
   "b7d70c86cfb1f2b3": ["Dunklen Modus von ", ["label"], " verwenden"],
   "705547f361b619a6": "Nur für hellen Modus verwenden",
   "a1d31348fd8e97d0": "Nur für dunklen Modus verwenden",
-  "072c44b1534e2f1d": "Meiste Downloads",
   "aa9351399637a289": "Letzte Nachricht",
+  "072c44b1534e2f1d": "Meiste Downloads",
   "dc494c6688b58d18": "Beste Bewertung",
   "c1b811c0d252c23e": "Neueste",
   "905bbf0eeebb73fd": "Relevanteste",
@@ -24670,14 +24703,14 @@
   "c8d5543577ecec87": "Anweisungen für Thread-Titel auf Standard zurücksetzen",
   "4a1a459e284d0d3e": "Titel auf wenige Wörter beschränken. Mit dem Hauptthema beginnen.",
   "66029954dc3532cb": "MCP-Server",
-  "c5f83d20a9dc96d6": "MCP-Server gelten für die gesamte Umgebung. Wähle „Alle Projekte“, um sie zu ändern.",
   "307d663f508aac66": "Deine Bereiche",
+  "c5f83d20a9dc96d6": "MCP-Server gelten für die gesamte Umgebung. Wähle „Alle Projekte“, um sie zu ändern.",
   "f0636125267e255b": ["Abmelden fehlgeschlagen: ", ["server"]],
   "7f29049c25857579": ["Abgemeldet von ", ["server"]],
   "50c4ca8304c74866": [["server"], " konnte nicht entfernt werden"],
   "e63d54d19bfab6c5": [["server"], " entfernt"],
-  "3945df5ce3096fc9": ["Abmelden von ", ["server"]],
   "d50d11b17d8db3ef": [["space"], " ist gelöscht"],
+  "3945df5ce3096fc9": ["Abmelden von ", ["server"]],
   "ca1bdac0c5379462": [["server"], " erneut prüfen"],
   "4f9386d0bebc066a": ["Mehr zu ", ["server"]],
   "68175de4e6df4d1d": [["server"], " entfernen?"],
@@ -24736,6 +24769,7 @@
   "cd06083d34011f56": "Alles außerhalb von Codeblöcken und dem Terminal.",
   "aba2a272447af3df": "Schriftgröße der Oberfläche",
   "9fb429fda3b1ce10": "Prompt-Schrift auf Standard zurücksetzen",
+  "d2155931ec148d91": ["„", ["title"], "“"],
   "74f5809cf881d8cd": "Nur das Feld, in das du Prompts schreibst. Monospace eignet sich hier gut.",
   "af1471aadd6f3a59": "Schriftgröße für Prompts",
   "c74960bb53635836": "Code-Schrift auf Standard zurücksetzen",
@@ -24797,8 +24831,8 @@
   "2a942f0bc16dcc63": "HTTP-Kontingentquelle",
   "d0c48c036ea14b08": [["name"], " · Deaktiviert"],
   "c792e744936dbe1b": "HTTP-Quelle hinzufügen",
-  "4032a03ee5301037": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
   "bfe5602b36586537": "Deine Entscheidungen erscheinen hier.",
+  "4032a03ee5301037": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
   "206288aec67183d0": "Die Zwischenablage-API ist beim Kopieren des Update-Befehls nicht verfügbar.",
   "41d6afe494857142": "Der Update-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "65d4a198d2d2bf2a": "App aktualisieren",
@@ -25110,8 +25144,8 @@
   "cd23ddf331455ccf": "Innerer Schatten",
   "2ab5f8b81a1fa373": "Weichzeichnen",
   "125f59e5fe061a03": "Hintergrund weichzeichnen",
-  "cd702b99c4549522": "Effekte",
   "7b14c1076d81d7f1": "Erneut um einen Plan bitten",
+  "cd702b99c4549522": "Effekte",
   "a09f6cf54b83f6f7": "Effekt hinzufügen",
   "f8ec8329a40ed364": [["effect"], ", bei dieser Form nicht sichtbar"],
   "ee8392cbb91fa5da": "Art des Effekts",
@@ -25122,6 +25156,7 @@
   "12867cfe2031f14f": "Deckkraft",
   "00c2e5ad265afd28": "Diese Art von Form zeigt nur ihre vorderen Schatten, damit die Zeichnung flüssig bleibt. Die anderen bleiben erhalten.",
   "936463f2946c5e1b": "Verringern Sie die Deckkraft der Füllung, um sie zu sehen.",
+  "1463e88f984c3a80": "Ein Unteragent dieses Threads fragt.",
   "c35618ebb9d81442": "Füllung",
   "caa58db42e30d676": "Füllung hinzufügen",
   "01299d6ed9d19543": "Linear",
@@ -25291,12 +25326,13 @@
   "97159b8f9c3349a4": "nutzung kontingent rate limit zurücksetzen wiederherstellen fortsetzen",
   "cac7d70a0cd22347": "ausblenden einklappen laufende überwachende threads posteingang seitenleiste in arbeit ablage",
   "fb5930b624619d64": "Bots Threads Seitenleiste Liste Modus Worker Subagenten",
+  "cb83e14ad717d5f0": "Nächste Frage",
   "743dda5e37bdd614": "beta ordner projektbaum klassische seitenleiste",
   "43eeee8c6cc810b8": "beta schlichte seitenleiste ordner zeilen mehrzeilig branch pull request details",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",
   "87826b0c9c56666e": "tool-aufrufe ausblenden befehle bearbeitungen suchen arbeitsprotokoll aktivität ruhiger chat zen nur endgültige antworten",
-  "c5fe746ec731243f": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe ansagen vorlesen nachrichten aktivität schritte",
   "049ed7b60a47a41a": ["Er hat keinen Bot. Seine Threads gehen zurück nach ", ["space"], "."],
+  "c5fe746ec731243f": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe ansagen vorlesen nachrichten aktivität schritte",
   "6a6e92b79568d715": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe fenstertitel tab-titel alt tab taskleiste thread status reihenfolge arbeitet genehmigung",
   "5100b41c18d510a4": "beta anderen rechner verknüpfen vps peer agenten dort arbeiten delegieren",
   "7e4e0b984dd8e00d": "beta tab autovervollständigung nächste nachricht vorhersagen claude codex ghost text",
@@ -25376,6 +25412,7 @@
   "5201b8c26ff58c79": "tastenkürzel hotkeys befehle tastenzuweisungen json",
   "fd99201d73f2bd1d": "fenster aufnahme bildschirmfoto",
   "e3a45cb8f4591ace": "App-Text einbeziehen",
+  "6ec2b1c9c975bf5c": "Diese Bots laufen auf mehreren Rechnern. Zwei Bots schreiben sich nur auf demselben Rechner.",
   "ef7d949a7115d9aa": "aufnahme barrierefreiheit daten text ui struktur elemente datenschutz weglassen agent kontext",
   "93365ba81f028fa8": "Tastenkürzel für Aufnahme",
   "712489f7d888b1d7": "Aufnahmeton",
@@ -25556,8 +25593,8 @@
   "2c2c225af0044a1e": "Yunoo-Startseite",
   "25ec058309ad6cd3": "Automatisierungen: eine braucht Sie",
   "0728a315e728f99e": ["Automatisierungen: ", ["count"], " brauchen Sie"],
-  "31e8f90ffa80ae62": "Atelier",
   "95e4678282943419": ["Angefragt von ", ["name"]],
+  "31e8f90ffa80ae62": "Atelier",
   "375fd5f8061f11bd": [["name"], " hat hier noch nichts."],
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
@@ -25613,8 +25650,8 @@
   ],
   "c49a17fe2c9e1346": "Hinweis ausblenden",
   "4845d80ee1fe19a3": "Bis es behoben ist",
-  "8ecce321b138f497": "Für 1 Stunde",
   "c8e7f8c532380c66": "Antworten senden",
+  "8ecce321b138f497": "Für 1 Stunde",
   "ade891d044b9530c": "Bis morgen",
   "1f3ae0f93a1574a2": [["name"], ", ", ["count"], " warten auf dich"],
   "dea9c96863abf141": "Die Seitenleiste zeigt jetzt Ihre Bots",
@@ -25677,6 +25714,7 @@
       }
     ]
   ],
+  "8d7f8d892a01c621": "Entschieden",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -25687,7 +25725,6 @@
       }
     ]
   ],
-  "8d7f8d892a01c621": "Entschieden",
   "4eee0e126aaba815": "Aufgeweckt-Hinweis schließen",
   "2e39e8c8279662d7": "Thread jetzt aufwecken",
   "a8f30f631e2b010e": "Wartet auf die Synchronisierung mit seiner Umgebung",
@@ -25709,8 +25746,8 @@
   "f8fec76a8dea38d4": "Nicht gesendeter Entwurf",
   "b0b811c800c8af57": "Thread loslösen",
   "4851fe12e61ec84b": "Aufgeweckt-Hinweis schließen",
-  "4fca00950ff1db87": "Titel wird neu generiert",
   "d6a2ec957331a30c": "Rückgängig",
+  "4fca00950ff1db87": "Titel wird neu generiert",
   "6bf3499c98fc67f2": "Aufgeweckt",
   "467c8192b9726ba6": "Erledigt aufheben",
   "9e8470dfcf1004d6": "Thread erledigen",
@@ -25823,8 +25860,8 @@
   "69c48a5d233ba2e0": "Benachrichtigungen",
   "d714369829c86fd6": "Benachrichtigung schließen",
   "4e3651869ea68676": "Einrichtungsfortschritt",
-  "e7bc1ae8c3cc7ad1": [["step"], ", Schritt ", ["number"], ", ", ["summary"]],
   "4a60f0faf05b4ef1": "Rechner",
+  "e7bc1ae8c3cc7ad1": [["step"], ", Schritt ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", Schritt ", ["number"]],
   "8d802467f2a7f93b": "Agenten-Nutzung anzeigen?",
   "2ee2d52b723f465a": "Yunoo liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
@@ -25844,8 +25881,8 @@
   "b5f6e56f45b31c3a": "Einen Bot fragen",
   "24b652dda26e8062": "Dieses Guthaben wurde bereits eingelöst.",
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], " % übrig, ", ["resetsIn"]],
-  "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % übrig"],
   "f536784063f91b5a": "Diesen Bereich gibt es nicht mehr.",
+  "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % übrig"],
   "c87fc6747c147890": [
     ["label"],
     ": ",
@@ -25882,6 +25919,7 @@
   "1c882890d60a10ff": "Stellt wieder her",
   "978ddc74c8ebe025": ["+", ["percent"], " % des Kontingents"],
   "1d276746d73a51bd": "Reset-Guthaben wird verwendet…",
+  "9a4f2fc08b459744": "Neutrale Farben, feine Linien und keine Schatten. Schalte es aus, um zum vorherigen Design zurückzukehren.",
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], " % übrig"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "0-$-Limit",
@@ -26075,7 +26113,6 @@
   "842d1da3568f931c": ["Änderungen gelten für ", ["destination"]],
   "e9c2ea712df2dc1c": "Ausstehende Änderungen verwerfen",
   "a96c8598ac960564": "Änderungen verwerfen",
-  "275c55fe603970de": "Erledigte und zurückgestellte Threads",
   "94bad292dda970dc": "Fehlgeschlagenes Speichern wiederholen",
   "444207c5e39fb191": "Eigene Modellpreise",
   "551ebfb727b3c9a4": "Preise und Zuordnungen gelten für alle vergangene und zukünftige Nutzung in den ausgewählten Umgebungen.",
@@ -27967,6 +28004,7 @@
   "dfef834c53cbf927": "Inhalt",
   "cdac87c737cb21ef": [["bot"], " möchte eine E-Mail senden"],
   "07d4b886035cc07a": [["bot"], " möchte einen E-Mail-Entwurf schreiben"],
+  "5c134eb78fc62ec2": "Der Agent hat angehalten: Diese Anfrage kann nicht mehr beantwortet werden.",
   "ed41afae9fddd257": [["bot"], " möchte einen E-Mail-Entwurf senden"],
   "e5e10344227aae4a": [
     "Yunoo kann nicht zeigen, was in diesem Entwurf steht und an wen er geht. Lies ihn in ",
@@ -28035,6 +28073,7 @@
   "b67625a776b2c185": ["Leer gesendet: ", ["names"]],
   "32e1a200153d439d": [["bot"], " möchte „", ["tool"], "“ verwenden"],
   "85067ce1fde1c594": ["Leer gelassen: ", ["names"]],
+  "e58c8f5061184668": "Scrolle, um alles zu lesen.",
   "0981421ee7f42042": "unsichtbares Zeichen",
   "aaff29fb43963845": "Zeilenumbruch",
   "4e6638f85d253173": "Tabulator",
@@ -28431,6 +28470,7 @@
   ],
   "0b72659583c336dc": "Die Arbeitskopie wird eventuell auch gelöscht",
   "72e3d1ea9a4f8dc2": "Wird auch gelöscht, wenn laut letzter Prüfung alle Arbeit gesendet wurde, samt von Git ignorierter Dateien wie .env.",
+  "ed2cbf3f12b54959": ["Bots von ", ["server"], " konnten nicht hinzugefügt werden"],
   "6e533e9264ba31de": "Nach einer letzten Prüfung, dass alle Arbeit darin gesendet wurde. Von Git ignorierte Dateien wie .env werden mitgelöscht.",
   "1e9fc44dbf170586": [
     [

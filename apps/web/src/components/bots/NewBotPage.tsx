@@ -81,7 +81,8 @@ export function NewBotPage(props: {
   const spaces = environmentId === null ? undefined : spaceServers.get(environmentId);
   const [chosenSpace, setChosenSpace] = useState<SpaceId | null>(null);
   const severalSpaces = spaces !== undefined && spaces.spaces.length > 1;
-  const bornInOpenSpace = openSpace !== null && openSpace.environmentId === environmentId;
+  const bornInOpenSpace =
+    openSpace !== null && openSpace.parts.some((part) => part === environmentId);
   const space = !severalSpaces
     ? undefined
     : bornInOpenSpace

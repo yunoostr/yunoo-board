@@ -77,6 +77,7 @@ function ChooseImage(props: {
   const [problem, setProblem] = useState<"too-large" | "unreadable" | null>(null);
   // Only the last file chosen counts, and none once the window is gone.
   const latest = useRef<File | null>(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a file still being read when the window goes; its URL is then revoked
   useEffect(() => () => void (latest.current = null), []);
 
   const read = async (file: File | undefined) => {
@@ -141,6 +142,7 @@ function PlaceImage(props: {
   const helpId = useId();
   const [placing, setPlacing] = useState(CENTERED);
 
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- focuses the stage and holds its wheel listener, which React cannot add as not passive
   useEffect(() => {
     const element = stage.current;
     if (element === null) return;
@@ -268,10 +270,12 @@ export function SpaceImageSteps({
   readonly onCancel: () => void;
 }) {
   const [picture, setPicture] = useState<Picture | null>(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- holds the file's object URL, revoked once it is no longer shown
   useEffect(() => {
     if (picture !== null) return () => URL.revokeObjectURL(picture.url);
   }, [picture]);
   const back = picture === null ? onCancel : () => setPicture(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- registers this step for the window's Escape, until the steps are gone
   useEffect(() => {
     stepBackRef.current = back;
     return () => {
