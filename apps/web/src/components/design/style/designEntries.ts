@@ -125,17 +125,18 @@ export function kindPatch(
   }
   const gradient = gradientOf(settings);
   if (kind === "solid") {
-    const color = gradient?.stops[0]?.color ?? "#d4d4d4";
-    return { kind, color, from: null, to: null, stops: null };
+    const { color = "#d4d4d4", colorId = null } = gradient?.stops[0] ?? {};
+    return { kind, color, colorId, from: null, to: null, stops: null };
   }
   if (gradient !== null) return { kind, ...LINES[kind] };
   const color = typeof settings.color === "string" ? settings.color : "#d4d4d4";
+  const { colorId = null } = settings;
   const other = /^#f{6}/i.test(color) ? "#000000" : "#ffffff";
   return {
     kind,
     color: null,
     ...LINES[kind],
-    stops: { start: { at: 0, color }, end: { at: 1, color: other } },
+    stops: { start: { at: 0, color, colorId }, end: { at: 1, color: other } },
   };
 }
 

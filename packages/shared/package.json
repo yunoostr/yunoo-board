@@ -8,6 +8,7 @@
     "./designFonts": "./src/designFonts.ts",
     "./designImage": "./src/designImage.ts",
     "./designLayout": "./src/designLayout.ts",
+    "./designLibrary": "./src/designLibrary.ts",
     "./designOrder": "./src/designOrder.ts",
     "./designPath": "./src/designPath.ts",
     "./formatBytes": {

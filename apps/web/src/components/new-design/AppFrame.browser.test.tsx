@@ -4,6 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 import "~/index.css";
 
 import { render } from "../../../test/render";
+import { startMainAppLocationTracking } from "../sidebar/mainAppLocation";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 
@@ -47,3 +48,17 @@ it("puts a page's header in the top row and keeps every page in reach", async ()
     localStorage.removeItem("yunoo.hiddenNavigationEntries");
   }
 });
+
+it.each(["/projects/project-1", "/bots/mac/felix/profile", "/inbox"])(
+  "goes back to the conversation from %s with Chats",
+  async (path) => {
+    await page.viewport(1280, 800);
+    await using screen = await render(<AppFrame>{null}</AppFrame>, { router: "/mac/thread-1" });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    await router.navigate({ href: path });
+    await expect.poll(() => router.state.resolvedLocation?.pathname).toBe(path);
+    await screen.getByRole("button", { name: "Chats", exact: true }).click();
+    await expect.poll(() => router.state.location.pathname).toBe("/mac/thread-1");
+  },
+);

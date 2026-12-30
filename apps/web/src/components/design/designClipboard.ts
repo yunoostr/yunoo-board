@@ -2,7 +2,6 @@
 import { type DesignElements } from "@yunoo/client-runtime/state/design";
 import { designSubtree } from "@yunoo/client-runtime/state/design-history";
 import {
-  DESIGN_FORMAT,
   DesignElement,
   DesignElementId,
   type DesignOperation,
@@ -10,6 +9,7 @@ import {
   EnvironmentId,
 } from "@yunoo/contracts";
 import { holdsDesignElements, mergeDesignProps } from "@yunoo/shared/designElement";
+import { designLinksOf, resolveDesign, unlinkedDesignProps } from "@yunoo/shared/designLibrary";
 import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -27,7 +27,8 @@ import { boundsOf, type DesignPoint, type DesignRect } from "./designView";
 export const DESIGN_CLIPBOARD = "application/x-yunoo-design+json";
 
 const CopiedDesign = Schema.Struct({
-  format: Schema.Literal(DESIGN_FORMAT),
+  /** 2 for a copy that follows what its file has saved, which an app from before that cannot read. */
+  format: Schema.Literals([1, 2]),
   /** Tells one copy from another, to count how often each was put down. */
   id: Schema.String,
   isCut: Schema.Boolean,
@@ -59,7 +60,13 @@ const decodeCopied = Schema.decodeOption(Written);
 let last: { readonly copied: CopiedDesign; pastes: number } | null = null;
 const listeners = new Set<() => void>();
 
-/** Copies the chosen elements as they are saved in `elements`. Null when there is none. */
+const followsSaved = (element: DesignElement) =>
+  designLinksOf(element).length > 0 || element.props.colorMode !== undefined;
+
+/**
+ * Copies the chosen elements as they are saved in `elements`, with the values of the colors and text
+ * styles they follow, for a file that does not have those. Null when there is none.
+ */
 export function copyDesign(
   tree: DesignTree,
   elements: DesignElements,
@@ -72,13 +79,14 @@ export function copyDesign(
     box: boxAt(PAGE_SPACE, placeOf(tree, node)),
     stretched: stretchedSides(node.element, layoutAround(tree, node.element)),
   }));
+  const seen = resolveDesign(elements);
   const [first, ...others] = [root, ...roots].flatMap((each) => {
-    const element = elements.get(each?.id ?? "");
-    return element === undefined ? [] : designSubtree(elements.values(), element);
+    const element = seen.get(each?.id ?? "");
+    return element === undefined ? [] : designSubtree(seen.values(), element);
   });
   if (root === undefined || first === undefined) return null;
   return {
-    format: DESIGN_FORMAT,
+    format: [first, ...others].some(followsSaved) ? 2 : 1,
     id: randomUUID(),
     isCut,
     ...(from !== undefined && { from }),
@@ -113,17 +121,26 @@ const STEP = 16;
 
 /**
  * Puts a copy down next to the elements it was made from, or in the middle of what is seen when one
- * of those places is not on this page.
+ * of those places is not on this page. `isSaved` tells which saved colors and text styles this file
+ * has: the copy keeps the look of the others and follows them no more. Null for a server that saves
+ * none.
  */
 export function pasteDesign(
   tree: DesignTree,
-  { id, isCut, roots, elements }: CopiedDesign,
+  { id, isCut, roots, elements: written }: CopiedDesign,
   middle: DesignPoint,
+  isSaved: ((id: string) => boolean) | null = null,
 ): {
   readonly operations: ReadonlyArray<DesignOperation>;
   readonly ids: ReadonlyArray<string>;
   readonly rect: DesignRect;
 } {
+  const elements = written.map((element) => {
+    if (!followsSaved(element)) return element;
+    const { colorMode, ...props } = unlinkedDesignProps(element.props, isSaved ?? undefined);
+    const keepsMode = isSaved !== null && colorMode !== undefined;
+    return { ...element, props: keepsMode ? { ...props, colorMode } : props };
+  });
   const copied = new Map<string, DesignElement>(elements.map((element) => [element.id, element]));
   const isThere = (holder: string | null | undefined): holder is string => {
     const node = tree.nodes.get(holder ?? "");

@@ -156,6 +156,7 @@ export function DesignEffectFields({
                   <EffectSettings
                     {...section}
                     effect={effect}
+                    colorId={settings.colorId}
                     kinds={kinds.map((value) => ({ value, label: labels[value] }))}
                     hasSpread={isDesignBox(type)}
                     isCovered={isOpaque(element.props)}
@@ -184,6 +185,7 @@ const isShadow = (kind: EffectKind) => kind === "shadow" || kind === "inner-shad
 
 function EffectSettings({
   effect,
+  colorId,
   kinds,
   hasSpread,
   isCovered,
@@ -195,6 +197,8 @@ function EffectSettings({
   patch,
 }: DesignSectionProps & {
   readonly effect: DesignEffect;
+  /** The saved color that a shadow follows. */
+  readonly colorId: DesignProps[string] | undefined;
   readonly kinds: ReadonlyArray<{ readonly value: EffectKind; readonly label: string }>;
   readonly hasSpread: boolean;
   /** A fill lets nothing of what is behind through. */
@@ -290,7 +294,13 @@ function EffectSettings({
         onCommit={(next) =>
           set({ color: next.length > 7 ? next.toLowerCase() : withAlpha(next, alpha) })
         }
-        onOpacity={(next) => set({ color: withAlpha(color, next) })}
+        onOpacity={(next) =>
+          set({ color: withAlpha(color, next), ...(colorId !== undefined && { colorId }) })
+        }
+        colorId={colorId}
+        onLink={(link, also) =>
+          onSet(patch({ ...link, color: withAlpha(link.color, alpha) }), also)
+        }
       />
     </>
   );
