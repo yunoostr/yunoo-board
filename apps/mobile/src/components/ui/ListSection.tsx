@@ -1,16 +1,13 @@
 import { MOBILE_SHAPE } from "../../lib/designTokens";
-import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 
+import { useRowFormParts } from "../../new-design/rows/row-form-context";
 import { AppText as Text } from "./AppText";
+import type { ListSectionProps } from "./ListSection.types";
 
-export function ListSection(props: {
-  readonly title?: string;
-  readonly titleIcon?: ReactNode;
-  readonly trailing?: ReactNode;
-  readonly children: ReactNode;
-  readonly footer?: string;
-}) {
+export function ListSection(props: ListSectionProps) {
+  const parts = useRowFormParts();
+  if (parts !== null) return <parts.Section {...props} />;
   return (
     <View className="gap-2">
       {props.title ? (

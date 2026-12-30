@@ -13,7 +13,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { AppCallApproval } from "./apps.ts";
-import { BotId, BotMessage, BotMessageId } from "./bots.ts";
+import { BotId, BotMessage, BotMessageId, SpaceId } from "./bots.ts";
 import { OrchestrationV2UserInputQuestion } from "./orchestrationV2.ts";
 import {
   ProviderApprovalOption,
@@ -92,6 +92,10 @@ const InboxItemBase = {
    * them first; its approvals stay, as nobody else can give them.
    */
   botId: Schema.NullOr(BotId),
+  /** With no `botId`: the bot of this server the thread was opened from, as its `originBot`. */
+  originBotId: Schema.optionalKey(BotId),
+  /** With no `botId`: the space its thread is in. */
+  spaceId: Schema.optionalKey(SpaceId),
   projectId: ProjectId,
   /** The thread's title: the task the decision belongs to. */
   title: Schema.String,

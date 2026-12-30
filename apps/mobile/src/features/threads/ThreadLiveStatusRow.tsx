@@ -10,6 +10,8 @@ import { Pressable, View, type ColorValue } from "react-native";
 
 import { BotFace } from "../../components/BotFace";
 import { AppText as Text } from "../../components/ui/AppText";
+import { useChatDesign } from "../../new-design/chat/chatContext";
+import { CHAT } from "../../new-design/chat/chatMetrics";
 import { useBot } from "../../state/bot-directory";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import type { LiveStatusRow } from "./pending-thread-feed";
@@ -34,6 +36,8 @@ export interface ThreadLiveStatusRowProps {
   readonly onToggleWork: () => void;
   /** Sits at the end of the line, beside its button. */
   readonly trailing: ReactNode;
+  /** In the new design, who is waited for: said here between turns. */
+  readonly waitLine?: ReactNode;
 }
 
 /**
@@ -59,6 +63,15 @@ function StatusRow(props: StatusRowProps) {
   const { row, bot, awaitingUser } = props;
   const focused = useIsFocused();
   const resting = row.activity === null;
+  if (useChatDesign() !== null) {
+    // The header has the bot's face: the line only speaks while there is something to say.
+    return (
+      <View className="flex-row items-center gap-2.5 px-1.5" style={{ minHeight: CHAT.lastLine }}>
+        {row.activity === null ? props.waitLine : <LiveLine {...props} activity={row.activity} />}
+        {props.trailing}
+      </View>
+    );
+  }
   return (
     <View
       className="flex-row items-center gap-2.5 px-1"

@@ -17,9 +17,15 @@ export function useFocusComposerOnThreadOpen(
     return restoreFocusOnThreadEnter(threadRef, {
       root,
       focusComposer: () => {
-        // Keep focus on a sidebar rename input or the draft project picker trigger.
+        // Keep focus on a rename input, in the sidebar or in a tab, or the draft project picker trigger.
         const active = root.ownerDocument.activeElement;
-        if (active?.matches("[data-sidebar-row] input, [data-draft-project-trigger]")) return;
+        if (
+          active?.matches(
+            "[data-sidebar-row] input, [data-thread-tabs] input, [data-draft-project-trigger]",
+          )
+        ) {
+          return;
+        }
         focusComposer();
       },
     });

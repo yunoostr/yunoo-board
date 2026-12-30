@@ -30,12 +30,8 @@ import {
   type ProjectId,
   ThreadId,
 } from "@yunoo/contracts";
-import {
-  DESIGN_KEPT,
-  DESIGN_LIBRARY,
-  designFormatOf,
-  drawnDesign,
-} from "@yunoo/shared/designLibrary";
+import { DESIGN_COPY } from "@yunoo/shared/designCopies";
+import { designFormatOf, drawnDesign } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
 import { truncate } from "@yunoo/shared/String";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
@@ -69,6 +65,7 @@ import {
   readCommentedElements,
 } from "./comments/commentedElements.ts";
 import {
+  type DesignLink,
   designLockOver,
   type DesignNode,
   type DesignPlan,
@@ -652,7 +649,7 @@ const make = Effect.gen(function* () {
     ]);
     // A deletion reaches all that an element holds.
     const reached = Result.match(planned, {
-      onSuccess: (plan) => plan.nodes.map(({ id }) => id),
+      onSuccess: ({ nodes, hidden }) => [...nodes.map(({ id }) => id), ...hidden],
       onFailure: (refusal) => (refusal.reason === "conflict" ? refusal.ids : []),
     }).filter((id) => !rekeyed.has(id));
     const lock = designLockOver([...named, ...reached], (id) => nodes.get(id), isLocked);
@@ -775,10 +772,26 @@ const make = Effect.gen(function* () {
     const props = new Map<string, DesignProps>();
     for (const row of propsRows) props.set(row.id, yield* decodeProps(row.props));
 
+    // Components alone change nothing for the rest: only their copies do.
+    const hasCopies =
+      file.format >= designFormatOf(DESIGN_COPY) ||
+      operations.some(
+        (operation) => operation.type === "create" && operation.elementType === DESIGN_COPY,
+      );
+    const links = hasCopies ? yield* readLinks(file.fileId) : undefined;
+
     const { seenRevision } = batch;
     // The settings come from an older drawing.
     const isKept = work.kind !== "drawn";
-    const drawn = planDesignBatch({ nodes, props, operations, revision, now, isKept });
+    const drawn = planDesignBatch({
+      nodes,
+      props,
+      operations,
+      revision,
+      now,
+      isKept,
+      ...(links !== undefined && { links }),
+    });
     if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, drawn);
     if (batch.commented !== undefined) {
       const after = Result.isSuccess(drawn)
@@ -912,6 +925,30 @@ const make = Effect.gen(function* () {
           };
     return { result, notice };
   });
+
+  /** Its components and copies, deleted ones included. */
+  const readLinks = (fileId: string) =>
+    sql<{ readonly id: string; readonly type: string; readonly component: string | null }>`
+      SELECT element_id AS "id", type, json_extract(props_json, '$.component') AS "component"
+      FROM design_elements
+      WHERE file_id = ${fileId} AND (
+        type = ${DESIGN_COPY}
+        OR (type = 'frame' AND json_extract(props_json, '$.role') = 'component')
+      )
+    `.pipe(
+      Effect.map(
+        (rows) =>
+          new Map(
+            rows.map(({ id, type, component }): [string, DesignLink] => [
+              id,
+              {
+                isComponent: type !== DESIGN_COPY,
+                ...(type === DESIGN_COPY && component !== null && { component }),
+              },
+            ]),
+          ),
+      ),
+    );
 
   const readLive = (ids: ReadonlyArray<string>) =>
     sql<(typeof DesignElement)["Encoded"] & { readonly props: string }>`
@@ -1229,15 +1266,14 @@ const make = Effect.gen(function* () {
   const copyVersion = (input: DesignCopyVersionInput) =>
     saveFromVersion(input, "copied", (rows, file, nodes) =>
       Effect.gen(function* () {
-        const saved = yield* sql<(typeof DesignElement)["Encoded"] & { readonly props: string }>`
+        const present = yield* sql<(typeof DesignElement)["Encoded"] & { readonly props: string }>`
           ${selectElements} WHERE file_id = ${file.fileId} AND deleted_at IS NULL
-            AND parent_id IN (SELECT value FROM json_each(${toJson([DESIGN_LIBRARY, DESIGN_KEPT])}))
         `.pipe(Effect.flatMap(decodeElements));
         const operations = designCopyOperations({
           ...input,
           then: yield* decodeElements(rows),
           nodes,
-          saved,
+          present,
         });
         if (operations.length === 0) {
           return yield* refuse("invalid", "There is no such page in this version.");

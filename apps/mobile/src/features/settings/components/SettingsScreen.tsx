@@ -9,6 +9,7 @@ import { useWorkspaceTabControls } from "../../layout/workspace/WorkspaceTabsCon
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useCompactWorkspaceTabs } from "../../layout/workspace/useSystemWorkspaceTabBar";
 import { useNewFrame } from "../../../new-design/frame/new-frame-context";
+import { RowFormSurface } from "../../../new-design/rows/RowFormSurface";
 import { useSettingsPageBack } from "../useSettingsPageBack";
 import {
   ScreenScrollViewBottomInset,
@@ -55,7 +56,9 @@ export function SettingsScreen(
       />
       <ScreenScrollViewBottomInset value={deviceType === "pad" || compactTabs ? 80 : 0}>
         <ScreenScrollViewSurface value={surfaceClassName}>
-          <SettingsScreenContent>{props.children}</SettingsScreenContent>
+          <SettingsScreenContent>
+            <RowFormSurface>{props.children}</RowFormSurface>
+          </SettingsScreenContent>
         </ScreenScrollViewSurface>
       </ScreenScrollViewBottomInset>
     </View>

@@ -654,6 +654,16 @@ import {
   BotUpdateInput,
 } from "./bots.ts";
 import {
+  Space,
+  SpaceCreateInput,
+  SpaceDeleteInput,
+  SpaceDeleteResult,
+  SpaceError,
+  SpaceList,
+  SpaceReorderInput,
+  SpaceUpdateInput,
+} from "./spaces.ts";
+import {
   InboxEvent,
   InboxList,
   InboxMarkDoneInput,
@@ -1020,6 +1030,11 @@ export const WS_METHODS = {
   botsSubscribe: "bots.subscribe",
   botsLayoutSubscribe: "bots.layoutSubscribe",
   botsSetLayout: "bots.setLayout",
+  spacesSubscribe: "spaces.subscribe",
+  spacesCreate: "spaces.create",
+  spacesUpdate: "spaces.update",
+  spacesReorder: "spaces.reorder",
+  spacesDelete: "spaces.delete",
   botMailSubscribe: "botMail.subscribe",
   botsDecideExchange: "bots.decideExchange",
   botsHandleSilentTask: "bots.handleSilentTask",
@@ -3738,6 +3753,40 @@ const WsBotsSetLayoutRpc = Rpc.make(WS_METHODS.botsSetLayout, {
   error: BotRpcError,
 });
 
+const SpaceRpcError = Schema.Union([SpaceError, EnvironmentAuthorizationError]);
+
+/** The whole list first, then again on each change. */
+const WsSpacesSubscribeRpc = Rpc.make(WS_METHODS.spacesSubscribe, {
+  payload: Schema.Struct({}),
+  success: SpaceList,
+  error: SpaceRpcError,
+  stream: true,
+});
+
+const WsSpacesCreateRpc = Rpc.make(WS_METHODS.spacesCreate, {
+  payload: SpaceCreateInput,
+  success: Space,
+  error: SpaceRpcError,
+});
+
+const WsSpacesUpdateRpc = Rpc.make(WS_METHODS.spacesUpdate, {
+  payload: SpaceUpdateInput,
+  success: Space,
+  error: SpaceRpcError,
+});
+
+const WsSpacesReorderRpc = Rpc.make(WS_METHODS.spacesReorder, {
+  payload: SpaceReorderInput,
+  success: SpaceList,
+  error: SpaceRpcError,
+});
+
+const WsSpacesDeleteRpc = Rpc.make(WS_METHODS.spacesDelete, {
+  payload: SpaceDeleteInput,
+  success: SpaceDeleteResult,
+  error: SpaceRpcError,
+});
+
 const WsBotMailSubscribeRpc = Rpc.make(WS_METHODS.botMailSubscribe, {
   payload: Schema.Struct({}),
   success: BotMailEvent,
@@ -4198,6 +4247,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSkillLibraryChangesRpc,
   WsBotsLayoutSubscribeRpc,
   WsBotsSetLayoutRpc,
+  WsSpacesSubscribeRpc,
+  WsSpacesCreateRpc,
+  WsSpacesUpdateRpc,
+  WsSpacesReorderRpc,
+  WsSpacesDeleteRpc,
   WsBotMailSubscribeRpc,
   WsBotsDecideExchangeRpc,
   WsBotsHandleSilentTaskRpc,

@@ -10,6 +10,7 @@ import {
   ScheduledTask,
   scheduledTaskPromptOf,
   type ThreadId,
+  SpaceId,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -72,6 +73,7 @@ const decodeRows = Schema.decodeUnknownEffect(
       createdBy: ScheduledTask.fields.createdBy,
       creationSource: ScheduledTask.fields.creationSource,
       takenAt: Schema.NullOr(Schema.String),
+      spaceId: Schema.NullOr(SpaceId),
     }),
   ),
 );
@@ -90,9 +92,10 @@ const make = Effect.gen(function* () {
     });
   const taskOf = Effect.fn("AutomationTasks.taskOf")(function* (id: AutomationId) {
     const [task] = yield* sql`
-      SELECT task_id AS "id", thread_id AS "threadId", created_by AS "createdBy",
-        creation_source AS "creationSource", taken_at AS "takenAt"
-      FROM automation_tasks WHERE automation_id = ${id}
+      SELECT t.task_id AS "id", t.thread_id AS "threadId", t.created_by AS "createdBy",
+        t.creation_source AS "creationSource", t.taken_at AS "takenAt", a.space_id AS "spaceId"
+      FROM automation_tasks t JOIN automations a ON a.automation_id = t.automation_id
+      WHERE t.automation_id = ${id}
     `.pipe(Effect.flatMap(decodeRows), Effect.catch(readFailed));
     if (task !== undefined) return task;
     return yield* stepFailure("This automation is not a scheduled task.", { code: "failed" });
@@ -167,7 +170,7 @@ const make = Effect.gen(function* () {
     ),
     send: Effect.fn("AutomationTasks.send")(
       function* ({ automationId, filledIn, runId, step, threadId }) {
-        const { takenAt, ...task } = yield* taskOf(automationId);
+        const { spaceId, takenAt, ...task } = yield* taskOf(automationId);
         const settings = scheduledTaskPromptOf(step);
         if (settings === null) {
           return yield* stepFailure("Some of its settings need a newer version of Yunoo.", {
@@ -206,6 +209,7 @@ const make = Effect.gen(function* () {
               projectId: project,
               threadId,
               ...(bot === undefined ? {} : { botId: bot }),
+              ...(spaceId === null ? {} : { spaceId }),
             },
             {
               commandId: CommandId.make(`${TASK_KEY}${key}`),

@@ -48,21 +48,16 @@ type Strained = {
 };
 
 /**
- * Only severe pressure earns a warning: a machine that is merely busy is working as intended.
- * One pill however many machines are strained. It expands in place to explain and offer hide
- * options; swiping it away hides it until the problem clears.
+ * What strains the machines, or null when nothing worth a warning does. Only severe pressure
+ * earns one: a machine that is merely busy is working as intended.
  */
-export function HostPressurePill(props: {
-  readonly onOpenThread: OpenThread;
-  readonly onCollapsedHeightChange: (height: number) => void;
-}) {
+export function useHostPressureWarning() {
   const gt = useGT();
   const configs = useServerConfigs();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const now = useNowMinuteMs();
-  const [expanded, setExpanded] = useState(false);
   // Until preferences load it is unknown what was hidden, so nothing shows rather than flashing.
   const dismissals = AsyncResult.isSuccess(preferences)
     ? (preferences.value.hostPressureDismissals ?? [])
@@ -93,8 +88,7 @@ export function HostPressurePill(props: {
   const title =
     only === null ? machinesTitle(gt, strained) : kindTitle(gt, only.kinds[0]!, only.label);
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
-  const hide = (choice: HostPressureHide) => {
-    setExpanded(false);
+  const hide = (choice: HostPressureHide) =>
     void savePreferences({
       transform: (current) => ({
         hostPressureDismissals: hideHostPressure(
@@ -105,12 +99,37 @@ export function HostPressurePill(props: {
         ),
       }),
     });
+  return {
+    key: strained.map((entry) => `${entry.environmentId}:${entry.kinds.join()}`).join(" "),
+    title,
+    strained,
+    machineName: only?.label ?? null,
+    canHideUntilClear,
+    hide,
+  };
+}
+
+/**
+ * One pill however many machines are strained. It expands in place to explain and offer hide
+ * options; swiping it away hides it until the problem clears.
+ */
+export function HostPressurePill(props: {
+  readonly onOpenThread: OpenThread;
+  readonly onCollapsedHeightChange: (height: number) => void;
+}) {
+  const warning = useHostPressureWarning();
+  const [expanded, setExpanded] = useState(false);
+  if (warning === null) return null;
+  const { canHideUntilClear } = warning;
+  const hide = (choice: HostPressureHide) => {
+    setExpanded(false);
+    warning.hide(choice);
   };
   return (
     <Toast
       // A swipe leaves the toast parked off screen until the hide saves; other warnings start afresh.
-      key={strained.map((entry) => `${entry.environmentId}:${entry.kinds.join()}`).join(" ")}
-      message={title}
+      key={warning.key}
+      message={warning.title}
       tone="warning"
       singleLine
       dismissMode="swipe"
@@ -119,9 +138,9 @@ export function HostPressurePill(props: {
       onExpandedChange={setExpanded}
       onCollapsedHeightChange={props.onCollapsedHeightChange}
     >
-      <Details
-        strained={strained}
-        machineName={only?.label ?? null}
+      <HostPressureDetails
+        strained={warning.strained}
+        machineName={warning.machineName}
         canHideUntilClear={canHideUntilClear}
         onHide={hide}
         onOpenThread={(target) => {
@@ -133,7 +152,8 @@ export function HostPressurePill(props: {
   );
 }
 
-function Details(props: {
+/** Why, which agents weigh the most, and for how long to hide it. */
+export function HostPressureDetails(props: {
   readonly strained: ReadonlyArray<Strained>;
   readonly machineName: string | null;
   readonly canHideUntilClear: boolean;
