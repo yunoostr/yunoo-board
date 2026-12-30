@@ -217,23 +217,6 @@ export function useOpenSpaceBots() {
   };
 }
 
-/** The bots the open space shows; under "All", one part per space that has some, to be titled. */
-export function useBotsBySpace() {
-  const view = useSpaceView();
-  const { entries, loaded } = useOpenSpaceBots();
-  if (view.open !== null || view.spaces.length < 2) {
-    return { parts: [{ space: null, entries }], loaded };
-  }
-  const parts = view.spaces.map((space) => ({
-    space,
-    entries: entries.filter(({ environmentId, bot }) => {
-      const of = spaceRefOfBot(view, environmentId, bot.id);
-      return of !== null && sameSpace(of, spaceRefOf(space));
-    }),
-  }));
-  return { parts: parts.filter((part) => part.entries.length > 0), loaded };
-}
-
 /** The name of a thread's space, to tell it from the others; null while there is only one. */
 export function useSpaceNameOfThread() {
   const view = useSpaceView();

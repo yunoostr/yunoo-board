@@ -1,4 +1,5 @@
 import { moveBotInLayout } from "@yunoo/client-runtime/state/bots";
+import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
 import {
   type BotGroup,
@@ -26,6 +27,8 @@ import {
   useSaveBotLayout,
 } from "~/state/bots";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
+import { useEnvironment } from "~/state/environments";
+import { useEditableSpaceServers, useSpaceView } from "~/state/spaces";
 import { BotEnvironmentBadge, DisconnectedEnvironmentNotes } from "../../bots/BotEnvironment";
 import { BotDropList, BotLayoutDnd, UNGROUPED } from "../../bots/BotLayoutDnd";
 import { BotsEmptyState } from "../../bots/BotsEmptyState";
@@ -35,19 +38,23 @@ import { SidebarInset } from "../../ui/sidebar";
 import { FrameList, FrameTools, FrameTopRow } from "../appFrameSlots";
 import { PageButton } from "../PageButton";
 import { Panel } from "../Panel";
+import { SpaceHeading } from "../spaces/SpaceIcon";
+import { useChangeSpaceItem } from "../spaces/useSpaceActions";
 import { RowTab, TabRow } from "../TabRow";
 import { useTabPanel } from "../useTabPanel";
 import {
   type TeamBot,
+  type TeamLayout,
   type TeamPlace,
   type TeamSort,
   type TeamTab,
   isInTab,
   sortTeamBots,
   teamBot,
+  teamLayouts,
   teamSections,
 } from "./team.logic";
-import { type GroupNaming, TeamGroupDialog, TeamGroups, type TeamLayout } from "./TeamGroups";
+import { type GroupNaming, TeamGroupDialog, TeamGroups } from "./TeamGroups";
 import { TeamRow } from "./TeamRow";
 
 const SORT_KEY = "yunoo:team-sort";
@@ -86,11 +93,14 @@ function useRowMenu(onNaming: (naming: GroupNaming) => void) {
   const gt = useGT();
   const navigate = useNavigate();
   const { start } = useStartBotThread();
+  const changeSpace = useChangeSpaceItem();
   return async (input: {
     readonly team: TeamLayout;
     readonly entry: TeamBot;
     /** The list shows the owner's own order, so a step in it can be seen. */
     readonly canStep: boolean;
+    /** This device may change the spaces of the bot's machine. */
+    readonly canChangeSpace: boolean;
     readonly position: { readonly x: number; readonly y: number };
     readonly source: ContextMenuSource;
     readonly onChange: (layout: BotLayout) => void;
@@ -140,6 +150,7 @@ function useRowMenu(onNaming: (naming: GroupNaming) => void) {
                   },
                 ]
               : []),
+            ...(input.canChangeSpace ? [changeSpace.item(environmentId, bot.id)] : []),
           ],
           input.position,
           input.source,
@@ -147,6 +158,7 @@ function useRowMenu(onNaming: (naming: GroupNaming) => void) {
     );
     if (clicked._tag === "Failure" || clicked.value === null) return;
     const choice = clicked.value;
+    if (changeSpace.choose(environmentId, bot, choice)) return;
     const move = (groupId: BotGroupId | null, at: number) =>
       input.onChange(moveBotInLayout(layout, bot.id, groupId, at));
     if (choice === "message") {
@@ -157,7 +169,7 @@ function useRowMenu(onNaming: (naming: GroupNaming) => void) {
     } else if (choice === "new-thread") {
       void start({ environmentId, bot });
     } else if (choice === "new-group") {
-      onNaming({ kind: "new", environmentId, botId: bot.id });
+      onNaming({ kind: "new", team: input.team.key, botId: bot.id });
     } else if (choice === "up" || choice === "down") {
       move(group?.id ?? null, index + (choice === "up" ? -1 : 1));
     } else if (choice === "no-group") {
@@ -189,13 +201,29 @@ function SectionHeading(props: {
   );
 }
 
-/** The team in the new design: one row per bot, by group. */
+/** Under "All", the space of the bots that follow. */
+function SpaceTitle({ space }: { readonly space: ListedSpace }) {
+  const label = useEnvironment(space.environmentId)?.label;
+  return (
+    <div className="flex items-center border-b border-nd-line pe-5 max-md:pe-3">
+      <SpaceHeading space={space} className="h-11 min-w-0 flex-1 px-5 text-nd-text max-md:px-3" />
+      {/* The first space of a machine has its name: once is enough. */}
+      {label === undefined || label === space.name ? null : (
+        <BotEnvironmentBadge environmentId={space.environmentId} />
+      )}
+    </div>
+  );
+}
+
+/** The team in the new design: one row per bot, by space, then by group. */
 export function TeamPage() {
   const gt = useGT();
   const locale = useLocale();
   const navigate = useNavigate();
   const { entries, loaded } = useEnvironmentBots();
-  const layouts = useBotLayouts();
+  const machines = useBotLayouts();
+  const layouts = teamLayouts(useSpaceView(), machines);
+  const spaceServers = useEditableSpaceServers();
   const shells = useVisibleThreadShells();
   const projects = useProjects();
   const canCreate = useCanCreateBot();
@@ -220,7 +248,9 @@ export function TeamPage() {
     )
       ? chosen
       : null;
-  const several = layouts.length > 1;
+  // Several spaces have their title, which says their machine.
+  const titled = layouts.length > 1 && layouts.some(({ space }) => space !== null);
+  const several = layouts.length > 1 && !titled;
   const teams = layouts.map((team) => {
     const bots = new Map(
       entries.flatMap((entry) =>
@@ -229,22 +259,23 @@ export function TeamPage() {
           : [],
       ),
     );
+    const everySection = teamSections(team.layout, bots);
     return {
       team,
-      sections: teamSections(team.layout, bots).filter(
+      total: everySection.reduce((sum, section) => sum + section.bots.length, 0),
+      sections: everySection.filter(
         ({ group }) =>
           place === null ||
           (place.environmentId === team.environmentId && place.groupId === group?.id),
       ),
     };
   });
+  const total = teams.reduce((sum, team) => sum + team.total, 0);
   const inPlace = teams.flatMap(({ sections }) => sections.flatMap(({ bots }) => bots));
   const count = (of: TeamTab) =>
     ready ? inPlace.filter((entry) => isInTab(entry, of)).length : undefined;
-  const change = (environmentId: EnvironmentId, layout: BotLayout) => {
-    if (layouts.some((entry) => entry.environmentId === environmentId && entry.loaded)) {
-      void save(environmentId, layout);
-    }
+  const change = (team: TeamLayout, layout: BotLayout) => {
+    if (team.loaded) void save(team.environmentId, team.whole(layout));
   };
   const inOrder = sort === "order" && tab === "all";
   const newBot = (
@@ -259,7 +290,7 @@ export function TeamPage() {
       <FrameList title={gt`The team`}>
         <TeamGroups
           layouts={layouts}
-          total={ready ? entries.length : null}
+          total={ready ? total : null}
           place={place}
           onPlace={setPlace}
           onChange={change}
@@ -296,25 +327,32 @@ export function TeamPage() {
               <DisconnectedEnvironmentNotes className="text-nd-control text-nd-text-muted" />
             </div>
           ) : null}
-          {!ready ? null : entries.length === 0 ? (
+          {!ready ? null : total === 0 ? (
             <BotsEmptyState />
           ) : (
-            teams.map(({ team, sections }) => (
-              <BotLayoutDnd
-                key={team.environmentId}
-                layout={team.layout}
-                disabled={!team.loaded || !inOrder}
-                onChange={(layout) => change(team.environmentId, layout)}
-              >
-                {sections.map(({ group, bots }) => {
-                  const shown = sortTeamBots(
-                    bots.filter((entry) => isInTab(entry, tab)),
-                    sort,
-                    locale,
-                  );
-                  // An empty group stays in sight where a bot can be put in it.
-                  if (shown.length === 0 && (group === null || tab !== "all")) return null;
-                  return (
+            teams.map(({ team, sections }) => {
+              const shownSections = sections.flatMap(({ group, bots }) => {
+                const shown = sortTeamBots(
+                  bots.filter((entry) => isInTab(entry, tab)),
+                  sort,
+                  locale,
+                );
+                // An empty group stays in sight where a bot can be put in it.
+                return shown.length === 0 && (group === null || tab !== "all")
+                  ? []
+                  : [{ group, shown }];
+              });
+              // A title over nothing says nothing: the list of spaces names the empty ones.
+              if (shownSections.length === 0) return null;
+              return (
+                <BotLayoutDnd
+                  key={team.key}
+                  layout={team.layout}
+                  disabled={!team.loaded || !inOrder}
+                  onChange={(layout) => change(team, layout)}
+                >
+                  {titled && team.space !== null ? <SpaceTitle space={team.space} /> : null}
+                  {shownSections.map(({ group, shown }) => (
                     <section
                       key={group?.id ?? UNGROUPED}
                       aria-label={group?.name ?? gt`No group`}
@@ -369,7 +407,8 @@ export function TeamPage() {
                                   canStep: inOrder,
                                   position,
                                   source,
-                                  onChange: (layout) => change(team.environmentId, layout),
+                                  onChange: (layout) => change(team, layout),
+                                  canChangeSpace: spaceServers.includes(team.environmentId),
                                 })
                               }
                             />
@@ -377,10 +416,10 @@ export function TeamPage() {
                         )}
                       </BotDropList>
                     </section>
-                  );
-                })}
-              </BotLayoutDnd>
-            ))
+                  ))}
+                </BotLayoutDnd>
+              );
+            })
           )}
           {ready && inPlace.length > 0 && count(tab) === 0 ? (
             <p className="px-5 py-10 text-center text-nd-text-muted">
