@@ -15,6 +15,7 @@ import type { DesignNode, DesignTree } from "../designTree";
 import { useDesignSize } from "../useDesignSize";
 import { drawingSvg } from "./drawingSvg";
 import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
+import type { ShownParts } from "./drawingInk";
 import type { ExportFonts } from "./exportFonts";
 import {
   EXPORT_SCALES,
@@ -235,7 +236,7 @@ function ElementExport({ node, box }: { readonly node: DesignNode; readonly box:
         {pixels === null ? null : gt`${{ size: sizeText.size(pixels) }} px`}
       </p>
       {drawing === null ? null : fits ? (
-        <FileNotes format={format} fonts={drawing.fonts} isTextCut={drawing.shown.isTextCut} />
+        <FileNotes format={format} fonts={drawing.fonts} shown={drawing.shown} />
       ) : (
         <TooLarge scale={scale} largest={largestScale(drawing.size)} />
       )}
@@ -292,17 +293,20 @@ function TooLarge({
 function FileNotes({
   format,
   fonts: { named, missing, strays },
-  isTextCut,
+  shown: { isTextCut, hasBlurBehind },
 }: {
   readonly format: ExportFormat;
   readonly fonts: ExportFonts;
-  readonly isTextCut: boolean;
+  readonly shown: ShownParts;
 }) {
   const gt = useGT();
   const absent = (format === "svg" ? named : missing).join(", ");
   const notes = [
     format === "svg" && isTextCut
       ? gt`A frame cuts some of the text. The file holds that text in full, even the part you do not see.`
+      : null,
+    format === "svg" && hasBlurBehind
+      ? gt`An SVG cannot blur what is behind an element. Export a PNG to keep that blur.`
       : null,
     absent === ""
       ? null

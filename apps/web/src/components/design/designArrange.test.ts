@@ -288,6 +288,56 @@ describe("a group", () => {
     expect(scaleTo(treeOf(file), ["g"], "x", 600)).toEqual([]);
   });
 
+  it("takes every color and effect along when a group or several elements change size", () => {
+    const cast = {
+      order: "a0",
+      kind: "shadow",
+      x: 4,
+      y: -6,
+      blur: 10,
+      spread: 2,
+      color: "#000000",
+    };
+    const looks = (by: number) => ({
+      corners: { topLeft: 8 * by, bottomRight: 3 * by },
+      strokes: {
+        thin: { order: "a0", color: "#112233", width: 2 * by, style: "dashed" },
+        wide: { order: "a1", color: "#445566", width: 5 * by, align: "outside" },
+      },
+      effects: {
+        cast: { ...cast, x: 4 * by, y: -6 * by, blur: 10 * by, spread: 2 * by },
+        inner: { ...cast, kind: "inner-shadow", x: 0, y: by, blur: 3 * by, spread: 0 },
+        soft: { order: "a2", kind: "blur", radius: 1.5 * by },
+        glass: { order: "a3", kind: "background-blur", radius: 12 * by },
+      },
+      // Its points are shares of the box, so it follows without a change.
+      fills: {
+        fade: {
+          order: "a0",
+          kind: "linear",
+          from: { x: 0, y: 0.25 },
+          to: { x: 1, y: 0.75 },
+          stops: { a: { at: 0, color: "#ff0000" }, b: { at: 1, color: "#0000ff80" } },
+        },
+      },
+    });
+    const file = fileOf(
+      ["g", "page", "group", { effects: { cast } }],
+      ["in", "g", "rectangle", { ...box(0, 0), ...looks(1) }],
+      ["one", "page", "rectangle", { ...box(200, 0), ...looks(1) }],
+      ["two", "page", "ellipse", box(400, 0)],
+    );
+    const grouped = after(file, scaleTo(treeOf(file), ["g"], "x", 200));
+    expect(grouped.get("in")!.props).toMatchObject(looks(2));
+    expect(grouped.get("g")!.props.effects).toEqual({
+      cast: { ...cast, x: 8, y: -12, blur: 20, spread: 4 },
+    });
+    // From 300 units wide to 900.
+    const several = after(file, scaleTo(treeOf(file), ["one", "two"], "x", 900));
+    expect(several.get("one")!.props).toMatchObject(looks(3));
+    expect(several.get("in")).toBe(file.get("in"));
+  });
+
   it("turns around the middle of all that is chosen", () => {
     const tree = treeOf(ROW);
     const { middle } = placeAround(tree, outermost(tree, ["a", "b", "c"]))!;
