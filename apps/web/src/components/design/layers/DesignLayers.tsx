@@ -9,6 +9,7 @@ import {
 } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import type { DesignOperation } from "@yunoo/contracts";
+import { readCopyPart } from "@yunoo/shared/designCopies";
 import { useGT, useMessages } from "gt-react";
 import { SearchIcon, XIcon } from "lucide-react";
 import {
@@ -267,7 +268,9 @@ export function DesignLayers({
       case " ":
         return () => onSelect(row.id);
       case "F2":
-        return canEdit ? () => startRenaming(row.id, activeIndex) : null;
+        return canEdit && readCopyPart(row.id) === null
+          ? () => startRenaming(row.id, activeIndex)
+          : null;
       default:
         return null;
     }
