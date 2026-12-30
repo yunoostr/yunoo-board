@@ -1,10 +1,13 @@
 /** How a text is drawn, how much room it takes, and what typing in it changes. */
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { DEFAULT_DESIGN_FONT } from "@yunoo/shared/designFonts";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
 import type { CSSProperties } from "react";
 
 import { letterPaint } from "./designPaint";
 import { type DesignSize, rectOf } from "./designView";
+import { fontStack } from "./fonts/designFonts";
+import { listItems } from "./text/designLists";
 
 const NO_SIZE = { width: 0, height: 0 };
 
@@ -21,8 +24,6 @@ const UNSAID = {
   decoration: "none",
 } satisfies Settings;
 export type DesignTextSetting = keyof typeof UNSAID;
-/** Never the interface's font: each person chooses theirs, and the drawing would change with it. */
-const FONTS = '"Inter Variable", system-ui, sans-serif';
 
 const isSettings = (value: Json | undefined): value is Settings =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -76,9 +77,7 @@ const saidStyle = (settings: Settings): CSSProperties => {
   const { fontFamily, fontWeight, fontSize, italic, lineHeight, letterSpacing } = settings;
   const { transform, decoration } = settings;
   return {
-    ...(typeof fontFamily === "string" && {
-      fontFamily: `${JSON.stringify(fontFamily)}, ${FONTS}`,
-    }),
+    ...(typeof fontFamily === "string" && { fontFamily: fontStack(fontFamily) }),
     ...(typeof fontWeight === "number" && { fontWeight }),
     ...(typeof fontSize === "number" && { fontSize: `${fontSize}px` }),
     ...(typeof italic === "boolean" && { fontStyle: italic ? "italic" : "normal" }),
@@ -102,7 +101,7 @@ export const runStyle = ({ settings }: DesignRun): CSSProperties => ({
 export function textStyle(props: DesignProps): CSSProperties {
   const { align, grow } = props;
   return {
-    fontFamily: FONTS,
+    fontFamily: fontStack(DEFAULT_DESIGN_FONT.name),
     fontWeight: UNSAID.fontWeight,
     fontSize: `${UNSAID.fontSize}px`,
     fontStyle: "normal",
@@ -140,16 +139,29 @@ export function measuredText(props: DesignProps, width: number | null): DesignSi
   Object.assign(box.style, textStyle(props), {
     width: width === null ? "max-content" : `${width}px`,
   });
+  const write = (runs: ReadonlyArray<DesignRun>, into: HTMLElement) => {
+    for (const run of runs) {
+      const part = document.createElement("span");
+      Object.assign(part.style, runStyle(run));
+      part.textContent = run.text;
+      into.append(part);
+    }
+  };
   const runs = runsOf(props);
-  for (const run of runs) {
-    const part = document.createElement("span");
-    Object.assign(part.style, runStyle(run));
-    part.textContent = run.text;
-    box.append(part);
+  const items = listItems(props, runs);
+  if (items === null) {
+    write(runs, box);
+    // A last empty line, or no text at all, still takes a line.
+    const text = textOf(props);
+    if (text === "" || text.endsWith("\n")) box.append("\u200b");
+  } else {
+    for (const { parts, style } of items) {
+      const line = document.createElement("div");
+      Object.assign(line.style, style);
+      write(parts, line);
+      box.append(line);
+    }
   }
-  // A last empty line, or no text at all, still takes a line.
-  const text = textOf(props);
-  if (text === "" || text.endsWith("\n")) box.append("\u200b");
   ruler.replaceChildren(box);
   const taken = box.getBoundingClientRect();
   ruler.replaceChildren();
