@@ -12,7 +12,8 @@ import type { ReactNode } from "react";
 
 import { CatalogCategories, CatalogColumns, CatalogSection } from "../../catalog/Catalog";
 import { mostUsed, sortedByName } from "../atelierSkills.logic";
-import { CATEGORY_ICONS, useCategoryLabels } from "../skillPresentation";
+import { CATEGORY_ICONS } from "../skillCategories";
+import { useCategoryLabels } from "../skillPresentation";
 import { APP_CATEGORY_ICONS, useAppCategoryLabels } from "./appCategories";
 import { AppRows, AppsNotice, OwnApps, PopularApps, useCatalogCount } from "./AtelierApps";
 import { type AtelierApp, inCategory, pausedApps } from "./atelierApps.logic";

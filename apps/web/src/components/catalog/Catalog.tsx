@@ -1,17 +1,18 @@
 import { ArrowRightIcon, SearchIcon } from "lucide-react";
 import { T } from "gt-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, use } from "react";
 
 import { isElectron } from "~/env";
-import { isEditableFocused } from "~/lib/editableFocus";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { Shelf, ShelfCard, ShelfGrid, ShelvesContext } from "../new-design/atelier/Shelf";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarInset } from "../ui/sidebar";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspaceBreadcrumb } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { useSlashFocus } from "./useSlashFocus";
 
 /** A full page of the catalog kind: breadcrumb on top, then a wide scrolling column. */
 export function CatalogPage(props: {
@@ -72,29 +73,7 @@ export function CatalogHeader<Value extends string>(props: {
   };
   readonly controls?: ReactNode;
 }) {
-  const input = useRef<HTMLInputElement>(null);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- listens on the page's window for "/" while the catalog is mounted
-  useEffect(() => {
-    const view = input.current?.ownerDocument.defaultView;
-    if (!view) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.metaKey || event.defaultPrevented) return;
-      // On keyboards where "/" needs AltGr, Windows reports Ctrl and Alt with it.
-      const altGraph = event.getModifierState("AltGraph") || (event.ctrlKey && event.altKey);
-      if ((event.ctrlKey || event.altKey) && !altGraph) return;
-      // Typing, or a popup with the focus such as the filter, keeps its "/".
-      if (isEditableFocused(event.target)) return;
-      if (
-        event.target instanceof Element &&
-        event.target.closest('[role="dialog"], [role="menu"]') !== null
-      )
-        return;
-      event.preventDefault();
-      input.current?.focus();
-    };
-    view.addEventListener("keydown", onKeyDown);
-    return () => view.removeEventListener("keydown", onKeyDown);
-  }, []);
+  const input = useSlashFocus();
   const tabs = props.tabs;
   return (
     <div className="flex flex-col gap-6">
@@ -154,6 +133,7 @@ export function CatalogSection(props: {
   readonly onShowAll?: () => void;
   readonly children: ReactNode;
 }) {
+  if (use(ShelvesContext)) return <Shelf {...props} />;
   return (
     <section className="flex flex-col">
       <div className="mb-1 flex items-baseline gap-2 px-2">
@@ -180,6 +160,7 @@ export function CatalogSection(props: {
 
 /** Rows in two columns once the page is wide enough, the first half on the left. */
 export function CatalogColumns(props: { readonly children: ReadonlyArray<ReactNode> }) {
+  if (use(ShelvesContext)) return <ShelfGrid>{props.children}</ShelfGrid>;
   const half = Math.ceil(props.children.length / 2);
   return (
     <div className="grid grid-cols-1 gap-x-8 @3xl:grid-cols-2">
@@ -189,12 +170,7 @@ export function CatalogColumns(props: { readonly children: ReadonlyArray<ReactNo
   );
 }
 
-/**
- * One frameless row: an icon, a name with an optional note, one line of description, and what sits
- * on the right edge. The rule under it starts below the text and stops at the column's last row.
- * With `onOpen` the whole row opens; a control on the right edge stays its own target.
- */
-export function CatalogRow(props: {
+export interface CatalogRowProps {
   readonly icon: ReactNode;
   readonly name: string;
   /** The whole name when `name` leaves out what the list already says: on hover, and read aloud. */
@@ -209,7 +185,15 @@ export function CatalogRow(props: {
   readonly stacks?: boolean;
   readonly trailing?: ReactNode;
   readonly onOpen?: () => void;
-}) {
+}
+
+/**
+ * One frameless row: an icon, a name with an optional note, one line of description, and what sits
+ * on the right edge. The rule under it starts below the text and stops at the column's last row.
+ * With `onOpen` the whole row opens; a control on the right edge stays its own target.
+ */
+export function CatalogRow(props: CatalogRowProps) {
+  if (use(ShelvesContext)) return <ShelfCard {...props} />;
   const nameClass = cn(
     "truncate font-medium",
     props.isCode === true ? "font-mono text-sm" : "text-base",
