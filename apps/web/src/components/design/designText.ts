@@ -11,7 +11,16 @@ const NO_SIZE = { width: 0, height: 0 };
 type Json = DesignProps[string];
 type Settings = { readonly [key: string]: Json };
 
-const DESIGN_FONT_SIZE = 16;
+/** What a text is that does not say it. */
+const UNSAID = {
+  fontWeight: 400,
+  fontSize: 16,
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  transform: "none",
+  decoration: "none",
+} satisfies Settings;
+export type DesignTextSetting = keyof typeof UNSAID;
 /** Never the interface's font: each person chooses theirs, and the drawing would change with it. */
 const FONTS = '"Inter Variable", system-ui, sans-serif';
 
@@ -40,6 +49,27 @@ export const textOf = (props: DesignProps) =>
   runsOf(props)
     .map(({ text }) => text)
     .join("");
+
+/** A setting of a whole text, or null when its parts differ. */
+export function textSetting(props: DesignProps, name: DesignTextSetting): Json {
+  const own = props[name] ?? UNSAID[name];
+  const [first = own, ...others] = runsOf(props).map(({ settings }) => settings[name] ?? own);
+  return others.every((value) => value === first) ? first : null;
+}
+/** Sets it for the whole text: parts that say otherwise no longer do. */
+export function textSettingPatch(
+  props: DesignProps,
+  name: DesignTextSetting,
+  value: string | number,
+): DesignProps {
+  const own = runsOf(props).filter(({ settings }) => name in settings);
+  return {
+    [name]: value === UNSAID[name] ? null : value,
+    ...(own.length > 0 && {
+      runs: Object.fromEntries(own.map(({ id }) => [id, { [name]: null }])),
+    }),
+  };
+}
 
 /** Only what the settings say, so a run keeps the rest of its text's. */
 const saidStyle = (settings: Settings): CSSProperties => {
@@ -73,10 +103,10 @@ export function textStyle(props: DesignProps): CSSProperties {
   const { align, grow } = props;
   return {
     fontFamily: FONTS,
-    fontWeight: 400,
-    fontSize: `${DESIGN_FONT_SIZE}px`,
+    fontWeight: UNSAID.fontWeight,
+    fontSize: `${UNSAID.fontSize}px`,
     fontStyle: "normal",
-    lineHeight: "1.2",
+    lineHeight: String(UNSAID.lineHeight),
     letterSpacing: "normal",
     textTransform: "none",
     textAlign: align === "center" || align === "end" || align === "justify" ? align : "start",

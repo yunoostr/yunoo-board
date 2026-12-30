@@ -147,7 +147,15 @@ export function placeAll(
     const box = boxAt(spaceOf(tree, holder), place);
     // Compared as it would be written now, so rounding alone changes nothing.
     const before = boxAt(spaceOf(tree, element.parentId), placeOf(tree, node));
-    const changed = PLACE_SETTINGS.filter((setting) => box[setting] !== before[setting]);
+    // The size of a text that grew is measured: the file may have another one, or none, which would
+    // count once it grows in another way.
+    const isFixed = (setting: (typeof PLACE_SETTINGS)[number]) =>
+      "grow" in more &&
+      (setting === "width" || setting === "height") &&
+      box[setting] !== element.props[setting];
+    const changed = PLACE_SETTINGS.filter(
+      (setting) => box[setting] !== before[setting] || isFixed(setting),
+    );
     const props = {
       ...Object.fromEntries(changed.map((setting) => [setting, box[setting]])),
       ...more,
@@ -321,17 +329,22 @@ export function retype(
 ): Operations {
   const node = tree.nodes.get(id);
   if (node === undefined) return [];
-  const { props, parentId } = node.element;
+  const { props } = node.element;
   const runs = editedRuns(props, mergedText(textOf(opened), textOf(props), text));
-  if (Object.keys(runs).length === 0) return [];
-  const { grow } = props;
+  return Object.keys(runs).length === 0 ? [] : rewrite(tree, node, { runs });
+}
+
+/** Other settings of a text, with the size it then takes. Its first line starts where it did. */
+export function rewrite(tree: DesignTree, node: DesignNode, patch: DesignProps): Operations {
+  const { id, props, parentId } = node.element;
   const place = placeOf(tree, node);
-  const written = Result.getOrElse(patchDesignProps("text", props, { runs }), () => props);
+  const written = Result.getOrElse(patchDesignProps("text", props, patch), () => props);
+  const { grow } = written;
   const { width, height } =
     grow === "width" || grow === "height"
       ? measuredText(written, grow === "width" ? null : place.width)
       : place;
-  return placeAt(tree, id, sizedPlace(place, width, height, { x: 1, y: 1 }), parentId!, { runs });
+  return placeAt(tree, id, sizedPlace(place, width, height, { x: 1, y: 1 }), parentId!, patch);
 }
 
 /** A path says its points in units, so another size writes them again. */

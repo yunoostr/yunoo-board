@@ -183,6 +183,17 @@ element into what the browser paints. The panel has one file for each section, i
   panel the settings cover the drawing: a button closes them and leaves the handles until the next
   press elsewhere.
 
+### The settings of a text
+
+- **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent
+  writes one word in bold: the panel then says "Mixed". Choosing a value sets it for the text and
+  takes it out of every part, in one change (`textSettingPatch`).
+- **A change that moves the letters also saves the size of the box** (`rewrite`), as typing does. The
+  first line starts where it did, in a turned text too.
+- **The box follows the text, keeps its width, or keeps its size** (`grow`). A width that is typed or
+  dragged makes it keep that width.
+- The vertical alignment and the lists of the format are not drawn yet, so the panel has neither.
+
 ### Several elements
 
 What is selected is a list of ids. What acts on it is in
