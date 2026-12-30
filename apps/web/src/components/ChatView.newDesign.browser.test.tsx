@@ -149,16 +149,15 @@ async function colorsIn(box: { left: number; top: number; width: number; height:
   return colors.size;
 }
 
-it.each([
-  ["light", 1440],
-  ["light", 700],
-  ["dark", 1440],
-  ["dark", 700],
-] as const)("shows nothing of the conversation below the field (%s, %i)", async (theme, width) => {
+/** Opens Léa's thread with the new design's colors, scrolled up from the end of a long reply. */
+async function openLongThread(
+  theme: "light" | "dark",
+  width: number,
+  ask: (team: ReturnType<typeof serveBotTeam>) => void = () => {},
+) {
   await page.viewport(width, 800);
   __setClientSettingsForTests(NEW_DESIGN);
   const cleanup = new AsyncDisposableStack();
-  await using _cleanup = cleanup;
   const team = serveBotTeam();
   cleanup.use(installFakeEnvironment(team.threads(), { acceptCommands: true }));
   const router = getRouter(
@@ -176,15 +175,34 @@ it.each([
   classList.toggle("dark", theme === "dark");
 
   team.say("long", "The kiln heats slowly, we watch the color of the bowls. ".repeat(200));
+  ask(team);
   const timeline = document.querySelector(".messages-timeline-scroll")!;
   await expect.poll(() => timeline.scrollHeight).toBeGreaterThan(1600);
-  const card = document.querySelector("[data-composer-card]")!;
-  // Lines are 22 px high, so one of these steps puts words in each gap.
-  for (const step of [0, 7, 14]) {
-    await userEvent.wheel(timeline, { delta: { y: -(step === 0 ? 400 : 7) } });
-    await expect.element(page.getByRole("button", { name: "Scroll to end" })).toBeVisible();
-    const field = card.getBoundingClientRect();
-    const row = card.nextElementSibling!.getBoundingClientRect();
+  return {
+    card: document.querySelector("[data-composer-card]")!,
+    scrollUp: async (by: number) => {
+      // Near the top: what stands over the field can cover the middle.
+      await userEvent.wheel(timeline, { delta: { y: -by }, position: { x: 100, y: 100 } });
+      await expect.element(page.getByRole("button", { name: "Scroll to end" })).toBeVisible();
+    },
+    [Symbol.asyncDispose]: () => cleanup.disposeAsync(),
+  };
+}
+
+// Lines are 22 px high, so one of these steps puts words in each gap.
+const STEPS = [400, 7, 7];
+
+it.each([
+  ["light", 1440],
+  ["light", 700],
+  ["dark", 1440],
+  ["dark", 700],
+] as const)("shows nothing of the conversation below the field (%s, %i)", async (theme, width) => {
+  await using thread = await openLongThread(theme, width);
+  for (const step of STEPS) {
+    await thread.scrollUp(step);
+    const field = thread.card.getBoundingClientRect();
+    const row = thread.card.nextElementSibling!.getBoundingClientRect();
     const left = Math.ceil(field.left);
     const below = { left, top: Math.ceil(row.bottom), width: Math.floor(field.width), height: 18 };
     expect(await colorsIn(below)).toBe(1);
@@ -192,3 +210,48 @@ it.each([
     expect(await colorsIn(corner)).toBe(1);
   }
 });
+
+const OVER_FIELD = ":is([data-composer-banner-surface], [data-slot=nd-ask-card])";
+
+it.each<[string, "light" | "dark", number, number, Parameters<typeof openLongThread>[2]]>([
+  ["the bots it waits for", "dark", 700, 1, (team) => team.ask({ felix: "Which size?" })],
+  [
+    "these bots and a question",
+    "light",
+    1440,
+    2,
+    (team) => {
+      team.ask({ felix: "Which size?" });
+      team.askPerson("Which evening?");
+    },
+  ],
+])(
+  "shows nothing of the conversation between the field and %s",
+  async (_, theme, width, count, ask) => {
+    await using thread = await openLongThread(theme, width, ask);
+    const over = () =>
+      [
+        ...document.querySelectorAll(
+          `[data-chat-composer-overlay] ${OVER_FIELD}:not(${OVER_FIELD} *)`,
+        ),
+      ].filter((element) => element.checkVisibility({ visibilityProperty: true }));
+    await expect.poll(() => over().length).toBe(count);
+    const colorsInGaps = async () => {
+      const blocks = [...over(), thread.card].map((element) => element.getBoundingClientRect());
+      const colors: number[] = [];
+      for (const [index, next] of blocks.slice(1).entries()) {
+        const top = Math.ceil(blocks[index]!.bottom);
+        const height = Math.floor(next.top) - top;
+        expect(height).toBeGreaterThan(5);
+        const left = Math.ceil(next.left);
+        colors.push(await colorsIn({ left, top, width: Math.floor(next.width), height }));
+      }
+      return colors;
+    };
+    for (const step of STEPS) {
+      await thread.scrollUp(step);
+      // Polled: a panel fades in, and folds when a question comes.
+      await expect.poll(colorsInGaps, { timeout: 5000 }).toEqual(Array(count).fill(1));
+    }
+  },
+);
