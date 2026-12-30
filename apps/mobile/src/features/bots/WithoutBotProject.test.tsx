@@ -10,7 +10,7 @@ import { makeRawThreadShell } from "../../test-fixtures";
 const state = vi.hoisted(() => ({ project: {} as Partial<EnvironmentProject> }));
 const Row = (props: { readonly detail: ReactNode }) => <p>{props.detail}</p>;
 
-vi.mock("react-native", () => ({ View: Row, Pressable: Row }));
+vi.mock("react-native", () => ({ View: () => null, Pressable: () => null }));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: () => ({ machineByEnvironmentId: new Map() }),
 }));
