@@ -24,6 +24,7 @@ import {
   drawingPage,
   exportDrawing,
   isHidden,
+  oncePerDrawing,
   type PreparedDrawing,
 } from "./exportDrawing";
 import {
@@ -146,6 +147,9 @@ function ExportSettings({ tree, nodes }: DesignExportProps) {
   const items = seen.map((node) => ({ node, box: aloneBox(tree, node) }));
   return <FilesExport items={items} hiddenCount={nodes.length - seen.length} />;
 }
+
+const svgPreview = oncePerDrawing((drawing) => svgAddress(drawingSvg(drawing)));
+const pagePreview = oncePerDrawing((drawing) => svgAddress(drawingPage(drawing)));
 
 const sheetFor = (size: DesignSize, { paper }: ExportChoice) =>
   sheetOf(size, paper ?? paperOf(size));
@@ -289,9 +293,9 @@ function FilesExport({
       address={
         drawing == null
           ? null
-          : svgAddress(
-              format === "svg" || format === "pdf" ? drawingSvg(drawing) : drawingPage(drawing),
-            )
+          : format === "svg" || format === "pdf"
+            ? svgPreview(drawing)
+            : pagePreview(drawing)
       }
       size={drawing?.size ?? null}
       sheet={drawing != null && format === "pdf" ? sheetFor(drawing.size, choice) : null}

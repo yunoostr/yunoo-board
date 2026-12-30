@@ -909,6 +909,13 @@ describe("several elements", () => {
       expect(await file.async("string")).toMatch(/^%PDF-/);
     }
     await expect.element(page.getByText("12 files exported")).toBeInTheDocument();
+    // With photos a preview takes long to write: the others keep theirs when one comes or goes.
+    const written = vi.spyOn(globalThis, "encodeURIComponent");
+    await drawn("card0").click(shift);
+    await expect.element(page.getByRole("button", { name: "Export 11 files" })).toBeEnabled();
+    const previews = written.mock.calls.filter(([text]) => /^<(\?xml|svg)/.test(String(text)));
+    written.mockRestore();
+    expect(previews).toHaveLength(0);
   });
 
   it("are copied one at a time as code, in the language that is chosen", async () => {
