@@ -200,6 +200,10 @@ export interface DesignCanvasProps {
   readonly frameName: string;
   /** The fill of the selected element whose gradient is being placed. */
   readonly gradientId?: string | null;
+  /** The image being cropped: what is shown in its place, while nothing else is selected or moved. */
+  readonly crop?: { readonly id: string; readonly overlay: ReactNode } | null;
+  /** An image was opened with a double click. */
+  readonly onOpenImage?: () => void;
   readonly pen?: DesignPen;
   /** A press with the comment tool, on an element or on nothing. */
   readonly onPoint?: (elementId: string | null, point: DesignPoint) => void;
@@ -235,6 +239,8 @@ export function DesignCanvas({
   onWrite,
   frameName,
   gradientId = null,
+  crop = null,
+  onOpenImage,
   pen,
   onPoint,
   renderPins = null,
@@ -824,8 +830,13 @@ export function DesignCanvas({
         const node = under(view, aimOf(view, event).point).at(-1);
         if (node?.element.type === "text") write(tree, node);
         else if (node !== undefined) {
-          onSelect([node.element.id]);
-          pen?.enter(node.element.id);
+          const { id, type } = node.element;
+          if (type === "image" && selectedIds.length === 1 && selectedIds[0] === id) {
+            onOpenImage?.();
+          } else {
+            onSelect([id]);
+            pen?.enter(id);
+          }
         }
       }}
       onContextMenu={(event) => {
@@ -888,7 +899,7 @@ export function DesignCanvas({
               key={node.element.id}
               node={node}
               isOnPage
-              writingId={writing?.id ?? null}
+              writingId={crop?.id ?? writing?.id ?? null}
             />
           ))}
         </div>
@@ -916,10 +927,12 @@ export function DesignCanvas({
           />
         ))}
         {draft?.guides == null ? null : <DesignGuideLines guides={draft.guides} />}
+        {crop?.overlay}
         {place === null ||
         bounds === null ||
         region === null ||
         writing !== null ||
+        crop !== null ||
         penShown !== null ? null : (
           <>
             {selected.length < 2 || drawnTree === null ? null : (
@@ -980,7 +993,7 @@ export function DesignCanvas({
             isStill={draft === undefined}
           />
         )}
-        {drawnTree === null || writing !== null ? null : renderPins?.(drawnTree)}
+        {drawnTree === null || writing !== null || crop !== null ? null : renderPins?.(drawnTree)}
         <DesignCursors />
       </div>
     </div>

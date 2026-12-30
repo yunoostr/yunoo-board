@@ -27618,5 +27618,97 @@
   ],
   "56429643f7a29309": "Lista",
   "ddca30cbd8fd6ce8": "Lista con viñetas",
-  "80420869800efa4f": "Lista numerada"
+  "80420869800efa4f": "Lista numerada",
+  "9917cd9d190aa21f": "Este elemento no está en el diseño.",
+  "be456adb2fd89c88": "Respuestas a tus comentarios",
+  "268592434abef442": "Nada ha cambiado",
+  "9325fc99fe6623ae": "Cerrar las respuestas",
+  "6d13b6edc6f37deb": "El servidor no ha respondido. Mira el diseño para ver si ha cambiado.",
+  "c2355922344515ed": "Listo",
+  "0f5b6a7c975014bf": "Conservar todo",
+  "638c3ea426f827bb": "Deshecho. El elemento está como antes.",
+  "c1ad11d131631c63": "Este elemento, o algo a su alrededor, ha cambiado desde entonces. Deshacer perdería ese cambio, así que no se ha deshecho nada.",
+  "680b5f8d81be21dd": "Este cambio es demasiado antiguo para deshacerlo.",
+  "24e4a7877f877a02": "Este elemento se eliminó.",
+  "959b0398a247c730": [["name"], " aún no ha respondido."],
+  "e4fac7e0e6a5f3a8": "No hay respuesta a este comentario. Quizá la conversación diga más.",
+  "1a69f5fa6f0da6fd": "Dibujo antes y después de los cambios",
+  "032966f419be4853": "Deshacer este cambio",
+  "2e074a3c66c05f2e": "Deshacer todo",
+  "acde215782cc7787": "No se pudo abrir el dibujo anterior.",
+  "0327928044b61641": "Antes",
+  "ec6020cbb235ff2a": "Después",
+  "190f02518447647c": ["Cambio de ", ["element"]],
+  "03b36d2228ab000e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comentario sin enviar"],
+        "many": [["count"], " de comentarios sin enviar"],
+        "other": [["count"], " comentarios sin enviar"]
+      }
+    ]
+  ],
+  "9dfd51683e2f20db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " respuesta a tus comentarios"],
+        "many": [["count"], " de respuestas a tus comentarios"],
+        "other": [["count"], " respuestas a tus comentarios"]
+      }
+    ]
+  ],
+  "d3b5185afaf07bda": "Cambios de un bot deshechos",
+  "c449b3f6d89a581e": "La parte de la imagen que se conserva",
+  "c57e384501cc15b6": "Recortar la imagen",
+  "625d10b713424a3c": "Forma de la parte que se conserva",
+  "56ff64d5e7a80b32": "Libre",
+  "edee911402f9442b": "Recortar",
+  "303cb919cb68a646": "Ajustes",
+  "40c80df8244109a8": "Luz",
+  "fef4c45c9eb4304f": "Color",
+  "1b2efdb1e4c041bf": "Cómo llena la imagen su marco",
+  "9a78914aa7fe8acd": "Llenar el marco",
+  "0a60dd2414c2a236": "Encajar dentro",
+  "6488eede560c403f": "Estirar",
+  "4b37e086753d5131": "Repetir",
+  "eae58180a746ce5a": "Elegir…",
+  "2640d3cc85cdf015": "Aún no hay imagen",
+  "6e3fe48629808a07": "No se pudo cargar esta imagen.",
+  "00e2efdb840b48fe": "Una animación se convierte en imagen fija",
+  "3ca756b6cbd44e09": "Solo su primera imagen está en el diseño.",
+  "a31569c18e1e332c": "No se pudo pegar esta copia",
+  "546f2bbe51033ae3": "No se pudieron leer sus imágenes. Comprueba tu conexión y vuelve a copiarla.",
+  "61494019e1ba4996": "Sus imágenes están en otro servidor. Añádelas a este diseño desde sus archivos.",
+  "1189d09d124d2d2e": [
+    "Suelta tus imágenes aquí: PNG, JPEG, WebP o GIF, de hasta ",
+    ["size"],
+    " MB cada una."
+  ],
+  "38ec4bcf17136458": ["Imagen, hasta ", ["size"], " MB"],
+  "9a97a3959b74e786": [
+    "El archivo es demasiado grande. Una imagen puede ocupar hasta ",
+    ["size"],
+    " MB."
+  ],
+  "e1d4172093bf6dd0": [
+    "La imagen es demasiado grande. Puede tener hasta ",
+    ["pixels"],
+    " millones de píxeles, y ",
+    ["side"],
+    " por lado."
+  ],
+  "2eaa9087a7bbba2a": "Esto no es una imagen PNG, JPEG, WebP o GIF.",
+  "2545906301957cd9": "El archivo está dañado y no se puede leer.",
+  "4d27bb72b364080e": ["Este diseño ya contiene ", ["size"], " MB de imágenes, el máximo posible."],
+  "3cfbf0657163ee05": "El archivo ya no está. Vuelve a elegirlo.",
+  "6c5ba19bc826231c": "Comprueba tu conexión e inténtalo de nuevo.",
+  "efe9697ded124c3d": ["No se añadió «", ["name"], "»"],
+  "a03a8f1487151768": ["Archivos no añadidos: ", ["count"], ". ", ["names"], ["more"]],
+  "2c37918cbee3bced": "Añadiendo imágenes…",
+  "6bf4dd9f99b4e969": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a pegarla.",
+  "b31ca6e9885f8e2c": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la imagen."
 }

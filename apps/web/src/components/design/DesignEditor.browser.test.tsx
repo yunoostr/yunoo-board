@@ -575,10 +575,10 @@ describe("the look of the selected element", () => {
     expect(sent.mock.calls).toEqual([[update("left", { fills: { front: points } })]]);
   });
 
-  it("keeps an image it cannot change, and shows it", async () => {
-    const image = { order: "a2", kind: "image", asset: "a".repeat(64), fit: "cover" };
-    await using _ = await select({ fills: { ...fills, image } });
-    await expect.element(page.getByText("Image", { exact: true })).toBeVisible();
+  it("keeps a fill that a newer version made, and shows it", async () => {
+    const pattern = { order: "a2", kind: "pattern", color: "#112233" };
+    await using _ = await select({ fills: { ...fills, pattern } });
+    await expect.element(page.getByText("Other", { exact: true })).toBeVisible();
     // Only the two others have a button that hides them.
     await expect.poll(() => button("Hide Fill").elements().length).toBe(2);
   });
