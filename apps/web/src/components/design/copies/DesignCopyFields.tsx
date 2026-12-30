@@ -1,4 +1,4 @@
-import type { DesignOperation } from "@yunoo/contracts";
+import type { DesignElement, DesignOperation } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { EllipsisIcon, RotateCcwIcon, UnlinkIcon } from "lucide-react";
 
@@ -14,6 +14,7 @@ import type { DesignNode, DesignTree } from "../designTree";
 import { DesignSection } from "../style/DesignStyleParts";
 import { useUnsentText } from "../useUnsentText";
 import { textsIn } from "./designCopies";
+import { StateSelect } from "./DesignStatesFields";
 
 /** What can be done with a copy, or with a part of one. */
 export interface DesignCopyActions {
@@ -23,6 +24,12 @@ export interface DesignCopyActions {
   readonly onReset: (() => void) | null;
   /** Shows the component. When it was deleted, puts it back on the page first. */
   readonly original: { readonly isDeleted: boolean; readonly onShow: () => void } | null;
+  /** Null when its component has a single look. */
+  readonly states: {
+    readonly shown: string;
+    readonly all: ReadonlyArray<DesignElement>;
+    readonly onChoose: (id: string) => void;
+  } | null;
 }
 
 /** The texts of a copy, and its link with its component. */
@@ -31,7 +38,7 @@ export function DesignCopyFields({
   node,
   isPart,
   disabled,
-  actions: { original, onDetach },
+  actions: { original, onDetach, states },
   onChange,
 }: {
   readonly tree: DesignTree;
@@ -52,6 +59,15 @@ export function DesignCopyFields({
       }
       isEmpty={false}
     >
+      {states === null ? null : (
+        <StateSelect
+          label={gt({ context: "of a component, such as normal, hovered or disabled" })`State`}
+          value={states.shown}
+          states={states.all}
+          disabled={disabled}
+          onChoose={states.onChoose}
+        />
+      )}
       {texts.map((text) => {
         const { id, props } = text.element;
         return (

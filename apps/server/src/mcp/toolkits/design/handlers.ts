@@ -452,6 +452,8 @@ const handlers = {
             : (idOfKey.get(parent) ?? tree.get(parent)?.id);
         const element = { id, parentId: under ?? null, order: "a0", type, version: 1, props: {} };
         const { component } = named;
+        // Each copy draws the file: others have their turn in between.
+        if (type === DESIGN_COPY) yield* Effect.yieldNow;
         const props =
           type === DESIGN_COPY
             ? copyFromBot(

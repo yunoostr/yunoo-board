@@ -1334,7 +1334,9 @@ it.effect("goes from components to combinations, and shows each app what it can 
     const page = yield* pageIn(files, target);
     const square = (x: number) => ({ x, y: 0, width: 10, height: 10 });
     yield* change(files, target, [
-      add("card", page, "frame", { role: "component", width: 40, height: 20 }),
+      add("states", page, "frame", { role: "variants" }),
+      add("card", "states", "frame", { role: "component", width: 40, height: 20 }),
+      add("sold", "states", "frame", { role: "component", width: 40, height: 20 }),
       add("mug", page, "instance", { component: "card", x: 100 }),
     ]);
     assert.equal((yield* files.read(target, owner)).format, 3);
@@ -1345,7 +1347,7 @@ it.effect("goes from components to combinations, and shows each app what it can 
     ]);
     const file = yield* files.read(target, owner);
     assert.equal(file.format, 4);
-    assert.lengthOf(file.elements, 6);
+    assert.lengthOf(file.elements, 8);
 
     // Neither a component nor a copy is a shape.
     const into = (what: string): DesignOperation => ({
@@ -1360,6 +1362,7 @@ it.effect("goes from components to combinations, and shows each app what it can 
       add("lost", "both", "instance", { component: "card" }),
       into("mug"),
       into("card"),
+      into("states"),
     ]) {
       const refused = yield* Effect.flip(change(files, target, [wrong]));
       assert.equal(refused.reason, "invalid");
@@ -1374,7 +1377,7 @@ it.effect("goes from components to combinations, and shows each app what it can 
       assert(seen?.type === "snapshot");
       assert.equal(seen.format, 4);
       const types = seen.elements.map(({ type }) => type).toSorted();
-      assert.deepEqual(types, ["frame", "frame", "page", "path", "path"]);
+      assert.deepEqual(types, ["frame", "frame", "frame", "frame", "page", "path", "path"]);
       const [ofCopy] = seen.elements.filter(({ parentId }) => parentId === "mug");
       assert.deepInclude(ofCopy!.props, { width: 15, height: 10 });
     }
@@ -1490,6 +1493,30 @@ it.effect("keeps what a copy says of its own, whatever becomes of its component"
       { type: "move", id: id("card"), expectedVersion: 2, parentId: page, order: "a5" },
     ]);
     assert.equal(placeOf((yield* files.read(target, owner)).elements, "card"), page);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("keeps all the states of a component while a copy shows one, and puts them back", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("states", page, "frame", { name: "Card", role: "variants" }),
+      add("card", "states", "frame", card),
+      add("sold", "states", "frame", { ...card, name: "Sold" }),
+      add("title", "sold", "text", { ...text("Vase"), part: "card" }),
+      add("one", page, "instance", { component: "card" }),
+    ]);
+    yield* change(files, target, [remove("states", 1)]);
+    const { elements } = yield* files.read(target, owner);
+    assert.equal(placeOf(elements, "states"), id("library-kept"));
+    assert.equal(placeOf(elements, "sold"), id("states"));
+    assert.equal(placeOf(elements, "title"), id("sold"));
+    yield* change(files, target, [
+      { type: "move", id: id("states"), expectedVersion: 2, parentId: page, order: "a5" },
+    ]);
+    assert.equal(placeOf((yield* files.read(target, owner)).elements, "states"), page);
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
@@ -1611,6 +1638,27 @@ it.effect("takes components back with a version, and copies a page as it looked 
     const changed = yield* copyPage("Changed");
     assert.deepEqual([...new Set(changed.map(({ type }) => type))], ["frame"]);
 
+    const old = (yield* versionsOf(files, target)).at(-1)!;
+    const { revision } = yield* files.read(target, owner);
+    yield* restore(files, target, old, revision);
+    assert.deepStrictEqual(yield* drawing(files, target), first);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("takes back a component that was kept for its copy, and is a plain frame since", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* withCopy(files, target);
+    yield* change(files, target, [remove("card", 1)]);
+    assert.equal(placeOf((yield* files.read(target, owner)).elements, "card"), id("library-kept"));
+    const first = yield* drawing(files, target);
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [
+      { type: "move", id: id("card"), expectedVersion: 2, parentId: page, order: "a5" },
+    ]);
+    yield* change(files, target, [remove("one", 3)]);
+    yield* change(files, target, [patch("card", 3, { role: null })]);
     const old = (yield* versionsOf(files, target)).at(-1)!;
     const { revision } = yield* files.read(target, owner);
     yield* restore(files, target, old, revision);

@@ -68,6 +68,7 @@
   "b9180a40ba90af63": "Les cookies ont été importés, mais le nouveau profil n’a pas pu être enregistré. Réessayez.",
   "912e399e7987bff4": "Vous avez atteint la limite de profils. Supprimez un profil ou importez dans un profil existant.",
   "809440738e384f2e": "Impossible de lire la base de cookies du navigateur.",
+  "8d3351f5a9cea365": "Forme combinée",
   "4fe3f14368dcf0d5": ["Installez Git depuis ", ["url"], " ou avec votre gestionnaire de paquets."],
   "bf2f724f147bb77a": ["Installez Jujutsu avec ", ["command"], " ou depuis ", ["url"], "."],
   "defd1e4eedbc1afe": [
@@ -147,6 +148,7 @@
   "cd1f04ec5213bc69": ["a fermé ce ticket comme ", ["reason"]],
   "37e7b53aa3d58048": "a fermé ce ticket",
   "1dde5015333c008e": "a rouvert ce ticket",
+  "65058c34e2396bef": "Retirer le masque",
   "5e7879b0689aad4c": ["a ajouté le libellé ", ["label"]],
   "9ab86e201b2ca9e1": "a ajouté un libellé",
   "37c363ef09a08a15": ["a retiré le libellé ", ["label"]],
@@ -3895,7 +3897,6 @@
       }
     ]
   ],
-  "75e6ec430dafba38": "Unir",
   "946012c2d263ccd3": "Réflexion",
   "e9425ec49c42b470": "Réflexion",
   "547f96861c267f10": "Fichier lu",
@@ -5676,7 +5677,6 @@
   "d940d01c67aba38b": "Global",
   "94edf69eaf5edc87": "Toute l’utilisation de votre forfait sur ce cycle de facturation.",
   "9de99270831274a7": "Modèles Cursor",
-  "4a0831c4f61a2121": "Ces formes sont trop complexes pour être combinées. Elles sont affichées l’une sur l’autre, et aucune n’est perdue.",
   "897828fd7229e34a": "Grok, Composer et Auto utilisent ce quota.",
   "d434264a12bbb47c": "Autres modèles",
   "8fd193dc021bfb86": "Quota d’utilisation des modèles tiers comme Claude, GPT et Gemini.",
@@ -6237,6 +6237,7 @@
     " et apporter les fichiers locaux que git ne suit pas."
   ],
   "77494a56d6315a2e": "Cloner via",
+  "436c7c8ee0f0a482": "Ajouter un état",
   "1c7a3992dd8e38af": "Copier les fichiers ignorés",
   "7d4bb884e519b298": "Les fichiers sont copiés une fois le clonage terminé. Les dossiers entièrement ignorés par git, comme node_modules, sont exclus.",
   "10da7d087cc8511f": "Fermer",
@@ -7248,6 +7249,7 @@
   "58ed621df434a204": "Actions de script",
   "b61178c878fa19de": "Actions",
   "497de5948b2f22db": [["provider"], " mis à jour : ", ["version"]],
+  "0219a0a3c95db7fa": "Croiser",
   "85abacfc1b8d1398": [["provider"], " mis à jour"],
   "2fd03f62620acaab": "Les nouvelles sessions utiliseront le fournisseur mis à jour.",
   "cb1b1265696a5ca0": "Les nouvelles sessions utiliseront les fournisseurs mis à jour.",
@@ -7959,7 +7961,6 @@
       }
     ]
   ],
-  "2ff163ba5c10c417": "Épaisseur du trait",
   "6b76175b7c5c7080": [
     [
       "others",
@@ -8703,6 +8704,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "La pièce jointe envoyée n’a pas pu être vérifiée. Joignez à nouveau le fichier.",
   "62fa1bcd43970758": "La pièce jointe envoyée a expiré. Retirez-la et joignez-la à nouveau.",
+  "c333ae19c2655791": "Masque",
   "e64864f32abc0e2c": "La pièce jointe envoyée n’a pas pu être vérifiée. Réessayez quand le serveur sera reconnecté.",
   "b22224bfce87b5d0": "Pièce jointe en cours d’envoi",
   "7ab0d7609f0957f2": "Pièces jointes en cours d’envoi",
@@ -9015,7 +9017,6 @@
   "dea2502f06f15321": ["Répondez à ", ["name"]],
   "ce3ab78c217d6376": ["Demandez un changement à ", ["name"]],
   "3c1b66a2c683daa3": "Envoyer",
-  "0219a0a3c95db7fa": "Croiser",
   "ee2e4562ff3c6874": "En attente",
   "0be6b2546df12f66": "Arrêter",
   "5f0b99b28452e27f": [
@@ -9225,6 +9226,7 @@
   "43183d639174802a": "Donne des droits au bot",
   "e6d35cfef85fd311": "Lance des commandes tout seul",
   "3413b68f5f79db92": "Lisez chaque fichier : Yunoo ne peut pas dire si un skill est sûr.",
+  "80fb0ccf30e8d63a": "État",
   "7ce35dfd07546e03": [
     "Copié tel quel depuis le commit ",
     {
@@ -9286,6 +9288,7 @@
   "b67f7e6a8a77ed20": "Ce skill n'est plus sur cet ordinateur. Ses bots l'ont encore.",
   "b7821f48d0e9e7fb": "Retirer de ses bots",
   "55988449bff9f444": "Mes bots",
+  "83365a307f9f1676": "Crayon",
   "8c295c50ce8690f3": [
     "Aucun bot n'a ",
     {
@@ -9437,7 +9440,6 @@
   "4fe0b9b034d6538b": [["count"], " versions"],
   "2ba3f59dcca9bf8a": "SKILL.md illisible",
   "3ab5b2450ada719d": "En-tête du SKILL.md trop long",
-  "3b96a71c6b2d5d46": "Aplatir en un seul tracé",
   "7a76508139c4d63a": "En-tête du SKILL.md illisible",
   "281a91c15c8b0b53": ["pour ", ["name"]],
   "cbb0ab0547a749c5": "Lecture seule",
@@ -10076,7 +10078,6 @@
   "72ed675c5f85f4df": "Seule cette adresse est ouverte, pas le reste de Yunoo.",
   "7e5ff3a9f251b88f": "Le nom de la machine devient public : il est dans l’adresse, et dans des listes publiques de certificats.",
   "b091368063f9ed70": "L’adresse reste ouverte avec les changements que vous appliquez ensuite, jusqu’à ce que vous la fermiez.",
-  "659c9f147d22b2d3": "Façon de combiner les formes",
   "40e66c62c35adf3a": "Mieux : appliquez d’abord vos changements. Ils vérifient la signature des appels, et la version active ne le fait pas.",
   "01fd9b5984ac4b89": "Mieux : vérifiez la signature des appels, dans les options avancées, si votre service les signe.",
   "7238814f92f78c17": "J’accepte que des appels sans signature démarrent cette automatisation",
@@ -10175,7 +10176,6 @@
   "0ac69b4c19bd9649": ["Après « ", ["name"], " »"],
   "fed337dacd27b985": ["Après un « Oui » à « ", ["name"], " »"],
   "3cbf8b95cfbdd24b": ["Après un « Non » à « ", ["name"], " »"],
-  "c9299e142f810b29": "Exclure",
   "7faadb9a3821ed4d": "Aucune autre étape d'avant ne vient ensuite",
   "0951c78daa7555e6": "Toute l'automatisation",
   "0bb3477fe4533a5d": [["name"], " propose un changement"],
@@ -10302,7 +10302,6 @@
       }
     ]
   ],
-  "94c959c9980a6f23": "Utiliser comme masque",
   "931f0d79c386331b": [
     [
       "count",
@@ -11728,6 +11727,7 @@
   "72cf0ab29a45c884": "erreur inconnue",
   "86b415033575912d": "Impossible de créer.",
   "712210c2da0cba5e": "Votre premier bot",
+  "4c53e22e39267d0f": ["État ", ["number"]],
   "a611745974723093": ["Vous ne pouvez pas créer de bots sur ", ["environment"], "."],
   "ce46b6108c889e99": ["Son dossier, ses tâches et son courrier vivent sur ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -12103,6 +12103,7 @@
   "ab3334726d49d9c4": [["title"], " a fini"],
   "c93a9e02cc5ca579": ["Arrêter ", ["title"]],
   "8dd1af28f77c440a": "Répondre",
+  "a2231c4c9475e8a7": "Soustraire",
   "115c69de3202f664": "Ouvrir",
   "410ca2b79a82f31f": [
     "Impossible de charger la sortie : ",
@@ -12382,7 +12383,6 @@
   "e89f7d6b263386e0": "Que construit-on ?",
   "2c283e575bd29741": "Médias",
   "b03fcaabf3fbb5a4": "Afficher la capture d’écran",
-  "a2231c4c9475e8a7": "Soustraire",
   "f25f86888fdd2484": "Afficher le JSON d’accessibilité",
   "1751980789931c79": "Afficher le texte extrait",
   "51e0f242bd644054": "Aperçu vidéo agrandi",
@@ -13022,6 +13022,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Arrêt...",
+  "b1d9413eab17e251": "Normal",
   "4bf9327818b58241": "Arrêter",
   "b39e709c216e32ce": [
     "Ce fil a tourné pour la dernière fois sur ",
@@ -13516,6 +13517,7 @@
   "b7ce6f3b526cf561": "Rire",
   "3a0acd923aa1781c": ["Réactions : ", ["names"]],
   "01ec35fdbea477db": "Impossible de changer la réaction",
+  "e80253f315ff42d9": "Ces formes sont trop complexes pour être combinées.",
   "f1abde33ed49fefd": "Changer vos réactions",
   "c5b6a80a935c74f0": "Réagir à ce message",
   "936c4ae43772d524": "Répondre à ce message",
@@ -13730,6 +13732,18 @@
   ],
   "46119b67f9a0235a": ["Reprise ", ["time"]],
   "d476966d0432c477": ["Réinitialisé ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie l’affiche."],
+        "many": [["count"], " copies l’affichent."],
+        "other": [["count"], " copies l’affichent."]
+      }
+    ],
+    " Choisissez l’état à afficher à la place. Leurs propres textes et couleurs restent."
+  ],
   "48ccf4190b671dc7": ["Réinitialisation ", ["time"]],
   "80dfbd830cae1af9": "Heure de réinitialisation indisponible ; réessayez manuellement",
   "79a3055f03746fc2": "Limite d’utilisation ChatGPT atteinte",
@@ -14355,6 +14369,7 @@
   "b7fc3c8b11777d62": ["Ouvrir ", ["name"]],
   "c85769280573010d": ["Démarrer ", ["name"]],
   "3e25582e410be2d4": "Ouvrir",
+  "3bfe1e8e2771791b": "État à afficher à la place",
   "106257ae43a893f4": "Démarrer",
   "72bf1ab52466d9a7": "Ignorer l’erreur de l’appareil",
   "b3f6e86612461e0c": [
@@ -14464,6 +14479,7 @@
   "23ff609ac6345c85": ["Géré par ", ["owner"], "."],
   "0c3df6a672267e1c": "Les outils se mettent à jour automatiquement sur cet hôte si nécessaire.",
   "05f89c8c6ec39a3f": "En cours",
+  "659c9f147d22b2d3": "Façon de combiner les formes",
   "1e3375e17e0b0704": "Requise",
   "a7f7db481296601d": "Installées",
   "010a240f0d18e933": "Les versions n’ont pas été vérifiées.",
@@ -15655,6 +15671,7 @@
   "882a7614e3caa566": "Associer à ce fil",
   "bdb2f1444e74c895": "Associer le ticket à un fil",
   "0b5fd614f5e2d41c": "Ouvert",
+  "a88e9dc928e6208a": ["Supprimer l’état « ", ["name"], " » ?"],
   "aafd11c2573b140b": "Fermé",
   "80934a4c6acdae70": "Tous",
   "c2e2e420465925fb": "Tout le monde",
@@ -16148,7 +16165,6 @@
   "7a48cfcf7874524b": "Précédent",
   "be1e716fc1201e27": "Suivant",
   "e1bb8dd93a8c2c91": "Arrêter",
-  "e80253f315ff42d9": "Ces formes sont trop complexes pour être combinées.",
   "7c20e6c6352ddf03": "Rechercher ou saisir une URL",
   "c9fc09daec3f3771": "Annuler l’annotation",
   "555e4395693d7abe": "Annoter l’aperçu",
@@ -16190,7 +16206,6 @@
       "v": "v"
     }
   ],
-  "8d3351f5a9cea365": "Forme combinée",
   "ea8745cfdf25286d": "Effacer les cookies",
   "2f7b5572591cd41e": "Vider le cache",
   "834a260f4434488e": "L’aperçu n’est disponible que dans l’app desktop Yunoo.",
@@ -19365,7 +19380,6 @@
   "4c5ece9751576cc4": ["Clé API ", ["company"]],
   "0dc44541671c825b": ["Référence de la clé API ", ["company"]],
   "3bb51add3e84fb82": "Saisissez la clé API",
-  "4c92504a9c207b8c": "Combiner",
   "715783d9968a9d2d": "Saisissez une clé API, pas une URL ni une référence de secret.",
   "8edea18701ee8b41": "Mettre à jour la clé garde la dictée activée.",
   "92c8d5032c9246f6": "Laissez vide pour garder la clé enregistrée.",
@@ -19386,7 +19400,9 @@
   ],
   "7f4aa5f6eee7e85e": "Enregistrer et activer",
   "55ae05e6ccee9daa": "Enregistrer la clé",
+  "8a5e7118d9008f59": "Le résultat a trop de points pour devenir un seul tracé.",
   "a2f4d7c36423bbe5": "Aucun modèle de transcription ne correspond.",
+  "4c3dea067230474b": "La forme de devant découpe le reste et n’est plus dessinée elle-même.",
   "cba461bbc218917d": [
     "OpenRouter ne liste plus ",
     {
@@ -19854,7 +19870,6 @@
   "7d5e32a4ea254394": "Changer de distribution WSL ?",
   "25514bc3306419ab": "Démarrer le backend WSL",
   "05274816cd0b8669": "Exécuter uniquement le backend WSL ?",
-  "98e7b9b21b91621e": "Double-cliquez sur le contenu pour le déplacer ou le recadrer. Retirer le masque ne fait rien perdre.",
   "c3e67c8230a47a12": "Réactiver le backend Windows ?",
   "24b55a5e322d17b4": "Yunoo va redémarrer sur le backend Windows. Les fils et projets ouverts dans WSL restent en sécurité dans la distribution et redeviennent disponibles quand vous réactivez WSL.",
   "2d54ffbd07cabb45": "Le backend WSL va s’arrêter. Les fils et projets ouverts dans WSL restent en sécurité dans la distribution, mais ils seront indisponibles dans Yunoo jusqu’à ce que vous réactiviez WSL.",
@@ -20768,7 +20783,6 @@
   "fdcca0534c6be5cc": "Condition",
   "4ca899fc9f087a9e": "Groupe",
   "a8719ef28bc70f35": "Quand",
-  "0262e0086f40c2de": "De cette façon, il ne reste rien de ces formes. Elles sont toujours dans les calques.",
   "f6000f71c73b475d": "Toujours",
   "43f352fb68f0096a": "Expression when",
   "9ccdc3db777ed5db": ["Modifier le raccourci de ", ["command"], " : ", ["shortcut"]],
@@ -20904,6 +20918,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Épaisseur du trait",
   "04d01774687ef70c": "Gardées",
   "36061f7e068e0159": [
     [
@@ -20952,6 +20967,7 @@
     },
     ". Une version alpha susceptible de changer ou de casser. Yunoo n’installe jamais Simlock."
   ],
+  "98e7b9b21b91621e": "Double-cliquez sur le contenu pour le déplacer ou le recadrer. Retirer le masque ne fait rien perdre.",
   "3836976622328d61": "Ce que les agents d’ici peuvent faire là-bas",
   "b20c269e7ad96f42": "Un agent n’a jamais plus d’accès là-bas que son propre mode ici. Sans accès complet, il ne peut modifier que les fils lancés par cette association, pas les fils, projets ou paramètres propres à cette machine.",
   "3aea27773d2ebc38": "Autre adresse…",
@@ -21099,7 +21115,6 @@
   "b0923967c1b81c03": "Activer l’environnement local ?",
   "56ff7271f9f3dcb0": "Yunoo va redémarrer sans exécuter de serveur sur cet ordinateur. Les agents et terminaux en cours ici s’arrêteront, et les autres appareils ne pourront plus se connecter à cet ordinateur. Vos projets, votre historique et vos environnements distants ne sont pas affectés.",
   "12ff5637400e62a5": "Yunoo va redémarrer et exécuter à nouveau un serveur sur cet ordinateur.",
-  "83365a307f9f1676": "Crayon",
   "ad4c0dc7cb149010": "Redémarrer et désactiver",
   "6cf55bab5d92fa90": "Redémarrer et activer",
   "46d479d1b152442f": [["server"], " enregistré"],
@@ -21122,6 +21137,7 @@
   "c6441dec648218e1": "Chaque agent de cet environnement le reçoit.",
   "4b38d6d240fa28ea": "Arguments, un par ligne",
   "6447d18e36447191": "En-têtes",
+  "4a0831c4f61a2121": "Ces formes sont trop complexes pour être combinées. Elles sont affichées l’une sur l’autre, et aucune n’est perdue.",
   "9cdd790f59a62a8e": "Variables d’environnement",
   "c9ecf66bcd100d79": "Ajouter un en-tête",
   "68a76cecbc1e0b6d": "Ajouter une variable",
@@ -21456,6 +21472,17 @@
   "7d01ccd5023dea7a": "Vérification des identifiants et chargement des modèles…",
   "1930483bf4818623": "Vérification de votre compte…",
   "134a7d9754fc2217": "Terminez la connexion dans le terminal ci-dessous.",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " variante"],
+        "many": [["count"], " variantes"],
+        "other": [["count"], " variantes"]
+      }
+    ]
+  ],
   "effd613ec02d2f4c": "Saisissez vos identifiants ci-dessous.",
   "0739a81c1e02a6b3": "Connecté.",
   "87db335d17f1a59a": "Recherche des méthodes de connexion…",
@@ -22151,6 +22178,7 @@
   "b827f227bca31cd9": "Inaccessible",
   "4e7ae2fa84e3341d": "Sidecar",
   "7e1a2c0ff8376354": "Redémarrages",
+  "4c92504a9c207b8c": "Combiner",
   "80d7f39019e4e48e": "Chronologie des ressources",
   "06d87201cb53cc1f": "Arborescence des processus actifs",
   "306998211e8d0b54": "E/S applicatives instrumentées",
@@ -22362,7 +22390,6 @@
   "6e6233b42c10bd09": "Cet environnement exécute une ancienne version de Yunoo. Mettez-le à jour pour planifier une tâche ponctuelle, ou choisissez une autre planification.",
   "99799e968e7056d2": "Le chemin du checkout est requis",
   "cab08d42617e77cc": "Saisissez le chemin du checkout où exécuter la tâche.",
-  "c333ae19c2655791": "Masque",
   "cd00cc7ea97fd2aa": "Enregistrer les modifications ?",
   "e762366777a1fde3": "Enregistrer les modifications",
   "e9cb2528597b7ea5": "Impossible d’enregistrer la tâche planifiée",
@@ -22490,6 +22517,7 @@
   ],
   "daf8daec701f0863": "Compte",
   "c3d6c8494c7d4b8f": "Le raccourci du compte, l’adresse de connexion sans https://, ou l’ID affiché par op account list.",
+  "94c959c9980a6f23": "Utiliser comme masque",
   "455cb08bf8dff9c6": "Valeur",
   "d80eb0fbe8db13df": ["Source de ", ["label"]],
   "d9f3b43b0caae8f3": "Impossible de joindre le serveur",
@@ -22691,6 +22719,7 @@
   "660d62a2c17be79f": "Thème",
   "0acdabe0cc54abe7": "Suivre le système",
   "a0e2f0f6d62630a3": "Mélange du thème",
+  "75e6ec430dafba38": "Unir",
   "7be755d463d8e89c": "Couleurs du diff",
   "8093a166374c3111": "Animations des panneaux",
   "4289aa2fe13992f5": "Langue",
@@ -22735,7 +22764,6 @@
   "7491cc58f654e0eb": "supprimer fermés clos terminés anciens vieux fils automatiquement jours nettoyage définitif",
   "0b9bf3c26e587da8": "Reprendre après les limites d’utilisation",
   "f969738f6417c716": "Reporter jusqu’à la réinitialisation des limites",
-  "940c8734279b4aca": "Aucune forme ne découpe rien ici : elle est masquée ou a disparu.",
   "d5110e041bd41b25": "Options de report",
   "ce4c1599719b5fd0": "Retour à la ligne",
   "50ae4184e50fc9f0": "Contexte de la zone de saisie",
@@ -22752,7 +22780,6 @@
   "a9790e6e86fd66cb": "Annonces du lecteur d’écran",
   "b885cead8901c361": "Titre de fenêtre pour le lecteur d’écran",
   "6e01051c277edcf0": "Affichage progressif des réponses",
-  "8a5e7118d9008f59": "Le résultat a trop de points pour devenir un seul tracé.",
   "bcc780e6b128c078": "Vérification des mises à jour des fournisseurs",
   "57f49234792f5ab8": "Poursuivre les fils après un redémarrage",
   "786cf46a0c226dc5": "Activité en arrière-plan",
@@ -23904,6 +23931,7 @@
   "a93110dedc086b1c": ["Refusé · HTTP ", ["status"]],
   "1471c1a627424816": "Délai dépassé",
   "ae8232a856c7a755": "Export OpenTelemetry",
+  "502c2928cca1b269": "États",
   "56658a30ce5e5c0a": "Choisissez un environnement pour configurer ses exports de télémétrie.",
   "94c6908fba9b107a": "Enregistré. Redémarrez le serveur pour appliquer.",
   "9025be40db4cc87f": [
@@ -24953,7 +24981,6 @@
   "87826b0c9c56666e": "masquer appels d’outils commandes modifications recherches journal de travail activité discussion silencieuse zen réponses finales uniquement",
   "c5fe746ec731243f": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur synthèse vocale annoncer lire à voix haute messages activité étapes",
   "6a6e92b79568d715": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur titre de fenêtre titre d’onglet alt tab barre des tâches statut du fil ordre en cours approbation",
-  "65058c34e2396bef": "Retirer le masque",
   "5100b41c18d510a4": "bêta associer une autre machine vps pair agents y travaillent déléguer",
   "7e4e0b984dd8e00d": "bêta tab autocomplétion prédire prochain message claude codex texte fantôme",
   "68cb5aca87d53d1d": "bêta mcp serveur passerelle gateway connexion oauth jeton claude codex connecteur proxy",
@@ -25087,6 +25114,7 @@
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "e40a92cba662a890": "serve magicdns point de terminaison distant sécurisé réseau",
   "da569a02e37e8e7a": "windows sous-système linux distribution second serveur projets arrêter backend windows redémarrer wsl uniquement",
+  "137adfe616a23567": ["Supprimer l’état ", ["name"]],
   "cbd886a9eb4918dc": "URL MCP",
   "7d0153532b939385": "agents externes chatgpt claude codex hébergé bot oauth serveur adresse copier",
   "918229b38ab2c831": "Tunnel d’aperçu",
@@ -25454,7 +25482,6 @@
   "38f796092bf8ccab": "Fermer",
   "01b207e2441ffb52": "Afficher la barre latérale",
   "5cf7212ba26f2046": "Redimensionner la barre latérale",
-  "6296c88e6e7861ef": ["Épaisseur ", ["width"]],
   "8f4c3f16439debac": "Afficher ou masquer la barre latérale",
   "5e7d5c2a89f66d14": "Faites glisser pour redimensionner la barre latérale",
   "0cf0be5f9640aeb9": "Affiche la barre latérale mobile.",
@@ -26240,6 +26267,7 @@
   "f826b9d78798409e": "À connecter",
   "2a6fa46fe792cd77": "Aucune app ne correspond.",
   "af2f2af4b5658423": "Aucune app ni aucun skill ne correspond.",
+  "0262e0086f40c2de": "De cette façon, il ne reste rien de ces formes. Elles sont toujours dans les calques.",
   "75f7682c3b2c3f0a": "Lecture du catalogue…",
   "fadb3248ef893897": "Apps populaires",
   "e88dbde7d614267a": "Vos skills les plus utilisés",
@@ -26358,6 +26386,7 @@
   "000465880319867c": "Pas vérifié",
   "81e369835393ab2c": "Connexion expirée : vos bots travaillent, mais ne peuvent pas pousser leur travail.",
   "5e21034d8605cd6d": "Pas connecté : vos bots travaillent, mais ne peuvent pas pousser leur travail.",
+  "6296c88e6e7861ef": ["Épaisseur ", ["width"]],
   "e282e68362ec2594": "Expiré",
   "a04666410f63ec76": "Pas installé",
   "3071f1f909294961": "Pas connecté",
@@ -26738,7 +26767,6 @@
   "7df53d18d13296de": "Lire, trier et écrire vos e-mails",
   "82558e13586dfa87": "Lire et écrire dans vos canaux",
   "f43e7e18c4a8f512": "Vos contacts, entreprises et affaires",
-  "4c3dea067230474b": "La forme de devant découpe le reste et n’est plus dessinée elle-même.",
   "1a901ef3518455ec": "Chercher, lire et ranger vos fichiers",
   "71e5ad3449d0d518": "Google Agenda",
   "2e74296ef9a98982": "Voir vos disponibilités, poser des réunions",
@@ -26890,6 +26918,7 @@
   ],
   "b24901753a3dfb71": "Exporter",
   "9c66be455ff0161d": "Sélectionnez un élément du dessin pour l’exporter.",
+  "3b96a71c6b2d5d46": "Aplatir en un seul tracé",
   "c1380dfdf785daaa": "Cet élément est masqué : il n’y a rien à exporter.",
   "473eeef1e20fe572": "Fond transparent",
   "41642b1927c87d6f": "C’est trop grand pour un PDF à sa propre taille. Choisissez un papier.",
@@ -27564,6 +27593,7 @@
   "833fb176baa58b78": "Lieu",
   "b808c93e449cce89": "lieu",
   "5cf1a658924eef6c": "Invités",
+  "940c8734279b4aca": "Aucune forme ne découpe rien ici : elle est masquée ou a disparu.",
   "1ec95d923d911901": "invités",
   "ddcfd82d4e70c263": "Canal",
   "33c0029e6b9c6202": "Contenu",
@@ -27652,6 +27682,7 @@
       }
     ]
   ],
+  "c9299e142f810b29": "Exclure",
   "1270c125b16d48bd": ["Réduire ", ["field"]],
   "0f9d046324b36603": ["Tout afficher : ", ["field"]],
   "6bc7d41e095831d3": "Tout afficher",
@@ -27682,6 +27713,7 @@
   "c3efcb7958d35246": "Enregistrer quand même",
   "db2d3157d47dd6ec": "Essayer",
   "162b699cf1dbc0dc": "Une partie est cachée. Réécrivez le tout.",
+  "26d8a32dad9a13ca": ["Nom de l’état ", ["name"]],
   "3ffea7066a0a8e12": "Ce nom est trop long.",
   "c8e45b3fda9e4b62": "Donnez un nom.",
   "f33555f8ef9924ba": "Rien ne répond à son adresse. Yunoo garde sa connexion.",

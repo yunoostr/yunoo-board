@@ -1,10 +1,12 @@
 import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation } from "@yunoo/contracts";
+import { showComponent } from "@yunoo/shared/designCopies";
 import { describe, expect, it } from "vite-plus/test";
 
 import { fileOf, treeOf } from "../../../../test/designFile";
 import { holdTogether, resizeAll, turnAll, ungroup } from "../designArrange";
 import { detach, makeComponent, ownOperations } from "../copies/designCopies";
+import { addState } from "../copies/designStates";
 import { copyDesign, pasteDesign } from "../designClipboard";
 import { nodesAt, outlinePlace, pickedNode } from "../designTree";
 import { asDrawn, nodeAt } from "./combinedNode";
@@ -127,7 +129,7 @@ describe("flattening", () => {
   it("leaves one path that looks the same, at the same place among the others", () => {
     const turned = after(cut, turnAll(treeOf(cut), ["one"], { x: 10, y: 20 }, 33));
     const before = nodeOf(turned);
-    const flat = after(turned, flatten(treeOf(turned), turned, before, "path", 99));
+    const flat = after(turned, flatten(treeOf(turned), before, "path", 99));
     expect([...flat.keys()].toSorted()).toEqual(["page", "path", "word"]);
     const node = nodeOf(flat, "path");
     const { id: _, order: __, version: ___, ...drawn } = before.combined!.node.element;
@@ -144,7 +146,7 @@ describe("flattening", () => {
     );
     const node = nodeOf(far);
     expect(flattenProblem(node)).toBe("empty");
-    expect(flatten(treeOf(far), far, node, "path", 99)).toEqual([]);
+    expect(flatten(treeOf(far), node, "path", 99)).toEqual([]);
     // It can still be found where its shapes are.
     expect(node.outline).toMatchObject({ x: 0, y: 0, width: 100, height: 10 });
   });
@@ -182,8 +184,7 @@ describe("in a component", () => {
 
   it("is drawn in each copy, worked out once, with the colors of that copy", () => {
     expect(drawnIn(file, "mug/one")).toMatchObject({ data: drawnIn(file, "one").data, fills: own });
-    const result = nodeOf(file).combined!.result;
-    expect(nodeOf(file, "mug/one").combined!.result).toBe(result);
+    const result = nodeOf(file, "mug/one").combined!.result;
     expect(nodeOf(file, "cup/one").combined!.result).toBe(result);
     const wave = file.get("wave")!;
     const moved = after(file, [
@@ -196,19 +197,49 @@ describe("in a component", () => {
     const tree = treeOf(file);
     expect(canCombine(tree, ["mug/sun", "mug/wave"])).toBe(false);
     const part = nodeOf(file, "cup/one");
-    const change = (props: DesignOperation & { type: "update" }) => ownOperations(file, [props]);
+    const changed = (props: DesignOperation & { type: "update" }) => ownOperations(file, [props]);
     const update = { type: "update", id: part.element.id, expectedVersion: 1 } as const;
-    expect(change({ ...update, props: { operation: "exclude" } })).toEqual([]);
-    expect(change({ ...update, props: { fills: own } })).toMatchObject([{ id: "cup" }]);
+    expect(changed({ ...update, props: { operation: "exclude" } })).toEqual([]);
+    expect(changed({ ...update, props: { fills: own } })).toMatchObject([{ id: "cup" }]);
   });
 
   it("keeps the colors of a copy when it becomes a path", () => {
-    const flat = after(file, flatten(treeOf(file), file, nodeOf(file), "path", 99));
+    const flat = after(file, flatten(treeOf(file), nodeOf(file), "path", 99));
     const { data } = drawnIn(file, "one");
-    expect(nodeOf(flat, "mug/path").element.props).toMatchObject({ data, fills: own });
-    expect(nodeOf(flat, "cup/path").element.props).toMatchObject({ data, fills: fills("#ff8800") });
-    expect(flat.get("mug")!.props.overrides).toEqual({ path: { fills: own } });
-    expect(flat.get("cup")).toBe(file.get("cup"));
+    expect(nodeOf(flat, "mug/one").element).toMatchObject({
+      type: "path",
+      props: { data, fills: own },
+    });
+    expect(nodeOf(flat, "cup/one").element.props).toMatchObject({ data, fills: fills("#ff8800") });
+    // Outside of a component, nothing says what copies call it.
+    const alone = after(cut, flatten(treeOf(cut), nodeOf(cut), "path", 99));
+    expect(alone.get("path")!.props).not.toHaveProperty("part");
+  });
+
+  it("is the same part in every state, whichever state a copy shows", () => {
+    const names = { first: "Normal", next: (count: number) => `State ${count}` };
+    const { operations, id } = addState(file, treeOf(file), file.get("card")!, names, 99)!;
+    const states = after(file, operations);
+    const second = [...states.values()].find(({ parentId }) => parentId === id)!;
+    expect(second).toMatchObject({ type: "combination", props: { part: "one" } });
+    // The second state cuts one shape out of the other.
+    const changed = after(states, [
+      { type: "update", id: second.id, expectedVersion: 1, props: { operation: "subtract" } },
+    ]);
+    const show = (elements: DesignElements) => {
+      const mug = elements.get("mug")!;
+      const props = showComponent(elements, mug, id);
+      return after(elements, [{ type: "update", id: mug.id, expectedVersion: mug.version, props }]);
+    };
+    expect(drawnIn(changed, "mug/one")).toMatchObject({ width: 150, fills: own });
+    expect(drawnIn(show(changed), "mug/one")).toMatchObject({ width: 50, fills: own });
+    // Flat in one state alone, it is still the same part.
+    const node = treeOf(changed).nodes.get(second.id)!;
+    const flat = show(after(changed, flatten(treeOf(changed), node, "path", 99)));
+    expect(nodeOf(flat, "mug/one").element).toMatchObject({
+      type: "path",
+      props: { width: 50, fills: own },
+    });
   });
 
   it("stays one when a copy is detached", () => {

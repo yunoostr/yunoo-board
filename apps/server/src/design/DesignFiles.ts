@@ -930,22 +930,25 @@ const make = Effect.gen(function* () {
 
   /** Its components and copies, deleted ones included. */
   const readLinks = (fileId: string) =>
-    sql<{ readonly id: string; readonly type: string; readonly component: string | null }>`
-      SELECT element_id AS "id", type, json_extract(props_json, '$.component') AS "component"
+    sql<{ readonly id: string; readonly role: string; readonly component: string | null }>`
+      SELECT element_id AS "id",
+        CASE type WHEN ${DESIGN_COPY} THEN 'copy' ELSE json_extract(props_json, '$.role') END AS "role",
+        json_extract(props_json, '$.component') AS "component"
       FROM design_elements
       WHERE file_id = ${fileId} AND (
         type = ${DESIGN_COPY}
-        OR (type = 'frame' AND json_extract(props_json, '$.role') = 'component')
+        OR (type = 'frame' AND json_extract(props_json, '$.role') IN ('component', 'variants'))
       )
     `.pipe(
       Effect.map(
         (rows) =>
           new Map(
-            rows.map(({ id, type, component }): [string, DesignLink] => [
+            rows.map(({ id, role, component }): [string, DesignLink] => [
               id,
               {
-                isComponent: type !== DESIGN_COPY,
-                ...(type === DESIGN_COPY && component !== null && { component }),
+                isComponent: role === "component",
+                holdsStates: role === "variants",
+                ...(role === "copy" && component !== null && { component }),
               },
             ]),
           ),

@@ -17,18 +17,22 @@ import {
   designShown,
   detachedCopy,
   expandDesignCopies,
+  holdsDesignStates,
   isDesignComponent,
   isDesignCopy,
   readCopyPart,
   shownSizes,
+  statesAround,
 } from "@yunoo/shared/designCopies";
 import { DESIGN_KEPT } from "@yunoo/shared/designLibrary";
+import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
 import { randomUUID } from "~/lib/utils";
 
 import { holdTogether, movable } from "../designArrange";
 import { createIn, deleteOf, updateOf } from "../designChanges";
 import { intoSpace } from "../designGeometry";
+import { layerName } from "../designText";
 import { type DesignNode, type DesignTree, spaceOf } from "../designTree";
 import type { DesignPoint, DesignSize } from "../designView";
 
@@ -81,7 +85,7 @@ export const newlyKept = (
   [...after.values()].filter(
     (element) =>
       element.parentId === DESIGN_KEPT &&
-      isDesignComponent(element) &&
+      (isDesignComponent(element) || holdsDesignStates(element)) &&
       before.get(element.id)?.parentId !== DESIGN_KEPT,
   );
 
@@ -103,7 +107,7 @@ export function makeComponent(
   if (first === undefined) return null;
   const { element } = first;
   if (others.length === 0 && element.type === "frame" && !isDesignCopy(element)) {
-    return isDesignComponent(element)
+    return isDesignComponent(element) || holdsDesignStates(element)
       ? null
       : { operations: [updateOf(element, { role: "component" })], id: element.id };
   }
@@ -185,15 +189,32 @@ export const textsIn = ({ children }: DesignNode): ReadonlyArray<DesignNode> =>
     node.element.props.hidden === true ? [] : node.element.type === "text" ? [node] : textsIn(node),
   );
 
-/** The components that the library lists: those of the pages, by name. */
-export const componentsIn = (elements: DesignElements): ReadonlyArray<DesignElement> =>
-  [...elements.values()]
-    .filter((element) => isDesignComponent(element) && !isKept(elements, element))
-    .toSorted(
-      (one, other) =>
-        String(one.props.name ?? "").localeCompare(String(other.props.name ?? "")) ||
-        (one.id < other.id ? -1 : 1),
-    );
+export interface ListedComponent {
+  /** Its first state, when it has several. */
+  readonly element: DesignElement;
+  readonly name: string | null;
+  readonly states: number;
+}
+/** The components that the library lists: those of the pages, by name, each once. */
+export function componentsIn(elements: DesignElements): ReadonlyArray<ListedComponent> {
+  const listed = new Map<string, ListedComponent>();
+  for (const element of elements.values()) {
+    if (!isDesignComponent(element) || isKept(elements, element)) continue;
+    const holder = statesAround(elements, element) ?? element;
+    const other = listed.get(holder.id);
+    const isFirst = other === undefined || compareDesignSiblings(element, other.element) < 0;
+    listed.set(holder.id, {
+      element: isFirst ? element : other.element,
+      name: layerName(holder),
+      states: (other?.states ?? 0) + 1,
+    });
+  }
+  return [...listed.values()].toSorted(
+    (one, other) =>
+      (one.name ?? "").localeCompare(other.name ?? "") ||
+      (one.element.id < other.element.id ? -1 : 1),
+  );
+}
 
 /** Whether an element was deleted, and only stays for the copies that show it. */
 function isKept(elements: DesignElements, { parentId }: DesignElement): boolean {

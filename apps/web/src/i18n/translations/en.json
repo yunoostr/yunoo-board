@@ -55,6 +55,7 @@
   "b9180a40ba90af63": "The cookies were imported, but the new profile couldn't be saved. Try again.",
   "912e399e7987bff4": "You've reached the profile limit. Delete a profile or import into an existing one.",
   "809440738e384f2e": "The browser's cookie database could not be read.",
+  "8d3351f5a9cea365": "Combined shape",
   "4fe3f14368dcf0d5": ["Install Git from ", ["url"], " or with your package manager."],
   "bf2f724f147bb77a": ["Install Jujutsu with ", ["command"], " or from ", ["url"], "."],
   "defd1e4eedbc1afe": [
@@ -128,6 +129,7 @@
   "cd1f04ec5213bc69": ["closed this as ", ["reason"]],
   "37e7b53aa3d58048": "closed this",
   "1dde5015333c008e": "reopened this",
+  "65058c34e2396bef": "Remove the mask",
   "5e7879b0689aad4c": ["added the ", ["label"], " label"],
   "9ab86e201b2ca9e1": "added a label",
   "37c363ef09a08a15": ["removed the ", ["label"], " label"],
@@ -3787,7 +3789,6 @@
       }
     ]
   ],
-  "75e6ec430dafba38": "Unite",
   "946012c2d263ccd3": "Thinking",
   "e9425ec49c42b470": "Thought",
   "547f96861c267f10": "Read file",
@@ -5565,7 +5566,6 @@
   "d940d01c67aba38b": "Overall",
   "94edf69eaf5edc87": "All usage on your plan this billing cycle.",
   "9de99270831274a7": "Cursor Models",
-  "4a0831c4f61a2121": "These shapes are too complex to combine. They are shown one over the other, and none is lost.",
   "897828fd7229e34a": "Grok, Composer, and Auto use this allowance.",
   "d434264a12bbb47c": "Other Models",
   "8fd193dc021bfb86": "Usage allowance for third-party models such as Claude, GPT, and Gemini.",
@@ -6098,6 +6098,7 @@
     " and bring the local files git does not track."
   ],
   "77494a56d6315a2e": "Clone over",
+  "436c7c8ee0f0a482": "Add a state",
   "1c7a3992dd8e38af": "Copy ignored files",
   "7d4bb884e519b298": "Files are copied after the clone finishes. Folders git ignores whole, like node_modules, are left out.",
   "10da7d087cc8511f": "Close",
@@ -7098,6 +7099,7 @@
   "58ed621df434a204": "Script actions",
   "b61178c878fa19de": "Actions",
   "497de5948b2f22db": [["provider"], " updated: ", ["version"]],
+  "0219a0a3c95db7fa": "Intersect",
   "85abacfc1b8d1398": [["provider"], " updated"],
   "2fd03f62620acaab": "New sessions will use the updated provider.",
   "cb1b1265696a5ca0": "New sessions will use the updated providers.",
@@ -7804,7 +7806,6 @@
       }
     ]
   ],
-  "2ff163ba5c10c417": "Thickness of the line",
   "6b76175b7c5c7080": [
     [
       "others",
@@ -8540,6 +8541,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "Uploaded attachment could not be verified. Attach the file again.",
   "62fa1bcd43970758": "Uploaded attachment expired. Remove it and attach it again.",
+  "c333ae19c2655791": "Mask",
   "e64864f32abc0e2c": "Uploaded attachment could not be verified. Retry when the server reconnects.",
   "b22224bfce87b5d0": "Attachment still uploading",
   "7ab0d7609f0957f2": "Attachments still uploading",
@@ -8849,7 +8851,6 @@
   "dea2502f06f15321": ["Answer ", ["name"]],
   "ce3ab78c217d6376": ["Ask ", ["name"], " for a change"],
   "3c1b66a2c683daa3": "Send",
-  "0219a0a3c95db7fa": "Intersect",
   "ee2e4562ff3c6874": "Waiting",
   "0be6b2546df12f66": "Stop",
   "5f0b99b28452e27f": [
@@ -9055,6 +9056,7 @@
   "43183d639174802a": "Gives the bot rights",
   "e6d35cfef85fd311": "Runs commands by itself",
   "3413b68f5f79db92": "Read each file: Yunoo cannot tell whether a skill is safe.",
+  "80fb0ccf30e8d63a": "State",
   "7ce35dfd07546e03": [
     "Copied as it is from commit ",
     {
@@ -9116,6 +9118,7 @@
   "b67f7e6a8a77ed20": "This skill is no longer on this computer. Its bots still have it on.",
   "b7821f48d0e9e7fb": "Take it off its bots",
   "55988449bff9f444": "My bots",
+  "83365a307f9f1676": "Pencil",
   "8c295c50ce8690f3": [
     "No bot has ",
     {
@@ -9268,7 +9271,6 @@
   "4fe0b9b034d6538b": [["count"], " versions"],
   "2ba3f59dcca9bf8a": "SKILL.md unreadable",
   "3ab5b2450ada719d": "SKILL.md header too long",
-  "3b96a71c6b2d5d46": "Flatten into one path",
   "7a76508139c4d63a": "SKILL.md header unreadable",
   "281a91c15c8b0b53": ["for ", ["name"]],
   "cbb0ab0547a749c5": "Read only",
@@ -9885,7 +9887,6 @@
   "72ed675c5f85f4df": "Only this address is opened, not the rest of Yunoo.",
   "7e5ff3a9f251b88f": "The name of the machine becomes public: it is in the address, and in public lists of certificates.",
   "b091368063f9ed70": "The address stays open with the changes you apply later, until you close it.",
-  "659c9f147d22b2d3": "How the shapes combine",
   "40e66c62c35adf3a": "Better: apply your changes first. They check the signature of calls, and what runs now does not.",
   "01fd9b5984ac4b89": "Better: check the signature of calls, in the advanced options, if your service signs them.",
   "7238814f92f78c17": "I accept that calls without a signature start this automation",
@@ -9980,7 +9981,6 @@
   "0ac69b4c19bd9649": ["After “", ["name"], "”"],
   "fed337dacd27b985": ["After a “Yes” to “", ["name"], "”"],
   "3cbf8b95cfbdd24b": ["After a “No” to “", ["name"], "”"],
-  "c9299e142f810b29": "Exclude",
   "7faadb9a3821ed4d": "No other step it had comes next",
   "0951c78daa7555e6": "The whole automation",
   "0bb3477fe4533a5d": [["name"], " proposes a change"],
@@ -10103,7 +10103,6 @@
       }
     ]
   ],
-  "94c959c9980a6f23": "Use as a mask",
   "931f0d79c386331b": [
     [
       "count",
@@ -11466,6 +11465,7 @@
   "72cf0ab29a45c884": "unknown error",
   "86b415033575912d": "Could not create.",
   "712210c2da0cba5e": "Your first bot",
+  "4c53e22e39267d0f": ["State ", ["number"]],
   "a611745974723093": ["You can't create bots on ", ["environment"], "."],
   "ce46b6108c889e99": ["Its folder, tasks and mail live on ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -11828,6 +11828,7 @@
   "ab3334726d49d9c4": [["title"], " finished"],
   "c93a9e02cc5ca579": ["Stop ", ["title"]],
   "8dd1af28f77c440a": "Reply",
+  "a2231c4c9475e8a7": "Subtract",
   "115c69de3202f664": "Open",
   "410ca2b79a82f31f": [
     "Couldn't load output: ",
@@ -12087,7 +12088,6 @@
   "e89f7d6b263386e0": "What should we build?",
   "2c283e575bd29741": "Media",
   "b03fcaabf3fbb5a4": "Show screenshot",
-  "a2231c4c9475e8a7": "Subtract",
   "f25f86888fdd2484": "Show accessibility JSON",
   "1751980789931c79": "Show extracted text",
   "51e0f242bd644054": "Expanded video preview",
@@ -12718,6 +12718,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Stopping...",
+  "b1d9413eab17e251": "Normal",
   "4bf9327818b58241": "Stop",
   "b39e709c216e32ce": [
     "This thread last ran on ",
@@ -13208,6 +13209,7 @@
   "b7ce6f3b526cf561": "Laugh",
   "3a0acd923aa1781c": ["Reactions: ", ["names"]],
   "01ec35fdbea477db": "Could not change the reaction",
+  "e80253f315ff42d9": "These shapes are too complex to combine.",
   "f1abde33ed49fefd": "Change your reactions",
   "c5b6a80a935c74f0": "React to this message",
   "936c4ae43772d524": "Reply to this message",
@@ -13422,6 +13424,14 @@
   ],
   "46119b67f9a0235a": ["Resumes ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " copy shows it."], "other": [["count"], " copies show it."] }
+    ],
+    " Choose the state to show instead. Texts and colors of their own stay."
+  ],
   "48ccf4190b671dc7": ["Resets ", ["time"]],
   "80dfbd830cae1af9": "Reset time unavailable; retry manually",
   "79a3055f03746fc2": "ChatGPT usage limit reached",
@@ -14020,6 +14030,7 @@
   "b7fc3c8b11777d62": ["Open ", ["name"]],
   "c85769280573010d": ["Start ", ["name"]],
   "3e25582e410be2d4": "Open",
+  "3bfe1e8e2771791b": "State to show instead",
   "106257ae43a893f4": "Start",
   "72bf1ab52466d9a7": "Dismiss device error",
   "b3f6e86612461e0c": [
@@ -14122,6 +14133,7 @@
   "23ff609ac6345c85": ["Managed by ", ["owner"], "."],
   "0c3df6a672267e1c": "Tools update automatically on this host when needed.",
   "05f89c8c6ec39a3f": "Running",
+  "659c9f147d22b2d3": "How the shapes combine",
   "1e3375e17e0b0704": "Required",
   "a7f7db481296601d": "Installed",
   "010a240f0d18e933": "Versions have not been checked.",
@@ -15283,6 +15295,7 @@
   "882a7614e3caa566": "Link to this thread",
   "bdb2f1444e74c895": "Link issue to a thread",
   "0b5fd614f5e2d41c": "Open",
+  "a88e9dc928e6208a": ["Delete the state “", ["name"], "”?"],
   "aafd11c2573b140b": "Closed",
   "80934a4c6acdae70": "All",
   "c2e2e420465925fb": "Everyone",
@@ -15766,7 +15779,6 @@
   "7a48cfcf7874524b": "Back",
   "be1e716fc1201e27": "Forward",
   "e1bb8dd93a8c2c91": "Stop",
-  "e80253f315ff42d9": "These shapes are too complex to combine.",
   "7c20e6c6352ddf03": "Search or enter URL",
   "c9fc09daec3f3771": "Cancel annotation",
   "555e4395693d7abe": "Annotate preview",
@@ -15808,7 +15820,6 @@
       "v": "v"
     }
   ],
-  "8d3351f5a9cea365": "Combined shape",
   "ea8745cfdf25286d": "Clear cookies",
   "2f7b5572591cd41e": "Clear cache",
   "834a260f4434488e": "Preview is only available in the Yunoo desktop app.",
@@ -18984,7 +18995,6 @@
   "4c5ece9751576cc4": [["company"], " API key"],
   "0dc44541671c825b": [["company"], " API key reference"],
   "3bb51add3e84fb82": "Enter API key",
-  "4c92504a9c207b8c": "Combine",
   "715783d9968a9d2d": "Enter an API key, not a URL or secret reference.",
   "8edea18701ee8b41": "Updating the key keeps dictation enabled.",
   "92c8d5032c9246f6": "Leave blank to keep the saved key.",
@@ -19005,7 +19015,9 @@
   ],
   "7f4aa5f6eee7e85e": "Save and enable",
   "55ae05e6ccee9daa": "Save key",
+  "8a5e7118d9008f59": "The result has too many points to become one path.",
   "a2f4d7c36423bbe5": "No transcription model matches.",
+  "4c3dea067230474b": "The shape in front cuts the rest, and is no longer drawn itself.",
   "cba461bbc218917d": [
     "OpenRouter no longer lists ",
     {
@@ -19460,7 +19472,6 @@
   "7d5e32a4ea254394": "Switch WSL distro?",
   "25514bc3306419ab": "Start the WSL backend",
   "05274816cd0b8669": "Run only the WSL backend?",
-  "98e7b9b21b91621e": "Double-click what is inside to move or crop it. Removing the mask loses nothing.",
   "c3e67c8230a47a12": "Re-enable the Windows backend?",
   "24b55a5e322d17b4": "Yunoo will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.",
   "2d54ffbd07cabb45": "The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in Yunoo until you re-enable WSL.",
@@ -20362,7 +20373,6 @@
   "fdcca0534c6be5cc": "Condition",
   "4ca899fc9f087a9e": "Group",
   "a8719ef28bc70f35": "When",
-  "0262e0086f40c2de": "Nothing is left of these shapes this way. They are still in the layers.",
   "f6000f71c73b475d": "Always",
   "43f352fb68f0096a": "When expression",
   "9ccdc3db777ed5db": ["Edit shortcut for ", ["command"], ": ", ["shortcut"]],
@@ -20480,6 +20490,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Thickness of the line",
   "04d01774687ef70c": "Kept",
   "36061f7e068e0159": [
     [
@@ -20531,6 +20542,7 @@
     },
     ". An alpha that may change or break. Yunoo never installs Simlock."
   ],
+  "98e7b9b21b91621e": "Double-click what is inside to move or crop it. Removing the mask loses nothing.",
   "3836976622328d61": "What agents here may do there",
   "b20c269e7ad96f42": "An agent never gets more access there than its own mode here. Below full access, it can change only threads this link started, not that machine's own threads, projects or settings.",
   "3aea27773d2ebc38": "Another address…",
@@ -20669,7 +20681,6 @@
   "b0923967c1b81c03": "Turn on local environment?",
   "56ff7271f9f3dcb0": "Yunoo will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
   "12ff5637400e62a5": "Yunoo will restart and start running a server on this computer again.",
-  "83365a307f9f1676": "Pencil",
   "ad4c0dc7cb149010": "Restart and turn off",
   "6cf55bab5d92fa90": "Restart and turn on",
   "46d479d1b152442f": ["Saved ", ["server"]],
@@ -20692,6 +20703,7 @@
   "c6441dec648218e1": "Every agent in this environment gets it.",
   "4b38d6d240fa28ea": "Arguments, one per line",
   "6447d18e36447191": "Headers",
+  "4a0831c4f61a2121": "These shapes are too complex to combine. They are shown one over the other, and none is lost.",
   "9cdd790f59a62a8e": "Environment variables",
   "c9ecf66bcd100d79": "Add header",
   "68a76cecbc1e0b6d": "Add variable",
@@ -21022,6 +21034,9 @@
   "7d01ccd5023dea7a": "Checking credentials and loading models…",
   "1930483bf4818623": "Checking your account…",
   "134a7d9754fc2217": "Complete sign-in in the terminal below.",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " variant"], "other": [["count"], " variants"] }]
+  ],
   "effd613ec02d2f4c": "Enter your credentials below.",
   "0739a81c1e02a6b3": "Signed in.",
   "87db335d17f1a59a": "Discovering sign-in methods…",
@@ -21704,6 +21719,7 @@
   "b827f227bca31cd9": "Inaccessible",
   "4e7ae2fa84e3341d": "Sidecar",
   "7e1a2c0ff8376354": "Restarts",
+  "4c92504a9c207b8c": "Combine",
   "80d7f39019e4e48e": "Resource timeline",
   "06d87201cb53cc1f": "Live process tree",
   "306998211e8d0b54": "Instrumented application I/O",
@@ -21911,7 +21927,6 @@
   "6e6233b42c10bd09": "This environment runs an older Yunoo. Update it to schedule a one-time task, or pick another schedule.",
   "99799e968e7056d2": "Checkout path is required",
   "cab08d42617e77cc": "Enter the path of the checkout to run in.",
-  "c333ae19c2655791": "Mask",
   "cd00cc7ea97fd2aa": "Save the changes?",
   "e762366777a1fde3": "Save the changes",
   "e9cb2528597b7ea5": "Could not save scheduled task",
@@ -22039,6 +22054,7 @@
   ],
   "daf8daec701f0863": "Account",
   "c3d6c8494c7d4b8f": "The account shorthand, sign-in address without https://, or ID that op account list shows.",
+  "94c959c9980a6f23": "Use as a mask",
   "455cb08bf8dff9c6": "Value",
   "d80eb0fbe8db13df": [["label"], " source"],
   "d9f3b43b0caae8f3": "Could not reach the server",
@@ -22220,6 +22236,7 @@
   "660d62a2c17be79f": "Theme",
   "0acdabe0cc54abe7": "Follow system",
   "a0e2f0f6d62630a3": "Theme mix",
+  "75e6ec430dafba38": "Unite",
   "7be755d463d8e89c": "Diff colors",
   "8093a166374c3111": "Panel animations",
   "4289aa2fe13992f5": "Language",
@@ -22264,7 +22281,6 @@
   "7491cc58f654e0eb": "remove closed done old threads automatically days cleanup permanent",
   "0b9bf3c26e587da8": "Resume after usage limits",
   "f969738f6417c716": "Snooze until limits reset",
-  "940c8734279b4aca": "No shape cuts anything here: it is hidden, or gone.",
   "d5110e041bd41b25": "Snooze options",
   "ce4c1599719b5fd0": "Word wrap",
   "50ae4184e50fc9f0": "Composer context",
@@ -22281,7 +22297,6 @@
   "a9790e6e86fd66cb": "Screen reader announcements",
   "b885cead8901c361": "Screen reader window title",
   "6e01051c277edcf0": "Response streaming",
-  "8a5e7118d9008f59": "The result has too many points to become one path.",
   "bcc780e6b128c078": "Provider update checks",
   "57f49234792f5ab8": "Continue threads after restarts",
   "786cf46a0c226dc5": "Background activity",
@@ -23426,6 +23441,7 @@
   "a93110dedc086b1c": ["Rejected · HTTP ", ["status"]],
   "1471c1a627424816": "Timed out",
   "ae8232a856c7a755": "OpenTelemetry export",
+  "502c2928cca1b269": "States",
   "56658a30ce5e5c0a": "Choose one environment to configure its telemetry exports.",
   "94c6908fba9b107a": "Saved. Restart the server to apply.",
   "9025be40db4cc87f": [
@@ -24420,7 +24436,6 @@
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",
   "c5fe746ec731243f": "accessibility a11y screen reader nvda jaws voiceover orca narrator speech announce read aloud messages activity steps",
   "6a6e92b79568d715": "accessibility a11y screen reader nvda jaws voiceover orca narrator window title tab title alt tab taskbar thread status order working approval",
-  "65058c34e2396bef": "Remove the mask",
   "5100b41c18d510a4": "beta link another machine vps peer agents work there delegate",
   "7e4e0b984dd8e00d": "beta tab autocomplete predict next message claude codex ghost text",
   "68cb5aca87d53d1d": "beta mcp server gateway sign in oauth token claude codex connector proxy",
@@ -24554,6 +24569,7 @@
   "9664d6196205ab00": "expose backend remote pairing local machine interfaces host restart",
   "e40a92cba662a890": "serve magicdns endpoint remote secure network",
   "da569a02e37e8e7a": "windows subsystem linux distro second server projects stop windows backend restart wsl only",
+  "137adfe616a23567": ["Delete the state ", ["name"]],
   "cbd886a9eb4918dc": "MCP URL",
   "7d0153532b939385": "outside agents chatgpt claude codex hosted bot oauth server address copy",
   "918229b38ab2c831": "Preview tunnel",
@@ -24909,7 +24925,6 @@
   "38f796092bf8ccab": "Close",
   "01b207e2441ffb52": "Show sidebar",
   "5cf7212ba26f2046": "Resize Sidebar",
-  "6296c88e6e7861ef": ["Thickness ", ["width"]],
   "8f4c3f16439debac": "Toggle Sidebar",
   "5e7d5c2a89f66d14": "Drag to resize sidebar",
   "0cf0be5f9640aeb9": "Displays the mobile sidebar.",
@@ -25690,6 +25705,7 @@
   "f826b9d78798409e": "To connect",
   "2a6fa46fe792cd77": "No app matches.",
   "af2f2af4b5658423": "No app or skill matches.",
+  "0262e0086f40c2de": "Nothing is left of these shapes this way. They are still in the layers.",
   "75f7682c3b2c3f0a": "Reading the catalog…",
   "fadb3248ef893897": "Popular apps",
   "e88dbde7d614267a": "Your most used skills",
@@ -25808,6 +25824,7 @@
   "000465880319867c": "Not checked",
   "81e369835393ab2c": "Connection expired: your bots work, but can’t push their work.",
   "5e21034d8605cd6d": "Not connected: your bots work, but can’t push their work.",
+  "6296c88e6e7861ef": ["Thickness ", ["width"]],
   "e282e68362ec2594": "Expired",
   "a04666410f63ec76": "Not installed",
   "3071f1f909294961": "Not connected",
@@ -26196,7 +26213,6 @@
   "7df53d18d13296de": "Read, sort and write your email",
   "82558e13586dfa87": "Read and write in your channels",
   "f43e7e18c4a8f512": "Your contacts, companies and deals",
-  "4c3dea067230474b": "The shape in front cuts the rest, and is no longer drawn itself.",
   "1a901ef3518455ec": "Search, read and organize your files",
   "71e5ad3449d0d518": "Google Calendar",
   "2e74296ef9a98982": "See when you are free, schedule meetings",
@@ -26340,6 +26356,7 @@
   ],
   "b24901753a3dfb71": "Export",
   "9c66be455ff0161d": "Select something in the drawing to export it.",
+  "3b96a71c6b2d5d46": "Flatten into one path",
   "c1380dfdf785daaa": "This is hidden, so there is nothing to export.",
   "473eeef1e20fe572": "Transparent background",
   "41642b1927c87d6f": "This is too large for a PDF of its own size. Choose a paper.",
@@ -26957,6 +26974,7 @@
   "833fb176baa58b78": "Place",
   "b808c93e449cce89": "place",
   "5cf1a658924eef6c": "Guests",
+  "940c8734279b4aca": "No shape cuts anything here: it is hidden, or gone.",
   "1ec95d923d911901": "guests",
   "ddcfd82d4e70c263": "Channel",
   "33c0029e6b9c6202": "Content",
@@ -27045,6 +27063,7 @@
       }
     ]
   ],
+  "c9299e142f810b29": "Exclude",
   "1270c125b16d48bd": ["Show less of ", ["field"]],
   "0f9d046324b36603": ["Show all of ", ["field"]],
   "6bc7d41e095831d3": "Show all",
@@ -27075,6 +27094,7 @@
   "c3efcb7958d35246": "Save anyway",
   "db2d3157d47dd6ec": "Try",
   "162b699cf1dbc0dc": "Part of this is hidden. Write the whole again.",
+  "26d8a32dad9a13ca": ["Name of the state ", ["name"]],
   "3ffea7066a0a8e12": "This name is too long.",
   "c8e45b3fda9e4b62": "Enter a name.",
   "f33555f8ef9924ba": "Nothing answers at its address. Yunoo still holds its sign-in.",
