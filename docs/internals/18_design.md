@@ -278,7 +278,9 @@ editor calls it at one place, `useDesignInMessages`.
 - **The record is read again at each send**, and a message about a deleted element, or one its reader
   could not open, stays in the composer and says why.
 - **Only bots can open a design**, so a thread without one gets no label. In a new thread the selection
-  waits for the bot, as long as the message stays the same one.
+  waits for the bot.
+- **A wait is for one message.** It ends when that message is sent or emptied, or when another draft
+  opens. A selection made in an old version does not wait: it is never told.
 - **The `designInMessages` capability** says that the server knows the record. An older one would hand
   the bot a label without its element.
 

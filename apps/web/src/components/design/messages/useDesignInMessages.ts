@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import {
   type ComposerThreadTarget,
+  composerDraftHasUserContent,
   composerTargetKey,
   useComposerDraftStore,
 } from "~/composerDraftStore";
@@ -81,10 +82,22 @@ export function useDesignInMessages({
   const draftTarget = messages?.draftTarget ?? null;
 
   const draftKey = draftTarget === null ? null : composerTargetKey(draftTarget);
-  const canTake = messages?.canPointAt === true && !isLooking;
+  const canPointAt = messages?.canPointAt === true;
   const present = chosenIds.length > 1 ? SEVERAL : (chosenIds[0] ?? null);
   /** Only a selection set by hand changes a message, once, and only the message that was there. */
   const told = useRef<Told>({ selection, chosen: null, draftKey, isWaiting: false, said: null });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- listens to the draft, which lives outside React: once it is sent or emptied, what waited for it must not reach the next message
+  useEffect(() => {
+    if (draftTarget === null) return;
+    const hasContent = () =>
+      composerDraftHasUserContent(useComposerDraftStore.getState().getComposerDraft(draftTarget));
+    let had = hasContent();
+    return useComposerDraftStore.subscribe(() => {
+      const has = hasContent();
+      if (had && !has) told.current = { ...told.current, isWaiting: false };
+      had = has;
+    });
+  }, [draftTarget]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the draft lives outside React, and a selection can wait there for a bot, or for the server to save an element just drawn
   useEffect(() => {
     const last = told.current;
@@ -96,10 +109,18 @@ export function useDesignInMessages({
       return;
     }
     const said = isSameDraft ? last.said : null;
+    if (isNew && isLooking) {
+      // The message is about the present drawing.
+      told.current = { selection, chosen: null, draftKey, isWaiting: false, said };
+      return;
+    }
     const chosen = (isNew ? null : last.chosen) ?? present;
     const element = typeof chosen === "string" ? file?.elements.get(chosen) : null;
     const isWaiting =
-      !canTake || element === undefined || (chosen === null && selection.length > 0);
+      !canPointAt ||
+      isLooking ||
+      element === undefined ||
+      (chosen === null && selection.length > 0);
     told.current = { selection, chosen, draftKey, isWaiting, said: isWaiting ? said : chosen };
     if (isWaiting || chosen === said || design === null || draftTarget === null) return;
     const store = useComposerDraftStore.getState();
@@ -114,7 +135,17 @@ export function useDesignInMessages({
             ? deselectInDraft(draft, said)
             : null;
     if (next !== null) store.setDesignElements(draftTarget, next.designElements, next.prompt);
-  }, [canTake, design, draftKey, draftTarget, environmentId, file, present, selection]);
+  }, [
+    canPointAt,
+    design,
+    draftKey,
+    draftTarget,
+    environmentId,
+    file,
+    isLooking,
+    present,
+    selection,
+  ]);
 
   const request = useDesignElementRequest(
     messages === undefined ? "" : scopedThreadKey({ environmentId, threadId: messages.threadId }),

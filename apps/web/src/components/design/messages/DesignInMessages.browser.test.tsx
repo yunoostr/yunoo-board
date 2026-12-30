@@ -300,16 +300,43 @@ describe("selecting an element in Design", () => {
     expect(screen.draft()).toBeNull();
   });
 
-  it.each([
-    ["the message has a bot to read it", { canPointAt: false }],
-    ["an old version is left", { isLooking: true }],
-  ])("goes into the message once %s", async (_, before) => {
-    await using screen = await open(before);
+  it("goes into the message once that one has a bot to read it", async () => {
+    await using screen = await open({ canPointAt: false });
     await press("home");
     await expect.poll(selected).toBe("home");
+    screen.write("is too dark");
     expect(screen.pointedAt()).toEqual([]);
     await screen.show({});
     await expect.poll(screen.pointedAt).toEqual(["home"]);
+  });
+
+  it.each([
+    ["a bot", "home", { canPointAt: false }],
+    ["the server", "cart", { saved: all("cart"), shown: all() }],
+  ])("stops waiting for %s when the message is sent", async (_, name, before) => {
+    await using screen = await open(before);
+    screen.write("the first one");
+    await press(name);
+    await expect.poll(selected).toBe(name);
+    useComposerDraftStore.getState().clearComposerContent(screen.threadRef);
+    screen.write("the next one");
+    await screen.show({});
+    await expect.poll(selected).toBe(name);
+    expect(screen.draft()?.prompt).toBe("the next one");
+    // Selected again, it is for this one.
+    await background();
+    await press(name);
+    await expect.poll(screen.pointedAt).toEqual([name]);
+  });
+
+  it("is not told when it was made in an old version", async () => {
+    await using screen = await open({ isLooking: true });
+    await press("home");
+    await expect.poll(selected).toBe("home");
+    screen.write("is too dark");
+    await screen.show({});
+    await expect.poll(selected).toBe("home");
+    expect(screen.draft()?.prompt).toBe("is too dark");
   });
 
   it("does not take one of several for the only one because the other went meanwhile", async () => {
