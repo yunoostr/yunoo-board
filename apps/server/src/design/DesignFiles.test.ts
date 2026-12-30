@@ -22,6 +22,7 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -1518,5 +1519,55 @@ it.effect("mends a project whose thread joined it on a server that knew no kept 
       yield* held,
       mended.filter(({ file }) => file !== loose),
     );
+  }).pipe(Effect.provide(layerRealThreads)),
+);
+
+it.effect("joins and deletes a thread beside a project whose journal cannot be read", () =>
+  Effect.gen(function* () {
+    yield* saveProjects;
+    const sql = yield* SqlClient.SqlClient;
+    const files = yield* boot;
+    const asset = "a".repeat(64);
+    const draw = (id: string) =>
+      Effect.flatMap(pageIn(files, inThread("loose")), (page) =>
+        change(files, inThread("loose"), [add(id, page, "image", { asset })]),
+      );
+    const hold = files.besideFile(
+      inThread("loose"),
+      owner,
+      true,
+      (fileId) => sql`
+        INSERT INTO design_assets (
+          file_id, asset, use, file_name, mime_type, bytes, added_at, unused_since
+        ) VALUES (${fileId}, ${asset}, 'image', ${asset}, 'image/png', 1, '', '')
+      `,
+    );
+    const elements = sql<{ readonly id: string }>`
+      SELECT element_id AS "id" FROM design_elements WHERE type = 'image' ORDER BY element_id
+    `.pipe(Effect.map((rows) => rows.map(({ id }) => id)));
+    yield* createThread("loose", scratch);
+    yield* hold;
+    yield* draw("one");
+    const rows = yield* sql`SELECT * FROM design_assets`;
+    yield* moveThread("loose", scratch, app);
+    yield* files.settleThread(threadId("loose"));
+    // As 0.9.0 leaves them, so the journal of the project is read each time.
+    yield* sql`DELETE FROM design_assets`;
+    yield* sql`INSERT INTO design_assets ${sql.insert(rows as never)}`;
+    yield* sql`UPDATE design_changes SET before_json = 'cut sho'`;
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(mendJoinedAssets(sql))));
+
+    yield* moveThread("loose", app, scratch);
+    yield* draw("two");
+    yield* moveThread("loose", scratch, app);
+    yield* files.settleThread(threadId("loose"));
+    assert.deepStrictEqual(yield* elements, ["one", "two"]);
+
+    yield* moveThread("loose", app, scratch);
+    yield* hold;
+    yield* draw("three");
+    yield* deleteThread("loose");
+    yield* files.settleThread(threadId("loose"));
+    assert.deepStrictEqual(yield* elements, ["one", "two"]);
   }).pipe(Effect.provide(layerRealThreads)),
 );

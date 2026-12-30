@@ -27838,11 +27838,6 @@
   "a31569c18e1e332c": "Diese Kopie konnte nicht eingefügt werden",
   "546f2bbe51033ae3": "Ihre Bilder konnten nicht gelesen werden. Prüfe deine Verbindung und kopiere sie noch einmal.",
   "61494019e1ba4996": "Ihre Bilder liegen auf einem anderen Server. Füge sie diesem Design aus ihren Dateien hinzu.",
-  "1189d09d124d2d2e": [
-    "Leg deine Bilder hier ab: PNG, JPEG, WebP oder GIF, jeweils bis zu ",
-    ["size"],
-    " MB."
-  ],
   "38ec4bcf17136458": ["Bild, bis zu ", ["size"], " MB"],
   "9a97a3959b74e786": ["Die Datei ist zu groß. Ein Bild darf bis zu ", ["size"], " MB groß sein."],
   "e1d4172093bf6dd0": [
@@ -27864,6 +27859,34 @@
   "efe9697ded124c3d": ["„", ["name"], "“ wurde nicht hinzugefügt"],
   "a03a8f1487151768": ["Nicht hinzugefügte Dateien: ", ["count"], " – ", ["names"], ["more"]],
   "2c37918cbee3bced": "Bilder werden hinzugefügt…",
+  "894b6b0a0b7f443c": "Eingefügte Symbole",
+  "087a06c2237601ad": [
+    "Leg deine Bilder hier ab: PNG, JPEG, WebP oder GIF, jeweils bis zu ",
+    ["size"],
+    " MB, oder SVG."
+  ],
+  "9dccd86e825f92b6": ["Die Datei ist zu groß. Ein SVG darf bis zu ", ["size"], " MB groß sein."],
+  "8bbb1c162ffb3b13": [
+    "Die Zeichnung ist zu komplex. Ein SVG darf bis zu ",
+    ["count"],
+    " Formen haben."
+  ],
+  "bc483b6495728ba4": "Es enthält keine Form, die gezeichnet werden kann.",
+  "0a4f111107882fbb": "Dieses SVG wurde nicht hinzugefügt",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element des SVG wurde ausgelassen"],
+        "other": [["count"], " Elemente des SVG wurden ausgelassen"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Nur seine Formen werden zu Ebenen, in einfachen Farben: kein Text, Bild, Verlauf oder Stylesheet.",
   "6bf4dd9f99b4e969": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge sie noch einmal ein.",
-  "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu."
+  "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu.",
+  "350ce1c3b7458610": "Die Konturen des SVG sind nicht mehr abgerundet",
+  "ee2710fab078c50a": "In Design sind die Enden und Ecken von Konturen gerade.",
+  "e5602be20090b593": "Die Verläufe des SVG wurden zu einfachen Farben"
 }
