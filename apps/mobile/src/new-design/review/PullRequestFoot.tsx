@@ -6,9 +6,7 @@ import type { PullRequestParams } from "../../features/pull-requests/usePullRequ
 import { usePullRequestMerge } from "../../features/pull-requests/usePullRequestMerge";
 import { usePullRequestReviewDraft } from "../../features/pull-requests/usePullRequestReviewDraft";
 import type { PullRequestStackState } from "../../features/pull-requests/usePullRequestStack";
-import { ND } from "../metrics";
 import { NdPageActions, NdPill } from "../NdPill";
-import { NdText } from "../NdText";
 import { MergeSheet } from "./MergeSheet";
 import type { PullRequestSheetsState } from "./useSheets";
 
@@ -45,17 +43,8 @@ export function PullRequestFoot(props: {
         activity={props.activity}
         activityError={props.activityError}
       />
-      {reason === null ? null : (
-        <NdText
-          size="note"
-          className="bg-nd-canvas text-center text-nd-muted"
-          style={{ paddingHorizontal: ND.gutter, paddingTop: 6 }}
-        >
-          {reason}
-        </NdText>
-      )}
       {canReview || showsMerge ? (
-        <NdPageActions>
+        <NdPageActions note={reason}>
           {canReview ? (
             <NdPill
               className="flex-1"

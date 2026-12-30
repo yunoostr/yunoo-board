@@ -13,7 +13,7 @@ import { cn } from "../../lib/cn";
 import { ND } from "../../new-design/metrics";
 import { NdIconButton } from "../../new-design/NdHeader";
 import { NdIcon } from "../../new-design/NdIcon";
-import { NdText } from "../../new-design/NdText";
+import { NdText, useNewDesignTextStyle } from "../../new-design/NdText";
 import { designName } from "./design-names";
 import type { DesignCommenting } from "./useDesignCommenting";
 
@@ -79,6 +79,7 @@ export function DesignCommentForm({
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const hasKeyboard = useKeyboardState(({ isVisible }) => isVisible);
+  const textStyle = useNewDesignTextStyle("body");
   const { bot, blocked } = commenting;
   const isEmpty = writing.text.trim() === "";
   return (
@@ -120,7 +121,8 @@ export function DesignCommentForm({
         accessibilityLabel={gt({ context: "a note left on a drawing" })`Comment`}
         placeholder={gt`What should change?`}
         textAlignVertical="top"
-        style={{ minHeight: 84, maxHeight: 160 }}
+        className="rounded-3xl border-0 bg-nd-bubble px-4 text-nd-text"
+        style={[textStyle, { minHeight: 84, maxHeight: 160 }]}
       />
       <View className="flex-row" style={{ gap: 10 }}>
         <BarButton
@@ -177,8 +179,8 @@ export function BarButton(props: {
       disabled={disabled}
       onPress={props.onPress}
       className={cn(
-        "flex-row items-center justify-center rounded-full px-5 active:opacity-55 disabled:opacity-40",
-        isMain ? "bg-nd-strong" : "bg-nd-bubble",
+        "flex-row items-center justify-center rounded-full px-5 py-1 active:opacity-55 disabled:opacity-40",
+        isMain ? "bg-nd-strong" : "bg-nd-fill",
         isWide && "min-w-0 flex-1",
       )}
       style={{ minHeight: ND.button, gap: 8 }}
@@ -187,13 +189,13 @@ export function BarButton(props: {
         (icon === undefined ? null : (
           <NdIcon
             name={icon}
-            tintColorClassName={isMain ? "accent-nd-strong-text" : "accent-nd-text"}
+            tintColorClassName={isMain ? "accent-nd-strong-text" : "accent-nd-fill-text"}
           />
         ))}
       <NdText
         weight="semibold"
-        numberOfLines={1}
-        className={cn("shrink", isMain && "text-nd-strong-text")}
+        numberOfLines={2}
+        className={cn("shrink text-center", isMain ? "text-nd-strong-text" : "text-nd-fill-text")}
       >
         {props.label}
       </NdText>
