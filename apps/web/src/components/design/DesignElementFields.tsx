@@ -94,7 +94,7 @@ export function DesignElementFields({
             disabled={disabled}
             onCommit={(value) => onChange(sizeTo(tree, node, "width", value))}
           />
-        ) : type === "group" ? null : (
+        ) : (
           (["width", "height"] as const).map((side) => (
             <NumberField
               key={side}
@@ -159,7 +159,7 @@ export function DesignElementFields({
   );
 }
 
-function NumberField({
+export function NumberField({
   label,
   sign,
   value,

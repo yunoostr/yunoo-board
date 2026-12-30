@@ -2,7 +2,9 @@ import type { CSSProperties } from "react";
 
 import { cn } from "~/lib/utils";
 
-import type { DesignHandle, DesignPlace } from "./designGeometry";
+import { type DesignHandle, type DesignPlace, ontoPage } from "./designGeometry";
+import { type DesignGuide, type DesignGuides, guidePoint } from "./designGuides";
+import { useDesignSize } from "./useDesignSize";
 
 /** Lengths of the page, on a layer whose own unit is the screen's pixel. */
 export const zoomed = (length: number) => `calc(var(--design-zoom) * ${length}px)`;
@@ -71,15 +73,21 @@ const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
 
 const KNOB = "absolute size-2.25 -translate-1/2 rounded-xs border border-primary bg-white";
 
-/** The outline of the selected element, and what a hand takes it by. */
+/** The outline of what is selected, and what a hand takes it by. */
 export function DesignSelection({
   place,
   isLine,
+  isThin,
   hasGrips,
+  canResize,
 }: {
   readonly place: DesignPlace;
   readonly isLine: boolean;
+  /** Around several elements, which have outlines of their own. */
+  readonly isThin: boolean;
   readonly hasGrips: boolean;
+  /** Without it, it can still be turned. */
+  readonly canResize: boolean;
 }) {
   const [insideX, insideY] = [inwards(place.width), inwards(place.height)];
   return (
@@ -87,7 +95,7 @@ export function DesignSelection({
       data-design-selection
       className={cn(
         "pointer-events-none absolute outline-primary [--design-reach:8px] pointer-coarse:[--design-reach:18px]",
-        isLine ? "outline-1" : "outline-2",
+        isLine || isThin ? "outline-1" : "outline-2",
       )}
       style={placedOnScreen(place)}
     >
@@ -119,7 +127,7 @@ export function DesignSelection({
               }}
             />
           ))}
-          {HANDLES.map((handle) => (
+          {(canResize ? HANDLES : []).map((handle) => (
             <div
               key={`${handle.x},${handle.y}`}
               data-design-grip={`${handle.x},${handle.y}`}
@@ -150,6 +158,86 @@ export function DesignSelection({
                 style={{ left: x === -1 ? 0 : "100%", top: y === -1 ? 0 : "100%" }}
               />
             ))}
+    </div>
+  );
+}
+
+/** The outline of each element that is selected with others. */
+export function DesignOutlines({
+  places,
+}: {
+  readonly places: ReadonlyArray<readonly [id: string, place: DesignPlace]>;
+}) {
+  return places.map(([id, place]) => (
+    <div
+      key={id}
+      data-design-outline={id}
+      className="pointer-events-none absolute outline-1 outline-primary"
+      style={placedOnScreen(place)}
+    />
+  ));
+}
+
+/** Set colors, not the theme's: guides are drawn over a person's design, the same on every theme. */
+const GUIDE_COLOR = "#db2777";
+
+/** The most there is at once: three lines along each axis, and the room on both sides of one. */
+const LINES = [0, 1, 2, 3, 4, 5] as const;
+const GAPS = [0, 1, 2, 3] as const;
+
+/**
+ * The guides of a gesture, with how far the neighbours are. They come and go at each step, so they
+ * keep their places in the page: one more element in it has the whole app's `:has()` rules checked.
+ */
+export function DesignGuideLines({
+  guides: { space, lines, gaps },
+}: {
+  readonly guides: DesignGuides;
+}) {
+  const { length } = useDesignSize();
+  const at = (guide: DesignGuide, value: number): CSSProperties => {
+    const { x, y } = ontoPage(space, guidePoint(guide, value));
+    return { left: zoomed(x), top: zoomed(y) };
+  };
+  return (
+    <div aria-hidden className="pointer-events-none">
+      {LINES.map((index) => {
+        const line = lines[index];
+        return (
+          <div
+            key={index}
+            data-design-guide={line?.along}
+            className="absolute h-px origin-left"
+            style={
+              line === undefined
+                ? { display: "none" }
+                : {
+                    ...at(line, line.from),
+                    width: zoomed(line.to - line.from),
+                    background: GUIDE_COLOR,
+                    transform: `translateY(-0.5px) rotate(${space.angle + (line.along === "y" ? 90 : 0)}deg)`,
+                  }
+            }
+          />
+        );
+      })}
+      {GAPS.map((index) => {
+        const gap = gaps[index];
+        return (
+          <span
+            key={index}
+            data-design-gap={gap?.along}
+            className="absolute -translate-1/2 whitespace-nowrap rounded-sm px-1 py-0.5 font-medium text-2xs text-white tabular-nums"
+            style={
+              gap === undefined
+                ? { display: "none" }
+                : { ...at(gap, (gap.from + gap.to) / 2), background: GUIDE_COLOR }
+            }
+          >
+            {gap === undefined ? null : length(gap.to - gap.from)}
+          </span>
+        );
+      })}
     </div>
   );
 }

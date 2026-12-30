@@ -61,9 +61,11 @@ export function inkOf(node: DesignNode, space: DesignSpace, measured: Measured):
   const { element, box, children, clips } = node;
   if (element.props.hidden === true) return [];
   const inside = spaceInside(space, box);
-  const own = { x: 0, y: 0, width: box.width, height: box.height };
+  // A group's own box says what it turns around, not where it is seen.
+  const own =
+    element.type === "group" ? [] : [{ x: 0, y: 0, width: box.width, height: box.height }];
   return [
-    ...[own, ...ownInk(node, measured)].map((rect) =>
+    ...[...own, ...ownInk(node, measured)].map((rect) =>
       uprightAround(placeIn(inside, { ...rect, rotation: 0 })),
     ),
     // What a frame cuts is inside its own box.

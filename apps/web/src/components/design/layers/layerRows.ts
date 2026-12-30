@@ -2,20 +2,11 @@
  * The rows of the layers: what a page holds, as a list. What is in front comes first, in the list
  * as in the drawing.
  */
-import { withDesignOperations } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation } from "@yunoo/contracts";
 import { holdsDesignElements } from "@yunoo/shared/designElement";
 
-import { heldBy, placeAt, updateOf } from "../designChanges";
-import { PAGE_SPACE, rounded, spaceInside } from "../designGeometry";
-import {
-  type DesignNode,
-  type DesignTree,
-  designTree,
-  isInside,
-  isLocked,
-  placeOf,
-} from "../designTree";
+import { heldBy, placeAt, withGroupsStill } from "../designChanges";
+import { type DesignNode, type DesignTree, isInside, isLocked, placeOf } from "../designTree";
 
 export interface LayerRow {
   readonly id: string;
@@ -210,36 +201,4 @@ export function moveLayer(
   if (node.element.parentId === holder && siblings[index]?.id === id) return [];
   const moved = placeAt(tree, id, placeOf(tree, node), holder, {}, index);
   return withGroupsStill(tree, moved, [node.element.parentId!, holder]);
-}
-
-/**
- * A group without a size of its own is as large as what it holds, and turns around its middle: with
- * something more or less in it, a turned one would take all the rest along.
- */
-function withGroupsStill(
-  tree: DesignTree,
-  operations: ReadonlyArray<DesignOperation>,
-  holders: ReadonlyArray<string>,
-): ReadonlyArray<DesignOperation> {
-  const elements = new Map([...tree.nodes].map(([id, { element }]) => [id, element]));
-  const all = [...operations];
-  for (const start of holders) {
-    for (let at: string | null = start; at !== null;) {
-      const before = tree.nodes.get(at);
-      if (before === undefined) break;
-      const { element, box } = before;
-      if (element.type === "group" && box.rotation !== 0) {
-        const now = designTree(withDesignOperations(elements, all), tree.page, tree.fonts);
-        const after = now.nodes.get(at)!.box;
-        const [was, is] = [spaceInside(PAGE_SPACE, box), spaceInside(PAGE_SPACE, after)];
-        const x = rounded(after.x + was.x - is.x, 3);
-        const y = rounded(after.y + was.y - is.y, 3);
-        if (x !== rounded(after.x, 3) || y !== rounded(after.y, 3)) {
-          all.push(updateOf(element, { x, y }));
-        }
-      }
-      at = element.parentId;
-    }
-  }
-  return all;
 }

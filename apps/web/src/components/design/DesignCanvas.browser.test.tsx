@@ -51,7 +51,8 @@ const canvas = (
         elements={elements}
         tree={designTree(elements, "page", 0)}
         revision={1}
-        selectedId={null}
+        selectedIds={[]}
+        isAdding={false}
         tool="select"
         canEdit
         size={size}
@@ -60,8 +61,9 @@ const canvas = (
         onChange={() => {}}
         onDrawn={() => {}}
         onWrite={() => {}}
+        onMenu={() => {}}
         frameName="Frame"
-        renderSize={(text) => text}
+        renderSize={({ width }) => width}
         {...more}
       />
     </div>
@@ -99,7 +101,7 @@ it("draws one frame again when one of a hundred changes, and none when the view 
 it("sends a drag once, when it ends, and nothing of one that is given up", async () => {
   const onChange = vi.fn<DesignCanvasProps["onChange"]>();
   const drawn = [counted(0, new Map()), counted(1, new Map())];
-  const more = { onChange, selectedId: "frame-0" };
+  const more = { onChange, selectedIds: ["frame-0"] };
   await using screen = await render(canvas(drawn, "drag", more));
   const surface = screen.getByRole("application").element();
   const shape = () => document.querySelector<HTMLElement>("[data-design-element='frame-0']");
@@ -134,7 +136,7 @@ it("sends a drag once, when it ends, and nothing of one that is given up", async
   await isAt(30);
   point("pointerup", 30, 0);
   expect(onChange.mock.calls).toEqual([
-    [[{ type: "update", id: "frame-0", expectedVersion: 1, props: { x: 30 } }]],
+    [[{ type: "update", id: "frame-0", expectedVersion: 1, props: { x: 30 } }], true],
   ]);
 
   // Someone else deletes it under the hand.
@@ -203,7 +205,7 @@ it.each(gestures)(
       id: DesignElementId.make("holder"),
       props: { x: 0, y: 300, width: 600, height: 100 },
     };
-    const more = { onChange, selectedId: "shape" };
+    const more = { onChange, selectedIds: ["shape"] };
     await using screen = await render(canvas([holder, shape(start ?? {})], what, more));
     const surface = screen.getByRole("application").element();
     surface.setPointerCapture = () => {};
