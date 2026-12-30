@@ -21,8 +21,8 @@ import { groupOf, putInGroup } from "./discussions.logic";
 const GROUP_NAME_MAX_LENGTH = 64;
 
 /**
- * The groups of its space a bot can go in, and the moves. Null while this phone may not move it, or while the
- * order on screen is not the server's own: a move would write an old one back.
+ * The groups of its space a bot can go in, and the moves. Null while this phone may not move it, or
+ * while the order on screen is not the server's own: a move would write an old one back.
  */
 export function useBotGroupMoves(environmentId: EnvironmentId, botId: BotId) {
   const shown = useAtomValue(shownBotsAtom(environmentId));

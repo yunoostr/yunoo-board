@@ -15,6 +15,7 @@ import {
   SpaceRejectedError,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
 import { useGT } from "gt-react-native";
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";
@@ -46,6 +47,8 @@ import { NdText, useNewDesignTextStyle } from "../NdText";
 import { knownSpaceIcon, SpaceGlyph, SpaceImage, spaceLetter } from "./SpaceImage";
 import { spaceNameProblem } from "./spaces.logic";
 import { useSpaceOrder, useSpaceOutcome } from "./useSpaceActions";
+
+const isSpaceRejectedError = Schema.is(SpaceRejectedError);
 
 type SpaceFormParams = {
   /** The space to change; a new one when absent. */
@@ -221,7 +224,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
 
   const failed = <A, E>(result: AtomCommandResult<A, E>, title: string) => {
     const error = result._tag === "Success" ? null : Cause.squash(result.cause);
-    if (error instanceof SpaceRejectedError && error.reason === "name-taken") {
+    if (isSpaceRejectedError(error) && error.reason === "name-taken") {
       // Another device took it since.
       setRefused(name);
       nameRef.current?.focus();

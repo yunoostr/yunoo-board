@@ -17,6 +17,7 @@ import {
   SPACES_MAX,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -33,6 +34,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { movedSpaceIds } from "./spaces.logic";
 import { showSpaceNotice } from "./space-notice";
 
+const isSpaceNotFoundError = Schema.is(SpaceNotFoundError);
+const isSpaceRejectedError = Schema.is(SpaceRejectedError);
+
 /** Says why a change to the spaces did not go through; true when it did. */
 export function useSpaceOutcome() {
   const gt = useGT();
@@ -42,9 +46,9 @@ export function useSpaceOutcome() {
     const error = Cause.squash(result.cause);
     Dialog.alert(
       failed,
-      error instanceof SpaceNotFoundError
+      isSpaceNotFoundError(error)
         ? gt`This space no longer exists.`
-        : error instanceof SpaceRejectedError && error.reason === "too-many"
+        : isSpaceRejectedError(error) && error.reason === "too-many"
           ? gt`A server holds ${{ count: SPACES_MAX }} spaces at most.`
           : // The server may have applied it: only its list tells, once it is back.
             isLostTransportCause(result.cause)
