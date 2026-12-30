@@ -3,6 +3,8 @@
  * `instance`. A copy says which component it shows and what it has of its own, by part. Its parts are
  * no elements of the file: `expandDesignCopies` draws them from the component as it is now, so a
  * change of the component reaches every copy, and what a copy has of its own stays.
+ *
+ * A component with several states is a frame (`role: "variants"`) that holds one component for each.
  */
 import { type DesignElement, DesignElementId, type DesignProps } from "@yunoo/contracts";
 
@@ -25,6 +27,20 @@ export const isDesignComponent = ({
   props,
 }: Pick<DesignElement, "type" | "props">): boolean =>
   type === "frame" && props.role === "component" && typeof props.component !== "string";
+
+/** A frame that holds the states of a component. */
+export const holdsDesignStates = ({
+  type,
+  props,
+}: Pick<DesignElement, "type" | "props">): boolean => type === "frame" && props.role === "variants";
+/** The frame that holds a component as one of its states. */
+export function statesAround(
+  elements: Elements,
+  { parentId }: DesignElement,
+): DesignElement | undefined {
+  const holder = elements.get(parentId ?? "");
+  return holder !== undefined && holdsDesignStates(holder) ? holder : undefined;
+}
 
 /** What a copy may have of its own in one of its parts. `text` stands for all the runs of a text. */
 export const DESIGN_OVERRIDES = [
@@ -51,8 +67,19 @@ export function readCopyPart(id: string): { readonly copy: string; readonly path
   return at === -1 ? null : { copy: id.slice(0, at), path: id.slice(at + 1) };
 }
 
-/** What every copy calls an element of a component. */
-const partName = ({ id }: DesignElement): string => id;
+/** What every copy calls each element of a component. */
+function partNames(elements: ReadonlyArray<DesignElement>): (element: DesignElement) => string {
+  const owners = new Map<string, string>();
+  for (const { id, props } of elements) {
+    if (typeof props.part !== "string") continue;
+    const owner = owners.get(props.part);
+    // One that was moved here from another state may be the same part as one of this state.
+    if (owner === undefined || id < owner) owners.set(props.part, id);
+  }
+  for (const { id } of elements) owners.set(id, id);
+  return ({ id, props: { part } }) =>
+    typeof part === "string" && owners.get(part) === id ? part : id;
+}
 
 const WHOLE_IMAGE: Settings = { x: 0, y: 0, width: 1, height: 1 };
 /** What says that there is none of a setting, whatever the component has. Null has the component's again. */
@@ -73,13 +100,17 @@ interface Part {
 }
 interface Template {
   readonly component: DesignElement;
+  /** What a copy is called: a state is called as its component. */
+  readonly name: Json | undefined;
   readonly parts: ReadonlyArray<Part>;
   /** All that it was made from: while they are the same objects, so is the template. */
   readonly sources: ReadonlyArray<object | null>;
 }
 
 /** What a copy never has from its component: where it is, and what is said of that one alone. */
-const COMPONENT_ONLY = ["x", "y", "rotation", "hidden", "locked", "role", "preset"];
+const COMPONENT_ONLY = ["x", "y", "rotation", "hidden", "locked", "role", "preset", "part"];
+/** What says nothing of a part of a copy. */
+const FILE_ONLY = ["locked", "role", "part"];
 
 const omit = (props: DesignProps, keys: ReadonlyArray<string>): DesignProps =>
   Object.fromEntries(Object.entries(props).filter(([key]) => !keys.includes(key)));
@@ -116,10 +147,14 @@ function withOwn(type: string, props: DesignProps, own: Json | undefined): Desig
 }
 
 /** The settings of a copy as a whole: those of its component, except where it says its own. */
-function wholeProps(copy: DesignProps, component: DesignElement | undefined): DesignProps {
+function wholeProps(copy: DesignProps, template: Template | null): DesignProps {
   const { overrides: _overrides, ...said } = copy;
-  if (component === undefined) return said;
-  const from = omit(component.props, COMPONENT_ONLY);
+  if (template === null) return said;
+  const { component, name } = template;
+  const from = {
+    ...omit(component.props, [...COMPONENT_ONLY, "name"]),
+    ...(name !== undefined && { name }),
+  };
   const own = withOwn("frame", from, overridesOf(copy)[DESIGN_WHOLE]);
   return mergeDesignProps(own, said);
 }
@@ -152,6 +187,16 @@ const childrenIn = (elements: Elements) => {
   return held;
 };
 
+/** All that an element holds, at every level. */
+function insideOf(
+  held: ReadonlyMap<string, ReadonlyArray<DesignElement>>,
+  id: string,
+): ReadonlyArray<DesignElement> {
+  const inside = [...(held.get(id) ?? [])];
+  for (const element of inside) inside.push(...(held.get(element.id) ?? []));
+  return inside;
+}
+
 /** Reads the components of a file, each once. */
 function templatesIn(elements: Elements) {
   const held = childrenIn(elements);
@@ -165,25 +210,27 @@ function templatesIn(elements: Elements) {
     // One that holds itself is never saved. It would have no end.
     if (component === undefined || !isDesignComponent(component) || open.has(id)) return null;
     open.add(id);
-    const sources: Array<object | null> = [component];
+    const states = statesAround(elements, component);
+    const sources: Array<object | null> = [component, states ?? null];
     const parts: Array<Part> = [];
+    const nameOf = partNames(insideOf(held, id));
     const visit = (holderId: string, holder: string | null) => {
       for (const element of held.get(holderId) ?? []) {
         if (parts.length >= MOST_PARTS) return;
         sources.push(element);
         const { order, type } = element;
-        const path = partName(element);
+        const path = nameOf(element);
         if (type !== DESIGN_COPY) {
           // Nobody holds the parts of a copy: what is locked in the component is no hindrance here.
-          const props = omit(element.props, ["locked", "role"]);
+          const props = omit(element.props, FILE_ONLY);
           parts.push({ path, holder, order, type, props });
           visit(element.id, path);
           continue;
         }
         const inner = templateOf(element.props.component);
         sources.push(inner);
-        const props = wholeProps(element.props, inner?.component);
-        parts.push({ path, holder, order, type: "frame", props: omit(props, ["locked"]) });
+        const props = wholeProps(element.props, inner);
+        parts.push({ path, holder, order, type: "frame", props: omit(props, FILE_ONLY) });
         for (const part of inner === null ? [] : partsOf(element.props, inner)) {
           parts.push({
             ...part,
@@ -200,7 +247,9 @@ function templatesIn(elements: Elements) {
       last !== undefined &&
       last.sources.length === sources.length &&
       last.sources.every((source, index) => source === sources[index]);
-    const template = isSame ? last : { component, parts, sources };
+    const template = isSame
+      ? last
+      : { component, name: (states ?? component).props.name, parts, sources };
     templates.set(component, template);
     known.set(id, template);
     return template;
@@ -216,7 +265,7 @@ function drawCopy(copy: DesignElement, template: Template | null): ReadonlyArray
   if (before !== undefined && before.template === template) return before.elements;
   const { id, version, props } = copy;
   const elements = [
-    { ...copy, type: "frame", props: wholeProps(props, template?.component) },
+    { ...copy, type: "frame", props: wholeProps(props, template) },
     ...(template === null ? [] : partsOf(props, template)).map((part) => ({
       id: idOfPart(copyPartId(id, part.path)),
       parentId: idOfPart(copyPartId(id, part.holder ?? DESIGN_WHOLE)),
@@ -341,7 +390,7 @@ export function detachedCopy(
   idOf: (path: string) => DesignElementId,
 ): ReadonlyArray<Omit<DesignElement, "version">> {
   const template = templatesIn(elements)(copy.props.component);
-  const { component: _component, ...props } = wholeProps(copy.props, template?.component);
+  const { component: _component, ...props } = wholeProps(copy.props, template);
   const { id: _id, version: _version, ...place } = copy;
   const made: Array<Omit<DesignElement, "version">> = [
     { ...place, id: idOf(DESIGN_WHOLE), type: "frame", props },
@@ -349,14 +398,15 @@ export function detachedCopy(
   if (template === null) return made;
   const overrides = overridesOf(copy.props);
   const held = childrenIn(elements);
+  const nameOf = partNames(insideOf(held, template.component.id));
   const visit = (holder: DesignElement, path: string) => {
     for (const element of held.get(holder.id) ?? []) {
       const { order, type } = element;
-      const name = partName(element);
+      const name = nameOf(element);
       const id = idOf(name);
       const parentId = idOf(path);
       if (type !== DESIGN_COPY) {
-        const own = withOwn(type, omit(element.props, ["locked", "role"]), overrides[name]);
+        const own = withOwn(type, omit(element.props, FILE_ONLY), overrides[name]);
         made.push({ id, parentId, order, type, props: own });
         visit(element, name);
         continue;
@@ -378,12 +428,42 @@ export function detachedCopy(
         parentId,
         order,
         type,
-        props: { ...element.props, ...(inside.length > 0 && { overrides: said }) },
+        props: { ...omit(element.props, ["part"]), ...(inside.length > 0 && { overrides: said }) },
       });
     }
   };
   visit(template.component, DESIGN_WHOLE);
   return made;
+}
+
+/**
+ * What makes a copy show another component, as another state of its own. What it says of a part
+ * follows to the part of the same id, else to the only one of that name and type.
+ */
+export function showComponent(
+  elements: Elements,
+  copy: DesignElement,
+  component: string,
+): DesignProps {
+  const read = templatesIn(elements);
+  const [from, to] = [read(copy.props.component), read(component)];
+  const said = Object.entries(overridesOf(copy.props));
+  if (from === null || to === null || said.length === 0) return { component };
+  const there = new Set(to.parts.map(({ path }) => path));
+  const alike = ({ parts }: Template, { type, props }: Part) =>
+    parts.filter((part) => part.type === type && part.props.name === props.name);
+  const overrides = said.flatMap(([path, own]) => {
+    if (path === DESIGN_WHOLE || there.has(path)) return [];
+    const part = from.parts.find((each) => each.path === path);
+    if (part === undefined || typeof part.props.name !== "string") return [];
+    const [twin, ...others] = alike(to, part);
+    if (twin === undefined || others.length > 0 || alike(from, part).length > 1) return [];
+    return [[path, null] as const, [twin.path, own] as const];
+  });
+  return {
+    component,
+    ...(overrides.length > 0 && { overrides: Object.fromEntries(overrides) }),
+  };
 }
 
 /** All that a component draws, as text: the same text is the same look. Null when it is not there. */
@@ -399,6 +479,8 @@ export interface DesignShown {
   /** The component that a copy shows. */
   readonly component?: string | undefined;
   readonly isComponent: boolean;
+  /** It holds the states of a component. */
+  readonly holdsStates?: boolean | undefined;
 }
 export const designShown = ({ id, parentId, type, props }: DesignElement): DesignShown => ({
   id,
@@ -406,11 +488,12 @@ export const designShown = ({ id, parentId, type, props }: DesignElement): Desig
   ...(type === DESIGN_COPY &&
     typeof props.component === "string" && { component: props.component }),
   isComponent: isDesignComponent({ type, props }),
+  holdsStates: holdsDesignStates({ type, props }),
 });
 
 /**
  * The components that stay when `removed` goes, because a copy that stays shows them: each with all
- * it holds, and without those that another one of them holds.
+ * it holds, and with its other states when they go together. Without those that another one holds.
  */
 export function componentsThatStay(
   elements: Iterable<DesignShown>,
@@ -432,12 +515,14 @@ export function componentsThatStay(
   const queue = copies.filter(({ id }) => !removed.has(id)).map(({ component }) => component!);
   for (const id of queue) {
     if (!removed.has(id) || staying.has(id) || all.get(id)?.isComponent !== true) continue;
-    tops.add(id);
-    const inside = [id];
+    const holder = all.get(all.get(id)!.parentId ?? "");
+    const top = holder?.holdsStates === true && removed.has(holder.id) ? holder.id : id;
+    tops.add(top);
+    const inside = [top];
     for (const each of inside) {
       staying.add(each);
       // It is held by the one that was found later.
-      if (each !== id) tops.delete(each);
+      if (each !== top) tops.delete(each);
       const { component } = all.get(each)!;
       if (component !== undefined) queue.push(component);
       inside.push(...(held.get(each) ?? []));

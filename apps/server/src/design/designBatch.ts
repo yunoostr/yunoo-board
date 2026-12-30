@@ -40,8 +40,8 @@ export interface DesignNode {
   readonly deletedWith: string | null;
 }
 
-/** What an element says of components: it is one, or it shows one. */
-export type DesignLink = Pick<DesignShown, "component" | "isComponent">;
+/** What an element says of components: it is one, it holds the states of one, or it shows one. */
+export type DesignLink = Pick<DesignShown, "component" | "isComponent" | "holdsStates">;
 
 /** What an element was before the batch. */
 export type DesignBefore = Pick<DesignNode, "parentId" | "order"> & {
@@ -82,6 +82,9 @@ const invalid = (message: string): never => {
 /** What the settings of an element say of components. */
 export const designLinkIn = (type: string, props: DesignProps): DesignLink | undefined => {
   if (type === "frame" && props.role === "component") return { isComponent: true };
+  if (type === "frame" && props.role === "variants") {
+    return { isComponent: false, holdsStates: true };
+  }
   if (type !== DESIGN_COPY) return undefined;
   const { component } = props;
   return { isComponent: false, ...(typeof component === "string" && { component }) };
@@ -152,7 +155,8 @@ export const planDesignBatch = (input: {
       return;
     }
     // Done again, or taken back from a version, its deletion leaves a component to its copies.
-    if (parentId === DESIGN_KEPT && links.get(id)?.isComponent) return;
+    const kept = links.get(id);
+    if (parentId === DESIGN_KEPT && (kept?.isComponent || kept?.holdsStates)) return;
     if (isSavedDesign(type) !== isDesignShelf(parentId)) {
       invalid(
         isSavedDesign(type)

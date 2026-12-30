@@ -458,7 +458,7 @@ export const designCopyOperations = (input: {
   });
   const propsOf = ({ type, props }: DesignElement) => {
     // The component is the one that is on its page.
-    const { role: _role, component, ...rest } = unlinkedDesignProps(props, isKnown);
+    const { role: _role, part: _part, component, ...rest } = unlinkedDesignProps(props, isKnown);
     return type === DESIGN_COPY ? { ...rest, component: component! } : rest;
   };
   return downwards(byParent(drawn), [seen.get(page.id)!]).map((element) => ({
