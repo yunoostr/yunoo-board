@@ -71,12 +71,13 @@ export function savedSize(
 /**
  * What a text says of its size once the frame of `layout` lets it go, `place` large in it. A side that
  * was estimated is not written down, or it would pass for one that is known: the text is told to grow
- * that way, so the screen measures it.
+ * that way, so the screen measures it. `isTallKnown` when no estimate had a part in how high it is.
  */
 export function freedText(
   element: DesignElement,
   layout: DesignAutoLayout,
   place: DesignLayoutSize,
+  isTallKnown: boolean,
 ): DesignProps {
   const { props } = element;
   const natural = naturalSides(element, layout);
@@ -85,7 +86,9 @@ export function freedText(
       ? savedSize(element, null) !== undefined
       : !natural.includes("horizontal");
   const { grow } = unstretched(element, stretchedSides(element, layout));
-  if (grow !== undefined && isWideKnown) return { grow, width: place.width, height: place.height };
+  if (grow !== undefined && isWideKnown && isTallKnown) {
+    return { grow, width: place.width, height: place.height };
+  }
   if (props.grow !== "width" && !isWideKnown) return { grow: "width", width: null, height: null };
   if (measuredSides(props).length > 0) {
     const isKept = savedSize(element, props.grow === "width" ? null : place.width) !== undefined;

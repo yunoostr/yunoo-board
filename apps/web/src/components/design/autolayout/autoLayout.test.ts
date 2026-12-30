@@ -8,7 +8,7 @@ import { createIn, placeAt, sizeTo } from "../designChanges";
 import { copyDesign, pasteDesign } from "../designClipboard";
 import type { DesignTree } from "../designTree";
 import { freeFrame, layOutFrame, sizeAs, sizingsFor } from "./autoLayout";
-import { layoutGaps } from "./layoutLines";
+import { laidOutIn, layoutGaps, linesOf } from "./layoutLines";
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const after = (file: DesignElements, operations: ReadonlyArray<DesignOperation>) =>
@@ -459,6 +459,33 @@ describe("a drag in a frame that lays out what it holds", () => {
     expect(shown).toEqual(expected);
   });
 
+  // The picture is as wide as its card, and each card as its list.
+  it.each([
+    ["in its card", "photo", { x: 0, y: 45 }, "card", ["words", "photo"]],
+    ["in its card, a little", "photo", { x: 6, y: 6 }, "card", ["photo", "words"]],
+    ["into the next card", "photo", { x: 0, y: 95 }, "next", ["other", "photo"]],
+    ["into the next list", "card", { x: 220, y: -5 }, "second", ["card", "last"]],
+  ])("keeps what is as wide as what holds it %s", (_, id, by, holder, expected) => {
+    for (const mode of ["column", "free"]) {
+      const list = { width: 200, height: 300, ...layout({ mode: "column", gap: 10 }) };
+      const card = { width: 200, height: 80, ...layout({ mode }) };
+      const file = fileOf(
+        ["f", "page", "frame", { ...box(0, 0, 420, 300), ...layout({ mode: "row", gap: 20 }) }],
+        ["first", "f", "frame", list],
+        ["card", "first", "frame", card],
+        ["photo", "card", "rectangle", box(0, 0, 200, 40)],
+        ["words", "card", "rectangle", box(0, 40, 90, 30)],
+        ["next", "first", "frame", card],
+        ["other", "next", "rectangle", box(0, 0, 90, 20)],
+        ["second", "f", "frame", list],
+        ["last", "second", "frame", card],
+      );
+      const { now } = drag(file, [id], by);
+      expect(now.nodes.get(id)?.element.parentId).toBe(holder);
+      if (mode === "column") expect(order(now, holder)).toEqual(expected);
+    }
+  });
+
   it("takes several along, one after the other", () => {
     const { shown, landing } = drag(COLUMN, ["a", "b"], { x: 0, y: 120 });
     expect(shown).toEqual(["c", "a", "b"]);
@@ -526,5 +553,19 @@ describe("the room a frame leaves between what it holds", () => {
       ["y", 0, 40, 115, 7],
     ]);
     expect(gaps({ mode: "column" })).toEqual([]);
+  });
+
+  it("takes what rounding leaves for no other line", () => {
+    const file = fileOf(
+      ["f", "page", "frame", { ...box(0, 0, 100, 90), ...layout({ mode: "row", wrap: true }) }],
+      ...["a", "b", "c", "d"].map((id): Drawn => [
+        id,
+        "f",
+        "rectangle",
+        { width: 33.3337, height: 20 },
+      ]),
+    );
+    const lines = linesOf(laidOutIn(treeOf(file).nodes.get("f")!));
+    expect(lines.map((line) => line.map(({ id }) => id))).toEqual([["a", "b", "c"], ["d"]]);
   });
 });

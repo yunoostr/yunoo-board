@@ -45,14 +45,14 @@ const around = (rects: ReadonlyArray<DesignLayoutRect>): DesignLayoutRect => {
   };
 };
 
-const placesOf = (tree: DesignTree) => {
+const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
   /** Texts whose size nobody saved. */
   const guessed = new Set<string>();
   const measure = (element: DesignElement, width: number | null): DesignLayoutSize => {
     const saved = savedSize(element, width);
     if (saved !== undefined) return saved;
     guessed.add(element.id);
-    return estimatedSize(element, width);
+    return estimate(element, width);
   };
   const layOut = (root: DesignElement) =>
     layOutDesign(root, { childrenOf: tree.childrenOf, roomOf: upright, measure });
@@ -109,6 +109,18 @@ const placesOf = (tree: DesignTree) => {
   };
   return { guessed, upright, within };
 };
+
+/** What `frame` lays out, with the elements whose height an estimate has a part in. */
+const freedPlaces = (tree: DesignTree, frame: DesignElement) => {
+  const now = placesOf(tree);
+  const places = now.within(frame);
+  // The same without any height for these texts: what does not change owes them nothing.
+  const flat = placesOf(tree, (text, width) => ({ ...estimatedSize(text, width), height: 0 }));
+  const others = now.guessed.size === 0 ? places : flat.within(frame);
+  const isTallKnown = (id: string) =>
+    Math.abs(places.get(id)!.height - others.get(id)!.height) < STILL;
+  return { ...now, places, isTallKnown };
+};
 const NOTHING = { x: 0, y: 0, width: 0, height: 0 };
 const saysNoSize = ({ props }: DesignElement) =>
   props.height === undefined && props.grow !== "none";
@@ -150,9 +162,9 @@ export function layoutChange(
   const all = tree.childrenOf(frame.id);
   const children = all.filter(isShown);
   const isLocked = ({ props }: DesignElement) => props.locked === true;
-  const now = placesOf(tree);
 
   if (layout !== null) {
+    const now = placesOf(tree);
     const rects = new Map(children.map((child) => [String(child.id), now.upright(child)]));
     const guessed = now.guessed.size;
     const read = readingOrder(
@@ -190,11 +202,11 @@ export function layoutChange(
     };
   }
 
-  const places = now.within(frame);
+  const { places, isTallKnown, upright, guessed } = freedPlaces(tree, frame);
   const operations: Array<DesignOperation> = [];
   const moved: Array<string> = [];
   for (const child of children) {
-    const props = freedProps(child, was!, places.get(child.id)!, now.upright);
+    const props = freedProps(child, was!, places.get(child.id)!, upright, isTallKnown(child.id));
     if (Object.keys(props).length === 0) continue;
     if (isLocked(child)) moved.push(child.id);
     else operations.push(updateOf(child, props));
@@ -210,7 +222,7 @@ export function layoutChange(
       ...(sizing.vertical === "hug" && { height: size.height }),
     },
     moved,
-    guessed: now.guessed.size,
+    guessed: guessed.size,
   };
 }
 
@@ -225,6 +237,7 @@ const freedProps = (
   layout: DesignAutoLayout,
   place: DesignLayoutRect,
   upright: (element: DesignElement) => DesignLayoutRect,
+  isTallKnown: boolean,
 ): DesignElement["props"] => {
   const { x, y } = boxOf(child);
   const { sizing } = child.props;
@@ -241,7 +254,7 @@ const freedProps = (
   const natural = autoLayoutOf(child) === null ? [] : naturalSides(child, layout);
   const size: DesignElement["props"] =
     child.type === "text"
-      ? freedText(child, layout, place)
+      ? freedText(child, layout, place, isTallKnown)
       : {
           ...(!natural.includes("horizontal") && { width: place.width }),
           ...(!natural.includes("vertical") && child.type !== "line" && { height: place.height }),
@@ -265,9 +278,10 @@ export function sizeOutside(tree: DesignTree, element: DesignElement): DesignEle
   const holder = element.parentId === null ? undefined : tree.get(element.parentId);
   const layout = autoLayoutOf(holder);
   if (holder === undefined || layout === null || !isShown(element)) return {};
-  const now = placesOf(tree);
-  const place = now.within(holder).get(element.id);
+  const { places, isTallKnown, upright } = freedPlaces(tree, holder);
+  const place = places.get(element.id);
   if (place === undefined) return {};
-  const { x: _x, y: _y, ...size } = freedProps(element, layout, place, now.upright);
+  const isKnown = isTallKnown(element.id);
+  const { x: _x, y: _y, ...size } = freedProps(element, layout, place, upright, isKnown);
   return size;
 }

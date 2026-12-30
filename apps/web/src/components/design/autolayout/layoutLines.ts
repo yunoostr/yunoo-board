@@ -5,6 +5,9 @@ import { PAGE_SPACE, placeIn, uprightAround } from "../designGeometry";
 import type { DesignNode } from "../designTree";
 import type { DesignRect } from "../designView";
 
+/** In units of the page, less than this is what rounding leaves. */
+const ROUNDING = 0.01;
+
 export interface LaidOut {
   readonly id: string;
   /** Around all of it, in the frame that holds it. */
@@ -25,7 +28,8 @@ export function linesOf(shown: ReadonlyArray<LaidOut>): ReadonlyArray<ReadonlyAr
   const lines: Array<Array<LaidOut>> = [];
   for (const each of shown) {
     const last = lines.at(-1)?.at(-1);
-    if (last === undefined || each.rect.x < last.rect.x + last.rect.width) lines.push([each]);
+    const isBack = last !== undefined && each.rect.x < last.rect.x + last.rect.width - ROUNDING;
+    if (last === undefined || isBack) lines.push([each]);
     else lines.at(-1)!.push(each);
   }
   return lines;
@@ -81,6 +85,6 @@ export function layoutGaps(frame: DesignNode): ReadonlyArray<LayoutGap> {
             ...below(lines.map(lineEdges)),
           ]
         : between(shown, inside);
-  // Less than this is what is left of a sum, and what is over the next one leaves none.
-  return gaps.filter(({ rect }) => rect.width > 0.01 && rect.height > 0.01);
+  // What is over the next one leaves none.
+  return gaps.filter(({ rect }) => rect.width > ROUNDING && rect.height > ROUNDING);
 }

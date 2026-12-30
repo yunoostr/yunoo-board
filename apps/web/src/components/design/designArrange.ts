@@ -200,7 +200,7 @@ export function moveAll(
   const moving = nodes.map(idOf);
   const stays = (node: DesignNode) => staysPut(tree, node);
   const own = holderOf(tree, held);
-  const holder = stays(held) ? own : holderAt(tree, point, moving, held.box);
+  const holder = stays(held) ? own : holderAt(tree, point, moving, held);
   const step = wholeStep(by, straight);
   if (!stays(held) && autoLayoutOf(tree.nodes.get(holder)?.element) !== null) {
     return moveInLayout(tree, nodes, { held, holder, point, step });

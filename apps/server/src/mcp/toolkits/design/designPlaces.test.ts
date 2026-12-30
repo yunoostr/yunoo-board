@@ -341,6 +341,34 @@ it.effect("words in the middle of a tall row stay there once it is let go", () =
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("a height that comes from an estimate is not written on words in the middle of it", () =>
+  Effect.gen(function* () {
+    const low = { width: 90, text: "Low tide", grow: "height", verticalAlign: "middle" };
+    const make = (height: number) =>
+      drawn(
+        { width: 300, layout: { mode: "row", align: "stretch" } },
+        ["low", "text", low],
+        ["beside", "rectangle", { width: 10, height }],
+      );
+    // As high as its words, which nobody has measured.
+    const guessed = yield* make(5);
+    yield* update(guessed("frame"), { layout: null });
+    const settings = yield* settingsOf(guessed("low"));
+    assert.deepInclude(settings, { width: 90, grow: "height" });
+    assert.notProperty(settings, "height");
+    // As high as what is beside it, however high the words are.
+    const known = yield* make(200);
+    yield* update(known("frame"), { layout: null });
+    assert.deepInclude(yield* settingsOf(known("low")), { height: 200, grow: "none" });
+    // Taken out of the frame, too.
+    const other = yield* make(5);
+    const page = (yield* inFile(other("frame")))!.parentId!;
+    const out = { id: other("low"), version: 1, parent: page, x: 400, y: 5 };
+    assert.isFalse((yield* ask("design_move", out)).isError);
+    assert.notProperty(yield* settingsOf(other("low")), "height");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it("works each of 64 frames in each other out once", () => {
   const LEVELS = 64;
   const frame = (level: number, props: DesignProps): DesignElement => ({
