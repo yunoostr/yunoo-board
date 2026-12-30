@@ -1408,6 +1408,47 @@ it.effect(
     }).pipe(Effect.provide(layerRealThreads)),
 );
 
+it.effect(
+  "forgets the answers under comments of a thread that joins a project, or is deleted",
+  () =>
+    Effect.gen(function* () {
+      yield* saveProjects;
+      const sql = yield* SqlClient.SqlClient;
+      const files = yield* boot;
+      for (const name of ["loose", "deleted"]) {
+        yield* createThread(name, scratch);
+        const page = yield* pageIn(files, inThread(name));
+        yield* change(files, inThread(name), [add(`box-${name}`, page)]);
+        yield* files.besideFile(inThread(name), owner, true, (fileId) =>
+          Effect.all([
+            sql`INSERT INTO design_commented ${sql.insert({
+              file_id: fileId,
+              message_id: name,
+              element_id: `box-${name}`,
+              thread_id: name,
+              bot_id: "sora",
+              comments_json: "[]",
+              position: 0,
+              created_at: "",
+            })}`,
+            sql`INSERT INTO design_comment_changes ${sql.insert({
+              file_id: fileId,
+              batch_id: name,
+              message_id: name,
+              element_id: `box-${name}`,
+            })}`,
+          ]),
+        );
+      }
+      yield* moveThread("loose", scratch, app);
+      yield* files.settleThread(threadId("loose"));
+      yield* deleteThread("deleted");
+      yield* files.settleThread(threadId("deleted"));
+      assert.deepStrictEqual(yield* sql`SELECT message_id FROM design_commented`, []);
+      assert.deepStrictEqual(yield* sql`SELECT message_id FROM design_comment_changes`, []);
+    }).pipe(Effect.provide(layerRealThreads)),
+);
+
 it.effect("mends a project whose thread joined it on a server that knew no kept files", () =>
   Effect.gen(function* () {
     yield* saveProjects;

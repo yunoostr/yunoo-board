@@ -124,13 +124,14 @@ describe("an SVG for a design", () => {
     expect(wasRound('<path d="M0 0h9v9" stroke="none" fill="red"/>')).toBe(false);
   });
 
-  it("gives a shape the first color of its gradient, and counts the gradient", () => {
-    const { shapes, left } = read(
+  it("gives a shape the first color of its gradient, and tells it", () => {
+    const { shapes, left, wasGradient } = read(
       svg(`<defs><linearGradient id="a"><stop stop-color="#0a0"/><stop stop-color="#00f"/>
         </linearGradient></defs><path d="M0 0h9v9" fill="url(#a)"/>`),
     );
     expect(shapes[0]!.props).toMatchObject({ fills: { base: { color: "#00aa00" } } });
-    expect(left).toBe(1);
+    expect([left, wasGradient]).toEqual([0, true]);
+    expect(read(svg('<path d="M0 0h9v9"/>')).wasGradient).toBe(false);
   });
 
   it("takes the colors of a gradient from the one it is made from, and stops if that never ends", () => {
@@ -167,6 +168,23 @@ describe("an SVG for a design", () => {
     expect(left).toBe(0);
   });
 
+  it("counts what shows, not the notes and definitions beside it", () => {
+    const { left } = read(
+      svg(`<sodipodi:namedview xmlns:sodipodi="http://sodipodi.sourceforge.net/x"><b/></sodipodi:namedview>
+        <metadata><b/></metadata><script>1</script>
+        <defs><linearGradient id="a"><stop/></linearGradient><filter id="f"/><clipPath id="part"><path d="M0 0h9"/></clipPath>
+          <clipPath id="all"><rect width="100" height="100" fill="white"/></clipPath></defs>
+        <g clip-path="url(#all)"><path d="M0 0h9v9"/></g>`),
+    );
+    expect(left).toBe(0);
+    const shape = '<path d="M0 0h9v9"/>';
+    for (const cut of ['clip-path="url(#part)"', 'style="mask: url(#m)"', 'filter="url(#f)"']) {
+      const inside = `<clipPath id="part"><path d="M0 0h9"/></clipPath><g ${cut}>${shape}${shape}</g>`;
+      expect(read(svg(inside)).left).toBe(1);
+    }
+    expect(read(svg(`<defs><style>path{fill:red}</style></defs>${shape}`)).left).toBe(1);
+  });
+
   it("runs nothing, loads nothing, and says how much it left out", async () => {
     const { dataset } = document.documentElement;
     // It answers, since a browser does not list what it could not reach.
@@ -191,7 +209,8 @@ describe("an SVG for a design", () => {
     const shape = `<path d="M0 0h9v9" onclick="${ran}" onload="${ran}" filter="url(${outside}/g.svg#a)" fill="url(${outside}/h.svg#a) #0a0" style="mask:url(${outside}/i.svg#a)"/>`;
     const text = svg(`${traps.join("")}${shape}`, `onload="${ran}"`);
     const { shapes, left } = read(text);
-    expect(left).toBe(traps.length);
+    // Not the two scripts, the filter and the unknown one, which show nothing. The shape lacks its own.
+    expect(left).toBe(traps.length - 4 + 1);
     expect(shapes).toHaveLength(1);
     // Nothing of the text comes along, only settings that are made here.
     expect(Object.keys(shapes[0]!.props)).toEqual(["fills"]);
@@ -255,6 +274,60 @@ describe("an SVG for a design", () => {
     // One that took the square of its length would run past the time a test has.
     for (const text of texts) expect(Result.isFailure(readSvg(text))).toBe(true);
     for (const text of drawn) expect(Result.isSuccess(readSvg(text))).toBe(true);
+  });
+
+  it("reads a paint once, however it is spaced out", () => {
+    // Read in every way there is, each of these runs far past the time a test has.
+    const spaces = " ".repeat(20_000);
+    const { shapes, left } = read(
+      svg(`<path d="M0 0h9v9"/><path d="M0 0h9v9" fill="url(${spaces}x"/>
+        <path d="M0 0h9v9" fill="url(#a)${spaces}x"/><path d="M0 0h9v9" style="fill:url(${spaces}x"/>`),
+    );
+    expect([shapes.length, left]).toEqual([1, 3]);
+  });
+
+  it("reads what many shapes inherit once, and counts them all", () => {
+    const shape = '<path d="M0 0h9"/>';
+    // Read again for each shape, it would run past the time a test has.
+    const long = `url(${"#".repeat(1_000_000)}`;
+    expect(problem(svg(`<g fill="${long}">${shape.repeat(15_000)}</g>`))).toBe("too-many-shapes");
+    expect(problem(svg(`<g opacity="0">${shape.repeat(15_000)}</g>`))).toBe("too-many-shapes");
+    const few = read(svg(`<path d="M0 0h9v9"/><g fill="${long}">${shape.repeat(400)}</g>`));
+    expect([few.shapes.length, few.left]).toEqual([1, 400]);
+    // One gradient with a lot in it and no color, that many others are made from.
+    const made = Array.from(
+      { length: 400 },
+      (_, index) =>
+        `<linearGradient id="g${index}" href="#all"/><path d="M0 0h9" fill="url(#g${index})"/>`,
+    );
+    const all = `<linearGradient id="all">${"<a/>".repeat(15_000)}</linearGradient>`;
+    expect(problem(svg(`${all}${made.join("")}`))).toBe("empty");
+  });
+
+  it("puts a shape where its style says, or leaves it out", () => {
+    const box = 'd="M0 0h10v20h-10z"';
+    const styled = (style: string, more = "") =>
+      covers(svg(`<path d="M0 0h1v1"/><path ${box} style="${style}" ${more}/>`))[1];
+    expect(styled("transform: translate(5px, 6px)")).toEqual([5, 6, 10, 20]);
+    expect(styled("transform: translateX(5px) scaleY(2)")).toEqual([5, 0, 10, 40]);
+    expect(styled("transform: rotate(90deg)", 'transform="scale(9)"')).toEqual([-20, 0, 20, 10]);
+    expect(styled("transform: none; transform-origin: center")).toEqual([0, 0, 10, 20]);
+    expect(styled("rotate: none", 'transform-origin="5 5"')).toEqual([0, 0, 10, 20]);
+    for (const style of [
+      "transform: translate(50%)",
+      "transform: rotate(1turn)",
+      "transform: rotate(45)",
+      "transform: scale(2); transform-origin: 5px 5px",
+      "translate: 5px",
+      "d: none; width: 5px",
+    ]) {
+      expect(styled(style)).toBeUndefined();
+      expect(read(svg(`<path d="M0 0h1v1"/><path ${box} style="${style}"/>`)).left).toBe(1);
+    }
+    // Code copied from a page may turn the whole of it.
+    const whole = (style: string) => `<svg style="${style}"><path ${box}/></svg>`;
+    expect(covers(whole("width: 24px; transform: rotate(90deg)"))[0]!.slice(2)).toEqual([20, 10]);
+    expect(read(whole("transform: rotate(1turn)")).left).toBe(1);
   });
 
   it("does not follow groups without end", () => {

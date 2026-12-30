@@ -37,7 +37,15 @@ import {
   importImage,
   type ImportProblem,
 } from "./importImage";
-import { isSvg, LONGEST_SVG, MOST_SHAPES, placeSvg, readSvg, type SvgProblem } from "./pastedSvg";
+import {
+  isSvg,
+  LONGEST_SVG,
+  MOST_SHAPES,
+  placeSvg,
+  type ReadSvg,
+  readSvg,
+  type SvgProblem,
+} from "./pastedSvg";
 
 export interface DesignImages {
   /** Asks for a file, and gives the element what `patch` says of it. */
@@ -190,7 +198,7 @@ export function useDesignImages(input: Input) {
     const placed = placeSvg(drawing, read.success, gt`Pasted icons`, spot.at, spot.room);
     if (placed.ids.length === 0) return saySvg.problem("too-many-shapes");
     if (putDown(spot.page, placed)) {
-      saySvg.changed(read.success.left + placed.left, read.success.wasRound);
+      saySvg.changed(read.success.left + placed.left, read.success);
     }
   };
   const add = async (files: ReadonlyArray<File>, at: DesignPoint | null) => {
@@ -388,15 +396,17 @@ function useSvgMessages() {
       );
     },
     /** What is not as it was in the SVG. */
-    changed: (count: number, wasRound: boolean) => {
-      if (count === 0 && !wasRound) return;
+    changed: (count: number, { wasGradient, wasRound }: ReadSvg) => {
+      if (count === 0 && !wasGradient && !wasRound) return;
       const straight = gt`Design draws the ends and corners of strokes straight.`;
       if (count === 0) {
         toastManager.add(
           stackedThreadToast({
             type: "info",
-            title: gt`The strokes of the SVG are no longer rounded`,
-            description: straight,
+            title: wasGradient
+              ? gt`The gradients of the SVG became plain colors`
+              : gt`The strokes of the SVG are no longer rounded`,
+            description: wasRound ? straight : undefined,
           }),
         );
         return;

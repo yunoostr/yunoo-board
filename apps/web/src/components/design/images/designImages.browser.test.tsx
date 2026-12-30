@@ -450,6 +450,13 @@ it("makes layers of the code of an SVG, and says what it left out", async () => 
   ]);
   expect(JSON.stringify(toast.mock.calls)).toContain("2 elements of the SVG were left out");
   toast.mockClear();
+  paste(
+    '<svg><linearGradient id="a"><stop/></linearGradient><path d="M2 2h9v9" fill="url(#a)"/></svg>',
+  );
+  expect(JSON.stringify(toast.mock.calls)).toContain(
+    "The gradients of the SVG became plain colors",
+  );
+  toast.mockClear();
   paste('<svg stroke="red" stroke-linecap="round"><path d="M2 2h9"/></svg>');
   expect(JSON.stringify(toast.mock.calls)).toContain(
     "The strokes of the SVG are no longer rounded",
@@ -457,7 +464,7 @@ it("makes layers of the code of an SVG, and says what it left out", async () => 
   paste("<svg><path></svg>");
   expect(toast).toHaveBeenCalledTimes(2);
   expect(JSON.stringify(toast.mock.calls[1])).toContain("This SVG was not added");
-  expect(sent).toHaveBeenCalledTimes(2);
+  expect(sent).toHaveBeenCalledTimes(3);
 });
 
 it("takes the shapes of an SVG file, never its picture", async () => {

@@ -37,6 +37,9 @@ const THICKEST = 10_000;
 /** From one gradient to the one it is made from. */
 const MOST_STEPS = 8;
 const XLINK = "http://www.w3.org/1999/xlink";
+/** Of what an element says of its look: a longer one is not read. */
+const LONGEST_VALUE = 1_000;
+const UNREAD = "?";
 const LONGEST_DATA = 200_000;
 const MOST_DATA = DESIGN_LIMITS.batchBytes * 0.75;
 const LONGEST_NAME = 200;
@@ -47,8 +50,10 @@ export type SvgProblem = "too-large" | "too-many-shapes" | "damaged" | "empty";
 export interface ReadSvg {
   readonly name: string | undefined;
   readonly shapes: ReadonlyArray<{ readonly path: DesignPath; readonly props: DesignProps }>;
-  /** How many of its elements are left out, each with all that it holds, or lack a paint. */
+  /** How many elements that show are left out, each with all that it holds, or lack something. */
   readonly left: number;
+  /** Whether a gradient became the one color that stands for it. */
+  readonly wasGradient: boolean;
   /** Whether the ends or corners of a stroke were rounded, where a design has them straight. */
   readonly wasRound: boolean;
 }
@@ -59,6 +64,7 @@ export const isSvg = (text: string) =>
 
 /** As in SVG: a, b, c, d, e, f. */
 type Matrix = readonly [number, number, number, number, number, number];
+const UNMOVED: Matrix = [1, 0, 0, 1, 0, 0];
 const after = ([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Matrix => [
   a * g + c * h,
   b * g + d * h,
@@ -77,8 +83,32 @@ const numbersIn = (list: string) =>
   list
     .trim()
     .split(/[\s,]+/)
-    .map((each) => (NUMBER.test(each) ? Number.parseFloat(each) : Number.NaN));
+    .map((each) => {
+      const [, number, unit] = NUMBER.exec(each) ?? [];
+      return number === undefined || unit !== undefined ? Number.NaN : Number(number);
+    });
 
+/** The unit that a style writes where an attribute has none. */
+const UNITS: Readonly<Record<string, string>> = {
+  translate: "px",
+  translateX: "px",
+  translateY: "px",
+  rotate: "deg",
+  skewX: "deg",
+  skewY: "deg",
+};
+/** The numbers of a step of a transform, as an attribute writes them. */
+function withoutUnits(name: string, list: string): string {
+  const unit = UNITS[name];
+  if (unit === undefined) return list;
+  return list
+    .trim()
+    .split(/[\s,]+/)
+    .map((each) =>
+      each.endsWith(unit) ? each.slice(0, -unit.length) : Number(each) === 0 ? "0" : UNREAD,
+    )
+    .join(" ");
+}
 function matrixOf(name: string, numbers: ReadonlyArray<number>): Matrix | null {
   const [a = Number.NaN, b, c, d, e, f] = numbers;
   const angle = (a * Math.PI) / 180;
@@ -87,8 +117,16 @@ function matrixOf(name: string, numbers: ReadonlyArray<number>): Matrix | null {
       return numbers.length === 6 ? [a, b!, c!, d!, e!, f!] : null;
     case "translate":
       return [1, 0, 0, 1, a, b ?? 0];
+    case "translateX":
+      return [1, 0, 0, 1, a, 0];
+    case "translateY":
+      return [1, 0, 0, 1, 0, a];
     case "scale":
       return [a, 0, 0, b ?? a, 0, 0];
+    case "scaleX":
+      return [a, 0, 0, 1, 0, 0];
+    case "scaleY":
+      return [1, 0, 0, a, 0, 0];
     case "rotate": {
       const [x, y] = [b ?? 0, c ?? 0];
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -103,13 +141,16 @@ function matrixOf(name: string, numbers: ReadonlyArray<number>): Matrix | null {
   }
 }
 /** Null for one that cannot be read: what it moves would be in the wrong place. */
-function transformed(matrix: Matrix, transform: string | null): Matrix | null {
-  if (transform === null) return matrix;
+function transformed(transform: string | null, isStyle: boolean): Matrix | null {
+  if (transform === null || transform === "none") return UNMOVED;
   const step = /[\s,]*([A-Za-z]+)\s*\(([^()]*)\)/y;
-  let whole: Matrix = matrix;
+  let whole = UNMOVED;
   let read = 0;
   for (let found = step.exec(transform); found !== null; found = step.exec(transform)) {
-    const next = matrixOf(found[1]!, numbersIn(found[2]!));
+    const next = matrixOf(
+      found[1]!,
+      numbersIn(isStyle ? withoutUnits(found[1]!, found[2]!) : found[2]!),
+    );
     if (next === null || !next.every(Number.isFinite)) return null;
     whole = after(whole, next);
     read = step.lastIndex;
@@ -132,19 +173,44 @@ const INHERITED = {
   visibility: "visible",
 };
 type Look = Readonly<Record<keyof typeof INHERITED, string>>;
-/** What an element says of its look itself: its `style` before its attributes. */
-function saidBy(element: Element) {
-  const style = new Map(
+const styleOf = (element: Element): ReadonlyMap<string, string> =>
+  new Map(
     (element.getAttribute("style") ?? "").split(";").flatMap((rule) => {
       const colon = rule.indexOf(":");
       const value = rule.slice(colon + 1).replace(/!important\s*$/, "");
-      return colon === -1 ? [] : [[rule.slice(0, colon).trim(), value.trim()] as const];
+      return colon === -1
+        ? []
+        : [[rule.slice(0, colon).trim().toLowerCase(), value.trim()] as const];
     }),
   );
-  return (name: string) => {
+/** What an element says of its look itself: its `style` before its attributes. */
+const saidBy =
+  (element: Element, style = styleOf(element)) =>
+  (name: string) => {
     const value = style.get(name) ?? element.getAttribute(name)?.trim();
-    return value === "inherit" || value === "" ? undefined : value;
+    if (value === undefined || value === "inherit" || value === "") return undefined;
+    return value.length > LONGEST_VALUE ? UNREAD : value;
   };
+const isGiven = (value: string | null | undefined) =>
+  value !== null && value !== undefined && value !== "" && value !== "none";
+/** Other ways for a style to move an element, and to give a shape its outline. They are not read. */
+const MOVES = ["translate", "rotate", "scale", "offset", "offset-path"];
+const OUTLINES = ["d", "x", "y", "cx", "cy", "r", "rx", "ry", "width", "height"];
+const NO_ORIGIN = /^0(?:px)?(?:\s+0(?:px)?)*$/;
+/** How an element is moved in what holds it. Null when that cannot be read. */
+function moveOf(element: Element, style: ReadonlyMap<string, string>): Matrix | null {
+  if (MOVES.some((name) => isGiven(style.get(name)))) return null;
+  const said = style.get("transform");
+  return said === undefined
+    ? transformed(element.getAttribute("transform"), false)
+    : transformed(said, true);
+}
+/** The same for what the root holds, each around the corner of the drawing. */
+function placeOf(element: Element, style: ReadonlyMap<string, string>): Matrix | null {
+  if (OUTLINES.some((name) => style.has(name))) return null;
+  const isMoved = isGiven(style.get("transform") ?? element.getAttribute("transform"));
+  const origin = style.get("transform-origin") ?? element.getAttribute("transform-origin") ?? "0";
+  return isMoved && !NO_ORIGIN.test(origin.trim()) ? null : moveOf(element, style);
 }
 const shareOf = (value: string | undefined) => {
   const [, number, unit] = NUMBER.exec(value ?? "") ?? [];
@@ -224,8 +290,25 @@ function outlineOf(element: Element, view: DesignSize): string | null {
 const isDrawnIn = ({ namespaceURI }: Element) =>
   // Code copied from a page often says nothing of what it is.
   namespaceURI === null || namespaceURI === "http://www.w3.org/2000/svg";
-/** They say something of a drawing and show nothing. */
-const SAYS = new Set(["title", "desc", "metadata"]);
+/** They show nothing themselves. What uses one of them shows it, and is counted there. */
+const UNSEEN = new Set([
+  "title",
+  "desc",
+  "metadata",
+  "defs",
+  "style",
+  "script",
+  "symbol",
+  "clipPath",
+  "mask",
+  "filter",
+  "marker",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+]);
+/** What cuts or covers an element, and a design does not take from an SVG. */
+const COVERS = ["clip-path", "mask", "filter", "marker-start", "marker-mid", "marker-end"];
 function nameOf(element: Element): string | undefined {
   const title = [...element.children].find((each) => isDrawnIn(each) && each.localName === "title");
   const name = (title?.textContent ?? element.getAttribute("id") ?? "").replace(/\s+/g, " ").trim();
@@ -264,10 +347,31 @@ export function readSvg(text: string): Result.Result<ReadSvg, SvgProblem> {
   const zoom = Number.isFinite(scale) ? scale : 1;
 
   const shapes: Array<ReadSvg["shapes"][number]> = [];
-  let isLeft = 0;
+  // A style sheet shows in what it paints, wherever it is written.
+  let isLeft = parsed.getElementsByTagName("style").length;
   let isTooMany = false;
   let wasRound = false;
+  let wasGradient = false;
 
+  /** How many shapes were read, shown or not. */
+  let count = 0;
+
+  // The same few colors come again and again, and one that is inherited comes for every shape.
+  const colors = new Map<string, string | null>();
+  const hexed = (color: string) => {
+    let hex = colors.get(color);
+    if (hex === undefined) colors.set(color, (hex = hexOf(color, pen)));
+    return hex;
+  };
+  const stops = new Map<Element, Element | null>();
+  const firstStopOf = (gradient: Element) => {
+    let stop = stops.get(gradient);
+    if (stop === undefined) {
+      stop = [...gradient.children].find(({ localName }) => localName === "stop") ?? null;
+      stops.set(gradient, stop);
+    }
+    return stop;
+  };
   const gradients = new Map<string, string | null>();
   /** The first color of a gradient, or of the one it takes its colors from. */
   const colorOfGradient = (id: string): string | null => {
@@ -278,9 +382,9 @@ export function readSvg(text: string): Result.Result<ReadSvg, SvgProblem> {
     for (let step = 0; next !== undefined && step < MOST_STEPS; step++) {
       const gradient: Element | null = parsed.getElementById(next);
       if (gradient === null || !/^(?:linear|radial)Gradient$/.test(gradient.localName)) break;
-      const stop = [...gradient.children].find(({ localName }) => localName === "stop");
-      if (stop !== undefined) {
-        color = hexOf(saidBy(stop)("stop-color") ?? "#000000", pen);
+      const stop = firstStopOf(gradient);
+      if (stop !== null) {
+        color = hexed(saidBy(stop)("stop-color") ?? "#000000");
         break;
       }
       const from = gradient.getAttribute("href") ?? gradient.getAttributeNS(XLINK, "href");
@@ -295,17 +399,37 @@ export function readSvg(text: string): Result.Result<ReadSvg, SvgProblem> {
    */
   const colorOf = (paint: string, look: Look): string | null => {
     if (/^(?:none|transparent)$/i.test(paint)) return "none";
-    if (/^currentcolor$/i.test(paint)) return hexOf(look.color, pen);
-    const [, link, instead = ""] = /^url\(\s*["']?([^"')]*)["']?\s*\)\s*(.*)$/.exec(paint) ?? [];
-    if (link === undefined) return hexOf(paint, pen);
+    if (/^currentcolor$/i.test(paint)) return hexed(look.color);
+    if (!/^url\(/i.test(paint)) return hexed(paint);
+    // Step by step: one pattern for it all would share out its spaces in every way there is.
+    const end = paint.indexOf(")");
+    if (end === -1) return null;
+    const link = paint
+      .slice(4, end)
+      .trim()
+      .replace(/^["']|["']$/g, "");
+    const instead = paint.slice(end + 1).trim();
     const color = link.startsWith("#") ? colorOfGradient(link.slice(1)) : null;
+    if (color !== null) wasGradient = true;
     if (color !== null || instead === "") return color;
-    return instead.toLowerCase() === "none" ? "none" : hexOf(instead, pen);
+    return instead.toLowerCase() === "none" ? "none" : hexed(instead);
   };
 
+  /** Many apps cut the whole drawing at its own size, which takes nothing away. */
+  const isWholeClip = (clip: string) => {
+    const held = parsed.getElementById(/^url\(["']?#([^"')]*)/.exec(clip)?.[1] ?? "");
+    const only = held?.childElementCount === 1 ? held.firstElementChild! : null;
+    return (
+      only?.localName === "rect" &&
+      ["x", "y", "transform"].every((name) => !only.hasAttribute(name)) &&
+      Number(only.getAttribute("width")) >= width &&
+      Number(only.getAttribute("height")) >= height
+    );
+  };
   const take = (element: Element, matrix: Matrix, look: Look, opacity: number) => {
     const outline = outlineOf(element, { width, height });
     if (outline === null) return false;
+    count++;
     if (outline === "" || look.visibility !== "visible" || opacity === 0) return true;
     const read = designPathFromSvg(outline);
     if (read === null) return false;
@@ -386,39 +510,55 @@ export function readSvg(text: string): Result.Result<ReadSvg, SvgProblem> {
   };
   const walk = (holder: Element, matrix: Matrix, from: Look, above: number, depth: number) => {
     for (const element of holder.children) {
-      if (shapes.length > MOST_SHAPES) {
+      if (count > MOST_SHAPES) {
         isTooMany = true;
         return;
       }
-      if (isDrawnIn(element) && SAYS.has(element.localName)) continue;
-      if (element.localName === "defs" && element.childElementCount === 0) continue;
-      const say = saidBy(element);
+      // Notes of the app that made it are in words of their own.
+      if (!isDrawnIn(element) || UNSEEN.has(element.localName)) continue;
+      const style = styleOf(element);
+      const say = saidBy(element, style);
       if (say("display") === "none") continue;
-      const next = isDrawnIn(element)
-        ? transformed(matrix, element.getAttribute("transform"))
-        : null;
-      if (next === null) {
+      const place = placeOf(element, style);
+      if (place === null) {
         isLeft++;
         continue;
       }
+      const next = after(matrix, place);
+      const isCovered = COVERS.some((name) => {
+        const cover = say(name);
+        return isGiven(cover) && !(name === "clip-path" && isWholeClip(cover!));
+      });
       const look = Object.fromEntries(
         Object.entries(from).map(([name, value]) => [name, say(name) ?? value]),
       ) as Look;
       const opacity = above * shareOf(say("opacity"));
       if (element.localName === "g" && depth < DESIGN_LIMITS.depth) {
+        if (isCovered) isLeft++;
         walk(element, next, look, opacity, depth + 1);
-      } else if (!take(element, next, look, opacity)) isLeft++;
+      } else if (!take(element, next, look, opacity) || isCovered) isLeft++;
     }
   };
-  const say = saidBy(root);
+  const style = styleOf(root);
+  const say = saidBy(root, style);
+  // Around its middle. As the shapes are put where the pointer is, only how it turns them counts.
+  const turned = moveOf(root, style);
+  if (turned === null) isLeft++;
   const look = Object.fromEntries(
     Object.entries(INHERITED).map(([name, value]) => [name, say(name) ?? value]),
   ) as Look;
-  walk(root, [zoom, 0, 0, zoom, -left * zoom, -top * zoom], look, shareOf(say("opacity")), 1);
-  if (isTooMany || shapes.length > MOST_SHAPES) return Result.fail("too-many-shapes");
+  const seen: Matrix = [zoom, 0, 0, zoom, -left * zoom, -top * zoom];
+  walk(root, after(turned ?? UNMOVED, seen), look, shareOf(say("opacity")), 1);
+  if (isTooMany || count > MOST_SHAPES) return Result.fail("too-many-shapes");
   if (shapes.length === 0) return Result.fail("empty");
   const title = [...root.children].some(({ localName }) => localName === "title");
-  return Result.succeed({ name: title ? nameOf(root) : undefined, shapes, left: isLeft, wasRound });
+  return Result.succeed({
+    name: title ? nameOf(root) : undefined,
+    shapes,
+    left: isLeft,
+    wasGradient,
+    wasRound,
+  });
 }
 
 /** The width of the strokes of what is made smaller. */
