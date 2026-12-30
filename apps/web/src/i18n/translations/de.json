@@ -27711,5 +27711,8 @@
     { "i": 1, "k": "size", "v": "v" },
     " MB."
   ],
-  "5a990a64ced19c24": "Datei wählen"
+  "5a990a64ced19c24": "Datei wählen",
+  "a31569c18e1e332c": "Diese Kopie konnte nicht eingefügt werden",
+  "19dabfc1490272af": "Ihre Schriften konnten nicht gelesen werden. Prüfe deine Verbindung und kopiere sie dann noch einmal.",
+  "8522554b679b425c": "Ihre Schriften liegen auf einem anderen Server. Importiere sie zuerst in dieses Design."
 }

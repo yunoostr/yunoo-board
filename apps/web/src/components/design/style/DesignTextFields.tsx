@@ -25,7 +25,7 @@ import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { DesignNumberField, readNumber } from "../DesignFields";
 import { DesignFontField } from "../fonts/DesignFontField";
-import { fontUses } from "../fonts/fontsOfText";
+import { fontUses, nearestWeight } from "../fonts/fontsOfText";
 import { type DesignTextSetting, textSetting, textSettingPatch } from "../designText";
 import { DesignSection, DesignSelect, useShare } from "./DesignStyleParts";
 
@@ -84,7 +84,13 @@ export function DesignTextFields({
     // Those that at least one of its fonts has.
     fonts.some(({ lightest, heaviest }) => Number(value) >= lightest && Number(value) <= heaviest),
   );
-  const weight = wordOf("fontWeight");
+  const [font, another] = fonts;
+  const said = numberOf("fontWeight");
+  // Letters are drawn in the nearest that their font has.
+  const weight =
+    said === null
+      ? null
+      : String(font === undefined || another !== undefined ? said : nearestWeight(font, said));
   // One between two of these, as an agent may write, has no name.
   if (weight !== null && !weights.some(({ value }) => value === weight)) {
     weights.push({ value: weight, label: weight });

@@ -26,6 +26,7 @@ import { readPreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
+import type { CopiedDesign } from "../designClipboard";
 import { type ImportedFont, importedFont } from "./designFonts";
 import {
   type FontBytes,
@@ -51,6 +52,8 @@ export interface DesignFontFiles {
   readonly read: (font: ImportedFont) => Promise<boolean>;
   /** Null for a server that keeps no fonts. */
   readonly add: ((file: File) => Promise<ImportedFont | FontProblem>) | null;
+  /** Takes the fonts of a copy from the design it was made in. Null when they are all here. */
+  readonly bring: (copied: CopiedDesign) => Promise<null | "failed" | "elsewhere"> | null;
 }
 /** Null where there is no design to keep one beside. */
 export const DesignFontFilesContext = createContext<DesignFontFiles | null>(null);
@@ -157,5 +160,23 @@ export function useDesignFontFiles(
     return added;
   };
 
-  return { imported, read, add: canAdd ? add : null };
+  const bring: DesignFontFiles["bring"] = ({ from, elements: copied }) => {
+    const isHere = new Set(imported.map(({ asset }) => asset));
+    const missing = importedFontsOf(copied).filter(({ asset }) => !isHere.has(asset));
+    if (missing.length === 0 || from === undefined) return null;
+    if (from.environmentId !== environmentId) return Promise.resolve("elsewhere");
+    // The design it was cut in may be this one, where no text has that font any more.
+    if (JSON.stringify(from.target) === JSON.stringify(target)) return null;
+    const { target: holder } = from;
+    return Promise.all(
+      missing.map(({ asset }) =>
+        addAsset({
+          environmentId,
+          input: { target, use: "font", from: { type: "design", target: holder, asset } },
+        }),
+      ),
+    ).then((kept) => (kept.every(({ _tag }) => _tag === "Success") ? null : "failed"));
+  };
+
+  return { imported, read, bring, add: canAdd ? add : null };
 }

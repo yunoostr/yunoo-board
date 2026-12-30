@@ -121,6 +121,7 @@ import { DesignWelcome } from "./DesignWelcome";
 import { uprightAround } from "./designGeometry";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
 import "./fonts/designFontFiles";
+import { usePasteWithFonts } from "./fonts/usePasteWithFonts";
 import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
@@ -330,7 +331,7 @@ export function DesignEditor({
   const deleteSelected = () => {
     if (tree !== null) changeTogether(deleteAll(tree, selectedIds, revision));
   };
-  const paste = (copied: CopiedDesign) => {
+  const putDown = (copied: CopiedDesign) => {
     if (tree === null || !canEdit) return;
     const { operations, ids, rect } = pasteDesign(tree, copied, camera?.get() ?? MIDDLE);
     if (!change(operations)) return;
@@ -338,6 +339,8 @@ export function DesignEditor({
     setTool("select");
     move((view, within) => revealed(view, rect, within));
   };
+  const paste = usePasteWithFonts(putDown);
+  const target = messages?.design;
   const copySelected = (isCut = false) =>
     tree === null
       ? null
@@ -346,6 +349,7 @@ export function DesignEditor({
           saved,
           isCut ? changeable.map(({ element }) => element.id) : selectedIds,
           isCut,
+          target && { environmentId, target },
         );
   const actions: DesignActions = {
     canEdit,

@@ -37,13 +37,16 @@ export function importedFontsOf(elements: Iterable<DesignElement>): ReadonlyArra
   return [...found.values()].sort((one, other) => one.name.localeCompare(other.name));
 }
 
+export const nearestWeight = ({ lightest, heaviest }: TextFont, weight: number) =>
+  Math.min(heaviest, Math.max(lightest, weight));
+
 /** Writes the whole text with a font. A weight that font does not have becomes the nearest it has. */
 export function fontPatch(props: DesignProps, font: TextFont): DesignProps {
   const { name, asset, lightest, heaviest } = font;
   const weightPatch = (settings: DesignProps): DesignProps => {
     const { fontWeight } = settings;
     if (typeof fontWeight !== "number") return {};
-    const nearest = Math.min(heaviest, Math.max(lightest, fontWeight));
+    const nearest = nearestWeight(font, fontWeight);
     return nearest === fontWeight ? {} : { fontWeight: nearest };
   };
   const runs = runsOf(props).flatMap(({ id, settings }) => {

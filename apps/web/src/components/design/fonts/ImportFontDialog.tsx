@@ -31,6 +31,7 @@ export function ImportFontDialog({
   const gt = useGT();
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const chooser = useRef<HTMLInputElement>(null);
   const isOpen = useRef(false);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the font comes in later: this may be closed by then
   useEffect(() => {
@@ -86,21 +87,23 @@ export function ImportFontDialog({
           <Button variant="ghost" onClick={onClose}>
             <T>Cancel</T>
           </Button>
-          <Button disabled={isBusy} render={<label />}>
+          <Button disabled={isBusy} onClick={() => chooser.current?.click()}>
             {isBusy ? <T>Importing…</T> : <T>Choose a file</T>}
-            <input
-              type="file"
-              className="sr-only"
-              accept=".ttf,.otf,.woff,.woff2"
-              disabled={isBusy}
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                // The same file can then be chosen again.
-                event.currentTarget.value = "";
-                if (file !== undefined) void take(file);
-              }}
-            />
           </Button>
+          <input
+            ref={chooser}
+            type="file"
+            className="hidden"
+            aria-hidden
+            tabIndex={-1}
+            accept=".ttf,.otf,.woff,.woff2"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              // The same file can then be chosen again.
+              event.currentTarget.value = "";
+              if (file !== undefined) void take(file);
+            }}
+          />
         </DialogFooter>
       </DialogPopup>
     </Dialog>

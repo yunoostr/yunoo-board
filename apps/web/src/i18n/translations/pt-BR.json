@@ -27550,5 +27550,8 @@
   "bc077857055f6a45": "Importar uma fonte",
   "21179599c152e042": "Importe apenas uma fonte que você tenha o direito de usar: ela fica com este design e vai nos arquivos que você exporta.",
   "0bdeabed8ec20fdb": ["TTF, OTF, WOFF ou WOFF2, até ", { "i": 1, "k": "size", "v": "v" }, " MB."],
-  "5a990a64ced19c24": "Escolher um arquivo"
+  "5a990a64ced19c24": "Escolher um arquivo",
+  "a31569c18e1e332c": "Não foi possível colar esta cópia",
+  "19dabfc1490272af": "Não foi possível ler as fontes dela. Verifique sua conexão e copie-a novamente.",
+  "8522554b679b425c": "As fontes dela estão em outro servidor. Importe-as primeiro neste design."
 }

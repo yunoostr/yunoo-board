@@ -27328,5 +27328,8 @@
     { "i": 1, "k": "size", "v": "v" },
     " MB."
   ],
-  "5a990a64ced19c24": "Välj en fil"
+  "5a990a64ced19c24": "Välj en fil",
+  "a31569c18e1e332c": "Kopian kunde inte klistras in",
+  "19dabfc1490272af": "Dess typsnitt kunde inte läsas. Kontrollera anslutningen och kopiera igen.",
+  "8522554b679b425c": "Dess typsnitt finns på en annan server. Importera dem först till den här designen."
 }

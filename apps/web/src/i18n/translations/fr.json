@@ -27737,5 +27737,8 @@
     { "i": 1, "k": "size", "v": "v" },
     " Mo."
   ],
-  "5a990a64ced19c24": "Choisir un fichier"
+  "5a990a64ced19c24": "Choisir un fichier",
+  "a31569c18e1e332c": "Impossible de coller cette copie",
+  "19dabfc1490272af": "Ses polices n’ont pas pu être lues. Vérifiez votre connexion, puis copiez-la à nouveau.",
+  "8522554b679b425c": "Ses polices sont sur un autre serveur. Importez-les d’abord dans ce design."
 }
