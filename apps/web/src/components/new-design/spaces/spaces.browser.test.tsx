@@ -71,7 +71,12 @@ const viewNow = (open: SpaceRef | null) =>
                 ? [
                     {
                       ...space(SHOP, "Bookshop"),
-                      ...(mocks.image === undefined ? {} : { image: mocks.image as SpaceImage }),
+                      ...(mocks.image === undefined
+                        ? {}
+                        : {
+                            image: mocks.image as SpaceImage,
+                            imageUpdatedAt: "2026-12-10T00:00:00.000Z",
+                          }),
                     },
                   ]
                 : []),
@@ -414,7 +419,9 @@ it("says that a deleted space stays while a server that holds it is away", async
   mocks.run.mockResolvedValue(success({ movedBots: [paul.id] }));
   await using _screen = await screenOf();
   switcher.element().focus();
-  await userEvent.keyboard("{Enter}{ArrowDown}");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByTestId(`space-${HOME}`)).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
   await expect.element(page.getByTestId(`space-${SHOP}`)).toHaveFocus();
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
   await expect
@@ -462,10 +469,10 @@ it("makes one space with the bots of two servers, and says who can write to whom
   await switcher.click();
   await page.getByTestId("space-new").click();
   await page.getByRole("textbox", { name: "Name of the space" }).fill("Summer");
-  await page.getByRole("checkbox", { name: "Inès" }).click();
-  const note = page.getByText("Two bots only write to each other on the same one.");
+  await page.getByRole("checkbox", { name: "Inès, now in Pottery" }).click();
+  const note = page.getByText(/Two bots only write to each other on the same one\.$/);
   await expect.element(note).not.toBeInTheDocument();
-  await page.getByRole("checkbox", { name: "Léa" }).click();
+  await page.getByRole("checkbox", { name: "Léa, now in Garden" }).click();
   await expect.element(note).toBeVisible();
   await page.getByRole("button", { name: "Create the space" }).click();
   await expect
