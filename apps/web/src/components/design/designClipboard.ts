@@ -1,4 +1,4 @@
-/** Copying an element with all it holds, and putting it down again, here or in another design. */
+/** Copying elements with all they hold, and putting them down again, here or in another design. */
 import { type DesignElements } from "@yunoo/client-runtime/state/design";
 import { designSubtree } from "@yunoo/client-runtime/state/design-history";
 import {
@@ -13,11 +13,12 @@ import * as Schema from "effect/Schema";
 
 import { randomUUID } from "~/lib/utils";
 
-import { createIn } from "./designChanges";
-import { placeIn, uprightAround } from "./designGeometry";
-import { type DesignTree, isLocked, spaceOf } from "./designTree";
+import { outermost } from "./designArrange";
+import { createAll, type NewDesignElement } from "./designChanges";
+import { boxAt, PAGE_SPACE, placeIn, uprightAround } from "./designGeometry";
+import { type DesignTree, isLocked, placeOf, spaceOf } from "./designTree";
 import { textOf } from "./designText";
-import { type DesignPoint, type DesignRect, rectOf } from "./designView";
+import { boundsOf, type DesignPoint, type DesignRect } from "./designView";
 
 /** Read by Design only. The text on the clipboard beside it is for everything else. */
 export const DESIGN_CLIPBOARD = "application/x-yunoo-design+json";
@@ -27,7 +28,20 @@ const CopiedDesign = Schema.Struct({
   /** Tells one copy from another, to count how often each was put down. */
   id: Schema.String,
   isCut: Schema.Boolean,
-  /** The copied element, then all it holds, each after what holds it. */
+  /** The copied elements from back to front, each with its box on the page it comes from. */
+  roots: Schema.NonEmptyArray(
+    Schema.Struct({
+      id: DesignElementId,
+      box: Schema.Struct({
+        x: Schema.Finite,
+        y: Schema.Finite,
+        width: Schema.Finite,
+        height: Schema.Finite,
+        rotation: Schema.Finite,
+      }),
+    }),
+  ),
+  /** These elements and all they hold, each after what holds it. */
   elements: Schema.NonEmptyArray(DesignElement),
 });
 export type CopiedDesign = typeof CopiedDesign.Type;
@@ -38,23 +52,32 @@ const decodeCopied = Schema.decodeOption(Written);
 let last: { readonly copied: CopiedDesign; pastes: number } | null = null;
 const listeners = new Set<() => void>();
 
-/** Keeps a copy for the menu's Paste, which a browser does not let read the clipboard. */
+/** Copies the chosen elements as they are saved in `elements`. Null when there is none. */
 export function copyDesign(
+  tree: DesignTree,
   elements: DesignElements,
-  element: DesignElement,
-  isCut: boolean,
-): CopiedDesign {
-  const [root = element, ...held] = designSubtree(elements.values(), element);
-  const copied: CopiedDesign = {
+  ids: ReadonlyArray<string>,
+  isCut = false,
+): CopiedDesign | null {
+  const [root, ...roots] = outermost(tree, ids).map((node) => ({
+    id: node.element.id,
+    box: boxAt(PAGE_SPACE, placeOf(tree, node)),
+  }));
+  const [first, ...others] = [root, ...roots].flatMap((each) => {
+    const element = elements.get(each?.id ?? "");
+    return element === undefined ? [] : designSubtree(elements.values(), element);
+  });
+  if (root === undefined || first === undefined) return null;
+  return {
     format: DESIGN_FORMAT,
     id: randomUUID(),
     isCut,
-    elements: [root, ...held],
+    roots: [root, ...roots],
+    elements: [first, ...others],
   };
-  remember(copied);
-  return copied;
 }
-const remember = (copied: CopiedDesign) => {
+/** Keeps a copy for the menu's Paste, which a browser does not let read the clipboard. */
+export const remember = (copied: CopiedDesign) => {
   last = { copied, pastes: 0 };
   for (const listener of listeners) listener();
 };
@@ -79,59 +102,79 @@ export const textOfCopied = ({ elements }: CopiedDesign) =>
 const STEP = 16;
 
 /**
- * Puts a copy down next to the element it was made from, or in the middle of what is seen when that
- * place is not on this page.
+ * Puts a copy down next to the elements it was made from, or in the middle of what is seen when one
+ * of those places is not on this page.
  */
 export function pasteDesign(
   tree: DesignTree,
-  { id, isCut, elements }: CopiedDesign,
+  { id, isCut, roots, elements }: CopiedDesign,
   middle: DesignPoint,
 ): {
   readonly operations: ReadonlyArray<DesignOperation>;
-  readonly id: string;
+  readonly ids: ReadonlyArray<string>;
   readonly rect: DesignRect;
 } {
-  const [root, ...held] = elements;
-  const source = root.parentId === null ? undefined : tree.nodes.get(root.parentId);
-  const isAtHome =
-    root.parentId === tree.page ||
-    (source !== undefined &&
-      holdsDesignElements(source.element.type) &&
-      !isLocked(tree, source.element.id));
-  const holder = isAtHome && root.parentId !== null ? root.parentId : tree.page;
-  const rect = rectOf(root);
+  const copied = new Map<string, DesignElement>(elements.map((element) => [element.id, element]));
+  const isThere = (holder: string | null | undefined): holder is string => {
+    const node = tree.nodes.get(holder ?? "");
+    return (
+      holder === tree.page ||
+      (node !== undefined &&
+        holdsDesignElements(node.element.type) &&
+        !isLocked(tree, node.element.id))
+    );
+  };
+  const isAtHome = roots.every((root) => isThere(copied.get(root.id)?.parentId));
   const pastes = last?.copied.id === id ? last.pastes++ : 0;
   const away = STEP * (pastes + (isCut && isAtHome ? 0 : 1));
-  const from = isAtHome
-    ? rect
-    : {
-        x: Math.round(middle.x - rect.width / 2) - STEP,
-        y: Math.round(middle.y - rect.height / 2) - STEP,
-      };
-  const at = { x: from.x + away, y: from.y + away };
+  const bounds = boundsOf(roots.map(({ box }) => uprightAround(placeIn(PAGE_SPACE, box))))!;
+  const further = {
+    x: away + (isAtHome ? 0 : Math.round(middle.x - bounds.x - bounds.width / 2) - STEP),
+    y: away + (isAtHome ? 0 : Math.round(middle.y - bounds.y - bounds.height / 2) - STEP),
+  };
   const ids = new Map<string, string>(elements.map((element) => [element.id, randomUUID()]));
-  const newId = ids.get(root.id)!;
-  const { rotation } = root.props;
+  const made = new Map<string, Array<NewDesignElement>>();
+  const rects = roots.flatMap(({ id: from, box }) => {
+    const root = copied.get(from);
+    if (root === undefined) return [];
+    const holder = isAtHome ? root.parentId! : tree.page;
+    const { x, y, rotation } = root.props;
+    const start = isAtHome
+      ? { x: typeof x === "number" ? x : 0, y: typeof y === "number" ? y : 0 }
+      : { x: box.x, y: box.y };
+    const at = { x: start.x + further.x, y: start.y + further.y };
+    const element = {
+      id: ids.get(from)!,
+      type: root.type,
+      props: { ...root.props, ...at, ...(!isAtHome && { rotation: box.rotation }) },
+    };
+    const others = made.get(holder);
+    if (others === undefined) made.set(holder, [element]);
+    else others.push(element);
+    const place = {
+      ...box,
+      ...at,
+      rotation: !isAtHome ? box.rotation : typeof rotation === "number" ? rotation : 0,
+    };
+    return [uprightAround(placeIn(spaceOf(tree, holder), place))];
+  });
+  const isRoot = new Set<string>(roots.map((root) => root.id));
   return {
-    id: newId,
-    rect: uprightAround(
-      placeIn(spaceOf(tree, holder), {
-        ...rect,
-        ...at,
-        rotation: typeof rotation === "number" ? rotation : 0,
-      }),
-    ),
+    ids: roots.map((root) => ids.get(root.id)!),
+    rect: boundsOf(rects) ?? bounds,
     operations: [
-      ...createIn(tree, holder, newId, root.type, { ...root.props, ...at }),
-      ...held.map(({ id: from, parentId, order, type, props }): DesignOperation => ({
-        type: "create",
-        id: DesignElementId.make(ids.get(from)!),
-        // One that is not in the copy goes to the server as it is, which refuses it.
-        parentId: DesignElementId.make(ids.get(parentId ?? "") ?? from),
-        order,
-        elementType: type,
-        props,
-      })),
+      ...[...made].flatMap(([holder, all]) => createAll(tree, holder, all)),
+      ...elements
+        .filter((element) => !isRoot.has(element.id))
+        .map(({ id: from, parentId, order, type, props }): DesignOperation => ({
+          type: "create",
+          id: DesignElementId.make(ids.get(from)!),
+          // One that is not in the copy goes to the server as it is, which refuses it.
+          parentId: DesignElementId.make(ids.get(parentId ?? "") ?? from),
+          order,
+          elementType: type,
+          props,
+        })),
     ],
   };
 }

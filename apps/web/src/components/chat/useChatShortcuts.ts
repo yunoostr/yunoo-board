@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { resolveChatShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import { isElementOfAnyWindow } from "../../lib/ownerWindow";
+import { ownsShortcut } from "../../lib/ownShortcuts";
 import { isTerminalCloseConfirmPending } from "../../lib/terminalCloseConfirm";
 import {
   preventRepeatedTerminalCloseShortcut,
@@ -133,6 +134,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (event.target instanceof Element && event.target.closest("[data-keybinding-capture]")) {
       return;
     }
+    if (ownsShortcut(event)) return;
     const { keybindings } = input;
     if (preventRepeatedTerminalCloseShortcut(event, keybindings)) {
       event.stopPropagation();

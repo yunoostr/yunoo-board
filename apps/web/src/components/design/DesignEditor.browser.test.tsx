@@ -41,6 +41,8 @@ const elements = new Map(
 );
 
 const sent = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
+/** Whether each batch goes on top of what someone else did meanwhile. */
+const onTop = vi.fn<(isOnTop: boolean | undefined) => void>();
 const turned = vi.fn<(way: "undo" | "redo") => string | null>(() => null);
 const designOf = (shown: typeof elements, revision = 1): DesignEditorProps["design"] => ({
   file: { format: 1, revision, elements: shown, batches: [] },
@@ -48,7 +50,10 @@ const designOf = (shown: typeof elements, revision = 1): DesignEditorProps["desi
   failure: null,
   error: null,
   refresh: () => {},
-  change: sent,
+  change: (operations, isOnTop) => {
+    sent(operations);
+    onTop(isOnTop);
+  },
   canUndo: true,
   canRedo: false,
   turn: turned,
@@ -58,8 +63,9 @@ const LARGE = 1150;
 const NARROW = 520;
 let files = 0;
 /** A file of its own each time, so no page or position is left from the test before. */
-const open = async (width: number, shown = elements) => {
+const open = async (width: number, shown = elements, readOnly = false) => {
   sent.mockClear();
+  onTop.mockClear();
   turned.mockClear();
   await page.viewport(1280, 720);
   const fileKey = `file-${++files}`;
@@ -70,7 +76,7 @@ const open = async (width: number, shown = elements) => {
         environmentId={environmentId}
         fileKey={fileKey}
         design={design}
-        readOnly={false}
+        readOnly={readOnly}
         maximized={at === LARGE}
         onToggleMaximized={() => {}}
       />
@@ -406,4 +412,203 @@ it("shows a color under a drag and sends it once, when it ends", async () => {
   point("pointerup", width / 3);
   await expect.poll(background).toBe(before);
   expect(sent).toHaveBeenCalledOnce();
+});
+
+describe("several elements", () => {
+  const shift = { force: true, modifiers: ["Shift" as const] };
+  const chosen = () =>
+    Array.from(document.querySelectorAll<HTMLElement>("[data-design-outline]"))
+      .map(({ dataset }) => dataset.designOutline)
+      .sort();
+  const ready = () =>
+    expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(3);
+  const selectAll = async () => {
+    await ready();
+    await drawn("left").click({ force: true });
+    await drawn("right").click(shift);
+    await drawn("note").click(shift);
+    await expect.poll(chosen).toEqual(["left", "note", "right"]);
+  };
+  const lockedNote = new Map(elements).set("note", {
+    ...elements.get("note")!,
+    props: { ...elements.get("note")!.props, locked: true },
+  });
+  /** A drag by a mouse from one place of the canvas to another, in pixels on screen. */
+  const drag = (from: { x: number; y: number }, by: { x: number; y: number }) => {
+    const surface = page.getByRole("application").element();
+    surface.setPointerCapture = () => {};
+    const point = (kind: string, share: number) =>
+      surface.dispatchEvent(
+        new PointerEvent(kind, {
+          bubbles: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          buttons: kind === "pointerup" ? 0 : 1,
+          // Without guides, so the numbers are those of the hand.
+          ctrlKey: true,
+          clientX: from.x + by.x * share,
+          clientY: from.y + by.y * share,
+        }),
+      );
+    point("pointerdown", 0);
+    point("pointermove", 0.5);
+    point("pointermove", 1);
+    return { end: () => point("pointerup", 1) };
+  };
+  const middleOf = (name: string) => {
+    const { x, y, width, height } = drawn(name).element().getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  };
+  const press = (keys: string) => userEvent.keyboard(keys);
+
+  it("are chosen with Shift, one by one, and let go with Escape", async () => {
+    await using _ = await open(LARGE);
+    await selectAll();
+    await expect.element(page.getByRole("heading", { name: "3 elements" })).toBeVisible();
+    expect(getSelection()!.toString()).toBe("");
+    await expect.element(page.getByText("Selected: 3 elements")).toBeInTheDocument();
+    await drawn("right").click(shift);
+    await expect.poll(chosen).toEqual(["left", "note"]);
+    await press("{Escape}");
+    await expect.poll(() => document.querySelector("[data-design-selection]")).toBeNull();
+    await press("{Control>}a{/Control}");
+    await expect.poll(chosen).toEqual(["left", "note", "right"]);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("are chosen by an area drawn over a part of them", async () => {
+    await using _ = await open(LARGE);
+    await ready();
+    const [left, right] = [middleOf("left"), middleOf("right")];
+    const start = { x: (left.x + right.x) / 2, y: left.y - 20 };
+    const area = drag(start, { x: right.x - start.x, y: 30 });
+    await expect.poll(() => document.querySelector("[data-design-area]")).not.toBeNull();
+    area.end();
+    await expect.poll(() => document.querySelector("[data-design-area]")).toBeNull();
+    await expect
+      .poll(() => document.querySelector("[data-design-label='right']")!.ariaPressed)
+      .toBe("true");
+    expect(document.querySelector("[data-design-label='left']")!.ariaPressed).toBe("false");
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("move in one batch that is refused whole, without the one that is locked", async () => {
+    await using _ = await open(LARGE, lockedNote);
+    await selectAll();
+    drag(middleOf("left"), { x: 40, y: 0 }).end();
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent.mock.calls[0]![0].map(({ type, id }) => [type, id])).toEqual([
+      ["update", "left"],
+      ["update", "right"],
+    ]);
+    expect(onTop.mock.calls).toEqual([[false]]);
+  });
+
+  it("are deleted, copied beside and put in a group by keys, each time in one batch", async () => {
+    await using _ = await open(LARGE);
+    await selectAll();
+    await press("{Control>}d{/Control}");
+    expect(sent.mock.calls[0]![0].map(({ type }) => type)).toEqual(["create", "create", "create"]);
+    sent.mockClear();
+    await press("{Escape}{Control>}a{/Control}{Control>}g{/Control}");
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent.mock.calls[0]![0].filter(({ type }) => type === "create")).toEqual([
+      expect.objectContaining({ elementType: "group", parentId: "first" }),
+    ]);
+    sent.mockClear();
+    await press("{Control>}a{/Control}{Delete}");
+    expect(sent.mock.calls[0]![0].map(({ type }) => type)).toEqual(["delete", "delete", "delete"]);
+  });
+
+  it("are locked and hidden together by keys, and a key that is held does it once", async () => {
+    await using _ = await open(LARGE);
+    await selectAll();
+    const root = page.getByRole("application").element();
+    const key = (repeat: boolean) =>
+      root.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "L",
+          ctrlKey: true,
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+          repeat,
+        }),
+      );
+    // The browser gets neither: it has a shortcut of its own there.
+    expect([key(false), key(true)]).toEqual([false, false]);
+    expect(sent.mock.calls).toEqual([
+      [["left", "note", "right"].map((id) => update(id, { locked: true })[0])],
+    ]);
+  });
+
+  it("are not exported together: the export says so and makes no file", async () => {
+    await using _ = await open(LARGE);
+    await ready();
+    const several = page.getByText(/^One element, group or frame is exported at a time/);
+    const preview = page.getByRole("img", { name: "Preview of the export" });
+    await drawn("left").click({ force: true });
+    await page.getByRole("button", { name: "Export" }).click();
+    await expect.element(preview).toBeVisible();
+    await drawn("right").click(shift);
+    await expect.element(several).toBeVisible();
+    await expect.element(preview).not.toBeInTheDocument();
+    await drawn("right").click(shift);
+    await expect.element(preview).toBeVisible();
+  });
+
+  it("get the gap that is typed", async () => {
+    await using _ = await open(LARGE);
+    await selectAll();
+    await page.getByRole("textbox", { name: "Horizontal space between them" }).fill("48");
+    await press("{Enter}");
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent.mock.calls[0]![0]).toHaveLength(2);
+  });
+
+  it("have a menu at a right click, which first selects what is under it", async () => {
+    await using _ = await open(LARGE);
+    await ready();
+    await drawn("left").click({ force: true });
+    await drawn("right").click({ force: true, button: "right" });
+    await expect
+      .poll(() => document.querySelector("[data-design-label='right']")!.ariaPressed)
+      .toBe("true");
+    await expect
+      .element(page.getByRole("menuitem", { name: /^Ungroup/ }))
+      .toHaveAttribute("aria-disabled", "true");
+    await page.getByRole("menuitem", { name: /^Lock/ }).click();
+    expect(sent.mock.calls).toEqual([[update("right", { locked: true })]]);
+    expect(onTop.mock.calls).toEqual([[true]]);
+    await expect.poll(() => document.querySelector("[role='menu']")).toBeNull();
+    // The keys work on the drawing again.
+    await press("{Delete}");
+    expect(sent).toHaveBeenCalledTimes(2);
+  });
+
+  it("are chosen one tap after the other, without a keyboard", async () => {
+    await using _ = await open(NARROW);
+    await ready();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Select several" }).click();
+    await drawn("left").click({ force: true });
+    await drawn("right").click({ force: true });
+    await expect.poll(chosen).toEqual(["left", "right"]);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await drawn("right").click({ force: true });
+    await expect.poll(chosen).toEqual([]);
+  });
+
+  it("are chosen and never changed on a device that may only look", async () => {
+    await using _ = await open(LARGE, elements, true);
+    await selectAll();
+    drag(middleOf("left"), { x: 40, y: 0 }).end();
+    await selectAll();
+    await press("{Delete}{Control>}d{/Control}{Control>}g{/Control}]");
+    await press("{Control>}{Shift>}l{/Shift}{/Control}");
+    await drawn("right").click({ force: true, button: "right" });
+    await expect.element(page.getByRole("menuitem", { name: /^Copy/ })).toBeVisible();
+    expect(document.querySelectorAll("[role='menuitem']")).toHaveLength(1);
+    expect(sent).not.toHaveBeenCalled();
+  });
 });

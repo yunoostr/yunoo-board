@@ -2,6 +2,7 @@
  * The operations of what a hand does on the canvas. A gesture shows them on the elements that are
  * there and sends them when it ends, so what is seen while dragging is what is saved.
  */
+import { withDesignOperations } from "@yunoo/client-runtime/state/design";
 import {
   type DesignElement,
   DesignElementId,
@@ -21,12 +22,14 @@ import {
   intoSpace,
   lineEndAt,
   linePlace,
+  PAGE_SPACE,
   resizedPlace,
   rounded,
   sizedPlace,
+  spaceInside,
 } from "./designGeometry";
 import { editedRuns, measuredText, mergedText, newRuns, textOf } from "./designText";
-import { type DesignNode, type DesignTree, placeOf, spaceOf } from "./designTree";
+import { type DesignNode, type DesignTree, designTree, placeOf, spaceOf } from "./designTree";
 import { type DesignPoint, type DesignRect, drawnRect, type DesignSize } from "./designView";
 
 type Operations = ReadonlyArray<DesignOperation>;
@@ -68,68 +71,148 @@ export const deleteOf = (
   seenRevision,
 });
 
+/** What `holder` has, from back to front. */
 export const heldBy = (tree: DesignTree, holder: string) =>
   (holder === tree.page ? tree.top : (tree.nodes.get(holder)?.children ?? [])).map(
     ({ element }) => element,
   );
 
-/** A new element in front of all that `holder` has. */
-export function createIn(
+export interface NewDesignElement {
+  readonly id: string;
+  readonly type: string;
+  readonly props: DesignProps;
+}
+
+/**
+ * New elements in `holder`, from back to front. `index` is their place among the others there; they
+ * go in front of all without one.
+ */
+export function createAll(
   tree: DesignTree,
   holder: string,
-  id: string,
-  elementType: string,
-  props: DesignProps,
+  made: ReadonlyArray<NewDesignElement>,
+  index?: number,
 ): Operations {
   const siblings = heldBy(tree, holder);
-  const { orders, moved } = placeDesignElements(siblings, siblings.length);
+  const { orders, moved } = placeDesignElements(siblings, index ?? siblings.length, made.length);
   return [
     ...makeRoom(siblings, moved),
-    {
+    ...made.map(({ id, type, props }, at): DesignOperation => ({
       type: "create",
       id: DesignElementId.make(id),
       parentId: DesignElementId.make(holder),
-      order: orders[0]!,
-      elementType,
+      order: orders[at]!,
+      elementType: type,
       props,
-    },
+    })),
   ];
 }
 
+/** A new element in front of all that `holder` has. */
+export const createIn = (
+  tree: DesignTree,
+  holder: string,
+  id: string,
+  type: string,
+  props: DesignProps,
+): Operations => createAll(tree, holder, [{ id, type, props }]);
+
 const PLACE_SETTINGS = ["x", "y", "width", "height", "rotation"] as const;
 
+/** Where an element goes on the page, and what holds it there. */
+export interface DesignPlaced {
+  readonly id: string;
+  readonly place: DesignPlace;
+  readonly holder: string;
+  /** Other settings that go with it. */
+  readonly more?: DesignProps;
+}
+
 /**
- * Puts an element at a place on the page, held by `holder`. Nothing when it is there already.
- * `index` is its place among the others there, from back to front: a new holder has it in front.
+ * Puts elements at places on the page. Nothing for one that is there already. They are given from
+ * back to front, and those that come into a holder go in front of what it has, or at `index` among
+ * the others there.
  */
-export function placeAt(
+export function placeAll(
+  tree: DesignTree,
+  placed: ReadonlyArray<DesignPlaced>,
+  index?: number,
+): Operations {
+  const updates: Array<DesignOperation> = [];
+  const coming = new Map<string, Array<DesignElement>>();
+  for (const { id, place, holder, more = {} } of placed) {
+    const node = tree.nodes.get(id);
+    if (node === undefined || (holder !== tree.page && !tree.nodes.has(holder))) continue;
+    const { element } = node;
+    const box = boxAt(spaceOf(tree, holder), place);
+    // Compared as it would be written now, so rounding alone changes nothing.
+    const before = boxAt(spaceOf(tree, element.parentId), placeOf(tree, node));
+    const changed = PLACE_SETTINGS.filter((setting) => box[setting] !== before[setting]);
+    const props = {
+      ...Object.fromEntries(changed.map((setting) => [setting, box[setting]])),
+      ...more,
+    };
+    if (Object.keys(props).length > 0) updates.push(updateOf(element, props));
+    if (element.parentId === holder && index === undefined) continue;
+    const others = coming.get(holder);
+    if (others === undefined) coming.set(holder, [element]);
+    else others.push(element);
+  }
+  const moves = [...coming].flatMap(([holder, elements]) => {
+    const siblings = heldBy(tree, holder).filter((sibling) => !elements.includes(sibling));
+    const at = Math.min(index ?? siblings.length, siblings.length);
+    const { orders, moved } = placeDesignElements(siblings, at, elements.length);
+    return [
+      ...makeRoom(siblings, moved),
+      ...elements.map((element, each) =>
+        moveOf(element, orders[each]!, DesignElementId.make(holder)),
+      ),
+    ];
+  });
+  return [...moves, ...updates];
+}
+
+/** Puts one element at a place on the page, as `placeAll` does. */
+export const placeAt = (
   tree: DesignTree,
   id: string,
   place: DesignPlace,
   holder: string,
   more: DesignProps = {},
   index?: number,
+): Operations => placeAll(tree, [{ id, place, holder, more }], index);
+
+/**
+ * A group without a size of its own is as large as what it holds, and turns around its middle: with
+ * something more or less in it, a turned one would take all the rest along. `holders` are those that
+ * `operations` change something in.
+ */
+export function withGroupsStill(
+  tree: DesignTree,
+  operations: Operations,
+  holders: ReadonlyArray<string>,
 ): Operations {
-  const node = tree.nodes.get(id);
-  if (node === undefined || (holder !== tree.page && !tree.nodes.has(holder))) return [];
-  const { element } = node;
-  const box = boxAt(spaceOf(tree, holder), place);
-  // Compared as it would be written now, so rounding alone changes nothing.
-  const before = boxAt(spaceOf(tree, element.parentId), placeOf(tree, node));
-  const changed = PLACE_SETTINGS.filter((setting) => box[setting] !== before[setting]);
-  const props = {
-    ...Object.fromEntries(changed.map((setting) => [setting, box[setting]])),
-    ...more,
-  };
-  const update = Object.keys(props).length === 0 ? [] : [updateOf(element, props)];
-  if (element.parentId === holder && index === undefined) return update;
-  const siblings = heldBy(tree, holder).filter((sibling) => sibling.id !== id);
-  const { orders, moved } = placeDesignElements(siblings, index ?? siblings.length);
-  return [
-    ...makeRoom(siblings, moved),
-    moveOf(element, orders[0]!, DesignElementId.make(holder)),
-    ...update,
-  ];
+  const elements = new Map([...tree.nodes].map(([id, { element }]) => [id, element]));
+  const all = [...operations];
+  for (const start of holders) {
+    for (let at: string | null = start; at !== null;) {
+      const before = tree.nodes.get(at);
+      if (before === undefined) break;
+      const { element, box } = before;
+      if (element.type === "group" && box.rotation !== 0) {
+        const now = designTree(withDesignOperations(elements, all), tree.page, tree.fonts);
+        const after = now.nodes.get(at)?.box ?? box;
+        const [was, is] = [spaceInside(PAGE_SPACE, box), spaceInside(PAGE_SPACE, after)];
+        const x = rounded(after.x + was.x - is.x, 3);
+        const y = rounded(after.y + was.y - is.y, 3);
+        if (x !== rounded(after.x, 3) || y !== rounded(after.y, 3)) {
+          all.push(updateOf(element, { x, y }));
+        }
+      }
+      at = element.parentId;
+    }
+  }
+  return all;
 }
 
 const solid = (color: string): DesignProps => ({ base: { order: "a0", kind: "solid", color } });
@@ -252,7 +335,7 @@ export function retype(
 }
 
 /** A path says its points in units, so another size writes them again. */
-const scaledPath = (data: string, across: number, down: number) => {
+export const scaledPath = (data: string, across: number, down: number) => {
   let isAcross = false;
   return data.replace(/-?(?:\d+\.?\d*|\.\d+)/g, (written, at: number) => {
     isAcross = !isAcross;
@@ -295,13 +378,14 @@ export function resize(
   handle: DesignHandle,
   by: DesignPoint,
   keepsShape: boolean,
+  isExact?: { readonly x: boolean; readonly y: boolean },
 ): Operations {
   const node = tree.nodes.get(id);
   if (node === undefined) return [];
   const { type, props } = node.element;
   const place = placeOf(tree, node);
-  const heightFor = (width: number) => heightIn(props, width);
-  const to = resizedPlace(place, handle, by, keepsShape, type === "text" ? heightFor : undefined);
+  const heightFor = type === "text" ? (width: number) => heightIn(props, width) : undefined;
+  const to = resizedPlace(place, handle, by, keepsShape, heightFor, isExact);
   const grow = handle.y === 0 && !keepsShape ? "height" : "none";
   return placeSized(tree, id, { from: place, to, grow });
 }
