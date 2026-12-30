@@ -520,6 +520,13 @@
     ["machine"],
     " ne peut pas l’arrêter : refaites le lien avec plus d’accès, ou arrêtez le travail là-bas."
   ],
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      { "=1": "Clore le fil fini", "other": ["Clore les ", ["count"], " fils finis"] }
+    ]
+  ],
   "911942606f91a955": "le service",
   "c1d271399b06019d": [["service"], " n'a pas dit si cette étape a abouti."],
   "7595b3c16551e06c": [
@@ -1467,6 +1474,13 @@
         "one": ["Message envoyé à ", ["count"], " bot"],
         "other": ["Messages envoyés à des bots (", ["count"], ")"]
       }
+    ]
+  ],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      { "one": "Échec de la clôture du fil", "other": "Échec de la clôture des fils" }
     ]
   ],
   "a80100cb3e0d8e3e": [
@@ -3504,6 +3518,7 @@
   "50a7302620702fd1": "Envoi des commentaires à OpenAI...",
   "56b08973f1be2a25": "Commentaires envoyés à OpenAI",
   "46192a8d0101dc1d": ["ID du fil : ", ["feedbackId"]],
+  "f401263313450c8f": ["Nouveau fil avec ", ["name"]],
   "dd07bcf545851ad4": "Impossible d’envoyer les commentaires à OpenAI",
   "b194c0c461e28712": ["Commentaires envoyés à OpenAI.\n\nID du fil : `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Impossible d’envoyer les commentaires à OpenAI.\n\n", ["errorMessage"]],
@@ -4945,6 +4960,7 @@
       }
     ]
   ],
+  "2441e068739320f6": "Aucun fil clos.",
   "d939d78e94ce6bfa": [
     [
       "status",
@@ -5534,6 +5550,7 @@
     ]
   ],
   "49b406b255637447": "Aperçu limité aux fichiers de moins de 50 Mo.",
+  "c4dbb6883ec24931": "Les autres fils",
   "ad271893f311ae30": "Cette archive contient plus de 2 048 entrées.",
   "81cddad25a0e45f4": "Un chemin de l’archive est trop long pour l’aperçu.",
   "a8d5b9d8311f2ff6": "L’archive décompressée dépasse la taille ou le taux de compression autorisés pour l’aperçu.",
@@ -5806,6 +5823,7 @@
   "7eaa841d81fefcf1": "Arrêter l’enregistrement du navigateur d’aperçu",
   "f2e60853b738f9df": "Lister les simulateurs et émulateurs",
   "e302d19ce54a659b": "Ouvrir un appareil dans le panneau Appareil",
+  "63b28777a7708288": ["Groupe : ", ["name"]],
   "23556f5bd5185c9e": "Prendre une capture d’écran de l’appareil",
   "0cc9f1ce3cd262ed": "Fermer un appareil",
   "db33e42cde6e999b": "Exécuter une tâche planifiée",
@@ -8865,6 +8883,7 @@
   ],
   "5ac1024352ce36a5": "Contenu des paramètres",
   "dc06ede61ff5d1cc": "Rétablir les valeurs par défaut de l’appareil",
+  "e3e6db52806761fd": "Tous vos fils sont en onglets.",
   "dc82afec0b71a847": [
     "Reconnectez ",
     {
@@ -10358,6 +10377,7 @@
   "43fd78982dfdb01f": "Description",
   "6522807e51cb29f1": "État",
   "a4627c1533e29c7d": "Priorité",
+  "f772d6a66b1cd4b2": ["Fils de ", ["name"]],
   "9eccae11c9ff1fc9": "Urgent",
   "b8a476b047eed214": "Élevée",
   "1385dbf1d12edecf": "Moyenne",
@@ -11979,6 +11999,7 @@
   "80391d61ed9e0839": "Reprendre le fil",
   "c15fea239e040477": "Ouvrir la zone de saisie pour compacter et envoyer",
   "6ed1f6ebea9e3f63": "Envoyer le message",
+  "a8761ecd3b7d56a3": "Aucun fil ne porte ce nom.",
   "ec537f9a128255ed": "L’instantané n’est plus disponible.",
   "ea6854b703167275": "L’instantané n’est pas prêt à être copié.",
   "27462e1470f4846e": "Préparation de la saisie vocale",
@@ -12255,6 +12276,7 @@
   ],
   "5bd30d8401172eb3": ["Résumer ", ["tokens"], " tokens d’historique, puis envoyer"],
   "b0ddc339e97e7f96": ["Compacter ", ["tokens"], " tokens d’historique avant l’envoi"],
+  "2f2882a3bdc6b7fe": ["Lancé par un agent sur ", ["machine"], ", par un environnement lié."],
   "5f76b92791b4a117": ["Le prochain envoi garde les ", ["tokens"], " tokens."],
   "9019ea486c8c2827": ["Le prochain envoi compacte d’abord ", ["tokens"], " tokens."],
   "cd47d1c21cf0e7be": "Cliquez pour compacter d’abord",
@@ -12525,6 +12547,7 @@
   ],
   "40feda290b02e463": ["Langage : ", ["language"]],
   "851e344cd1d660bb": "Désactiver le retour à la ligne",
+  "96e36e0333af5535": "Fils clos",
   "7680872380257a67": "Retour à la ligne",
   "7e1af7e45a4afe12": "Copier le code",
   "66b65f235fdd01aa": "Actions du bloc de code",
@@ -13787,6 +13810,7 @@
   "bc532b0bba892d14": "Langue non prise en charge",
   "e2fe96d6d0d0df20": "Démarrage impossible",
   "48d07cf868d5d835": "Enregistrement interrompu",
+  "02dc8d200d849970": "En veille",
   "a69eb07b7056a217": "Impossible de terminer",
   "030c223510aac9d2": "Échec de la transcription",
   "7451ec36a3e4cc08": "Brouillon modifié",
@@ -13937,6 +13961,7 @@
   "782f53e41d8cb118": "Accès complet",
   "6420d1b544e25bc0": "Autoriser les commandes et les modifications sans demander.",
   "f3e628efe079a3fc": [["organization"], " limite les fils au mode ", ["mode"], "."],
+  "63d955f9044c30de": ["PR ", ["number"]],
   "cbe29abb29b7b6e7": "Environnement et worktree",
   "4a5b2fa42b4f00e5": "Branche et pull request",
   "aa3c0b142e86e0b7": "Modifications",
@@ -15851,6 +15876,7 @@
   "cc423ba542c74378": "Recharger",
   "148cf2b3cf1dc68a": "L’API du presse-papiers est indisponible lors de la copie du code de connexion.",
   "462408c0af7ee994": "Impossible de copier le code de connexion dans le presse-papiers.",
+  "37b03ee01452744a": ["Chercher dans les fils de ", ["name"]],
   "b9c52595a28114dd": "Impossible d’installer.",
   "9b69b797e414b981": ["Impossible de lancer la connexion à ", ["agent"], "."],
   "c870f332717d2183": "Impossible de se connecter. Réessayez.",
@@ -18088,6 +18114,7 @@
       }
     ]
   ],
+  "92f67a0fb7be7d44": "Afficher les fils plus anciens",
   "753a8edf1dfd394e": [
     [
       "term",
@@ -20365,6 +20392,7 @@
     ]
   ],
   "b0627a486502b587": "Association impossible avec cet élément",
+  "2b05846151e29d75": "Revenir aux fils ouverts",
   "265d3037f20e74a3": [
     [
       "count",
@@ -22750,6 +22778,7 @@
   "80689a0dc7d82e6c": "Instructions pour le titre des fils",
   "3536e53c8aeccfaa": "Restaurer les paramètres par défaut ?",
   "921adb918d97c345": ["Seront réinitialisés : ", ["settings"], "."],
+  "23b77d8f1b6364dc": "Les fils plus anciens n'ont pas pu être chargés. Réessayer",
   "ca14743711c0ef6a": "Impossible de restaurer les paramètres du thème",
   "6fe6f36c8f891637": "Jours d’inactivité avant la clôture automatique",
   "6274c9c302ffafc6": "Barre latérale",
@@ -22900,6 +22929,7 @@
   "c711b55bc1500f08": "Réorienter",
   "e79128045796685d": "Panneau latéral",
   "d81dc62319ba223e": "Vue principale",
+  "71f8f3e47cd79243": "Chercher un fil clos",
   "54139af0114a2729": "Rouge et vert (par défaut)",
   "8d4a851d370639e4": "Bleu et orange",
   "b1d7c1ea891b7db5": "Développés",
@@ -23771,6 +23801,7 @@
   "878dfa56ffa95ed2": ["Augmenter ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Journaux archivés",
+  "babcd4b974e6ebd8": "Ouvrir la pull request",
   "d2ec244eb75fd586": "Artefacts du navigateur",
   "13e7faef464f6529": [
     [
@@ -24874,6 +24905,7 @@
   "5350e6c33c6501ac": "Taille fixe",
   "1217c28c885eefc0": "Ajouter un cadre de cette taille",
   "d539069ef50b4453": "Gestion de versions et tickets",
+  "d809c7b742ec2e54": "Voir les fils clos",
   "e3c934558953f8ae": "Partage et accès",
   "cb42df13dee0dc91": "Secrets",
   "bc8eac5a8919c85d": "Maintenance",
@@ -25058,6 +25090,7 @@
   "6dcb9d27a381bc78": "pull request pr revue guidée guide visite bêta expérimental",
   "e8e2f9a0ecbe0493": "pull request pr revue guidée guide résumé mainteneur",
   "2188f8c4a49df39f": "pull request pr revue guidée guide préférences goût prompt personnalisé",
+  "709ebd8741416c18": ["Les autres fils, en attente de votre réponse : ", ["count"]],
   "2a10b48cce3b3441": "commands scripts setup run dev server checkout worktree yunoo.json import commandes scripts configuration lancer serveur de développement importer",
   "fa837fdbe5649031": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
   "56530cce23d87a06": "Icône de l’environnement",

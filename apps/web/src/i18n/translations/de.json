@@ -527,6 +527,16 @@
     ["machine"],
     " kann ihn nicht stoppen: Verknüpfe erneut mit mehr Zugriff oder stoppe die Arbeit dort."
   ],
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Den fertigen Thread erledigen",
+        "other": ["Die ", ["count"], " fertigen Threads erledigen"]
+      }
+    ]
+  ],
   "911942606f91a955": "der Dienst",
   "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],
   "7595b3c16551e06c": [
@@ -1473,6 +1483,16 @@
       {
         "one": ["Wrote to ", ["count"], " bot"],
         "other": ["Wrote to bots ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Thread konnte nicht erledigt werden",
+        "other": "Threads konnten nicht erledigt werden"
       }
     ]
   ],
@@ -3516,6 +3536,7 @@
   "50a7302620702fd1": "Feedback wird an OpenAI gesendet...",
   "56b08973f1be2a25": "Feedback an OpenAI gesendet",
   "46192a8d0101dc1d": ["Thread-ID: ", ["feedbackId"]],
+  "f401263313450c8f": ["Neuer Thread mit ", ["name"]],
   "dd07bcf545851ad4": "Feedback konnte nicht an OpenAI gesendet werden",
   "b194c0c461e28712": ["Feedback an OpenAI gesendet.\n\nThread-ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Feedback konnte nicht an OpenAI gesendet werden.\n\n", ["errorMessage"]],
@@ -4977,6 +4998,7 @@
       }
     ]
   ],
+  "2441e068739320f6": "Keine erledigten Threads.",
   "d939d78e94ce6bfa": [
     [
       "status",
@@ -5566,6 +5588,7 @@
     ]
   ],
   "49b406b255637447": "Vorschau nur für Dateien unter 50 MB.",
+  "c4dbb6883ec24931": "Weitere Threads",
   "ad271893f311ae30": "Dieses Archiv enthält mehr als 2.048 Einträge.",
   "81cddad25a0e45f4": "Ein Pfad im Archiv ist zu lang für die Vorschau.",
   "a8d5b9d8311f2ff6": "Das entpackte Archiv überschreitet das Größen- oder Kompressionslimit der Vorschau.",
@@ -5835,6 +5858,7 @@
   "7eaa841d81fefcf1": "Aufnahme des Vorschaubrowsers stoppen",
   "f2e60853b738f9df": "Simulatoren und Emulatoren auflisten",
   "e302d19ce54a659b": "Gerät im Gerätebereich öffnen",
+  "63b28777a7708288": ["Gruppe: ", ["name"]],
   "23556f5bd5185c9e": "Bildschirmfoto des Geräts erstellen",
   "0cc9f1ce3cd262ed": "Gerät schließen",
   "db33e42cde6e999b": "Geplante Aufgabe ausführen",
@@ -8880,6 +8904,7 @@
   ],
   "5ac1024352ce36a5": "Inhalt der Einstellungen",
   "dc06ede61ff5d1cc": "Gerätestandards wiederherstellen",
+  "e3e6db52806761fd": "Alle Threads sind in Tabs.",
   "dc82afec0b71a847": [
     "Verbinde ",
     {
@@ -10401,6 +10426,7 @@
   "43fd78982dfdb01f": "Beschreibung",
   "6522807e51cb29f1": "Status",
   "a4627c1533e29c7d": "Priorität",
+  "f772d6a66b1cd4b2": ["Threads von ", ["name"]],
   "9eccae11c9ff1fc9": "Urgent",
   "b8a476b047eed214": "Hoch",
   "1385dbf1d12edecf": "Mittel",
@@ -12042,6 +12068,7 @@
   "80391d61ed9e0839": "Thread fortsetzen",
   "c15fea239e040477": "Eingabefeld öffnen, um zu komprimieren und zu senden",
   "6ed1f6ebea9e3f63": "Nachricht senden",
+  "a8761ecd3b7d56a3": "Kein Thread hat diesen Namen.",
   "ec537f9a128255ed": "Der Snapshot ist nicht mehr verfügbar.",
   "ea6854b703167275": "Der Snapshot ist noch nicht bereit zum Kopieren.",
   "27462e1470f4846e": "Spracheingabe wird vorbereitet",
@@ -12310,6 +12337,11 @@
   "6535a3ef7ba9a4f6": ["Klicken zum Einreihen, ", ["modifier"], "-Klick zum Umlenken"],
   "5bd30d8401172eb3": [["tokens"], " Tokens Verlauf zusammenfassen, dann senden"],
   "b0ddc339e97e7f96": [["tokens"], " Tokens Verlauf vor dem Senden komprimieren"],
+  "2f2882a3bdc6b7fe": [
+    "Von einem Agenten auf ",
+    ["machine"],
+    " über eine verknüpfte Umgebung gestartet."
+  ],
   "5f76b92791b4a117": ["Beim nächsten Senden bleiben alle ", ["tokens"], " Tokens erhalten."],
   "9019ea486c8c2827": ["Beim nächsten Senden werden zuerst ", ["tokens"], " Tokens komprimiert."],
   "cd47d1c21cf0e7be": "Klicken, um zuerst zu komprimieren",
@@ -12585,6 +12617,7 @@
   ],
   "40feda290b02e463": ["Sprache: ", ["language"]],
   "851e344cd1d660bb": "Zeilenumbruch deaktivieren",
+  "96e36e0333af5535": "Erledigte Threads",
   "7680872380257a67": "Zeilen umbrechen",
   "7e1af7e45a4afe12": "Code kopieren",
   "66b65f235fdd01aa": "Aktionen für Codeblock",
@@ -13880,6 +13913,7 @@
   "bc532b0bba892d14": "Sprache nicht unterstützt",
   "e2fe96d6d0d0df20": "Start fehlgeschlagen",
   "48d07cf868d5d835": "Aufnahme unterbrochen",
+  "02dc8d200d849970": "Zurückgestellt",
   "a69eb07b7056a217": "Abschluss fehlgeschlagen",
   "030c223510aac9d2": "Transkription fehlgeschlagen",
   "7451ec36a3e4cc08": "Entwurf geändert",
@@ -14030,6 +14064,7 @@
   "782f53e41d8cb118": "Vollzugriff",
   "6420d1b544e25bc0": "Befehle und Änderungen ohne Nachfrage erlauben.",
   "f3e628efe079a3fc": [["organization"], " beschränkt Threads auf ", ["mode"], "."],
+  "63d955f9044c30de": ["PR ", ["number"]],
   "cbe29abb29b7b6e7": "Umgebung und Worktree",
   "4a5b2fa42b4f00e5": "Branch und Pull Request",
   "aa3c0b142e86e0b7": "Änderungen",
@@ -15944,6 +15979,7 @@
   "cc423ba542c74378": "Neu laden",
   "148cf2b3cf1dc68a": "Die Zwischenablage-API ist beim Kopieren des Anmeldecodes nicht verfügbar.",
   "462408c0af7ee994": "Der Anmeldecode konnte nicht in die Zwischenablage kopiert werden.",
+  "37b03ee01452744a": ["Threads von ", ["name"], " durchsuchen"],
   "b9c52595a28114dd": "Installation fehlgeschlagen.",
   "9b69b797e414b981": ["Anmeldung bei ", ["agent"], " konnte nicht gestartet werden."],
   "c870f332717d2183": "Anmeldung fehlgeschlagen. Versuche es erneut.",
@@ -18119,6 +18155,7 @@
       }
     ]
   ],
+  "92f67a0fb7be7d44": "Ältere Threads anzeigen",
   "753a8edf1dfd394e": [
     [
       "term",
@@ -20397,6 +20434,7 @@
     ]
   ],
   "b0627a486502b587": "Damit ist keine Verknüpfung möglich",
+  "2b05846151e29d75": "Zurück zu offenen Threads",
   "265d3037f20e74a3": [
     [
       "count",
@@ -22744,6 +22782,7 @@
   "80689a0dc7d82e6c": "Anweisungen für Thread-Titel",
   "3536e53c8aeccfaa": "Standardeinstellungen wiederherstellen?",
   "921adb918d97c345": ["Dadurch wird zurückgesetzt: ", ["settings"], "."],
+  "23b77d8f1b6364dc": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
   "ca14743711c0ef6a": "Design-Einstellungen konnten nicht wiederhergestellt werden",
   "6fe6f36c8f891637": "Tage der Inaktivität bis zum automatischen Erledigen",
   "6274c9c302ffafc6": "Seitenleiste",
@@ -22894,6 +22933,7 @@
   "c711b55bc1500f08": "Umlenken",
   "e79128045796685d": "Seitenleiste",
   "d81dc62319ba223e": "Hauptansicht",
+  "71f8f3e47cd79243": "Erledigte Threads suchen",
   "54139af0114a2729": "Rot & Grün (Standard)",
   "8d4a851d370639e4": "Blau & Orange",
   "b1d7c1ea891b7db5": "Ausgeklappt",
@@ -23769,6 +23809,7 @@
   "878dfa56ffa95ed2": [["label"], " erhöhen"],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotierte Logs",
+  "babcd4b974e6ebd8": "Pull Request öffnen",
   "d2ec244eb75fd586": "Browser-Artefakte",
   "13e7faef464f6529": [
     [
@@ -24851,6 +24892,7 @@
   "5350e6c33c6501ac": "Feste Größe",
   "1217c28c885eefc0": "Rahmen in dieser Größe hinzufügen",
   "d539069ef50b4453": "Versionskontrolle & Issues",
+  "d809c7b742ec2e54": "Erledigte Threads anzeigen",
   "e3c934558953f8ae": "Freigabe & Zugriff",
   "cb42df13dee0dc91": "Geheimnisse",
   "bc8eac5a8919c85d": "Wartung",
@@ -25035,6 +25077,7 @@
   "6dcb9d27a381bc78": "pull request pr geführtes review leitfaden tour beta experimentell",
   "e8e2f9a0ecbe0493": "pull request pr geführtes review leitfaden kurzfassung maintainer",
   "2188f8c4a49df39f": "pull request pr geführtes review leitfaden vorlieben geschmack prompt eigener",
+  "709ebd8741416c18": ["Weitere Threads, davon warten auf Ihre Antwort: ", ["count"]],
   "2a10b48cce3b3441": "commands scripts setup run dev server checkout worktree yunoo.json import Befehle Skripte Einrichtung ausführen Entwicklungsserver importieren",
   "fa837fdbe5649031": "verfolgte ordner multi repo arbeitsbereich code-workspace neu scannen ordner hinzufügen",
   "56530cce23d87a06": "Umgebungssymbol",

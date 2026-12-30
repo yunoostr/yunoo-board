@@ -519,6 +519,16 @@
     ["machine"],
     " no puede detenerlo: vuelve a crear el enlace con más acceso o detén el trabajo allí."
   ],
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Resolver el hilo terminado",
+        "other": ["Resolver los ", ["count"], " hilos terminados"]
+      }
+    ]
+  ],
   "911942606f91a955": "el servicio",
   "c1d271399b06019d": [["service"], " no dijo si este paso se completó."],
   "7595b3c16551e06c": [
@@ -1466,6 +1476,13 @@
         "one": ["Wrote to ", ["count"], " bot"],
         "other": ["Wrote to bots ", ["count"], " times"]
       }
+    ]
+  ],
+  "0fc524f912eb49b6": [
+    [
+      "count",
+      "plural",
+      { "one": "No se pudo resolver el hilo", "other": "No se pudieron resolver los hilos" }
     ]
   ],
   "a80100cb3e0d8e3e": [
@@ -3499,6 +3516,7 @@
   "50a7302620702fd1": "Enviando comentarios a OpenAI...",
   "56b08973f1be2a25": "Comentarios enviados a OpenAI",
   "46192a8d0101dc1d": ["ID del hilo: ", ["feedbackId"]],
+  "f401263313450c8f": ["Nuevo hilo con ", ["name"]],
   "dd07bcf545851ad4": "No se pudieron enviar los comentarios a OpenAI",
   "b194c0c461e28712": ["Comentarios enviados a OpenAI.\n\nID del hilo: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["No se pudieron enviar los comentarios a OpenAI.\n\n", ["errorMessage"]],
@@ -4940,6 +4958,7 @@
       }
     ]
   ],
+  "2441e068739320f6": "No hay hilos resueltos.",
   "d939d78e94ce6bfa": [
     [
       "status",
@@ -5529,6 +5548,7 @@
     ]
   ],
   "49b406b255637447": "Vista previa limitada a archivos de menos de 50 MB.",
+  "c4dbb6883ec24931": "Otros hilos",
   "ad271893f311ae30": "Este archivo comprimido contiene más de 2048 entradas.",
   "81cddad25a0e45f4": "Una ruta del archivo comprimido es demasiado larga para previsualizarla.",
   "a8d5b9d8311f2ff6": "El archivo comprimido descomprimido supera el límite de tamaño o de tasa de compresión de la vista previa.",
@@ -5803,6 +5823,7 @@
   "7eaa841d81fefcf1": "Detener la grabación del navegador de vista previa",
   "f2e60853b738f9df": "Listar simuladores y emuladores",
   "e302d19ce54a659b": "Abrir un dispositivo en el panel Dispositivo",
+  "63b28777a7708288": ["Grupo: ", ["name"]],
   "23556f5bd5185c9e": "Hacer una captura de pantalla del dispositivo",
   "0cc9f1ce3cd262ed": "Cerrar un dispositivo",
   "db33e42cde6e999b": "Ejecutar una tarea programada",
@@ -8827,6 +8848,7 @@
   ],
   "5ac1024352ce36a5": "Contenido de los ajustes",
   "dc06ede61ff5d1cc": "Restaurar los valores predeterminados del dispositivo",
+  "e3e6db52806761fd": "Todos tus hilos están en pestañas.",
   "dc82afec0b71a847": [
     "Vuelve a conectar ",
     {
@@ -10302,6 +10324,7 @@
   "43fd78982dfdb01f": "Descripción",
   "6522807e51cb29f1": "Estado",
   "a4627c1533e29c7d": "Prioridad",
+  "f772d6a66b1cd4b2": ["Hilos de ", ["name"]],
   "9eccae11c9ff1fc9": "Urgent",
   "b8a476b047eed214": "Alta",
   "1385dbf1d12edecf": "Media",
@@ -11890,6 +11913,7 @@
   "80391d61ed9e0839": "Reanudar hilo",
   "c15fea239e040477": "Abrir el cuadro de mensaje para compactar y enviar",
   "6ed1f6ebea9e3f63": "Enviar mensaje",
+  "a8761ecd3b7d56a3": "Ningún hilo tiene ese nombre.",
   "ec537f9a128255ed": "La instantánea ya no está disponible.",
   "ea6854b703167275": "La instantánea no está lista para copiarla.",
   "27462e1470f4846e": "Preparando la entrada de voz",
@@ -12158,6 +12182,11 @@
   "6535a3ef7ba9a4f6": ["Clic para poner en cola, ", ["modifier"], "-clic para redirigir"],
   "5bd30d8401172eb3": ["Resumir ", ["tokens"], " tokens del historial y enviar"],
   "b0ddc339e97e7f96": ["Compactar ", ["tokens"], " tokens del historial antes de enviar"],
+  "2f2882a3bdc6b7fe": [
+    "Iniciado por un agente en ",
+    ["machine"],
+    " a través de un entorno vinculado."
+  ],
   "5f76b92791b4a117": ["El próximo envío conserva los ", ["tokens"], " tokens."],
   "9019ea486c8c2827": ["El próximo envío compacta primero ", ["tokens"], " tokens."],
   "cd47d1c21cf0e7be": "Clic para compactar primero",
@@ -12428,6 +12457,7 @@
   ],
   "40feda290b02e463": ["Lenguaje: ", ["language"]],
   "851e344cd1d660bb": "Desactivar ajuste de línea",
+  "96e36e0333af5535": "Hilos resueltos",
   "7680872380257a67": "Ajustar líneas",
   "7e1af7e45a4afe12": "Copiar código",
   "66b65f235fdd01aa": "Acciones del bloque de código",
@@ -13683,6 +13713,7 @@
   "bc532b0bba892d14": "Idioma no compatible",
   "e2fe96d6d0d0df20": "No se pudo iniciar",
   "48d07cf868d5d835": "Grabación interrumpida",
+  "02dc8d200d849970": "Pospuesto",
   "a69eb07b7056a217": "No se pudo terminar",
   "030c223510aac9d2": "Falló la transcripción",
   "7451ec36a3e4cc08": "El borrador cambió",
@@ -13833,6 +13864,7 @@
   "782f53e41d8cb118": "Acceso completo",
   "6420d1b544e25bc0": "Permite comandos y ediciones sin preguntar.",
   "f3e628efe079a3fc": [["organization"], " limita los hilos a ", ["mode"], "."],
+  "63d955f9044c30de": ["PR ", ["number"]],
   "cbe29abb29b7b6e7": "Entorno y worktree",
   "4a5b2fa42b4f00e5": "Rama y pull request",
   "aa3c0b142e86e0b7": "Cambios",
@@ -15737,6 +15769,7 @@
   "cc423ba542c74378": "Recargar",
   "148cf2b3cf1dc68a": "La API del portapapeles no está disponible al copiar el código de inicio de sesión.",
   "462408c0af7ee994": "No se pudo copiar el código de inicio de sesión al portapapeles.",
+  "37b03ee01452744a": ["Buscar en los hilos de ", ["name"]],
   "b9c52595a28114dd": "No se pudo instalar.",
   "9b69b797e414b981": ["No se pudo iniciar sesión en ", ["agent"], "."],
   "c870f332717d2183": "No se pudo iniciar sesión. Inténtalo de nuevo.",
@@ -17977,6 +18010,7 @@
     ],
     " fusionada"
   ],
+  "92f67a0fb7be7d44": "Mostrar hilos anteriores",
   "753a8edf1dfd394e": [
     [
       "term",
@@ -20236,6 +20270,7 @@
     ]
   ],
   "b0627a486502b587": "No se puede vincular con esto",
+  "2b05846151e29d75": "Volver a los hilos abiertos",
   "265d3037f20e74a3": [
     [
       "count",
@@ -22609,6 +22644,7 @@
   "80689a0dc7d82e6c": "Instrucciones para los títulos de hilos",
   "3536e53c8aeccfaa": "¿Restaurar los ajustes predeterminados?",
   "921adb918d97c345": ["Se restablecerá: ", ["settings"], "."],
+  "23b77d8f1b6364dc": "No se pudieron cargar los hilos anteriores. Reintentar",
   "ca14743711c0ef6a": "No se pudieron restaurar los ajustes del tema",
   "6fe6f36c8f891637": "Días de inactividad antes de resolver automáticamente",
   "6274c9c302ffafc6": "Barra lateral",
@@ -22759,6 +22795,7 @@
   "c711b55bc1500f08": "Redirigir",
   "e79128045796685d": "Panel lateral",
   "d81dc62319ba223e": "Vista principal",
+  "71f8f3e47cd79243": "Buscar hilos resueltos",
   "54139af0114a2729": "Rojo y verde (predeterminado)",
   "8d4a851d370639e4": "Azul y naranja",
   "b1d7c1ea891b7db5": "Expandidos",
@@ -23627,6 +23664,7 @@
   "878dfa56ffa95ed2": ["Aumentar ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Registros rotados",
+  "babcd4b974e6ebd8": "Abrir pull request",
   "d2ec244eb75fd586": "Artefactos del navegador",
   "13e7faef464f6529": [
     [
@@ -24695,6 +24733,7 @@
   "5350e6c33c6501ac": "Tamaño fijo",
   "1217c28c885eefc0": "Añadir un marco de este tamaño",
   "d539069ef50b4453": "Control de versiones e issues",
+  "d809c7b742ec2e54": "Ver los hilos resueltos",
   "e3c934558953f8ae": "Compartir y acceso",
   "cb42df13dee0dc91": "Secretos",
   "bc8eac5a8919c85d": "Mantenimiento",
@@ -24879,6 +24918,7 @@
   "6dcb9d27a381bc78": "pull request pr revisión guiada guía recorrido beta experimental",
   "e8e2f9a0ecbe0493": "pull request pr revisión guiada guía resumen mantenedor",
   "2188f8c4a49df39f": "pull request pr revisión guiada guía preferencias gusto prompt personalizado",
+  "709ebd8741416c18": ["Otros hilos, a la espera de tu respuesta: ", ["count"]],
   "2a10b48cce3b3441": "commands scripts setup run dev server checkout worktree yunoo.json import comandos scripts configuración ejecutar servidor de desarrollo importar",
   "fa837fdbe5649031": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
   "56530cce23d87a06": "Icono del entorno",

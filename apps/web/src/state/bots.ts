@@ -62,10 +62,16 @@ const NO_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
 
 /** The mail between the bots of one environment's server, oldest first. */
 export function useBotMail(environmentId: EnvironmentId | null): ReadonlyArray<BotMessage> {
-  const messages = useEnvironmentQueryData(
+  return useLoadedBotMail(environmentId) ?? NO_MAIL;
+}
+
+/** The same mail, or null until the server has sent it. */
+export function useLoadedBotMail(
+  environmentId: EnvironmentId | null,
+): ReadonlyArray<BotMessage> | null {
+  return useEnvironmentQueryData(
     environmentId === null ? null : botMailEnvironment.list({ environmentId, input: {} }),
   );
-  return messages ?? NO_MAIL;
 }
 
 /** The bots of one environment, oldest first; none for a null environment. */
