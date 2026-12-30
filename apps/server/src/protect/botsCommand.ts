@@ -29,7 +29,7 @@ const openRefused = (file: string, folder: string) => {
   return `Yunoo doesn't run git in this repository: the protected bots' account can write ${file}, which git obeys, and git would run under your account. Check what it holds, then move the project to a folder of yours, or close it to other accounts with ${close}\nand then ${others}`;
 };
 const UNKNOWN_REFUSED =
-  "Yunoo doesn't run git in this repository: it couldn't check whether the protected bots' account can write its settings, which git obeys. Run yunoo protect again.";
+  "Yunoo doesn't run git in this repository: it couldn't check whether the protected bots' account can write its settings, which git obeys. A project has to be on a disk of this computer. If this one is, run yunoo protect again.";
 
 interface CommandInput {
   readonly command: string;
@@ -125,7 +125,13 @@ const makeFollowOnWindows = Effect.gen(function* () {
     if (open.length === 0) return undefined;
     const written = yield* Effect.promise(() => botsWrite(open));
     if (written === undefined) return undefined;
-    return written === null ? UNKNOWN_REFUSED : openRefused(written, path.dirname(open[0]!));
+    if (written === null) return UNKNOWN_REFUSED;
+    // The repository a worktree belongs to comes last; a bare one is no folder's `.git`.
+    const repository = gitDirs.at(-1)!;
+    return openRefused(
+      written,
+      path.basename(repository).toLowerCase() === ".git" ? path.dirname(repository) : repository,
+    );
   });
   return { follow, look, path, fs, settingsOfBots };
 });

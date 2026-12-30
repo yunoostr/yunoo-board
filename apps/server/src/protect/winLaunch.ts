@@ -37,7 +37,7 @@ export const WIN_SCRIPTS = {
   opens: "yunoo:opens",
   /**
    * What of git's settings and hooks in the folders `$1`… the bots can write: prints the first and
-   * exits 3 when there is one, 0 when there is none. Nothing is written.
+   * exits 3 when there is one, 0 when there is none, 1 when it can't tell. Nothing is written.
    */
   writes: "yunoo:writes",
 } as const;

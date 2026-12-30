@@ -12,8 +12,8 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 
-import { BOT_GITCONFIG, BOTS_AGENTS, BOTS_HOME } from "../src/protect/scripts.ts";
-import { WIN_ROOT, winAsBots } from "../src/protect/winLaunch.ts";
+import { BOT_GITCONFIG, BOTS_AGENTS, BOTS_HOME, WIN_CHATS_SCRIPT } from "../src/protect/scripts.ts";
+import { WIN_PROGRAM_FILE, WIN_ROOT, winAsBots } from "../src/protect/winLaunch.ts";
 
 const TRIAL = "YUNOO_PROTECT_WINDOWS_TRIAL";
 const home = NodeOS.homedir();
@@ -247,23 +247,68 @@ check("a folder a bot made outside its home is refused, and starts nothing", () 
   server("git", "C:\\trial-who-repo", "status", "--porcelain");
   return says(/^failed .*can write/) && noted() === "";
 });
+/** The commands that a refusal of git in `folder` gives, for the person to close it. */
+const closing = (folder: string, ...args: ReadonlyArray<string>) => {
+  server("git", folder, ...(args.length === 0 ? ["status", "--porcelain"] : args));
+  const found = /or close it to other accounts with (.+)\r?\nand then (.+?)\r?$/m.exec(out);
+  return says(/^failed .*can write/) && found !== null ? found.slice(1) : [];
+};
+const EVERYONE = "*S-1-5-11:(OI)(CI)M";
+const close = (commands: ReadonlyArray<string>) => {
+  for (const each of commands) {
+    NodeChildProcess.spawnSync(each, { shell: true, stdio: "ignore" });
+  }
+};
 check("a project of the person's that bots can write is refused, with what closes it", () => {
   const open = "C:\\trial-open";
   run("git", ["init", "-q", open]);
-  run("icacls.exe", [open, "/grant", "*S-1-5-11:(OI)(CI)M", "/T"]);
+  run("icacls.exe", [open, "/grant", EVERYONE, "/T", "/Q"]);
+  // Whatever letter its disk goes by.
+  run("subst.exe", ["T:", open]);
+  const byLetter = closing("T:\\");
+  run("subst.exe", ["T:", "/D"]);
+  const commands = closing(open);
+  close(commands);
   server("git", open, "status", "--porcelain");
-  const close = /or close it to other accounts with (.+)\r?\nand then (.+?)\r?$/m.exec(out);
-  if (!says(/^failed .*can write/) || close === null) return false;
-  const closed = close
-    .slice(1)
-    .map((each) => NodeChildProcess.spawnSync(each, { encoding: "utf8", shell: true }))
-    .map((said) => said.stdout + said.stderr);
-  server("git", open, "status", "--porcelain");
-  const isOpen = says(/^exit 0/);
+  return byLetter.length === 2 && commands.length === 2 && says(/^exit 0/);
+});
+check("one whose rights can't be known is refused", () => {
+  server("git", "\\\\localhost\\C$\\trial-open", "status", "--porcelain");
+  return says(/^failed .*couldn't check/);
+});
+check("a worktree is closed with its repository, and a bare repository alone", () => {
+  const parent = "C:\\trial-parent";
+  const [main, tree, bare] = ["main", "tree", "bare.git"].map((name) =>
+    NodePath.join(parent, name),
+  );
+  run("git", ["init", "-q", "-b", "main", main!]);
+  git(main!, "commit", "-q", "--allow-empty", "-m", "one");
+  git(main!, "worktree", "add", "-q", tree!);
+  run("git", ["clone", "-q", "--bare", main!, bare!]);
+  run("icacls.exe", [parent, "/grant", EVERYONE, "/T", "/Q"]);
+  const ofTree = closing(tree!);
+  close(ofTree);
+  server("git", tree!, "status", "--porcelain");
+  const isTreeOpen = says(/^exit 0/);
+  // Named, as Yunoo does: its git opens no bare repository it merely stands in.
+  const log = [`--git-dir=${bare}`, "log", "--format=%s"];
+  const ofBare = closing(bare!, ...log);
+  close(ofBare);
+  server("git", bare!, ...log);
+  const isBareOpen = says(/^exit 0/) && says(/^one/m);
   const answer = out;
-  run("icacls.exe", [NodePath.join(open, ".git")]);
-  out += `${close[0]}\n${closed.join("\n")}\n${answer}`;
-  return isOpen;
+  run("icacls.exe", [parent]);
+  const isParentAsBefore = says(/Authenticated Users:.*\(M\)/);
+  out = [...ofTree, ...ofBare, answer, out].join("\n");
+  return (
+    isTreeOpen &&
+    isBareOpen &&
+    isParentAsBefore &&
+    ofTree.length === 2 &&
+    ofTree.every((command) => command.includes(`"${main}"`)) &&
+    ofBare.length === 2 &&
+    ofBare.every((command) => command.includes(`"${bare}"`))
+  );
 });
 check("Yunoo pushes nothing from the bots' folders, and says what to do", () => {
   server("git", tree, "push", "origin", "main");
@@ -329,6 +374,40 @@ check("without an administrator's rights, the person starts bots all the same", 
   );
 });
 
+check("a chat is said not to have come back when nobody answers for it", () => {
+  const folder = NodeFS.mkdtempSync(NodePath.join(home, "chats-"));
+  const at = (name: string) => NodePath.join(folder, name).replaceAll("\\", "/");
+  NodeFS.writeFileSync(at("chats.sh"), WIN_CHATS_SCRIPT);
+  // The bots' side answers for the list of chats, then no more.
+  NodeFS.writeFileSync(
+    at("service"),
+    `#!/bin/sh
+echo call >>"${at("calls")}"
+[ "$(wc -l <"${at("calls")}")" -le 2 ] || exit 1
+exec "${WIN_PROGRAM_FILE}" "$@"
+`,
+  );
+  const shell = "C:\\Program Files\\Git\\usr\\bin";
+  const said = NodeChildProcess.spawnSync(
+    `${shell}\\sh.exe`,
+    [at("chats.sh"), "back", at("service"), BOT_GITCONFIG],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${shell};${process.env.PATH}`,
+        MSYS_NO_PATHCONV: "1",
+        MSYS2_ARG_CONV_EXCL: "*",
+      },
+    },
+  );
+  out = `${said.stdout}${said.stderr}`;
+  return (
+    says(/^unreturned=.*\/gojo\r?$/m) &&
+    !NodeFS.existsSync(NodePath.join(bot, "chat", "agent.txt")) &&
+    bots('test -f "$(echo ~/chats/*/gojo/agent.txt)"')
+  );
+});
 check("nothing is erased while the bots' copies hold work, which it names", () => {
   yunoo("--off", "--delete");
   return (

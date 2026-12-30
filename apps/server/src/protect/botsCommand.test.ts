@@ -293,6 +293,20 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
       const open = yield* refusesGit(project).pipe(on(config));
       assert.include(open, config);
       assert.include(open, `icacls "${project}"`);
+      // For a worktree, the project to close is its repository's; a bare one is closed by itself.
+      const tree = `${root}/tree`;
+      yield* fs.makeDirectory(tree);
+      yield* fs.makeDirectory(`${project}/.git/worktrees/tree`, { recursive: true });
+      yield* fs.writeFileString(`${tree}/.git`, `gitdir: ${project}/.git/worktrees/tree\n`);
+      yield* fs.writeFileString(`${project}/.git/worktrees/tree/commondir`, "../..\n");
+      assert.include(yield* refusesGit(tree).pipe(on(config)), `icacls "${project}"`);
+      const bare = `${root}/bare.git`;
+      const inBare = yield* placeCommand({
+        command: "git",
+        args: [`--git-dir=${bare}`, "log"],
+        cwd: root,
+      }).pipe(on(`${bare}/config`), Effect.flip);
+      assert.include(inBare.message, `icacls "${bare}"`);
       // Without an answer, git doesn't run.
       assert.include(yield* refusesGit(project).pipe(on(null)), "couldn't check");
     }).pipe(Effect.scoped),

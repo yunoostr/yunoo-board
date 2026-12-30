@@ -334,6 +334,15 @@ namespace YunooBots {
       if (size <= 0 || size >= name.Capacity) throw Native.Last("Could not look at a file");
       return name.ToString();
     }
+    /** Where a folder is by the name of its disk, of this computer; null anywhere else. */
+    public static string OnThisComputer(string at) {
+      using (SafeFileHandle found = Native.CreateFileW(at, 0x80, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero)) {
+        if (found.IsInvalid) return null;
+        StringBuilder name = new StringBuilder(32768);
+        int size = Native.GetFinalPathNameByHandleW(found, name, name.Capacity, 1);
+        return size > 0 && size < name.Capacity ? name.ToString() : null;
+      }
+    }
     static bool IsAt(SafeFileHandle file, string at) { return Opened(file).Equals(at, StringComparison.OrdinalIgnoreCase); }
 
     /** Keeps a folder from being moved or made to lead elsewhere, by a file held open in it. */
@@ -442,6 +451,17 @@ namespace YunooBots {
       if (at >= args.Length) return 2;
       List<string> asked = new List<string>(new string[] { "1", run, input ? "1" : "0", settings });
       for (; at < args.Length; at++) asked.Add(args[at]);
+      if (asked[4] == "yunoo:writes") {
+        // Each folder, then where it really is: a drive's letter is the owner's session's own.
+        for (int each = asked.Count - 1; each > 5; each--) {
+          string there = Tree.OnThisComputer(asked[each]);
+          if (there == null) {
+            Console.Error.WriteLine("Nothing tells who can write " + asked[each] + ".");
+            return 1;
+          }
+          asked.Insert(each + 1, there);
+        }
+      }
       Stream values = input ? Inherited(5) : null;
       return Call(asked, values, Console.OpenStandardInput(), Console.OpenStandardOutput(), Console.OpenStandardError());
     }
@@ -1109,29 +1129,50 @@ namespace YunooBots {
       return 1;
     }
 
-    /** Whether one of the ways to change what is at a path opens: a link itself, or what it leads to. */
-    static bool IsOpenToWrite(string at) {
-      // Writing in it, adding to it, deleting what it holds or itself, or taking those rights.
-      foreach (uint kind in new uint[] { 0x02200000, 0x02000000 })
-        foreach (uint right in new uint[] { 0x2, 0x4, 0x40, 0x10000, 0x40000, 0x80000 })
+    enum Reach { None, Closed, Open }
+    /**
+     * Whether one of the ways to change what is at a path opens: a link itself, or what it leads to.
+     * Closed is only what Windows refuses for want of a right; it stops at an answer that isn't one.
+     */
+    static Reach ToWrite(string at) {
+      bool isItself = true;
+      foreach (uint kind in new uint[] { 0x02200000, 0x02000000 }) {
+        // Writing in it, adding to it, deleting what it holds or itself, its attributes, or taking those rights.
+        foreach (uint right in new uint[] { 0x2, 0x4, 0x40, 0x100, 0x10000, 0x40000, 0x80000 })
           using (SafeFileHandle found = Native.CreateFileW(at, right, 7, IntPtr.Zero, 3, kind, IntPtr.Zero)) {
+            if (!found.IsInvalid) return Reach.Open;
+            int why = Marshal.GetLastWin32Error();
             // In use by another program, it is open to them all the same.
-            if (!found.IsInvalid || Marshal.GetLastWin32Error() == 32) return true;
+            if (why == 32) return Reach.Open;
+            if (why == 2 && isItself) return Reach.None;
+            if (why != 5) throw new Win32Exception(why);
           }
-      return false;
+        isItself = false;
+      }
+      return Reach.Closed;
     }
+    static bool CanEnter(string folder) {
+      using (SafeFileHandle found = Native.CreateFileW(folder, 0x20, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero)) {
+        if (found.IsInvalid && Marshal.GetLastWin32Error() != 5) throw Native.Last("Could not look at " + folder);
+        return !found.IsInvalid;
+      }
+    }
+    /** The folders come in pairs: as the owner names one, then as OnThisComputer does. */
     static int Writes(Frames frames, List<string> folders) {
-      foreach (string folder in folders) {
-        List<string> all = new List<string>(new string[] { folder });
-        foreach (string name in new string[] { "config", "config.worktree", "commondir", "hooks" }) all.Add(Path.Combine(folder, name));
-        try {
-          all.AddRange(Directory.GetFileSystemEntries(Path.Combine(folder, "hooks")));
-        } catch (IOException) {
-        } catch (UnauthorizedAccessException) { }
-        foreach (string at in all) {
-          if (!IsOpenToWrite(at)) continue;
-          frames.Write('1', at + "\n");
-          return 3;
+      for (int each = 0; each + 1 < folders.Count; each += 2) {
+        string there = folders[each + 1];
+        List<string> names = new List<string>(new string[] { "", "config", "config.worktree", "commondir", "hooks" });
+        for (int at = 0; at < names.Count; at++) {
+          string file = names[at] == "" ? there : there + "\\" + names[at];
+          Reach reach = ToWrite(file);
+          if (reach == Reach.Open) {
+            frames.Write('1', Path.Combine(folders[each], names[at]) + "\n");
+            return 3;
+          }
+          if (names[at] == "" && reach == Reach.None) throw new Refusal("Could not find " + folders[each]);
+          // Hooks they can't list are looked at no less: that fails here, and nothing is said closed.
+          if (names[at] == "hooks" && reach == Reach.Closed && CanEnter(file))
+            foreach (string hook in Directory.GetFileSystemEntries(file)) names.Add("hooks\\" + Path.GetFileName(hook));
         }
       }
       return 0;

@@ -668,7 +668,9 @@ turned off without that variable. What differs from Linux:
   a mode, so it asks the service whether the bots could write what git obeys
   ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts)). Outside the owner's home, folders
   are often open to every account: git is refused there, with the commands that close the folder. Yunoo
-  never runs them. An answer that it isn't open is kept for a minute, and no answer is a refusal.
+  never runs them. Only rights Windows itself refuses count as closed, on a disk of this computer:
+  what can't be known, as for a network drive, is a refusal. An answer that it is closed is kept for a
+  minute.
 - **GitHub**: the bots can't sign in to it on Windows yet, so they can't push or follow pull requests.
 - **Turning off** ends what runs as the bots, then removes the service, the account, its profile and
   its rights. The bots' files stay for the next activation, unless they are to be erased.

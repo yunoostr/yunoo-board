@@ -897,8 +897,13 @@ ${each}
     case "$bot" in *.aside-*) aside=aside ;; esac
     bot=\${bot%%.aside-*}
     case "$server$bot" in *[!a-z0-9-]*) continue ;; esac
-    as_bots test -d "$dir" || continue
-    bots=$(as_owner cat "$given/$server/bots-dir" 2>/dev/null)
+${
+  onWindows
+    ? `    # Listed as a folder already: from here, no answer means a chat that doesn't come back.
+`
+    : `    as_bots test -d "$dir" || continue
+`
+}    bots=$(as_owner cat "$given/$server/bots-dir" 2>/dev/null)
 ${
   onWindows
     ? `    # Tar takes a path with backslashes for a name.
@@ -973,7 +978,7 @@ unreturned=""
 as_owner() { "$@"; }
 as_bots() { "$program" run --settings "$settings" 'exec "$@"' yunoo-bot "$@" </dev/null; }
 ${chatsBack(`  real=$(as_bots realpath -e "$home") || return 1
-  names=$(as_bots sh -c 'cd "$1/chats" 2>/dev/null || exit 0; for dir in */*; do [ -d "$dir" ] && printf "%s\\n" "$dir"; done; exit 0' yunoo-chats "$real") || return 1
+  names=$(as_bots sh -c '[ -e "$1/chats" ] || exit 0; cd "$1/chats" || exit 1; for dir in */; do [ ! -d "$dir" ] || ls "$dir" >/dev/null || exit 1; done; for dir in */*; do [ -d "$dir" ] && printf "%s\\n" "$dir"; done; exit 0' yunoo-chats "$real") || return 1
   # One name a line: a part of one that holds a line's end names no chat.
   IFS='
 '

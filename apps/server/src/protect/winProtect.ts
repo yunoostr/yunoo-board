@@ -215,9 +215,13 @@ const putAgents = Effect.fn("protect.putAgents")(
 const turnOff = Effect.fn("protect.turnOff")(function* (isErasing: boolean) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const given = fs
-    .readDirectory(BOTS_GIVEN)
-    .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+  // What can't be read isn't nothing: a chat may wait there.
+  const given = fs.readDirectory(BOTS_GIVEN).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === "NotFound",
+      () => Effect.succeed<ReadonlyArray<string>>([]),
+    ),
+  );
   let back = "";
   const out = yield* administer("off", isErasing, (where) =>
     Effect.gen(function* () {
