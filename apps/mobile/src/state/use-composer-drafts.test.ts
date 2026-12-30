@@ -197,6 +197,9 @@ import {
   composerDraftsAtom,
   composerCloudDraftsAtom,
   createNewTaskDraft,
+  giveNewTaskDraftToBot,
+  takeNewTaskDraftFromBot,
+  openNewMessageDraft,
   createComposerDraftContextHistory,
   findLocalComposerClipboardAttachment,
   setComposerDraftContext,
@@ -1441,6 +1444,86 @@ describe("mobile composer drafts", () => {
       projectId: ProjectId.make("project-3"),
     });
     expect(drafts()[key]?.project?.botId).toBeUndefined();
+  });
+
+  it("works out each bot's place from the one chosen without a bot, and gives that one back", () => {
+    const workshop = EnvironmentId.make("environment-1");
+    const at = (environmentId: EnvironmentId, id: string) => ({
+      environmentId,
+      projectId: ProjectId.make(id),
+    });
+    const shop = at(workshop, "shop");
+    const local = { mode: "local" as const, branch: "winter", worktreePath: null };
+    const fresh = { mode: "worktree", branch: null, worktreePath: null };
+    const key = createNewTaskDraft(shop);
+    updateComposerDraftSettings(key, { workspaceSelection: local });
+    setComposerDraftText(key, "fire the bowls");
+    const draft = () => getComposerDraftSnapshot(key);
+
+    giveNewTaskDraftToBot(key, BotId.make("ines"), at(workshop, "site"));
+    expect(draft()).toMatchObject({
+      text: "fire the bowls",
+      project: { ...at(workshop, "site"), botId: "ines" },
+      workspaceSelection: fresh,
+    });
+
+    giveNewTaskDraftToBot(key, BotId.make("nour"), at(EnvironmentId.make("environment-2"), "site"));
+    expect(draft().project).toMatchObject({ environmentId: "environment-2", botId: "nour" });
+    // The place without a bot survives a restart of the app.
+    const saved = decodePersistedComposerState(
+      JSON.parse(JSON.stringify({ schemaVersion: 1, drafts: { [key]: draft() } })),
+    );
+    expect(saved.drafts[key]?.project).toEqual(draft().project);
+
+    takeNewTaskDraftFromBot(key);
+    expect(draft().text).toBe("fire the bowls");
+    expect(draft().workspaceSelection).toEqual(local);
+    expect(draft().project).toEqual({ ...shop, createdAt: draft().project?.createdAt });
+  });
+
+  it("keeps a pull request's checkout for a bot in the same repository, and gives it back", () => {
+    const environmentId = EnvironmentId.make("environment-1");
+    const shop = { environmentId, projectId: ProjectId.make("shop") };
+    const site = { environmentId, projectId: ProjectId.make("site") };
+    const checkout = {
+      mode: "worktree" as const,
+      branch: "feature/kiln",
+      worktreePath: null,
+      pullRequestReference: "42",
+    };
+    const key = createNewTaskDraft(shop);
+    updateComposerDraftSettings(key, { workspaceSelection: checkout });
+    const selection = () => getComposerDraftSnapshot(key).workspaceSelection;
+
+    giveNewTaskDraftToBot(key, BotId.make("ines"), site, { keepPullRequestWorkspace: true });
+    expect(selection()).toEqual(checkout);
+    giveNewTaskDraftToBot(key, BotId.make("nour"), site);
+    expect(selection()?.pullRequestReference).toBeUndefined();
+    takeNewTaskDraftFromBot(key);
+    expect(selection()).toEqual(checkout);
+  });
+
+  it("reopens the New message page on what was written there, else on a blank draft", async () => {
+    const workshop = {
+      environmentId: EnvironmentId.make("environment-1"),
+      projectId: ProjectId.make("project-1"),
+    };
+    const shop = { ...workshop, projectId: ProjectId.make("project-2") };
+    const arthur = BotId.make("arthur");
+
+    const key = await openNewMessageDraft(workshop);
+    giveNewTaskDraftToBot(key, arthur, workshop);
+    setComposerDraftText(key, "order more clay");
+    expect(await openNewMessageDraft(shop)).toBe(key);
+    expect(getComposerDraftSnapshot(key)).toMatchObject({
+      text: "order more clay",
+      project: { ...workshop, botId: arthur },
+    });
+
+    setComposerDraftText(key, " ");
+    await openNewMessageDraft(shop);
+    expect(getComposerDraftSnapshot(key).project).toMatchObject(shop);
+    expect(getComposerDraftSnapshot(key).project?.botId).toBeUndefined();
   });
 
   it("retargets a new-task draft to another project, keeping only a pull request workspace", () => {

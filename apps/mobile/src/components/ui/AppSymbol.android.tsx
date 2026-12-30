@@ -50,6 +50,7 @@ import IconTicket from "@tabler/icons-react-native/IconTicket";
 import IconClock from "@tabler/icons-react-native/IconClock";
 import IconClipboard from "@tabler/icons-react-native/IconClipboard";
 import IconCode from "@tabler/icons-react-native/IconCode";
+import IconCompass from "@tabler/icons-react-native/IconCompass";
 import IconCopy from "@tabler/icons-react-native/IconCopy";
 import IconDatabase from "@tabler/icons-react-native/IconDatabase";
 import IconDeviceDesktop from "@tabler/icons-react-native/IconDeviceDesktop";
@@ -229,6 +230,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   doc: IconFileText,
   "doc.on.doc": IconCopy,
   "doc.text": IconFileText,
+  compass: IconCompass,
   "file.diff": IconFileDiff,
   ellipsis: IconDots,
   moon: IconMoon,
@@ -343,6 +345,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
     | "git.pull-request.draft"
     | "git.commit"
     | "git.issue"
+    | "compass"
     | "file.diff"
     | "robot",
     Icon
@@ -355,6 +358,7 @@ const SF_ICON_LOOKUP: Partial<
     | "git.pull-request.draft"
     | "git.commit"
     | "git.issue"
+    | "compass"
     | "file.diff"
     | "robot",
     Icon

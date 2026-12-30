@@ -1949,6 +1949,57 @@ describe("compact reasoning math", () => {
   });
 });
 
+it("only refuses an approval whose text has not arrived, and allows it a moment after it has", async () => {
+  setup();
+  const onRespondToApproval = vi.fn(async () => {});
+  const requestId = RuntimeRequestId.make("early");
+  const fixture = makeStreamingTimelineFixture();
+  const early: PendingApproval = {
+    requestId,
+    requestKind: "command",
+    createdAt: fixture.time(6),
+    detailPending: true,
+    responseCapability: "live",
+  };
+  const timeline = (approval: PendingApproval, key: string) => (
+    <MessagesTimeline
+      key={key}
+      {...baseProps()}
+      timelineEntries={[]}
+      pendingApprovals={[approval]}
+      canOperateThread
+      onRespondToApproval={onRespondToApproval}
+    />
+  );
+  await using screen = await renderElement(timeline(early, "before"));
+  const card = screen.getByRole("group", { name: "Command approval" });
+  await expect
+    .element(card.getByText("The text of this request has not arrived yet."))
+    .toBeVisible();
+  expect(
+    card
+      .getByRole("button")
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual(["Decline"]);
+  await card.getByRole("button", { name: "Decline" }).click();
+  expect(onRespondToApproval).toHaveBeenCalledExactlyOnceWith(requestId, "decline");
+  onRespondToApproval.mockClear();
+
+  using clock = vi.spyOn(performance, "now").mockReturnValue(1_000_000);
+  const { detailPending: _detailPending, ...written } = early;
+  // The thread draws the request again in another place once its text is there.
+  await screen.rerender(timeline({ ...written, detail: "npm test" }, "after"));
+  const approve = () =>
+    (card.getByRole("button", { name: "Approve" }).element() as HTMLElement).click();
+  await expect.element(card.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+  approve();
+  expect(onRespondToApproval).not.toHaveBeenCalled();
+  clock.mockReturnValue(1_000_500);
+  approve();
+  expect(onRespondToApproval).toHaveBeenCalledExactlyOnceWith(requestId, "accept");
+});
+
 it("shows an approval's characters that a screen would not draw, and the beginning and end of one too long to show", async () => {
   setup();
   const fixture = makeStreamingTimelineFixture();

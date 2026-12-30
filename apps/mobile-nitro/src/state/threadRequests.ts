@@ -1,4 +1,5 @@
 import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { isApprovalAnswerMeant } from "@yunoo/client-runtime/state/approval-text-arrival";
 import {
   buildPendingUserInputAnswers,
   type PendingUserInputDraftAnswer,
@@ -162,7 +163,9 @@ export function respondToApproval(
   const approval = appAtomRegistry
     .get(environmentThreadDetails.pendingRequestsAtom(ref))
     ?.approvals.find((entry) => entry.requestId === requestId);
-  if (approval?.responseCapability !== "live") return Promise.resolve(undefined);
+  if (approval?.responseCapability !== "live" || !isApprovalAnswerMeant(approval, decision)) {
+    return Promise.resolve(undefined);
+  }
   return whileResponding(requestId, () =>
     runAtomCommand(appAtomRegistry, threadEnvironment.respondToApproval, {
       environmentId: ref.environmentId,

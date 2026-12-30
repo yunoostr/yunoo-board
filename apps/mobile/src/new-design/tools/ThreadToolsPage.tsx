@@ -88,7 +88,7 @@ export function ThreadToolsPage(props: ToolsProps & { readonly onOpenSideQuestio
         <NdRow
           icon="person.2"
           title={gt`Subagents`}
-          onPress={() => close(() => navigation.navigate("ThreadAgents", route))}
+          onPress={() => close(() => navigation.navigate("ThreadSubagents", route))}
         />
       ) : null}
       {sideQuestions.length > 0 ? (

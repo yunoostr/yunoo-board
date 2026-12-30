@@ -20,8 +20,8 @@ import { vi } from "vite-plus/test";
 import { setEnvironmentAccessEnded } from "../connection/endedAccess.ts";
 import {
   AVAILABLE_CONNECTION_STATE,
-  type PreparedConnection,
   PrimaryConnectionTarget,
+  type PreparedConnection,
 } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";

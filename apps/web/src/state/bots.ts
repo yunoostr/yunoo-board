@@ -290,7 +290,8 @@ export interface SidebarBots {
   readonly nobody: boolean;
 }
 
-const AWAY_PHASES: ReadonlySet<EnvironmentConnectionPhase> = new Set([
+/** The phases in which an environment answers nothing for now. */
+export const AWAY_PHASES: ReadonlySet<EnvironmentConnectionPhase> = new Set([
   "offline",
   "reconnecting",
   "error",
@@ -371,6 +372,9 @@ export function useSidebarBots(): SidebarBots {
     })),
   };
 }
+
+/** The same bots, for a handler. */
+export const readSidebarBots = (): SidebarBots => appAtomRegistry.get(sidebarBotsAtom);
 
 const readBotListsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
   get(environmentSummaries.connectedEnvironmentIdsAtom).filter(

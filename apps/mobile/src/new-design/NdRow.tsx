@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type PressableProps } from "react-native";
 
 import type { AppSymbolName } from "../components/ui/AppSymbol.android";
 import { cn } from "../lib/cn";
@@ -11,6 +11,8 @@ import { useLargeText } from "./useLargeText";
 type RowAction = {
   readonly onPress?: () => void;
   readonly onLongPress?: () => void;
+  /** From the `Menu` around the row: how it tells the touch that opened it from the next one. */
+  readonly onTouchStart?: PressableProps["onTouchStart"];
   readonly disabled?: boolean;
   readonly selected?: boolean;
   /** What a screen reader says; the texts of the row when left out. */
@@ -50,6 +52,7 @@ function RowBox(props: RowAction & { readonly minHeight: number; readonly childr
       disabled={props.disabled}
       onPress={onPress}
       onLongPress={onLongPress}
+      onTouchStart={props.onTouchStart}
       className={cn(className, "active:opacity-55 disabled:opacity-40")}
       style={style}
     >
@@ -71,6 +74,8 @@ export function NdRowIcon(props: { readonly children: ReactNode }) {
 export function NdRow(
   props: RowAction & {
     readonly title: string;
+    /** How many lines the title may take; two hold every title of the design. */
+    readonly titleLines?: number;
     readonly subtitle?: ReactNode;
     readonly icon?: AppSymbolName;
     /** An `accent-…` class; muted when left out. */
@@ -119,8 +124,8 @@ export function NdRow(
         <NdText
           weight={props.strong || props.selected ? "semibold" : "regular"}
           className={props.muted && !props.selected ? "text-nd-muted" : undefined}
-          // Two lines hold every title of the design; larger text needs more of them.
-          numberOfLines={large ? undefined : 2}
+          // Larger text needs as many lines as it takes.
+          numberOfLines={large ? undefined : (props.titleLines ?? 2)}
         >
           {title}
         </NdText>
@@ -178,13 +183,15 @@ export function NdBotRow(
           </NdText>
           {large ? null : time}
         </View>
-        <NdText
-          size="secondary"
-          className={cn("mt-px", !props.waiting && "text-nd-muted")}
-          numberOfLines={large ? 3 : 1}
-        >
-          {props.line}
-        </NdText>
+        {props.line === "" ? null : (
+          <NdText
+            size="secondary"
+            className={cn("mt-px", !props.waiting && "text-nd-muted")}
+            numberOfLines={large ? 3 : 1}
+          >
+            {props.line}
+          </NdText>
+        )}
         {props.note === undefined ? null : (
           <NdText size="caption" className="text-nd-muted">
             {props.note}

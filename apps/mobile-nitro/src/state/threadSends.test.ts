@@ -1,4 +1,8 @@
-import type { ThreadPendingUserInput } from "@yunoo/client-runtime/state/thread-requests";
+import { approvalTextShown } from "@yunoo/client-runtime/state/approval-text-arrival";
+import type {
+  ThreadPendingApproval,
+  ThreadPendingUserInput,
+} from "@yunoo/client-runtime/state/thread-requests";
 import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -9,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   resumeThread: vi.fn(),
   resumableRunId: vi.fn(),
   uuids: 0,
+  approvals: [] as ReadonlyArray<ThreadPendingApproval>,
   runs: [] as Array<{
     readonly id: string;
     readonly userMessageId: string;
@@ -29,6 +34,7 @@ vi.mock("./server.ts", () => ({
 vi.mock("./threads.ts", () => ({
   threadEnvironment: {},
   environmentThreadDetails: {
+    pendingRequestsAtom: () => Atom.make(() => ({ approvals: mocks.approvals, userInputs: [] })),
     threadAtom: () => Atom.make({ projection: { thread: {}, runs: mocks.runs, turnItems: [] } }),
     queueWorkflowAtom: () => Atom.make(null),
   },
@@ -53,7 +59,12 @@ vi.mock("@yunoo/client-runtime/state/thread-execution", () => ({
 }));
 
 import { appAtomRegistry } from "./registry.ts";
-import { dismissUserInput, respondingRequestsAtom, submitUserInput } from "./threadRequests.ts";
+import {
+  dismissUserInput,
+  respondingRequestsAtom,
+  respondToApproval,
+  submitUserInput,
+} from "./threadRequests.ts";
 import { resumeThreadRun } from "./threadRun.ts";
 
 const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
@@ -114,6 +125,38 @@ describe("a question", () => {
     await submitUserInput(ref, request);
     expect(mocks.alert).toHaveBeenCalledExactlyOnceWith("Failed to submit user input.", "why");
     expect(locked(request)).toBe(false);
+  });
+});
+
+describe("answering an approval", () => {
+  it("only refuses it until its text has arrived, and allows it a moment after", async () => {
+    using clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    mocks.runAtomCommand.mockResolvedValue(success);
+    const requestId = RuntimeRequestId.make("early");
+    const written: ThreadPendingApproval = {
+      requestId,
+      requestKind: "command",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      responseCapability: "live",
+    };
+    const early: ThreadPendingApproval = { ...written, detailPending: true };
+    const sent = () => mocks.runAtomCommand.mock.calls.map(([, , { input }]) => input.decision);
+
+    mocks.approvals = [early];
+    approvalTextShown(early);
+    await respondToApproval(ref, requestId, "accept");
+    await respondToApproval(ref, requestId, "acceptForSession");
+    expect(sent()).toEqual([]);
+    await respondToApproval(ref, requestId, "decline");
+    expect(sent()).toEqual(["decline"]);
+
+    mocks.approvals = [written];
+    approvalTextShown(written);
+    await respondToApproval(ref, requestId, "accept");
+    expect(sent()).toEqual(["decline"]);
+    clock.mockReturnValue(1500);
+    await respondToApproval(ref, requestId, "accept");
+    expect(sent()).toEqual(["decline", "accept"]);
   });
 });
 

@@ -487,6 +487,50 @@ export function useAutomationLine() {
 export const keyOf = ({ environmentId, automation }: EnvironmentAutomation) =>
   `${environmentId}/${automation.id}`;
 
+/** What it is at, or the button that answers what it waits for. */
+export function AutomationAnswer(props: {
+  readonly entry: EnvironmentAutomation;
+  readonly approval: WaitingApproval | undefined;
+}) {
+  const navigate = useNavigate();
+  const { approval } = props;
+  const { environmentId, automation } = props.entry;
+  const hold = automationHold(props.entry, useAutomationWaits());
+  // An approval has its own words, and a button that answers it.
+  const held = hold === null || hold.by === "approval" ? null : hold;
+  const mayAnswer = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  return (
+    <AutomationState
+      automation={automation}
+      waiting={approval?.count ?? 0}
+      isHeld={held?.runId !== undefined}
+      mayAnswer={mayAnswer}
+      onReply={() =>
+        void navigate({
+          to: "/inbox",
+          search: { env: environmentId, item: approval?.itemId },
+        })
+      }
+      onReconnect={() =>
+        void navigate({
+          to: "/settings/source-control",
+          search: { machine: environmentId },
+        })
+      }
+      onSee={() =>
+        void navigate({
+          to: "/automations/$environmentId/$automationId/runs/$runId",
+          params: {
+            environmentId,
+            automationId: automation.id,
+            runId: held?.runId ?? automation.lastRun?.runId ?? "",
+          },
+        })
+      }
+    />
+  );
+}
+
 /** An automation in a list: what starts it, how it goes, what it uses. */
 export function AutomationRow(props: {
   readonly entry: EnvironmentAutomation;
@@ -505,7 +549,6 @@ export function AutomationRow(props: {
   const holdText = useHoldText(props.entry);
   // An approval has its own words, and a button that answers it.
   const held = hold === null || hold.by === "approval" ? null : hold;
-  const mayAnswer = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   return (
     <CatalogRow
       onOpen={() =>
@@ -527,34 +570,7 @@ export function AutomationRow(props: {
             lead={under?.others}
           />
           <span className="flex min-w-24 shrink-0 justify-end">
-            <AutomationState
-              automation={automation}
-              waiting={approval?.count ?? 0}
-              isHeld={held?.runId !== undefined}
-              mayAnswer={mayAnswer}
-              onReply={() =>
-                void navigate({
-                  to: "/inbox",
-                  search: { env: environmentId, item: approval?.itemId },
-                })
-              }
-              onReconnect={() =>
-                void navigate({
-                  to: "/settings/source-control",
-                  search: { machine: environmentId },
-                })
-              }
-              onSee={() =>
-                void navigate({
-                  to: "/automations/$environmentId/$automationId/runs/$runId",
-                  params: {
-                    environmentId,
-                    automationId: automation.id,
-                    runId: held?.runId ?? automation.lastRun?.runId ?? "",
-                  },
-                })
-              }
-            />
+            <AutomationAnswer entry={props.entry} approval={approval} />
           </span>
         </span>
       }

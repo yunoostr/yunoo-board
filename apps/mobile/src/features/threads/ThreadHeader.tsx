@@ -60,6 +60,8 @@ export function ThreadHeader(props: {
   readonly onOpenAgentsInspector?: () => void;
   /** The latest reply the chat can read aloud; a draft has none. */
   readonly reply?: ThreadReply | null;
+  /** What only this kind of thread does, before its tools. */
+  readonly extraItems?: ReadonlyArray<AppBarMenuItem>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -98,6 +100,7 @@ export function ThreadHeader(props: {
   const newFrame = useNewFrame();
   const chatBot = props.chat?.bot ?? null;
   const items: ReadonlyArray<AppBarMenuItem | null> = [
+    ...(props.extraItems ?? []),
     chatBot && props.chat?.onOpenBot
       ? {
           id: "bot-sheet",

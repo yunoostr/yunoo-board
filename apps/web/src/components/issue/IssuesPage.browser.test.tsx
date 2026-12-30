@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import type { EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 import { Profiler } from "react";
 import {
   EnvironmentId,
@@ -16,7 +17,6 @@ import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import { AppFrameContext } from "../new-design/appFrameSlots";
-import type { EnvironmentYunooIssue } from "../yunooIssues/yunooIssues.logic";
 
 const selectedIssue = {
   who: "all",
@@ -538,6 +538,19 @@ describe("IssuesPage sources", () => {
       await screen.follow(list);
       await expect.element(row).toBeVisible();
       expect(row.element()).toBe(kept);
+    });
+
+    it("opens a Linear issue of its own source as a page, with Issues and the cross", async () => {
+      using _setup = setup();
+      const list = { who: "all", status: "open", host: "linear" };
+      await using screen = await renderFramed(list);
+      await expect
+        .element(page.getByRole("button", { name: "Issues", exact: true }))
+        .not.toBeInTheDocument();
+      await screen.follow({ ...list, linearIssueId: "linear-1" });
+      await page.getByRole("button", { name: "Issues", exact: true }).click();
+      expect(lastSearch()).toMatchObject({ host: "linear" });
+      expect(lastSearch()).not.toHaveProperty("linearIssueId");
     });
 
     it("shows what no bot has", async () => {

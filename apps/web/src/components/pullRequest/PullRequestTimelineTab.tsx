@@ -48,7 +48,6 @@ import {
   buildPullRequestTimeline,
   groupPullRequestTimelineConversations,
   pullRequestTimelineEventMatches,
-  type PullRequestTimelineRow,
   isPullRequestVerdictStale,
   newestPullRequestCommitAt,
   pullRequestReviewOutcome,
@@ -57,6 +56,7 @@ import {
   type PullRequestTimelineEvent,
   type PullRequestTimelineThread,
 } from "./pullRequestDetail.logic";
+import { pullRequestCommentPreview } from "./pullRequestMarkdown.logic";
 import { canEditPullRequestComment } from "@yunoo/client-runtime/pull-request-editing";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
 import { PullRequestMoreReplies } from "./PullRequestMoreReplies";
@@ -82,6 +82,19 @@ import { LegendList, type LegendListRef } from "@legendapp/list/react";
 
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { RemarkCard, RemarkPlace, RemarkState } from "../new-design/review/RemarkCard";
+import {
+  TimelineCard,
+  TimelineCommits,
+  TimelineDay,
+  TimelineFold,
+  TimelineItem,
+} from "../new-design/review/ReviewTimeline";
+import {
+  reviewTimelineRows,
+  type ReviewTimelineRow,
+} from "../new-design/review/reviewTimeline.logic";
 
 interface ReactionSurface {
   revealAnchor?: string | null;
@@ -93,6 +106,42 @@ interface ReactionSurface {
   readonly reference: PullRequestRef;
   readonly completionScope: PullRequestCompletionScope | null;
   readonly onRefresh: () => void;
+  /** Shows a file among the changes. */
+  readonly onOpenFile?: ((path: string) => void) | undefined;
+}
+
+/** Who did it, as the new design says it over what they wrote. */
+function EventSentence({ event }: { event: PullRequestTimelineEvent }) {
+  const name = <ActorName actor={event.actor} />;
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-x-2">
+      <span className="min-w-0">
+        {event.kind === "review" ? (
+          <T>
+            <Var>{name}</Var> reviewed
+          </T>
+        ) : event.kind === "comment" ? (
+          <T>
+            <Var>{name}</Var> commented
+          </T>
+        ) : (
+          <>
+            {name} {event.title}
+          </>
+        )}
+      </span>
+      {event.reviewState ? <ReviewStateBadge state={event.reviewState} /> : null}
+    </span>
+  );
+}
+
+/** The picture of who did it on the new design's line. */
+function eventMark(actor: PullRequestActor | null | undefined): ReactNode {
+  return actor ? (
+    <PullRequestActorAvatar actor={actor} className="size-6 bg-muted text-3xs" />
+  ) : (
+    <MessageSquareIcon />
+  );
 }
 
 function TimelineBody({
@@ -203,7 +252,16 @@ function AddToChatButton({
   reactions: ReactionSurface;
 }) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const onAddToChat = reactions.onAddToChat;
+  if (framed && onAddToChat !== undefined) {
+    return (
+      <Button size="xs" variant="ghost-muted" onClick={() => onAddToChat(comment)}>
+        <MessageSquarePlusIcon aria-hidden className="size-3.5" />
+        {gt`Add to chat`}
+      </Button>
+    );
+  }
   return onAddToChat === undefined ? null : (
     <SharedTooltipTrigger
       render={
@@ -254,6 +312,7 @@ function ConversationCard({
   reactions,
   showPath = true,
   reply = false,
+  named = true,
   resolveButton = null,
 }: {
   event: PullRequestTimelineEvent;
@@ -264,9 +323,12 @@ function ConversationCard({
   showPath?: boolean;
   /** A reply goes with its conversation, from the card that heads it. */
   reply?: boolean;
+  /** False where the new design's line already says who wrote it. */
+  named?: boolean;
   resolveButton?: ReactNode;
 }) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const canReact = reactions.canReact(event);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -289,6 +351,84 @@ function ConversationCard({
     setEditing(false);
     reactions.onRefresh();
   };
+
+  const editButton =
+    editable !== null && !editing ? (
+      <PullRequestEditButton aria-label={gt`Edit comment`} onClick={() => setEditing(true)} />
+    ) : null;
+  const chatButton =
+    event.body && event.comment && !reply ? (
+      <AddToChatButton comment={event.comment} reactions={reactions} />
+    ) : null;
+  const renderReactionBar = (className?: string) =>
+    canReact || event.reactions.length > 0 ? (
+      <PullRequestReactionBar
+        className={className}
+        reactions={event.reactions}
+        canReact={canReact}
+        subjectId={event.id}
+        environmentId={reactions.environmentId}
+        reference={reactions.reference}
+        onRefresh={reactions.onRefresh}
+      />
+    ) : null;
+  const editor =
+    editing && editable !== null ? (
+      <PullRequestMarkdownEditor
+        value={editable.body}
+        cwd={cwd}
+        environmentId={reactions.environmentId}
+        completionScope={reactions.completionScope}
+        threadRef={reactions.threadRef}
+        label={gt`Edit comment`}
+        saving={saving}
+        onSave={(body) => void save(body)}
+        onCancel={() => setEditing(false)}
+      />
+    ) : null;
+
+  if (framed) {
+    const isTarget =
+      reactions.revealAnchor != null &&
+      pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url);
+    return (
+      <article
+        data-pr-link-target={isTarget ? "true" : undefined}
+        tabIndex={isTarget ? -1 : undefined}
+        className={cn(
+          "group flex min-w-0 flex-col gap-2",
+          isTarget &&
+            "-m-1.5 rounded-nd-control p-1.5 ring-1 ring-inset ring-primary/40 outline-none",
+        )}
+      >
+        {named ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <span aria-hidden className="shrink-0 [&>svg]:size-4">
+              {eventMark(event.actor)}
+            </span>
+            <EventSentence event={event} />
+            <span className="shrink-0 text-xs text-nd-text-faint">
+              <RelativeTime timestamp={event.at} />
+            </span>
+          </div>
+        ) : null}
+        {editor ??
+          (event.body ? <TimelineText event={event} cwd={cwd} reactions={reactions} /> : null)}
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {showPath && event.path ? (
+            <RemarkPlace path={event.path} line={null} onOpen={reactions.onOpenFile} />
+          ) : null}
+          {renderReactionBar()}
+          <span className="ms-auto flex shrink-0 items-center gap-1">
+            {resolveButton}
+            {editButton}
+            {chatButton}
+            <OpenOnHostButton url={event.url} onOpen={onOpen} />
+          </span>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article
@@ -340,41 +480,15 @@ function ConversationCard({
               ) : null}
             </PullRequestMetaLine>
           </div>
-          {editable !== null && !editing ? (
-            <PullRequestEditButton aria-label={gt`Edit comment`} onClick={() => setEditing(true)} />
-          ) : null}
+          {editButton}
           {resolveButton}
-          {event.body && event.comment && !reply ? (
-            <AddToChatButton comment={event.comment} reactions={reactions} />
-          ) : null}
-          {canReact || event.reactions.length > 0 ? (
-            <PullRequestReactionBar
-              className="ml-auto justify-end"
-              reactions={event.reactions}
-              canReact={canReact}
-              subjectId={event.id}
-              environmentId={reactions.environmentId}
-              reference={reactions.reference}
-              onRefresh={reactions.onRefresh}
-            />
-          ) : null}
+          {chatButton}
+          {renderReactionBar("ml-auto justify-end")}
           <OpenOnHostButton url={event.url} onOpen={onOpen} />
         </div>
       </div>
-      {editing && editable !== null ? (
-        <div className="px-2 pb-2 pt-3">
-          <PullRequestMarkdownEditor
-            value={editable.body}
-            cwd={cwd}
-            environmentId={reactions.environmentId}
-            completionScope={reactions.completionScope}
-            threadRef={reactions.threadRef}
-            label={gt`Edit comment`}
-            saving={saving}
-            onSave={(body) => void save(body)}
-            onCancel={() => setEditing(false)}
-          />
-        </div>
+      {editor !== null ? (
+        <div className="px-2 pb-2 pt-3">{editor}</div>
       ) : event.body ? (
         <div className="px-2 pb-2">
           <TimelineBody
@@ -387,6 +501,29 @@ function ConversationCard({
         </div>
       ) : null}
     </article>
+  );
+}
+
+/** What was written, in the new design's text size. */
+function TimelineText({
+  event,
+  cwd,
+  reactions,
+}: {
+  event: PullRequestTimelineEvent;
+  cwd: string;
+  reactions: ReactionSurface;
+}) {
+  if (event.body === null) return null;
+  return event.markdown ? (
+    <PullRequestMarkdown
+      text={event.body}
+      cwd={cwd}
+      environmentId={reactions.environmentId}
+      threadRef={reactions.threadRef}
+    />
+  ) : (
+    <p className="whitespace-pre-wrap">{event.body}</p>
   );
 }
 
@@ -412,8 +549,11 @@ function ConversationGroup({
   cwd,
   onOpen,
   reactions,
+  joined,
 }: {
   disclosure: Disclosure;
+  /** Whether the new design's line goes down to the next row. */
+  joined: boolean;
   revealAnchor?: string | null;
   events: ReadonlyArray<PullRequestTimelineEvent>;
   editable: ReadonlyMap<string, PullRequestComment>;
@@ -433,8 +573,57 @@ function ConversationGroup({
   };
   const gt = useGT();
   const actors = uniqueConversationActors(events);
+  const framed = useAppFrame() !== null;
   const first = events[0];
   if (first === undefined) return null;
+  const count = gt`${plural(
+    { count: events.length },
+    {
+      one: part`${{ formatted: events.length.toLocaleString() }} comment`,
+      other: part`${{ formatted: events.length.toLocaleString() }} comments`,
+    },
+  )}`;
+  const renderCard = (event: PullRequestTimelineEvent, named = true) => (
+    <ConversationCard
+      // Host comment ids can collide across pull requests.
+      key={`${reactions.reference.projectId}#${reactions.reference.number}:${event.id}`}
+      event={event}
+      editable={editable.get(event.id) ?? null}
+      cwd={cwd}
+      onOpen={onOpen}
+      reactions={reactions}
+      named={named}
+    />
+  );
+  if (framed) {
+    const single = events.length === 1;
+    return (
+      <TimelineItem
+        mark={eventMark(actors[0])}
+        round={actors.length > 0}
+        sentence={
+          single ? <EventSentence event={first} /> : <span className="font-semibold">{count}</span>
+        }
+        at={first.at}
+        joined={joined}
+      >
+        <TimelineCard>
+          {single ? null : (
+            <TimelineFold open={open} onOpenChange={setOpen}>
+              {actors.map((actor) => actor.login).join(", ") || "ghost"}
+            </TimelineFold>
+          )}
+          {single || open
+            ? events.map((event) => (
+                <div key={event.id} className="min-w-0 px-3.5 py-3">
+                  {renderCard(event, !single)}
+                </div>
+              ))
+            : null}
+        </TimelineCard>
+      </TimelineItem>
+    );
+  }
 
   return (
     <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
@@ -453,15 +642,7 @@ function ConversationGroup({
             )}
           >
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold">
-                {gt`${plural(
-                  { count: events.length },
-                  {
-                    one: part`${{ formatted: events.length.toLocaleString() }} comment`,
-                    other: part`${{ formatted: events.length.toLocaleString() }} comments`,
-                  },
-                )}`}
-              </span>
+              <span className="block text-xs font-semibold">{count}</span>
               <span className="block truncate text-3xs text-muted-foreground">
                 {gt`${plural(
                   { count: actors.length },
@@ -483,19 +664,7 @@ function ConversationGroup({
           </CollapsibleTrigger>
           <CollapsiblePanel>
             {open ? (
-              <div className="mt-1 space-y-1">
-                {events.map((event) => (
-                  <ConversationCard
-                    // Host comment ids can collide across pull requests.
-                    key={`${reactions.reference.projectId}#${reactions.reference.number}:${event.id}`}
-                    event={event}
-                    editable={editable.get(event.id) ?? null}
-                    cwd={cwd}
-                    onOpen={onOpen}
-                    reactions={reactions}
-                  />
-                ))}
-              </div>
+              <div className="mt-1 space-y-1">{events.map((event) => renderCard(event))}</div>
             ) : null}
           </CollapsiblePanel>
         </div>
@@ -514,8 +683,10 @@ function ReviewThreadEvent({
   onOpen,
   reactions,
   detail,
+  joined,
 }: {
   disclosure: Disclosure;
+  joined: boolean;
   revealAnchor?: string | null;
   event: PullRequestTimelineEvent;
   thread: PullRequestTimelineThread;
@@ -537,6 +708,116 @@ function ReviewThreadEvent({
         (!thread.isResolved && !dismissed)),
   );
   const replyCount = thread.replies.length + thread.moreReplies;
+  const framed = useAppFrame() !== null;
+  const replyCountLabel = gt`${plural(
+    { count: replyCount },
+    {
+      one: part`${{ formatted: replyCount.toLocaleString() }} reply`,
+      other: part`${{ formatted: replyCount.toLocaleString() }} replies`,
+    },
+  )}`;
+  const changeExpanded = (next: boolean) => {
+    setExpanded(next);
+    disclosure.onChange(next);
+  };
+  const rootCard = (
+    <ConversationCard
+      event={event}
+      editable={editable.get(event.id) ?? null}
+      cwd={cwd}
+      onOpen={onOpen}
+      reactions={reactions}
+      showPath={false}
+      named={false}
+      resolveButton={
+        <PullRequestResolveThreadButton
+          environmentId={reactions.environmentId}
+          reference={reactions.reference}
+          detail={detail}
+          thread={thread}
+          onRefresh={reactions.onRefresh}
+        />
+      }
+    />
+  );
+  const replyCards = thread.replies.map((reply) => (
+    <ConversationCard
+      key={reply.id}
+      event={reply}
+      editable={editable.get(reply.id) ?? null}
+      cwd={cwd}
+      onOpen={onOpen}
+      reactions={reactions}
+      showPath={false}
+      reply
+    />
+  ));
+  const moreReplies = thread.hasMoreReplies ? (
+    <PullRequestMoreReplies {...thread} threadRef={reactions.threadRef} />
+  ) : null;
+
+  if (framed) {
+    return (
+      <TimelineItem
+        mark={eventMark(event.actor)}
+        round={event.actor !== null}
+        sentence={<EventSentence event={event} />}
+        at={event.at}
+        joined={joined}
+      >
+        <RemarkCard
+          place={
+            thread.path === null ? (
+              <T context="review thread without a file">Overview</T>
+            ) : (
+              <RemarkPlace path={thread.path} line={thread.line} onOpen={reactions.onOpenFile} />
+            )
+          }
+          state={
+            <span className="flex shrink-0 items-center gap-2">
+              {!expanded && replyCount > 0 ? <RemarkState>{replyCountLabel}</RemarkState> : null}
+              {thread.isOutdated ? (
+                <RemarkState>
+                  <T context="review thread state">Outdated</T>
+                </RemarkState>
+              ) : null}
+              {dismissed ? (
+                <RemarkState>
+                  <T>Review dismissed</T>
+                </RemarkState>
+              ) : thread.isResolved ? (
+                <RemarkState>
+                  <T context="review thread state">Resolved</T>
+                </RemarkState>
+              ) : thread.path === null ? null : (
+                <RemarkState tone="waiting">
+                  <T context="a remark nobody settled yet">To settle</T>
+                </RemarkState>
+              )}
+            </span>
+          }
+          who={null}
+          actions={null}
+          fold={{
+            open: expanded,
+            preview:
+              event.body === null ? null : pullRequestCommentPreview(event.body, detail.provider),
+            onOpenChange: changeExpanded,
+          }}
+          replies={
+            replyCards.length > 0 || moreReplies !== null ? (
+              <>
+                {replyCards}
+                {moreReplies}
+              </>
+            ) : null
+          }
+        >
+          {rootCard}
+        </RemarkCard>
+      </TimelineItem>
+    );
+  }
 
   return (
     <div className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
@@ -550,10 +831,7 @@ function ReviewThreadEvent({
         type="button"
         className="flex w-full min-w-0 items-center gap-2 px-2 py-2 text-left text-2xs text-muted-foreground hover:text-foreground"
         aria-expanded={expanded}
-        onClick={() => {
-          setExpanded(!expanded);
-          disclosure.onChange(!expanded);
-        }}
+        onClick={() => changeExpanded(!expanded)}
       >
         {thread.path === null ? (
           <span className="min-w-0 truncate">
@@ -586,19 +864,7 @@ function ReviewThreadEvent({
         {expanded ? null : (
           <span className="shrink-0">
             · {event.actor?.login ?? "ghost"}
-            {replyCount > 0 ? (
-              <>
-                {" "}
-                ·{" "}
-                {gt`${plural(
-                  { count: replyCount },
-                  {
-                    one: part`${{ formatted: replyCount.toLocaleString() }} reply`,
-                    other: part`${{ formatted: replyCount.toLocaleString() }} replies`,
-                  },
-                )}`}
-              </>
-            ) : null}
+            {replyCount > 0 ? <> · {replyCountLabel}</> : null}
           </span>
         )}
         <ChevronDownIcon
@@ -608,46 +874,13 @@ function ReviewThreadEvent({
       </button>
       {expanded ? (
         <>
-          <ConversationCard
-            event={event}
-            editable={editable.get(event.id) ?? null}
-            cwd={cwd}
-            onOpen={onOpen}
-            reactions={reactions}
-            showPath={false}
-            resolveButton={
-              <PullRequestResolveThreadButton
-                environmentId={reactions.environmentId}
-                reference={reactions.reference}
-                detail={detail}
-                thread={thread}
-                onRefresh={reactions.onRefresh}
-              />
-            }
-          />
+          {rootCard}
           {thread.replies.length > 0 ? (
-            <div className="ml-2 space-y-1 border-l border-border/60 pl-3">
-              {thread.replies.map((reply) => (
-                <ConversationCard
-                  key={reply.id}
-                  event={reply}
-                  editable={editable.get(reply.id) ?? null}
-                  cwd={cwd}
-                  onOpen={onOpen}
-                  reactions={reactions}
-                  showPath={false}
-                  reply
-                />
-              ))}
-            </div>
+            <div className="ml-2 space-y-1 border-l border-border/60 pl-3">{replyCards}</div>
           ) : null}
         </>
       ) : null}
-      {thread.hasMoreReplies ? (
-        <div className="px-2">
-          <PullRequestMoreReplies {...thread} threadRef={reactions.threadRef} />
-        </div>
-      ) : null}
+      {moreReplies !== null ? <div className="px-2">{moreReplies}</div> : null}
     </div>
   );
 }
@@ -698,8 +931,10 @@ function CommitEvent({
 function LifecycleEvent({
   event,
   term,
+  joined,
 }: {
   event: PullRequestTimelineEvent;
+  joined: boolean;
   term: ChangeRequestTermKind;
 }) {
   const gt = useGT();
@@ -739,6 +974,25 @@ function LifecycleEvent({
               },
             )} closed`,
           };
+  const framed = useAppFrame() !== null;
+  if (framed) {
+    return (
+      <TimelineItem
+        mark={presentation.icon}
+        sentence={
+          event.actor ? (
+            <>
+              <ActorName actor={event.actor} /> {event.title}
+            </>
+          ) : (
+            presentation.label
+          )
+        }
+        at={event.at}
+        joined={joined}
+      />
+    );
+  }
 
   return (
     <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
@@ -777,7 +1031,9 @@ function ReviewVerdictEvent({
   cwd,
   onOpen,
   reactions,
+  joined,
 }: {
+  joined: boolean;
   event: PullRequestTimelineEvent;
   outcome: PullRequestReviewOutcome;
   stale: boolean;
@@ -791,6 +1047,95 @@ function ReviewVerdictEvent({
   const isTarget =
     reactions.revealAnchor != null &&
     pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url);
+  const framed = useAppFrame() !== null;
+  const said = (
+    <SharedTooltipTrigger
+      disabled={!stale}
+      render={
+        <span
+          className={cn(
+            "font-medium lowercase",
+            stale
+              ? "text-muted-foreground opacity-70"
+              : pullRequestReviewOutcomeToneClassName(outcome),
+          )}
+        />
+      }
+      label={pullRequestReviewOutcomeStaleLabel(outcome, resolve)}
+    >
+      {stale ? (
+        <>
+          <span aria-hidden>{pullRequestReviewOutcomeLabel(outcome, resolve)}</span>
+          <span className="sr-only">{staleReviewOutcomeLabel(outcome, gt)}</span>
+        </>
+      ) : (
+        pullRequestReviewOutcomeLabel(outcome, resolve)
+      )}
+    </SharedTooltipTrigger>
+  );
+  const reactionBar =
+    canReact || event.reactions.length > 0 ? (
+      <PullRequestReactionBar
+        className={framed ? undefined : "ml-auto justify-end"}
+        reactions={event.reactions}
+        canReact={canReact}
+        subjectId={event.id}
+        environmentId={reactions.environmentId}
+        reference={reactions.reference}
+        onRefresh={reactions.onRefresh}
+      />
+    ) : null;
+  const chatButton =
+    event.body && event.comment ? (
+      <AddToChatButton comment={event.comment} reactions={reactions} />
+    ) : null;
+  if (framed) {
+    const tools = (
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {event.path ? (
+          <RemarkPlace path={event.path} line={null} onOpen={reactions.onOpenFile} />
+        ) : null}
+        {reactionBar}
+        <span className="ms-auto flex shrink-0 items-center gap-1">
+          {chatButton}
+          <OpenOnHostButton url={event.url} onOpen={onOpen} />
+        </span>
+      </div>
+    );
+    return (
+      <div
+        data-pr-link-target={isTarget ? "true" : undefined}
+        tabIndex={isTarget ? -1 : undefined}
+        className={cn(
+          "group",
+          isTarget && "rounded-nd-item ring-1 ring-inset ring-primary/40 outline-none",
+        )}
+      >
+        <TimelineItem
+          mark={<PullRequestReviewOutcomeIcon outcome={outcome} />}
+          sentence={
+            <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5">
+              <ActorName actor={event.actor} />
+              {said}
+            </span>
+          }
+          at={event.at}
+          joined={joined}
+        >
+          {event.body ? (
+            <TimelineCard>
+              <div className="flex min-w-0 flex-col gap-2 px-3.5 py-3">
+                <TimelineText event={event} cwd={cwd} reactions={reactions} />
+                {tools}
+              </div>
+            </TimelineCard>
+          ) : (
+            tools
+          )}
+        </TimelineItem>
+      </div>
+    );
+  }
   return (
     <div
       data-pr-link-target={isTarget ? "true" : undefined}
@@ -812,29 +1157,7 @@ function ReviewVerdictEvent({
         <div className="min-w-0 flex-1">
           <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
             <ActorName actor={event.actor} />
-            <SharedTooltipTrigger
-              disabled={!stale}
-              render={
-                <span
-                  className={cn(
-                    "font-medium lowercase",
-                    stale
-                      ? "text-muted-foreground opacity-70"
-                      : pullRequestReviewOutcomeToneClassName(outcome),
-                  )}
-                />
-              }
-              label={pullRequestReviewOutcomeStaleLabel(outcome, resolve)}
-            >
-              {stale ? (
-                <>
-                  <span aria-hidden>{pullRequestReviewOutcomeLabel(outcome, resolve)}</span>
-                  <span className="sr-only">{staleReviewOutcomeLabel(outcome, gt)}</span>
-                </>
-              ) : (
-                pullRequestReviewOutcomeLabel(outcome, resolve)
-              )}
-            </SharedTooltipTrigger>
+            {said}
           </h2>
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <PullRequestMetaLine className="flex-wrap text-2xs text-muted-foreground">
@@ -850,20 +1173,8 @@ function ReviewVerdictEvent({
             </PullRequestMetaLine>
           </div>
         </div>
-        {event.body && event.comment ? (
-          <AddToChatButton comment={event.comment} reactions={reactions} />
-        ) : null}
-        {canReact || event.reactions.length > 0 ? (
-          <PullRequestReactionBar
-            className="ml-auto justify-end"
-            reactions={event.reactions}
-            canReact={canReact}
-            subjectId={event.id}
-            environmentId={reactions.environmentId}
-            reference={reactions.reference}
-            onRefresh={reactions.onRefresh}
-          />
-        ) : null}
+        {chatButton}
+        {reactionBar}
         <OpenOnHostButton url={event.url} onOpen={onOpen} />
       </div>
       {event.body ? (
@@ -894,6 +1205,7 @@ export function PullRequestTimelineTab({
   reference,
   order,
   onOpenCommit,
+  onOpenFile,
   onAddToChat,
   onRefresh,
 }: {
@@ -907,6 +1219,8 @@ export function PullRequestTimelineTab({
   reference: PullRequestRef;
   order: "newest" | "oldest";
   onOpenCommit: (oid: string) => void;
+  /** Shows a file among the changes. */
+  onOpenFile?: ((path: string) => void) | undefined;
   onAddToChat?: (subject: PullRequestChatSubject) => void;
   onRefresh: () => void;
 }) {
@@ -943,6 +1257,7 @@ export function PullRequestTimelineTab({
     reference,
     completionScope: pullRequestCompletionScope(detail, environmentId, reference),
     onRefresh,
+    onOpenFile,
   };
   const editable = new Map(
     events
@@ -954,9 +1269,19 @@ export function PullRequestTimelineTab({
   // Each order has its own position: the same offset would land on other events.
   const viewKey = `${environmentId}:${detail.url}:${order}`;
   const orderedEvents = order === "newest" ? events : events.toReversed();
-  const rows = groupPullRequestTimelineConversations(orderedEvents);
+  const framed = useAppFrame() !== null;
+  const rows: ReadonlyArray<ReviewTimelineRow> = framed
+    ? reviewTimelineRows(orderedEvents)
+    : groupPullRequestTimelineConversations(orderedEvents).map((row) => ({
+        ...row,
+        joined: false,
+      }));
   const targetIndex = rows.findIndex((row) =>
-    row.kind === "comments" ? row.events.some(matches) : matches(row.event),
+    row.kind === "day"
+      ? false
+      : row.kind === "event"
+        ? matches(row.event)
+        : row.events.some(matches),
   );
   const stopHolding = useRef<(() => void) | null>(null);
   const reveal = useEffectEvent(() => {
@@ -995,11 +1320,12 @@ export function PullRequestTimelineTab({
     void openLink(url, { event }).catch(console.error);
   };
 
-  const rowKey = (row: PullRequestTimelineRow) => {
-    if (row.kind === "comments") {
+  const rowKey = (row: ReviewTimelineRow) => {
+    if (row.kind === "day") return `day:${row.start}`;
+    if (row.kind !== "event") {
       // A new comment joins a group at its newest end; the oldest keeps an open group mounted.
       const oldest = order === "newest" ? row.events.at(-1) : row.events[0];
-      return `comments:${oldest?.id ?? "empty"}:${row.events.some(matches) ? (linked?.count ?? "") : ""}`;
+      return `${row.kind}:${oldest?.id ?? "empty"}:${row.events.some(matches) ? (linked?.count ?? "") : ""}`;
     }
     const event = row.event;
     // A thread's resolution or dismissal remounts it, so its disclosure starts in the new state.
@@ -1008,7 +1334,7 @@ export function PullRequestTimelineTab({
       : `thread:${event.id}:${matches(event) ? (linked?.count ?? "") : ""}:${event.thread.isResolved}:${pullRequestReviewOutcome(event.reviewState) === "dismissed"}`;
   };
   const disclosureKey = `${environmentId}:${detail.url}`;
-  const disclosureFor = (row: PullRequestTimelineRow): Disclosure => {
+  const disclosureFor = (row: ReviewTimelineRow): Disclosure => {
     const key = rowKey(row);
     return {
       saved: timelineDisclosureByScopeKey.get(disclosureKey)?.get(key),
@@ -1018,10 +1344,25 @@ export function PullRequestTimelineTab({
       },
     };
   };
-  const renderRow = ({ item: row }: { item: PullRequestTimelineRow }) => {
+  const renderRow = ({ item: row }: { item: ReviewTimelineRow }) => {
+    if (row.kind === "day") return <TimelineDay start={row.start} />;
+    const { joined } = row;
+    if (row.kind === "commits") {
+      const { saved, onChange } = disclosureFor(row);
+      return (
+        <TimelineCommits
+          events={row.events}
+          joined={joined}
+          saved={saved}
+          onOpenChange={onChange}
+          onOpenCommit={onOpenCommit}
+        />
+      );
+    }
     if (row.kind === "comments") {
       return (
         <ConversationGroup
+          joined={joined}
           disclosure={disclosureFor(row)}
           events={row.events}
           revealAnchor={anchor}
@@ -1036,6 +1377,7 @@ export function PullRequestTimelineTab({
     if (event.thread !== undefined) {
       return (
         <ReviewThreadEvent
+          joined={joined}
           disclosure={disclosureFor(row)}
           event={event}
           thread={event.thread}
@@ -1053,6 +1395,7 @@ export function PullRequestTimelineTab({
     if (outcome !== null) {
       return (
         <ReviewVerdictEvent
+          joined={joined}
           event={event}
           outcome={outcome}
           stale={isPullRequestVerdictStale(event.at, newestCommitAt)}
@@ -1062,7 +1405,7 @@ export function PullRequestTimelineTab({
         />
       );
     }
-    return <LifecycleEvent event={event} term={term} />;
+    return <LifecycleEvent event={event} term={term} joined={joined} />;
   };
 
   if (events.length === 0) {
@@ -1086,7 +1429,7 @@ export function PullRequestTimelineTab({
   // Virtualized: a large pull request has thousands of events, and mounting every one stalls
   // the page. The connector line is drawn by the content container, behind the rows.
   return (
-    <LegendList<PullRequestTimelineRow>
+    <LegendList<ReviewTimelineRow>
       ref={(list: LegendListRef | null) => {
         listRef.current = list;
         scrollerRef(list?.getScrollableNode() ?? null);
@@ -1103,8 +1446,15 @@ export function PullRequestTimelineTab({
       }}
       tabIndex={-1}
       data-workspace-focus-default
-      className="scrollbar-gutter-both h-full px-4 outline-none"
-      contentContainerClassName="relative mx-auto w-full max-w-3xl before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45"
+      className={cn(
+        "scrollbar-gutter-both h-full px-4 outline-none",
+        framed && "text-nd-body text-nd-text",
+      )}
+      contentContainerClassName={cn(
+        "relative mx-auto w-full max-w-3xl",
+        !framed &&
+          "before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45",
+      )}
       ListHeaderComponent={
         anchor !== null && targetIndex < 0 && revealUrl === undefined ? (
           <p role="status" className="py-4 text-xs text-muted-foreground">

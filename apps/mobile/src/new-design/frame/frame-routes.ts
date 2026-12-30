@@ -15,6 +15,9 @@ const LIST_ROUTES = {
 /** The decisions already taken: a segment of the Inbox in the current design. */
 const INBOX_DECIDED_ROUTE = "ListInboxDecided";
 
+/** The bots by group: the current design has no such page. */
+const TEAM_ROUTE = "ListTeam";
+
 type ListTab = keyof typeof LIST_ROUTES;
 
 function isListTab(tab: WorkspaceTab | "settings"): tab is ListTab {
@@ -24,8 +27,11 @@ function isListTab(tab: WorkspaceTab | "settings"): tab is ListTab {
 /** The list that holds a page, for the pages that have one. */
 const LIST_OF_PAGE: ReadonlyMap<string, string> = new Map([
   ["Issue", LIST_ROUTES.issues],
+  ["YunooIssue", LIST_ROUTES.issues],
+  ["NewIssue", LIST_ROUTES.issues],
   ["PullRequest", LIST_ROUTES.pullRequests],
   ["InboxItem", INBOX_DECIDED_ROUTE],
+  ["Bot", TEAM_ROUTE],
 ]);
 
 /** Whether a route is a list of the workspace, rather than a page opened from one. */
@@ -35,7 +41,8 @@ export function isWorkspaceListRoute(name: string | undefined): boolean {
     name === "Settings" ||
     name === LIST_ROUTES.issues ||
     name === LIST_ROUTES.pullRequests ||
-    name === INBOX_DECIDED_ROUTE
+    name === INBOX_DECIDED_ROUTE ||
+    name === TEAM_ROUTE
   );
 }
 
@@ -101,13 +108,16 @@ export function convertFrame<Route extends RouteLike>(
     routes.some((route) => route.name === LIST_ROUTES[tab]),
   );
   const decided = routes.some((route) => route.name === INBOX_DECIDED_ROUTE);
-  if (list || decided)
+  const team = routes.some((route) => route.name === TEAM_ROUTE);
+  if (list || decided || team)
     return {
       routes: routes.filter(
         (route) =>
           !isWorkspaceListRoute(route.name) || route.name === "Home" || route.name === "Settings",
       ),
-      tab: routes.some((route) => route.name === "Settings") ? "more" : (list ?? "inbox"),
+      tab: routes.some((route) => route.name === "Settings")
+        ? "more"
+        : (list ?? (decided ? "inbox" : "bots")),
     };
   return {
     routes,

@@ -11,6 +11,7 @@ import { pullRequestEnvironment } from "~/state/pullRequests";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 
 import { isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
+import { OpinionForm } from "../new-design/review/OpinionForm";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger } from "../ui/select";
 import { toastManager } from "../ui/toast";
@@ -77,6 +78,7 @@ export function PullRequestReviewForm({
   onPendingChange,
   onSubmitted,
   onRefused,
+  opinion,
 }: {
   environmentId: EnvironmentId;
   /** False while the form stays mounted but hidden; dictation is cancelled then. */
@@ -93,6 +95,8 @@ export function PullRequestReviewForm({
   onPendingChange: (pending: boolean) => void;
   onSubmitted: () => void;
   onRefused: () => void;
+  /** The new design's form, where the verdicts stand side by side. */
+  opinion?: { readonly host: string; readonly onCancel: () => void } | undefined;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -117,6 +121,7 @@ export function PullRequestReviewForm({
     if (!active) cancel();
   }, [active, cancel]);
   const clearSummary = usePullRequestReviewStore((store) => store.clearSummary);
+  const clearComments = usePullRequestReviewStore((store) => store.clear);
   const submitReview = useAtomCommand(pullRequestEnvironment.submitReview, {
     reportFailure: false,
   });
@@ -170,34 +175,68 @@ export function PullRequestReviewForm({
       : verdict === "approve" || summary.trim().length > 0 || commentCount > 0;
   const placeholder =
     selectedVerdict === undefined || canSubmit(selectedVerdict.value, "", comments.length)
-      ? gt`Summarize your review (optional)`
+      ? opinion === undefined
+        ? gt`Summarize your review (optional)`
+        : gt`A word, if you like`
       : selectedVerdict.value === "request-changes" && requestChangesSummaryRequired
         ? gt`Summarize your review (required to request changes)`
         : gt`Summarize your review or add line comments`;
 
+  const field = (
+    <PullRequestMarkdownTextarea
+      ref={textareaRef}
+      completionScope={completionScope}
+      rows={3}
+      readOnly={speech.freezesEditor}
+      value={body}
+      placeholder={placeholder}
+      aria-label={gt`Review summary`}
+      onValueChange={(next) => setSummary(reviewKey, next)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;
+        if (
+          selectedVerdict !== undefined &&
+          isCommentSubmitShortcut(event, body, pending || speech.preparing, true)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          speech.submitAfterDictation((text) => void submit(selectedVerdict, text));
+        }
+      }}
+    />
+  );
+  const submitDisabled =
+    speech.preparing ||
+    pending ||
+    selectedVerdict === undefined ||
+    (!canSubmit(selectedVerdict.value, body, comments.length) && !speech.blocksSubmission);
+  const submitSelected = () => {
+    if (selectedVerdict !== undefined)
+      speech.submitAfterDictation((text) => void submit(selectedVerdict, text));
+  };
+
+  if (opinion !== undefined) {
+    return (
+      <OpinionForm
+        verdicts={offered.map(({ value, label }) => ({ value, label: resolve(label) }))}
+        value={selectedVerdict?.value ?? null}
+        onValueChange={setRequestedVerdict}
+        field={field}
+        tools={<TextFieldSpeechControls speech={speech} disabled={pending} />}
+        remarkCount={comments.length}
+        onDiscardRemarks={() => clearComments(reviewKey)}
+        host={opinion.host}
+        pending={pending}
+        submitDisabled={submitDisabled}
+        onSubmit={submitSelected}
+        onCancel={opinion.onCancel}
+      />
+    );
+  }
+
   return (
     <>
-      <PullRequestMarkdownTextarea
-        ref={textareaRef}
-        completionScope={completionScope}
-        rows={3}
-        readOnly={speech.freezesEditor}
-        value={body}
-        placeholder={placeholder}
-        aria-label={gt`Review summary`}
-        onValueChange={(next) => setSummary(reviewKey, next)}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;
-          if (
-            selectedVerdict !== undefined &&
-            isCommentSubmitShortcut(event, body, pending || speech.preparing, true)
-          ) {
-            event.preventDefault();
-            event.stopPropagation();
-            speech.submitAfterDictation((text) => void submit(selectedVerdict, text));
-          }
-        }}
-      />
+      {field}
       <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
         <TextFieldSpeechControls speech={speech} disabled={pending} />
         {offered.length > 1 ? (
@@ -226,19 +265,7 @@ export function PullRequestReviewForm({
             </SelectPopup>
           </Select>
         ) : null}
-        <Button
-          size="xs"
-          disabled={
-            speech.preparing ||
-            pending ||
-            selectedVerdict === undefined ||
-            (!canSubmit(selectedVerdict.value, body, comments.length) && !speech.blocksSubmission)
-          }
-          onClick={() => {
-            if (selectedVerdict !== undefined)
-              speech.submitAfterDictation((text) => void submit(selectedVerdict, text));
-          }}
-        >
+        <Button size="xs" disabled={submitDisabled} onClick={submitSelected}>
           {pending ? gt`Submitting...` : gt`Submit review`}
         </Button>
       </div>

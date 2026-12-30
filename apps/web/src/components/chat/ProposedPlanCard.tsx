@@ -1,6 +1,7 @@
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@yunoo/shared/proposedPlanText";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState, useId, type ComponentProps } from "react";
+import { useNewComposerLayout } from "./useNewComposerLayout";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { findRevealRef } from "./markdownFindContext";
 import {
@@ -36,6 +37,8 @@ import {
 } from "../ui/dialog";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { projectEnvironment } from "~/state/projects";
+import { useBotsOf } from "~/state/bots";
+import { useThreadShell } from "~/state/entities";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
@@ -59,6 +62,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const newLayout = useNewComposerLayout();
   const [expanded, setExpanded] = useState(false);
   const expandKey =
     citationSource?.request?.citation.messageId === citationSource?.messageId
@@ -182,8 +186,14 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   };
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-card/70 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div
+      data-proposed-plan=""
+      className="rounded-2xl border border-border/80 bg-card/70 p-4 sm:p-5"
+    >
+      <div
+        data-proposed-plan-header=""
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <div className="flex min-w-0 items-center gap-2">
           <Badge variant="secondary">{gt({ context: "badge, noun" })`Plan`}</Badge>
           {}
@@ -191,6 +201,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
             {title}
           </h3>
         </div>
+        {newLayout && threadRef !== undefined ? <PlanAuthor threadRef={threadRef} /> : null}
         <Menu>
           <MenuTrigger
             render={<Button aria-label={gt`Plan actions`} size="icon-xs" variant="outline" />}
@@ -251,7 +262,10 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
             />
           )}
           {isCollapsed ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-card/95 via-card/80 to-transparent" />
+            <div
+              data-proposed-plan-fade=""
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-card/95 via-card/80 to-transparent"
+            />
           ) : null}
         </div>
         {canCollapse ? (
@@ -291,6 +305,18 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
     </div>
   );
 });
+
+function PlanAuthor({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const botId = useThreadShell(threadRef)?.source.botId ?? null;
+  const { bots } = useBotsOf(botId === null ? null : threadRef.environmentId);
+  const name = bots.find((bot) => bot.id === botId)?.name;
+  return (
+    <span className="ms-auto shrink-0 text-xs text-nd-text-faint">
+      {name === undefined ? gt`Written by the agent` : gt`Written by ${{ name }}`}
+    </span>
+  );
+}
 
 function SavePlanToWorkspaceForm({
   initialPath,

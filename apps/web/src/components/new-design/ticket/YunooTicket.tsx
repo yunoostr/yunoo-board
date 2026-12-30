@@ -7,6 +7,13 @@ import {
 } from "@yunoo/client-runtime/state/issues";
 import { botThreads } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
+import {
+  issueTimeline,
+  parseLabels,
+  safePullRequestUrl,
+  YUNOO_ISSUE_PRIORITY_ORDER,
+  YUNOO_ISSUE_STATUSES,
+} from "@yunoo/client-runtime/yunoo-issues";
 import type {
   Bot,
   EnvironmentId,
@@ -47,13 +54,6 @@ import { useYunooIssueEditing } from "../../yunooIssues/useYunooIssueEditing";
 import { useYunooIssueLabels } from "../../yunooIssues/useYunooIssueLabels";
 import { YunooIssueAssigneeMenu } from "../../yunooIssues/YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "../../yunooIssues/YunooIssueIcons";
-import {
-  issueTimeline,
-  parseLabels,
-  safePullRequestUrl,
-  YUNOO_ISSUE_PRIORITY_ORDER,
-  YUNOO_ISSUE_STATUSES,
-} from "../../yunooIssues/yunooIssues.logic";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { CommentField } from "./CommentField";
 import { pullRequestAddressName, splitActor } from "./ticket.logic";
@@ -92,20 +92,27 @@ function Labels({ issue, patch }: { readonly issue: YunooIssue; readonly patch: 
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  // The issue holds its labels as one list: until a change comes back, the next one builds on it.
-  const [sent, setSent] = useState<{ from: string; labels: ReadonlyArray<string> } | null>(null);
-  const from = issue.labels.join("\n");
-  const labels = sent?.from === from ? sent.labels : issue.labels;
-  const change = (next: ReadonlyArray<string>) => {
-    setSent({ from, labels: next });
-    void patch({ labels: [...next] }).then((saved) => {
-      if (!saved) setSent(null);
+  // The issue holds its labels as one list, and another window can change it too. What was changed
+  // here counts only until a read shows it, so a later read is never rewritten from memory.
+  const [changes, setChanges] = useState<ReadonlyArray<{ name: string; on: boolean }>>([]);
+  const waiting = changes.filter(({ name, on }) => issue.labels.includes(name) !== on);
+  if (waiting.length !== changes.length) setChanges(waiting);
+  const labels = [
+    ...issue.labels.filter((name) => !waiting.some((change) => change.name === name)),
+    ...waiting.flatMap(({ name, on }) => (on ? [name] : [])),
+  ];
+  const change = (names: ReadonlyArray<string>, on: boolean) => {
+    const kept = labels.filter((name) => !names.includes(name));
+    const made = names.map((name) => ({ name, on }));
+    setChanges([...waiting.filter(({ name }) => !names.includes(name)), ...made]);
+    void patch({ labels: on ? [...kept, ...names] : kept }).then((saved) => {
+      if (!saved) setChanges((current) => current.filter((entry) => !made.includes(entry)));
     });
   };
   const add = () => {
     const added = parseLabels(text).filter((name) => !labels.includes(name));
     setText("");
-    if (added.length > 0) change([...labels, ...added]);
+    if (added.length > 0) change(added, true);
   };
   return (
     <TicketSection title={gt`Labels`}>
@@ -114,7 +121,7 @@ function Labels({ issue, patch }: { readonly issue: YunooIssue; readonly patch: 
           <TicketLabel
             key={name}
             removeLabel={gt`Remove the label ${{ name }}`}
-            onRemove={() => change(labels.filter((label) => label !== name))}
+            onRemove={() => change([name], false)}
           >
             {name}
           </TicketLabel>

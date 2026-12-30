@@ -352,6 +352,10 @@
       "types": "./src/state/appCallAnswer.ts",
       "default": "./src/state/appCallAnswer.ts"
     },
+    "./state/approval-text-arrival": {
+      "types": "./src/state/approvalTextArrival.ts",
+      "default": "./src/state/approvalTextArrival.ts"
+    },
     "./state/app-call-approval": {
       "types": "./src/state/appCallApproval.ts",
       "default": "./src/state/appCallApproval.ts"
@@ -395,6 +399,10 @@
     "./state/automations-by-bot": {
       "types": "./src/state/automationsByBot.ts",
       "default": "./src/state/automationsByBot.ts"
+    },
+    "./state/bot-memory": {
+      "types": "./src/state/botMemory.ts",
+      "default": "./src/state/botMemory.ts"
     },
     "./state/inbox": {
       "types": "./src/state/inbox.ts",
@@ -467,6 +475,10 @@
     "./state/models": {
       "types": "./src/state/models.ts",
       "default": "./src/state/models.ts"
+    },
+    "./state/open-space": {
+      "types": "./src/state/openSpace.ts",
+      "default": "./src/state/openSpace.ts"
     },
     "./state/orchestration": {
       "types": "./src/state/orchestration.ts",
@@ -571,6 +583,10 @@
     "./state/shared-settings": {
       "types": "./src/state/sharedSettings.ts",
       "default": "./src/state/sharedSettings.ts"
+    },
+    "./state/shared-spaces": {
+      "types": "./src/state/sharedSpaces.ts",
+      "default": "./src/state/sharedSpaces.ts"
     },
     "./state/settled-thread-deletion": {
       "types": "./src/state/settledThreadDeletion.ts",
@@ -947,6 +963,18 @@
     "./issue-list": {
       "types": "./src/issueList.ts",
       "default": "./src/issueList.ts"
+    },
+    "./list-groups": {
+      "types": "./src/listGroups.ts",
+      "default": "./src/listGroups.ts"
+    },
+    "./new-issue-destinations": {
+      "types": "./src/newIssueDestinations.ts",
+      "default": "./src/newIssueDestinations.ts"
+    },
+    "./yunoo-issues": {
+      "types": "./src/yunooIssues.ts",
+      "default": "./src/yunooIssues.ts"
     },
     "./pull-request-query": {
       "types": "./src/pullRequestQuery.ts",

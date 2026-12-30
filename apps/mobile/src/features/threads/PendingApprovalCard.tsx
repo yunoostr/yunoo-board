@@ -20,6 +20,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import type { PendingApproval } from "@yunoo/client-runtime/work-log/thread-feed";
 import { AppCallCard } from "./AppCallCard";
+import { useApprovalTextGuard } from "./useApprovalTextGuard";
 
 export interface PendingApprovalCardProps {
   readonly environmentId: EnvironmentId;
@@ -35,7 +36,11 @@ export interface PendingApprovalCardProps {
 export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const gt = useGT();
   const m = useMessages();
-  const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
+  const isMeant = useApprovalTextGuard(props.approval);
+  const respond = async (decision: ProviderApprovalDecision) =>
+    isMeant(decision) ? props.onRespond(props.approval.requestId, decision) : undefined;
+  const detailPending = props.approval.detailPending === true;
+  const allOptions: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
     { decision: "accept", label: gt`Allow once` },
     { decision: "acceptForSession", label: gt`Allow session` },
     {
@@ -43,6 +48,10 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
       label: gt({ context: "verb, rejects the approval request" })`Decline`,
     },
   ];
+  // Nobody allows what they cannot read yet.
+  const options = detailPending
+    ? allOptions.filter((option) => option.decision === "decline")
+    : allOptions;
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = props.approval.responseCapability === "live";
   const disabled = !canRespond || props.respondingApprovalId === props.approval.requestId;
@@ -58,9 +67,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         appCall={props.approval.appCall}
         environmentId={props.environmentId}
         disabled={disabled || !props.canOperateThread}
-        onAnswer={async (decision) =>
-          (await props.onRespond(props.approval.requestId, decision))?._tag === "Success"
-        }
+        onAnswer={async (decision) => (await respond(decision))?._tag === "Success"}
         closed={
           canRespond ? undefined : (
             <T>
@@ -96,6 +103,10 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
             </View>
           ))}
         </View>
+      ) : detailPending ? (
+        <Text className="font-sans text-sm leading-normal text-foreground-secondary">
+          <T>The text of this request has not arrived yet.</T>
+        </Text>
       ) : detail ? (
         <>
           <ApprovalTextScroll parts={detail.parts} />
@@ -160,7 +171,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
                   : "secondary"
             }
             disabled={disabled || !props.canOperateThread}
-            onPress={() => void props.onRespond(props.approval.requestId, option.decision)}
+            onPress={() => void respond(option.decision)}
             fullWidth
           />
         ))}
