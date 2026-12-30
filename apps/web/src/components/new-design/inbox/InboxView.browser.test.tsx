@@ -16,6 +16,8 @@ const store = vi.hoisted(() => ({
   threads: [] as Array<object>,
   /** Every command sent, by what it is, with its input. */
   sent: [] as Array<{ readonly command: string; readonly input: object }>,
+  /** What the last answer would bring back if it did not go through. */
+  kept: undefined as object | undefined,
 }));
 const entry = <Item extends object>(item: Item) => ({ environmentId: fixtures.home, item });
 const answers = vi.hoisted(() => (command: string) => (input: { readonly input: object }) => {
@@ -47,7 +49,10 @@ vi.mock(import("~/state/inbox"), async (original) => {
       store.items.length + store.automations.length + store.workflows.length + store.apps.length,
     // As the real one: what is answered leaves the list as the answer goes out.
     inboxDecision: (_environmentId, item) => ({
-      begin: () => void (store.items = store.items.filter(({ id }) => id !== item.id)),
+      begin: (_outcome, draft) => {
+        store.items = store.items.filter(({ id }) => id !== item.id);
+        store.kept = draft;
+      },
       rollback: () => {},
       restored: () => undefined,
     }),
@@ -147,7 +152,7 @@ vi.mock(import("../../pullRequest/usePullRequestDetail"), async (original) => ({
 import { InboxPage } from "../../inbox/InboxPage";
 import { AppFrame } from "../AppFrame";
 
-const seed = (next: Partial<Omit<typeof store, "sent">>) => {
+const seed = (next: Partial<Omit<typeof store, "sent" | "kept">>) => {
   Object.assign(
     store,
     { items: [], done: [], automations: [], workflows: [], apps: [], threads: [], sent: [] },
@@ -311,6 +316,20 @@ it("offers no way to accept a request it does not know, and leads to its thread"
   await expect
     .element(screen.getByText("This request may need more than what is shown here."))
     .toBeVisible();
+  // Nor for good, though its rules came with it.
+  await expect
+    .element(screen.getByRole("button", { name: "Other answers" }))
+    .not.toBeInTheDocument();
+});
+
+it("keeps the choice just made with its answer, to bring it back if that does not go through", async () => {
+  seed({ items: [fixtures.question] });
+  await using _screen = await open();
+  settle();
+  await userEvent.keyboard("2");
+  expect(store.kept).toMatchObject({
+    edits: { envoi: { selectedOptionValues: ["Attendre lundi"] } },
+  });
 });
 
 it("shows everything a call sends to an app", async () => {

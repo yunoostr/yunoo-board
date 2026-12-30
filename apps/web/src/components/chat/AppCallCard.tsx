@@ -158,6 +158,8 @@ export function AppCallCard(props: {
   readonly onAnswer?: ((decision: ProviderApprovalDecision) => void) | undefined;
   /** Shown but not pressable: an answer on its way, or a person who may not answer. */
   readonly disabled: boolean;
+  /** False for a request this version does not know how to accept: it can only be refused. */
+  readonly canAllow?: boolean;
   /** In place of the buttons, when an answer has nowhere to go. */
   readonly closed?: ReactNode;
   readonly error?: string | null;
@@ -276,9 +278,11 @@ export function AppCallCard(props: {
                 >
                   {card.refuse}
                 </Button>
-                <Button disabled={props.disabled} onClick={() => onAnswer("accept")}>
-                  {card.allow}
-                </Button>
+                {props.canAllow === false ? null : (
+                  <Button disabled={props.disabled} onClick={() => onAnswer("accept")}>
+                    {card.allow}
+                  </Button>
+                )}
               </>
             )}
           </>

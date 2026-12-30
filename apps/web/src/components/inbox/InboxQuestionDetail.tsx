@@ -164,11 +164,16 @@ export function useInboxQuestion(props: {
   const submit = async (
     given: ReturnType<typeof buildPendingUserInputAnswers>,
     reply: string | undefined,
+    /** The answers as picked, which come back if this does not go through. */
+    kept: Drafts = edits,
   ) => {
     if (given === null || sending || !resumable) return false;
     setSending(true);
     setError(null);
-    decision$.begin("answered", reply === undefined ? { edits } : { edits, text: reply });
+    decision$.begin(
+      "answered",
+      reply === undefined ? { edits: kept } : { edits: kept, text: reply },
+    );
     props.onSent();
     const result = await respond({
       environmentId: props.environmentId,

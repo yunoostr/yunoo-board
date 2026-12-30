@@ -221,6 +221,7 @@ export const betweenBots = decodeItem({
 export const unknownAsk = decodeItem({
   ...approval("nouveau", "paul", "Commande de terre", 50),
   command: "node scripts/commande.mjs",
+  projectRules: { rules: ["Bash(node scripts/commande.mjs:*)"], file: "reglages.json" },
   ask: { type: "approve-with-a-signature" },
 } as never);
 

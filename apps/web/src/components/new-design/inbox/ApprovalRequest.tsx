@@ -30,7 +30,7 @@ export function ApprovalRequest(props: {
   const gt = useGT();
   const m = useMessages();
   const held = useContext(InboxActionsHeld);
-  const { answer, answered, disabled, error } = useInboxApproval(props);
+  const { answer, answered, disabled, error, projectRules } = useInboxApproval(props);
   const words = useApprovalWords(item.requestKind, botName);
   const card = item.appCall === undefined ? null : appCallCard(item.appCall, m);
   const reason =
@@ -104,7 +104,7 @@ export function ApprovalRequest(props: {
                 )
               : []
           }
-          projectRules={card === null ? item.projectRules : null}
+          projectRules={projectRules}
           disabled={disabled || held}
           error={error}
           start={card === null ? null : <span className="text-nd-text-muted">{card.once}</span>}

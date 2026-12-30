@@ -72,7 +72,7 @@ export function QuestionRequest(props: {
       setStep(step + 1);
       return Promise.resolve(true);
     }
-    return submit(buildPendingUserInputAnswers(questions, { ...drafts, ...next }), text);
+    return submit(buildPendingUserInputAnswers(questions, { ...drafts, ...next }), text, next);
   };
   const pick = (index: number) => {
     const option = question.options[index];

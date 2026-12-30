@@ -86,9 +86,11 @@ export function useInboxApproval(props: {
   readonly item: InboxApprovalItem;
   readonly environmentId: EnvironmentId;
   readonly answered: boolean;
+  /** False for a request this version does not know how to accept: it can only be refused. */
+  readonly canAccept: boolean;
   readonly onSent: () => void;
 }) {
-  const { item, environmentId } = props;
+  const { item, environmentId, canAccept } = props;
   const gt = useGT();
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
@@ -102,6 +104,7 @@ export function useInboxApproval(props: {
 
   const answer = async (decision: ProviderApprovalDecision) => {
     if (!canRespond || responding || answered) return;
+    if (!canAccept && decision !== "decline" && decision !== "cancel") return;
     setConfirming(false);
     setResponding(true);
     setError(null);
@@ -121,7 +124,16 @@ export function useInboxApproval(props: {
   };
 
   const disabled = !canRespond || responding || answered;
-  return { answer, answered, confirming, disabled, error, setConfirming };
+  return {
+    answer,
+    answered,
+    confirming,
+    disabled,
+    error,
+    /** What always allowing it here would save, or null when it is not offered. */
+    projectRules: canAccept && item.appCall === undefined ? item.projectRules : null,
+    setConfirming,
+  };
 }
 
 export function InboxApprovalDetail(props: {
@@ -134,13 +146,16 @@ export function InboxApprovalDetail(props: {
   const { item, environmentId } = props;
   const gt = useGT();
   const m = useMessages();
-  const { answer, answered, confirming, disabled, error, setConfirming } = useInboxApproval(props);
+  const canAccept = props.primaryLabel !== null;
+  const { answer, answered, confirming, disabled, error, projectRules, setConfirming } =
+    useInboxApproval({ ...props, canAccept });
   if (item.appCall !== undefined) {
     return (
       <AppCallCard
         appCall={item.appCall}
         environmentId={environmentId}
         disabled={disabled}
+        canAllow={canAccept}
         onAnswer={(decision) => void answer(decision)}
         closed={answered ? <T>No longer waiting</T> : undefined}
         error={error}
@@ -187,7 +202,7 @@ export function InboxApprovalDetail(props: {
               : { label: props.primaryLabel, onPress: () => void answer("accept") }
           }
           secondary={
-            item.projectRules === null
+            projectRules === null
               ? null
               : { label: gt`Always allow in this project`, onPress: () => setConfirming(true) }
           }
@@ -196,10 +211,10 @@ export function InboxApprovalDetail(props: {
           error={error}
         />
       )}
-      {item.projectRules === null ? null : (
+      {projectRules === null ? null : (
         <AlertDialog open={confirming && !disabled} onOpenChange={setConfirming}>
           <AlertDialogPopup>
-            <ProjectRulesText projectRules={item.projectRules} />
+            <ProjectRulesText projectRules={projectRules} />
             <AlertDialogFooter>
               <AlertDialogClose render={<Button variant="outline" />}>
                 <T>Cancel</T>
