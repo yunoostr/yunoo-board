@@ -22,7 +22,7 @@ import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
-import { useNavigateToMainApp } from "../sidebar/mainAppLocation";
+import { isSidebarUtilityPage, useNavigateToMainApp } from "../sidebar/mainAppLocation";
 import { useAutomationsEntry } from "../sidebar/SidebarChrome";
 import { useInboxEntry } from "../sidebar/SidebarInboxEntry";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
@@ -82,6 +82,10 @@ export function PageRail({ className }: { readonly className?: string }) {
   const navigateToMainApp = useNavigateToMainApp();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const page = useLocation({ select: (location) => railPageOf(location.pathname) });
+  // A project's page and a bot's profile light Chats without being a conversation.
+  const inConversation = useLocation({
+    select: ({ pathname }) => railPageOf(pathname) === "threads" && !isSidebarUtilityPage(pathname),
+  });
   const serverName = usePrimaryEnvironment()?.label ?? "Yunoo";
   const pullRequestsSupported = usePullRequestsSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
@@ -123,7 +127,7 @@ export function PageRail({ className }: { readonly className?: string }) {
         name={gt({ context: "icon that opens the conversations with your bots" })`Chats`}
         active={page === "threads"}
         onOpen={open(async () => {
-          if (page !== "threads") await navigateToMainApp();
+          if (!inConversation) await navigateToMainApp();
         })}
       >
         <MessageCircleIcon />
