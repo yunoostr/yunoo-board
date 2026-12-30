@@ -63,7 +63,7 @@ jobs:
 
   cli:
     name: CLI
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - name: Checkout

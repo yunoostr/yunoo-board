@@ -114,6 +114,9 @@ check "and with --delete, every file of the bots" "nothing"
 export YUNOO_PROTECT_MACOS_TRIAL=1
 word=$(uuidgen)
 sudo -n sysadminctl -addUser trialadmin -password "$word" -admin 2>/dev/null
+id trialadmin
+osascript -e "do shell script \"id; id -ru\" user name \"trialadmin\" password \"$word\" with administrator privileges" 2>&1 | sed 's/^/PROBE /'
+osascript -e "do shell script \"/usr/bin/true\" with prompt \"hello\" user name \"trialadmin\" password \"$word\" with administrator privileges" 2>&1 | sed 's/^/PROBE2 /'
 window=apps/server/src/protect/macCommands.ts
 cp $window /tmp/window.ts
 sed "s/ with administrator privileges\$/ user name \"trialadmin\" password \"$word\" with administrator privileges/" /tmp/window.ts >$window

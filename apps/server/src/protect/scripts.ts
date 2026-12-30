@@ -994,7 +994,7 @@ ${
   # What launchd and macOS keep for the account while it works.
   temporary=""
   if uid=$(id -u "$account" 2>/dev/null); then
-    temporary=$(runuser -u "$account" -- getconf DARWIN_USER_DIR 2>/dev/null)
+    temporary=$(find /private/var/folders -mindepth 2 -maxdepth 2 -user "$uid" 2>/dev/null)
     launchctl bootout "user/$uid" 2>/dev/null
   fi
 `
@@ -1035,7 +1035,7 @@ ${
   # Those an activation cut short left without a number.
   forget_record "/Users/$account"
   forget_record "/Groups/$group"
-  case "$temporary" in *..*) ;; /var/folders/??/?*/0/) rm -rf "\${temporary%/0/}" ;; esac
+  for folder in $temporary; do rm -rf "$folder"; done
 `
     : ""
 }  rm -rf "$agents"

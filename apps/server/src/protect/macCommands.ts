@@ -192,12 +192,12 @@ export const MAC_WINDOW = `umask 077
 pipes=$(mktemp -d) || exit 1
 trap 'rm -rf "$pipes"' EXIT
 mkfifo "$pipes/in" "$pipes/out" "$pipes/err" || exit 1
-exec 4<&0
-cat <&4 >"$pipes/in" &
+exec 3>&2 4<&0
+{ cat <&4 >"$pipes/in"; } 2>/dev/null &
 input=$!
-cat <"$pipes/out" &
+{ cat <"$pipes/out"; } 2>/dev/null &
 output=$!
-cat <"$pipes/err" >&2 &
+{ cat <"$pipes/err" >&3; } 2>/dev/null &
 errors=$!
 /usr/bin/osascript -e 'on run argv
 set asked to ""
@@ -207,7 +207,7 @@ end repeat
 do shell script asked with prompt "Yunoo sets up the account that protects your apps." with administrator privileges
 end run' -- /bin/sh -c 'pipes="$1"
 shift
-exec "$@" <"$pipes/in" >"$pipes/out" 2>"$pipes/err"' yunoo-window "$pipes" "$@" >/dev/null 2>"$pipes/said" 4<&- &
+exec "$@" <"$pipes/in" >"$pipes/out" 2>"$pipes/err"' yunoo-window "$pipes" "$@" >/dev/null 2>"$pipes/said" 3>&- 4<&- &
 window=$!
 trap 'kill "$window" "$input" "$output" "$errors" 2>/dev/null; exit 1' TERM INT HUP
 wait "$window"
@@ -216,6 +216,8 @@ said=$(cat "$pipes/said")
 case "$said" in
   *"(-128)"*) code=126 ;;
   *"(-1713)"*) echo "No authentication agent found." >&2 ;;
+  # What stopped macOS, rather than what it ran.
+  *"(-"[0-9]*")"*) printf '%s\\n' "$said" >&2 ;;
 esac
 # Root's side opened them, or never will.
 case "$code" in 0) wait "$output" "$errors" ;; *) sleep 0.2 ;; esac

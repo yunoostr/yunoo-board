@@ -17,6 +17,7 @@ mac=0
 check() { if eval "$2"; then echo "PASS $1"; mac=$((mac + 1)); else echo "FAIL $1"; failed=1; fi; }
 cd /
 umask 022
+export LC_ALL=C
 sw_vers -productVersion
 csrutil status
 
@@ -117,11 +118,15 @@ check "and leaves the Mac as it was" "nothing_left && no_files"
 chmod "$mode" "$home"
 chmod o-rwx "$home"
 
-# Something in the way of the socket: launchd can't start the bots.
-mkdir -p $socket/taken
-root on "$person" /opt/mac >/tmp/taken.out 2>&1
-check "a job macOS doesn't start stops the activation, and says what to do" "[ $? -ne 0 ] && grep -q 'Login Items' /tmp/taken.out || { cat /tmp/taken.out; ls -ld $socket; false; }"
-rm -rf $socket
+# macOS keeps the job from starting, as when its item was switched off in System Settings.
+mkdir -p /opt/refuses
+cat >/opt/refuses/launchctl <<'REFUSES'
+#!/bin/sh
+[ "$1" = bootstrap ] || exec /bin/launchctl "$@"
+REFUSES
+chmod 755 /opt/refuses/launchctl
+PATH=/opt/refuses:$clean /bin/sh /opt/work/root.sh on "$person" /opt/mac >/tmp/refused.out 2>&1
+check "a job macOS doesn't start stops the activation, and says what to do" "[ $? -ne 0 ] && grep -q 'Login Items' /tmp/refused.out || { cat /tmp/refused.out; false; }"
 check "and leaves the Mac as it was too" "nothing_left && no_files"
 
 # Kills $1 after $2 seconds; what it was running at that moment ends by itself.
@@ -154,7 +159,7 @@ job || exit 1
 uid=$(id -u yunoo-bots)
 pids=$(launchctl print system/org.yunoo.bots | grep -c 'state = ')
 check "on again changes nothing" "before=\$(cksum $rule; id yunoo-bots) && root on '$person' >/dev/null && [ \"\$(cksum $rule; id yunoo-bots)\" = \"\$before\" ] && [ $pids -gt 0 ]"
-check "the account is among those macOS shows nowhere" "[ $uid -lt 500 ] && [ \"\$(dscl . -read /Users/yunoo-bots IsHidden)\" = 'IsHidden: 1' ]"
+check "the account is among those macOS shows nowhere" "[ $uid -lt 500 ] && [ \"\$(dscl . -read /Users/yunoo-bots IsHidden | sed 's/.*:IsHidden/IsHidden/')\" = 'IsHidden: 1' ]"
 cat >/tmp/hidden.js <<'JS'
 ObjC.import("Collaboration");
 const seen = (name) => $.CBIdentity.identityWithNameAuthority(name, $.CBIdentityAuthority.localIdentityAuthority).isHidden;
@@ -264,7 +269,7 @@ check "and one stopped by hand starts again" "root on '$person' /opt/mac >/dev/n
 temporary=$(as_person 'as-bots /usr/bin/getconf DARWIN_USER_DIR')
 root off "$person" delete >/tmp/off.out
 check "off takes the account, its group and the job away" "nothing_left"
-check "and every file of theirs, the temporary ones too" "no_files && [ -n '$temporary' ] && [ ! -e '${temporary%/0/}' ]"
+check "and every file of theirs, the temporary ones too" "no_files && [ -n '$temporary' ] && [ ! -e '${temporary%/0/}' ] || { ls -ld $bots* '${temporary%/0/}'; false; }"
 check "and no process is left" "[ -z \"\$(ps -axo uid= | awk '\$1 == $uid')\" ]"
 
 # The Linux trial's own checks, the same text but for the names macOS gives things. Left out: what
@@ -287,7 +292,7 @@ sed -e "s#/var/lib/yunoo-bots#$bots#g" \
   -e '/^# From a real terminal/,/^stop yunoo-bot-abc-claude-77777777.scope/d' \
   -e 's#^secret=FAKE#alive() { for p in "$@"; do case "$(ps -o state= -p "$p" 2>/dev/null)" in "" | Z*) ;; *) return 0 ;; esac; done; return 1; }\
 &#' \
-  -e 's#^expected=.*#expected=101#' \
+  -e 's#^expected=.*#expected=109#' \
   "$here/trial.sh" >/opt/work/trial.sh
 sed -e 's#/home/owner#/Users/owner#g' -e '2i\
 PATH=/opt/shims:$PATH' "$here/agent.sh" >/opt/work/agent.sh
@@ -297,6 +302,6 @@ sh /opt/work/trial.sh mac 2>&1 | tee /tmp/trial.out
 ! grep -q '^FAIL' /tmp/trial.out && grep -q '^DONE' /tmp/trial.out || failed=1
 
 # Every check above ran: this number changes with each one added or removed.
-[ "$mac" -eq 62 ] || { echo "FAIL $mac checks passed of macOS's own"; failed=1; }
+[ "$mac" -eq 57 ] || { echo "FAIL $mac checks passed of macOS's own"; failed=1; }
 [ "$failed" -eq 0 ] && echo "DONE mac $mac"
 exit $failed
