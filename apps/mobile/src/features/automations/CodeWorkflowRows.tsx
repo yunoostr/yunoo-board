@@ -5,7 +5,7 @@ import { areWorkflowFilesToAllow } from "@yunoo/client-runtime/state/codeWorkflo
 import { type CodeWorkflow, workflowRunAsking } from "@yunoo/client-runtime/workflows";
 import { AuthFilesystemReadScope, type EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react-native";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
@@ -169,6 +169,8 @@ export function CodeWorkflowRows(props: {
   readonly label: string;
   /** Whether what the files themselves are up to is told too. */
   readonly withFiles: boolean;
+  /** Draws a workflow in place of the usual row. */
+  readonly renderRow?: (code: CodeWorkflow, hasLatestRuns: boolean) => ReactNode;
 }) {
   const gt = useGT();
   const { environmentId, label, withFiles } = props;
@@ -180,14 +182,18 @@ export function CodeWorkflowRows(props: {
   const { hasFileProblem, hasLatestRuns, state, workflows } = machine.from;
   return (
     <>
-      {workflows.map((code) => (
-        <CodeWorkflowRow
-          key={code.workflow.name}
-          environmentId={environmentId}
-          code={code}
-          hasLatestRuns={hasLatestRuns}
-        />
-      ))}
+      {workflows.map((code) =>
+        props.renderRow === undefined ? (
+          <CodeWorkflowRow
+            key={code.workflow.name}
+            environmentId={environmentId}
+            code={code}
+            hasLatestRuns={hasLatestRuns}
+          />
+        ) : (
+          <Fragment key={code.workflow.name}>{props.renderRow(code, hasLatestRuns)}</Fragment>
+        ),
+      )}
       {!withFiles ? null : state === "unread" ? (
         <Note isWarning>
           {gt`The workflows written in code on ${{ machine: label }} could not be read.`}
