@@ -67,14 +67,13 @@ export function selectSeveralInDraft({
 }
 
 /** The element leaves with its selection, unless the message says something about it. */
-export function deselectInDraft(
-  { prompt, designElements }: DesignElementsInDraft,
-  elementId: string,
-): DesignElementsInDraft | null {
+export function deselectInDraft({
+  prompt,
+  designElements,
+}: DesignElementsInDraft): DesignElementsInDraft | null {
   const references = collectComposerContextReferences(prompt);
   const isAlone =
     designElements.length === 1 &&
-    designElements[0]?.elementId === elementId &&
     references.every(({ contextId }) => contextId === designElements[0]?.contextId) &&
     stripInlineContextReferences(prompt).trim() === "";
   return isAlone ? { prompt: "", designElements: [] } : null;

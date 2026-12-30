@@ -281,6 +281,7 @@ editor calls it at one place, `useDesignInMessages`.
   waits for the bot.
 - **A wait is for one message.** It ends when that message is sent or emptied, or when another draft
   opens. A selection made in an old version does not wait: it is never told.
+  `designSelectionSequences.browser.test.tsx` holds these rules over every short series of gestures.
 - **The `designInMessages` capability** says that the server knows the record. An older one would hand
   the bot a label without its element.
 

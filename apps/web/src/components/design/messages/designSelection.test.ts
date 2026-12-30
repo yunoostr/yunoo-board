@@ -64,16 +64,13 @@ describe("a selection in Design", () => {
 
   it("leaves with its chip when nothing was said about it", () => {
     const draft = { prompt: `${chip(home)} `, designElements: [home] };
-    expect(deselectInDraft(draft, "home")).toEqual({ prompt: "", designElements: [] });
+    expect(deselectInDraft(draft)).toEqual({ prompt: "", designElements: [] });
   });
 
-  it("leaves the message alone once there are words, or when the chip is another element's", () => {
+  it("leaves the message alone once there are words", () => {
     const written = { prompt: `${chip(home)} is too dark`, designElements: [home] };
-    expect(deselectInDraft(written, "home")).toBeNull();
-    expect(
-      deselectInDraft({ prompt: `${chip(home)} `, designElements: [home] }, "cart"),
-    ).toBeNull();
-    expect(deselectInDraft({ prompt: "", designElements: [] }, "home")).toBeNull();
+    expect(deselectInDraft(written)).toBeNull();
+    expect(deselectInDraft({ prompt: "", designElements: [] })).toBeNull();
   });
 });
 

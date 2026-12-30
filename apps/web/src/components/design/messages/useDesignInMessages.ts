@@ -26,14 +26,12 @@ type Chosen = string | typeof SEVERAL | null;
 
 interface Told {
   readonly selection: ReadonlyArray<string>;
-  /** What it stood for when it was made: one of several that is left alone is not the only one. */
-  readonly chosen: Chosen;
-  /** The message that was there then. */
+  /** The message that was there when it was made, */
   readonly draftKey: string | null;
-  /** That message cannot take it yet. */
+  /** and what that message knows of it. Null too when it has nothing to know. */
+  readonly chosen: Chosen;
+  /** The message cannot take it yet. */
   readonly isWaiting: boolean;
-  /** What that message heard of last. */
-  readonly said: Chosen;
 }
 
 export interface DesignInMessages {
@@ -84,9 +82,9 @@ export function useDesignInMessages({
   const draftKey = draftTarget === null ? null : composerTargetKey(draftTarget);
   const canPointAt = messages?.canPointAt === true;
   const present = chosenIds.length > 1 ? SEVERAL : (chosenIds[0] ?? null);
-  /** Only a selection set by hand changes a message, once, and only the message that was there. */
-  const told = useRef<Told>({ selection, chosen: null, draftKey, isWaiting: false, said: null });
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- listens to the draft, which lives outside React: once it is sent or emptied, what waited for it must not reach the next message
+  /** Only a selection set by hand in the present drawing changes a message: the one being written. */
+  const told = useRef<Told>({ selection, draftKey, chosen: null, isWaiting: false });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- listens to the draft, which lives outside React: once it is sent or emptied, the next message knows nothing of the selection
   useEffect(() => {
     if (draftTarget === null) return;
     const hasContent = () =>
@@ -94,7 +92,7 @@ export function useDesignInMessages({
     let had = hasContent();
     return useComposerDraftStore.subscribe(() => {
       const has = hasContent();
-      if (had && !has) told.current = { ...told.current, isWaiting: false };
+      if (had && !has) told.current = { ...told.current, chosen: null, isWaiting: false };
       had = has;
     });
   }, [draftTarget]);
@@ -102,27 +100,29 @@ export function useDesignInMessages({
   useEffect(() => {
     const last = told.current;
     const isNew = last.selection !== selection;
-    if (!isNew && !last.isWaiting) return;
     const isSameDraft = last.draftKey === draftKey;
-    if (!isNew && !isSameDraft) {
-      told.current = { ...last, isWaiting: false };
-      return;
-    }
-    const said = isSameDraft ? last.said : null;
-    if (isNew && isLooking) {
-      // The message is about the present drawing.
-      told.current = { selection, chosen: null, draftKey, isWaiting: false, said };
+    if (!isNew && !last.isWaiting) return;
+    if (isNew ? isLooking : !isSameDraft) {
+      told.current = { selection, draftKey, chosen: null, isWaiting: false };
       return;
     }
     const chosen = (isNew ? null : last.chosen) ?? present;
     const element = typeof chosen === "string" ? file?.elements.get(chosen) : null;
-    const isWaiting =
+    if (
       !canPointAt ||
       isLooking ||
-      element === undefined ||
-      (chosen === null && selection.length > 0);
-    told.current = { selection, chosen, draftKey, isWaiting, said: isWaiting ? said : chosen };
-    if (isWaiting || chosen === said || design === null || draftTarget === null) return;
+      // Just drawn, and not deleted since.
+      (element === undefined && present === chosen) ||
+      (chosen === null && selection.length > 0)
+    ) {
+      told.current = { selection, draftKey, chosen, isWaiting: true };
+      return;
+    }
+    told.current = { selection, draftKey, chosen, isWaiting: false };
+    // The same one again does not bring back a label that was taken away.
+    const isKnown = isNew && isSameDraft && !last.isWaiting && last.chosen === chosen;
+    if (element === undefined || (element !== null && isKnown)) return;
+    if (design === null || draftTarget === null) return;
     const store = useComposerDraftStore.getState();
     const { prompt = "", designElements = [] } = store.getComposerDraft(draftTarget) ?? {};
     const draft = { prompt, designElements };
@@ -131,9 +131,7 @@ export function useDesignInMessages({
         ? selectInDraft(draft, designElementRecord({ environmentId, design, element }))
         : chosen === SEVERAL
           ? selectSeveralInDraft(draft)
-          : typeof said === "string"
-            ? deselectInDraft(draft, said)
-            : null;
+          : deselectInDraft(draft);
     if (next !== null) store.setDesignElements(draftTarget, next.designElements, next.prompt);
   }, [
     canPointAt,
