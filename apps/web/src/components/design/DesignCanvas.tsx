@@ -383,11 +383,13 @@ export function DesignCanvas({
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!isOnCanvas(event)) return;
     // What is being typed belongs to the element selected until now: sent before that changes. A
-    // press inside the text being typed only moves its caret. The settings of a gradient stay open.
+    // press inside the text being typed only moves its caret. The settings of a gradient stay open,
+    // but a number typed there does not come after the handle has moved.
     const typing = document.activeElement;
     const isGradient = gripAt(event.target)?.type === "gradient";
     const isCaret = event.target instanceof Node && typing?.contains(event.target) === true;
-    if (typing instanceof HTMLElement && !isCaret && !isGradient) typing.blur();
+    const isKept = isCaret || (isGradient && !(typing instanceof HTMLInputElement));
+    if (typing instanceof HTMLElement && !isKept) typing.blur();
     const view = camera?.get() ?? null;
     if (view === null || event.button > 1) return;
     // The size under an element is a button of its own, and a text being typed a field.

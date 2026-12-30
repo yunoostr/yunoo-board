@@ -3,10 +3,10 @@ import { patchDesignProps } from "@yunoo/shared/designElement";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
-import { entriesOf, gradientOf } from "../designPaint";
+import { colorAt, entriesOf, gradientOf, withAlpha } from "../designPaint";
 import {
   addFill,
-  colorAt,
+  canMove,
   colorsIn,
   fillsOf,
   gradientAngle,
@@ -16,7 +16,6 @@ import {
   patchFill,
   roundedGradient,
   turnedGradient,
-  withAlpha,
 } from "./designEntries";
 
 const element = (type: string, props: DesignProps): DesignElement => ({
@@ -55,6 +54,36 @@ describe("the fills of an element", () => {
     expect(ids(after(three, backward))).toEqual(["back", "front", "image"]);
     expect(moveEntry(three.props, "fills", "front", "forward")).toBeNull();
     expect(moveEntry(three.props, "fills", "back", "backward")).toBeNull();
+  });
+
+  // A bot may number them as it likes: the server takes any key for the entries of a list.
+  it.each([
+    ["1 to 10", ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]],
+    ["a1 to a10", ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10"]],
+    ["a0, a00, a01", ["a0", "a00", "a01"]],
+    ["anything", ["", "-", "é", "zz", "~"]],
+  ])("find a place among keys of another kind: %s", (_, orders) => {
+    const fills = Object.fromEntries(
+      orders.map((order, index) => [`f${index}`, solid(order, "#111111")]),
+    );
+    const numbered = element("rectangle", { fills });
+    const before = ids(numbered);
+    const more = ids(after(numbered, addFill(numbered)));
+    expect(more.slice(0, -1)).toEqual(before);
+    expect(more).toHaveLength(orders.length + 1);
+    for (const [at, id] of before.entries()) {
+      for (const [way, to] of [
+        ["forward", at + 1],
+        ["backward", at - 1],
+      ] as const) {
+        const patch = moveEntry(numbered.props, "fills", id, way);
+        const canGo = to >= 0 && to < before.length;
+        expect(canMove(entriesOf(fills), id, way)).toBe(canGo);
+        const wanted = before.toSpliced(at, 1).toSpliced(to, 0, id);
+        if (canGo) expect(ids(after(numbered, patch!))).toEqual(wanted);
+        else expect(patch).toBeNull();
+      }
+    }
   });
 
   it("get a new one in front, and keep the others as they are", () => {
@@ -114,7 +143,8 @@ describe("colors", () => {
     ];
     expect([0, 0.4, 1].map((at) => colorAt(stops, at))).toEqual([
       "#000000",
-      "#64646480",
+      // The nearly clear one hardly tints it, as in CSS.
+      "#01010180",
       "#c8c8c801",
     ]);
     expect([0, 0.45, 1].map((alpha) => withAlpha("#AABBCC11", alpha))).toEqual([

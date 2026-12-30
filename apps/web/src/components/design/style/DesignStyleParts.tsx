@@ -247,7 +247,8 @@ export function DesignEntryRow({
             render={
               <button
                 type="button"
-                aria-label={`${name}, ${label}`}
+                // An effect has no more to say than what it is.
+                aria-label={label.startsWith(name) ? label : `${name}, ${label}`}
                 className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1 text-start outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-accent"
               />
             }

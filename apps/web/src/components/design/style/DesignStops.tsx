@@ -5,8 +5,7 @@ import { type KeyboardEvent, type PointerEvent, useRef } from "react";
 import { Button } from "~/components/ui/button";
 import { cn, randomUUID } from "~/lib/utils";
 
-import type { DesignStop } from "../designPaint";
-import { colorAt } from "./designEntries";
+import { colorAt, type DesignStop } from "../designPaint";
 import { useShare } from "./DesignStyleParts";
 import { type DesignChange, useLookedFor } from "./useLookedFor";
 
@@ -39,7 +38,7 @@ export function DesignStops({
   const share = useShare();
   const bar = useRef<HTMLDivElement>(null);
   const held = useRef<number | null>(null);
-  const { look, keep } = useLookedFor(change, isClosing);
+  const { look, keep, onKeyUp } = useLookedFor(change, isClosing);
   const atPointer = ({ clientX }: PointerEvent) => {
     const { left, width } = bar.current!.getBoundingClientRect();
     return hundredth((clientX - left - HALF) / Math.max(1, width - 2 * HALF));
@@ -123,7 +122,7 @@ export function DesignStops({
               onKeyDown={(event) => {
                 if (!disabled) onKeyDown(event, stop);
               }}
-              onKeyUp={keep}
+              onKeyUp={onKeyUp}
               onPointerDown={(event) => {
                 // Not a press on the bar, which adds a color.
                 event.preventDefault();

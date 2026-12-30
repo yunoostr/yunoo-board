@@ -11,7 +11,6 @@ import {
   type DesignEntry,
   type DesignGradient,
   type DesignSettings,
-  type DesignStop,
   entriesOf,
   gradientLine,
   gradientOf,
@@ -40,12 +39,17 @@ export function addEntry(props: DesignProps, list: DesignListName, entry: Design
   return { [list]: { ...room, [randomUUID()]: { order, ...entry } } } satisfies DesignProps;
 }
 
+export type DesignWay = "forward" | "backward";
+/** Whether an entry has another one to go past. The entries are from back to front. */
+export const canMove = (entries: ReadonlyArray<DesignEntry>, id: string, way: DesignWay) =>
+  entries.length > 0 && entries.at(way === "forward" ? -1 : 0)!.id !== id;
+
 /** Null when it is already at that end. */
 export function moveEntry(
   props: DesignProps,
   list: DesignListName,
   id: string,
-  way: "forward" | "backward",
+  way: DesignWay,
 ): DesignProps | null {
   const entries = entriesOf(props[list]);
   const at = entries.findIndex((entry) => entry.id === id);
@@ -127,31 +131,6 @@ export function kindPatch(settings: DesignSettings, kind: DesignFillKind): Desig
     ...LINES[kind],
     stops: { start: { at: 0, color }, end: { at: 1, color: other } },
   };
-}
-
-const bytesOf = (color: string) =>
-  [1, 3, 5, 7].map((at) =>
-    at < color.length ? Number.parseInt(color.slice(at, at + 2), 16) : 255,
-  );
-const hexOf = (bytes: ReadonlyArray<number>) =>
-  bytes.map((byte) => Math.round(byte).toString(16).padStart(2, "0")).join("");
-
-/** How much a color lets through by itself, from its last two digits. */
-export const alphaOf = (color: string) => bytesOf(color)[3]! / 255;
-/** Six digits, and two more only for a color one can see through. */
-export const withAlpha = (color: string, alpha: number) =>
-  color.slice(0, 7).toLowerCase() + (alpha >= 1 ? "" : hexOf([alpha * 255]));
-
-/** The color of a gradient at a share of its length. */
-export function colorAt(stops: ReadonlyArray<DesignStop>, at: number): string {
-  const after = stops.findIndex((stop) => stop.at >= at);
-  if (after === -1) return stops.at(-1)!.color;
-  if (after === 0) return stops[0]!.color;
-  const [start, end] = [stops[after - 1]!, stops[after]!];
-  const share = end.at === start.at ? 1 : (at - start.at) / (end.at - start.at);
-  const [one, other] = [bytesOf(start.color), bytesOf(end.color)];
-  const [red, green, blue, alpha] = one.map((byte, index) => byte + (other[index]! - byte) * share);
-  return withAlpha(`#${hexOf([red!, green!, blue!])}`, alpha! / 255);
 }
 
 const share = (value: number) => Math.round(value * 10_000) / 10_000 + 0;

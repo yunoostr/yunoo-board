@@ -1,28 +1,30 @@
 import type { DesignProps } from "@yunoo/contracts";
 import { type CSSProperties, Fragment, memo, useId } from "react";
 
-import { cn } from "~/lib/utils";
-
 import type { DesignBox } from "./designGeometry";
+import { outlinePath } from "./designOutline";
 import {
   blendOf,
   borderRadius,
   boxBackground,
-  boxPath,
+  boxEdge,
+  castShadows,
   dashOf,
-  type DesignGradient,
-  type DesignPaint,
+  type DesignGradientPaint,
   type DesignStroke,
   effectStyle,
-  ellipsePath,
+  isDesignBox,
   letterPaint,
   outsideOf,
+  seen,
   shapePaints,
   strokesOf,
+  svgStops,
+  tintOf,
 } from "./designPaint";
 import { runsOf, runStyle, textStyle } from "./designText";
-import { cornersOf, type DesignNode } from "./designTree";
-import type { DesignPoint, DesignSize } from "./designView";
+import type { DesignNode } from "./designTree";
+import type { DesignSize } from "./designView";
 
 /**
  * Where an element is drawn in the one that holds it. The browser puts boxes on whole pixels before
@@ -49,7 +51,7 @@ const outlineOf = (strokes: ReadonlyArray<DesignStroke>): CSSProperties | undefi
   return strokes.length !== 1 || stroke?.style !== "solid"
     ? undefined
     : {
-        outline: `${stroke.width}px solid ${stroke.paint}`,
+        outline: `${stroke.width}px solid ${seen(stroke.color, stroke.opacity)}`,
         outlineOffset: outsideOf(stroke) - stroke.width / 2,
       };
 };
@@ -81,8 +83,10 @@ export const DesignShape = memo(function DesignShape({
 }) {
   const { element, box, children, clips } = node;
   const { type, props } = element;
+  const castId = useId();
   if (props.hidden === true || element.id === writingId) return null;
-  const { boxShadow, filter, backdropFilter } = effectStyle(type, props.effects);
+  const { boxShadow, filter, backdropFilter } = effectStyle(type, props.effects, castId);
+  const shadows = isDesignBox(type) ? null : <CastShadows id={castId} effects={props.effects} />;
   const style: CSSProperties = {
     ...placeStyle(box),
     ...layerStyle(props),
@@ -121,29 +125,25 @@ export const DesignShape = memo(function DesignShape({
           </div>
         );
       }
-      const drawnStrokes = <BoxStrokes node={node} strokes={strokes} />;
-      // A frame that hides what goes past its edges would cut its own stroke with it.
-      return clips ? (
-        <div
-          data-design-element={element.id}
-          className="absolute"
-          style={{ ...place, borderRadius: radius }}
-        >
-          <div className={cn(className, "inset-0")} style={looks}>
-            {held}
-          </div>
-          {drawnStrokes}
-        </div>
-      ) : (
-        <div data-design-element={element.id} className={className} style={{ ...place, ...looks }}>
-          {held}
-          {drawnStrokes}
+      // Under what the box holds, as an outline is. A frame that cuts would cut its own stroke too.
+      const { overflow, ...uncut } = looks;
+      return (
+        <div data-design-element={element.id} className={className} style={{ ...place, ...uncut }}>
+          <BoxStrokes node={node} strokes={strokes} />
+          {overflow === undefined ? (
+            held
+          ) : (
+            <div className="absolute inset-0" style={{ overflow, borderRadius: radius }}>
+              {held}
+            </div>
+          )}
         </div>
       );
     }
     case "text":
       return (
         <div data-design-element={element.id} className="absolute" style={style}>
+          {shadows}
           <DesignText props={props} size={box} />
         </div>
       );
@@ -155,16 +155,21 @@ export const DesignShape = memo(function DesignShape({
           // A line's box has no height, and a browser draws nothing of an SVG without one.
           style={{ ...style, height: 1, transformOrigin: "50% 0" }}
         >
-          <Strokes strokes={strokesOf(props.strokes)} path={linePath(box.width, props)} />
+          {shadows}
+          <Strokes
+            strokes={strokesOf(props.strokes)}
+            path={({ width }) => outlinePath(node, width)}
+          />
         </svg>
       );
     case "polygon":
     case "star":
     case "path": {
-      const path = shapePath(node);
+      const path = outlinePath(node);
       if (backdropFilter === undefined) {
         return (
           <svg data-design-element={element.id} className="absolute overflow-visible" style={style}>
+            {shadows}
             <FilledShape node={node} path={path} />
           </svg>
         );
@@ -172,6 +177,7 @@ export const DesignShape = memo(function DesignShape({
       const clipPath = `path(${fillRuleOf(props)}, ${JSON.stringify(path === "" ? "M0,0Z" : path)})`;
       return (
         <div data-design-element={element.id} className="absolute" style={style}>
+          {shadows}
           <div className="absolute inset-0" style={{ backdropFilter, clipPath }} />
           <svg className="absolute size-full overflow-visible">
             <FilledShape node={node} path={path} />
@@ -183,11 +189,45 @@ export const DesignShape = memo(function DesignShape({
       // A group, or a type this version does not draw.
       return (
         <div data-design-element={element.id} className="absolute" style={style}>
+          {shadows}
           {held}
         </div>
       );
   }
 });
+
+/** Farther than any shadow goes. The browser itself works out only what is in view. */
+const EVERYWHERE = { x: -1e5, y: -1e5, width: 2e5, height: 2e5 };
+/** Several shadows of what is no box, each cast by what is drawn and not by the other shadows. */
+function CastShadows({
+  id,
+  effects,
+}: {
+  readonly id: string;
+  readonly effects: DesignProps[string] | undefined;
+}) {
+  const cast = effects === undefined ? [] : castShadows(effects);
+  if (cast.length < 2) return null;
+  return (
+    <svg className="absolute size-0">
+      <filter id={id} filterUnits="userSpaceOnUse" {...EVERYWHERE} colorInterpolationFilters="sRGB">
+        {cast.map(({ id: shadow, x, y, blur, color }, index) => (
+          <Fragment key={shadow}>
+            <feColorMatrix in="SourceAlpha" values={tintOf(color)} />
+            <feGaussianBlur stdDeviation={blur / 2} />
+            <feOffset dx={x} dy={y} result={`shadow-${index}`} />
+          </Fragment>
+        ))}
+        <feMerge>
+          {cast
+            .map(({ id: shadow }, index) => <feMergeNode key={shadow} in={`shadow-${index}`} />)
+            .toReversed()}
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </svg>
+  );
+}
 
 function DesignText({ props, size }: { readonly props: DesignProps; readonly size: DesignSize }) {
   const { verticalAlign } = props;
@@ -216,40 +256,19 @@ function DesignText({ props, size }: { readonly props: DesignProps; readonly siz
   );
 }
 
-const pathThrough = (points: ReadonlyArray<DesignPoint>) =>
-  `M${points.map(({ x, y }) => `${x},${y}`).join("L")}Z`;
-/** The edge of a shape that is no box. */
-const shapePath = ({ element, box }: DesignNode): string => {
-  if (element.type !== "path") return pathThrough(cornersOf(element, box));
-  const { data } = element.props;
-  return typeof data === "string" ? data : "";
-};
-/** An arrow head is this many times as long as its line is thick. */
-const HEAD = 4;
-const linePath =
-  (width: number, { start, end }: DesignProps) =>
-  (thickness: number) => {
-    const head = thickness * HEAD;
-    return [
-      `M0,0L${width},0`,
-      ...(start === "arrow" ? [`M${head},${-head}L0,0L${head},${head}`] : []),
-      ...(end === "arrow" ? [`M${width - head},${-head}L${width},0L${width - head},${head}`] : []),
-    ].join("");
-  };
-
 /** Each stroke is centered on its path. */
 const Strokes = ({
   strokes,
   path,
 }: {
   readonly strokes: ReadonlyArray<DesignStroke>;
-  readonly path: string | ((width: number, stroke: DesignStroke) => string);
+  readonly path: string | ((stroke: DesignStroke) => string);
 }) =>
   strokes.map((stroke) => (
     <path
       key={stroke.id}
-      d={typeof path === "string" ? path : path(stroke.width, stroke)}
-      style={{ stroke: stroke.paint }}
+      d={typeof path === "string" ? path : path(stroke)}
+      style={{ stroke: seen(stroke.color, stroke.opacity) }}
       fill="none"
       strokeWidth={stroke.width}
       {...dashOf(stroke)}
@@ -264,16 +283,11 @@ function BoxStrokes({
   readonly node: DesignNode;
   readonly strokes: ReadonlyArray<DesignStroke>;
 }) {
-  const isEllipse = element.type === "ellipse";
   return (
     <svg className="pointer-events-none absolute top-0 left-0 size-full overflow-visible">
       <Strokes
         strokes={strokes}
-        path={(_, stroke) =>
-          isEllipse
-            ? ellipsePath(box, outsideOf(stroke))
-            : boxPath(box, element.props.corners, outsideOf(stroke))
-        }
+        path={(stroke) => boxEdge(element.type, box, element.props.corners, outsideOf(stroke))}
       />
     </svg>
   );
@@ -296,7 +310,7 @@ function FilledShape({ node, path }: { readonly node: DesignNode; readonly path:
             {isFlat ? null : <ShapeGradient id={id} paint={paint} />}
             <path
               d={path}
-              style={{ fill: isFlat ? paint.color : `url("#${id}")` }}
+              style={{ fill: isFlat ? seen(paint.color, paint.opacity) : `url("#${id}")` }}
               fillRule={fillRuleOf(props)}
             />
           </Fragment>
@@ -309,14 +323,14 @@ function FilledShape({ node, path }: { readonly node: DesignNode; readonly path:
 
 function ShapeGradient({
   id,
-  paint: { gradient, line, stops },
+  paint: { gradient, line, opacity },
 }: {
   readonly id: string;
-  readonly paint: Extract<DesignPaint, { readonly gradient: DesignGradient }>;
+  readonly paint: DesignGradientPaint;
 }) {
   const { from, to, length } = line;
-  const colors = stops.map(({ id: stop, at, color }) => (
-    <stop key={stop} offset={at} style={{ stopColor: color }} />
+  const colors = svgStops(gradient).map(({ id: stop, at, color }) => (
+    <stop key={stop} offset={at} style={{ stopColor: color, stopOpacity: opacity }} />
   ));
   // In units, as a box's: in shares, a gradient across would lean with the shape of the box.
   return gradient.kind === "linear" ? (

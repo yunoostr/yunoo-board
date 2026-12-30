@@ -7,19 +7,22 @@ import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { DesignNumberField, readLength, readNumber } from "../DesignFields";
 import {
+  alphaOf,
   type DesignEntry,
   type DesignGradient,
   fillLayer,
   gradientLine,
   gradientOf,
   isSettings,
+  withAlpha,
 } from "../designPaint";
 import type { DesignSize } from "../designView";
 import { DesignColorFields } from "./DesignColorFields";
 import {
   addFill,
-  alphaOf,
+  canMove,
   type DesignFillKind,
+  type DesignWay,
   fillsOf,
   gradientAngle,
   hasOwnColors,
@@ -28,7 +31,6 @@ import {
   patchFill,
   roundedGradient,
   turnedGradient,
-  withAlpha,
 } from "./designEntries";
 import { DesignStops, type DesignStopsPatch } from "./DesignStops";
 import {
@@ -63,10 +65,14 @@ export function DesignFillFields({
   const fills = fillsOf(element);
   const isMixed = hasOwnColors(element);
   const front = fills.findLast(({ isHidden }) => !isHidden);
-  const move = (id: string, way: "forward" | "backward") => {
-    const patch = moveEntry(saved.props, "fills", id, way);
-    return patch === null ? null : () => onSet(patch);
-  };
+  /** The place is worked out only once it is asked for. */
+  const move = (id: string, way: DesignWay) =>
+    canMove(fills, id, way)
+      ? () => {
+          const patch = moveEntry(saved.props, "fills", id, way);
+          if (patch !== null) onSet(patch);
+        }
+      : null;
   return (
     <DesignSection
       title={gt({ context: "what an element is filled with" })`Fill`}

@@ -14,15 +14,20 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 
 import { DesignNumberField, readNumber, readSize } from "../DesignFields";
 import {
+  alphaOf,
+  castShadows,
   type DesignEffect,
+  type DesignEntry,
   effectOf,
   entriesOf,
   gradientOf,
+  isClear,
   isDesignBox,
   paintsBehind,
+  withAlpha,
 } from "../designPaint";
 import { DesignColorFields } from "./DesignColorFields";
-import { addEntry, alphaOf, moveEntry, patchEntry, withAlpha } from "./designEntries";
+import { addEntry, canMove, type DesignWay, moveEntry, patchEntry } from "./designEntries";
 import {
   addButton,
   DesignEntryRow,
@@ -86,10 +91,20 @@ export function DesignEffectFields({
     blur: gt`Blur`,
     "background-blur": gt`Blur behind`,
   };
-  const move = (id: string, way: "forward" | "backward") => {
-    const patch = moveEntry(saved.props, "effects", id, way);
-    return patch === null ? null : () => onSet(patch);
+  const cast = new Set(castShadows(element.props.effects).map(({ id }) => id));
+  const isLeftOut = ({ id, isHidden, settings }: DesignEntry) => {
+    const effect = effectOf(settings);
+    const isSeen = effect?.kind === "shadow" && !isHidden && !isClear(effect.color, 1);
+    return isSeen && !isDesignBox(type) && !cast.has(id);
   };
+  /** The place is worked out only once it is asked for. */
+  const move = (id: string, way: DesignWay) =>
+    canMove(effects, id, way)
+      ? () => {
+          const patch = moveEntry(saved.props, "effects", id, way);
+          if (patch !== null) onSet(patch);
+        }
+      : null;
   return (
     <DesignSection
       title={gt({ context: "shadows and blurs of an element" })`Effects`}
@@ -113,7 +128,8 @@ export function DesignEffectFields({
       }
     >
       <ul className="flex flex-col gap-0.5">
-        {effects.toReversed().map(({ id, settings, isHidden }) => {
+        {effects.toReversed().map((entry) => {
+          const { id, settings, isHidden } = entry;
           const effect = effectOf(settings);
           const patch = (change: DesignProps) => patchEntry("effects", id, change);
           const name = effect === null ? gt`Other` : labels[effect.kind];
@@ -122,7 +138,7 @@ export function DesignEffectFields({
               key={id}
               swatch={<DesignSwatch icon={effect === null ? CircleHelpIcon : ICONS[effect.kind]} />}
               label={
-                effect === null || kinds.includes(effect.kind)
+                effect === null || (kinds.includes(effect.kind) && !isLeftOut(entry))
                   ? name
                   : gt`${{ effect: name }}, not shown on this shape`
               }
@@ -152,6 +168,14 @@ export function DesignEffectFields({
           );
         })}
       </ul>
+      {effects.some(isLeftOut) ? (
+        <p className="pt-1 text-muted-foreground text-xs">
+          <T>
+            This kind of shape shows only its front shadows, so the drawing stays fast. The others
+            are kept.
+          </T>
+        </p>
+      ) : null}
     </DesignSection>
   );
 }

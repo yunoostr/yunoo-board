@@ -77,7 +77,8 @@ const fractionBetween = (lower: string, upper: string | null): string => {
   let high = upper;
   while (true) {
     const from = low === "" ? 0 : DIGITS.indexOf(low.charAt(0));
-    const to = high === null ? DIGITS.length : DIGITS.indexOf(high.charAt(0));
+    // An upper bound that runs out leaves no room under it: only keys of another kind do that.
+    const to = high === null || high === "" ? DIGITS.length : DIGITS.indexOf(high.charAt(0));
     if (to - from > 1) return shared + digit(Math.round((from + to) / 2));
     shared += digit(from);
     // One apart: anything after the lower digit is under the upper bound.
@@ -107,7 +108,8 @@ const keyBetween = (lower: string | null, upper: string | null): string | null =
 /**
  * The keys that put `count` new elements at `index` among `siblings`, which are sorted. `moved` are
  * the siblings that need a new key too: those that share one key around that spot, which leaves no
- * room between them.
+ * room between them. All of them when a key next to it is not one of these, such as the "1", "2" a
+ * bot may give the fills of an element: nothing is sure to fit beside it.
  */
 export function placeDesignElements(
   siblings: ReadonlyArray<DesignSibling>,
@@ -118,6 +120,13 @@ export function placeDesignElements(
   let end = index;
   while (end < siblings.length && siblings[end]!.order === lower) end++;
   const upper = siblings[end]?.order ?? null;
+  if ([lower, upper].some((key) => key !== null && !isDesignOrderKey(key))) {
+    const { orders } = placeDesignElements([], 0, siblings.length + count);
+    return {
+      orders: orders.slice(index, index + count),
+      moved: siblings.map(({ id }, at) => ({ id, order: orders[at < index ? at : at + count]! })),
+    };
+  }
   const keys: Array<string> = [];
   for (let made = 0; made < count + end - index; made++) {
     const key = keyBetween(keys.at(-1) ?? lower, upper);

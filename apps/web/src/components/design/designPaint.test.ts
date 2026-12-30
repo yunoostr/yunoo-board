@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   boxBackground,
   boxPath,
+  castShadows,
   effectStyle,
   inkAround,
   letterPaint,
@@ -96,26 +97,44 @@ describe("effects", () => {
     unseen: { ...shadow, order: "a4", hidden: true },
   };
   it("gives a box its shadows, and any other shape the shadow of what is drawn", () => {
-    expect(effectStyle("rectangle", effects)).toEqual({
+    expect(effectStyle("rectangle", effects, "cast")).toEqual({
       boxShadow: "inset 0px 10px 20px 0px #000000, 0px 10px 20px 5px #000000",
       filter: "blur(3px)",
       backdropFilter: "blur(8px)",
     });
-    expect(effectStyle("star", effects)).toEqual({
+    expect(effectStyle("star", effects, "cast")).toEqual({
       filter: "drop-shadow(0px 10px 10px #000000) blur(3px)",
       backdropFilter: "blur(8px)",
     });
-    expect(effectStyle("text", effects).backdropFilter).toBeUndefined();
-    expect(effectStyle("rectangle", undefined)).toEqual({});
+    expect(effectStyle("text", effects, "cast").backdropFilter).toBeUndefined();
+    expect(effectStyle("rectangle", undefined, "cast")).toEqual({});
+  });
+
+  it("casts several shadows of a star at once, and only as many as a page can take", () => {
+    const some = (count: number, blur: number, front = blur) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, at) => [
+          `s${at}`,
+          { ...shadow, order: `a${at}`, blur: at === count - 1 ? front : blur },
+        ]),
+      );
+    const cast = (effects: ReturnType<typeof some>) => castShadows(effects).map(({ id }) => id);
+    expect(effectStyle("star", some(8, 20), "cast")).toEqual({ filter: 'url("#cast")' });
+    expect(cast(some(8, 20))).toEqual(["s7", "s6", "s5", "s4"]);
+    expect(cast(some(3, 40))).toEqual(["s2", "s1"]);
+    // One alone is cheap whatever its blur.
+    expect(cast(some(3, 5, 10_000))).toEqual(["s2"]);
+    expect(effectStyle("star", some(3, 5, 10_000), "cast").filter).toMatch(/^drop-shadow/);
+    expect(effectStyle("rectangle", some(8, 20), "cast").boxShadow?.split("#")).toHaveLength(9);
   });
 
   it("counts what is painted around an element, which its size does not", () => {
     const rect = { x: 0, y: 0, ...size };
     expect(inkAround("rectangle", { effects: { shadow } }, rect)).toEqual({
-      x: -25,
-      y: -15,
-      width: 250,
-      height: 150,
+      x: -35,
+      y: -25,
+      width: 270,
+      height: 170,
     });
     const stroke = { order: "a0", color: "#000000", width: 4, align: "outside" };
     expect(inkAround("rectangle", { strokes: { stroke } }, rect).x).toBe(-4);

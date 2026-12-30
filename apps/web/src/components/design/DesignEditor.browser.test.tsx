@@ -421,6 +421,9 @@ describe("the look of the selected element", () => {
     point(plane, "pointerdown", left + width / 2, top);
     point(plane, "pointermove", left + width, top);
     await expect.poll(background).not.toBe(before);
+    // Let go of in the middle of it, a key such as Shift ends nothing.
+    await userEvent.keyboard("{Shift}");
+    plane.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", bubbles: true }));
     expect(sent).not.toHaveBeenCalled();
     point(plane, "pointerup", left + width, top);
     expect(sent.mock.calls).toEqual([[update("left", { fills: { base: { color: "#ff0000" } } })]]);
@@ -497,6 +500,37 @@ describe("the look of the selected element", () => {
     await expect.poll(grip).toBeNull();
   });
 
+  it("keeps a number typed before a handle of the gradient is moved", async () => {
+    await using _ = await select({ fills });
+    await button("Fill, Linear").click();
+    await page.getByRole("textbox", { name: "Angle" }).fill("90");
+    const canvas = page.getByRole("application").element();
+    canvas.setPointerCapture = () => {};
+    const grip = document.querySelector("[data-design-grip='gradient-to']")!;
+    const { x, y } = grip.getBoundingClientRect();
+    point(grip, "pointerdown", x + 8, y + 8);
+    expect(sent).toHaveBeenCalledOnce();
+    point(canvas, "pointermove", x - 30, y + 30);
+    point(canvas, "pointerup", x - 30, y + 30);
+    expect(sent).toHaveBeenCalledTimes(2);
+    await expect.poll(() => document.querySelector("[aria-label='Kind of fill']")).not.toBeNull();
+  });
+
+  it("tells which shadows of a star are kept but not shown", async () => {
+    const shadow = { kind: "shadow", x: 0, y: 4, blur: 10, color: "#00000040" };
+    const effects = Object.fromEntries(
+      Array.from({ length: 6 }, (_, at) => [`s${at}`, { ...shadow, order: `a${at}` }]),
+    );
+    const star = element("left", "star", "first", { ...box, x: 0, effects });
+    await using _ = await open(LARGE, new Map([...elements, ["left", star]]));
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(3);
+    await drawn("left").click({ force: true });
+    await expect.poll(() => button("Drop shadow").elements().length).toBe(4);
+    expect(button("Drop shadow, not shown on this shape").elements()).toHaveLength(2);
+    await expect.element(page.getByText(/shows only its front shadows/)).toBeVisible();
+    expect(drawn("left").element().querySelectorAll("feGaussianBlur")).toHaveLength(4);
+  });
+
   it("leaves the drawing to the handles of a gradient where the settings cover it", async () => {
     await using _ = await select({ fills }, NARROW);
     await button(/^Settings, /).click();
@@ -547,7 +581,7 @@ describe("the look of the selected element", () => {
     await expect.element(page.getByRole("textbox", { name: "Color" })).toBeDisabled();
     expect(document.querySelector("[data-design-gradient]")).toBeNull();
     await userEvent.keyboard("{Escape}");
-    await button("Blur, Blur").click();
+    await button("Blur").click();
     await expect
       .element(page.getByRole("textbox", { name: "Strength of the blur" }))
       .toHaveValue("3");

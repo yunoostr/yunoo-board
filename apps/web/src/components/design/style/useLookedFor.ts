@@ -23,16 +23,21 @@ export function useLookedFor<Value>(
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the only sign that the whole panel went away in the middle of a drag
   useEffect(() => () => giveUp(), []);
+  const keep = () => {
+    const last = latest.current;
+    latest.current = null;
+    if (last !== null && !isClosing) onCommit(last.value);
+  };
   return {
     look: (value: Value) => {
       if (isClosing) return;
       latest.current = { value };
       onPreview(value);
     },
-    keep: () => {
-      const last = latest.current;
-      latest.current = null;
-      if (last !== null && !isClosing) onCommit(last.value);
+    keep,
+    /** The end of a held key. Not of one that only goes with a drag, such as Shift. */
+    onKeyUp: ({ key }: { readonly key: string }) => {
+      if (!["Shift", "Control", "Alt", "Meta"].includes(key)) keep();
     },
   };
 }

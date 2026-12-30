@@ -127,14 +127,14 @@ function ColorPanel({
     // Its own color comes back too, and a gray has lost its hue by then.
     if (chosen !== opaque(color)) setHsv(hexToHsv(opaque(color)));
   }
-  const { look, keep } = useLookedFor(change, isClosing);
+  const { look, keep, onKeyUp } = useLookedFor(change, isClosing);
   const show = (next: HsvColor) => {
     if (isClosing) return;
     setHsv(next);
     look(hsvToHex(next.h, next.s, next.v) + color.slice(7));
   };
   return (
-    <div onKeyUp={keep}>
+    <div onKeyUp={onKeyUp}>
       <ColorSaturationValuePlane
         label={gt`Color`}
         value={hsv}
