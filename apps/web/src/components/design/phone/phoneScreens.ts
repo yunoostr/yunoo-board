@@ -91,7 +91,7 @@ export function atRest({ rect }: PhoneScreen, { size, isTrying }: PhoneView): De
 }
 
 /** The same zoom, without going past the edges of `rect`: a side that fits is in the middle. */
-export function bounded(camera: DesignCamera, rect: DesignRect, { size, isTrying }: PhoneView) {
+function bounded(camera: DesignCamera, rect: DesignRect, { size, isTrying }: PhoneView) {
   const margin = isTrying ? { x: 0, y: 0 } : MARGIN;
   const along = (at: number, from: number, to: number, room: number, around: number) => {
     const half = (room / 2 - around) / camera.zoom;
