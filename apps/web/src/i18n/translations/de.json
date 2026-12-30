@@ -147,6 +147,7 @@
   "cd1f04ec5213bc69": ["hat dies als ", ["reason"], " geschlossen"],
   "37e7b53aa3d58048": "hat dies geschlossen",
   "1dde5015333c008e": "hat dies wieder geöffnet",
+  "b1fa15c9f501652c": "Zu klären",
   "5e7879b0689aad4c": ["hat das Label ", ["label"], " hinzugefügt"],
   "9ab86e201b2ca9e1": "hat ein Label hinzugefügt",
   "37c363ef09a08a15": ["hat das Label ", ["label"], " entfernt"],
@@ -784,6 +785,7 @@
       }
     ]
   ],
+  "5f7258189be620ba": [{ "i": 1, "v": "v" }, " hat geprüft"],
   "c259139710e485b5": [
     [
       "count",
@@ -2438,6 +2440,7 @@
   ],
   "9f42e4d4e7c6d292": "Verknüpfte Pull Requests geprüft",
   "4ea34a7a4ea1a5fe": "Versucht, verknüpfte Pull Requests zu prüfen",
+  "6f31aa7ee3f37d0b": "Ein Rundgang durch die Änderung in Lesereihenfolge, mit den Entscheidungen, die nur du treffen kannst.",
   "4c37db780ca46a45": [
     [
       "count",
@@ -3752,7 +3755,9 @@
   "38d3b175ee996092": "Kontonutzung von Cursor",
   "991b6ef93df44316": "Sitzungsverlauf",
   "ffe2543835965fb9": [["provider"], " wird aktualisiert…"],
+  "3935eeeec305c49d": "Leitfaden schreiben",
   "5bf4e4a7d3901fc7": [["count"], " Anbieter werden aktualisiert…"],
+  "0c0f26a4e3760ad9": "Der Leitfaden wird geschrieben.",
   "c0c720add533e30c": "Wird aktualisiert…",
   "8f1d27e2eb919df2": [["environment"], " wird aktualisiert…"],
   "08450a53b35a1bec": [["count"], " Umgebungen werden aktualisiert…"],
@@ -5278,11 +5283,6 @@
       }
     ]
   ],
-  "81366af29c29d7cb": "Review",
-  "a6ea72d1109bc077": [
-    ["count", "plural", { "one": [["count"], " Anmerkung"], "other": [["count"], " Anmerkungen"] }]
-  ],
-  "de61070167bc53e3": "Noch nicht geprüft",
   "767e1cc1adc555b9": ["Label ", ["name"], " entfernen"],
   "fd52e169100bb009": [
     [
@@ -5819,6 +5819,7 @@
     ]
   ],
   "c654435483563cc5": "Reset einlösen",
+  "e35ba542c54ea6c5": "Antwort",
   "6db8626a6ba79629": "Dadurch wird ein Guthaben auf deinem Konto eingelöst und die aktuellen Rate-Limit-Zeitfenster werden zurückgesetzt. Dies kann nicht rückgängig gemacht werden.",
   "83f1507db48c66df": "wird jetzt zurückgesetzt",
   "f7824e97228dad3e": "Wird gleich zurückgesetzt",
@@ -7661,6 +7662,7 @@
   "7f83c202ed65ec81": "Gespeicherte Ansicht aktualisieren",
   "312bd60d71430ff8": "Ansicht umbenennen…",
   "a7e2554c47b04d38": "Ansicht löschen",
+  "6a0eb74af7c2571f": "Die Check-Details sind veraltet.",
   "5b0640ce2505c260": "Speichere deine Suche, Filter und Sortierung auf diesem Gerät.",
   "463168903845bf5d": "Zusammengeführt",
   "4231c1d78f9753b8": "Name der Ansicht",
@@ -8348,6 +8350,7 @@
   "2011a2b6ad6ad620": [["label"], ". Details anzeigen"],
   "235efc13ab0959f1": [["kind"], " ", ["label"], " öffnen: ", ["title"]],
   "d8b012879dd4aea8": ["Bildanhang, ", ["name"], ", ", ["size"]],
+  "0a6afa3a3738c0db": [{ "i": 1, "v": "v" }, " hat ", { "i": 2, "v": "v" }, " gesendet"],
   "c8cd74c7315ff2e9": ["Nicht verfügbarer Kontext, ", ["label"]],
   "d79fec3060cebf1f": "Abspielen",
   "4bd6d5c945dae995": "Test",
@@ -8375,6 +8378,7 @@
   "7f6d34983e89a91c": "Aktion löschen",
   "84435bd5cb8cfac0": "Aktion bearbeiten",
   "2d1f6668f713dca9": "Aktion hinzufügen",
+  "5545c1e0456bcd9c": "Vorheriger Schritt",
   "da1b3bc9635dcdc8": "Aktionen sind projektbezogene Befehle, die du über die obere Leiste oder Tastenkürzel ausführen kannst.",
   "4614a422f1430cd7": "Name",
   "d3502e7db0cdb998": "Tastenkürzel",
@@ -8445,6 +8449,7 @@
   "53f81ff92ff07943": "Thread-ID",
   "875235e18aff9e7e": "Thread archivieren",
   "22cdd22bba830acc": "Löschen",
+  "662b8060ac90e1ac": "Das Issue, das er erledigt",
   "6ac6617c5cc58099": "Titelerzeugung fehlgeschlagen.",
   "9c3335ce1b33fac4": "Thread-Titel konnte nicht neu erzeugt werden",
   "c08c99c7d9ab54c8": [
@@ -9922,6 +9927,7 @@
   "0848db5dae92697b": ["Der Test konnte nicht durchgeführt werden: ", ["problem"]],
   "ac1d79006e5dcb65": "Sie ist pausiert: Schalten Sie sie ein und führen Sie sie dann wirklich aus.",
   "05a5688d34b5f6e1": "Ein Schritt ist noch einzurichten: Es wurde nichts ausgeführt.",
+  "6c43bfc959f8afd9": [["path"], " in den Änderungen öffnen"],
   "9637b13b94830827": "Ein Schritt dieser Automatisierung ist dieser Version unbekannt: Es wurde nichts ausgeführt.",
   "549ba4351917f15e": "Die angezeigte Arbeitsfläche läuft noch nicht. Änderungen übernehmen und dann wirklich ausführen?",
   "3884d98138946866": "Was danach kommt; dieser Test hat es nicht gezeigt",
@@ -10288,6 +10294,16 @@
   "bc2eecdbb0e69aa6": [["label"], " verliert:"],
   "132224492ff70a4b": ["„", ["text"], "“"],
   "f339da9452bcc998": [["label"], " erhält zusätzlich:"],
+  "4e8210ac10c497f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Anmerkung zum Code geht mit"],
+        "other": [["count"], " Anmerkungen zum Code gehen mit"]
+      }
+    ]
+  ],
   "5ada4dd68270c9ff": "Hinzugefügt",
   "6a7013f4d33650ed": ["Läuft auch nach „", ["name"], "“"],
   "45dab3276ad96f7c": ["Läuft auch nach einem „Ja“ zu „", ["name"], "“"],
@@ -10368,6 +10384,7 @@
   "c769c9a30f8829e3": "Die Automatisierung wurde seit diesem Durchlauf geändert. Das sind ihre Schritte von damals.",
   "fc4bbe87a68a08d1": "Dieser Durchlauf wurde vor dem Ende angehalten. Was danach kam, wurde nicht ausgeführt.",
   "c2f1a89bf7ee14a8": "hier angehalten",
+  "94ac01a6c7f1396d": "Suchen",
   "bc89262b027859b2": "läuft…",
   "ba27e75745f82902": "sein Workflow wartet auf Ihre Antwort",
   "1075544af90c5aec": "sein Workflow ist pausiert",
@@ -10613,6 +10630,7 @@
   "ed6a3f34f69be54c": "Welcher Pull Request",
   "c044598c6b5fffc0": "Der, der sie gestartet hat",
   "0570a6e53e0bf1c0": "Die Labels",
+  "0c812a3dd3516a68": "Anmerkung einklappen",
   "acc5233c3676223a": "Der Workflow",
   "b06dd434b24f196b": "Aktualisieren Sie Yunoo, um diesen Schritt zu ändern.",
   "8fd8e0571b3130e7": "Wählen Sie, was sie startet.",
@@ -11217,6 +11235,7 @@
   "371e27ce1822cfad": "Priorität auf Dringend gesetzt",
   "3b554ab3d09d2902": "Priorität auf Hoch gesetzt",
   "8c4744b18bad99b8": "Priorität auf Mittel gesetzt",
+  "f8e06e36e825e4b8": ["Wird in deinem Namen auf ", ["host"], " veröffentlicht"],
   "2784c966644accf4": "Priorität auf Niedrig gesetzt",
   "91cfc912c6524714": "Priorität entfernt",
   "7c5809e1cc920dee": "Priorität geändert",
@@ -11237,6 +11256,7 @@
       }
     ]
   ],
+  "5438cf8bc05ed502": "Verknüpfte Threads konnten nicht gelesen werden",
   "06ef6e83ed262ce3": [["bot"], " hat gearbeitet"],
   "c4e29c2e9cb5becc": "ein Bot arbeitet",
   "3dbab5a4b894c88b": "Sein Rechner ist aus",
@@ -12607,6 +12627,7 @@
   "a40d84c68a83d365": ["Auf ", ["name"], " zeichnen"],
   "61483e3bf1a85123": "Textbeschriftung",
   "149b8866966dd180": "Zeichenwerkzeug",
+  "22f417411b43a1d1": "Genau hinsehen",
   "c2dd19b9617988e9": "Freihand zeichnen (D)",
   "96c3e86b433a1516": "Zeichnen",
   "63d4a03aa577bc10": "Pfeil zeichnen (A)",
@@ -13106,6 +13127,7 @@
   "51e81f3498050b5e": "Dokument",
   "d11e7e7945d53843": "Tabelle",
   "d9ee6bc55737dc8f": "Präsentation",
+  "255aec92a6c0b6c8": "Anmerkung anzeigen",
   "19a62b09a683d309": "Bild",
   "eade691ca9025c33": "Datei",
   "b81295fea9233ab2": "Video",
@@ -14143,6 +14165,9 @@
   "112aa42155af0019": "Vor Befehlen und Dateiänderungen nachfragen.",
   "1d90e83ff6260ec8": "Änderungen automatisch annehmen",
   "3f046b9e4db36b46": "Änderungen automatisch genehmigen, vor anderen Aktionen nachfragen.",
+  "a6ea72d1109bc077": [
+    ["count", "plural", { "one": [["count"], " Anmerkung"], "other": [["count"], " Anmerkungen"] }]
+  ],
   "575aecafdb7dbe30": "Auto",
   "9fcf43f2644e7fe9": "Unterstützte Anbieter genehmigen Routineaktionen; andere fragen weiterhin nach.",
   "782f53e41d8cb118": "Vollzugriff",
@@ -14269,6 +14294,11 @@
   "c069c56a37d2e044": "Dein neuer Entwurf wurde behalten.",
   "39ca71ea767d048c": "Die Zwischenablage-API ist beim Kopieren der fehlgeschlagenen Nachricht nicht verfügbar.",
   "9c010b165435c01c": "Die fehlgeschlagene Nachricht konnte nicht in die Zwischenablage kopiert werden.",
+  "1f953afa65320a2c": [
+    ["headline"],
+    " und ",
+    ["count", "plural", { "one": [["count"], " weitere"], "other": [["count"], " weitere"] }]
+  ],
   "ae723392915714b5": "Hintergrundaufgabe fehlgeschlagen",
   "170a65c89426fe11": "Thread konnte nicht gestartet werden",
   "c88afa0588d3f7a7": "Entwurf öffnen",
@@ -15989,6 +16019,7 @@
   "a9d88c71feeb3d4e": "Zugewiesen",
   "cd1f156619aadb23": "Erstellt",
   "565ea9e3a8ee8461": "Abonniert",
+  "c7d981fcec62fa6c": [["passed"], " von ", ["total"]],
   "0325345a208bc875": "Aktiv",
   "58789f3a37fa7cf2": "Alle Issues",
   "9b2635ce5d0613c9": "Meine Issues",
@@ -16286,6 +16317,7 @@
   ],
   "e91952ce5869d80c": "jetzt",
   "216ab7514aea1d61": "Ohne Agenten starten",
+  "9248f583fb5a4d03": "Noch kein Leitfaden.",
   "867aad9fa51d58df": "Alle einrichten",
   "d45aa3e45e1f98e3": [
     {
@@ -17426,8 +17458,6 @@
   "becf3e34a74397c7": "Zugehörigkeit zum Stack konnte nicht geprüft werden",
   "6b9d2b7e175ebfa0": "Zugehörigkeit zum Stack wird geprüft…",
   "d3e7281c3d7f33f1": "Auto-Merge",
-  "b645a130655bdaeb": ["Dieser Branch steht im Konflikt mit ", ["branch"], "."],
-  "4a99f29373dc25be": "Checks warten darauf, dass jemand sie freigibt.",
   "d37a348d26551bcc": [
     [
       "term",
@@ -17581,12 +17611,8 @@
   "ab8222ce9132da09": "Beschreibung",
   "6c14b6f2efbf820c": "Prüfe das Modell für den Review-Leitfaden unter Einstellungen → Versionskontrolle & Issues.",
   "0ca61af04ea4ec60": "Die Änderung wird gelesen...",
-  "6f31aa7ee3f37d0b": "Ein Rundgang durch die Änderung in Lesereihenfolge, mit den Entscheidungen, die nur du treffen kannst.",
-  "3935eeeec305c49d": "Leitfaden schreiben",
   "8ef41b4800721c82": "Review-Leitfaden wird geschrieben",
   "0c73e4c861a65a24": "Noch kein Review-Leitfaden",
-  "0c0f26a4e3760ad9": "Der Leitfaden wird geschrieben.",
-  "9248f583fb5a4d03": "Noch kein Leitfaden.",
   "da5fce0e699f036b": "Review-Leitfaden konnte nicht geschrieben werden",
   "62130ebf52fc7259": "Ein Agent liest die Änderung. Eine große dauert ein paar Minuten. Du kannst gehen; du wirst benachrichtigt, wenn er fertig ist.",
   "d2b16acc2521e9f2": "Ein Leitfaden ist ein Rundgang durch die Änderung: Stationen im Code in Lesereihenfolge, mit den Entscheidungen, die nur ein Maintainer treffen kann.",
@@ -17718,6 +17744,7 @@
   "5bbcf39f010d35cd": [["reaction"], ", ", ["count"]],
   "4a0fe16bbac8d9cf": "Reaktion hinzufügen",
   "0a1e46afca4b6be6": "Wieder öffnen",
+  "5f2df4cabde34031": ["Schritt ", { "i": 1, "v": "v" }, " von ", { "i": 2, "v": "v" }],
   "fa70d2a49fb3a393": "Auflösen",
   "704006c1c712ddb9": "Diesen Kommentar verwerfen",
   "7df673527a70fc21": [
@@ -17757,7 +17784,6 @@
   "3b15f9504d621ef8": "Das Review konnte nicht abgeschickt werden",
   "796008d45d7ae861": "Der Host hat das Review abgelehnt. Dein Entwurf ist noch da, um es erneut zu versuchen.",
   "58b486c702e22919": "Fasse dein Review zusammen (optional)",
-  "53505d4daeba5db6": "Ein Wort dazu, wenn du magst",
   "6cbed79da5c82edb": "Fasse dein Review zusammen (erforderlich, um Änderungen anzufordern)",
   "177da5784383d339": "Fasse dein Review zusammen oder füge Zeilenkommentare hinzu",
   "fa14a558fc13996b": "Review-Zusammenfassung",
@@ -18083,8 +18109,6 @@
   "bffbde386696893e": "Die Beschreibung konnte nicht gespeichert werden",
   "0ef3723cf80d8aa9": "Der Kommentar konnte nicht gespeichert werden",
   "ee7d53813ea9aa39": "Kommentar auf dem Host öffnen",
-  "6a0eb74af7c2571f": "Die Check-Details sind veraltet.",
-  "c7d981fcec62fa6c": [["passed"], " von ", ["total"]],
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -18178,7 +18202,6 @@
   "774b2047d6fe4a53": "Die Check-Details sind veraltet.",
   "fa7305d81d40046f": "Aktualisieren",
   "406bfbc6b51dda02": "Keine Checks gemeldet.",
-  "b1fa15c9f501652c": "Zu klären",
   "f939b7f9017d62b6": "Anzeigen",
   "2e3383ea80b314bd": "Bot-Kommentare",
   "5d74e0f8203d214e": "Gelöst oder verworfen",
@@ -18291,8 +18314,6 @@
   "706cecbec562025a": "Genehmigt, vor den neuesten Commits",
   "1878ef25fdc8e3b5": "Änderungen angefordert, vor den neuesten Commits",
   "ed3e5bfacce01990": "Review verworfen, vor den neuesten Commits",
-  "5f7258189be620ba": [{ "i": 1, "v": "v" }, " hat geprüft"],
-  "9eff94f5f1c6bac9": [{ "i": 1, "v": "v" }, " hat kommentiert"],
   "388ce7b075512914": [
     {
       "i": 1,
@@ -19080,6 +19101,13 @@
   "e8ec36d97b6a2e29": "Diese gemeinsame Richtlinie steuert Hintergrundarbeit wie Git-Aktualisierungen und Zustandsprüfungen der Anbieter, nachdem ihre einzelnen Intervalle abgelaufen sind.",
   "41d8d2d3dbd01588": "Hintergrundaktivität auf Standard zurücksetzen",
   "9c114c1920552200": "Profil für Hintergrundaktivität",
+  "8615dff8b82f3a4e": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Änderung gesendet"], "other": [["count"], " Änderungen gesendet"] }
+    ]
+  ],
   "254a0df29d26ca17": "Gemischt",
   "d35e3d78db4d3e28": "Erweitert (eine Umgebung)",
   "e0bb6906c1845d91": "Erweiterte Hintergrundaktivität konfigurieren",
@@ -19726,6 +19754,7 @@
   "9bcc89f38250d9a2": "Das ist erledigt: Es gibt nichts mehr zu tun.",
   "f17e281f4b3b1f37": "Pausiert",
   "ec506d1d8c1bd26b": [["names"], " und ", ["count"], " weitere Bots"],
+  "aeb981d8559be27f": "Nächster Schritt",
   "d011e408bb77e535": [["names"], " und ", ["count"], " weitere Apps"],
   "a45dfb0cc13af038": "Kein Bot nutzt sie.",
   "009bdf32d8180438": [
@@ -21217,6 +21246,7 @@
   "8e3378b526d615f4": "Mehrere verknüpfen…",
   "b550d04490078bda": "Agenten hier können dann auf jedem ausgewählten Rechner Threads starten, ihnen Nachrichten senden und auf sie warten. Jede Verknüpfung erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ des jeweiligen Rechners und kann dort widerrufen werden.",
   "e1c2c3bd84d7bcd7": "Diese App ist mit keinem der ausgewählten Rechner verbunden.",
+  "53505d4daeba5db6": "Ein Wort dazu, wenn du magst",
   "c2553b323479499a": "Diese App kennt keine anderen Rechner. Füge sie zuerst unter „Umgebungen“ hinzu.",
   "18b1d4d42b945b34": "Rechner",
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
@@ -21724,6 +21754,9 @@
   "9c879fc1e77251e8": "Deaktiviert",
   "34021b408b41eecb": "Neuinstallation erforderlich",
   "33c02c55555d380f": "Dieser Installation fehlen Dateien, die zum Starten benötigt werden. Installiere sie erneut, um das Problem zu beheben.",
+  "553e362eb83e847b": [
+    ["count", "plural", { "one": [["count"], " Änderung"], "other": [["count"], " Änderungen"] }]
+  ],
   "ec1f688f2993ccac": "Update wird gestartet",
   "965f8441ae89f0ab": ["Update-Befehl für ", ["provider"], " kopiert"],
   "f8629709823c09c4": "Führe ihn in einem Terminal aus, wenn du bereit für das Update bist.",
@@ -21850,6 +21883,7 @@
   "b2363cba7dc2c787": "Griffe des Punkts",
   "aae7d61e705c59b0": "Enden des Pfads",
   "372a2f4f86c43fb7": "Punkte bearbeiten",
+  "4a99f29373dc25be": "Checks warten darauf, dass jemand sie freigibt.",
   "56e43781271144f5": "Offen",
   "1f35e850ab93cd2b": "Geschlossen",
   "a2abf7c762846f68": "Bild",
@@ -22486,26 +22520,6 @@
   "a54148101058f077": "Keine Aufgaben für diese Umgebungs- und Projektauswahl.",
   "6b8a454421a668d0": ["Verbinde ", ["label"], " erneut, um die geplanten Aufgaben zu sehen."],
   "fc29cdce9f0c7403": "Geplante Aufgaben konnten nicht geladen werden",
-  "662b8060ac90e1ac": "Das Issue, das er erledigt",
-  "f07c3528375cd8c7": "Noch prüft ihn niemand",
-  "5438cf8bc05ed502": "Verknüpfte Threads konnten nicht gelesen werden",
-  "94ac01a6c7f1396d": "Suchen",
-  "8615dff8b82f3a4e": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " Änderung gesendet"], "other": [["count"], " Änderungen gesendet"] }
-    ]
-  ],
-  "553e362eb83e847b": [
-    ["count", "plural", { "one": [["count"], " Änderung"], "other": [["count"], " Änderungen"] }]
-  ],
-  "1f953afa65320a2c": [
-    ["headline"],
-    " und ",
-    ["count", "plural", { "one": [["count"], " weitere"], "other": [["count"], " weitere"] }]
-  ],
-  "0a6afa3a3738c0db": [{ "i": 1, "v": "v" }, " hat ", { "i": 2, "v": "v" }, " gesendet"],
   "0a07c96499e4491c": "Nach oben",
   "cb7082b43eca91e3": "Geplante Aufgaben werden geladen…",
   "5c31830a0107114a": ["„", ["title"], "“ löschen?"],
@@ -23062,6 +23076,7 @@
   "c4187917b1a58a7f": "Inaktive Threads komprimieren auf Standard zurücksetzen",
   "e4ca6af30278cfd4": "Neue Projekte",
   "684552d8719c3a60": "Leer lassen, um „~/“ zu verwenden, wenn sich der Dialog „Projekt hinzufügen“ öffnet.",
+  "05425c0322791d8b": "Zu diesem Schritt fragen",
   "45d2bd7dfbb9f73a": "Basisverzeichnis für neue Projekte auf Standard zurücksetzen",
   "54eb3ed5fa2972b7": "Klone landen unter github.com/owner/repo im Ordner oben, wie bei ghq.",
   "87925bc70e6eb4fb": "In Host-Ordner klonen auf Standard zurücksetzen",
@@ -23517,6 +23532,7 @@
   "2d192f49e02b8859": "Zugriff",
   "17c269657b2c23a1": "Tastenkürzel",
   "1815b62081d354ef": "Erweiterung installieren",
+  "de61070167bc53e3": "Noch nicht geprüft",
   "13307af689d9efaf": "Mit der GNOME-Erweiterung von Yunoo kannst du andere Fenster aufnehmen und in deinen Entwurf übernehmen. Melde dich nach der Installation einmal ab.",
   "08a52827eb121ee5": "Erweiterung installiert",
   "82803d4b15897dd5": "Speichere deine Arbeit und melde dich dann ab und wieder an. Deine Einrichtung wartet hier auf dich.",
@@ -24252,6 +24268,7 @@
   "74cd29cad3f9883d": "Fehlerhintergrund",
   "bf2bbdb6a851d03e": "Warnungstext",
   "7bb03b6223c421ed": "Warnungshintergrund",
+  "81366af29c29d7cb": "Review",
   "01ae7bfcc27aa6eb": "Update-Text",
   "d724ac4919368a30": "Update-Hintergrund",
   "3c8d7447f0ca2b4e": ["Farbton von ", ["label"]],
@@ -24558,6 +24575,7 @@
   "599789f783e8fee1": "Keine Anmeldung",
   "9eac33b5dfe37339": "Braucht keine Anmeldung. Jeder Agent erhält ihn.",
   "df44fd2648fe2216": "Läuft auf diesem Rechner; Agenten starten ihn selbst.",
+  "a560d74e5ffb3793": "Antwort schreiben",
   "f906c637d8f1da9d": "Unverschlüsseltes HTTP zu einem anderen Rechner; Yunoo sendet keine Anmeldung dorthin.",
   "87f474254f5564fe": "In den Einstellungen deaktiviert.",
   "d7bf7c4fdd617190": "MCP-Server werden geprüft …",
@@ -24715,6 +24733,7 @@
   "bad8d825cfbc6c4c": "Auto",
   "5c46bffea2df776d": "Ausgewählte GPU",
   "41672160686ac197": "Modell entladen",
+  "76e440b086738fbc": "Auch in diesem Schritt",
   "df473787d3255703": "Den Speicher des Modells in der Umgebung freigeben, nachdem es inaktiv war.",
   "8b1eae2b2d097c84": "Zeitpunkt zum Entladen des Modells konnte nicht geändert werden",
   "7093490e3e3d7f13": "Genaueste",
@@ -25069,9 +25088,6 @@
   "e7aa6fe61ca5bd5b": "Ränder links und rechts",
   "3a8568d18c81f9b3": "Ränder oben und unten",
   "272c31b916ebbf98": "Nebeneinander",
-  "4183f17da57c3078": "Antworten",
-  "e35ba542c54ea6c5": "Antwort",
-  "a560d74e5ffb3793": "Antwort schreiben",
   "08c3ec83d61496da": "Hinzugefügt",
   "616881c7edc7d373": "Untereinander",
   "ac90ef1b43203efa": "In mehreren Zeilen",
@@ -25358,6 +25374,7 @@
   "4e7c2a355bae7758": ["Subagent von ", ["title"]],
   "0c87009eb7a34e58": ["Threads unter ", ["title"], " ausblenden"],
   "896fb9661bf29a60": ["Threads unter ", ["title"], " anzeigen"],
+  "9eff94f5f1c6bac9": [{ "i": 1, "v": "v" }, " hat kommentiert"],
   "df477f3387ddf517": "In Arbeit",
   "c7ea26b0260c41e1": "Du bist dran",
   "f28b7cfb26d035da": "Fehler",
@@ -25931,6 +25948,7 @@
   "04dbd50dba035a4c": "USD / Million Tokens",
   "d35fe55664fb3c2c": "Modell-ID",
   "3ace8fd09305b601": "Zuordnen zu",
+  "b645a130655bdaeb": ["Dieser Branch steht im Konflikt mit ", ["branch"], "."],
   "cb4c62402fe1409a": "Automatische Preise nach dem Speichern",
   "30a1e6aebc984cc5": [
     "Gezählt als ",
@@ -26188,24 +26206,6 @@
       "v": "v"
     }
   ],
-  "a0b1b2dac165496c": ["Schritt ", ["number"], ", gelesen"],
-  "22f417411b43a1d1": "Genau hinsehen",
-  "4e8210ac10c497f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Anmerkung zum Code geht mit"],
-        "other": [["count"], " Anmerkungen zum Code gehen mit"]
-      }
-    ]
-  ],
-  "f8e06e36e825e4b8": ["Wird in deinem Namen auf ", ["host"], " veröffentlicht"],
-  "6c43bfc959f8afd9": [["path"], " in den Änderungen öffnen"],
-  "a99951b96343d9be": ["Zeile ", ["line"]],
-  "0c812a3dd3516a68": "Anmerkung einklappen",
-  "255aec92a6c0b6c8": "Anmerkung anzeigen",
-  "94ac578ff082253d": ["Alle ", ["count"], " anzeigen"],
   "d324c5de0f28a2fe": "Kommentar",
   "8cebd63fc4c967d5": "Nur der fehlgeschlagene Schritt läuft erneut; zuvor Abgeschlossenes bleibt erhalten.",
   "bc1e0a2a0f1e9552": "Braucht dich",
@@ -26760,6 +26760,7 @@
     }
   ],
   "6d2013cf89c51729": "Schutz wird deaktiviert",
+  "4183f17da57c3078": "Antworten",
   "0a9b329b1e0bcf57": "Aktiviert",
   "67457ac837b903b1": "Auf diesem Server deaktiviert",
   "c390e88644eca745": "Deaktiviert",
@@ -26804,6 +26805,7 @@
     }
   ],
   "7c9bfdc42b874e72": "Details kopieren",
+  "4507f5200f74c90c": "Dateien in diesem Schritt",
   "ab33599680d7c437": "Einen Moment…",
   "58fa2a39cbd1a2d7": "Seite erneut öffnen",
   "8f908fae073f9331": [
@@ -27048,6 +27050,7 @@
   "4933804af9d8c5ce": [["name"], ": ", ["position"], " von ", ["count"], " in ", ["holder"], "."],
   "b806d0ad78976ed5": "Ebenen",
   "727c3968b4b0e167": ["Gefundene Ebenen: ", ["count"]],
+  "a99951b96343d9be": ["Zeile ", ["line"]],
   "6625c89f59260552": "Wird beim Tippen gespeichert",
   "5aabc529f5360ef7": "Ebenen durchsuchen",
   "618d3ea92317069c": "Suche schließen",
@@ -27231,6 +27234,7 @@
     ]
   ],
   "00e01016036ec853": "Notizen zu diesem Halt",
+  "f07c3528375cd8c7": "Noch prüft ihn niemand",
   "21f01eabc7b5096e": "Review-Tour",
   "16d94435a8c5fa70": [
     [
@@ -27249,20 +27253,14 @@
   "3e2bfa1bf4ad5551": "Eine Produktentscheidung",
   "639eca5ec1a73f26": "Ein Risiko zum Einschätzen",
   "391039d1a7a1a337": "Eine Barrierefreiheitsentscheidung",
-  "5545c1e0456bcd9c": "Vorheriger Schritt",
   "4b13408f82da728d": "Vorheriger Halt",
-  "aeb981d8559be27f": "Nächster Schritt",
   "8c1c30d4693ca746": "Nächster Halt",
-  "76e440b086738fbc": "Auch in diesem Schritt",
   "e939b82d11ab1f54": "Auch in diesem Halt",
-  "4507f5200f74c90c": "Dateien in diesem Schritt",
   "9dcb18a39ba4ef62": "Dateien in diesem Halt",
   "82e38af285845cd4": "Diff wird geladen...",
   "834913554fc51dd1": "Diese Datei ist nicht im geladenen Diff.",
   "6bec74bca6af9f44": "Wo es läuft",
   "272aeef8deaa6a25": "Agenten fragen: ",
-  "05425c0322791d8b": "Zu diesem Schritt fragen",
-  "5f2df4cabde34031": ["Schritt ", { "i": 1, "v": "v" }, " von ", { "i": 2, "v": "v" }],
   "d288c7daac339ced": [
     "Halt ",
     {
@@ -27825,6 +27823,7 @@
     ", bevor du antwortest."
   ],
   "08ff0db192c7653f": [["bot"], " möchte einen Kalendertermin hinzufügen"],
+  "94ac578ff082253d": ["Alle ", ["count"], " anzeigen"],
   "10903d8cfa377706": [
     "Yunoo kann nicht zeigen, um welchen Termin es geht. Sieh ihn dir in ",
     ["app"],
@@ -28049,6 +28048,7 @@
   "d8698526bca8db79": [{ "i": 1, "v": "v" }, " wollte etwas ändern: ", { "i": 2, "v": "v" }],
   "96d1410d9c1f194a": [{ "i": 1, "v": "v" }, " hat etwas gelöscht: ", { "i": 2, "v": "v" }],
   "0c76d6fea9c2178b": [{ "i": 1, "v": "v" }, " wollte etwas löschen: ", { "i": 2, "v": "v" }],
+  "a0b1b2dac165496c": ["Schritt ", ["number"], ", gelesen"],
   "251a9e7224b70e21": [{ "i": 1, "v": "v" }, " hat „", { "i": 2, "v": "v" }, "“ benutzt"],
   "bbe9a8f721a5d834": [{ "i": 1, "v": "v" }, " wollte „", { "i": 2, "v": "v" }, "“ benutzen"],
   "366bcd21c36be92b": "Geschlossen",
