@@ -1271,6 +1271,7 @@
       }
     ]
   ],
+  "e2550d1d5f21fd6c": "Kod",
   "be312db081b4428f": [
     [
       "count",
@@ -3561,7 +3562,6 @@
     ", innej maszyny. Dodaj go zamiast tego jako osobne środowisko."
   ],
   "9e0bfb0117e752dd": "Adres URL środowiska jest nieprawidłowy.",
-  "0faf657712a9d10a": "Plan",
   "78b74c9039fcde9a": "Edytować można tylko środowiska z zapisanym tokenem bearer.",
   "3aebd53b885b54da": "Zapisane poświadczenie bearer jest niedostępne.",
   "967e098b5f1cd486": "Dostępne",
@@ -4116,6 +4116,7 @@
       }
     ]
   ],
+  "1b3a3d2cc3b82e55": "Zwiń plan",
   "9f2be60c5c4088af": "polecenie",
   "3edf35ec15da6fc2": [
     [
@@ -4394,7 +4395,6 @@
   "716d2957c562c136": "Historia pracy się zmieniła. Spróbuj ją wczytać ponownie.",
   "97041f24cb34b781": "Nie udało się wykorzystać kredytu resetu.",
   "581c0a331106a4b4": "Nie udało się sprawdzić dostępu tego połączenia do diagnostyki i statystyk użycia.",
-  "8f6d195d6f42f8ae": "Zaktualizowano",
   "89e943b7b71b1bef": "To połączenie nie ma dostępu do diagnostyki i statystyk użycia.",
   "9f57a1daf0a75a15": "Historia sesji i dane logowania",
   "a8c1a1e41c6653b5": "Baza danych użycia i klucz Go",
@@ -6337,7 +6337,6 @@
   "0d2b7323eeecfbc1": "Ten link wskazuje pull request, którego Yunoo nie może odczytać.",
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
   "7413a8d591456ba0": "Ten link wskazuje repozytorium, którego Yunoo nie może odczytać.",
-  "6e714151b84ea081": "Zamknij zgłoszenie",
   "8c935875d6263834": [
     "Po zatrzymaniu ",
     ["environment"],
@@ -6368,7 +6367,6 @@
   "cade4b3919fbf44c": "Uruchom JavaScript",
   "406c5498b85143cb": ["Umiejętność: ", ["name"]],
   "0a8819ea096ec814": ["Przeszukano ", ["query"], " w ", ["target"]],
-  "3d586ccd9ac8a460": "Odłącz pull request",
   "e7b09b2e4c6c3bf5": ["Przeszukano pliki ", ["glob"], " w ", ["target"]],
   "dc0e44a1bcde38ca": ["Przeszukano pliki ", ["glob"]],
   "2decd7b55c7e3ff2": ["Przeszukano ", ["query"]],
@@ -6414,6 +6412,7 @@
     "; jego użycie jest wyłączone z sum."
   ],
   "c0866aaf188ceac1": [["hour"], " dzisiaj"],
+  "0ad6e26fba455611": "Zmienione pliki",
   "0104ebdbc1ec7df1": [["hour"], " wczoraj"],
   "d940d01c67aba38b": "Ogółem",
   "94edf69eaf5edc87": "Całe użycie w Twoim planie w tym cyklu rozliczeniowym.",
@@ -6546,6 +6545,7 @@
   "0cc9f1ce3cd262ed": "Zamknij urządzenie",
   "db33e42cde6e999b": "Uruchom zaplanowane zadanie",
   "98523561eba124b7": "Zarządzaj wiadomościami w kolejce",
+  "d324c5de0f28a2fe": "Komentarz",
   "d2979ed0d123c217": "Obsłuż oczekujące pytania",
   "9a561ff18456944f": "Błędy testów",
   "8d6121f852cb7856": "Wyświetl listę wiadomości w kolejce",
@@ -7006,6 +7006,7 @@
   "688481c7d3782a33": "Nowy worktree",
   "83a00a8b00f571db": "Bieżący checkout",
   "a54a9f0d562e75b2": "Rekurencyjnie",
+  "284ae2eaf045b282": "Zamknięto",
   "6da640c1bb806b85": "Tylko najwyższy poziom",
   "c9b52596d9e065c0": "Pomiń",
   "3156e97be5954f86": "Bieżący worktree",
@@ -7026,6 +7027,7 @@
   "a1ebe663f55465b5": "Uruchom na",
   "3ee53199085cd423": ["Kontekst uruchomienia: ", ["context"]],
   "e7fa4b36cd271dda": "Automatyczne balansowanie",
+  "faefe2bc88991c84": [["name"], " zaczyna, gdy tylko się zgodzisz."],
   "0835c108d19201de": "Uruchom na",
   "b969a1b480d68ad4": "Workspace",
   "7c2184e604649f63": "Zatrzymaj bieżącą turę, aby przełączyć worktree.",
@@ -7262,7 +7264,6 @@
   "e7c030ee935e6eff": "Skopiuj link do promptu z repo i modelem",
   "39314babd17a059d": "Skopiuj link do PR",
   "646a8bc95b317f8c": "Skopiuj wątek",
-  "02c3b9eb95aeed92": [["actor"], " tworzy zgłoszenie"],
   "a9d175e987c826db": "Powiąż pull request z wątkiem",
   "521642b9445bb6f1": "Pokaż powiązane elementy",
   "1157f537c401b4c1": "Pokaż subagentów",
@@ -8408,6 +8409,7 @@
   "a775ec2c21165f4b": "Nie udało się uśpić wątków",
   "4155b76a259950e4": ["Dokończ (", ["count"], ")"],
   "09c559484f1464e3": ["Uśpij (", ["count"], ")"],
+  "6a75263f882954df": "tworzy zgłoszenie",
   "bc5ec5a92e253965": "Niestandardowe…",
   "0dd9c50df357f591": ["Oznacz jako nieprzeczytane (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Usuń (", ["count"], ")"],
@@ -8431,7 +8433,6 @@
   "47ceb9578c6420dc": "Nie udało się zaktualizować automatycznego dokańczania",
   "d496164500ab1b6d": "Ścieżka niedostępna",
   "aed3c03f29d8a756": "Ten wątek nie ma ścieżki obszaru roboczego do skopiowania.",
-  "5f6fb0b90d0db999": "Zaplanuj ponownie",
   "4bc62b1c19ddcfc8": ["Zarchiwizować wątek \\\"", ["title"], "\\\"?"],
   "0b4cbe90b5ec4cd8": "Wątek zarchiwizowany, ale nawigacja nie powiodła się",
   "bce781677dec6069": "Nie udało się zarchiwizować wątku",
@@ -8562,7 +8563,6 @@
     },
     ". Wątków z innych środowisk nie można tu powiązać."
   ],
-  "767e1cc1adc555b9": ["Usuń etykietę ", ["name"]],
   "250b26e22ab65d29": [
     "Brak pasujących aktywnych wątków na ",
     {
@@ -9067,6 +9067,7 @@
   "16a61999ba617427": "Nie można odczytać schowka",
   "1d5611cd739be5bb": "Nie można otworzyć menu kontekstowego terminala",
   "42d7784a59c6d9ed": "Nie udało się zamknąć przerwanego wklejania",
+  "02c3b9eb95aeed92": [["actor"], " tworzy zgłoszenie"],
   "91036859cbc457cc": "Wklejanie do terminala przerwane. Wklej ponownie, gdy terminal będzie gotowy.",
   "75ec6d7388a5eaff": "Nie udało się przesunąć kursora",
   "7c2614aa89993513": "Nie udało się usunąć danych wejściowych terminala",
@@ -9080,7 +9081,6 @@
   "8439849a7c713585": "Skumulowany",
   "bceed73aed25e9b6": "Obok siebie",
   "d3b0cba53b777347": ["Zamknij ", ["terminal"], " (", ["shortcut"], ")"],
-  "9ab378a4fd25f558": [["name"], " zaczyna od razu po utworzeniu."],
   "b628586cd575faab": ["Zamknij ", ["terminal"]],
   "e7a3239dc21174b3": ["Podziel terminal w poziomie (maks. ", ["max"], " na grupę)"],
   "2dabec80d98ce6b2": ["Podziel terminal w poziomie (", ["shortcut"], ")"],
@@ -9616,6 +9616,7 @@
   "d87195520fdeccd9": "Usunąć wątek \\\"ten wątek\\\"?",
   "73ea724d46b688d0": "Pasek boczny pokazany",
   "1ed74c01ee24f8c4": "Pasek boczny ukryty",
+  "4cbc18735ccab7c6": ["PR ", ["number"]],
   "6df8a4887307f8cb": "Za duże do skopiowania.",
   "749d60dc1975f103": [
     "Nie udało się skopiować ",
@@ -9798,6 +9799,7 @@
   "636ff2633ab8e813": "Użyj wbudowanego frontendu",
   "e1ee7933d7e81c9e": "Raport o błędach",
   "b3036052b23a9f21": "Nie udało się otworzyć linku",
+  "4ce7da2fff92ccdd": ["Autor: ", ["name"]],
   "967eb96bfc72256f": ["Połącz ponownie ", ["label"], ", aby skonfigurować jego dostawców."],
   "e005ab50ede7a5e6": "Połącz środowisko, aby skonfigurować jego dostawców.",
   "a960069362011d15": [["title"], " wymaga środowiska obsługującego. Wybierz je, aby kontynuować."],
@@ -9899,6 +9901,7 @@
   "549a59d72a25fcb7": "Wszystko",
   "62d108a1c0910cf0": "Aplikacje",
   "25197516bf749b63": "Utwórz z botem",
+  "7b884e706655aa55": "Więcej działań terminala",
   "d7715e5da50c6184": "Napisz skill ręcznie",
   "17cbe8c6de5fa470": ["Napisz skill dla ", ["name"]],
   "db43b1ebcfe2909e": "Importuj folder",
@@ -10118,6 +10121,7 @@
   "3340a7b707d57e5b": [["file"], " wychodzi poza folder skilla. Nic nie zainstalowano."],
   "89fa86f9dca6cbd4": "Nie można połączyć się z GitHubem. Sprawdź połączenie i spróbuj ponownie.",
   "b940766eb8a010a6": "Ten odczyt jest za stary. Przeczytaj repozytorium ponownie.",
+  "6f8b97c331958c78": "Pokaż plan",
   "88cb0a602c35ad8e": "Skill o tej nazwie jest już w bibliotece.",
   "a4ce80147269e9a7": "Ten skill zmienił się tutaj od przeczytania aktualizacji. Niczego nie zastąpiono.",
   "484c97aef6b3e592": "Nowa wersja ma inną nazwę. Niczego nie zastąpiono.",
@@ -10808,6 +10812,7 @@
   "7f3c04606cd293f4": "Nie udało się jej usunąć.",
   "c97274288fb946f2": "Nie udało się odczytać tej propozycji.",
   "1280c53ca7d3d15f": "Zobaczyć nowy? Twoje zmiany tutaj nie są zapisane i zostaną utracone.",
+  "767e1cc1adc555b9": ["Usuń etykietę ", ["name"]],
   "447a926dccccd1f5": "Zobacz nowy",
   "0c3762a6320dd162": ["Dodano „", ["name"], "”"],
   "b174e466af306f96": ["Usunięto „", ["name"], "”"],
@@ -11193,7 +11198,6 @@
   "fc4bbe87a68a08d1": "To uruchomienie zatrzymano przed końcem. Dalsze kroki nie zostały wykonane.",
   "c2f1a89bf7ee14a8": "zatrzymano tutaj",
   "bc89262b027859b2": "w toku…",
-  "faefe2bc88991c84": [["name"], " zaczyna, gdy tylko się zgodzisz."],
   "ba27e75745f82902": "jego workflow czeka na Twoją odpowiedź",
   "1075544af90c5aec": "jego workflow jest wstrzymany",
   "7a21a9d834c0c058": "czeka na Twoją odpowiedź",
@@ -12009,7 +12013,6 @@
       }
     ]
   ],
-  "6a75263f882954df": "tworzy zgłoszenie",
   "98234891661ceed3": [
     [
       "count",
@@ -12564,7 +12567,6 @@
   "5a2c9a176168d33a": ["zgłoszenie podane przez „", ["name"], "”"],
   "22cf98025d032530": ["pull request podany przez „", ["name"], "”"],
   "23e1af7069cb6b6d": "próba go nie uruchamia, a może zapisywać",
-  "9d429d05a9c3c397": "Popraw",
   "026f914651f28fc0": "pracuje naprawdę i może zapisywać swoimi narzędziami",
   "224f4fa34b28cef0": ["Brak odpowiedzi przez ", ["duration"], " oznacza zgodę"],
   "fbc469d02ed85bad": [
@@ -13765,7 +13767,6 @@
       "v": "v"
     }
   ],
-  "dbd550bfff482c0a": "Wklej adres",
   "de5331276861cb54": "Kopiuj wiadomość",
   "4e61e6a74e395adc": [
     [
@@ -14718,7 +14719,6 @@
   "26f6de51334196e1": ["Podejrzyj ", ["label"]],
   "5c2603b05a2d3421": ["Pobierz ", ["label"]],
   "ff8499f923b0d7d6": "Wątek przeniesiony z",
-  "284ae2eaf045b282": "Zamknięto",
   "f58539dda26ef3a3": "Wątek przeniesiony",
   "bec2ae5558e973aa": "z innego komputera",
   "071df873d735b899": "Agent",
@@ -15606,6 +15606,7 @@
   "66dffd5ccc368fb8": "Sprawdź, co działa w tym środowisku, przed użyciem symulatorów i emulatorów.",
   "8c17dca2ebf5a65a": "Symulatory",
   "fe07417ad744e88c": "Dostęp agenta",
+  "a2e0a54e208cbf35": "Rozmowa",
   "aef0117743a4cfda": "Włącz centrum urządzeń",
   "3e49cb6102c735e1": "Zezwól agentom na sterowanie urządzeniami",
   "bb13948928f4ce11": "Instalowanie…",
@@ -15907,6 +15908,7 @@
   "d4f11bddd5433567": "Hasło pliku",
   "51cbb1c3dc221ce0": "Odblokuj",
   "d3712f31ab236465": "Ten plik jest niedostępny.",
+  "3d586ccd9ac8a460": "Odłącz pull request",
   "7cf00bd57f039338": "Plik",
   "d78cfeb7477ba03b": "To połączenie nie może odczytać plików hosta.",
   "9fff0b93f46f5dc7": "Otwórz plik w przeglądarce podglądu",
@@ -17043,7 +17045,6 @@
   "80110359c3cbfec2": "Widoki projektów",
   "473f16fc55df3904": "Widoki Linear",
   "1e3c889f79b052bf": ["Widoki Linear: ", ["name"]],
-  "c250e7baa84197cf": "Dodaj etykiety",
   "8a3b77f5ea3eb3f7": "Widoki",
   "b6df9b0bf6ed82ae": ["Ukryte widoki (", ["count"], ")"],
   "53aa9d1471a982c5": "Osobisty",
@@ -18166,6 +18167,7 @@
   ],
   "99a4e269ab300c6e": "Zamykanie...",
   "2fe52a7e71cfd348": "Zamknij z komentarzem",
+  "d2153eefca9f01ef": [["done"], " z ", ["total"]],
   "0757781b553d5bb3": "Ponowne otwieranie...",
   "6d4506b6f3c8fade": "Otwórz ponownie z komentarzem",
   "aaa212f81aa6483f": "Publikowanie...",
@@ -18383,6 +18385,7 @@
     ],
     " cofającego zmiany"
   ],
+  "6e714151b84ea081": "Zamknij zgłoszenie",
   "178a00c897fe2d25": "Nie udało się usunąć tej gałęzi",
   "06aefab4ead61303": "Nie udało się zatwierdzić przepływów pracy",
   "2b820a4804d61410": "Host odmówił scalenia. Sprawdź, czy masz dostęp do zapisu, czy wymagane przez niego sprawdzenia przeszły pomyślnie i czy gałąź nie powoduje konfliktów.",
@@ -18902,7 +18905,6 @@
   ],
   "1968340fef77df87": "Rozwiązano",
   "4100e38c3ee5783a": "Otwarte",
-  "8efc2edc75170f3b": ["Zmiany wprowadzone tutaj pojawią się też w ", ["provider"], "."],
   "5c9d185d1bf7a872": "Edytuj komentarz",
   "a56008a20d8b5b26": "Wczytaj więcej komentarzy",
   "6437de1d2ec3e1ec": "Odpowiedz",
@@ -20038,6 +20040,7 @@
   "e747678bca485d48": ["Kopiuj wersję ", ["version"]],
   "18040c4f55f3b533": "Wersja",
   "fd1d2853467e6195": "Kopiuj wersję",
+  "999e98070ce01f91": "Zatwierdź plan",
   "9b43664a04147b5d": "Nie udało się przygotować ACP.",
   "c1700d02d01e7577": "Szukaj w rejestrze ACP",
   "63d9d513f86087ec": "Szukaj agentów…",
@@ -21267,7 +21270,6 @@
   "2e4c38a9a0e56f75": "Ponów",
   "3d7bbc303ccd2dd1": "Więcej działań",
   "1e9cff4a4ba848b3": "Del",
-  "6f8b97c331958c78": "Pokaż plan",
   "85eda1eb63d173d8": ["Ramka ", ["number"]],
   "30a6eb7acb95a57c": "To za dużo naraz",
   "4ec56420e9e28098": [
@@ -21506,7 +21508,6 @@
     },
     "?"
   ],
-  "f4eb326fa5d93727": "Skąd pochodzi",
   "c44eddc5907d6022": [
     "Yunoo na ",
     {
@@ -22111,6 +22112,7 @@
   "d157682b994030ef": "Responsywny",
   "9f35421f6edb658c": "Twoja domyślna przeglądarka",
   "351355c7f6227ad5": "Niestandardowy",
+  "9def2843bdda4fe1": "Ukryj terminal",
   "daf626d7e9b8f321": "Rozmiar karty dla Ciebie i agentów. Wypełnij dopasowuje rozmiar do panelu; inne rozmiary pokazują pasek narzędzi urządzenia.",
   "5a4923b4bc6f78a1": "Resetuj viewport domyślnej przeglądarki do wartości domyślnej",
   "4af5c9dc0ff277e5": "Domyślny viewport przeglądarki",
@@ -22222,6 +22224,7 @@
     "”?"
   ],
   "e913ae62f3907911": "Zostaniesz wylogowany z jego stron. Karty przeglądarki serwerowej otwarte w tym profilu zamykają się teraz.",
+  "40e87b26054f143d": "Zamknij panel",
   "7a4464dfc6c856e5": "Wyczyść dane",
   "0ff355c5815483cf": "Osobisty klucz API",
   "c70da95957fbc4d7": "Token API",
@@ -22709,7 +22712,6 @@
   "bf2c60bedab84daa": [["environment"], ": rzadziej"],
   "5013d99244264f02": [["environment"], ": tylko ręcznie"],
   "cba32673d613be50": "Wyłączone",
-  "4ce7da2fff92ccdd": ["Autor: ", ["name"]],
   "7cbf6648fc51999c": "Automatycznie balansuj obciążenie",
   "0437f14dc850d81d": ["Preferencje obciążenia: ", ["environment"]],
   "a49a651079f9664d": "Nowe wątki we współdzielonych projektach uruchamiają się na komputerze z największą ilością wolnego CPU i pamięci, ważonym zgodnie z preferencjami każdego komputera.",
@@ -22831,6 +22833,7 @@
   "492e983fffbd2d95": "Powiadomienia wątków",
   "09b131a81b2a523b": "Nie udało się rozpocząć logowania przez OpenRouter. Spróbuj ponownie.",
   "02157f2744ed96c4": "OpenRouter nie zaakceptował tego logowania. Zaloguj się ponownie.",
+  "b37ce41edd72b91c": "Terminale",
   "293d38ac52586556": "Nie udało się połączyć z OpenRouter. Spróbuj ponownie.",
   "e395a22746810e5d": "To logowanie przez OpenRouter wygasło. Zaloguj się ponownie.",
   "f4abbd30baa9742f": "OpenRouter nie zaakceptował tego kodu. Zaloguj się ponownie.",
@@ -23277,7 +23280,6 @@
   "2b5cd7be2d7a175b": "Równy",
   "f298629c02e458f5": "Punkt",
   "a8fd504da364df78": "Położenie punktu w poziomie",
-  "d324c5de0f28a2fe": "Komentarz",
   "3df01dc50d9f1b79": "Położenie punktu w pionie",
   "b2363cba7dc2c787": "Uchwyty punktu",
   "aae7d61e705c59b0": "Końce ścieżki",
@@ -23316,7 +23318,6 @@
   "4f19a3a9d4f25a17": "Nic nie zmieniono",
   "6d53a699e50aca4e": "Zmieniono tylko część",
   "5ff7291f8eac0e18": "Nie jest już takie, jak po Twojej zmianie, więc pozostaje bez zmian.",
-  "949775ace82cd9ae": "Napisz komentarz",
   "e6b397d1679aee2e": "Reszta nie jest już taka, jak po Twojej zmianie, więc pozostaje bez zmian.",
   "c7a2ba26d9e95a0f": "Projekt jest wyłączony na tym serwerze.",
   "27835fb545907321": "Tego projektu już nie ma.",
@@ -23456,6 +23457,8 @@
   "fb86ececef091faa": ["Zaktualizuj to środowisko, aby zarządzać ", ["name"], "."],
   "4737b0dad5c901c7": ["Sprawdzanie ", ["name"], "."],
   "194825587b4774fd": ["Pobieranie ", ["downloaded"], " MB z ", ["total"], " MB."],
+  "f4eb326fa5d93727": "Skąd pochodzi",
+  "70c959a28eca0202": "Wybierz, co pokazuje karta Szczegóły. Na karcie kliknij prawym przyciskiem, aby otworzyć tę listę, lub przeciągnij element, aby go przenieść.",
   "db6a463e0ab588d4": ["Rozpakowywanie ", ["name"], "."],
   "0d638292306b307d": "Zainstalowano.",
   "724c25945d4c04d5": ["Skonfigurowany plik binarny ", ["name"], " jest niedostępny."],
@@ -23755,7 +23758,6 @@
   "5f25e02b74f0faf2": "Źródło zasilania",
   "d2163c2201ff8bd5": "Bateria",
   "422555fc3d8132fd": "Zasilanie zewnętrzne",
-  "4cbc18735ccab7c6": ["PR ", ["number"]],
   "964dfac8128e3c84": "Tryb oszczędzania energii",
   "d5042c871aa6729a": "Włączone",
   "e42fd25c651cf773": "Wyłączone",
@@ -23906,6 +23908,7 @@
   "c234d189cb320d47": "Nigdy nie uruchomiono",
   "fc52382a95ac165d": "W toku",
   "5ff891d376a6312e": "Zakończono pomyślnie",
+  "0faf657712a9d10a": "Plan",
   "3151fa577f0a6433": "Nie powiodło się",
   "dd23ffb4bc888868": "Clipboard API jest niedostępne podczas kopiowania adresu URL webhooka.",
   "8a239b0b1a372440": "Nie udało się skopiować adresu URL webhooka do schowka.",
@@ -24086,6 +24089,7 @@
   "2f3f300a16007bd8": "Harmonogram",
   "ce1b005dfc83db03": "O stałej godzinie",
   "dac46f3c9d007f8b": "Jednorazowo",
+  "949775ace82cd9ae": "Napisz komentarz",
   "3a851981dc1fdfc4": "Co interwał",
   "dff69f5877b71ab0": "Przy webhooku",
   "0d15db4c81851479": "Żądania z tym samym kluczem uruchamiają się tylko raz w ciągu 7 dni.",
@@ -24495,7 +24499,6 @@
   "45d2bd7dfbb9f73a": "Zresetuj katalog bazowy dodawania projektów do domyślnego",
   "54eb3ed5fa2972b7": "Klony trafiają do github.com/owner/repo pod powyższym folderem, jak w ghq.",
   "87925bc70e6eb4fb": "Zresetuj klonowanie do folderów hosta do domyślnego",
-  "1b3a3d2cc3b82e55": "Zwiń plan",
   "487cb8e319034ca3": "Uśpij",
   "537b13fd9a0e132a": "Automatycznie wznawiaj wątki po zresetowaniu ich limitów użycia. Automatyczne wznawianie możesz anulować w każdym wątku.",
   "a2311e0445c5d648": "Usypiaj wątki do zresetowania ich limitów użycia. Włącz automatyczne wznawianie, aby kontynuować agenta po resecie.",
@@ -24511,6 +24514,7 @@
   "539e8eba01e1978b": "Zresetuj model generowania tekstu do domyślnego",
   "05747a6c1e5a21d8": "Nie zapisano modelu generowania tekstu",
   "cd3bbca43f9ed096": "Wybrane cele używają różnych trybów streamowania.",
+  "8f6d195d6f42f8ae": "Zaktualizowano",
   "8875da1dd20012e8": "Zresetuj streamowanie odpowiedzi do domyślnego",
   "474db3fce8eb73f9": "Aktualizacje",
   "c509b1f3f867965e": "Sprawdzaj, czy dla zainstalowanych CLI dostawców są nowsze wersje, i pobieraj aktualizacje katalogu modeli. Gdy wyłączone, nowe modele mogą się nie pojawiać.",
@@ -24883,7 +24887,6 @@
   "96015c13fbd392b4": "Zatwierdź monit o uprawnienie skrótu, aby kontynuować.",
   "c46db0d198f29fb3": "Skrót zapisany.",
   "58ca45d28b0da18a": "Kontynuuj konfigurację",
-  "999e98070ce01f91": "Zatwierdź plan",
   "1837a3e6015a5ac4": "Zarządzaj przechwytywaniem",
   "605d6aca9ffe186e": ["Skonfiguruj przechwytywanie w ", ["desktop"]],
   "179def460ff9e78e": "Efekty przechwytywania nie są dostępne na tym pulpicie.",
@@ -26359,6 +26362,7 @@
   "cfc0a563a750ab00": "Nieprawidłowy czas uruchomienia",
   "8717a38de691b3cc": "Wybierz datę i godzinę.",
   "445228987d55156c": "Taka godzina nie istnieje w Twojej strefie czasowej.",
+  "e04f13145dc71ca0": "Kroki",
   "d06cdbf2d15062e4": "Wybierz godzinę.",
   "cc10e21581cfcf1b": "Nieprawidłowy limit wieku",
   "7e3fe38a53ce718a": ["Podaj pełne minuty od 1 do ", ["max"], " albo zostaw puste."],
@@ -26720,6 +26724,7 @@
   "152ac21fae301582": "importuj mcp serwery claude codex grok cursor kiro antigravity konfiguracja",
   "9218dce2812c9f0d": "zezwól wyłącz włącz otwórz steruj podgląd narzędzia sesje nadpisanie projektu",
   "81aca3de1b2118ca": "hosty urządzeń ssh zdalny mac mini tożsamość klucz połączenie eas expo cloud simlock pula brama lokalne symulatory",
+  "5f6fb0b90d0db999": "Zaplanuj ponownie",
   "13af20be1cca2a7e": "Agenci mogą używać urządzeń",
   "6acc981c55b72099": "zezwól symulator emulator ios android sterowanie narzędzia sesje",
   "d619bbb1d51bb16b": "Używanie urządzeń",
@@ -26774,6 +26779,7 @@
   "83842e5b2c69636a": "Połączenie z Composio",
   "a4e03367bbb48e1a": "composio klucz api połącz rozłącz zmień aplikacje gmail slack notion boty",
   "59a1c30f80964144": "chroń moje aplikacje boty ukryte konto pełny dostęp claude codex github logowanie połącz ponownie",
+  "9d429d05a9c3c397": "Popraw",
   "f820aa6f07a35735": "Dostawcy sekretów",
   "59dec694d3e79544": "1password sejf poświadczenia klucz api",
   "1530004d22f67c92": "Dodaj dostawcę sekretów",
@@ -27300,6 +27306,7 @@
   "1c882890d60a10ff": "Przywraca",
   "978ddc74c8ebe025": ["+", ["percent"], "% puli"],
   "1d276746d73a51bd": "Wykorzystywanie kredytu resetu…",
+  "9ab378a4fd25f558": [["name"], " zaczyna od razu po utworzeniu."],
   "06ec0d8964fa64d8": [["name"], ": zostało ", ["remaining"], "%"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "Limit $0",
@@ -27519,6 +27526,7 @@
     }
   ],
   "5ea59c69eab27009": "Godzinowo przetworzone tokeny według dostawcy",
+  "8efc2edc75170f3b": ["Zmiany wprowadzone tutaj pojawią się też w ", ["provider"], "."],
   "c11edf3b18611877": "Koszt godzinowy według dostawcy",
   "b29c533ced7a7884": "Dziennie przetworzone tokeny według dostawcy",
   "5785fd3d7b2b3e8d": "Koszt dzienny według dostawcy",
@@ -28085,6 +28093,7 @@
   "fc761c897452637a": "Co mogą robić Twoje boty",
   "62c129c37a743b9e": "Zapis",
   "51b3fb5e9bc904a2": "Zanim połączysz",
+  "79a836452d013ac9": [["usedTokens"], " tokenów"],
   "4f7ed62079e62bf4": [
     "Composio nie ma własnej aplikacji dla ",
     {
@@ -28182,6 +28191,7 @@
   "a04666410f63ec76": "Nie zainstalowano",
   "3071f1f909294961": "Nie połączono",
   "a9a030e84b2af9e8": "Skopiowano",
+  "c250e7baa84197cf": "Dodaj etykiety",
   "d9daa4f6cf941fd5": "Nie udało się skopiować.",
   "ca8dd4e6d1e4bcdc": "Bot, który zaczął pracować w trakcie próby, wróci na ukryte konto w następnej turze. To, co uruchomił wcześniej, zachowa Twoje konto, aż się zakończy lub to zatrzymasz.",
   "8ed533129721219d": "Nie podano hasła, więc nic się nie zmieniło: aplikacje są nadal chronione.",
@@ -28846,6 +28856,7 @@
   "9dcb18a39ba4ef62": "Pliki w tym przystanku",
   "82e38af285845cd4": "Wczytywanie diffa...",
   "834913554fc51dd1": "Tego pliku nie ma we wczytanym diffie.",
+  "6bec74bca6af9f44": "Gdzie działa",
   "272aeef8deaa6a25": "Zapytaj agenta: ",
   "d288c7daac339ced": [
     "Przystanek ",
@@ -28988,6 +28999,7 @@
   "2d63fb4779c9bec9": "Link do:",
   "3d104a68db55b4da": "Nie można odczytać tego folderu",
   "c1f2d492bfd39ea0": "Nie można na niego zezwolić, dopóki jego plików nie da się tu pokazać.",
+  "dbd550bfff482c0a": "Wklej adres",
   "43a11d8d2395d91f": "Nie ma jeszcze żadnego pliku workflowu.",
   "f7ed9a0edd1c6810": "Jeśli na nie zezwolisz",
   "a040e78a2ed20bce": "Każdy plik dodany do tego folderu lub zmieniony później też będzie działać, bez ponownego pytania, nawet jeśli napisał go agent.",
@@ -29569,6 +29581,7 @@
     " ukrywa to, co zapisano i co może zawierać klucz. Zostaw, aby zachować, albo wpisz całość od nowa."
   ],
   "1d86fa069a984b62": "Polecenie działa na komputerze tylko na czas tej próby.",
+  "956dcca4ccfb9ba6": ["zapełniona w ", ["used"], "%"],
   "7c56f79945b8c2fe": "Dodaj mimo to",
   "c3efcb7958d35246": "Zapisz mimo to",
   "db2d3157d47dd6ec": "Wypróbuj",
@@ -29804,6 +29817,7 @@
   "6d13b6edc6f37deb": "Serwer nie odpowiedział. Sprawdź w projekcie graficznym, czy coś się zmieniło.",
   "c2355922344515ed": "Gotowe",
   "0f5b6a7c975014bf": "Zachowaj wszystko",
+  "19fdff6f58e677ea": "Wątek",
   "638c3ea426f827bb": "Cofnięto. Element jest taki jak wcześniej.",
   "c1ad11d131631c63": "Ten element lub coś wokół niego zmieniono od tego czasu. Cofnięcie usunęłoby tę zmianę, więc niczego nie cofnięto.",
   "680b5f8d81be21dd": "Ta zmiana jest zbyt stara, aby ją cofnąć.",
