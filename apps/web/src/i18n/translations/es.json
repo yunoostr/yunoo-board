@@ -8626,12 +8626,6 @@
   "3b890173a6021412": "Actualiza el servidor de este entorno para reordenar los hilos activos.",
   "705d2c620bd5c963": "Hilo eliminado, pero falló la navegación",
   "e7948a6f2bea1555": "No se pudo deshacer el archivado",
-  "99a1e8b0fadf39c2": "Este hilo es el único vinculado a este worktree:",
-  "82c8341b89d7abbf": "¿Eliminar también el worktree?",
-  "0ee960d023f87dd9": "Esta conexión ya no puede quitar worktrees.",
-  "e0cbb5c79ac6b295": "No se pudo eliminar el worktree",
-  "3599d3336a5a308f": "Worktree eliminado, pero falló la actualización del estado de Git",
-  "172d26ad9ab3c6e3": ["No se pudo quitar ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "Se fijó 1 hilo",
   "f61766fb193b1c87": "No se pudo deshacer el desfijado",
   "94a54b6af4ff09a7": "No se pudo deshacer la resolución",
@@ -27780,6 +27774,83 @@
   "31ddb4587f760f9f": "Solo sus formas se convierten en capas, en colores lisos: sin texto, imágenes, degradados ni hojas de estilo.",
   "6bf4dd9f99b4e969": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a pegarla.",
   "b31ca6e9885f8e2c": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la imagen.",
+  "7eef5d348fb3fd2b": "Trabajo que nunca se envió",
+  "bea1591c22dd3d01": "Cambios o archivos que solo existen ahí",
+  "2e78c1764e7768c5": "Una operación de Git sin terminar",
+  "b612247a8834d00c": "Todavía la usa un agente, una terminal, una tarea o un proyecto",
+  "40bab3e20661b755": "Yunoo no pudo comprobar que su trabajo se envió",
+  "b136ec0a3ed6ece3": "Otro hilo la usa",
+  "72ecdbd88f180f31": "Yunoo no la creó",
+  "46d4c8b2d120af9e": "Esta conexión no puede eliminarla",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copia de trabajo también se elimina"],
+        "other": [["count"], " copias de trabajo también se eliminan"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "La copia de trabajo también se elimina",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copia de trabajo podría eliminarse también"],
+        "other": [["count"], " copias de trabajo podrían eliminarse también"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "La copia de trabajo podría eliminarse también",
+  "72e3d1ea9a4f8dc2": "También se elimina si una última comprobación confirma que todo se envió, incluidos los archivos que Git ignora, como .env.",
+  "6e533e9264ba31de": "Tras una última comprobación de que todo su trabajo se envió. Los archivos que Git ignora, como .env, también se eliminan.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Eliminar también ", ["count"], " copia de trabajo"],
+        "other": ["Eliminar también ", ["count"], " copias de trabajo"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Eliminar también la copia de trabajo",
+  "33858cc540928c01": "Todo su trabajo se envió. Los archivos que Git ignora, como .env, también se eliminan.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copia de trabajo se queda por ahora"],
+        "other": [["count"], " copias de trabajo se quedan por ahora"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "La copia de trabajo se queda por ahora",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copia de trabajo se queda, a menos que también la elimines"],
+        "other": [["count"], " copias de trabajo se quedan, a menos que también las elimines"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "La copia de trabajo se queda, a menos que también la elimines",
+  "25a02aff339f1fb5": "Eliminar con las copias de trabajo",
+  "2280f9324b5b06c6": "Eliminar con la copia de trabajo",
+  "5325b7fa30bd9095": "La conversación pasa al archivo. Puedes recuperarla desde Ajustes.",
+  "28368f895c5805ce": "La copia de trabajo se queda: archivar nunca la elimina. Tus reglas de limpieza pueden eliminarla más tarde, cuando su trabajo se haya enviado.",
+  "f923060d8823cedf": "La copia de trabajo se queda: archivar nunca la elimina.",
+  "c883457c5acfa8cd": "Comprobando las copias de trabajo…",
+  "7777a2f74736df1e": "Comprobando la copia de trabajo…",
+  "6fb12439c6f337f7": "Ya no hay copia de trabajo",
+  "e1b2c6aecedfa653": "Ya se eliminó de esta máquina.",
+  "f9a6b93b39382e26": "Puede que queden copias de trabajo",
   "350ce1c3b7458610": "Los trazos del SVG ya no son redondeados",
   "ee2710fab078c50a": "En Diseño, los extremos y las esquinas de los trazos son rectos.",
   "e5602be20090b593": "Los degradados del SVG pasaron a ser colores lisos",

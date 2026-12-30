@@ -9552,12 +9552,6 @@
   "3b890173a6021412": "Zaktualizuj serwer tego środowiska, aby zmieniać kolejność aktywnych wątków.",
   "705d2c620bd5c963": "Wątek usunięty, ale nawigacja nie powiodła się",
   "e7948a6f2bea1555": "Nie udało się cofnąć archiwizacji",
-  "99a1e8b0fadf39c2": "Ten wątek jest jedynym powiązanym z tym worktree:",
-  "82c8341b89d7abbf": "Usunąć również worktree?",
-  "0ee960d023f87dd9": "To połączenie nie może już usuwać worktree.",
-  "e0cbb5c79ac6b295": "Nie udało się usunąć worktree",
-  "3599d3336a5a308f": "Worktree usunięty, ale odświeżenie statusu Gita nie powiodło się",
-  "172d26ad9ab3c6e3": ["Nie udało się usunąć ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "Przypięto 1 wątek",
   "f61766fb193b1c87": "Nie udało się cofnąć odpięcia",
   "94a54b6af4ff09a7": "Nie udało się cofnąć dokończenia",
@@ -29737,6 +29731,93 @@
   "31ddb4587f760f9f": "Warstwami stają się tylko kształty w jednolitych kolorach: bez tekstu, obrazów, gradientów i arkuszy stylów.",
   "6bf4dd9f99b4e969": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Wklej ją ponownie.",
   "b31ca6e9885f8e2c": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Dodaj obraz ponownie.",
+  "7eef5d348fb3fd2b": "Niewysłana praca",
+  "bea1591c22dd3d01": "Zmiany lub pliki, które są tylko tam",
+  "2e78c1764e7768c5": "Niedokończona operacja Git",
+  "b612247a8834d00c": "Nadal używa jej agent, terminal, zadanie lub projekt",
+  "40bab3e20661b755": "Yunoo nie mógł sprawdzić, czy praca została wysłana",
+  "b136ec0a3ed6ece3": "Używa jej inny wątek",
+  "72ecdbd88f180f31": "Nie utworzył jej Yunoo",
+  "46d4c8b2d120af9e": "To połączenie nie może jej usunąć",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza też zostanie usunięta"],
+        "few": [["count"], " kopie robocze też zostaną usunięte"],
+        "many": [["count"], " kopii roboczych też zostanie usuniętych"],
+        "other": [["count"], " kopii roboczej też zostanie usunięte"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "Kopia robocza też zostanie usunięta",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza też może zostać usunięta"],
+        "few": [["count"], " kopie robocze też mogą zostać usunięte"],
+        "many": [["count"], " kopii roboczych też może zostać usuniętych"],
+        "other": [["count"], " kopii roboczej też może zostać usunięte"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "Kopia robocza też może zostać usunięta",
+  "72e3d1ea9a4f8dc2": "Też zostanie usunięta, jeśli ostatnie sprawdzenie wykaże, że wszystko wysłano, razem z plikami ignorowanymi przez Git, jak .env.",
+  "6e533e9264ba31de": "Po ostatnim sprawdzeniu, że cała praca została wysłana. Pliki ignorowane przez Git, takie jak .env, też znikną.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usuń też ", ["count"], " kopię roboczą"],
+        "few": ["Usuń też ", ["count"], " kopie robocze"],
+        "many": ["Usuń też ", ["count"], " kopii roboczych"],
+        "other": ["Usuń też ", ["count"], " kopii roboczej"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Usuń też kopię roboczą",
+  "33858cc540928c01": "Cała praca została wysłana. Pliki ignorowane przez Git, takie jak .env, też znikną.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza na razie zostaje"],
+        "few": [["count"], " kopie robocze na razie zostają"],
+        "many": [["count"], " kopii roboczych na razie zostaje"],
+        "other": [["count"], " kopii roboczej na razie zostaje"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "Kopia robocza na razie zostaje",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza zostanie, chyba że też ją usuniesz"],
+        "few": [["count"], " kopie robocze zostaną, chyba że też je usuniesz"],
+        "many": [["count"], " kopii roboczych zostanie, chyba że też je usuniesz"],
+        "other": [["count"], " kopii roboczej zostanie, chyba że też je usuniesz"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "Kopia robocza zostanie, chyba że też ją usuniesz",
+  "25a02aff339f1fb5": "Usuń z kopiami roboczymi",
+  "2280f9324b5b06c6": "Usuń z kopią roboczą",
+  "5325b7fa30bd9095": "Rozmowa trafi do archiwum. Możesz ją przywrócić w Ustawieniach.",
+  "28368f895c5805ce": "Kopia robocza zostaje: archiwizacja nigdy jej nie usuwa. Twoje reguły czyszczenia mogą ją usunąć później, gdy praca zostanie wysłana.",
+  "f923060d8823cedf": "Kopia robocza zostaje: archiwizacja nigdy jej nie usuwa.",
+  "c883457c5acfa8cd": "Sprawdzanie kopii roboczych…",
+  "7777a2f74736df1e": "Sprawdzanie kopii roboczej…",
+  "6fb12439c6f337f7": "Nie ma już kopii roboczej",
+  "e1b2c6aecedfa653": "Została już usunięta z tego komputera.",
+  "f9a6b93b39382e26": "Kopie robocze mogły zostać",
   "350ce1c3b7458610": "Obrysy z SVG nie są już zaokrąglone",
   "ee2710fab078c50a": "W Projekcie końce i narożniki obrysów są proste.",
   "e5602be20090b593": "Gradienty z SVG zmieniły się w jednolite kolory",

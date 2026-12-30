@@ -12,7 +12,7 @@ const decodeThread = Schema.decodeUnknownSync(
 );
 
 test(
-  "Deleting the last thread removes its confirmed worktree",
+  "Deleting the last thread removes the working copy chosen with it",
   WEB,
   async ({ yunoo, app, screen }) => {
     const project = await yunoo.project("demo");
@@ -50,38 +50,19 @@ test(
       ?.slice("worktree ".length);
     if (!worktree) throw new Error("The thread has no linked worktree");
 
-    // Convert the project checkout to a bare repository in place and repair the existing link.
-    await runPromise(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const metadata = `${project}/.git`;
-        for (const entry of yield* fs.readDirectory(metadata)) {
-          yield* fs.rename(`${metadata}/${entry}`, `${project}/${entry}`);
-        }
-        yield* fs.remove(metadata, { recursive: true });
-      }),
-    );
-    await git("--git-dir=.", "config", "core.bare", "true");
-    await git("--git-dir=.", "worktree", "repair", worktree);
-
     await yunoo.open(decodeThread(started.stdout));
     await screen.getByRole("button", `Thread actions for ${title}`).tap();
     await screen.getByRole("menuitem", "Delete", { exact: true }).tap();
     const dialog = screen.getByRole("alertdialog");
     await dialog.getByText(`Delete thread "${title}"?`, { exact: false }).waitFor();
-    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
-    await dialog.getByText("Delete the worktree too?", { exact: false }).waitFor();
+    await dialog.getByRole("checkbox", "Also delete the working copy", { exact: false }).tap();
     await dialog.getByRole("button", "Confirm", { exact: true }).tap();
 
     const worktreeExists = () =>
       runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(worktree)));
-    const failure = screen.getByText("Failed to delete worktree", { exact: true });
-    await expect
-      .poll(async () => (await failure.isVisible()) || !(await worktreeExists()))
-      .toBe(true);
-    await app.screenshot("after-deleting-the-bare-project-worktree");
-    expect(await worktreeExists()).toBe(false);
-    const registered = (await git("--git-dir=.", "worktree", "list", "--porcelain"))
+    await expect.poll(worktreeExists).toBe(false);
+    await app.screenshot("after-deleting-the-thread-and-its-working-copy");
+    const registered = (await git("worktree", "list", "--porcelain"))
       .split("\n")
       .includes(`worktree ${worktree}`);
     expect(registered).toBe(false);

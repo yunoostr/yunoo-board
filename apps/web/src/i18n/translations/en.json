@@ -8495,12 +8495,6 @@
   "3b890173a6021412": "Update this environment's server to reorder active threads.",
   "705d2c620bd5c963": "Thread deleted, but navigation failed",
   "e7948a6f2bea1555": "Failed to undo archive",
-  "99a1e8b0fadf39c2": "This thread is the only one linked to this worktree:",
-  "82c8341b89d7abbf": "Delete the worktree too?",
-  "0ee960d023f87dd9": "This connection can no longer remove worktrees.",
-  "e0cbb5c79ac6b295": "Failed to delete worktree",
-  "3599d3336a5a308f": "Worktree deleted, but Git status refresh failed",
-  "172d26ad9ab3c6e3": ["Could not remove ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "Pinned 1 thread",
   "f61766fb193b1c87": "Failed to undo unpin",
   "94a54b6af4ff09a7": "Failed to undo settle",
@@ -27328,6 +27322,83 @@
   "31ddb4587f760f9f": "Only its shapes become layers, in plain colors: no text, image, gradient or style sheet.",
   "6bf4dd9f99b4e969": "Where it was going was deleted, or can no longer be changed. Paste it again.",
   "b31ca6e9885f8e2c": "Where it was going was deleted, or can no longer be changed. Add it again.",
+  "7eef5d348fb3fd2b": "Work that was never sent",
+  "bea1591c22dd3d01": "Changes or files that exist only there",
+  "2e78c1764e7768c5": "A Git operation that was never finished",
+  "b612247a8834d00c": "Still used by an agent, a terminal, a task or a project",
+  "40bab3e20661b755": "Yunoo could not check that its work was sent",
+  "b136ec0a3ed6ece3": "Another thread uses it",
+  "72ecdbd88f180f31": "Yunoo did not create it",
+  "46d4c8b2d120af9e": "This connection may not delete it",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy is deleted too"],
+        "other": [["count"], " working copies are deleted too"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "The working copy is deleted too",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy may be deleted too"],
+        "other": [["count"], " working copies may be deleted too"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "The working copy may be deleted too",
+  "72e3d1ea9a4f8dc2": "Deleted too if a last check finds all work was sent. Files Git ignores, such as .env, go too.",
+  "6e533e9264ba31de": "After a last check that all work there was sent. Files Git ignores, such as .env, go too.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Also delete ", ["count"], " working copy"],
+        "other": ["Also delete ", ["count"], " working copies"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Also delete the working copy",
+  "33858cc540928c01": "All work there was sent. Files Git ignores, such as .env, go too.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy stays for now"],
+        "other": [["count"], " working copies stay for now"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "The working copy stays for now",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy stays, unless you delete it too"],
+        "other": [["count"], " working copies stay, unless you delete them too"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
+  "25a02aff339f1fb5": "Delete with working copies",
+  "2280f9324b5b06c6": "Delete with working copy",
+  "5325b7fa30bd9095": "The conversation moves to the archive. You can bring it back from Settings.",
+  "28368f895c5805ce": "The working copy stays: archiving never deletes it. Your cleanup rules may delete it later, once its work is sent.",
+  "f923060d8823cedf": "The working copy stays: archiving never deletes it.",
+  "c883457c5acfa8cd": "Checking the working copies…",
+  "7777a2f74736df1e": "Checking the working copy…",
+  "6fb12439c6f337f7": "No working copy left",
+  "e1b2c6aecedfa653": "It was already deleted from this machine.",
+  "f9a6b93b39382e26": "Working copies may remain",
   "350ce1c3b7458610": "The strokes of the SVG are no longer rounded",
   "ee2710fab078c50a": "Design draws the ends and corners of strokes straight.",
   "e5602be20090b593": "The gradients of the SVG became plain colors",

@@ -8677,12 +8677,6 @@
   "3b890173a6021412": "Aktualisiere den Server dieser Umgebung, um aktive Threads umzusortieren.",
   "705d2c620bd5c963": "Thread gelöscht, aber die Navigation ist fehlgeschlagen",
   "e7948a6f2bea1555": "Archivieren konnte nicht rückgängig gemacht werden",
-  "99a1e8b0fadf39c2": "Dieser Thread ist der einzige, der mit diesem Worktree verknüpft ist:",
-  "82c8341b89d7abbf": "Den Worktree auch löschen?",
-  "0ee960d023f87dd9": "Diese Verbindung kann keine Worktrees mehr entfernen.",
-  "e0cbb5c79ac6b295": "Worktree konnte nicht gelöscht werden",
-  "3599d3336a5a308f": "Worktree gelöscht, aber der Git-Status konnte nicht aktualisiert werden",
-  "172d26ad9ab3c6e3": [["path"], " konnte nicht entfernt werden. ", ["message"]],
   "397b79de870fa784": "1 Thread angeheftet",
   "f61766fb193b1c87": "Loslösen konnte nicht rückgängig gemacht werden",
   "94a54b6af4ff09a7": "Erledigen konnte nicht rückgängig gemacht werden",
@@ -27926,6 +27920,83 @@
   "31ddb4587f760f9f": "Nur seine Formen werden zu Ebenen, in einfachen Farben: kein Text, Bild, Verlauf oder Stylesheet.",
   "6bf4dd9f99b4e969": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge sie noch einmal ein.",
   "b31ca6e9885f8e2c": "Das Ziel wurde gelöscht oder lässt sich nicht mehr ändern. Füge das Bild noch einmal hinzu.",
+  "7eef5d348fb3fd2b": "Arbeit, die nie gesendet wurde",
+  "bea1591c22dd3d01": "Änderungen oder Dateien, die es nur dort gibt",
+  "2e78c1764e7768c5": "Ein nie abgeschlossener Git-Vorgang",
+  "b612247a8834d00c": "Noch von einem Agenten, einem Terminal, einer Aufgabe oder einem Projekt verwendet",
+  "40bab3e20661b755": "Yunoo konnte nicht prüfen, ob die Arbeit gesendet wurde",
+  "b136ec0a3ed6ece3": "Ein anderer Thread verwendet sie",
+  "72ecdbd88f180f31": "Nicht von Yunoo erstellt",
+  "46d4c8b2d120af9e": "Diese Verbindung darf sie nicht löschen",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie wird auch gelöscht"],
+        "other": [["count"], " Arbeitskopien werden auch gelöscht"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "Die Arbeitskopie wird auch gelöscht",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie wird eventuell auch gelöscht"],
+        "other": [["count"], " Arbeitskopien werden eventuell auch gelöscht"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "Die Arbeitskopie wird eventuell auch gelöscht",
+  "72e3d1ea9a4f8dc2": "Wird auch gelöscht, wenn laut letzter Prüfung alle Arbeit gesendet wurde, samt von Git ignorierter Dateien wie .env.",
+  "6e533e9264ba31de": "Nach einer letzten Prüfung, dass alle Arbeit darin gesendet wurde. Von Git ignorierte Dateien wie .env werden mitgelöscht.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Auch ", ["count"], " Arbeitskopie löschen"],
+        "other": ["Auch ", ["count"], " Arbeitskopien löschen"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Auch die Arbeitskopie löschen",
+  "33858cc540928c01": "Alle Arbeit darin wurde gesendet. Von Git ignorierte Dateien wie .env werden mitgelöscht.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie bleibt vorerst"],
+        "other": [["count"], " Arbeitskopien bleiben vorerst"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "Die Arbeitskopie bleibt vorerst",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie bleibt, außer Sie löschen sie auch"],
+        "other": [["count"], " Arbeitskopien bleiben, außer Sie löschen sie auch"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "Die Arbeitskopie bleibt, außer Sie löschen sie auch",
+  "25a02aff339f1fb5": "Mit Arbeitskopien löschen",
+  "2280f9324b5b06c6": "Mit Arbeitskopie löschen",
+  "5325b7fa30bd9095": "Die Unterhaltung wandert ins Archiv. Sie können sie in den Einstellungen zurückholen.",
+  "28368f895c5805ce": "Die Arbeitskopie bleibt: Archivieren löscht sie nie. Ihre Bereinigungsregeln können sie später löschen, sobald ihre Arbeit gesendet ist.",
+  "f923060d8823cedf": "Die Arbeitskopie bleibt: Archivieren löscht sie nie.",
+  "c883457c5acfa8cd": "Arbeitskopien werden geprüft…",
+  "7777a2f74736df1e": "Arbeitskopie wird geprüft…",
+  "6fb12439c6f337f7": "Keine Arbeitskopie mehr vorhanden",
+  "e1b2c6aecedfa653": "Sie wurde bereits von diesem Rechner gelöscht.",
+  "f9a6b93b39382e26": "Arbeitskopien bleiben vielleicht erhalten",
   "350ce1c3b7458610": "Die Konturen des SVG sind nicht mehr abgerundet",
   "ee2710fab078c50a": "In Design sind die Enden und Ecken von Konturen gerade.",
   "e5602be20090b593": "Die Verläufe des SVG wurden zu einfachen Farben",

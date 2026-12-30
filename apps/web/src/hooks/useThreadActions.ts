@@ -6,6 +6,10 @@ import {
   scopedThreadKey,
 } from "@yunoo/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import {
+  readWorkingCopiesOutcome,
+  type WorkingCopiesOutcome,
+} from "@yunoo/client-runtime/state/thread-deletion";
 import { resolveThreadDot } from "@yunoo/client-runtime/state/thread-dot";
 import { canSnooze, threadWokeAt } from "@yunoo/client-runtime/state/thread-settled";
 import { threadRuntimeCanArchive } from "@yunoo/client-runtime/state/models";
@@ -15,9 +19,9 @@ import {
   EnvironmentAuthorizationError,
   EnvironmentId,
   OrchestrationV2DispatchCommandError,
+  type ProjectId,
   type ScopedThreadRef,
   ThreadId,
-  sessionGrantsScope,
 } from "@yunoo/contracts";
 import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
 import * as Cause from "effect/Cause";
@@ -25,23 +29,25 @@ import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react";
 import { useRouter } from "@tanstack/react-router";
+import { createElement } from "react";
 
 import { getFallbackThreadIdAfterDelete, pinOrderKeyBetween } from "../components/Sidebar.logic";
 import { useComposerDraftStore } from "../composerDraftStore";
-import { environmentSession, readEnvironmentScope } from "../state/session";
+import { readEnvironmentScope } from "../state/session";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentServerConfigsAtom } from "../state/server";
+import { environmentServerConfigsAtom, serverEnvironment } from "../state/server";
 import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
-import { vcsEnvironment } from "../state/vcs";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
 import { m } from "../i18n/messages";
 import { readLocalApi } from "../localApi";
+import { requestConfirmDialog } from "../confirmDialog";
+import { ThreadWorkingCopiesNotice } from "../components/ThreadWorkingCopiesNotice";
 import {
   readDelegatedUnderParent,
   readEnvironmentServerConfigLoaded,
@@ -60,7 +66,6 @@ import { useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { removeThreadDetailsExpanded } from "../threadDetailsExpandedStore";
 import { buildThreadRouteParams, resolveThreadRouteRef } from "../threadRoutes";
-import { formatWorktreePathForDisplay, getOrphanedWorktreePathForThread } from "../worktreeCleanup";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { useClientSettings } from "./useSettings";
 import * as ThreadUndo from "@yunoo/client-runtime/state/thread-undo";
@@ -295,6 +300,15 @@ export function canTurnThreadIntoProject(threadRef: ScopedThreadRef): boolean {
   return project !== null && isScratchProject(project, config.scratchWorkspaceRoot);
 }
 
+interface ThreadDeletionTarget {
+  readonly ref: ScopedThreadRef;
+  readonly projectId: ProjectId | null;
+  readonly worktreePath: string | null;
+}
+
+/** With confirmations off, a deletion waits this long for a copy to offer, then keeps it. */
+const UNCONFIRMED_DELETE_WAIT_MS = 5_000;
+
 function threadOperationFailure(target: ScopedThreadRef) {
   return readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope)
     ? null
@@ -358,22 +372,15 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const stopThreadSession = useOrchestrationCommand(threadEnvironment.stopSession);
-  const removeWorktree = useAtomCommand(vcsEnvironment.removeWorktree, {
+  const readWorkingCopies = useAtomCommand(serverEnvironment.threadWorkingCopies, {
     reportFailure: false,
   });
-  const loadSessionState = useAtomQueryRunner(environmentSession.sessionStateAtom, {
+  const deleteWorkingCopies = useAtomCommand(serverEnvironment.deleteWorkingCopies, {
     reportFailure: false,
-  });
-  const loadWorktreeThreadIds = useAtomQueryRunner(orchestrationEnvironment.worktreeThreadIds, {
-    reportFailure: false,
-    refresh: true,
   });
   const loadThreadFamily = useAtomQueryRunner(orchestrationEnvironment.threadFamily, {
     reportFailure: false,
     refresh: true,
-  });
-  const refreshVcsStatus = useAtomCommand(vcsEnvironment.refreshStatus, {
-    reportFailure: false,
   });
   const sidebarThreadSortOrder = useClientSettings((settings) => settings.sidebarThreadSortOrder);
   const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
@@ -540,106 +547,12 @@ export function useThreadActions() {
       const shell = readThreadShell(ref);
       return shell === null ? [] : [shell];
     });
-    const threadProject = readProject({
-      environmentId: threadRef.environmentId,
-      projectId: thread.projectId,
-    });
-    const deletedIds =
-      opts.deletedThreadKeys && opts.deletedThreadKeys.size > 0
-        ? new Set<ThreadId>(
-            [...opts.deletedThreadKeys].flatMap((threadKey) => {
-              const ref = parseScopedThreadKey(threadKey);
-              return ref && ref.environmentId === threadRef.environmentId ? [ref.threadId] : [];
-            }),
-          )
-        : undefined;
-    const environmentConfig = appAtomRegistry
-      .get(environmentServerConfigsAtom)
-      .get(threadRef.environmentId);
-    const family =
-      environmentConfig?.shellThreadFamilies === true && thread.worktreePath !== null
-        ? await loadThreadFamily({
-            environmentId: threadRef.environmentId,
-            input: { threadId: threadRef.threadId },
-          })
-        : null;
-    const entries = family?._tag === "Success" ? [...threads, ...family.value.threads] : threads;
-    const removedIds = new Set<ThreadId>(deletedIds);
-    const visited = new Set<ThreadId>([threadRef.threadId, ...removedIds]);
-    // Mirror Orchestrator.liveDeletionCascadeIds: side chats and subagents cascade.
-    for (const parentId of visited) {
-      for (const { id, lineage } of entries) {
-        if (lineage.parentThreadId !== parentId) continue;
-        if (lineage.sideChat === true || lineage.relationshipToParent === "subagent") {
-          visited.add(id);
-          removedIds.add(id);
-        }
-      }
-    }
-    const survivingThreads = threads.filter(
-      (entry) => entry.id === threadRef.threadId || !removedIds.has(entry.id),
+    const deletedThreadIds = new Set<ThreadId>(
+      [...(opts.deletedThreadKeys ?? [])].flatMap((threadKey) => {
+        const ref = parseScopedThreadKey(threadKey);
+        return ref && ref.environmentId === threadRef.environmentId ? [ref.threadId] : [];
+      }),
     );
-    const findOrphanedWorktreePath = async (
-      candidates: ReadonlyArray<Pick<typeof thread, "id" | "worktreePath">>,
-    ) => {
-      const worktreePath = getOrphanedWorktreePathForThread(candidates, threadRef.threadId);
-      // A shell that leaves idle subagent children out cannot prove nobody else uses the
-      // worktree, so the server's list decides. A failed read keeps the worktree.
-      if (worktreePath === null || environmentConfig?.shellThreadFamilies !== true) {
-        return worktreePath;
-      }
-      const occupants = await loadWorktreeThreadIds({
-        environmentId: threadRef.environmentId,
-        input: { worktreePath },
-      });
-      return occupants._tag === "Success" &&
-        !occupants.value.threadIds.some(
-          (threadId) => threadId !== threadRef.threadId && !removedIds.has(threadId),
-        )
-        ? worktreePath
-        : null;
-    };
-    const orphanedWorktreePath = await findOrphanedWorktreePath(survivingThreads);
-    const displayWorktreePath = orphanedWorktreePath
-      ? formatWorktreePathForDisplay(orphanedWorktreePath)
-      : null;
-    const localApi = readLocalApi();
-    let canDeleteWorktree = false;
-    if (
-      orphanedWorktreePath !== null &&
-      threadProject !== null &&
-      !isScratchProject(threadProject, environmentConfig?.scratchWorkspaceRoot) &&
-      localApi
-    ) {
-      const sessionResult = await loadSessionState(threadRef.environmentId);
-      const permissionFailure = threadOperationFailure(threadRef);
-      if (permissionFailure) return permissionFailure;
-      canDeleteWorktree =
-        sessionResult._tag === "Success" &&
-        sessionGrantsScope(sessionResult.value, AuthSourceControlWriteScope);
-    }
-    let shouldDeleteWorktree = false;
-    const environmentSettings = environmentConfig?.settings;
-    const automaticWorktreeCleanup = environmentSettings
-      ? resolveWorktreeCleanup(environmentSettings, thread.projectId).worktreeOnDelete
-      : false;
-    if (canDeleteWorktree && localApi && !automaticWorktreeCleanup) {
-      const confirmationResult = await settlePromise(() =>
-        localApi.dialogs.confirm(
-          [
-            m(msg("This thread is the only one linked to this worktree:")),
-            displayWorktreePath ?? orphanedWorktreePath,
-            "",
-            m(msg("Delete the worktree too?")),
-          ].join("\n"),
-          { variant: "destructive" },
-        ),
-      );
-      if (confirmationResult._tag === "Failure") {
-        return confirmationResult;
-      }
-      shouldDeleteWorktree = confirmationResult.value;
-    }
 
     if (thread.runtime !== null) {
       await stopThreadSession({
@@ -648,7 +561,6 @@ export function useThreadActions() {
       });
     }
 
-    const deletedThreadIds = deletedIds ?? new Set<ThreadId>();
     const currentRouteThreadRef = getCurrentRouteThreadRef();
     const shouldNavigateToFallback =
       currentRouteThreadRef?.threadId === threadRef.threadId &&
@@ -712,78 +624,6 @@ export function useThreadActions() {
       );
     }
 
-    if (!shouldDeleteWorktree || !orphanedWorktreePath || !threadProject) {
-      return deleteResult;
-    }
-    // Another thread may have joined the worktree while the confirmation was open.
-    const stillOrphaned = await findOrphanedWorktreePath([
-      { id: threadRef.threadId, worktreePath: orphanedWorktreePath },
-      ...readEnvironmentThreadRefs(threadRef.environmentId).flatMap((ref) => {
-        const shell = readThreadShell(ref);
-        return shell === null || shell.id === threadRef.threadId || removedIds.has(shell.id)
-          ? []
-          : [shell];
-      }),
-    ]);
-    if (stillOrphaned === null) {
-      return deleteResult;
-    }
-
-    const removeResult = readEnvironmentScope(threadRef.environmentId, AuthSourceControlWriteScope)
-      ? await removeWorktree({
-          environmentId: threadRef.environmentId,
-          input: {
-            cwd: threadProject.workspaceRoot,
-            path: orphanedWorktreePath,
-            force: true,
-          },
-        })
-      : AsyncResult.failure(
-          Cause.fail(
-            new EnvironmentAuthorizationError({
-              message: m(msg("This connection can no longer remove worktrees.")),
-              requiredScope: AuthSourceControlWriteScope,
-            }),
-          ),
-        );
-    const refreshResult =
-      removeResult._tag === "Success"
-        ? await refreshVcsStatus({
-            environmentId: threadRef.environmentId,
-            input: { cwd: threadProject.workspaceRoot },
-          })
-        : null;
-    const cleanupFailure =
-      removeResult._tag === "Failure"
-        ? removeResult
-        : refreshResult?._tag === "Failure"
-          ? refreshResult
-          : null;
-    if (cleanupFailure) {
-      const removalFailed = removeResult._tag === "Failure";
-      const error = squashAtomCommandFailure(cleanupFailure);
-      const message = thrownErrorMessage(error, m) ?? m(msg("An error occurred."));
-      console.error("Worktree cleanup failed after thread deletion", {
-        threadId: threadRef.threadId,
-        projectCwd: threadProject.workspaceRoot,
-        worktreePath: orphanedWorktreePath,
-        error,
-      });
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: removalFailed
-            ? m(msg("Failed to delete worktree"))
-            : m(msg("Worktree deleted, but Git status refresh failed")),
-          description: removalFailed
-            ? m(
-                msg`Could not remove ${{ path: displayWorktreePath ?? orphanedWorktreePath }}. ${{ message }}`,
-              )
-            : message,
-        }),
-      );
-      // Cleanup has its own toast; reporting its failure would falsely imply deletion failed.
-    }
     return deleteResult;
   };
 
@@ -1106,34 +946,115 @@ export function useThreadActions() {
     );
   };
 
-  const confirmAndDeleteThread = async (target: ScopedThreadRef, knownTitle?: string) => {
+  /**
+   * Asks once about deleting these threads, and says what becomes of their working copies. Null
+   * when the person cancels, else the copies they chose to delete too.
+   */
+  const confirmThreadDeletion = async (
+    targets: ReadonlyArray<ThreadDeletionTarget>,
+    question: { readonly title: string; readonly detail: string },
+  ): Promise<WorkingCopiesOutcome["offers"] | null> => {
+    const configs = appAtomRegistry.get(environmentServerConfigsAtom);
+    const asked = targets.flatMap(({ ref, projectId, worktreePath }) => {
+      const config = configs.get(ref.environmentId);
+      return config?.environment.capabilities.threadWorkingCopies === true
+        ? [
+            {
+              ...ref,
+              hasWorkingCopy: worktreePath !== null,
+              automatic: resolveWorktreeCleanup(config.settings, projectId).worktreeOnDelete,
+            },
+          ]
+        : [];
+    });
+    // With no confirmation to show, only a copy the machine would keep is worth a question.
+    const mayOffer = targets.some(({ ref, projectId, worktreePath }) => {
+      const settings = configs.get(ref.environmentId)?.settings;
+      return (
+        worktreePath !== null &&
+        settings !== undefined &&
+        !resolveWorktreeCleanup(settings, projectId).worktreeOnDelete
+      );
+    });
+    if (!confirmThreadDelete && (asked.length === 0 || !mayOffer)) return [];
+    const outcome = readWorkingCopiesOutcome(asked, {
+      ask: async (environmentId, threadIds) => {
+        const answer = await readWorkingCopies({ environmentId, input: { threadIds } });
+        return answer._tag === "Success" ? answer.value : null;
+      },
+      canDelete: (environmentId) =>
+        readEnvironmentScope(environmentId, AuthSourceControlWriteScope),
+      ...(confirmThreadDelete ? {} : { timeoutMs: UNCONFIRMED_DELETE_WAIT_MS }),
+    });
+    if (!confirmThreadDelete && (await outcome).optional === 0) return [];
+    let deleteCopies = false;
+    const confirmed = await requestConfirmDialog(`${question.title}\n${question.detail}`, {
+      variant: "destructive",
+      ...(asked.length === 0
+        ? {}
+        : {
+            body: createElement(ThreadWorkingCopiesNotice, {
+              outcome,
+              several: targets.length > 1,
+              expected: asked.some(({ hasWorkingCopy }) => hasWorkingCopy),
+              automatic: asked.some((copy) => copy.hasWorkingCopy && copy.automatic),
+              onDeleteCopiesChange: (next) => {
+                deleteCopies = next;
+              },
+            }),
+          }),
+    });
+    if (confirmed !== true) return null;
+    return deleteCopies ? (await outcome).offers : [];
+  };
+
+  /** Once their threads are deleted. The machine checks each copy again and keeps any doubt. */
+  const deleteChosenWorkingCopies = async (offers: WorkingCopiesOutcome["offers"]) => {
+    for (const { environmentId, threadIds } of offers) {
+      const result = await deleteWorkingCopies({ environmentId, input: { threadIds } });
+      if (result._tag === "Success") continue;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: m(msg("Working copies may remain")),
+          description:
+            thrownErrorMessage(squashAtomCommandFailure(result), m) ?? m(msg("An error occurred.")),
+        }),
+      );
+    }
+  };
+
+  const confirmAndDeleteThread = async (
+    target: ScopedThreadRef,
+    /** What the caller knows of a thread this client has not loaded, such as an archived one. */
+    known?: Omit<ThreadDeletionTarget, "ref"> & { readonly title: string },
+  ) => {
     const permissionFailure = threadOperationFailure(target);
     if (permissionFailure) return permissionFailure;
-    const localApi = readLocalApi();
-    const resolved = resolveThreadTarget(target);
-
-    if (confirmThreadDelete && localApi) {
-      const title = resolved?.thread.title ?? knownTitle ?? null;
-      const confirmationResult = await settlePromise(() =>
-        localApi.dialogs.confirm(
-          [
-            title === null
+    const thread = resolveThreadTarget(target)?.thread ?? known ?? null;
+    const confirmation = await settlePromise(() =>
+      confirmThreadDeletion(
+        [
+          {
+            ref: target,
+            projectId: thread?.projectId ?? null,
+            worktreePath: thread?.worktreePath ?? null,
+          },
+        ],
+        {
+          title:
+            thread === null
               ? m(msg('Delete thread "this thread"?'))
-              : m(msg`Delete thread "${{ title }}"?`),
-            m(msg("This permanently clears conversation history for this thread.")),
-          ].join("\n"),
-          { variant: "destructive" },
-        ),
-      );
-      if (confirmationResult._tag === "Failure") {
-        return confirmationResult;
-      }
-      if (!confirmationResult.value) {
-        return AsyncResult.success(undefined);
-      }
-    }
-
-    return deleteThread(target);
+              : m(msg`Delete thread "${{ title: thread.title }}"?`),
+          detail: m(msg("This permanently clears conversation history for this thread.")),
+        },
+      ),
+    );
+    if (confirmation._tag === "Failure") return confirmation;
+    if (confirmation.value === null) return AsyncResult.success(undefined);
+    const result = await deleteThread(target);
+    if (result._tag === "Success") await deleteChosenWorkingCopies(confirmation.value);
+    return result;
   };
 
   return {
@@ -1141,6 +1062,8 @@ export function useThreadActions() {
     unarchiveThread,
     deleteThread,
     confirmAndDeleteThread,
+    confirmThreadDeletion,
+    deleteChosenWorkingCopies,
     settleThread,
     unsettleThread,
     snoozeThread,
