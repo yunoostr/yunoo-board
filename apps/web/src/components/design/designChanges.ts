@@ -380,10 +380,11 @@ export const scaledPath = (data: string, across: number, down: number) => {
 };
 
 /** An element at a new size, with what follows from it. `grow` is what a text then grows by. */
-function placeSized(
+export function placeSized(
   tree: DesignTree,
   id: string,
   { from, to, grow }: { from: DesignPlace; to: DesignPlace; grow: "height" | "none" },
+  more: DesignProps = {},
 ): Operations {
   const element = tree.nodes.get(id)?.element;
   if (element === undefined) return [];
@@ -396,6 +397,7 @@ function placeSized(
     ...("vertical" in said && to.height !== from.height ? ["vertical"] : []),
   ];
   return placeAt(tree, id, to, parentId!, {
+    ...more,
     ...(freed.length > 0 && { sizing: Object.fromEntries(freed.map((side) => [side, null])) }),
     ...(type === "text" && isResized && props.grow !== grow && { grow }),
     ...(type === "path" &&
