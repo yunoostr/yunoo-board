@@ -4,8 +4,12 @@ import {
   DesignElementId,
   type DesignOperation,
   EnvironmentId,
+  NodeId,
   type OrchestrationV2ConversationMessage,
+  type OrchestrationV2Run,
+  type RunId,
 } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import {
@@ -145,6 +149,132 @@ it.effect("the limit goes on with the work when Yunoo wakes the bot, and ends wi
     assert.isFalse(free.isError, free.text);
     world.turn("own", { notification });
     assert.isFalse((yield* x("other", 2)).isError);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 0, 1, 0, minute));
+/** A turn that ran, from one minute to the next. */
+const ran = (minute: number): Partial<OrchestrationV2Run> => ({
+  status: "completed",
+  startedAt: at(minute),
+  completedAt: at(minute + 1),
+});
+/** Taken out of the queue, or put into the work in progress: it never ran. */
+const neverRan = (minute: number): Partial<OrchestrationV2Run> => ({
+  status: "cancelled",
+  startedAt: null,
+  completedAt: at(minute),
+});
+const running: Partial<OrchestrationV2Run> = {
+  status: "running",
+  startedAt: at(30),
+  completedAt: null,
+};
+const ordinary = { text: "Draw a home page" };
+const compact = { role: "user", text: "/compact" } as const;
+const woken: Partial<OrchestrationV2ConversationMessage> = {
+  notification: { source: { kind: "command" }, outcome: "completed", summary: "It ended" },
+};
+const resultOf = (parentRunId: RunId): Partial<OrchestrationV2ConversationMessage> => ({
+  delegatedCompletion: { parentRunId, generation: 1, taskIds: [NodeId.make("task")] },
+});
+
+/** Each ends with the turn that Yunoo opened, and says whether that work answers comments. */
+const wakes: ReadonlyArray<{
+  readonly name: string;
+  readonly isLimited: boolean;
+  readonly turns: (turn: (...args: ReadonlyArray<object>) => RunId) => void;
+}> = [
+  {
+    name: "ordinary work gets its task's result after a turn on comments",
+    isLimited: false,
+    turns: (turn) => {
+      const asked = turn(ordinary, ran(1));
+      turn(commentsOn("card"), ran(3));
+      turn(resultOf(asked), running);
+    },
+  },
+  {
+    name: "ordinary work is woken after comments left the queue",
+    isLimited: false,
+    turns: (turn) => {
+      turn(ordinary, ran(1));
+      turn(commentsOn("card"), neverRan(3));
+      turn(woken, running);
+    },
+  },
+  {
+    name: "ordinary work is woken after comments were put into it",
+    isLimited: false,
+    turns: (turn) => {
+      const asked = turn(ordinary, ran(4));
+      turn({ ...commentsOn("card"), runId: asked }, neverRan(3));
+      turn(woken, running);
+    },
+  },
+  {
+    name: "work on comments gets its task's result after a compaction",
+    isLimited: true,
+    turns: (turn) => {
+      const asked = turn(commentsOn("card"), ran(1));
+      turn(compact, ran(3));
+      turn(resultOf(asked), running);
+    },
+  },
+  {
+    name: "work on comments is woken after a compaction",
+    isLimited: true,
+    turns: (turn) => {
+      turn(commentsOn("card"), ran(1));
+      turn(compact, ran(3));
+      turn(woken, running);
+    },
+  },
+  {
+    name: "work on comments is woken after an ordinary message left the queue",
+    isLimited: true,
+    turns: (turn) => {
+      turn(commentsOn("card"), ran(1));
+      turn(ordinary, neverRan(3));
+      turn(woken, running);
+    },
+  },
+  {
+    name: "work on comments is woken while an ordinary message waits",
+    isLimited: true,
+    turns: (turn) => {
+      turn(commentsOn("card"), ran(1));
+      turn(ordinary, { status: "queued", startedAt: null, completedAt: null });
+      turn(woken, running);
+    },
+  },
+  {
+    name: "work on comments gets its task's result after an ordinary turn",
+    isLimited: true,
+    turns: (turn) => {
+      const asked = turn(commentsOn("card"), ran(1));
+      turn(ordinary, ran(3));
+      turn(resultOf(asked), running);
+    },
+  },
+  {
+    name: "ordinary work held behind comments ran last",
+    isLimited: false,
+    turns: (turn) => {
+      turn(ordinary, ran(5));
+      turn(commentsOn("card"), ran(1));
+      turn(woken, running);
+    },
+  },
+];
+it.effect.each(wakes)("a wake has the limit of its own work: $name", ({ isLimited, turns }) => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    yield* draw;
+    turns((message = {}, run = {}) => world.turn("own", message, run));
+    assert.isFalse((yield* x("card", 1)).isError);
+    const other = yield* x("other", 1);
+    assert.equal(other.isError, isLimited, other.text);
   }).pipe(Effect.provide(layerWorld(world)));
 });
 

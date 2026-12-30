@@ -2,15 +2,18 @@
  * What a bot may change while it answers comments: the commented elements and what they hold. The
  * message that asked says which ones, so the limit lasts exactly as long as the work it started.
  */
-import type {
-  DesignOperation,
-  OrchestrationV2ConversationMessage,
-  OrchestrationV2Run,
-  RunId,
-  ThreadId,
+import {
+  type DesignOperation,
+  isCompactionCommandMessage,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2Run,
+  type RunId,
+  type ThreadId,
 } from "@yunoo/contracts";
+import { runRanAfter } from "@yunoo/shared/orchestrationV2ThreadError";
 import * as Effect from "effect/Effect";
 
+import { neverStarted } from "../../orchestration-v2/RestartBackgroundNote.ts";
 import type * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import { type DesignNode, keepsDesignRank } from "../designBatch.ts";
 
@@ -25,16 +28,38 @@ const commentedIn = ({ context }: Pick<OrchestrationV2ConversationMessage, "cont
       : [],
   );
 
-/** Yunoo woke the agent, or told it to go on: the work is still the one that was asked before. */
-const isWake = (
+/** The turn that this one says it goes on with. A restart says it on the turn itself. */
+const namedSource = (
   run: OrchestrationV2Run,
-  { notification, delegatedCompletion }: OrchestrationV2ConversationMessage,
+  { delegatedCompletion, notification }: OrchestrationV2ConversationMessage,
 ) =>
-  notification !== undefined ||
-  delegatedCompletion !== undefined ||
-  run.restartContinuationOfRunId !== undefined ||
-  run.usageLimitContinuationOfRunId !== undefined ||
-  run.manualContinuationOfRunId !== undefined;
+  run.restartContinuationOfRunId ??
+  run.usageLimitContinuationOfRunId ??
+  run.manualContinuationOfRunId ??
+  delegatedCompletion?.parentRunId ??
+  notification?.sourceRunId;
+
+/**
+ * Yunoo woke the agent, or told it to go on: the work is still the one that was asked before. A
+ * compaction asks for no work either, and background work goes on under it.
+ */
+const goesOn = (run: OrchestrationV2Run, message: OrchestrationV2ConversationMessage) =>
+  message.notification !== undefined ||
+  isCompactionCommandMessage(message) ||
+  namedSource(run, message) !== undefined;
+
+/** The turns that ran before `run`, the last one first. Held turns can run out of order. */
+const ranBefore = (runs: ReadonlyArray<OrchestrationV2Run>, run: OrchestrationV2Run) =>
+  runs
+    .filter(
+      (each) =>
+        each.id !== run.id &&
+        each.status !== "queued" &&
+        each.status !== "rolled_back" &&
+        !neverStarted(each) &&
+        runRanAfter(run, each),
+    )
+    .toSorted((one, other) => (runRanAfter(one, other) ? -1 : 1));
 
 /** Null when the work of `runId` was not asked with comments: nothing more limits it. */
 export const readCommentedElements = Effect.fn("commentedElements.read")(function* (
@@ -51,19 +76,13 @@ export const readCommentedElements = Effect.fn("commentedElements.read")(functio
   const { runs } = yield* threads.getThreadRecords(threadId, ["runs"], { runIds: [runId] });
   let run = runs.find(({ id }) => id === runId);
   let asked = run && (yield* messageOf(run));
-  if (run !== undefined && asked !== undefined && isWake(run, asked)) {
-    const earlier = (yield* threads.getThreadRecords(threadId, ["runs"])).runs.toSorted(
-      (one, other) => other.ordinal - one.ordinal,
-    );
-    while (run !== undefined && asked !== undefined && isWake(run, asked)) {
-      const { ordinal }: OrchestrationV2Run = run;
-      const source: RunId | undefined =
-        run.restartContinuationOfRunId ??
-        run.usageLimitContinuationOfRunId ??
-        run.manualContinuationOfRunId;
-      run = earlier.find(
-        (each) => each.ordinal < ordinal && (source === undefined || each.id === source),
-      );
+  if (run !== undefined && asked !== undefined && goesOn(run, asked)) {
+    const all = (yield* threads.getThreadRecords(threadId, ["runs"])).runs;
+    const seen = new Set<RunId>();
+    while (run !== undefined && asked !== undefined && goesOn(run, asked) && !seen.has(run.id)) {
+      seen.add(run.id);
+      const named = namedSource(run, asked);
+      run = named === undefined ? ranBefore(all, run)[0] : all.find((each) => each.id === named);
       asked = run && (yield* messageOf(run));
     }
   }

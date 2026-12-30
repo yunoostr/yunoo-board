@@ -330,9 +330,10 @@ half is [`commentedElements.ts`](../../apps/server/src/design/comments/commented
   no limit.
 - **The server holds the bot to the commented elements** and what they hold: `DesignFiles.apply`
   refuses the rest and names what is open. The limit is read from the message that started the turn. A
-  turn that only goes on with earlier work, after a wake or a restart, keeps the limit of that work.
-- **The limit is the job's.** A message steered into a job without comments, or another thread that the
-  bot opens, does not have it.
+  turn that only goes on with earlier work, after a wake or a restart, has the limit of that work: of
+  the turn it names, else of the last one that ran, compactions left out.
+- **The limit is the job's.** A message steered into a job without comments, another thread that the
+  bot opens, or the turn that another bot's answer starts, does not have it.
 - **A server without `designComments` gets no comment tool**: it would not hold the bot to them.
 
 ## What a bot draws with
