@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { uprightAround } from "../designGeometry";
 import { placedOnScreen } from "../DesignSelection";
 import { type DesignNode, type DesignTree, outlinePlace } from "../designTree";
+import { curveBetween } from "../links/designLinks";
 import { COMPONENT_COLOR } from "./designCopies";
 
 /** Whether an element is a component, holds the states of one, or is a copy or a part of a copy. */
@@ -93,10 +94,6 @@ export function ComponentLink({
   const isState = holder !== undefined && holdsDesignStates(holder.element);
   const from = uprightAround(outlinePlace(tree, isState ? holder : original));
   const to = uprightAround(outlinePlace(tree, copy));
-  const way = to.x + to.width / 2 >= from.x + from.width / 2 ? 1 : -1;
-  const start = { x: way === 1 ? from.x + from.width : from.x, y: from.y + from.height / 2 };
-  const end = { x: way === 1 ? to.x : to.x + to.width, y: to.y + to.height / 2 };
-  const bend = way * Math.max(BEND / zoom, Math.abs(end.x - start.x) / 2);
   return (
     <svg
       aria-hidden
@@ -106,7 +103,7 @@ export function ComponentLink({
       height={1}
     >
       <path
-        d={`M${start.x} ${start.y}C${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y}`}
+        d={curveBetween(from, to, BEND / zoom).path}
         fill="none"
         stroke={COMPONENT_COLOR}
         strokeWidth={1.5 / zoom}

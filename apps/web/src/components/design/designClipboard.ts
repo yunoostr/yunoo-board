@@ -19,6 +19,7 @@ import {
 import { holdsDesignElements, isDesignGroup, mergeDesignProps } from "@yunoo/shared/designElement";
 import { designLinksOf, resolveDesign, unlinkedDesignProps } from "@yunoo/shared/designLibrary";
 import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
+import { relinkedDesignProps } from "@yunoo/shared/designScreens";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -266,6 +267,9 @@ export function pasteDesign(
     x: away + (isAtHome ? 0 : Math.round(middle.x - bounds.x - bounds.width / 2) - STEP),
     y: away + (isAtHome ? 0 : Math.round(middle.y - bounds.y - bounds.height / 2) - STEP),
   };
+  /** Screens that are copied together open each other. A link to one of another page is left out. */
+  const linkedHere = (props: DesignProps) =>
+    relinkedDesignProps(props, (to) => ids.get(to) ?? (tree.nodes.has(to) ? to : null));
   const made = new Map<string, Array<NewDesignElement>>();
   const rects = roots.flatMap(({ id: from, box, stretched = [] }) => {
     const root = copied.get(from);
@@ -282,18 +286,20 @@ export function pasteDesign(
     const element = {
       id: ids.get(from)!,
       type: root.type,
-      props: isAtHome
-        ? { ...root.props, ...at }
-        : mergeDesignProps(
-            {
-              ...root.props,
-              ...at,
-              rotation: box.rotation,
-              // The frame it comes from may have given it another size than its own.
-              ...(!keepsSize && { width: box.width, height: box.height }),
-            },
-            unstretched(root, stretched),
-          ),
+      props: linkedHere(
+        isAtHome
+          ? { ...root.props, ...at }
+          : mergeDesignProps(
+              {
+                ...root.props,
+                ...at,
+                rotation: box.rotation,
+                // The frame it comes from may have given it another size than its own.
+                ...(!keepsSize && { width: box.width, height: box.height }),
+              },
+              unstretched(root, stretched),
+            ),
+      ),
     };
     const others = made.get(holder);
     if (others === undefined) made.set(holder, [element]);
@@ -320,7 +326,7 @@ export function pasteDesign(
           parentId: DesignElementId.make(ids.get(parentId ?? "") ?? from),
           order,
           elementType: type,
-          props,
+          props: linkedHere(props),
         })),
     ],
   };

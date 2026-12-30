@@ -108,6 +108,33 @@ it("detaches a copy into elements that look the same and follow nothing", () => 
   expect(textIn(changed, id)).toEqual(["Mug"]);
 });
 
+it("detaches a copy that is a screen, and what opened it opens the frame", () => {
+  const link = { to: "mug", transition: "slide" };
+  const mine = withDesignOperations(FILE, [
+    update("page", { start: "mug" }),
+    update("mug", { link: { to: "mug" } }),
+    update("title", { link }),
+    update("sign", { link: { to: "card" } }),
+  ]);
+  const { operations, id } = detach(mine, mine.get("mug")!, 0);
+  const after = withDesignOperations(mine, operations);
+  expect(after.get("page")!.props.start).toBe(id);
+  expect(after.get("title")!.props.link).toEqual({ ...link, to: id });
+  expect(after.get("sign")!.props.link).toEqual({ to: "card" });
+  // It, and the parts it now holds.
+  expect(after.get(id)!.props.link).toEqual({ to: id });
+  const [text] = textsIn(seen(after).nodes.get(id)!);
+  expect(text!.element.props.link).toEqual({ ...link, to: id });
+  expect(operations.filter(({ type }) => type === "update")).toHaveLength(2);
+});
+
+it("counts the link of a copy as its own, not as what differs from its component", () => {
+  const linked = withDesignOperations(FILE, [update("mug", { link: { to: "card" } })]);
+  expect(resetPatch(linked.get("mug")!)).toBeNull();
+  const mine = withDesignOperations(linked, [update("mug", { opacity: 0.5 })]);
+  expect(resetPatch(mine.get("mug")!)).toEqual({ opacity: null });
+});
+
 it("finds the original of a copy once it is deleted", () => {
   const after = withDesignOperations(FILE, [
     { type: "delete", id: idOf("card"), expectedVersion: 1, seenRevision: 0 },

@@ -1064,7 +1064,8 @@ it.effect("copies a page of a version next to the others, and touches nothing el
     const page = yield* pageIn(files, target);
     yield* change(files, target, [
       add("frame", page, "frame", { x: 5 }),
-      add("box", "frame", "rectangle", { x: 1 }),
+      add("box", "frame", "rectangle", { x: 1, link: { to: "frame" } }),
+      patch(page, 1, { start: "frame" }),
     ]);
     yield* TestClock.adjust("10 minutes");
     yield* change(files, target, [patch("box", 1, { x: 2 }), add("page-2", null, "page")]);
@@ -1092,10 +1093,11 @@ it.effect("copies a page of a version next to the others, and touches nothing el
     );
     assert.lengthOf(added, 3);
     assert.deepStrictEqual(made.versions, { [copied!.id]: 1 });
-    assert.deepStrictEqual(copied!.props, { name: "Copy" });
+    // Its screens open each other.
+    assert.deepStrictEqual(copied!.props, { name: "Copy", start: frame!.id });
     assert.isTrue(before.every(({ type, order }) => type !== "page" || order < copied!.order));
     assert.deepInclude(frame, { parentId: copied!.id, props: { x: 5 } });
-    assert.deepInclude(box, { parentId: frame!.id, props: { x: 1 } });
+    assert.deepInclude(box, { parentId: frame!.id, props: { x: 1, link: { to: frame!.id } } });
     assert.deepInclude((yield* versionsOf(files, target))[0], {
       kind: "copied",
       sourceAt: old.endedAt,

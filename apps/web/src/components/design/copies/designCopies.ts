@@ -26,6 +26,7 @@ import {
 } from "@yunoo/shared/designCopies";
 import { DESIGN_KEPT } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
+import { designLinkOf, relinkedDesignProps } from "@yunoo/shared/designScreens";
 
 import { randomUUID } from "~/lib/utils";
 
@@ -135,7 +136,10 @@ export function insertCopy(
   return { operations: createIn(tree, holder, id, DESIGN_COPY, props), id };
 }
 
-/** Makes a copy a frame like any other, which looks the same and follows nothing any more. */
+/**
+ * Makes a copy a frame like any other, which looks the same and follows nothing any more. What opened
+ * the copy opens the frame.
+ */
 export function detach(
   saved: DesignElements,
   copy: DesignElement,
@@ -148,9 +152,21 @@ export function detach(
     return DesignElementId.make(known);
   };
   const made = detachedCopy(saved, copy, idOf);
+  const frame = idOf(DESIGN_WHOLE);
+  const opening = [...saved.values()].flatMap((element) => {
+    if (element.id === copy.id) return [];
+    if (element.type === "page" && element.props.start === copy.id) {
+      return updateOf(element, { start: frame });
+    }
+    return designLinkOf(element.props)?.to === copy.id
+      ? updateOf(element, { link: { to: frame } })
+      : [];
+  });
   return {
-    id: idOf(DESIGN_WHOLE),
+    id: frame,
     operations: [
+      // First: a deleted component goes with its last copy, and what is in it can no longer change.
+      ...opening,
       deleteOf(copy, seenRevision),
       ...made.map(({ id, parentId, order, type, props }): DesignOperation => ({
         type: "create",
@@ -158,13 +174,13 @@ export function detach(
         parentId,
         order,
         elementType: type,
-        props,
+        props: relinkedDesignProps(props, (to) => (to === copy.id ? frame : to)),
       })),
     ],
   };
 }
 
-/** Where a copy is, how large, and what it is called: what stays when the rest is the component's again. */
+/** Where a copy is, how large, what it is called and what it opens: what stays when the rest is the component's again. */
 const ITS_OWN = [
   "component",
   "name",
@@ -176,6 +192,7 @@ const ITS_OWN = [
   "rotation",
   "hidden",
   "locked",
+  "link",
 ];
 /** What takes away all that a copy says instead of its component. Null when there is nothing. */
 export function resetPatch({ props }: DesignElement): DesignProps | null {
