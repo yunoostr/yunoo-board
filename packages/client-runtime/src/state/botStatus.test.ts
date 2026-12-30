@@ -17,6 +17,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   botMood,
   botPanelContent,
+  botRoster,
   botMoodExpiresAt,
   botsWaitedOn,
   botTasks,
@@ -533,6 +534,30 @@ describe("botTasks", () => {
       ["w", 0],
       ["t", 0],
     ]);
+  });
+
+  it("finds the same threads and tasks for every bot at once", () => {
+    const settledAt = "2026-12-10T10:00:00.000Z";
+    const shells = [
+      shell("main"),
+      worker("w", "main"),
+      sub("a", "main"),
+      shell("p", { source: { botId: camille }, settledAt }),
+      sub("b", "p"),
+      shell("handed", { source: { botId: camille, spawnedBy: { threadId: "main" } } }),
+      sub("lost", "gone", { source: { originBot: { botId: arthur } } }),
+      shell("nobody", { source: {} }),
+      shell("archived", { archivedAt: settledAt }),
+      shell("far", { environmentId: EnvironmentId.make("other") }),
+    ] as never;
+    const roster = botRoster(shells, environmentId);
+    for (const bot of [arthur, camille, BotId.make("idle")]) {
+      expect(roster.threadsOf(bot)).toEqual(botThreads(shells, environmentId, bot));
+      expect(roster.tasksOf(bot, ThreadId.make("main"))).toEqual(
+        botTasks(shells, environmentId, bot, ThreadId.make("main")),
+      );
+    }
+    expect(roster.threadsOf(camille).map((thread) => thread.id)).toEqual(["p", "handed"]);
   });
 });
 
