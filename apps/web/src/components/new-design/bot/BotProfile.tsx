@@ -2,12 +2,10 @@ import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automati
 import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import type { Bot, BotMemoryPath, EnvironmentId, ScheduledTask } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT, useLocale, useMessages } from "gt-react";
+import { useGT } from "gt-react";
 import { ClockIcon } from "lucide-react";
 import { useState } from "react";
 
-import { useClientSettings } from "~/hooks/useSettings";
-import { useRelativeTimeState } from "~/hooks/useRelativeTimeState";
 import type { useBotDetails, useBotMemory } from "~/state/bots";
 import { keyOf, TriggerGlyph, useAutomationLine } from "../../automations/AutomationsPage";
 import { AutomationsUnread } from "../../automations/AutomationsUnread";
@@ -15,43 +13,13 @@ import { BotAutomationEditor } from "../../bots/BotAutomationEditor";
 import { type BotProfileTab, type MemoryEntry } from "../../bots/botProfile.logic";
 import { type useBotAutomations, useCanAddBotAutomation } from "../../bots/useBotAutomations";
 import { useBotSettings } from "../../settings/BotSettingsPanel";
-import { scheduleLabel } from "../../settings/scheduledTasksSettings.logic";
 import { ThreadDot, useThreadDot } from "../../ThreadDot";
-import { Block, BlockAction, BlockEmpty, FramedList, FramedRow } from "./Block";
+import { Block, BlockAction, BlockEmpty, FramedList, FramedRow, LINE_ICON_CLASS } from "./Block";
 import { BotInstructions } from "./BotInstructions";
 import { BotSettingsList } from "./BotSettingsList";
+import { ShortTime, useDayText, useScheduleText } from "./botTimes";
 
 const SHOWN = 3;
-
-/** "12 December": the day alone, and its year once it is another one. */
-function useDayText() {
-  const locale = useLocale();
-  return (iso: string) => {
-    // A plain day is read as midnight UTC, which is the day before in the Americas.
-    const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00` : iso);
-    if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleDateString(locale, {
-      day: "numeric",
-      month: "long",
-      ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
-    });
-  };
-}
-
-/** "2 min", kept right as time goes. */
-function ShortTime({ at }: { readonly at: string }) {
-  const time = useRelativeTimeState(at);
-  return time.status === "relative" ? time.value : null;
-}
-
-/** When a scheduled task runs, in words. */
-function useScheduleText(timeZone: string | undefined) {
-  const messages = useMessages();
-  const locale = useLocale();
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  return (task: ScheduledTask) =>
-    scheduleLabel(task.schedule, timestampFormat, timeZone, task.nextRunAt, messages, locale);
-}
 
 function ThreadRow({ thread }: { readonly thread: BotThread }) {
   const navigate = useNavigate();
@@ -71,8 +39,6 @@ function ThreadRow({ thread }: { readonly thread: BotThread }) {
     </FramedRow>
   );
 }
-
-const LINE_ICON_CLASS = "flex shrink-0 text-nd-text-muted [&_svg]:size-4";
 
 type ReadAutomations = Extract<ReturnType<typeof useBotAutomations>, { readonly state: "ready" }>;
 

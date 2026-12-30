@@ -299,21 +299,38 @@ function useRemoteEnvironmentLabel(environmentId: EnvironmentId): string | null 
   return isLocal ? null : (environment?.label ?? environmentId);
 }
 
+/** Shows the bot's memory in the file manager; null where this device cannot. */
+export function useRevealBotMemory(environmentId: EnvironmentId, folder: string | null) {
+  const m = useMessages();
+  const isRemote = useRemoteEnvironmentLabel(environmentId) !== null;
+  const openInEditor = useAtomCommand(shellEnvironment.openInEditor);
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  // The file manager opens on the machine of this app, not on the bot's.
+  if (
+    !isElectron ||
+    isRemote ||
+    !canOperate ||
+    folder === null ||
+    serverConfig?.availableEditors.includes("file-manager") !== true
+  ) {
+    return null;
+  }
+  return {
+    label: revealInFileExplorerLabelForOs(serverConfig.environment.platform.os, m),
+    reveal: () =>
+      void openInEditor({
+        environmentId,
+        input: { cwd: `${folder}/memory`, editor: "file-manager" },
+      }),
+  };
+}
+
 export function BotMemoryRow(props: { environmentId: EnvironmentId; folder: string | null }) {
   const gt = useGT();
-  const m = useMessages();
   const remoteLabel = useRemoteEnvironmentLabel(props.environmentId);
-  const openInEditor = useAtomCommand(shellEnvironment.openInEditor);
-  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
-  const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+  const reveal = useRevealBotMemory(props.environmentId, props.folder);
   const path = props.folder === null ? null : `${props.folder}/memory`;
-  // The file manager opens on the machine of this app, not on the bot's.
-  const canReveal =
-    isElectron &&
-    remoteLabel === null &&
-    canOperate &&
-    path !== null &&
-    serverConfig?.availableEditors.includes("file-manager") === true;
   return (
     <SettingsRow
       title={gt`Memory folder`}
@@ -325,21 +342,12 @@ export function BotMemoryRow(props: { environmentId: EnvironmentId; folder: stri
             : gt`${{ path }} on ${{ environment: remoteLabel }} holds one file per topic and date. MEMORY.md links each file.`
       }
       control={
-        canReveal && serverConfig && path !== null ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              void openInEditor({
-                environmentId: props.environmentId,
-                input: { cwd: path, editor: "file-manager" },
-              })
-            }
-          >
+        reveal === null ? undefined : (
+          <Button size="sm" variant="outline" onClick={reveal.reveal}>
             <FolderOpenIcon />
-            {revealInFileExplorerLabelForOs(serverConfig.environment.platform.os, m)}
+            {reveal.label}
           </Button>
-        ) : undefined
+        )
       }
     />
   );

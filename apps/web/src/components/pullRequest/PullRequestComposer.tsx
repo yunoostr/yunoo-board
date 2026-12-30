@@ -75,7 +75,15 @@ export function PullRequestComposer({
   );
   if (!canComment && verdicts.length === 0) return null;
 
-  const mode = canComment ? (verdicts.length === 0 ? "comment" : requestedMode) : "review";
+  // In the new design the button is for the opinion: the comment has its field under the tabs.
+  const opinionOnly = inHeader && verdicts.length > 0;
+  const mode = opinionOnly
+    ? "review"
+    : canComment
+      ? verdicts.length === 0
+        ? "comment"
+        : requestedMode
+      : "review";
 
   const label =
     pendingComments.length > 0
@@ -183,7 +191,7 @@ export function PullRequestComposer({
           },
         )} composer`}
       >
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className={opinionOnly ? "hidden" : "mb-3 flex items-center justify-between gap-2"}>
           {canComment && verdicts.length > 0 ? (
             <ToggleGroup
               aria-label={gt`Composer mode`}
@@ -268,10 +276,18 @@ export function PullRequestComposer({
               }}
               // A refusal usually means new commits, so show what the host has now.
               onRefused={onReviewSubmitted}
+              opinion={
+                opinionOnly
+                  ? {
+                      host: sourceControlClients.get(detail.provider).label,
+                      onCancel: () => setOpen(false),
+                    }
+                  : undefined
+              }
             />
           </div>
         ) : null}
-        {canComment ? (
+        {canComment && !opinionOnly ? (
           <div hidden={mode !== "comment"}>
             <PullRequestCommentForm
               active={open && mode === "comment"}

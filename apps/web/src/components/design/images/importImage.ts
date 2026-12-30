@@ -25,7 +25,8 @@ import { designEnvironment } from "~/state/design";
 import { readPreparedConnection } from "~/state/session";
 
 import type { DesignSize } from "../designView";
-import { type DesignImageSource, keepImage } from "./imageFiles";
+import type { DesignImageSource } from "./imageFiles";
+import { keepImage } from "./imageStore";
 
 /** For a file chooser only: what a file holds is what counts. */
 export const IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";

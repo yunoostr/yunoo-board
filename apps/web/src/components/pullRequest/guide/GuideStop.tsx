@@ -3,6 +3,7 @@ import type { PullRequestReviewGuideAttention, PullRequestReviewGuideStop } from
 import {
   ArrowRightIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
   EyeIcon,
@@ -17,6 +18,8 @@ import { getDiffLineStat } from "~/lib/diffRendering";
 import { cn } from "~/lib/utils";
 
 import { DiffWorkerPoolProvider } from "../../DiffWorkerPoolProvider";
+import { useAppFrame } from "../../new-design/appFrameSlots";
+import { GuideAttention } from "../../new-design/review/GuideSteps";
 import { Alert, AlertDescription, AlertTitle } from "../../ui/alert";
 import { Button } from "../../ui/button";
 import { Kbd } from "../../ui/kbd";
@@ -77,6 +80,19 @@ export function GuideStop({
   const otherFiles = stop.files.filter((file) => !excerptPaths.has(file.path));
 
   const hasNotes = lettered.length > 0;
+  const framed = useAppFrame() !== null;
+  const PreviousIcon = framed ? ChevronLeftIcon : ChevronUpIcon;
+  const NextIcon = framed ? ChevronRightIcon : ChevronDownIcon;
+  const place = framed ? (
+    <T context="a step of a guided tour of a change">
+      Step <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
+    </T>
+  ) : (
+    <T>
+      Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
+    </T>
+  );
+  const headingClass = framed ? "font-medium" : "text-xs font-medium text-muted-foreground";
 
   return (
     <div
@@ -86,48 +102,44 @@ export function GuideStop({
         <Collapsible open={railOpen} onOpenChange={onRailOpenChange}>
           <header className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground tabular-nums @max-[56rem]/guide:hidden">
-              <T>
-                Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
-              </T>
+              {place}
             </p>
             <CollapsibleTrigger
               render={
                 <Button size="xs" variant="ghost-muted" className="@min-[56rem]/guide:hidden" />
               }
             >
-              <span className="tabular-nums">
-                <T>
-                  Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
-                </T>
-              </span>
+              <span className="tabular-nums">{place}</span>
               <ChevronDownIcon aria-hidden className={cn(railOpen && "rotate-180")} />
             </CollapsibleTrigger>
             <div className="flex items-center gap-1">
               <Button
                 size="icon-xs"
-                variant="outline"
-                aria-label={gt`Previous stop`}
+                variant={framed ? "ghost-muted" : "outline"}
+                aria-label={framed ? gt`Previous step` : gt`Previous stop`}
                 disabled={index === 0}
                 onClick={() => onStep(-1)}
               >
-                <ChevronUpIcon aria-hidden />
+                <PreviousIcon aria-hidden />
               </Button>
               <Button
                 size="icon-xs"
-                variant="outline"
-                aria-label={gt`Next stop`}
+                variant={framed ? "ghost-muted" : "outline"}
+                aria-label={framed ? gt`Next step` : gt`Next stop`}
                 disabled={index === stopCount - 1}
                 onClick={() => onStep(1)}
               >
-                <ChevronDownIcon aria-hidden />
+                <NextIcon aria-hidden />
               </Button>
-              <span
-                aria-hidden
-                className="ml-1 flex items-center gap-0.5 @max-[30rem]/guide:hidden"
-              >
-                <Kbd>J</Kbd>
-                <Kbd>K</Kbd>
-              </span>
+              {framed ? null : (
+                <span
+                  aria-hidden
+                  className="ml-1 flex items-center gap-0.5 @max-[30rem]/guide:hidden"
+                >
+                  <Kbd>J</Kbd>
+                  <Kbd>K</Kbd>
+                </span>
+              )}
             </div>
           </header>
           <CollapsiblePanel className="@min-[56rem]/guide:hidden">
@@ -136,15 +148,21 @@ export function GuideStop({
         </Collapsible>
 
         <div className="flex max-w-[60rem] flex-col gap-2">
-          <h2 className="text-lg font-semibold text-foreground">{stop.title}</h2>
+          <h2 className={cn("font-semibold text-foreground", framed ? "text-xl" : "text-lg")}>
+            {stop.title}
+          </h2>
           {stop.summary.trim() !== "" ? (
-            <div className="text-sm text-muted-foreground">
+            <div className={framed ? undefined : "text-sm text-muted-foreground"}>
               <GuideProse text={stop.summary} />
             </div>
           ) : null}
         </div>
 
-        {stop.attention !== null ? (
+        {stop.attention !== null && framed ? (
+          <GuideAttention title={resolve(ATTENTION_LABELS[stop.attention.kind])}>
+            <GuideProse text={stop.attention.note} />
+          </GuideAttention>
+        ) : stop.attention !== null ? (
           <Alert controlAlignment="first-line">
             <EyeIcon />
             <AlertTitle>{resolve(ATTENTION_LABELS[stop.attention.kind])}</AlertTitle>
@@ -178,11 +196,22 @@ export function GuideStop({
 
         {otherFiles.length > 0 ? (
           <section className="flex flex-col gap-1.5">
-            <h3 className="text-xs font-medium text-muted-foreground">
-              {stop.excerpts.length > 0 ? gt`Also in this stop` : gt`Files in this stop`}
+            <h3 className={headingClass}>
+              {stop.excerpts.length > 0
+                ? framed
+                  ? gt`Also in this step`
+                  : gt`Also in this stop`
+                : framed
+                  ? gt`Files in this step`
+                  : gt`Files in this stop`}
             </h3>
             <DiffWorkerPoolProvider>
-              <ul className="flex flex-col overflow-hidden rounded-lg border border-border/60">
+              <ul
+                className={cn(
+                  "flex flex-col overflow-hidden border",
+                  framed ? "rounded-nd-item border-nd-line" : "rounded-lg border-border/60",
+                )}
+              >
                 {otherFiles.map((file) => {
                   const diff = files.get(file.path);
                   const stat = diff === undefined ? null : getDiffLineStat([diff]);
@@ -248,7 +277,7 @@ export function GuideStop({
         {stop.questions.length > 0 || onAsk !== null ? (
           <section className="flex flex-col gap-1.5">
             {stop.questions.length > 0 ? (
-              <h3 className="text-xs font-medium text-muted-foreground">
+              <h3 className={headingClass}>
                 <T>Questions to consider</T>
               </h3>
             ) : null}
@@ -279,7 +308,7 @@ export function GuideStop({
               {onAsk !== null ? (
                 <Button size="sm" variant="ghost-muted" onClick={() => onAsk("")}>
                   <MessageCircleQuestionIcon aria-hidden />
-                  <T>Ask about this stop</T>
+                  {framed ? gt`Ask about this step` : <T>Ask about this stop</T>}
                 </Button>
               ) : null}
             </div>

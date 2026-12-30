@@ -18,6 +18,7 @@ import * as Cause from "effect/Cause";
 import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
+  canAnswerApproval,
   createQuestionHistoryProjector,
   createChildThreadApprovalsAtom,
   type PendingThreadRequests,
@@ -275,6 +276,15 @@ describe("an approval's text", () => {
     const written = approvalWith([{ ...item, prompt: "vp test" }]);
     expect(written?.detail).toBe("vp test");
     expect(written).not.toHaveProperty("detailPending");
+  });
+
+  it("only refuses a request whose text has not arrived", () => {
+    const decisions = ["accept", "acceptForSession", "acceptAlways", "decline", "cancel"] as const;
+    expect(decisions.filter((each) => canAnswerApproval({ detailPending: true }, each))).toEqual([
+      "decline",
+      "cancel",
+    ]);
+    expect(decisions.filter((each) => canAnswerApproval({}, each))).toEqual(decisions);
   });
 });
 

@@ -112,6 +112,7 @@
       // each has a caller.
       "entry": [
         "src/epubPreviewMain.tsx!",
+        "src/components/design/phone/phoneMain.tsx!",
         "src/components/new-design/*.tsx",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
@@ -142,6 +143,7 @@
         "fingerprint.config.js",
         "plugins/*.cjs",
         "scripts/generate-device-stream.mts",
+        "scripts/generate-design-view.mts",
         "store/{stage,capture,render}.mjs",
         "src/features/devices/device-stream.browser.ts!",
         "src/features/browser/preview-stream.browser.ts!",

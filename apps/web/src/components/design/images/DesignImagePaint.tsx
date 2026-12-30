@@ -10,7 +10,7 @@ import {
   shownEntries,
 } from "../designPaint";
 import type { DesignSize } from "../designView";
-import { useImageFile } from "./imageFiles";
+import { useImageFile } from "./imageStore";
 import {
   adjustFilter,
   cropOf,

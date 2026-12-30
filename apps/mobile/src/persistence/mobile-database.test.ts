@@ -9,7 +9,7 @@ vi.mock("expo-sqlite", () => ({ openDatabaseAsync }));
 
 import * as MobileDatabase from "./mobile-database";
 
-describe("offline pull request cache", () => {
+describe("offline cache", () => {
   const environmentId = "cached-environment" as import("@yunoo/contracts").EnvironmentId;
   const otherEnvironment = "other-environment" as import("@yunoo/contracts").EnvironmentId;
 
@@ -145,5 +145,30 @@ describe("offline pull request cache", () => {
           .get(environmentId) as { readonly count: number };
         expect(countRow.count).toBe(256);
       }),
+  );
+
+  it.effect("bounds the designs and their files apart, and keeps none that is too large", () =>
+    Effect.gen(function* () {
+      yield* Effect.promise(sqliteDatabase);
+      const database = yield* MobileDatabase.make;
+      const has = (kind: MobileDatabase.ClientCacheKind, key: string) =>
+        database.loadCache(environmentId, kind, key).pipe(Effect.map(Option.isSome));
+      using now = vi.spyOn(Date, "now");
+      yield* database.saveCache(environmentId, "design", "drawing", 1, "{}");
+      const image = "x".repeat(7 * 1024 * 1024);
+      for (let index = 0; index < 8; index += 1) {
+        now.mockReturnValue(1_700_000_000_000 + index);
+        yield* database.saveCache(environmentId, "design-file", `image-${index}`, 1, image);
+      }
+      // 48 MiB hold six of them, and the images never push out a drawing.
+      expect(yield* has("design-file", "image-1")).toBe(false);
+      expect(yield* has("design-file", "image-2")).toBe(true);
+      expect(yield* has("design", "drawing")).toBe(true);
+      yield* database.saveCache(environmentId, "design-file", "huge", 1, image + image);
+      expect(yield* has("design-file", "huge")).toBe(false);
+      yield* database.clearEnvironmentCache(environmentId);
+      expect(yield* has("design-file", "image-7")).toBe(false);
+      expect(yield* has("design", "drawing")).toBe(false);
+    }),
   );
 });

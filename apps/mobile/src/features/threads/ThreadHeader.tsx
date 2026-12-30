@@ -149,6 +149,7 @@ export function ThreadHeader(props: {
           items: gitMenu.items.filter((item) => item.id !== "git-review"),
         }
       : null,
+    tools.design,
     tools.devicePreview,
     tools.browser,
     tools.readAloud,

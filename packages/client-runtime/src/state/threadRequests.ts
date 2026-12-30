@@ -76,6 +76,14 @@ export interface ThreadPendingApproval {
   readonly supportsFeedback?: boolean;
 }
 
+/** Whether this answer may be sent: a request whose text has not arrived can only be refused. */
+export function canAnswerApproval(
+  request: { readonly detailPending?: true },
+  decision: ProviderApprovalDecision,
+): boolean {
+  return request.detailPending !== true || decision === "decline" || decision === "cancel";
+}
+
 export interface ApprovalTextPart {
   readonly text: string;
   /** Set when `text` names a character a screen would not draw. */

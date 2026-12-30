@@ -4,6 +4,8 @@ import { CheckIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
 
+import { useAppFrame } from "../../new-design/appFrameSlots";
+import { GuideSteps } from "../../new-design/review/GuideSteps";
 import { Badge } from "../../ui/badge";
 import { stopSubline } from "@yunoo/client-runtime/review-guide-tour";
 
@@ -21,6 +23,25 @@ export function GuideRail({
   const gt = useGT();
   const messages = useMessages();
   const reviewed = seen.size;
+  const framed = useAppFrame() !== null;
+  const progress = gt`${plural(
+    { total: stops.length },
+    {
+      one: part`${{ reviewed }} of ${{ total: stops.length }} read`,
+      other: part`${{ reviewed }} of ${{ total: stops.length }} read`,
+    },
+  )}`;
+  if (framed) {
+    return (
+      <GuideSteps
+        stops={stops}
+        position={position}
+        seen={seen}
+        progress={progress}
+        onSelect={onSelect}
+      />
+    );
+  }
   const renderStop = (stop: PullRequestReviewGuideStop, index: number) => (
     <li key={index}>
       <RailRow
@@ -45,13 +66,7 @@ export function GuideRail({
   return (
     <nav aria-label={gt`Review tour`} className="flex min-h-0 flex-col gap-4">
       <p className="text-xs text-muted-foreground tabular-nums @max-[56rem]/guide:hidden">
-        {gt`${plural(
-          { total: stops.length },
-          {
-            one: part`${{ reviewed }} of ${{ total: stops.length }} read`,
-            other: part`${{ reviewed }} of ${{ total: stops.length }} read`,
-          },
-        )}`}
+        {progress}
       </p>
       <div className="flex flex-col gap-4">
         <ol className="flex flex-col gap-0.5">{stops.map(renderStop)}</ol>

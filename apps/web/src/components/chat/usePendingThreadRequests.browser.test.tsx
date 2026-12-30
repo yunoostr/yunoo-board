@@ -3,6 +3,7 @@ import {
   EnvironmentId,
   NodeId,
   OrchestrationV2DispatchCommandError,
+  ProviderSessionId,
   QUESTION_ALREADY_ANSWERED_MESSAGE,
   RuntimeRequestId,
   TurnItemId,
@@ -80,16 +81,18 @@ function questionProjection() {
   };
 }
 
+type ThreadProjection = Parameters<typeof usePendingThreadRequests>[0]["serverProjection"];
+
 const projection = questionProjection();
 let requests: ReturnType<typeof usePendingThreadRequests>;
 
-function Probe() {
+function Probe({ serverProjection = projection }: { serverProjection?: ThreadProjection }) {
   const promptRef = useRef("");
   const composerRef = useRef(null);
   const state = usePendingThreadRequests({
     environmentId,
     activeThreadId: projection.thread.id,
-    serverProjection: projection,
+    serverProjection,
     supportsQuestionAttachments: false,
     composerDraftTarget: { environmentId, threadId: projection.thread.id },
     setComposerDraftPrompt: () => {},
@@ -157,4 +160,33 @@ it("lets the user try again after an answer that did not go", async () => {
   expect(requests.activePendingIsResponding).toBe(false);
   await answer();
   expect(respond).toHaveBeenCalledTimes(2);
+});
+
+it("sends only a refusal while the text of an approval has not arrived", async () => {
+  respond.mockReset().mockResolvedValue({ _tag: "Success" });
+  const early = {
+    ...projection,
+    runtimeRequests: projection.runtimeRequests.map((request) => ({
+      ...request,
+      kind: "command" as const,
+      responseCapability: {
+        type: "live" as const,
+        providerSessionId: ProviderSessionId.make("session"),
+      },
+    })),
+    turnItems: [],
+  };
+  await using _screen = await render(<Probe serverProjection={early} />);
+  await act(async () => {
+    await requests.onRespondToApproval(requestId, "accept");
+    await requests.onRespondToApproval(requestId, "acceptForSession");
+  });
+  expect(respond).not.toHaveBeenCalled();
+  await act(async () => {
+    await requests.onRespondToApproval(requestId, "decline");
+  });
+  expect(respond).toHaveBeenCalledExactlyOnceWith({
+    environmentId,
+    input: { threadId: projection.thread.id, requestId, decision: "decline" },
+  });
 });

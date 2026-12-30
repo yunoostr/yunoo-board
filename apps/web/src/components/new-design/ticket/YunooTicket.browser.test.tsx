@@ -176,3 +176,23 @@ it("saves the title when the field is left, and says when it was not saved", asy
   await expect.element(screen.getByRole("alert")).toMatchTextContent("Not saved.");
   await expect.element(title).toHaveValue("Count the places");
 });
+
+it("does not put back a label that another window took off", async () => {
+  await using screen = await open("windows");
+  const sent = () => state.update.mock.lastCall?.[0]?.input;
+  const add = async (name: string) => {
+    await screen.getByRole("button", { name: "Add labels" }).click();
+    await userEvent.fill(page.getByRole("textbox", { name: "Labels" }), name);
+    await userEvent.keyboard("{Enter}{Escape}");
+  };
+  await add("accueil");
+  await vi.waitFor(() => expect(sent()).toEqual({ id: "windows", labels: ["cours", "accueil"] }));
+  // The read that shows it, then the one after another window took both off.
+  await screen.rerender(ticket(issue("windows", { labels: ["cours", "accueil"] })));
+  await screen.rerender(ticket(issue("windows", { labels: [] })));
+  await expect
+    .element(screen.getByRole("button", { name: "Remove the label accueil" }))
+    .not.toBeInTheDocument();
+  await add("four");
+  await vi.waitFor(() => expect(sent()).toEqual({ id: "windows", labels: ["four"] }));
+});

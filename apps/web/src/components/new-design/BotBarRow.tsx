@@ -97,7 +97,8 @@ function useLead(mood: BotMood) {
   }
 }
 
-function useLastActive(threads: ReadonlyArray<BotThread>, messageAt: string | null) {
+/** When a bot last did something, as its row in the bar says it. */
+export function useLastActive(threads: ReadonlyArray<BotThread>, messageAt: string | null) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const nowMinute = useNowMinute();
