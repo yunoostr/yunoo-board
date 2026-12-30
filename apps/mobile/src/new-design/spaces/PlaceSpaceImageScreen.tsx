@@ -177,10 +177,10 @@ export function PlaceSpaceImageScreen({
                     top: (stage - height) / 2 + placing.y,
                   }}
                 />
-                {/* Its border darkens what the image leaves out, corners included. */}
+                {/* Its border fades what the image leaves out into the page, corners included. */}
                 <View
                   pointerEvents="none"
-                  className="absolute border-black/65"
+                  className="absolute border-nd-canvas/75"
                   style={{
                     width: frame + 2 * stage,
                     height: frame + 2 * stage,
