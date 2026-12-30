@@ -1,14 +1,23 @@
 import { type BotMood, botThreads, latestBotMessage } from "@yunoo/client-runtime/state/botStatus";
+import { spaceRefOfBot } from "@yunoo/client-runtime/state/open-space";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { BotIcon, CheckIcon, ChevronDownIcon, PlusIcon, ServerIcon } from "lucide-react";
+import {
+  BotIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  PlusIcon,
+  ServerIcon,
+  ShapesIcon,
+} from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useSkillLibrary } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
+import { useSpaceView } from "~/state/spaces";
 import { type NewBotProps, useNewBot } from "../../bots/useNewBot";
 import { useBotMood } from "../../sidebar/useBotMood";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../../ui/menu";
@@ -116,63 +125,111 @@ function StartingSkills(props: {
   );
 }
 
-/** The machine the bot will live on; shown only when it says something the person may not expect. */
-function Home({ bot }: { readonly bot: NewBotState }) {
-  const gt = useGT();
-  const { environmentId, environmentLabel, options } = bot;
-  if (!bot.showEnvironment) return null;
-  const machine = (
+/** A line that says where the bot will live, and lets the person say otherwise when it can. */
+function PlaceRow<Id extends string>(props: {
+  readonly icon: ReactNode;
+  readonly label: string;
+  readonly value: Id;
+  readonly name: string | null;
+  /** Null when there is nothing to choose. */
+  readonly options: ReadonlyArray<{
+    readonly id: Id;
+    readonly name: string;
+    /** Why it cannot be chosen. */
+    readonly refused?: string | undefined;
+  }> | null;
+  readonly disabled: boolean;
+  readonly onChange: (id: Id) => void;
+}) {
+  const row = (
     <>
-      <ServerIcon aria-hidden className="size-4 shrink-0 text-nd-text-muted" />
-      <FramedText title={gt`Machine`} />
-      <span className="max-w-3/5 truncate text-xs text-nd-text-faint">{environmentLabel}</span>
+      {props.icon}
+      <FramedText title={props.label} />{" "}
+      <span className="max-w-3/5 truncate text-xs text-nd-text-faint">{props.name}</span>
     </>
   );
+  if (props.options === null) {
+    return <li className="flex h-10 items-center gap-2.5 px-3.5">{row}</li>;
+  }
+  return (
+    <li>
+      <Menu>
+        <MenuTrigger
+          disabled={props.disabled}
+          render={<button type="button" className={cn(FRAMED_ROW_CLASS, "h-10")} />}
+        >
+          {row}
+          <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-nd-text-muted" />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          <MenuRadioGroup value={props.value} onValueChange={(next: Id) => props.onChange(next)}>
+            {props.options.map((option) => (
+              <MenuRadioItem
+                key={option.id}
+                value={option.id}
+                disabled={option.refused !== undefined}
+                closeOnClick
+              >
+                <span className="block truncate">{option.name}</span>
+                {option.refused === undefined ? null : (
+                  <span className="block text-xs">{option.refused}</span>
+                )}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </MenuPopup>
+      </Menu>
+    </li>
+  );
+}
+
+/** Its machine and its space, each shown only when there are several. */
+function Home({ bot }: { readonly bot: NewBotState }) {
+  const gt = useGT();
+  const { born, creating, environmentId, environmentLabel, showEnvironment } = bot;
+  if (!showEnvironment && born === null) return null;
   return (
     <Block title={gt`Where it lives`}>
       <FramedList>
-        <li>
-          {bot.showChoice ? (
-            <Menu>
-              <MenuTrigger
-                disabled={bot.creating}
-                render={<button type="button" className={cn(FRAMED_ROW_CLASS, "h-10")} />}
-              >
-                {machine}
-                <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-nd-text-muted" />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                <MenuRadioGroup
-                  value={environmentId}
-                  onValueChange={(next: EnvironmentId) => bot.change({ environmentId: next })}
-                >
-                  {options.map((option) => (
-                    <MenuRadioItem
-                      key={option.environmentId}
-                      value={option.environmentId}
-                      disabled={!option.canCreate}
-                      closeOnClick
-                    >
-                      <span className="block truncate">{option.label}</span>
-                      {option.canCreate ? null : (
-                        <span className="block text-xs">
-                          {gt`You can't create bots on ${{ environment: option.label }}.`}
-                        </span>
-                      )}
-                    </MenuRadioItem>
-                  ))}
-                </MenuRadioGroup>
-              </MenuPopup>
-            </Menu>
-          ) : (
-            <div className="flex h-10 items-center gap-2.5 px-3.5">{machine}</div>
-          )}
-        </li>
+        {!showEnvironment || environmentId === null ? null : (
+          <PlaceRow
+            icon={<ServerIcon aria-hidden className="size-4 shrink-0 text-nd-text-muted" />}
+            label={gt`Machine`}
+            value={environmentId}
+            name={environmentLabel}
+            options={
+              bot.showChoice
+                ? bot.options.map((option) => ({
+                    id: option.environmentId,
+                    name: option.label,
+                    refused: option.canCreate
+                      ? undefined
+                      : gt`You can't create bots on ${{ environment: option.label }}.`,
+                  }))
+                : null
+            }
+            disabled={creating}
+            onChange={(next) => bot.change({ environmentId: next })}
+          />
+        )}
+        {born === null ? null : (
+          <PlaceRow
+            icon={<ShapesIcon aria-hidden className="size-4 shrink-0 text-nd-text-muted" />}
+            label={gt({ context: "a set of bots" })`Space`}
+            value={born.space.id}
+            name={born.space.name}
+            options={born.spaces}
+            disabled={creating}
+            onChange={bot.chooseSpace}
+          />
+        )}
       </FramedList>
-      <p className="mt-2 text-xs text-nd-text-faint">
-        {gt`Its folder, its threads and its messages stay on this machine.`}
-      </p>
-      {bot.lacksProvider ? (
+      {showEnvironment ? (
+        <p className="mt-2 text-xs text-nd-text-faint">
+          {gt`Its folder, its threads and its messages stay on this machine.`}
+        </p>
+      ) : null}
+      {showEnvironment && bot.lacksProvider ? (
         <p role="status" className="mt-2 text-xs text-warning-foreground">
           {gt`Claude, Codex and OhMyPi aren't set up on ${{ environment: environmentLabel ?? "" }}. ${{ bot: bot.name === "" ? gt`This bot` : bot.name }} won't be able to take tasks until one is.`}
         </p>
@@ -231,7 +288,15 @@ function Portrait({ bot }: { readonly bot: NewBotState }) {
   const gt = useGT();
   const [mood, setMood] = useState<BotMood>("idle");
   const { draft, environmentId, team } = bot;
-  const [teammate] = team;
+  const spaces = useSpaceView();
+  const { born } = bot;
+  // The bar shows one space at a time.
+  const teammate = team.find(
+    ({ id }) =>
+      born === null ||
+      environmentId === null ||
+      spaceRefOfBot(spaces, environmentId, id)?.spaceId === born.space.id,
+  );
   return (
     <div className="min-w-0 self-start @3xl:sticky @3xl:top-0">
       <div className="mb-2 flex flex-col items-center gap-5 rounded-nd-panel border border-nd-line px-3 pt-7 pb-3">
@@ -359,7 +424,11 @@ export function NewBot(props: NewBotProps) {
               <div className="mx-auto flex min-h-13 w-full max-w-(--nd-page-width) items-center gap-1.5 px-8 py-2 max-md:px-4">
                 {choice.error === null ? (
                   <p className="min-w-0 flex-1 truncate text-nd-text-muted">
-                    {name === "" ? gt`It needs a name.` : null}
+                    {name === ""
+                      ? gt`It needs a name.`
+                      : bot.born === null
+                        ? null
+                        : gt`${{ name }} will be in the space ${{ space: bot.born.space.name }}.`}
                   </p>
                 ) : (
                   <p role="alert" className="min-w-0 flex-1 text-destructive-foreground">

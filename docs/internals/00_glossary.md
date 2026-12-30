@@ -62,6 +62,9 @@ write. Changing them takes `settings:write`; no MCP tool does it.
   goes. The owner writes to every bot.
 - Deleting a space rewrites none of what named it. Deleting a bot keeps its row, which tells where
   its threads are; `Spaces.createBot` clears it when a new bot takes the id.
+- Which space is open is each device's own choice.
+  [`openSpace.ts`](../../packages/client-runtime/src/state/openSpace.ts) lists the spaces of every
+  server and has the one filter of the pages, `isInOpenSpace`.
 - A client without the `spaces` capability on its server shows one space, under the server's name.
   An app older than spaces shows every bot, and the server keeps each group's space when it saves
   the order.

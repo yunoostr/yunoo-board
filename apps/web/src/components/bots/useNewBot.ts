@@ -1,9 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { spaceOfNewBot } from "@yunoo/client-runtime/state/open-space";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   BotSkillName,
   type EnvironmentId,
+  type SpaceId,
   type YUNOO_COLORS,
   type YunooAccessory,
 } from "@yunoo/contracts";
@@ -15,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { botEnvironment, useBotCreation, useEnvironmentBots } from "~/state/bots";
 import { type BotDraft, useBotDraftStore } from "~/state/botDraft";
 import { useEnvironmentProviders } from "~/state/environments";
+import { useSpaceView } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { toastManager } from "../ui/toast";
 import { hasBotProviderReady } from "./botAddress.logic";
@@ -53,6 +56,11 @@ export function useNewBot(props: NewBotProps) {
   // What the page opens on: starting from the lead later must not start the draft over.
   const accessory =
     props.accessory ?? (props.template === undefined ? drawn : TEAM_LEAD_TEMPLATE.accessory);
+  const spaces = useSpaceView();
+  // Read once: opening another space later must not start the draft over.
+  const [openServer] = useState(() => spaces.open?.environmentId ?? null);
+  const opensOn = props.environmentId ?? openServer;
+  const [chosenSpace, chooseSpace] = useState<SpaceId | null>(null);
   const stored = useBotDraftStore((state) => state.draft);
   const setDraft = useBotDraftStore((state) => state.set);
   const draft: BotDraft = stored ?? {
@@ -62,13 +70,14 @@ export function useNewBot(props: NewBotProps) {
     color: props.color,
     accessory,
     photo: null,
-    environmentId: props.environmentId ?? null,
+    environmentId: opensOn,
   };
   const { options, environmentId, environmentLabel, showChoice, showEnvironment } = useBotCreation(
     draft.environmentId,
   );
   const providers = useEnvironmentProviders();
   const environmentProviders = environmentId === null ? undefined : providers.get(environmentId);
+  const born = spaceOfNewBot(spaces, environmentId, chosenSpace);
   const [creating, setCreating] = useState(false);
   // Two clicks can arrive before the render that `creating` causes.
   const running = useRef(false);
@@ -90,21 +99,13 @@ export function useNewBot(props: NewBotProps) {
       color: props.color,
       accessory,
       photo: null,
-      environmentId: props.environmentId ?? null,
+      environmentId: opensOn,
     });
     return () => {
       dropReading();
       setDraft(null);
     };
-  }, [
-    props.role,
-    props.color,
-    accessory,
-    props.template,
-    props.environmentId,
-    setDraft,
-    dropReading,
-  ]);
+  }, [props.role, props.color, accessory, props.template, opensOn, setDraft, dropReading]);
 
   const name = draft.name.trim();
   // What is on screen while the bot is being created is what it is created with.
@@ -140,6 +141,7 @@ export function useNewBot(props: NewBotProps) {
         name: name === "" ? gt`New bot` : name,
         role: draft.role.trim(),
         picture: botPictureOf(draft),
+        ...(born === null ? {} : { spaceId: born.space.id }),
         ...(template === null ? {} : { instructions: template.instructions }),
         ...(skills.give.length === 0 ? {} : { skills: skills.give }),
       },
@@ -204,6 +206,9 @@ export function useNewBot(props: NewBotProps) {
     showChoice,
     showEnvironment,
     lacksProvider: environmentProviders !== undefined && !hasBotProviderReady(environmentProviders),
+    /** The space it is born in and the others it could be; null when there is only one. */
+    born,
+    chooseSpace,
     creating,
     disabled,
     submit,

@@ -16,7 +16,7 @@ export const SPACE_COLORS = [
   "#6b6b6b",
 ] as const;
 
-/** @public The icons the form offers. One an app does not know shows as the first letter of the name. */
+/** The icons the form offers. One an app does not know shows as the first letter of the name. */
 export const SPACE_ICONS = [
   "house",
   "briefcase",

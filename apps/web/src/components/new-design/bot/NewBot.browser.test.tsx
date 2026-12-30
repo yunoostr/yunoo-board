@@ -1,4 +1,12 @@
-import type { Bot, BotId, EnvironmentId, SkillLibrary } from "@yunoo/contracts";
+import { spaceView } from "@yunoo/client-runtime/state/open-space";
+import { shownSpaces } from "@yunoo/client-runtime/state/spaces";
+import {
+  type Bot,
+  type BotId,
+  type EnvironmentId,
+  type SkillLibrary,
+  SpaceId,
+} from "@yunoo/contracts";
 import { botLookOf } from "@yunoo/shared/botLook";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -13,7 +21,7 @@ const commands = vi.hoisted(() => ({
   setPicture: vi.fn(),
   createSkill: vi.fn(),
 }));
-const machines = vi.hoisted(() => ({ several: false }));
+const machines = vi.hoisted(() => ({ several: false, spaces: false }));
 const felix = {
   id: "felix" as BotId,
   name: "Felix",
@@ -67,6 +75,27 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   }),
 }));
 
+const space = (id: string, name: string, isDefault = false) => ({
+  id: SpaceId.make(id),
+  name,
+  color: "#c8643c",
+  icon: null,
+  isDefault,
+  createdAt: "2026-12-10T00:00:00.000Z",
+  updatedAt: "2026-12-10T00:00:00.000Z",
+});
+vi.mock(import("~/state/spaces"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useSpaceView: () => {
+    const spaces = [space("home", "Home", true), space("shop", "Pottery")];
+    const list = { spaces: machines.spaces ? spaces : spaces.slice(0, 1), bots: [] };
+    return spaceView(new Map([[HOME, shownSpaces(list, "This Mac")]]), {
+      environmentId: HOME,
+      spaceId: SpaceId.make("shop"),
+    });
+  },
+}));
+
 vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
   // Compared on render: loading the bots' state here would wait for this very module.
@@ -87,6 +116,7 @@ import { NewBot } from "./NewBot";
 const openPage = async () => {
   await page.viewport(1440, 900);
   machines.several = false;
+  machines.spaces = false;
   commands.create.mockReset().mockResolvedValue(AsyncResult.success({ id: "lola", name: "Lola" }));
   commands.setPicture.mockReset().mockResolvedValue(AsyncResult.success({ id: "lola" }));
   commands.createSkill.mockReset().mockResolvedValue(AsyncResult.success({ name: "skill" }));
@@ -157,6 +187,20 @@ it("asks where the bot lives only when there are several machines", async () => 
   await screen.getByRole("button", { name: "Create Lola" }).click();
   await vi.waitFor(() => expect(commands.create).toHaveBeenCalledTimes(1));
   expect(commands.create.mock.calls[0]![0].environmentId).toBe(VPS);
+});
+
+it("is born in the open space, unless the person says otherwise", async () => {
+  await using screen = await openPage();
+  await screen.getByRole("textbox", { name: "Name" }).fill("Lola");
+  machines.spaces = true;
+  await screen.getByRole("textbox", { name: "Role" }).fill("Firing and kiln");
+  await expect.element(screen.getByText("Lola will be in the space Pottery.")).toBeVisible();
+  await screen.getByRole("button", { name: "Space", exact: false }).click();
+  await page.getByRole("menuitemradio", { name: "Home" }).click();
+  await expect.element(screen.getByText("Lola will be in the space Home.")).toBeVisible();
+  await screen.getByRole("button", { name: "Create Lola" }).click();
+  await vi.waitFor(() => expect(commands.create).toHaveBeenCalledTimes(1));
+  expect(input().spaceId).toBe("home");
 });
 
 it("adds nothing when the page is left without creating", async () => {

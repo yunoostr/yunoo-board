@@ -1,4 +1,13 @@
-import type { Bot, BotGroupId, BotId, BotLayout, EnvironmentId, ThreadId } from "@yunoo/contracts";
+import { type ShownSpaces, shownSpaces } from "@yunoo/client-runtime/state/spaces";
+import {
+  type Bot,
+  type BotGroupId,
+  type BotId,
+  type BotLayout,
+  type EnvironmentId,
+  SpaceId,
+  type ThreadId,
+} from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -98,6 +107,12 @@ const LAYOUT: BotLayout = {
   ungrouped: [colette.id, felix.id],
   groups: [{ id: DEV, name: "Dev", botIds: [nour.id] }],
 };
+const SHOP = SpaceId.make("shop");
+const SERVER = shownSpaces(null, "Pottery");
+const inSpace = (server: ShownSpaces, id = server.defaultId) => ({
+  server,
+  space: { ...server.spaces.find((space) => space.id === id)!, environmentId: ENV },
+});
 const barProps = (
   bots: ReadonlyArray<Bot> = [colette, felix, nour],
   layout = LAYOUT,
@@ -105,7 +120,17 @@ const barProps = (
 ): BotBarListProps => ({
   bots: {
     entries: bots.map((entry) => ({ environmentId: ENV, bot: entry })),
-    lists: [{ environmentId: ENV, layout, live: true, away: false, ...list }],
+    lists: [
+      {
+        environmentId: ENV,
+        layout,
+        whole: layout,
+        ...inSpace(SERVER),
+        live: true,
+        away: false,
+        ...list,
+      },
+    ],
     waiting: [],
     unanswered: [],
     notes: [],
@@ -239,6 +264,54 @@ it("changes nothing of a layout the server has not sent, nor of a machine that i
   expect(labels).toEqual(["Félix's page", "New thread with Félix", "Bot settings"]);
   await screen.rerender(bar(barProps(undefined, undefined, { live: false, away: true })));
   await expect.element(screen.getByTestId("bot-bar-felix")).toBeDisabled();
+});
+
+it("titles each space under All, and saves the order of one without losing the other's", async () => {
+  setUp();
+  const at = { createdAt: "2026-12-10T00:00:00.000Z", updatedAt: "2026-12-10T00:00:00.000Z" };
+  const server = shownSpaces(
+    {
+      spaces: [
+        {
+          id: SpaceId.make("home"),
+          name: null,
+          color: "#c8643c",
+          icon: null,
+          isDefault: true,
+          ...at,
+        },
+        { id: SHOP, name: "Bookshop", color: "#3f6f8f", icon: "book", isDefault: false, ...at },
+      ],
+      bots: [{ botId: nour.id, spaceId: SHOP }],
+    },
+    "Pottery",
+  );
+  const whole = { ungrouped: [colette.id, felix.id, nour.id], groups: [] };
+  const props = barProps();
+  const [list] = props.bots.lists;
+  const lists = [
+    {
+      ...list!,
+      ...inSpace(server),
+      whole,
+      layout: { ungrouped: [colette.id, felix.id], groups: [] },
+    },
+    {
+      ...list!,
+      ...inSpace(server, SHOP),
+      whole,
+      layout: { ungrouped: [nour.id], groups: [] },
+    },
+  ];
+  await using screen = await render(bar({ ...props, bots: { ...props.bots, lists } }));
+  await expect.element(screen.getByRole("heading", { name: "Pottery" })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Bookshop" })).toBeVisible();
+  screen.getByTestId("bot-bar-felix").element().focus();
+  await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+  expect(mocks.save).toHaveBeenCalledWith(ENV, {
+    ungrouped: [nour.id, felix.id, colette.id],
+    groups: [],
+  });
 });
 
 it("folds a group and keeps it folded", async () => {
