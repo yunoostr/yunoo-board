@@ -375,6 +375,7 @@
   ],
   "56bee13ecd65205d": "Stored securely, never shown to the agent",
   "ea32e2d22bf90295": ["Could not move ", ["bot"]],
+  "69de2db31a20d79f": "You created the issue",
   "8e204ff0a93b163a": "Kept out of chat, in a private file this agent's commands can read for 24 hours",
   "a378af4be3c2c500": "Kept out of chat, in private files this agent's commands can read for 24 hours",
   "a5d0450a81e31cfa": "Paste the secret",
@@ -3082,6 +3083,7 @@
   "874f580f14f98712": "No local commits to push.",
   "b13035c4c3e6ccae": ["Push & create ", ["shortLabel"]],
   "1c62465168172651": "Sync branch",
+  "49cab5ed2c3ee8b9": ["You set the priority from ", ["from"], " to ", ["to"]],
   "a4cec41b7334e4c0": "Branch has diverged from upstream. Rebase/merge first.",
   "ffc50cdf55ade72c": "Pull",
   "773c05ddfc6e1fd3": "Branch is up to date. No action needed.",
@@ -4904,6 +4906,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "You stopped working on the issue",
   "3513ebe78553861d": [
     [
       "status",
@@ -9282,6 +9285,7 @@
   "5ff40664b9522eb2": "Give to another bot",
   "da538f16f19de0d3": "Loading…",
   "dacf6177fe6548f3": "Modify",
+  "2575292e5421160f": "You started working on the issue",
   "b67f7e6a8a77ed20": "This skill is no longer on this computer. Its bots still have it on.",
   "b7821f48d0e9e7fb": "Take it off its bots",
   "55988449bff9f444": "My bots",
@@ -11696,6 +11700,7 @@
   "48fc82312af79518": "This bot",
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
+  "7c30aee2c98a6a52": "You unlinked the pull request",
   "15803be23a4fc975": "New bot",
   "5ae89ef9f46cbcc1": "Its shape",
   "2ead875d3f75b2fc": "Its color",
@@ -14414,6 +14419,7 @@
   "277c54422507ab47": "None",
   "23ff609ac6345c85": ["Managed by ", ["owner"], "."],
   "0c3df6a672267e1c": "Tools update automatically on this host when needed.",
+  "260036d355ae21b7": "You linked a pull request",
   "05f89c8c6ec39a3f": "Running",
   "1e3375e17e0b0704": "Required",
   "a7f7db481296601d": "Installed",
@@ -22523,6 +22529,7 @@
   "a6163bffd6001d73": "Add a 1Password provider",
   "bb3d45845cb2f870": "Personal",
   "bfea440b9c1f4c9d": "Save changes",
+  "86d773e94ab81bce": ["You changed the assignee from ", ["from"], " to ", ["to"]],
   "8fce5b783b71ed3f": [
     "Provider variables on ",
     {
@@ -27543,6 +27550,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["These threads would wait for each other: ", ["threads"], "."],
   "7fe5aba70155eded": "Done",
+  "c811546ae4bb15db": ["You moved the issue from ", ["from"], " to ", ["to"]],
   "9102cb28311fb590": "In review",
   "f12df4b987296293": "Stopped",
   "ee97df78d0ea255d": "Replied",

@@ -410,6 +410,7 @@
   ],
   "56bee13ecd65205d": "Stocké de façon sécurisée, jamais montré à l’agent",
   "ea32e2d22bf90295": ["Impossible de déplacer ", ["bot"]],
+  "69de2db31a20d79f": "Vous avez créé le ticket",
   "8e204ff0a93b163a": "Hors de la discussion, dans un fichier privé que les commandes de cet agent peuvent lire pendant 24 heures",
   "a378af4be3c2c500": "Hors de la discussion, dans des fichiers privés que les commandes de cet agent peuvent lire pendant 24 heures",
   "a5d0450a81e31cfa": "Collez le secret",
@@ -3169,6 +3170,7 @@
   "874f580f14f98712": "Aucun commit local à pousser.",
   "b13035c4c3e6ccae": ["Pousser et créer ", ["shortLabel"]],
   "1c62465168172651": "Synchroniser la branche",
+  "49cab5ed2c3ee8b9": ["Vous avez changé la priorité de ", ["from"], " à ", ["to"]],
   "a4cec41b7334e4c0": "La branche a divergé de l’upstream. Faites d’abord un rebase ou un merge.",
   "ffc50cdf55ade72c": "Tirer",
   "773c05ddfc6e1fd3": "La branche est à jour. Aucune action nécessaire.",
@@ -5017,6 +5019,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "Vous avez arrêté de travailler sur le ticket",
   "3513ebe78553861d": [
     [
       "status",
@@ -9457,6 +9460,7 @@
   "5ff40664b9522eb2": "Donner à un autre bot",
   "da538f16f19de0d3": "Chargement…",
   "dacf6177fe6548f3": "Modifier",
+  "2575292e5421160f": "Vous avez commencé à travailler sur le ticket",
   "b67f7e6a8a77ed20": "Ce skill n'est plus sur cet ordinateur. Ses bots l'ont encore.",
   "b7821f48d0e9e7fb": "Retirer de ses bots",
   "55988449bff9f444": "Mes bots",
@@ -11963,6 +11967,7 @@
   "48fc82312af79518": "Ce bot",
   "c2c167358f4f235e": "Créer le bot",
   "12e31d2d0bf2d466": ["Créer ", ["name"]],
+  "7c30aee2c98a6a52": "Vous avez dissocié la pull request",
   "15803be23a4fc975": "Nouveau bot",
   "5ae89ef9f46cbcc1": "Sa forme",
   "2ead875d3f75b2fc": "Sa couleur",
@@ -14765,6 +14770,7 @@
   "277c54422507ab47": "Aucune",
   "23ff609ac6345c85": ["Géré par ", ["owner"], "."],
   "0c3df6a672267e1c": "Les outils se mettent à jour automatiquement sur cet hôte si nécessaire.",
+  "260036d355ae21b7": "Vous avez lié une pull request",
   "05f89c8c6ec39a3f": "En cours",
   "1e3375e17e0b0704": "Requise",
   "a7f7db481296601d": "Installées",
@@ -22993,6 +22999,7 @@
   "a6163bffd6001d73": "Ajouter un fournisseur 1Password",
   "bb3d45845cb2f870": "Personnel",
   "bfea440b9c1f4c9d": "Enregistrer les modifications",
+  "86d773e94ab81bce": ["Vous avez changé l’assigné de ", ["from"], " à ", ["to"]],
   "8fce5b783b71ed3f": [
     "Les variables de fournisseur sur ",
     {
@@ -28177,6 +28184,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["Ces fils s'attendraient les uns les autres : ", ["threads"], "."],
   "7fe5aba70155eded": "Terminé",
+  "c811546ae4bb15db": ["Vous avez déplacé le ticket de ", ["from"], " vers ", ["to"]],
   "9102cb28311fb590": "En relecture",
   "f12df4b987296293": "Arrêté",
   "ee97df78d0ea255d": "A répondu",

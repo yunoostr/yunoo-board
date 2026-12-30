@@ -410,6 +410,7 @@
   ],
   "56bee13ecd65205d": "Sicher gespeichert, dem Agenten nie angezeigt",
   "ea32e2d22bf90295": [["bot"], " konnte nicht verschoben werden"],
+  "69de2db31a20d79f": "Du hast das Issue erstellt",
   "8e204ff0a93b163a": "Nicht im Chat, sondern in einer privaten Datei, die die Befehle dieses Agenten 24 Stunden lang lesen können",
   "a378af4be3c2c500": "Nicht im Chat, sondern in privaten Dateien, die die Befehle dieses Agenten 24 Stunden lang lesen können",
   "a5d0450a81e31cfa": "Geheimnis einfügen",
@@ -3183,6 +3184,7 @@
   "874f580f14f98712": "Keine lokalen Commits zum Pushen.",
   "b13035c4c3e6ccae": ["Pushen & ", ["shortLabel"], " erstellen"],
   "1c62465168172651": "Branch synchronisieren",
+  "49cab5ed2c3ee8b9": ["Du hast die Priorität von ", ["from"], " auf ", ["to"], " gesetzt"],
   "a4cec41b7334e4c0": "Der Branch ist vom Upstream abgewichen. Zuerst rebasen/mergen.",
   "ffc50cdf55ade72c": "Pullen",
   "773c05ddfc6e1fd3": "Der Branch ist auf dem neuesten Stand. Keine Aktion nötig.",
@@ -5051,6 +5053,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "Du hast die Arbeit am Issue beendet",
   "3513ebe78553861d": [
     [
       "status",
@@ -9485,6 +9488,7 @@
   "5ff40664b9522eb2": "Einem weiteren Bot geben",
   "da538f16f19de0d3": "Wird geladen…",
   "dacf6177fe6548f3": "Bearbeiten",
+  "2575292e5421160f": "Du hast mit der Arbeit am Issue begonnen",
   "b67f7e6a8a77ed20": "Dieser Skill ist nicht mehr auf diesem Computer. Seine Bots haben ihn noch aktiviert.",
   "b7821f48d0e9e7fb": "Von seinen Bots entfernen",
   "55988449bff9f444": "Meine Bots",
@@ -12021,6 +12025,7 @@
   "48fc82312af79518": "Dieser Bot",
   "c2c167358f4f235e": "Bot erstellen",
   "12e31d2d0bf2d466": [["name"], " erstellen"],
+  "7c30aee2c98a6a52": "Du hast die Verknüpfung zum Pull Request entfernt",
   "15803be23a4fc975": "Neuer Bot",
   "5ae89ef9f46cbcc1": "Seine Form",
   "2ead875d3f75b2fc": "Seine Farbe",
@@ -14854,6 +14859,7 @@
   "277c54422507ab47": "Keine",
   "23ff609ac6345c85": ["Verwaltet von ", ["owner"], "."],
   "0c3df6a672267e1c": "Tools werden auf diesem Host bei Bedarf automatisch aktualisiert.",
+  "260036d355ae21b7": "Du hast einen Pull Request verknüpft",
   "05f89c8c6ec39a3f": "Aktiv",
   "1e3375e17e0b0704": "Erforderlich",
   "a7f7db481296601d": "Installiert",
@@ -23005,6 +23011,7 @@
   "a6163bffd6001d73": "1Password-Anbieter hinzufügen",
   "bb3d45845cb2f870": "Persönlich",
   "bfea440b9c1f4c9d": "Änderungen speichern",
+  "86d773e94ab81bce": ["Du hast die Zuweisung von ", ["from"], " zu ", ["to"], " geändert"],
   "8fce5b783b71ed3f": [
     "Anbietervariablen auf ",
     {
@@ -28158,6 +28165,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["Diese Threads würden aufeinander warten: ", ["threads"], "."],
   "7fe5aba70155eded": "Fertig",
+  "c811546ae4bb15db": ["Du hast das Issue von ", ["from"], " nach ", ["to"], " verschoben"],
   "9102cb28311fb590": "Im Review",
   "f12df4b987296293": "Gestoppt",
   "ee97df78d0ea255d": "Hat geantwortet",

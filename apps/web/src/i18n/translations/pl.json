@@ -414,6 +414,7 @@
   ],
   "56bee13ecd65205d": "Przechowywane bezpiecznie, nigdy niewidoczne dla agenta",
   "ea32e2d22bf90295": ["Nie udało się przenieść: ", ["bot"]],
+  "69de2db31a20d79f": "Tworzysz zgłoszenie",
   "8e204ff0a93b163a": "Przechowywane poza czatem, w prywatnym pliku, który polecenia tego agenta mogą odczytać przez 24 godziny",
   "a378af4be3c2c500": "Przechowywane poza czatem, w prywatnych plikach, które polecenia tego agenta mogą odczytać przez 24 godziny",
   "a5d0450a81e31cfa": "Wklej sekret",
@@ -3817,6 +3818,7 @@
   "874f580f14f98712": "Brak lokalnych commitów do przesłania.",
   "b13035c4c3e6ccae": ["Push i utwórz ", ["shortLabel"]],
   "1c62465168172651": "Synchronizuj gałąź",
+  "49cab5ed2c3ee8b9": ["Zmieniasz priorytet z ", ["from"], " na ", ["to"]],
   "a4cec41b7334e4c0": "Gałąź rozbiegła się z upstream. Najpierw zrób rebase/merge.",
   "ffc50cdf55ade72c": "Pull",
   "773c05ddfc6e1fd3": "Gałąź jest aktualna. Nie trzeba nic robić.",
@@ -5717,6 +5719,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "Przestajesz pracować nad zgłoszeniem",
   "3513ebe78553861d": [
     [
       "status",
@@ -10377,6 +10380,7 @@
   "5ff40664b9522eb2": "Daj innemu botowi",
   "da538f16f19de0d3": "Wczytywanie…",
   "dacf6177fe6548f3": "Edytuj",
+  "2575292e5421160f": "Zaczynasz pracę nad zgłoszeniem",
   "b67f7e6a8a77ed20": "Tego skilla nie ma już na tym komputerze. Jego boty nadal go mają.",
   "b7821f48d0e9e7fb": "Odbierz go botom",
   "55988449bff9f444": "Moje boty",
@@ -13012,6 +13016,7 @@
   "48fc82312af79518": "Ten bot",
   "c2c167358f4f235e": "Utwórz bota",
   "12e31d2d0bf2d466": ["Utwórz ", ["name"]],
+  "7c30aee2c98a6a52": "Odłączasz pull request",
   "15803be23a4fc975": "Nowy bot",
   "5ae89ef9f46cbcc1": "Jego kształt",
   "2ead875d3f75b2fc": "Jego kolor",
@@ -15921,6 +15926,7 @@
   "277c54422507ab47": "Brak",
   "23ff609ac6345c85": ["Zarządzane przez ", ["owner"], "."],
   "0c3df6a672267e1c": "Narzędzia aktualizują się automatycznie na tym hoście, gdy jest to potrzebne.",
+  "260036d355ae21b7": "Wiążesz pull request",
   "05f89c8c6ec39a3f": "Uruchomione",
   "1e3375e17e0b0704": "Wymagane",
   "a7f7db481296601d": "Zainstalowane",
@@ -24575,6 +24581,7 @@
   "a6163bffd6001d73": "Dodaj dostawcę 1Password",
   "bb3d45845cb2f870": "Osobiste",
   "bfea440b9c1f4c9d": "Zapisz zmiany",
+  "86d773e94ab81bce": ["Zmieniasz osobę przypisaną z ", ["from"], " na ", ["to"]],
   "8fce5b783b71ed3f": [
     "Zmienne dostawcy w ",
     {
@@ -30013,6 +30020,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["Te wątki czekałyby na siebie nawzajem: ", ["threads"], "."],
   "7fe5aba70155eded": "Gotowe",
+  "c811546ae4bb15db": ["Przenosisz zgłoszenie z ", ["from"], " do ", ["to"]],
   "9102cb28311fb590": "W recenzji",
   "f12df4b987296293": "Zatrzymano",
   "ee97df78d0ea255d": "Odpowiedziano",

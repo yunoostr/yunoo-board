@@ -400,6 +400,7 @@
   ],
   "56bee13ecd65205d": "Lagras säkert, visas aldrig för agenten",
   "ea32e2d22bf90295": ["Det gick inte att flytta ", ["bot"]],
+  "69de2db31a20d79f": "Du skapade ärendet",
   "8e204ff0a93b163a": "Hålls utanför chatten, i en privat fil som den här agentens kommandon kan läsa i 24 timmar",
   "a378af4be3c2c500": "Hålls utanför chatten, i privata filer som den här agentens kommandon kan läsa i 24 timmar",
   "a5d0450a81e31cfa": "Klistra in hemligheten",
@@ -3141,6 +3142,7 @@
   "874f580f14f98712": "Inga lokala commits att pusha.",
   "b13035c4c3e6ccae": ["Pusha och skapa ", ["shortLabel"]],
   "1c62465168172651": "Synka gren",
+  "49cab5ed2c3ee8b9": ["Du ändrade prioriteten från ", ["from"], " till ", ["to"]],
   "a4cec41b7334e4c0": "Grenen har divergerat från upstream. Rebasa/merga först.",
   "ffc50cdf55ade72c": "Pulla",
   "773c05ddfc6e1fd3": "Grenen är uppdaterad. Ingen åtgärd behövs.",
@@ -4977,6 +4979,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "Du slutade arbeta med ärendet",
   "3513ebe78553861d": [
     [
       "status",
@@ -9368,6 +9371,7 @@
   "5ff40664b9522eb2": "Ge till en annan bot",
   "da538f16f19de0d3": "Läser in…",
   "dacf6177fe6548f3": "Redigera",
+  "2575292e5421160f": "Du började arbeta med ärendet",
   "b67f7e6a8a77ed20": "Den här skillen finns inte längre på datorn. Dess bottar har den fortfarande på.",
   "b7821f48d0e9e7fb": "Ta bort från dess bottar",
   "55988449bff9f444": "Mina bottar",
@@ -11809,6 +11813,7 @@
   "48fc82312af79518": "Den här boten",
   "c2c167358f4f235e": "Skapa boten",
   "12e31d2d0bf2d466": ["Skapa ", ["name"]],
+  "7c30aee2c98a6a52": "Du tog bort länken till pull requesten",
   "15803be23a4fc975": "Ny bot",
   "5ae89ef9f46cbcc1": "Dess form",
   "2ead875d3f75b2fc": "Dess färg",
@@ -14583,6 +14588,7 @@
   "277c54422507ab47": "Inga",
   "23ff609ac6345c85": ["Hanteras av ", ["owner"], "."],
   "0c3df6a672267e1c": "Verktygen uppdateras automatiskt på den här värden vid behov.",
+  "260036d355ae21b7": "Du länkade en pull request",
   "05f89c8c6ec39a3f": "Körs",
   "1e3375e17e0b0704": "Krävs",
   "a7f7db481296601d": "Installerade",
@@ -22679,6 +22685,7 @@
   "a6163bffd6001d73": "Lägg till en 1Password-leverantör",
   "bb3d45845cb2f870": "Personlig",
   "bfea440b9c1f4c9d": "Spara ändringar",
+  "86d773e94ab81bce": ["Du ändrade tilldelad från ", ["from"], " till ", ["to"]],
   "8fce5b783b71ed3f": [
     "Leverantörsvariabler på ",
     {
@@ -27775,6 +27782,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["De här trådarna skulle vänta på varandra: ", ["threads"], "."],
   "7fe5aba70155eded": "Klar",
+  "c811546ae4bb15db": ["Du flyttade ärendet från ", ["from"], " till ", ["to"]],
   "9102cb28311fb590": "Granskas",
   "f12df4b987296293": "Stoppad",
   "ee97df78d0ea255d": "Har svarat",

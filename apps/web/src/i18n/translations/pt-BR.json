@@ -405,6 +405,7 @@
   ],
   "56bee13ecd65205d": "Armazenado com segurança, nunca mostrado ao agente",
   "ea32e2d22bf90295": ["Não foi possível mover ", ["bot"]],
+  "69de2db31a20d79f": "Você criou a issue",
   "8e204ff0a93b163a": "Fora do chat, em um arquivo privado que os comandos deste agente podem ler por 24 horas",
   "a378af4be3c2c500": "Fora do chat, em arquivos privados que os comandos deste agente podem ler por 24 horas",
   "a5d0450a81e31cfa": "Cole o segredo",
@@ -3145,6 +3146,7 @@
   "874f580f14f98712": "Nenhum commit local para enviar.",
   "b13035c4c3e6ccae": ["Push e criar ", ["shortLabel"]],
   "1c62465168172651": "Sincronizar branch",
+  "49cab5ed2c3ee8b9": ["Você mudou a prioridade de ", ["from"], " para ", ["to"]],
   "a4cec41b7334e4c0": "O branch divergiu do upstream. Faça rebase/merge primeiro.",
   "ffc50cdf55ade72c": "Fazer pull",
   "773c05ddfc6e1fd3": "O branch está atualizado. Nenhuma ação necessária.",
@@ -5005,6 +5007,7 @@
       }
     ]
   ],
+  "dd35a39916e36bda": "Você parou de trabalhar na issue",
   "3513ebe78553861d": [
     [
       "status",
@@ -9457,6 +9460,7 @@
   "5ff40664b9522eb2": "Dar a outro bot",
   "da538f16f19de0d3": "Carregando…",
   "dacf6177fe6548f3": "Modificar",
+  "2575292e5421160f": "Você começou a trabalhar na issue",
   "b67f7e6a8a77ed20": "Este skill não está mais neste computador. Seus bots ainda o têm ativado.",
   "b7821f48d0e9e7fb": "Remover dos bots",
   "55988449bff9f444": "Meus bots",
@@ -11920,6 +11924,7 @@
   "48fc82312af79518": "Este bot",
   "c2c167358f4f235e": "Criar o bot",
   "12e31d2d0bf2d466": ["Criar ", ["name"]],
+  "7c30aee2c98a6a52": "Você desvinculou a pull request",
   "15803be23a4fc975": "Novo bot",
   "5ae89ef9f46cbcc1": "A forma dele",
   "2ead875d3f75b2fc": "A cor dele",
@@ -14694,6 +14699,7 @@
   "277c54422507ab47": "Nenhuma",
   "23ff609ac6345c85": ["Gerenciado por ", ["owner"], "."],
   "0c3df6a672267e1c": "As ferramentas são atualizadas automaticamente neste host quando necessário.",
+  "260036d355ae21b7": "Você vinculou uma pull request",
   "05f89c8c6ec39a3f": "Em execução",
   "1e3375e17e0b0704": "Exigida",
   "a7f7db481296601d": "Instaladas",
@@ -22867,6 +22873,7 @@
   "a6163bffd6001d73": "Adicionar um provedor 1Password",
   "bb3d45845cb2f870": "Pessoal",
   "bfea440b9c1f4c9d": "Salvar alterações",
+  "86d773e94ab81bce": ["Você mudou o responsável de ", ["from"], " para ", ["to"]],
   "8fce5b783b71ed3f": [
     "As variáveis de provedor em ",
     {
@@ -28007,6 +28014,7 @@
   ],
   "bb5a6fb7fa79fbdd": ["Estas threads esperariam umas pelas outras: ", ["threads"], "."],
   "7fe5aba70155eded": "Concluído",
+  "c811546ae4bb15db": ["Você moveu a issue de ", ["from"], " para ", ["to"]],
   "9102cb28311fb590": "Em revisão",
   "f12df4b987296293": "Parado",
   "ee97df78d0ea255d": "Respondeu",
