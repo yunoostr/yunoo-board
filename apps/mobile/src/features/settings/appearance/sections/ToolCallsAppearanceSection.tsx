@@ -4,11 +4,11 @@ import type { ToolCallVisibility } from "@yunoo/contracts/settings";
 import { AsyncResult } from "effect/reactivity";
 import { View } from "react-native";
 
-import { AppText as Text } from "../../../../components/ui/AppText";
 import { ListChoiceRow } from "../../../../components/ui/ListChoiceRow";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { SettingsSection } from "../../components/SettingsSection";
+import { SettingsNote } from "../../components/SettingsNote";
 
 const TOOL_CALL_VISIBILITY_OPTIONS: ReadonlyArray<{
   readonly value: ToolCallVisibility;
@@ -45,12 +45,12 @@ export function ToolCallsAppearanceSection() {
           />
         ))}
       </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
+      <SettingsNote className="text-sm text-foreground-muted">
         <T>
           Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen
           shows only final answers. Approvals, questions, and errors always show.
         </T>
-      </Text>
+      </SettingsNote>
     </View>
   );
 }

@@ -2,6 +2,8 @@ import { MOBILE_SHAPE } from "../../lib/designTokens";
 import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 
+import { useRowForm } from "../../new-design/rows/row-form-context";
+import { RowFormSection } from "../../new-design/rows/RowFormParts";
 import { AppText as Text } from "./AppText";
 
 export function ListSection(props: {
@@ -11,6 +13,7 @@ export function ListSection(props: {
   readonly children: ReactNode;
   readonly footer?: string;
 }) {
+  if (useRowForm()) return <RowFormSection {...props} />;
   return (
     <View className="gap-2">
       {props.title ? (

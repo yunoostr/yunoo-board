@@ -1,6 +1,7 @@
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
-import { ScrollView, useWindowDimensions, View } from "react-native";
+import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FormSheet } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
@@ -9,6 +10,7 @@ import { BottomSheetContext } from "../components/ui/BottomSheetContext";
 import { ND } from "./metrics";
 import { NdIconButton, TITLE_MAX_SCALE } from "./NdHeader";
 import { NdText } from "./NdText";
+import { maxSheetContentHeight, SHEET_FOOT } from "./sheet-space";
 
 export type NdSheetProps = {
   readonly open: boolean;
@@ -58,13 +60,21 @@ export function NdSheetBody(
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const keyboardHeight = useKeyboardState((keyboard) => (keyboard.isVisible ? keyboard.height : 0));
   const { title, onBack, trailing } = props;
   return (
     // Android does not bound the content of a sheet.
     <View
       collapsable={false}
       className="bg-nd-sheet"
-      style={{ maxHeight: height - insets.top - 24 }}
+      style={{
+        maxHeight: maxSheetContentHeight({
+          platform: Platform.OS,
+          windowHeight: height,
+          insets,
+          keyboardHeight,
+        }),
+      }}
     >
       <View
         className="self-center rounded-full bg-nd-faint/50"
@@ -99,7 +109,7 @@ export function NdSheetBody(
         nestedScrollEnabled
         alwaysBounceVertical={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 10) + 8 }}
+        contentContainerStyle={{ paddingBottom: SHEET_FOOT }}
       >
         {props.children}
       </ScrollView>

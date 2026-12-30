@@ -119,6 +119,8 @@ export function NdRow(
         <NdText
           weight={props.strong || props.selected ? "semibold" : "regular"}
           className={props.muted && !props.selected ? "text-nd-muted" : undefined}
+          // Two lines hold every title of the design; larger text needs more of them.
+          numberOfLines={large ? undefined : 2}
         >
           {title}
         </NdText>

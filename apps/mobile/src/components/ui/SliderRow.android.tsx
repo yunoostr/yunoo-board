@@ -4,13 +4,17 @@ import * as Haptics from "expo-haptics";
 import { useRef } from "react";
 import { View } from "react-native";
 
+import { cn } from "../../lib/cn";
+import { useRowForm } from "../../new-design/rows/row-form-context";
 import { AppText as Text } from "./AppText";
+import { ListRowLayout } from "./ListRowLayout";
 import { SymbolView } from "./AppSymbol";
 import { NativeThemeHost } from "./NativeThemeHost.android";
 import { useControlTheme } from "./useControlTheme";
 import type { SliderRowProps } from "./SliderRow.types";
 
 export function SliderRow(props: SliderRowProps) {
+  const rowForm = useRowForm();
   const { colors } = useControlTheme();
   // The value of the drag in progress; null between drags.
   const draft = useRef<number | null>(null);
@@ -25,13 +29,18 @@ export function SliderRow(props: SliderRowProps) {
     props.onChange(next);
   };
   return (
-    <View className={props.disabled ? "gap-2 p-4 opacity-45" : "gap-2 p-4"}>
-      <View className="flex-row items-center gap-4">
-        <SymbolView name={props.icon} size={24} tintColorClassName="accent-icon" />
-        <Text className="min-w-0 flex-1 text-base">{props.label}</Text>
-        <Text className="text-sm text-foreground-muted">{props.valueLabel}</Text>
-      </View>
+    <View className={cn(rowForm ? "pb-2" : "gap-2 p-4", props.disabled && "opacity-45")}>
+      {rowForm ? (
+        <ListRowLayout icon={props.icon} label={props.label} detail={props.valueLabel} />
+      ) : (
+        <View className="flex-row items-center gap-4">
+          <SymbolView name={props.icon} size={24} tintColorClassName="accent-icon" />
+          <Text className="min-w-0 flex-1 text-base">{props.label}</Text>
+          <Text className="text-sm text-foreground-muted">{props.valueLabel}</Text>
+        </View>
+      )}
       <View
+        className={rowForm ? "px-4" : undefined}
         accessible
         accessibilityLabel={props.label}
         accessibilityRole="adjustable"
