@@ -241,7 +241,7 @@ it("shows a command whole, with its author, its folder and its machine, then all
   seed({ items: [fixtures.command] });
   await using screen = await open();
   const text = screen.getByLabelText("The exact text");
-  await expect.element(text).toHaveTextContent('rm -rf "$SITE/ancien"');
+  await expect.element(text).toMatchTextContent('rm -rf "$SITE/ancien"');
   for (const fact of [
     "3 lines, in this order",
     "Written by Félix",
@@ -263,8 +263,9 @@ it("shows a command whole, with its author, its folder and its machine, then all
 });
 
 it("does not pass off the agent's reason as what it would do", async () => {
+  const approval = fixtures.command as Extract<InboxItem, { kind: "approval" }>;
   seed({
-    items: [{ ...fixtures.command, command: null, reason: "Je range.", summary: "Je range." }],
+    items: [{ ...approval, command: null, reason: "Je range.", summary: "Je range." }],
   });
   await using screen = await open();
   await expect
@@ -302,7 +303,7 @@ it("says a long command scrolls, and holds all of it", async () => {
   seed({ items: [fixtures.longCommand] });
   await using screen = await open();
   await expect.element(screen.getByText("Scroll to read all of it.")).toBeVisible();
-  await expect.element(screen.getByLabelText("The exact text")).toHaveTextContent("lot-60");
+  await expect.element(screen.getByLabelText("The exact text")).toMatchTextContent("lot-60");
 });
 
 it("offers no way to accept a request it does not know, and leads to its thread", async () => {
@@ -357,7 +358,7 @@ it("accepts a plan, asks for one again, and asks before it merges", async () => 
   await expect.element(screen.getByText("Lister les bons non utilisés")).toBeVisible();
   settle();
   await screen.getByRole("button", { name: "Accept the plan" }).click();
-  await expect.element(title(screen)).toHaveTextContent("AT-38");
+  await expect.element(title(screen)).toMatchTextContent("AT-38");
   settle();
   await screen.getByRole("button", { name: "Ask for a plan again" }).click();
   expect(store.sent.map(({ input }) => input).filter((input) => "decision" in input)).toMatchObject(
@@ -372,10 +373,12 @@ it("shows what an automation changes, in order, and what each answer leads to", 
   seed({ automations: [fixtures.automation] });
   await using screen = await open();
   const yes = screen.getByRole("region", { name: "If you choose “Approve”" });
-  await expect.element(yes).toHaveTextContent(/1gets a comment2moves to En cours3will be assigned/);
+  await expect
+    .element(yes)
+    .toMatchTextContent(/1gets a comment2moves to En cours3will be assigned/);
   await expect
     .element(screen.getByRole("region", { name: "If you choose “Refuse”" }))
-    .toHaveTextContent("Nothing changes: the automation ends there.");
+    .toMatchTextContent("Nothing changes: the automation ends there.");
   settle();
   await screen.getByRole("button", { name: "Refuse", exact: true }).click();
   expect(store.sent.at(-1)?.input).toEqual({ id: "run-1:ok", approve: false });

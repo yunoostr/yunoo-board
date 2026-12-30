@@ -41,37 +41,61 @@ export function InboxView() {
   const gt = useGT();
   const navigate = useNavigate();
   const { isMobile } = useSidebar();
-  const page = useInboxPage(!isMobile);
-  const { answeredElsewhere, environments, inView, offline, shown, tab, tabItems, workflows } =
-    page;
+  const {
+    allLoaded,
+    answeredElsewhere,
+    areFilesStopped,
+    botEntries,
+    botFor,
+    changeTab,
+    disconnectedLabels,
+    environments,
+    inView,
+    lastShown,
+    leaveRequest,
+    linkedAway,
+    linkedGone,
+    list,
+    offline,
+    offlineLabel,
+    open,
+    pending,
+    sentAndNext,
+    showEnvironment,
+    shown,
+    tab,
+    tabItems,
+    tabs,
+    workflows,
+  } = useInboxPage(!isMobile);
   const field = useRef<AnswerFieldHandle>(null);
   useInboxShortcut("r", () => field.current?.focus());
-  const closed = answeredElsewhere !== null || page.linkedGone;
+  const closed = answeredElsewhere !== null || linkedGone;
   const machineOf = (id: string) =>
     environments.find(({ environmentId }) => environmentId === id)?.label ?? id;
 
   const rows = (
     <div className="flex min-h-full flex-col">
-      <div ref={page.list}>
+      <div ref={list}>
         <InboxRows
           entries={tabItems}
           done={tab === "done"}
-          showEnvironment={page.showEnvironment}
+          showEnvironment={showEnvironment}
           isSelected={(entry) =>
             inView && answeredElsewhere === null && shown !== null
               ? isPageEntry(entry, pageEntryRef(shown))
               : false
           }
-          botFor={page.botFor}
+          botFor={botFor}
           botName={(environmentId, id) =>
             id === null
               ? null
-              : (findEnvironmentBot(page.botEntries, environmentId, id)?.bot.name ?? null)
+              : (findEnvironmentBot(botEntries, environmentId, id)?.bot.name ?? null)
           }
-          onOpen={page.open}
+          onOpen={open}
         />
       </div>
-      {tabItems.length > 0 || !page.allLoaded ? null : (
+      {tabItems.length > 0 || !allLoaded ? null : (
         <p className="px-2.5 py-1.75 text-nd-control text-nd-text-muted">
           {tab === "needs-you" ? <T>Nothing is waiting for you.</T> : <T>No decisions yet</T>}
         </p>
@@ -83,17 +107,17 @@ export function InboxView() {
 
   const request = () => {
     if (shown === null) {
-      if (page.linkedAway !== null) {
+      if (linkedAway !== null) {
         return (
           <EmptyState
-            title={gt`${{ label: page.linkedAway }} is disconnected. This request opens once it reconnects.`}
+            title={gt`${{ label: linkedAway }} is disconnected. This request opens once it reconnects.`}
           />
         );
       }
-      if (page.linkedGone) {
+      if (linkedGone) {
         return <EmptyState title={gt`This request has already been handled.`} />;
       }
-      if (!page.allLoaded) {
+      if (!allLoaded) {
         return (
           <div className="flex flex-1 items-center justify-center">
             <Spinner size="lg" tone="muted" />
@@ -114,8 +138,8 @@ export function InboxView() {
     }
     const key = environmentKey(shown.environmentId, shown.item.id);
     const common = {
-      showEnvironment: page.showEnvironment,
-      onSent: () => page.sentAndNext(shown),
+      showEnvironment,
+      onSent: () => sentAndNext(shown),
     };
     switch (shown.source) {
       case "automation":
@@ -131,7 +155,7 @@ export function InboxView() {
             {...common}
             item={shown.item}
             environmentId={shown.environmentId}
-            bot={page.botFor(shown)}
+            bot={botFor(shown)}
             answered={closed}
             fieldRef={field}
             onOpenThread={() =>
@@ -145,13 +169,12 @@ export function InboxView() {
     }
   };
 
-  const { lastShown, offlineLabel } = page;
   return (
     <SidebarInset {...workspaceAreaProps("inbox", 1)} panels>
       <FrameTopRow>
-        <div ref={page.tabs} className="flex items-center">
-          <TabRow label={gt`Inbox tabs`} value={tab} onValueChange={page.changeTab}>
-            <RowTab value="needs-you" {...(page.pending > 0 ? { count: page.pending } : {})}>
+        <div ref={tabs} className="flex items-center">
+          <TabRow label={gt`Inbox tabs`} value={tab} onValueChange={changeTab}>
+            <RowTab value="needs-you" {...(pending > 0 ? { count: pending } : {})}>
               <T>For you</T>
             </RowTab>
             <RowTab value="done">
@@ -162,7 +185,7 @@ export function InboxView() {
       </FrameTopRow>
       {isMobile ? null : <FrameList title={gt`Inbox`}>{rows}</FrameList>}
       <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${FRAME_PANEL_CLASS}`}>
-        {page.disconnectedLabels.map((label) => (
+        {disconnectedLabels.map((label) => (
           <Notice key={label}>
             {gt`${{ label }} is disconnected. Its items are hidden until it reconnects.`}
           </Notice>
@@ -177,8 +200,7 @@ export function InboxView() {
             {gt`Too many runs wait on ${{ machine: machineOf(id) }} to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others.`}
           </Notice>
         ))}
-        {isMobile &&
-        !(inView && (shown !== null || page.linkedAway !== null || page.linkedGone)) ? (
+        {isMobile && !(inView && (shown !== null || linkedAway !== null || linkedGone)) ? (
           <div className="min-h-0 flex-1 overflow-y-auto p-2">{rows}</div>
         ) : (
           <InboxActionsHeld value={offline}>
@@ -189,7 +211,7 @@ export function InboxView() {
                   key={shown === null ? "none" : environmentKey(shown.environmentId, shown.item.id)}
                   ref={focusOnMount}
                   variant="ghost"
-                  onClick={page.leaveRequest}
+                  onClick={leaveRequest}
                 >
                   <ArrowLeftIcon aria-hidden />
                   <T>Back to the list</T>
@@ -202,7 +224,7 @@ export function InboxView() {
                   ? lastShown !== null && workflows.unread.includes(lastShown.environmentId)
                     ? gt`What the workflows ask could not be read. You can answer once it is.`
                     : gt`Checking that this still waits for you…`
-                  : page.areFilesStopped
+                  : areFilesStopped
                     ? gt`The workflow files are stopped on ${{ label: offlineLabel }}. You can answer once they are allowed again.`
                     : gt`${{ label: offlineLabel }} is disconnected. You can act on this once it reconnects.`}
               </Notice>

@@ -55,14 +55,16 @@ export function PlanAnswers(props: {
   readonly fieldRef: Ref<AnswerFieldHandle>;
   readonly onSent: () => void;
 }) {
-  const { item, environmentId } = props;
+  // Apart from the rest: the compiler takes everything read beside a ref for the ref itself.
+  const { fieldRef, ...request } = props;
+  const { item, environmentId } = request;
   const gt = useGT();
   const held = useContext(InboxActionsHeld);
-  const plan = useInboxIssuePlan(props);
+  const plan = useInboxIssuePlan(request);
   const disabled = plan.disabled || held;
   return (
     <>
-      {props.canAccept ? (
+      {request.canAccept ? (
         <RequestFooter>
           <RequestFooterSpace />
           <AnswerButton variant="default" disabled={disabled} onAnswer={() => void plan.accept()}>
@@ -72,7 +74,7 @@ export function PlanAnswers(props: {
       ) : null}
       <div className="h-2" />
       <AnswerField
-        ref={props.fieldRef}
+        ref={fieldRef}
         environmentId={environmentId}
         ownerKey={`inbox-plan:${environmentId}:${item.id}`}
         placeholder={gt`Or say what to change`}

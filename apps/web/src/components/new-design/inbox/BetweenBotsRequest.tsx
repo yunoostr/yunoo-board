@@ -22,11 +22,13 @@ export function BetweenBotsAnswers(props: {
   readonly fieldRef: Ref<AnswerFieldHandle>;
   readonly onSent: () => void;
 }) {
-  const { item, environmentId, primaryLabel } = props;
+  // Apart from the rest: the compiler takes everything read beside a ref for the ref itself.
+  const { fieldRef, ...request } = props;
+  const { item, environmentId, primaryLabel } = request;
   const { exchangeId } = item;
   const gt = useGT();
   const held = useContext(InboxActionsHeld);
-  const exchange = useInboxBetweenBots(props);
+  const exchange = useInboxBetweenBots(request);
   const disabled = exchange.disabled || held;
   return (
     <>
@@ -50,10 +52,10 @@ export function BetweenBotsAnswers(props: {
       </RequestFooter>
       <div className="h-2" />
       <AnswerField
-        ref={props.fieldRef}
+        ref={fieldRef}
         environmentId={environmentId}
         ownerKey={`inbox-exchange:${environmentId}:${item.id}`}
-        placeholder={props.replyPlaceholder}
+        placeholder={request.replyPlaceholder}
         initialText={exchange.restoredText}
         disabled={disabled}
         onSend={(text) => exchange.send({ exchangeId, decision: "answer", text })}

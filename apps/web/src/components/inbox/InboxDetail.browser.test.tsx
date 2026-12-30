@@ -291,16 +291,17 @@ it("shows a bot's call to an app as its card, and no button once it was answered
 });
 
 it("only refuses an approval it does not know how to accept, with rules or for an app", async () => {
-  const { appCall: _, ...command } = appApproval as Extract<InboxItem, { kind: "approval" }>;
+  // An `ask` this version does not know reads as none.
+  const { ask: _ask, ...unknown } = appApproval as Extract<InboxItem, { kind: "approval" }>;
+  const { appCall: _appCall, ...command } = unknown;
   await using screen = await renderDetail({
     ...command,
-    ask: undefined,
     projectRules: { rules: ["Bash(npm test:*)"], file: "settings.json" },
-  } as InboxItem);
+  });
   await expect.element(screen.getByRole("button", { name: "Deny" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /allow/i }).elements()).toEqual([]);
 
-  await using app = await renderDetail({ ...appApproval, ask: undefined } as InboxItem);
+  await using app = await renderDetail(unknown);
   await expect.element(app.getByRole("button", { name: "Refuse" })).toBeInTheDocument();
   expect(app.getByRole("button", { name: "Send" }).elements()).toEqual([]);
 });

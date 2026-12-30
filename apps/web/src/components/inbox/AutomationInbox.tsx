@@ -336,7 +336,7 @@ function failureText(
 }
 
 /** What a failure says, its projects by their titles: the server may only know their ids. */
-export function useFailureText() {
+function useFailureText() {
   const gt = useGT();
   const locale = useLocale();
   const projects = useProjects();
