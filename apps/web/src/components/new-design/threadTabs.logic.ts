@@ -6,6 +6,7 @@ import {
   taskDotThread,
 } from "@yunoo/client-runtime/state/botStatus";
 import { resolveThreadDot } from "@yunoo/client-runtime/state/thread-dot";
+import { threadGroups } from "@yunoo/client-runtime/state/thread-groups";
 import { effectiveSnoozed } from "@yunoo/client-runtime/state/thread-settled";
 import {
   sortPinnedThreadsByOrderKey,
@@ -16,6 +17,7 @@ import {
   type ContextMenuItem,
   type EnvironmentId,
   isListedThreadLineage,
+  type ThreadGroup,
   type ThreadId,
 } from "@yunoo/contracts";
 
@@ -126,7 +128,10 @@ export function botHolding<B extends Pick<Bot, "id">>(
   );
 }
 
-/** What "⌄" lists. A thread that waits for the user comes first; the rest keep the tabs' order. */
+/**
+ * What "⌄" lists. A thread that waits for the user comes first; the rest keep the tabs' order. A
+ * group is listed whole, even its threads that have a tab: its heading holds the group's actions.
+ */
 export function otherThreads(input: {
   readonly tabs: ReadonlyArray<TabThread>;
   readonly subagents: ReadonlyArray<TabThread>;
@@ -138,7 +143,7 @@ export function otherThreads(input: {
   const listed =
     query === ""
       ? [
-          ...input.tabs.filter(({ thread }) => !input.shownIds.has(thread.id)),
+          ...input.tabs.filter(({ thread }) => thread.group || !input.shownIds.has(thread.id)),
           // The finished ones would bury the rest: the search finds them.
           ...input.subagents.filter(
             (entry) =>
@@ -153,6 +158,25 @@ export function otherThreads(input: {
         );
   const waits = (entry: TabThread) => dotOf(entry) === "input";
   return [...listed.filter(waits), ...listed.filter((entry) => !waits(entry))];
+}
+
+export interface ThreadBlock {
+  /** Null for a thread that is in no group. */
+  readonly group: ThreadGroup | null;
+  readonly entries: ReadonlyArray<TabThread>;
+}
+
+/** Brings the threads of a group together, at the place of its first one. */
+export function threadBlocks(entries: ReadonlyArray<TabThread>): ReadonlyArray<ThreadBlock> {
+  const groups = threadGroups(entries.map((entry) => ({ entry, group: entry.thread.group })));
+  const placed = new Set<string>();
+  return entries.flatMap((entry): ReadonlyArray<ThreadBlock> => {
+    const group = entry.thread.group ?? null;
+    if (group === null) return [{ group, entries: [entry] }];
+    if (placed.has(group.id)) return [];
+    placed.add(group.id);
+    return [{ group, entries: (groups.get(group.id) ?? []).map((member) => member.entry) }];
+  });
 }
 
 export const TAB_GAP = 2;

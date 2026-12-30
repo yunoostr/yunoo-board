@@ -15,9 +15,11 @@ const ENV = EnvironmentId.make("workshop");
 const MAIN = ThreadId.make("main");
 const state = vi.hoisted(() => ({
   shells: [] as ReadonlyArray<{ readonly id: string; readonly title: string }>,
+  mail: [] as ReadonlyArray<never> | null,
   settle: vi.fn(),
   rename: vi.fn(),
   menu: vi.fn(),
+  groupDialog: vi.fn(),
 }));
 
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
@@ -32,7 +34,7 @@ vi.mock(import("../../state/entities"), async (importOriginal) => ({
 vi.mock(import("../../state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
   useBotsOf: (environmentId) => ({ environmentId, bots: [felix], loaded: true }),
-  useBotMail: () => [],
+  useLoadedBotMail: () => state.mail,
 }));
 vi.mock(import("../../state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -52,6 +54,11 @@ vi.mock(import("../../hooks/useThreadActions"), async (importOriginal) => ({
 vi.mock(import("../../localApi"), async (importOriginal) => ({
   ...(await importOriginal()),
   readLocalApi: (() => ({ contextMenu: { show: state.menu, close: () => {} } })) as never,
+}));
+
+vi.mock(import("../ThreadGroupDialog"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  openThreadGroupDialog: state.groupDialog,
 }));
 
 import { act, render } from "../../../test/render";
@@ -155,10 +162,17 @@ const forty = Array.from({ length: 40 }, (_, index) => thread(index + 1));
 /** The row on one of the bot's threads, with nothing done yet. */
 const renderRow = (threadId: string, shells: ReadonlyArray<ReturnType<typeof thread>> = forty) => {
   state.shells = [main, ...shells];
-  state.settle.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+  state.mail = [];
+  state.settle.mockReset().mockImplementation((ref: { readonly threadId: string }) => {
+    state.shells = state.shells.map((shell) =>
+      shell.id === ref.threadId ? { ...shell, settledOverride: "settled" } : shell,
+    );
+    return Promise.resolve(AsyncResult.success(undefined));
+  });
   state.rename.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.menu.mockReset().mockResolvedValue(null);
-  return render(row(threadId));
+  state.groupDialog.mockReset();
+  return render(row(threadId), { router: `/${ENV}/${threadId}` });
 };
 
 it("fits the first of forty threads in the row and always shows the open one", async () => {
@@ -303,12 +317,73 @@ it("walks the list with the arrow keys and gives the focus back on Escape", asyn
   await expect.element(screen.getByRole("button", { name: /^Other threads/ })).toHaveFocus();
 });
 
-it("settles the finished threads together, but not a pinned one", async () => {
+it("goes back to the bot when the open thread is settled, unless the user has moved on", async () => {
+  await using screen = await renderRow("t1");
+  const pathname = () => screen.router?.state.location.pathname;
+  const settleFromMenu = async () => {
+    state.menu.mockResolvedValue("settle");
+    await screen.getByRole("tab", { name: /Thread 1$/ }).click({ button: "right" });
+    await vi.waitFor(() => expect(state.settle).toHaveBeenCalled());
+  };
+  const settled = state.settle.getMockImplementation()!;
+  const answer = Promise.withResolvers<void>();
+  state.settle.mockImplementation(async (ref) => {
+    await answer.promise;
+    return settled(ref);
+  });
+  await settleFromMenu();
+  await screen.getByRole("tab", { name: /Thread 2$/ }).click();
+  await vi.waitFor(() => expect(pathname()).toBe("/workshop/t2"));
+  await act(() => answer.resolve());
+  expect(pathname()).toBe("/workshop/t2");
+
+  await act(() => screen.router?.navigate({ href: "/workshop/t1" }));
+  state.settle.mockReset().mockImplementation(settled);
+  await settleFromMenu();
+  await vi.waitFor(() => expect(pathname()).toBe(`/workshop/${MAIN}`));
+});
+
+it("holds a group's menu above its threads, even those in tabs", async () => {
+  const group = { id: "classes", name: "Classes" };
+  await using screen = await renderRow("t1", [
+    thread(1, { group }),
+    thread(2),
+    thread(3, { group }),
+  ]);
+  state.menu.mockResolvedValue("rename");
+  await openOthers(screen);
+  expect(listed()).toEqual(["t1", "t3"]);
+  await page.getByRole("button", { name: "Group actions for Classes" }).click();
+  const members = [expect.objectContaining({ id: "t1" }), expect.objectContaining({ id: "t3" })];
+  await vi.waitFor(() =>
+    expect(state.groupDialog).toHaveBeenCalledWith({ kind: "rename", group, threads: members }),
+  );
+  const items = state.menu.mock.calls[0]![0] as ReadonlyArray<ContextMenuItem>;
+  expect(items.map((item) => item.id)).toEqual(["new-thread:0", "settle", "rename", "dissolve"]);
+  // The dialog takes the place of the list.
+  await expect
+    .element(page.getByRole("textbox", { name: "Search threads" }))
+    .not.toBeInTheDocument();
+
+  state.menu.mockResolvedValue("dissolve");
+  await openOthers(screen);
+  await page.getByText("Classes").click({ button: "right" });
+  await vi.waitFor(() =>
+    expect(state.groupDialog).toHaveBeenLastCalledWith({
+      kind: "dissolve",
+      group,
+      threads: members,
+    }),
+  );
+});
+
+it("settles the finished threads together, but not one the user keeps", async () => {
   await using screen = await renderRow("t2", [
     thread(1, merged),
     thread(2, merged),
     thread(3),
     thread(4, { ...merged, pinnedAt: "2026-12-20T10:00:00.000Z" }),
+    thread(5, { ...merged, autoSettleDisabledAt: "2026-12-20T10:00:00.000Z" }),
   ]);
   await openOthers(screen);
   await page.getByRole("button", { name: "Settle the 2 finished threads" }).click();
@@ -317,6 +392,17 @@ it("settles the finished threads together, but not a pinned one", async () => {
   );
   // The open one is closed: the user is back with the bot.
   await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe(`/workshop/${MAIN}`));
+});
+
+it("calls no thread finished before the bots' mail is there", async () => {
+  await using screen = await renderRow("t1", [thread(1), thread(2, merged)]);
+  state.mail = null;
+  await screen.rerender(row("t1"));
+  await openOthers(screen);
+  await expect
+    .element(page.getByRole("button", { name: "See settled threads" }))
+    .toBeInTheDocument();
+  expect(page.getByRole("button", { name: /^Settle the/ }).query()).toBeNull();
 });
 
 it("finds the closed threads", async () => {

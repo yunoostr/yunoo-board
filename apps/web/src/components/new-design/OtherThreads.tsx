@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@yunoo/contracts";
+import type { EnvironmentId, ProjectId, ThreadGroup } from "@yunoo/contracts";
 import { formatBotTime } from "@yunoo/client-runtime/state/botStatus";
 import { effectiveSnoozed } from "@yunoo/client-runtime/state/thread-settled";
 import {
@@ -11,6 +11,7 @@ import {
   ArchiveIcon,
   ChevronDownIcon,
   CornerDownRightIcon,
+  EllipsisIcon,
   HistoryIcon,
   SearchIcon,
 } from "lucide-react";
@@ -32,7 +33,7 @@ import { ThreadDot, useThreadDot } from "../ThreadDot";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ListRow } from "./ListRow";
-import { type BotTabs, otherThreads, type TabThread } from "./threadTabs.logic";
+import { type BotTabs, otherThreads, type TabThread, threadBlocks } from "./threadTabs.logic";
 
 /** A row of the list: a control's height, and a hover that shows on the list's raised surface. */
 const ROW_CLASS =
@@ -59,14 +60,64 @@ export interface ThreadRowActions {
   readonly onContextMenu: (event: ReactMouseEvent, entry: TabThread) => void;
 }
 
+/** Opens a group's menu where the event says; `close` closes the list. */
+type OpenGroupMenu = (
+  event: ReactMouseEvent,
+  target: { readonly group: ThreadGroup; readonly threads: ReadonlyArray<TabThread["thread"]> },
+  position: { readonly x: number; readonly y: number },
+  close: () => void,
+) => void;
+
+/** A group's name above its threads, with the group's menu. */
+function GroupHeading({
+  name,
+  onOpenMenu,
+}: {
+  readonly name: string;
+  readonly onOpenMenu: (
+    event: ReactMouseEvent,
+    position: { readonly x: number; readonly y: number },
+  ) => void;
+}) {
+  const gt = useGT();
+  return (
+    <div
+      className="flex h-7.5 shrink-0 items-center gap-1 ps-2 text-xs font-medium text-nd-text-muted"
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onOpenMenu(event, { x: event.clientX, y: event.clientY });
+      }}
+    >
+      <bdi className="min-w-0 flex-1 truncate">{name}</bdi>
+      <RowButton
+        aria-label={gt`Group actions for ${{ name }}`}
+        aria-haspopup="menu"
+        onKeyDown={openContextMenuFromKeyboard}
+        onClick={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          onOpenMenu(event, { x: bounds.left, y: bounds.bottom });
+        }}
+      >
+        <EllipsisIcon aria-hidden />
+      </RowButton>
+    </div>
+  );
+}
+
 function OtherThreadRow({
   entry,
   time,
+  grouped,
   tooltipOf,
   isUnread,
   onOpen,
   onContextMenu,
-}: ThreadRowActions & { readonly entry: TabThread; readonly time: string }) {
+}: ThreadRowActions & {
+  readonly entry: TabThread;
+  readonly time: string;
+  readonly grouped: boolean;
+}) {
   const gt = useGT();
   const unread = isUnread(entry);
   const dot = useThreadDot(entry.status);
@@ -79,7 +130,11 @@ function OtherThreadRow({
         <ListRow
           data-other-thread={entry.thread.id}
           // A bot can have hundreds of threads: the rows out of sight skip their layout.
-          className={cn(ROW_CLASS, "[contain-intrinsic-size:auto_30px] [content-visibility:auto]")}
+          className={cn(
+            ROW_CLASS,
+            "[contain-intrinsic-size:auto_30px] [content-visibility:auto]",
+            grouped && "ps-4",
+          )}
           icon={
             <span className="flex shrink-0 items-center gap-1.5">
               <ThreadDot {...dot} />
@@ -154,6 +209,7 @@ function OtherThreadsList({
   olderScope,
   finishedCount,
   onSettleFinished,
+  onGroupMenu,
   onClose,
   ...rowActions
 }: ThreadRowActions & {
@@ -166,6 +222,7 @@ function OtherThreadsList({
   };
   readonly finishedCount: number;
   readonly onSettleFinished: () => void;
+  readonly onGroupMenu: OpenGroupMenu;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -181,6 +238,7 @@ function OtherThreadsList({
         .filter((thread) => thread.title.toLocaleLowerCase().includes(wanted))
         .map((thread) => ({ thread, status: thread, under: null }))
     : otherThreads({ tabs: threads.tabs, subagents: threads.subagents, shownIds, query });
+  const blocks = threadBlocks(entries);
   const timeOf = ({ thread }: TabThread) => {
     if (closedShown && effectiveSnoozed(thread, { now })) {
       return gt({ context: "a thread's state: put aside until later" })`Snoozed`;
@@ -225,7 +283,7 @@ function OtherThreadsList({
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-            const first = entries[0];
+            const first = blocks[0]?.entries[0];
             if (wanted !== "" && first !== undefined) rowActions.onOpen(first);
           }}
           aria-label={gt`Search threads`}
@@ -240,14 +298,38 @@ function OtherThreadsList({
         aria-label={closedShown ? gt`Settled threads` : gt`Other threads`}
         className="flex max-h-75 flex-col overflow-y-auto p-1.25"
       >
-        {entries.map((entry) => (
-          <OtherThreadRow
-            key={entry.thread.id}
-            entry={entry}
-            time={timeOf(entry)}
-            {...rowActions}
-          />
-        ))}
+        {blocks.map(({ group, entries: members }) => {
+          const rows = members.map((entry) => (
+            <OtherThreadRow
+              key={entry.thread.id}
+              entry={entry}
+              time={timeOf(entry)}
+              grouped={group !== null}
+              {...rowActions}
+            />
+          ));
+          if (group === null) return rows;
+          return (
+            <div key={group.id} role="group" aria-label={group.name} className="flex flex-col">
+              <GroupHeading
+                name={group.name}
+                onOpenMenu={(event, position) => {
+                  // The whole group, not only the threads a search has left.
+                  const threadsOf = closedShown
+                    ? threads.closed
+                    : threads.tabs.map(({ thread }) => thread);
+                  onGroupMenu(
+                    event,
+                    { group, threads: threadsOf.filter((thread) => thread.group?.id === group.id) },
+                    position,
+                    onClose,
+                  );
+                }}
+              />
+              {rows}
+            </div>
+          );
+        })}
         {entries.length > 0 ? null : (
           <p className="px-2 py-1.5 text-nd-control text-nd-text-muted">
             {wanted !== ""

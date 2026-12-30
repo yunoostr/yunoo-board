@@ -209,13 +209,13 @@ import {
   botForMenuAction,
   buildDraftActionMenuItems,
   buildGroupMenuItems,
-  buildThreadGroupMenuItems,
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
   isThreadTriageAction,
   threadActionRequiresOperate,
   threadBotMenu,
 } from "./threadActionMenu.logic";
+import { canOperateThreads, checkThreadOperations, openThreadGroupMenu } from "./threadGroupMenu";
 import { useSetThreadBot } from "../hooks/useSetThreadBot";
 import { useSidebarBots } from "../state/bots";
 import { useEmptyShell } from "../state/emptyShell";
@@ -991,30 +991,6 @@ function ProjectScopeRowIcon(props: { isSelected: boolean; children: ReactNode }
       ) : null}
     </span>
   );
-}
-
-function canOperateThreads(
-  threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId">>,
-  triage = false,
-): boolean {
-  return threads.every((thread) =>
-    triage
-      ? threadTriagePermitted(thread.environmentId)
-      : readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
-  );
-}
-
-function checkThreadOperations(
-  threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId">>,
-  triage = false,
-): boolean {
-  if (canOperateThreads(threads, triage)) return true;
-  toastManager.add({
-    type: "error",
-    title: m(msg("Thread action unavailable")),
-    description: m(msg("This connection cannot change one or more selected threads.")),
-  });
-  return false;
 }
 
 const SIDEBAR_DRAG_DISTANCE = 6;
@@ -3668,70 +3644,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   const handleBotGroupContextMenu = useStableCallback(
     (
-      ...[{ group, bot, threads: members }, position, source]: Parameters<
+      ...[{ group, bot, threads }, position, source]: Parameters<
         BotThreadActions["onGroupContextMenu"]
       >
     ) => {
-      void (async () => {
-        const api = readLocalApi();
-        if (!api) return;
-        const destinations = newThreadDestinationsOf(members);
-        const clicked = await settlePromise(() =>
-          api.contextMenu.show(
-            buildThreadGroupMenuItems({
-              destinations,
-              settled: members.every((thread) => thread.settledOverride === "settled"),
-              canEdit: canOperateThreads(members),
-              canSettle: canOperateThreads(members, true),
-            }),
-            position,
-            source,
-          ),
-        );
-        if (clicked._tag === "Failure" || clicked.value === null) return;
-        // Read again: threads can settle, join or leave while the menu is open.
-        const current = members.flatMap((member) => {
-          const thread = readThreadShell(scopeThreadRef(member.environmentId, member.id));
-          return thread?.group?.id === group.id ? [thread] : [];
-        });
-        switch (clicked.value) {
-          case "settle":
-          case "unsettle": {
-            const settles = clicked.value === "settle";
-            const targets = current.filter(
-              (thread) => (thread.settledOverride === "settled") !== settles,
-            );
-            if (!checkThreadOperations(targets, true)) return;
-            const refs = targets.map((thread) => scopeThreadRef(thread.environmentId, thread.id));
-            if (settles) void settleTogether(refs);
-            else refs.forEach(attemptUnsettle);
-            return;
+      void openThreadGroupMenu({
+        group,
+        threads,
+        destinations: newThreadDestinationsOf(threads),
+        position,
+        source,
+        onSettle: (refs) => void settleTogether(refs),
+        onUnsettle: (refs) => refs.forEach(attemptUnsettle),
+        onNewThread: async (projectRef) => {
+          if (isMobile) setOpenMobile(false);
+          // Started from a bot's list, it is that bot's: else it would not show under the heading.
+          const started = await handleNewThread(projectRef, { group });
+          if (started) {
+            useComposerDraftStore
+              .getState()
+              .setDraftThreadContext(started.draftId, { botId: bot.id });
           }
-          case "rename":
-          case "dissolve":
-            if (checkThreadOperations(current))
-              openThreadGroupDialog({
-                kind: clicked.value,
-                group: current[0]?.group ?? group,
-                threads: current,
-              });
-            return;
-          case "new-threads":
-            return;
-          default: {
-            const destination = destinations[Number(clicked.value.slice("new-thread:".length))];
-            if (!destination) return;
-            if (isMobile) setOpenMobile(false);
-            // Started from a bot's list, it is that bot's: else it would not show under the heading.
-            const started = await handleNewThread(destination.projectRef, { group });
-            if (started) {
-              useComposerDraftStore
-                .getState()
-                .setDraftThreadContext(started.draftId, { botId: bot.id });
-            }
-          }
-        }
-      })();
+        },
+      });
     },
   );
 

@@ -10,6 +10,7 @@ import {
   botTabs,
   fitTabs,
   otherThreads,
+  threadBlocks,
 } from "./threadTabs.logic";
 
 const environmentId = EnvironmentId.make("workshop");
@@ -120,6 +121,22 @@ describe("otherThreads", () => {
 
   it("lists what has no tab, with the threads that wait for you first", () => {
     expect(list()).toEqual(["Photos", "Asking helper", "Prices", "Agenda"]);
+  });
+
+  it("lists a group whole and together, even its threads that have a tab", () => {
+    const group = { id: "g", name: "Classes" };
+    const { tabs, subagents } = tabsOf([
+      thread("Evening", { ...created(20), group }),
+      thread("Prices", created(19)),
+      thread("Summer", { ...created(18), group }),
+      thread("Photos", created(17)),
+    ]);
+    const shownIds = new Set(["Evening", "Prices"]);
+    const blocks = threadBlocks(otherThreads({ tabs, subagents, shownIds, query: "" }));
+    expect(blocks.map((block) => [block.group?.name ?? null, idsOf(block.entries)])).toEqual([
+      ["Classes", ["Evening", "Summer"]],
+      [null, ["Photos"]],
+    ]);
   });
 
   it("searches all the bot's threads, by title or group", () => {

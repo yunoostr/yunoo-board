@@ -19,10 +19,12 @@ import { hasUnseenCompletion } from "@yunoo/client-runtime/state/thread-status";
 import {
   AuthOrchestrationOperateScope,
   type Bot,
+  type ScopedProjectRef,
   type ScopedThreadRef,
+  type ThreadGroup,
   type ThreadId,
 } from "@yunoo/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { plural, useGT, useMessages } from "gt-react";
 import { PlusIcon, SquarePenIcon } from "lucide-react";
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
@@ -38,8 +40,14 @@ import { useThreadActions } from "../../hooks/useThreadActions";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
-import { useBotMail, useBotsOf } from "../../state/bots";
-import { useProjects, useThreadShell, useVisibleThreadShells } from "../../state/entities";
+import { useBotsOf, useLoadedBotMail } from "../../state/bots";
+import {
+  readEnvironmentThreadGroupsEnabled,
+  readThreadShell,
+  useProjects,
+  useThreadShell,
+  useVisibleThreadShells,
+} from "../../state/entities";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import {
@@ -47,13 +55,19 @@ import {
   useOrchestrationCommand,
 } from "../../state/use-orchestration-command";
 import { threadPopoutsSupported } from "../../threadPopoutStore";
-import { buildThreadRouteParams } from "../../threadRoutes";
+import { buildThreadRouteParams, isThreadRoutePathname } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { openThreadFind } from "../chat/threadFindStore";
 import { type ChatHeaderProps, resolveRenameCommit, useBotPanelTab } from "../chat/ChatHeader";
-import { resolveThreadLastVisitedAt, useSnoozeWakeClock } from "../Sidebar.logic";
+import {
+  resolveThreadLastVisitedAt,
+  shouldNavigateAfterThreadPark,
+  threadGroupDestinations,
+  useSnoozeWakeClock,
+} from "../Sidebar.logic";
 import { ThreadRenameInput } from "../sidebar/SidebarThreadRow";
 import { ThreadDot, useThreadDot } from "../ThreadDot";
+import { canOperateThreads, openThreadGroupMenu } from "../threadGroupMenu";
 import { ChangeRequestStatusIcon, useThreadDisplayedPullRequest } from "../ThreadStatusIndicators";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -195,11 +209,13 @@ function OpenThreadTabs(props: ChatHeaderProps) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
+  const router = useRouter();
   const { activeThreadEnvironmentId: environmentId, activeThreadId, threadBotId } = props;
   const shells = useVisibleThreadShells();
   const activeShell = useThreadShell(scopeThreadRef(environmentId, activeThreadId));
   const { bots, loaded: botsLoaded } = useBotsOf(environmentId);
-  const mail = useBotMail(environmentId);
+  const loadedMail = useLoadedBotMail(environmentId);
+  const mail = loadedMail ?? [];
   const projects = useProjects();
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const popoutsEnabled = useClientSettings((settings) => settings.threadPopoutWindowsEnabled);
@@ -208,7 +224,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
   const now = new Date(useSnoozeWakeClock(shells)).toISOString();
   const handleNewThread = useNewThreadHandler();
   const { start: startBotThread } = useStartBotThread();
-  const { settleThread } = useThreadActions();
+  const { settleThread, unsettleThread } = useThreadActions();
   const updateMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -261,16 +277,27 @@ function OpenThreadTabs(props: ChatHeaderProps) {
   });
   const shown = new Set(shownIds);
 
+  /** Read from the route, not from this render: the user moves on while the server answers. */
+  const isOnScreen = (threadId: ThreadId) =>
+    isThreadRoutePathname(router.state.location.pathname, scopeThreadRef(environmentId, threadId));
   const openThread = (threadId: ThreadId) => {
-    if (threadId === activeThreadId) return;
+    if (isOnScreen(threadId)) return;
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
     });
   };
-  /** Closing the open thread leaves the user with the bot, as closing any other leaves them there. */
-  const leaveThread = () => {
-    if (bot === null) return;
+  /** Closing the thread on screen leaves the user with the bot. Closing any other moves nothing. */
+  const leaveParkedThread = (ref: ScopedThreadRef, action: "settle" | "snooze") => {
+    const threadKey = scopedThreadKey(ref);
+    const leaves = shouldNavigateAfterThreadPark({
+      threadKey,
+      currentThreadKey: isOnScreen(ref.threadId) ? threadKey : null,
+      action,
+      now: new Date().toISOString(),
+      thread: readThreadShell(ref),
+    });
+    if (!leaves || bot === null) return;
     if (bot.mainThreadId !== undefined) openThread(bot.mainThreadId);
     else {
       void navigate({
@@ -343,9 +370,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
           },
     popout: popoutsEnabled && threadPopoutsSupported,
     arrange: arrangeThreadTabMenu,
-    onParked: (ref) => {
-      if (ref.threadId === activeThreadId) leaveThread();
-    },
+    onParked: leaveParkedThread,
   });
   const openMenuAt = (event: ReactMouseEvent, threadId: ThreadId) => {
     event.preventDefault();
@@ -359,21 +384,27 @@ function OpenThreadTabs(props: ChatHeaderProps) {
 
   const isOnBot = (entry: TabThread) =>
     isWaiting(entry.status, botsWaitedOn(mail, bots, entry.status.id));
-  // A pinned thread is one the user keeps: only its own menu closes it.
-  const finished = threads.tabs.filter(
-    (entry) => entry.thread.pinnedAt == null && isDone(entry) && !isOnBot(entry),
-  );
-  const settleFinished = async () => {
+  // Pinned, or set never to settle by itself: the user keeps it, so only its own menu closes it.
+  // Until the mail arrives, a thread that waits on another bot looks finished.
+  const finished =
+    loadedMail === null
+      ? []
+      : threads.tabs.filter(
+          (entry) =>
+            entry.thread.pinnedAt == null &&
+            entry.thread.autoSettleDisabledAt == null &&
+            isDone(entry) &&
+            !isOnBot(entry),
+        );
+  const settleTogether = async (refs: ReadonlyArray<ScopedThreadRef>) => {
     const results = await Promise.all(
-      finished.map(async ({ thread }) => ({
-        id: thread.id,
-        result: await settleThread(scopeThreadRef(environmentId, thread.id)),
-      })),
+      refs.map(async (ref) => {
+        const result = await settleThread(ref);
+        if (result._tag === "Success") leaveParkedThread(ref, "settle");
+        return result;
+      }),
     );
-    if (results.some(({ id, result }) => id === activeThreadId && result._tag === "Success")) {
-      leaveThread();
-    }
-    const errors = results.flatMap(({ result }) =>
+    const errors = results.flatMap((result) =>
       result._tag === "Success" || isAtomCommandInterrupted(result)
         ? []
         : [squashAtomCommandFailure(result)],
@@ -391,7 +422,36 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     );
   };
 
-  const newThread = async () => {
+  const reopen = async (refs: ReadonlyArray<ScopedThreadRef>) => {
+    const results = await Promise.all(refs.map((ref) => unsettleThread(ref)));
+    const failed = results.find(
+      (result) => result._tag === "Failure" && !isAtomCommandInterrupted(result),
+    );
+    if (failed?._tag !== "Failure") return;
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`Failed to un-settle thread`,
+        description:
+          thrownErrorMessage(squashAtomCommandFailure(failed), m) ?? gt`An error occurred.`,
+      }),
+    );
+  };
+
+  /** Starts a thread of this bot in a project, in a thread group if one is given. */
+  const startThreadIn = async (
+    projectRef: ScopedProjectRef,
+    options?: { readonly group: ThreadGroup },
+  ) => {
+    const started = await handleNewThread(projectRef, options);
+    if (started && bot !== null) {
+      useComposerDraftStore.getState().setDraftThreadContext(started.draftId, { botId: bot.id });
+    }
+  };
+  const newThread = async (group?: {
+    readonly group: ThreadGroup;
+    readonly projectRef: ScopedProjectRef;
+  }) => {
     if (bot === null) {
       props.onNewThreadInProject();
       return;
@@ -402,11 +462,9 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       project.isScratch !== true &&
       (bot.projects.length === 0 || bot.projects.includes(project.id));
     const result = await settlePromise(async () => {
-      if (!inOpenProject) return startBotThread({ environmentId, bot });
-      const started = await handleNewThread(scopeProjectRef(environmentId, project.id));
-      if (started) {
-        useComposerDraftStore.getState().setDraftThreadContext(started.draftId, { botId: bot.id });
-      }
+      if (group !== undefined) await startThreadIn(group.projectRef, { group: group.group });
+      else if (inOpenProject) await startThreadIn(scopeProjectRef(environmentId, project.id));
+      else await startBotThread({ environmentId, bot });
     });
     if (result._tag === "Success") return;
     toastManager.add(
@@ -417,6 +475,21 @@ function OpenThreadTabs(props: ChatHeaderProps) {
           thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
       }),
     );
+  };
+
+  /** Null where no thread can start: "New thread in group" is then off. */
+  const projectLabelForNewThread = (projectRef: ScopedProjectRef) => {
+    const project = projects.find(
+      (candidate) =>
+        candidate.environmentId === projectRef.environmentId &&
+        candidate.id === projectRef.projectId,
+    );
+    return project !== undefined &&
+      project.archivedAt == null &&
+      readEnvironmentThreadGroupsEnabled(projectRef.environmentId) &&
+      canOperateThreads([projectRef])
+      ? resolveProjectDisplayTitle(project, projects, groupingSettings)
+      : null;
   };
 
   const isUnread = ({ thread }: TabThread) =>
@@ -537,7 +610,32 @@ function OpenThreadTabs(props: ChatHeaderProps) {
               ).length
             }
             finishedCount={threadTriagePermitted(environmentId) ? finished.length : 0}
-            onSettleFinished={() => void settleFinished()}
+            onSettleFinished={() =>
+              void settleTogether(
+                finished.map(({ thread }) => scopeThreadRef(environmentId, thread.id)),
+              )
+            }
+            onGroupMenu={(event, { group, threads: members }, position, close) =>
+              void openThreadGroupMenu({
+                group,
+                threads: members,
+                destinations: threadGroupDestinations({
+                  members,
+                  projectLabel: projectLabelForNewThread,
+                  // A bot and its threads are on one machine.
+                  environmentLabel: () => null,
+                }),
+                position,
+                source: contextMenuSourceOf(event),
+                onSettle: (refs) => void settleTogether(refs),
+                onUnsettle: (refs) => void reopen(refs),
+                onNewThread: (projectRef) => {
+                  close();
+                  void newThread({ group, projectRef });
+                },
+                onEdit: close,
+              })
+            }
             tooltipOf={tooltipOf}
             isUnread={isUnread}
             onOpen={(entry) => openThread(entry.thread.id)}

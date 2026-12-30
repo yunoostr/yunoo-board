@@ -96,7 +96,9 @@ export function useThreadActionMenu(input: {
       ) => ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>)
     | undefined;
   /** Runs once the menu has settled or snoozed the thread. */
-  readonly onParked?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  readonly onParked?:
+    | ((threadRef: ScopedThreadRef, action: "settle" | "snooze") => void)
+    | undefined;
 }) {
   const { threadRef: ownThreadRef, onStartRename, onFind, popout = false } = input;
   const { arrange, onParked } = input;
@@ -231,7 +233,7 @@ export function useThreadActionMenu(input: {
               );
         if (!preset) return;
         const result = await snoozeThread(threadRef, preset.snoozedUntil);
-        if (result._tag === "Success") onParked?.(threadRef);
+        if (result._tag === "Success") onParked?.(threadRef, "snooze");
         else if (!isAtomCommandInterrupted(result)) {
           failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result));
         }
@@ -301,7 +303,7 @@ export function useThreadActionMenu(input: {
           if (
             await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef))
           ) {
-            onParked?.(threadRef);
+            onParked?.(threadRef, "settle");
           }
           return;
         case "popout":
