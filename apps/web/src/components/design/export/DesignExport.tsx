@@ -1,6 +1,6 @@
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, DownloadIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { downloadBlob } from "~/components/media/mediaContent";
 import { Button } from "~/components/ui/button";
@@ -129,6 +129,15 @@ function ElementExport({ node, box }: { readonly node: DesignNode; readonly box:
   const wanted = `${format} ${scale} ${node.element.id}`;
   // What came of another choice says nothing of this one.
   const shown = outcome?.wanted === wanted ? outcome : null;
+  // A panel closed meanwhile wants no file any more.
+  const isOpen = useRef(false);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a download, which is outside React, must not outlive the panel that asked for it
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
   const prepared = useExportDrawing(node, box, attempt);
   const drawing = prepared?.drawing ?? null;
   const isUnread = prepared !== null && drawing === null;
@@ -150,6 +159,7 @@ function ElementExport({ node, box }: { readonly node: DesignNode; readonly box:
       format === "png"
         ? await paintPng(drawingPage(latest), latest.size, scale, isTransparent ? null : WHITE)
         : new Blob([drawingSvg(latest)], { type: "image/svg+xml" });
+    if (!isOpen.current) return null;
     downloadBlob(blob, file);
     return { wanted, file };
   };
@@ -217,7 +227,7 @@ function ElementExport({ node, box }: { readonly node: DesignNode; readonly box:
         {pixels === null ? null : gt`${{ size: sizeText.size(pixels) }} px`}
       </p>
       {drawing === null ? null : fits ? (
-        <FontNotes format={format} fonts={drawing.fonts} />
+        <FileNotes format={format} fonts={drawing.fonts} isTextCut={drawing.shown.isTextCut} />
       ) : (
         <TooLarge scale={scale} largest={largestScale(drawing.size)} />
       )}
@@ -270,17 +280,22 @@ function TooLarge({
   );
 }
 
-/** What the file will not show as this screen does. */
-function FontNotes({
+/** What the file will not show as this screen does, and what it holds that the screen does not show. */
+function FileNotes({
   format,
   fonts: { named, missing, strays },
+  isTextCut,
 }: {
   readonly format: ExportFormat;
   readonly fonts: ExportFonts;
+  readonly isTextCut: boolean;
 }) {
   const gt = useGT();
   const absent = (format === "svg" ? named : missing).join(", ");
   const notes = [
+    format === "svg" && isTextCut
+      ? gt`A frame cuts some of the text. The file holds that text in full, even the part you do not see.`
+      : null,
     absent === ""
       ? null
       : format === "svg"

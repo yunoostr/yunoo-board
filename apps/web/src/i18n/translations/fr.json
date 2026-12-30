@@ -26193,6 +26193,7 @@
     ["names"],
     ". L’image montre le texte dans une autre police, comme le dessin ici."
   ],
+  "7a373bac3a08e738": "Un cadre coupe une partie du texte. Le fichier contient ce texte en entier, même la partie que vous ne voyez pas.",
   "50d3631a8d7c9bd4": [
     "Certains caractères utilisent les polices de cet appareil, absentes du fichier : ",
     ["characters"],

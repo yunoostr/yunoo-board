@@ -2,6 +2,8 @@
 import type { DesignProps } from "@yunoo/contracts";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
+import type { DesignSize } from "./designView";
+
 type Json = DesignProps[string];
 
 const entriesOf = (list: Json | undefined) =>
@@ -28,6 +30,10 @@ export interface DesignPaint {
   readonly color: string;
   readonly opacity: number;
 }
+
+/** Draws nothing at all. */
+export const isClear = ({ color, opacity }: Pick<DesignPaint, "color" | "opacity">) =>
+  opacity <= 0 || /^#([0-9a-f]{3}0|[0-9a-f]{6}00)$/i.test(color);
 
 /** From back to front. */
 export const solidFills = (fills: Json | undefined): ReadonlyArray<DesignPaint> =>
@@ -84,3 +90,18 @@ export const cornerRadii = (corners: Json | undefined): ReadonlyArray<number> | 
         const radius = corner in corners ? (corners as DesignProps)[corner] : undefined;
         return typeof radius === "number" ? radius : 0;
       });
+
+/** CSS shrinks the corners of a box together when two of them do not fit on a side. */
+export function fittedRadii({ width, height }: DesignSize, radii: ReadonlyArray<number>) {
+  const [topLeft = 0, topRight = 0, bottomRight = 0, bottomLeft = 0] = radii;
+  const share = Math.min(
+    1,
+    ...[
+      [width, topLeft + topRight],
+      [height, topRight + bottomRight],
+      [width, bottomRight + bottomLeft],
+      [height, bottomLeft + topLeft],
+    ].map(([side, taken]) => (taken! > 0 ? side! / taken! : 1)),
+  );
+  return [topLeft, topRight, bottomRight, bottomLeft].map((radius) => radius * share);
+}

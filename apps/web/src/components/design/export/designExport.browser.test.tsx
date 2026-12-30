@@ -9,7 +9,7 @@ import { render } from "../../../../test/render";
 import { DesignCanvas } from "../DesignCanvas";
 import { designCamera } from "../designCameras";
 import { designTree } from "../designTree";
-import type { DesignPoint, DesignSize } from "../designView";
+import type { DesignPoint, DesignRect, DesignSize } from "../designView";
 import { drawingSvg } from "./drawingSvg";
 import { aloneBox, drawingPage, exportDrawing } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
@@ -205,6 +205,57 @@ function blobAddress(blob: Blob) {
   const url = URL.createObjectURL(blob);
   return { url, [Symbol.dispose]: () => URL.revokeObjectURL(url) };
 }
+interface Word extends DesignRect {
+  readonly text: string;
+}
+/** Each word under `root` and where it is, in units from its corner. */
+function wordsIn(root: Element, corner: DesignPoint, scale: number): ReadonlyArray<Word> {
+  const words: Array<Word> = [];
+  const letters = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (letters.nextNode()) {
+    const node = letters.currentNode as Text;
+    if (node.parentElement!.closest("style, title") !== null) continue;
+    for (const { 0: text, index } of node.data.matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, index);
+      range.setEnd(node, index + text.length);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      words.push({
+        text: text.toLowerCase(),
+        x: (x - corner.x) / scale,
+        y: (y - corner.y) / scale,
+        width: width / scale,
+        height: height / scale,
+      });
+    }
+  }
+  return words;
+}
+/** The words of a file, laid out by this browser. */
+function wordsOfFile(svg: string): ReadonlyArray<Word> {
+  const host = document.createElement("div");
+  Object.assign(host.style, { position: "fixed", left: "0", top: "0" });
+  document.body.append(host);
+  try {
+    const { documentElement } = new DOMParser().parseFromString(svg, "image/svg+xml");
+    host.attachShadow({ mode: "open" }).append(documentElement);
+    return wordsIn(documentElement, documentElement.getBoundingClientRect(), 1);
+  } finally {
+    host.remove();
+  }
+}
+/** Every word on the same line and at the same place: less than half a pixel of the image beside. */
+function expectSameWords(found: ReadonlyArray<Word>, shown: ReadonlyArray<Word>) {
+  expect(found.map(({ text }) => text)).toEqual(shown.map(({ text }) => text));
+  found.forEach((word, index) => {
+    for (const side of ["x", "y", "width", "height"] as const) {
+      expect(Math.abs(word[side] - shown[index]![side]), `${side} of ${word.text}`).toBeLessThan(
+        0.25,
+      );
+    }
+  });
+}
+
 /** The share of pixels off by more than a quarter: a smoothed slanted edge differs by a shade. */
 function offShare(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   let off = 0;
@@ -231,8 +282,12 @@ it.each(Object.keys(DRAWINGS))("exports %s as the canvas shows them", async (nam
   const paper = { width: PAGE.width * 2, height: PAGE.height * 2 };
   await using screen = await render(
     <div data-testid="paper" style={{ position: "relative", background: "#ffffff", ...paper }}>
-      {/* What the canvas adds around a frame, which is not part of the drawing. */}
-      <style>{"[data-design-label]{visibility:hidden}.shadow-md{box-shadow:none!important}"}</style>
+      {/* What the canvas adds around a frame, which is not part of the drawing. And letters without
+          the colored edges that some machines give those on an opaque ground: an image has none. */}
+      <style>
+        {`[data-design-label]{visibility:hidden}.shadow-md{box-shadow:none!important}
+          [data-testid=paper]>*{will-change:transform}`}
+      </style>
       <DesignCanvas
         ref={createRef()}
         camera={camera}
@@ -259,6 +314,13 @@ it.each(Object.keys(DRAWINGS))("exports %s as the canvas shows them", async (nam
   const { x, y, width, height, rotation } = tree.nodes.get(name)!.box;
   const from =
     rotation === 0 ? { x, y } : { x: Math.floor(x + width / 2), y: Math.floor(y + height / 2) };
+  const drawnAt = document.querySelector(`[data-design-element="${name}"]`)!;
+  const paperAt = screen.getByTestId("paper").element().getBoundingClientRect();
+  const corner = { x: paperAt.x + (from.x + area.x) * 2, y: paperAt.y + (from.y + area.y) * 2 };
+  const words = wordsIn(drawnAt, corner, 2);
+  for (const file of [drawingPage(drawing), drawingSvg(drawing)]) {
+    expectSameWords(wordsOfFile(file), words);
+  }
   const pixelSize = { width: size.width * 2, height: size.height * 2 };
   const shown = await pixels(`data:image/png;base64,${shot}`, pixelSize, {
     x: (from.x + area.x) * 2,
@@ -313,7 +375,7 @@ it("writes what someone typed as text, and nothing that runs or loads", async ()
     expect(TAGS).toContain(each.tagName);
     for (const { name, value } of each.attributes) {
       expect(name).not.toMatch(/^on|href|^src$|^style$/i);
-      if (name === "clip-path") expect(value).toBe("url(#clip-root)");
+      if (name === "clip-path") expect(value).toBe("url(#clip-1)");
     }
   }
   expect(file.querySelector("title")!.textContent).toBe(MARKUP);
@@ -321,6 +383,72 @@ it("writes what someone typed as text, and nothing that runs or loads", async ()
   expect(written.join("").replaceAll(" ", "")).toBe(MARKUP.replaceAll(" ", ""));
   const addresses = file.querySelector("style")!.textContent.match(/url\((?!data:font)/g);
   expect(addresses).toBeNull();
+});
+
+const say = (id: string, parent: string, text: string, place: Props) =>
+  element(id, "text", parent, { ...at(0, 0, 120, 20), ...words(text), ...place });
+
+it("holds no text that every frame around it cuts away, turned or round ones included", async () => {
+  const drawing = await drawingOf(
+    [
+      board("root", at(0, 0, 200, 100)),
+      say("a", "root", "Seen", { x: 10, y: 10 }),
+      say("bb", "root", "Below", { x: 10, y: 105 }),
+      // Its upright bounds reach the frame, its letters do not.
+      say("ccc", "root", "Beside", { x: 150, y: 110, rotation: -45 }),
+      // Inside the frame that holds it, which is itself past the edge there.
+      element("dddd", "frame", "root", { ...at(150, 40, 200, 50), fills: fill("#ffb400") }),
+      say("eeeee", "dddd", "Farther", { x: 90, y: 10 }),
+      // In the corner that a round frame does not have.
+      element("ffffff", "frame", "root", {
+        ...at(100, 0, 90, 90),
+        corners: { topLeft: 45, topRight: 45, bottomRight: 45, bottomLeft: 45 },
+      }),
+      say("ggggggg", "ffffff", "i", { x: 1, y: 0, fontSize: 9 }),
+      // A frame that cuts nothing leaves the cutting to the one around it.
+      element("hhhhhhhh", "frame", "root", { ...at(0, 60, 50, 20), overflow: true }),
+      say("iiiiiiiii", "hhhhhhhh", "Shown", { x: 60, y: 0 }),
+      say("jjjjjjjjjj", "hhhhhhhh", "Under", { x: 0, y: 60 }),
+    ],
+    "root",
+  );
+  const written = wordsOfFile(drawingSvg(drawing)).map(({ text }) => text);
+  expect(written.toSorted()).toEqual(["seen", "shown"]);
+  expect(drawing.shown.isTextCut).toBe(false);
+});
+
+it("keeps a text that is cut in part whole, and knows of it", async () => {
+  const { shown, ...drawing } = await drawingOf(
+    [
+      board("root", at(0, 0, 60, 40)),
+      say("a", "root", "Halfway through", { x: 10, y: 10, width: 200 }),
+    ],
+    "root",
+  );
+  expect(drawingSvg({ ...drawing, shown })).toContain("Halfway through");
+  expect(shown.isTextCut).toBe(true);
+});
+
+it("holds no transparent part and no layer name but that of the file", async () => {
+  const svg = drawingSvg(
+    await drawingOf(
+      [
+        board("root", { name: "Poster" }),
+        say("a", "root", "Seen", { name: "Secret name" }),
+        say("bb", "root", "Clear", { y: 30, opacity: 0 }),
+        element("ccc", "group", "root", { opacity: 0 }),
+        say("dddd", "ccc", "Clear", { y: 60 }),
+        say("eeeee", "root", "Clear", { y: 90, fills: fill("#1c2b4a", { opacity: 0 }) }),
+        say("ffffff", "root", "Clear", { y: 120, fills: fill("#1c2b4a00") }),
+        element("secret-id", "frame", "root", { ...at(0, 0, 9, 9), name: "Secret frame" }),
+        say("ggggggg", "secret-id", "x", {}),
+      ],
+      "root",
+    ),
+  );
+  expect(svg).toContain("Seen");
+  expect(svg).toContain("<title>Poster</title>");
+  expect(svg).not.toMatch(/Clear|secret/i);
 });
 
 it("leaves out what is hidden, and says which fonts the file does not hold", async () => {

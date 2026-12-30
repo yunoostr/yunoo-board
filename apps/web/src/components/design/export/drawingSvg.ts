@@ -1,7 +1,8 @@
 /**
  * The drawing as an SVG file, element by element. Every tag and attribute is one this file names, and
  * what someone wrote only ever becomes the value of an attribute or a text: nothing in a design can
- * add a script, a link or an address to the file.
+ * add a script, a link or an address to the file. Nor does the file hold what the drawing does not
+ * show: a part cut away by a frame, a transparent one, the name of a layer.
  */
 import type { DesignProps } from "@yunoo/contracts";
 
@@ -12,12 +13,14 @@ import {
   cornerRadii,
   type DesignPaint,
   type DesignStroke,
+  fittedRadii,
+  isClear,
   solidFills,
   strokeOutset,
   strokesOf,
 } from "../designPaint";
 import type { DesignNode } from "../designTree";
-import type { DesignRect, DesignSize } from "../designView";
+import type { DesignRect } from "../designView";
 import { type PreparedDrawing, xmlText } from "./exportDrawing";
 import type { TextPiece } from "./textLayout";
 
@@ -35,21 +38,6 @@ function paintAs(
   if (said === null) return { [name]: "none" };
   const alpha = tidy(opacity * (said[2] === undefined ? 1 : Number.parseInt(said[2], 16) / 255));
   return { [name]: `#${said[1]}`, [`${name}-opacity`]: alpha === 1 ? undefined : alpha };
-}
-
-/** CSS shrinks the corners of a box together when two of them do not fit on a side. */
-function fittedRadii({ width, height }: DesignSize, radii: ReadonlyArray<number>) {
-  const [topLeft = 0, topRight = 0, bottomRight = 0, bottomLeft = 0] = radii;
-  const share = Math.min(
-    1,
-    ...[
-      [width, topLeft + topRight],
-      [height, topRight + bottomRight],
-      [width, bottomRight + bottomLeft],
-      [height, bottomLeft + topLeft],
-    ].map(([side, taken]) => (taken! > 0 ? side! / taken! : 1)),
-  );
-  return [topLeft, topRight, bottomRight, bottomLeft].map((radius) => radius * share);
 }
 
 /** A box with rounded corners, clockwise from the end of its top left one. */
@@ -96,7 +84,7 @@ function cssDashes({ style, width }: DesignStroke, length: number, closed: boole
 
 const isEllipse = ({ element }: DesignNode) => element.type === "ellipse";
 
-export function drawingSvg({ node, area, size, texts, fontRules }: PreparedDrawing): string {
+export function drawingSvg({ node, area, size, texts, shown, fontRules }: PreparedDrawing): string {
   const file = document.implementation.createDocument(SVG, "svg");
   const make = (tag: string, attributes: Record<string, Value>, held: ReadonlyArray<Node> = []) => {
     const made = file.createElementNS(SVG, tag);
@@ -141,9 +129,11 @@ export function drawingSvg({ node, area, size, texts, fontRules }: PreparedDrawi
         ...attributes,
       });
     };
-    const fills = solidFills(props.fills).map((fill) => drawnAs(0, paintAs("fill", fill)));
+    const fills = solidFills(props.fills)
+      .filter((fill) => !isClear(fill))
+      .map((fill) => drawnAs(0, paintAs("fill", fill)));
     const stroke = boxStroke(props.strokes);
-    if (stroke === undefined) return fills;
+    if (stroke === undefined || isClear(stroke)) return fills;
     const by = strokeOutset(stroke) - stroke.width / 2;
     const look = { fill: "none", ...paintAs("stroke", stroke), "stroke-width": stroke.width };
     const radii = cornerRadii(props.corners) ?? [];
@@ -170,11 +160,13 @@ export function drawingSvg({ node, area, size, texts, fontRules }: PreparedDrawi
   const outline = (shape: DesignNode): Array<Node> => {
     const { type, props } = shape.element;
     const rule = props.fillRule === "evenodd" ? "evenodd" : undefined;
+    const fills = type === "line" ? [] : solidFills(props.fills).filter((fill) => !isClear(fill));
+    const strokes = strokesOf(props.strokes).filter((stroke) => !isClear(stroke));
     return [
-      ...(type === "line" ? [] : solidFills(props.fills)).map((fill) =>
+      ...fills.map((fill) =>
         make("path", { d: outlinePath(shape), ...paintAs("fill", fill), "fill-rule": rule }),
       ),
-      ...strokesOf(props.strokes).map((stroke) =>
+      ...strokes.map((stroke) =>
         make("path", {
           d: outlinePath(shape, stroke.width),
           fill: "none",
@@ -188,8 +180,6 @@ export function drawingSvg({ node, area, size, texts, fontRules }: PreparedDrawi
 
   const letters = (piece: TextPiece, props: DesignProps, isRightToLeft: boolean) => {
     const { run, font } = piece;
-    const { color } = run.settings;
-    const fill = solidFills(props.fills).at(-1) ?? { color: "#000000", opacity: 1 };
     const lines = [props.decoration, run.settings.decoration].filter(
       (each, index, all) =>
         (each === "underline" || each === "line-through") && all.indexOf(each) === index,
@@ -197,7 +187,7 @@ export function drawingSvg({ node, area, size, texts, fontRules }: PreparedDrawi
     const made = make("text", {
       x: piece.x,
       y: piece.baseline,
-      ...paintAs("fill", typeof color === "string" ? { color, opacity: 1 } : fill),
+      ...paintAs("fill", piece.paint),
       // Its name before it was one file for every weight, which other apps know it by.
       "font-family": font.family.replace('"Inter Variable"', '"Inter Variable", Inter'),
       "font-size": Number.parseFloat(font.size),
@@ -212,38 +202,42 @@ export function drawingSvg({ node, area, size, texts, fontRules }: PreparedDrawi
     return made;
   };
 
+  let clipCount = 0;
+  /** The part itself only when it shows: what a frame cuts away is not in the file either. */
   const drawn = (shape: DesignNode): ReadonlyArray<Node> => {
     const { element, box, children, clips } = shape;
     const { id, type, props } = element;
-    if (props.hidden === true) return [];
     const own: Array<Node> = [];
-    const held = children.flatMap(drawn);
-    if (type === "text") {
-      const layout = texts.get(id);
-      own.push(
-        ...(layout?.pieces ?? []).map((piece) => letters(piece, props, layout!.isRightToLeft)),
-      );
-    } else if (type === "line" || type === "polygon" || type === "star" || type === "path") {
-      own.push(...outline(shape));
-    } else if (type === "frame" || type === "rectangle" || type === "ellipse") {
-      own.push(...boxShapes(shape));
+    if (shown.ids.has(id)) {
+      if (type === "text") {
+        const layout = texts.get(id);
+        own.push(
+          ...(layout?.pieces ?? []).map((piece) => letters(piece, props, layout!.isRightToLeft)),
+        );
+      } else if (type === "line" || type === "polygon" || type === "star" || type === "path") {
+        own.push(...outline(shape));
+      } else if (type === "frame" || type === "rectangle" || type === "ellipse") {
+        own.push(...boxShapes(shape));
+      }
     }
-    if (clips) {
+    const held = children.flatMap(drawn);
+    if (clips && held.length > 0) {
       const radii = fittedRadii(box, cornerRadii(props.corners) ?? []);
+      // Not its id, which may say what the part is.
+      const clip = `clip-${(clipCount += 1)}`;
       own.push(
-        make("clipPath", { id: `clip-${id}` }, [
+        make("clipPath", { id: clip }, [
           make("path", { d: boxPath({ x: 0, y: 0, width: box.width, height: box.height }, radii) }),
         ]),
-        make("g", { "clip-path": `url(#clip-${id})` }, held),
+        make("g", { "clip-path": `url(#${clip})` }, held),
       );
     } else own.push(...held);
     if (own.length === 0) return [];
-    const { name, opacity } = props;
+    const { opacity } = props;
     return [
       make(
         "g",
         {
-          "data-name": typeof name === "string" && name !== "" ? name : undefined,
           transform: placeAttribute(box, type === "line"),
           opacity: typeof opacity === "number" && opacity !== 1 ? opacity : undefined,
         },
@@ -259,7 +253,7 @@ export function drawingSvg({ node, area, size, texts, fontRules }: PreparedDrawi
   root.setAttribute("viewBox", `${area.x} ${area.y} ${width} ${height}`);
   const { name } = node.element.props;
   if (typeof name === "string" && name !== "") root.append(written("title", name));
-  if (texts.size > 0) {
+  if ([...texts.keys()].some((id) => shown.ids.has(id))) {
     // Every space counts, and letters are as wide at every size.
     const rule = "text{white-space:pre;text-rendering:geometricPrecision}";
     root.append(written("style", `${rule}\n${fontRules}`));

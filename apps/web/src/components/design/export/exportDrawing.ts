@@ -6,33 +6,21 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
-import {
-  type DesignBox,
-  type DesignSpace,
-  PAGE_SPACE,
-  placeIn,
-  spaceInside,
-  uprightAround,
-} from "../designGeometry";
-import { pathStrokeReach, strokeReach } from "../designOutline";
-import { boxStroke, strokeOutset, strokesOf } from "../designPaint";
+import { type DesignBox, PAGE_SPACE } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
 import { type DesignNode, type DesignTree, placeOf } from "../designTree";
-import { boundsOf, type DesignRect, type DesignSize, grown } from "../designView";
+import { boundsOf, type DesignRect, type DesignSize } from "../designView";
+import { inkOf, type Measured, type ShownParts, shownParts } from "./drawingInk";
 import { exportFonts, fontSheet } from "./exportFonts";
 import { type TextLayout, textLayout } from "./textLayout";
-
-/** What the browser says of the elements that it alone can measure. */
-export interface Measured {
-  readonly texts: ReadonlyMap<string, TextLayout>;
-  readonly paths: ReadonlyMap<string, DesignRect>;
-}
 
 export interface ExportDrawing extends Measured {
   /** Placed as it is on the page, turns of what holds it included. */
   readonly node: DesignNode;
   /** What the file shows, in the space of `node`'s holder. On whole units. */
   readonly area: DesignRect;
+  /** What of it can be seen. */
+  readonly shown: ShownParts;
   /** The element as HTML, from the canvas's own component. */
   readonly html: string;
 }
@@ -48,41 +36,6 @@ export function isHidden(tree: DesignTree, { element }: DesignNode): boolean {
 // ends with \n alone: XML would read \r as one more.
 const NOT_IN_XML = /[^\t\n\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
 export const xmlText = (text: string) => text.replace(NOT_IN_XML, "");
-
-/** What an element covers with all it shows, each part as an upright rectangle on the page. */
-function inkOf(node: DesignNode, space: DesignSpace, measured: Measured): Array<DesignRect> {
-  const { element, box, children, clips } = node;
-  const { id, type, props } = element;
-  if (props.hidden === true) return [];
-  const inside = spaceInside(space, box);
-  const own = { x: 0, y: 0, width: box.width, height: box.height };
-  const rects: Array<DesignRect | null | undefined> = [own];
-  if (type === "text") rects.push(measured.texts.get(id)?.ink);
-  else if (type === "path") {
-    const path = measured.paths.get(id);
-    const reach = Math.max(
-      0,
-      ...strokesOf(props.strokes).map(({ width }) => pathStrokeReach(width)),
-    );
-    if (path !== undefined) rects.push(grown(path, reach, reach));
-  } else if (type === "frame" || type === "rectangle" || type === "ellipse") {
-    const stroke = boxStroke(props.strokes);
-    const reach = stroke === undefined ? 0 : strokeOutset(stroke);
-    rects.push(grown(own, reach, reach));
-  }
-  const points =
-    type === "line" || type === "polygon" || type === "star"
-      ? strokesOf(props.strokes).flatMap(({ width }) => strokeReach(node, width) ?? [])
-      : [];
-  rects.push(boundsOf(points.map((point) => ({ ...point, width: 0, height: 0 }))));
-  return [
-    ...rects.flatMap((rect) =>
-      rect ? [uprightAround(placeIn(inside, { ...rect, rotation: 0 }))] : [],
-    ),
-    // What a frame cuts is inside its own box.
-    ...(clips ? [] : children.flatMap((child) => inkOf(child, inside, measured))),
-  ];
-}
 
 /** What a sum of turns leaves of a whole number. */
 const HAIR = 1e-3;
@@ -210,7 +163,15 @@ function drawn(node: DesignNode): ExportDrawing {
       left: `${-area.x}px`,
       top: `${-area.y}px`,
     });
-    return { node, area, texts, paths, html: xmlText(new XMLSerializer().serializeToString(page)) };
+    const shown = shownParts(node, { texts, paths });
+    return {
+      node,
+      area,
+      texts,
+      paths,
+      shown,
+      html: xmlText(new XMLSerializer().serializeToString(page)),
+    };
   } finally {
     root.unmount();
     host.remove();
@@ -239,7 +200,13 @@ export async function exportDrawing(
     ),
   ]);
   const drawing = drawn(node);
-  return { ...drawing, fonts, fontRules, size: drawing.area };
+  return {
+    ...drawing,
+    // A text that does not show needs no word about its font.
+    fonts: exportFonts(node, drawing.shown.ids),
+    fontRules,
+    size: drawing.area,
+  };
 }
 
 /** The drawing as a picture of a web page, drawn by the browser that draws the canvas. */

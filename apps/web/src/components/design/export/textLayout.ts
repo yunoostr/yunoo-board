@@ -1,8 +1,9 @@
 /** Where the browser puts each line of a text: an SVG breaks no lines of its own. */
 import type { DesignElement } from "@yunoo/contracts";
 
+import { type DesignPaint, isClear, solidFills } from "../designPaint";
 import { type DesignRun, runsOf } from "../designText";
-import { boundsOf, type DesignRect } from "../designView";
+import type { DesignRect } from "../designView";
 
 /** What is written in one go: on one line, with one look. */
 export interface TextPiece {
@@ -18,12 +19,13 @@ export interface TextPiece {
     readonly italic: boolean;
     readonly letterSpacing: string;
   };
+  readonly paint: Pick<DesignPaint, "color" | "opacity">;
+  /** Where its letters are, in the text's own space. */
+  readonly ink: DesignRect;
 }
 export interface TextLayout {
   readonly pieces: ReadonlyArray<TextPiece>;
   readonly isRightToLeft: boolean;
-  /** Where there are letters, which may be past the text's box. Null for an empty text. */
-  readonly ink: DesignRect | null;
 }
 
 /** How far down a line its letters stand, for one font. */
@@ -90,7 +92,6 @@ export function textLayout(
   const corner = drawn.getBoundingClientRect();
   const isRightToLeft = getComputedStyle(drawn).direction === "rtl";
   const pieces: Array<TextPiece> = [];
-  const inks: Array<DesignRect> = [];
   // Says where the letters themselves are: the room a font keeps for them is taller, or too narrow
   // for one that leans.
   const pen = document.createElement("canvas").getContext("2d");
@@ -120,6 +121,11 @@ export function textLayout(
     const key = [fontFamily, fontSize, fontWeight, fontStyle].join();
     let ascent = ascents.get(key);
     if (ascent === undefined) ascents.set(key, (ascent = ascentOf(span)));
+    const { color } = run.settings;
+    const paint =
+      typeof color === "string"
+        ? { color, opacity: 1 }
+        : (solidFills(props.fills).at(-1) ?? { color: "#000000", opacity: 1 });
     const isItalic = fontStyle !== "normal";
     const isUnderlined = style.textDecorationLine !== "none";
     if (pen !== null) pen.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
@@ -131,19 +137,13 @@ export function textLayout(
           if (part.index > 0) isInWord = false;
           const rect = rectOf(from + part.index, from + part.index + part[0].length);
           const text = recased(part[0], style.textTransform);
-          if (text.trim() === "" || rect.width === 0) continue;
+          if (text.trim() === "" || rect.width === 0 || isClear(paint)) continue;
           const y = rect.top - corner.top;
           const letters = pen?.measureText(text);
           const above = letters?.actualBoundingBoxAscent ?? ascent;
           const room = rect.height - ascent;
           const below = isUnderlined ? room : (letters?.actualBoundingBoxDescent ?? room);
           const before = Math.max(0, letters?.actualBoundingBoxLeft ?? 0);
-          inks.push({
-            x: rect.left - corner.left - before,
-            y: y + ascent - above,
-            width: before + Math.max(rect.width, letters?.actualBoundingBoxRight ?? 0),
-            height: above + below,
-          });
           pieces.push({
             run,
             text,
@@ -156,6 +156,13 @@ export function textLayout(
               italic: isItalic,
               letterSpacing,
             },
+            paint,
+            ink: {
+              x: rect.left - corner.left - before,
+              y: y + ascent - above,
+              width: before + Math.max(rect.width, letters?.actualBoundingBoxRight ?? 0),
+              height: above + below,
+            },
           });
         }
         isInWord &&= !/\s$/.test(node.data.slice(from, to));
@@ -163,5 +170,5 @@ export function textLayout(
       isInWord = false;
     }
   });
-  return { pieces, isRightToLeft, ink: boundsOf(inks) };
+  return { pieces, isRightToLeft };
 }

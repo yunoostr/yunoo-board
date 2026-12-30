@@ -214,6 +214,10 @@ may only read can export too. Nothing is sent to the server.
 - **An SVG is built from the elements, node by node** (`drawingSvg.ts`), never from HTML or a string.
   A name or a text can therefore only be text. The file has no script, no link and no address other
   than its own fonts.
+- **An SVG holds only what shows** (`drawingInk.ts`): not what every frame around it cuts away, nor
+  what is transparent, nor the names or ids of layers. The name of the exported element is its title.
+  A text cut in part is in it whole, and the panel says so. What another shape covers stays: the file
+  is there to be edited.
 - **Lines of text are read from the browser**, which is the one that broke them (`textLayout.ts`).
   An SVG has each line at its place, as text that can still be selected.
 - **A file says which fonts it does not hold.** Only the default font comes with the app. For any

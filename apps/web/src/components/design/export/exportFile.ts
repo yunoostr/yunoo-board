@@ -59,22 +59,25 @@ export async function paintPng(
   const { width, height } = pixelsOf(size, scale);
   const canvas = document.createElement("canvas");
   Object.assign(canvas, { width, height });
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (context === null) throw new Error("No canvas");
-  // Past its own limit, a browser paints nothing and says nothing.
-  context.fillRect(width - 1, height - 1, 1, 1);
-  if (context.getImageData(width - 1, height - 1, 1, 1).data[3] !== 255) {
-    throw new Error("The canvas is too large for this browser");
+  try {
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("No canvas");
+    // Past its own limit, a browser paints nothing and says nothing.
+    context.fillRect(width - 1, height - 1, 1, 1);
+    if (context.getImageData(width - 1, height - 1, 1, 1).data[3] !== 255) {
+      throw new Error("The canvas is too large for this browser");
+    }
+    context.clearRect(0, 0, width, height);
+    if (background !== null) {
+      context.fillStyle = background;
+      context.fillRect(0, 0, width, height);
+    }
+    context.drawImage(image, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (blob === null) throw new Error("The browser gave no picture");
+    return blob;
+  } finally {
+    // Gives the memory back now, not when the browser gets to it.
+    Object.assign(canvas, { width: 0, height: 0 });
   }
-  context.clearRect(0, 0, width, height);
-  if (background !== null) {
-    context.fillStyle = background;
-    context.fillRect(0, 0, width, height);
-  }
-  context.drawImage(image, 0, 0, width, height);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  // Gives the memory back now, not when the browser gets to it.
-  Object.assign(canvas, { width: 0, height: 0 });
-  if (blob === null) throw new Error("The browser gave no picture");
-  return blob;
 }

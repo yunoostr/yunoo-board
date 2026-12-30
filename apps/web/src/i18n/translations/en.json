@@ -25639,6 +25639,7 @@
     ["names"],
     ". The image shows the text in another font, as the drawing does here."
   ],
+  "7a373bac3a08e738": "A frame cuts some of the text. The file holds that text in full, even the part you do not see.",
   "50d3631a8d7c9bd4": [
     "Some characters use this device's own fonts, which are not in the file: ",
     ["characters"],

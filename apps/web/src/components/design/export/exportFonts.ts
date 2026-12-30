@@ -81,13 +81,13 @@ const SOME = 8;
 /** Characters that draw nothing. */
 const BLANK = /[\s\p{C}\u{FE00}-\u{FE0F}]/u;
 
-/** What the shown texts in `node` are drawn with. */
-export function exportFonts(node: DesignNode): ExportFonts {
+/** What the texts in `node` are drawn with: all but the hidden ones, or those among `shown`. */
+export function exportFonts(node: DesignNode, shown?: ReadonlySet<string>): ExportFonts {
   const lettersIn = new Map<string, Set<string>>();
   const visit = ({ element, children }: DesignNode) => {
     const { props, type } = element;
     if (props.hidden === true) return;
-    if (type === "text") {
+    if (type === "text" && shown?.has(element.id) !== false) {
       for (const { text, settings } of runsOf(props)) {
         const name = settings.fontFamily ?? props.fontFamily;
         const family = typeof name === "string" && name.trim() !== "" ? name : OWN_FONT;
