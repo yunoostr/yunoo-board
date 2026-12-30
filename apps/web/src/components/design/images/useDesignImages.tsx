@@ -26,9 +26,9 @@ import type { DesignCameraStore } from "../designCameras";
 import { updateOf } from "../designChanges";
 import type { CopiedDesign } from "../designClipboard";
 import { ToolButton } from "../DesignShapeTools";
-import { outlinePlace, type DesignNode, type DesignTree } from "../designTree";
+import { type DesignNode, type DesignTree, designTree, outlinePlace } from "../designTree";
 import { type DesignPoint, type DesignSize, pointAt } from "../designView";
-import { nameOfImage, type PlacedImage, placeImages } from "./imageChanges";
+import { nameOfImage, type PlacedImage, placeImages, STEP } from "./imageChanges";
 import { assetsIn, type DesignImageSource, useLoadedImages } from "./imageFiles";
 import {
   bringImage,
@@ -48,6 +48,12 @@ export interface DesignImages {
   readonly onCrop: (elementId: string) => void;
 }
 
+/** Where something goes, known before what it waits for. */
+export interface DesignPagePlace {
+  readonly page: string;
+  readonly at: DesignPoint;
+}
+
 interface Input {
   /** Null before the server is known. */
   readonly source: DesignImageSource | null;
@@ -60,8 +66,8 @@ interface Input {
   readonly canvas: RefObject<HTMLDivElement | null>;
   readonly change: (operations: ReadonlyArray<DesignOperation>) => boolean;
   readonly onSelect: (ids: ReadonlyArray<string>) => void;
-  /** Puts a copy down, once its images are there. */
-  readonly onBrought: (copied: CopiedDesign) => void;
+  /** Puts a copy down, on the page and around the point it was pasted at. */
+  readonly onBrought: (copied: CopiedDesign, place?: DesignPagePlace) => void;
   readonly onCrop: (elementId: string) => void;
 }
 
@@ -69,6 +75,13 @@ interface Placed {
   readonly operations: ReadonlyArray<DesignOperation>;
   readonly ids: ReadonlyArray<string>;
 }
+/** Where something goes, and how large it may be there. */
+interface Spot extends DesignPagePlace {
+  readonly room: DesignSize;
+}
+/** With the file it comes from, to say which one it was. */
+type BroughtImage = PlacedImage & { readonly fileName: string };
+type SaidProblem = ImportProblem | "too-late";
 
 const megabytes = DESIGN_IMAGE_LIMITS.bytes / 1024 / 1024;
 /** The share of what is seen that a new image takes at most. */
@@ -91,7 +104,7 @@ export function useDesignImages(input: Input) {
   const wanted = useRef<((files: ReadonlyArray<File>) => void) | null>(null);
   const [isOver, setIsOver] = useState(false);
   const [waiting, setWaiting] = useState(0);
-  // An upload takes a while: what it adds goes in the drawing as it is by then.
+  // An upload takes a while: what it adds goes in the drawing as it is by then, on its own page.
   const now = useRef(input);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- gives what ends later the drawing of its own time
   useLayoutEffect(() => {
@@ -104,7 +117,7 @@ export function useDesignImages(input: Input) {
     files: ReadonlyArray<File>,
     drawings?: Array<string>,
   ) => {
-    const added: Array<PlacedImage> = [];
+    const added: Array<BroughtImage> = [];
     const problems: Array<readonly [name: string, problem: ImportProblem]> = [];
     let wasAnimated = false;
     setWaiting((count) => count + files.length);
@@ -120,7 +133,7 @@ export function useDesignImages(input: Input) {
       else {
         const { asset, size } = result.success;
         if (result.success.wasAnimated) wasAnimated = true;
-        added.push({ asset, size, name: nameOfImage(file.name) });
+        added.push({ asset, size, name: nameOfImage(file.name), fileName: file.name });
       }
     }
     sayProblem(problems);
@@ -143,44 +156,56 @@ export function useDesignImages(input: Input) {
       ? outlinePlace(shown, selected).middle
       : (camera?.get() ?? null);
   };
-  /** Puts something new down around a point, or in the middle, on the drawing as it is by now. */
-  const putDown = (
-    at: DesignPoint | null,
-    make: (tree: DesignTree, place: DesignPoint, room: DesignSize) => Placed,
-  ) => {
-    const { tree: shown, camera, canvas, change, onSelect } = now.current;
-    const view = camera?.get() ?? null;
+  /** Where something new goes, known before any wait: another page may be open after it. */
+  const spotFor = (at: DesignPoint | null): Spot | null => {
+    const view = input.camera?.get() ?? null;
     const place = at ?? middle();
-    if (shown === null || view === null || place === null) return false;
-    const seen = canvas.current?.getBoundingClientRect();
-    const { operations, ids } = make(shown, place, {
+    if (tree === null || view === null || place === null) return null;
+    const seen = input.canvas.current?.getBoundingClientRect();
+    const room = {
       width: ((seen?.width ?? 1000) * ROOM) / view.zoom,
       height: ((seen?.height ?? 1000) * ROOM) / view.zoom,
-    });
-    const isDone = operations.length > 0 && change(operations);
-    if (isDone) onSelect(ids);
-    return isDone;
+    };
+    return { page: tree.page, at: place, room };
   };
-  const addSvg = (text: string, at: DesignPoint | null) => {
+  /** The drawing of a page as it is now. Null when nothing can be put there any more. */
+  const drawingOf = (page: string): DesignTree | null => {
+    const { canEdit: canStill, saved, tree: shown } = now.current;
+    if (!canStill || shown === null || !saved.has(page)) return null;
+    return shown.page === page ? shown : designTree(saved, page, shown.fonts);
+  };
+  /** Returns whether it was sent. */
+  const putDown = (page: string, { operations, ids }: Placed) => {
+    const { change, onSelect, tree: shown } = now.current;
+    if (!change(operations)) return false;
+    // Whoever went to another page is not taken away from what they do there.
+    if (shown?.page === page) onSelect(ids);
+    return true;
+  };
+  const addSvg = (text: string, spot: Spot | null) => {
     const read = readSvg(text);
     if (Result.isFailure(read)) return saySvg.problem(read.failure);
-    let { left } = read.success;
-    const isDone = putDown(at, (shown, place, room) => {
-      const placed = placeSvg(shown, read.success, gt`Pasted icons`, place, room);
-      left += placed.left;
-      if (placed.ids.length === 0) saySvg.problem("too-many-shapes");
-      return placed;
-    });
-    if (isDone) saySvg.left(left);
+    const drawing = spot === null ? null : drawingOf(spot.page);
+    if (spot === null || drawing === null) return saySvg.problem("too-late");
+    const placed = placeSvg(drawing, read.success, gt`Pasted icons`, spot.at, spot.room);
+    if (placed.ids.length === 0) return saySvg.problem("too-many-shapes");
+    if (putDown(spot.page, placed)) saySvg.left(read.success.left + placed.left);
   };
   const add = async (files: ReadonlyArray<File>, at: DesignPoint | null) => {
     if (source === null || !canAdd || files.length === 0) return;
+    const spot = spotFor(at);
     const drawings: Array<string> = [];
     const images = await bringIn(source, files, drawings);
     if (images.length > 0) {
-      putDown(at, (shown, place, room) => placeImages(shown, images, place, room));
+      const drawing = spot === null ? null : drawingOf(spot.page);
+      if (spot === null || drawing === null) sayProblem(tooLate(images));
+      else putDown(spot.page, placeImages(drawing, images, spot.at, spot.room));
     }
-    for (const text of drawings) addSvg(text, at);
+    drawings.forEach((text, index) => {
+      // A little further each time, so none hides another.
+      const by = index * STEP;
+      addSvg(text, spot && { ...spot, at: { x: spot.at.x + by, y: spot.at.y + by } });
+    });
   };
   const choose = (isSeveral: boolean, use: (files: ReadonlyArray<File>) => void) => {
     if (chooser.current === null || !canAdd) return;
@@ -193,10 +218,11 @@ export function useDesignImages(input: Input) {
     choose(false, async (files) => {
       if (source === null) return;
       const [image] = await bringIn(source, files);
-      const element = now.current.saved.get(elementId);
-      if (image !== undefined && element !== undefined) {
-        now.current.change([updateOf(element, patch(image.asset, element))]);
-      }
+      if (image === undefined) return;
+      const { canEdit: canStill, saved, change } = now.current;
+      const element = saved.get(elementId);
+      if (!canStill || element === undefined) return sayProblem(tooLate([image]));
+      change([updateOf(element, patch(image.asset, element))]);
     });
 
   /**
@@ -212,17 +238,22 @@ export function useDesignImages(input: Input) {
       (from.environmentId === source.environmentId &&
         JSON.stringify(from.target) === JSON.stringify(source.target));
     if (assets.length === 0 || isHere) return input.onBrought(copied);
+    const page = tree?.page;
+    const at = input.camera?.get() ?? null;
     void (async () => {
       setWaiting((count) => count + 1);
       const brought = await Promise.all(assets.map((asset) => bringImage(source, from, asset)));
       setWaiting((count) => count - 1);
-      if (brought.every(Boolean)) return now.current.onBrought(copied);
+      const isThere = page !== undefined && at !== null && drawingOf(page) !== null;
+      const isBrought = brought.every(Boolean);
+      if (isBrought && isThere) return now.current.onBrought(copied, { page, at });
       toastManager.add(
         stackedThreadToast({
           type: "error",
           title: gt`This copy could not be pasted`,
-          description:
-            from.environmentId === source.environmentId
+          description: isBrought
+            ? gt`Where it was going was deleted, or can no longer be changed. Paste it again.`
+            : from.environmentId === source.environmentId
               ? gt`Its images could not be read. Check your connection, then copy it again.`
               : gt`Its images are on another server. Add them to this design from their files.`,
         }),
@@ -234,7 +265,7 @@ export function useDesignImages(input: Input) {
     const files = [...clipboardData.files];
     const text = clipboardData.getData("text/plain");
     // Some apps copy a picture of the SVG beside its code.
-    if (canEdit && isSvg(text)) addSvg(text, null);
+    if (canEdit && isSvg(text)) addSvg(text, spotFor(null));
     else if (canAdd && files.length > 0) void add(files, null);
     else return false;
     return true;
@@ -330,7 +361,7 @@ export function useDesignImages(input: Input) {
 
 function useSvgMessages() {
   const gt = useGT();
-  const describe = (problem: SvgProblem) => {
+  const describe = (problem: SvgProblem | "too-late") => {
     switch (problem) {
       case "too-large":
         return gt`The file is too large. An SVG can be up to ${{ size: LONGEST_SVG / 1024 / 1024 }} MB.`;
@@ -340,10 +371,12 @@ function useSvgMessages() {
         return gt`The file is damaged and cannot be read.`;
       case "empty":
         return gt`There is no shape to draw in it.`;
+      case "too-late":
+        return gt`Where it was going was deleted, or can no longer be changed. Add it again.`;
     }
   };
   return {
-    problem: (problem: SvgProblem) => {
+    problem: (problem: SvgProblem | "too-late") => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -371,10 +404,14 @@ function useSvgMessages() {
   };
 }
 
+/** Those that are there once nothing can be put in the drawing any more. */
+const tooLate = (images: ReadonlyArray<BroughtImage>) =>
+  images.map(({ fileName }) => [fileName, "too-late"] as const);
+
 /** Says once for each thing that is wrong which files it is about. */
 function useImportProblems() {
   const gt = useGT();
-  const describe = (problem: ImportProblem) => {
+  const describe = (problem: SaidProblem) => {
     const pixels = DESIGN_IMAGE_LIMITS.pixels / 1_000_000;
     const side = DESIGN_IMAGE_LIMITS.side;
     const full = DESIGN_IMAGE_LIMITS.designBytes / 1024 / 1024;
@@ -391,11 +428,13 @@ function useImportProblems() {
         return gt`This design already holds ${{ size: full }} MB of images, the most it can.`;
       case "gone":
         return gt`The file is no longer there. Choose it again.`;
+      case "too-late":
+        return gt`Where it was going was deleted, or can no longer be changed. Add it again.`;
       case null:
         return gt`Check your connection, then try again.`;
     }
   };
-  return (problems: ReadonlyArray<readonly [name: string, problem: ImportProblem]>) => {
+  return (problems: ReadonlyArray<readonly [name: string, problem: SaidProblem]>) => {
     for (const kind of new Set(problems.map(([, problem]) => problem))) {
       const names = problems.flatMap(([name, problem]) => (problem === kind ? [name] : []));
       const shown = names.slice(0, MOST_NAMES).join(", ");

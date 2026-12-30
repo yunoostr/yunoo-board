@@ -14,8 +14,10 @@ import {
   ChevronDownIcon,
   FrameIcon,
   HandIcon,
+  MessageSquarePlusIcon,
   MessageSquareTextIcon,
   MousePointer2Icon,
+  PenToolIcon,
   ShapesIcon,
   TypeIcon,
 } from "lucide-react";
@@ -48,6 +50,7 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { cn, randomUUID } from "~/lib/utils";
 
+import { useDesignCommenting } from "./comments/useDesignCommenting";
 import { DesignCanvas, type DesignCanvasProps, type DesignTool } from "./DesignCanvas";
 import {
   allBeside,
@@ -118,15 +121,18 @@ import {
   zoomedAt,
 } from "./designView";
 import { DesignWelcome } from "./DesignWelcome";
-import { uprightAround } from "./designGeometry";
+import { pointOfShare, uprightAround } from "./designGeometry";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
 import "./fonts/designFontFiles";
+import { PenBar } from "./pen/PenBar";
+import { PenFields } from "./pen/PenFields";
+import { usePen } from "./pen/usePen";
 import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 import { useDesignSize } from "./useDesignSize";
 import { useImageCrop } from "./images/DesignImageCrop";
-import { useDesignImages } from "./images/useDesignImages";
+import { type DesignPagePlace, useDesignImages } from "./images/useDesignImages";
 import { DesignExport, DesignExportButton } from "./export/DesignExport";
 
 export interface DesignEditorProps {
@@ -150,6 +156,8 @@ export interface DesignEditorProps {
         readonly isLooking: boolean;
         /** Back to the present drawing. */
         readonly onLeave?: () => void;
+        /** Closes the panel, for another one in its place. */
+        readonly onClose?: () => void;
       }
     | undefined;
   /** Absent before the server is known. */
@@ -161,6 +169,8 @@ const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | und
   { tool: "hand", key: "h" },
   { tool: "frame", key: "f" },
   { tool: "text", key: "t" },
+  { tool: "pen", key: "p" },
+  { tool: "comment", key: "c" },
   ...SHAPE_TOOLS.flatMap(({ tool, key, shift }) =>
     key === undefined ? [] : [{ tool, key, shift }],
   ),
@@ -240,12 +250,40 @@ export function DesignEditor({
     onLeaveVersion: history?.onLeave,
     onSelect: (id) => setSelection([id]),
   });
+  const isCommenting = tool === "comment";
+  const {
+    hasTool: hasCommentTool,
+    canComment,
+    onPoint,
+    renderPins,
+    panel: commentsPanel,
+  } = useDesignCommenting({
+    environmentId,
+    fileKey,
+    messages,
+    file,
+    elements,
+    tree,
+    size,
+    canEdit,
+    isOn: isCommenting,
+    canvas,
+    onTurn: (isOn) => chooseTool(isOn ? "comment" : "select"),
+  });
+  // The history was opened from its button, or the design can no longer be changed.
+  if (isCommenting && (!canComment || history?.panel !== undefined)) setTool("select");
+  const panel = commentsPanel ?? history?.panel;
   // Before the file is there, the page it was last open on says where it was looked at.
   const cameraPageId = page?.id ?? shownPageId;
   const camera = cameraPageId === null ? null : designCamera(`${environmentId}:${cameraPageId}`);
 
   const focusCanvas = () => canvas.current?.focus({ preventScroll: true });
   const chooseTool = (next: DesignTool) => {
+    if (next === "comment") {
+      if (!canComment) return;
+      history?.onClose?.();
+      setSelection([]);
+    }
     if (next === "select" || next === "hand" || canEdit) setTool(next);
     focusCanvas();
   };
@@ -321,22 +359,37 @@ export function DesignEditor({
     if (element !== undefined) change([updateOf(element, props)]);
   };
   const canChangeSelected = canEdit && changeable.length > 0;
+  const revision = file?.revision ?? 0;
+  const pen = usePen({
+    tree,
+    revision,
+    selectedIds,
+    tool,
+    canEdit,
+    onChange: changeTogether,
+    onSelect: (id) => setSelection([id]),
+    onTool: setTool,
+  });
+  // The size it opens from makes room for the points.
+  if (isBubbleOpen && pen.state !== null) setIsBubbleOpen(false);
 
   const turn = (way: "undo" | "redo") => {
-    if (design === null || !canEdit) return;
+    if (design === null || !canEdit || (way === "undo" && pen.undoStart())) return;
     setPreview(undefined);
     const shown = design.turn(way);
     if (shown !== null && shown !== page?.id) showDesignPage(fileKey, shown);
     focusCanvas();
   };
-  const revision = file?.revision ?? 0;
   const deleteSelected = () => {
     if (tree !== null) changeTogether(deleteAll(tree, selectedIds, revision));
   };
-  const putDown = (copied: CopiedDesign) => {
+  /** On the page that is open, or at `place`, for a copy that had to wait for its images. */
+  const putDown = (copied: CopiedDesign, place?: DesignPagePlace) => {
     if (tree === null || !canEdit) return;
-    const { operations, ids, rect } = pasteDesign(tree, copied, camera?.get() ?? MIDDLE);
-    if (!change(operations)) return;
+    const isHere = place === undefined || place.page === tree.page;
+    const on = isHere ? tree : designTree(saved, place.page, fonts);
+    const { operations, ids, rect } = pasteDesign(on, copied, place?.at ?? camera?.get() ?? MIDDLE);
+    if (!change(operations) || !isHere) return;
     setSelection(ids);
     setTool("select");
     move((view, within) => revealed(view, rect, within));
@@ -575,6 +628,13 @@ export function DesignEditor({
     if (shiftKey && code === "Digit2") return showSelected;
     if (key === "+" || key === "=") return () => zoomBy(1);
     if (key === "-") return () => zoomBy(-1);
+    // On a button, it presses the button.
+    if (key === "Enter" && event.target !== canvas.current) return null;
+    const penAction = pen.keyAction(key);
+    if (penAction !== null) return penAction;
+    if (key === "Enter") {
+      return selected?.element.type === "path" ? () => pen.enter(selected.element.id) : null;
+    }
     if (key === "Delete" || key === "Backspace") return canChangeSelected ? deleteSelected : null;
     if (key === "Escape") {
       if (tool !== "select") return () => setTool("select");
@@ -586,7 +646,13 @@ export function DesignEditor({
     const found = KEYS.find(
       (each) => each.key === key.toLowerCase() && (each.shift ?? false) === shiftKey,
     );
-    return found === undefined ? null : () => chooseTool(found.tool);
+    if (found === undefined) return null;
+    return () => {
+      chooseTool(found.tool);
+      // Without a pointer, the element is the selected one.
+      if (found.tool !== "comment" || tree === null || selected === null) return;
+      onPoint(selected.element.id, pointOfShare(outlinePlace(tree, selected), { x: 1, y: 0 }));
+    };
   };
 
   const arranged = { tree: tree!, ids: selectedIds, disabled: !canChangeSelected };
@@ -596,6 +662,16 @@ export function DesignEditor({
         <DesignAlignFields {...arranged} onChange={changeTogether} />
         {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
+        ) : null}
+        {selected?.element.type === "path" ? (
+          <PenFields
+            pen={pen}
+            disabled={!canChangeSelected}
+            onEnter={() => {
+              pen.enter(selected.element.id);
+              focusCanvas();
+            }}
+          />
         ) : null}
         {/* Colors and effects are those of one element: several show none, so none changes unseen. */}
         {selected === null ? null : (
@@ -701,7 +777,7 @@ export function DesignEditor({
           node={selected}
           isSeveral={chosen.length > 1}
           // The side panel has it already, where there is one.
-          className={history?.panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
+          className={panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
         />
         {history?.button}
         {onToggleMaximized === undefined ? null : (
@@ -723,7 +799,7 @@ export function DesignEditor({
       <div
         className={cn(
           "flex min-h-0 flex-1",
-          history?.panel !== undefined && "flex-col @min-[40rem]/design:flex-row",
+          panel !== undefined && "flex-col @min-[40rem]/design:flex-row",
         )}
       >
         <aside className="@min-[60rem]/design:flex hidden w-58 shrink-0 flex-col border-border border-e">
@@ -752,6 +828,7 @@ export function DesignEditor({
             onSelect={(ids) => {
               setSelection(ids);
               setOpenFill(undefined);
+              pen.release();
             }}
             onChange={change}
             onMenu={(event) => {
@@ -769,6 +846,9 @@ export function DesignEditor({
             onWrite={write}
             frameName={frameName}
             gradientId={openFill?.id ?? null}
+            pen={pen}
+            onPoint={onPoint}
+            renderPins={renderPins}
             renderSize={({ width, height, count, isLine, isStill }) => {
               const size = isLine ? sizeText.length(width) : sizeText.size({ width, height });
               const text = count > 1 ? gt`${{ elements: severalText }}, ${{ size }}` : size;
@@ -834,10 +914,10 @@ export function DesignEditor({
             isLoaded={page !== null}
             canEdit={canEdit}
             isPageEmpty={top.length === 0 && !isLooking}
-            isDrawing={tool !== "select" && tool !== "hand"}
+            isDrawing={tool !== "select" && tool !== "hand" && !isCommenting}
             canvas={canvas}
           />
-          <div className="pointer-events-none absolute inset-x-2 bottom-4 flex flex-col items-center gap-2">
+          <div className="@container/tools pointer-events-none absolute inset-x-2 bottom-4 flex flex-col items-center gap-2">
             {isAdding && canEdit ? (
               <div className="popup-surface pointer-events-auto flex items-center gap-2 rounded-xl py-1 ps-3 pe-1 text-xs">
                 <T>Tap each element to select</T>
@@ -845,6 +925,9 @@ export function DesignEditor({
                   <T context="ends the selection of several elements">Done</T>
                 </Button>
               </div>
+            ) : null}
+            {crop.open === null && canEdit && (tool === "pen" || pen.state !== null) ? (
+              <PenBar pen={pen} onUsed={focusCanvas} />
             ) : null}
             {crop.open !== null ? (
               crop.open.bar
@@ -858,7 +941,8 @@ export function DesignEditor({
               <div
                 role="toolbar"
                 aria-label={gt`Tools`}
-                className="popup-surface pointer-events-auto flex items-center gap-1 rounded-xl p-1"
+                // Closer together on a small phone, where every tool still has to fit.
+                className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[28rem]/tools:gap-0.5 @max-[28rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[28rem]/tools:[&>button]:w-8 @max-[28rem]/tools:[&>button[aria-haspopup]]:w-6"
               >
                 <ToolButton
                   icon={MousePointer2Icon}
@@ -886,6 +970,14 @@ export function DesignEditor({
                 <FrameFormats disabled={!canEdit} onChoose={chooseFrame} />
                 <ShapeTools tool={tool} disabled={!canEdit} onChoose={chooseTool} />
                 <ToolButton
+                  icon={PenToolIcon}
+                  label={gt({ context: "design tool, draws curves" })`Pen`}
+                  shortcut="P"
+                  active={tool === "pen"}
+                  disabled={!canEdit}
+                  onClick={() => chooseTool("pen")}
+                />
+                <ToolButton
                   icon={TypeIcon}
                   label={gt({ context: "design tool, writes on the canvas" })`Text`}
                   shortcut="T"
@@ -894,11 +986,24 @@ export function DesignEditor({
                   onClick={() => chooseTool("text")}
                 />
                 {images.tool}
+                {hasCommentTool ? (
+                  <>
+                    <Separator orientation="vertical" className="mx-1 h-5" />
+                    <ToolButton
+                      icon={MessageSquarePlusIcon}
+                      label={gt({ context: "design tool, leaves a note on an element" })`Comment`}
+                      shortcut="C"
+                      active={isCommenting}
+                      disabled={!canComment}
+                      onClick={() => chooseTool("comment")}
+                    />
+                  </>
+                ) : null}
               </div>
             )}
           </div>
         </div>
-        {history?.panel ?? (
+        {panel ?? (
           <aside className="@min-[60rem]/design:block hidden w-65 shrink-0 overflow-y-auto border-border border-s">
             {chosen.length === 0 ? (
               <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />

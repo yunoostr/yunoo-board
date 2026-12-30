@@ -53,6 +53,11 @@ import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { mendJoinedAssets, moveDesignAssets, useDesignAssets } from "./assets/designAssetRows.ts";
 import {
+  outsideComments,
+  outsideCommentsForBots,
+  readCommentedElements,
+} from "./comments/commentedElements.ts";
+import {
   designLockOver,
   type DesignNode,
   type DesignPlan,
@@ -568,6 +573,16 @@ const make = Effect.gen(function* () {
     } satisfies DesignWork;
   });
 
+  /** The only elements that a bot's present work may change. Null for any that are not locked. */
+  const commentedFor = Effect.fn("DesignFiles.commentedFor")(function* (caller: DesignCaller) {
+    if (caller.type === "owner") return null;
+    const shell = yield* readShell(caller.threadId);
+    const runId = shell?.activeRunId ?? shell?.latestRunId ?? null;
+    return runId === null
+      ? null
+      : yield* storage(readCommentedElements(threads, caller.threadId, runId));
+  });
+
   /** What the user locked is out of a bot's reach, whatever version the bot read. */
   const checkLocks = Effect.fn("DesignFiles.checkLocks")(function* (
     fileId: string,
@@ -623,6 +638,8 @@ const make = Effect.gen(function* () {
     >;
     /** For operations the caller did not write: what changed after this revision is not undone. */
     readonly seenRevision?: number;
+    /** The work answers comments on these elements, and changes nothing else. */
+    readonly commented?: ReadonlySet<string> | null;
   }
 
   const applyBatch = Effect.fn("DesignFiles.applyBatch")(function* <E, R>(
@@ -713,6 +730,16 @@ const make = Effect.gen(function* () {
     const isKept = work.kind !== "drawn";
     const drawn = planDesignBatch({ nodes, props, operations, revision, now, isKept });
     if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, drawn);
+    if (batch.commented != null) {
+      const after = Result.isSuccess(drawn)
+        ? new Map(drawn.success.nodes.map((node) => [node.id, node]))
+        : undefined;
+      const { commented } = batch;
+      const outside = outsideComments({ nodes, operations, after, commented });
+      if (outside !== undefined) {
+        return yield* refuse("not-allowed", outsideCommentsForBots(outside, commented));
+      }
+    }
     const unseen =
       seenRevision === undefined || Result.isFailure(drawn)
         ? []
@@ -855,12 +882,14 @@ const make = Effect.gen(function* () {
             ),
           );
     const work = yield* workOf(caller);
+    const commented = yield* commentedFor(caller);
     const { batchId, operations } = input;
     return yield* save(
       owner,
       {
         batchId,
         asked: { by, operations },
+        commented,
         plan: () => Effect.succeed({ work, operations }),
       },
       by,

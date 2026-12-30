@@ -1,7 +1,9 @@
 import { fileOf } from "../../../../test/designFile";
 import { render } from "../../../../test/render";
+import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import {
   type DesignAddAssetInput,
+  DesignElementId,
   type DesignOperation,
   EnvironmentId,
   ThreadId,
@@ -12,6 +14,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { copyDesign, DESIGN_CLIPBOARD, writeCopied } from "../designClipboard";
+import { showDesignPage } from "../designCameras";
 import { DesignEditor, type DesignEditorProps } from "../DesignEditor";
 import { designTree } from "../designTree";
 import { keepImage } from "./imageFiles";
@@ -20,11 +23,14 @@ const server = vi.hoisted(() => ({
   hasImages: true,
   added: [] as Array<DesignAddAssetInput>,
   uploads: 0,
+  /** What the server waits for before it answers. */
+  gate: Promise.resolve(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("~/state/environments", async (original) => ({
   ...(await original<typeof import("~/state/environments")>()),
   useEnvironment: () => ({
+    connection: { phase: "connected" },
     serverConfig: { environment: { capabilities: { designImages: server.hasImages } } },
   }),
 }));
@@ -34,8 +40,9 @@ vi.mock("~/state/design", async (original) => ({
     addAsset: {
       label: "add",
       run: (_: object, { input }: { readonly input: DesignAddAssetInput }) =>
-        Effect.sync(() => {
+        Effect.promise(async () => {
           server.added.push(input);
+          await server.gate;
           return { asset: "new", mimeType: "image/png" };
         }),
     },
@@ -88,43 +95,51 @@ const DRAWN = fileOf(
 let files = 0;
 const open = async (hasImages = true, drawing = DRAWN) => {
   await makePhoto();
-  Object.assign(server, { hasImages, added: [], uploads: 0 });
+  Object.assign(server, { hasImages, added: [], uploads: 0, gate: Promise.resolve() });
   toast.mockClear();
   sent.mockClear();
   await page.viewport(1280, 720);
-  const design: DesignEditorProps["design"] = {
-    file: { format: 1, revision: 1, elements: drawing, batches: [] },
-    elements: drawing,
-    failure: null,
-    error: null,
-    refresh: () => {},
-    change: sent,
-    canUndo: false,
-    canRedo: false,
-    turn: () => null,
-  };
-  const threadId = ThreadId.make("here");
-  const screen = await render(
-    <div style={{ display: "flex", width: 1200, height: 700 }}>
-      <DesignEditor
-        environmentId={EnvironmentId.make("server")}
-        fileKey={`images-${++files}`}
-        design={design}
-        readOnly={false}
-        maximized
-        onToggleMaximized={() => {}}
-        messages={{
-          design: { type: "thread", threadId },
-          threadId,
-          draftTarget: { environmentId: EnvironmentId.make("server"), threadId },
-          canPointAt: false,
-        }}
-      />
-    </div>,
-  );
+  const fileKey = `images-${++files}`;
+  const screen = await render(editorOf(fileKey, drawing));
   await expect.poll(() => document.querySelector('[data-design-element="box"]')).not.toBeNull();
-  return screen;
+  return Object.assign(screen, {
+    /** What the editor shows from now on: the drawing, or an older version of it. */
+    show: (elements: DesignElements, isLooking = false) =>
+      screen.rerender(editorOf(fileKey, elements, isLooking)),
+    openPage: (id: string) => showDesignPage(fileKey, id),
+  });
 };
+const threadId = ThreadId.make("here");
+const designWith = (elements: DesignElements): DesignEditorProps["design"] => ({
+  file: { format: 1, revision: 1, elements, batches: [] },
+  elements,
+  failure: null,
+  error: null,
+  refresh: () => {},
+  change: sent,
+  canUndo: false,
+  canRedo: false,
+  turn: () => null,
+});
+const editorOf = (fileKey: string, elements: DesignElements, isLooking = false) => (
+  <div style={{ display: "flex", width: "min(1200px, 100vw)", height: 700 }}>
+    <DesignEditor
+      environmentId={EnvironmentId.make("server")}
+      fileKey={fileKey}
+      design={designWith(elements)}
+      history={{ button: null, isLooking }}
+      readOnly={false}
+      maximized
+      onToggleMaximized={() => {}}
+      messages={{
+        design: { type: "thread", threadId },
+        threadId,
+        draftTarget: { environmentId: EnvironmentId.make("server"), threadId },
+        canPointAt: false,
+      }}
+    />
+  </div>
+);
 const drawn = (id: string) =>
   page.elementLocator(document.querySelector(`[data-design-element="${id}"]`)!);
 const select = (id: string) => drawn(id).click({ force: true });
@@ -254,6 +269,28 @@ it("gives an image that filled its frame the size of its crop", async () => {
 
 it("brings the images of a copy from another design before it is put down", async () => {
   await using _ = await open();
+  pasteFromElsewhere();
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  expect(server.added).toMatchObject([
+    { from: { type: "design", target: { threadId: "other" }, asset: "old" } },
+  ]);
+  expect(sent.mock.calls[0]![0]).toMatchObject([{ type: "create", props: { asset: "old" } }]);
+});
+
+const TWO_PAGES: DesignElements = new Map([
+  ...DRAWN,
+  ["second", { ...DRAWN.get("page")!, id: DesignElementId.make("second"), order: "b0" }],
+]);
+const without = (elements: DesignElements, ...ids: ReadonlyArray<string>): DesignElements =>
+  new Map([...elements].filter(([id]) => !ids.includes(id)));
+/** Holds the answer of the server until `answer` is called. */
+const holdServer = () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  server.gate = promise;
+  return resolve;
+};
+const isAsked = () => expect.poll(() => server.added.length).toBe(1);
+const pasteFromElsewhere = () => {
   const target = { type: "thread", threadId: ThreadId.make("other") } as const;
   const from = { environmentId: EnvironmentId.make("server"), target };
   const copied = copyDesign(designTree(DRAWN, "page", 0), DRAWN, ["picture"], false, from)!;
@@ -263,9 +300,92 @@ it("brings the images of a copy from another design before it is put down", asyn
     .getByRole("application")
     .element()
     .dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+};
+
+it("puts an image on the page it was dropped on, when another one is open by then", async () => {
+  await using screen = await open(true, TWO_PAGES);
+  const answer = holdServer();
+  drop(new File([photo], "sea.png"), "board");
+  await isAsked();
+  screen.openPage("second");
+  await expect.poll(() => document.querySelector('[data-design-element="box"]')).toBeNull();
+  answer();
   await expect.poll(() => sent.mock.calls.length).toBe(1);
-  expect(server.added).toMatchObject([{ from: { type: "design", target, asset: "old" } }]);
-  expect(sent.mock.calls[0]![0]).toMatchObject([{ type: "create", props: { asset: "old" } }]);
+  expect(sent.mock.calls[0]![0]).toMatchObject([
+    { type: "create", parentId: "board", props: { x: 160, y: 130 } },
+  ]);
+  expect(toast).not.toHaveBeenCalled();
+});
+
+it("puts a copy on the page it was pasted on, when another one is open by then", async () => {
+  await using screen = await open(true, without(TWO_PAGES, "picture"));
+  const answer = holdServer();
+  pasteFromElsewhere();
+  await isAsked();
+  screen.openPage("second");
+  await expect.poll(() => document.querySelector('[data-design-element="box"]')).toBeNull();
+  answer();
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  expect(sent.mock.calls[0]![0]).toMatchObject([{ type: "create", parentId: "board" }]);
+});
+
+const replace = async (screen: Awaited<ReturnType<typeof open>>) => {
+  await select("picture");
+  await screen.getByRole("button", { name: "Replace" }).click();
+  await userEvent.upload(chooser(), new File([photo], "sea.png"));
+};
+const fill = async (screen: Awaited<ReturnType<typeof open>>) => {
+  await select("box");
+  await screen.getByRole("button", { name: /^Fill, / }).click();
+  await screen.getByRole("button", { name: "Image", exact: true }).click();
+  await userEvent.upload(chooser(), new File([photo], "sea.png"));
+};
+const dropIt = () => drop(new File([photo], "sea.png"), "board");
+const NOT_ADDED = "“sea.png” was not added";
+it.each([
+  ["a dropped image", "an older version is open", dropIt, DRAWN, true, NOT_ADDED],
+  ["a dropped image", "its page is gone", dropIt, null, false, NOT_ADDED],
+  ["another image", "an older version is open", replace, DRAWN, true, NOT_ADDED],
+  ["another image", "its element is gone", replace, without(DRAWN, "picture"), false, NOT_ADDED],
+  ["an image as a fill", "an older version is open", fill, DRAWN, true, NOT_ADDED],
+  ["a copy", "an older version is open", pasteFromElsewhere, DRAWN, true, "could not be pasted"],
+  ["a copy", "its page is gone", pasteFromElsewhere, null, false, "could not be pasted"],
+] as const)(
+  "says that %s was not added when %s by then",
+  async (_, _when, bring, then, isLooking, said) => {
+    await using screen = await open(true, TWO_PAGES);
+    const answer = holdServer();
+    await bring(screen);
+    await isAsked();
+    await screen.show(
+      then ?? without(TWO_PAGES, "page", ...without(DRAWN, "page").keys()),
+      isLooking,
+    );
+    answer();
+    await expect.poll(() => toast.mock.calls.length).toBe(1);
+    expect(JSON.stringify(toast.mock.calls[0])).toContain(said);
+    expect(JSON.stringify(toast.mock.calls[0])).toContain("can no longer be changed");
+    expect(sent).not.toHaveBeenCalled();
+  },
+);
+
+it("has room for every tool on one line of a small phone", async () => {
+  await using screen = await open();
+  await page.viewport(360, 740);
+  const bar = screen.getByRole("toolbar", { name: "Tools" }).element();
+  for (const name of [/^Select/, /^Pen/, /^Image/, /^Comment/]) {
+    await expect.element(screen.getByRole("button", { name }).first()).toBeVisible();
+  }
+  const { left, right } = bar.getBoundingClientRect();
+  expect(left).toBeGreaterThanOrEqual(8);
+  expect(right).toBeLessThanOrEqual(352);
+  const lines = new Set(
+    [...bar.children].map((tool) => {
+      const { top, height } = tool.getBoundingClientRect();
+      return Math.round(top + height / 2);
+    }),
+  );
+  expect(lines.size).toBe(1);
 });
 
 it("makes layers of the code of an SVG, and says what it left out", async () => {
