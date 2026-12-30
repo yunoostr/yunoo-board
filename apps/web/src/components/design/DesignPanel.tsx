@@ -157,7 +157,8 @@ function OpenDesign({
         messages={{
           design: target,
           threadId,
-          draftTarget: canPointAt && !readOnly ? draftTarget : null,
+          draftTarget,
+          canPointAt: canPointAt && !readOnly,
         }}
         history={
           hasVersions

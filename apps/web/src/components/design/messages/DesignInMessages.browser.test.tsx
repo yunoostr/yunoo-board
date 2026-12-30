@@ -119,7 +119,7 @@ const open = async (first: Given = {}) => {
           maximized
           onToggleMaximized={undefined}
           history={{ button: null, isLooking, onLeave }}
-          messages={{ design, threadId, draftTarget: canPointAt ? (draft ?? threadRef) : null }}
+          messages={{ design, threadId, draftTarget: draft ?? threadRef, canPointAt }}
         />
       </div>
     );
@@ -298,6 +298,30 @@ describe("selecting an element in Design", () => {
     await press("home");
     await expect.poll(selected).toBe("home");
     expect(screen.draft()).toBeNull();
+  });
+
+  it.each([
+    ["the message has a bot to read it", { canPointAt: false }],
+    ["an old version is left", { isLooking: true }],
+  ])("goes into the message once %s", async (_, before) => {
+    await using screen = await open(before);
+    await press("home");
+    await expect.poll(selected).toBe("home");
+    expect(screen.pointedAt()).toEqual([]);
+    await screen.show({});
+    await expect.poll(screen.pointedAt).toEqual(["home"]);
+  });
+
+  it("does not take one of several for the only one because the other went meanwhile", async () => {
+    await using screen = await open({ canPointAt: false });
+    await press("home");
+    await press("cart", ["Shift"]);
+    await expect.poll(selectedCount).toBe(2);
+    screen.write("align these two");
+    await screen.show({ canPointAt: false, saved: all("cart") });
+    await screen.show({ saved: all("cart") });
+    await expect.poll(selectedCount).toBe(1);
+    expect(screen.draft()?.prompt).toBe("align these two");
   });
 
   it("is not a draft of its own", async () => {
