@@ -7,11 +7,11 @@ const clock = vi.hoisted(() => ({ at: 0 }));
 const Box = vi.hoisted(() => (props: { readonly children?: ReactNode }) => props.children);
 
 vi.mock("react-native", () => ({ View: Box }));
-vi.mock("gt-react-native", () => ({
-  useGT: () => (first: TemplateStringsArray | { readonly context: string }) =>
-    Array.isArray(first) ? first.join("…") : (text: TemplateStringsArray) => text.join("…"),
-  useMessages: () => String,
-}));
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  const sourceGT = await gt.getGT();
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+});
 vi.mock("../../state/bot-directory", () => ({ useEnvironmentBots: () => [] }));
 vi.mock("../chat/ChatSheet", () => ({
   ChatSheet: Box,
