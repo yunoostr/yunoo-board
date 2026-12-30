@@ -70,6 +70,7 @@ import {
   type DesignTree,
   designTree,
   holderAt,
+  isInside,
   isLocked,
   nodesAt,
   nodesTouching,
