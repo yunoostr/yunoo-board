@@ -302,6 +302,7 @@ beforeEach(() => {
       kind: "listed",
       list,
       isAway: false,
+      isStale: false,
     },
     source,
     detail: unsure,

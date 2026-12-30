@@ -353,13 +353,14 @@ const single = (over: Partial<Automation> = {}, graph = DAILY): Automation => ({
 });
 const listed = (
   automations: ReadonlyArray<AutomationSummary>,
-  over: { readonly isAway?: boolean; readonly stopped?: boolean } = {},
+  over: { readonly isAway?: boolean; readonly isStale?: boolean; readonly stopped?: boolean } = {},
 ): EnvironmentAutomations => ({
   environmentId: MAC,
   label: "macbook",
   kind: "listed",
   list: { automations, ...(over.stopped === true ? { stopped: true } : {}) },
   isAway: over.isAway ?? false,
+  isStale: over.isStale ?? false,
 });
 
 const mount = (screen: () => ReactNode) => {
@@ -527,6 +528,29 @@ describe("the list", () => {
     server.machines = [listed([automation()], { isAway: true })];
     using screen = list();
     expect(screen.page.textContent).toContain("macbook is offline. Its items may be out of date.");
+  });
+
+  it("says that they could not be read, never that nothing runs, and reads them again", async () => {
+    server.machines = [{ environmentId: MAC, label: "macbook", kind: "failed" }];
+    {
+      using screen = list();
+      expect(screen.page.textContent).toContain("The automations could not be read.");
+      expect(screen.page.textContent).not.toContain("Nothing runs yet");
+      await tap(screen.button("Try again"));
+      expect(server.refresh).toHaveBeenCalledTimes(1);
+    }
+    // One that failed after a list was read: the list stays, and may be old.
+    server.machines = [listed([automation()], { isStale: true })];
+    {
+      using screen = list();
+      expect(screen.page.textContent).toContain("Those shown may be out of date.");
+      expect(screen.page.textContent).toContain("Morning summary");
+      await tap(screen.button("Try again"));
+      expect(server.refresh).toHaveBeenCalledTimes(2);
+    }
+    server.machines = [listed([], { isStale: true })];
+    using screen = list();
+    expect(screen.page.textContent).not.toContain("Nothing runs yet");
   });
 
   it("says what goes on once they restart, and nothing to tap before that is read", async () => {

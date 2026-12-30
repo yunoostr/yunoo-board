@@ -59,6 +59,9 @@ const chainOf = (graph: AutomationGraph): ReadonlyArray<readonly [string, Link]>
     .slice(0, CHAIN_LOGOS);
 };
 
+/** The project a step is on. Still to choose, it has none: a blank one would be saved as a project. */
+type ChosenProject = { readonly project?: string };
+
 /** A template: an automation that works once what it flags is filled, and nothing more. */
 interface AutomationTemplate {
   readonly key: string;
@@ -66,8 +69,8 @@ interface AutomationTemplate {
   readonly description: string;
   /** The kinds of service it reads or writes. */
   readonly needs: ReadonlyArray<Need>;
-  /** Its graph on these projects; one left empty is flagged in the editor. */
-  readonly graph: (projects: Readonly<Record<Need, string>>) => AutomationGraph;
+  /** Its graph on these projects; one left out is flagged in the editor. */
+  readonly graph: (projects: Readonly<Record<Need, ChosenProject>>) => AutomationGraph;
 }
 
 const trigger = (path: string) => ({ ref: { step: AUTOMATION_TRIGGER_ID, path: [path] } });
@@ -84,7 +87,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
       description: gt`A bot reads each new issue: it asks what is missing, or the issue moves to the state you choose.`,
       needs: ["issues"],
       graph: ({ issues }) => ({
-        trigger: { type: "issueOpened", project: issues },
+        trigger: { type: "issueOpened", ...issues },
         steps: [
           {
             id: "study",
@@ -124,7 +127,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
             title: gt`Ask the questions`,
             type: "issue",
             action: "comment",
-            project: issues,
+            ...issues,
             issue: fromTrigger,
             body: [answer("study", "questions")],
           },
@@ -133,7 +136,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
             title: gt`Move the issue`,
             type: "issue",
             action: "setState",
-            project: issues,
+            ...issues,
             issue: fromTrigger,
           },
           {
@@ -163,7 +166,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
       description: gt`A bot reads each new pull request, then its review is posted as a comment.`,
       needs: ["pullRequests"],
       graph: ({ pullRequests }) => ({
-        trigger: { type: "pullRequestOpened", project: pullRequests },
+        trigger: { type: "pullRequestOpened", ...pullRequests },
         steps: [
           {
             id: "read",
@@ -185,7 +188,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
             title: gt`Post the review`,
             type: "pullRequest",
             action: "comment",
-            project: pullRequests,
+            ...pullRequests,
             pullRequest: fromTrigger,
             body: [answer("read", "review")],
           },
@@ -202,7 +205,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
       description: gt`Each new issue sends a message to your inbox, with its title and link.`,
       needs: ["issues"],
       graph: ({ issues }) => ({
-        trigger: { type: "issueOpened", project: issues },
+        trigger: { type: "issueOpened", ...issues },
         steps: [
           {
             id: "tell",
@@ -220,14 +223,14 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
       description: gt`Each new pull request gets a comment with three boxes to tick, which you can change.`,
       needs: ["pullRequests"],
       graph: ({ pullRequests }) => ({
-        trigger: { type: "pullRequestOpened", project: pullRequests },
+        trigger: { type: "pullRequestOpened", ...pullRequests },
         steps: [
           {
             id: "checklist",
             title: "",
             type: "pullRequest",
             action: "comment",
-            project: pullRequests,
+            ...pullRequests,
             pullRequest: fromTrigger,
             body: [
               {
@@ -248,7 +251,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
       description: gt`A new issue labelled urgent moves to the state you choose, and you are told.`,
       needs: ["issues"],
       graph: ({ issues }) => ({
-        trigger: { type: "issueOpened", project: issues },
+        trigger: { type: "issueOpened", ...issues },
         steps: [
           {
             id: "urgent",
@@ -269,7 +272,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
             title: "",
             type: "issue",
             action: "setState",
-            project: issues,
+            ...issues,
             issue: fromTrigger,
           },
           {
@@ -297,7 +300,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
       description: gt`When an issue gets the label you choose, you approve in your inbox, then it moves to the state you choose.`,
       needs: ["issues"],
       graph: ({ issues }) => ({
-        trigger: { type: "issueChanged", project: issues, change: "label" },
+        trigger: { type: "issueChanged", ...issues, change: "label" },
         steps: [
           {
             id: "ask",
@@ -315,7 +318,7 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
             title: "",
             type: "issue",
             action: "setState",
-            project: issues,
+            ...issues,
             issue: fromTrigger,
           },
         ],
@@ -331,14 +334,14 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
       description: gt`Each new pull request files an issue that links to it.`,
       needs: ["pullRequests", "issues"],
       graph: ({ issues, pullRequests }) => ({
-        trigger: { type: "pullRequestOpened", project: pullRequests },
+        trigger: { type: "pullRequestOpened", ...pullRequests },
         steps: [
           {
             id: "file",
             title: "",
             type: "issue",
             action: "create",
-            project: issues,
+            ...issues,
             issueTitle: [{ text: gt`Review ` }, trigger("title")],
             body: [trigger("url")],
           },
@@ -404,7 +407,9 @@ function useServices(environmentId: EnvironmentId, services: AutomationProjectSe
       connected: answering.length > 0,
       toolMissing: (hosts ?? []).some((host) => host.kind === service && host.status === "missing"),
       // One project fits: it is filled in. Several: the editor flags the choice.
-      project: answering.length === 1 ? answering[0]!.project : "",
+      chosen: (answering.length === 1
+        ? { project: answering[0]!.project }
+        : {}) satisfies ChosenProject,
     };
   };
 }
@@ -445,7 +450,7 @@ export function AutomationTemplates(props: {
             .find((each) => !each.connected);
           const chain = (
             <span aria-hidden className="flex w-36 shrink-0 items-center">
-              {chainOf(template.graph({ issues: "", pullRequests: "" })).map(([id, link]) => {
+              {chainOf(template.graph({ issues: {}, pullRequests: {} })).map(([id, link]) => {
                 const { Icon, logo } = iconOf(link);
                 return (
                   <span key={id} className="flex items-center">
@@ -480,8 +485,8 @@ export function AutomationTemplates(props: {
                     props.onOpen(
                       template.name,
                       template.graph({
-                        issues: serviceFor("issues").project,
-                        pullRequests: serviceFor("pullRequests").project,
+                        issues: serviceFor("issues").chosen,
+                        pullRequests: serviceFor("pullRequests").chosen,
                       }),
                     )
                   }

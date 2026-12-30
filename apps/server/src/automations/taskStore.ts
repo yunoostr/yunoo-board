@@ -99,7 +99,8 @@ const startOf = (text: string, length: number) => {
   const code = text.charCodeAt(length - 1);
   return text.slice(0, code >= 0xd800 && code <= 0xdbff ? length - 1 : length).trimEnd();
 };
-const nameOf = (title: string) => startOf(title, AUTOMATION_LIMITS.name);
+/** Trimmed first: a title that starts with more spaces than fit would leave none of it. */
+export const nameOf = (title: string) => startOf(title.trim(), AUTOMATION_LIMITS.name);
 
 type PromptStep = Extract<AutomationStep, { readonly type: "prompt" }>;
 export const promptIn = (graph: AutomationGraph) =>

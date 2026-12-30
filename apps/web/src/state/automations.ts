@@ -32,6 +32,20 @@ export const automationEnvironment = createAutomationEnvironmentAtoms(
   serverEnvironment.workflowsLive,
 );
 
+/** Whether a server's list failed the last time it was read; true still while it is read again. */
+const isListFailedAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) =>
+    AsyncResult.isFailure(get(automationEnvironment.list({ environmentId, input: {} }))),
+  ).pipe(Atom.withLabel(`web-automations-failed:${environmentId}`)),
+);
+
+/** A server whose automations could not be read. */
+export interface UnreadAutomations {
+  readonly environmentId: EnvironmentId;
+  /** Those it sent before are still shown: they may no longer be true. */
+  readonly isListed: boolean;
+}
+
 /** Every automation of each connected server that has them on. */
 const automationsAtom = Atom.make((get) => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
@@ -44,6 +58,8 @@ const automationsAtom = Atom.make((get) => {
   const stopped: Array<EnvironmentId> = [];
   /** The servers whose automations are not read yet. */
   const loading: Array<EnvironmentId> = [];
+  /** The servers whose automations could not be read: having none of them is not having none. */
+  const unread: Array<UnreadAutomations> = [];
   /** The servers that have them off, until a person restarts them there. */
   const off: Array<EnvironmentId> = [];
   for (const environmentId of connected) {
@@ -54,13 +70,25 @@ const automationsAtom = Atom.make((get) => {
     const list = automationEnvironment.list({ environmentId, input: {} });
     const state = get(environmentQueryDataAtom(list));
     if (state === null && get(list)._tag === "Initial") loading.push(environmentId);
+    if (get(isListFailedAtom(environmentId))) {
+      unread.push({ environmentId, isListed: state !== null });
+    }
     if (state?.stopped === true) stopped.push(environmentId);
     if (state?.services !== undefined) services.set(environmentId, state.services);
     entries.push(
       ...(state?.automations ?? []).map((automation) => ({ environmentId, automation })),
     );
   }
-  return { entries, environments, off, services, stopped, loading, loaded: loading.length === 0 };
+  return {
+    entries,
+    environments,
+    off,
+    services,
+    stopped,
+    loading,
+    loaded: loading.length === 0,
+    unread,
+  };
 }).pipe(Atom.withLabel("web-automations"));
 
 /** Whether the page has something to show: only an organization that keeps all of it off hides it. */
