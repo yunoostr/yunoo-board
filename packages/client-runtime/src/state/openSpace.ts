@@ -15,29 +15,45 @@ import {
   spaceOfInboxItem,
   spaceOfThread,
   spacesOfAutomation,
+  UNSENT_SPACE_ID,
   withBotLayoutOfSpace,
 } from "./spaces.ts";
+import { isLaterSpace, partOfImage } from "./sharedSpaces.ts";
 
-/** Names a space: its id is only unique on one server. */
+/**
+ * Names a space, and one server that holds it. Several can hold a part of the same one, under the
+ * same id: compare with `sameSpace`, never by the server.
+ */
 export interface SpaceRef {
   readonly environmentId: EnvironmentId;
   readonly spaceId: SpaceId;
 }
 
 export interface ListedSpace extends ShownSpace {
+  /** The first of `parts`. */
   readonly environmentId: EnvironmentId;
+  /** Every server that holds a part of it, with its own bots. */
+  readonly parts: ReadonlyArray<EnvironmentId>;
+  /** The server to load `image` from. */
+  readonly imageAt?: EnvironmentId;
+  /** Deleted on another server: it goes once those that still hold it are back. */
+  readonly isLeaving?: true;
 }
 
 /** The spaces of every server this app knows, and the one the person is in. */
 export interface SpaceView {
-  /** By server, in the order of the servers, then in the owner's. */
+  /**
+   * By server, the oldest first, then in the owner's order: the same on every device. One that
+   * several servers hold is where the first of them has it.
+   */
   readonly spaces: ReadonlyArray<ListedSpace>;
   readonly servers: ReadonlyMap<EnvironmentId, ShownSpaces>;
   /** Null: everything shows, as "All" is chosen or there is only one space. */
   readonly open: ListedSpace | null;
 }
 
-export const spaceKey = (ref: SpaceRef) => `${ref.environmentId}\u0000${ref.spaceId}`;
+export const spaceKey = (ref: SpaceRef): string =>
+  ref.spaceId === UNSENT_SPACE_ID ? `${ref.environmentId}\u0000${ref.spaceId}` : ref.spaceId;
 
 export const spaceRefOf = (space: ListedSpace): SpaceRef => ({
   environmentId: space.environmentId,
@@ -45,7 +61,53 @@ export const spaceRefOf = (space: ListedSpace): SpaceRef => ({
 });
 
 export const sameSpace = (left: SpaceRef | null, right: SpaceRef | null) =>
-  left?.environmentId === right?.environmentId && left?.spaceId === right?.spaceId;
+  left === null || right === null ? left === right : spaceKey(left) === spaceKey(right);
+
+/** A server added later comes last, and one that has not sent its spaces yet after it. */
+function byAge(
+  [leftId, left]: readonly [EnvironmentId, ShownSpaces],
+  [rightId, right]: readonly [EnvironmentId, ShownSpaces],
+) {
+  const since = (server: ShownSpaces) =>
+    server.spaces.find((space) => space.isDefault)?.createdAt || "\uffff";
+  const [a, b] = [`${since(left)}\u0000${leftId}`, `${since(right)}\u0000${rightId}`];
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The parts of each space, joined under the name and look of the latest version. */
+function joinedSpaces(
+  servers: ReadonlyArray<readonly [EnvironmentId, ShownSpaces]>,
+): ReadonlyArray<ListedSpace> {
+  const joined = new Map<string, Array<{ environmentId: EnvironmentId; space: ShownSpace }>>();
+  for (const [environmentId, server] of servers) {
+    for (const space of server.spaces) {
+      const key = spaceKey({ environmentId, spaceId: space.id });
+      joined.set(key, [...(joined.get(key) ?? []), { environmentId, space }]);
+    }
+  }
+  return [...joined.values()].map((held): ListedSpace => {
+    const {
+      image: _image,
+      imageUpdatedAt: _imageUpdatedAt,
+      ...latest
+    } = held.map(({ space }) => space).reduce((a, b) => (isLaterSpace(b, a) ? b : a));
+    const shown = partOfImage(held);
+    const isDefault = held.some(({ space }) => space.isDefault);
+    const isLeaving =
+      !isDefault &&
+      servers.some(([, { deleted }]) => (deleted.get(latest.id) ?? "") >= latest.updatedAt);
+    return {
+      ...latest,
+      ...(shown?.space.image === undefined
+        ? {}
+        : { image: shown.space.image, imageAt: shown.environmentId }),
+      environmentId: held[0]!.environmentId,
+      parts: held.map(({ environmentId }) => environmentId),
+      isDefault,
+      ...(isLeaving && { isLeaving }),
+    };
+  });
+}
 
 /**
  * What a choice kept on the device opens. A space deleted since gives way to the default one of its
@@ -55,20 +117,20 @@ export function spaceView(
   servers: ReadonlyMap<EnvironmentId, ShownSpaces>,
   chosen: SpaceRef | null,
 ): SpaceView {
-  const spaces = [...servers].flatMap(([environmentId, server]) =>
-    server.spaces.map((space): ListedSpace => ({ ...space, environmentId })),
-  );
-  const there =
-    chosen === null || spaces.length < 2
-      ? []
-      : spaces.filter((space) => space.environmentId === chosen.environmentId);
+  const spaces = joinedSpaces([...servers].sort(byAge));
+  const find = (ref: SpaceRef) => spaces.find((space) => sameSpace(spaceRefOf(space), ref));
+  const back = chosen === null ? undefined : servers.get(chosen.environmentId)?.defaultId;
   return {
     spaces,
     servers,
     open:
-      there.find((space) => space.id === chosen?.spaceId) ??
-      there.find((space) => space.isDefault) ??
-      null,
+      chosen === null || spaces.length < 2
+        ? null
+        : (find(chosen) ??
+          (back === undefined
+            ? undefined
+            : find({ environmentId: chosen.environmentId, spaceId: back })) ??
+          null),
   };
 }
 
@@ -142,7 +204,9 @@ export const isInOpenSpace = (
 
 /** The space to note on what is made on this server without a bot; none for the default one. */
 export const spaceToMakeIn = (view: SpaceView, environmentId: EnvironmentId): SpaceId | undefined =>
-  view.open === null || view.open.isDefault || view.open.environmentId !== environmentId
+  view.open === null ||
+  !view.open.parts.includes(environmentId) ||
+  view.servers.get(environmentId)?.defaultId === view.open.id
     ? undefined
     : view.open.id;
 
@@ -168,30 +232,35 @@ export const wholeBotLayout = (
     ? layout
     : withBotLayoutOfSpace(list.whole, list.server, list.space.id, layout);
 
-/** The lists of bots to show: the open space's, or one per space under "All". */
+/**
+ * The lists of bots to show: those of the open space, or of every one under "All". A space has one
+ * per server that holds a part of it, one after the other.
+ */
 export function botListsOfSpaces<List extends BotsOfServer>(
   view: SpaceView,
   lists: ReadonlyArray<List>,
 ): ReadonlyArray<BotsOfSpace<List>> {
-  return lists.flatMap((list) => {
-    const server = view.servers.get(list.environmentId);
-    if (server === undefined) return [];
-    const { layout } = list;
-    const bots = [...layout.ungrouped, ...layout.groups.flatMap((group) => group.botIds)].map(
-      (id) => ({ id }),
+  return view.spaces
+    .filter((space) => isInOpenSpace(view, spaceRefOf(space)))
+    .flatMap((space) =>
+      space.parts.flatMap((environmentId) => {
+        const list = lists.find((candidate) => candidate.environmentId === environmentId);
+        const server = view.servers.get(environmentId);
+        if (list === undefined || server === undefined) return [];
+        const { layout } = list;
+        const bots = [...layout.ungrouped, ...layout.groups.flatMap((group) => group.botIds)].map(
+          (id) => ({ id }),
+        );
+        return [
+          {
+            ...list,
+            space,
+            server,
+            whole: layout,
+            layout:
+              server.spaces.length < 2 ? layout : botLayoutOfSpace(bots, layout, server, space.id),
+          },
+        ];
+      }),
     );
-    return view.spaces
-      .filter(
-        (space) =>
-          space.environmentId === list.environmentId && isInOpenSpace(view, spaceRefOf(space)),
-      )
-      .map((space) => ({
-        ...list,
-        space,
-        server,
-        whole: layout,
-        layout:
-          server.spaces.length < 2 ? layout : botLayoutOfSpace(bots, layout, server, space.id),
-      }));
-  });
 }

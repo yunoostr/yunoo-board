@@ -30,6 +30,7 @@ export function RequestChoices({
   multiple = false,
   disabled,
   label,
+  shortcuts,
   onPick,
 }: {
   readonly choices: ReadonlyArray<RequestChoice>;
@@ -37,16 +38,19 @@ export function RequestChoices({
   readonly disabled: boolean;
   /** Names the group for screen readers: the question. */
   readonly label: string;
+  /** Set when the page listens to the numbers itself: how many work, and what to hold with them. */
+  readonly shortcuts?: { readonly count: number; readonly prefix: string };
   readonly onPick: (index: number) => void;
 }) {
   const isMeant = usePressGuard();
-  useDigitShortcuts(choices.length, (index) => {
+  useDigitShortcuts(shortcuts === undefined ? choices.length : 0, (index) => {
     if (!disabled && isMeant()) onPick(index);
   });
+  const numbersAtEnd = multiple || (shortcuts !== undefined && shortcuts.prefix !== "");
   return (
     <div role="group" aria-label={label} className="@container divide-y divide-nd-line">
       {choices.map((choice, index) => {
-        const number = index < 9 ? String(index + 1) : null;
+        const number = index < (shortcuts?.count ?? 9) ? String(index + 1) : null;
         return (
           <button
             key={choice.key}
@@ -68,7 +72,7 @@ export function RequestChoices({
               {choice.selected ? (
                 <CheckIcon aria-hidden className="size-3" />
               ) : multiple ? null : (
-                number
+                index + 1
               )}
             </kbd>
             <span className="min-w-31 shrink-0 font-medium wrap-anywhere @max-[470px]:min-w-0 @max-[470px]:flex-1 @max-[470px]:shrink @min-[471px]:max-w-1/2">
@@ -77,10 +81,15 @@ export function RequestChoices({
             <span className="min-w-0 flex-1 text-nd-text-muted wrap-anywhere empty:hidden @max-[470px]:order-last @max-[470px]:basis-full @max-[470px]:ps-7.5">
               {choice.description}
             </span>
-            {choice.note === undefined && !(multiple && number !== null) ? null : (
+            {choice.note === undefined && !(numbersAtEnd && number !== null) ? null : (
               <span className="ms-auto shrink-0 text-xs text-nd-text-faint tabular-nums">
                 {choice.note}
-                {multiple ? <span className="ms-2">{number}</span> : null}
+                {numbersAtEnd && number !== null ? (
+                  <span className="ms-2">
+                    {shortcuts?.prefix}
+                    {number}
+                  </span>
+                ) : null}
               </span>
             )}
           </button>

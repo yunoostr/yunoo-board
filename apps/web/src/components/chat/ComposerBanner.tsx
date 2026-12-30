@@ -105,7 +105,10 @@ function Dock({ className, ...props }: ComponentProps<"div">) {
   if (newLayout) {
     return (
       <Attachment
-        className={cn("not-has-data-[composer-banner-surface]:hidden", className)}
+        className={cn(
+          "not-has-[[data-composer-banner-surface],[data-slot=nd-ask-card]]:hidden",
+          className,
+        )}
         {...props}
       />
     );

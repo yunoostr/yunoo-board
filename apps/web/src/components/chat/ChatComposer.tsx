@@ -294,7 +294,13 @@ import {
   type ComposerPromptHistory,
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
-import { usePendingUserInputDraft } from "./usePendingThreadRequests";
+import {
+  type usePendingThreadRequests,
+  usePendingUserInputDraft,
+} from "./usePendingThreadRequests";
+import { ThreadApproval } from "../new-design/requests/ThreadApproval";
+import { ThreadPlan } from "../new-design/requests/ThreadPlan";
+import { ThreadQuestion } from "../new-design/requests/ThreadQuestion";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
 import {
   composerRunsDraftLocally,
@@ -498,6 +504,9 @@ export interface ChatComposerProps {
   } | null;
 
   activePendingApproval: PendingApproval | null;
+  onRespondToApproval: ReturnType<typeof usePendingThreadRequests>["onRespondToApproval"];
+  /** The conversation ends on a plan nothing was said about. */
+  planWaits: boolean;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
   /** Told whether there is something to send. Null while nobody needs to know. */
@@ -653,6 +662,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canSteer,
     environmentUnavailable,
     activePendingApproval: incomingPendingApproval,
+    onRespondToApproval,
+    planWaits,
     pendingApprovals,
     onHeldRequestIdsChange,
     onUnsentChange,
@@ -1411,6 +1422,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
 
   const isComposerApprovalState = activePendingApproval !== null;
+  const shownPendingApprovals = pendingApprovals.filter(
+    (approval) => !heldRequestIds.has(approval.requestId),
+  );
+  // One nothing can answer any more never holds the others back.
+  const askedApproval =
+    shownPendingApprovals.find((approval) => approval.responseCapability === "live") ??
+    activePendingApproval;
   // A send declines the approvals shown here to redirect the agent, so it steers the waiting
   // turn instead of queueing behind it. Approvals the typing guard holds stay unseen and pending.
   const followUpBehavior = pendingApprovals.some(
@@ -2765,6 +2783,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         canSteer,
       }),
     );
+  };
+  // Says yes in the conversation, as a message would: the agent takes it from there.
+  const acceptPlan = () => {
+    if (hasUnsent) return;
+    const yes = gt`The plan suits me. Go ahead.`;
+    promptRef.current = yes;
+    setPrompt(yes);
+    submitCitationAndSend();
   };
   const submitCitationAndSendStable = useStableCallback(submitCitationAndSend);
   // A question or another thread took the editor while a citation comment was
@@ -4360,7 +4386,58 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           {waitPanel}
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
-          {showComposerTopDrawer ? (
+          {newLayout ? (
+            pendingUserInputs[0] !== undefined ? (
+              <ComposerBanner.Attachment>
+                <ThreadQuestion
+                  key={pendingUserInputs[0].requestId}
+                  prompt={pendingUserInputs[0]}
+                  cwd={gitCwd ?? undefined}
+                  threadRef={routeThreadRef}
+                  disabled={!canOperateThread}
+                  isResponding={activePendingIsResponding}
+                  moreWait={pendingUserInputs.length > 1 || shownPendingApprovals.length > 0}
+                  answers={activePendingDraftAnswers}
+                  questionIndex={activePendingQuestionIndex}
+                  onToggleOption={onSelectActivePendingUserInputOption}
+                  onAdvance={onAdvanceActivePendingUserInput}
+                  onPrevious={onPreviousActivePendingUserInputQuestion}
+                  onDismiss={onDismissActivePendingUserInput}
+                />
+              </ComposerBanner.Attachment>
+            ) : askedApproval !== null ? (
+              <ComposerBanner.Attachment>
+                <ThreadApproval
+                  key={askedApproval.requestId}
+                  threadRef={routeThreadRef}
+                  approval={askedApproval}
+                  position={
+                    shownPendingApprovals.length > 1
+                      ? gt`${{ step: 1 }} of ${{ total: shownPendingApprovals.length }}`
+                      : undefined
+                  }
+                  disabled={
+                    !canOperateThread || respondingRequestIds.includes(askedApproval.requestId)
+                  }
+                  onAnswer={async (decision) =>
+                    (await onRespondToApproval(askedApproval.requestId, decision))?._tag ===
+                    "Success"
+                  }
+                  onStop={canInterrupt ? handleInterruptPrimaryActionStable : undefined}
+                />
+              </ComposerBanner.Attachment>
+            ) : planWaits && !environmentUnavailable && closedReason === null ? (
+              <ComposerBanner.Attachment>
+                <ThreadPlan
+                  threadRef={routeThreadRef}
+                  disabled={!canOperateThread || isSendBusy}
+                  blocked={hasUnsent}
+                  onAccept={acceptPlan}
+                  onCorrect={focusComposer}
+                />
+              </ComposerBanner.Attachment>
+            ) : null
+          ) : showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
                 {pendingUserInputs.length > 0 ? (
@@ -4663,16 +4740,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onCitationDraftSave={saveCitationDraftToPromptStable}
                     onPaste={onComposerPasteStable}
                     placeholder={
-                      isComposerApprovalState
-                        ? activePendingApproval?.supportsFeedback
-                          ? gt`Send feedback to decline this request`
-                          : gt`Send a message to decline and redirect the agent`
+                      isComposerApprovalState && !(newLayout && activePendingProgress)
+                        ? newLayout
+                          ? shownPendingApprovals.length > 1 &&
+                            !activePendingApproval?.supportsFeedback
+                            ? gt`Write to refuse the ${{ count: shownPendingApprovals.length }} requests and say what to do instead`
+                            : gt`Write to refuse and say what to do instead`
+                          : activePendingApproval?.supportsFeedback
+                            ? gt`Send feedback to decline this request`
+                            : gt`Send a message to decline and redirect the agent`
                         : activePendingProgress
                           ? isChoiceOnlyPendingQuestion
                             ? gt`Choose an option above`
                             : activePendingProgress.activeQuestion?.options.length === 0
                               ? gt`Type your answer`
-                              : gt`Or answer in your own words`
+                              : newLayout && composerBot !== null
+                                ? gt`Or answer something else to ${{ name: composerBot.name }}`
+                                : gt`Or answer in your own words`
                           : closedReason !== null
                             ? closedReason
                             : projectSelectionRequired
@@ -4827,6 +4911,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     compact={isComposerPrimaryActionsCompact}
                     canOperateThread={canOperateThread}
                     pendingAction={pendingPrimaryAction}
+                    pendingActionInCard={newLayout}
                     isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
                     canInterrupt={canInterrupt}
                     runId={activeThread?.runtime?.activeRunId ?? null}

@@ -5,9 +5,9 @@ import {
   sameSpace,
   spaceKey,
   spaceRefOf,
+  spaceRefOfBot,
   type SpaceView,
 } from "@yunoo/client-runtime/state/open-space";
-import { spaceOfBot } from "@yunoo/client-runtime/state/spaces";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
 import type { ContextMenuSource } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
@@ -19,7 +19,12 @@ import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { useSidebarBots } from "~/state/bots";
 import { useEnvironments } from "~/state/environments";
-import { useEditableSpaceServers, useSpaceView, useWaitingBySpace } from "~/state/spaces";
+import {
+  useEditableSpaceServers,
+  useIsSpaceAway,
+  useSpaceView,
+  useWaitingBySpace,
+} from "~/state/spaces";
 import { BrandMark } from "../../bots/BrandMark";
 import { Menu, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
@@ -98,14 +103,12 @@ function useSpaceMenu() {
 function useBotCount(view: SpaceView) {
   const { entries, waiting, notes } = useSidebarBots();
   return (space: ListedSpace) => {
-    const { environmentId } = space;
-    const server = view.servers.get(environmentId);
-    if (server === undefined) return undefined;
-    const count = entries.filter(
-      (entry) =>
-        entry.environmentId === environmentId && spaceOfBot(server, entry.bot.id) === space.id,
+    const count = entries.filter((entry) =>
+      sameSpace(spaceRefOfBot(view, entry.environmentId, entry.bot.id), spaceRefOf(space)),
     ).length;
-    const unknown = [...waiting, ...notes].some(({ key }) => key === environmentId);
+    const unknown = [...waiting, ...notes].some(({ key }) =>
+      space.parts.some((part) => part === key),
+    );
     return count === 0 && unknown ? undefined : count;
   };
 }
@@ -115,6 +118,7 @@ function SpaceRow({
   current,
   detail,
   waiting,
+  away,
   editable,
   onEnter,
   onEdit,
@@ -124,6 +128,8 @@ function SpaceRow({
   readonly current: boolean;
   readonly detail: string;
   readonly waiting: number;
+  /** No server that holds it is connected. */
+  readonly away: boolean;
   readonly editable: boolean;
   readonly onEnter: () => void;
   readonly onEdit: () => void;
@@ -153,7 +159,12 @@ function SpaceRow({
             source: contextMenuSourceOf(event),
           });
         }}
-        className={cn(ROW, "h-11.5 gap-2.5 ps-2 pe-3 text-nd-text", current && "bg-nd-control")}
+        className={cn(
+          ROW,
+          "h-11.5 gap-2.5 ps-2 pe-3 text-nd-text",
+          current && "bg-nd-control",
+          away && "[&>*]:opacity-50 [&>*]:grayscale",
+        )}
       >
         <SpaceIcon space={space} size={28} />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -208,6 +219,7 @@ export function SpaceSwitcher() {
   const { enter } = useSpaceNavigation();
   const { environments } = useEnvironments();
   const editableServers = useEditableSpaceServers();
+  const isSpaceAway = useIsSpaceAway();
   const countBots = useBotCount(view);
   const waiting = useWaitingBySpace(view);
   const show = useSpaceFormStore((state) => state.show);
@@ -228,7 +240,10 @@ export function SpaceSwitcher() {
   };
   const detailOf = (space: ListedSpace) => {
     const count = countBots(space);
-    const server = environments.find((entry) => entry.environmentId === space.environmentId);
+    const servers = environments.flatMap((entry) =>
+      space.parts.includes(entry.environmentId) ? [entry.label] : [],
+    );
+    const isNamed = servers.length === 1 && servers[0] === space.name;
     return [
       ...(count === undefined
         ? []
@@ -237,9 +252,8 @@ export function SpaceSwitcher() {
               ? gt`No bots`
               : gt`${plural({ count }, { one: part`${{ count }} bot`, other: part`${{ count }} bots` })}`,
           ]),
-      ...(severalServers && server !== undefined && server.label !== space.name
-        ? [server.label]
-        : []),
+      ...(isSpaceAway(space) ? [gt`Disconnected`] : []),
+      ...(severalServers && !isNamed ? servers : []),
     ].join(" · ");
   };
 
@@ -277,7 +291,9 @@ export function SpaceSwitcher() {
             {all ? <LayersIcon /> : <BrandMark size={22} />}
           </span>
         ) : (
-          <SpaceIcon space={view.open} size={36} />
+          <span className={cn(isSpaceAway(view.open) && "opacity-50 grayscale")}>
+            <SpaceIcon space={view.open} size={36} />
+          </span>
         )}
       </SharedTooltipTrigger>
       <MenuPopup
@@ -297,7 +313,8 @@ export function SpaceSwitcher() {
                 current={current}
                 detail={detailOf(space)}
                 waiting={current ? 0 : (waiting.get(spaceKey(spaceRefOf(space))) ?? 0)}
-                editable={editableServers.includes(space.environmentId)}
+                away={isSpaceAway(space)}
+                editable={space.parts.some((part) => editableServers.includes(part))}
                 onEnter={() =>
                   leave(() => {
                     if (!alone && !sameSpace(spaceRefOf(space), view.open && spaceRefOf(view.open)))

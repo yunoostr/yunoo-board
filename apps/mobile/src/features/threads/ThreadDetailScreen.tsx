@@ -265,6 +265,7 @@ import { ChatHeaderFade } from "../../new-design/chat/ChatFade";
 import { ChatMessageSheet } from "../../new-design/chat/ChatMessageSheet";
 import { ChatWaitLine, ChatWaitSheet, ChatWaitWatch } from "../../new-design/chat/ChatWait";
 import { useThreadRequests } from "../../new-design/requests/useThreadRequests";
+import { SubagentFoot } from "../../new-design/tools/SubagentFoot";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
@@ -1507,6 +1508,11 @@ function ThreadDetailBody(
         providerSubagentProvider.models,
       )
     : null;
+  // Set for providers whose children yunoo reads on demand instead of streaming.
+  const subagentInspect =
+    providerSubagentProvider?.driver === "antigravity"
+      ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
+      : null;
   const providerSubagentCatalogModel = providerSubagentProvider?.models.find(
     (model) => model.slug === providerSubagentModelSlug,
   );
@@ -2293,36 +2299,40 @@ function ThreadDetailBody(
                           paddingBottom: composerBottomInset + 6,
                         }}
                       >
-                        <ProviderSubagentBar
-                          provider={providerSubagentProvider ?? null}
-                          modelLabel={
-                            providerSubagentCatalogModel?.name ??
-                            formatModelSlugName(props.selectedThread.modelSelection.model)
-                          }
-                          effortLabel={formatModelSelectionEffort(
-                            props.selectedThread.modelSelection,
-                            providerSubagentProvider?.models,
-                            reportedModelSelection,
-                          )}
-                          status={props.providerSubagentStatus ?? null}
-                          inspect={
-                            providerSubagentProvider?.driver === "antigravity"
-                              ? {
-                                  environmentId: props.environmentId,
-                                  threadId: props.selectedThread.id,
-                                }
-                              : null
-                          }
-                          onOpenParent={
-                            props.selectedThread.lineage.parentThreadId === null
-                              ? null
-                              : () =>
-                                  openLinkedThread({
-                                    environmentId: String(props.environmentId),
-                                    threadId: String(props.selectedThread.lineage.parentThreadId),
-                                  })
-                          }
-                        />
+                        {chat !== null ? (
+                          <SubagentFoot
+                            thread={{
+                              environmentId: props.environmentId,
+                              threadId: props.selectedThread.id,
+                            }}
+                            parentThreadId={props.selectedThread.lineage.parentThreadId}
+                            inspect={subagentInspect}
+                          />
+                        ) : (
+                          <ProviderSubagentBar
+                            provider={providerSubagentProvider ?? null}
+                            modelLabel={
+                              providerSubagentCatalogModel?.name ??
+                              formatModelSlugName(props.selectedThread.modelSelection.model)
+                            }
+                            effortLabel={formatModelSelectionEffort(
+                              props.selectedThread.modelSelection,
+                              providerSubagentProvider?.models,
+                              reportedModelSelection,
+                            )}
+                            status={props.providerSubagentStatus ?? null}
+                            inspect={subagentInspect}
+                            onOpenParent={
+                              props.selectedThread.lineage.parentThreadId === null
+                                ? null
+                                : () =>
+                                    openLinkedThread({
+                                      environmentId: String(props.environmentId),
+                                      threadId: String(props.selectedThread.lineage.parentThreadId),
+                                    })
+                            }
+                          />
+                        )}
                       </View>
                     ) : machineOffline && !props.draftMode ? (
                       <EnvironmentOfflineComposerBar

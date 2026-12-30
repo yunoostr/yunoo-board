@@ -16,7 +16,13 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { useSpaceStore } from "~/spaceStore";
 import { readSidebarBots } from "~/state/bots";
 import { readThreadShell, useQuietThreadShell } from "~/state/entities";
-import { keepSpaceLists, readSpaceView, spaceRefOfShell, useSpaceView } from "~/state/spaces";
+import {
+  keepSpaceLists,
+  readSpaceView,
+  spaceRefOfShell,
+  startSpaceRepairs,
+  useSpaceView,
+} from "~/state/spaces";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 import {
   getMainAppThreadTarget,
@@ -96,6 +102,8 @@ export function useFollowOpenedSpace() {
   useEffect(() => follow(key, spaceId), [follow, key, spaceId]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the servers' spaces on this device while the new design shows them
   useEffect(() => keepSpaceLists(), []);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- copies the latest version of a shared space to the servers that missed it
+  useEffect(() => startSpaceRepairs(), []);
 }
 
 /** Moves between spaces, back to what was read there last. */
@@ -112,19 +120,17 @@ export function useSpaceNavigation() {
         return router.navigate({ to: "/$environmentId/$threadId", params: last });
       }
     }
-    const list = botListsOfSpaces(view, readSidebarBots().lists).find((entry) =>
-      sameSpace(spaceRefOf(entry.space), space),
+    const [first] = botListsOfSpaces(view, readSidebarBots().lists).flatMap(
+      ({ away, environmentId, layout, space: of }) =>
+        away || !sameSpace(spaceRefOf(of), space)
+          ? []
+          : [...layout.ungrouped, ...layout.groups.flatMap((group) => group.botIds)].map(
+              (botId) => ({ environmentId, botId }),
+            ),
     );
-    const first = list?.away
-      ? undefined
-      : (list?.layout.ungrouped[0] ??
-        list?.layout.groups.find((group) => group.botIds.length > 0)?.botIds[0]);
     return first === undefined
       ? router.navigate({ to: "/" })
-      : router.navigate({
-          to: "/bots/$environmentId/$botId",
-          params: { environmentId: space.environmentId, botId: first },
-        });
+      : router.navigate({ to: "/bots/$environmentId/$botId", params: first });
   };
 
   /**

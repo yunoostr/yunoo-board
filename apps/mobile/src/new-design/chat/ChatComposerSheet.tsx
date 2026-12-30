@@ -11,6 +11,7 @@ import type { ComposerMediaSource } from "../../lib/composerImages";
 import type { SelectableMarkdownSkill } from "../../native/SelectableMarkdownText.types";
 import { useEnvironmentBots } from "../../state/bot-directory";
 import { ND } from "../metrics";
+import { DraftFolderPage, DraftRows } from "../new-message/DraftFolder";
 import { ChatModelPage } from "./ChatModelPage";
 import { NdRow } from "../NdRow";
 import { SideQuestionsPage, ThreadToolsPage } from "../tools/ThreadToolsPage";
@@ -24,6 +25,8 @@ export interface ChatComposerSheetProps {
   readonly thread: EnvironmentThreadShell;
   /** Null for a thread not started yet, which has no page of its own to open. */
   readonly settings: ExistingThreadSettingsRouteParams | null;
+  /** The thread is not started yet, and where it will work is chosen here. */
+  readonly choosesFolder: boolean;
   readonly supportsFiles: boolean;
   readonly skills: ReadonlyArray<SelectableMarkdownSkill>;
   readonly offersGoal: boolean;
@@ -63,7 +66,11 @@ export function ChatComposerSheet(props: ChatComposerSheetProps) {
       ) : page === "model" ? (
         <ChatModelPage thread={props.settings} onBack={back} onOpenAll={props.onOpenSettings} />
       ) : page === "folder" ? (
-        <FolderPage {...props} onBack={back} />
+        props.choosesFolder ? (
+          <DraftFolderPage onBack={back} />
+        ) : (
+          <FolderPage {...props} onBack={back} />
+        )
       ) : page === "side" ? (
         <SideQuestionsPage {...props} onBack={() => setPage("tools")} />
       ) : (
@@ -100,12 +107,16 @@ function MenuPage(props: ChatComposerSheetProps & { readonly onOpen: (page: Page
       />
       <NdRow icon="square.on.circle" title={gt`Skill or command`} onPress={() => onOpen("skill")} />
       <ChatSheetGap />
-      <NdRow
-        icon="robot"
-        title={gt`Model`}
-        trailing={props.modelName}
-        onPress={() => onOpen("model")}
-      />
+      {props.choosesFolder ? (
+        <DraftRows modelName={props.modelName} onOpen={onOpen} />
+      ) : (
+        <NdRow
+          icon="robot"
+          title={gt`Model`}
+          trailing={props.modelName}
+          onPress={() => onOpen("model")}
+        />
+      )}
       {props.settings === null ? null : (
         <>
           <NdRow
