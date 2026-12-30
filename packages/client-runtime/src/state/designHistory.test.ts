@@ -173,6 +173,30 @@ describe("takeBackDesignStep", () => {
     ]);
   });
 
+  it("takes a group back, and puts one that was taken apart together again", () => {
+    const grouped = withDesignOperations(FILE, [
+      create("frame-new", "page"),
+      move(FILE, "shape", "frame-new"),
+      move(FILE, "other", "frame-new"),
+      update(FILE, "shape", { x: 0 }),
+    ]);
+    const undone = back(grouped, designStep(FILE, grouped));
+    expect(undone.isWhole).toBe(true);
+    expect(drawing(undone.after)).toEqual(drawing(FILE));
+    // The new one goes once it is empty: a delete takes along all that is still in it.
+    expect(undone.operations.at(-1)).toMatchObject({ type: "delete", id: "frame-new" });
+
+    const apart = withDesignOperations(grouped, [
+      move(grouped, "shape", "page"),
+      move(grouped, "other", "page"),
+      remove("frame-new"),
+    ]);
+    const again = back(apart, designStep(grouped, apart));
+    expect(again.isWhole).toBe(true);
+    expect(drawing(again.after)).toEqual(drawing(grouped));
+    expect(drawing(back(again.after, again.step).after)).toEqual(drawing(apart));
+  });
+
   it("does not bring back what has no holder any more", () => {
     const after = withDesignOperations(FILE, [remove("shape")]);
     const gone = withDesignOperations(after, [remove("frame")]);

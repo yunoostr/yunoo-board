@@ -80,10 +80,11 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     outbox.send(batch, { target, file, apply: applyOnce, isOnTop, onRefused });
   };
 
-  const change = (operations: ReadonlyArray<DesignOperation>) => {
+  /** `isOnTop` for a change that can go on top of what someone else did to the same element. */
+  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true) => {
     if (elements === null) return;
     const entry = history.add(designStep(elements, withDesignOperations(elements, operations)));
-    send({ operations, restored: [] }, true, () => history.drop(entry));
+    send({ operations, restored: [] }, isOnTop, () => history.drop(entry));
   };
 
   /** Undoes the last change of this window, or does it again. Returns the page that shows it. */

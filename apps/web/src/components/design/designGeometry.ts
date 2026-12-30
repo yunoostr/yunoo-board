@@ -40,7 +40,7 @@ export function turned(point: DesignPoint, degrees: number): DesignPoint {
 
 export const intoSpace = (space: DesignSpace, onPage: DesignPoint): DesignPoint =>
   turned(minus(onPage, space), -space.angle);
-const ontoPage = (space: DesignSpace, inside: DesignPoint): DesignPoint =>
+export const ontoPage = (space: DesignSpace, inside: DesignPoint): DesignPoint =>
   plus(turned(inside, space.angle), space);
 
 export const middleOf = (rect: DesignRect): DesignPoint => ({
@@ -102,13 +102,46 @@ export function uprightAround({ middle, angle, width, height }: DesignPlace): De
   return { x: middle.x - x, y: middle.y - y, width: 2 * x, height: 2 * y };
 }
 
-/** Where a drag has taken an element, by whole units. `straight` keeps to the longer axis. */
-export function movedPlace(place: DesignPlace, by: DesignPoint, straight: boolean): DesignPlace {
+/** How far a drag goes, in whole units. `straight` keeps to the longer axis. */
+export function wholeStep(by: DesignPoint, straight: boolean): DesignPoint {
   const isSideways = Math.abs(by.x) >= Math.abs(by.y);
-  const x = straight && !isSideways ? 0 : Math.round(by.x);
-  const y = straight && isSideways ? 0 : Math.round(by.y);
-  return { ...place, middle: plus(place.middle, { x, y }) };
+  return {
+    x: straight && !isSideways ? 0 : Math.round(by.x),
+    y: straight && isSideways ? 0 : Math.round(by.y),
+  };
 }
+
+export const movedPlace = (place: DesignPlace, by: DesignPoint): DesignPlace => ({
+  ...place,
+  middle: plus(place.middle, by),
+});
+/** A place that turns with others, around a point they share. */
+export const turnedAround = (
+  place: DesignPlace,
+  center: DesignPoint,
+  degrees: number,
+): DesignPlace => ({
+  ...place,
+  middle: plus(center, turned(minus(place.middle, center), degrees)),
+  angle: place.angle + degrees,
+});
+/** A place that grows with others, from a point that stays. */
+export const scaledFrom = (
+  { middle, angle, width, height }: DesignPlace,
+  still: DesignPoint,
+  scale: number,
+): DesignPlace => ({
+  middle: {
+    x: still.x + (middle.x - still.x) * scale,
+    y: still.y + (middle.y - still.y) * scale,
+  },
+  angle,
+  width: width * scale,
+  height: height * scale,
+});
+/** The point of a place at a share of its sides: -1 is left or top, 1 is right or bottom. */
+export const pointOf = ({ middle, angle, width, height }: DesignPlace, share: DesignPoint) =>
+  plus(middle, turned({ x: (share.x * width) / 2, y: (share.y * height) / 2 }, angle));
 
 /** Which sides a handle holds: -1 is left or top, 1 is right or bottom, 0 is neither. */
 export interface DesignHandle {
@@ -142,6 +175,7 @@ export function sizedPlace(
 /**
  * The place once the handle was dragged `by`, with the opposite side where it was. Past that side
  * the element grows the other way. `heightFor` is for what decides its own height, as a text does.
+ * `isExact` is for a side that a guide holds: it is not put on whole units.
  */
 export function resizedPlace(
   place: DesignPlace,
@@ -149,19 +183,22 @@ export function resizedPlace(
   by: DesignPoint,
   keepsShape: boolean,
   heightFor?: (width: number) => number,
+  isExact: { readonly x: boolean; readonly y: boolean } = { x: false, y: false },
 ): DesignPlace {
   const { width, height, angle } = place;
   const pulled = turned(by, -angle);
+  const wholeUnless = (exact: boolean, length: number) =>
+    exact ? rounded(length, 3) : Math.round(length);
   // Negative past the opposite side.
-  let across = handle.x === 0 ? width : Math.round(width + handle.x * pulled.x) || 1;
-  let down = handle.y === 0 ? height : Math.round(height + handle.y * pulled.y) || 1;
+  let across = handle.x === 0 ? width : wholeUnless(isExact.x, width + handle.x * pulled.x) || 1;
+  let down = handle.y === 0 ? height : wholeUnless(isExact.y, height + handle.y * pulled.y) || 1;
   if (keepsShape && width > 0 && height > 0) {
     const scale = Math.max(
       handle.x === 0 ? 0 : Math.abs(across) / width,
       handle.y === 0 ? 0 : Math.abs(down) / height,
     );
-    across = Math.sign(across) * Math.max(1, Math.round(width * scale));
-    down = Math.sign(down) * Math.max(1, Math.round(height * scale));
+    across = Math.sign(across) * Math.max(1, wholeUnless(isExact.x, width * scale));
+    down = Math.sign(down) * Math.max(1, wholeUnless(isExact.y, height * scale));
   } else if (heightFor !== undefined && handle.y === 0) {
     down = heightFor(Math.abs(across));
   }

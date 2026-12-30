@@ -5,7 +5,7 @@
  */
 import type { DesignElement, DesignOperation, DesignProps } from "@yunoo/contracts";
 
-import type { DesignElements } from "./design.ts";
+import { type DesignElements, withDesignOperations } from "./design.ts";
 import { sameData } from "./sameData.ts";
 
 type Json = DesignProps[string];
@@ -166,6 +166,8 @@ export function takeBackDesignStep(
     operations.push({ type: "restore", id: root.id, expectedVersion: root.version + 1 });
     restored.push(...designSubtree(deleted, root));
   }
+  // What was taken out of a group that went goes back into it: the batch brings it back first.
+  const back = new Set<string>(restored.map(({ id }) => id));
   for (const { before, after } of changed) {
     const current = now.get(before.id);
     if (current === undefined) {
@@ -173,18 +175,20 @@ export function takeBackDesignStep(
       isWhole &&= isSameContent(before, after);
       continue;
     }
-    const back = elementBack(before, after, current, (id) => now.has(id));
-    operations.push(...back.operations);
-    isWhole &&= back.isWhole;
+    const taken = elementBack(before, after, current, (id) => now.has(id) || back.has(id));
+    operations.push(...taken.operations);
+    isWhole &&= taken.isWhole;
   }
   const made = new Map<string, DesignElement>(created.map((element) => [element.id, element]));
+  // What was put into a new group has just gone back to where it was, and does not keep it.
+  const left = created.length === 0 ? now : withDesignOperations(now, operations, restored);
   for (const { id } of outermost(created)) {
     const current = now.get(id);
     const isMine =
       current !== undefined &&
-      designSubtree(now.values(), current).every((element) => {
-        const left = made.get(element.id);
-        return left !== undefined && isSameContent(element, left);
+      designSubtree(left.values(), current).every((element) => {
+        const mine = made.get(element.id);
+        return mine !== undefined && isSameContent(element, mine);
       });
     if (isMine) {
       operations.push({ type: "delete", id, expectedVersion: current.version, seenRevision });
