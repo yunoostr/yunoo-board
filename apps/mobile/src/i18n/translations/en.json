@@ -15323,5 +15323,64 @@
   "709c1330fdb69056": "Another answer",
   "b81daff902d87761": "Previous question",
   "2809aeaf6482b9b8": "Your answer",
-  "a26d6014a02d2283": "Back to the offered answers"
+  "a26d6014a02d2283": "Back to the offered answers",
+  "f9a6b93b39382e26": "Working copies may remain",
+  "f9284b338bba5caf": "The threads are deleted, but the machine did not confirm that it deletes their working copies.",
+  "7eef5d348fb3fd2b": "Work that was never sent",
+  "bea1591c22dd3d01": "Changes or files that exist only there",
+  "2e78c1764e7768c5": "A Git operation that was never finished",
+  "b612247a8834d00c": "Still used by an agent, a terminal, a task or a project",
+  "40bab3e20661b755": "Yunoo could not check that its work was sent",
+  "b136ec0a3ed6ece3": "Another thread uses it",
+  "72ecdbd88f180f31": "Yunoo did not create it",
+  "46d4c8b2d120af9e": "This connection may not delete it",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy is deleted too"],
+        "other": [["count"], " working copies are deleted too"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "The working copy is deleted too",
+  "6e533e9264ba31de": "After a last check that all work there was sent. Files Git ignores, such as .env, go too.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Also delete ", ["count"], " working copy"],
+        "other": ["Also delete ", ["count"], " working copies"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Also delete the working copy",
+  "33858cc540928c01": "All work there was sent. Files Git ignores, such as .env, go too.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy stays for now"],
+        "other": [["count"], " working copies stay for now"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "The working copy stays for now",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy stays, unless you delete it too"],
+        "other": [["count"], " working copies stay, unless you delete them too"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
+  "25a02aff339f1fb5": "Delete with working copies",
+  "2280f9324b5b06c6": "Delete with working copy"
 }

@@ -301,8 +301,12 @@ function askThreadDeletion(
 async function removeChosenCopies(copies: WorkingCopiesOutcome["offers"]) {
   if (await threadDeletionCopies.remove(copies)) return;
   Dialog.alert(
-    m(msg("The working copies were not deleted")),
-    m(msg("The threads are deleted. Their working copies stay on the machine.")),
+    m(msg("Working copies may remain")),
+    m(
+      msg(
+        "The threads are deleted, but the machine did not confirm that it deletes their working copies.",
+      ),
+    ),
   );
 }
 

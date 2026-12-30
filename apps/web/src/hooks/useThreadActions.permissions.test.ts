@@ -549,7 +549,7 @@ describe("thread action permissions", () => {
         if (action === "delete") state.scopes.get(secondary)!.delete(AuthSourceControlWriteScope);
       };
       expect((await useThreadActions().confirmAndDeleteThread(target))._tag).toBe("Success");
-      expect(state.toasts).toEqual(["The working copies were not deleted"]);
+      expect(state.toasts).toEqual(["Working copies may remain"]);
     });
 
     it.each([

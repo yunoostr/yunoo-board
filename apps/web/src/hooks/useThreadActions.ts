@@ -1008,7 +1008,7 @@ export function useThreadActions() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("The working copies were not deleted")),
+          title: m(msg("Working copies may remain")),
           description:
             thrownErrorMessage(squashAtomCommandFailure(result), m) ?? m(msg("An error occurred.")),
         }),

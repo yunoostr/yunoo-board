@@ -139,7 +139,7 @@ export function workingCopiesWords(
             details: [
               resolve(
                 msg(
-                  "After a last check that all work there was sent. Files Git ignores, such as .env, go with it.",
+                  "After a last check that all work there was sent. Files Git ignores, such as .env, go too.",
                 ),
               ),
             ],
@@ -160,7 +160,7 @@ export function workingCopiesWords(
                 )
               : resolve(msg("Also delete the working copy")),
             details: [
-              resolve(msg("All work there was sent. Files Git ignores, such as .env, go with it.")),
+              resolve(msg("All work there was sent. Files Git ignores, such as .env, go too.")),
             ],
           },
     stays:

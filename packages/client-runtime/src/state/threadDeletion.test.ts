@@ -49,10 +49,10 @@ describe("the working copies of threads about to be deleted", () => {
     expect(workingCopiesAlert(outcome, true)).toEqual({
       message: [
         "1 working copy is deleted too",
-        "After a last check that all work there was sent. Files Git ignores, such as .env, go with it.",
+        "After a last check that all work there was sent. Files Git ignores, such as .env, go too.",
         "",
         "2 working copies stay, unless you delete them too",
-        "All work there was sent. Files Git ignores, such as .env, go with it.",
+        "All work there was sent. Files Git ignores, such as .env, go too.",
         "",
         "1 working copy stays for now",
         "Work that was never sent: 1",

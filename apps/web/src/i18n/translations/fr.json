@@ -8658,12 +8658,6 @@
   "3b890173a6021412": "Mettez à jour le serveur de cet environnement pour réordonner les fils actifs.",
   "705d2c620bd5c963": "Fil supprimé, mais la navigation a échoué",
   "e7948a6f2bea1555": "Échec de l’annulation de l’archivage",
-  "99a1e8b0fadf39c2": "Ce fil est le seul associé à ce worktree :",
-  "82c8341b89d7abbf": "Supprimer aussi le worktree ?",
-  "0ee960d023f87dd9": "Cette connexion ne peut plus supprimer de worktrees.",
-  "e0cbb5c79ac6b295": "Échec de la suppression du worktree",
-  "3599d3336a5a308f": "Worktree supprimé, mais l’actualisation du statut Git a échoué",
-  "172d26ad9ab3c6e3": ["Impossible de supprimer ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "1 fil épinglé",
   "f61766fb193b1c87": "Échec de l’annulation du désépinglage",
   "94a54b6af4ff09a7": "Échec de l’annulation de la clôture",
@@ -27846,5 +27840,70 @@
   "a03a8f1487151768": ["Fichiers non ajoutés : ", ["count"], ". ", ["names"], ["more"]],
   "2c37918cbee3bced": "Ajout des images…",
   "6bf4dd9f99b4e969": "L’endroit prévu a été supprimé, ou ne peut plus être modifié. Collez-la à nouveau.",
-  "b31ca6e9885f8e2c": "L’endroit prévu a été supprimé, ou ne peut plus être modifié. Ajoutez l’image à nouveau."
+  "b31ca6e9885f8e2c": "L’endroit prévu a été supprimé, ou ne peut plus être modifié. Ajoutez l’image à nouveau.",
+  "7eef5d348fb3fd2b": "Du travail jamais envoyé",
+  "bea1591c22dd3d01": "Des modifications ou des fichiers qui n’existent que là",
+  "2e78c1764e7768c5": "Une opération Git jamais terminée",
+  "b612247a8834d00c": "Encore utilisée par un agent, un terminal, une tâche ou un projet",
+  "40bab3e20661b755": "Yunoo n’a pas pu vérifier que son travail a été envoyé",
+  "b136ec0a3ed6ece3": "Un autre fil l’utilise",
+  "72ecdbd88f180f31": "Yunoo ne l’a pas créée",
+  "46d4c8b2d120af9e": "Cette connexion n’a pas le droit de la supprimer",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail est supprimée aussi"],
+        "other": [["count"], " copies de travail sont supprimées aussi"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "La copie de travail est supprimée aussi",
+  "6e533e9264ba31de": "Après une dernière vérification que tout le travail y a été envoyé. Les fichiers que Git ignore, comme .env, partent aussi.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer aussi ", ["count"], " copie de travail"],
+        "other": ["Supprimer aussi ", ["count"], " copies de travail"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Supprimer aussi la copie de travail",
+  "33858cc540928c01": "Tout le travail y a été envoyé. Les fichiers que Git ignore, comme .env, partent aussi.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail reste pour l’instant"],
+        "other": [["count"], " copies de travail restent pour l’instant"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "La copie de travail reste pour l’instant",
+  "3d9814f187285b69": [["reason"], " : ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail reste, sauf si vous la supprimez aussi"],
+        "other": [["count"], " copies de travail restent, sauf si vous les supprimez aussi"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "La copie de travail reste, sauf si vous la supprimez aussi",
+  "25a02aff339f1fb5": "Supprimer avec les copies de travail",
+  "2280f9324b5b06c6": "Supprimer avec la copie de travail",
+  "5325b7fa30bd9095": "La conversation part dans les archives. Vous pouvez la faire revenir depuis les réglages.",
+  "28368f895c5805ce": "La copie de travail reste : l’archivage ne la supprime jamais. Vos règles de nettoyage pourront la supprimer plus tard, une fois son travail envoyé.",
+  "f923060d8823cedf": "La copie de travail reste : l’archivage ne la supprime jamais.",
+  "c883457c5acfa8cd": "Vérification des copies de travail…",
+  "7777a2f74736df1e": "Vérification de la copie de travail…",
+  "6fb12439c6f337f7": "Plus de copie de travail",
+  "e1b2c6aecedfa653": "Elle a déjà été supprimée de cette machine.",
+  "f9a6b93b39382e26": "Des copies de travail restent peut-être"
 }

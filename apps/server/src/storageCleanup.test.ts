@@ -4818,6 +4818,8 @@ describe("the working copies of threads about to be deleted", () => {
     ["shared with a side chat deleted with it", null],
     ["outside the managed folder", "unmanaged"],
     ["that Git cannot read", "unchecked"],
+    // Cleanup cannot read such a project from its folder yet, so its copies stay.
+    ["of a bare project", "unchecked"],
     ["already gone", "gone"],
   ] as const)("says what becomes of a copy %s, and changes nothing", ([state, kept]) =>
     runCleanupTest(
@@ -4850,6 +4852,13 @@ describe("the working copies of threads about to be deleted", () => {
         }
         if (state === "that Git cannot read")
           yield* fs.writeFileString(`${worktree}/.git`, "gitdir: /nowhere\n");
+        if (state === "of a bare project") {
+          for (const entry of yield* fs.readDirectory(`${repo}/.git`))
+            yield* fs.rename(`${repo}/.git/${entry}`, `${repo}/${entry}`);
+          yield* fs.remove(`${repo}/.git`);
+          yield* command(repo, ["--git-dir=.", "config", "core.bare", "true"]);
+          yield* command(repo, ["--git-dir=.", "worktree", "repair", worktree]);
+        }
         if (state === "already gone")
           yield* command(repo, ["worktree", "remove", "--force", worktree]);
 
@@ -4882,6 +4891,7 @@ describe("the working copies of threads about to be deleted", () => {
     ["with an edited file", "kept"],
     ["with an untracked file", "kept"],
     ["with a commit never sent", "kept"],
+    ["a thread joined since", "kept"],
   ] as const)(
     "deletes the copy it is asked for on a machine that keeps copies, %s: %s",
     ([state, outcome]) =>
@@ -4913,6 +4923,8 @@ describe("the working copies of threads about to be deleted", () => {
             yield* fs.writeFileString(`${worktree}/notes.txt`, "notes\n");
           if (state === "with a commit never sent")
             yield* command(worktree, ["commit", "--allow-empty", "-m", "own"]);
+          if (state === "a thread joined since")
+            fixture.setThreads([{ ...thread, id: ThreadId.make("joined") }]);
           yield* service.deleteWorkingCopiesOf([thread.id]);
           yield* service.drain;
           expect(yield* fs.exists(worktree)).toBe(outcome === "kept");

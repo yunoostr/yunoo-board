@@ -22,9 +22,9 @@ export function ThreadWorkingCopiesNotice(props: NoticeProps) {
     <div
       aria-live="polite"
       className={cn(
-        "flex flex-col gap-3 text-left text-sm empty:hidden",
+        "mt-1 flex flex-col gap-3 text-left text-sm empty:hidden",
         // Room for the answer: the buttons must not move under the pointer when it arrives.
-        props.expected && (props.several ? "min-h-28" : "min-h-16"),
+        props.expected && (props.several ? "min-h-34" : "min-h-16"),
       )}
       data-slot="working-copies-notice"
     >

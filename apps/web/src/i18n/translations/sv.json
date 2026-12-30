@@ -8574,12 +8574,6 @@
   "3b890173a6021412": "Uppdatera den här miljöns server för att ändra ordning på aktiva trådar.",
   "705d2c620bd5c963": "Tråden togs bort, men navigeringen misslyckades",
   "e7948a6f2bea1555": "Det gick inte att ångra arkiveringen",
-  "99a1e8b0fadf39c2": "Den här tråden är den enda som är länkad till den här worktree:n:",
-  "82c8341b89d7abbf": "Ta bort worktree:n också?",
-  "0ee960d023f87dd9": "Den här anslutningen kan inte längre ta bort worktrees.",
-  "e0cbb5c79ac6b295": "Det gick inte att ta bort worktree:n",
-  "3599d3336a5a308f": "Worktree:n togs bort, men Git-statusen kunde inte uppdateras",
-  "172d26ad9ab3c6e3": ["Kunde inte ta bort ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "Fäste 1 tråd",
   "f61766fb193b1c87": "Det gick inte att ångra lossningen",
   "94a54b6af4ff09a7": "Det gick inte att ångra markeringen som klar",
@@ -27433,5 +27427,70 @@
   "a03a8f1487151768": ["Filer som inte lades till: ", ["count"], ". ", ["names"], ["more"]],
   "2c37918cbee3bced": "Lägger till bilder…",
   "6bf4dd9f99b4e969": "Platsen togs bort eller kan inte längre ändras. Klistra in den igen.",
-  "b31ca6e9885f8e2c": "Platsen togs bort eller kan inte längre ändras. Lägg till bilden igen."
+  "b31ca6e9885f8e2c": "Platsen togs bort eller kan inte längre ändras. Lägg till bilden igen.",
+  "7eef5d348fb3fd2b": "Arbete som aldrig skickats",
+  "bea1591c22dd3d01": "Ändringar eller filer som bara finns där",
+  "2e78c1764e7768c5": "En Git-åtgärd som aldrig slutfördes",
+  "b612247a8834d00c": "Används fortfarande av en agent, en terminal, en uppgift eller ett projekt",
+  "40bab3e20661b755": "Yunoo kunde inte kontrollera att arbetet skickats",
+  "b136ec0a3ed6ece3": "En annan tråd använder den",
+  "72ecdbd88f180f31": "Yunoo skapade den inte",
+  "46d4c8b2d120af9e": "Den här anslutningen får inte ta bort den",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia tas också bort"],
+        "other": [["count"], " arbetskopior tas också bort"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "Arbetskopian tas också bort",
+  "6e533e9264ba31de": "Efter en sista kontroll av att allt arbete där har skickats. Filer som Git ignorerar, som .env, följer med.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta även bort ", ["count"], " arbetskopia"],
+        "other": ["Ta även bort ", ["count"], " arbetskopior"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Ta även bort arbetskopian",
+  "33858cc540928c01": "Allt arbete där har skickats. Filer som Git ignorerar, som .env, följer med.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia är kvar tills vidare"],
+        "other": [["count"], " arbetskopior är kvar tills vidare"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "Arbetskopian är kvar tills vidare",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia är kvar om du inte också tar bort den"],
+        "other": [["count"], " arbetskopior är kvar om du inte också tar bort dem"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
+  "25a02aff339f1fb5": "Ta bort med arbetskopior",
+  "2280f9324b5b06c6": "Ta bort med arbetskopian",
+  "5325b7fa30bd9095": "Konversationen flyttas till arkivet. Du kan ta tillbaka den från Inställningar.",
+  "28368f895c5805ce": "Arbetskopian är kvar: arkivering tar aldrig bort den. Dina rensningsregler kan ta bort den senare, när arbetet har skickats.",
+  "f923060d8823cedf": "Arbetskopian är kvar: arkivering tar aldrig bort den.",
+  "c883457c5acfa8cd": "Kontrollerar arbetskopiorna…",
+  "7777a2f74736df1e": "Kontrollerar arbetskopian…",
+  "6fb12439c6f337f7": "Ingen arbetskopia kvar",
+  "e1b2c6aecedfa653": "Den har redan tagits bort från den här datorn.",
+  "f9a6b93b39382e26": "Arbetskopior kan finnas kvar"
 }

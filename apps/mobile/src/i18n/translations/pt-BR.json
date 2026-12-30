@@ -15620,5 +15620,64 @@
   "709c1330fdb69056": "Outra resposta",
   "b81daff902d87761": "Pergunta anterior",
   "2809aeaf6482b9b8": "Sua resposta",
-  "a26d6014a02d2283": "Voltar às respostas oferecidas"
+  "a26d6014a02d2283": "Voltar às respostas oferecidas",
+  "f9a6b93b39382e26": "Cópias de trabalho podem ter ficado",
+  "f9284b338bba5caf": "As threads foram excluídas, mas a máquina não confirmou a exclusão das cópias de trabalho delas.",
+  "7eef5d348fb3fd2b": "Trabalho que nunca foi enviado",
+  "bea1591c22dd3d01": "Alterações ou arquivos que só existem ali",
+  "2e78c1764e7768c5": "Uma operação do Git que nunca foi concluída",
+  "b612247a8834d00c": "Ainda em uso por um agente, um terminal, uma tarefa ou um projeto",
+  "40bab3e20661b755": "O Yunoo não conseguiu verificar se o trabalho foi enviado",
+  "b136ec0a3ed6ece3": "Outra thread está usando",
+  "72ecdbd88f180f31": "Não foi criada pelo Yunoo",
+  "46d4c8b2d120af9e": "Esta conexão não pode excluí-la",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho também é excluída"],
+        "other": [["count"], " cópias de trabalho também são excluídas"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "A cópia de trabalho também é excluída",
+  "6e533e9264ba31de": "Após uma última verificação de que todo o trabalho foi enviado. Os arquivos que o Git ignora, como .env, vão junto.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Excluir também ", ["count"], " cópia de trabalho"],
+        "other": ["Excluir também ", ["count"], " cópias de trabalho"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Excluir também a cópia de trabalho",
+  "33858cc540928c01": "Todo o trabalho foi enviado. Os arquivos que o Git ignora, como .env, vão junto.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho fica por enquanto"],
+        "other": [["count"], " cópias de trabalho ficam por enquanto"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "A cópia de trabalho fica por enquanto",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho fica, a menos que você também a exclua"],
+        "other": [["count"], " cópias de trabalho ficam, a menos que você também as exclua"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
+  "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho"
 }
