@@ -38,14 +38,15 @@ export type DesignSendOutcome =
 
 /**
  * Sends one batch until the server says what became of it. A lost answer sends the same batch
- * again, which the server applies once. When someone else changed the element meanwhile, a setting
- * or a place chosen by hand is put on top of theirs; a deletion never is, since it would take away
- * what the person has not seen.
+ * again, which the server applies once. When someone else changed the element meanwhile, `isOnTop`
+ * puts this change over theirs. A deletion never goes on top, since it would take away what the
+ * person has not seen.
  */
 export async function sendDesignBatch(
   apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>,
   batch: DesignApplyInput,
   wait: (ms: number) => Promise<void>,
+  isOnTop = true,
 ): Promise<DesignSendOutcome> {
   let input = batch;
   let rebases = 0;
@@ -60,7 +61,11 @@ export async function sendDesignBatch(
     }
     const now = new Map(outcome.error.elements?.map(({ id, version }) => [id, version]));
     const isMissing = outcome.error.elements === undefined || (outcome.error.gone?.length ?? 0) > 0;
-    if (isMissing || input.operations.some(({ type }) => type === "delete" || type === "restore")) {
+    if (
+      !isOnTop ||
+      isMissing ||
+      input.operations.some(({ type }) => type === "delete" || type === "restore")
+    ) {
       return outcome;
     }
     input = {
@@ -133,7 +138,8 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     return isDesignError(error) ? { type: "refused", error } : { type: "lost" };
   };
 
-  const change = (operations: ReadonlyArray<DesignOperation>) => {
+  /** Not `isOnTop`, the change is refused when someone else changed one of its elements meanwhile. */
+  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true) => {
     const batchId = randomUUID();
     setPending((batches) => [
       ...batches.filter((batch) => file === null || !isShown(batch, file)),
@@ -144,6 +150,7 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
         applyOnce,
         { target, batchId, operations },
         (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        isOnTop,
       );
       if (outcome.type === "saved") {
         const { revision } = outcome.result;
