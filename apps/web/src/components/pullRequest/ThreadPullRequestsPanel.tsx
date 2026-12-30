@@ -45,6 +45,7 @@ import {
   useSharedPullRequestSummary,
 } from "~/state/pullRequests";
 import { usePullRequestIntentPrefetch } from "./usePullRequestIntentPrefetch";
+import { useAppFrame } from "~/components/new-design/appFrameSlots";
 import { cn } from "~/lib/utils";
 import { useShortcutModifierState } from "~/shortcutModifierState";
 import { useProjects, useServerConfigs, useThreadShell } from "~/state/entities";
@@ -453,6 +454,7 @@ const linkedOpenCountAtom = Atom.family((key: string) => {
 
 function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const thread = useThreadShell(threadRef);
   const issues = thread?.issues ?? [];
   const projects = useProjects();
@@ -592,41 +594,59 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
             issues.length > 0 ? (
               <>
                 <section aria-label={gt`Linked issues`} className="flex flex-col">
-                  <h2 className="px-2 py-1 text-xs font-medium text-muted-foreground">
+                  <h2
+                    className="px-2 py-1 text-xs font-medium text-muted-foreground"
+                    data-view-list-title
+                  >
                     <T>Issues</T>
                   </h2>
-                  <ThreadDetailsIssueRows
-                    links={issues}
-                    threadRef={threadRef}
-                    compact={false}
-                    mountScope="linked-items"
-                  />
+                  <div className="flex flex-col" data-view-list>
+                    <ThreadDetailsIssueRows
+                      links={issues}
+                      threadRef={threadRef}
+                      compact={false}
+                      mountScope="linked-items"
+                    />
+                  </div>
                 </section>
                 {linkCount > 0 ? (
-                  <h2 className="mt-2 border-t border-border/60 px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+                  <h2
+                    className="mt-2 border-t border-border/60 px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+                    data-view-list-title
+                  >
                     <T>Pull requests</T>
                   </h2>
                 ) : null}
               </>
             ) : null
           }
-          renderItem={({ item: line }) => (
-            <LinkRow
-              line={line}
-              threadRef={threadRef}
-              reference={references.get(line.link) ?? null}
-              speedMode={speedMode}
-              onUnlink={handleUnlink}
-              onSetWatching={supportsWatch ? handleSetWatching : null}
-              onIntent={intendLink}
-              canStartWatch={canStartWatch}
-            />
+          renderItem={({ item: line, index }) => (
+            // Only the rows in view are mounted, so each one draws its part of the list's box.
+            <div
+              data-view-list-row
+              data-first={index === 0 || undefined}
+              data-last={index === lines.length - 1 || undefined}
+            >
+              <LinkRow
+                line={line}
+                threadRef={threadRef}
+                reference={references.get(line.link) ?? null}
+                speedMode={speedMode}
+                onUnlink={handleUnlink}
+                onSetWatching={supportsWatch ? handleSetWatching : null}
+                onIntent={intendLink}
+                canStartWatch={canStartWatch}
+              />
+            </div>
           )}
           estimatedItemSize={44}
           drawDistance={440}
-          className="min-h-0 flex-1 overscroll-contain p-1.5"
+          className={cn("min-h-0 flex-1 overscroll-contain", framed ? "px-4 pt-2 pb-4" : "p-1.5")}
         />
-        <footer className="flex items-center justify-between border-t border-border/60 px-2 py-1.5 text-2xs text-muted-foreground">
+        <footer
+          className="flex items-center justify-between border-t border-border/60 px-2 py-1.5 text-2xs text-muted-foreground"
+          data-view-summary
+        >
           <span>
             {linkCount > 0
               ? gt`${plural(

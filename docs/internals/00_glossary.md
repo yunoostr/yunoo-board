@@ -54,6 +54,12 @@ write. Changing them takes `settings:write`; no MCP tool does it.
   [`spaces.ts`](../../packages/client-runtime/src/state/spaces.ts): a thread and its inbox items are
   in the space of its bot, else in its own `spaceId`, else in that of the bot it was opened from; an
   automation is in every space of the bots it wakes, else in the one it was made in.
+- A bot writes only to bots of its space
+  ([`spaceMates.ts`](../../apps/server/src/bots/spaceMates.ts)), checked as each message leaves:
+  mail in `BotMail`, every tool that writes to a thread in `McpToolAccess.writesThreads`, and a
+  prompt a bot wrote in `taskLaunch`, which pauses the task and tells the owner. A refusal names no
+  bot of another space. After a move, only the first reply to an earlier question or handoff still
+  goes. The owner writes to every bot.
 - Deleting a space rewrites none of what named it. Deleting a bot keeps its row, which tells where
   its threads are; `Spaces.createBot` clears it when a new bot takes the id.
 - A client without the `spaces` capability on its server shows one space, under the server's name.

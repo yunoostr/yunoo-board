@@ -16,6 +16,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { useClosedViewStore } from "./closedViewStore";
+import { isNewDesign } from "./hooks/useNewDesign";
 import { m } from "./i18n/messages";
 import { resolveStorage } from "./lib/storage";
 import { accountStorage } from "./signedOut";
@@ -182,6 +183,8 @@ export interface ThreadRightPanelState {
   maximized?: true;
   proactiveDiffTurnId?: RunId;
   proactiveSubagentsKey?: string;
+  /** With no active surface: the new design's panel is on the thread's details, not on an empty picker. */
+  showsDetails?: true;
   /** The bot's tab was offered here once: later visits never open the panel for it. */
   botTabOffered?: true;
 }
@@ -310,6 +313,8 @@ interface RightPanelStoreState {
     snapshotId: string | symbol,
   ) => void;
   show: (ref: ScopedThreadRef) => void;
+  /** Opens the panel with no surface chosen: the new design shows the thread's details there. */
+  showDetails: (ref: ScopedThreadRef) => void;
   close: (ref: ScopedThreadRef) => void;
   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
   toggleVisibility: (ref: ScopedThreadRef) => void;
@@ -687,6 +692,24 @@ const userActionOnThread = (
   };
 };
 
+const onDetails = (current: ThreadRightPanelState) =>
+  isNewDesign() && current.activeSurfaceId === null && current.showsDetails === true;
+
+/**
+ * In the new design a thread's details are the panel's first tab: views that come and go never take
+ * a person off them, and they are what is left once the last view goes.
+ */
+const keepingDetails = (
+  threadKey: string,
+  current: ThreadRightPanelState,
+  next: ThreadRightPanelState,
+): ThreadRightPanelState => {
+  if (next === current || !isNewDesign() || isPullRequestsPanelKey(threadKey)) return next;
+  return onDetails(current) || (current.isOpen && next.surfaces.length === 0)
+    ? { ...next, isOpen: current.isOpen, activeSurfaceId: null, showsDetails: true }
+    : next;
+};
+
 const withoutTerminal = (
   current: ThreadRightPanelState,
   surfaceId: string,
@@ -930,14 +953,18 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                 : rawActiveSurfaceId === "pull-request"
                   ? (surfaces.find((surface) => surface.kind === "pull-request")?.id ?? null)
                   : null;
+              const showsDetails =
+                validThreadState?.showsDetails === true && savedActiveSurfaceId === null;
               const isOpen =
-                surfaces.length > 0 &&
+                (surfaces.length > 0 || showsDetails) &&
                 (typeof validThreadState?.isOpen === "boolean"
                   ? validThreadState.isOpen
                   : persistedActiveSurfaceId !== null);
               const activeSurfaceId =
                 persistedActiveSurfaceId ??
-                (isOpen || rawActiveSurfaceId === "agents" ? (surfaces[0]?.id ?? null) : null);
+                ((isOpen && !showsDetails) || rawActiveSurfaceId === "agents"
+                  ? (surfaces[0]?.id ?? null)
+                  : null);
               return [
                 threadKey,
                 {
@@ -950,6 +977,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                   ...(typeof validThreadState?.proactiveSubagentsKey === "string"
                     ? { proactiveSubagentsKey: validThreadState.proactiveSubagentsKey }
                     : {}),
+                  ...(showsDetails ? { showsDetails: true as const } : {}),
                   ...(validThreadState?.botTabOffered === true
                     ? { botTabOffered: true as const }
                     : {}),
@@ -1137,14 +1165,18 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             if (shown === undefined) return state;
             return automaticUpdate(state, threadKey, (current) => {
               const surfaces = current.surfaces.filter((entry) => entry.id !== "bot");
-              return current.activeSurfaceId === "bot"
-                ? {
-                    ...current,
-                    surfaces,
-                    activeSurfaceId: surfaces[0]?.id ?? null,
-                    isOpen: current.isOpen && surfaces.length > 0,
-                  }
-                : { ...current, surfaces };
+              return keepingDetails(
+                threadKey,
+                current,
+                current.activeSurfaceId === "bot"
+                  ? {
+                      ...current,
+                      surfaces,
+                      activeSurfaceId: surfaces[0]?.id ?? null,
+                      isOpen: current.isOpen && surfaces.length > 0,
+                    }
+                  : { ...current, surfaces },
+              );
             });
           }
           const surface: BotSurface = { id: "bot", kind: "bot", botId: bot.id, title: bot.name };
@@ -1429,7 +1461,11 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       closeTerminal: (ref, surfaceId, terminalId) =>
         set((state) =>
           closeAction(state, scopedThreadKey(ref), (current) =>
-            withoutTerminal(current, surfaceId, terminalId),
+            keepingDetails(
+              scopedThreadKey(ref),
+              current,
+              withoutTerminal(current, surfaceId, terminalId),
+            ),
           ),
         ),
       activateSurface: (ref, surfaceId) =>
@@ -1457,12 +1493,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 .filter((surface) => !closing.has(surface.id)).length;
               activeSurfaceId = surfaces[Math.min(fallbackIndex, surfaces.length - 1)]?.id ?? null;
             }
-            return {
+            return keepingDetails(scopedThreadKey(ref), current, {
               ...current,
               isOpen: surfaces.length > 0 && current.isOpen,
               surfaces,
               activeSurfaceId,
-            };
+            });
           }),
         );
       },
@@ -1488,11 +1524,11 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             const activeStillExists = surfaces.some(
               (surface) => surface.id === current.activeSurfaceId,
             );
-            return {
+            return keepingDetails(scopedThreadKey(ref), current, {
               ...current,
               surfaces,
               activeSurfaceId: activeStillExists ? current.activeSurfaceId : surfaceId,
-            };
+            });
           }),
         ),
       closeAllSurfaces: (ref) =>
@@ -1500,7 +1536,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
           closeAction(state, scopedThreadKey(ref), (current) =>
             current.surfaces.length === 0
               ? current
-              : { ...current, isOpen: false, surfaces: [], activeSurfaceId: null },
+              : keepingDetails(scopedThreadKey(ref), current, {
+                  ...current,
+                  isOpen: false,
+                  surfaces: [],
+                  activeSurfaceId: null,
+                }),
           ),
         ),
       moveSurface: (ref, surfaceId, toIndex) =>
@@ -1554,7 +1595,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             added.length === 0 &&
             (current.surfaces.length === 0
               ? current.activeSurfaceId === null
-              : current.surfaces.some((surface) => surface.id === current.activeSurfaceId))
+              : onDetails(current) ||
+                current.surfaces.some((surface) => surface.id === current.activeSurfaceId))
           ) {
             return current;
           }
@@ -1578,14 +1620,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
           const closedLastSessionTab =
             surfaces.length === 0 &&
             current.surfaces.some((surface) => surface.kind === "preview" && surface.resourceId);
-          return {
+          return keepingDetails(scopedThreadKey(ref), current, {
             ...current,
             isOpen: closedLastSessionTab ? false : current.isOpen,
             surfaces,
             activeSurfaceId: activeStillExists
               ? current.activeSurfaceId
               : (fallbackBrowser?.id ?? surfaces[0]?.id ?? null),
-          };
+          });
         });
         if (next.byThreadKey !== state.byThreadKey) set(next);
       },
@@ -1602,14 +1644,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             const activeStillExists = surfaces.some(
               (surface) => surface.id === current.activeSurfaceId,
             );
-            return {
+            return keepingDetails(scopedThreadKey(ref), current, {
               ...current,
               isOpen: surfaces.length > 0 ? current.isOpen : false,
               surfaces,
               activeSurfaceId: activeStillExists
                 ? current.activeSurfaceId
                 : (surfaces.at(-1)?.id ?? null),
-            };
+            });
           }),
         ),
       reconcileTerminalSurfaces: (ref, serverIds, snapshotId) => {
@@ -1628,6 +1670,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             }
           }
         }
+        next = keepingDetails(threadKey, current, next);
         const observedIds = next.surfaces
           .flatMap((surface) => (surface.kind === "terminal" ? surface.terminalIds : []))
           .filter((terminalId) => listed.has(terminalId))
@@ -1653,6 +1696,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) =>
             current.isOpen ? current : openedByHand(current),
+          ),
+        ),
+      showDetails: (ref) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) =>
+            current.isOpen && current.activeSurfaceId === null && current.showsDetails
+              ? current
+              : { ...current, isOpen: true, activeSurfaceId: null, showsDetails: true },
           ),
         ),
       close: (ref) =>

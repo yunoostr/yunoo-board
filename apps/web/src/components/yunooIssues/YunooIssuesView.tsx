@@ -41,6 +41,45 @@ import {
   sameYunooIssueFilters,
 } from "./yunooIssues.logic";
 
+/** In place of an open issue that is not in the lists: its server is away, or it is gone. */
+export function YunooIssueMissing(props: {
+  readonly environmentId: string;
+  readonly loaded: boolean;
+  readonly disconnected: ReturnType<typeof useDisconnectedEnvironments>;
+}) {
+  const gt = useGT();
+  const selectedDisconnected = props.disconnected.find(
+    (entry) => entry.environmentId === props.environmentId,
+  );
+  return (
+    <div className="flex min-w-0 flex-1 items-center justify-center">
+      {selectedDisconnected !== undefined ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{gt`${{ label: selectedDisconnected.label }} is disconnected.`}</EmptyTitle>
+            <EmptyDescription>
+              <T>Its issues come back when it reconnects.</T>
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : props.loaded ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>
+              <T>Issue not found</T>
+            </EmptyTitle>
+            <EmptyDescription>
+              <T>It may have been removed. Pick another one from the list.</T>
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <Spinner size="lg" tone="muted" />
+      )}
+    </div>
+  );
+}
+
 /** The Yunoo source of the issues page: its views, filters, list or board, and the open issue. */
 export function YunooIssuesView(props: {
   /** The issue open beside the list. */
@@ -135,9 +174,6 @@ export function YunooIssuesView(props: {
         )
       : [scope]
   ).map((id) => ({ environmentId: id, label: environmentLabel(id) }));
-  const selectedDisconnected = disconnected.find(
-    (entry) => entry.environmentId === props.selected?.environmentId,
-  );
 
   return (
     <>
@@ -335,31 +371,11 @@ The issues stay as they are.`,
               )}
             />
           ) : (
-            <div className="flex min-w-0 flex-1 items-center justify-center">
-              {selectedDisconnected !== undefined ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>{gt`${{ label: selectedDisconnected.label }} is disconnected.`}</EmptyTitle>
-                    <EmptyDescription>
-                      <T>Its issues come back when it reconnects.</T>
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : loaded ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>
-                      <T>Issue not found</T>
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      <T>It may have been removed. Pick another one from the list.</T>
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <Spinner size="lg" tone="muted" />
-              )}
-            </div>
+            <YunooIssueMissing
+              environmentId={props.selected.environmentId}
+              loaded={loaded}
+              disconnected={disconnected}
+            />
           )}
         </div>
       </div>

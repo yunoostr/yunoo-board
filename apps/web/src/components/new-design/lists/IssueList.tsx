@@ -96,7 +96,8 @@ const YunooRow = memo(function YunooRow({
       <Link
         to="/issues"
         from="/issues"
-        search={(search) => yunooIssueSearch(search, issue)}
+        // The list keeps its source, so going back finds it as it was.
+        search={(search) => ({ ...yunooIssueSearch(search, issue), host: search.host })}
         className={LIST_ROW_OPENER_CLASS}
       >
         {issue.title}
