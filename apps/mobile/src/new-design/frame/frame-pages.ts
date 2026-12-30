@@ -1,24 +1,20 @@
-import type { Icon } from "@tabler/icons-react-native/types";
-import IconChartBar from "@tabler/icons-react-native/IconChartBar";
-import IconCircleDot from "@tabler/icons-react-native/IconCircleDot";
-import IconGitPullRequest from "@tabler/icons-react-native/IconGitPullRequest";
-import IconSettings from "@tabler/icons-react-native/IconSettings";
-import IconSitemap from "@tabler/icons-react-native/IconSitemap";
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 
+import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
 import { useSelectWorkspaceTab } from "../../features/layout/workspace/useSelectWorkspaceTab";
 import {
   useIssueCount,
   usePullRequestCount,
   type MoreCount,
 } from "../../features/more/useMoreCounts";
+import { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs";
 import { useActiveAutomationCount } from "../../state/automations";
 
 export interface FramePage {
   readonly id: string;
   readonly label: string;
-  readonly icon: Icon;
+  readonly icon: AppSymbolName;
   /** Left out until it is known, and at zero. */
   readonly count?: string | undefined;
   /** Stands apart from the rows above it. */
@@ -44,34 +40,34 @@ export function useFramePages(): readonly FramePage[] {
     {
       id: "issues",
       label: gt({ context: "screen title, list of issues" })`Issues`,
-      icon: IconCircleDot,
+      icon: "git.issue",
       count: total(issues),
       open: () => selectTab("issues"),
     },
     {
       id: "pull-requests",
       label: gt`Pull requests`,
-      icon: IconGitPullRequest,
+      icon: PullRequestGlyph.pullRequest,
       count: total(pullRequests),
       open: () => selectTab("pullRequests"),
     },
     {
       id: "automations",
       label: gt`Automations`,
-      icon: IconSitemap,
+      icon: "flowchart",
       count: automations ? String(automations) : undefined,
       open: () => navigation.navigate("Automations"),
     },
     {
       id: "usage",
       label: gt`Usage`,
-      icon: IconChartBar,
+      icon: "chart.bar.xaxis",
       open: () => navigation.navigate("SettingsUsage"),
     },
     {
       id: "settings",
       label: gt`Settings`,
-      icon: IconSettings,
+      icon: "gearshape",
       apart: true,
       open: () => selectTab("settings"),
     },

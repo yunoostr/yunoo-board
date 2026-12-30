@@ -10,12 +10,11 @@ import {
 } from "../../features/layout/workspace/WorkspaceListHeader.types";
 import { useWorkspaceConnectionState } from "../../state/workspace";
 import { ND } from "../metrics";
+import { NdFade } from "../NdFade";
 import { NdText } from "../NdText";
-import { FrameHeaderItems, FrameIconButton } from "./FrameHeaderItems";
-import { FrameIcon } from "./FrameIcon";
+import { FrameHeaderItems } from "./FrameHeaderItems";
 import type { FrameHeaderItem } from "./header-items";
-import { ListFade } from "./ListFade";
-import { FrameSearchField, searchItem, type FrameSearch } from "./PageHeader";
+import { BackButton, FrameSearchField, searchItem, type FrameSearch } from "./PageHeader";
 import { useFrameSearchField } from "./useFrameSearchField";
 
 /** The large title of Discussions and of the Inbox, with what the list offers on its right. */
@@ -41,14 +40,7 @@ export function RootHeader(props: {
       <View className="flex-row items-center" style={{ minHeight: ND.rootHeader, paddingTop: 8 }}>
         {search?.open ? (
           <>
-            <FrameIconButton label={gt`Close search`} onPress={search.onClose}>
-              <View
-                className="items-center justify-center"
-                style={{ width: ND.touch, height: ND.touch }}
-              >
-                <FrameIcon icon={{ type: "symbol", name: "chevron.left" }} size={ND.backIcon} />
-              </View>
-            </FrameIconButton>
+            <BackButton label={gt`Close search`} onPress={search.onClose} />
             <FrameSearchField>{search.field}</FrameSearchField>
           </>
         ) : (
@@ -75,7 +67,7 @@ export function RootHeader(props: {
           </>
         )}
       </View>
-      <ListFade edge="top" />
+      <NdFade edge="top" />
     </View>
   );
 }

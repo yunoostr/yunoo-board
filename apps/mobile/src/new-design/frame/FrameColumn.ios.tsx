@@ -1,9 +1,9 @@
 import { HeaderHeightContext } from "@react-navigation/elements";
 
 import { NativeColumnContent } from "../../native/NativeColumnContent.ios";
+import { NdFade } from "../NdFade";
 import type { FrameColumnProps } from "./FrameColumn.types";
 import { useFrameCanvas } from "./FrameSurface";
-import { ListFade } from "./ListFade";
 
 /** The room under a header drawn by the frame. UIKit measures the safe areas left in it. */
 export function FrameColumn(props: FrameColumnProps) {
@@ -13,7 +13,7 @@ export function FrameColumn(props: FrameColumnProps) {
       {/* The header is above the page here, not over it: nothing to clear. */}
       <HeaderHeightContext value={0}>
         {props.children}
-        {props.aboveBottomBar ? <ListFade edge="bottom" /> : null}
+        {props.aboveBottomBar ? <NdFade edge="bottom" /> : null}
       </HeaderHeightContext>
     </NativeColumnContent>
   );

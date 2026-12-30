@@ -6,10 +6,11 @@ import { ScopedVariables, useResolveClassNames } from "uniwind";
 
 import { HeaderItemsWidthContext } from "../../native/header-items-width";
 import { ND } from "../metrics";
+import { NdFade } from "../NdFade";
+import { NdIconButton, TITLE_MAX_SCALE } from "../NdHeader";
 import { NdText } from "../NdText";
-import { FrameHeaderItems, FrameIconButton } from "./FrameHeaderItems";
-import { FrameIcon } from "./FrameIcon";
-import { ListFade } from "./ListFade";
+import { useLargeText } from "../useLargeText";
+import { FrameHeaderItems } from "./FrameHeaderItems";
 import type { FrameHeaderItem } from "./header-items";
 
 /** Search opened from a header: its field takes the title's place until it closes. */
@@ -49,13 +50,14 @@ export function searchItem(search: FrameSearch): FrameHeaderItem {
   };
 }
 
-function BackButton(props: { readonly label: string; readonly onPress: () => void }) {
+export function BackButton(props: { readonly label: string; readonly onPress: () => void }) {
   return (
-    <FrameIconButton label={props.label} onPress={props.onPress}>
-      <View className="items-center justify-center" style={{ width: ND.touch, height: ND.touch }}>
-        <FrameIcon icon={{ type: "symbol", name: "chevron.left" }} size={ND.backIcon} />
-      </View>
-    </FrameIconButton>
+    <NdIconButton
+      icon="chevron.left"
+      label={props.label}
+      size={ND.backIcon}
+      onPress={props.onPress}
+    />
   );
 }
 
@@ -75,6 +77,7 @@ export function PageHeader(props: {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [titleWidth, setTitleWidth] = useState<number | null>(null);
+  const lines = useLargeText() ? 2 : 1;
   const { search } = props;
   const leading = props.leading ?? [];
   const hasStart = Boolean(props.back) || leading.length > 0;
@@ -114,14 +117,20 @@ export function PageHeader(props: {
                 </HeaderItemsWidthContext>
               ) : (
                 <>
-                  <NdText accessibilityRole="header" weight="semibold" numberOfLines={1}>
+                  <NdText
+                    accessibilityRole="header"
+                    weight="semibold"
+                    maxFontSizeMultiplier={TITLE_MAX_SCALE}
+                    numberOfLines={lines}
+                  >
                     {props.title}
                   </NdText>
                   {props.subtitle ? (
                     <NdText
                       size="caption"
                       className={props.subtitleAccent ? "text-primary-text" : "text-nd-muted"}
-                      numberOfLines={1}
+                      maxFontSizeMultiplier={TITLE_MAX_SCALE}
+                      numberOfLines={lines}
                     >
                       {props.subtitle}
                     </NdText>
@@ -133,7 +142,7 @@ export function PageHeader(props: {
           </>
         )}
       </View>
-      <ListFade edge="top" />
+      <NdFade edge="top" />
     </View>
   );
 }

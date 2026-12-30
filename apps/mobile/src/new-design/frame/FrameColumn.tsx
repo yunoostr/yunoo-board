@@ -2,8 +2,8 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { NdFade } from "../NdFade";
 import type { FrameColumnProps } from "./FrameColumn.types";
-import { ListFade } from "./ListFade";
 
 /** The room under a header drawn by the frame, with only the safe areas that are left in it. */
 export function FrameColumn(props: FrameColumnProps) {
@@ -14,7 +14,7 @@ export function FrameColumn(props: FrameColumnProps) {
     <SafeAreaInsetsContext value={left}>
       <View className="flex-1 bg-nd-canvas">
         {props.children}
-        {props.aboveBottomBar ? <ListFade edge="bottom" /> : null}
+        {props.aboveBottomBar ? <NdFade edge="bottom" /> : null}
       </View>
     </SafeAreaInsetsContext>
   );
