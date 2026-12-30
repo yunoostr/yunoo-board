@@ -83,3 +83,21 @@ it.effect("knows which threads waited for bots between two launches", () =>
     expect(yield* read.pipe(Effect.provide(launch(disk)))).toEqual(["atelier:planning"]);
   }),
 );
+
+it.effect("keeps the new design's switch between two launches, off until it is turned on", () =>
+  Effect.gen(function* () {
+    const disk: { json: string | null } = { json: null };
+    const read = Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      return (yield* store.load).newDesignEnabled;
+    });
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBeUndefined();
+    yield* Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      yield* store.savePatch({ newDesignEnabled: true });
+    }).pipe(Effect.provide(launch(disk)));
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBe(true);
+    const damaged = { json: JSON.stringify({ newDesignEnabled: "yes" }) };
+    expect(yield* read.pipe(Effect.provide(launch(damaged)))).toBeUndefined();
+  }),
+);

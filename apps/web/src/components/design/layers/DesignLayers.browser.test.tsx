@@ -109,6 +109,8 @@ const open = async (
 
 const tree = () => page.getByRole("tree", { name: "Layers" });
 const row = (id: string) => document.querySelector<HTMLElement>(`[data-design-layer="${id}"]`);
+/** The same as a locator: its name alone can be on the screen elsewhere. */
+const item = (label: string) => tree().getByRole("treeitem", { name: label });
 const rows = () =>
   [...document.querySelectorAll<HTMLElement>("[data-design-layer]")]
     .toSorted((one, other) => one.offsetTop - other.offsetTop)
@@ -168,7 +170,7 @@ describe("the selection", () => {
   it("goes from the tree to the canvas", async () => {
     await using _ = await open();
     await opened("Home");
-    await userEvent.click(row("Tide")!);
+    await item("Tide, Rectangle").click();
     await expect.poll(() => document.querySelector("[data-design-selection]")).not.toBeNull();
     const outline = document.querySelector("[data-design-selection]")!.getBoundingClientRect();
     expect(centerOf(outline)[0]).toBeCloseTo(centerOf(drawn("Tide"))[0]!, 0);
@@ -218,7 +220,7 @@ describe("a dragged layer", () => {
       await dragTo("Card", "Map", 0.5, 500)
     )();
     expect(sent).not.toHaveBeenCalled();
-    await userEvent.hover(row("Home")!);
+    await item("Home, Frame").hover();
     await page.getByRole("button", { name: "Lock Home" }).click();
     expect(sent.mock.calls).toEqual([
       [[{ type: "update", id: "Home", expectedVersion: 1, props: { locked: true } }], true],
@@ -276,7 +278,7 @@ describe("the keyboard", () => {
 describe("a name", () => {
   const field = () => page.getByRole("textbox", { name: "Name of the layer" });
   const name = async (typed: string) => {
-    await userEvent.dblClick(row("Map")!.querySelector("span.truncate")!);
+    await item("Map, Frame").dblClick();
     await field().fill(typed);
   };
   const renamed = (props: DesignElement["props"]) => [
@@ -292,7 +294,7 @@ describe("a name", () => {
       await userEvent.keyboard("{Enter}");
       await expect.element(tree()).toHaveFocus();
     }
-    if (way === "a click elsewhere") await userEvent.click(row("Home")!);
+    if (way === "a click elsewhere") await item("Home, Frame").click();
     await screen.unmount();
     expect(sent.mock.calls).toEqual([renamed({ name: "Harbour" })]);
   });
@@ -313,7 +315,7 @@ describe("a name", () => {
   it("does not undo what someone else called it meanwhile", async () => {
     await using screen = await open();
     await opened();
-    await userEvent.dblClick(row("Map")!.querySelector("span.truncate")!);
+    await item("Map, Frame").dblClick();
     const theirs: DesignOperation = {
       type: "update",
       id: DesignElementId.make("Map"),
@@ -321,7 +323,7 @@ describe("a name", () => {
       props: { name: "Coast" },
     };
     screen.someoneElse((known) => withDesignOperations(known, [theirs]));
-    await userEvent.click(row("Home")!);
+    await item("Home, Frame").click();
     await expect.poll(() => row("Map")!.textContent).toContain("Coast");
     expect(sent).not.toHaveBeenCalled();
   });
@@ -348,13 +350,13 @@ describe("the search", () => {
 it("looks and selects without changing anything on a device that may only look", async () => {
   await using _ = await open(FILE, { readOnly: true });
   await opened("Home");
-  await userEvent.dblClick(row("Card")!.querySelector("span.truncate")!);
+  await item("Card, Frame").dblClick();
   await expect.poll(chosen).toBe("Card");
   await userEvent.keyboard("{F2}{Alt>}{ArrowUp}{/Alt}");
   await (
     await dragTo("Card", "Map", 0.5)
   )();
-  await userEvent.hover(row("Card")!);
+  await item("Card, Frame").hover();
   expect(page.getByRole("button", { name: /^(Lock|Hide) / }).elements()).toEqual([]);
   expect(document.querySelector("[role=tree] input")).toBeNull();
   expect(sent).not.toHaveBeenCalled();
