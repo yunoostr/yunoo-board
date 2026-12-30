@@ -35,6 +35,11 @@ it("draws in the document the app loads, and takes the texts of a design as text
         TextEncoder,
         TextDecoder,
       });
+      const fonts = Object.assign(new view.EventTarget(), {
+        load: async () => [],
+        [Symbol.iterator]: () => [].values(),
+      });
+      Object.defineProperty(view.document, "fonts", { value: fonts });
     },
   });
   const heard = async (type) => {
