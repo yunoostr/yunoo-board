@@ -381,7 +381,9 @@ it("asks for a sub-agent in the same card, in its own name", async () => {
       ...asks,
       title: "Printer search",
       providerSubagentOf: ASKER,
-      shell,
+      // Started by Yunoo for the agent, and at work: it asks for itself. One of the provider's own
+      // asks in its parent.
+      shell: { ...shell, creationSource: "mcp", status: "running" },
     },
   ]);
   await expect.element(card()).toMatchTextContent("“Printer search” wants to run a command");
