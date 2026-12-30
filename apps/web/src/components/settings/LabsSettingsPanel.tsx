@@ -43,7 +43,7 @@ function NewDesignRow() {
     <SettingsRow
       {...searchableSetting("new-design")}
       devicePreference
-      description={gt`Neutral colors, thin lines and no shadows. Still being built: only part of the app has it.`}
+      description={gt`Neutral colors, thin lines and no shadows. Turn it off to go back to the previous design.`}
       status={needsReload ? gt`Applies after a reload.` : null}
       control={
         <>

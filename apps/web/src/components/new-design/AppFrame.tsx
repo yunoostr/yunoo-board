@@ -29,6 +29,7 @@ import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
 import { AppFrameContext, FrameList } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
+import { NewDesignNotice } from "./NewDesignNotice";
 import { PageRail } from "./PageRail";
 import { railPageOf } from "./railPage";
 
@@ -120,6 +121,7 @@ function BarPanel({
           listTitle !== null && "invisible absolute inset-0",
         )}
       >
+        <NewDesignNotice />
         <BotBar />
       </div>
       <div

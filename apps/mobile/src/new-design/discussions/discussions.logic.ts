@@ -12,6 +12,8 @@ interface AwayMachine {
 
 export type DiscussionItem =
   | BotsListItem
+  /** Where the new design moved things, until it is read. */
+  | { readonly type: "new-design"; readonly key: string }
   /** A machine short of memory, disk or processor. */
   | { readonly type: "pressure"; readonly key: string }
   /** One machine that does not answer, or all of them once they are many. */
@@ -19,9 +21,10 @@ export type DiscussionItem =
 
 const MAX_SEPARATE_MACHINES = 2;
 
-/** The list with what is wrong with the machines above it; a search shows only what it found. */
+/** The list with the notices above it; a search shows only what it found. */
 export function discussionItems(input: {
   readonly items: ReadonlyArray<BotsListItem>;
+  readonly newDesignNote: boolean;
   readonly pressure: boolean;
   readonly away: ReadonlyArray<AwayMachine>;
   readonly searching: boolean;
@@ -37,6 +40,7 @@ export function discussionItems(input: {
           machines: [machine],
         }));
   return [
+    ...(input.newDesignNote ? [{ type: "new-design", key: "new-design" } as const] : []),
     ...(input.pressure ? [{ type: "pressure", key: "pressure" } as const] : []),
     ...rows,
     ...input.items,

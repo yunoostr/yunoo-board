@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import { YUNOO_ACCESSORIES, YUNOO_COLORS, type YunooAccessory } from "@yunoo/contracts";
 import { T, useGT } from "gt-react-native";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,6 +10,8 @@ import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { YunooWordmark } from "../../components/YunooWordmark";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
+import { saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { TryDemoButton } from "../connection/TryDemoButton";
 
 // The colors of the mockup, in the order of the accessories they wear.
@@ -45,6 +47,11 @@ export function WelcomeScreen() {
   const gt = useGT();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- saves on the device that someone starting here has no previous design to be told about
+  useEffect(() => {
+    void savePreferences({ newDesignNoticeSeen: true });
+  }, [savePreferences]);
 
   return (
     <View className="flex-1 bg-screen">
