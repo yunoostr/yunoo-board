@@ -2,10 +2,17 @@ import type { DesignProps } from "@yunoo/contracts";
 import { type CSSProperties, memo } from "react";
 
 import type { DesignBox } from "./designGeometry";
-import { boxBackground, solidPaints, strokesOf } from "./designPaint";
+import { outlineDashes, outlinePath } from "./designOutline";
+import {
+  boxBackground,
+  boxStroke,
+  cornerRadii,
+  solidPaints,
+  strokeOutset,
+  strokesOf,
+} from "./designPaint";
 import { runsOf, runStyle, textStyle } from "./designText";
-import { cornersOf, type DesignNode } from "./designTree";
-import type { DesignPoint } from "./designView";
+import type { DesignNode } from "./designTree";
 
 type Json = DesignProps[string];
 
@@ -28,22 +35,11 @@ function placeStyle({ x, y, width, height, rotation }: DesignBox): CSSProperties
   };
 }
 
-const CORNERS = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
-const radiusOf = (corners: Json | undefined): string | undefined =>
-  typeof corners !== "object" || corners === null || Array.isArray(corners)
-    ? undefined
-    : CORNERS.map((corner) => {
-        const radius = corner in corners ? (corners as DesignProps)[corner] : undefined;
-        return typeof radius === "number" ? `${radius}px` : "0";
-      }).join(" ");
-
-/** The front stroke of a box. A second one waits for the ticket that lets a hand add strokes. */
 function outlineStyle(strokes: Json | undefined): CSSProperties | undefined {
-  const stroke = strokesOf(strokes).at(-1);
+  const stroke = boxStroke(strokes);
   if (stroke === undefined) return undefined;
-  const { width, paint, style, align } = stroke;
-  const inwards = align === "outside" ? 0 : align === "inside" ? 1 : 0.5;
-  return { outline: `${width}px ${style} ${paint}`, outlineOffset: -width * inwards };
+  const { width, paint, style } = stroke;
+  return { outline: `${width}px ${style} ${paint}`, outlineOffset: strokeOutset(stroke) - width };
 }
 
 /**
@@ -83,7 +79,12 @@ export const DesignShape = memo(function DesignShape({
           style={{
             ...style,
             background: boxBackground(props.fills),
-            borderRadius: type === "ellipse" ? "50%" : radiusOf(props.corners),
+            borderRadius:
+              type === "ellipse"
+                ? "50%"
+                : cornerRadii(props.corners)
+                    ?.map((radius) => `${radius}px`)
+                    .join(" "),
             ...outlineStyle(props.strokes),
             ...(clips && { overflow: "clip" }),
           }}
@@ -140,49 +141,33 @@ function DesignText({ props }: { readonly props: DesignProps }) {
   );
 }
 
-const pathThrough = (points: ReadonlyArray<DesignPoint>) =>
-  `M${points.map(({ x, y }) => `${x},${y}`).join("L")}Z`;
-/** An arrow head is this many times as long as its line is thick. */
-const HEAD = 4;
-const linePath = (width: number, thickness: number, { start, end }: DesignProps) => {
-  const head = thickness * HEAD;
-  return [
-    `M0,0L${width},0`,
-    ...(start === "arrow" ? [`M${head},${-head}L0,0L${head},${head}`] : []),
-    ...(end === "arrow" ? [`M${width - head},${-head}L${width},0L${width - head},${head}`] : []),
-  ].join("");
-};
-
-const DASHES = { solid: undefined, dashed: [3, 2], dotted: [1, 1] } as const;
-
 /** What a CSS box cannot draw. A stroke is centered on the edge, wherever it is meant to be. */
-function Outline({ node: { element, box } }: { readonly node: DesignNode }) {
+function Outline({ node }: { readonly node: DesignNode }) {
+  const { element } = node;
   const { type, props } = element;
-  const { data, fillRule } = props;
-  const isLine = type === "line";
-  const path = type === "path" ? (typeof data === "string" ? data : "") : null;
-  const closed = path ?? (isLine ? "" : pathThrough(cornersOf(element, box)));
-  const fills = isLine ? [] : solidPaints(props.fills);
+  const { fillRule } = props;
+  const fills = type === "line" ? [] : solidPaints(props.fills);
+  const filled = fills.length === 0 ? "" : outlinePath(node);
   return (
     <>
       {fills.map((paint, index) => (
         <path
           // oxlint-disable-next-line react/no-array-index-key -- a paint has no state, and its place is what tells it apart
           key={index}
-          d={closed}
+          d={filled}
           style={{ fill: paint }}
           fillRule={fillRule === "evenodd" ? "evenodd" : "nonzero"}
         />
       ))}
-      {strokesOf(props.strokes).map(({ paint, width, style }, index) => (
+      {strokesOf(props.strokes).map((stroke, index) => (
         <path
           // oxlint-disable-next-line react/no-array-index-key -- as above
           key={index}
-          d={isLine ? linePath(box.width, width, props) : closed}
-          style={{ stroke: paint }}
+          d={outlinePath(node, stroke.width)}
+          style={{ stroke: stroke.paint }}
           fill="none"
-          strokeWidth={width}
-          strokeDasharray={DASHES[style]?.map((share) => share * width).join(" ")}
+          strokeWidth={stroke.width}
+          strokeDasharray={outlineDashes(stroke)}
         />
       ))}
     </>

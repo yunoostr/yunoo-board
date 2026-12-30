@@ -1,4 +1,3 @@
-import type { DesignElement } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
@@ -9,16 +8,26 @@ import { Input } from "~/components/ui/input";
 import { InputGroup, InputGroupAddon } from "~/components/ui/input-group";
 
 import { DESIGN_PRESETS } from "./designPresets";
-import { type DesignSize, rectOf } from "./designView";
+import type { DesignSize } from "./designView";
 import { useDesignSize } from "./useDesignSize";
 import { useUnsentText } from "./useUnsentText";
 
 const LARGEST = 100_000;
+const FARTHEST = 1_000_000;
 /** What was typed as a length, or null when it is none. Takes a decimal comma and spaces. */
 export function readLength(text: string): number | null {
   const compact = text.replace(/\s/g, "").replace(",", ".");
   const value = compact === "" ? Number.NaN : Number(compact);
   return Number.isFinite(value) && value >= 1 && value <= LARGEST
+    ? Math.round(value * 100) / 100
+    : null;
+}
+
+/** What was typed as a position or an angle, or null when it is none. */
+export function readNumber(text: string): number | null {
+  const compact = text.replace(/\s/g, "").replace(",", ".").replace("−", "-").replace(/°$/, "");
+  const value = compact === "" ? Number.NaN : Number(compact);
+  return Number.isFinite(value) && Math.abs(value) <= FARTHEST
     ? Math.round(value * 100) / 100
     : null;
 }
@@ -106,7 +115,7 @@ export function NewFrameChoices({
   );
 }
 
-function SideLetter({ side }: { readonly side: "width" | "height" }) {
+export function SideLetter({ side }: { readonly side: "width" | "height" }) {
   return (
     <span aria-hidden className="text-muted-foreground text-xs">
       {side === "width" ? (
@@ -118,57 +127,8 @@ function SideLetter({ side }: { readonly side: "width" | "height" }) {
   );
 }
 
-function FrameField({ onCommit, ...props }: Omit<DraftInputProps, "size">) {
+/** Sends what is typed once, by Enter, by leaving it, or when it goes away. */
+export function DesignField({ onCommit, ...props }: Omit<DraftInputProps, "size">) {
   const { field } = useUnsentText(onCommit);
   return <DraftInput {...props} {...field} size="sm" onCommit={onCommit} />;
-}
-
-/** The name and the size of a frame. */
-export function FrameFields({
-  frame,
-  disabled,
-  onChange,
-}: {
-  readonly frame: DesignElement;
-  readonly disabled: boolean;
-  readonly onChange: (props: { name: string } | { width: number } | { height: number }) => void;
-}) {
-  const gt = useGT();
-  const rect = rectOf(frame);
-  const { name } = frame.props;
-  return (
-    // Another frame starts with fields of its own, never with what was being typed for this one.
-    <div key={frame.id} className="flex flex-col gap-3 text-sm">
-      <FrameField
-        maxLength={200}
-        disabled={disabled}
-        aria-label={gt`Name`}
-        value={typeof name === "string" ? name : ""}
-        onCommit={(next) => {
-          if (next.trim() !== "" && next.trim() !== name) onChange({ name: next.trim() });
-        }}
-      />
-      <div className="flex items-center gap-2">
-        {(["width", "height"] as const).map((side) => (
-          <InputGroup key={side}>
-            <InputGroupAddon>
-              <SideLetter side={side} />
-            </InputGroupAddon>
-            <FrameField
-              inputMode="decimal"
-              disabled={disabled}
-              aria-label={side === "width" ? gt`Width` : gt`Height`}
-              value={String(rect[side])}
-              onCommit={(next) => {
-                const length = readLength(next);
-                if (length !== null && length !== rect[side]) {
-                  onChange(side === "width" ? { width: length } : { height: length });
-                }
-              }}
-            />
-          </InputGroup>
-        ))}
-      </div>
-    </div>
-  );
 }

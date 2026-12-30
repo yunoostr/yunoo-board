@@ -389,6 +389,11 @@ export const DesignEvent = Schema.Union([
     elements: Schema.Array(DesignElement),
     first: Schema.Boolean,
     last: Schema.Boolean,
+    /**
+     * With `last`: the last batches that are in the file, the newest at the end. A client whose
+     * answer was lost sees that its own is there. An older server names none.
+     */
+    batches: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   Schema.Struct({
     type: Schema.Literal("changed"),

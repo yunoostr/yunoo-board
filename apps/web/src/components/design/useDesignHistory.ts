@@ -21,9 +21,12 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { showDesignPage, useShownDesignPage } from "./designCameras";
-import { RETRY_WAITS, type useDesignFile } from "./useDesignFile";
+import type { useDesignFile } from "./useDesignFile";
 
 const isDesignError = Schema.is(DesignError);
+
+/** Waits between two tries whose answer was lost, in milliseconds. The person then decides. */
+const RETRY_WAITS = [500, 1500, 4000, 8000];
 
 /** Whether the environment keeps versions of its designs. Older ones do not. */
 export function useDesignVersionsKnown(environmentId: EnvironmentId): boolean {
@@ -213,4 +216,5 @@ const pastDesign = (
   file,
   elements: file.elements,
   change: () => {},
+  turn: () => null,
 });

@@ -33,7 +33,14 @@ export interface DesignFile {
   readonly revision: number;
   /** An element keeps its object until it changes, so only what changed is drawn again. */
   readonly elements: DesignElements;
+  /**
+   * The last batches that are in it. The news of a batch can come before the answer to it, and
+   * whoever still shows it on top would then count it twice.
+   */
+  readonly batches: ReadonlyArray<string>;
 }
+/** More than can be on their way at once. */
+const KNOWN_BATCHES = 100;
 
 interface Following {
   readonly file: DesignFile | null;
@@ -59,6 +66,7 @@ export function followDesign(state: Following, event: DesignEvent): Following {
             return [element.id, before?.version === element.version ? before : element];
           }),
         ),
+        batches: event.batches ?? state.file?.batches ?? [],
       },
       arriving: [],
     };
@@ -67,7 +75,8 @@ export function followDesign(state: Following, event: DesignEvent): Following {
   const elements = new Map(state.file.elements);
   for (const id of event.deleted) elements.delete(id);
   for (const element of event.elements) elements.set(element.id, element);
-  return { ...state, file: { ...state.file, revision: event.revision, elements } };
+  const batches = [...state.file.batches, event.batchId].slice(-KNOWN_BATCHES);
+  return { ...state, file: { ...state.file, revision: event.revision, elements, batches } };
 }
 
 /** What `parentId` holds, from back to front. `null` gives the pages, in their order. */
@@ -79,13 +88,24 @@ export const designChildren = (
     .filter((element) => element.parentId === parentId)
     .sort(compareDesignSiblings);
 
+/** Whether `id` is `outer` or something it holds. */
+export function isInDesignElement(elements: DesignElements, id: string, outer: string): boolean {
+  for (let at: string | null = id; at !== null; at = elements.get(at)?.parentId ?? null) {
+    if (at === outer) return true;
+  }
+  return false;
+}
+
 /**
  * The elements as a batch leaves them, versions included: what the screen shows until the server
- * answers. An operation that no longer fits what is there is passed over; the server decides.
+ * answers. An operation that no longer fits what is there is passed over; the server decides. No
+ * element ever ends up inside itself, which going up from it would never come out of.
+ * `restored` are the deleted elements that the batch brings back, as they were.
  */
 export function withDesignOperations(
   elements: DesignElements,
   operations: ReadonlyArray<DesignOperation>,
+  restored: ReadonlyArray<DesignElement> = [],
 ): DesignElements {
   const next = new Map(elements);
   const put = (element: DesignElement, change: Partial<DesignElement>) =>
@@ -94,6 +114,10 @@ export function withDesignOperations(
       ...change,
       version: (elements.get(element.id)?.version ?? 0) + 1,
     });
+  // Deleting it was one version, and bringing it back is another.
+  for (const element of restored) {
+    if (!next.has(element.id)) next.set(element.id, { ...element, version: element.version + 2 });
+  }
   const patched = (type: string, props: DesignProps, patch: DesignProps) =>
     Result.getOrElse(patchDesignProps(type, props, patch), () => props);
   for (const operation of operations) {
@@ -108,6 +132,8 @@ export function withDesignOperations(
     if (operation.type === "update") {
       put(element, { props: patched(element.type, element.props, operation.props) });
     } else if (operation.type === "move") {
+      const { parentId } = operation;
+      if (parentId !== null && isInDesignElement(next, parentId, element.id)) continue;
       put(element, { parentId: operation.parentId, order: operation.order });
     } else if (operation.type === "delete") {
       const removed = new Set<string>([element.id]);
