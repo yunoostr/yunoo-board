@@ -31,6 +31,7 @@ import {
   type PreviewAnnotationPayload,
   type ResponseContextRecord,
   type ScopedThreadRef,
+  type DesignElementContextRecord,
   type ThreadContextRecord,
   type ThreadId,
   ProviderInteractionMode,
@@ -54,6 +55,11 @@ import {
 import { createModelSelection } from "@yunoo/shared/model";
 import { type SetStateAction, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import {
+  designElementsToSend,
+  designOf,
+  designRefusalText,
+} from "../design/messages/designElementsToSend";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -107,6 +113,7 @@ import {
   responseContextReference,
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
+import { readThreadShell } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
@@ -606,6 +613,7 @@ export function useComposerSend(input: ComposerSendInput) {
           reviewComments: draftAfterHold.reviewComments,
           threadContexts: draftAfterHold.threadContexts,
           environmentContexts: draftAfterHold.environmentContexts,
+          designElements: draftAfterHold.designElements,
         };
       }
     }
@@ -649,6 +657,25 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return true;
     };
+    /** As they are now. Null when one keeps the message from going, which the person is told. */
+    const checkDesignElements = (
+      text: string,
+      records: ReadonlyArray<DesignElementContextRecord>,
+      isForBot: boolean,
+    ) => {
+      const checked = designElementsToSend(text, records, {
+        environmentId,
+        design: designOf(
+          activeProject === null || activeProjectIsScratch ? null : activeProject.id,
+          activeThread.id,
+        ),
+        isForBot,
+        serverConfig: readEnvironmentPresentation(environmentId)?.serverConfig ?? null,
+      });
+      if (checked.type === "ready") return checked.records;
+      toastManager.add(stackedThreadToast({ type: "warning", ...designRefusalText(checked, m) }));
+      return null;
+    };
     if (onSideChat && sendCtx && sideChatCommand && sideChatDisabledReason === null) {
       const replyTo =
         useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
@@ -686,9 +713,13 @@ export function useComposerSend(input: ComposerSendInput) {
         return;
       }
       if (warnStrandedThreadContext(prompt, sendCtx.threadContexts)) return;
+      // A side chat is the agent's own, without the thread's bot.
+      const designElements = checkDesignElements(prompt, sendCtx.designElements, false);
+      if (designElements === null) return;
       const snapshot = snapshotComposerSend({
         ...sendCtx,
         prompt,
+        designElements,
         sendableTerminalContexts,
         replyTo,
       });
@@ -862,6 +893,15 @@ export function useComposerSend(input: ComposerSendInput) {
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
     const promptForSend = withReplyReference(draftPrompt, replyTo);
     if (warnStrandedThreadContext(promptForSend, composerThreadContexts)) return;
+    const threadBotId = readThreadShell({ environmentId, threadId: activeThread.id })?.source.botId;
+    const designElements = checkDesignElements(
+      promptForSend,
+      sendCtx.designElements,
+      isServerThread
+        ? environmentBots.bots.some((bot) => bot.id === threadBotId)
+        : launchBot !== undefined,
+    );
+    if (designElements === null) return;
     if (queuedRunEdit.isEditing) {
       // A queued message stays in its thread, so saving `/side` would send it to main.
       if (!directAnnotation && parseSideChatCommand(promptAtSend)) {
@@ -889,6 +929,7 @@ export function useComposerSend(input: ComposerSendInput) {
           previewAnnotations: composerPreviewAnnotations,
           threadContexts: composerThreadContexts,
           environmentContexts: composerEnvironmentContexts,
+          designElements,
           replyTo,
         },
         setThreadError,
@@ -1032,6 +1073,7 @@ export function useComposerSend(input: ComposerSendInput) {
       reviewComments: composerReviewComments,
       threadContexts: composerThreadContexts,
       environmentContexts: composerEnvironmentContexts,
+      designElements,
       replyTo,
     });
     const {
@@ -1165,6 +1207,7 @@ export function useComposerSend(input: ComposerSendInput) {
         previewAnnotations: composerPreviewAnnotationsSnapshot,
         threadContexts: composerThreadContextsSnapshot,
         environmentContexts: composerEnvironmentContextsSnapshot,
+        designElements,
         replyTo,
         attachments: composerAttachmentsSnapshot.map((attachment, index) => ({
           attachment,

@@ -254,6 +254,7 @@ const savedContent = (prompt: string) => ({
   previewAnnotations: [],
   threadContexts: [],
   environmentContexts: [],
+  designElements: [],
 });
 
 const promptOf = (ref: ScopedThreadRef) =>

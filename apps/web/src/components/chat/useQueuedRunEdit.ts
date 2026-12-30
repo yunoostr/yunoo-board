@@ -11,6 +11,7 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ChatAttachment,
   type ComposerContextRecord,
+  type DesignElementContextRecord,
   type EnvironmentContextRecord,
   type ResponseContextRecord,
   type EnvironmentId,
@@ -48,7 +49,11 @@ import {
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
 import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
-import { buildMessageContext, isResponseContextRecord } from "../../lib/composerContextRecords";
+import {
+  buildMessageContext,
+  isDesignElementContextRecord,
+  isResponseContextRecord,
+} from "../../lib/composerContextRecords";
 import {
   collectInlineContextIds,
   removeInlineContextReference,
@@ -107,11 +112,12 @@ interface QueuedRunEditContent {
   readonly previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
   readonly environmentContexts: ReadonlyArray<EnvironmentContextRecord>;
+  readonly designElements: ReadonlyArray<DesignElementContextRecord>;
   readonly replyTo?: ResponseContextRecord | null;
 }
 
 const isDraftOwnedRecord = (record: ComposerContextRecord) =>
-  record.kind === "thread" || record.kind === "environment";
+  record.kind === "thread" || record.kind === "environment" || record.kind === "design-element";
 
 async function submitQueuedRunEdit(input: {
   readonly environmentId: EnvironmentId;
@@ -156,7 +162,7 @@ async function submitQueuedRunEdit(input: {
     });
     if (input.draftChanged())
       return m(msg("Draft changed while preparing this message. Review it and save again."));
-    // The edit draft owns thread and machine mentions, so a chip removed while editing is dropped.
+    // The edit draft owns thread, machine and design element mentions, so a chip removed while editing is dropped.
     const keptRecords = (editing.context?.records ?? []).filter(
       (record) =>
         !isDraftOwnedRecord(record) &&
@@ -172,6 +178,7 @@ async function submitQueuedRunEdit(input: {
         previewAnnotations: content.previewAnnotations,
         threadContexts: content.threadContexts,
         environmentContexts: content.environmentContexts,
+        designElements: content.designElements,
         replyTo: content.replyTo ?? null,
         attachments: newAttachments.map((attachment, index) => ({
           attachment,
@@ -339,6 +346,7 @@ export function useQueuedRunEdit(input: {
       target,
       records.filter((record): record is EnvironmentContextRecord => record.kind === "environment"),
     );
+    store.setDesignElements(target, records.filter(isDesignElementContextRecord));
     if (reply) store.setReplyTo(target, reply);
     const threadRef = { environmentId, threadId: activeThreadId };
     queuedRunEdits.begin(

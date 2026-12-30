@@ -108,6 +108,26 @@ The canvas is plain HTML and CSS, in
   before the browser takes the focus, and React drops the `blur` of what it removes. The canvas takes
   the focus first, and each field uses `useUnsentText`.
 
+## An element in a message
+
+What is selected on the canvas goes into the message being written, as a `design-element` context
+record. [`design/messages`](../../apps/web/src/components/design/messages) holds all of it, and the
+editor calls it at one place, `useDesignInMessages`.
+
+- **Only the identity travels**: the file's owner, the element's id and its version when the message
+  was sent. The bot reads the rest with its own tools, which open no file but its own. So a record
+  that reaches a bot of another project gives it nothing.
+- **The name is data.** Whoever drew the element chose it, so it stands quoted in the record and never
+  in the marker among the user's words, which says the type.
+- **A selection is told once.** Only a change of selection touches the message: a label that was taken
+  away or sent does not come back by itself. Alone, a label is neither a draft nor a message.
+- **An element just drawn waits for the server**, so its version is a real one.
+- **The record is read again at each send**, and a message about a deleted element, or one its reader
+  could not open, stays in the composer and says why.
+- **Only bots can open a design**, so a thread without one gets no label.
+- **The `designInMessages` capability** says that the server knows the record. An older one would hand
+  the bot a label without its element.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,

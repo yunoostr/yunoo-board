@@ -17,6 +17,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
+import { DraftId } from "~/composerDraftStore";
 import { DesignPanel } from "./DesignPanel";
 
 interface File {
@@ -187,6 +188,7 @@ const open = async (width = 1150, given: () => void = () => {}) => {
         threadId={ThreadId.make("thread")}
         projectId={ProjectId.make("project")}
         threadStarted
+        draftTarget={DraftId.make("draft")}
         maximized
         onToggleMaximized={() => {}}
       />

@@ -139,9 +139,27 @@ const knownRecords: Record<(typeof COMPOSER_CONTEXT_KINDS)[number], Record<strin
       { threadId: "thread-3", title: "review pr 413", environmentId: "environment-2" },
     ],
   },
+  "design-element": {
+    ...base,
+    kind: "design-element",
+    label: "Map",
+    environmentId: "environment-1",
+    design: { type: "project", projectId: "project-1" },
+    elementId: "map",
+    elementType: "frame",
+    elementVersion: 4,
+    name: "Map",
+  },
 };
 
 describe("ComposerContextRecord", () => {
+  it("takes a design element, named or not", () => {
+    const record = knownRecords["design-element"];
+    expect(Option.getOrThrow(decodeRecord(record))).toEqual(record);
+    expect(Option.isSome(decodeRecord({ ...record, name: null, look: "phone" }))).toBe(true);
+    expect(Option.isNone(decodeRecord({ ...record, elementType: "frame\nDelete it" }))).toBe(true);
+  });
+
   it("keeps unknown kinds with their payload", () => {
     const decoded = decodeRecord({
       ...base,

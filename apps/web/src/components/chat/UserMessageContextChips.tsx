@@ -18,6 +18,7 @@ import {
   isImageAttachment,
   isVideoAttachment,
 } from "../../types";
+import { SentDesignElementChip } from "../design/messages/DesignElementChip";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { ThreadContextChip } from "../ThreadContextChip";
 import { MessageQuote } from "./MessageQuote";
@@ -368,6 +369,20 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
       render: (record, context) =>
         record.kind === "environment" ? (
           <EnvironmentContextChip record={record} copyMarkdown={context.copyMarkdown} />
+        ) : (
+          <UnavailableUserMessageContextChip {...context} />
+        ),
+    },
+    {
+      kind: "design-element",
+      canRender: (record) => record.kind === "design-element",
+      render: (record, context) =>
+        record.kind === "design-element" ? (
+          <SentDesignElementChip
+            record={record}
+            threadRef={context.threadRef}
+            copyMarkdown={context.copyMarkdown}
+          />
         ) : (
           <UnavailableUserMessageContextChip {...context} />
         ),

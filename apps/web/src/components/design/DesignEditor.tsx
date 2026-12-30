@@ -79,6 +79,7 @@ import {
   zoomedAt,
 } from "./designView";
 import { uprightAround } from "./designGeometry";
+import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 
@@ -101,8 +102,12 @@ export interface DesignEditorProps {
         readonly panel?: ReactNode;
         /** A version is shown, or on its way: nothing begun now could still be sent. */
         readonly isLooking: boolean;
+        /** Back to the present drawing. */
+        readonly onLeave?: () => void;
       }
     | undefined;
+  /** Absent before the server is known. */
+  readonly messages?: DesignInMessages;
 }
 
 const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | undefined }> = [
@@ -125,6 +130,7 @@ export function DesignEditor({
   maximized,
   onToggleMaximized,
   history,
+  messages,
 }: DesignEditorProps) {
   const gt = useGT();
   const canvas = useRef<HTMLDivElement>(null);
@@ -147,6 +153,19 @@ export function DesignEditor({
   const isPast = history?.banner !== undefined;
   const isLooking = history?.isLooking ?? false;
   const canEdit = design !== null && file !== null && !readOnly && !isNewer && !isLooking;
+  useDesignInMessages({
+    environmentId,
+    fileKey,
+    messages,
+    file,
+    elements,
+    fonts,
+    size,
+    selectedId: selected?.element.id ?? null,
+    isLooking,
+    onLeaveVersion: history?.onLeave,
+    onSelect: setSelectedId,
+  });
   // Before the file is there, the page it was last open on says where it was looked at.
   const cameraPageId = page?.id ?? shownPageId;
   const camera = cameraPageId === null ? null : designCamera(`${environmentId}:${cameraPageId}`);

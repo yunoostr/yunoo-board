@@ -25963,6 +25963,36 @@
   "ab34f53be408bacc": "Composio no responde, así que no se ha dado nada. Inténtelo de nuevo.",
   "22d04c5f5cde5529": "Se cortó la conexión: compruebe lo que tienen sus bots.",
   "e121023e8aa3a140": [["name"], " está trabajando aquí"],
+  "dd00cd28c506e54c": [["name"], ", eliminado"],
+  "1e7a23e9a62e8162": "Este elemento se eliminó. Quita su etiqueta para enviar el mensaje.",
+  "fcdbd2b1d257e8a5": [["kind"], ", seleccionado en Diseño"],
+  "c06c7ea78742b29b": ["Mostrar ", ["name"], " en Diseño"],
+  "177b4ee5ef694f68": "Mostrar en Diseño",
+  "4c5d9186dec62bac": "Este elemento se eliminó",
+  "3184b6a1abf4e2a0": [
+    "«",
+    ["name"],
+    "» ya no está en el diseño. Quita su etiqueta para enviar el mensaje."
+  ],
+  "3700bb8d8d60c303": [
+    "Nadie puede abrir «",
+    ["name"],
+    "» ahora. Activa Diseño en Ajustes, Labs, o quita su etiqueta para enviar el mensaje."
+  ],
+  "f27e5b0ab02b5c00": "Solo un bot puede abrir un diseño",
+  "033a5f6cd2984ff8": [
+    "Este agente no puede ver «",
+    ["name"],
+    "». Quita su etiqueta para enviar el mensaje, o escribe a un bot."
+  ],
+  "46a9a0660a93266f": "Este elemento está en otro diseño",
+  "71644b90fc15b709": [
+    "«",
+    ["name"],
+    "» no se puede abrir desde este hilo. Quita su etiqueta para enviar el mensaje."
+  ],
+  "04f5b7f93f46b759": "Ya no está en el diseño. Puede que una versión anterior aún lo tenga.",
+  "657833735e12419f": "Abre un hilo de su proyecto para verlo.",
   "b10c32722fb81062": ["Diapositiva ", ["number"]],
   "d27c0abf15356201": "Este navegador no puede dibujar diapositivas.",
   "687612b219717474": "La vista previa se limita a presentaciones de 1 a 500 diapositivas.",

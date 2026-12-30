@@ -24,3 +24,6 @@ export const ComposerContextActionsContext = createContext<ComposerContextAction
   openMention: () => {},
   openPullRequest: () => {},
 });
+
+/** Takes the chip it is read from out of the text. Null for one that is not in an editor. */
+export const RemoveContextChipContext = createContext<(() => void) | null>(null);

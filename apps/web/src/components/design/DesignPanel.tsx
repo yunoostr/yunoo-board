@@ -1,6 +1,7 @@
 import {
   AuthOrchestrationOperateScope,
   DESIGN_FORMAT,
+  type DesignTarget,
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
@@ -15,12 +16,15 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "~/components/ui/empty";
+import type { ComposerThreadTarget } from "~/composerDraftStore";
 import { useEnvironmentScopeDenied } from "~/state/session";
 
 import { DesignBotsProvider } from "./cursor/DesignBots";
 import type { DesignAvailability } from "./designAvailability";
 import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
 import { DesignHistoryBanner, DesignHistoryButton, DesignHistoryPanel } from "./DesignHistory";
+import { designOf } from "./messages/designElementsToSend";
+import { useCanPointAtElements } from "./messages/useCanPointAtElements";
 import { useDesignFile } from "./useDesignFile";
 import { useDesignHistory, useDesignVersionsKnown } from "./useDesignHistory";
 
@@ -35,6 +39,8 @@ export interface DesignPanelProps extends Pick<
   readonly projectId: ProjectId | null;
   /** Before its first message, the server does not know the thread. */
   readonly threadStarted: boolean;
+  /** The message being written beside it. */
+  readonly draftTarget: ComposerThreadTarget;
 }
 
 export function DesignPanel({
@@ -43,6 +49,7 @@ export function DesignPanel({
   threadId,
   projectId,
   threadStarted,
+  draftTarget,
   ...layout
 }: DesignPanelProps) {
   const gt = useGT();
@@ -91,23 +98,36 @@ export function DesignPanel({
       {...layout}
       environmentId={environmentId}
       fileKey={fileKey}
-      target={projectId === null ? { type: "thread", threadId } : { type: "project", projectId }}
+      target={designOf(projectId, threadId)}
+      threadId={threadId}
+      threadStarted={threadStarted}
+      draftTarget={draftTarget}
     />
   );
 }
 
 function OpenDesign({
   target,
+  threadId,
+  threadStarted,
+  draftTarget,
   ...props
-}: Omit<DesignEditorProps, "design" | "readOnly"> & {
-  readonly target: Parameters<typeof useDesignFile>[1];
-}) {
+}: Omit<DesignEditorProps, "design" | "readOnly"> &
+  Pick<DesignPanelProps, "threadId" | "threadStarted" | "draftTarget"> & {
+    readonly target: DesignTarget;
+  }) {
   const gt = useGT();
   const design = useDesignFile(props.environmentId, target);
   const { environmentId, fileKey } = props;
   const history = useDesignHistory({ environmentId, target, fileKey, design });
   const hasVersions = useDesignVersionsKnown(environmentId);
   const readOnly = useEnvironmentScopeDenied(props.environmentId, AuthOrchestrationOperateScope);
+  const canPointAt = useCanPointAtElements({
+    environmentId,
+    threadId,
+    threadStarted,
+    draftTarget,
+  });
   if (design.error !== null) {
     return (
       <DesignNotice
@@ -128,11 +148,17 @@ function OpenDesign({
         {...props}
         design={history.shown}
         readOnly={readOnly}
+        messages={{
+          design: target,
+          threadId,
+          draftTarget: canPointAt && !readOnly ? draftTarget : null,
+        }}
         history={
           hasVersions
             ? {
                 button: <DesignHistoryButton history={history} />,
                 isLooking: history.looking !== null,
+                onLeave: () => history.lookAt(null),
                 banner:
                   history.isPast && history.looking !== null ? (
                     <DesignHistoryBanner version={history.looking} />

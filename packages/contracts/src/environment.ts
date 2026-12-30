@@ -257,6 +257,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   design: Schema.optionalKey(Schema.Boolean),
   /** Keeps the versions of a design file, and answers `design.versions` and what goes with it. */
   designVersions: Schema.optionalKey(Schema.Boolean),
+  /** Tells the agent which element of a design a message is about. */
+  designInMessages: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.bots`, which tells what each bot does in a design. */
   designBots: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */

@@ -51,6 +51,7 @@ const CONTEXT_CHIP_PRESENTATIONS = {
   environment: { accent: "#3f9a4f", icon: "server" },
   // An earlier response the message replies to. Mobile shows it as a plain labelled chip.
   response: { accent: "#7f8793", icon: null },
+  "design-element": { accent: "#b87501", icon: "mouse-pointer-click" },
 } as const satisfies Record<string, ContextChipPresentation>;
 
 const CHIP_CONTRAST = 5;
@@ -129,7 +130,7 @@ export function contextChipPresentation(
   kind: string,
   record?: {
     readonly kind?: string;
-    readonly name?: string;
+    readonly name?: string | null;
     readonly mimeType?: string;
     readonly sectionId?: string;
     readonly pullRequest?: {

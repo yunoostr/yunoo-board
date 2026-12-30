@@ -104,7 +104,7 @@ export function RightPanelSurfaceContent(props: {
   readonly pullRequest: RightPanelPullRequestProps;
   readonly issuesSupported: boolean;
   readonly files: RightPanelFileProps;
-  readonly design: Omit<DesignPanelProps, "environmentId" | "threadId">;
+  readonly design: Omit<DesignPanelProps, "environmentId" | "threadId" | "draftTarget">;
   readonly sideChatParentPanel: SideChatParentPanel;
   readonly onBackToSubagents?: (() => void) | undefined;
   readonly onOpenInMainView?:
@@ -322,6 +322,7 @@ export function RightPanelSurfaceContent(props: {
             {...props.design}
             environmentId={props.environmentId}
             threadId={threadRef.threadId}
+            draftTarget={props.composerDraftTarget}
           />
         </Suspense>
       );

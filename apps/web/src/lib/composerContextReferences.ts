@@ -37,6 +37,15 @@ export function stripInlineContextReferences(prompt: string): string {
   return replaceComposerContextReferences(prompt, () => "");
 }
 
+/** The prompt as its writer left it, without the design elements it points at. */
+export function withoutDesignElements(prompt: string): string {
+  return prompt.includes("](yunoo-context://v1/design-element/")
+    ? replaceComposerContextReferences(prompt, ({ kind, source }) =>
+        kind === "design-element" ? "" : source,
+      )
+    : prompt;
+}
+
 function isBoundaryWhitespace(char: string | undefined): boolean {
   return char === undefined || char === " " || char === "\n" || char === "\t" || char === "\r";
 }
