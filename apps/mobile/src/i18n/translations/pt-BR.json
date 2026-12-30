@@ -31,6 +31,7 @@
   "727ca118d2b4c130": "Escolher projeto",
   "276c164b589875ce": "Ambiente",
   "0b03bc2c5d351a8e": "Arquivos alterados",
+  "bb77273c9d27e75e": "Prévia do site",
   "a979130bd6707a45": ["Alterações do #", ["number"]],
   "6ed5a11175fd54c4": ["Parada ", ["position"]],
   "ebabfd5ade14ab44": "Comentário de revisão",
@@ -41,6 +42,7 @@
   "5409427d66947407": "Editar descrição",
   "5c9d185d1bf7a872": "Editar comentário",
   "3bb1fedda0fd40c2": "Rótulos",
+  "0cc910c0da110ccc": "Fazer outra",
   "6f697fefbc14c702": "Solicitar revisão",
   "e656320ba55dca04": "Terminal",
   "b180d33317e4f189": "Saída do terminal",
@@ -621,6 +623,7 @@
   "b94750dcbef2bb4d": ["Desafixar (", ["count"], ")"],
   "d5c00487eb087c4c": ["Gerar títulos novamente (", ["count"], ")"],
   "d16419640330f989": "Gerar títulos novamente",
+  "e2550d1d5f21fd6c": "O código",
   "0dd9c50df357f591": ["Marcar como não lida (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Excluir (", ["count"], ")"],
   "8738fbeb3a1cf5db": [
@@ -838,6 +841,7 @@
       }
     ]
   ],
+  "ec8bd8dccd18e0aa": "Conversa",
   "2c48d0c6ee3cc9ec": "agora",
   "be0b1613de92e6ea": [["count"], "min"],
   "2623428ac6566efa": [["count"], "h"],
@@ -2532,6 +2536,7 @@
   "19c9f7874920b6af": "Resposta do terminal",
   "589f0207741dde84": "Enviar resposta",
   "54696ff0d5fe1b8e": "Conectar",
+  "44ef16f15cee8fc2": "Pasta do projeto",
   "5124470f73c12ee5": "URL final em localhost",
   "d65c9ce2327b587d": ["Cancelar login no ", ["provider"]],
   "64bc23ced3f6e6dc": ["Trocar de conta: ", ["method"]],
@@ -3110,10 +3115,14 @@
   "90ecdfedb06bde94": "Verifique a conexão com o ambiente e suas permissões nas configurações.",
   "6584426816280685": "Ambiente não conectado",
   "70db8b135e278033": "Não foi possível carregar as chaves · Tentar novamente",
+  "ba58854bab834273": [
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+  ],
   "6c91097864a2f81e": "Verificando chaves de API…",
   "f48e45a740513248": ["O áudio é enviado por ", ["environment"], " usando a chave de API dele."],
   "e4b437458f47d6e7": "Atualize o ambiente para usar este provedor",
   "48f6766374016e4a": [["model"], " · Toque para trocar o modelo ou a chave"],
+  "d2153eefca9f01ef": [["done"], " de ", ["total"]],
   "1923e86125bf5ba8": [["model"], " · Toque para trocar o modelo"],
   "eda17bb5374ff774": "Toque para gerenciar a chave",
   "c253539749f18683": "Chave de API salva · escolha um modelo para usá-la",
@@ -7238,6 +7247,7 @@
   "e5178e2feb17b236": "Conectando...",
   "ad23f0f364e5ddc1": ["Falha ao conectar. Reconectando... Motivo: ", ["error"]],
   "41fc7348cf720a15": "Reconectando...",
+  "c23b62f4c46b4f1c": "Dispositivo",
   "3f7a4f552eb9ee75": "Conectado",
   "783fe8721ae775b4": ["Falha na conexão. Motivo: ", ["error"]],
   "9dbe8b76006179c9": "Falha na conexão",
@@ -7858,6 +7868,7 @@
   ],
   "5b5ed7a7a3fd3c62": "Objetivo definido",
   "50a7302620702fd1": "Enviando feedback para a OpenAI...",
+  "4eccce24d176abfa": "Etapas",
   "56b08973f1be2a25": "Feedback enviado para a OpenAI",
   "46192a8d0101dc1d": ["ID da thread: ", ["feedbackId"]],
   "dd07bcf545851ad4": "Não foi possível enviar o feedback para a OpenAI",
@@ -11641,6 +11652,7 @@
   "c689a57327001084": "o endereço dela foi fechado para a Internet: ela não começa mais com uma chamada",
   "42263298bbe1b53d": "o endereço dela foi fechado para a Internet: o Yunoo não conseguiu saber se você o abriu aqui, por exemplo porque os dados dele foram copiados ou restaurados. Abra-o de novo se precisar",
   "cba7cfced7a91c18": "nenhuma execução iniciada, por um motivo que esta versão do Yunoo não conhece",
+  "9a471246c0b75e69": "Subagentes",
   "025929798267d83d": [["line"], " (", ["count"], " vezes)"],
   "0c59ed9d7549eefc": "Me avisar",
   "76fe679c98d24810": "Pedir minha aprovação",
@@ -11746,6 +11758,7 @@
   ],
   "c08e8bd8e6c0e58a": ["Término previsto ", ["when"], "."],
   "7ae05af8e6978cb6": "Ela está pausada.",
+  "19fdff6f58e677ea": "A thread",
   "b9f033b9ebe47354": [
     "Inícios demais em uma hora: ela foi pausada. ",
     ["count"],
@@ -11911,6 +11924,17 @@
   "9e9120ff8e567da3": ["Nenhuma issue para ", ["name"], "."],
   "63542324dd86c2c8": "Ajustes do bot",
   "355c1fda8a1cc178": "Não foi possível enfileirar a tarefa",
+  "e20083daac436e39": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Change request ", ["number"]],
+        "mr": ["Merge request ", ["number"]],
+        "other": ["Pull request ", ["number"]]
+      }
+    ]
+  ],
   "5ed58f4bd714f5b2": "Não foi possível salvar a tarefa na caixa de saída.",
   "55c1f1fbda09abfe": ["Projeto: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
@@ -12262,6 +12286,7 @@
   "da26d922c7e1895b": ["Forçar parada de ", ["name"]],
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
+  "6bec74bca6af9f44": "Onde é executado",
   "f046283284b14165": "Abre as configurações do ambiente",
   "c690eb4cecfe1ee0": "Mostrar threads de todos os ambientes",
   "95777969dc4e701b": "Mostrar threads de todos os projetos",
@@ -14500,6 +14525,7 @@
   "96e3b0357ff09b65": ["Digite ", ["command"], "."],
   "bd3eb121e41826a9": "Não foi possível carregar os rascunhos.",
   "2fb50136186574af": "Triagem",
+  "b68d04119bf115ec": "Em execução",
   "6753deea17e91bf5": "Uso compartilhado do ChatGPT",
   "6548d89073d94bb4": [
     {
@@ -15357,6 +15383,7 @@
   ],
   "407444342de3e1d0": "Não foi possível ler o que os workflows perguntam. Você poderá responder assim que for lido.",
   "edba0d3120f30cf5": "Verificando se isto ainda espera por você…",
+  "db3180a1cd871a1a": [["percent"], "% cheia"],
   "1166af0fbb9e46c6": "Esta pergunta não espera mais por você.",
   "fdbc62039b0f4f93": ["Você respondeu “", ["choice"], "”. O workflow continua."],
   "63efce655ee576e9": "Não foi possível fechar a etapa",
@@ -15629,6 +15656,7 @@
   "e2323a46795a45e4": "Não foi possível salvar. Nada mudou.",
   "92eba4685fdd1ed9": "Sem confirmação: suas alterações talvez não estejam salvas. Confira o bot antes de tentar de novo.",
   "cbc55aacff972361": "Editar o bot",
+  "5bd3a6003b025c1c": "Pergunta paralela",
   "ab04c2496736c1b6": "A foto dele fica até você escolher um rosto desenhado.",
   "35a3189f6bb59d09": "Ao salvar, este rosto substitui a foto dele.",
   "39c500c7fedbedd5": "Nenhum ambiente conectado permite que você crie um bot.",
