@@ -171,7 +171,9 @@ export function BotProfile(props: {
         <NdPill
           strong
           className="flex-1"
-          label={gt`Write to ${{ name: bot.name }}`}
+          label={gt({
+            context: "button, opens the chat with a bot",
+          })`Write to ${{ name: bot.name }}`}
           onPress={() => openChat(params)}
         />
       </NdPageActions>
