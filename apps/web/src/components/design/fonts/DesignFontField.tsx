@@ -68,7 +68,7 @@ export function DesignFontField({
       stackedThreadToast({
         type: "error",
         title: gt`“${{ name }}” was not added`,
-        description: gt`Where it was going was deleted, or can no longer be changed. Add it again.`,
+        description: gt`The text it was for was deleted, or can no longer be changed. Add the font again.`,
       }),
     );
   };

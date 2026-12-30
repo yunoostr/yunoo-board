@@ -29661,5 +29661,6 @@
   "4e562399fcb0b741": "Nie udało się odczytać jej obrazów lub czcionek. Sprawdź połączenie i skopiuj ją ponownie.",
   "634863d2483d9403": "Jej obrazy lub czcionki są na innym serwerze. Dodaj je do tego projektu z ich plików.",
   "be353890eb8746ad": ["Ten projekt zawiera już ", ["size"], " MB plików, czyli maksimum."],
-  "a038e89e8d13c225": "Dodawanie plików…"
+  "a038e89e8d13c225": "Dodawanie plików…",
+  "d59de055dc5eea90": "Docelowy tekst został usunięty albo nie można go już zmienić. Dodaj czcionkę ponownie."
 }

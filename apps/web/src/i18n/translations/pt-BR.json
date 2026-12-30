@@ -27711,5 +27711,6 @@
   "4e562399fcb0b741": "Não foi possível ler as imagens ou fontes dela. Verifique sua conexão e copie de novo.",
   "634863d2483d9403": "As imagens ou fontes dela estão em outro servidor. Adicione-as a este design a partir dos arquivos.",
   "be353890eb8746ad": ["Este design já tem ", ["size"], " MB de arquivos, o máximo possível."],
-  "a038e89e8d13c225": "Adicionando arquivos…"
+  "a038e89e8d13c225": "Adicionando arquivos…",
+  "d59de055dc5eea90": "O texto de destino foi excluído ou não pode mais ser alterado. Adicione a fonte de novo."
 }

@@ -27487,5 +27487,6 @@
   "4e562399fcb0b741": "Bilderna eller typsnitten i den kunde inte läsas. Kontrollera anslutningen och kopiera den igen.",
   "634863d2483d9403": "Bilderna eller typsnitten i den finns på en annan server. Lägg till dem i designen från deras filer.",
   "be353890eb8746ad": ["Designen innehåller redan ", ["size"], " MB filer, det mesta den kan."],
-  "a038e89e8d13c225": "Lägger till filer…"
+  "a038e89e8d13c225": "Lägger till filer…",
+  "d59de055dc5eea90": "Texten som det var till för togs bort eller kan inte längre ändras. Lägg till typsnittet igen."
 }
