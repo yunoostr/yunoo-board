@@ -146,7 +146,15 @@ export function pasteDesign(
     const element = {
       id: ids.get(from)!,
       type: root.type,
-      props: { ...root.props, ...at, ...(!isAtHome && { rotation: box.rotation }) },
+      props: {
+        ...root.props,
+        ...at,
+        ...(!isAtHome && {
+          rotation: box.rotation,
+          // The frame it comes from may have given it another size than its own.
+          ...(root.type !== "group" && { width: box.width, height: box.height }),
+        }),
+      },
     };
     const others = made.get(holder);
     if (others === undefined) made.set(holder, [element]);

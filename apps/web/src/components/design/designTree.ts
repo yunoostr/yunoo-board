@@ -1,6 +1,12 @@
 /** The elements of a page as the canvas draws, finds and places them. */
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import {
+  autoLayoutOf,
+  type DesignLayoutRect,
+  isLaidOutWithin,
+  layOutDesign,
+} from "@yunoo/shared/designLayout";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
 import {
@@ -20,7 +26,7 @@ import {
   uprightAround,
 } from "./designGeometry";
 import { inkAround, shapePaints, strokesOf } from "./designPaint";
-import { textSize } from "./designText";
+import { textRoom, textSize } from "./designText";
 import {
   boundsOf,
   contains,
@@ -35,7 +41,10 @@ import { isInPath, nearestOnPath, pathShape } from "./pen/pathShape";
 
 export interface DesignNode {
   readonly element: DesignElement;
-  /** In the element that holds it. A text that grows has the size it takes here. */
+  /**
+   * In the element that holds it. A text that grows has the size it takes here, and what a frame
+   * lays out the place and the size it gives.
+   */
   readonly box: DesignBox;
   /**
    * Its edges as they are seen: a group's go around what it holds now, wherever its own box is. That
@@ -120,8 +129,15 @@ const outlineOf = (
 };
 const asPlace = (box: DesignBox) => placeIn(PAGE_SPACE, box);
 
-function makeNode(element: DesignElement, children: ReadonlyArray<DesignNode>): DesignNode {
-  const box = boxOf(element, children);
+function makeNode(
+  element: DesignElement,
+  children: ReadonlyArray<DesignNode>,
+  given: DesignRect | undefined,
+): DesignNode {
+  const box =
+    given === undefined
+      ? boxOf(element, children)
+      : { ...given, rotation: numberOr(element.props.rotation, 0) };
   const inside = { x: 0, y: 0, width: box.width, height: box.height };
   // The curves of a path may leave the box that a file gives it.
   const curves = element.type === "path" ? pathShape(element).bounds : null;
@@ -148,12 +164,58 @@ function makeNode(element: DesignElement, children: ReadonlyArray<DesignNode>): 
   };
 }
 
-/** The node an element had last: kept while nothing in it changed, so only what did is drawn. */
-let known = { fonts: 0, nodes: new WeakMap<DesignElement, DesignNode>() };
+/** What keeps its own size and is put with all of it in the room it takes: a group, what is turned. */
+const isPutWhole = ({ type, props }: DesignElement) =>
+  type === "group" || numberOr(props.rotation, 0) !== 0;
+
+/** The node of an element that its frame puts elsewhere than its settings say. */
+function putAt(node: DesignNode, to: DesignPoint): DesignNode {
+  const { x, y } = uprightAround(asPlace(node.outline));
+  const by = { x: to.x - x, y: to.y - y };
+  if (by.x === 0 && by.y === 0) return node;
+  const before = known.put.get(node);
+  if (before !== undefined && before.by.x === by.x && before.by.y === by.y) return before.node;
+  const moved = <Rect extends DesignRect>(rect: Rect): Rect => ({ ...rect, ...plus(rect, by) });
+  const { box, outline, extent, ink } = node;
+  const put = {
+    ...node,
+    box: moved(box),
+    outline: moved(outline),
+    extent: moved(extent),
+    ink: moved(ink),
+  };
+  known.put.set(node, { by, node: put });
+  return put;
+}
+
+interface KnownNodes {
+  readonly fonts: number;
+  /** The node an element had last: kept while nothing in it changed, so only what did is drawn. */
+  readonly nodes: WeakMap<
+    DesignElement,
+    { readonly node: DesignNode; readonly given: DesignRect | undefined }
+  >;
+  readonly put: WeakMap<DesignNode, { readonly by: DesignPoint; readonly node: DesignNode }>;
+}
+const nothingKnown = (fonts: number): KnownNodes => ({
+  fonts,
+  nodes: new WeakMap(),
+  put: new WeakMap(),
+});
+let known = nothingKnown(0);
+
+const isSameRect = (one: DesignRect | undefined, other: DesignRect | undefined) =>
+  one === other ||
+  (one !== undefined &&
+    other !== undefined &&
+    one.x === other.x &&
+    one.y === other.y &&
+    one.width === other.width &&
+    one.height === other.height);
 
 /** `fonts` goes up when a font comes in: texts are then measured again. */
 export function designTree(elements: DesignElements, page: string, fonts: number): DesignTree {
-  if (known.fonts !== fonts) known = { fonts, nodes: new WeakMap() };
+  if (known.fonts !== fonts) known = nothingKnown(fonts);
   const held = new Map<string, Array<DesignElement>>();
   for (const element of elements.values()) {
     if (element.parentId === null) continue;
@@ -161,21 +223,75 @@ export function designTree(elements: DesignElements, page: string, fonts: number
     if (siblings === undefined) held.set(element.parentId, [element]);
     else siblings.push(element);
   }
+  for (const siblings of held.values()) siblings.sort(compareDesignSiblings);
+  const childrenOf = (id: string) => held.get(id) ?? [];
   const nodes = new Map<string, DesignNode>();
-  const nodesIn = (id: string): ReadonlyArray<DesignNode> =>
-    (held.get(id) ?? []).sort(compareDesignSiblings).map((element) => {
-      const children = nodesIn(element.id);
-      const before = known.nodes.get(element);
-      const isSame =
-        before !== undefined &&
-        before.children.length === children.length &&
-        before.children.every((child, index) => child === children[index]);
-      const node = isSame ? before : makeNode(element, children);
-      if (!isSame) known.nodes.set(element, node);
-      nodes.set(element.id, node);
-      return node;
-    });
-  return { page, fonts, top: nodesIn(page), nodes };
+  /** Those a frame puts whole, before it does. */
+  const whole = new Map<string, DesignNode>();
+  const wholeNode = (element: DesignElement): DesignNode => {
+    const node = whole.get(element.id) ?? ownNode(element, undefined);
+    whole.set(element.id, node);
+    return node;
+  };
+  const roomOf = (element: DesignElement) => {
+    if (isPutWhole(element)) return uprightAround(asPlace(wholeNode(element).outline));
+    // A path without a size has that of its curves, and a line no height.
+    return element.type === "path" || element.type === "line"
+      ? boxOf(element, [])
+      : rectOf(element);
+  };
+
+  const measure = (element: DesignElement, width: number | null) => textRoom(element, width, fonts);
+
+  /** `places` are those of the frame that lays it out, when one does. */
+  const nodeOf = (
+    element: DesignElement,
+    places: ReadonlyMap<string, DesignLayoutRect> | undefined,
+  ): DesignNode => {
+    const place = places?.get(element.id);
+    const node =
+      place !== undefined && isPutWhole(element)
+        ? putAt(wholeNode(element), place)
+        : ownNode(element, place === undefined ? undefined : places);
+    nodes.set(element.id, node);
+    return node;
+  };
+  const ownNode = (
+    element: DesignElement,
+    laidOut: ReadonlyMap<string, DesignLayoutRect> | undefined,
+  ): DesignNode => {
+    const isAuto = autoLayoutOf(element) !== null;
+    const places =
+      isAuto && (laidOut === undefined || !isLaidOutWithin(element))
+        ? layOutDesign(element, { childrenOf, roomOf, measure })
+        : isAuto
+          ? laidOut
+          : undefined;
+    const children = childrenOf(element.id).map((child) => nodeOf(child, places));
+    let given: DesignRect | undefined = laidOut?.get(element.id);
+    if (given === undefined && places !== undefined) {
+      const { x, y } = rectOf(element);
+      given = { ...places.get(element.id)!, x, y };
+    }
+    const before = known.nodes.get(element);
+    if (
+      before !== undefined &&
+      isSameRect(before.given, given) &&
+      before.node.children.length === children.length &&
+      before.node.children.every((child, index) => child === children[index])
+    ) {
+      return before.node;
+    }
+    const node = makeNode(element, children, given);
+    known.nodes.set(element, { node, given });
+    return node;
+  };
+  return { page, fonts, top: childrenOf(page).map((element) => nodeOf(element, undefined)), nodes };
+}
+
+/** The layout of what holds an element, when that decides where it is. */
+export function layoutAround(tree: DesignTree, { parentId, props }: DesignElement) {
+  return props.hidden === true ? null : autoLayoutOf(tree.nodes.get(parentId ?? "")?.element);
 }
 
 /** The space inside an element, or the page's own. */
