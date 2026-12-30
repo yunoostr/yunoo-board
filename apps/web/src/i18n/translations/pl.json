@@ -29575,7 +29575,7 @@
   "c2355922344515ed": "Gotowe",
   "0f5b6a7c975014bf": "Zachowaj wszystko",
   "638c3ea426f827bb": "Cofnięto. Element jest taki jak wcześniej.",
-  "9243951d6046193f": "Ten element został od tego czasu ponownie zmieniony. Cofnięcie usunęłoby tę zmianę, więc niczego nie cofnięto.",
+  "c1ad11d131631c63": "Ten element lub coś wokół niego zmieniono od tego czasu. Cofnięcie usunęłoby tę zmianę, więc niczego nie cofnięto.",
   "680b5f8d81be21dd": "Ta zmiana jest zbyt stara, aby ją cofnąć.",
   "24e4a7877f877a02": "Ten element został usunięty.",
   "959b0398a247c730": ["Brak odpowiedzi. Bot: ", ["name"], "."],
@@ -29610,5 +29610,6 @@
         "other": [["count"], " odpowiedzi na Twoje komentarze"]
       }
     ]
-  ]
+  ],
+  "d3b5185afaf07bda": "Cofnięto zmiany bota"
 }

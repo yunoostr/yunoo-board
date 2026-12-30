@@ -283,7 +283,7 @@ describe("the answers to comments on a design", () => {
     await panel().getByRole("button", { name: "Undo all" }).click();
     await expect.poll(() => sentTo("undo")).toMatchObject([{}, { elements: names("cart") }]);
     await expect
-      .element(panel().getByText(/^This element was changed again since\./))
+      .element(panel().getByText(/^This element, or something around it, was changed since\./))
       .toBeVisible();
   });
 

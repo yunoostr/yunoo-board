@@ -27182,7 +27182,7 @@
   "c2355922344515ed": "Done",
   "0f5b6a7c975014bf": "Keep all",
   "638c3ea426f827bb": "Undone. The element is as it was before.",
-  "9243951d6046193f": "This element was changed again since. Undoing would lose that, so nothing was undone.",
+  "c1ad11d131631c63": "This element, or something around it, was changed since. Undoing would lose that, so nothing was undone.",
   "680b5f8d81be21dd": "This change is too old to be undone.",
   "24e4a7877f877a02": "This element was deleted.",
   "959b0398a247c730": [["name"], " has not answered yet."],
@@ -27213,5 +27213,6 @@
         "other": [["count"], " answers to your comments"]
       }
     ]
-  ]
+  ],
+  "d3b5185afaf07bda": "Changes of a bot undone"
 }

@@ -440,7 +440,8 @@ export const DesignVersion = Schema.Struct({
   /**
    * `drawn`: one request to a bot, or one series of changes by hand. `restored`: an older version
    * taken back. `copied`: one put on a page of its own. `joined`: the pages of a thread that got
-   * this project. `earlier`: what was drawn before versions were kept. Open text, for newer ones.
+   * this project. `undone`: what bots did about comments, taken back. `earlier`: what was drawn
+   * before versions were kept. Open text, for newer ones.
    */
   kind: Schema.String,
   by: DesignActor,

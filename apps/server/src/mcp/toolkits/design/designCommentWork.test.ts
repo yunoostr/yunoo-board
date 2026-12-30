@@ -350,6 +350,96 @@ it.effect("kept changes leave the list, and come back when the bot goes on", () 
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
+it.effect("what was kept is the new start: only what the bot did after it is taken back", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    yield* draw;
+    world.turn("own", THREE);
+    yield* change("title", { x: 5 }, "Moved");
+    yield* change("card", { x: 5 }, "Moved");
+    yield* undo("card");
+    const service = yield* files;
+    yield* service.keepComments({ target: inApp, elements: yield* review });
+    const kept = yield* theFile;
+
+    // Only words, on what was kept and on what was undone: there is nothing to take back.
+    yield* change("title", {}, "It is where it should be.");
+    yield* change("card", {}, "As you like.");
+    assert.deepStrictEqual(yield* states, { title: "none", card: "none" });
+    assert.deepStrictEqual(yield* undo("title", "card"), []);
+    assert.deepStrictEqual(yield* theFile, kept);
+
+    yield* change("title", { x: 6, name: "Title" });
+    const [title] = yield* review;
+    assert.deepStrictEqual([title!.state, title!.before?.revision], ["made", kept.revision]);
+    assert.deepStrictEqual(yield* undo("title"), []);
+    assert.deepStrictEqual((yield* inFile("title"))!.props, { x: 5, y: 1 });
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("an undo is a version of its own, after what a hand just drew", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    yield* draw;
+    world.turn("own", THREE);
+    yield* change("title", { x: 5 }, "Moved");
+    yield* dragged("other", 40);
+    const mine = yield* drawing;
+    yield* undo("title");
+    yield* dragged("other", 60);
+    // The bot goes on, and does not take the undo into its own version.
+    yield* change("card", { x: 5 });
+
+    const service = yield* files;
+    const { versions } = yield* service.versions(inApp);
+    assert.deepStrictEqual(
+      versions.map(({ kind, by }) => [kind, by.type]),
+      [
+        ["drawn", "bot"],
+        ["drawn", "owner"],
+        ["undone", "owner"],
+        ["drawn", "owner"],
+        ["drawn", "bot"],
+        ["drawn", "owner"],
+      ],
+    );
+    const { id, revision } = versions[3]!;
+    const parts = yield* service
+      .readVersion({ target: inApp, versionId: id, revision })
+      .pipe(Stream.runCollect);
+    assert.deepStrictEqual(
+      parts.flatMap((part) =>
+        part.type === "snapshot" ? part.elements.map(({ version: _, ...each }) => each) : [],
+      ),
+      mine,
+    );
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("elements put inside each other since are not said to be undone", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    yield* draw;
+    yield* byHand(create("inner", "other", "frame"));
+    world.turn("own", comments(["inner", "Out of there"], ["card", "Here"], ["title", "Move it"]));
+    const moved = yield* ask("design_move", { id: "inner", version: 1, parent: "card" });
+    assert.isFalse(moved.isError, moved.text);
+    yield* change("title", { x: 5 });
+    yield* byHand({
+      type: "move",
+      id: element("other"),
+      expectedVersion: 1,
+      parentId: element("inner"),
+      order: "a1",
+    });
+    const before = yield* theFile;
+    assert.deepStrictEqual(yield* undo("inner"), ["inner"]);
+    assert.deepStrictEqual(yield* theFile, before);
+    assert.deepStrictEqual(yield* undo("inner", "title"), ["inner"]);
+    assert.deepStrictEqual(yield* states, { inner: "made", card: "none", title: "undone" });
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
 it.effect("an answer goes under a comment of this work, and nowhere else", () => {
   const world = makeWorld();
   return Effect.gen(function* () {

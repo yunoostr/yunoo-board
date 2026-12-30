@@ -662,8 +662,6 @@ const make = Effect.gen(function* () {
     >;
     /** For operations the caller did not write: what changed after this revision is not undone. */
     readonly seenRevision?: number;
-    /** The settings come from an older drawing. */
-    readonly isKept?: boolean;
     /** The work answers comments on these elements, and changes nothing else. */
     readonly commented?: ReadonlySet<string> | undefined;
   }
@@ -757,7 +755,8 @@ const make = Effect.gen(function* () {
     for (const row of propsRows) props.set(row.id, yield* decodeProps(row.props));
 
     const { seenRevision } = batch;
-    const isKept = batch.isKept ?? work.kind !== "drawn";
+    // The settings come from an older drawing.
+    const isKept = work.kind !== "drawn";
     const drawn = planDesignBatch({ nodes, props, operations, revision, now, isKept });
     if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, drawn);
     if (batch.commented !== undefined) {
@@ -992,7 +991,6 @@ const make = Effect.gen(function* () {
       {
         batchId,
         asked: { kind: "undo-comments", elements },
-        isKept: true,
         plan: Effect.fnUntraced(function* (file, nodes) {
           const { fileId, revision } = file;
           const { operations, undone } = yield* planCommentUndo(sql, {
@@ -1002,7 +1000,8 @@ const make = Effect.gen(function* () {
             nodes,
           });
           return {
-            work: HAND_WORK,
+            // What a hand drew just before stays in the list, as it does before a restored version.
+            work: { ...HAND_WORK, kind: "undone", series: "undone" },
             operations,
             // Its own changes may already be gone: there is then no batch, and nothing to undo.
             note: () => markUndone(sql, undone, batchId),

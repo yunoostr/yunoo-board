@@ -27619,7 +27619,7 @@
   "c2355922344515ed": "Listo",
   "0f5b6a7c975014bf": "Conservar todo",
   "638c3ea426f827bb": "Deshecho. El elemento está como antes.",
-  "9243951d6046193f": "Este elemento ha vuelto a cambiar desde entonces. Deshacer perdería ese cambio, así que no se ha deshecho nada.",
+  "c1ad11d131631c63": "Este elemento, o algo a su alrededor, ha cambiado desde entonces. Deshacer perdería ese cambio, así que no se ha deshecho nada.",
   "680b5f8d81be21dd": "Este cambio es demasiado antiguo para deshacerlo.",
   "24e4a7877f877a02": "Este elemento se eliminó.",
   "959b0398a247c730": [["name"], " aún no ha respondido."],
@@ -27652,5 +27652,6 @@
         "other": [["count"], " respuestas a tus comentarios"]
       }
     ]
-  ]
+  ],
+  "d3b5185afaf07bda": "Cambios de un bot deshechos"
 }

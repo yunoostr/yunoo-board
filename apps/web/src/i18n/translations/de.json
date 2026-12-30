@@ -27776,7 +27776,7 @@
   "c2355922344515ed": "Fertig",
   "0f5b6a7c975014bf": "Alles behalten",
   "638c3ea426f827bb": "Rückgängig gemacht. Das Element ist wie vorher.",
-  "9243951d6046193f": "Dieses Element wurde seitdem erneut geändert. Beim Rückgängigmachen ginge das verloren, daher wurde nichts rückgängig gemacht.",
+  "c1ad11d131631c63": "Dieses Element oder etwas darum herum wurde seitdem geändert. Beim Rückgängigmachen ginge das verloren, daher wurde nichts rückgängig gemacht.",
   "680b5f8d81be21dd": "Diese Änderung ist zu alt, um sie rückgängig zu machen.",
   "24e4a7877f877a02": "Dieses Element wurde gelöscht.",
   "959b0398a247c730": [["name"], " hat noch nicht geantwortet."],
@@ -27807,5 +27807,6 @@
         "other": [["count"], " Antworten auf deine Kommentare"]
       }
     ]
-  ]
+  ],
+  "d3b5185afaf07bda": "Änderungen eines Bots rückgängig gemacht"
 }

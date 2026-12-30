@@ -27806,7 +27806,7 @@
   "c2355922344515ed": "Terminé",
   "0f5b6a7c975014bf": "Tout garder",
   "638c3ea426f827bb": "Annulé. L’élément est comme avant.",
-  "9243951d6046193f": "Cet élément a encore changé depuis. Annuler ferait perdre ce changement : rien n’a été annulé.",
+  "c1ad11d131631c63": "Cet élément, ou ce qui l’entoure, a changé depuis. Annuler ferait perdre ce changement : rien n’a été annulé.",
   "680b5f8d81be21dd": "Ce changement est trop ancien pour être annulé.",
   "24e4a7877f877a02": "Cet élément a été supprimé.",
   "959b0398a247c730": [["name"], " n’a pas encore répondu."],
@@ -27839,5 +27839,6 @@
         "other": [["count"], " réponses à vos commentaires"]
       }
     ]
-  ]
+  ],
+  "d3b5185afaf07bda": "Changements d’un bot annulés"
 }

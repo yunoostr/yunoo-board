@@ -27397,7 +27397,7 @@
   "c2355922344515ed": "Klar",
   "0f5b6a7c975014bf": "Behåll alla",
   "638c3ea426f827bb": "Ångrat. Elementet är som förut.",
-  "9243951d6046193f": "Det här elementet har ändrats igen sedan dess. Den ändringen skulle gå förlorad, så inget ångrades.",
+  "c1ad11d131631c63": "Det här elementet, eller något runt det, har ändrats sedan dess. Den ändringen skulle gå förlorad, så inget ångrades.",
   "680b5f8d81be21dd": "Den här ändringen är för gammal för att ångras.",
   "24e4a7877f877a02": "Det här elementet har tagits bort.",
   "959b0398a247c730": [["name"], " har inte svarat än."],
@@ -27428,5 +27428,6 @@
         "other": [["count"], " svar på dina kommentarer"]
       }
     ]
-  ]
+  ],
+  "d3b5185afaf07bda": "En bots ändringar ångrade"
 }

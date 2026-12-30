@@ -27623,7 +27623,7 @@
   "c2355922344515ed": "Concluir",
   "0f5b6a7c975014bf": "Manter tudo",
   "638c3ea426f827bb": "Desfeito. O elemento está como antes.",
-  "9243951d6046193f": "Este elemento mudou de novo desde então. Desfazer perderia essa mudança, então nada foi desfeito.",
+  "c1ad11d131631c63": "Este elemento, ou algo ao redor dele, mudou desde então. Desfazer perderia essa mudança, então nada foi desfeito.",
   "680b5f8d81be21dd": "Esta mudança é antiga demais para ser desfeita.",
   "24e4a7877f877a02": "Este elemento foi excluído.",
   "959b0398a247c730": [["name"], " ainda não respondeu."],
@@ -27656,5 +27656,6 @@
         "other": [["count"], " respostas aos seus comentários"]
       }
     ]
-  ]
+  ],
+  "d3b5185afaf07bda": "Mudanças de um bot desfeitas"
 }

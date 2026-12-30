@@ -130,7 +130,7 @@ export const readCommentWork = Effect.fn("commentWork.read")(function* (
         MAX(mine.undone_by IS NULL AND journal.before_json IS NULL) AS lost
       FROM design_comment_changes AS mine
       JOIN design_changes AS journal ON journal.batch_id = mine.batch_id
-      WHERE mine.file_id = ${fileId}
+      WHERE mine.file_id = ${fileId} AND mine.kept_at IS NULL
       GROUP BY mine.message_id, mine.element_id
     )
     SELECT commented.message_id AS "messageId", commented.element_id AS "elementId",
@@ -168,25 +168,33 @@ export const leftOfComments = (
   sql<DesignCommentedElement>`
     SELECT DISTINCT message_id AS "messageId", element_id AS "elementId"
     FROM design_comment_changes
-    WHERE file_id = ${fileId} AND undone_by IS NULL AND (message_id, element_id) IN (
+    WHERE file_id = ${fileId} AND undone_by IS NULL AND kept_at IS NULL
+      AND (message_id, element_id) IN (
       SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
       FROM json_each(${asJson(asked)})
     )
   `;
 
+/** Ends their review. What the bot does about them after that starts from the drawing as it is. */
 export const keepComments = (
   sql: SqlClient.SqlClient,
   fileId: string,
   asked: ReadonlyArray<DesignCommentedElement>,
   now: string,
 ) =>
-  sql`
-    UPDATE design_commented SET kept_at = ${now}
-    WHERE file_id = ${fileId} AND (message_id, element_id) IN (
-      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
-      FROM json_each(${asJson(asked)})
-    )
-  `;
+  sql.withTransaction(
+    Effect.forEach(
+      COMMENT_TABLES,
+      (table) => sql`
+        UPDATE ${sql(table)} SET kept_at = ${now}
+        WHERE file_id = ${fileId} AND kept_at IS NULL AND (message_id, element_id) IN (
+          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
+          FROM json_each(${asJson(asked)})
+        )
+      `,
+      { discard: true },
+    ),
+  );
 
 interface Change {
   readonly batchId: string;
@@ -266,9 +274,24 @@ const undoableComments = (input: {
       refuse(id);
       refuse(parentId);
     }
+    // It would go back into what was put inside it since.
+    for (const id of back.keys()) if (isInsideItself(id, then)) refuse(id);
     if (refused.size === 0) return { changes, back, then };
     changes = changes.filter(({ group }) => !refused.has(group));
   }
+};
+
+const isInsideItself = (
+  id: string,
+  nodes: ReadonlyMap<string, Pick<DesignNode, "parentId">>,
+): boolean => {
+  const seen = new Set<string>();
+  for (let at = nodes.get(id)?.parentId; at != null && !seen.has(at);) {
+    if (at === id) return true;
+    seen.add(at);
+    at = nodes.get(at)?.parentId;
+  }
+  return false;
 };
 
 const isOnlyRekeyed = ({ place, props }: Was, node: DesignNode | undefined) =>
@@ -299,7 +322,7 @@ export const planCommentUndo = Effect.fn("commentWork.planUndo")(function* (
       journal.revision, journal.before_json AS "before"
     FROM design_comment_changes AS mine
     JOIN design_changes AS journal ON journal.batch_id = mine.batch_id
-    WHERE mine.file_id = ${fileId} AND mine.undone_by IS NULL
+    WHERE mine.file_id = ${fileId} AND mine.undone_by IS NULL AND mine.kept_at IS NULL
       AND (mine.message_id, mine.element_id) IN (
         SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
         FROM json_each(${asJson(input.asked)})

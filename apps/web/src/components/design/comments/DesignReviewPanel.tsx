@@ -194,7 +194,7 @@ function Row({
       : state === "lost"
         ? gt`This change is too old to be undone.`
         : isLeft
-          ? gt`This element was changed again since. Undoing would lose that, so nothing was undone.`
+          ? gt`This element, or something around it, was changed since. Undoing would lose that, so nothing was undone.`
           : null;
   return (
     <div className={cn("flex flex-col rounded-lg", isOpen ? "bg-accent" : "hover:bg-accent")}>
