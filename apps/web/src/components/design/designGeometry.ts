@@ -236,16 +236,26 @@ export const linePlace = (start: DesignPoint, end: DesignPoint): DesignPlace => 
   height: 0,
 });
 
-/** Where the dragged end of a line goes, on whole units. `straight` for steps of 45 degrees. */
-export function lineEndAt(still: DesignPoint, to: DesignPoint, straight: boolean): DesignPoint {
+/**
+ * Where the dragged end of a line goes, on whole units or on another `step`. `straight` for steps of
+ * 45 degrees.
+ */
+export function lineEndAt(
+  still: DesignPoint,
+  to: DesignPoint,
+  straight: boolean,
+  step = 1,
+): DesignPoint {
+  const onStep = (value: number) =>
+    step === 1 ? Math.round(value) : rounded(Math.round(value / step) * step, 3);
   const { x, y } = minus(to, still);
   const [wide, tall] = [Math.abs(x), Math.abs(y)];
-  if (!straight) return { x: Math.round(to.x), y: Math.round(to.y) };
+  if (!straight) return { x: onStep(to.x), y: onStep(to.y) };
   // Half of 45 degrees away from an axis, the diagonal is closer.
   const slope = Math.tan(Math.PI / 8);
-  if (tall < wide * slope) return { x: Math.round(to.x), y: still.y };
-  if (wide < tall * slope) return { x: still.x, y: Math.round(to.y) };
-  const side = Math.round(Math.max(wide, tall));
+  if (tall < wide * slope) return { x: onStep(to.x), y: still.y };
+  if (wide < tall * slope) return { x: still.x, y: onStep(to.y) };
+  const side = onStep(Math.max(wide, tall));
   return { x: still.x + Math.sign(x) * side, y: still.y + Math.sign(y) * side };
 }
 

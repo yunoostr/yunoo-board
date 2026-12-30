@@ -44,6 +44,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { scratchFolderRoot } from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { mendJoinedAssets } from "./assets/designAssetRows.ts";
 import * as DesignFiles from "./DesignFiles.ts";
 import { DESIGN_HISTORY_LIMITS } from "./designVersions.ts";
 
@@ -1360,3 +1361,162 @@ it.effect("keeps a project's versions when a thread that forgot some of its past
     Effect.provide(layerWorld(world)),
   );
 });
+
+it.effect(
+  "gives a thread's kept files to the project it joins, and forgets a deleted thread's",
+  () =>
+    Effect.gen(function* () {
+      yield* saveProjects;
+      const sql = yield* SqlClient.SqlClient;
+      const files = yield* boot;
+      const hold = (name: string, asset: string) =>
+        files.besideFile(inThread(name), owner, true, (fileId) =>
+          sql`
+          INSERT INTO design_assets (
+            file_id, asset, use, file_name, mime_type, bytes, added_at, unused_since
+          ) VALUES (${fileId}, ${asset}, 'image', ${asset}, 'image/png', 1, '', '')
+        `.pipe(Effect.as(fileId)),
+        );
+      const [photo, shared] = ["a".repeat(64), "b".repeat(64)];
+      const draw = (name: string, id: string) =>
+        Effect.flatMap(pageIn(files, inThread(name)), (page) =>
+          change(files, inThread(name), [add(id, page, "image", { asset: photo })]),
+        );
+      yield* createThread("one", app);
+      yield* createThread("loose", scratch);
+      yield* createThread("other", scratch);
+      const project = yield* hold("one", shared);
+      for (const name of ["loose", "other"]) {
+        yield* hold(name, photo);
+        yield* hold(name, shared);
+        yield* draw(name, `photo-${name}`);
+      }
+      yield* moveThread("loose", scratch, app);
+      yield* files.settleThread(threadId("loose"));
+      yield* deleteThread("other");
+      yield* files.settleThread(threadId("other"));
+      assert.deepStrictEqual(
+        yield* sql`SELECT file_id AS "file", asset, unused_since AS "since" FROM design_assets
+        ORDER BY asset`,
+        [
+          { file: project, asset: photo, since: null },
+          { file: project, asset: shared, since: null },
+        ],
+      );
+      yield* draw("one", "again");
+    }).pipe(Effect.provide(layerRealThreads)),
+);
+
+it.effect(
+  "forgets the answers under comments of a thread that joins a project, or is deleted",
+  () =>
+    Effect.gen(function* () {
+      yield* saveProjects;
+      const sql = yield* SqlClient.SqlClient;
+      const files = yield* boot;
+      for (const name of ["loose", "deleted"]) {
+        yield* createThread(name, scratch);
+        const page = yield* pageIn(files, inThread(name));
+        yield* change(files, inThread(name), [add(`box-${name}`, page)]);
+        yield* files.besideFile(inThread(name), owner, true, (fileId) =>
+          Effect.all([
+            sql`INSERT INTO design_commented ${sql.insert({
+              file_id: fileId,
+              message_id: name,
+              element_id: `box-${name}`,
+              thread_id: name,
+              bot_id: "sora",
+              comments_json: "[]",
+              position: 0,
+              created_at: "",
+            })}`,
+            sql`INSERT INTO design_comment_changes ${sql.insert({
+              file_id: fileId,
+              batch_id: name,
+              message_id: name,
+              element_id: `box-${name}`,
+            })}`,
+          ]),
+        );
+      }
+      yield* moveThread("loose", scratch, app);
+      yield* files.settleThread(threadId("loose"));
+      yield* deleteThread("deleted");
+      yield* files.settleThread(threadId("deleted"));
+      assert.deepStrictEqual(yield* sql`SELECT message_id FROM design_commented`, []);
+      assert.deepStrictEqual(yield* sql`SELECT message_id FROM design_comment_changes`, []);
+    }).pipe(Effect.provide(layerRealThreads)),
+);
+
+it.effect("mends a project whose thread joined it on a server that knew no kept files", () =>
+  Effect.gen(function* () {
+    yield* saveProjects;
+    const sql = yield* SqlClient.SqlClient;
+    const files = yield* boot;
+    const [photo, other, unnamed] = ["a", "b", "c"].map((letter) => letter.repeat(64)) as [
+      string,
+      string,
+      string,
+    ];
+    const hold = (name: string, asset: string) =>
+      files.besideFile(inThread(name), owner, true, (fileId) =>
+        sql`
+          INSERT INTO design_assets (
+            file_id, asset, use, file_name, mime_type, bytes, added_at, unused_since
+          ) VALUES (${fileId}, ${asset}, 'image', ${asset}, 'image/png', 1, '', '')
+        `.pipe(Effect.as(fileId)),
+      );
+    const draw = (name: string, id: string, asset: string) =>
+      Effect.flatMap(pageIn(files, inThread(name)), (page) =>
+        change(files, inThread(name), [add(id, page, "image", { asset })]),
+      );
+    const held = sql<{ readonly file: string; readonly asset: string }>`
+      SELECT file_id AS "file", asset FROM design_assets ORDER BY file_id, asset
+    `;
+    yield* createThread("one", app);
+    yield* createThread("loose", scratch);
+    yield* createThread("stranger", scratch);
+    const loose = yield* hold("loose", photo);
+    yield* hold("loose", unnamed);
+    const stranger = yield* hold("stranger", other);
+    yield* draw("loose", "photo", photo);
+
+    // As 0.9.0 does it: the pages and the journal move, the rows of the files stay.
+    const rows = yield* sql`SELECT * FROM design_assets`;
+    yield* moveThread("loose", scratch, app);
+    yield* files.settleThread(threadId("loose"));
+    yield* sql`DELETE FROM design_assets`;
+    yield* sql`INSERT INTO design_assets ${sql.insert(rows as never)}`;
+    const project = (yield* sql<{ readonly file: string }>`
+      SELECT file_id AS "file" FROM design_elements WHERE element_id = 'photo'
+    `)[0]!.file;
+    assert.notEqual(project, loose);
+    // It could name anything there too, such as a file that only another thread holds.
+    yield* sql`
+      UPDATE design_changes SET before_json = ${`{"x":{"props":{"asset":"${other}"}}}`}
+      WHERE file_id = ${project} AND batch_id LIKE 'joined-%'
+    `;
+    const mended = [
+      { file: loose, asset: photo },
+      { file: loose, asset: unnamed },
+      { file: stranger, asset: other },
+      { file: project, asset: photo },
+    ].toSorted((a, b) => (a.file + a.asset < b.file + b.asset ? -1 : 1));
+    yield* mendJoinedAssets(sql);
+    assert.deepStrictEqual(yield* held, mended);
+    yield* mendJoinedAssets(sql);
+    assert.deepStrictEqual(yield* held, mended);
+    // The project may name it again.
+    yield* draw("one", "again", photo);
+
+    // The thread leaves with its files, then is deleted before anything was mended.
+    yield* sql`DELETE FROM design_assets WHERE file_id = ${project}`;
+    yield* moveThread("loose", app, scratch);
+    yield* deleteThread("loose");
+    yield* files.settleThread(threadId("loose"));
+    assert.deepStrictEqual(
+      yield* held,
+      mended.filter(({ file }) => file !== loose),
+    );
+  }).pipe(Effect.provide(layerRealThreads)),
+);

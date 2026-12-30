@@ -125,6 +125,8 @@ export function useDesignInMessages({
     if (design === null || draftTarget === null) return;
     const store = useComposerDraftStore.getState();
     const { prompt = "", designElements = [] } = store.getComposerDraft(draftTarget) ?? {};
+    // Comments taken back from the queue: each keeps the element it is about.
+    if (designElements.some(({ commentId }) => commentId !== undefined)) return;
     const draft = { prompt, designElements };
     const next =
       element !== null

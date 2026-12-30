@@ -124,6 +124,18 @@ export const stretchedSides = (
   return sizingOf(element, holder)[side] === "hug" && !isOneLine ? [side] : [];
 };
 
+/** The sides of an element that are as long as its content in `holder`, which gives them no length. */
+export const naturalSides = (
+  element: Element,
+  holder: DesignAutoLayout | null,
+): ReadonlyArray<DesignSide> => {
+  const sizing = sizingOf(element, holder);
+  const stretched = stretchedSides(element, holder);
+  return (["horizontal", "vertical"] as const).filter(
+    (side) => sizing[side] === "hug" && !stretched.includes(side),
+  );
+};
+
 /**
  * What an element says no more once it leaves `holder` with the size it has there. A side that says
  * it follows its content would go back to it, whatever length is written.
