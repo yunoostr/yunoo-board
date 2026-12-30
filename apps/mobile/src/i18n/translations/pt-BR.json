@@ -1438,6 +1438,7 @@
   "2f268cdafba84d0a": "Eu",
   "5d330bbc9723eef1": "Ambiente",
   "db75c621532c2eac": "Estado",
+  "fa5d0b7358cef6d2": "O índice",
   "1a855e24dac40594": "Envolvimento",
   "a1e1ea84c3e2f563": "Mensagem",
   "c430c198e44d43ba": [["name"], ": começou a trabalhar"],
@@ -3643,6 +3644,7 @@
   "1a7617a039b685ae": ["Fechar o terminal \"", ["label"], "\"?"],
   "6d38a02add68cecc": "Isso encerra o processo em execução e apaga o histórico dele.",
   "423bf0fb5c489b8d": "Confirmar",
+  "1142cbc45f3ec10c": "Esta nota está vazia.",
   "52b7ac343f4aa5c7": "Não foi possível fechar o terminal",
   "69b4919df47f81df": "Verifique a conexão e tente novamente.",
   "97196ff1a8153a06": "Anexar saída visível",
@@ -16860,7 +16862,5 @@
   "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
   "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
   "ad1486feb4ef5f5b": "Recusar",
-  "2280f9324b5b06c6": "Excluir com a cópia de trabalho",
-  "fa5d0b7358cef6d2": "O índice",
-  "1142cbc45f3ec10c": "Esta nota está vazia."
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho"
 }

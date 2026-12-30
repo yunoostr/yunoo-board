@@ -1529,6 +1529,7 @@
   "2f268cdafba84d0a": "Ja",
   "5d330bbc9723eef1": "Środowisko",
   "db75c621532c2eac": "Stan",
+  "fa5d0b7358cef6d2": "Spis",
   "1a855e24dac40594": "Udział",
   "a1e1ea84c3e2f563": "Wiadomość",
   "c430c198e44d43ba": [["name"], ": rozpoczęto pracę"],
@@ -3788,6 +3789,7 @@
   "1a7617a039b685ae": ["Zamknąć terminal „", ["label"], "“?"],
   "6d38a02add68cecc": "To zatrzyma działający proces i wyczyści jego historię.",
   "423bf0fb5c489b8d": "Potwierdź",
+  "1142cbc45f3ec10c": "Ta notatka jest pusta.",
   "52b7ac343f4aa5c7": "Nie udało się zamknąć terminala",
   "69b4919df47f81df": "Sprawdź połączenie i spróbuj ponownie.",
   "97196ff1a8153a06": "Załącz widoczne wyjście",
@@ -18241,7 +18243,5 @@
   "92b9b72e2e61787f": "Kopia robocza zostanie, chyba że też ją usuniesz",
   "25a02aff339f1fb5": "Usuń z kopiami roboczymi",
   "ad1486feb4ef5f5b": "Odmów",
-  "2280f9324b5b06c6": "Usuń z kopią roboczą",
-  "fa5d0b7358cef6d2": "Spis",
-  "1142cbc45f3ec10c": "Ta notatka jest pusta."
+  "2280f9324b5b06c6": "Usuń z kopią roboczą"
 }

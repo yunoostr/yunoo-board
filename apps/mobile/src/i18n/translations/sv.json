@@ -1412,6 +1412,7 @@
   "2f268cdafba84d0a": "Jag",
   "5d330bbc9723eef1": "Miljö",
   "db75c621532c2eac": "Tillstånd",
+  "fa5d0b7358cef6d2": "Innehållet",
   "1a855e24dac40594": "Delaktighet",
   "a1e1ea84c3e2f563": "Meddelande",
   "c430c198e44d43ba": [["name"], ": började arbeta"],
@@ -3600,6 +3601,7 @@
   "1a7617a039b685ae": ["Stäng terminalen ”", ["label"], "”?"],
   "6d38a02add68cecc": "Det här stoppar den körande processen och rensar dess historik.",
   "423bf0fb5c489b8d": "Bekräfta",
+  "1142cbc45f3ec10c": "Den här anteckningen är tom.",
   "52b7ac343f4aa5c7": "Det gick inte att stänga terminalen",
   "69b4919df47f81df": "Kontrollera anslutningen och försök igen.",
   "97196ff1a8153a06": "Bifoga synlig utdata",
@@ -16686,7 +16688,5 @@
   "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
   "25a02aff339f1fb5": "Ta bort med arbetskopior",
   "ad1486feb4ef5f5b": "Neka",
-  "2280f9324b5b06c6": "Ta bort med arbetskopian",
-  "fa5d0b7358cef6d2": "Innehållet",
-  "1142cbc45f3ec10c": "Den här anteckningen är tom."
+  "2280f9324b5b06c6": "Ta bort med arbetskopian"
 }

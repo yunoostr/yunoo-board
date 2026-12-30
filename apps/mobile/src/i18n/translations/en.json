@@ -1424,6 +1424,7 @@
   "2f268cdafba84d0a": "Me",
   "5d330bbc9723eef1": "Environment",
   "db75c621532c2eac": "State",
+  "fa5d0b7358cef6d2": "The index",
   "1a855e24dac40594": "Involvement",
   "a1e1ea84c3e2f563": "Message",
   "c430c198e44d43ba": [["name"], ": started working"],
@@ -3590,6 +3591,7 @@
   "1a7617a039b685ae": ["Close terminal \"", ["label"], "\"?"],
   "6d38a02add68cecc": "This stops the running process and clears its history.",
   "423bf0fb5c489b8d": "Confirm",
+  "1142cbc45f3ec10c": "This note is empty.",
   "52b7ac343f4aa5c7": "Couldn't close terminal",
   "69b4919df47f81df": "Check the connection and try again.",
   "97196ff1a8153a06": "Attach visible output",
@@ -16527,7 +16529,5 @@
   "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
   "25a02aff339f1fb5": "Delete with working copies",
   "ad1486feb4ef5f5b": "Refuse",
-  "2280f9324b5b06c6": "Delete with working copy",
-  "fa5d0b7358cef6d2": "The index",
-  "1142cbc45f3ec10c": "This note is empty."
+  "2280f9324b5b06c6": "Delete with working copy"
 }

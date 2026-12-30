@@ -1445,6 +1445,7 @@
   "2f268cdafba84d0a": "Moi",
   "5d330bbc9723eef1": "Environnement",
   "db75c621532c2eac": "État",
+  "fa5d0b7358cef6d2": "Le sommaire",
   "1a855e24dac40594": "Participation",
   "a1e1ea84c3e2f563": "Message",
   "c430c198e44d43ba": [["name"], " : au travail"],
@@ -3653,6 +3654,7 @@
   "1a7617a039b685ae": ["Fermer le terminal « ", ["label"], " » ?"],
   "6d38a02add68cecc": "Cela arrête le processus en cours et efface son historique.",
   "423bf0fb5c489b8d": "Confirmer",
+  "1142cbc45f3ec10c": "Cette note est vide.",
   "52b7ac343f4aa5c7": "Impossible de fermer le terminal",
   "69b4919df47f81df": "Vérifiez la connexion et réessayez.",
   "97196ff1a8153a06": "Joindre la sortie visible",
@@ -16918,7 +16920,5 @@
   "92b9b72e2e61787f": "La copie de travail reste, sauf si vous la supprimez aussi",
   "25a02aff339f1fb5": "Supprimer avec les copies de travail",
   "ad1486feb4ef5f5b": "Refuser",
-  "2280f9324b5b06c6": "Supprimer avec la copie de travail",
-  "fa5d0b7358cef6d2": "Le sommaire",
-  "1142cbc45f3ec10c": "Cette note est vide."
+  "2280f9324b5b06c6": "Supprimer avec la copie de travail"
 }
