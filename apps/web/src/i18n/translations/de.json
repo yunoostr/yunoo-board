@@ -26770,13 +26770,45 @@
   "3ba901f36a7bda52": "Name der Ebene",
   "d472e3564037cbfc": "Farben der Datei",
   "213d93dfbe0d5344": "Exportieren",
+  "2ffdbc31d20c9409": [
+    "Es werden höchstens ",
+    ["count"],
+    " Dateien auf einmal erstellt. Wählen Sie weniger Elemente aus oder einen Rahmen oder eine Gruppe, die sie enthält."
+  ],
+  "37a75ca8fe49dc6e": "Zeichnungen",
   "d3912a169d8fbb5a": "Vorschau des Exports",
+  "4c2f0e92d19e2f5a": "Zu exportierende Dateien",
+  "99c6b5d64dc872d1": ["Vorschau von ", ["name"]],
+  "787e4cd6d0820741": ["Zusammen in ", ["name"], " gespeichert."],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Skalierung",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " Zoll"],
   "7564358f27f6aa67": "Das Bild konnte nicht erstellt werden. Versuche es mit einer kleineren Skalierung.",
   "38a9565c53f02086": "Die Datei konnte nicht erstellt werden. Versuche es noch einmal.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Datei exportieren"],
+        "other": [["count"], " Dateien exportieren"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Exportiert als ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Datei exportiert"],
+        "other": [["count"], " Dateien exportiert"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Größe der Zeichnung",
   "69e0d636a9f4f1b4": "Das ist selbst bei 1× zu groß für ein Bild. Exportiere es als SVG oder wähle einen kleineren Teil aus.",
   "aac880d486874081": [
     "Das ist bei ",
@@ -26785,19 +26817,36 @@
     ["largest"],
     "× passt es."
   ],
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ausgewähltes Element ist ausgeblendet und ergibt keine Datei."],
+        "other": [["count"], " ausgewählte Elemente sind ausgeblendet und ergeben keine Datei."]
+      }
+    ]
+  ],
   "7a373bac3a08e738": "Ein Rahmen schneidet einen Teil des Textes ab. Die Datei enthält diesen Text vollständig, auch den Teil, den du nicht siehst.",
   "f81d202c10796b34": "Eine SVG-Datei kann nicht weichzeichnen, was hinter einem Element liegt. Exportieren Sie ein PNG, um diese Unschärfe zu behalten.",
+  "0090bef1555908c8": "Eine PDF-Datei kann nicht weichzeichnen, was hinter einem Element liegt. Exportieren Sie ein PNG, um diese Unschärfe zu behalten.",
   "50d3631a8d7c9bd4": [
     "Einige Zeichen nutzen die Schriften dieses Geräts, die nicht in der Datei sind: ",
     ["characters"],
     ". Anderswo können sie anders aussehen."
   ],
+  "16ca495e6fbb6939": [
+    "Einige Zeichen nutzen die Schriften dieses Geräts: ",
+    ["characters"],
+    ". Ihre Zeilen kommen als Bilder in die Datei und lassen sich nicht auswählen."
+  ],
   "b24901753a3dfb71": "Exportieren",
-  "16ee8765ef78ae5c": "Es wird jeweils nur ein Element, eine Gruppe oder ein Rahmen exportiert. Wähle nur eines aus.",
   "9c66be455ff0161d": "Wähle etwas in der Zeichnung aus, um es zu exportieren.",
   "c1380dfdf785daaa": "Das ist ausgeblendet, es gibt also nichts zu exportieren.",
   "473eeef1e20fe572": "Transparenter Hintergrund",
+  "41642b1927c87d6f": "Das ist zu groß für eine PDF-Datei in der eigenen Größe. Wählen Sie ein Papierformat.",
   "4bcfd7aa33541119": "Die Vorschau konnte nicht erstellt werden. Prüfe deine Verbindung und versuche es noch einmal.",
+  "be5356b9940e51e0": "Ein Teil des Textes ist in der PDF-Datei ein Bild und lässt sich dort nicht auswählen.",
   "b61b3078d9cca2f0": "Wird exportiert …",
   "b10c32722fb81062": ["Folie ", ["number"]],
   "d27c0abf15356201": "Dieser Browser kann keine Folien darstellen.",

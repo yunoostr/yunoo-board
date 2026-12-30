@@ -121,6 +121,10 @@ const browserTestProject = {
       "parse5",
       "entities",
       "dompurify",
+      "fontkit/core",
+      "fontkit/formats/TTFFont",
+      "fontkit/formats/WOFF2Font",
+      "fontkit/formats/WOFFFont",
       "jszip",
       "pdfjs-dist",
       "sql.js",
@@ -154,6 +158,13 @@ const browserTestProject = {
         },
         pointerUp: async ({ page }) => {
           await page.mouse.up();
+        },
+        savedFile: async ({ page }) => {
+          const download = await page.waitForEvent("download");
+          const parts: Array<Buffer> = [];
+          for await (const part of await download.createReadStream()) parts.push(Buffer.from(part));
+          const base64 = Buffer.concat(parts).toString("base64");
+          return { name: download.suggestedFilename(), base64 };
         },
       },
     },

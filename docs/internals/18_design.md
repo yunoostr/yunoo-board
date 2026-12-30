@@ -222,7 +222,9 @@ canvas, the crop and both exports ask it.
   nothing moves when the picture arrives. The panel says when one cannot be read.
 - **A file is checked twice**: here to answer at once, on the server to be sure.
 - **An export holds its images as `data:`**, and waits for them. An image used several times is in an
-  SVG once.
+  SVG or a PDF once. It is there whole: what a crop hides can be found again in the file.
+- **A photo goes into a PDF as the JPEG it is** (`export/pdf/pdfImages.ts`). It is painted again only
+  when its colors are adjusted or follow a profile of its own.
 - **An SVG is read, never shown.** `pastedSvg.ts` parses its text apart from the page and makes new path
   elements from the numbers and colors of the shapes it knows. Nothing of the text itself is kept: what
   is not a known shape is left out, and the app says how many elements were. Its length, its elements
@@ -571,12 +573,14 @@ under the pages. What is in front comes first, the reverse of the order keys.
 
 ## Exporting
 
-[`export/`](../../apps/web/src/components/design/export) makes a PNG or an SVG of the selected
+[`export/`](../../apps/web/src/components/design/export) makes a PNG, an SVG or a PDF of each selected
 element, in the browser and from what is shown: an old version exports that version, and someone who
 may only read can export too. Nothing is sent to the server.
 
-One element is exported at a time. With several selected, the panel says so and makes no file. A group
-is exported around what it holds, not with its own box.
+Several selected elements give one file each, all of them or none, saved together in one zip: past ten
+downloads at once, a browser drops the others and says nothing. One that is selected with its holder
+is only in the holder's file, and a hidden one gives none, which the panel says. A group is exported
+around what it holds, not with its own box.
 
 - **A PNG is drawn by the canvas's own component.** `DesignShape` is rendered apart, written as HTML
   in an SVG `foreignObject`, and the browser paints that at the chosen scale. Do not draw shapes a
@@ -597,6 +601,21 @@ is exported around what it holds, not with its own box.
   and has no fill of its own.
 - **Effects count in what shows**: a shadow or a blur makes the file larger, and what a frame cuts
   away is still in the file while its shadow reaches back in.
+- **A PDF is made of the elements of the SVG** ([`pdf/drawingPdf.ts`](../../apps/web/src/components/design/export/pdf/drawingPdf.ts)),
+  so what the SVG holds is in it too. Teach a new kind of element to the SVG first. A tag the PDF does
+  not know yet goes in as a picture, never left out.
+- **In a PDF, only what is blurred is a picture**: soft shadows, a blur, and a line with a character
+  that no font of the app holds, which the panel says. The rest is sharp at any size. A shadow is the
+  picture and what casts it stays sharp in front.
+- **Letters of a PDF are outlines of the app's font files**, each named by what it writes (a font of
+  type 3), so they can be selected and searched. `fontkit` reads the files and places the letters as the
+  browser does. It is loaded with the first PDF that has a text, never before.
+- **An imported font is written into a PDF like the others**, whatever its kind of file. A line of
+  letters that `fontkit` cannot read, or that have colors of their own, goes in as a picture and the
+  panel says so: it never comes out in another font.
+- **A frame as large as a paper is exported on that paper, to the edge**
+  ([`pdf/paper.ts`](../../apps/web/src/components/design/export/pdf/paper.ts)). Another drawing is a page
+  of its own size, or sits whole in the middle of the paper that is chosen.
 - **Lines of text are read from the browser**, which is the one that broke them (`textLayout.ts`).
   An SVG has each line at its place, as text that can still be selected.
 - **A file holds the fonts it uses.** The panel says before the export which ones are missing, and
