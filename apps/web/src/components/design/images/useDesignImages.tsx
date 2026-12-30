@@ -96,7 +96,7 @@ export function useDesignImages(input: Input) {
       if (Result.isFailure(result)) problems.push([file.name, result.failure]);
       else {
         const { asset, size } = result.success;
-        wasAnimated ||= result.success.wasAnimated;
+        if (result.success.wasAnimated) wasAnimated = true;
         added.push({ asset, size, name: nameOfImage(file.name) });
       }
     }

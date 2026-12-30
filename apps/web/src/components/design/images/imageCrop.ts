@@ -29,7 +29,7 @@ const sharesOf = (rect: DesignRect, image: DesignSize): DesignRect => ({
   width: rect.width / image.width,
   height: rect.height / image.height,
 });
-export const unitsOf = (part: DesignRect, image: DesignSize): DesignRect => ({
+const unitsOf = (part: DesignRect, image: DesignSize): DesignRect => ({
   x: part.x * image.width,
   y: part.y * image.height,
   width: part.width * image.width,

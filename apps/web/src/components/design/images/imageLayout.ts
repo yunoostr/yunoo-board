@@ -61,7 +61,7 @@ export const showsCut = ({ shown, whole }: DesignImageLayout, box: DesignSize) =
   (shown.width < whole.width - 0.001 || shown.height < whole.height - 0.001) &&
   (shown.width < box.width - 0.001 || shown.height < box.height - 0.001);
 
-export const ADJUSTMENTS = ["brightness", "contrast", "saturation"] as const;
+const ADJUSTMENTS = ["brightness", "contrast", "saturation"] as const;
 export type DesignAdjustment = (typeof ADJUSTMENTS)[number];
 /** From -1 to 1, and 0 leaves the image as it is. */
 export function adjustOf(adjust: Json): Readonly<Record<DesignAdjustment, number>> {

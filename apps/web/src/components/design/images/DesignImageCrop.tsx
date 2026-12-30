@@ -7,7 +7,7 @@ import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
 
 import type { DesignCameraStore } from "../designCameras";
-import { placeAt } from "../designChanges";
+import { placeSized } from "../designChanges";
 import { type DesignHandle, type DesignPlace, minus, turned } from "../designGeometry";
 import { placedOnScreen } from "../DesignSelection";
 import { type DesignTree, placeOf } from "../designTree";
@@ -90,10 +90,17 @@ export function useImageCrop({
     return next === "A4" && isLying ? 1 / VALUES.A4 : VALUES[next];
   };
   const keep = () => {
-    const { id, parentId } = node.element;
-    const crop = cropSetting(part);
-    const next = placeOfPart(place, layout, part);
-    onChange(placeAt(tree, id, next, parentId ?? tree.page, { crop }));
+    const to = placeOfPart(place, layout, part);
+    onChange(
+      placeSized(
+        tree,
+        node.element.id,
+        { from: place, to, grow: "none" },
+        {
+          crop: cropSetting(part),
+        },
+      ),
+    );
     stop();
   };
   /** Returns whether the key was for the crop: no other shortcut acts on the drawing meanwhile. */

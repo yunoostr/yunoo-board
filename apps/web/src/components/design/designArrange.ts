@@ -7,6 +7,7 @@
  */
 import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import {
   createAll,
@@ -24,7 +25,9 @@ import {
   type DesignHandle,
   type DesignPlace,
   type DesignSpace,
+  intoSpace,
   movedPlace,
+  ontoPage,
   PAGE_SPACE,
   placeIn,
   plainAngle,
@@ -32,6 +35,7 @@ import {
   pointOf,
   rounded,
   scaledFrom,
+  spaceInside,
   turned,
   turnedAround,
   turnedPlace,
@@ -53,6 +57,7 @@ import {
   holderAt,
   isInside,
   isLocked,
+  layoutAround,
   outlinePlace,
   placeOf,
   spaceOf,
@@ -116,12 +121,12 @@ export const holdsLocked = (nodes: Nodes): boolean =>
   );
 
 /** The elements with a change, to work out what comes after it in the same batch. */
-const treeAfter = (tree: DesignTree, operations: Operations) =>
+export const treeAfter = (tree: DesignTree, operations: Operations) =>
   designTree(withDesignOperations(elementsOf(tree), operations), tree.page, tree.fonts);
 const elementsOf = (tree: DesignTree): DesignElements =>
   new Map([...tree.nodes].map(([id, { element }]) => [id, element]));
 /** One batch names the version each element had before it, whatever its operations do in turn. */
-const asOneBatch = (tree: DesignTree, operations: Operations): Operations =>
+export const asOneBatch = (tree: DesignTree, operations: Operations): Operations =>
   operations.map((operation) =>
     "expectedVersion" in operation
       ? { ...operation, expectedVersion: tree.nodes.get(operation.id)?.element.version ?? 0 }
@@ -190,6 +195,8 @@ export function moveAll(
     isLaidOnPage(tree, node) || tree.nodes.get(holderOf(tree, node))?.element.type === "group";
   const own = holderOf(tree, held);
   const holder = stays(held) ? own : holderAt(tree, point, moving);
+  // It takes no place there, so nothing to stop at either.
+  const isLaidOut = autoLayoutOf(tree.nodes.get(holder)?.element) !== null;
 
   const step = wholeStep(by, straight);
   const around = surroundingsOf(tree, holder, moving, snap.seen);
@@ -199,7 +206,7 @@ export function moveAll(
   const rect = { ...before, x: before.x + local.x, y: before.y + local.y };
   // Kept straight, it stops only along its way, which a turned frame has no guide for.
   const stops = (axis: Axis) =>
-    snap.reach > 0 && (!straight || (space.angle === 0 && step[axis] !== 0));
+    snap.reach > 0 && !isLaidOut && (!straight || (space.angle === 0 && step[axis] !== 0));
   const x = stops("x") ? stepToGuide(around, rect, "x", snap.reach) : null;
   const y = stops("y") ? stepToGuide(around, rect, "y", snap.reach) : null;
   const total = plus(step, turned({ x: x ?? 0, y: y ?? 0 }, space.angle));
@@ -217,7 +224,7 @@ export function moveAll(
       ),
     ),
     guides:
-      snap.reach > 0
+      snap.reach > 0 && !isLaidOut
         ? guidesOf(around, { ...rect, x: rect.x + (x ?? 0), y: rect.y + (y ?? 0) })
         : null,
   };
@@ -462,12 +469,16 @@ const EDGES: Readonly<Record<DesignEdge, { readonly axis: Axis; readonly share: 
 
 /** What elements are lined up in: the box around them, or for only one the frame it is in. */
 function alignedIn(tree: DesignTree, nodes: Nodes, rects: ReadonlyArray<DesignRect>) {
+  if (nodes.some(({ element }) => layoutAround(tree, element) !== null)) return null;
   if (nodes.length > 1) return boundsOf(rects);
   const holder = nodes[0] === undefined ? undefined : tree.nodes.get(holderOf(tree, nodes[0]));
   return holder?.element.type === "frame"
     ? { x: 0, y: 0, width: holder.box.width, height: holder.box.height }
     : null;
 }
+/** Whether a frame decides where one of them is: they have no place to choose. */
+export const isLaidOut = (tree: DesignTree, ids: Ids) =>
+  outermost(tree, ids).some(({ element }) => layoutAround(tree, element) !== null);
 export const canAlign = (tree: DesignTree, ids: Ids) => {
   const nodes = movable(tree, ids);
   return alignedIn(tree, nodes, rectsIn(tree, PAGE_SPACE, nodes)) !== null;
@@ -639,13 +650,22 @@ export function holdTogether(
         };
   const index = heldBy(tree, holder).findIndex(({ id }) => isInside(tree, idOf(front), id)) + 1;
   const create = createAll(tree, holder, [{ ...made, props: { ...made.props, ...rect } }], index);
+  const after = treeAfter(tree, create);
+  // A frame that lays out what it holds puts the new one elsewhere than around them.
+  const [around, inside] = [spaceInside(space, { ...rect, rotation: 0 }), spaceOf(after, made.id)];
   const put = placeAll(
-    treeAfter(tree, create),
-    nodes.map((node) => ({
-      id: idOf(node),
-      place: placeOf(tree, node),
-      holder: made.id,
-    })),
+    after,
+    nodes.map((node) => {
+      const place = placeOf(tree, node);
+      return {
+        id: idOf(node),
+        place:
+          layoutAround(tree, node.element) === null
+            ? place
+            : { ...place, middle: ontoPage(inside, intoSpace(around, place.middle)) },
+        holder: made.id,
+      };
+    }),
   );
   const all = withoutEmptied(tree, asOneBatch(tree, [...create, ...put]), seenRevision);
   return beside(tree, nodes, all, [holder]);

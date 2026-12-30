@@ -10,6 +10,7 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 import { patchDesignProps } from "@yunoo/shared/designElement";
+import { autoLayoutOf, unstretched } from "@yunoo/shared/designLayout";
 import { type DesignSibling, placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
@@ -29,7 +30,14 @@ import {
   spaceInside,
 } from "./designGeometry";
 import { editedRuns, measuredText, mergedText, newRuns, textOf } from "./designText";
-import { type DesignNode, type DesignTree, designTree, placeOf, spaceOf } from "./designTree";
+import {
+  type DesignNode,
+  type DesignTree,
+  designTree,
+  layoutAround,
+  placeOf,
+  spaceOf,
+} from "./designTree";
 import { type DesignPoint, type DesignRect, drawnRect, type DesignSize } from "./designView";
 
 type Operations = ReadonlyArray<DesignOperation>;
@@ -118,6 +126,8 @@ export const createIn = (
 ): Operations => createAll(tree, holder, [{ id, type, props }]);
 
 const PLACE_SETTINGS = ["x", "y", "width", "height", "rotation"] as const;
+type PlaceSetting = (typeof PLACE_SETTINGS)[number];
+const LENGTHS: ReadonlyArray<PlaceSetting> = ["width", "height"];
 
 /** Where an element goes on the page, and what holds it there. */
 export interface DesignPlaced {
@@ -149,15 +159,25 @@ export function placeAll(
     const before = boxAt(spaceOf(tree, element.parentId), placeOf(tree, node));
     // The size of a text that grew is measured: the file may have another one, or none, which would
     // count once it grows in another way.
-    const isFixed = (setting: (typeof PLACE_SETTINGS)[number]) =>
-      "grow" in more &&
-      (setting === "width" || setting === "height") &&
-      box[setting] !== element.props[setting];
+    const isFixed = (setting: PlaceSetting) =>
+      "grow" in more && LENGTHS.includes(setting) && box[setting] !== element.props[setting];
+    // A frame that lays out what it holds takes no place, and gave one that the file does not have.
+    const isLaidOut =
+      element.props.hidden !== true && autoLayoutOf(tree.nodes.get(holder)?.element) !== null;
+    const isLeaving = !isLaidOut && layoutAround(tree, element) !== null;
+    const isUnsaid = (setting: PlaceSetting) =>
+      isLeaving &&
+      box[setting] !== (element.props[setting] ?? 0) &&
+      !(element.type === "group" && LENGTHS.includes(setting));
     const changed = PLACE_SETTINGS.filter(
-      (setting) => box[setting] !== before[setting] || isFixed(setting),
+      (setting) =>
+        !(isLaidOut && (setting === "x" || setting === "y")) &&
+        (box[setting] !== before[setting] || isFixed(setting) || isUnsaid(setting)),
     );
+    const unsaid = isLeaving ? unstretched(element, layoutAround(tree, element)) : {};
     const props = {
       ...Object.fromEntries(changed.map((setting) => [setting, box[setting]])),
+      ...(Object.keys(unsaid).length > 0 && { sizing: unsaid }),
       ...more,
     };
     if (Object.keys(props).length > 0) updates.push(updateOf(element, props));
@@ -359,16 +379,25 @@ export const scaledPath = (data: string, across: number, down: number) => {
 };
 
 /** An element at a new size, with what follows from it. `grow` is what a text then grows by. */
-function placeSized(
+export function placeSized(
   tree: DesignTree,
   id: string,
   { from, to, grow }: { from: DesignPlace; to: DesignPlace; grow: "height" | "none" },
+  more: DesignProps = {},
 ): Operations {
   const element = tree.nodes.get(id)?.element;
   if (element === undefined) return [];
   const { type, props, parentId } = element;
   const isResized = to.width !== from.width || to.height !== from.height;
+  const said = typeof props.sizing === "object" && props.sizing !== null ? props.sizing : {};
+  /** A side that is given a length follows nothing else any more. */
+  const freed = [
+    ...("horizontal" in said && to.width !== from.width ? ["horizontal"] : []),
+    ...("vertical" in said && to.height !== from.height ? ["vertical"] : []),
+  ];
   return placeAt(tree, id, to, parentId!, {
+    ...more,
+    ...(freed.length > 0 && { sizing: Object.fromEntries(freed.map((side) => [side, null])) }),
     ...(type === "text" && isResized && props.grow !== grow && { grow }),
     ...(type === "path" &&
       isResized &&

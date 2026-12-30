@@ -86,15 +86,15 @@ const DRAWN = fileOf(
   ],
 );
 let files = 0;
-const open = async (hasImages = true) => {
+const open = async (hasImages = true, drawing = DRAWN) => {
   await makePhoto();
   Object.assign(server, { hasImages, added: [], uploads: 0 });
   toast.mockClear();
   sent.mockClear();
   await page.viewport(1280, 720);
   const design: DesignEditorProps["design"] = {
-    file: { format: 1, revision: 1, elements: DRAWN, batches: [] },
-    elements: DRAWN,
+    file: { format: 1, revision: 1, elements: drawing, batches: [] },
+    elements: drawing,
     failure: null,
     error: null,
     refresh: () => {},
@@ -224,6 +224,32 @@ it("crops to a shape with the box following, and gives up with Escape", async ()
     props: { width: 115.47, height: 86.603, crop: { width: 0.57735, height: 0.866025 } },
   });
   expect(change).not.toHaveProperty("props.asset");
+});
+
+it("gives an image that filled its frame the size of its crop", async () => {
+  const layout = { mode: "column", align: "start" };
+  await using screen = await open(
+    true,
+    fileOf(
+      ["board", "page", "frame", { x: 0, y: 0, width: 400, height: 300, layout }],
+      ["picture", "board", "image", { height: 100, asset: "old", sizing: { horizontal: "fill" } }],
+      ["box", "board", "rectangle", { width: 100, height: 100 }],
+    ),
+  );
+  await select("picture");
+  await screen.getByRole("button", { name: "Crop" }).click();
+  await screen.getByRole("button", { name: "1:1" }).click();
+  await screen
+    .getByRole("toolbar", { name: "Crop the image" })
+    .getByRole("button", { name: "Crop" })
+    .click();
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  const [change] = sent.mock.calls[0]![0];
+  expect(change).toMatchObject({
+    id: "picture",
+    props: { width: 200, height: 200, sizing: { horizontal: null } },
+  });
+  expect(change).not.toHaveProperty("props.x");
 });
 
 it("brings the images of a copy from another design before it is put down", async () => {

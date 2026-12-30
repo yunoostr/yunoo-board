@@ -1,6 +1,7 @@
 /** Where on the page a bot makes its gesture. */
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import { type DesignPoint, rectOf } from "../designView";
 import type { CursorSpot } from "./BotCursor";
@@ -53,6 +54,12 @@ function ontoPage(
   return parent === undefined ? inParent : ontoPage(elements, parent, inParent);
 }
 
+/** Whether a frame around it decides where it is, whatever its settings say. */
+const isInLayout = (elements: DesignElements, { parentId }: DesignElement): boolean => {
+  const parent = elements.get(parentId ?? "");
+  return parent !== undefined && (autoLayoutOf(parent) !== null || isInLayout(elements, parent));
+};
+
 const lettersOf = (runs: DesignProps[string] | undefined): number =>
   typeof runs !== "object" || runs === null
     ? 0
@@ -66,7 +73,7 @@ const lettersOf = (runs: DesignProps[string] | undefined): number =>
 
 /**
  * The spot of a gesture, null for a page, which has no place of its own. `measured` gives what only
- * the screen knows of an element that is drawn: its middle, and the end of its text.
+ * the screen knows of an element that is drawn: where it is, and the end of its text.
  */
 export function spotOf(
   elements: DesignElements,
@@ -86,11 +93,18 @@ export function spotOf(
     };
   }
   // As a hand draws them: from corner to corner, and a line from end to end.
-  if (hand === "draw") return { from: at(0, 0), at: at(width, height) };
+  if (hand === "draw") {
+    return measured !== null && isInLayout(elements, element)
+      ? { from: measured.from, at: measured.to }
+      : { from: at(0, 0), at: at(width, height) };
+  }
   return { at: measured?.middle ?? at(width / 2, height / 2) };
 }
 
 export interface MeasuredElement {
+  /** The corners of the box around it. */
+  readonly from: DesignPoint;
+  readonly to: DesignPoint;
   readonly middle: DesignPoint;
   readonly textEnd: DesignPoint | null;
 }
@@ -112,6 +126,8 @@ export function measureElement(
   const box = drawn.getBoundingClientRect();
   const letter = lastLetter(drawn);
   return {
+    from: onPage(box.x, box.y),
+    to: onPage(box.right, box.bottom),
     middle: onPage(box.x + box.width / 2, box.y + box.height / 2),
     textEnd: letter === null ? null : onPage(letter.right, letter.y + letter.height / 2),
   };

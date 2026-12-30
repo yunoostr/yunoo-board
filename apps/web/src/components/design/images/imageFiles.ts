@@ -120,7 +120,8 @@ async function loadImage(source: DesignImageSource, asset: string): Promise<void
     if (fileOf(asset) !== null) return;
     if ((await fetchImage(source, asset).catch(() => null)) !== null) return;
   }
-  put(asset, "failed");
+  // It may have come another way during the last try.
+  if (fileOf(asset) === null) put(asset, "failed");
 }
 /** Asks again for one that could not be had. */
 export function retryImage(asset: string) {

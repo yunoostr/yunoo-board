@@ -3,10 +3,11 @@ import { useGT } from "gt-react";
 import { MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { DesignLayoutFields, DesignSizingMenu } from "./autolayout/DesignLayoutFields";
 import { cornerTo, rewrite, sizeTo, updateOf } from "./designChanges";
 import { DesignField, DesignNumberField, readLength, readNumber, SideLetter } from "./DesignFields";
 import { cornerIn, plainAngle } from "./designGeometry";
-import type { DesignNode, DesignTree } from "./designTree";
+import { type DesignNode, type DesignTree, layoutAround } from "./designTree";
 import { DesignImageFields } from "./images/DesignImageFields";
 import type { DesignImages } from "./images/useDesignImages";
 import { DesignCornerFields } from "./style/DesignCornerFields";
@@ -48,7 +49,7 @@ export function DesignElementFields({
   readonly node: DesignNode;
   /** The element without the preview, which already has some of what a change adds. */
   readonly saved: DesignElement;
-  readonly onChange: (operations: ReadonlyArray<DesignOperation>) => void;
+  readonly onChange: (operations: ReadonlyArray<DesignOperation>, isOnTop?: boolean) => void;
   readonly onOpenFill: (id: string | null) => void;
   readonly placeOnDrawing?: ((id: string) => ReactNode) | undefined;
   /** Null where no image can be added. */
@@ -59,6 +60,8 @@ export function DesignElementFields({
   const { type, props } = element;
   const corner = cornerIn(box);
   const isLine = type === "line";
+  const isLaidOut = layoutAround(tree, element) !== null;
+  const sizing = { tree, node, disabled, onChange };
   const elements = { element, saved };
   const section = { disabled, onPreview, onSet, fileColors };
   return (
@@ -84,7 +87,8 @@ export function DesignElementFields({
               sign={axis.toUpperCase()}
               value={corner[axis]}
               read={readNumber}
-              disabled={disabled}
+              // Its frame says where it is.
+              disabled={disabled || isLaidOut}
               onCommit={(value) => onChange(cornerTo(node, axis, value))}
             />
           ))}
@@ -96,6 +100,7 @@ export function DesignElementFields({
               read={readLength}
               disabled={disabled}
               onCommit={(value) => onChange(sizeTo(tree, node, "width", value))}
+              end={<DesignSizingMenu {...sizing} side="horizontal" />}
             />
           ) : (
             (["width", "height"] as const).map((side) => (
@@ -107,6 +112,12 @@ export function DesignElementFields({
                 read={readLength}
                 disabled={disabled}
                 onCommit={(value) => onChange(sizeTo(tree, node, side, value))}
+                end={
+                  <DesignSizingMenu
+                    {...sizing}
+                    side={side === "width" ? "horizontal" : "vertical"}
+                  />
+                }
               />
             ))
           )}
@@ -126,6 +137,15 @@ export function DesignElementFields({
           ) : null}
         </div>
       )}
+      {type === "frame" ? (
+        <DesignLayoutFields
+          tree={tree}
+          element={element}
+          disabled={disabled}
+          onSet={onSet}
+          onChange={onChange}
+        />
+      ) : null}
       <DesignLayerFields element={element} disabled={disabled} onSet={onSet} />
       {type === "text" ? (
         <DesignTextFields
