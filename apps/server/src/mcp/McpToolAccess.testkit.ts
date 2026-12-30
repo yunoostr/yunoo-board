@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import { BotSpaces } from "./botSpaces.ts";
 
 const EPOCH = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
 
@@ -58,6 +59,14 @@ export const liveThreadShell = (
     deletedAt: null,
   };
 };
+
+/** `BotSpaces` with every bot in one space, but those named, in a second one. */
+export const botSpaces = (...away: ReadonlyArray<string>) =>
+  BotSpaces.of((bot) =>
+    Effect.succeed((other) =>
+      bot === null ? away.length === 0 : away.includes(bot) === away.includes(other),
+    ),
+  );
 
 export const liveThreadsLayer = Layer.mock(ThreadManagement.ThreadManagementService)({
   getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),

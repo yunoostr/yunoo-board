@@ -15,6 +15,7 @@ import { topOfPinnedRunOrderKey } from "@yunoo/shared/pinOrderKey";
 import * as BotMail from "../../../bots/BotMail.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import { assertSameSpace, localBotOf, mayWriteToBot, outsideSpace } from "../../botSpaces.ts";
 import { assertSameLink } from "../../linkOrigin.ts";
 import {
   assertTargetWithinLimits,
@@ -146,6 +147,7 @@ const renameGroup = Effect.fn("mcp.renameGroup")(function* (group: ThreadGroup) 
     if (member.id === caller.scope.thread?.threadId) continue;
     yield* assertTargetWithinLimits(caller.limits, member, caller.scope.client);
     yield* assertSameLink(caller, member);
+    yield* assertSameSpace(caller, member);
   }
   let sequence = 0;
   for (const [renamed, member] of members.entries()) {
@@ -176,7 +178,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     Effect.gen(function* () {
       const scheduler = yield* ScheduledTasks.ScheduledTaskService;
       const { tasks } = yield* scheduler.list().pipe(Effect.mapError(unavailable));
-      const { caller } = yield* readCaller();
+      const { caller, scope, threads } = yield* readCaller();
       const found = tasks.find((task) => task.id === input.taskId);
       // A protected bot starts its own automations only.
       const isProtected = (yield* protectedCaller(caller?.id)) !== undefined;
@@ -188,6 +190,14 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           code: "invalid_request",
           message: "The scheduled task was not found.",
         });
+      // It wakes the bot of the thread it is bound to, or else its own.
+      const bound =
+        found.threadId === null
+          ? null
+          : yield* threads.getThreadShell(found.threadId).pipe(Effect.mapError(unavailable));
+      const woken = bound === null ? found.botId : localBotOf(bound);
+      if (!(yield* mayWriteToBot({ scope, caller }, woken)))
+        return yield* outsideSpace("This scheduled task");
       const { task, threadId } = yield* scheduler
         .runNow({ id: input.taskId })
         .pipe(
@@ -196,7 +206,6 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
               new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
           ),
         );
-      const scope = yield* McpInvocationContext.McpInvocationContext;
       return {
         taskId: task.id,
         threadId,
