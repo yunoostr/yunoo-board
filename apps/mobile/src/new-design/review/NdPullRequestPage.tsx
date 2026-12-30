@@ -45,8 +45,6 @@ import { usePullRequestEnvironmentFallback } from "../../features/pull-requests/
 import { useHideTestFilesPreference } from "../../features/pull-requests/usePullRequestFileFilter";
 import { usePullRequestLiveChecks } from "../../features/pull-requests/usePullRequestLiveChecks";
 import { usePullRequestMenu } from "../../features/pull-requests/usePullRequestMenu";
-import { usePullRequestMerge } from "../../features/pull-requests/usePullRequestMerge";
-import { usePullRequestReviewDraft } from "../../features/pull-requests/usePullRequestReviewDraft";
 import {
   usePullRequestStack,
   type PullRequestStackState,
@@ -58,12 +56,11 @@ import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { usePullToRefresh } from "../../state/use-pull-to-refresh";
 import { ND } from "../metrics";
-import { NdPageActions, NdPill } from "../NdPill";
 import { NdRow } from "../NdRow";
 import { NdText } from "../NdText";
 import { WhoFace } from "../lists/IssueParts";
 import { LineCounts } from "./CodeFile";
-import { MergeSheet } from "./MergeSheet";
+import { PullRequestFoot } from "./PullRequestFoot";
 import { PullRequestTitle, usePullRequestSubtitle } from "./PullRequestTitle";
 import { openRemarks, remarkLine } from "./remarks";
 import {
@@ -74,17 +71,15 @@ import {
   StackSheet,
   statusTint,
 } from "./StatusSheets";
-import { useSheets } from "./useSheets";
+import { useSheets, type PullRequestSheetName, type PullRequestSheetsState } from "./useSheets";
 
 /** How many remarks have a row of their own; the timeline has them all. */
 const SHOWN_REMARKS = 3;
 /** Longer than this, the header cuts a title, so the page says it whole. */
 const HEADER_TITLE_LENGTH = 26;
 
-type SheetName = "checks" | "reviewers" | "branch" | "stack" | "ask" | "merge";
 /** The page has one of these: two would each let the same action through. */
 type Shared = ReturnType<typeof usePullRequestMenu>;
-type Sheets = ReturnType<typeof useSheets<SheetName>>;
 
 /**
  * A pull request on one page: what it does, what was said about it, and a row for each thing to
@@ -106,7 +101,7 @@ export function NdPullRequestPage(props: { readonly routeParams: PullRequestPara
   const known = pr ?? params.initialSummary;
   const activity = useEnvironmentQuery(composerPullRequests.activity(target));
   const stack = usePullRequestStack(params, pr);
-  const sheets = useSheets<SheetName>();
+  const sheets = useSheets<PullRequestSheetName>();
   const { menu, description, action, permissions } = usePullRequestMenu(params, pr);
   const extraItems = useMenuItems({ params, pr, stack, sheets, action, permissions });
   const subtitle = usePullRequestSubtitle(known, params.number, connected);
@@ -251,7 +246,7 @@ function useMenuItems(props: {
   readonly params: PullRequestParams;
   readonly pr: PullRequestDetail | null;
   readonly stack: PullRequestStackState;
-  readonly sheets: Sheets;
+  readonly sheets: PullRequestSheetsState;
   readonly action: Shared["action"];
   readonly permissions: Shared["permissions"];
 }): ReadonlyArray<AppBarMenuItem> {
@@ -374,7 +369,7 @@ function PullRequestRows(props: {
   readonly description: Shared["description"];
   readonly activity: PullRequestActivity | null;
   readonly activityError: string | null;
-  readonly sheets: Sheets;
+  readonly sheets: PullRequestSheetsState;
 }) {
   const { params, pr, description, activity, sheets } = props;
   const gt = useGT();
@@ -554,7 +549,7 @@ function PullRequestSheets(props: {
   readonly params: PullRequestParams;
   readonly pr: PullRequestDetail;
   readonly stack: PullRequestStackState;
-  readonly sheets: Sheets;
+  readonly sheets: PullRequestSheetsState;
   readonly action: Shared["action"];
 }) {
   const { params, pr, stack, sheets, action } = props;
@@ -583,83 +578,6 @@ function PullRequestSheets(props: {
       <BranchSheet {...sheets.props("branch")} pr={pr} agent={agent} action={action} />
       <StackSheet {...sheets.props("stack")} params={params} state={stack} />
       <AskSheet {...sheets.props("ask")} agent={agent} />
-    </>
-  );
-}
-
-/** Giving a review and merging, or the way forward of a draft or a closed pull request. */
-function PullRequestFoot(props: {
-  readonly params: PullRequestParams;
-  readonly pr: PullRequestDetail;
-  readonly stack: PullRequestStackState;
-  readonly sheets: Sheets;
-  readonly canReview: boolean;
-  readonly activity: PullRequestActivity | null;
-  readonly activityError: string | null;
-}) {
-  const { params, pr, stack, sheets, canReview } = props;
-  const gt = useGT();
-  const navigation = useNavigation();
-  const merge = usePullRequestMerge({ pr, params, stack });
-  const { draft } = usePullRequestReviewDraft(params);
-  const { status, stateAction } = merge;
-  const drafts = draft.comments.length;
-  const forward = status?.action;
-  const waitingForHost = pr.state === "open" && pr.autoMergeEnabled === true && !forward;
-  const mergeable = (merge.canMerge && status === null) || merge.canAutoMerge;
-  const showsMerge = pr.state === "open" || forward !== undefined;
-  // A merge the host or the rules refuse says why, above the button it turns off.
-  const reason = pr.state === "open" && !forward && !mergeable && !merge.busy ? merge.reason : null;
-  if (!canReview && !showsMerge) return null;
-  return (
-    <>
-      <MergeSheet
-        {...sheets.props("merge")}
-        pr={pr}
-        merge={merge}
-        activity={props.activity}
-        activityError={props.activityError}
-      />
-      {reason === null ? null : (
-        <NdText
-          size="note"
-          className="bg-nd-canvas text-center text-nd-muted"
-          style={{ paddingHorizontal: ND.gutter, paddingTop: 6 }}
-        >
-          {reason}
-        </NdText>
-      )}
-      <NdPageActions>
-        {canReview ? (
-          <NdPill
-            className="flex-1"
-            label={drafts > 0 ? gt`My review · ${{ count: drafts }}` : gt`Give my review`}
-            onPress={() =>
-              navigation.navigate("PullRequestReview", {
-                ...params,
-                mode: "review",
-                reviewedHeadSha: pr.headSha,
-              })
-            }
-          />
-        ) : null}
-        {showsMerge ? (
-          <NdPill
-            className="flex-1"
-            strong
-            busy={merge.busy || stateAction.busy}
-            disabled={forward ? false : !mergeable}
-            label={
-              merge.busy || stateAction.busy
-                ? gt`Working…`
-                : forward || waitingForHost
-                  ? (status?.label ?? "")
-                  : gt({ context: "verb, button that merges a pull request" })`Merge`
-            }
-            onPress={() => (forward ? void stateAction.perform(forward) : sheets.show("merge"))}
-          />
-        ) : null}
-      </NdPageActions>
     </>
   );
 }

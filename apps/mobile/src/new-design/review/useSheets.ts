@@ -25,3 +25,7 @@ export function useSheets<Name extends string>() {
   });
   return { show: setOpen, props };
 }
+
+export type PullRequestSheetName = "checks" | "reviewers" | "branch" | "stack" | "ask" | "merge";
+/** The sheets of a pull request's page, shared by its rows, its menu and its foot. */
+export type PullRequestSheetsState = ReturnType<typeof useSheets<PullRequestSheetName>>;

@@ -74,6 +74,8 @@ export function NdRowIcon(props: { readonly children: ReactNode }) {
 export function NdRow(
   props: RowAction & {
     readonly title: string;
+    /** How many lines the title may take; two hold every title of the design. */
+    readonly titleLines?: number;
     readonly subtitle?: ReactNode;
     readonly icon?: AppSymbolName;
     /** An `accent-…` class; muted when left out. */
@@ -122,8 +124,8 @@ export function NdRow(
         <NdText
           weight={props.strong || props.selected ? "semibold" : "regular"}
           className={props.muted && !props.selected ? "text-nd-muted" : undefined}
-          // Two lines hold every title of the design; larger text needs more of them.
-          numberOfLines={large ? undefined : 2}
+          // Larger text needs as many lines as it takes.
+          numberOfLines={large ? undefined : (props.titleLines ?? 2)}
         >
           {title}
         </NdText>

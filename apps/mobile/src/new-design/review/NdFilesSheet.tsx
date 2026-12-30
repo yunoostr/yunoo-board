@@ -5,7 +5,7 @@ import { View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { Menu } from "../../components/ui/Menu";
-import type { ChangedFiles } from "../../features/pull-requests/PullRequestFiles";
+import type { ChangedFiles } from "../../features/pull-requests/useChangedFiles";
 import { fileDirectory } from "../../features/pull-requests/pullRequestFileSections";
 import { useChangedFileLabel } from "../../features/pull-requests/useChangedFileLabel";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";

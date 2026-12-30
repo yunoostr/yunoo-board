@@ -165,6 +165,7 @@ export function NdReviewSheet({ params }: { readonly params: PullRequestReviewPa
                 key={draft.id}
                 icon="text.bubble"
                 title={draft.body}
+                titleLines={3}
                 subtitle={
                   draft.headSha !== form.headSha && form.headSha !== undefined
                     ? gt`Branch changed · Tap to choose a new line`

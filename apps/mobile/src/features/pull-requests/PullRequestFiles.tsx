@@ -1,5 +1,4 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { PullRequestChangeBreakdown } from "@yunoo/contracts";
@@ -25,16 +24,13 @@ import { PullRequestDiffStats, PullRequestReadStatus } from "./PullRequestPresen
 import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
 import {
   pullRequestTarget,
-  usePullRequestDiff,
   type PullRequestDiffParams,
   type PullRequestParams,
 } from "./usePullRequestDiff";
-import { usePullRequestFileFilter } from "./usePullRequestFileFilter";
-import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { NdFilesSheet } from "../../new-design/review/NdFilesSheet";
 import { useChangedFileLabel } from "./useChangedFileLabel";
-import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
+import { useChangedFiles, type ChangedFiles } from "./useChangedFiles";
 import { requestPullRequestFileJump } from "./pullRequestFileJump";
 import { fileDirectory, groupByDirectory } from "./pullRequestFileSections";
 import type { MessageResolver } from "../../i18n/messages";
@@ -46,36 +42,6 @@ const BREAKDOWN_LABELS = {
   generated: msg({ context: "kind of changed file" })`Generated`,
   docs: msg({ context: "kind of changed file" })`Docs`,
 } satisfies Record<keyof NonNullable<PullRequestChangeBreakdown>, string | Msg>;
-
-function useChangedFiles(params: PullRequestDiffParams) {
-  const detail = useEnvironmentQuery(composerPullRequests.detail(pullRequestTarget(params)));
-  // A commit's diff is part of the pull request, so the PR's file counts and viewed state don't apply.
-  const pr = params.commit ? null : detail.data;
-  const terminology = sourceControlClients.get(
-    (detail.data ?? params.initialSummary)?.provider,
-  ).changeRequest;
-  const diff = usePullRequestDiff(params, terminology);
-  const viewed = usePullRequestFilesViewed(params, pr);
-  const reviewDraft = usePullRequestReviewDraft(params);
-  const filter = usePullRequestFileFilter(
-    diff.parsed,
-    viewed,
-    undefined,
-    reviewDraft.draft.comments.map((comment) => comment.path),
-  );
-  const parsed = filter.parsed;
-  return {
-    diff,
-    filter,
-    viewed,
-    pr,
-    terminology,
-    parsed,
-    loading: diff.isPending && parsed.kind === "empty" && !diff.error,
-  };
-}
-
-export type ChangedFiles = ReturnType<typeof useChangedFiles>;
 
 function loadingRowCount(files: ChangedFiles) {
   return Math.min(files.pr?.changedFiles ?? 4, 6);
