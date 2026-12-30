@@ -2049,8 +2049,9 @@ export function useComposerSend(input: ComposerSendInput) {
   };
   const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
   const onSendWithRouting = async (...pressed: Parameters<typeof onSend>) => {
-    const [event, dispatchMode, intent, annotation, detached, space = openSpaceNow()] = pressed;
-    const args = [event, dispatchMode, intent, annotation, detached, space] as const;
+    const [event, dispatchMode, intent, annotation, detached, plan, space = openSpaceNow()] =
+      pressed;
+    const args = [event, dispatchMode, intent, annotation, detached, plan, space] as const;
     event?.preventDefault();
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
