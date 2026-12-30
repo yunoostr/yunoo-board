@@ -1,25 +1,33 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isStillWaiting, requestsInWait } from "@yunoo/client-runtime/state/botRequests";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
-import { liveThoughtLine } from "@yunoo/client-runtime/work-log/presentation";
-import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import type { OpenBotRequest } from "@yunoo/client-runtime/state/botRequestAtoms";
 import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@yunoo/client-runtime/state/runtime";
+  botReplyCount,
+  botRequestFace,
+  botRequestText,
+  botSilenceText,
+  botWaitAsks,
+  botWaitInOrder,
+  botWaitLayout,
+  botWaitLine,
+  botWaitTitle,
+  makePressGuard,
+  otherBotsLabel,
+  showsBotSteps,
+  SHOWN_WAIT_ROWS,
+  silentTaskFailure,
+} from "@yunoo/client-runtime/state/botWait";
+import { isAtomCommandInterrupted } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
-  BOT_SILENT_AFTER_MINUTES,
   type Bot,
-  type BotId,
   type BotMessage,
-  BotSilentTaskError,
   type BotSilentTaskInput,
   type EnvironmentId,
   type ScopedThreadRef,
 } from "@yunoo/contracts";
-import { part, plural, useGT, useLocale, useMessages } from "gt-react";
-import * as Schema from "effect/Schema";
+import { useGT, useLocale, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
@@ -39,7 +47,6 @@ import {
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { botMailEnvironment, useBotsOf } from "../../state/bots";
 import {
-  type OpenBotRequest,
   useBotMailArrived,
   useBotMailLoading,
   useBotQuestion,
@@ -50,7 +57,6 @@ import { useQuietThreadShell, useThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { BotFace } from "../bots/BotFace";
-import type { BouilleState } from "../bots/Bouille";
 import { Button, InlineButton } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { BotMailBody, type BotMailView } from "./BotMailBody";
@@ -58,14 +64,10 @@ import { BotFaces, uniqueBots } from "./BotFaces";
 import { BotQuestion } from "./BotQuestion";
 import { ComposerBanner } from "./ComposerBanner";
 
-const SHOWN_ROWS = 4;
-const NAMED_BOTS = 3;
 const HEADER_HEIGHT = "min-h-8";
 const ROW_HEIGHT = "min-h-10";
 const OTHERS_HEIGHT = "min-h-9";
 const CONTENT_CLASS_NAME = "max-h-[min(20rem,40dvh)] overflow-y-auto overscroll-contain pb-1.5";
-/** Enough of a reply to find its first sentence in. */
-const SUMMARY_SOURCE = 1_000;
 
 /** Whether this thread waits for a bot that can still answer, as last known while the mail loads. */
 export function useThreadWaitsOnBots(threadRef: ScopedThreadRef | null): boolean {
@@ -76,43 +78,6 @@ export function useThreadWaitsOnBots(threadRef: ScopedThreadRef | null): boolean
 }
 
 export type BotMailWaitingView = Omit<BotMailView, "openPullRequest" | "threadRef">;
-
-const faceState = ({ outcome, task, silentSince }: OpenBotRequest): BouilleState => {
-  if (outcome === "answered") return "done";
-  if (outcome === "unanswered" || task?.kind === "stopped" || task?.kind === "closed") {
-    return "error";
-  }
-  if (task?.kind === "approval" || task?.kind === "input") return "waiting";
-  if (silentSince !== null) return "error";
-  return task?.kind === "queued" ? "idle" : "working";
-};
-
-/** Who needs the person first, then who went quiet, who still works, and who is done. */
-const rank = (request: OpenBotRequest) =>
-  request.needsYou !== null
-    ? 0
-    : request.silentSince !== null
-      ? 1
-      : isStillWaiting(request)
-        ? 2
-        : 3;
-
-/**
- * The bots that need the person come first, the one that asked first on top: a question on screen
- * keeps its place when another comes. The others move only when some would be out of sight.
- */
-function inOrder(requests: ReadonlyArray<OpenBotRequest>): ReadonlyArray<OpenBotRequest> {
-  const many = requests.length > SHOWN_ROWS;
-  const place = (request: OpenBotRequest) => (many ? rank(request) : Math.min(rank(request), 1));
-  return requests.toSorted(
-    (left, right) =>
-      place(left) - place(right) ||
-      (left.needsYou === null ? 0 : (left.askedAt ?? 0) - (right.askedAt ?? 0)),
-  );
-}
-
-/** How long a row must have been where it is before a click on it counts. */
-const SETTLE_MS = 400;
 
 /** The requests the panel shows: none once no reply can come any more. */
 function useWait(threadRef: ScopedThreadRef): ReadonlyArray<OpenBotRequest> {
@@ -128,7 +93,7 @@ export function BotMailWaitingStatus({ threadRef }: { readonly threadRef: Scoped
   const requests = useWait(threadRef);
   const { bots } = useBotsOf(threadRef.environmentId);
   const title = useWaitTitle(requests, bots);
-  const count = useReplyCount(requests);
+  const count = botReplyCount(requests, useMessages());
   const [waited, setWaited] = useState(false);
   const waits = requests.length > 0;
   if (waits && !waited) setWaited(true);
@@ -204,32 +169,15 @@ function WaitPlace(props: {
           <div className={CONTENT_CLASS_NAME} style={{ height: props.height }} />
         ) : (
           <div className={CONTENT_CLASS_NAME}>
-            {Array.from({ length: Math.min(props.waits, SHOWN_ROWS) }, (_, index) => (
+            {Array.from({ length: Math.min(props.waits, SHOWN_WAIT_ROWS) }, (_, index) => (
               <div key={index} className={ROW_HEIGHT} />
             ))}
-            {props.waits > SHOWN_ROWS ? <div className={OTHERS_HEIGHT} /> : null}
+            {props.waits > SHOWN_WAIT_ROWS ? <div className={OTHERS_HEIGHT} /> : null}
           </div>
         )}
       </ComposerBanner.Root>
     </ComposerBanner.Attachment>
   );
-}
-
-/** "1 of 3 replies"; null before the first. A notice that a task ended is no reply. */
-function useReplyCount(requests: ReadonlyArray<OpenBotRequest>): string | null {
-  const gt = useGT();
-  const answered = requests.filter(({ outcome }) => outcome === "answered").length;
-  const total = requests.length;
-  // While one is still waited for, the total is always more than one.
-  return answered === 0
-    ? null
-    : gt`${plural(
-        { count: answered },
-        {
-          one: part`${{ count: answered }} of ${{ total }} replies`,
-          other: part`${{ count: answered }} of ${{ total }} replies`,
-        },
-      )}`;
 }
 
 function WaitPanel({
@@ -256,7 +204,7 @@ function WaitPanel({
   const [allShown, setAllShown] = useState(false);
   const contentId = useId();
 
-  const asks = requests.flatMap(({ needsYou }) => (needsYou === null ? [] : [needsYou]));
+  const asks = botWaitAsks(requests);
   const collapsedByPerson = seen !== null && asks.every((ask) => seen.includes(ask));
   const open = yieldsTo === null ? !collapsedByPerson : openedDespite === yieldsTo;
   const toggle = () => {
@@ -266,32 +214,18 @@ function WaitPanel({
   };
 
   const title = useWaitTitle(requests, bots);
-  const count = useReplyCount(requests);
-  const expected = gt`${plural(
-    { count: requests.length },
-    {
-      one: part`${{ count: requests.length }} reply expected`,
-      other: part`${{ count: requests.length }} replies expected`,
-    },
-  )}`;
-  const needsYou = asks.length > 0;
-  const silent = requests.some(({ silentSince }) => silentSince !== null);
+  const m = useMessages();
+  const line = botWaitLine(requests, title, m);
+  const count = open ? botReplyCount(requests, m) : line.count;
 
-  const ordered = inOrder(requests);
-  const rows = ordered.slice(0, SHOWN_ROWS);
-  const others = ordered.slice(SHOWN_ROWS);
+  const ordered = botWaitInOrder(requests);
+  const rows = ordered.slice(0, SHOWN_WAIT_ROWS);
+  const others = ordered.slice(SHOWN_WAIT_ROWS);
   // What stood under the pointer may have just moved: a click then is not for what took its place.
-  const settled = useRef({ layout: "", at: Number.NEGATIVE_INFINITY });
-  const layout = `${open}:${rows.map(({ message, needsYou, silentSince }) => `${message.id}:${needsYou}:${silentSince !== null}`).join()}`;
+  const [pressGuard] = useState(makePressGuard);
+  const layout = botWaitLayout(open, rows);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- times when the rows moved on the screen, which only a commit tells
-  useLayoutEffect(() => {
-    settled.current = { layout, at: performance.now() + SETTLE_MS };
-  }, [layout]);
-  const claimClick = () => {
-    if (performance.now() < settled.current.at) return false;
-    settled.current.at = performance.now() + SETTLE_MS;
-    return true;
-  };
+  useLayoutEffect(() => pressGuard.show(layout), [layout, pressGuard]);
   const measure = useStableCallback((content: HTMLDivElement | null) => {
     if (content === null) return;
     return observeResize(content, () => {
@@ -306,7 +240,7 @@ function WaitPanel({
       environmentId={environmentId}
       bot={bots.find((bot) => bot.id === request.message.toBotId)}
       view={mailView}
-      claimClick={claimClick}
+      claimClick={pressGuard.claim}
     />
   );
   // Stable, so its cleanup runs only as the panel goes.
@@ -356,12 +290,12 @@ function WaitPanel({
           <span
             className={cn(
               "min-w-0 flex-1 truncate",
-              needsYou || silent ? "font-medium text-foreground" : "text-muted-foreground",
+              line.urgent ? "font-medium text-foreground" : "text-muted-foreground",
             )}
           >
-            {open || needsYou || silent ? title : (count ?? expected)}
+            {open ? title : line.text}
           </span>
-          {(open || needsYou || silent) && count !== null ? (
+          {count !== null ? (
             <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{count}</span>
           ) : null}
           <ChevronDownIcon
@@ -392,45 +326,7 @@ function WaitPanel({
 }
 
 function useWaitTitle(requests: ReadonlyArray<OpenBotRequest>, bots: ReadonlyArray<Bot>): string {
-  const gt = useGT();
-  const locale = useLocale();
-  const ids = (among: ReadonlyArray<OpenBotRequest>): ReadonlyArray<BotId> => [
-    ...new Set(among.map(({ message }) => message.toBotId)),
-  ];
-  const nameList = (among: ReadonlyArray<BotId>) =>
-    new Intl.ListFormat(locale, { type: "conjunction" }).format(
-      among.map((id) => bots.find((bot) => bot.id === id)?.name ?? id),
-    );
-  const asking = ids(requests.filter(({ needsYou }) => needsYou !== null));
-  if (asking.length > 0) {
-    return gt`${plural(
-      { count: asking.length },
-      {
-        one: part`${{ names: nameList(asking) }} needs you`,
-        other: part`${{ names: nameList(asking) }} need you`,
-      },
-    )}`;
-  }
-  const silent = ids(requests.filter(({ silentSince }) => silentSince !== null));
-  if (silent.length > 0) {
-    return gt`${plural(
-      { count: silent.length },
-      {
-        one: part`${{ names: nameList(silent) }} stopped responding`,
-        other: part`${{ names: nameList(silent) }} stopped responding`,
-      },
-    )}`;
-  }
-  const waiting = ids(requests.filter(isStillWaiting));
-  const some = waiting.length <= NAMED_BOTS;
-  if (requests.every(isStillWaiting)) {
-    return some
-      ? gt`I'm waiting for ${{ names: nameList(waiting) }}`
-      : gt`I'm waiting for ${{ count: waiting.length }} bots`;
-  }
-  return some
-    ? gt`I'm still waiting for ${{ names: nameList(waiting) }}`
-    : gt`I'm still waiting for ${{ count: waiting.length }} bots`;
+  return botWaitTitle(requests, bots, useLocale(), useMessages());
 }
 
 /** The bots past the first rows, on one line that opens to theirs. */
@@ -441,33 +337,7 @@ function OtherBots(props: {
   readonly expanded: boolean;
   readonly onToggle: () => void;
 }) {
-  const gt = useGT();
-  const waiting = props.requests.filter(isStillWaiting).length;
-  const answered = props.requests.filter(({ outcome }) => outcome === "answered").length;
-  const label =
-    waiting === props.requests.length
-      ? gt`${plural(
-          { count: waiting },
-          {
-            one: part`${{ count: waiting }} more reply expected`,
-            other: part`${{ count: waiting }} more replies expected`,
-          },
-        )}`
-      : answered === props.requests.length
-        ? gt`${plural(
-            { count: answered },
-            {
-              one: part`${{ count: answered }} other bot replied`,
-              other: part`${{ count: answered }} other bots replied`,
-            },
-          )}`
-        : gt`${plural(
-            { count: props.requests.length },
-            {
-              one: part`${{ count: props.requests.length }} other request`,
-              other: part`${{ count: props.requests.length }} other requests`,
-            },
-          )}`;
+  const label = otherBotsLabel(props.requests, useMessages());
   return (
     <button
       type="button"
@@ -528,7 +398,7 @@ function WaitRow({
       : null;
   const face =
     bot === undefined ? null : (
-      <BotFace environmentId={environmentId} bot={bot} size={26} state={faceState(request)} />
+      <BotFace environmentId={environmentId} bot={bot} size={26} state={botRequestFace(request)} />
     );
   const link =
     taskId === null ? null : (
@@ -619,17 +489,6 @@ function WaitRow({
   );
 }
 
-const isSilentTaskError = Schema.is(BotSilentTaskError);
-
-/** Minutes since the last sign of life; the clocks of the server and the screen may differ. */
-function useSilentMinutes(silentSince: string): number {
-  const now = useNowMinute();
-  return Math.max(
-    BOT_SILENT_AFTER_MINUTES,
-    Math.floor((Date.parse(now) - Date.parse(silentSince)) / 60_000),
-  );
-}
-
 /** A bot that gives no news: wake it, or go on without it. */
 function SilentRow(props: {
   readonly message: BotMessage;
@@ -642,7 +501,7 @@ function SilentRow(props: {
   const { message, silentSince, environmentId, name } = props;
   const gt = useGT();
   const m = useMessages();
-  const minutes = useSilentMinutes(silentSince);
+  const now = useNowMinute();
   const command = botMailEnvironment.handleSilentTask;
   const mayAct = useAtomValue(command.permissionAtom(environmentId));
   const handle = useAtomCommand(command, { reportFailure: false });
@@ -661,20 +520,7 @@ function SilentRow(props: {
       return;
     }
     if (isAtomCommandInterrupted(result)) return;
-    const error = squashAtomCommandFailure(result);
-    const refused = isSilentTaskError(error) ? error.reason : null;
-    if (refused === "answered") {
-      toastManager.add({ type: "info", title: gt`${{ name }} no longer has to reply` });
-    } else if (refused === "not-silent") {
-      toastManager.add({ type: "info", title: gt`${{ name }} has given news since` });
-    } else {
-      toastManager.add({
-        type: "error",
-        title:
-          input.action === "relaunch" ? gt`${{ name }} was not relaunched` : gt`Nothing was sent`,
-        description: thrownErrorMessage(error, m),
-      });
-    }
+    toastManager.add(silentTaskFailure(result, input.action, name, m));
   };
   const goOnHint = gt`${{ name }} is not stopped: a late reply will still arrive here`;
 
@@ -683,13 +529,7 @@ function SilentRow(props: {
       {props.face}
       <span className={NAME_CLASS_NAME}>{name}</span>
       <span className="min-w-0 flex-1 truncate text-muted-foreground tabular-nums">
-        {gt`${plural(
-          { count: minutes },
-          {
-            one: part`No news for ${{ count: minutes }} min`,
-            other: part`No news for ${{ count: minutes }} min`,
-          },
-        )}`}
+        {botSilenceText(silentSince, Date.parse(now), m)}
       </span>
       {mayAct ? (
         <span className="flex shrink-0 items-center gap-1.5 @max-[560px]:w-full @max-[560px]:ps-9.5">
@@ -732,27 +572,11 @@ function SilentRow(props: {
 }
 
 function useRowText(request: OpenBotRequest, environmentId: EnvironmentId): string {
-  const gt = useGT();
-  const { message, reply, outcome, task } = request;
-  const works = task?.kind === "working" || task?.kind === "ending";
-  // Only a bot at work tells what it does: its newest message changes with each step.
+  const { toThreadId } = request.message;
   const latest = useThreadShell(
-    works && message.toThreadId !== null ? scopeThreadRef(environmentId, message.toThreadId) : null,
+    showsBotSteps(request) && toThreadId !== null
+      ? scopeThreadRef(environmentId, toThreadId)
+      : null,
   )?.source.latestVisibleMessage;
-  if (outcome === "answered") {
-    return liveThoughtLine(reply?.body.slice(0, SUMMARY_SOURCE) ?? "") || gt`Replied`;
-  }
-  if (outcome === "unanswered" || task?.kind === "stopped") return gt`Stopped before replying`;
-  switch (task?.kind) {
-    case "closed":
-      return gt`This task was closed before a reply`;
-    case "approval":
-      return gt`Waits for your approval`;
-    case "input":
-      return gt`Asks you a question`;
-    case "queued":
-      return gt`Starts soon: ${{ subject: message.subject }}`;
-    default:
-      return (latest?.role === "assistant" && liveThoughtLine(latest.text)) || message.subject;
-  }
+  return botRequestText(request, latest, useMessages());
 }

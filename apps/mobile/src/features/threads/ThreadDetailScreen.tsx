@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -190,6 +191,7 @@ import {
   environmentThreadDetails,
   environmentThreadShells,
   threadEnvironment,
+  childThreadApprovalsAtom,
 } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadStreamHaptics } from "./threadStreamHaptics";
@@ -241,6 +243,7 @@ import {
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { BotHomeWorkRow } from "../bots/BotHomeWorkRow";
+import { BotWaitPanel } from "./BotWaitPanel";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -568,6 +571,13 @@ function ThreadDetailBody(
       setKeyboardStateSuspect(false);
     }
   };
+  // From the focus on, before the keyboard is up. Android can hide it and leave the field focused.
+  const [composing, setComposing] = useState(false);
+  const [keyboardWasVisible, setKeyboardWasVisible] = useState(isKeyboardVisible);
+  if (keyboardWasVisible !== isKeyboardVisible) {
+    setKeyboardWasVisible(isKeyboardVisible);
+    if (!isKeyboardVisible) setComposing(false);
+  }
   const windowHeight = useWindowDimensions().height;
   const navigationHeaderHeight = useBarOverlap();
   const [screenMetrics, setScreenMetrics] = useState<NativeLayoutMetrics | null>(null);
@@ -1132,6 +1142,10 @@ function ThreadDetailBody(
     threadHandoffClosesComposer(props.selectedThread.handoff);
   // It takes no message before it starts: a bar stands where the composer would.
   const heldInQueue = !props.draftMode && isThreadHeldInQueue(props.selectedThread);
+  const childAsks = useAtomValue(
+    childThreadApprovalsAtom(props.selectedThreadDetailRef),
+    (approvals) => approvals.length > 0,
+  );
   const pendingMessageEditBlocked =
     composerSlotHidden ||
     queuedRunEditBlockedReason(
@@ -1253,6 +1267,38 @@ function ThreadDetailBody(
     }),
     flexGrow: 0,
   }));
+  const waitPanelRoom = useDerivedValue(() =>
+    derivePendingUserInputMaxHeight({
+      windowHeight: screenAreaHeight,
+      keyboardHeight: keyboardStickyEnabled ? -keyboardTranslation.value : 0,
+      navigationHeaderHeight,
+      composerOverlapHeight:
+        composerOverlapHeight + (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0),
+    }),
+  );
+  // It stands on the message field, or over what asks the person or takes the field's place.
+  const waitPanelJoined =
+    !composerSlotHidden &&
+    !isProviderSubagent &&
+    !machineOffline &&
+    !heldInQueue &&
+    props.activePendingApproval === null;
+  const waitPanel = props.draftMode ? null : (
+    <BotWaitPanel
+      threadRef={scopeThreadRef(props.environmentId, props.selectedThread.id)}
+      workspaceRoot={props.threadCwd}
+      yieldsTo={
+        props.activePendingApproval?.requestId ??
+        activeUserInputRequestId ??
+        (childAsks ? "child" : null)
+      }
+      detached={!waitPanelJoined}
+      composing={composing}
+      keyboardVisible={isKeyboardVisible}
+      room={waitPanelRoom}
+      onInputFocusChange={handleOwnedInputFocusChange}
+    />
+  );
   // The usage panel stacks with the composer and any approval card, so it gets
   // whatever room they leave below the header. Measured only while it is open
   // so typing in the composer does not re-render the screen.
@@ -2087,6 +2133,7 @@ function ThreadDetailBody(
                         environmentId={props.environmentId}
                         threadId={props.selectedThread.id}
                       />
+                      {waitPanelJoined ? null : waitPanel}
                       {props.activePendingApproval || props.activePendingUserInput ? (
                         <Animated.View
                           className="shrink-0 gap-3 px-4 pb-3"
@@ -2212,6 +2259,15 @@ function ThreadDetailBody(
                     ) : (
                       <>
                         {props.draftMode ? null : <BotHomeWorkRow thread={props.selectedThread} />}
+                        {waitPanelJoined ? (
+                          // Over the composer's own ground, opaque on Android: they touch.
+                          <View
+                            className="z-10 w-full self-center"
+                            style={{ maxWidth: contentMaxWidth }}
+                          >
+                            {waitPanel}
+                          </View>
+                        ) : null}
                         <ThreadComposer
                           isDraft={Boolean(props.draftMode)}
                           canOperateThread={props.canOperateThread}
@@ -2302,7 +2358,10 @@ function ThreadDetailBody(
                           onShowUsageLimits={showUsageLimits}
                           canSwitchProvider={props.canSwitchThreadProvider}
                           onHeightChange={handleComposerHeightChange}
-                          onEditorFocusChange={handleOwnedInputFocusChange}
+                          onEditorFocusChange={(focused) => {
+                            setComposing(focused);
+                            handleOwnedInputFocusChange(focused);
+                          }}
                         />
                       </>
                     )}

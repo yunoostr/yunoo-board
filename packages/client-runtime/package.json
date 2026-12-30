@@ -300,6 +300,18 @@
       "types": "./src/state/botRequests.ts",
       "default": "./src/state/botRequests.ts"
     },
+    "./state/botRequestAtoms": {
+      "types": "./src/state/botRequestAtoms.ts",
+      "default": "./src/state/botRequestAtoms.ts"
+    },
+    "./state/botWait": {
+      "types": "./src/state/botWait.ts",
+      "default": "./src/state/botWait.ts"
+    },
+    "./state/botQuestion": {
+      "types": "./src/state/botQuestion.ts",
+      "default": "./src/state/botQuestion.ts"
+    },
     "./state/botStatus": {
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"

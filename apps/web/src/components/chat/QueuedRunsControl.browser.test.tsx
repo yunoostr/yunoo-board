@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentThreadState } from "@yunoo/client-runtime/state/threads";
 import { RunId } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
 import { createRef, Profiler, type ComponentProps } from "react";
@@ -12,6 +13,7 @@ const state = vi.hoisted(() => ({
   workflow: null as unknown,
   commandResult: undefined as unknown,
   commandCalls: 0,
+  sent: [] as Array<object>,
 }));
 
 vi.mock(import("@yunoo/client-runtime/state/thread-workflows"), async (importOriginal) => ({
@@ -62,8 +64,9 @@ vi.mock(import("../../state/threads"), async (importOriginal) => {
 
 vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useAtomCommand: (() => async () => {
+  useAtomCommand: (() => async (value: { readonly input: object }) => {
     state.commandCalls += 1;
+    state.sent.push(value.input);
     return state.commandResult;
   }) as never,
 }));
@@ -85,12 +88,14 @@ function setup() {
   state.workflow = null;
   state.commandResult = undefined;
   state.commandCalls = 0;
+  state.sent = [];
 }
 
 const baseProps = {
   environmentId: "environment:test" as never,
   optimisticMessages: [],
   threadId: "thread:test" as never,
+  runtimeMode: "full-access",
   editingRunId: null,
   editBlockedReason: null,
   onEditQueuedRun: () => undefined,
@@ -221,3 +226,43 @@ it("shows a queued code fragment with its first line's indentation", async () =>
   await expect.element(bubble).toBeVisible();
   expect(bubble.element().textContent).toBe(fragment);
 });
+
+it.each([
+  { access: "full-access", saved: true, sent: [{ runId: "run:held" }] },
+  {
+    access: "approval-required",
+    saved: true,
+    sent: [{ runtimeMode: "approval-required" }, { runId: "run:held" }],
+  },
+  { access: "approval-required", saved: false, sent: [{ runtimeMode: "approval-required" }] },
+] as const)(
+  "sends a held message with the $access access on screen, saved: $saved",
+  async ({ access, saved, sent }) => {
+    setup();
+    state.commandResult = saved
+      ? AsyncResult.success(undefined)
+      : AsyncResult.failure(Cause.fail(new Error("not connected")));
+    state.workflow = {
+      activeRun: null,
+      canSendNow: true,
+      canPromoteToSteer: false,
+      queuedRuns: [
+        {
+          run: { id: RunId.make("run:held"), userMessageId: "message:held" },
+          text: "Run the tests next",
+          attachments: [],
+          stopBlocksPromotion: false,
+        },
+      ],
+    };
+    const ref = createRef<QueuedRunsControlHandle>();
+    await using _screen = await renderQueue({ ref, runtimeMode: access });
+    await expect.element(page.getByText("Run the tests next", { exact: true })).toBeVisible();
+
+    await act(async () => {
+      ref.current?.steerNext(false);
+    });
+
+    await expect.poll(() => state.sent).toMatchObject(sent);
+  },
+);
