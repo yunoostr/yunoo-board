@@ -56,6 +56,9 @@ write. Changing them takes `settings:write`; no MCP tool does it.
   automation is in every space of the bots it wakes, else in the one it was made in.
 - Deleting a space rewrites none of what named it. Deleting a bot keeps its row, which tells where
   its threads are; `Spaces.createBot` clears it when a new bot takes the id.
+- The image of a space is a file of the server's `space-images` folder, named by its content and
+  noted on the space, so a device keeps it by that name and shows it offline. The app sends the
+  square its frame shows; the server checks the bytes and removes the files no space names.
 - Which space is open is each device's own choice.
   [`openSpace.ts`](../../packages/client-runtime/src/state/openSpace.ts) lists the spaces of every
   server and has the one filter of the pages, `isInOpenSpace`.
