@@ -77,6 +77,9 @@ export function usePullRequestScope(
   const { environments } = useEnvironments();
   const allProjects = useProjects();
   const projectsKnown = useAllEnvironmentShellsBootstrapped();
+  // Before any list is made here: React Compiler memoizes nothing that a hook call splits, and the
+  // page then renders without end once a pull request opens.
+  const isInSpace = useIsProjectInSpace();
   const capableEnvironments = environments
     .filter((environment) => environment.serverConfig !== null)
     .toSorted((left, right) => left.environmentId.localeCompare(right.environmentId));
@@ -97,7 +100,6 @@ export function usePullRequestScope(
     (project) => !project.isScratch && environmentIds.includes(project.environmentId),
   );
   // The list is about the projects the open space uses. A link still opens any pull request.
-  const isInSpace = useIsProjectInSpace();
   const projects = everyProject.filter((project) =>
     isInSpace({ environmentId: project.environmentId, projectId: project.id }),
   );
