@@ -501,16 +501,19 @@ it.effect("a deleted bot leaves the new ones it prepared as the owner's drafts",
             ) VALUES (${id}, ${automation}, ${bot}, 'thread', ${id}, ${graph}, 0, ${now}, ${now})
           `;
         }
+        yield* sql`INSERT INTO space_bots VALUES ('hugo', 'shop'), ('megumi', 'kiln')`;
         // With automations off too: a bot is deleted whatever that setting says.
         yield* review.forgetBot(HUGO.botId);
         assert.deepStrictEqual(
           yield* sql`
-            SELECT automation_id AS "id", name, enabled, published_version AS "version"
+            SELECT automation_id AS "id", name, enabled, published_version AS "version",
+              space_id AS "space"
             FROM automations ORDER BY automation_id
           `,
           [
-            { id: "mine", name: "Mine", enabled: 0, version: null },
-            { id: "new", name: "new", enabled: 0, version: null },
+            { id: "mine", name: "Mine", enabled: 0, version: null, space: null },
+            // In the space of the bot that prepared it.
+            { id: "new", name: "new", enabled: 0, version: null, space: "shop" },
           ],
         );
         assert.deepStrictEqual(yield* sql`SELECT proposal_id AS "id" FROM automation_proposals`, [

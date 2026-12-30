@@ -113,6 +113,11 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.botsSetPicture]: AuthSettingsWriteScope,
   [WS_METHODS.botsDelete]: AuthSettingsWriteScope,
   [WS_METHODS.botsSetLayout]: AuthSettingsWriteScope,
+  // Which bots are together, so who can write to whom: never a bot's to change.
+  [WS_METHODS.spacesCreate]: AuthSettingsWriteScope,
+  [WS_METHODS.spacesUpdate]: AuthSettingsWriteScope,
+  [WS_METHODS.spacesReorder]: AuthSettingsWriteScope,
+  [WS_METHODS.spacesDelete]: AuthSettingsWriteScope,
   // A skill is read by the bot's agents, and an import reads a folder of the server's machine.
   [WS_METHODS.botsCreateSkill]: AuthSettingsWriteScope,
   [WS_METHODS.botsImportSkill]: AuthSettingsWriteScope,

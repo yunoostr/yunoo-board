@@ -3,6 +3,7 @@ import {
   AutomationId,
   canRestartAutomation,
   isAutomationUnreadable,
+  SpaceId,
 } from "@yunoo/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -87,6 +88,20 @@ describe("Automations", () => {
       assert.deepStrictEqual(
         listed.map((automation) => automation.name),
         ["Tri des issues"],
+      );
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
+  it.effect("tells the space one was made in, and nothing for one made before spaces", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const spaceId = SpaceId.make("shop");
+      yield* automations.create({ name: "Four", spaceId });
+      yield* automations.create({ name: "Tri" });
+      const { automations: listed } = yield* automations.list;
+      assert.deepStrictEqual(
+        Object.fromEntries(listed.map((each) => [each.name, "spaceId" in each && each.spaceId])),
+        { Four: spaceId, Tri: false },
       );
     }).pipe(Effect.provide(layerWith(true))),
   );
