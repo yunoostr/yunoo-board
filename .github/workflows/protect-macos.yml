@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: protect-macos-${{ github.ref }}
+  group: protect-macos-${{ github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

@@ -119,7 +119,7 @@ chmod o-rwx "$home"
 # Something in the way of the socket: launchd can't start the bots.
 mkdir -p $socket/taken
 root on "$person" /opt/mac >/tmp/taken.out 2>&1
-check "a job macOS doesn't start stops the activation, and says what to do" "[ $? -ne 0 ] && grep -q 'Login Items' /tmp/taken.out"
+check "a job macOS doesn't start stops the activation, and says what to do" "[ $? -ne 0 ] && grep -q 'Login Items' /tmp/taken.out || { cat /tmp/taken.out; ls -ld $socket; false; }"
 rm -rf $socket
 check "and leaves the Mac as it was too" "nothing_left && no_files"
 
@@ -149,7 +149,7 @@ done
 
 root on "$person" /opt/mac >/tmp/on.out 2>&1
 check "on succeeds" "[ $? -eq 0 ] || { cat /tmp/on.out; false; }"
-[ "$failed" -eq 0 ] || exit 1
+job || exit 1
 uid=$(id -u yunoo-bots)
 pids=$(launchctl print system/org.yunoo.bots | grep -c 'state = ')
 check "on again changes nothing" "before=\$(cksum $rule; id yunoo-bots) && root on '$person' >/dev/null && [ \"\$(cksum $rule; id yunoo-bots)\" = \"\$before\" ] && [ $pids -gt 0 ]"

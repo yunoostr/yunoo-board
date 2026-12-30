@@ -1087,7 +1087,15 @@ if ! id -u "$account" >/dev/null 2>&1; then
   # A home kept from an earlier activation goes to the new account.
   chown -R "$account:$group" "$home" && chmod 700 "$home" || fail "Could not give $home to $account."
 fi
-# A home made now starts a new note, whatever an older one said.
+${
+  onMac
+    ? `# One an activation cut short made the account for, but not yet gave it.
+if [ "$(stat -c %U "$home")" != "$account" ]; then
+  chown -R "$account:$group" "$home" && chmod 700 "$home" || fail "Could not give $home to $account."
+fi
+`
+    : ""
+}# A home made now starts a new note, whatever an older one said.
 case " $done " in *" home "*) rm -rf "$homeowner" "$signins" ;; esac
 if [ ! -e "$homeowner" ]; then
   printf '%s\\n' "$owner" >"$homeowner" || fail "Could not note whose bots $home serves."
