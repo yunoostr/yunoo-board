@@ -20,6 +20,7 @@ import { DownloadIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -140,20 +141,35 @@ function DeliverableRow({
   /** The link to show instead, at the height the row already had. */
   link?: ReactNode;
 }) {
+  const newDesign = useClientSettings((settings) => settings.newDesignEnabled);
   return (
     <li className="grid items-center text-sm *:[grid-area:1/1]">
       <div
-        className={cn("flex min-h-13 items-center gap-3 ps-3.5 pe-2", link !== null && "invisible")}
+        className={cn(
+          "flex items-center gap-3 ps-3.5",
+          newDesign ? "min-h-11.5 pe-2.5" : "min-h-13 pe-2",
+          link !== null && "invisible",
+        )}
       >
         {icon}
-        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2">
-          <div className="min-w-0">
+        <div
+          className={cn(
+            "grid min-w-0 flex-1 gap-x-3 py-2",
+            newDesign
+              ? "grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto]"
+              : "grid-cols-[minmax(0,1fr)_auto]",
+          )}
+        >
+          <div className={cn("min-w-0", newDesign && "self-center")}>
             <SharedTooltipTrigger
               render={
                 <span
                   dir="auto"
                   data-thread-find-text={(isNameFindable && link === null) || undefined}
-                  className="block w-fit max-w-full truncate font-medium"
+                  className={cn(
+                    "block w-fit max-w-full truncate",
+                    newDesign ? "text-nd-body" : "font-medium",
+                  )}
                 />
               }
               label={source}
@@ -174,16 +190,20 @@ function DeliverableRow({
           {/* Without buttons it runs over their place, to say more of why the file cannot open. */}
           <span
             className={cn(
-              "row-start-2 truncate text-xs text-muted-foreground",
-              hasActions ? "col-start-1" : "col-span-full",
+              "truncate text-xs text-muted-foreground",
+              newDesign
+                ? "col-start-2 row-start-1 self-center"
+                : cn("row-start-2", hasActions ? "col-start-1" : "col-span-full"),
             )}
           >
             {detail}
           </span>
           <div
+            data-reply-deliverable-actions=""
             className={cn(
-              "col-start-2 row-span-2 row-start-1 flex items-center gap-3 self-center",
-              !hasActions && "invisible",
+              "flex items-center gap-3 self-center",
+              newDesign ? "col-start-3 row-start-1" : "col-start-2 row-span-2 row-start-1",
+              !hasActions && (newDesign ? "hidden" : "invisible"),
             )}
           >
             {actions}
@@ -213,6 +233,7 @@ function ReplyFileRow({
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
+  const newDesign = useClientSettings((settings) => settings.newDesignEnabled);
   const { environmentId, threadId } = threadRef;
   const access = useFilesystemReadAccess(environmentId, m);
   const targetAt = (path: string) => {
@@ -348,7 +369,7 @@ function ReplyFileRow({
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant={newDesign ? "outline" : "ghost"}
             aria-label={gt`Open ${{ title: name }}`}
             onClick={() => void open()}
           >
@@ -372,6 +393,7 @@ function ReplyChangeRequestRow({
   const gt = useGT();
   const m = useMessages();
   const openPrLink = useOpenPrLink(threadRef);
+  const newDesign = useClientSettings((settings) => settings.newDesignEnabled);
   const thread = useQuietThreadShell(threadRef);
   const link = sourceControlClients.parseChangeRequestUrl(url)?.link ?? null;
   // Only what Yunoo already holds: the thread's saved link and the answers other views got.
@@ -414,6 +436,17 @@ function ReplyChangeRequestRow({
       : presentation?.label.toLowerCase();
   const title = pr?.title ?? null;
   const name = title ?? text ?? `${link.repository}#${number}`;
+  const description =
+    status === undefined
+      ? reference
+      : gt`${select(
+          { term },
+          { mr: "Merge request", cr: "Change request", other: "Pull request" },
+        )} #${{ number }}, ${{ state: status }}`;
+  const size =
+    newDesign && pr?.additions !== undefined && pr.deletions !== undefined
+      ? { additions: pr.additions, deletions: pr.deletions }
+      : null;
 
   return (
     <DeliverableRow
@@ -431,18 +464,24 @@ function ReplyChangeRequestRow({
       text={name === text ? null : text}
       source={url}
       detail={
-        status === undefined
-          ? reference
-          : gt`${select(
-              { term },
-              { mr: "Merge request", cr: "Change request", other: "Pull request" },
-            )} #${{ number }}, ${{ state: status }}`
+        size === null ? (
+          description
+        ) : (
+          // The icon has the state; the words behind it stay one hover away.
+          <SharedTooltipTrigger
+            render={<span className="flex gap-2 font-mono" aria-description={description} />}
+            label={description}
+          >
+            <span className="text-nd-added">+{size.additions}</span>
+            <span className="text-nd-removed">-{size.deletions}</span>
+          </SharedTooltipTrigger>
+        )
       }
       actions={
         <Button
           type="button"
           size="sm"
-          variant="ghost"
+          variant={newDesign ? "outline" : "ghost"}
           aria-label={
             pr?.state === "open" ? gt`Review ${{ title: name }}` : gt`Open ${{ title: name }}`
           }
