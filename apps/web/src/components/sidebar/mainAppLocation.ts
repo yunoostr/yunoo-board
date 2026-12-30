@@ -29,6 +29,7 @@ export function isSidebarUtilityPage(pathname: string) {
 const SHELL_LESS_PATHS = new Set(["/pair", "/connect-agent"]);
 
 let mainAppHref: string | null = null;
+let mainAppThreadTarget: ThreadRouteTarget | null = null;
 let appModalReturnHref: string | null = null;
 let appModalReturnHistoryIndex: number | null = null;
 let appModalReturnThreadTarget: ThreadRouteTarget | null = null;
@@ -76,7 +77,10 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
     appModalReturnThreadTarget = resolveThreadRouteTarget(
       router.state.matches.at(-1)?.params ?? {},
     );
-    if (!isSidebarUtilityPage(pathname)) mainAppHref = href;
+    if (!isSidebarUtilityPage(pathname)) {
+      mainAppHref = href;
+      mainAppThreadTarget = appModalReturnThreadTarget;
+    }
   };
   record();
   // Forward onto a dismissed modal returns to the page it closed to instead of reopening it.
@@ -97,6 +101,9 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
 export function getAppModalReturnThreadTarget() {
   return appModalReturnThreadTarget;
 }
+
+/** The thread `useNavigateToMainApp` leads back to, if it is one. */
+export const getMainAppThreadTarget = () => mainAppThreadTarget;
 
 export function useNavigateToMainApp() {
   const navigate = useNavigate();

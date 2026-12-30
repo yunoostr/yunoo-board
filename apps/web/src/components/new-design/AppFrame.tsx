@@ -32,6 +32,8 @@ import { AppFrameContext, FrameList } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
 import { PageRail } from "./PageRail";
 import { railPageOf } from "./railPage";
+import { SpaceFormDialog } from "./spaces/SpaceForm";
+import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
 
 // Kept in step with --nd-rail-width, --nd-sidebar-width, --nd-sidebar-compact-width and --nd-gap in
 // new-design.css.
@@ -199,6 +201,8 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
     resizable,
   } = useThreadSidebarFrame({ defaultWidth: BAR_WIDTH, reservedWidth: RAIL_WIDTH + GAP });
 
+  useFollowOpenedSpace();
+
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the native macOS window buttons centered on the top row
   useEffect(() => (rowRef.current ? centerWindowButtons(rowRef.current) : undefined), []);
 
@@ -277,6 +281,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
               </div>
             </div>
           </div>
+          <SpaceFormDialog />
           <BackgroundThreadAnnouncer />
           {isElectron ? <HistorySwipeNavigation /> : null}
         </SidebarProvider>

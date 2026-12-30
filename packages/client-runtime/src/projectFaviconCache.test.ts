@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { BotId, EnvironmentId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, SpaceImage } from "@yunoo/contracts";
 
 import {
   BOT_PHOTO_FIT,
@@ -37,6 +37,29 @@ function fixture() {
     cache: createProjectFaviconCache({ storage, load }),
   };
 }
+
+describe("space pictures in the icon cache", () => {
+  it("keeps a picture by its name, for an offline launch, beside the one before it", async () => {
+    const { cache, load, storage } = fixture();
+    const of = (hash: string) => ({
+      environmentId: target.environmentId,
+      spaceImage: SpaceImage.make(`${hash.repeat(64)}.webp`),
+    });
+    const url = (token: string) => `https://remote.test/api/assets/${token}/v-space.webp`;
+    expect(await cache.resolve(of("a"), url("one"), signal())).toBe(image);
+    expect(load).toHaveBeenCalledWith(url("one"), expect.anything(), BOT_PHOTO_FIT);
+    await cache.flush();
+
+    const reopened = createProjectFaviconCache({ storage, load });
+    await reopened.hydrate();
+    expect(reopened.peek(of("a"))).toBe(image);
+    // Another signature of the same picture asks for nothing.
+    expect(await reopened.resolve(of("a"), url("two"), signal())).toBe(image);
+    expect(load).toHaveBeenCalledTimes(1);
+    // A new picture shows nothing of the old one while it loads.
+    expect(reopened.peek(of("b"))).toBeNull();
+  });
+});
 
 describe("bot photos in the icon cache", () => {
   const bot = { environmentId: target.environmentId, botId: BotId.make("arthur"), updatedAt: "1" };
