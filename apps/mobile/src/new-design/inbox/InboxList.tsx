@@ -6,6 +6,7 @@ import { View, type ScrollViewInstance } from "react-native";
 import { BotFace } from "../../components/BotFace";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { inboxItemThread } from "../../features/inbox/inbox-item-route";
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { useWorkspaceTabControls } from "../../features/layout/workspace/WorkspaceTabsContext";
 import { PushPermissionRow } from "../../features/push/PushPermissionRow";
@@ -21,11 +22,18 @@ import { useInboxEntries, type InboxEntry } from "./useInboxEntries";
 
 export const inboxEntryKey = (entry: InboxEntry) => `${entry.environmentId}/${entry.item.id}`;
 
-/** Opens what an entry asks, or what was decided. */
+/** Opens the conversation an entry belongs to, or its own page when it has none. */
 export function useOpenInboxEntry() {
   const selectDetail = useSelectWorkspaceDetail();
-  return ({ environmentId, item }: InboxEntry) =>
-    selectDetail({ name: "InboxItem", params: { environmentId, itemId: item.id } });
+  return (entry: InboxEntry) =>
+    selectDetail(
+      entry.source === "thread"
+        ? inboxItemThread(entry.environmentId, entry.item)
+        : {
+            name: "InboxItem",
+            params: { environmentId: entry.environmentId, itemId: entry.item.id },
+          },
+    );
 }
 
 function NothingWaiting(props: { readonly someOffline: boolean }) {

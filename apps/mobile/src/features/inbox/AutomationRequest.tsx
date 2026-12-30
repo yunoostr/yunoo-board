@@ -274,64 +274,26 @@ function WatchTrouble(props: {
   );
 }
 
-/** What an automation asks or tells: the question, what each answer leads to, and the choice. */
-export function AutomationRequest(props: {
+export interface AutomationRequestProps {
   readonly environmentId: EnvironmentId;
   readonly item: AutomationInboxItem;
   /** It left the list while on screen: shown as it was, with no choice left to make. */
   readonly hasLeft: boolean;
-}) {
+}
+
+/** Everything under the title, up to the choice: the text, what happened, what each answer does. */
+export function AutomationRequestText({ environmentId, hasLeft, item }: AutomationRequestProps) {
   const gt = useGT();
-  const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
-  const { environmentId, hasLeft, item } = props;
   const outcome = useOutcomeText(item);
-  const title = useItemTitle({ environmentId, item });
-  const originText = useOriginText();
   const stepFailure = useFailureText();
   const { moment } = useMoments();
   const isAway = useInboxEnvironmentOffline(environmentId);
   const { presentation } = useEnvironmentPresentation(environmentId);
   const isOver = item.doneAt !== null || hasLeft;
-  const asked = item.kind === "approval" ? askedIn(item) : null;
-  const about = item.kind === "failure" ? undefined : item.about;
-  const paused = item.kind === "message" ? item.pausedWorkflow : undefined;
-  const run = { environmentId, automationId: item.automationId, runId: item.runId };
   const unstopped = item.kind === "message" ? item.mayStillWork : undefined;
-  const workflowRunId = paused?.runId ?? unstopped?.workflow?.runId;
-  const hasRun =
-    item.kind === "runFailed" ||
-    (unstopped !== undefined && unstopped.workflow === undefined) ||
-    (item.kind === "approval" && item.outcome !== null);
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      showsVerticalScrollIndicator={false}
-      className="flex-1 bg-screen"
-      contentContainerClassName="gap-4 px-5 pt-4"
-      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
-    >
-      <View className="flex-row items-center gap-3">
-        <RequestFace environmentId={environmentId} item={item} isWaiting={!isOver} size={24} />
-        <Text textRole="body" numberOfLines={1} className="min-w-0 shrink text-foreground-muted">
-          {item.automationName}
-        </Text>
-      </View>
-      <View className="gap-1">
-        <Text
-          accessibilityRole="header"
-          // A message is a whole text: it reads as one, not as a title.
-          className={item.kind === "message" ? "text-lg" : "font-yunoo-bold text-3xl"}
-        >
-          {title}
-        </Text>
-        {asked?.titleFrom === undefined ? null : (
-          <Text textRole="footnote" className="text-foreground-muted">
-            {originText(asked.titleFrom, true)}
-          </Text>
-        )}
-      </View>
-      <QuestionBody parts={asked?.body ?? []} />
+    <>
+      <QuestionBody parts={item.kind === "approval" ? askedIn(item).body : []} />
       {item.kind === "failure" ? <WatchTrouble environmentId={environmentId} item={item} /> : null}
       {item.kind === "runFailed" && stepFailure.isExplained(item.failure) ? (
         <Text textRole="body">{stepFailure.long(item.failure)}</Text>
@@ -370,6 +332,26 @@ export function AutomationRequest(props: {
           {gt`${{ machine: presentation?.entry.target.label ?? "" }} is offline.`}
         </Text>
       ) : null}
+    </>
+  );
+}
+
+/** What can be done about it: open its run, choose, or put it away. */
+export function AutomationRequestActions({ environmentId, hasLeft, item }: AutomationRequestProps) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const isAway = useInboxEnvironmentOffline(environmentId);
+  const isOver = item.doneAt !== null || hasLeft;
+  const paused = item.kind === "message" ? item.pausedWorkflow : undefined;
+  const run = { environmentId, automationId: item.automationId, runId: item.runId };
+  const unstopped = item.kind === "message" ? item.mayStillWork : undefined;
+  const workflowRunId = paused?.runId ?? unstopped?.workflow?.runId;
+  const hasRun =
+    item.kind === "runFailed" ||
+    (unstopped !== undefined && unstopped.workflow === undefined) ||
+    (item.kind === "approval" && item.outcome !== null);
+  return (
+    <>
       {hasRun ? (
         <Button
           fullWidth
@@ -393,6 +375,51 @@ export function AutomationRequest(props: {
       ) : (
         <PutAway environmentId={environmentId} item={item} isAway={isAway} />
       )}
+    </>
+  );
+}
+
+/** What an automation asks or tells: the question, what each answer leads to, and the choice. */
+export function AutomationRequest(props: AutomationRequestProps) {
+  const gt = useGT();
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const { environmentId, hasLeft, item } = props;
+  const title = useItemTitle({ environmentId, item });
+  const originText = useOriginText();
+  const isOver = item.doneAt !== null || hasLeft;
+  const asked = item.kind === "approval" ? askedIn(item) : null;
+  const about = item.kind === "failure" ? undefined : item.about;
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      showsVerticalScrollIndicator={false}
+      className="flex-1 bg-screen"
+      contentContainerClassName="gap-4 px-5 pt-4"
+      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+    >
+      <View className="flex-row items-center gap-3">
+        <RequestFace environmentId={environmentId} item={item} isWaiting={!isOver} size={24} />
+        <Text textRole="body" numberOfLines={1} className="min-w-0 shrink text-foreground-muted">
+          {item.automationName}
+        </Text>
+      </View>
+      <View className="gap-1">
+        <Text
+          accessibilityRole="header"
+          // A message is a whole text: it reads as one, not as a title.
+          className={item.kind === "message" ? "text-lg" : "font-yunoo-bold text-3xl"}
+        >
+          {title}
+        </Text>
+        {asked?.titleFrom === undefined ? null : (
+          <Text textRole="footnote" className="text-foreground-muted">
+            {originText(asked.titleFrom, true)}
+          </Text>
+        )}
+      </View>
+      <AutomationRequestText {...props} />
+      <AutomationRequestActions {...props} />
       <View className="border-t border-border">
         {about === undefined || !isWebAddress(about.url) ? null : (
           <View className="border-b border-border">

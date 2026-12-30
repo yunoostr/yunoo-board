@@ -35,6 +35,7 @@ import {
   type BotId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  InboxItemId,
   isProviderNativeSubagentThread,
   MessageId,
   type RunId,
@@ -111,6 +112,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
 import { useThreadInboxDecision } from "../../state/thread-inbox-decision";
+import { InboxBotExchange } from "../inbox/InboxBotExchange";
 import { ThreadInboxDecision } from "../inbox/ThreadInboxDecision";
 import { useSelectedThreadRequests } from "../../state/use-selected-thread-requests";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
@@ -156,6 +158,7 @@ import { lastReadableReply } from "./thread-read-aloud";
 import { threadHeaderSubtitle } from "./thread-header-subtitle";
 import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
 import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { OpenedInboxItem, SettledInboxItem } from "../../new-design/inbox/OpenedInboxItem";
 import { BotThreadsSheet } from "../../new-design/threads/BotThreadsSheet";
 import { useBotHomeContent } from "../bots/bot-home";
 import {
@@ -232,6 +235,8 @@ type ThreadRouteScreenRouteProps = StaticScreenProps<{
   readonly draft?: NewTaskDraftRouteParams;
   readonly inspector?: ThreadInspectorTarget;
   readonly prompt?: string | string[];
+  /** The request of the Inbox it was opened on. */
+  readonly inboxItemId?: string | string[];
 }>;
 
 interface ThreadRouteScreenProps extends ThreadRouteScreenRouteProps {
@@ -867,10 +872,11 @@ function ThreadRouteContent(
   const gitActions = useSelectedThreadGitActions();
   const requests = useSelectedThreadRequests();
   // The decision block at the end of the feed stands for the card of the request it covers.
+  const newFrame = useNewFrame();
   const inboxDecision = useThreadInboxDecision(
     selectedThread?.environmentId ?? null,
     selectedThread?.id ?? null,
-    useNewFrame(),
+    newFrame,
   );
   const pendingApprovals = requests.activePendingApprovals.filter(
     (approval) => !inboxDecision.covered.includes(approval.requestId),
@@ -1005,6 +1011,8 @@ function ThreadRouteContent(
   const environmentIdRaw = firstRouteParam(params.environmentId);
   const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
   const threadId = firstRouteParam(params.threadId);
+  const inboxItemId = newFrame ? firstRouteParam(params.inboxItemId) : null;
+  const openedItemId = inboxItemId === null ? null : InboxItemId.make(inboxItemId);
   const routeThreadIdentity =
     environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
   // The chosen mode survives thread switches; "route" only applies while the route
@@ -1696,6 +1704,9 @@ function ThreadRouteContent(
           content={inspectorContent}
         />
       ) : null}
+      {openedItemId === null ? null : (
+        <OpenedInboxItem environmentId={environmentId} itemId={openedItemId} />
+      )}
       <GitActionProgressOverlay
         progress={gitActionProgress}
         onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
@@ -1766,7 +1777,30 @@ function ThreadRouteContent(
         activePendingUserInputDrafts={requests.activePendingUserInputDrafts}
         activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
         respondingUserInputId={requests.respondingUserInputId}
-        inboxDecision={<ThreadInboxDecision decision={inboxDecision} />}
+        inboxDecision={
+          <ThreadInboxDecision
+            decision={inboxDecision}
+            exchange={
+              newFrame && inboxDecision.block?.item.kind === "between-bots" ? (
+                <InboxBotExchange
+                  environmentId={inboxDecision.block.environmentId}
+                  item={inboxDecision.block.item}
+                />
+              ) : null
+            }
+          />
+        }
+        settledRequest={
+          openedItemId === null ||
+          inboxDecision.block !== null ||
+          inboxDecision.answered !== null ? null : (
+            <SettledInboxItem
+              environmentId={selectedThread.environmentId}
+              threadId={selectedThread.id}
+              itemId={openedItemId}
+            />
+          )
+        }
         connectionStateLabel={routeConnectionState}
         historyControls={historyControls}
         activeThreadBusy={composer.activeThreadBusy}
