@@ -27717,5 +27717,52 @@
   "81c1a833278ad4c2": "Ce que vous leur avez donné reste noté : « Rétablir » remet tout comme avant.",
   "886e8d64e0ab703d": "Ce qui est déjà parti ne se rattrape pas : l’app peut encore le faire. Linear, GitHub et Jira, que Yunoo connecte lui-même, ne sont pas coupés, ni les serveurs ajoutés à la main.",
   "8ad88dedaecb9e57": "Rétablir vos apps ?",
-  "e4b4471c9ecd7012": "Ce qui a été refusé pendant la coupure ne repart pas tout seul."
+  "e4b4471c9ecd7012": "Ce qui a été refusé pendant la coupure ne repart pas tout seul.",
+  "c449b3f6d89a581e": "La partie de l’image qui reste",
+  "c57e384501cc15b6": "Recadrer l’image",
+  "625d10b713424a3c": "Forme de la partie qui reste",
+  "56ff64d5e7a80b32": "Libre",
+  "edee911402f9442b": "Recadrer",
+  "303cb919cb68a646": "Réglages",
+  "40c80df8244109a8": "Lumière",
+  "fef4c45c9eb4304f": "Couleur",
+  "1b2efdb1e4c041bf": "Comment l’image remplit son cadre",
+  "9a78914aa7fe8acd": "Remplir le cadre",
+  "0a60dd2414c2a236": "Voir en entier",
+  "6488eede560c403f": "Étirer",
+  "4b37e086753d5131": "Répéter",
+  "eae58180a746ce5a": "Choisir…",
+  "2640d3cc85cdf015": "Pas encore d’image",
+  "6e3fe48629808a07": "Cette image n’a pas pu être chargée.",
+  "00e2efdb840b48fe": "Une animation devient une image fixe",
+  "3ca756b6cbd44e09": "Seule sa première image est dans le design.",
+  "a31569c18e1e332c": "Cette copie n’a pas pu être collée",
+  "546f2bbe51033ae3": "Ses images n’ont pas pu être lues. Vérifiez votre connexion, puis copiez-la à nouveau.",
+  "61494019e1ba4996": "Ses images sont sur un autre serveur. Ajoutez-les à ce design depuis leurs fichiers.",
+  "1189d09d124d2d2e": [
+    "Déposez vos images ici : PNG, JPEG, WebP ou GIF, ",
+    ["size"],
+    " Mo maximum chacune."
+  ],
+  "38ec4bcf17136458": ["Image, ", ["size"], " Mo maximum"],
+  "9a97a3959b74e786": [
+    "Le fichier est trop lourd. Une image peut faire jusqu’à ",
+    ["size"],
+    " Mo."
+  ],
+  "e1d4172093bf6dd0": [
+    "L’image est trop grande. Elle peut avoir jusqu’à ",
+    ["pixels"],
+    " millions de pixels, et ",
+    ["side"],
+    " de côté."
+  ],
+  "2eaa9087a7bbba2a": "Ce n’est pas une image PNG, JPEG, WebP ou GIF.",
+  "2545906301957cd9": "Le fichier est abîmé et ne peut pas être lu.",
+  "4d27bb72b364080e": ["Ce design contient déjà ", ["size"], " Mo d’images, le maximum possible."],
+  "3cfbf0657163ee05": "Le fichier n’est plus là. Choisissez-le à nouveau.",
+  "6c5ba19bc826231c": "Vérifiez votre connexion, puis réessayez.",
+  "efe9697ded124c3d": ["« ", ["name"], " » n’a pas été ajouté"],
+  "a03a8f1487151768": ["Fichiers non ajoutés : ", ["count"], ". ", ["names"], ["more"]],
+  "2c37918cbee3bced": "Ajout des images…"
 }

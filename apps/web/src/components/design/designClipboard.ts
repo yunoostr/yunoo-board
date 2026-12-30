@@ -6,6 +6,8 @@ import {
   DesignElement,
   DesignElementId,
   type DesignOperation,
+  DesignTarget,
+  EnvironmentId,
 } from "@yunoo/contracts";
 import { holdsDesignElements } from "@yunoo/shared/designElement";
 import * as Option from "effect/Option";
@@ -28,6 +30,8 @@ const CopiedDesign = Schema.Struct({
   /** Tells one copy from another, to count how often each was put down. */
   id: Schema.String,
   isCut: Schema.Boolean,
+  /** The design that holds the images it names. */
+  from: Schema.optionalKey(Schema.Struct({ environmentId: EnvironmentId, target: DesignTarget })),
   /** The copied elements from back to front, each with its box on the page it comes from. */
   roots: Schema.NonEmptyArray(
     Schema.Struct({
@@ -58,6 +62,7 @@ export function copyDesign(
   elements: DesignElements,
   ids: ReadonlyArray<string>,
   isCut = false,
+  from?: CopiedDesign["from"],
 ): CopiedDesign | null {
   const [root, ...roots] = outermost(tree, ids).map((node) => ({
     id: node.element.id,
@@ -72,6 +77,7 @@ export function copyDesign(
     format: DESIGN_FORMAT,
     id: randomUUID(),
     isCut,
+    ...(from !== undefined && { from }),
     roots: [root, ...roots],
     elements: [first, ...others],
   };

@@ -27530,5 +27530,52 @@
   "81c1a833278ad4c2": "Lo que les ha dado queda anotado: «Restablecer» lo deja todo como antes.",
   "886e8d64e0ab703d": "Lo que ya se envió no se puede recuperar: la app aún puede hacerlo. Linear, GitHub y Jira, que Yunoo conecta directamente, no se cortan, ni tampoco los servidores añadidos a mano.",
   "8ad88dedaecb9e57": "¿Restablecer sus apps?",
-  "e4b4471c9ecd7012": "Lo que se rechazó durante el corte no se envía solo."
+  "e4b4471c9ecd7012": "Lo que se rechazó durante el corte no se envía solo.",
+  "c449b3f6d89a581e": "La parte de la imagen que se conserva",
+  "c57e384501cc15b6": "Recortar la imagen",
+  "625d10b713424a3c": "Forma de la parte que se conserva",
+  "56ff64d5e7a80b32": "Libre",
+  "edee911402f9442b": "Recortar",
+  "303cb919cb68a646": "Ajustes",
+  "40c80df8244109a8": "Luz",
+  "fef4c45c9eb4304f": "Color",
+  "1b2efdb1e4c041bf": "Cómo llena la imagen su marco",
+  "9a78914aa7fe8acd": "Llenar el marco",
+  "0a60dd2414c2a236": "Encajar dentro",
+  "6488eede560c403f": "Estirar",
+  "4b37e086753d5131": "Repetir",
+  "eae58180a746ce5a": "Elegir…",
+  "2640d3cc85cdf015": "Aún no hay imagen",
+  "6e3fe48629808a07": "No se pudo cargar esta imagen.",
+  "00e2efdb840b48fe": "Una animación se convierte en imagen fija",
+  "3ca756b6cbd44e09": "Solo su primera imagen está en el diseño.",
+  "a31569c18e1e332c": "No se pudo pegar esta copia",
+  "546f2bbe51033ae3": "No se pudieron leer sus imágenes. Comprueba tu conexión y vuelve a copiarla.",
+  "61494019e1ba4996": "Sus imágenes están en otro servidor. Añádelas a este diseño desde sus archivos.",
+  "1189d09d124d2d2e": [
+    "Suelta tus imágenes aquí: PNG, JPEG, WebP o GIF, de hasta ",
+    ["size"],
+    " MB cada una."
+  ],
+  "38ec4bcf17136458": ["Imagen, hasta ", ["size"], " MB"],
+  "9a97a3959b74e786": [
+    "El archivo es demasiado grande. Una imagen puede ocupar hasta ",
+    ["size"],
+    " MB."
+  ],
+  "e1d4172093bf6dd0": [
+    "La imagen es demasiado grande. Puede tener hasta ",
+    ["pixels"],
+    " millones de píxeles, y ",
+    ["side"],
+    " por lado."
+  ],
+  "2eaa9087a7bbba2a": "Esto no es una imagen PNG, JPEG, WebP o GIF.",
+  "2545906301957cd9": "El archivo está dañado y no se puede leer.",
+  "4d27bb72b364080e": ["Este diseño ya contiene ", ["size"], " MB de imágenes, el máximo posible."],
+  "3cfbf0657163ee05": "El archivo ya no está. Vuelve a elegirlo.",
+  "6c5ba19bc826231c": "Comprueba tu conexión e inténtalo de nuevo.",
+  "efe9697ded124c3d": ["No se añadió «", ["name"], "»"],
+  "a03a8f1487151768": ["Archivos no añadidos: ", ["count"], ". ", ["names"], ["more"]],
+  "2c37918cbee3bced": "Añadiendo imágenes…"
 }

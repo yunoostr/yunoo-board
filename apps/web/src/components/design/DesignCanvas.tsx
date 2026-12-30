@@ -188,6 +188,10 @@ export interface DesignCanvasProps {
   readonly frameName: string;
   /** The fill of the selected element whose gradient is being placed. */
   readonly gradientId?: string | null;
+  /** The image being cropped: what is shown in its place, while nothing else is selected or moved. */
+  readonly crop?: { readonly id: string; readonly overlay: ReactNode } | null;
+  /** An image was opened with a double click. */
+  readonly onOpenImage?: () => void;
   /** Wraps the size shown under what is selected. */
   readonly renderSize: (
     selected: DesignSize & {
@@ -218,6 +222,8 @@ export function DesignCanvas({
   onWrite,
   frameName,
   gradientId = null,
+  crop = null,
+  onOpenImage,
   renderSize,
 }: DesignCanvasProps) {
   const gt = useGT();
@@ -749,7 +755,12 @@ export function DesignCanvas({
           return;
         const node = under(view, aimOf(view, event).point).at(-1);
         if (node?.element.type === "text") write(tree, node);
-        else if (node !== undefined) onSelect([node.element.id]);
+        else if (node !== undefined) {
+          const { id, type } = node.element;
+          if (type === "image" && selectedIds.length === 1 && selectedIds[0] === id)
+            onOpenImage?.();
+          else onSelect([id]);
+        }
       }}
       onContextMenu={(event) => {
         if (!isOnCanvas(event) || isEditableFocused(event.target)) return;
@@ -811,7 +822,7 @@ export function DesignCanvas({
               key={node.element.id}
               node={node}
               isOnPage
-              writingId={writing?.id ?? null}
+              writingId={crop?.id ?? writing?.id ?? null}
             />
           ))}
         </div>
@@ -839,7 +850,12 @@ export function DesignCanvas({
           />
         ))}
         {draft?.guides == null ? null : <DesignGuideLines guides={draft.guides} />}
-        {place === null || bounds === null || region === null || writing !== null ? null : (
+        {crop?.overlay}
+        {place === null ||
+        bounds === null ||
+        region === null ||
+        writing !== null ||
+        crop !== null ? null : (
           <>
             {selected.length < 2 || drawnTree === null ? null : (
               <DesignOutlines

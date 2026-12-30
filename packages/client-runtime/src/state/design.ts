@@ -187,6 +187,11 @@ export function createDesignEnvironmentAtoms<R, E>(
       label: "environment-data:design:apply",
       tag: WS_METHODS.designApply,
     }),
+    /** With the `designImages` capability. Keeps a file beside the design, for `apply` to name. */
+    addAsset: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:design:add-asset",
+      tag: WS_METHODS.designAddAsset,
+    }),
     /** With the `designVersions` capability, like all that follows. Asked again as the file changes. */
     versions: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:design:versions",

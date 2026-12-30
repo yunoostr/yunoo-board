@@ -124,6 +124,8 @@ import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 import { useDesignSize } from "./useDesignSize";
+import { useImageCrop } from "./images/DesignImageCrop";
+import { useDesignImages } from "./images/useDesignImages";
 import { DesignExport, DesignExportButton } from "./export/DesignExport";
 
 export interface DesignEditorProps {
@@ -180,6 +182,7 @@ export function DesignEditor({
   messages,
 }: DesignEditorProps) {
   const gt = useGT();
+  const target = messages?.design;
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<DesignSize | null>(null);
   const [tool, setTool] = useState<DesignTool>("select");
@@ -329,7 +332,7 @@ export function DesignEditor({
   const deleteSelected = () => {
     if (tree !== null) changeTogether(deleteAll(tree, selectedIds, revision));
   };
-  const paste = (copied: CopiedDesign) => {
+  const putDown = (copied: CopiedDesign) => {
     if (tree === null || !canEdit) return;
     const { operations, ids, rect } = pasteDesign(tree, copied, camera?.get() ?? MIDDLE);
     if (!change(operations)) return;
@@ -337,6 +340,33 @@ export function DesignEditor({
     setTool("select");
     move((view, within) => revealed(view, rect, within));
   };
+  const source = target === undefined ? null : { environmentId, target };
+  const crop = useImageCrop({
+    tree,
+    selectedId: selected?.element.id ?? null,
+    canEdit: canChangeSelected,
+    camera,
+    onChange: change,
+    onDone: focusCanvas,
+  });
+  const images = useDesignImages({
+    source,
+    tree,
+    saved,
+    selected,
+    canEdit,
+    camera,
+    canvas,
+    change,
+    onSelect: (ids) => {
+      setSelection(ids);
+      setTool("select");
+      focusCanvas();
+    },
+    onBrought: putDown,
+    onCrop: crop.start,
+  });
+  const { paste } = images;
   const copySelected = (isCut = false) =>
     tree === null
       ? null
@@ -345,6 +375,7 @@ export function DesignEditor({
           saved,
           isCut ? changeable.map(({ element }) => element.id) : selectedIds,
           isCut,
+          source ?? undefined,
         );
   const actions: DesignActions = {
     canEdit,
@@ -411,7 +442,10 @@ export function DesignEditor({
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     if (!isForDrawing(event)) return;
     const copied = readCopied(event.clipboardData.getData(DESIGN_CLIPBOARD));
-    if (copied === null) return;
+    if (copied === null) {
+      if (images.pasteFiles(event)) event.preventDefault();
+      return;
+    }
     event.preventDefault();
     paste(copied);
   };
@@ -485,6 +519,7 @@ export function DesignEditor({
     // Popups are portals: React hands over their keys too. What they changed is undone from there.
     const isInPopup = !(target instanceof Node) || !currentTarget.contains(target);
     if (event.defaultPrevented || isEditableFocused(target)) return;
+    if (!isInPopup && crop.open?.onKey(event) === true) return;
     const { altKey, ctrlKey, metaKey } = event;
     // Many keyboards write [ and ] with AltGr or Option.
     const isTyped = event.getModifierState("AltGraph") || (altKey && !ctrlKey && !metaKey);
@@ -578,6 +613,7 @@ export function DesignEditor({
               setOpenFill(id === null ? undefined : { element: selected.element.id, id })
             }
             placeOnDrawing={placeOnDrawing}
+            images={images.fields}
           />
         )}
       </div>
@@ -692,7 +728,10 @@ export function DesignEditor({
         <aside className="@min-[60rem]/design:flex hidden w-58 shrink-0 flex-col border-border border-e">
           <DesignPages {...pagesProps} />
         </aside>
-        <div className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50">
+        <div
+          className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50"
+          {...images.dropProps}
+        >
           {history?.banner}
           <DesignCanvas
             key={page?.id ?? "loading"}
@@ -703,7 +742,9 @@ export function DesignEditor({
             revision={file?.revision ?? 0}
             selectedIds={selectedIds}
             isAdding={isAdding}
-            tool={isLooking ? "look" : tool}
+            tool={isLooking ? "look" : crop.open === null ? tool : "hand"}
+            crop={crop.open}
+            onOpenImage={crop.start}
             canEdit={canEdit}
             size={size}
             onResize={setSize}
@@ -776,6 +817,7 @@ export function DesignEditor({
               );
             }}
           />
+          {images.status}
           <DesignContextMenu
             at={menuAt}
             actions={actions}
@@ -803,7 +845,9 @@ export function DesignEditor({
                 </Button>
               </div>
             ) : null}
-            {isPast ? null : readOnly || isNewer ? (
+            {crop.open !== null ? (
+              crop.open.bar
+            ) : isPast ? null : readOnly || isNewer ? (
               <p className="popup-surface rounded-xl px-3 py-2 text-center text-muted-foreground text-xs">
                 {isNewer
                   ? gt`A newer version of Yunoo made this design. Update this server to change it.`
@@ -848,6 +892,7 @@ export function DesignEditor({
                   disabled={!canEdit}
                   onClick={() => chooseTool("text")}
                 />
+                {images.tool}
               </div>
             )}
           </div>

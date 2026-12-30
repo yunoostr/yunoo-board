@@ -46,7 +46,8 @@ function ownInk(node: DesignNode, { texts, paths }: Measured): ReadonlyArray<Des
     }
     case "frame":
     case "rectangle":
-    case "ellipse": {
+    case "ellipse":
+    case "image": {
       const outside = strokesOf(props.strokes).map(
         (stroke) => outsideOf(stroke) + stroke.width / 2,
       );

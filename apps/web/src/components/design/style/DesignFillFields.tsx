@@ -17,6 +17,8 @@ import {
   withAlpha,
 } from "../designPaint";
 import type { DesignSize } from "../designView";
+import { ImageFillFields, ImageSwatch } from "../images/DesignImageFields";
+import type { DesignImages } from "../images/useDesignImages";
 import { DesignColorFields } from "./DesignColorFields";
 import {
   addFill,
@@ -26,6 +28,7 @@ import {
   fillsOf,
   gradientAngle,
   hasOwnColors,
+  imagePatch,
   kindPatch,
   moveEntry,
   patchFill,
@@ -49,6 +52,7 @@ export function DesignFillFields({
   size,
   onOpenFill,
   placeOnDrawing,
+  images,
   ...section
 }: DesignSectionProps & {
   /** As it is shown, with what is being looked for. */
@@ -59,6 +63,8 @@ export function DesignFillFields({
   readonly onOpenFill: (id: string | null) => void;
   /** For where the settings cover the drawing: it closes them and leaves the gradient there. */
   readonly placeOnDrawing?: ((id: string) => ReactNode) | undefined;
+  /** Null where no image can be added. */
+  readonly images: DesignImages | null;
 }) {
   const gt = useGT();
   const { disabled, onSet } = section;
@@ -84,7 +90,11 @@ export function DesignFillFields({
           const { id, settings, isHidden, opacity } = entry;
           const gradient = gradientOf(settings);
           const isSolid = settings.kind === "solid" && typeof settings.color === "string";
-          const isKnown = isSolid || gradient !== null;
+          const asset =
+            settings.kind === "image" && typeof settings.asset === "string" ? settings.asset : null;
+          // The letters of a text are not painted with an image.
+          const isImage = asset !== null && element.type !== "text";
+          const isKnown = isSolid || gradient !== null || isImage;
           const label =
             isMixed && entry === front
               ? gt`Mixed`
@@ -102,7 +112,9 @@ export function DesignFillFields({
             <DesignEntryRow
               key={id}
               swatch={
-                isKnown ? (
+                asset !== null ? (
+                  <ImageSwatch asset={asset} />
+                ) : isKnown ? (
                   <DesignSwatch paint={fillLayer({ ...entry, opacity: 1 }, SWATCH)} />
                 ) : (
                   <DesignSwatch icon={settings.kind === "image" ? ImageIcon : CircleHelpIcon} />
@@ -113,7 +125,7 @@ export function DesignFillFields({
               isHidden={isHidden}
               opacity={opacity}
               disabled={disabled}
-              // An image, or what a newer version made, is shown and kept as it is.
+              // What letters cannot be painted with, or what a newer version made, is shown and kept as it is.
               {...(isKnown && {
                 onHide: (hidden: boolean) => set({ hidden: hidden ? true : null }),
                 onOpacity: (next: number) => set({ opacity: next === 1 ? null : next }),
@@ -135,7 +147,9 @@ export function DesignFillFields({
                     entry={entry}
                     size={size}
                     isClosing={isClosing}
-                    patch={(change) => patchFill(saved, id, change)}
+                    patch={(change, latest = saved) => patchFill(latest, id, change)}
+                    elementId={element.id}
+                    images={element.type === "text" ? null : images}
                     placing={disabled ? null : placeOnDrawing?.(id)}
                   />
                 ),
@@ -158,12 +172,16 @@ function FillSettings({
   fileColors,
   patch,
   placing,
+  elementId,
+  images,
 }: DesignSectionProps & {
   readonly entry: DesignEntry;
   readonly size: DesignSize;
   readonly isClosing: boolean;
   /** The settings of the element that change this fill. */
-  readonly patch: (change: DesignProps) => DesignProps;
+  readonly patch: (change: DesignProps, latest?: DesignElement) => DesignProps;
+  readonly elementId: string;
+  readonly images: DesignImages | null;
   /** Leads to the drawing, where the settings cover it. */
   readonly placing: ReactNode;
 }) {
@@ -171,7 +189,8 @@ function FillSettings({
   const [stopId, setStopId] = useState<string | null>(null);
   const gradient = gradientOf(settings);
   const stop = gradient?.stops.find(({ id }) => id === stopId) ?? gradient?.stops[0];
-  const kind: DesignFillKind = gradient?.kind ?? "solid";
+  const isImage = settings.kind === "image";
+  const kind: DesignFillKind = isImage ? "image" : (gradient?.kind ?? "solid");
   const look = (change: DesignProps | null) => onPreview(change === null ? null : patch(change));
   const set = (change: DesignProps) => onSet(patch(change));
   const colors = { disabled, isClosing, fileColors };
@@ -179,6 +198,7 @@ function FillSettings({
     { value: "solid", label: gt({ context: "kind of fill, one plain color" })`Solid` },
     { value: "linear", label: gt({ context: "kind of gradient" })`Linear` },
     { value: "radial", label: gt({ context: "kind of gradient" })`Radial` },
+    ...(images === null && !isImage ? [] : [{ value: "image", label: gt`Image` } as const]),
   ];
   const stopsPatch = (stops: DesignStopsPatch): DesignProps => ({ stops });
   return (
@@ -190,7 +210,9 @@ function FillSettings({
           disabled={disabled}
           value={[kind]}
           onValueChange={([next]) => {
-            if (next !== undefined && next !== kind) set(kindPatch(settings, next));
+            if (next === undefined || next === kind) return;
+            if (next !== "image") set(kindPatch(settings, next));
+            else images?.chooseFor(elementId, (asset, latest) => patch(imagePatch(asset), latest));
           }}
         >
           {kinds.map(({ value, label }) => (
@@ -200,7 +222,16 @@ function FillSettings({
           ))}
         </ToggleGroup>
       </div>
-      {gradient === null || stop === undefined ? (
+      {isImage ? (
+        <ImageFillFields
+          elementId={elementId}
+          entry={{ settings, opacity }}
+          images={images}
+          disabled={disabled}
+          patch={patch}
+          onSet={set}
+        />
+      ) : gradient === null || stop === undefined ? (
         <div className={disabled ? undefined : "pt-3"}>
           <DesignColorFields
             {...colors}

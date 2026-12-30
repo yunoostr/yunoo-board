@@ -13,6 +13,7 @@ import {
   type DesignGradientPaint,
   type DesignStroke,
   effectStyle,
+  hasImageFill,
   isDesignBox,
   letterPaint,
   outsideOf,
@@ -25,6 +26,7 @@ import {
 import { runsOf, runStyle, textStyle } from "./designText";
 import type { DesignNode } from "./designTree";
 import type { DesignSize } from "./designView";
+import { BoxFills, ImageContent, ShapeImage } from "./images/DesignImagePaint";
 
 /**
  * Where an element is drawn in the one that holds it. The browser puts boxes on whole pixels before
@@ -101,9 +103,12 @@ export const DesignShape = memo(function DesignShape({
     case "ellipse": {
       const radius = type === "ellipse" ? "50%" : borderRadius(props.corners);
       const strokes = strokesOf(props.strokes);
-      const outline = outlineOf(strokes);
+      const hasImage = hasImageFill(props.fills);
+      const fills = hasImage ? <BoxFills props={props} box={box} /> : null;
+      // An outline would be under the layers of the fills.
+      const outline = hasImage ? undefined : outlineOf(strokes);
       const looks: CSSProperties = {
-        background: boxBackground(props.fills, box),
+        ...(!hasImage && { background: boxBackground(props.fills, box) }),
         borderRadius: radius,
         ...(boxShadow !== undefined && { boxShadow }),
         ...(clips && { overflow: "clip" }),
@@ -121,6 +126,7 @@ export const DesignShape = memo(function DesignShape({
             className={className}
             style={{ ...place, ...looks }}
           >
+            {fills}
             {held}
           </div>
         );
@@ -129,6 +135,7 @@ export const DesignShape = memo(function DesignShape({
       const { overflow, ...uncut } = looks;
       return (
         <div data-design-element={element.id} className={className} style={{ ...place, ...uncut }}>
+          {fills}
           <BoxStrokes node={node} strokes={strokes} />
           {overflow === undefined ? (
             held
@@ -140,6 +147,14 @@ export const DesignShape = memo(function DesignShape({
         </div>
       );
     }
+    case "image":
+      return (
+        <div data-design-element={element.id} className="absolute" style={style}>
+          {shadows}
+          <ImageContent props={props} box={box} />
+          <BoxStrokes node={node} strokes={strokesOf(props.strokes)} />
+        </div>
+      );
     case "text":
       return (
         <div data-design-element={element.id} className="absolute" style={style}>
@@ -308,7 +323,8 @@ function BoxStrokes({
   );
 }
 
-const fillRuleOf = ({ fillRule }: DesignProps) => (fillRule === "evenodd" ? "evenodd" : "nonzero");
+const fillRuleOf = ({ fillRule }: DesignProps): "evenodd" | "nonzero" =>
+  fillRule === "evenodd" ? "evenodd" : "nonzero";
 
 /** What a CSS box cannot draw. A stroke is centered on the edge, wherever it is meant to be. */
 function FilledShape({ node, path }: { readonly node: DesignNode; readonly path: string }) {
@@ -318,6 +334,10 @@ function FilledShape({ node, path }: { readonly node: DesignNode; readonly path:
   return (
     <>
       {shapePaints(props.fills, box).map((paint) => {
+        if ("image" in paint) {
+          const shape = { path, fillRule: fillRuleOf(props), box };
+          return <ShapeImage key={paint.id} paint={paint} {...shape} />;
+        }
         const isFlat = "color" in paint;
         const id = `${ids}${paint.id}`;
         return (

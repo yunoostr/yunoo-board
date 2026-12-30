@@ -176,8 +176,8 @@ element into what the browser paints. The panel has one file for each section, i
 [`style/`](../../apps/web/src/components/design/style).
 
 - **What this version cannot paint is left out and kept.** The panel lists it with nothing to change.
-  An image fill, the stroke of a text, and the spread or the inside shadow of anything but a frame, a
-  rectangle or an ellipse are such cases.
+  An image that fills a text, the stroke of a text, and the spread or the inside shadow of anything
+  but a frame, a rectangle or an ellipse are such cases.
 - **A gradient's points are shares of the box, and it is painted in units.** A linear one has its
   colors at right angles to its line and a radial one is a circle, whatever the shape of the box. A
   box is painted by CSS and a free shape by SVG: both must give the same picture. Between a clear and
@@ -201,6 +201,22 @@ element into what the browser paints. The panel has one file for each section, i
   the popup. The canvas captures the pointer, so the press is what tells, not the click. In a narrow
   panel the settings cover the drawing: a button closes them and leaves the handles until the next
   press elsewhere.
+
+### Images
+
+[`images/`](../../apps/web/src/components/design/images) holds all of it: bringing a file in, painting
+it, cropping it and its settings. `imageLayout.ts` alone says where an image goes in its box; the
+canvas, the crop and both exports ask it.
+
+- **A crop is a part of the image, in shares of it**, never of the box. Another image put in the same
+  element therefore keeps the frame and the settings, and the crop starts again from the whole image.
+- **The bytes are read once and kept by their asset** (`imageFiles.ts`), as object URLs. An asset never
+  changes, so nothing has to be read again while the page is open, and those no longer shown go first.
+- **An image that is not there yet keeps its place.** The element has its size from the file, so
+  nothing moves when the picture arrives. One that cannot be read says so in its frame.
+- **A file is checked twice**: here to answer at once, on the server to be sure.
+- **An export holds its images as `data:`**, and waits for them. An image used several times is in an
+  SVG once.
 
 ### Paths
 
