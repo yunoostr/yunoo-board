@@ -1723,10 +1723,10 @@ export const ServerSettings = Schema.Struct({
    */
   appsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /**
-   * Beta: draw in a file kept with each project. Off, clients offer nothing of it and the server
-   * refuses to read or change these files, which stay as they are.
+   * Beta: draw in a file kept with each project. On unless someone turned it off. Off, clients offer
+   * nothing of it and the server refuses to read or change these files, which stay as they are.
    */
-  designEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  designEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** MCP servers whose sign-in notice the user turned off; new threads no longer show it. */
   dismissedMcpSignIns: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
