@@ -1,3 +1,4 @@
+import { mcpServerLabel } from "@yunoo/client-runtime/atelier/servers";
 import {
   suggestMcpServerName,
   type AgentMcpServer,
@@ -115,10 +116,6 @@ export function AddMcpServerDialog(
     </Dialog>
   );
 }
-
-/** The name a server shows: the one it was given, else its key. */
-export const mcpServerLabel = (name: string, config: McpServerConfig | undefined) =>
-  config?.label ?? name;
 
 function initialDraft(mode: Mode): McpServerDraft {
   switch (mode.kind) {

@@ -29,16 +29,12 @@ function InboxIssuePlan(props: { item: InboxIssuePlanItem }) {
 // The server wants a text to plan again; a failed run has no change to ask for.
 const PLAN_AGAIN = "Plan again.";
 
-export function InboxIssuePlanDetail(props: {
-  item: InboxIssuePlanItem;
-  environmentId: EnvironmentId;
-  primaryLabel: string | null;
-  replyPlaceholder: string;
-  /** Off outside the inbox: no `Y` or `R` on an issue page. */
-  shortcuts?: boolean;
-  onSent: () => void;
-}) {
-  const { item, environmentId } = props;
+/** Answers a plan that waits on an issue: approve it, ask for changes, or ask again after a failed run. */
+export function useIssuePlanDecision(
+  item: InboxIssuePlanItem,
+  environmentId: EnvironmentId,
+  onSent: () => void,
+) {
   const gt = useGT();
   const canDecide = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const decide = useAtomCommand(inboxEnvironment.decideIssuePlan, { reportFailure: false });
@@ -54,7 +50,7 @@ export function InboxIssuePlanDetail(props: {
       input.decision === "approve" ? "approved" : "changes-requested",
       input.decision === "approve" ? undefined : { text: input.text },
     );
-    props.onSent();
+    onSent();
     const result = await decide({ environmentId, input });
     if (result._tag === "Success") return true;
     setDeciding(false);
@@ -65,7 +61,32 @@ export function InboxIssuePlanDetail(props: {
     return false;
   };
 
-  const failed = item.failed === true;
+  return {
+    accept: () =>
+      void send(
+        item.failed === true
+          ? { id: item.issueId, decision: "request-changes", text: PLAN_AGAIN }
+          : { id: item.issueId, decision: "approve" },
+      ),
+    requestChanges: (text: string) => send({ id: item.issueId, decision: "request-changes", text }),
+    /** What a failed send left unsent. */
+    restored: decision$.restored()?.text,
+    disabled: !canDecide || deciding,
+    error,
+  };
+}
+
+export function InboxIssuePlanDetail(props: {
+  item: InboxIssuePlanItem;
+  environmentId: EnvironmentId;
+  primaryLabel: string | null;
+  replyPlaceholder: string;
+  /** Off outside the inbox: no `Y` or `R` on an issue page. */
+  shortcuts?: boolean;
+  onSent: () => void;
+}) {
+  const { item } = props;
+  const decision = useIssuePlanDecision(item, props.environmentId, props.onSent);
   return (
     <div className="flex flex-col gap-5">
       <InboxIssuePlan item={item} />
@@ -73,23 +94,15 @@ export function InboxIssuePlanDetail(props: {
         primary={
           props.primaryLabel === null
             ? null
-            : {
-                label: props.primaryLabel,
-                onPress: () =>
-                  void send(
-                    failed
-                      ? { id: item.issueId, decision: "request-changes", text: PLAN_AGAIN }
-                      : { id: item.issueId, decision: "approve" },
-                  ),
-              }
+            : { label: props.primaryLabel, onPress: decision.accept }
         }
         reply={{
           placeholder: props.replyPlaceholder,
-          restored: decision$.restored()?.text,
-          onSend: (text) => send({ id: item.issueId, decision: "request-changes", text }),
+          restored: decision.restored,
+          onSend: decision.requestChanges,
         }}
-        disabled={!canDecide || deciding}
-        error={error}
+        disabled={decision.disabled}
+        error={decision.error}
         shortcuts={props.shortcuts !== false}
       />
     </div>
