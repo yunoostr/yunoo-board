@@ -270,7 +270,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
       ? [gt`Sidebar thread rows`]
       : []),
-    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
+    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings), settings) ||
     !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
       ? [gt`Thread details`]
       : []),

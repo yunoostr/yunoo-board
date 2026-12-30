@@ -44,10 +44,12 @@ type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
 type ThreadDetailsItemSettings = Pick<
   ClientSettings,
   "threadDetailsItems" | "threadDetailsUsageEnabled"
->;
+> &
+  Partial<Pick<ClientSettings, "newDesignEnabled">>;
 
 // People who turned on the retired Labs toggle keep Usage and Context until they change them here.
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
+  if (settings.newDesignEnabled && (item.id === "tasks" || item.id === "context")) return true;
   if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
   if (item.id === "repositories") return settings.threadDetailsItems.gitActions ?? true;
   return item.defaultVisible;
@@ -77,8 +79,14 @@ export function setThreadDetailsItem(
     : next;
 }
 
-export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
-  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
+export function isDefaultThreadDetailsVisibility(
+  visibility: ThreadDetailsVisibility,
+  settings: Partial<Pick<ClientSettings, "newDesignEnabled">> = {},
+) {
+  const initial = { ...RESET_THREAD_DETAILS_ITEMS, ...settings };
+  return THREAD_DETAILS_ITEMS.every(
+    (item) => visibility[item.id] === defaultVisible(item, initial),
+  );
 }
 
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.

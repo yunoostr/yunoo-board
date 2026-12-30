@@ -28047,5 +28047,19 @@
   "c28af9ca36ae37ef": ["Startseite, ", ["server"]],
   "159b2296d14d5928": "Chats",
   "e0817aa107ea1d3d": "Das Team",
-  "d1c2b2f918ea6131": "Symbole der Spalte auswählen"
+  "d1c2b2f918ea6131": "Symbole der Spalte auswählen",
+  "40e87b26054f143d": "Bereich schließen",
+  "e2550d1d5f21fd6c": "Der Code",
+  "19fdff6f58e677ea": "Der Thread",
+  "6bec74bca6af9f44": "Wo es läuft",
+  "0ad6e26fba455611": "Geänderte Dateien",
+  "e04f13145dc71ca0": "Schritte",
+  "d2153eefca9f01ef": [["done"], " von ", ["total"]],
+  "a2e0a54e208cbf35": "Unterhaltung",
+  "79a836452d013ac9": [["usedTokens"], " Tokens"],
+  "956dcca4ccfb9ba6": [["used"], " % voll"],
+  "b37ce41edd72b91c": "Terminals",
+  "7b884e706655aa55": "Weitere Terminalaktionen",
+  "9def2843bdda4fe1": "Terminal ausblenden",
+  "70c959a28eca0202": "Wählen Sie, was der Tab „Details“ zeigt. Im Tab öffnet ein Rechtsklick diese Liste; ziehen Sie ein Element, um es zu verschieben."
 }

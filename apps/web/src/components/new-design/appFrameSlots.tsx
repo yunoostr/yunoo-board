@@ -22,6 +22,9 @@ export function useAppFrame() {
 export const FRAME_PANEL_CLASS =
   "overflow-hidden bg-nd-panel md:rounded-nd-panel md:border md:border-nd-line";
 
+/** Space between two stacked panels, in pixels: --nd-gap and the borders of the one above. */
+export const FRAME_PANEL_GAP = 10;
+
 /** A page that draws several panels itself, on the frame's canvas. */
 export const FRAMED_PANELS_CLASS = "h-auto min-h-0 overflow-visible bg-transparent md:h-auto";
 

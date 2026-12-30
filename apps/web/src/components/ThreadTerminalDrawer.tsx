@@ -100,6 +100,8 @@ import { terminalInputWriter } from "./terminal/terminalInputWriter";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
 import { observeResize } from "../lib/observeResize";
+import { FRAME_PANEL_CLASS, FRAME_PANEL_GAP, useAppFrame } from "./new-design/appFrameSlots";
+import { TerminalTabs } from "./new-design/TerminalTabs";
 import { threadShortcutContext } from "./Sidebar.logic";
 import {
   consumePendingTerminalFocus,
@@ -1362,6 +1364,8 @@ interface ThreadTerminalDrawerProps {
   onActiveTerminalChange: (terminalId: string) => void;
   onCloseTerminal: (terminalId: string, threadRef?: ScopedThreadRef) => void;
   onHeightChange: (height: number) => void;
+  /** Closes the drawer and leaves its terminals running. */
+  onHide?: () => void;
   onAddTerminalContext: (selection: TerminalContextSelection) => void;
   keybindings: ResolvedKeybindingsConfig;
   terminalLabelsById?: ReadonlyMap<string, string>;
@@ -1624,6 +1628,7 @@ export default function ThreadTerminalDrawer({
   onActiveTerminalChange,
   onCloseTerminal,
   onHeightChange,
+  onHide = () => undefined,
   onAddTerminalContext,
   keybindings,
   terminalLabelsById,
@@ -1634,6 +1639,8 @@ export default function ThreadTerminalDrawer({
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
   const terminalArea = workspaceAreaProps("terminal", 5, gt`Terminal`);
   const isPanel = mode === "panel";
+  // The new design gives the drawer a panel of its own, with a tab per terminal on top.
+  const framed = useAppFrame() !== null && !isPanel;
   const [advancedTypography] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
     false,
@@ -1641,7 +1648,12 @@ export default function ThreadTerminalDrawer({
   );
   const drawerRef = useRef<HTMLElement | null>(null);
   const [drawerLayout, setDrawerLayout] = useState(() => readDrawerLayout(null));
-  const maxDrawerHeight = resolveTerminalDrawerMaxHeight({ ...drawerLayout, composerHeight });
+  // What the drawer leaves the chat: its composer and, in the new design, the gap between panels.
+  const reservedHeight = composerHeight + (framed ? FRAME_PANEL_GAP : 0);
+  const maxDrawerHeight = resolveTerminalDrawerMaxHeight({
+    ...drawerLayout,
+    composerHeight: reservedHeight,
+  });
   const drawerHeight = clampDrawerHeight(height, maxDrawerHeight);
   // A drag only writes the drawer's style; the store hears the height once, at
   // pointerup. The custom property outranks the rendered height while it is set.
@@ -1775,7 +1787,7 @@ export default function ThreadTerminalDrawer({
     (normalizedTerminalIds.length > 0 ? [resolvedActiveTerminalId] : []);
   const splitDirection =
     resolvedTerminalGroups[resolvedActiveGroupIndex]?.splitDirection ?? "horizontal";
-  const hasTerminalSidebar = normalizedTerminalIds.length > 1;
+  const hasTerminalSidebar = normalizedTerminalIds.length > 1 && !framed;
   const showGroupHeaders =
     resolvedTerminalGroups.length > 1 ||
     resolvedTerminalGroups.some((terminalGroup) => terminalGroup.terminalIds.length > 1);
@@ -1883,7 +1895,7 @@ export default function ThreadTerminalDrawer({
       if (resizeState) {
         const liveHeight = clampDrawerHeight(
           resizeState.height,
-          resolveTerminalDrawerMaxHeight({ ...layout, composerHeight }),
+          resolveTerminalDrawerMaxHeight({ ...layout, composerHeight: reservedHeight }),
         );
         if (liveHeight !== resizeState.height) {
           resizeState.height = liveHeight;
@@ -1927,6 +1939,36 @@ export default function ThreadTerminalDrawer({
     />
   );
 
+  const drawerClass = cn(
+    "relative flex min-w-0 flex-col overflow-hidden bg-background",
+    isPanel
+      ? "h-full flex-1"
+      : framed
+        ? cn("z-45 shrink-0", FRAME_PANEL_CLASS)
+        : "z-45 shrink-0 border-t border-border/80",
+  );
+  const terminalTabs = framed ? (
+    <TerminalTabs
+      groups={resolvedTerminalGroups}
+      activeTerminalId={resolvedActiveTerminalId}
+      labelById={terminalLabelById}
+      canOperate={canOperateTerminal}
+      canSplit={!hasReachedSplitLimit}
+      labels={{
+        new: newTerminalActionLabel,
+        split: splitTerminalActionLabel,
+        splitVertical: splitTerminalVerticalActionLabel,
+        close: closeTerminalActionLabel,
+      }}
+      onSelect={onActiveTerminalChange}
+      onClose={confirmCloseTerminal}
+      onNew={onNewTerminalAction}
+      onSplit={onSplitTerminalAction}
+      onSplitVertical={onSplitTerminalVerticalAction}
+      onHide={onHide}
+    />
+  ) : null;
+
   if (normalizedTerminalIds.length === 0) {
     return (
       <aside
@@ -1934,13 +1976,11 @@ export default function ThreadTerminalDrawer({
         {...(!isPanel && visible ? terminalArea : {})}
         data-thread-terminal-drawer
         data-terminal-owner={isPanel ? "right-panel" : "drawer"}
-        className={cn(
-          "relative flex min-w-0 flex-col overflow-hidden bg-background",
-          isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-border/80",
-        )}
+        className={drawerClass}
         style={isPanel ? undefined : { height: `var(${DRAG_HEIGHT_PROPERTY}, ${drawerHeight}px)` }}
       >
         {resizeHandle}
+        {terminalTabs}
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center text-sm text-muted-foreground">
           <p>
             <T>No terminal sessions for this thread yet.</T>
@@ -1964,15 +2004,13 @@ export default function ThreadTerminalDrawer({
       {...(!isPanel && visible ? terminalArea : {})}
       data-thread-terminal-drawer
       data-terminal-owner={isPanel ? "right-panel" : "drawer"}
-      className={cn(
-        "relative flex min-w-0 flex-col overflow-hidden bg-background",
-        isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-border/80",
-      )}
+      className={drawerClass}
       style={isPanel ? undefined : { height: `var(${DRAG_HEIGHT_PROPERTY}, ${drawerHeight}px)` }}
     >
       {resizeHandle}
+      {terminalTabs}
 
-      {!hasTerminalSidebar && (
+      {!hasTerminalSidebar && !framed && (
         <div className="pointer-events-none absolute right-2 top-2 z-20">
           <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
             <TerminalActionButton

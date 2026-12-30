@@ -27889,5 +27889,19 @@
   "c28af9ca36ae37ef": ["Inicio, ", ["server"]],
   "159b2296d14d5928": "Chats",
   "e0817aa107ea1d3d": "El equipo",
-  "d1c2b2f918ea6131": "Elegir los iconos de la columna"
+  "d1c2b2f918ea6131": "Elegir los iconos de la columna",
+  "40e87b26054f143d": "Cerrar panel",
+  "e2550d1d5f21fd6c": "El código",
+  "19fdff6f58e677ea": "El hilo",
+  "6bec74bca6af9f44": "Dónde se ejecuta",
+  "0ad6e26fba455611": "Archivos modificados",
+  "e04f13145dc71ca0": "Pasos",
+  "d2153eefca9f01ef": [["done"], " de ", ["total"]],
+  "a2e0a54e208cbf35": "Conversación",
+  "79a836452d013ac9": [["usedTokens"], " tokens"],
+  "956dcca4ccfb9ba6": [["used"], " % llena"],
+  "b37ce41edd72b91c": "Terminales",
+  "7b884e706655aa55": "Más acciones del terminal",
+  "9def2843bdda4fe1": "Ocultar el terminal",
+  "70c959a28eca0202": "Elige qué muestra la pestaña Detalles. En la pestaña, haz clic derecho para ver esta lista o arrastra un elemento para moverlo."
 }

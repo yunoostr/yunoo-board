@@ -29856,5 +29856,19 @@
   "c28af9ca36ae37ef": ["Strona główna, ", ["server"]],
   "159b2296d14d5928": "Czaty",
   "e0817aa107ea1d3d": "Zespół",
-  "d1c2b2f918ea6131": "Wybierz ikony kolumny"
+  "d1c2b2f918ea6131": "Wybierz ikony kolumny",
+  "40e87b26054f143d": "Zamknij panel",
+  "e2550d1d5f21fd6c": "Kod",
+  "19fdff6f58e677ea": "Wątek",
+  "6bec74bca6af9f44": "Gdzie działa",
+  "0ad6e26fba455611": "Zmienione pliki",
+  "e04f13145dc71ca0": "Kroki",
+  "d2153eefca9f01ef": [["done"], " z ", ["total"]],
+  "a2e0a54e208cbf35": "Rozmowa",
+  "79a836452d013ac9": [["usedTokens"], " tokenów"],
+  "956dcca4ccfb9ba6": ["zapełniona w ", ["used"], "%"],
+  "b37ce41edd72b91c": "Terminale",
+  "7b884e706655aa55": "Więcej działań terminala",
+  "9def2843bdda4fe1": "Ukryj terminal",
+  "70c959a28eca0202": "Wybierz, co pokazuje karta Szczegóły. Na karcie kliknij prawym przyciskiem, aby otworzyć tę listę, lub przeciągnij element, aby go przenieść."
 }

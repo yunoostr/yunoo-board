@@ -28079,5 +28079,19 @@
   "c28af9ca36ae37ef": ["Accueil, ", ["server"]],
   "159b2296d14d5928": "Discussions",
   "e0817aa107ea1d3d": "L'équipe",
-  "d1c2b2f918ea6131": "Choisir les icônes de la colonne"
+  "d1c2b2f918ea6131": "Choisir les icônes de la colonne",
+  "40e87b26054f143d": "Fermer le panneau",
+  "e2550d1d5f21fd6c": "Le code",
+  "19fdff6f58e677ea": "Le fil",
+  "6bec74bca6af9f44": "Où ça tourne",
+  "0ad6e26fba455611": "Fichiers modifiés",
+  "e04f13145dc71ca0": "Étapes",
+  "d2153eefca9f01ef": [["done"], " sur ", ["total"]],
+  "a2e0a54e208cbf35": "Conversation",
+  "79a836452d013ac9": [["usedTokens"], " jetons"],
+  "956dcca4ccfb9ba6": [["used"], " % remplie"],
+  "b37ce41edd72b91c": "Terminaux",
+  "7b884e706655aa55": "Autres actions du terminal",
+  "9def2843bdda4fe1": "Masquer le terminal",
+  "70c959a28eca0202": "Choisissez ce qu'affiche l'onglet Détails. Dans l'onglet, faites un clic droit pour retrouver cette liste, ou faites glisser un élément pour le déplacer."
 }

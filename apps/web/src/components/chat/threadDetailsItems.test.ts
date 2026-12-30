@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isDefaultThreadDetailsVisibility,
   moveThreadDetailsBlock,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
@@ -34,6 +35,18 @@ describe("thread details items", () => {
     expect(visibility.servers).toBe(true);
     expect(visibility.gitActions).toBe(row.gitActions);
     expect(visibility.repositories).toBe(false);
+  });
+
+  it("shows steps and the conversation's fill by default in the new design only", () => {
+    const settings = { threadDetailsItems: {}, threadDetailsUsageEnabled: false };
+    const visibility = resolveThreadDetailsVisibility({ ...settings, newDesignEnabled: true });
+    expect(visibility).toMatchObject({ tasks: true, context: true, usage: false });
+    expect(isDefaultThreadDetailsVisibility(visibility, { newDesignEnabled: true })).toBe(true);
+    expect(isDefaultThreadDetailsVisibility(visibility)).toBe(false);
+    expect(resolveThreadDetailsVisibility(settings)).toMatchObject({
+      tasks: false,
+      context: false,
+    });
   });
 
   it.each([{}, { gitActions: false }])(

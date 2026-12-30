@@ -27656,5 +27656,19 @@
   "c28af9ca36ae37ef": ["Hem, ", ["server"]],
   "159b2296d14d5928": "Chattar",
   "e0817aa107ea1d3d": "Teamet",
-  "d1c2b2f918ea6131": "Välj kolumnens ikoner"
+  "d1c2b2f918ea6131": "Välj kolumnens ikoner",
+  "40e87b26054f143d": "Stäng panelen",
+  "e2550d1d5f21fd6c": "Koden",
+  "19fdff6f58e677ea": "Tråden",
+  "6bec74bca6af9f44": "Var det körs",
+  "0ad6e26fba455611": "Ändrade filer",
+  "e04f13145dc71ca0": "Steg",
+  "d2153eefca9f01ef": [["done"], " av ", ["total"]],
+  "a2e0a54e208cbf35": "Konversation",
+  "79a836452d013ac9": [["usedTokens"], " token"],
+  "956dcca4ccfb9ba6": [["used"], " % full"],
+  "b37ce41edd72b91c": "Terminaler",
+  "7b884e706655aa55": "Fler terminalåtgärder",
+  "9def2843bdda4fe1": "Dölj terminalen",
+  "70c959a28eca0202": "Välj vad fliken Detaljer visar. Högerklicka i fliken för den här listan eller dra ett objekt för att flytta det."
 }

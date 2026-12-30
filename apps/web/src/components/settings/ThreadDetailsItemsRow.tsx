@@ -21,13 +21,18 @@ export function ThreadDetailsItemsRow() {
   const searchableSetting = useSearchableSetting();
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
+  const newDesignEnabled = useClientSettings((settings) => settings.newDesignEnabled);
   const enabled = THREAD_DETAILS_ITEMS.filter((item) => visibility[item.id]).length;
   return (
     <SettingsRow
       {...searchableSetting("thread-details-items")}
-      description={gt`Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.`}
+      description={
+        newDesignEnabled
+          ? gt`Choose what the Details tab shows. In the tab, right-click for this list or drag an item to move it.`
+          : gt`Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.`
+      }
       resetAction={
-        isDefaultThreadDetailsVisibility(visibility) &&
+        isDefaultThreadDetailsVisibility(visibility, { newDesignEnabled }) &&
         isDefaultThreadDetailsOrder(order) ? null : (
           <SettingResetButton
             ariaLabel={gt`Reset thread details to default`}

@@ -310,6 +310,8 @@ interface RightPanelStoreState {
     snapshotId: string | symbol,
   ) => void;
   show: (ref: ScopedThreadRef) => void;
+  /** Opens the panel with no surface chosen: the new design shows the thread's details there. */
+  showDetails: (ref: ScopedThreadRef) => void;
   close: (ref: ScopedThreadRef) => void;
   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
   toggleVisibility: (ref: ScopedThreadRef) => void;
@@ -1653,6 +1655,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) =>
             current.isOpen ? current : openedByHand(current),
+          ),
+        ),
+      showDetails: (ref) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) =>
+            current.isOpen && current.activeSurfaceId === null
+              ? current
+              : { ...current, isOpen: true, activeSurfaceId: null },
           ),
         ),
       close: (ref) =>
