@@ -3,6 +3,12 @@
 import * as NodeCrypto from "node:crypto";
 
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import {
+  autoLayoutOf,
+  type DesignAutoLayout,
+  type DesignSizing,
+  sizingOf,
+} from "@yunoo/shared/designLayout";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
 import { isObject } from "./botSettings.ts";
@@ -63,18 +69,28 @@ export const quoted = (text: string, longest = 40) => {
 
 export const shown = (value: number) => String(Math.round(value * 100) / 100);
 
-export const textOf = (props: DesignProps): string =>
-  isObject(props.runs)
-    ? Object.entries(props.runs)
+interface Run {
+  readonly text: string;
+  /** Only where it differs from the whole text. */
+  readonly settings: DesignProps;
+}
+
+/** The parts of a text, in order. */
+export const runsOf = ({ runs }: DesignProps): ReadonlyArray<Run> =>
+  isObject(runs)
+    ? Object.entries(runs)
         .flatMap(([id, run]) =>
           isObject(run) && typeof run.order === "string" && typeof run.text === "string"
-            ? [{ id, order: run.order, text: run.text }]
+            ? [{ id, order: run.order, text: run.text, settings: run }]
             : [],
         )
         .toSorted(compareDesignSiblings)
-        .map(({ text }) => text)
-        .join("")
-    : "";
+    : [];
+
+export const textOf = (props: DesignProps): string =>
+  runsOf(props)
+    .map(({ text }) => text)
+    .join("");
 
 const numberOf = (props: DesignProps, setting: string) => {
   const value = props[setting];
@@ -88,16 +104,40 @@ export const boxOf = ({ props }: DesignElement) => ({
   height: numberOf(props, "height"),
 });
 
+/** `342×32`, with fill or hug for a side that follows its frame or what it holds. */
+export const sizeShown = (element: DesignElement, holder: DesignAutoLayout | null) => {
+  const { width, height } = boxOf(element);
+  const sizing = sizingOf(element, holder);
+  const isAuto = holder !== null || autoLayoutOf(element) !== null;
+  // A text that a screen measures says so while no size of it is known.
+  const isMeasured = element.props.grow === "width" || element.props.grow === "height";
+  const side = (follows: DesignSizing, length: number | undefined) =>
+    follows !== "fixed" && (isAuto || (isMeasured && length === undefined))
+      ? follows
+      : length === undefined
+        ? undefined
+        : shown(length);
+  const [across, down] = [side(sizing.horizontal, width), side(sizing.vertical, height)];
+  return across === undefined || down === undefined ? undefined : `${across}×${down}`;
+};
+
 /** `k3f9 text "Title" v2 24,60 342×32 "Good morning"` */
-const line = (element: DesignElement, depth: number, inside: DesignInside | undefined) => {
+const line = (
+  element: DesignElement,
+  depth: number,
+  inside: DesignInside | undefined,
+  holder: DesignAutoLayout | null,
+) => {
   const { id, type, version, props } = element;
-  const { x, y, width, height } = boxOf(element);
+  const { x, y } = boxOf(element);
   return [
     `${" ".repeat(depth)}${id} ${quoted(type).slice(1, -1)}`,
     typeof props.name === "string" ? quoted(props.name) : undefined,
     `v${version}`,
-    type === "page" ? undefined : `${shown(x)},${shown(y)}`,
-    width === undefined || height === undefined ? undefined : `${shown(width)}×${shown(height)}`,
+    // Where its frame puts it, its x and y say nothing.
+    type === "page" || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
+    sizeShown(element, holder),
+    autoLayoutOf(element)?.direction,
     props.hidden === true ? "hidden" : undefined,
     props.locked === true ? "locked" : undefined,
     type === "text" ? `text ${quoted(textOf(props))}` : undefined,
@@ -135,7 +175,10 @@ export const listDesign = (
   return {
     total: all.length,
     elements: part
-      .map(({ element, depth }) => line(element, depth, tree.insideOf(element.id)))
+      .map(({ element, depth }) => {
+        const holder = element.parentId === null ? undefined : tree.get(element.parentId);
+        return line(element, depth, tree.insideOf(element.id), autoLayoutOf(holder));
+      })
       .join("\n"),
     ...(last !== undefined && start + limit < all.length && { next: last.element.id }),
   };

@@ -389,7 +389,7 @@ export function DesignEditor({
     const isHere = place === undefined || place.page === tree.page;
     const on = isHere ? tree : designTree(saved, place.page, fonts);
     const { operations, ids, rect } = pasteDesign(on, copied, place?.at ?? camera?.get() ?? MIDDLE);
-    if (!change(operations) || !isHere) return;
+    if (!change(operations) || !isHere || (place !== undefined && isBusy())) return;
     setSelection(ids);
     setTool("select");
     move((view, within) => revealed(view, rect, within));
@@ -403,6 +403,11 @@ export function DesignEditor({
     onChange: change,
     onDone: focusCanvas,
   });
+  /**
+   * Whether the hands are on something else by the time an image is there: words being written, here
+   * or in the conversation, a crop or a path. Selecting the image would end it, or take its keys.
+   */
+  const isBusy = () => isEditableFocused() || crop.open !== null || pen.state !== null;
   const images = useDesignImages({
     source,
     tree,
@@ -413,6 +418,7 @@ export function DesignEditor({
     canvas,
     change,
     onSelect: (ids) => {
+      if (isBusy()) return;
       setSelection(ids);
       setTool("select");
       focusCanvas();

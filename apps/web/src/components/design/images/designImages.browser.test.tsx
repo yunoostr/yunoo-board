@@ -329,6 +329,49 @@ it("puts a copy on the page it was pasted on, when another one is open by then",
   expect(sent.mock.calls[0]![0]).toMatchObject([{ type: "create", parentId: "board" }]);
 });
 
+it.each([
+  ["a dropped image", () => drop(new File([photo], "sea.png"), "board")],
+  ["a copy", () => pasteFromElsewhere()],
+] as const)("leaves the keys to a message being written when %s is there", async (_, bring) => {
+  await using screen = await open();
+  const answer = holdServer();
+  bring();
+  await isAsked();
+  const message = document.createElement("textarea");
+  screen.container.append(message);
+  message.focus();
+  await userEvent.keyboard("vr");
+  answer();
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  await screen.show(new Map(DRAWN));
+  await userEvent.keyboard("{Backspace}s");
+  expect(message.value).toBe("vs");
+  expect(sent).toHaveBeenCalledTimes(1);
+});
+
+it("does not end a text being written on the drawing when an image is there", async () => {
+  const words = [
+    "words",
+    "board",
+    "text",
+    { x: 20, y: 130, width: 160, height: 30, fontSize: 16, text: "Low" },
+  ] as const;
+  const drawing = new Map([...DRAWN, ...without(fileOf(words), "page")]);
+  await using screen = await open(true, drawing);
+  const answer = holdServer();
+  drop(new File([photo], "sea.png"), "board");
+  await isAsked();
+  await drawn("words").dblClick({ force: true });
+  await userEvent.keyboard("{End} tide");
+  const writing = document.activeElement;
+  expect(writing?.textContent).toContain("tide");
+  answer();
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  await screen.show(new Map(drawing));
+  expect(document.activeElement).toBe(writing);
+  expect(sent.mock.calls[0]![0]).toMatchObject([{ type: "create", elementType: "image" }]);
+});
+
 const replace = async (screen: Awaited<ReturnType<typeof open>>) => {
   await select("picture");
   await screen.getByRole("button", { name: "Replace" }).click();

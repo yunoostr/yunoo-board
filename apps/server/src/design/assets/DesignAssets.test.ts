@@ -375,3 +375,27 @@ it.effect("reads an attached image once in a call, however many elements show it
     assert.equal(reads, 1);
   }).pipe(Effect.provide(layerWorld(world)));
 });
+
+it.effect("knows how large a bot's image is in a frame that lays it out", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const attachment = yield* withPhoto(world, "own");
+    const { data } = yield* ask("design_create", {
+      elements: [
+        { key: "frame", type: "frame", settings: { layout: { mode: "column", gap: 10 } } },
+        { type: "image", settings: { attachment }, parent: "frame" },
+        { type: "rectangle", settings: { width: 10, height: 10 }, parent: "frame" },
+      ],
+    });
+    const [frame, , under] = data.created;
+    const freed = yield* ask("design_update", {
+      id: frame!.id,
+      version: 1,
+      settings: { layout: null },
+    });
+    assert.isFalse(freed.isError, freed.text);
+    assert.notProperty(freed.data, "note");
+    assert.deepInclude((yield* inFile(under!.id))!.props, { y: 490 });
+    assert.deepInclude((yield* inFile(frame!.id))!.props, { width: 640, height: 500 });
+  }).pipe(Effect.provide(layerWorld(world)));
+});

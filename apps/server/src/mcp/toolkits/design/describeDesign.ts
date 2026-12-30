@@ -5,9 +5,11 @@
  */
 import type { DesignElement } from "@yunoo/contracts";
 import { designFontNamed } from "@yunoo/shared/designFonts";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import { isObject, valuesOf } from "./botSettings.ts";
-import { boxOf, type DesignTree, quoted, shown, textOf } from "./designTree.ts";
+import { boxOf, type DesignTree, quoted, shown, sizeShown, textOf } from "./designTree.ts";
+import { withEstimate } from "./textSizes.ts";
 
 const MAX_PROBLEMS = 20;
 /** Each is compared with those around it, so a crowded page takes long. */
@@ -22,10 +24,7 @@ const nameOf = ({ id, type, props }: DesignElement) =>
   typeof props.name === "string" ? `${quoted(props.name)} (${id})` : `the ${type} ${id}`;
 
 /** Whether the element places what it holds itself, whatever their x and y. */
-const laysOut = ({ type, props }: DesignElement) =>
-  type === "frame" &&
-  isObject(props.layout) &&
-  (props.layout.mode === "row" || props.layout.mode === "column");
+const laysOut = (element: DesignElement) => autoLayoutOf(element) !== null;
 
 interface Box {
   readonly x: number;
@@ -87,7 +86,7 @@ const holds = (outer: Box, inner: Box) =>
 /** The plain color right behind an element; undefined when it is something else, or not known. */
 const colorBehind = (tree: DesignTree, element: DesignElement): string | undefined => {
   let at = element;
-  let box = fixedBox(at, parentOf(tree, at));
+  let box = fixedBox(withEstimate(element), parentOf(tree, at));
   while (box !== undefined) {
     const parent = parentOf(tree, at);
     if (parent === undefined) return;
@@ -131,7 +130,8 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
   if (!isSeen(element))
     return [`${name} is ${props.hidden === true ? "hidden" : "fully see-through"}.`];
   const { width, height } = boxOf(element);
-  const box = fixedBox(element, parent);
+  const measured = withEstimate(element);
+  const box = fixedBox(measured, parent);
   const text = type === "text" ? textOf(props) : "";
   if (type === "text" && text.trim() === "") found.push(`${name} has no text.`);
   for (const font of type === "text" ? new Set(valuesOf("fontFamily", props)) : []) {
@@ -169,10 +169,17 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
       ["right", outer.width === undefined ? 0 : box.x + box.width - outer.width],
       ["bottom", outer.height === undefined ? 0 : box.y + box.height - outer.height],
     ] as const;
+    // An estimate has to be past by more than a letter to say something.
+    const isEstimated = measured !== element;
+    const least = !isEstimated
+      ? 0.5
+      : typeof props.fontSize === "number"
+        ? props.fontSize
+        : DEFAULT_FONT_SIZE;
     for (const [edge, by] of past) {
-      if (by > 0.5) {
+      if (by > least) {
         found.push(
-          `${name} goes ${shown(by)} past the ${edge} edge of ${nameOf(parent)}${parent.props.overflow === true ? "" : ", where it is cut"}.`,
+          `${name} goes ${isEstimated ? `about ${shown(Math.round(by))}` : shown(by)} past the ${edge} edge of ${nameOf(parent)}${parent.props.overflow === true ? "" : ", where it is cut"}.`,
         );
       }
     }
@@ -206,7 +213,7 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
 
 export const describeDesign = (tree: DesignTree, element: DesignElement): string => {
   const parent = parentOf(tree, element);
-  const { x, y, width, height } = boxOf(element);
+  const { x, y } = boxOf(element);
   const inside = tree.insideOf(element.id);
   const problems: Array<string> = [];
   let more = 0;
@@ -226,8 +233,8 @@ export const describeDesign = (tree: DesignTree, element: DesignElement): string
     if (isSeen(each)) for (const child of tree.childrenOf(each.id)) look(child);
   };
   look(element);
-  const size =
-    width === undefined || height === undefined ? "" : `, ${shown(width)}×${shown(height)}`;
+  const measured = sizeShown(element, autoLayoutOf(parent));
+  const size = measured === undefined ? "" : `, ${measured}`;
   const siblings = parent === undefined ? [] : tree.childrenOf(parent.id);
   const place =
     parent === undefined

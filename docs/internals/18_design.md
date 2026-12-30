@@ -338,7 +338,7 @@ batch, so one undo.
 
 A frame is free, or `layout.mode` is `row` or `column`. What it holds is then placed by
 [`designLayout.ts`](../../packages/shared/src/designLayout.ts): the rules of CSS flexbox for the few
-settings there are, without a browser, so that the server can use them too.
+settings there are, without a browser. The canvas and the server both use it.
 
 - **`designTree` puts the result in `node.box`**, so the canvas, the guides, the layers, exports and
   old versions all see the same places. Never read the `x`, `y`, `width` or `height` of a setting for
@@ -482,6 +482,17 @@ project, and take no other target. While Design is off they are not listed, and 
 - **A bot brings in no address and no style.** It may name an image its design file already uses, or
   one attached to its own conversation (`attachment`), and a font only by the name of one that comes
   with Yunoo.
+- **A layout given or ended by a bot does what it does by hand** (`designPlaces.ts`): elements are put in
+  the order they are read, or keep their places. It groups and straightens nothing. It is refused
+  when that would move an element the user locked right in that frame, as far as the server can tell
+  from sizes it may have estimated. Another gap, a larger neighbor, another order or a frame around it
+  still moves a locked element, and so does arranging a group that holds one.
+- **The server cannot measure a text** (`textSizes.ts`): it takes the size a screen saved, or
+  estimates it from the usual width of a letter in its font, and then the answer says so. A bot that
+  changes what the size depends on takes the saved one away, so no later call believes it. An
+  estimate is never saved as the size of a text: one that has none and leaves such a frame is told to
+  grow (`grow`), so the screen measures it.
+- **The list gives no x and y for what a frame lays out**, and `fill` or `hug` in place of a size.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
   the element. A revision would not do: the bot also learns newer ones from its other calls, without
   seeing what they changed.
