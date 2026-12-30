@@ -12,6 +12,7 @@
     "./designImage": "./src/designImage.ts",
     "./designLayout": "./src/designLayout.ts",
     "./designLibrary": "./src/designLibrary.ts",
+    "./designMask": "./src/designMask.ts",
     "./designNotes": "./src/designNotes.ts",
     "./designOrder": "./src/designOrder.ts",
     "./designPath": "./src/designPath.ts",

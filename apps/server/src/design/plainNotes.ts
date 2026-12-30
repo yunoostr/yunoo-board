@@ -5,6 +5,7 @@
 import { type DesignElement, DesignElementId } from "@yunoo/contracts";
 import { isRoutedLine } from "@yunoo/shared/designArrows";
 import { withoutCombinations } from "@yunoo/shared/designCombine";
+import { withoutMasks } from "@yunoo/shared/designMask";
 import { DESIGN_NOTE, isDesignNote } from "@yunoo/shared/designNotes";
 
 import { placesOf } from "../mcp/toolkits/design/designPlaces.ts";
@@ -33,8 +34,8 @@ export const forFormat = (
   known: number,
   elements: ReadonlyArray<DesignElement>,
 ): ReadonlyArray<DesignElement> => {
-  const combined = known < 4 ? withoutCombinations(elements) : elements;
-  return known < 5 ? withoutNotes(combined) : combined;
+  const whole = known < 4 ? withoutMasks(withoutCombinations(elements), elements) : elements;
+  return known < 5 ? withoutNotes(whole) : whole;
 };
 
 function withoutNotes(elements: ReadonlyArray<DesignElement>): ReadonlyArray<DesignElement> {

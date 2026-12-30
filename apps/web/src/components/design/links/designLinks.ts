@@ -3,6 +3,7 @@ import { type DesignLink, designLinkOf, isDesignScreen } from "@yunoo/shared/des
 
 import type { DesignNode, DesignTree } from "../designTree";
 import type { DesignRect } from "../designView";
+import { shownIn } from "../mask/maskNode";
 
 /** The screens of the page, from back to front. */
 export const screensOf = ({ top }: DesignTree): ReadonlyArray<DesignNode> =>
@@ -26,8 +27,9 @@ export const linkedAmong = (nodes: ReadonlyArray<DesignNode>): ReadonlyArray<Lin
   nodes.flatMap((node) => {
     if (node.element.props.hidden === true) return [];
     const link = designLinkOf(node.element.props);
-    // Shapes that are combined into one have no place of their own to press.
-    const inside = linkedAmong((node.combined?.node ?? node).children);
+    // Shapes that are combined into one, or that cut the others, are not there to press.
+    const { children, mask } = node.combined?.node ?? node;
+    const inside = linkedAmong(shownIn(children, mask));
     return link === null ? inside : [{ node, link }, ...inside];
   });
 

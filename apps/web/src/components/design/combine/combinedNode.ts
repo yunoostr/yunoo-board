@@ -24,6 +24,7 @@ import {
 } from "../designGeometry";
 import type { DesignNode } from "../designTree";
 import type { DesignRect } from "../designView";
+import { shownIn } from "../mask/maskNode";
 
 export interface CombinedNode {
   /**
@@ -98,11 +99,12 @@ export function nodeAt(node: DesignNode, box: DesignBox): DesignNode {
   return { ...node, box, combined: { ...node.combined, node: { ...drawn, box: at } } };
 }
 
-/** With what each combination draws in its place, for what only knows how to draw. */
+/** Without the shapes that are not drawn, and with what each combination draws, for an export. */
 export function asDrawn(node: DesignNode): DesignNode {
   if (node.combined !== undefined) return asDrawn(node.combined.node);
-  const children = node.children.map(asDrawn);
-  return children.every((child, index) => child === node.children[index])
+  const children = shownIn(node.children, node.mask).map(asDrawn);
+  return children.length === node.children.length &&
+    children.every((child, index) => child === node.children[index])
     ? node
     : { ...node, children };
 }
