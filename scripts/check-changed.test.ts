@@ -115,6 +115,12 @@ describe("check:changed", () => {
     assert.isTrue(decide(["scripts/smoke-desktop-app.ts"], packages, false).outputs.build);
   });
 
+  it("tests the phone for a change of the drawing it builds from the web app", () => {
+    const testsPhone = (file: string) => decide([file], readWorkspace(), false).outputs.test_mobile;
+    assert.isTrue(testsPhone("apps/web/src/components/design/DesignShape.tsx"));
+    assert.isFalse(testsPhone("apps/web/src/components/chat/ChatView.tsx"));
+  });
+
   it("tests and builds the server package for a change under apps/server", () => {
     const { affected, outputs } = decide(
       ["apps/server/src/cli/install.ts"],

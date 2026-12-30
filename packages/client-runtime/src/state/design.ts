@@ -188,7 +188,7 @@ export function createDesignEnvironmentAtoms<R, E>(
   const file = createEnvironmentSubscriptionAtomFamily(runtime, {
     label: "environment-data:design:file",
     retryFailureOnNewSession: true,
-    subscribe: ({ target }: Pick<DesignSubscribeInput, "target">) =>
+    subscribe: ({ target }: Pick<DesignSubscribeInput, "target">, environmentId: EnvironmentId) =>
       subscribe(WS_METHODS.designSubscribe, { target, format: DESIGN_FORMAT }).pipe(
         Stream.scan(() => NOTHING, followDesign),
         Stream.map((state) => state.file),
@@ -198,6 +198,7 @@ export function createDesignEnvironmentAtoms<R, E>(
         options.keepOnDevice === true
           ? keepLast(keptFiles, keptKey(target), KEEP_PAUSE)
           : (files) => files,
+        emptyWhileAccessEnded<DesignFile | null>(environmentId, null),
       ),
   });
   return {

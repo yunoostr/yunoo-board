@@ -142,7 +142,8 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@yunoo/mobile... --filter=@yunoo/scripts...
+          # The web app too: Metro builds the design view from its source and its fonts.
+          install-args: --filter=@yunoo/mobile... --filter=@yunoo/web... --filter=@yunoo/scripts...
           save-pnpm-store: false
 
       # Before anything reads an Expo key. It runs in this job, not in one of its own, so a rerun of

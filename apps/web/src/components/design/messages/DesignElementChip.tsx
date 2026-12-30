@@ -29,7 +29,7 @@ function useElementNow({
   const isOn = designAvailability(config) === "on";
   return useEnvironmentQuerySelector(
     isOn ? designEnvironment.file({ environmentId, input: { target: design } }) : null,
-    (result: AsyncResult.AsyncResult<DesignFile, unknown>) => {
+    (result: AsyncResult.AsyncResult<DesignFile | null, unknown>) => {
       const file = AsyncResult.getOrElse(result, () => null);
       return file === null ? undefined : (file.elements.get(elementId) ?? null);
     },
