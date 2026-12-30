@@ -1201,7 +1201,7 @@ export default function Sidebar({
   // Hold dropped rows until server placement is confirmed; block another pickup from replacing the hold.
   const [optimisticDrop, setOptimisticDrop] = useState<SidebarOptimisticDrop | null>(null);
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
-  const [threadSearchQuery, setThreadSearchQuery] = useState("");
+  const [typedSearchQuery, setThreadSearchQuery] = useState("");
   const [searchHighlightKey, setSearchHighlightKey] = useState<string | null>(null);
   const [scrollActiveSearchResult, setScrollActiveSearchResult] = useState(true);
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
@@ -1278,12 +1278,19 @@ export default function Sidebar({
   const archivedProjectKeys = new Set(
     projectGroups.filter((project) => project.archived).map((project) => project.projectKey),
   );
-  const chosenProjectScopeKeys = resolveSidebarProjectScopeKeys({
-    groups: projectGroups,
-    keys: persistedProjectScopeKeys,
-    settings: projectGroupingSettings,
-    canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
-  }).filter((key) => !archivedProjectKeys.has(key));
+  const sidebarMode = useClientSettings((s) => s.sidebarMode);
+  const bar = botBar !== undefined && sidebarMode === "bots" ? botBar : null;
+  // The new bar has no project picker and no search field: a project chosen or words typed where
+  // they are do nothing in it, and are found again there.
+  const chosenProjectScopeKeys =
+    bar !== null
+      ? []
+      : resolveSidebarProjectScopeKeys({
+          groups: projectGroups,
+          keys: persistedProjectScopeKeys,
+          settings: projectGroupingSettings,
+          canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+        }).filter((key) => !archivedProjectKeys.has(key));
   const chosenProjectGroups = scopeGroups.filter((project) =>
     chosenProjectScopeKeys.includes(project.projectKey),
   );
@@ -1297,12 +1304,11 @@ export default function Sidebar({
             ),
           ),
         );
+  const threadSearchQuery = bar !== null ? "" : typedSearchQuery;
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
   const sidebarBots = useSidebarBots();
   const { entries: environmentBots, lists: botLists, waiting: botsWaiting } = sidebarBots;
-  const sidebarMode = useClientSettings((s) => s.sidebarMode);
-  const bar = botBar !== undefined && sidebarMode === "bots" ? botBar : null;
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   // The bots mode files a bot's threads under the bot; the threads mode lists no bot, so no main
   // chat. The bar's search still finds what either leaves out.
@@ -1353,8 +1359,7 @@ export default function Sidebar({
         ? threads.find((candidate) => threadShellKey(candidate) === key)
         : undefined,
   });
-  // The new bar has no project picker: a project chosen in the current design hides nothing there.
-  const projectScopeKeys = revealWidensScope || bar !== null ? [] : chosenProjectScopeKeys;
+  const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
   const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
   const toggleProjectScopeKey = (key: string) =>
     setProjectScopeKeys(
@@ -3396,9 +3401,9 @@ export default function Sidebar({
               ...(groups ? { grouped: !!thread.group, groups } : {}),
               ...(bots ? { bots } : {}),
               branch: thread.branch ?? null,
-              // An archived project is not a filter choice.
+              // An archived project is not a filter choice, and the new bar has no filter.
               projectFilter:
-                threadProjectGroup && !threadProjectGroup.archived
+                threadProjectGroup && !threadProjectGroup.archived && bar === null
                   ? {
                       label: threadProjectGroup.displayName,
                       isActive: projectScopeKeys.includes(threadProjectGroup.projectKey),
