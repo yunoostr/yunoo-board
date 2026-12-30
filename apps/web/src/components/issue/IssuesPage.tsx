@@ -608,6 +608,9 @@ export function IssuesPage() {
   const renderedSurface = presence.value?.activeSurface ?? null;
   // The list stays mounted under an open issue, at the row it was opened from.
   const covered = ticket !== null || (framed && rightPanelState.isOpen && panelSurface !== null);
+  // The Linear source keeps its own list, under the issue it opens.
+  const [linearTab, setLinearTab] = useState<HTMLElement | null>(null);
+  const linearTicket = framed && linearOnly && search.linearIssueId !== undefined;
   const panelEnvironmentId =
     (renderedSurface?.environmentId as EnvironmentId | undefined) ??
     capableEnvironments[0]?.environmentId ??
@@ -1120,7 +1123,7 @@ export function IssuesPage() {
           onPlace={selectPlace}
         />
       </FrameList>
-      {covered ? null : (
+      {covered || linearTicket ? null : (
         <FrameTopRow>
           {yunooOnly || linearOnly ? (
             <header className="flex items-center gap-3">{breadcrumb}</header>
@@ -1137,7 +1140,7 @@ export function IssuesPage() {
           )}
         </FrameTopRow>
       )}
-      {covered ? null : (
+      {covered || linearTicket ? null : (
         <FrameTools>
           <div className="flex h-full items-center gap-1" data-workspace-titlebar-controls>
             {listTools}
@@ -1198,11 +1201,23 @@ export function IssuesPage() {
             </WorkspacePageHeader>
           )}
 
+          {linearTicket ? (
+            <>
+              <FrameTopRow>
+                <div className="flex items-center gap-1.5">
+                  <BackToIssues onBack={closeTicket} />
+                  <span ref={setLinearTab} className="flex min-w-0" />
+                </div>
+              </FrameTopRow>
+              <CloseTicket onClose={closeTicket} />
+            </>
+          ) : null}
           {linearOnly ? (
             <div className="flex min-h-0 flex-1">
               <LinearIssuesView
                 selectedIssueId={search.linearIssueId}
                 onSelect={(linearIssueId) => updateSearch({ linearIssueId })}
+                tabSlot={linearTab}
                 leading={<FilterMenu {...sourceMenu} />}
               />
             </div>

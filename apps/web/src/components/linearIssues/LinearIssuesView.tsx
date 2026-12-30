@@ -40,6 +40,7 @@ import {
   ListIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "~/lib/utils";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -55,6 +56,8 @@ import {
 import { useEnvironmentQueryData } from "~/state/query";
 import { OWNS_KEYS } from "../inbox/useInboxShortcut";
 import { IssueDetailPanel } from "../issue/IssueDetailPanel";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { TicketTab } from "../new-design/ticket/TicketTopRow";
 import { PullRequestSearchInput } from "../pullRequest/PullRequestListFilters";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { Button } from "../ui/button";
@@ -125,6 +128,8 @@ export function LinearIssuesView(props: {
   readonly onSelect: (issueId: string | undefined) => void;
   /** Sits before the views: the page's source menu. */
   readonly leading?: ReactNode;
+  /** Where the open issue's name goes, in the new design's top row. */
+  readonly tabSlot?: HTMLElement | null | undefined;
 }) {
   const gt = useGT();
   const { workspaces, status: listStatus, environments } = useLinearWorkspaces();
@@ -225,6 +230,7 @@ export function LinearIssuesView(props: {
         })
       }
       leading={props.leading}
+      tabSlot={props.tabSlot}
     />
   );
 }
@@ -244,6 +250,7 @@ function LinearWorkspaceIssues(props: {
   readonly onSelect: (issueId: string | undefined) => void;
   readonly onWorkspace: (entry: LinearWorkspaceEntry) => void;
   readonly leading?: ReactNode;
+  readonly tabSlot: HTMLElement | null | undefined;
 }) {
   const gt = useGT();
   const { workspace, target } = props;
@@ -342,7 +349,10 @@ function LinearWorkspaceIssues(props: {
       ? undefined
       : props.issues.find((issue) => issue.id === props.selectedIssueId);
   // With an issue open beside it, the board gives way to the narrow list.
-  const board = layout === "board" && selected === undefined;
+  // The new design opens an issue as a page. The list stays mounted under it, where it was left.
+  const framed = useAppFrame() !== null;
+  const covered = framed && props.selectedIssueId !== undefined;
+  const board = layout === "board" && (selected === undefined || covered);
   // Linear's board shows every status and priority, the other groupings only those with issues.
   const showEmpty =
     display.emptyGroups ??
@@ -532,7 +542,7 @@ function LinearWorkspaceIssues(props: {
       target === document.body ||
       listBoxRef.current?.contains(target) === true;
     const boardMove = BOARD_KEYS[event.key];
-    if (board && boardMove !== undefined) {
+    if (board && !covered && boardMove !== undefined) {
       if (!inList) return;
       event.preventDefault();
       const next = linearBoardStep(
@@ -548,6 +558,7 @@ function LinearWorkspaceIssues(props: {
       return;
     }
     if (event.key === "/") {
+      if (covered) return;
       event.preventDefault();
       searchRef.current?.querySelector("input")?.focus();
     } else if (event.key === "j" || event.key === "k") {
@@ -627,10 +638,13 @@ function LinearWorkspaceIssues(props: {
         <div
           className={cn(
             "flex min-h-0 min-w-0 flex-col",
-            selected === undefined
-              ? "flex-1"
-              : "hidden md:flex md:w-[26rem] md:shrink-0 md:border-e",
+            covered
+              ? "w-0 flex-none overflow-hidden"
+              : selected === undefined
+                ? "flex-1"
+                : "hidden md:flex md:w-[26rem] md:shrink-0 md:border-e",
           )}
+          inert={covered}
         >
           <div className="flex flex-col gap-2 border-b px-4 py-2">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -916,12 +930,17 @@ function LinearWorkspaceIssues(props: {
             </Empty>
           </Centered>
         ) : (
-          <LinearIssueDetail
+          <>
+            {props.tabSlot
+              ? createPortal(<TicketTab>{selected.identifier}</TicketTab>, props.tabSlot)
+              : null}
+            <LinearIssueDetail
             key={selected.id}
             issue={selected}
             target={target}
             workspace={workspace}
           />
+          </>
         )}
       </div>
     </div>
