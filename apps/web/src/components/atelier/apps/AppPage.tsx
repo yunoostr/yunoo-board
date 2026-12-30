@@ -703,6 +703,8 @@ export function AppAction(props: {
   readonly accounts: ReadonlyArray<AppAccount>;
   readonly selected: AppAccount | undefined;
   readonly access: ReturnType<typeof useAppAccess>;
+  /** Off where the page shows the app's menu itself, whatever the action. */
+  readonly withMenu?: boolean;
 }) {
   const gt = useGT();
   const { access, app, environmentId, selected, view } = props;
@@ -738,6 +740,7 @@ export function AppAction(props: {
       />
     );
   }
+  if (props.withMenu === false) return <AppState app={app} />;
   return (
     <div className="flex items-center gap-2">
       <AppState app={app} />

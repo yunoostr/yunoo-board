@@ -50,6 +50,7 @@ import { searchApps, usedBy } from "./apps/atelierApps.logic";
 import { serverUsedBy } from "./servers/atelierServers.logic";
 import { useAtelierPage } from "./useAtelierPage";
 import { useGiveSkill } from "./useGiveSkill";
+import { useSwitchChoices } from "./useSwitchChoices";
 
 export type { AtelierSearch } from "./atelierSearch";
 
@@ -170,29 +171,15 @@ export function useBotSkills(
   skills: ReadonlyArray<SkillLibraryEntry>,
 ) {
   const { give, error } = useGiveSkill(environmentId);
-  // A switch shows the choice at once and keeps it until the bot's own list moves, so it never
-  // flips back between the answer and the bot's event.
-  const [pending, setPending] = useState<
-    ReadonlyMap<string, { readonly on: boolean; readonly list: string }>
-  >(new Map());
   const list = bot.skills.join("\n");
+  const choices = useSwitchChoices<string>(() => list);
   const own = (skill: SkillLibraryEntry) =>
     skill.versions.some((version) => version.botId === bot.id);
-  const on = (skill: SkillLibraryEntry) => {
-    const kept = pending.get(skill.name);
-    return kept !== undefined && kept.list === list
-      ? kept.on
-      : own(skill) || bot.skills.includes(skill.name);
-  };
+  const on = (skill: SkillLibraryEntry) =>
+    choices.chosen(skill.name) ?? (own(skill) || bot.skills.includes(skill.name));
   const toggle = async (name: string, next: boolean) => {
-    setPending((current) => new Map(current).set(name, { on: next, list }));
-    if (!(await give(bot.id, name, next))) {
-      setPending((current) => {
-        const rest = new Map(current);
-        rest.delete(name);
-        return rest;
-      });
-    }
+    choices.choose(name, next);
+    if (!(await give(bot.id, name, next))) choices.forget(name);
   };
   const has = sortedByName(skills.filter((skill) => own(skill) || bot.skills.includes(skill.name)));
   // Another bot's own skill cannot be turned on here: it is shared from its page first.

@@ -2,7 +2,6 @@ import { useNavigate } from "@tanstack/react-router";
 import type { Bot, BotId, EnvironmentId, SkillLibraryEntry } from "@yunoo/contracts";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { LockIcon } from "lucide-react";
-import { useState } from "react";
 
 import {
   EditSkill,
@@ -13,6 +12,7 @@ import {
 } from "../../atelier/SkillPage";
 import { SkillRow, useCategoryLabels } from "../../atelier/skillPresentation";
 import { useAtelierPage } from "../../atelier/useAtelierPage";
+import { useSwitchChoices } from "../../atelier/useSwitchChoices";
 import { Switch } from "../../ui/switch";
 import { AtelierFrame, AtelierNote, BackToAtelier } from "./AtelierFrame";
 import {
@@ -37,20 +37,13 @@ function SkillBots(props: {
   const gt = useGT();
   const { environmentId, skill } = props;
   const { first, give, has, owner } = props.details;
-  // A switch shows the choice at once and keeps it until the bot's own list moves.
-  const [pending, setPending] = useState<
-    ReadonlyMap<BotId, { readonly on: boolean; readonly list: string }>
-  >(new Map());
-  const isOn = (bot: Bot) => {
-    const kept = pending.get(bot.id);
-    return kept !== undefined && kept.list === bot.skills.join("\n")
-      ? kept.on
-      : has.some((each) => each.id === bot.id);
-  };
+  const choices = useSwitchChoices<BotId>((id) =>
+    props.bots.find((bot) => bot.id === id)?.skills.join("\n"),
+  );
+  const isOn = (bot: Bot) => choices.chosen(bot.id) ?? has.some((each) => each.id === bot.id);
   const toggle = async (bot: Bot, on: boolean) => {
-    setPending((all) => new Map(all).set(bot.id, { on, list: bot.skills.join("\n") }));
-    if (await give(bot.id, skill.name, on)) return;
-    setPending((all) => new Map([...all].filter(([id]) => id !== bot.id)));
+    choices.choose(bot.id, on);
+    if (!(await give(bot.id, skill.name, on))) choices.forget(bot.id);
   };
   // A skill written for one bot is that bot's alone until it is shared, and one that is gone can
   // only be taken away.

@@ -17,7 +17,7 @@ import { useAppAccountText } from "../../atelier/apps/appAccountText";
 import { AppEntryPoints } from "../../atelier/apps/appEntryPoints";
 import { AppHistorySection } from "../../atelier/apps/AppHistorySection";
 import { AppLogo } from "../../atelier/apps/AppLogo";
-import { isUnderWay, SignInNote } from "../../atelier/apps/AppSignInState";
+import { AppMenu, isUnderWay, SignInNote } from "../../atelier/apps/AppSignInState";
 import { AppRows, AppsNotice } from "../../atelier/apps/AtelierApps";
 import { AppTroubleLine } from "../../atelier/apps/AppTrouble";
 import type { AtelierApp } from "../../atelier/apps/atelierApps.logic";
@@ -309,7 +309,17 @@ function AppBody(props: {
         }
         name={app.name}
         description={app.description}
-        action={<AppAction {...{ environmentId, app, view, bots, accounts, selected, access }} />}
+        action={
+          <>
+            <AppAction
+              {...{ environmentId, app, view, bots, accounts, selected, access }}
+              withMenu={false}
+            />
+            {yunoo === null ? (
+              <AppMenu environmentId={environmentId} app={app} accounts={accounts} />
+            ) : null}
+          </>
+        }
       >
         <AppTroubleLine {...{ app, accounts, selected, bots }} />
       </DetailHeader>
