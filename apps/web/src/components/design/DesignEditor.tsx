@@ -408,6 +408,8 @@ export function DesignEditor({
             <DesignPages {...pagesProps} />
           </PopoverPopup>
         </Popover>
+        {/* What follows stays where it is once the name of the page is there. */}
+        <div className="flex-1" />
         {readOnly || isNewer ? null : (
           <DesignEditActions
             canUndo={design?.canUndo === true}
@@ -425,7 +427,6 @@ export function DesignEditor({
             focusAfter={canvas}
           />
         )}
-        <div className="flex-1" />
         <ZoomMenu
           camera={camera}
           hasSelection={selected !== null}
@@ -649,7 +650,7 @@ function ZoomMenu({
       <MenuTrigger
         render={<Button size="sm" variant="ghost-muted" aria-label={gt`Zoom, ${{ zoom: text }}`} />}
       >
-        <span className="min-w-12 text-end tabular-nums">{text}</span>
+        <span className="min-w-13 text-end tabular-nums">{text}</span>
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuPopup align="end" finalFocus={focusAfter}>
