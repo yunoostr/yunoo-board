@@ -20,7 +20,7 @@ import {
   pinnedCodexRelease,
 } from "../provider/CodexInstallation.ts";
 import * as ModelManifest from "../provider/ModelManifest.ts";
-import { AGENT_PROGRAMS, type BotsAgent } from "./scripts.ts";
+import { AGENT_PROGRAMS, type BotsAgent, onWindows } from "./scripts.ts";
 
 export const BOTS_AGENT_NAMES: Readonly<Record<BotsAgent, string>> = {
   claude: "Claude Code",
@@ -36,6 +36,8 @@ const CLAUDE_RELEASES_URL = "https://downloads.claude.ai/claude-code-releases";
 const LOOKUP_TIMEOUT = "30 seconds";
 /** A download without a new byte for this long has ended. */
 const STALLED_AFTER = "1 minute";
+// Windows' own: Git's, which may come first, takes the drive of a path for a machine's name.
+const TAR = onWindows ? "C:\\Windows\\System32\\tar.exe" : "tar";
 /** Where a publisher gives no size. */
 const MAX_BYTES = 1024 * 1024 * 1024;
 
@@ -190,7 +192,7 @@ export const stageRelease = Effect.fn("protect.stageRelease")(
       return;
     }
     const tar = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
-      const result = yield* runner.run({ command: "tar", args, timeout: "10 minutes" });
+      const result = yield* runner.run({ command: TAR, args, timeout: "10 minutes" });
       if (result.code !== 0) return yield* failed(`Could not unpack ${name}.`);
       return result.stdout.trim().split("\n");
     });

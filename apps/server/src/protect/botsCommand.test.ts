@@ -11,6 +11,7 @@ import * as Path from "effect/Path";
 
 import {
   BOTS_PUSH_REFUSED,
+  BotsWrite,
   isBotsFolder,
   LookAt,
   opensBotsFolder,
@@ -249,6 +250,51 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
         [false, `${root}/project`, ["-C", `${root}/project`, "status"]],
       );
       assert.isTrue((yield* place(true, `${root}/theirs`)).asBots);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("on Windows, asks the bots' service what they can write of git's settings", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* makeFolder;
+      const project = `${root}/project`;
+      yield* fs.makeDirectory(`${project}/.git`, { recursive: true });
+      yield* fs.symlink(copy, `${root}/link`);
+      const asked: Array<ReadonlyArray<string>> = [];
+      const on =
+        (answer: string | undefined | null, home = true) =>
+        <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          effect.pipe(
+            Effect.provideService(BotsWrite, async (gitDirs) => {
+              asked.push(gitDirs);
+              return answer;
+            }),
+            withBots([], { home, platform: "win32" }),
+          );
+      // Until bots have a home there, commands run as they are written and nobody is asked.
+      const before = yield* opensBotsFolder({ command: "git", args: ["status"], cwd: copy }).pipe(
+        on(null, false),
+      );
+      assert.isFalse(before);
+      assert.isUndefined(yield* refusesGit(project).pipe(on(null, false)));
+      assert.deepStrictEqual(asked, []);
+      // Their home is closed to the owner: it is known by its path, once links are followed.
+      for (const cwd of [copy, `${root}/link`]) {
+        const placed = yield* opensBotsFolder({ command: "git", args: ["status"], cwd }).pipe(
+          on(null),
+        );
+        assert.isTrue(placed);
+      }
+      assert.isTrue(yield* isBotsFolder(`${root}/link`).pipe(on(null)));
+      assert.isFalse(yield* isBotsFolder(project).pipe(on(null)));
+      assert.isUndefined(yield* refusesGit(project).pipe(on(undefined)));
+      assert.deepStrictEqual(asked, [[`${project}/.git`]]);
+      const config = `${project}/.git/config`;
+      const open = yield* refusesGit(project).pipe(on(config));
+      assert.include(open, config);
+      assert.include(open, `icacls "${project}"`);
+      // Without an answer, git doesn't run.
+      assert.include(yield* refusesGit(project).pipe(on(null)), "couldn't check");
     }).pipe(Effect.scoped),
   );
 

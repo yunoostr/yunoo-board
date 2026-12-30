@@ -19,12 +19,14 @@ import {
   BOT_WORKTREE_SCRIPT,
   BOTS_AGENTS,
   BOTS_GIVEN,
+  BOTS_HOME,
   BOTS_WORK,
 } from "../src/protect/scripts.ts";
 import { WIN_PROGRAM_FILE, WIN_ROOT, WIN_SCRIPTS, winAsBots } from "../src/protect/winLaunch.ts";
 import { askWindows, WIN_SETUP_FILES } from "../src/protect/winSetup.ts";
 
-const setup = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-setup-"));
+// A folder whose name holds what a person's may: spaces, and each kind of apostrophe.
+const setup = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo d’arc l'autre-"));
 for (const [name, text] of Object.entries(WIN_SETUP_FILES)) {
   NodeFS.writeFileSync(NodePath.join(setup, name), text);
 }
@@ -245,6 +247,28 @@ try {
   Get-Content $out, "$out.said"
 } finally { Remove-LocalUser other; Remove-Item "$out*" }`);
   return said.out.includes("doesn't let this account") && !said.out.includes("reached");
+});
+
+check("the service answers the person's side only", () => {
+  const said = bots('"$1" run "echo reached" yunoo-bot', [WIN_PROGRAM_FILE]);
+  return said.code === 1 && !said.out.includes("reached") && said.err.includes("work for");
+});
+check("it starts only when its pipe is its own, and starts again after", () => {
+  const said = powershell(`$ErrorActionPreference = 'Stop'
+Stop-Service yunoo-bots
+$rights = New-Object IO.Pipes.PipeSecurity
+$rights.AddAccessRule((New-Object IO.Pipes.PipeAccessRule((New-Object Security.Principal.SecurityIdentifier 'S-1-1-0'), 'FullControl', 'Allow')))
+$held = New-Object IO.Pipes.NamedPipeServerStream('yunoo-bots', [IO.Pipes.PipeDirection]::InOut, -1, [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::None, 0, 0, $rights)
+try { Start-Service yunoo-bots; 'started' } catch { 'refused' }
+$held.Dispose()
+Start-Service yunoo-bots`);
+  return said.code === 0 && /^refused/m.test(said.out) && bots("exit 0").code === 0;
+});
+check("it starts whatever earlier runs left", () => {
+  const left = `${BOTS_HOME}/.yunoo-runs/left`.replaceAll("/", "\\");
+  const denied = bots('mkdir -p "$1" && icacls.exe "$1" /deny "*S-1-1-0:F"', [left]);
+  const again = powershell("Restart-Service yunoo-bots");
+  return denied.code === 0 && again.code === 0 && bots("exit 0").code === 0;
 });
 
 const project = NodePath.join(home, "trial-project");

@@ -30,8 +30,9 @@ console.log(JSON.stringify({ ...Object.fromEntries(Object.entries(scripts).filte
 it("leaves to the bots' service what it does by itself, on Windows alone", () => {
   const named = (scripts: Record<string, string>) =>
     Object.values(scripts).filter((script) => script.startsWith("yunoo:"));
-  // The last one is Windows' alone.
-  const shared = Object.values(WIN_SCRIPTS).filter((script) => script !== WIN_SCRIPTS.opens);
+  // The last two are Windows' alone.
+  const alone: ReadonlyArray<string> = [WIN_SCRIPTS.opens, WIN_SCRIPTS.writes];
+  const shared = Object.values(WIN_SCRIPTS).filter((script) => !alone.includes(script));
   assert.sameMembers(named(scriptsOn("win32", "D:\\Data\\")), shared);
   assert.isEmpty(named(scriptsOn("linux", "")));
 });

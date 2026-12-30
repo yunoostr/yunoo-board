@@ -9,7 +9,7 @@ import {
   MAC_TIMEOUT,
 } from "./macCommands.ts";
 import { MAC_JOB_FILE, macJob, PERL } from "./macLaunch.ts";
-import { WIN_ROOT, WIN_SCRIPTS } from "./winLaunch.ts";
+import { WIN_ALL, WIN_ROOT, WIN_SCRIPTS } from "./winLaunch.ts";
 
 // oxlint-disable-next-line yunoo/no-global-process-runtime -- Plain node writes these scripts too.
 export const onMac = process.platform === "darwin";
@@ -873,7 +873,117 @@ exit 0
 export const openHomeText = (home: string) =>
   `Every account on this computer can open ${home}, so the bots could read files there.`;
 /** What closes it to every account but the owner's and its group's. */
-export const closeHomeCommand = (home: string) => `chmod o-rwx ${home}`;
+export const closeHomeCommand = (home: string) =>
+  onWindows
+    ? `icacls "${home}" /inheritance:d /remove:g ${WIN_ALL.map((sid) => `*${sid}`).join(" ")}`
+    : `chmod o-rwx ${home}`;
+
+/**
+ * What brings the bots' chats back, or says what of them stays, between `as_bots` and `as_owner`.
+ * `each` starts the loop that gives each chat's folder as `$dir`.
+ */
+const chatsBack = (
+  each: string,
+) => `# Calls "$1" for each main chat folder of the bots': $dir, $shown to print, $back the owner's
+# folder for it, $aside when it was set aside, and $state: \`here\`, \`returned\` by an earlier off,
+# \`gone\` (no such bot any more) or \`lost\` (no record of the owner's folder).
+each_chat() {
+${each}
+    shown=$(printf '%s' "$dir" | tr -d '\\000-\\037\\177')
+    bot=\${dir##*/}
+    server=\${dir%/*}
+    server=\${server##*/}
+    aside=""
+    case "$bot" in *.aside-*) aside=aside ;; esac
+    bot=\${bot%%.aside-*}
+    case "$server$bot" in *[!a-z0-9-]*) continue ;; esac
+    as_bots test -d "$dir" || continue
+    bots=$(as_owner cat "$given/$server/bots-dir" 2>/dev/null)
+${
+  onWindows
+    ? `    # Tar takes a path with backslashes for a name.
+    [ -z "$bots" ] || bots=$(cygpath -m "$bots")
+`
+    : ""
+}    back="$bots/$bot/chat"
+    state=here
+    if as_bots test -e "$dir.returned"; then state=returned
+    elif [ -z "$bots" ] || ! as_owner test -d "$bots"; then state=lost
+    elif ! as_owner test -d "$bots/$bot"; then state=gone
+    fi
+    "$1"
+  done
+}
+# What doesn't come back: $stays in all, $held of it because of what the owner's folder holds.
+chat_stays() {
+  stays=all
+  held=all
+  case "$state" in
+    here) held=$(as_bots sh -c ${quoted(CHAT_SEND)} yunoo-chat "$dir" names 2>/dev/null | as_owner sh -c ${quoted(CHAT_HELD)} yunoo-chat "$back") ;;
+    returned) held=$(as_bots sh -c '[ -f "$1" ] && head -c 12 -- "$1"' yunoo-chat "$dir.returned") ;;
+  esac
+  case "$held" in
+    '' | *[!0-9]* | 0?* | ??????????*) held=all ;;
+    *)
+      stays=$(as_bots sh -c ${quoted(CHAT_STAYS)} yunoo-chat "$dir" 2>/dev/null)
+      case "$stays" in
+        '' | *[!0-9]*) stays=all ;;
+        *) stays=$((stays + held)) ;;
+      esac
+      ;;
+  esac
+  [ "$stays" = 0 ] || printf 'stays=%s\\t%s\\n' "$stays" "$shown"
+}
+# The chat's plain files go back to the bot's folder, once: $held is noted for a later count.
+chat_back() {
+  chat_stays
+  [ "$state" != returned ] || return 0
+  : >"$sent"
+  if [ "$state" = gone ] || { [ "$state" = here ] && {
+    as_bots sh -c ${quoted(CHAT_SEND)} yunoo-chat "$dir" && echo ok >"$sent"
+  } | as_owner sh -c ${quoted(CHAT_RECEIVE)} yunoo-chat "$back" "$stamp" "$aside" && [ -s "$sent" ]; }; then
+    as_bots sh -c 'rm -f -- "$1" && echo "$2" >"$1"' yunoo-chat "$dir.returned" "$held"
+    return 0
+  fi
+  unreturned=1
+  printf 'unreturned=%s\\n' "$shown"
+}
+`;
+
+/** As the bots, for Windows: what ROOT_SCRIPT's count says of their copies. */
+export const WIN_COUNT_SCRIPT = `as_bots() { "$@"; }
+${COUNT_COPY}
+for copy in "${BOTS_WORK}"/*.git; do
+  count_copy "$copy"
+done
+exit 0
+`;
+
+/**
+ * As the owner, for Windows, in Git's shell: `$1` is count, for what of the bots' chats would stay
+ * with them, or back, which brings them back. `$2` is their program and `$3` their git's settings.
+ * It prints what ROOT_SCRIPT does.
+ */
+export const WIN_CHATS_SCRIPT = `set -u
+home="${BOTS_HOME}"
+given="${BOTS_GIVEN}"
+program="$2"
+settings="$3"
+unreturned=""
+as_owner() { "$@"; }
+as_bots() { "$program" run --settings "$settings" 'exec "$@"' yunoo-bot "$@" </dev/null; }
+${chatsBack(`  real=$(as_bots realpath -e "$home") || return 1
+  names=$(as_bots sh -c 'cd "$1/chats" 2>/dev/null || exit 0; for dir in */*; do [ -d "$dir" ] && printf "%s\\n" "$dir"; done; exit 0' yunoo-chats "$real") || return 1
+  # One name a line: a part of one that holds a line's end names no chat.
+  IFS='
+'
+  set -f
+  for dir in $names; do
+    dir="$real/chats/$dir"`)}sent=$(mktemp) || exit 1
+trap 'rm -f "$sent"' EXIT
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+case "$1" in count) each_chat chat_stays ;; *) each_chat chat_back ;; esac
+`;
 
 /**
  * As root: `$1` on, off, or check and ready for whether each would be refused, `$2` the owner. For
@@ -948,66 +1058,8 @@ as_owner() {
   ouid=$(id -u "$owner" 2>/dev/null) && ogid=$(id -g "$owner") || return 1
   setsid setpriv --reuid "$ouid" --regid "$ogid" --clear-groups env -i PATH=/usr/bin:/bin "$@"
 }
-# Calls "$1" for each main chat folder of the bots': $dir, $shown to print, $back the owner's
-# folder for it, $aside when it was set aside, and $state: \`here\`, \`returned\` by an earlier off,
-# \`gone\` (no such bot any more) or \`lost\` (no record of the owner's folder).
-each_chat() {
-  real=$(realpath -e "$home") || return 0
-  for dir in "$real/chats"/*/*; do
-    shown=$(printf '%s' "$dir" | tr -d '\\000-\\037\\177')
-    bot=\${dir##*/}
-    server=\${dir%/*}
-    server=\${server##*/}
-    aside=""
-    case "$bot" in *.aside-*) aside=aside ;; esac
-    bot=\${bot%%.aside-*}
-    case "$server$bot" in *[!a-z0-9-]*) continue ;; esac
-    as_bots test -d "$dir" || continue
-    bots=$(as_owner cat "$given/$server/bots-dir" 2>/dev/null)
-    back="$bots/$bot/chat"
-    state=here
-    if as_bots test -e "$dir.returned"; then state=returned
-    elif [ -z "$bots" ] || ! as_owner test -d "$bots"; then state=lost
-    elif ! as_owner test -d "$bots/$bot"; then state=gone
-    fi
-    "$1"
-  done
-}
-# What doesn't come back: $stays in all, $held of it because of what the owner's folder holds.
-chat_stays() {
-  stays=all
-  held=all
-  case "$state" in
-    here) held=$(as_bots sh -c ${quoted(CHAT_SEND)} yunoo-chat "$dir" names 2>/dev/null | as_owner sh -c ${quoted(CHAT_HELD)} yunoo-chat "$back") ;;
-    returned) held=$(as_bots sh -c '[ -f "$1" ] && head -c 12 -- "$1"' yunoo-chat "$dir.returned") ;;
-  esac
-  case "$held" in
-    '' | *[!0-9]* | 0?* | ??????????*) held=all ;;
-    *)
-      stays=$(as_bots sh -c ${quoted(CHAT_STAYS)} yunoo-chat "$dir" 2>/dev/null)
-      case "$stays" in
-        '' | *[!0-9]*) stays=all ;;
-        *) stays=$((stays + held)) ;;
-      esac
-      ;;
-  esac
-  [ "$stays" = 0 ] || printf 'stays=%s\\t%s\\n' "$stays" "$shown"
-}
-# The chat's plain files go back to the bot's folder, once: $held is noted for a later count.
-chat_back() {
-  chat_stays
-  [ "$state" != returned ] || return 0
-  : >"$sent"
-  if [ "$state" = gone ] || { [ "$state" = here ] && {
-    as_bots sh -c ${quoted(CHAT_SEND)} yunoo-chat "$dir" && echo ok >"$sent"
-  } | as_owner sh -c ${quoted(CHAT_RECEIVE)} yunoo-chat "$back" "$stamp" "$aside" && [ -s "$sent" ]; }; then
-    as_bots sh -c 'rm -f -- "$1" && echo "$2" >"$1"' yunoo-chat "$dir.returned" "$held"
-    return 0
-  fi
-  unreturned=1
-  printf 'unreturned=%s\\n' "$shown"
-}
-# Work in the bots' copies not pushed anywhere: commits, work off any branch, changed files and
+${chatsBack(`  real=$(realpath -e "$home") || return 0
+  for dir in "$real/chats"/*/*; do`)}# Work in the bots' copies not pushed anywhere: commits, work off any branch, changed files and
 # stashes; and what stays of their chats. It changes nothing.
 if [ "$action" = count ]; then
   [ -d "$home/work" ] || exit 0

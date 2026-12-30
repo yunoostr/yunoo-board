@@ -13,6 +13,16 @@ export const WIN_ROOT = `${programData()}/yunoo-bots`;
 /** The program the service runs, and the owner's side of its pipe. */
 export const WIN_PROGRAM_FILE = `${WIN_ROOT}/program/yunoo-bots.exe`;
 
+/** Every account, however it is named: signed in, of this computer, a service's or a folder's maker. */
+export const WIN_ALL: ReadonlyArray<string> = [
+  "S-1-1-0",
+  "S-1-5-11",
+  "S-1-5-32-545",
+  "S-1-5-6",
+  "S-1-2-0",
+  "S-1-5-113",
+];
+
 /** The scripts the service does by itself, by the names it knows them. */
 export const WIN_SCRIPTS = {
   launch: "yunoo:launch",
@@ -25,6 +35,11 @@ export const WIN_SCRIPTS = {
   used: "yunoo:used",
   /** Whether the bots can open the file or folder `$1`: exits 0 when they can. */
   opens: "yunoo:opens",
+  /**
+   * What of git's settings and hooks in the folders `$1`… the bots can write: prints the first and
+   * exits 3 when there is one, 0 when there is none. Nothing is written.
+   */
+  writes: "yunoo:writes",
 } as const;
 
 /** The command that runs `script` with `args` as the bots; `settings` is git's for all of them. */

@@ -4,6 +4,7 @@
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -16,6 +17,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../src/config.ts";
+import { spawnPiped } from "../src/process/SpawnWorker.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
 import * as BotAccount from "../src/protect/BotAccount.ts";
 import * as BotAgents from "../src/protect/BotAgents.ts";
@@ -56,6 +58,23 @@ const turn = Effect.fn("trial.turn")(function* (
   });
   if (launch === undefined) return "failed: no launch as the bots";
   const where = BotAccount.botSpawnCwd(cwd);
+  const input = BotAccount.botInput(launch.env, [], where.cwd);
+  if (mode === "task" && (yield* HostProcess.Platform) === "win32") {
+    // As Claude Code starts there; the rest goes the way Codex does.
+    const piped = yield* Effect.promise(
+      () =>
+        new Promise<string>((resolve) => {
+          const { command, args } = launch;
+          const child = spawnPiped(command, args, { cwd: where.spawn, windowsHide: true }, input);
+          let out = "";
+          child.stdout.on("data", (chunk) => (out += String(chunk)));
+          child.stderr.on("data", (chunk) => (out += String(chunk)));
+          child.stdout.once("end", () => resolve(out));
+          child.stdin.end();
+        }),
+    );
+    return `ok ${cwd}\n${piped}`;
+  }
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const said = yield* spawner.string(
     ChildProcess.make(launch.command, launch.args, {
@@ -63,9 +82,7 @@ const turn = Effect.fn("trial.turn")(function* (
       additionalFds: {
         fd5: {
           type: "input",
-          stream: Stream.make(
-            new TextEncoder().encode(BotAccount.botInput(launch.env, [], where.cwd)),
-          ),
+          stream: Stream.make(new TextEncoder().encode(input)),
         },
       },
     }),

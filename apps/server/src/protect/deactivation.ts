@@ -15,14 +15,19 @@ import {
   signOutOfGitHub,
 } from "./BotGitHub.ts";
 import { MAC_JOB_FILE } from "./macLaunch.ts";
-import { BOTS_ACCOUNT, BOTS_GROUP, BOTS_HOME } from "./scripts.ts";
+import { BOTS_ACCOUNT, BOTS_GROUP, BOTS_HOME, onWindows } from "./scripts.ts";
+import { WIN_ROOT } from "./winLaunch.ts";
 
-/** Whether this Mac still holds anything protection made, whatever part of it went. */
-export const isLeftOnMac = Effect.fn("protect.isLeftOnMac")(function* (
+/** Whether this Mac or Windows still holds anything protection made, whatever part of it went. */
+export const isLeft = Effect.fn("protect.isLeft")(function* (
   runner: ProcessRunner.ProcessRunner["Service"],
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  if (onWindows) {
+    const isThere = yield* fs.exists(WIN_ROOT).pipe(Effect.orElseSucceed(() => true));
+    return isThere || (yield* botsAccountExists(runner));
+  }
   const names = yield* fs
     .readDirectory(path.dirname(BOTS_HOME))
     .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));

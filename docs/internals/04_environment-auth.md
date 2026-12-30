@@ -625,12 +625,13 @@ spells another way comes before it as shell functions of the same names
   owner, reads it, and the bots work in their copy.
 - **The window** that asks for the password is macOS's own, through `osascript`. No test shows it.
 
-### On Windows, in preparation
+### On Windows, in trial
 
-The bots' account and what starts under it are there, and the
-[`Protect on Windows`](../../.github/workflows/protect-windows.yml) workflow checks them on a real
-Windows. Neither `yunoo protect` nor the app uses them yet: nobody can turn protection on there.
-What differs from Linux:
+As on macOS, nobody can turn protection on there: `yunoo protect` says it isn't available and the app
+answers `none`, unless `YUNOO_PROTECT_WINDOWS_TRIAL=1`, which only the
+[`Protect on Windows`](../../.github/workflows/protect-windows.yml) workflow sets. It checks the
+account and its service, then the real command and the server's own code. Once on, it holds and can be
+turned off without that variable. What differs from Linux:
 
 - **The administrator step** ([`winSetup.ts`](../../apps/server/src/protect/winSetup.ts)) is one
   consent window of Windows', opened by its own PowerShell. The elevated side runs only the text it
@@ -648,7 +649,9 @@ What differs from Linux:
   goes through that service, on a pipe that only the owner and administrators may open. Each run is in
   a job object, which ends all it started, and ends when the owner's side goes. The scripts of the
   bots' agents and of file reading are the service's own code; the others are Linux's text, run by Git
-  for Windows' shell, so Git has to be installed for every account.
+  for Windows' shell, so Git has to be installed for every account. The service runs under the bots'
+  account too: it answers nothing that this account asks, but between two runs of the same account
+  nothing is a wall, as on Linux. Turning protection off ends them all.
 - **Folders** are in `C:\ProgramData\yunoo-bots`. The service gives up the right to pass through
   folders it can't open, which Windows gives every account: a file stays closed to the bots when a
   folder above it is. Programs that ask Windows for a folder's canonical name are refused it then, so
@@ -657,6 +660,17 @@ What differs from Linux:
 - **The owner's home** must be closed to the computer's other accounts, as it is by default. When it
   isn't, activation refuses and gives the command that closes it. Yunoo changes no right on the
   owner's folders.
+- **What `ROOT_SCRIPT` does elsewhere** is in
+  [`winProtect.ts`](../../apps/server/src/protect/winProtect.ts): while the administrator step waits,
+  the owner's side puts the agents in, or brings the chats back. An agent's `current` is a junction,
+  and the owner alone writes there.
+- **Git in the owner's repositories**: the server can't read the rights of a Windows file as it reads
+  a mode, so it asks the service whether the bots could write what git obeys
+  ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts)). Outside the owner's home, folders
+  are often open to every account: git is refused there, with the commands that close the folder. Yunoo
+  never runs them. An answer that it isn't open is kept for a minute, and no answer is a refusal.
+- **GitHub**: the bots can't sign in to it on Windows yet, so they can't push or follow pull requests.
 - **Turning off** ends what runs as the bots, then removes the service, the account, its profile and
   its rights. The bots' files stay for the next activation, unless they are to be erased.
-- The disk must be NTFS or ReFS. No test shows the consent window: GitHub's machines don't ask.
+- The disk must be NTFS or ReFS. No test shows the consent window: GitHub's machines don't ask. The app
+  has no window of its own for it: it gives the command.

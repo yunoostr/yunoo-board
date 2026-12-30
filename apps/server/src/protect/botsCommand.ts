@@ -1,5 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- a link's own owner, which FileSystem doesn't tell.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
 
 import { VcsGitRefusedError } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
@@ -12,12 +14,22 @@ import * as Path from "effect/Path";
 import { BOT_RUN_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, inBotsHome } from "./scripts.ts";
 import { MAC_JOB_FILE } from "./macLaunch.ts";
 import { asBots } from "./system.ts";
+import { WIN_ALL, WIN_SCRIPTS } from "./winLaunch.ts";
 
 export const BOTS_PUSH_REFUSED =
   "Yunoo doesn't push from the protected bots' copy. Ask the bot to push from its thread, signed in as itself.";
 
 const settingsRefused = (file: string) =>
   `Yunoo doesn't run git in this repository: the protected bots' account can write ${file}, which git obeys, and git would run under your account. Check what it holds, then make it yours alone with chown and chmod go-w.`;
+
+/** The same on Windows, where a folder outside the person's own is often open to every account. */
+const openRefused = (file: string, folder: string) => {
+  const close = `icacls "${folder}" /inheritance:d /grant "${NodeOS.userInfo().username}:(OI)(CI)F" /T /Q`;
+  const others = `icacls "${folder}" /remove:g ${WIN_ALL.map((sid) => `*${sid}`).join(" ")} /T /Q`;
+  return `Yunoo doesn't run git in this repository: the protected bots' account can write ${file}, which git obeys, and git would run under your account. Check what it holds, then move the project to a folder of yours, or close it to other accounts with ${close}\nand then ${others}`;
+};
+const UNKNOWN_REFUSED =
+  "Yunoo doesn't run git in this repository: it couldn't check whether the protected bots' account can write its settings, which git obeys. Run yunoo protect again.";
 
 interface CommandInput {
   readonly command: string;
@@ -50,6 +62,39 @@ export const LookAt = Context.Reference<(file: string) => Promise<Entry | undefi
   },
 );
 
+/**
+ * On Windows, the first of git's settings in these folders that the bots can write, asked of their
+ * own service; undefined when there is none, null when it didn't answer.
+ */
+export const BotsWrite = Context.Reference<
+  (gitDirs: ReadonlyArray<string>) => Promise<string | undefined | null>
+>("yunoo/protect/BotsWrite", {
+  defaultValue: () => {
+    // Yunoo runs git often, and these rights seldom change.
+    const closed = new Map<string, number>();
+    return (gitDirs) => {
+      const key = gitDirs.join("\n");
+      if (performance.now() - (closed.get(key) ?? -Infinity) < 60_000) {
+        return Promise.resolve(undefined);
+      }
+      return new Promise((resolve) => {
+        const { command, args } = asBots(BOTS_ACCOUNT, WIN_SCRIPTS.writes, gitDirs);
+        NodeChildProcess.execFile(
+          command,
+          args,
+          { timeout: 20_000, windowsHide: true },
+          (error, stdout) => {
+            // Protection is off: the program went with the account.
+            const isNone = error === null || error.code === "ENOENT";
+            if (isNone) closed.set(key, performance.now());
+            resolve(isNone ? undefined : Number(error.code) === 3 ? stdout.trim() : null);
+          },
+        ).stdin?.end();
+      });
+    };
+  },
+});
+
 /** Git's options that take the next argument as their value. */
 const VALUED = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
 /** On macOS, groups every account is in: everyone, and the accounts of this Mac. */
@@ -76,8 +121,51 @@ const gitFolders = (args: ReadonlyArray<string>) => {
   return { folders, subcommand: undefined };
 };
 
+/**
+ * What makeFollow gives, on Windows: the bots' home is closed to the owner there, so what can't be
+ * looked into is known by its name, once every link before it is followed.
+ */
+const makeFollowOnWindows = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const lookAt = yield* LookAt;
+  const botsWrite = yield* BotsWrite;
+  const look = (file: string) => Effect.promise(() => lookAt(file));
+  const resolve = Effect.fnUntraced(function* (
+    file: string,
+    links: number,
+  ): Effect.fn.Return<string> {
+    const real = yield* fs.realPath(file).pipe(Effect.option);
+    if (Option.isSome(real)) return real.value;
+    const target =
+      links < MAX_LINKS ? yield* fs.readLink(file).pipe(Effect.option) : Option.none<string>();
+    if (Option.isSome(target)) {
+      return yield* resolve(path.resolve(path.dirname(file), target.value), links + 1);
+    }
+    const parent = path.dirname(file);
+    return parent === file ? file : path.join(yield* resolve(parent, links), path.basename(file));
+  });
+  const follow = Effect.fn("protect.follow")(function* (from: string, to: string) {
+    const at = path.resolve(from, to);
+    const real = yield* resolve(at, 0);
+    const theirs = inBotsHome(real);
+    return { real, theirs, reached: theirs || inBotsHome(at) };
+  });
+  const settingsOfBots = Effect.fnUntraced(function* (gitDirs: ReadonlyArray<string>) {
+    // Closed to the bots, the owner's home closes all it holds.
+    const home = `${yield* resolve(NodeOS.homedir(), 0)}${path.sep}`.toLowerCase();
+    const open = [...new Set(gitDirs)].filter((dir) => !dir.toLowerCase().startsWith(home));
+    if (open.length === 0) return undefined;
+    const written = yield* Effect.promise(() => botsWrite(open));
+    if (written === undefined) return undefined;
+    return written === null ? UNKNOWN_REFUSED : openRefused(written, path.dirname(open[0]!));
+  });
+  return { follow, look, path, fs, settingsOfBots };
+});
+
 /** Follows paths as the system does, telling what is the bots' on the way. */
 const makeFollow = Effect.gen(function* () {
+  if ((yield* HostProcess.Platform) === "win32") return yield* makeFollowOnWindows;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const ownerId = yield* HostProcess.UserId;
@@ -171,8 +259,8 @@ const makeFollow = Effect.gen(function* () {
     ((entry.gid === bots.gid || (isMac && MAC_ALL_GROUPS.includes(entry.gid))) &&
       (entry.mode & (bit << 3)) !== 0);
   /**
-   * What the bots' account may have written of what git obeys in `gitDirs`, folders of the owner's:
-   * its settings and hooks, theirs or open to them. Git runs the programs these name.
+   * Why git doesn't run where the bots' account may have written what it obeys in `gitDirs`, folders
+   * of the owner's: its settings and hooks, theirs or open to them. Git runs the programs these name.
    */
   const settingsOfBots = Effect.fnUntraced(function* (gitDirs: ReadonlyArray<string>) {
     const home = yield* homesOwner;
@@ -201,7 +289,7 @@ const makeFollow = Effect.gen(function* () {
         "hooks",
         ...hooks.map((hook) => path.join("hooks", hook)),
       ]) {
-        if (yield* written(gitDir, name)) return path.join(gitDir, name);
+        if (yield* written(gitDir, name)) return settingsRefused(path.join(gitDir, name));
       }
     }
     return undefined;
@@ -212,8 +300,8 @@ const makeFollow = Effect.gen(function* () {
 /**
  * Where a command works, decided once: `theirs` when a folder it opens is the bots' or is reached
  * through one. For git, that includes every folder it is given and the repository it finds.
- * `cwd`, `args` and `env` then name those places without a link. `settings`: what git obeys in a
- * repository of the owner's that the bots may have written.
+ * `cwd`, `args` and `env` then name those places without a link. `settings`: why git doesn't run
+ * in a repository of the owner's whose settings the bots may have written.
  */
 const place = Effect.fn("protect.place")(function* (input: CommandInput) {
   const path = yield* Path.Path;
@@ -232,11 +320,10 @@ const place = Effect.fn("protect.place")(function* (input: CommandInput) {
     subcommand,
     settings,
   });
-  if (platform === "win32") return placed(false);
   const { follow, look, fs, settingsOfBots } = yield* makeFollow;
-  // A Mac without bots of their own runs its commands as they are written.
-  const pins =
-    platform === "linux" || (platform === "darwin" && (yield* look(BOTS_HOME)) !== undefined);
+  // A Mac or Windows without bots of their own runs its commands as they are written.
+  const pins = platform === "linux" || (yield* look(BOTS_HOME)) !== undefined;
+  if (platform === "win32" && !pins) return placed(false);
   // The spawner enters the folder's resolved path.
   const start = yield* follow("/", path.resolve(input.cwd));
   let dir = start.real;
@@ -314,7 +401,6 @@ export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (
 /** Whether `folder` itself is the bots', wherever the path that names it goes. */
 export const isBotsFolder = Effect.fn("protect.isBotsFolder")(function* (folder: string) {
   const path = yield* Path.Path;
-  if ((yield* HostProcess.Platform) === "win32") return false;
   const { follow } = yield* makeFollow;
   return (yield* follow("/", path.resolve(folder))).theirs;
 });
@@ -330,8 +416,7 @@ export const ownersFolder = Effect.fn("protect.ownersFolder")(function* (folder:
 
 /** Why git doesn't run as the owner in their repository `folder`, or nothing when it does. */
 export const refusesGit = Effect.fn("protect.refusesGit")(function* (folder: string) {
-  const { settings } = yield* place({ command: "git", args: [], cwd: folder });
-  return settings === undefined ? undefined : settingsRefused(settings);
+  return (yield* place({ command: "git", args: [], cwd: folder })).settings;
 });
 
 /** Git by its file's name, wherever it is installed: `git`, `/usr/bin/git`, `git.exe`. */
@@ -346,7 +431,7 @@ const isGit = (command: string, basename: (file: string) => string) =>
 export const placeCommand = Effect.fn("protect.placeCommand")(function* (input: CommandInput) {
   const placed = yield* place(input);
   const refused = (detail: string) => new VcsGitRefusedError({ cwd: input.cwd, detail });
-  if (placed.settings !== undefined) return yield* refused(settingsRefused(placed.settings));
+  if (placed.settings !== undefined) return yield* refused(placed.settings);
   if (!placed.theirs) {
     return {
       asBots: false,

@@ -32,7 +32,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import type * as ProcessRunner from "../processRunner.ts";
-import { BOT_GITHUB_SCRIPT, BOT_STOP_SCRIPT, BOTS_PATH } from "./scripts.ts";
+import { BOT_GITHUB_SCRIPT, BOT_STOP_SCRIPT, BOTS_PATH, onWindows } from "./scripts.ts";
 import { asBots } from "./system.ts";
 
 const API = "https://api.github.com";
@@ -69,14 +69,17 @@ type Runner = ProcessRunner.ProcessRunner["Service"];
 
 /** The last line the script prints; none when it did not run to its end. */
 const ask = (runner: Runner, account: string, action: "state" | "key" | "logout" | "forget") =>
-  runner
-    .run({ ...asBots(account, BOT_GITHUB_SCRIPT, [action, BOTS_PATH]), timeout: "2 minutes" })
-    .pipe(
-      // Neither the output nor the cause goes further: a key may stand in them.
-      Effect.option,
-      Effect.map(Option.filter(({ code }) => code === 0)),
-      Effect.map(Option.map(({ stdout }) => stdout.trim().split("\n").at(-1) ?? "")),
-    );
+  // On Windows, Yunoo doesn't sign the bots in to GitHub yet.
+  onWindows
+    ? Effect.succeedSome("out")
+    : runner
+        .run({ ...asBots(account, BOT_GITHUB_SCRIPT, [action, BOTS_PATH]), timeout: "2 minutes" })
+        .pipe(
+          // Neither the output nor the cause goes further: a key may stand in them.
+          Effect.option,
+          Effect.map(Option.filter(({ code }) => code === 0)),
+          Effect.map(Option.map(({ stdout }) => stdout.trim().split("\n").at(-1) ?? "")),
+        );
 
 export interface GitHubSignIn {
   readonly signIn: BotsSignIn;
@@ -335,6 +338,9 @@ export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (opt
     token?: string,
   ) {
     const user = yield* account;
+    if (onWindows) {
+      return yield* failure("start", "The bots can't sign in to GitHub on Windows yet.");
+    }
     yield* noteEnded(user);
     const run = options.makeRun();
     const started = asBots(user, BOT_GITHUB_SCRIPT, [how, BOTS_PATH], { run });
