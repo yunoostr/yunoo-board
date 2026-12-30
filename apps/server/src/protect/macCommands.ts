@@ -139,7 +139,7 @@ runuser() (
   setpriv --reuid "$uid" --regid "$gid" --clear-groups "$@"
 )
 # On the descriptor $2 the shell holds open.
-flock() { ${PERL} -e 'open(my $lock, ">&=", $ARGV[0]) && flock($lock, 6) or exit 1' "$2"; }
+flock() { ${PERL} -e 'open(LOCK, ">&=", $ARGV[0]) && flock(LOCK, 6) or exit 1' "$2"; }
 `;
 
 /**

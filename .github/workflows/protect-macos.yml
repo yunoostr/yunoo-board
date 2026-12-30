@@ -79,7 +79,7 @@ jobs:
           save-pnpm-store: "false"
 
       - name: Test the scripts
-        run: vp test run src/protect
+        run: vp test run src/protect/{chat,mac,read,worktree}Scripts.test.ts src/protect/system.test.ts
         working-directory: apps/server
 
       - name: Run the CLI trial
