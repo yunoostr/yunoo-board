@@ -306,6 +306,9 @@ it("combines a large page in several goes, and none of its icons stays wrong", (
   expect(asDrawn(last)).toMatchObject({ element: { type: "group" }, box: { x: 299_800 } });
   expect(asDrawn(last).children).toHaveLength(5);
   expect(flattenProblem(last)).toBe("pending");
+  const under = nodesAt(first.top, { x: 299_810, y: 50 }, 1);
+  expect(under.map(({ element }) => element.id)).toEqual(["icon1499", "icon1499-back"]);
+  expect(nodesAt(first.top, { x: 299_975, y: 5 }, 1)).toEqual([]);
   expect(flatten(first, last, "flat", 0)).toEqual([]);
   let tree = first;
   for (let index = 0; index < 3; index++) tree = go();

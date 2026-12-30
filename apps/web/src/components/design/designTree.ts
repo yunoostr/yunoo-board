@@ -63,7 +63,7 @@ export interface DesignNode {
   readonly ink: DesignRect;
   /** A frame that hides what goes past its edges. One that has nothing to hide does not say so. */
   readonly clips: boolean;
-  /** What a combination draws in its place. What it holds is not drawn. */
+  /** What a combination draws in its place: one path, or a group when its shapes are not combined. */
   readonly combined?: CombinedNode;
 }
 
@@ -414,12 +414,15 @@ export function nodesAt(
     if (node.element.props.hidden === true) continue;
     const at = into(node.box, point);
     const isHit = hits(node, point, reach);
-    const hasMore = node.combined === undefined ? !node.clips : isOpen(node.element.id);
+    const drawn = node.combined?.node ?? node;
+    const isGroup = drawn.element.type === "group";
+    // The shapes of a combination that could not be made are there, as those of a group are.
+    const hasMore = node.combined === undefined || isGroup ? !node.clips : isOpen(node.element.id);
     if (isHit || hasMore) {
       const deeper = nodesAt(node.children, at, reach, isOpen);
       if (deeper.length > 0) return [node, ...deeper];
     }
-    if (isHit && node.element.type !== "group") return [node];
+    if (isHit && !isGroup) return [node];
   }
   return [];
 }
