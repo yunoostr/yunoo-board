@@ -4,6 +4,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { useSpaceView } from "~/state/spaces";
 import { findEnvironmentBot } from "../../bots/botAddress.logic";
 import { InboxActionsHeld } from "../../inbox/InboxActions";
 import { environmentKey, isPageEntry, pageEntryRef } from "../../inbox/inbox.logic";
@@ -15,6 +16,7 @@ import { FRAME_PANEL_CLASS, FrameList, FrameTopRow } from "../appFrameSlots";
 import { EmptyState } from "../EmptyState";
 import type { AnswerFieldHandle } from "../requests/AnswerField";
 import { RequestButton } from "../requests/RequestCard";
+import { useOnlyHereText, WaitingElsewhere } from "../spaces/EmptySpace";
 import { RowTab, TabRow } from "../TabRow";
 import { AppTroubleRequest } from "./AppTroubleRequest";
 import { AutomationRequest } from "./AutomationRequest";
@@ -41,6 +43,8 @@ export function InboxView() {
   const gt = useGT();
   const navigate = useNavigate();
   const { isMobile } = useSidebar();
+  const { open: space } = useSpaceView();
+  const onlyHere = useOnlyHereText();
   const {
     allLoaded,
     answeredElsewhere,
@@ -96,9 +100,19 @@ export function InboxView() {
         />
       </div>
       {tabItems.length > 0 || !allLoaded ? null : (
-        <p className="px-2.5 py-1.75 text-nd-control text-nd-text-muted">
-          {tab === "needs-you" ? <T>Nothing is waiting for you.</T> : <T>No decisions yet</T>}
-        </p>
+        <>
+          <p className="px-2.5 py-1.75 text-nd-control text-nd-text-muted">
+            {tab === "done" ? (
+              <T>No decisions yet</T>
+            ) : space === null ? (
+              <T>Nothing is waiting for you.</T>
+            ) : (
+              gt`Nothing is waiting in ${{ space: space.name }}.`
+            )}
+          </p>
+          {/* A wide window says it beside the list. */}
+          {isMobile && tab === "needs-you" ? <WaitingElsewhere /> : null}
+        </>
       )}
       <span className="flex-1" />
       {tab === "needs-you" ? <MovingTopics /> : null}
@@ -126,13 +140,18 @@ export function InboxView() {
       }
       return tab === "needs-you" ? (
         <EmptyState
-          title={gt`Nothing is waiting for you.`}
+          title={
+            space === null
+              ? gt`Nothing is waiting for you.`
+              : gt`Nothing is waiting in ${{ space: space.name }}.`
+          }
           description={gt`Your bots are getting on with it. Their questions will arrive here.`}
+          action={<WaitingElsewhere />}
         />
       ) : (
         <EmptyState
           title={gt`No decisions yet`}
-          description={gt`The decisions you take appear here.`}
+          description={onlyHere ?? gt`The decisions you take appear here.`}
         />
       );
     }

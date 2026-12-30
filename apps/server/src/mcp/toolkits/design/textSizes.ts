@@ -13,6 +13,7 @@ import {
   unstretched,
 } from "@yunoo/shared/designLayout";
 import { textStyleSettings } from "@yunoo/shared/designLibrary";
+import { DESIGN_NOTE, isDesignNote } from "@yunoo/shared/designNotes";
 import * as Result from "effect/Result";
 
 import { boxOf, runsOf } from "./designTree.ts";
@@ -143,8 +144,20 @@ interface Line {
   readonly height: number;
 }
 
+/** With the sheet around it for a note. */
+export function estimatedSize(element: DesignElement, width: number | null): DesignLayoutSize {
+  if (!isDesignNote(element)) return estimatedWords(element, width);
+  const letters = numberOr(element.props.fontSize, 16);
+  const around = 2 * DESIGN_NOTE.padding * letters;
+  const words = estimatedWords(element, width === null ? null : Math.max(1, width - around));
+  return {
+    width: width ?? words.width + around,
+    height: Math.max(DESIGN_NOTE.height * letters, words.height + around),
+  };
+}
+
 /** From the usual width of a letter in each font, word by word, as a screen breaks lines. */
-export function estimatedSize({ props }: DesignElement, width: number | null): DesignLayoutSize {
+function estimatedWords({ props }: DesignElement, width: number | null): DesignLayoutSize {
   const letterOf = (settings: DesignProps) => {
     const { fontFamily, fontSize, letterSpacing, lineHeight } = { ...props, ...settings };
     const size = numberOr(fontSize, 16);

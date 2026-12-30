@@ -140,6 +140,10 @@
       "types": "./src/projectFaviconCache.ts",
       "default": "./src/projectFaviconCache.ts"
     },
+    "./space-image-placing": {
+      "types": "./src/spaceImagePlacing.ts",
+      "default": "./src/spaceImagePlacing.ts"
+    },
     "./message-reply": {
       "types": "./src/messageReply.ts",
       "default": "./src/messageReply.ts"
@@ -495,6 +499,10 @@
     "./state/design-availability": {
       "types": "./src/state/designAvailability.ts",
       "default": "./src/state/designAvailability.ts"
+    },
+    "./state/design-comments": {
+      "types": "./src/state/designComments.ts",
+      "default": "./src/state/designComments.ts"
     },
     "./state/design-history": {
       "types": "./src/state/designHistory.ts",

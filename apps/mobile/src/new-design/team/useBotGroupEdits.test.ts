@@ -141,8 +141,8 @@ describe("useBotGroupEdits", () => {
         color: SPACE_COLORS[0],
         icon: null,
         isDefault,
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
+        createdAt: "",
+        updatedAt: "",
       }) as const;
     const of: ShownSpaces = {
       spaces: [space(home, true), space(work, false)],

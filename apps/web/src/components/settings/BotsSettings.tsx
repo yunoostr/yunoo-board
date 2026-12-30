@@ -7,6 +7,7 @@ import {
   removeBotGroup,
   renameBotGroup,
 } from "@yunoo/client-runtime/state/bots";
+import { botListsOfSpaces, wholeBotLayout } from "@yunoo/client-runtime/state/open-space";
 import {
   type Bot,
   type BotGroup,
@@ -24,6 +25,7 @@ import { useState } from "react";
 import { APP_VERSION } from "~/branding";
 import { cn, randomUUID } from "~/lib/utils";
 import { useBotLayouts, useEnvironmentBots, useSaveBotLayout } from "~/state/bots";
+import { useSpaceView } from "~/state/spaces";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -40,6 +42,7 @@ import { BotDropList, BotLayoutDnd, UNGROUPED } from "../bots/BotLayoutDnd";
 import { BotsEmptyState } from "../bots/BotsEmptyState";
 import { DisconnectedEnvironmentNotes } from "../bots/BotEnvironment";
 import { StillBotAvatar } from "../bots/BotAvatar";
+import { SpaceHeading } from "../new-design/spaces/SpaceIcon";
 import { ServerUpdateButton } from "./ServerUpdateButton";
 import { EnvironmentRow } from "./EnvironmentRow";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -205,13 +208,14 @@ function EnvironmentBotRanking(props: {
   /** The environment's name, for the update prompt. */
   environmentLabel: string;
   bots: ReadonlyArray<Bot>;
+  /** Saves the order these bots were given. */
+  onSave: (layout: BotLayout) => void;
 }) {
   const gt = useGT();
   const { environmentId, layout, loaded, status } = props;
   const unavailable = status === "unsupported" || status === "failed";
-  const save = useSaveBotLayout();
   const change = (next: BotLayout) => {
-    if (loaded) void save(environmentId, next);
+    if (loaded) props.onSave(next);
   };
   // `botId` is the bot to put in the group once it exists; null for an empty group.
   const [naming, setNaming] = useState<
@@ -317,6 +321,8 @@ export function BotsSettings() {
   const { scope, environments, connectedEnvironments } = useSettingsScope();
   const { entries, answered } = useEnvironmentBots();
   const layouts = useBotLayouts();
+  const save = useSaveBotLayout();
+  const spaces = useSpaceView();
   const shown = entries.filter((entry) => scope.environmentIds.includes(entry.environmentId));
   // Wait for the environments of this scope only: another one may be slow or offline.
   const loaded =
@@ -329,18 +335,33 @@ export function BotsSettings() {
 
   const ranking = (environmentId: EnvironmentId) => {
     const entry = layouts.find((candidate) => candidate.environmentId === environmentId);
-    return entry === undefined ? null : (
+    if (entry === undefined) return null;
+    const rankingOf = (layout: BotLayout, onSave: (layout: BotLayout) => void) => (
       <EnvironmentBotRanking
         environmentId={environmentId}
-        layout={entry.layout}
+        layout={layout}
         loaded={entry.loaded}
         status={entry.status}
         environmentLabel={
           environments.find((e) => e.environmentId === environmentId)?.label ?? gt`the server`
         }
         bots={shown.filter((entry) => entry.environmentId === environmentId).map((e) => e.bot)}
+        onSave={onSave}
       />
     );
+    // Settings show every space, whichever is open.
+    const lists = botListsOfSpaces({ ...spaces, open: null }, [entry]);
+    return lists.length < 2
+      ? rankingOf(entry.layout, (layout) => void save(environmentId, layout))
+      : lists.map((list) => (
+          <div key={list.space.id} className="divide-y divide-border/50">
+            <SpaceHeading space={list.space} className="px-3 py-2 sm:px-4" />
+            {rankingOf(
+              list.layout,
+              (layout) => void save(environmentId, wholeBotLayout(list, layout)),
+            )}
+          </div>
+        ));
   };
 
   return (

@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 
 import { useAllEnvironmentShellsBootstrapped, useProjects } from "~/state/entities";
 import { useEnvironments } from "~/state/environments";
+import { useIsProjectInSpace } from "~/state/spaces";
 import {
   applyPullRequestOverrides,
   findProjectForRepository,
@@ -92,8 +93,13 @@ export function usePullRequestScope(
   const environmentKey = pullRequestEnvironmentSetKey(environmentIds);
   const capabilityKnown = environments.some((environment) => environment.serverConfig !== null);
   const pullRequestsSupported = environmentIds.length > 0;
-  const projects = allProjects.filter(
+  const everyProject = allProjects.filter(
     (project) => !project.isScratch && environmentIds.includes(project.environmentId),
+  );
+  // The list is about the projects the open space uses. A link still opens any pull request.
+  const isInSpace = useIsProjectInSpace();
+  const projects = everyProject.filter((project) =>
+    isInSpace({ environmentId: project.environmentId, projectId: project.id }),
   );
   const environmentLabels = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
@@ -114,18 +120,22 @@ export function usePullRequestScope(
   const projectForRepository =
     search.repository === undefined
       ? undefined
-      : findProjectForRepository(projects, {
+      : findProjectForRepository(everyProject, {
           repository: search.repository,
           host: selectedHost,
           selectedEnvironmentId,
           scopedProjectId,
           scopedEnvironmentId,
         });
-  const linkedProjectId = resolveProjectScope(search.selectedProjectId, projects, projectsKnown);
+  const linkedProjectId = resolveProjectScope(
+    search.selectedProjectId,
+    everyProject,
+    projectsKnown,
+  );
   const selectedProject =
     linkedProjectId === undefined && search.repository !== undefined
       ? projectForRepository
-      : findScopedProject(projects, selectedEnvironmentId, linkedProjectId ?? scopedProjectId);
+      : findScopedProject(everyProject, selectedEnvironmentId, linkedProjectId ?? scopedProjectId);
   const queryEnvironmentIds = resolveQueryEnvironmentIds(
     environmentIds,
     projects,
@@ -146,7 +156,13 @@ export function usePullRequestScope(
   }> => {
     const plain = queryEnvironmentIds.map((environmentId) => ({ environmentId }));
     if (!projectsKnown || scopedProjectId !== undefined) return plain;
-    return pullRequestProjectQueries(projects, queryEnvironmentIds, availability, unreachable);
+    return pullRequestProjectQueries(
+      projects,
+      queryEnvironmentIds,
+      availability,
+      unreachable,
+      everyProject,
+    );
   };
   const environmentQueries = queriesFor(hostAvailability);
   // What the page reads once a refresh forgets host reads; refresh must refetch these too.

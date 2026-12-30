@@ -4,6 +4,14 @@ import type { EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useMemo } from "react";
 
+import {
+  entriesInSpace,
+  issueInputInSpace,
+  issuePagesInSpace,
+  machinesInSpace,
+  pullRequestInputInSpace,
+} from "../../new-design/spaces/space-content.logic";
+import { useSpaceProjects } from "../../new-design/spaces/space-projects";
 import { useProjects } from "../../state/entities";
 import { useIssueList } from "../../state/issues";
 import { environmentPresentations } from "../../state/presentation";
@@ -26,7 +34,8 @@ export interface MoreCount {
 }
 
 export function useIssueCount(): MoreCount | null {
-  const environments = useWorkspaceEnvironments();
+  const space = useSpaceProjects();
+  const environments = machinesInSpace(useWorkspaceEnvironments(), space);
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const projects = useProjects();
   const targets = environments
@@ -37,13 +46,16 @@ export function useIssueCount(): MoreCount | null {
     )
     .map((environment) => ({
       environmentId: environment.environmentId,
-      input: { ...DEFAULT_ISSUE_LIST_INPUT },
+      input: issueInputInSpace({ ...DEFAULT_ISSUE_LIST_INPUT }, space),
     }))
     .sort((left, right) => left.environmentId.localeCompare(right.environmentId));
   const list = useIssueList(targets);
   if (targets.length === 0 || list.error !== null || list.answers.length < targets.length)
     return null;
-  const held = holdIssuePages(list.answers, new Map(), JSON.stringify(targets));
+  const held = issuePagesInSpace(
+    holdIssuePages(list.answers, new Map(), JSON.stringify(targets)),
+    space,
+  );
   return {
     count: groupIssues(held, "", projects).reduce((total, group) => total + group.rows.length, 0),
     more: [...held.values()].some((page) => Object.keys(page.nextCursors).length > 0),
@@ -51,7 +63,8 @@ export function useIssueCount(): MoreCount | null {
 }
 
 export function usePullRequestCount(): MoreCount | null {
-  const environments = useWorkspaceEnvironments();
+  const space = useSpaceProjects();
+  const environments = machinesInSpace(useWorkspaceEnvironments(), space);
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const projects = useProjects();
   const targets = useMemo(
@@ -61,9 +74,13 @@ export function usePullRequestCount(): MoreCount | null {
         .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
         .map((environment) => ({
           environmentId: environment.environmentId,
-          input: pullRequestListInput(DEFAULT_PR_LIST_CONTROLS, ""),
+          input: pullRequestInputInSpace(
+            pullRequestListInput(DEFAULT_PR_LIST_CONTROLS, ""),
+            environment.environmentId,
+            space,
+          ),
         })),
-    [environments, configs],
+    [environments, configs, space],
   );
   const result = usePullRequestList(targets, { stats: false });
   const connectedIds = useMemo(
@@ -82,7 +99,7 @@ export function usePullRequestCount(): MoreCount | null {
   const entries = useMemo(
     () =>
       filterPullRequestList(
-        result.entries,
+        entriesInSpace(result.entries, space),
         DEFAULT_PR_LIST_CONTROLS,
         result.data.viewers,
         "",
@@ -90,7 +107,7 @@ export function usePullRequestCount(): MoreCount | null {
         connectedIds,
         coveredRepositories,
       ),
-    [result.entries, result.data, connectedIds, coveredRepositories],
+    [result.entries, space, result.data, connectedIds, coveredRepositories],
   );
   const answered = new Set<string>(result.answeredHeads.map((head) => head.environmentId));
   const loaded =

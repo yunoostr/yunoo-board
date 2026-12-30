@@ -6,6 +6,8 @@ import "vite-plus/test/config";
 const reactTests = [
   "src/features/bots/BotTaskGroups.test.tsx",
   "src/features/bots/WithoutBotRows.test.tsx",
+  "src/features/bots/useNewChatSelection.test.tsx",
+  "src/state/spaces.test.tsx",
   "src/features/threads/useThreadGroupActions.test.tsx",
   "src/components/badgePop.test.tsx",
   "src/components/BotFace.test.tsx",
@@ -19,6 +21,8 @@ const reactTests = [
   "src/new-design/requests/useReading.test.tsx",
   "src/new-design/atelier/useServerAccess.test.tsx",
   "src/new-design/automations/AutomationProposalPage.test.tsx",
+  "src/new-design/bot/NewBotPage.test.tsx",
+  "src/new-design/new-message/NewMessageFaces.test.tsx",
   "src/features/connection/useConnectionController.test.tsx",
   "src/features/home/HostPressurePill.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",

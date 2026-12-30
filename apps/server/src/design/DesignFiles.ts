@@ -102,6 +102,7 @@ import {
   readDesignAt,
   recordDesignVersion,
 } from "./designVersions.ts";
+import { forFormat } from "./plainNotes.ts";
 
 /** Who reads or changes a file. A bot acts from the thread its agent runs in. */
 export type DesignCaller =
@@ -832,11 +833,8 @@ const make = Effect.gen(function* () {
     }
 
     const plan = planned.success;
-    const format = operations.reduce(
-      (newest, operation) =>
-        operation.type === "create"
-          ? Math.max(newest, designFormatOf(operation.elementType))
-          : newest,
+    const format = plan.nodes.reduce(
+      (newest, { id, type }) => Math.max(newest, designFormatOf(type, plan.props.get(id))),
       file.format,
     );
     yield* saveFile(owner, { ...file, format }, revision, now);
@@ -1294,7 +1292,10 @@ const make = Effect.gen(function* () {
   /** A file for a client that reads up to `known`: past it, only the drawing, as it is seen. */
   const shownIn = (known: number | undefined, { format, revision, elements }: DesignFile) =>
     format > (known ?? FIRST_FORMAT)
-      ? drawnDesign(new Map(elements.map((element) => [element.id, element])), revision)
+      ? forFormat(
+          known ?? FIRST_FORMAT,
+          drawnDesign(new Map(elements.map((element) => [element.id, element])), revision),
+        )
       : elements;
 
   const snapshot = (

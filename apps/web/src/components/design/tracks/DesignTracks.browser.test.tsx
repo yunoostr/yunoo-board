@@ -18,7 +18,7 @@ import { ToastProvider } from "~/components/ui/toast";
 
 import { type Drawn, fileOf } from "../../../../test/designFile";
 import { render } from "../../../../test/render";
-import type { SentComments } from "../comments/commentStore";
+import type { SentComments } from "@yunoo/client-runtime/state/design-comments";
 import { DesignEditor } from "../DesignEditor";
 
 interface Sent {

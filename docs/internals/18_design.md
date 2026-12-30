@@ -272,6 +272,44 @@ point, a path being drawn, or one being corrected.
 - **A press first takes the number that was being typed**, which may move the points, and only then
   aims at them.
 
+### Shapes that are combined
+
+A `combination` holds shapes and is drawn as the one shape they make: united, cut out of the one at the
+back, what they have in common, or what an odd number of them cover.
+[`designCombine.ts`](../../packages/shared/src/designCombine.ts) works it out with `path-bool`, and
+[`combine/`](../../apps/web/src/components/design/combine) has the rest.
+
+- **What the shapes make is never in the file.** It would be wrong as soon as someone else, a bot or an
+  undo changed one of them. Each side works it out from the shapes, and the screen keeps it until one
+  of them changes.
+- **It is drawn as a path** (`combinedAs`): `node.combined.node` is that path, under the id of the
+  combination. The canvas, clicks and outlines read it, and an export gets it from `asDrawn`. Nothing
+  that draws knows of combinations.
+- **For the rest it is a group** (`isDesignGroup`): its own box only says what it turns around, it is
+  drawn larger with its shapes, and Ungroup gives them back as they were. The server gives it the edges
+  of all its shapes, which is close enough for what a bot is told.
+- **It holds shapes only**, those `isCombinable` names. Their fill and stroke do not count.
+- **A combination that takes too long fails.** The library is patched to count its steps and give up past
+  `MOST_STEPS`, under a fifth of a second. Curves that lie on each other without the same ends need the
+  most. The shapes are then drawn as they are, as in a group, and the panel says so (`hasFailed`). So
+  does a combination that holds such a one.
+- **A page combines its shapes a slice at a time**, so that one with thousands of icons opens at once.
+  Those that a slice has no time for are `isPending`: also drawn as they are, never kept, and worked out
+  at one of the next renders (`useCombining`). Until then, the page is not exported and they are not
+  flattened.
+- **The server never combines anything.** An older app gets each combination as a group of its shapes
+  (`withoutCombinations`).
+- **Copies share the result** (`combineMemory`), and what it is written as.
+- **The first of them takes the file to format 4**, after 3 for components. A client that asks for less
+  gets a group in the place of each. A server without the `designCombine` capability gets a path when a
+  copy is put down there (`drawnAlone`), and the panel does not offer to combine.
+- **A component may hold one, and one may hold no component.** Copies are expanded first, so each shows
+  the combination, worked out once for all of them (`combineMemory`). A frame or a copy is no shape: the
+  server refuses it in a combination. The path that flattening one leaves in a component has its name
+  (`part`), so what copies say of it stays.
+- **Flattening writes that same path in the file** in the place of the combination, so nothing moves on
+  screen. The arrows that hang on it go to the path.
+
 ### The settings of a text
 
 - **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent
@@ -576,6 +614,40 @@ A component may have several states, such as normal and hovered
   Deleting it another way, as a bot does, keeps it for its copies as any deleted component.
 - **All the states stay together** when their frame is deleted and a copy still shows one of them.
 
+## Notes and arrows
+
+A note is a text with a color behind it (`note`), and an arrow is a line whose ends may hang on
+elements (`from`, `to`). Neither is a type of its own. The rules are in
+[`designNotes.ts`](../../packages/shared/src/designNotes.ts) and
+[`designArrows.ts`](../../packages/shared/src/designArrows.ts), what a hand does in
+[`designLines.ts`](../../apps/web/src/components/design/designLines.ts).
+
+- **A note is as tall as its words**, with room around them and a least height that follow the size of
+  its letters. Nobody sets its height.
+- **Where an arrow goes is worked out, never saved.** `routeLine` gives it from the places of what its
+  ends hang on, the same on the screen and on the server. So a box that moves writes nothing on its
+  arrows, and two people who move two boxes are never in conflict over the arrow between them.
+- **Its own place is for an end with nothing to hang on.** An end whose element is gone, or on another
+  page, is where that place says. Deleting an element therefore writes, in the same batch, where its
+  arrows are, and leaves `from` and `to` as they are: undoing hangs them on it again.
+- **An arrow takes no room**: a frame does not lay it out (`isInDesignFlow`), and it does not make
+  its group larger.
+- **It is in what holds both of its ends**, or a frame would cut it. An element that goes into another
+  frame takes its arrows along.
+- **An arrow between two parts of a component joins the parts of each copy.** The ids of its ends are
+  renamed wherever those of elements are: in a copy, a paste, a new state, a detached copy and a page
+  copied from a version (`withLineEnds`). A copy itself is one element to an arrow, not its parts.
+- **It hangs on a combination as a whole**, and is never in one, which holds only shapes. On the server
+  it stops at the edges of all the shapes, as the server combines nothing.
+- **It does not go around what is between its ends.**
+- **The first note, attached or curved line takes the file to format 5**, whether it is created or an
+  element becomes one. A client that asks for less gets a note as a frame with a text in it, and an
+  arrow as a straight line where it goes (`plainNotes.ts`), and may look at them only. One that reads
+  format 4 still gets the combinations (`forFormat`).
+- **A server without `designNotes`** is offered none of it: no note tool, and lines hang on nothing.
+- **A bot joins two elements by their ids or keys**, and gives no place (`arrows.ts` beside the tools).
+  The list says `a→b` for such a line.
+
 ## From screen to screen
 
 An element may open a screen when it is tapped, and "Try" goes through the screens of a page. The
@@ -757,7 +829,7 @@ around what it holds, not with its own box.
 
 ## On the phone
 
-The mobile app shows designs and does not change them. It has no renderer of its own: `DesignShape`
+The mobile app shows designs, comments on them, and does not change them. It has no renderer of its own: `DesignShape`
 draws there too, in a WebView, built by
 [`generate-design-view.mts`](../../apps/mobile/scripts/generate-design-view.mts) from
 [`design/phone`](../../apps/web/src/components/design/phone) when Metro starts. Keep that folder's
@@ -779,6 +851,11 @@ imports to Design itself and the shared packages: one `~/lib/utils` brings the w
   rest of the machine's cache.
 - **A file of a newer format is not shown.** The server sends one without what the client cannot
   draw, which is enough to look at beside the editor, and a wrong screen on its own.
+- **Comments are the same as on the computer**: their store and their message are in
+  [`designComments.ts`](../../packages/client-runtime/src/state/designComments.ts), and each client
+  keeps its own unsent ones. The page says which element a finger pressed, with a longer reach than a
+  mouse has. The phone hands the message to its outbox, which sends it once the machine answers, even
+  after a restart. They go to the bot of the thread that the design was opened from.
 
 ## A bot's hand on the canvas
 

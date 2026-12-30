@@ -25,5 +25,5 @@ export const fileOf = (...drawn: ReadonlyArray<Drawn>): DesignElements =>
       },
     ]),
   );
-export const treeOf = (elements: DesignElements) => designTree(elements, "page", 0);
+export const treeOf = (elements: DesignElements) => designTree(elements, "page", 0, () => false);
 export const at = (tree: DesignTree, id: string) => placeOf(tree, tree.nodes.get(id)!);

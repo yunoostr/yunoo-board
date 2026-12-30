@@ -5,10 +5,64 @@ import {
   rootBotThreads,
   summarizeBotThreads,
 } from "@yunoo/client-runtime/state/botStatus";
+import type { BotLayoutStatus } from "@yunoo/client-runtime/state/bots";
+import {
+  botListsOfSpaces,
+  type ListedSpace,
+  spaceKey,
+  spaceRefOf,
+  type SpaceView,
+  wholeBotLayout,
+} from "@yunoo/client-runtime/state/open-space";
 import type { Bot, BotGroup, BotGroupId, BotLayout, EnvironmentId } from "@yunoo/contracts";
 
 export type TeamTab = "all" | "working" | "waiting";
 export type TeamSort = "order" | "activity" | "name";
+
+interface MachineLayout {
+  readonly environmentId: EnvironmentId;
+  readonly layout: BotLayout;
+  /** False until the server has sent what it saved: a change would start from an older order. */
+  readonly loaded: boolean;
+  readonly status: BotLayoutStatus;
+}
+
+/** The order and groups of one machine, or of one of its spaces, with what may be done to them. */
+export interface TeamLayout extends MachineLayout {
+  readonly key: string;
+  /** Null while there is only one space. */
+  readonly space: ListedSpace | null;
+  /** Other machines hold a part of the space too: this one has to be named. */
+  readonly isPart: boolean;
+  /** The machine's order, to save, once this one became `layout`. */
+  readonly whole: (layout: BotLayout) => BotLayout;
+}
+
+/** What the page lists: the open space, or every one under "All". */
+export function teamLayouts(
+  view: SpaceView,
+  machines: ReadonlyArray<MachineLayout>,
+): ReadonlyArray<TeamLayout> {
+  if (view.spaces.length < 2) {
+    return machines.map((machine) => ({
+      ...machine,
+      key: machine.environmentId,
+      space: null,
+      isPart: false,
+      whole: (layout) => layout,
+    }));
+  }
+  return botListsOfSpaces(view, machines).map((list) => ({
+    key: `${spaceKey(spaceRefOf(list.space))}:${list.environmentId}`,
+    space: list.space,
+    isPart: list.space.parts.length > 1,
+    environmentId: list.environmentId,
+    layout: list.layout,
+    loaded: list.loaded,
+    status: list.status,
+    whole: (layout) => wholeBotLayout(list, layout),
+  }));
+}
 
 /** One group of one machine; a null `groupId` is its bots without a group. */
 export interface TeamPlace {

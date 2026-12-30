@@ -191,7 +191,8 @@ export function useEnrichedLinkVariants(
                   }),
               fontFamily: chipForeground ? fontFamilies.medium : textStyle.fontFamily,
               color: chipForeground ?? link.color ?? textStyle.fileTextColor,
-              underline: false,
+              // A pill or a chip already reads as something to touch.
+              underline: inlineIconUri ? (textStyle.linkUnderline ?? false) : false,
               backgroundColor: "transparent",
             },
           ];

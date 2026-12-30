@@ -1,10 +1,12 @@
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
+import { isInOpenSpace } from "@yunoo/client-runtime/state/open-space";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, useGT } from "gt-react";
 
 import { useEnvironmentBots } from "~/state/bots";
 import { useEnvironmentInbox } from "~/state/inbox";
 import { useVisibleThreadShells } from "~/state/entities";
+import { spaceRefOfShell, useSpaceView } from "~/state/spaces";
 import { findEnvironmentBot } from "../../bots/botAddress.logic";
 import { InboxAge, InboxItemAvatar } from "../../inbox/InboxItemParts";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
@@ -44,11 +46,15 @@ function Topic(props: { readonly thread: EnvironmentThreadShell }) {
   );
 }
 
-/** How many topics move on without the owner, and which. */
+/** How many topics of the open space move on without the owner, and which. */
 export function MovingTopics() {
   const gt = useGT();
   const { items, hidden } = useEnvironmentInbox();
-  const topics = movingTopics(useVisibleThreadShells(), [...items, ...hidden]);
+  const view = useSpaceView();
+  const threads = useVisibleThreadShells().filter((thread) =>
+    isInOpenSpace(view, spaceRefOfShell(view, thread)),
+  );
+  const topics = movingTopics(threads, [...items, ...hidden]);
   const count = topics.length;
   if (count === 0) return null;
   return (

@@ -5,6 +5,7 @@ import { PlusIcon, SearchIcon } from "lucide-react";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { Button } from "../ui/button";
 import { PullRequestListGhost } from "./PullRequestGhosts";
+import { useOnlyHereText } from "../new-design/spaces/EmptySpace";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 
 const queryGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -84,7 +85,8 @@ export function PullRequestListEmptyState({
 }) {
   const gt = useGT();
   const shownQuery = shortQuery(query);
-  if (!hasProjects) {
+  const onlyHere = useOnlyHereText();
+  if (!hasProjects && onlyHere === null) {
     return (
       <Empty>
         <BranchMark joined={false} />
@@ -154,7 +156,7 @@ export function PullRequestListEmptyState({
         <EmptyDescription>
           {filtered
             ? gt`Widen the state, involvement or project filter to see more.`
-            : gt`Pull requests from every project in this workspace appear here.`}
+            : (onlyHere ?? gt`Pull requests from every project in this workspace appear here.`)}
         </EmptyDescription>
       </EmptyHeader>
       <div className="flex flex-wrap justify-center gap-2">

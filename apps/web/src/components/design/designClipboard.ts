@@ -16,9 +16,11 @@ import {
   isDesignCopy,
   readCopyPart,
 } from "@yunoo/shared/designCopies";
-import { holdsDesignElements, mergeDesignProps } from "@yunoo/shared/designElement";
+import { isAttachedLine, isRoutedLine, withLineEnds } from "@yunoo/shared/designArrows";
+import { holdsDesignElements, isDesignGroup, mergeDesignProps } from "@yunoo/shared/designElement";
 import { designLinksOf, resolveDesign, unlinkedDesignProps } from "@yunoo/shared/designLibrary";
 import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import { relinkedDesignProps } from "@yunoo/shared/designScreens";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -36,8 +38,12 @@ import { boundsOf, type DesignPoint, type DesignRect } from "./designView";
 export const DESIGN_CLIPBOARD = "application/x-yunoo-design+json";
 
 const CopiedDesign = Schema.Struct({
-  /** 2 for a copy that follows what its file has saved, which an app from before that cannot read. */
-  format: Schema.Literals([1, 2]),
+  /**
+   * As for a file, so that an app from before what it holds cannot read it: 2 for what follows
+   * something saved in its file, 4 for a combination, 5 for notes and lines that bend or hang on
+   * elements.
+   */
+  format: Schema.Literals([1, 2, 4, 5]),
   /** Tells one copy from another, to count how often each was put down. */
   id: Schema.String,
   isCut: Schema.Boolean,
@@ -78,6 +84,14 @@ const listeners = new Set<() => void>();
 const followsSaved = (element: DesignElement) =>
   designLinksOf(element).length > 0 || element.props.colorMode !== undefined;
 
+/** What only a file of format 5 holds. */
+const isOfNotes = (element: DesignElement) => isDesignNote(element) || isRoutedLine(element);
+const formatOf = (elements: ReadonlyArray<DesignElement>) => {
+  if (elements.some(isOfNotes)) return 5;
+  if (elements.some(({ type }) => type === "combination")) return 4;
+  return elements.some(followsSaved) ? 2 : 1;
+};
+
 /**
  * Copies the chosen elements as they are saved in `elements`, with the values of the colors and text
  * styles they follow, for a file that does not have those. Null when there is none.
@@ -107,8 +121,21 @@ export function copyDesign(
     fresh.set(id, known);
     return known;
   };
+  const isCopied = new Set<string>(all.map(({ id }) => id));
+  const placeNow = (id: string): DesignProps => {
+    const { x = 0, y = 0, width = 0, rotation = 0 } = tree.nodes.get(id)?.box ?? {};
+    return { x, y, width, rotation };
+  };
   const [first, ...others] = all.map((element) => {
-    const { component: _component, role: _role, ...props } = element.props;
+    const {
+      component: _component,
+      role: _role,
+      ...props
+    } = {
+      // An end that hangs on what is not copied stays where it is.
+      ...withLineEnds(element, (id) => (isCopied.has(id) ? plainId(id as DesignElementId) : null)),
+      ...(isAttachedLine(element) && placeNow(element.id)),
+    };
     return {
       ...element,
       id: plainId(element.id),
@@ -125,7 +152,7 @@ export function copyDesign(
   const variants = all.filter(holdsDesignStates).map(({ id }) => id);
   const plain = (each: typeof root) => ({ ...each, id: plainId(each.id) });
   return {
-    format: [first, ...others].some(followsSaved) ? 2 : 1,
+    format: formatOf([first, ...others]),
     id: randomUUID(),
     isCut,
     ...(from !== undefined && { from }),
@@ -164,7 +191,8 @@ const STEP = 16;
 /**
  * Puts a copy down next to the elements it was made from, or in the middle of what is seen when one
  * of those places is not on this page. `isSaved` and `isComponent` tell what this file has, null for
- * a server without them: a copy goes on following that, and keeps the look alone of the rest.
+ * a server without them: a copy goes on following that, and keeps the look alone of the rest. Without
+ * `hasNotes`, notes are texts and lines are straight.
  */
 export function pasteDesign(
   tree: DesignTree,
@@ -180,6 +208,7 @@ export function pasteDesign(
   middle: DesignPoint,
   isSaved: ((id: string) => boolean) | null = null,
   isComponent: ((id: string) => boolean) | null = null,
+  hasNotes = true,
 ): {
   readonly operations: ReadonlyArray<DesignOperation>;
   readonly ids: ReadonlyArray<string>;
@@ -225,11 +254,15 @@ export function pasteDesign(
   function asPlain(plain: DesignElement): DesignElement {
     const role = isComponent === null ? null : roleOf(plain.id);
     if (role !== null || inOriginal.has(plain.parentId ?? "")) inOriginal.add(plain.id);
-    const { part, ...rest } = plain.props;
+    const { part, note, curved, ...rest } = withLineEnds(plain, (id) =>
+      hasNotes && !isDrawn.has(id) ? (ids.get(id) ?? null) : null,
+    );
     const element = {
       ...plain,
       props: {
         ...rest,
+        ...(hasNotes && note !== undefined && { note }),
+        ...(hasNotes && curved !== undefined && { curved }),
         ...(role !== null && { role }),
         // Only the states of a component have the same parts.
         ...(typeof part === "string" &&
@@ -275,7 +308,7 @@ export function pasteDesign(
     const at = { x: start.x + further.x, y: start.y + further.y };
     // A copy goes on having the size of its component, unless its frame gave it another one.
     const keepsSize =
-      root.type === "group" || (root.type === DESIGN_COPY && stretched.length === 0);
+      isDesignGroup(root.type) || (root.type === DESIGN_COPY && stretched.length === 0);
     const element = {
       id: ids.get(from)!,
       type: root.type,

@@ -5,10 +5,14 @@ import {
   threadSearchMatchKey,
 } from "@yunoo/client-runtime/state/thread-search";
 import { searchThreadList } from "@yunoo/client-runtime/state/thread-list";
-import type { EnvironmentId } from "@yunoo/contracts";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
-import { type BotDirectory, directoryBots, listedThreads } from "../../state/bot-directory.logic";
+import {
+  type BotDirectory,
+  directoryBots,
+  type EnvironmentSelection,
+  listedThreads,
+} from "../../state/bot-directory.logic";
 import { useProjects } from "../../state/entities";
 import { environmentThreadShells } from "../../state/threads";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
@@ -23,7 +27,7 @@ import type { BotsProjectFilter } from "./useBotsProjectFilter";
  */
 export function useBotsSearch(input: {
   readonly query: string;
-  readonly selection: EnvironmentId | null;
+  readonly selection: EnvironmentSelection;
   readonly filter: BotsProjectFilter;
   readonly directory: BotDirectory;
 }): BotsSearch | null {

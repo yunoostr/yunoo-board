@@ -157,6 +157,35 @@ it.effect("tells a bot what a copy cannot do", () =>
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("a bot gives a combination in a copy a color of its own, and combines no component", () =>
+  Effect.gen(function* () {
+    const ids = yield* created([
+      ...card,
+      {
+        key: "moon",
+        type: "combination",
+        parent: "card",
+        settings: { name: "Moon", operation: "subtract", fill: "#ffcc00" },
+      },
+      { key: "disc", type: "ellipse", parent: "moon", settings: { width: 40, height: 40 } },
+      { key: "bite", type: "ellipse", parent: "moon", settings: { x: 9, width: 40, height: 40 } },
+      {
+        key: "mug",
+        type: "instance",
+        settings: { component: "Card", parts: { Moon: { fill: "#0000ff" } } },
+      },
+    ]);
+    assert.deepInclude((yield* read(ids.get("mug"))).settings.parts, {
+      Moon: { fill: "#0000ff" },
+    });
+    const refused = yield* ask("design_create", {
+      elements: [{ type: "instance", parent: ids.get("moon"), settings: { component: "Card" } }],
+    });
+    assert.isTrue(refused.isError);
+    assert.include(refused.data.message, "a combination only holds shapes");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("a bot draws the states of a component, and gives a copy another one", () =>
   Effect.gen(function* () {
     const state = (key: string, name: string, text: string) => [

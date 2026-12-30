@@ -5,19 +5,10 @@ import { cn } from "~/lib/utils";
 import { type DesignHandle, type DesignPlace, ontoPage } from "./designGeometry";
 import { type DesignGuide, type DesignGuides, guidePoint } from "./designGuides";
 import type { DesignPoint } from "./designView";
+import { placedOnScreen, zoomed } from "./onScreen";
 import { useDesignSize } from "./useDesignSize";
 
-/** Lengths of the page, on a layer whose own unit is the screen's pixel. */
-export const zoomed = (length: number) => `calc(var(--design-zoom) * ${length}px)`;
-
-/** A turned box of the page, on that layer. */
-export const placedOnScreen = ({ middle, angle, width, height }: DesignPlace): CSSProperties => ({
-  left: zoomed(middle.x - width / 2),
-  top: zoomed(middle.y - height / 2),
-  width: zoomed(width),
-  height: zoomed(height),
-  ...(angle !== 0 && { transform: `rotate(${angle}deg)` }),
-});
+export { placedOnScreen, zoomed };
 
 const HANDLES: ReadonlyArray<DesignHandle> = [
   { x: 0, y: -1 },
@@ -80,12 +71,15 @@ const KNOB = "absolute size-2.25 -translate-1/2 rounded-xs border border-primary
 /** The outline of what is selected, and what a hand takes it by. */
 export function DesignSelection({
   place,
+  curve = null,
   isLine,
   isThin,
   hasGrips,
   canResize,
 }: {
   readonly place: DesignPlace;
+  /** Where a curved line goes, as an SVG path in its own space: its outline is not straight. */
+  readonly curve?: string | null;
   readonly isLine: boolean;
   /** Around several elements, which have outlines of their own. */
   readonly isThin: boolean;
@@ -99,10 +93,21 @@ export function DesignSelection({
       data-design-selection
       className={cn(
         "pointer-events-none absolute outline-primary [--design-reach:8px] pointer-coarse:[--design-reach:18px]",
-        isLine || isThin ? "outline-1" : "outline-2",
+        curve !== null ? "outline-0" : isLine || isThin ? "outline-1" : "outline-2",
       )}
       style={placedOnScreen(place)}
     >
+      {curve === null ? null : (
+        <svg className="absolute top-0 left-0 size-px origin-top-left scale-(--design-zoom) overflow-visible">
+          <path
+            d={curve}
+            fill="none"
+            className="stroke-primary"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      )}
       {!hasGrips ? null : isLine ? (
         ENDS.map((end) => (
           <div

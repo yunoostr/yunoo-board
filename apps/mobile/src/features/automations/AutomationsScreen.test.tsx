@@ -64,6 +64,8 @@ const { Children, server } = vi.hoisted(() => ({
     tellsLoss: false,
     /** Whether the computer pauses every automation at once. */
     canPauseAll: false,
+    /** The name of the open space; null when every space shows. */
+    space: null as string | null,
     /** What each automation waits on, by its id, the oldest first. */
     approvals: {} as Record<string, ReadonlyArray<object>>,
     sent: [] as Array<{ what: string; input: unknown }>,
@@ -234,6 +236,9 @@ vi.mock("../../state/entities", () => ({
         }),
   }),
 }));
+vi.mock("../../state/spaces", () => ({
+  useSpaceView: () => ({ open: server.space === null ? null : { name: server.space } }),
+}));
 vi.mock("../../state/workspace", () => ({ useConnectionsReady: () => true }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
@@ -403,6 +408,7 @@ beforeEach(() => {
     link: { name: null, trouble: null },
     canSayHeld: false,
     canPauseAll: false,
+    space: null,
     offBy: null,
     areFilesAllowed: true,
     code: null,
@@ -618,6 +624,31 @@ describe("the list", () => {
     });
     expect(server.sent.map(({ what }) => what)).toEqual(["readHeld", "pauseAll"]);
     expect(server.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("says in a space that pausing all, and undoing it, is for every space", async () => {
+    server.canPauseAll = true;
+    server.space = "Pottery";
+    server.machines = [
+      listed([
+        automation(),
+        automation({ id: AutomationId.make("a-2"), enabled: false, pausedTogether: true }),
+      ]),
+    ];
+    server.answers.readHeld = () =>
+      AsyncResult.success({
+        active: [],
+        unfinishedRuns: 0,
+        pausedRuns: 0,
+        waitingStarts: 0,
+        pausing: { active: 1, underWay: 0, waiting: 0 },
+      });
+    using screen = list();
+    expect(screen.page.textContent).toContain("This is for every space.");
+    await tap(screen.button("Pause all"));
+    expect(server.confirm.mock.calls[0]![0]).toMatchObject({
+      title: "Pause all automations of every space?",
+    });
   });
 
   it("turns back on those it paused together, and names those that cannot be", async () => {

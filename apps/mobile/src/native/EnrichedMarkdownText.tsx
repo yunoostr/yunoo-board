@@ -114,7 +114,7 @@ function enrichedStyle(
       fontFamily: style.boldFontFamily,
       fontWeight: boldFontWeight,
     },
-    link: { color: style.linkColor, underline: false },
+    link: { color: style.linkColor, underline: style.linkUnderline ?? false },
     code: {
       fontFamily: monospace,
       color: style.inlineCodeColor,

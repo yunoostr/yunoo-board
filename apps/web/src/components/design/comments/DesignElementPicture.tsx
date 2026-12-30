@@ -1,6 +1,7 @@
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import { T } from "gt-react";
 
+import { useCombining } from "../combine/useCombining";
 import { pageOf } from "../cursor/cursorSpots";
 import { uprightAround } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
@@ -23,7 +24,7 @@ export function DesignElementPicture({
 }) {
   const fonts = useDesignFonts();
   const page = pageOf(elements, id);
-  const tree = page === null ? null : designTree(elements, page, fonts);
+  const tree = useCombining(page, () => (page === null ? null : designTree(elements, page, fonts)));
   const node = tree?.nodes.get(id);
   // An older drawing has images that the canvas may not show.
   useLoadedImages(source, node === undefined ? null : tree);

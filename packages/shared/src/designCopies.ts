@@ -5,6 +5,7 @@
  */
 import { type DesignElement, DesignElementId, type DesignProps } from "@yunoo/contracts";
 
+import { withLineEnds } from "./designArrows.ts";
 import { mergeDesignProps } from "./designElement.ts";
 import { editedRuns, textOf } from "./designRuns.ts";
 
@@ -231,7 +232,14 @@ function templatesIn(elements: Elements) {
     const states = statesAround(elements, component);
     const sources: Array<object | null> = [component, states ?? null];
     const parts: Array<Part> = [];
-    const nameOf = partNames(insideOf(held, id));
+    const inside = insideOf(held, id);
+    const nameOf = partNames(inside);
+    const byId = new Map(inside.map((element) => [String(element.id), element]));
+    /** What a line in it hangs on. Out of the component, a copy has nothing there. */
+    const partOf = (target: string) => {
+      const element = byId.get(target);
+      return element === undefined ? null : nameOf(element);
+    };
     const visit = (holderId: string, holder: string | null) => {
       for (const element of held.get(holderId) ?? []) {
         if (parts.length >= MOST_PARTS) return;
@@ -240,7 +248,7 @@ function templatesIn(elements: Elements) {
         const path = nameOf(element);
         if (type !== DESIGN_COPY) {
           // Nobody holds the parts of a copy: what is locked in the component is no hindrance here.
-          const props = omit(element.props, FILE_ONLY);
+          const props = omit(withLineEnds(element, partOf), FILE_ONLY);
           parts.push({ path, holder, order, type, props });
           visit(element.id, path);
           continue;
@@ -252,6 +260,7 @@ function templatesIn(elements: Elements) {
         for (const part of inner === null ? [] : partsOf(element.props, inner)) {
           parts.push({
             ...part,
+            props: withLineEnds(part, (end) => `${path}${BETWEEN}${end}`),
             path: `${path}${BETWEEN}${part.path}`,
             holder: part.holder === null ? path : `${path}${BETWEEN}${part.holder}`,
           });
@@ -290,7 +299,7 @@ function drawCopy(copy: DesignElement, template: Template | null): ReadonlyArray
       order: part.order,
       type: part.type,
       version,
-      props: part.props,
+      props: withLineEnds(part, (end) => copyPartId(id, end)),
     })),
   ];
   drawn.set(copy, { template, elements });
@@ -416,7 +425,13 @@ export function detachedCopy(
   if (template === null) return made;
   const overrides = overridesOf(copy.props);
   const held = childrenIn(elements);
-  const nameOf = partNames(insideOf(held, template.component.id));
+  const all = insideOf(held, template.component.id);
+  const nameOf = partNames(all);
+  const byId = new Map(all.map((element) => [String(element.id), element]));
+  const partOf = (target: string) => {
+    const element = byId.get(target);
+    return element === undefined ? null : idOf(nameOf(element));
+  };
   const visit = (holder: DesignElement, path: string) => {
     for (const element of held.get(holder.id) ?? []) {
       const { order, type } = element;
@@ -424,7 +439,7 @@ export function detachedCopy(
       const id = idOf(name);
       const parentId = idOf(path);
       if (type !== DESIGN_COPY) {
-        const own = withOwn(type, omit(element.props, FILE_ONLY), overrides[name]);
+        const own = withOwn(type, omit(withLineEnds(element, partOf), FILE_ONLY), overrides[name]);
         made.push({ id, parentId, order, type, props: own });
         visit(element, name);
         continue;

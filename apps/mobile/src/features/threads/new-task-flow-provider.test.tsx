@@ -54,6 +54,9 @@ vi.mock("../../state/entities", () => ({
   useEnvironmentServerConfig: () => mocks.serverConfig() ?? null,
   useServerConfigs: () => new Map(),
 }));
+vi.mock("../../state/spaces", () => ({
+  useSpaceView: () => ({ spaces: [], servers: new Map(), open: null }),
+}));
 vi.mock("../../state/vcs", () => ({
   vcsEnvironment: { status: mocks.status, listRefs: mocks.refs },
 }));

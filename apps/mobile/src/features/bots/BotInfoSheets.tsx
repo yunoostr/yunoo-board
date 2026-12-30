@@ -74,43 +74,6 @@ export function BotProjectsSheet({ route }: StaticScreenProps<BotPageParams>) {
   );
 }
 
-/** What the bot is told about its work, as the desktop has it; read-only. */
-export function BotInstructionsSheet({ route }: StaticScreenProps<BotPageParams>) {
-  const gt = useGT();
-  const styles = useMarkdownPreviewStyles();
-  const details = useEnvironmentQuery(
-    botEnvironment.details({
-      environmentId: EnvironmentId.make(route.params.environmentId),
-      input: { id: BotId.make(route.params.botId) },
-    }),
-  );
-  const text = details.data?.instructions.trim() ?? null;
-  return (
-    <Sheet
-      title={gt({ context: "what a bot is told about its work, on its page" })`Instructions`}
-      closeLabel={gt`Close instructions`}
-    >
-      {text === null ? (
-        details.error === null ? (
-          <AppActivityIndicator colorClassName="accent-icon-muted" />
-        ) : (
-          <Text className="py-2 text-base text-foreground-muted">{details.error}</Text>
-        )
-      ) : text === "" ? (
-        <Text className="py-2 text-base text-foreground-muted">
-          {gt`This bot has no instructions yet.`}
-        </Text>
-      ) : (
-        <SelectableMarkdownText
-          markdown={text}
-          textStyle={styles.nativeTextStyle}
-          onLinkPress={(href) => void tryOpenWebLink(href)}
-        />
-      )}
-    </Sheet>
-  );
-}
-
 /** `MEMORY.md` of the bot, read on every visit and never written from here. */
 export function BotMemorySheet({ route }: StaticScreenProps<BotPageParams>) {
   const gt = useGT();

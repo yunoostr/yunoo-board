@@ -10,6 +10,7 @@ import {
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
+import { withLineEnds } from "@yunoo/shared/designArrows";
 import {
   DESIGN_COPY,
   elementsInComponent,
@@ -92,19 +93,18 @@ export function addState(
         props: { ...source.props, name },
       },
       // Copies call each part as they do in the other state: what they say of it stays.
-      ...parts.map(
-        ({ element: { id: part, parentId, order, type, props }, name }): DesignOperation => {
-          const { role: _role, ...rest } = props;
-          return {
-            type: "create",
-            id: ids.get(part)!,
-            parentId: ids.get(parentId!)!,
-            order,
-            elementType: type,
-            props: { ...rest, part: name },
-          };
-        },
-      ),
+      ...parts.map(({ element, name }): DesignOperation => {
+        const { id: part, parentId, order, type } = element;
+        const { role: _role, ...rest } = withLineEnds(element, (id) => ids.get(id) ?? null);
+        return {
+          type: "create",
+          id: ids.get(part)!,
+          parentId: ids.get(parentId!)!,
+          order,
+          elementType: type,
+          props: { ...rest, part: name },
+        };
+      }),
     ],
   };
 }
