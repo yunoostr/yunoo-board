@@ -16,6 +16,8 @@ import { RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
 import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 
+import { FRAME_PANEL_CLASS, useAppFrame } from "../new-design/appFrameSlots";
+
 import { RightPanelResizeHandle } from "./RightPanelResizeHandle";
 
 export type PreviewPanelMode = "inline" | "sheet" | "sidebar" | "embedded";
@@ -82,6 +84,7 @@ function PreviewPanelShellFrame(
   props: PreviewPanelShellProps & { inlineSize: PreviewPanelInlineSize },
 ) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? gt`Workspace panel`);
   const isInline = props.mode === "inline";
   const collapsible = isInline && props.open !== undefined;
@@ -199,6 +202,10 @@ function PreviewPanelShellFrame(
           "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
         collapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",
         collapsible && !open && "pointer-events-none",
+        // In the new frame the panel stands beside the page, a gap away.
+        framed && isInline && FRAME_PANEL_CLASS,
+        framed && isInline && !maximized && (open ? "ml-2" : "border-0!"),
+        framed && collapsible && "[[data-panel-animations=true]_&]:transition-[width,margin-left]",
       )}
       style={
         isInline
@@ -213,6 +220,7 @@ function PreviewPanelShellFrame(
             } as CSSProperties)
           : undefined
       }
+      data-frame-panel={framed && isInline ? "" : undefined}
       data-preview-panel-mode={props.mode}
       data-preview-panel-maximized={maximized ? "true" : "false"}
     >
@@ -234,7 +242,7 @@ function PreviewPanelShellFrame(
           )}
           style={
             collapsible && !maximized
-              ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 1px)` }
+              ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - ${framed ? 2 : 1}px)` }
               : undefined
           }
         >

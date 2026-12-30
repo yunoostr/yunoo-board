@@ -148,7 +148,9 @@ export function NdBotRow(
     readonly face: ReactNode;
     readonly name: string;
     readonly line: string;
-    readonly time?: string;
+    /** Under the line, such as who wrote it when that is not the bot. */
+    readonly note?: string | undefined;
+    readonly time?: ReactNode;
     /** It waits for an answer, so its words are as dark as its name. */
     readonly waiting?: boolean;
   },
@@ -181,6 +183,11 @@ export function NdBotRow(
         >
           {props.line}
         </NdText>
+        {props.note === undefined ? null : (
+          <NdText size="caption" className="text-nd-muted">
+            {props.note}
+          </NdText>
+        )}
         {large ? time : null}
       </View>
     </RowBox>

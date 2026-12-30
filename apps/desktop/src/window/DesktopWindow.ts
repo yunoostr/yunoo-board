@@ -99,7 +99,12 @@ function syncMacosWindowButtons(window: Electron.BrowserWindow): void {
 
 export function setMacosWindowButtonsOffset(window: Electron.BrowserWindow, offset: number): void {
   if (!Number.isFinite(offset)) return;
-  macosWindowButtonsOffsets.set(window, Math.min(Math.max(offset, 0), WORKSPACE_TOPBAR_HEIGHT));
+  // Negative for a shorter row than the topbar, as long as the buttons stay in the window.
+  const highest = MACOS_WINDOW_BUTTON_RADIUS - WORKSPACE_TOPBAR_HEIGHT / 2;
+  macosWindowButtonsOffsets.set(
+    window,
+    Math.min(Math.max(offset, highest), WORKSPACE_TOPBAR_HEIGHT),
+  );
   syncMacosWindowButtons(window);
 }
 

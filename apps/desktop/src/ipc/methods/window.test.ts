@@ -395,12 +395,21 @@ describe("setWindowButtonsOffset", () => {
         yield* setWindowButtonsOffset
           .handler(0, { sender: { id: 1 } })
           .pipe(Effect.provide(normal.layer));
+        // A shorter row raises them, but never out of the window.
+        yield* setWindowButtonsOffset
+          .handler(-6, { sender: { id: 1 } })
+          .pipe(Effect.provide(normal.layer));
+        yield* setWindowButtonsOffset
+          .handler(-100, { sender: { id: 1 } })
+          .pipe(Effect.provide(normal.layer));
         yield* setWindowButtonsOffset
           .handler(8, { sender: { id: 2 } })
           .pipe(Effect.provide(normal.layer));
         assert.deepStrictEqual(normal.setWindowButtonPosition.mock.calls, [
           [{ x: 16, y: 27 }],
           [{ x: 16, y: 19 }],
+          [{ x: 16, y: 13 }],
+          [{ x: 16, y: 0 }],
         ]);
 
         yield* setWindowButtonsOffset

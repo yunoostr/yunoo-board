@@ -159,7 +159,7 @@ export function describeComposerEffort(
         )}
       >
         {word ? (
-          <span data-composer-control-label className="max-w-24 truncate">
+          <span data-composer-control-label data-composer-effort className="max-w-24 truncate">
             {word}
           </span>
         ) : glyph ? (
