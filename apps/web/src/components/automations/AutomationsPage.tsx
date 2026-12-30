@@ -28,6 +28,7 @@ import {
   MessageSquareIcon,
   ListFilterIcon,
   PlayIcon,
+  PlusIcon,
   TriangleAlertIcon,
   UserCheckIcon,
   WebhookIcon,
@@ -40,18 +41,15 @@ import {
   automationEnvironment,
   type EnvironmentProposal,
   useAskableEnvironments,
-  useAutomationProposals,
-  useAutomations,
   useAutomationWaits,
   type WaitingApproval,
 } from "~/state/automations";
 import { useEnvironmentBots, useKnownBots } from "~/state/bots";
-import { useCodeWorkflows, useStoppedWorkflowEnvironmentIds } from "~/state/codeWorkflows";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useEnvironments } from "~/state/environments";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
+import { type AutomationShow, isPaused, useListedAutomations } from "./automationsListed";
 import { AnyBot, useStepBots } from "./AutomationBotStep";
 import { useQueueFullText, useReleasingText } from "./automationHeld";
 import { ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
@@ -75,37 +73,46 @@ import { WorkspaceBreadcrumbItem, WorkspaceBreadcrumbText } from "../WorkspaceBr
 
 export interface AutomationsSearch {
   readonly q?: string | undefined;
+  /** What to start from, in the new design, which opens on an automation otherwise. */
+  readonly templates?: boolean | undefined;
   /** One automation, as the inbox links to it: two may share a name. */
   readonly env?: string | undefined;
   readonly id?: string | undefined;
 }
 
-type Show = "all" | "active" | "paused";
+/** The icon of what starts an automation: the logo of the service it watches, when it has one. */
+export function TriggerGlyph(props: {
+  readonly trigger: string | null | undefined;
+  readonly service: string | undefined;
+}) {
+  if (props.service !== undefined) {
+    const { Icon } = servicePresentation(props.service);
+    return <Icon />;
+  }
+  switch (props.trigger) {
+    case "time":
+    case "interval":
+    case "scheduledTask":
+      return <ClockIcon />;
+    case "manual":
+      return <PlayIcon />;
+    case "issueOpened":
+    case "issueChanged":
+      return <IssueGlyph.issue />;
+    case "pullRequestOpened":
+      return <PullRequestGlyph.pullRequest />;
+    case "webhook":
+      return <WebhookIcon />;
+    default:
+      return <WorkflowIcon />;
+  }
+}
 
-const isPaused = (automation: AutomationSummary) =>
-  !automation.enabled && automation.publishedVersion !== null;
-
-/** What starts it, as the icon on the left of its row: the logo of the service it watches. */
+/** What starts it, as the icon on the left of its row. */
 function TriggerIcon(props: {
   readonly trigger: string | null | undefined;
   readonly service: string | undefined;
 }) {
-  const Icon =
-    props.service !== undefined
-      ? servicePresentation(props.service).Icon
-      : props.trigger === "time" ||
-          props.trigger === "interval" ||
-          props.trigger === "scheduledTask"
-        ? ClockIcon
-        : props.trigger === "manual"
-          ? PlayIcon
-          : props.trigger === "issueOpened" || props.trigger === "issueChanged"
-            ? IssueGlyph.issue
-            : props.trigger === "pullRequestOpened"
-              ? PullRequestGlyph.pullRequest
-              : props.trigger === "webhook"
-                ? WebhookIcon
-                : WorkflowIcon;
   return (
     <span
       aria-hidden
@@ -115,7 +122,7 @@ function TriggerIcon(props: {
         props.service === undefined ? "text-muted-foreground" : "text-foreground",
       )}
     >
-      <Icon />
+      <TriggerGlyph {...props} />
     </span>
   );
 }
@@ -314,7 +321,7 @@ const isWrong = (run: AutomationSummary["lastRun"] | null) =>
   run?.status === "stopped" || run?.status === "unfinished";
 
 /** What a run of it waits for its owner on, as the page of the automation says it. */
-function useHoldText(entry: EnvironmentAutomation) {
+export function useHoldText(entry: EnvironmentAutomation) {
   const gt = useGT();
   const known = useKnownBots();
   const failure = useFailureText();
@@ -335,7 +342,7 @@ function useHoldText(entry: EnvironmentAutomation) {
 }
 
 /** The one line under its name: what it waits on, how its last run went, or when it runs next. */
-function useAutomationLine() {
+export function useAutomationLine() {
   const gt = useGT();
   const when = useWhen();
   const releasing = useReleasingText();
@@ -347,6 +354,8 @@ function useAutomationLine() {
     approval: WaitingApproval | undefined,
     /** What else a run of it waits for its owner on, in words. */
     held: ReactNode,
+    /** Under a heading that says it is on or paused: its next start before a run that went well. */
+    isUnderState = false,
   ): ReactNode => {
     if (approval !== undefined) {
       const { questionFrom } = approval;
@@ -422,7 +431,12 @@ function useAutomationLine() {
     }
     if (isPaused(automation)) {
       const pausedAt = automation.pausedAt ?? null;
-      return pausedAt === null ? gt`Paused` : gt`Paused since ${{ when: when.past(pausedAt) }}`;
+      if (pausedAt === null) return gt`Paused`;
+      return isUnderState
+        ? gt({
+            context: "since when an automation is paused",
+          })`Since ${{ when: when.past(pausedAt) }}`
+        : gt`Paused since ${{ when: when.past(pausedAt) }}`;
     }
     const run = automation.lastRun ?? null;
     if (automation.enabled && (automation.heldStarts ?? 0) > 0 && !isWrong(run)) {
@@ -431,6 +445,9 @@ function useAutomationLine() {
     if (automation.missedWhileOff === true) {
       return warning(gt`The last planned time was missed: Yunoo was off`);
     }
+    const nextRunAt = automation.enabled ? (automation.nextRunAt ?? null) : null;
+    const isOver = run === null || run.status === "completed" || run.status === "cancelled";
+    if (isUnderState && isOver && nextRunAt !== null) return opening(when.upcoming(nextRunAt));
     if (run !== null) {
       const at = when.past(run.startedAt);
       switch (run.status) {
@@ -459,8 +476,7 @@ function useAutomationLine() {
       }
     }
     if (automation.publishedVersion === null) return gt`Not published yet`;
-    const nextRunAt = automation.nextRunAt ?? null;
-    if (automation.enabled && nextRunAt !== null) {
+    if (nextRunAt !== null) {
       return gt`Next time ${{ when: when.upcoming(nextRunAt) }}`;
     }
     return gt`Has not run yet`;
@@ -547,8 +563,9 @@ export function AutomationRow(props: {
 }
 
 /** The machines to show, offered once more than one runs automations. */
-function MachineFilter(props: {
+export function MachineFilter(props: {
   readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
+  readonly isSmall?: boolean;
   readonly shown: ReadonlyArray<EnvironmentId>;
   readonly onChange: (shown: ReadonlyArray<EnvironmentId>) => void;
 }) {
@@ -560,7 +577,7 @@ function MachineFilter(props: {
         render={
           <Button
             variant={props.shown.length > 0 ? "secondary" : "ghost"}
-            size="icon-lg"
+            size={props.isSmall === true ? "icon-sm" : "icon-lg"}
             aria-label={gt`Filters`}
           />
         }
@@ -597,7 +614,7 @@ function MachineFilter(props: {
 }
 
 /** Creates a draft, empty or from a template, and opens it. */
-function useCreate() {
+export function useCreate() {
   const gt = useGT();
   const navigate = useNavigate();
   const create = useAtomCommand(automationEnvironment.create);
@@ -615,14 +632,16 @@ function useCreate() {
 }
 
 // It brings a conversation along: only who opens it loads it.
-const AutomationWithBot = lazy(() =>
+export const AutomationWithBot = lazy(() =>
   import("./AutomationWithBot").then((module) => ({ default: module.AutomationWithBot })),
 );
 
 /** "Create": with a bot or by hand, on the machine chosen when there are several. */
-function CreateMenu(props: {
+export function CreateMenu(props: {
   readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
   readonly onAskBot: (environmentId: EnvironmentId) => void;
+  /** The way to the templates, where they are not under the list. */
+  readonly onTemplates?: () => void;
 }) {
   const gt = useGT();
   const build = useCreate();
@@ -634,10 +653,17 @@ function CreateMenu(props: {
   );
   return (
     <Menu>
-      <MenuTrigger render={<Button />}>
-        <T>Create</T>
-        <ChevronDownIcon />
-      </MenuTrigger>
+      {props.onTemplates === undefined ? (
+        <MenuTrigger render={<Button />}>
+          <T>Create</T>
+          <ChevronDownIcon />
+        </MenuTrigger>
+      ) : (
+        <MenuTrigger render={<Button size="sm" />}>
+          <PlusIcon />
+          <span className="max-md:sr-only">{gt`New automation`}</span>
+        </MenuTrigger>
+      )}
       <MenuPopup align="end">
         {withBot.map((environment) => (
           <MenuItem key={`bot:${environment.id}`} onClick={() => props.onAskBot(environment.id)}>
@@ -657,6 +683,11 @@ function CreateMenu(props: {
                 {gt`Build it myself on ${{ machine: environment.label }}`}
               </MenuItem>
             ))}
+        {props.onTemplates === undefined ? null : (
+          <MenuItem onClick={props.onTemplates}>
+            <T>Start from a template</T>
+          </MenuItem>
+        )}
       </MenuPopup>
     </Menu>
   );
@@ -676,71 +707,44 @@ function AutomationsBreadcrumb() {
 export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { entries, environments, off, services, stopped, loaded, unread, waiting } =
-    useAutomations();
-  const proposals = useAutomationProposals();
-  const codeOf = useCodeWorkflows();
-  const stoppedFiles = useStoppedWorkflowEnvironmentIds();
   const build = useCreate();
-  // ponytail: templates and the empty card go to the first server; a choice when several matters.
-  const home = environments[0];
-  const { environments: known } = useEnvironments();
-  const byBot = automationsByBot(entries, useKnownBots());
-  const [show, setShow] = useState<Show>("all");
+  const [show, setShow] = useState<AutomationShow>("all");
   const [machines, setMachines] = useState<ReadonlyArray<EnvironmentId>>([]);
   /** The machine whose bot is asked for an automation, while that window is open. */
   const [asking, setAsking] = useState<EnvironmentId | null>(null);
   const query = props.search.q ?? "";
-  const labelOf = (id: EnvironmentId) =>
-    known.find((environment) => environment.environmentId === id)?.label ?? id;
-  const words = query.trim().toLocaleLowerCase();
-  const isShown = ({ environmentId, automation }: EnvironmentAutomation) =>
-    (props.search.id === undefined ||
-      (automation.id === props.search.id && environmentId === props.search.env)) &&
-    (machines.length === 0 || machines.includes(environmentId)) &&
-    (show === "all" || (show === "active" ? automation.enabled : isPaused(automation))) &&
-    automation.name.toLocaleLowerCase().includes(words);
-  const shown = entries.filter(isShown);
-  // Nothing pauses one alone, and the inbox links to none of them.
-  const code =
-    show === "paused" || props.search.id !== undefined
-      ? []
-      : codeOf
-          .filter(({ environmentId }) => machines.length === 0 || machines.includes(environmentId))
-          .flatMap(({ environmentId, hasLatestRuns, workflows }) =>
-            workflows
-              .filter(({ workflow }) => workflow.name.toLocaleLowerCase().includes(words))
-              .map((each) => ({ environmentId, hasLatestRuns, code: each })),
-          );
-  // Its projects are not known either: a template would say that it has none.
-  const isHomeUnread = unread.some((each) => each.environmentId === home && !each.isListed);
-  const hasCode = codeOf.some(({ workflows }) => workflows.length > 0);
-  const isCodeRead = codeOf.every(({ state }) => state !== "loading");
-  /** Every machine something of this page is on. */
-  const places = [
-    ...new Set([...environments, ...off, ...codeOf.map(({ environmentId }) => environmentId)]),
-  ];
-  const isSeveral = new Set([...places, ...stoppedFiles]).size > 1;
-  // Never among what is active or paused: it is about files, whatever they define.
-  const withFiles =
-    show !== "all" || props.search.id !== undefined || words !== ""
-      ? []
-      : [
-          ...codeOf
-            // An older server does not say what is in its folder: what it defines tells of files.
-            .filter(({ hasFilesReview, workflows }) => hasFilesReview || workflows.length > 0)
-            .map(({ environmentId, hasFilesReview }) => ({
-              environmentId,
-              hasReview: hasFilesReview,
-              isAllowed: true,
-            })),
-          ...stoppedFiles.map((environmentId) => ({
-            environmentId,
-            hasReview: true,
-            isAllowed: false,
-          })),
-        ].filter(({ environmentId }) => machines.length === 0 || machines.includes(environmentId));
-  const isListed = shown.length + code.length > 0;
+  const {
+    code,
+    codeOf,
+    entries,
+    environments,
+    hasCode,
+    home,
+    isCodeRead,
+    isHomeUnread,
+    isListed,
+    isSeveral,
+    isShown,
+    labelOf,
+    loaded,
+    off,
+    places,
+    proposals,
+    services,
+    shown,
+    stopped,
+    toReview,
+    unread,
+    waiting,
+    withFiles,
+  } = useListedAutomations({
+    show,
+    machines,
+    query,
+    only: props.search.id === undefined ? null : { env: props.search.env, id: props.search.id },
+  });
+  const byBot = automationsByBot(entries, useKnownBots());
+  const words = query.trim();
   const fileRows = withFiles.map((each) => (
     <WorkflowFilesRow
       key={each.environmentId}
@@ -749,16 +753,6 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
       machine={isSeveral ? labelOf(each.environmentId) : undefined}
     />
   ));
-  // The inbox links to one automation: what waits beside it is not what it is about.
-  const toReview =
-    show !== "all" || props.search.id !== undefined
-      ? []
-      : proposals.filter(
-          ({ environmentId, proposal }) =>
-            (machines.length === 0 || machines.includes(environmentId)) &&
-            proposal.name.toLocaleLowerCase().includes(words),
-        );
-
   let body: ReactNode;
   if (environments.length === 0 && isCodeRead && !hasCode) {
     body =

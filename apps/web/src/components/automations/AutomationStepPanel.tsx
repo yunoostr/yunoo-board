@@ -29,6 +29,8 @@ import { use, useId, useState } from "react";
 import { automationEnvironment, useAutomations } from "~/state/automations";
 import { useStartableWorkflows } from "~/state/codeWorkflows";
 import { useEnvironmentQuery } from "~/state/query";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { StepMark, stepTitle, useKindText } from "../new-design/automations/stepLook";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import {
@@ -66,6 +68,7 @@ import {
   Choice,
   Field,
   InfoGroups,
+  LengthField,
   Missing,
   ReadOnly,
   NumberField,
@@ -769,31 +772,21 @@ function StepFields(props: {
       );
     case "wait":
       return (
-        <div className="flex gap-2">
-          <NumberField
-            label={gt`Wait`}
-            name="duration"
-            value={step.duration?.amount ?? 1}
-            onChange={(amount) =>
-              props.onChange({
-                ...step,
-                duration: { amount, unit: step.duration?.unit ?? "hours" },
-              })
-            }
-          />
-          <Choice
-            label={gt`Unit`}
-            value={step.duration?.unit}
-            options={[
-              ["minutes", gt`minutes`],
-              ["hours", gt`hours`],
-              ["days", gt`days`],
-            ]}
-            onChange={(unit) =>
-              props.onChange({ ...step, duration: { amount: step.duration?.amount ?? 1, unit } })
-            }
-          />
-        </div>
+        <LengthField
+          label={gt`Wait`}
+          name="duration"
+          amount={step.duration?.amount ?? 1}
+          unit={step.duration?.unit}
+          onAmount={(amount) =>
+            props.onChange({
+              ...step,
+              duration: { amount, unit: step.duration?.unit ?? "hours" },
+            })
+          }
+          onUnit={(unit) =>
+            props.onChange({ ...step, duration: { amount: step.duration?.amount ?? 1, unit } })
+          }
+        />
       );
     case "condition": {
       const setRule = (index: number, rule: AutomationRule) =>
@@ -1449,6 +1442,9 @@ export function AutomationStepPanel(props: {
     graph,
     props.bots,
   );
+  const framed = useAppFrame() !== null;
+  const kindText = useKindText();
+  const look = step === null ? text.trigger(graph.trigger) : text.step(step);
   const answerText = useAnswerText();
   const infoName = useInfoNames();
   const before = step === null ? [] : runsBefore(graph, step.id);
@@ -1534,14 +1530,26 @@ export function AutomationStepPanel(props: {
       className="relative flex w-[400px] shrink-0 flex-col border-l bg-background"
     >
       <header className="flex items-start justify-between gap-2 border-b px-5 py-4">
-        {step?.type !== "bot" ? null : bot === undefined ? (
+        {framed ? (
+          <StepMark step={step} bots={props.bots} text={look} size={36} />
+        ) : step?.type !== "bot" ? null : bot === undefined ? (
           <AnyBot size={40} />
         ) : (
           <StillBotAvatar environmentId={props.bots.environmentId} bot={bot} size={40} />
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">{props.title}</h2>
-          {bot === undefined && run === null ? null : (
+          {framed ? (
+            <>
+              <p className="truncate text-xs text-nd-text-muted">
+                {kindText(step, props.bots, look)}
+              </p>
+              <h2 className="font-semibold wrap-anywhere">{stepTitle(step, look)}</h2>
+            </>
+          ) : (
+            <h2 className="text-base font-semibold">{props.title}</h2>
+          )}
+          {(bot === undefined && run === null) ||
+          (framed && (run === null || (last === null && run.status === "done"))) ? null : (
             <p className="text-sm text-muted-foreground">
               {run !== null && (last !== null || run.status !== "done") ? (
                 <BotRunLine name={botName} run={run} />

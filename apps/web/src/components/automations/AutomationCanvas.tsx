@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   type ElementType,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
   useEffectEvent,
@@ -34,6 +35,7 @@ import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { useAppFrame } from "../new-design/appFrameSlots";
 import {
   AnyBot,
   botIcon,
@@ -148,7 +150,7 @@ export function useFlowChoices(canStartWorkflow: boolean): ReadonlyArray<StepCho
 const BOTS_SHOWN = 7;
 
 /** The "+" that adds a step at a place: its menu searches the kinds of steps. */
-function AddStep(props: {
+export function AddStep(props: {
   readonly place: Place;
   /** Says where it adds: after which step, on which path. */
   readonly label: string;
@@ -156,6 +158,8 @@ function AddStep(props: {
   readonly onAdd: (place: Place, choice: StepChoice) => void;
   /** On a link it shows on hover and focus; at a path's end it always shows. */
   readonly onLink?: boolean;
+  /** The new design's: a "+" alone, at the end of a path too. */
+  readonly isSmall?: boolean;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -207,13 +211,15 @@ function AddStep(props: {
               "relative z-10 flex h-7 items-center justify-center gap-1.5 rounded-md border bg-background text-muted-foreground hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               props.onLink ? "w-7" : "shrink-0 px-2 text-xs whitespace-nowrap",
               props.onLink && !open && "opacity-0 group-hover/link:opacity-100",
+              props.isSmall &&
+                "size-5.5 rounded-nd-control border-nd-line-selected bg-nd-raised px-0 text-nd-text-muted [&_svg]:size-3",
             )}
           />
         }
       >
         <PlusIcon className="size-4" />
         {/* At a path's end it says what it does; on a link it stays a small "+". */}
-        {props.onLink ? null : <span aria-hidden>{gt`Add a step`}</span>}
+        {props.onLink || props.isSmall ? null : <span aria-hidden>{gt`Add a step`}</span>}
       </PopoverTrigger>
       <PopoverPopup align="start" side="right" className="w-80">
         <label className="mb-1 flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1.5">
@@ -285,7 +291,7 @@ export interface CardMark {
   readonly label: string;
 }
 
-interface CardProps {
+export interface CardProps {
   readonly text: StepText;
   readonly id: string;
   readonly selected: boolean;
@@ -366,7 +372,7 @@ function RanMark(props: { readonly state: RanState }) {
 }
 
 /** Whether the try went through a card, and whether something is missing there. */
-function CardMarks(props: CardProps) {
+export function CardMarks(props: CardProps) {
   const gt = useGT();
   return (
     <>
@@ -743,8 +749,9 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 /** The smallest zoom a canvas opens at: its cards are still read. */
 const READABLE = 0.75;
-/** The width of a card, as `cardLook` gives it. */
+/** The width of a card, as `cardLook` gives it, and as the new design draws it. */
 const CARD = 300;
+const FRAMED_CARD = 256;
 /** The most space left on each side of steps wider than the view, in pixels. */
 const AROUND = 64;
 /** The least space between a step kept in view and the edge of the view, in pixels. */
@@ -786,6 +793,25 @@ const showing = (scroll: number, from: number, to: number, view: number) =>
 const MIDDLE: ViewPlace = { point: 0, at: 0.5 };
 const TOP: ViewPlace = { point: 0, at: 0 };
 
+/** Moves the view with the pointer that holds its surface. A step or a "+" keeps its click. */
+function dragView(event: PointerEvent<HTMLDivElement>) {
+  const box = event.currentTarget;
+  const isOnSurface = event.target instanceof Element && event.target.closest("button") === null;
+  if (event.button !== 0 || event.pointerType === "touch" || !isOnSurface) return;
+  const from = { x: event.clientX + box.scrollLeft, y: event.clientY + box.scrollTop };
+  const move = ({ clientX, clientY }: globalThis.PointerEvent) =>
+    box.scrollTo({ left: from.x - clientX, top: from.y - clientY });
+  const stop = () => {
+    box.removeEventListener("pointermove", move);
+    box.removeEventListener("pointerup", stop);
+    box.removeEventListener("pointercancel", stop);
+  };
+  box.setPointerCapture(event.pointerId);
+  box.addEventListener("pointermove", move);
+  box.addEventListener("pointerup", stop);
+  box.addEventListener("pointercancel", stop);
+}
+
 /** The dotted surface the steps are drawn on, with its zoom. */
 export function CanvasView(props: {
   readonly canvas?: RefObject<HTMLDivElement | null>;
@@ -798,6 +824,7 @@ export function CanvasView(props: {
   readonly children: ReactNode;
 }) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const own = useRef<HTMLDivElement>(null);
   const canvas = props.canvas ?? own;
   const content = useRef<HTMLDivElement>(null);
@@ -825,7 +852,10 @@ export function CanvasView(props: {
     const fits = steps <= box.clientWidth / zoom + 1;
     // Beside steps that fit there is no space, or it would scroll for nothing; beside others, no
     // more than what centres the last card on that side: a narrow view then has it whole.
-    const beside = Math.max(0, Math.min(AROUND, (box.clientWidth - CARD * zoom) / 2));
+    const beside = Math.max(
+      0,
+      Math.min(AROUND, (box.clientWidth - (framed ? FRAMED_CARD : CARD) * zoom) / 2),
+    );
     inner.style.paddingInline = fits ? "0" : `${beside / zoom}px`;
     const sizes = sizesOf(box, inner);
     // Not moved again for nothing: a step that just took the focus may have scrolled into view.
@@ -909,7 +939,7 @@ export function CanvasView(props: {
     setZoom(Math.max(smallest, Math.floor(scale * 100) / 100));
   };
   const openWhole = useEffectEvent(() => {
-    if (props.opensWhole) fit(READABLE);
+    if (props.opensWhole || framed) fit(READABLE);
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the size of the steps is known once they are drawn
   useLayoutEffect(() => openWhole(), []);
@@ -924,7 +954,11 @@ export function CanvasView(props: {
         ref={canvas}
         aria-label={gt`The automation's steps`}
         role="region"
-        className="absolute inset-0 isolate overflow-auto"
+        className={cn(
+          "absolute inset-0 isolate overflow-auto",
+          framed && "cursor-grab [scrollbar-width:none] active:cursor-grabbing",
+        )}
+        {...(framed ? { onPointerDown: dragView } : {})}
         onScroll={({ currentTarget }) => onScroll(currentTarget)}
         onClickCapture={({ target }) => {
           if (target instanceof Element) onChoose(target);
@@ -936,7 +970,10 @@ export function CanvasView(props: {
       >
         <div
           ref={content}
-          className="flex w-max min-w-full flex-col items-center gap-12 py-16"
+          className={cn(
+            "flex w-max min-w-full flex-col items-center gap-12",
+            framed ? "pt-12 pb-18" : "py-16",
+          )}
           style={{ zoom }}
         >
           {props.children}
@@ -945,6 +982,8 @@ export function CanvasView(props: {
       <div
         className={cn(
           "absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-lg border bg-background p-1 shadow-xs/5",
+          framed &&
+            "bottom-3 left-3 gap-0.5 rounded-nd-panel border-nd-line-selected bg-nd-raised [&_[data-slot=button]]:text-nd-text-muted",
           props.isSmallOnPhone === true && "max-sm:hidden",
         )}
       >

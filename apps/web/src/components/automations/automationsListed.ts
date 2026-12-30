@@ -1,0 +1,108 @@
+import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
+import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
+
+import { useAutomationProposals, useAutomations } from "~/state/automations";
+import { useCodeWorkflows, useStoppedWorkflowEnvironmentIds } from "~/state/codeWorkflows";
+import { useEnvironments } from "~/state/environments";
+
+export type AutomationShow = "all" | "active" | "paused";
+
+export const isPaused = (automation: AutomationSummary) =>
+  !automation.enabled && automation.publishedVersion !== null;
+
+/** What the page of the automations lists, of every machine, under what its owner asked to see. */
+export function useListedAutomations(asked: {
+  readonly show: AutomationShow;
+  /** Every machine when there is none. */
+  readonly machines: ReadonlyArray<EnvironmentId>;
+  readonly query: string;
+  /** One automation, as the inbox links to it. */
+  readonly only: { readonly env: string | undefined; readonly id: string } | null;
+}) {
+  const { machines, only, query, show } = asked;
+  const read = useAutomations();
+  const { entries, environments, off, unread } = read;
+  const proposals = useAutomationProposals();
+  const codeOf = useCodeWorkflows();
+  const stoppedFiles = useStoppedWorkflowEnvironmentIds();
+  // ponytail: templates and the empty card go to the first server; a choice when several matters.
+  const home = environments[0];
+  const { environments: known } = useEnvironments();
+  const labelOf = (id: EnvironmentId) =>
+    known.find((environment) => environment.environmentId === id)?.label ?? id;
+  const words = query.trim().toLocaleLowerCase();
+  const isShown = ({ environmentId, automation }: EnvironmentAutomation) =>
+    (only === null || (automation.id === only.id && environmentId === only.env)) &&
+    (machines.length === 0 || machines.includes(environmentId)) &&
+    (show === "all" || (show === "active" ? automation.enabled : isPaused(automation))) &&
+    automation.name.toLocaleLowerCase().includes(words);
+  const shown = entries.filter(isShown);
+  // Nothing pauses one alone, and the inbox links to none of them.
+  const code =
+    show === "paused" || only !== null
+      ? []
+      : codeOf
+          .filter(({ environmentId }) => machines.length === 0 || machines.includes(environmentId))
+          .flatMap(({ environmentId, hasLatestRuns, workflows }) =>
+            workflows
+              .filter(({ workflow }) => workflow.name.toLocaleLowerCase().includes(words))
+              .map((each) => ({ environmentId, hasLatestRuns, code: each })),
+          );
+  // Its projects are not known either: a template would say that it has none.
+  const isHomeUnread = unread.some((each) => each.environmentId === home && !each.isListed);
+  const hasCode = codeOf.some(({ workflows }) => workflows.length > 0);
+  const isCodeRead = codeOf.every(({ state }) => state !== "loading");
+  /** Every machine something of this page is on. */
+  const places = [
+    ...new Set([...environments, ...off, ...codeOf.map(({ environmentId }) => environmentId)]),
+  ];
+  const isSeveral = new Set([...places, ...stoppedFiles]).size > 1;
+  // Never among what is active or paused: it is about files, whatever they define.
+  const withFiles =
+    show !== "all" || only !== null || words !== ""
+      ? []
+      : [
+          ...codeOf
+            // An older server does not say what is in its folder: what it defines tells of files.
+            .filter(({ hasFilesReview, workflows }) => hasFilesReview || workflows.length > 0)
+            .map(({ environmentId, hasFilesReview }) => ({
+              environmentId,
+              hasReview: hasFilesReview,
+              isAllowed: true,
+            })),
+          ...stoppedFiles.map((environmentId) => ({
+            environmentId,
+            hasReview: true,
+            isAllowed: false,
+          })),
+        ].filter(({ environmentId }) => machines.length === 0 || machines.includes(environmentId));
+  const isListed = shown.length + code.length > 0;
+  // The inbox links to one automation: what waits beside it is not what it is about.
+  const toReview =
+    show !== "all" || only !== null
+      ? []
+      : proposals.filter(
+          ({ environmentId, proposal }) =>
+            (machines.length === 0 || machines.includes(environmentId)) &&
+            proposal.name.toLocaleLowerCase().includes(words),
+        );
+
+  return {
+    ...read,
+    code,
+    codeOf,
+    hasCode,
+    home,
+    isCodeRead,
+    isHomeUnread,
+    isListed,
+    isSeveral,
+    isShown,
+    labelOf,
+    places,
+    proposals,
+    shown,
+    toReview,
+    withFiles,
+  };
+}
