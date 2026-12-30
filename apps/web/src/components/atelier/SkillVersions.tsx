@@ -43,7 +43,8 @@ import {
 } from "../ui/dialog";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { MergeProposal } from "./MergeProposal";
-import { fileVersions, formatBytes, useSourceLabels } from "./skillPresentation";
+import { fileVersions } from "./atelierSkills.logic";
+import { formatBytes, useSourceLabels } from "./skillPresentation";
 import { SkillWithBot } from "./SkillWithBot";
 
 /** One version as the page names it: whose it is, who gets it, its picture. */

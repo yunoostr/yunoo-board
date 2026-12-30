@@ -1,10 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { AppsProblem, Bot, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 
 import { BotStack } from "../../catalog/BotStack";
 import { CatalogColumns, CatalogRow, CatalogSection } from "../../catalog/Catalog";
+import { ShelfOffer, ShelfTile, ShelvesContext } from "../../new-design/atelier/Shelf";
 import { Button } from "../../ui/button";
 import { AppLogo, BundledLogo } from "./AppLogo";
 import { type AtelierApp, roundedCount } from "./atelierApps.logic";
@@ -30,6 +31,7 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
   const gt = useGT();
   const navigate = useNavigate();
   const { connections } = useAppEntryPoints();
+  const onShelf = use(ShelvesContext);
   const { app, environmentId } = props;
   const open = () =>
     void navigate({
@@ -73,8 +75,14 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
           ? gt`Connection to check`
           : null;
   let trailing: ReactNode;
-  if (connection === null) trailing = undefined;
-  else if (lost !== null) {
+  if (connection === null) {
+    trailing =
+      !onShelf || app.noSignIn ? undefined : (
+        <ShelfOffer>
+          <T context="an app, a button that opens its page">Connect</T>
+        </ShelfOffer>
+      );
+  } else if (lost !== null) {
     trailing = (
       <span className="flex shrink-0 items-center gap-3">
         <span className="text-sm text-warning-foreground">{lost}</span>
@@ -111,9 +119,10 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
       />
     );
   }
+  const logo = <AppLogo app={app} logos={props.logos} />;
   return (
     <CatalogRow
-      icon={<AppLogo app={app} logos={props.logos} />}
+      icon={onShelf ? <ShelfTile>{logo}</ShelfTile> : logo}
       name={app.name}
       note={note}
       description={app.description}
@@ -130,9 +139,13 @@ export function AppRows(
     readonly apps: ReadonlyArray<AtelierApp>;
     /** The servers added by hand, after the apps. */
     readonly servers?: ReadonlyArray<AtelierServer>;
+    /** More apps, after the servers. */
+    readonly others?: ReadonlyArray<AtelierApp>;
+    /** Rows of another kind in the same list, after its own. */
+    readonly after?: ReadonlyArray<ReactNode>;
   },
 ) {
-  const { apps, servers = [], ...context } = props;
+  const { after = [], apps, servers = [], others = [], ...context } = props;
   const [limit, setLimit] = useState(PAGE);
   return (
     <>
@@ -147,9 +160,11 @@ export function AppRows(
               bots={context.bots}
             />
           )),
+          ...others.map((app) => <AppRow key={app.slug} app={app} {...context} />),
+          ...after,
         ].slice(0, limit)}
       </CatalogColumns>
-      {apps.length + servers.length > limit ? (
+      {apps.length + servers.length + others.length + after.length > limit ? (
         <Button
           variant="outline"
           className="mt-4 self-center"
