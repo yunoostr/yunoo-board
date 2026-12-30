@@ -19,7 +19,8 @@ import * as BotAccount from "../../../protect/BotAccount.ts";
 import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
+import { BotSpaces } from "../../botSpaces.ts";
+import { botSpaces, liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as ThreadHandlers from "./handlers.ts";
 import { ThreadToolkit } from "./tools.ts";
 
@@ -38,11 +39,23 @@ const task = (id: string, botId?: BotId) =>
     nextRunAt: null,
     ...(botId === undefined ? {} : { botId }),
   }) as ScheduledTask;
-const tasks = [task("own", arthur), task("camilles", BotId.make("camille")), task("owners")];
+const camille = BotId.make("camille");
+const camillesThread = ThreadId.make("thread:camille");
+const tasks = [
+  task("own", arthur),
+  task("camilles", camille),
+  task("owners"),
+  // What it runs in decides which bot it wakes.
+  { ...task("in-camilles", arthur), threadId: camillesThread },
+];
 
-it.effect.each([true, false])(
-  "a protected bot starts now its own automations only, and sees only bots' threads (bound: %s)",
-  (bound) =>
+it.effect.each([
+  { bound: true, away: [] },
+  { bound: false, away: [] },
+  { bound: false, away: ["camille"] },
+])(
+  "a protected bot starts now its own automations only, and sees only bots' threads: %o",
+  ({ bound, away }) =>
     Effect.gen(function* () {
       const started: Array<string> = [];
       const visible: Array<unknown> = [];
@@ -62,7 +75,8 @@ it.effect.each([true, false])(
           capabilities: new Set(["orchestration"] as const),
         }),
         Layer.mock(ThreadManagement.ThreadManagementService)({
-          getThreadShell: () => Effect.succeed(caller),
+          getThreadShell: (id) =>
+            Effect.succeed(id === camillesThread ? { ...caller, id, botId: camille } : caller),
         }),
         Layer.mock(ScheduledTasks.ScheduledTaskService)({
           list: () => Effect.succeed({ tasks }),
@@ -86,6 +100,7 @@ it.effect.each([true, false])(
           launch: () => undefined,
           release: () => {},
         }),
+        Layer.succeed(BotSpaces, botSpaces(...away)),
       );
       const toolkit = yield* ThreadToolkit.pipe(
         Effect.provide(
@@ -102,9 +117,24 @@ it.effect.each([true, false])(
       yield* toolkit
         .handle("yunoo_thread_search", { query: "heron" })
         .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
-      assert.deepEqual(started, bound ? ["own"] : tasks.map(({ id }) => id));
+      const mayStart = bound
+        ? ["own", "in-camilles"]
+        : away.length > 0
+          ? ["own", "owners"]
+          : tasks.map(({ id }) => id);
+      assert.deepEqual(started, mayStart);
       assert.deepEqual(visible, [bound ? [true, false] : [undefined, undefined]]);
-      if (!bound) return assert.deepEqual(refusals, {});
+      if (!bound) {
+        assert.deepEqual(
+          Object.keys(refusals),
+          tasks.map(({ id }) => id).filter((id) => !mayStart.includes(id)),
+        );
+        for (const refusal of Object.values(refusals)) {
+          assert.include(refusal, "a bot outside your space");
+          assert.notInclude(refusal.toLowerCase(), "camille");
+        }
+        return;
+      }
       // Another's automation reads as one that isn't there.
       assert.equal(refusals["camilles"], "The scheduled task was not found.");
       assert.equal(refusals["owners"], refusals["camilles"]);

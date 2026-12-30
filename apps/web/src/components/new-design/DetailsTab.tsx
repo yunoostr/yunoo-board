@@ -6,7 +6,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn } from "~/lib/utils";
-import type { TaskListPlan } from "~/session-logic";
+import type { TaskListPlan } from "@yunoo/client-runtime/state/thread-execution";
 
 import { TaskSteps } from "../chat/ThreadDetailsTasks";
 import { ContextWindowDetails, contextWindowFill } from "../chat/ThreadDetailsUsage";

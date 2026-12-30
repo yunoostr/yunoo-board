@@ -1,0 +1,115 @@
+/* The views of the new design's side panel. Off, nothing in this file matches.
+   Outside any layer, so it wins over the utilities the current views carry: their tools and their
+   logic stay their own, only sizes, lines and colors change here. */
+
+html[data-new-design] [data-right-panel-surface-content] {
+  /* One row of tools on top of every view, under the panel's tabs. Views the current design draws
+     differently carry `data-view-tools`, which it does not read. */
+  & :is([data-surface-subheader], [data-view-tools], [data-design-panel] > header) {
+    height: var(--nd-top-row-height);
+    min-height: var(--nd-top-row-height);
+    margin-bottom: 0;
+    padding-inline: 0.5rem;
+    border-block: 0 solid var(--color-nd-line);
+    border-bottom-width: 1px;
+    background: var(--color-nd-panel);
+
+    /* Its icons. What is on, or open, stands out as the panel's own tools do. */
+    & button[aria-label]:not([aria-pressed="true"], [data-popup-open]) {
+      color: var(--color-nd-text-muted);
+
+      &:hover {
+        color: var(--color-nd-text);
+      }
+    }
+
+    & button[aria-label]:is([aria-pressed="true"], [data-popup-open]) {
+      background: var(--color-nd-selected-in-panel);
+      box-shadow: inset 0 0 0 1px var(--color-nd-line-selected);
+      color: var(--color-nd-text);
+    }
+  }
+
+  /* A field in that row: the browser's address, the file search. */
+  & [data-surface-subheader] [data-slot="input-group"] {
+    height: 1.75rem;
+    border: 1px solid var(--color-nd-line-input);
+    border-radius: var(--nd-radius-row);
+    background: var(--color-nd-raised);
+    box-shadow: none;
+  }
+
+  /* Opening the page outside is always in sight, at the end of its address. */
+  & [data-slot="input-group"]:has([data-preview-url-input]) [data-slot="input-group-addon"] > span {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* A titled list: a quiet name, then its rows in one box with a line between them. */
+  & [data-view-list] {
+    overflow: hidden;
+    border: 1px solid var(--color-nd-line);
+    border-radius: var(--nd-radius-panel);
+    background: var(--color-nd-panel);
+  }
+
+  & [data-view-list] > :not(:last-child) {
+    border-bottom: 1px solid var(--color-nd-line);
+  }
+
+  /* The same box for a long list, where only the rows in view exist. */
+  & [data-view-list-row] {
+    overflow: hidden;
+    border: 1px solid var(--color-nd-line);
+    border-top-width: 0;
+
+    &[data-first] {
+      border-top-width: 1px;
+      border-start-start-radius: var(--nd-radius-panel);
+      border-start-end-radius: var(--nd-radius-panel);
+    }
+
+    &[data-last] {
+      border-end-start-radius: var(--nd-radius-panel);
+      border-end-end-radius: var(--nd-radius-panel);
+    }
+  }
+
+  & :is([data-view-list] > li, [data-view-list-row]) > :first-child {
+    padding-block: 0.5rem;
+    border-radius: 0;
+  }
+
+  /* What the list adds up to stands above it. */
+  & [data-view-summary] {
+    order: -1;
+    border-top-width: 0;
+    padding: 0.875rem 1rem 0;
+    color: var(--color-nd-text-faint);
+    font-size: 0.75rem;
+  }
+
+  & [data-view-list-title] {
+    border-top-width: 0;
+    padding-inline: 0;
+    color: var(--color-nd-text-faint);
+    font-size: 0.75rem;
+
+    & > svg {
+      display: none;
+    }
+
+    & > * {
+      font-weight: 400;
+    }
+  }
+
+  /* The device's controls beside its screen. */
+  & aside[data-layout="rail"] > div {
+    padding: 0.25rem;
+    border: 1px solid var(--color-nd-line-selected);
+    border-radius: var(--nd-radius-panel);
+    background: var(--color-nd-panel);
+    box-shadow: none;
+  }
+}

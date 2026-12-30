@@ -13,6 +13,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
+import { moveBots } from "../bots/spaceMates.testkit.ts";
 import { OrchestratorThreadMovedError } from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -42,6 +43,7 @@ interface Sent {
   /** Threads that are deleted, and threads another machine has now. */
   readonly deleted: Set<ThreadId>;
   readonly departed: Set<ThreadId>;
+  readonly botOf: Map<ThreadId, BotId>;
 }
 
 const withTasks = <A, E, R>(
@@ -50,7 +52,13 @@ const withTasks = <A, E, R>(
   isProtected = false,
 ) =>
   Effect.suspend(() => {
-    const sent: Sent = { launches: [], sends: [], deleted: new Set(), departed: new Set() };
+    const sent: Sent = {
+      launches: [],
+      sends: [],
+      deleted: new Set(),
+      departed: new Set(),
+      botOf: new Map(),
+    };
     const layer = AutomationTasks.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
@@ -63,7 +71,10 @@ const withTasks = <A, E, R>(
           }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             getThreadShell: (threadId) =>
-              Effect.succeed({ deletedAt: sent.deleted.has(threadId) ? {} : null } as never),
+              Effect.succeed({
+                deletedAt: sent.deleted.has(threadId) ? {} : null,
+                botId: sent.botOf.get(threadId),
+              } as never),
             sendToThread: (input) =>
               Effect.suspend(() => {
                 if (sent.departed.has(input.threadId)) {
@@ -278,6 +289,50 @@ it.effect("a prompt filled in with a call goes with the bot that wrote it", () =
       }),
     {},
     true,
+  ),
+);
+
+it.effect.each([
+  { how: "its own bot", threadId: null, botId: "arthur" },
+  { how: "the bot of its thread", threadId: kept, botId: null },
+])("what a bot wrote wakes $how only in the same space, else its owner is told", (row) =>
+  withTasks(
+    ({ botOf, launches, sends }) =>
+      Effect.gen(function* () {
+        const [arthur, hugo] = [BotId.make("arthur"), BotId.make("hugo")];
+        yield* madeOfTask(id, {
+          nextRunAt: NEXT,
+          ...(row.threadId === null ? {} : { threadId: row.threadId }),
+        });
+        botOf.set(kept, arthur);
+        const tasks = yield* AutomationTasks.AutomationTasks;
+        const step = { ...TASK_PROMPT, ...(row.botId === null ? {} : { bot: arthur }) };
+        const send = (runId: string, filledIn?: { prompt: string; promptBy: BotId }) =>
+          tasks
+            .send({
+              automationId: id,
+              runId,
+              step,
+              threadId: row.threadId,
+              ...(filledIn === undefined ? {} : { filledIn }),
+            })
+            .pipe(Effect.match({ onSuccess: () => "", onFailure: ({ reason }) => reason }));
+        const byHugo = { prompt: "Look at #1", promptBy: hugo };
+
+        yield* moveBots("shop", hugo);
+        const reason = yield* send("run-1", byHugo);
+        assert.include(reason, "are in different spaces");
+        assert.notMatch(reason, /hugo|arthur/i);
+        assert.deepStrictEqual([launches, sends], [[], []]);
+        assert.deepStrictEqual(yield* paused, { enabled: 0, next: null, told: [reason] });
+
+        // The owner's own prompt goes to any bot, and Hugo's to one that joined it.
+        assert.notInclude(yield* send("run-2"), "different spaces");
+        yield* moveBots("shop", arthur);
+        assert.notInclude(yield* send("run-3", byHugo), "different spaces");
+        assert.lengthOf(sends, row.threadId === null ? 0 : 2);
+      }),
+    row.botId === null ? {} : { bot: row.botId },
   ),
 );
 

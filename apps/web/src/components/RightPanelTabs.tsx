@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, type Msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
   preloadPullRequestDetailPanel,
@@ -673,10 +673,22 @@ function RightPanelEmptyState(props: {
   );
 }
 
-/** What the new design calls the Diff view. */
+/** What the new design calls views the current one names otherwise. */
 const CHANGES_LABEL = msg({
   context: "thread details item: version control changes",
 })`Changes`;
+const LINKED_ITEMS_LABEL = msg({
+  context: "panel view: issues and pull requests tied to the thread",
+})`Linked items`;
+const FRAMED_LABELS: Partial<Record<string, string | Msg>> = {
+  Diff: CHANGES_LABEL,
+  "Linked items": LINKED_ITEMS_LABEL,
+  "Side chat": msg("Side question"),
+};
+const FRAMED_TITLES: Partial<Record<RightPanelSurface["kind"], string | Msg>> = {
+  diff: CHANGES_LABEL,
+  "pull-requests": LINKED_ITEMS_LABEL,
+};
 
 function surfaceTitle(
   surface: RightPanelSurface,
@@ -1159,10 +1171,11 @@ function RightPanelTab(
       ? scopeThreadRef(props.environmentId, surface.threadId)
       : null,
   );
+  const framedTitle = FRAMED_TITLES[surface.kind];
   const title =
     sideChatShell === null
-      ? framed && surface.kind === "diff"
-        ? messages(CHANGES_LABEL)
+      ? framed && framedTitle !== undefined
+        ? messages(framedTitle)
         : props.title
       : sideChatShell.lineage.sideChat === true
         ? sideChatShell.title
@@ -2023,9 +2036,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                             onClick={action.onClick}
                           >
                             <Icon />
-                            {messages(
-                              framed && action.label === "Diff" ? CHANGES_LABEL : action.label,
-                            )}
+                            {messages((framed && FRAMED_LABELS[action.label]) || action.label)}
                           </SurfaceMenuItem>
                         );
                       })}
