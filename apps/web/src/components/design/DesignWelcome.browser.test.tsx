@@ -160,6 +160,7 @@ async function open(
     team,
     isNew = false,
     hasContextStrip = false,
+    others = [],
   }: {
     readonly elements?: ReadonlyArray<DesignElement>;
     readonly isBeside?: boolean;
@@ -171,11 +172,13 @@ async function open(
     readonly isNew?: boolean;
     /** Keeps the folder and the branch under the message field in a started thread. */
     readonly hasContextStrip?: boolean;
+    /** More threads of the project, without a design in sight. */
+    readonly others?: ReadonlyArray<FakeThread>;
   } = {},
 ) {
   await page.viewport(1600, 1000);
   await using stack = new AsyncDisposableStack();
-  const threads = team?.threads() ?? [given(threadWithHistory(threadId, 1))];
+  const threads = team?.threads() ?? [given(threadWithHistory(threadId, 1)), ...others];
   const thread = threads[0]!;
   const draftId = DraftId.make(`draft-${threadId}`);
   const newId = ThreadId.make(`new-${threadId}`);
@@ -229,6 +232,7 @@ async function open(
   let revision = 1;
   return {
     [Symbol.asyncDispose]: () => app.disposeAsync(),
+    goTo: (id: ThreadId) => router.history.push(`/${ENVIRONMENT_ID}/${id}`),
     showConversation: () => useRightPanelStore.getState().setMaximized(ref, false),
     coverConversation: () => useRightPanelStore.getState().setMaximized(ref, true),
     change: (change: Partial<Extract<DesignEvent, { type: "changed" }>>) => {
@@ -617,6 +621,28 @@ it("keeps the caret in the answer to a bot that waits when the box moves", async
   await userEvent.keyboard("we need ");
   await expect.element(field).toHaveValue("Only if we need it");
 });
+
+it.each([
+  { id: "longer", draft: "A draft that is longer than the first one", isAtOnce: true },
+  { id: "later", draft: "A draft that is longer than the first one", isAtOnce: false },
+  { id: "same", draft: "Hello world", isAtOnce: true },
+])(
+  "leaves the selection behind when another thread opens: $id",
+  async ({ id, draft, isAtOnce }) => {
+    const other = threadWithHistory(`thread-other-${id}`, 1);
+    useComposerDraftStore.getState().setPrompt(scopeThreadRef(ENVIRONMENT_ID, other.id), draft);
+    await using design = await open(`thread-left-${id}`, { others: [other] });
+    await expect.element(question).toBeVisible();
+    await userEvent.click(editor());
+    await userEvent.keyboard("Hello world{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}");
+    const isTyped = isAtOnce ? typeOnceMoved("!") : null;
+    design.goTo(other.id);
+    await expect.poll(isInDesign).toBe(false);
+    if (isTyped === null) await userEvent.keyboard("!");
+    await isTyped;
+    await expect.poll(written).toBe(`${draft}!`);
+  },
+);
 
 it("asks nothing in a design that holds something", async () => {
   await using _ = await open("thread-drawn", { elements: [emptyPage, frame] });

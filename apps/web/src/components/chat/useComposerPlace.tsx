@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, type RefCallback, useState } from "react";
+import { type ReactNode, type Ref, type RefCallback, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 interface ComposerPlace {
@@ -10,6 +10,7 @@ interface ComposerPlace {
   readonly isInUse: () => boolean;
   /** For what happens in the composer and in its menus, which stand elsewhere on the page. */
   readonly onUse: () => void;
+  readonly setDraft: (draft: string) => void;
 }
 
 /**
@@ -26,13 +27,18 @@ export function useComposerPlace(): ComposerPlace & { readonly isAway: boolean }
 /** Where the composer stands as long as no slot takes it. */
 export function ComposerLane({
   ref,
-  place: { home, node, onUse },
+  draft,
+  place: { home, node, onUse, setDraft },
   children,
 }: {
   readonly ref: Ref<HTMLDivElement>;
+  /** The key of the draft the composer writes in. */
+  readonly draft: string;
   readonly place: ComposerPlace;
   readonly children: ReactNode;
 }) {
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a move in the same commit tells by it whether the composer went to another draft
+  useLayoutEffect(() => setDraft(draft), [draft, setDraft]);
   return (
     // React hands the events of a menu up to the composer that opened it, wherever its portal is.
     <div
@@ -54,6 +60,7 @@ export function ComposerLane({
 function readFocus(node: HTMLElement) {
   const focused = document.activeElement;
   if (!(focused instanceof HTMLElement) || !node.contains(focused)) return null;
+  const text = focused.textContent;
   const selection = document.getSelection();
   const {
     anchorNode = null,
@@ -61,10 +68,12 @@ function readFocus(node: HTMLElement) {
     focusNode = null,
     focusOffset = 0,
   } = selection ?? {};
-  return () => {
+  return (isSameDraft: boolean) => {
     if (document.activeElement === document.body) focused.focus({ preventScroll: true });
-    // A plain field keeps its own selection, and the page's is then outside it.
+    // Another text comes with its own caret. A plain field keeps its selection, which is not the page's.
     if (
+      isSameDraft &&
+      focused.textContent === text &&
       document.activeElement === focused &&
       anchorNode !== null &&
       focusNode !== null &&
@@ -86,6 +95,7 @@ function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerP
   node.className = "contents";
   let home: HTMLElement | null = null;
   let slot: HTMLElement | null = null;
+  let draft: string | null = null;
   let isInUse = false;
   // Runs before React's own listeners, so `onUse` has the last word on the same event.
   const onElsewhere = () => {
@@ -95,6 +105,7 @@ function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerP
     const to = slot ?? home;
     if (to === null || node.parentNode === to) return;
     const restoreFocus = readFocus(node);
+    const draftBefore = draft;
     // Keeps the focus. An editor that gets it back writes its selection once more a moment later,
     // over one that was made in between.
     if (typeof to.moveBefore === "function" && to.isConnected && node.isConnected) {
@@ -103,7 +114,7 @@ function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerP
       to.append(node);
     }
     // Once React is done, as the place it comes to is no longer inert, and before any other key.
-    if (restoreFocus !== null) queueMicrotask(restoreFocus);
+    if (restoreFocus !== null) queueMicrotask(() => restoreFocus(draft === draftBefore));
   };
   return {
     node,
@@ -127,6 +138,9 @@ function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerP
         settle();
         onAwayChange(false);
       };
+    },
+    setDraft: (next) => {
+      draft = next;
     },
     isInUse: () => isInUse,
     onUse: () => {
