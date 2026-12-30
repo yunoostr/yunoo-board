@@ -18,6 +18,7 @@ const DECLARED: Readonly<Record<string, ReadonlyArray<string>>> = {
     "SKILL_DRAFT_THREAD_PREFIX",
     "SKILL_TRIAL_THREAD_PREFIX",
   ],
+  "bots/silentTasks.ts": ["OWN_MESSAGE.silentRelaunch or OWN_MESSAGE.continueWithout"],
   "inbox/Inbox.ts": ["OWN_MESSAGE.merged"],
   "issues/IssueWork.ts": ["OWN_MESSAGE.issueTask", "OWN_MESSAGE.issueTask"],
   "orchestration-v2/DelegatedTaskQuestionReactor.ts": ["the thread its notification names"],

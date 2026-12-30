@@ -11820,6 +11820,13 @@
       { "one": [["names"], " precisa de você"], "other": [["names"], " precisam de você"] }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " parou de responder"], "other": [["names"], " pararam de responder"] }
+    ]
+  ],
   "368b2184ebf5b6a5": ["Estou esperando ", ["names"]],
   "5db288e4fb08ece9": ["Estou esperando ", ["count"], " bots"],
   "2b5aead14cc337e1": ["Ainda estou esperando ", ["names"]],
@@ -11851,6 +11858,25 @@
       { "one": ["Mais ", ["count"], " pedido"], "other": ["Mais ", ["count"], " pedidos"] }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " não precisa mais responder"],
+  "93c8f1b882c278b7": [["name"], " deu notícias nesse meio-tempo"],
+  "60f2681ac069c95e": ["Não foi possível reativar ", ["name"]],
+  "9048022a56d6109e": "Nada foi enviado",
+  "99b73cdaef7928d7": [["name"], " não é interrompido: uma resposta tardia ainda chegará aqui"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sem notícias há ", ["count"], " min"],
+        "other": ["Sem notícias há ", ["count"], " min"]
+      }
+    ]
+  ],
+  "7a65a09c427902de": ["Reativando ", ["name"]],
+  "ee9d759f5a1d54a6": "Reativar",
+  "8f80085ed15f035d": ["Continuar sem ", ["name"]],
+  "42c173252dd453b3": "Continuar sem ele",
   "07b62455020483b0": "Parou antes de responder",
   "3ba515343c0e5a36": "Esta tarefa foi fechada antes de uma resposta",
   "17f925b37b929c9f": "Aguarda sua aprovação",
@@ -12128,6 +12154,7 @@
   "90fb00d7799dd2a1": "Enviar",
   "41f80cd5e5ee9ff2": "Próxima",
   "5df4ae7aee07f400": "Próxima pergunta",
+  "a26d6014a02d2283": "Voltar às respostas oferecidas",
   "3e6dabf84db3ba18": "Enviar respostas",
   "2e34de0062311a6e": "Enviar resposta",
   "3f3fb47cac945d51": "Parando",
@@ -12135,6 +12162,7 @@
   "5274e0fdc6fa45c5": "Parando…",
   "54ecd49e45235577": "Interromper",
   "b81daff902d87761": "Pergunta anterior",
+  "8f370de93bb74052": "Continuei sem esta resposta. Se ela chegar mais tarde, aparecerá aqui",
   "786e36352b17e2bf": "Anterior",
   "1c536540feb64924": "Atualizar mensagem na fila",
   "1649ccefd902d891": "Compactar e enviar",
@@ -15113,6 +15141,10 @@
   "9b3a47f376d19968": "A automação aguarda sua aprovação para continuar.",
   "f1542f9c3b9e65a7": [["name"], " aguarda sua aprovação para continuar."],
   "f9069de91ef70184": "A resposta não foi enviada",
+  "ca96203107244d9d": ["Respostas para ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Sua resposta para ", ["name"]],
+  "2809aeaf6482b9b8": "Sua resposta",
+  "0efe255f0b681e79": ["Enviar a resposta para ", ["name"]],
   "4b572219b313cbf6": ["Iniciada por ", ["item"]],
   "f17daf52bb2f774b": "Elas pararam pelo mesmo motivo, e cada uma espera por você. Esta mensagem mostra a última.",
   "0f0751de08d59c6a": ["Sem resposta até ", ["deadline"], ", a automação decide sozinha."],
@@ -15417,6 +15449,7 @@
     "?"
   ],
   "e72fde0355deef79": "Enviar resposta",
+  "709c1330fdb69056": "Outra resposta",
   "d7d74ac6a9f96f6a": "Parar",
   "25f457f910ba96b7": "Recomendado",
   "7d40793b2ec54d9a": "Esta pergunta não pode mais ser respondida aqui. Abra o thread para continuar.",

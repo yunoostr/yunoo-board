@@ -3,7 +3,10 @@ import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { createEnvironmentRpcSubscriptionAtomFamily } from "./runtime.ts";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcSubscriptionAtomFamily,
+} from "./runtime.ts";
 
 const oldestFirst = (left: BotMessage, right: BotMessage) =>
   left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id);
@@ -55,6 +58,11 @@ export function createBotMailEnvironmentAtoms<R, E>(
           // The server sends every message first; the empty seed is not a state of its own.
           Stream.drop(1),
         ),
+    }),
+    /** Relaunches a bot that went quiet, or goes on without its answer. */
+    handleSilentTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bot-mail:handle-silent-task",
+      tag: WS_METHODS.botsHandleSilentTask,
     }),
   };
 }

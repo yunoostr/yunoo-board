@@ -41,6 +41,12 @@ import {
   seedUserInputDraftAnswers,
   userInputDraftKey,
 } from "@yunoo/client-runtime/state/thread-requests";
+import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
@@ -198,19 +204,38 @@ function collectAnsweredRequestDrafts(
   );
 }
 
+/**
+ * Whether the host closed the question: it took this answer, or refused it because another came
+ * first. Says so when the answer was not taken. A closed question stays locked: its card can
+ * outlive the answer by a moment, and a second tap would answer it again.
+ */
+function settleQuestion<A, E>(result: AtomCommandResult<A, E>, failureTitle: string): boolean {
+  if (result._tag === "Success") return true;
+  if (isAtomCommandInterrupted(result)) return false;
+  const error = squashAtomCommandFailure(result);
+  const message = thrownErrorMessage(error, m);
+  if (isClosedQuestionError(error)) {
+    // Nothing failed, so it does not read as an error.
+    Dialog.alert(message ?? m(msg("This question has already been answered.")));
+    return true;
+  }
+  Dialog.alert(failureTitle, message ?? undefined);
+  return false;
+}
+
 export function useSelectedThreadRequests() {
   const respondToApproval = useAtomCommand(
     threadEnvironment.respondToApproval,
     "thread approval response",
   );
-  const respondToUserInput = useAtomCommand(
-    threadEnvironment.respondToUserInput,
-    "thread user input response",
-  );
-  const dismissUserInput = useAtomCommand(
-    threadEnvironment.dismissUserInput,
-    "thread user input dismissal",
-  );
+  const respondToUserInput = useAtomCommand(threadEnvironment.respondToUserInput, {
+    label: "thread user input response",
+    reportFailure: false,
+  });
+  const dismissUserInput = useAtomCommand(threadEnvironment.dismissUserInput, {
+    label: "thread user input dismissal",
+    reportFailure: false,
+  });
   const { selectedThread: selectedThreadShell } = useThreadSelection();
   const pendingRequests = useSelectedThreadPendingRequests();
   const userInputDraftsByRequestKey = useAtomValue(userInputDraftsByRequestKeyAtom);
@@ -232,67 +257,64 @@ export function useSelectedThreadRequests() {
   );
   const preparationCounts = useAtomValue(questionAttachmentPreparationAtom);
   const uploadStates = useAtomValue(composerAttachmentUploadsAtom);
-  // Suggested answers are shown until the user edits them; only edits are stored.
-  const activePendingUserInputAnswerDrafts =
-    activePendingUserInput && selectedThreadShell
-      ? seedUserInputDraftAnswers(
-          activePendingUserInput.questions,
-          userInputDraftsByRequestKey[
-            userInputDraftKey(
-              selectedThreadShell.environmentId,
-              selectedThreadShell.id,
-              activePendingUserInput.requestId,
-            )
-          ] ?? {},
-        )
-      : {};
-  const activePendingUserInputDrafts =
-    activePendingUserInput && selectedThreadShell
-      ? Object.fromEntries(
-          activePendingUserInput.questions.map((question) => {
-            const key = questionAttachmentDraftKey(
-              selectedThreadShell.environmentId,
-              selectedThreadShell.id,
-              activePendingUserInput.requestId,
-              question.id,
-            );
-            const attachments = attachmentDrafts[key]?.attachments ?? [];
-            const uploadInput = {
-              environmentId: selectedThreadShell.environmentId,
-              attachments,
-              serverConfig: questionServerConfigs.get(selectedThreadShell.environmentId) ?? null,
-              states: uploadStates,
-            };
-            return [
-              question.id,
-              {
-                ...activePendingUserInputAnswerDrafts[question.id],
-                attachmentCount: attachments.length,
-                attachmentsBlocked:
-                  (attachments.length > 0 &&
-                    questionServerConfigs.get(selectedThreadShell.environmentId) === undefined) ||
-                  (preparationCounts[key] ?? 0) > 0 ||
-                  composerAttachmentsStillUploading(uploadInput) ||
-                  composerAttachmentUploadBlockReason({
-                    ...uploadInput,
-                    connected: true,
-                  }) !== null,
-              },
-            ];
-          }),
-        )
-      : {};
+  const userInputDraftsOf = (values: {
+    readonly answers: Record<string, Record<string, PendingUserInputDraftAnswer>>;
+    readonly attachments: typeof attachmentDrafts;
+    readonly preparing: typeof preparationCounts;
+    readonly uploads: typeof uploadStates;
+  }) => {
+    if (!activePendingUserInput || !selectedThreadShell) return {};
+    const { environmentId, id: threadId } = selectedThreadShell;
+    const { questions, requestId } = activePendingUserInput;
+    const serverConfig = questionServerConfigs.get(environmentId);
+    // Suggested answers are shown until the user edits them; only edits are stored.
+    const answers = seedUserInputDraftAnswers(
+      questions,
+      values.answers[userInputDraftKey(environmentId, threadId, requestId)] ?? {},
+    );
+    return Object.fromEntries(
+      questions.map((question) => {
+        const key = questionAttachmentDraftKey(environmentId, threadId, requestId, question.id);
+        const attachments = values.attachments[key]?.attachments ?? [];
+        const uploadInput = {
+          environmentId,
+          attachments,
+          serverConfig: serverConfig ?? null,
+          states: values.uploads,
+        };
+        return [
+          question.id,
+          {
+            ...answers[question.id],
+            attachmentCount: attachments.length,
+            attachmentsBlocked:
+              (attachments.length > 0 && serverConfig === undefined) ||
+              (values.preparing[key] ?? 0) > 0 ||
+              composerAttachmentsStillUploading(uploadInput) ||
+              composerAttachmentUploadBlockReason({ ...uploadInput, connected: true }) !== null,
+          },
+        ];
+      }),
+    );
+  };
+  const activePendingUserInputDrafts = userInputDraftsOf({
+    answers: userInputDraftsByRequestKey,
+    attachments: attachmentDrafts,
+    preparing: preparationCounts,
+    uploads: uploadStates,
+  });
   const activePendingUserInputAnswers = activePendingUserInput
     ? buildPendingUserInputAnswers(activePendingUserInput.questions, activePendingUserInputDrafts)
     : null;
 
+  /** False when the option could not be taken: nothing is selected then, so nothing is sent. */
   const onSelectUserInputOption = (
     requestId: RuntimeRequestId,
     question: ThreadUserInputQuestion,
     value: string,
-  ) => {
+  ): boolean => {
     if (!selectedThreadShell) {
-      return;
+      return false;
     }
 
     const requestKey = userInputDraftKey(
@@ -312,7 +334,7 @@ export function useSelectedThreadRequests() {
       );
       if ((appAtomRegistry.get(questionAttachmentPreparationAtom)[key] ?? 0) > 0) {
         Dialog.alert(m(msg("Attachments are not ready")));
-        return;
+        return false;
       }
       if (
         !moveQuestionAttachmentsToThread(
@@ -321,10 +343,11 @@ export function useSelectedThreadRequests() {
         )
       ) {
         Dialog.alert(m(msg("Too many attachments")));
-        return;
+        return false;
       }
     }
     setUserInputDraftOption(requestKey, question, value);
+    return true;
   };
 
   const onChangeUserInputCustomAnswer = (
@@ -379,12 +402,16 @@ export function useSelectedThreadRequests() {
     return result;
   };
 
+  const unlockQuestion = (responseKey: string, requestId: RuntimeRequestId) => {
+    userInputResponsesInFlight.current.delete(responseKey);
+    setRespondingUserInputId((current) => (current === requestId ? null : current));
+  };
+
   const onSubmitUserInput = async () => {
     if (
       !selectedThreadShell ||
       !activePendingUserInput ||
       activePendingUserInput.responseCapability === "not_resumable" ||
-      !activePendingUserInputAnswers ||
       !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
     ) {
       return;
@@ -397,6 +424,24 @@ export function useSelectedThreadRequests() {
       "",
     );
     if (userInputResponsesInFlight.current.has(responseKey)) return;
+    // Read as they are now: a tap on an option sends it before the next render has it.
+    const answers = buildPendingUserInputAnswers(
+      activePendingUserInput.questions,
+      userInputDraftsOf({
+        answers: appAtomRegistry.get(userInputDraftsByRequestKeyAtom),
+        attachments: appAtomRegistry.get(
+          questionAttachmentDraftsAtom(
+            questionAttachmentDraftPrefix(
+              selectedThreadShell.environmentId,
+              selectedThreadShell.id,
+            ),
+          ),
+        ),
+        preparing: appAtomRegistry.get(questionAttachmentPreparationAtom),
+        uploads: appAtomRegistry.get(composerAttachmentUploadsAtom),
+      }),
+    );
+    if (answers === null) return;
     const attachmentsByQuestionId = new Map<
       string,
       import("@yunoo/contracts").UserInputAttachments[string]
@@ -442,16 +487,15 @@ export function useSelectedThreadRequests() {
       input: {
         threadId: selectedThreadShell.id,
         requestId: activePendingUserInput.requestId,
-        answers: activePendingUserInputAnswers,
+        answers,
         ...(attachmentsByQuestionId.size > 0
           ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
           : {}),
       },
     });
-    userInputResponsesInFlight.current.delete(responseKey);
-    setRespondingUserInputId((current) =>
-      current === activePendingUserInput.requestId ? null : current,
-    );
+    if (!settleQuestion(result, m(msg("Failed to submit user input.")))) {
+      unlockQuestion(responseKey, activePendingUserInput.requestId);
+    }
     if (result._tag === "Success") {
       collectAnsweredRequestDrafts(
         selectedThreadShell.environmentId,
@@ -471,6 +515,14 @@ export function useSelectedThreadRequests() {
       return;
     }
 
+    const responseKey = questionAttachmentDraftKey(
+      selectedThreadShell.environmentId,
+      selectedThreadShell.id,
+      activePendingUserInput.requestId,
+      "",
+    );
+    if (userInputResponsesInFlight.current.has(responseKey)) return;
+    userInputResponsesInFlight.current.add(responseKey);
     setRespondingUserInputId(activePendingUserInput.requestId);
     const result = await dismissUserInput({
       environmentId: selectedThreadShell.environmentId,
@@ -479,9 +531,9 @@ export function useSelectedThreadRequests() {
         requestId: activePendingUserInput.requestId,
       },
     });
-    setRespondingUserInputId((current) =>
-      current === activePendingUserInput.requestId ? null : current,
-    );
+    if (!settleQuestion(result, m(msg("Failed to dismiss the question.")))) {
+      unlockQuestion(responseKey, activePendingUserInput.requestId);
+    }
     if (result._tag === "Success") {
       collectAnsweredRequestDrafts(
         selectedThreadShell.environmentId,
