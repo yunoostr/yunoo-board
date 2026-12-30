@@ -110,7 +110,15 @@ function elementBack(
     });
 
   const isHeldElsewhere = before.parentId !== after.parentId;
-  const moved = DESIGN_PLACE.filter((key) => !sameData(before.props[key], after.props[key]));
+  // A bot that writes other words takes the size of the old ones away. Nobody put the text elsewhere,
+  // and that size is not to come back.
+  const { grow } = now.props;
+  const measured = grow === "width" ? ["width", "height"] : grow === "height" ? ["height"] : [];
+  const isTakenAway = (key: string) =>
+    now.type === "text" && measured.includes(key) && now.props[key] === undefined;
+  const moved = DESIGN_PLACE.filter(
+    (key) => !sameData(before.props[key], after.props[key]) && !isTakenAway(key),
+  );
   if (isHeldElsewhere || moved.length > 0) {
     const isWhereLeft =
       now.parentId === after.parentId &&

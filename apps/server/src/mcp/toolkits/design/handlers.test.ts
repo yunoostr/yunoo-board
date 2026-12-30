@@ -771,6 +771,11 @@ it.effect("says what a look at the drawing would show, and that it is no picture
     yield* ask("design_update", { id: pale, version: 1, settings });
     assert.notProperty((yield* inFile(pale))!.props, "height");
     assert.include(yield* look(pale), "is hard to read");
+    yield* ask("design_update", { id: pale, version: 2, settings: { text: "word ".repeat(60) } });
+    assert.match(
+      yield* look(pale),
+      /"Pale" \(\w+\) goes about \d+ past the bottom edge of "Walks"/,
+    );
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 

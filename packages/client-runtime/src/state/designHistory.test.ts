@@ -23,7 +23,14 @@ const element = (
   id: id(name),
   parentId: parentId === null ? null : id(parentId),
   order: "a0",
-  type: parentId === null ? "page" : name.startsWith("frame") ? "frame" : "rectangle",
+  type:
+    parentId === null
+      ? "page"
+      : name.startsWith("frame")
+        ? "frame"
+        : name.startsWith("text")
+          ? "text"
+          : "rectangle",
   version: 1,
   props,
 });
@@ -129,6 +136,21 @@ describe("takeBackDesignStep", () => {
       fills: { base: { order: "a0", kind: "solid", color: "#0000ff" } },
       opacity: 0.5,
     });
+  });
+
+  it("gives a text its width back after a bot wrote other words in it", () => {
+    const runs = (text: string) => ({ runs: { base: { order: "a0", text } } });
+    const props = { ...box, ...runs("Low tide"), grow: "height" };
+    const file: DesignElements = new Map([...FILE, ["text", element("text", "page", props)]]);
+    const wider = withDesignOperations(file, [update(file, "text", { width: 300, height: 20 })]);
+    // Its height was that of the words before.
+    const theirs = withDesignOperations(wider, [
+      update(wider, "text", { ...runs("High tide at noon"), height: null }),
+    ]);
+    const undone = back(theirs, designStep(file, wider));
+    expect(undone.isWhole).toBe(true);
+    const { height: _, ...rest } = props;
+    expect(at(undone.after, "text").props).toEqual({ ...rest, ...runs("High tide at noon") });
   });
 
   it("never puts an element half where it was", () => {

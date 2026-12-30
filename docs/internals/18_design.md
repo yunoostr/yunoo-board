@@ -392,13 +392,14 @@ project, and take no other target. While Design is off they are not listed, and 
   and a font only by the name of one that comes with Yunoo.
 - **A layout given or ended by a bot does what it does by hand** (`designPlaces.ts`): elements are put in
   the order they are read, or keep their places. It groups and straightens nothing. It is refused
-  when that would move an element the user locked right in that frame, and only then: another gap, a
-  larger neighbor, another order or a frame around it still moves a locked element, and so does
-  arranging a group that holds one.
+  when that would move an element the user locked right in that frame, as far as the server can tell
+  from sizes it may have estimated. Another gap, a larger neighbor, another order or a frame around it
+  still moves a locked element, and so does arranging a group that holds one.
 - **The server cannot measure a text** (`textSizes.ts`): it takes the size a screen saved, or
   estimates it from the usual width of a letter in its font, and then the answer says so. A bot that
-  changes what the size depends on takes the saved one away, so no later call believes it, and an
-  estimate is never saved as the size of a text.
+  changes what the size depends on takes the saved one away, so no later call believes it. An
+  estimate is never saved as the size of a text: one that has none and leaves such a frame is told to
+  grow (`grow`), so the screen measures it.
 - **The list gives no x and y for what a frame lays out**, and `fill` or `hug` in place of a size.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
   the element. A revision would not do: the bot also learns newer ones from its other calls, without

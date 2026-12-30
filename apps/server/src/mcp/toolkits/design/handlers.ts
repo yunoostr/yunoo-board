@@ -281,6 +281,12 @@ const placeFor = (
   });
 };
 
+/** Said with a layout that is given or ended, when it rests on estimates. */
+const noteOf = (texts: string, isGiven: boolean) =>
+  isGiven
+    ? `This server cannot measure text: the size of ${texts} was estimated to read the order of what it holds. See with design_list that the order is right.`
+    : `What it holds stays where it was, as far as this server can tell: it cannot measure text, and the size of ${texts} was estimated. Tell the user that places may be a little off.`;
+
 const handlers = {
   design_list: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
@@ -456,7 +462,10 @@ const handlers = {
         version,
         ...(layout !== undefined &&
           layout.guessed > 0 && {
-            note: `What it holds stays where it was, as far as this server can tell: it cannot measure text, and the size of ${layout.guessed} ${layout.guessed === 1 ? "text" : "texts"} was estimated. Tell the user that places may be a little off.`,
+            note: noteOf(
+              layout.guessed === 1 ? "1 text" : `${layout.guessed} texts`,
+              layout.isGiven,
+            ),
           }),
       };
     }),

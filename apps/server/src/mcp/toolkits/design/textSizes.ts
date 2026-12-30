@@ -5,7 +5,11 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { patchDesignProps } from "@yunoo/shared/designElement";
 import { DEFAULT_DESIGN_FONT, designFontNamed, designListIndent } from "@yunoo/shared/designFonts";
-import type { DesignLayoutSize } from "@yunoo/shared/designLayout";
+import {
+  type DesignAutoLayout,
+  type DesignLayoutSize,
+  naturalSides,
+} from "@yunoo/shared/designLayout";
 import * as Result from "effect/Result";
 
 import { boxOf, runsOf } from "./designTree.ts";
@@ -63,16 +67,44 @@ export function savedSize(
 }
 
 /**
- * What a text says of the sides it gives itself, at `width` in a frame that lets it go: still what a
- * screen measured, or nothing. An estimate that is written down would pass for a measure.
+ * What a text says of its size once the frame of `layout` lets it go, `place` large in it. A side that
+ * was estimated is not written down, or it would pass for one that is known: the text is told to grow
+ * that way, so the screen measures it.
  */
-export function measuredOnly(element: DesignElement, width: number): DesignProps {
+export function freedText(
+  element: DesignElement,
+  layout: DesignAutoLayout,
+  place: DesignLayoutSize,
+): DesignProps {
+  const { props } = element;
+  if (measuredSides(props).length > 0) {
+    const isKept = savedSize(element, props.grow === "width" ? null : place.width) !== undefined;
+    return {
+      width: place.width,
+      height: place.height,
+      ...Object.fromEntries(
+        measuredSides(props).map((side) => [side, isKept ? props[side]! : null] as const),
+      ),
+    };
+  }
+  const follows = naturalSides(element, layout);
+  if (follows.includes("horizontal")) return { grow: "width", width: null, height: null };
+  return follows.includes("vertical")
+    ? { grow: "height", width: place.width, height: null }
+    : { width: place.width, height: place.height };
+}
+
+/** A text that a screen measures, with an estimate for each side that it has not saved. */
+export function withEstimate(element: DesignElement): DesignElement {
   const { type, props } = element;
-  if (type !== "text") return {};
-  const isKept = savedSize(element, props.grow === "width" ? null : width) !== undefined;
-  return Object.fromEntries(
-    measuredSides(props).map((side) => [side, isKept ? props[side]! : null] as const),
+  const isKnown = measuredSides(props).every((side) => props[side] !== undefined);
+  if (type !== "text" || isKnown) return element;
+  const { width } = props;
+  const { height, ...estimated } = estimatedSize(
+    element,
+    props.grow === "height" && typeof width === "number" ? width : null,
   );
+  return { ...element, props: { ...estimated, ...props, height } };
 }
 
 interface Line {

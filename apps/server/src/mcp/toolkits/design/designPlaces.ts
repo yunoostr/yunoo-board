@@ -11,6 +11,7 @@ import {
   type DesignLayoutSize,
   isLaidOutWithin,
   layOutDesign,
+  naturalSides,
   readingOrder,
   sizingOf,
   unstretched,
@@ -20,7 +21,7 @@ import * as Result from "effect/Result";
 
 import { isObject } from "./botSettings.ts";
 import { boxOf, designTree, type DesignTree } from "./designTree.ts";
-import { estimatedSize, savedSize, measuredOnly } from "./textSizes.ts";
+import { estimatedSize, freedText, savedSize } from "./textSizes.ts";
 
 /** Under it, an element is said to stay where it is. */
 const STILL = 0.5;
@@ -112,13 +113,15 @@ const saysNoSize = ({ props }: DesignElement) =>
   props.height === undefined && props.grow !== "none";
 
 export interface LayoutChange {
+  /** Or ended. */
+  readonly isGiven: boolean;
   /** What else changes, in the same batch as the frame. */
   readonly operations: ReadonlyArray<DesignOperation>;
   /** For the frame itself, under what the bot sets. */
   readonly props: DesignElement["props"];
   /** Elements the user locked, which would no longer be where they are. */
   readonly moved: ReadonlyArray<string>;
-  /** Texts whose size is estimated, and places with it. */
+  /** Texts whose size is estimated, and with it places, or the order they are read in. */
   readonly guessed: number;
 }
 const updateOf = (
@@ -150,6 +153,7 @@ export function layoutChange(
 
   if (layout !== null) {
     const rects = new Map(children.map((child) => [String(child.id), now.upright(child)]));
+    const guessed = now.guessed.size;
     const read = readingOrder(
       children.map(({ id }) => ({ id, rect: rects.get(id)! })),
       layout.direction,
@@ -169,6 +173,7 @@ export function layoutChange(
       return isLocked(child) && (to === undefined || !isSameRect(from, to));
     });
     return {
+      isGiven: true,
       operations: isOrdered
         ? []
         : order.map((id, index) => ({
@@ -180,7 +185,7 @@ export function layoutChange(
           })),
       props: {},
       moved: moved.map(({ id }) => id),
-      guessed: 0,
+      guessed,
     };
   }
 
@@ -197,6 +202,7 @@ export function layoutChange(
   const sizing = sizingOf(frame, isShown(frame) ? autoLayoutOf(holder) : null);
   const size = places.get(frame.id)!;
   return {
+    isGiven: false,
     operations,
     props: {
       ...(sizing.horizontal === "hug" && { width: size.width }),
@@ -232,17 +238,21 @@ const freedProps = (
     ...Object.fromEntries(fills.map((side) => [side, null])),
     ...unstretched(child, layout),
   };
-  const lengths: DesignElement["props"] = {
-    width: place.width,
-    ...(child.type !== "line" && { height: place.height }),
-    ...measuredOnly(child, place.width),
-  };
+  // One that lays out what it holds goes on following it, and the screen knows how large that is.
+  const natural = autoLayoutOf(child) === null ? [] : naturalSides(child, layout);
+  const size: DesignElement["props"] =
+    child.type === "text"
+      ? freedText(child, layout, place)
+      : {
+          ...(!natural.includes("horizontal") && { width: place.width }),
+          ...(!natural.includes("vertical") && child.type !== "line" && { height: place.height }),
+        };
   return {
     ...(to.x !== x && { x: to.x }),
     ...(to.y !== y && { y: to.y }),
     ...(!isPutWhole(child) &&
       Object.fromEntries(
-        Object.entries(lengths).filter(([side, length]) => length !== (child.props[side] ?? null)),
+        Object.entries(size).filter(([name, value]) => value !== (child.props[name] ?? null)),
       )),
     ...(Object.keys(unsaid).length > 0 && { sizing: unsaid }),
   };

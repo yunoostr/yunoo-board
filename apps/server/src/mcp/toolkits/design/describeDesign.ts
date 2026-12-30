@@ -9,7 +9,7 @@ import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import { isObject, valuesOf } from "./botSettings.ts";
 import { boxOf, type DesignTree, quoted, shown, sizeShown, textOf } from "./designTree.ts";
-import { estimatedSize } from "./textSizes.ts";
+import { withEstimate } from "./textSizes.ts";
 
 const MAX_PROBLEMS = 20;
 /** Each is compared with those around it, so a crowded page takes long. */
@@ -86,18 +86,7 @@ const holds = (outer: Box, inner: Box) =>
 /** The plain color right behind an element; undefined when it is something else, or not known. */
 const colorBehind = (tree: DesignTree, element: DesignElement): string | undefined => {
   let at = element;
-  // A text that nobody has measured since it changed is about there.
-  const sized: DesignElement =
-    element.type === "text"
-      ? {
-          ...element,
-          props: {
-            ...estimatedSize(element, boxOf(element).width ?? null),
-            ...element.props,
-          },
-        }
-      : element;
-  let box = fixedBox(sized, parentOf(tree, at));
+  let box = fixedBox(withEstimate(element), parentOf(tree, at));
   while (box !== undefined) {
     const parent = parentOf(tree, at);
     if (parent === undefined) return;
@@ -141,7 +130,8 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
   if (!isSeen(element))
     return [`${name} is ${props.hidden === true ? "hidden" : "fully see-through"}.`];
   const { width, height } = boxOf(element);
-  const box = fixedBox(element, parent);
+  const measured = withEstimate(element);
+  const box = fixedBox(measured, parent);
   const text = type === "text" ? textOf(props) : "";
   if (type === "text" && text.trim() === "") found.push(`${name} has no text.`);
   for (const font of type === "text" ? new Set(valuesOf("fontFamily", props)) : []) {
@@ -179,10 +169,17 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
       ["right", outer.width === undefined ? 0 : box.x + box.width - outer.width],
       ["bottom", outer.height === undefined ? 0 : box.y + box.height - outer.height],
     ] as const;
+    // An estimate has to be past by more than a letter to say something.
+    const isEstimated = measured !== element;
+    const least = !isEstimated
+      ? 0.5
+      : typeof props.fontSize === "number"
+        ? props.fontSize
+        : DEFAULT_FONT_SIZE;
     for (const [edge, by] of past) {
-      if (by > 0.5) {
+      if (by > least) {
         found.push(
-          `${name} goes ${shown(by)} past the ${edge} edge of ${nameOf(parent)}${parent.props.overflow === true ? "" : ", where it is cut"}.`,
+          `${name} goes ${isEstimated ? `about ${shown(Math.round(by))}` : shown(by)} past the ${edge} edge of ${nameOf(parent)}${parent.props.overflow === true ? "" : ", where it is cut"}.`,
         );
       }
     }

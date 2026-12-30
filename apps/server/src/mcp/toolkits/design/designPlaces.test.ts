@@ -119,7 +119,10 @@ it.effect.each([{ layout: null }, { layout: { mode: "free" } }])(
       // 20 wide and 60 high once turned, at 20,70.
       assert.deepInclude(yield* settingsOf(id("turned")), box(0, 90, 60, 20));
       assert.deepStrictEqual(yield* settingsOf(id("group")), { x: 10, y: 130 });
-      assert.deepInclude(yield* settingsOf(id("inner")), box(20, 180, 25, 25));
+      // It is still as large as what it holds, and says no number for that.
+      const inner = yield* settingsOf(id("inner"));
+      assert.deepInclude(inner, { x: 20, y: 180 });
+      assert.notProperty(inner, "width");
       // The inner frame still lays out what it holds.
       assert.deepInclude(yield* settingsOf(id("two")), { x: 0 });
     }).pipe(Effect.provide(layerWorld(makeWorld()))),
@@ -240,13 +243,71 @@ it.effect.each([
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("a text that says nothing of its size is measured by the screen once it is let go", () =>
+  Effect.gen(function* () {
+    const COLUMNS = { mode: "column", gap: 10 };
+    const draw = drawn(
+      { width: 300, layout: COLUMNS },
+      ["free", "text", { text: "Welcome", fontSize: 32 }],
+      ["wide", "text", { text: "Welcome", fontSize: 32, width: 120 }],
+      ["filled", "text", { text: "Welcome", sizing: { horizontal: "fill" } }],
+      ["fixed", "text", { text: "Welcome", width: 120, height: 50 }],
+    );
+    const id = yield* draw;
+    for (const _ of [1, 2]) {
+      const answer = yield* update(id("frame"), { layout: null });
+      assert.include(answer.data.note, "the size of 3 texts was estimated");
+      const free = yield* settingsOf(id("free"));
+      assert.include(free, { grow: "width" });
+      assert.notProperty(free, "width");
+      assert.notProperty(free, "height");
+      const wide = yield* settingsOf(id("wide"));
+      assert.include(wide, { grow: "height", width: 120 });
+      assert.notProperty(wide, "height");
+      const filled = yield* settingsOf(id("filled"));
+      assert.include(filled, { grow: "height", width: 300 });
+      assert.notProperty(filled, "height");
+      const fixed = yield* settingsOf(id("fixed"));
+      assert.include(fixed, { width: 120, height: 50 });
+      assert.notProperty(fixed, "grow");
+      const given = yield* update(id("frame"), { layout: COLUMNS });
+      assert.include(given.data.note, "estimated to read the order");
+    }
+
+    // Taken out of the frame, too.
+    const other = yield* draw;
+    const page = (yield* inFile(other("frame")))!.parentId!;
+    for (const [key, grow] of [
+      ["free", "width"],
+      ["wide", "height"],
+    ] as const) {
+      const out = { id: other(key), version: 1, parent: page, x: 400, y: 5 };
+      const moved = yield* ask("design_move", out);
+      assert.isFalse(moved.isError, moved.text);
+      const settings = yield* settingsOf(other(key));
+      assert.include(settings, { x: 400, y: 5, grow });
+      assert.notProperty(settings, "height");
+      assert.equal(settings.width, key === "wide" ? 120 : undefined);
+    }
+    // It has no number to show yet.
+    const lines = yield* listed(page);
+    const lineOf = (key: string) => lines.find((line) => line.trimStart().startsWith(other(key)));
+    assert.include(lineOf("free"), " 400,5 hug×hug ");
+    assert.include(lineOf("wide"), " 400,5 120×hug ");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect.each(["row", "column"] as const)(
   "a frame that a %s stretches stays as large once it is let go",
   (mode) =>
     Effect.gen(function* () {
       const outer = { width: 300, height: 200, layout: { mode, align: "stretch" } };
       const hug = { sizing: { horizontal: "hug", vertical: "hug" } };
-      const size = mode === "row" ? { width: 40, height: 200 } : { width: 300, height: 30 };
+      // The other side goes on following what it holds.
+      const size =
+        mode === "row"
+          ? { height: 200, sizing: { horizontal: "hug" } }
+          : { width: 300, sizing: { vertical: "hug" } };
       const make = drawn(
         outer,
         ["in", "frame", { ...hug, layout: { mode, align: "end", justify: "end" } }],
@@ -259,11 +320,8 @@ it.effect.each(["row", "column"] as const)(
       const out = { id: other("in"), version: 1, parent: page, x: 400, y: 5 };
       const moved = yield* ask("design_move", out);
       assert.isFalse(moved.isError, moved.text);
-      const stretched = mode === "row" ? "vertical" : "horizontal";
       for (const inner of [id("in"), other("in")]) {
-        const settings = yield* settingsOf(inner);
-        assert.deepInclude(settings, size);
-        assert.notNestedProperty(settings, `sizing.${stretched}`);
+        assert.deepInclude(yield* settingsOf(inner), size);
       }
     }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );

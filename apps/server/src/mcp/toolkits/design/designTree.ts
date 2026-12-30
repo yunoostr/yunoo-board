@@ -109,8 +109,14 @@ export const sizeShown = (element: DesignElement, holder: DesignAutoLayout | nul
   const { width, height } = boxOf(element);
   const sizing = sizingOf(element, holder);
   const isAuto = holder !== null || autoLayoutOf(element) !== null;
+  // A text that a screen measures says so while no size of it is known.
+  const isMeasured = element.props.grow === "width" || element.props.grow === "height";
   const side = (follows: DesignSizing, length: number | undefined) =>
-    isAuto && follows !== "fixed" ? follows : length === undefined ? undefined : shown(length);
+    follows !== "fixed" && (isAuto || (isMeasured && length === undefined))
+      ? follows
+      : length === undefined
+        ? undefined
+        : shown(length);
   const [across, down] = [side(sizing.horizontal, width), side(sizing.vertical, height)];
   return across === undefined || down === undefined ? undefined : `${across}×${down}`;
 };
