@@ -71,11 +71,14 @@ const open = async (
     const [elements, setElements] = useState(file);
     put = setElements;
     const design: DesignEditorProps["design"] = {
-      file: { format: 1, revision: 1, elements },
+      file: { format: 1, revision: 1, elements, batches: [] },
       elements,
       failure: null,
       error: null,
       refresh: () => {},
+      canUndo: false,
+      canRedo: false,
+      turn: () => null,
       change: (operations, isOnTop) => {
         sent(operations, isOnTop);
         setElements((known) => withDesignOperations(known, operations));

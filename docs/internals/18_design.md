@@ -126,6 +126,73 @@ while the panel is open, even when that element is deleted.
 - **A starting point sends nothing, and its words name Design.** A bot that also writes code could
   build the screen instead of drawing it.
 
+### What a hand does
+
+- **A gesture is a function from the pointer to operations** (`designChanges.ts`). While it lasts, the
+  canvas shows them on the elements as they are by then (`withDesignOperations`); when it ends it
+  sends them once, worked out again. What is seen is therefore what is saved, and a gesture that is
+  given up leaves nothing. Do not send from a pointer move.
+- **A gesture keeps from its start only what it changes**: how far it went, the sides it holds, the
+  angle. The rest, holder included, is read when it is worked out, or it would undo what someone else
+  changed meanwhile. A text is the same: what was typed is a change of the text that was opened, put
+  into the text as it is by then.
+- **Places are worked out on the page, then written in the space of what holds the element**
+  (`designGeometry.ts`), since a frame may be turned. A gesture moves and sizes by whole units.
+- **`designTree` keeps the node of everything that did not change**, so a drag draws one element.
+- **What is under the pointer is computed, not asked of the browser**, so a thin line can be caught
+  at any zoom and what a frame cuts cannot.
+- **What is dropped goes into the frame under the pointer.** A frame laid on the page stays there, or
+  arranging frames would nest them.
+- **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
+  The size in the file is what it took where it was written, for whoever has no browser. The default
+  font is never the interface's, which each person can change.
+- **A color under a drag is shown and not sent.** Work out what is sent from the saved elements: the
+  shown ones already have some of what the change adds.
+
+### Sending a change
+
+A change is shown at once, on top of the file, and sent by
+[`designOutbox.ts`](../../apps/web/src/components/design/designOutbox.ts), one batch after the other.
+
+- **Only an answer of the server takes a change off the screen.** Without a connection the same batch,
+  with the same id, is sent again until there is one, and a message says that it is not saved yet.
+- **The outbox and the history belong to the file, not to the panel**, which can be closed meanwhile.
+  They are in memory: what was not sent when the app closes is lost.
+- **The news of a batch can come before its answer.** The file names its last batches, sent whole or
+  not, so that one is not counted twice.
+- **What was made on a change that is refused does not go either.** It counts on the version that
+  change would have left, and a version is only a number: someone else's change may have it by then.
+  This holds for a place, a deletion, an undo and what is put into the element, and is said once. A
+  text and any other setting say the same wherever the element is, so they still go, and so does the
+  rest, in order. No deletion goes, whatever it names: what a refused change had taken out of a frame
+  is still in it.
+- **A place is not written in another holder than the one it was worked out in**, on top or not.
+- **A deletion takes along what this window did itself, and nothing else that is new.** Refused because
+  something changed since the person looked, it goes again when all of it is as this window left it.
+- **`designOutbox.random.test.ts` plays all this** in any order, against the server's own
+  `planDesignBatch`. A new rule goes there too.
+- **An element is never shown inside itself.** A move made here can meet one made elsewhere:
+  `withDesignOperations` passes over the one that would close the loop, and the server refuses it. All
+  that goes from an element up to its page counts on that.
+
+### Undo and redo
+
+Each window keeps its own history, in memory, for as long as the app is open
+([`designHistory.ts`](../../packages/client-runtime/src/state/designHistory.ts)).
+
+- **A step is read from the elements before and after a change**, so every change can be undone,
+  pages included, without saying how. Change the file through `change` of `useDesignFile`, or the
+  step is missing.
+- **A value goes back only while it is still the one the step left.** What a bot or another window
+  changed since stays, and a message says that not all went back. What a step changed of an element's
+  place goes back together or not at all: half of it would be nowhere the element ever was. The rest
+  of its place is not the step's, so a move is undone though someone resized the element since.
+- **A new element goes away only with nothing of someone else in it**; a deleted one comes back with
+  `restore`, which returns exactly what went along.
+- **An undo is never put on top of someone else's change.** Refused, it is back in the history, and
+  refused again it leaves it, or nothing before it could be undone.
+- **Undoing is a change like any other**, and what it did is the step to redo.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
@@ -153,27 +220,6 @@ project, and take no other target. While Design is off they are not listed, and 
   may have none. A second drawing engine here would show a bot something other than what the user
   sees. It names what it checks and says it is no picture.
 
-### What a hand does
-
-- **A gesture is a function from the pointer to operations** (`designChanges.ts`). While it lasts, the
-  canvas shows them on the elements as they are by then (`withDesignOperations`); when it ends it
-  sends them once, worked out again. What is seen is therefore what is saved, and a gesture that is
-  given up leaves nothing. Do not send from a pointer move.
-- **A gesture keeps from its start only what it changes**: how far it went, the sides it holds, the
-  angle. The rest, holder included, is read when it is worked out, or it would undo what someone else
-  changed meanwhile. A text is the same: what was typed is a change of the text that was opened, put
-  into the text as it is by then.
-- **Places are worked out on the page, then written in the space of what holds the element**
-  (`designGeometry.ts`), since a frame may be turned. A gesture moves and sizes by whole units.
-- **`designTree` keeps the node of everything that did not change**, so a drag draws one element.
-- **What is under the pointer is computed, not asked of the browser**, so a thin line can be caught
-  at any zoom and what a frame cuts cannot.
-- **What is dropped goes into the frame under the pointer.** A frame laid on the page stays there, or
-  arranging frames would nest them.
-- **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
-  The size in the file is what it took where it was written, for whoever has no browser. The default
-  font is never the interface's, which each person can change.
-
 ## The layers
 
 [`layers/`](../../apps/web/src/components/design/layers) lists what the shown page holds, as a tree
@@ -185,9 +231,6 @@ under the pages. What is in front comes first, the reverse of the order keys.
 - **It is one batch, and never goes on top of someone else's change** (`isOnTop` of `change`): their
   change may have put the layer elsewhere, and the place just worked out would be wrong. A name, a
   padlock and an eye are settings like any other, and go on top.
-- **What was made on a change that is refused does not go either** (`makeLine` in `useDesignFile`). It
-  counts on the version that change would have left, and a version is only a number: someone else's
-  change may have it by then. This holds for every gesture, and is said once.
 - **Where a drag goes is worked out from the rows as they are now**, at each render and once more when
   it ends. A bot may add rows under the pointer meanwhile.
 - **A hand moves nothing that is locked, and puts nothing into it**, as on the canvas. A person can

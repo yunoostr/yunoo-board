@@ -23,6 +23,7 @@ interface File {
   readonly format: number;
   readonly revision: number;
   readonly elements: ReadonlyMap<string, DesignElement>;
+  readonly batches: ReadonlyArray<string>;
 }
 const server = vi.hoisted(() => ({
   file: null as unknown,
@@ -108,6 +109,7 @@ const element = (name: string, type: string, parent: string | null): DesignEleme
 const fileOf = (revision: number, ...frames: ReadonlyArray<string>): File => ({
   format: 1,
   revision,
+  batches: [],
   elements: new Map(
     [element("home", "page", null), ...frames.map((name) => element(name, "frame", "home"))].map(
       (each) => [each.id as string, each],
