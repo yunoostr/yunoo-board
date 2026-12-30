@@ -1,61 +1,61 @@
-import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
-import { View } from "react-native";
-
 import {
-  connectionTally,
-  showsEnvironmentScope,
-} from "../../features/bots/environment-scope.logic";
+  isInOpenSpace,
+  type ListedSpace,
+  spaceRefOf,
+  spaceRefOfBot,
+  spaceRefOfThread,
+} from "@yunoo/client-runtime/state/open-space";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useBotDirectory } from "../../state/bot-directory";
+import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { useEnvironmentScope } from "../../state/environment-scope";
-import { FrameIconButton } from "../frame/FrameHeaderItems";
-import type { FrameHeaderItem } from "../frame/header-items";
-import { ND } from "../metrics";
-import { NdIcon } from "../NdIcon";
+import type { PendingNewTask } from "../../state/pending-new-tasks-model";
+import { spaceRefOfShell, useSpaceView } from "../../state/spaces";
+import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
+import { directoryOfSpaces, spaceLabel } from "../spaces/spaces.logic";
 
-const IMAGE = 36;
+export { useSpaceHeaderItems } from "../spaces/SpaceButton";
 
-/** What the discussions show: the only place that narrows the bots, to a server for now. */
-export function useDiscussionsSpace() {
-  const { environments, environmentId } = useEnvironmentScope();
-  return { environmentId, environments, directory: useBotDirectory(environmentId) };
-}
-
-/** The image at the top right that says where the bots shown are, and changes it. */
-function SpaceButton() {
-  const gt = useGT();
-  const navigation = useNavigation();
-  const { environments, environmentId } = useEnvironmentScope();
-  const name =
-    environments.find((environment) => environment.environmentId === environmentId)?.label ??
-    gt`All environments`;
-  return (
-    <View style={{ marginRight: 8 }}>
-      <FrameIconButton
-        label={gt`Environment: ${{ name }}`}
-        onPress={() => navigation.navigate("EnvironmentScope")}
-      >
-        <View className="items-center justify-center" style={{ width: ND.touch, height: ND.touch }}>
-          <View
-            className="items-center justify-center bg-nd-bubble"
-            style={{ width: IMAGE, height: IMAGE, borderRadius: 10 }}
-          >
-            <NdIcon
-              name={environmentId === null ? "square.grid.2x2" : "server.rack"}
-              size={20}
-              tintColorClassName="accent-nd-muted"
-            />
-          </View>
-        </View>
-      </FrameIconButton>
-    </View>
-  );
-}
-
-/** Nothing there while there is nothing to choose. */
-export function useSpaceHeaderItems(): ReadonlyArray<FrameHeaderItem> {
+/** What the discussions show: what is in the open space, or everything under "All". */
+export function useDiscussionsSpace(searching = false) {
   const { environments } = useEnvironmentScope();
-  return showsEnvironmentScope(connectionTally(environments))
-    ? [{ kind: "custom", key: "space", element: <SpaceButton /> }]
-    : [];
+  const chosen = useSpaceView();
+  const machineLabels = useSavedEnvironmentLabels();
+  // A search looks everywhere: what it finds elsewhere says where it is.
+  const view = searching ? { ...chosen, open: null } : chosen;
+  const environmentId = view.open?.environmentId ?? null;
+  const read = appAtomRegistry.get.bind(appAtomRegistry);
+  const refOfThread = (thread: EnvironmentThreadShell) => spaceRefOfShell(view, thread, read);
+  return {
+    view,
+    environmentId,
+    environments,
+    directory: directoryOfSpaces(view, useBotDirectory(environmentId)),
+    /** One title per space above its bots. */
+    titled: !searching && view.open === null && view.spaces.length > 1,
+    nameOf: (space: ListedSpace) =>
+      spaceLabel(view, spaceRefOf(space), machineLabels) ?? space.name,
+    isThreadHere: (thread: EnvironmentThreadShell) => isInOpenSpace(view, refOfThread(thread)),
+    /** A draft says of no space that it is its own before it is sent: it shows in each. */
+    isPendingHere: ({ environmentId, ...task }: PendingNewTask) => {
+      if (task.kind === "draft") return true;
+      const { botId, spaceId } = task.creation;
+      const source = {
+        ...(botId === undefined ? {} : { botId }),
+        ...(spaceId === undefined ? {} : { spaceId }),
+      };
+      return isInOpenSpace(
+        view,
+        spaceRefOfThread(view, { environmentId, source }, () => null),
+      );
+    },
+    placeOfThread: (thread: EnvironmentThreadShell) =>
+      view.open === null ? spaceLabel(view, refOfThread(thread), machineLabels) : null,
+    placeOfBot: ({ environmentId, bot }: DirectoryBot) =>
+      searching
+        ? spaceLabel(view, spaceRefOfBot(view, environmentId, bot.id), machineLabels)
+        : null,
+  };
 }

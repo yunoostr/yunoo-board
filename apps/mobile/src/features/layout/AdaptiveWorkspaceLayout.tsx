@@ -17,6 +17,7 @@ import {
 import { frameTabNavigationState, isFrameRootTab } from "../../new-design/frame/frame-routes";
 import { NewFrameContext } from "../../new-design/frame/new-frame-context";
 import { useFrameConversion } from "../../new-design/frame/useFrameConversion";
+import { useFollowOpenedSpace } from "../../new-design/spaces/follow-opened-space";
 import { useNewDesignEnabled } from "../../new-design/useNewDesignEnabled";
 import { threadSelectionDeferral } from "./deferred-navigation";
 import { uuidv4 } from "../../lib/uuid";
@@ -330,6 +331,7 @@ function AdaptiveWorkspaceLayoutContent(
   const newDesign = useNewDesignEnabled();
   const newFrame = newDesign && deviceType === "phone" && !baseLayout.usesSplitView;
   useFrameConversion(newFrame);
+  useFollowOpenedSpace(newFrame);
   useTabOpenedByLink(props.workspaceRouteName, newFrame);
   const workspacePage =
     Platform.OS === "android" &&

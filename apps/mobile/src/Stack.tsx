@@ -75,6 +75,8 @@ import { NewIssueScreen } from "./new-design/lists/NewIssueScreen";
 import { YunooIssueScreen } from "./new-design/lists/YunooIssueScreen";
 import { DevicesScreen } from "./new-design/tools/DevicesScreen";
 import { SubagentsScreen } from "./new-design/tools/SubagentsScreen";
+import { PlaceSpaceImageScreen } from "./new-design/spaces/PlaceSpaceImageScreen";
+import { SpaceFormScreen } from "./new-design/spaces/SpaceFormScreen";
 import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
@@ -215,6 +217,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
   ListTeam: msg("The team"),
   BotSettings: msg("Settings"),
+  SpaceForm: msg({ context: "title of the page that makes a space, a set of bots" })`New space`,
+  PlaceSpaceImage: msg("Place the image"),
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
@@ -714,6 +718,15 @@ const RootStackConfig = createWorkspaceStackNavigator({
     YunooIssue: createNativeStackScreen({
       screen: YunooIssueScreen,
       options: pageRoute(),
+    }),
+    SpaceForm: createNativeStackScreen({
+      screen: SpaceFormScreen,
+      options: pageRoute(),
+    }),
+    PlaceSpaceImage: createNativeStackScreen({
+      screen: PlaceSpaceImageScreen,
+      // A drag from the edge moves the picture, it does not go back.
+      options: { ...pageRoute(), gestureEnabled: false },
     }),
     Issue: createNativeStackScreen({
       screen: IssueRouteScreen,

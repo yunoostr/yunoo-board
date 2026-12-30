@@ -22,6 +22,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { useSpaceView } from "../../state/spaces";
 import { useWorkspaceState } from "../../state/workspace";
 import { useProjects } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
@@ -50,6 +51,14 @@ import {
   withoutScratchProjectScope,
   pullRequestProjectChoices,
 } from "./pullRequestList";
+import {
+  entriesInSpace,
+  machinesInSpace,
+  projectsInSpace,
+  pullRequestControlsInSpace,
+  pullRequestInputInSpace,
+} from "../../new-design/spaces/space-content.logic";
+import { useSpaceProjects } from "../../new-design/spaces/space-projects";
 import { useDebouncedValue } from "../../state/queries";
 import {
   useWorkspaceTabControls,
@@ -127,7 +136,9 @@ export function PullRequestsScreen(
   const primaryColumn = use(NativePrimaryColumnContext);
   const workspace = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.tabs.pullRequests)!;
-  const { environments } = useWorkspaceState();
+  const space = useSpaceProjects();
+  const { open: openSpace } = useSpaceView();
+  const environments = machinesInSpace(useWorkspaceState().environments, space);
   // Without providers, so a provider status check does not re-render the list.
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const insets = useSafeAreaInsets();
@@ -169,11 +180,11 @@ export function PullRequestsScreen(
     };
     selectDetail({ name: "PullRequest", params });
   };
-  const allProjects = useProjects();
+  const allProjects = projectsInSpace(useProjects(), space);
   const savedControls = listControls.controlsFor(environmentId);
   const controls = useMemo(
-    () => withoutScratchProjectScope(savedControls, allProjects),
-    [allProjects, savedControls],
+    () => pullRequestControlsInSpace(withoutScratchProjectScope(savedControls, allProjects), space),
+    [allProjects, savedControls, space],
   );
   const targets = useMemo(
     () =>
@@ -188,9 +199,9 @@ export function PullRequestsScreen(
         .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
         .map((environment) => ({
           environmentId: environment.environmentId,
-          input: pullRequestListInput(controls, query),
+          input: pullRequestInputInSpace(pullRequestListInput(controls, query), space),
         })),
-    [environments, environmentId, configs, controls, query],
+    [environments, environmentId, configs, controls, query, space],
   );
   // The page drawn elsewhere shows no line counts, so none are asked for.
   const result = usePullRequestList(targets, { stats: Page === undefined });
@@ -225,7 +236,7 @@ export function PullRequestsScreen(
   const entries = useMemo(
     () =>
       filterPullRequestList(
-        result.entries,
+        entriesInSpace(result.entries, space),
         controls,
         result.data?.viewers ?? {},
         query,
@@ -233,7 +244,15 @@ export function PullRequestsScreen(
         connectedEnvironmentIds,
         coveredRepositories,
       ),
-    [result.entries, controls, query, result.data, connectedEnvironmentIds, coveredRepositories],
+    [
+      result.entries,
+      space,
+      controls,
+      query,
+      result.data,
+      connectedEnvironmentIds,
+      coveredRepositories,
+    ],
   );
   const facets = pullRequestListFacets(result.entries);
   const [knownFacets, setKnownFacets] = useState({ environmentId, source: facets, ...facets });
@@ -359,7 +378,9 @@ export function PullRequestsScreen(
       (targets.length && connectedTargets.length === 0
         ? gt`Reconnect to load pull requests that aren't saved on this device.`
         : targets.length
-          ? gt`Pull requests from the selected environments' projects appear here.`
+          ? openSpace === null
+            ? gt`Pull requests from the selected environments' projects appear here.`
+            : gt`Only what belongs to ${{ space: openSpace.name }} shows here.`
           : gt`Add an environment in Settings to browse its pull requests.`),
   };
   const recordScroll = (offset: number) =>

@@ -7,6 +7,12 @@ import {
 } from "@yunoo/client-runtime/state/automations-by-bot";
 import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
 import {
+  isInOpenSpace,
+  isServerInOpenSpace,
+  spaceRefsOfAutomation,
+  type SpaceView,
+} from "@yunoo/client-runtime/state/open-space";
+import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "@yunoo/client-runtime/state/runtime";
@@ -20,10 +26,12 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { useNewFrame } from "../new-design/frame/new-frame-context";
 import { useAutomationInbox } from "./automation-inbox";
-import { codeWorkflowCountAtom } from "./code-workflows";
+import { codeWorkflowCountAtom, machineCodeWorkflowCountAtom } from "./code-workflows";
 import { environmentIdsAtom, environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
+import { spaceViewAtom, useSpaceView } from "./spaces";
 
 export const automationEnvironment = createAutomationEnvironmentAtoms(
   connectionAtomRuntime,
@@ -112,13 +120,38 @@ const environmentAutomationsAtom = Atom.family((environmentId: EnvironmentId) =>
   }).pipe(Atom.withLabel(`mobile-automations:${environmentId}`)),
 );
 
-const automationsAtom = Atom.make((get) =>
+export const automationsAtom = Atom.make((get) =>
   get(environmentIdsAtom).flatMap((id) => get(environmentAutomationsAtom(id)) ?? []),
 ).pipe(Atom.withLabel("mobile-automations"));
 
-/** The automations of every machine that is turned on, machine by machine. */
-export const useAutomations = (): ReadonlyArray<EnvironmentAutomations> =>
-  useAtomValue(automationsAtom);
+/** The machines the open space is on, each with only the automations that show there. */
+function inOpenSpace(
+  view: SpaceView,
+  machines: ReadonlyArray<EnvironmentAutomations>,
+): ReadonlyArray<EnvironmentAutomations> {
+  if (view.open === null) return machines;
+  return machines
+    .filter(({ environmentId }) => isServerInOpenSpace(view, environmentId))
+    .map((machine) =>
+      machine.kind === "listed"
+        ? {
+            ...machine,
+            list: {
+              ...machine.list,
+              automations: machine.list.automations.filter((automation) =>
+                isInOpenSpace(view, spaceRefsOfAutomation(view, machine.environmentId, automation)),
+              ),
+            },
+          }
+        : machine,
+    );
+}
+
+/** The automations of the open space, or of every machine that is turned on, machine by machine. */
+export function useAutomations(): ReadonlyArray<EnvironmentAutomations> {
+  const view = useSpaceView();
+  return inOpenSpace(view, useAtomValue(automationsAtom));
+}
 
 /** The runs that wait for their owner, on the machines whose live list is read. */
 const heldRunsAtom = Atom.make((get): AutomationWaits["runs"] => {
@@ -168,17 +201,33 @@ export const useEnvironmentAutomations = (environmentId: EnvironmentId) =>
  * What is active over every connected machine, automations that are on and workflows written in
  * code, as the list says it; null until each has answered.
  */
-const activeAutomationCountAtom = Atom.make((get) => {
-  const machines = get(automationsAtom);
-  const workflows = get(codeWorkflowCountAtom);
+function activeCount(
+  machines: ReadonlyArray<EnvironmentAutomations>,
+  workflows: number | null,
+): number | null {
   if (workflows === null || machines.some((each) => each.kind === "loading")) return null;
   const listed = machines.flatMap((each) =>
     each.kind === "listed" && !each.isAway ? each.list.automations : [],
   );
   return listed.filter((automation) => automation.enabled).length + workflows;
-}).pipe(Atom.withLabel("mobile-automations-active-count"));
+}
 
-export const useActiveAutomationCount = () => useAtomValue(activeAutomationCountAtom);
+const activeEverywhereAtom = Atom.make((get) =>
+  activeCount(get(automationsAtom), get(codeWorkflowCountAtom)),
+).pipe(Atom.withLabel("mobile-automations-active-count"));
+
+const activeInSpaceAtom = Atom.make((get) => {
+  const view = get(spaceViewAtom);
+  if (view.open === null) return get(activeEverywhereAtom);
+  const { environmentId, isDefault } = view.open;
+  return activeCount(
+    inOpenSpace(view, get(automationsAtom)),
+    isDefault ? get(machineCodeWorkflowCountAtom(environmentId)) : 0,
+  );
+}).pipe(Atom.withLabel("mobile-automations-active-in-space"));
+
+export const useActiveAutomationCount = () =>
+  useAtomValue(useNewFrame() ? activeInSpaceAtom : activeEverywhereAtom);
 
 const summaryOf = (machine: EnvironmentAutomations | null, id: string) =>
   machine?.kind === "listed"

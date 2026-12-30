@@ -1,9 +1,15 @@
 import { botLineMessage } from "@yunoo/client-runtime/state/botStatus";
 import { completeBotLayout, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
+import { type ListedSpace, spaceKey, spaceRefOf } from "@yunoo/client-runtime/state/open-space";
 import type { Bot, BotGroupId, BotId, BotLayout, EnvironmentId } from "@yunoo/contracts";
 
-import type { BotsListItem } from "../../features/bots/bots-list.logic";
+import {
+  type BotsListItem,
+  buildBotsListItems,
+  type WithoutBotSection,
+} from "../../features/bots/bots-list.logic";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
+import type { SpaceDirectory } from "../spaces/spaces.logic";
 
 interface AwayMachine {
   readonly environmentId: EnvironmentId;
@@ -15,13 +21,15 @@ export type DiscussionItem =
   /** A machine short of memory, disk or processor. */
   | { readonly type: "pressure"; readonly key: string }
   /** One machine that does not answer, or all of them once they are many. */
-  | { readonly type: "away"; readonly key: string; readonly machines: ReadonlyArray<AwayMachine> };
+  | { readonly type: "away"; readonly key: string; readonly machines: ReadonlyArray<AwayMachine> }
+  /** The title of a space, above its bots. */
+  | { readonly type: "space"; readonly key: string; readonly space: ListedSpace };
 
 const MAX_SEPARATE_MACHINES = 2;
 
 /** The list with what is wrong with the machines above it; a search shows only what it found. */
 export function discussionItems(input: {
-  readonly items: ReadonlyArray<BotsListItem>;
+  readonly items: ReadonlyArray<DiscussionItem>;
   readonly pressure: boolean;
   readonly away: ReadonlyArray<AwayMachine>;
   readonly searching: boolean;
@@ -43,14 +51,37 @@ export function discussionItems(input: {
   ];
 }
 
+const isOfBots = (item: BotsListItem) => item.type === "bot" || item.type === "group";
+
+/** The bots of each space under its title, then what the list has besides them. */
+export function itemsBySpace(
+  directory: SpaceDirectory,
+  collapsedGroups: ReadonlySet<string>,
+  without: WithoutBotSection,
+): ReadonlyArray<DiscussionItem> {
+  const items = buildBotsListItems(directory, collapsedGroups, without);
+  return [
+    ...directory.blocks.flatMap((block): ReadonlyArray<DiscussionItem> => {
+      const rows = buildBotsListItems({ ...directory, blocks: [block] }, collapsedGroups).filter(
+        isOfBots,
+      );
+      const { space } = block;
+      return rows.length === 0
+        ? []
+        : [{ type: "space", key: `space:${spaceKey(spaceRefOf(space))}`, space }, ...rows];
+    }),
+    ...items.filter((item) => !isOfBots(item)),
+  ];
+}
+
 /** What a bot last said, or its role; its face says its state, so no word does. */
-export function discussionLine(entry: DirectoryBot, showEnvironment: boolean): string {
+export function discussionLine(entry: DirectoryBot, place: string | null): string {
   const message = botLineMessage({
     message: entry.latestMessage?.text ?? null,
     role: entry.bot.role,
     hasLead: false,
   });
-  return [showEnvironment ? entry.environmentLabel : "", message].filter(Boolean).join(" · ");
+  return [place ?? "", message].filter(Boolean).join(" · ");
 }
 
 /** Whether two readings of a bot draw the same row: the directory is rebuilt at each word written. */

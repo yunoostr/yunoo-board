@@ -11,6 +11,7 @@ import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 
+import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import { useNowMinuteMs } from "../../lib/clock";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { uuidv4 } from "../../lib/uuid";
@@ -50,6 +51,11 @@ export function useWithoutBotSection(
   collapsed: boolean,
   filter: BotsProjectFilter,
   searching: boolean,
+  /** Narrows the list to a set of bots, whose threads and tasks these tell. */
+  here?: {
+    readonly thread: (thread: BotThread) => boolean;
+    readonly pending: (task: PendingNewTask) => boolean;
+  },
 ) {
   const listed = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const environments = useAtomValue(threadListEnvironmentsAtom);
@@ -57,14 +63,16 @@ export function useWithoutBotSection(
   const nowIso = new Date(useNowMinuteMs()).toISOString();
   const { projectKeys, projectRefs } = filter;
   // A task being sent is listed as working from the start, as in the old list.
-  const threads = inProjects(
+  const everyThread = inProjects(
     useThreadsWithoutBot(selection, useLaunchingThreads(listed)),
     projectKeys,
   );
-  const pending = inProjects(
+  const threads = here ? everyThread.filter(here.thread) : everyThread;
+  const everyPending = inProjects(
     usePendingNewTasks().filter((task) => selection === null || task.environmentId === selection),
     projectKeys,
   );
+  const pending = here ? everyPending.filter(here.pending) : everyPending;
   const projects = useProjects();
   const titles = useMemo(
     () =>
@@ -104,7 +112,7 @@ export function useWithoutBotSection(
     settledLimit,
     isListedSettled: shelf.isListed,
     unloadedSettledCount: shelf.unloadedCount(
-      threads.filter((thread) =>
+      everyThread.filter((thread) =>
         scopes.some(
           (scope) =>
             scope.environmentId === thread.environmentId &&

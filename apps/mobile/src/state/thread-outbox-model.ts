@@ -16,6 +16,7 @@ import {
   ProjectId,
   ProviderInteractionMode,
   RuntimeMode,
+  SpaceId,
   ThreadId,
   type BotId as BotIdType,
   type ModelSelection as ModelSelectionType,
@@ -24,6 +25,7 @@ import {
   type RuntimeMode as RuntimeModeType,
   type ServerProvider,
   type ServerProviderModel,
+  type SpaceId as SpaceIdType,
 } from "@yunoo/contracts";
 import {
   shouldRetryThreadOutboxDelivery,
@@ -59,6 +61,7 @@ const QueuedThreadCreationSchema = Schema.Struct({
   repositories: Schema.optional(Schema.Array(Schema.String)),
   startsFromRepositoryDefaults: Schema.optional(Schema.Boolean),
   botId: Schema.optional(BotId),
+  spaceId: Schema.optional(SpaceId),
 });
 
 export const QueuedThreadMessageSchema = Schema.Struct({
@@ -99,6 +102,8 @@ export interface QueuedThreadCreation {
   readonly startsFromRepositoryDefaults?: boolean;
   /** Gives the task to this bot: its model, permissions and instructions apply. */
   readonly botId?: BotIdType;
+  /** Where a task without a bot was made; none for the default space. */
+  readonly spaceId?: SpaceIdType;
 }
 
 export interface QueuedThreadMessage {
