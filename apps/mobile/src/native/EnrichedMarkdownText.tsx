@@ -13,7 +13,7 @@ import {
   type MobileReplyTypography,
 } from "@yunoo/shared/mobileReplyTypography";
 import { useGT } from "gt-react-native";
-import { isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { isValidElement, use, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Platform, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   EnrichedMarkdownText,
@@ -28,6 +28,7 @@ import {
 import { codeFenceRenderer } from "./codeBlockMarkdown";
 import { HighlightedCodeBlock } from "./HighlightedCodeBlock";
 import { MermaidCodeBlock } from "./MermaidCodeBlock";
+import { MessageTextPressContext } from "./messageTextPress";
 import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types";
 
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
@@ -218,6 +219,7 @@ function codeBlockElement(
   scheme: HighlightScheme,
   accessibilityLabels: AccessibilityLabels,
   selectionMenuConfig: TextSelectionMenuConfig,
+  selectable: boolean,
 ): ReactElement | undefined {
   const renderer = codeFenceRenderer(block.language, mathRenderingEnabled);
   if (renderer.kind === "mermaid") {
@@ -234,7 +236,8 @@ function codeBlockElement(
         md4cFlags={{ latexMath: true }}
         containerStyle={{ flexShrink: 1, minWidth: 0 }}
         flavor="github"
-        selectable
+        selectable={selectable}
+        enableBlockContextMenu={selectable}
         selectionColor={textStyle.selectionColor}
         selectionHandleColor={textStyle.selectionHandleColor}
         onSelectionCopy={notifyClipboardWriteStart}
@@ -261,6 +264,8 @@ function codeBlockElement(
 
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   const { renderImage, resolveImageSource, fileEmbedLabel } = props;
+  const messagePress = use(MessageTextPressContext);
+  const selectable = messagePress === null;
   const gt = useGT();
   const { themeAppearance, mathRenderingEnabled } = useAppearancePreferences();
   const mathEnabled = mathRenderingEnabled && !props.userMessage;
@@ -448,6 +453,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         themeAppearance,
         accessibilityLabels,
         selectionMenuConfig,
+        selectable,
       ),
   };
   const leadingGap = props.textStyle.reply
@@ -469,6 +475,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
                   { id: "enriched-copy-link", title: gt`Copy link` },
                 ],
               };
+            messagePress?.onLinkMenu();
             setActiveMenu({ url, menu });
             openAndroidMenu?.();
           }
@@ -498,7 +505,8 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           linkRecognition={linkRecognition}
           containerStyle={{ flexShrink: 1, minWidth: 0 }}
           flavor="github"
-          selectable
+          selectable={selectable}
+          enableBlockContextMenu={selectable}
           contextMenuItems={
             props.onCiteText || props.onReadFromSelection
               ? [

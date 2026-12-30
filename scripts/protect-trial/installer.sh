@@ -120,7 +120,7 @@ stand_ins() {
   [ "$(stat -c %U $agents)" = "$1" ] || chown "$1:$1" $agents
 }
 create='Create a user named yunoo and install Yunoo there?'
-protect='Protect your apps? [Y/n]'
+protect='Protect my apps? [Y/n]'
 setup='Set up Yunoo on this server now?'
 sudo_asks='password for trialsudo'
 
@@ -129,25 +129,25 @@ script_install trialsudo 9.0.0
 check "an install without a terminal asks nothing, protects nothing and says how to later" "! said '[Y/n]' && said 'Run yunoo protect to protect them.' && unprotected trialsudo && works trialsudo"
 again
 person_installs trialsudo 8.0.0 "$setup=n"
-check "a release that doesn't offer protection is installed without a word of it" "said 'Installed Yunoo 8.0.0' && ! said 'Protect your apps' && ! said 'yunoo protect' && unprotected trialsudo"
+check "a release that doesn't offer protection is installed without a word of it" "said 'Installed Yunoo 8.0.0' && ! said 'Protect my apps' && ! said 'yunoo protect' && unprotected trialsudo"
 again
 person_installs trialsudo 9.0.0 "$protect=n" "$setup=n"
-check "no leaves Yunoo installed, without protection" "said 'Skipped. Bots in full access can still use all your apps.' && unprotected trialsudo && works trialsudo"
+check "no leaves Yunoo installed, without protection" "said 'Your apps are not protected: bots in Full access can use all of them.' && unprotected trialsudo && works trialsudo"
 again
 person_installs trialsudo 9.0.0 "Finding your release...=" "$protect=n" "$setup=n"
-check "an Enter typed before the question doesn't answer it" "said 'Skipped. Bots in full access can still use all your apps.' && ! said '$sudo_asks' && ! said 'up ran' && unprotected trialsudo && works trialsudo"
+check "an Enter typed before the question doesn't answer it" "said 'Your apps are not protected: bots in Full access can use all of them.' && ! said '$sudo_asks' && ! said 'up ran' && unprotected trialsudo && works trialsudo"
 again
 person_installs trialsudo 9.0.0 "$protect=y" "$sudo_asks=wrong" "$sudo_asks=wrong" "$sudo_asks=wrong" "$setup=y"
-check "a refused password leaves Yunoo installed, says so and goes on" "said 'Protection did not go through. Yunoo is installed and works without it.' && said 'up ran as trialsudo' && unprotected trialsudo && works trialsudo"
+check "a refused password leaves Yunoo installed, says so and goes on" "said 'Your apps are not protected. Yunoo is installed, and your bots work without it.' && said 'up ran as trialsudo' && unprotected trialsudo && works trialsudo"
 again
 interrupt=$(printf '\003')
 person_installs trialsudo 9.0.0 "$protect=y" "$sudo_asks=$interrupt" "$setup=y"
-check "so does Ctrl-C at the password" "said 'Protection did not go through' && said 'up ran as trialsudo' && unprotected trialsudo"
+check "so does Ctrl-C at the password" "said 'Your apps are not protected.' && said 'up ran as trialsudo' && unprotected trialsudo"
 again
 stand_ins trialsudo
 person_installs trialsudo 9.0.0 "$protect=" "$sudo_asks=$password" "$setup=n"
-check "Enter and the password turn protection on, asking for the password once" "said 'Protection is on' && [ \"\$(printf '%s' \"\$out\" | grep -c '$sudo_asks')\" -eq 1 ] && id yunoo-bots >/dev/null 2>&1"
-check "and it says how to log the bots in" "said 'Log your bots in, one at a time:' && said 'yunoo protect login claude' && said 'yunoo protect login codex' && said 'yunoo protect login github'"
+check "Enter and the password turn protection on, asking for the password once" "said 'Your apps are protected.' && [ \"\$(printf '%s' \"\$out\" | grep -c '$sudo_asks')\" -eq 1 ] && id yunoo-bots >/dev/null 2>&1"
+check "and it says how to log the bots in" "said 'Connect your bots, one at a time:' && said 'yunoo protect login claude' && said 'yunoo protect login codex' && said 'yunoo protect login github'"
 out=$(yunoo trialsudo)
 check "their owner can start them" "said 'This account can start them'"
 
@@ -155,7 +155,7 @@ check "their owner can start them" "said 'This account can start them'"
 kept() { cat /etc/sudoers.d/yunoo-protect /home/trialsudo/.yunoo/userdata/protect.json 2>/dev/null | sha256sum; }
 before=$(kept)
 person_installs trialsudo 9.0.1 "$setup=n"
-check "an update asks nothing about protection and leaves it on" "said 'Installed Yunoo 9.0.1' && ! said 'Protect your apps' && [ \"\$(kept)\" = \"$before\" ] && yunoo trialsudo | grep -q 'This account can start them'"
+check "an update asks nothing about protection and leaves it on" "said 'Installed Yunoo 9.0.1' && ! said 'Protect my apps' && [ \"\$(kept)\" = \"$before\" ] && yunoo trialsudo | grep -q 'This account can start them'"
 script_install trialsudo 9.0.0
 check "so does one without a terminal" "said 'Installed Yunoo 9.0.0' && ! said 'protect' && [ \"\$(kept)\" = \"$before\" ]"
 bin=/home/trialsudo/.local/bin/yunoo
@@ -167,7 +167,7 @@ out=$(as root $bin protect --off --user trialsudo 2>&1)
 code=$?
 check "turning it off twice is fine" "[ $code -eq 0 ] && said 'Protection is off' && unprotected trialsudo && yunoo trialsudo | grep -q 'Protection is off'"
 person_installs trialsudo 9.0.1 "$setup=n"
-check "an update leaves it off, and doesn't ask either" "said 'Installed Yunoo 9.0.1' && ! said 'Protect your apps' && unprotected trialsudo"
+check "an update leaves it off, and doesn't ask either" "said 'Installed Yunoo 9.0.1' && ! said 'Protect my apps' && unprotected trialsudo"
 as root $bin protect --off --delete --yes --user trialsudo >/dev/null 2>&1
 
 # Root on a new server: a yunoo account that has no sudo.
@@ -187,12 +187,12 @@ check "that account goes away for the next try" "no_yunoo"
 # Agents that aren't yunoo's: the activation stops once the bots' account is made, and undoes it.
 stand_ins root
 person_installs root 9.0.0 "$create=y" "$protect=y" "$setup=y"
-check "an activation that fails halfway leaves yunoo working as without protection" "said 'Protection did not go through' && said 'up ran as yunoo' && unprotected yunoo && works yunoo && yunoo yunoo | grep -q 'Protection is off'"
+check "an activation that fails halfway leaves yunoo working as without protection" "said 'Your apps are not protected.' && said 'up ran as yunoo' && unprotected yunoo && works yunoo && yunoo yunoo | grep -q 'Protection is off'"
 check "that account goes away too" "no_yunoo"
 rm -rf $agents
 # The agents themselves, from their publishers.
 person_installs root 9.0.0 "$create=y" "$protect=y" "$setup=n"
-check "root turns protection on for the account it just made" "said 'Protection is on' && said 'Log your bots in, as yunoo, one at a time:' && [ \"\$(stat -c %U /home/yunoo/.yunoo/userdata/protect.json)\" = yunoo ]"
+check "root turns protection on for the account it just made" "said 'Protection is on' && said 'Connect your bots, as yunoo, one at a time:' && [ \"\$(stat -c %U /home/yunoo/.yunoo/userdata/protect.json)\" = yunoo ]"
 check "and nothing in that account's home is root's" "[ -z \"\$(find /home/yunoo -user root)\" ]"
 out=$(yunoo yunoo)
 check "yunoo can start the bots, without any other right" "said 'This account can start them' && ! as yunoo sudo -n true 2>/dev/null"

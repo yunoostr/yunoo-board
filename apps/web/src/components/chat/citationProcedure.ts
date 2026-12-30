@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  type CitedThreadSnapshot,
+  citedThreadSnapshot,
+  createMessageHeldAtom,
+} from "@yunoo/client-runtime/state/cited-thread";
 import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
-import { sentMessageFromToolItem } from "@yunoo/shared/toolOutput";
+import type { AssistantCitation, ScopedThreadRef } from "@yunoo/contracts";
 import type * as Effect from "effect/Effect";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import { msg } from "gt-react";
@@ -11,7 +16,7 @@ import { toastManager } from "../ui/toast";
 import type { AssistantCitationRequest } from "./AssistantCitationSource";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
-/** Whether the cited response is in the loaded history, after paging toward it. */
+/** Whether the cited message is in the loaded history, after paging toward it. */
 export type CitedHistory =
   | { readonly _tag: "loading" }
   | { readonly _tag: "found" }
@@ -22,14 +27,6 @@ export type CitationPhase =
   | { readonly _tag: "expanding" }
   | { readonly _tag: "ready"; readonly rowId: string }
   | { readonly _tag: "failed" };
-
-export interface CitedThreadSnapshot {
-  readonly message: "assistant" | "other" | null;
-  readonly hasMoreHistory: boolean;
-  /** Loaded deferred turn folds; a page that opens one made progress toward the response. */
-  readonly deferredTurnFolds: number;
-  readonly loadFailed?: true;
-}
 
 export type CitedHistoryOutcome =
   | { readonly _tag: "found" }
@@ -46,7 +43,7 @@ const HISTORY_LOAD_ERROR = "Could not load history.";
 
 const COULD_NOT_LOAD = {
   _tag: "failed",
-  title: msg("Could not load the cited response"),
+  title: msg("Could not load the cited message"),
   description: msg(
     "Load earlier turns, then click the citation to try again. Your saved quote is unchanged.",
   ),
@@ -54,8 +51,8 @@ const COULD_NOT_LOAD = {
 
 const UNAVAILABLE = {
   _tag: "failed",
-  title: msg("The cited response is unavailable"),
-  description: msg("It may have been removed. The selected text is still saved in your citation."),
+  title: msg("The cited message is unavailable"),
+  description: msg("It may have been removed. Your saved quote is unchanged."),
 } as const;
 
 /**
@@ -75,14 +72,7 @@ export async function loadCitedHistory(input: {
     const thread = await input.readThread();
     if (thread === null || input.signal.aborted) return { _tag: "aborted" };
     if (thread.loadFailed) return COULD_NOT_LOAD;
-    if (thread.message === "assistant") return { _tag: "found" };
-    if (thread.message === "other") {
-      return {
-        _tag: "failed",
-        title: msg("The citation does not refer to an assistant response"),
-        description: msg("The selected text is still saved in your citation."),
-      };
-    }
+    if (thread.found) return { _tag: "found" };
     if (!thread.hasMoreHistory) return UNAVAILABLE;
     // A jump opens a couple of folds at a time, so newer folds would use up the budget. Steps
     // that open folds only shrink the count and end on their own; only the rest count.
@@ -114,7 +104,6 @@ export function resolveCitationPhase(input: {
   );
   // The history store can hold the message a render before the entries do.
   if (!source) return { _tag: "loading" };
-  if (source.kind === "message" && source.message.role !== "assistant") return { _tag: "failed" };
   const row = input.rows.find(
     (candidate) =>
       (candidate.kind === "message" && candidate.message.id === input.messageId) ||
@@ -123,55 +112,6 @@ export function resolveCitationPhase(input: {
   );
   if (row) return { _tag: "ready", rowId: row.id };
   return { _tag: "expanding" };
-}
-
-type ThreadDetail<K extends keyof typeof environmentThreadDetails> = Atom.Type<
-  ReturnType<(typeof environmentThreadDetails)[K]>
->;
-
-/**
- * The cited thread as `loadCitedHistory` reads it, or null while it is still
- * settling. A thread that failed to load before any projection arrived counts
- * as settled, so the citation fails instead of waiting on the stream's retries.
- */
-export function citedThreadSnapshot(input: {
-  readonly thread: ThreadDetail<"quietThreadAtom">;
-  readonly history: ThreadDetail<"historyAtom">;
-  readonly status: ThreadDetail<"statusAtom">;
-  readonly error: ThreadDetail<"errorAtom">;
-  readonly messageId: string;
-}): CitedThreadSnapshot | null {
-  if (input.history.loading) return null;
-  if (input.thread === null) {
-    if (input.status === "deleted")
-      return { message: null, hasMoreHistory: false, deferredTurnFolds: 0 };
-    return input.error === null
-      ? null
-      : { message: null, hasMoreHistory: false, deferredTurnFolds: 0, loadFailed: true };
-  }
-  // Older pages merge into the visible turn items, not the message list.
-  const item = input.thread.projection.visibleTurnItems.find(
-    ({ item }) =>
-      (item.type === "proposed_plan" && item.id === input.messageId) ||
-      ((item.type === "assistant_message" || item.type === "user_message") &&
-        item.messageId === input.messageId) ||
-      (item.type === "dynamic_tool" &&
-        item.id === input.messageId &&
-        item.status === "completed" &&
-        sentMessageFromToolItem(item) !== undefined),
-  )?.item;
-  const deferredTurnFolds = input.thread.projection.visibleTurnItems.filter(
-    (row) => row.item.deferredWork?.deferredTurn === true,
-  ).length;
-  return {
-    message: item === undefined ? null : item.type === "user_message" ? "other" : "assistant",
-    // A message the thread lacks can also sit in a gap a jump left or inside a deferred turn fold.
-    hasMoreHistory:
-      input.history.hasMoreHistory ||
-      (input.history.gaps?.length ?? 0) > 0 ||
-      deferredTurnFolds > 0,
-    deferredTurnFolds,
-  };
 }
 
 interface CitedHistoryKey {
@@ -260,6 +200,25 @@ const citedHistoryAtom = Atom.family(
     }).pipe(Atom.withLabel(`assistant-citation:history:${key}`));
   },
 );
+
+const messageHeldAtom = createMessageHeldAtom(environmentThreadDetails);
+const UNKNOWN_ATOM = Atom.make<boolean | null>(null);
+
+/** Whether a thread on screen holds a message; null while that is not known. */
+export function useMessageHeld(
+  threadRef: ScopedThreadRef | null,
+  messageId: AssistantCitation["messageId"],
+): boolean | null {
+  return useAtomValue(
+    threadRef === null
+      ? UNKNOWN_ATOM
+      : messageHeldAtom({
+          environmentId: threadRef.environmentId,
+          threadId: threadRef.threadId,
+          messageId,
+        }),
+  );
+}
 
 const NO_CITED_HISTORY_ATOM = Atom.make<CitedHistory>({ _tag: "loading" });
 

@@ -35,10 +35,10 @@ Answer `Y`. It creates the user `yunoo`, copies the SSH keys of `root` to it, tu
 Once Yunoo is installed, it asks whether to protect your apps:
 
 ```
-Protect your apps? [Y/n]
+Protect my apps? [Y/n]
 ```
 
-Answer `Y` to run your bots as a separate user, so they can't read the keys of your apps, even in full access. It downloads Claude Code and Codex for them, which you then log in once, and to GitHub if they push. See [Protect your apps](./bots.md#protect-your-apps). If it doesn't go through, Yunoo stays installed and works without it.
+Answer `Y` to create a hidden account for your bots: they keep your projects, but only use the apps you give them, even in Full access. It downloads Claude Code and Codex for them, and ends with the commands to connect Claude, Codex and GitHub for your bots. See [Protect your apps](./bots.md#protect-your-apps). If it doesn't go through, Yunoo stays installed and works without it.
 
 Then it asks:
 

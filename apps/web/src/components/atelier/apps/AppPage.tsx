@@ -14,6 +14,7 @@ import { connectionSettings } from "../../automations/serviceConnection";
 import { StillBotAvatar } from "../../bots/BotAvatar";
 import { BotPicker } from "../../catalog/BotPicker";
 import { CatalogPage, CatalogSection } from "../../catalog/Catalog";
+import { AppProtectionNotice, useAppProtectionLoaded } from "../../protection/AppProtectionNotice";
 import { Button } from "../../ui/button";
 import {
   Menu,
@@ -35,6 +36,7 @@ import {
 import { useAppAccountText } from "./appAccountText";
 import { useAppCategoryLabels } from "./appCategories";
 import { AppEntryPoints, useAppEntryPoints } from "./appEntryPoints";
+import { AppHistorySection } from "./AppHistorySection";
 import { AppLogo } from "./AppLogo";
 import {
   AppMenu,
@@ -46,6 +48,7 @@ import {
   useSignInOf,
 } from "./AppSignInState";
 import { AppRows, AppsNotice } from "./AtelierApps";
+import { AppTroubleLine, lostAccount, ReconnectApp } from "./AppTrouble";
 import { type AtelierApp, relatedApps } from "./atelierApps.logic";
 import type { YunooApp } from "./knownApps";
 import { useAppAccess } from "./useAppAccess";
@@ -90,13 +93,15 @@ function AppState(props: { readonly app: AtelierApp }) {
           "size-1.5 rounded-full",
           connection === null
             ? "bg-muted-foreground/50"
-            : connection.state === "connected"
+            : connection.state === "connected" && connection.paused === undefined
               ? "bg-success"
               : "bg-warning",
         )}
       />
       {connection === null ? (
         <T context="an app">Not connected</T>
+      ) : connection.state === "connected" && connection.paused !== undefined ? (
+        <T context="an app">Paused</T>
       ) : connection.state === "connected" ? (
         <T context="an app">Connected</T>
       ) : connection.state === "expired" ? (
@@ -286,6 +291,8 @@ function AccountBots(props: {
   readonly account: AppAccount;
   readonly bots: ReadonlyArray<Bot>;
   readonly access: ReturnType<typeof useAppAccess>;
+  /** The page's header already says it of the only account. */
+  readonly saysLost: boolean;
 }) {
   const gt = useGT();
   const { access, account, app, bots, environmentId } = props;
@@ -300,7 +307,9 @@ function AccountBots(props: {
     access.change(account.id, bot, level);
   return (
     <>
-      {account.status === "connected" ? null : <LostAccount app={app} account={account} />}
+      {props.saysLost && account.status !== "connected" ? (
+        <LostAccount app={app} account={account} />
+      ) : null}
       {sorted.length === 0 ? (
         <p className="py-3 text-sm text-muted-foreground">
           <T>
@@ -356,6 +365,7 @@ function MyBots(props: {
       account={account}
       bots={props.bots}
       access={props.access}
+      saysLost={accounts.length > 1}
     />
   );
   if (accounts.length < 2) {
@@ -676,6 +686,7 @@ function ComposioAppSections(props: {
           <BotAbilities environmentId={environmentId} slug={app.slug} />
         </section>
       )}
+      <AppHistorySection environmentId={environmentId} app={app} bots={props.bots} />
     </>
   );
 }
@@ -693,9 +704,14 @@ function AppAction(props: {
   const gt = useGT();
   const { access, app, environmentId, selected, view } = props;
   const signIn = useSignInOf(app.slug);
+  const { connections } = useAppEntryPoints();
+  const lost = lostAccount(props.accounts, selected);
   // The catalog says whether Composio's own app covers it.
   const canConnect = useCanConnect(app) && view.wholeCatalog && !withoutKey(view.problem);
   if (isUnderWay(signIn)) return <SignInWait signIn={signIn} />;
+  if (lost !== undefined && connections !== null && !withoutKey(view.problem)) {
+    return <ReconnectApp app={app} accountId={lost.id} />;
+  }
   if (selected === undefined) {
     return app.connection === null && canConnect ? (
       <ConnectButton app={app} />
@@ -785,11 +801,15 @@ function AppBody(props: {
           {app.description === "" ? null : (
             <p className="mt-1 text-base text-muted-foreground">{app.description}</p>
           )}
+          <AppTroubleLine {...{ app, accounts, selected, bots }} />
         </div>
         <AppAction {...{ environmentId, app, view, bots, accounts, selected, access }} />
         {yunoo === null ? (
           <div className="basis-full empty:hidden">
             <SignInNote app={app} />
+            {accounts[0] === undefined || accounts.length > 1 ? null : (
+              <SignInNote app={app} replaces={accounts[0].id} />
+            )}
             {accounts.length > 0 || isUnderWay(signIn) ? null : app.needsOwnApp ? (
               <p className="text-sm text-muted-foreground">
                 <T>
@@ -805,6 +825,7 @@ function AppBody(props: {
             ) : null}
           </div>
         ) : null}
+        <AppProtectionNotice {...{ environmentId, accounts, bots }} />
       </div>
       <div className="grid grid-cols-1 gap-10 pt-8 @4xl:grid-cols-[minmax(0,1fr)_220px] @4xl:gap-16">
         <div className="flex min-w-0 flex-col gap-11">
@@ -925,6 +946,7 @@ export function AppPage(props: { readonly slug: string; readonly env: string | u
   const { environmentId, connected } = useAtelierEnvironment(props.env);
   const shown = useAppsShown(environmentId);
   const view = useAtelierApps(shown ? environmentId : null);
+  const protectionLoaded = useAppProtectionLoaded(environmentId);
   const app = [...view.own, ...view.others].find((each) => each.slug === props.slug);
   return (
     <AppEntryPoints
@@ -976,9 +998,9 @@ export function AppPage(props: { readonly slug: string; readonly env: string | u
           <p className="text-sm text-muted-foreground">
             <T>This computer does not show apps.</T>
           </p>
-        ) : app !== undefined && view.ownLoaded ? (
+        ) : app !== undefined && view.ownLoaded && protectionLoaded ? (
           <AppBody key={`${environmentId} ${app.slug}`} {...{ environmentId, app, view }} />
-        ) : !view.ownLoaded || view.catalogLoading ? (
+        ) : !view.ownLoaded || !protectionLoaded || view.catalogLoading ? (
           <p className="text-sm text-muted-foreground">
             <T>Reading your apps…</T>
           </p>

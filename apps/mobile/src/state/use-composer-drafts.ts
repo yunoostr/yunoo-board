@@ -14,6 +14,7 @@ import {
   ProjectId as ProjectIdSchema,
   ProviderInteractionMode as ProviderInteractionModeSchema,
   ProviderOptionSelection as ProviderOptionSelectionSchema,
+  ResponseContextRecord,
   RuntimeMode as RuntimeModeSchema,
   type BotId,
   type EnvironmentId,
@@ -34,6 +35,7 @@ import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
 } from "@yunoo/client-runtime/state/shell";
+import { takeReply } from "@yunoo/client-runtime/message-reply";
 import { draftModelPickMatchesThread } from "@yunoo/shared/model";
 
 import { writeFileAtomically } from "../lib/atomic-file";
@@ -488,6 +490,8 @@ const isComposerDraftPersistenceError = Schema.is(ComposerDraftPersistenceError)
 export interface ComposerDraft {
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
+  /** The message this one answers. It is quoted above the field, so the text never names it. */
+  readonly replyTo?: ResponseContextRecord;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly importedShareIds?: ReadonlyArray<string>;
   readonly modelSelection?: ModelSelection;
@@ -510,6 +514,7 @@ export interface ComposerDraftProject {
 export interface ComposerDraftContent {
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
+  readonly replyTo?: ResponseContextRecord;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly sourceShareId?: string;
 }
@@ -569,6 +574,7 @@ const PersistedComposerContextSchema = Schema.Struct({
 const ComposerDraftSchema = Schema.Struct({
   text: Schema.String,
   context: Schema.optional(PersistedComposerContextSchema),
+  replyTo: Schema.optional(ResponseContextRecord),
   attachments: Schema.Array(DraftComposerAttachmentSchema),
   importedShareIds: Schema.optional(Schema.Array(Schema.String)),
   modelSelection: Schema.optional(ModelSelectionSchema),
@@ -579,7 +585,7 @@ const ComposerDraftSchema = Schema.Struct({
   project: Schema.optional(ComposerDraftProjectSchema),
 });
 
-const PersistedComposerDraftsSchema = Schema.Struct({
+export const PersistedComposerDraftsSchema = Schema.Struct({
   schemaVersion: Schema.Literal(COMPOSER_DRAFTS_SCHEMA_VERSION),
   drafts: Schema.Record(Schema.String, ComposerDraftSchema),
   stickyModelSelection: Schema.optional(ModelSelectionSchema),
@@ -755,6 +761,7 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
   return (
     draft.text.length === 0 &&
     draft.attachments.length === 0 &&
+    draft.replyTo === undefined &&
     draft.modelSelection === undefined &&
     draft.runtimeMode === undefined &&
     draft.interactionMode === undefined &&
@@ -1459,6 +1466,18 @@ export function setComposerDraftText(draftKey: string, value: string): void {
   scheduleUnusedComposerAttachmentCleanup(removed);
 }
 
+/** Quotes a message in the draft, or takes the quote out. One quote at a time: a new one replaces it. */
+export function setComposerDraftReplyTo(
+  draftKey: string,
+  replyTo: ResponseContextRecord | undefined,
+): void {
+  updateComposerDrafts((current) => {
+    const { replyTo: previous, ...draft } = normalizeDraft(current[draftKey]);
+    if (previous === replyTo) return current;
+    return withComposerDraft(current, draftKey, replyTo ? { ...draft, replyTo } : draft);
+  });
+}
+
 export function insertComposerDraftText(
   draftKey: string,
   value: string,
@@ -1809,6 +1828,7 @@ export function clearComposerDraftContentState(
   const {
     importedShareIds: _importedShareIds,
     context: _context,
+    replyTo: _replyTo,
     modelSelection,
     workspaceSelection,
     project: _project,
@@ -1900,8 +1920,15 @@ export function mergeComposerDraftContentState(
     0,
     PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   );
-  const text = mergeComposerDraftText(existing.text, content.text);
-  const context = mergeReferencedComposerContext(text, existing.context, content.context);
+  // A sent message carries its reply in its text; back in a thread's draft, it is quoted above.
+  // A reply already pending there wins. A new task has no message to go back to, so it keeps both.
+  const incoming =
+    content.replyTo !== undefined || isNewTaskDraftKey(draftKey)
+      ? content
+      : takeReply(content.text, content.context);
+  const replyTo = existing.replyTo ?? incoming.replyTo;
+  const text = mergeComposerDraftText(existing.text, incoming.text);
+  const context = mergeReferencedComposerContext(text, existing.context, incoming.context);
   const importedShareIds = content.sourceShareId
     ? [...(existing.importedShareIds ?? []), content.sourceShareId]
     : existing.importedShareIds;
@@ -1909,6 +1936,7 @@ export function mergeComposerDraftContentState(
     text === existing.text &&
     attachments.length === existing.attachments.length &&
     content.context === undefined &&
+    replyTo === existing.replyTo &&
     importedShareIds === existing.importedShareIds
   ) {
     return current;
@@ -1925,6 +1953,7 @@ export function mergeComposerDraftContentState(
         text,
         attachments,
         context,
+        ...(replyTo ? { replyTo } : {}),
         ...(importedShareIds ? { importedShareIds } : {}),
       },
       content.sourceShareId ? attachments.slice(existing.attachments.length) : [],
@@ -1972,6 +2001,7 @@ export function sameComposerDraftState(a: ComposerDraft, b: ComposerDraft): bool
     a.text === b.text &&
     a.attachments === b.attachments &&
     a.context === b.context &&
+    a.replyTo === b.replyTo &&
     a.importedShareIds === b.importedShareIds &&
     a.modelSelection === b.modelSelection &&
     a.runtimeMode === b.runtimeMode &&
@@ -2003,6 +2033,7 @@ export function undoComposerDraftMergeState(
   );
   const undoSetting = <
     K extends
+      | "replyTo"
       | "modelSelection"
       | "runtimeMode"
       | "interactionMode"
@@ -2024,6 +2055,7 @@ export function undoComposerDraftMergeState(
     attachments: existing.attachments.filter(
       (attachment) => !insertedAttachmentIds.has(attachment.id),
     ),
+    replyTo: undoSetting("replyTo"),
     modelSelection: undoSetting("modelSelection"),
     runtimeMode: undoSetting("runtimeMode"),
     interactionMode: undoSetting("interactionMode"),

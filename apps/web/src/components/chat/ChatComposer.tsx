@@ -65,7 +65,7 @@ import * as Schema from "effect/Schema";
 import { formatComposerBotMention } from "../../composer-bot-mentions";
 import { formatComposerModelMention } from "@yunoo/client-runtime/composer-model-mentions";
 import { isPasteAsTextShortcut } from "@yunoo/client-runtime/text-paste";
-import { scopedThreadKey, scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import { serializeComposerFileLink } from "@yunoo/shared/composerTrigger";
 import {
   canFallbackLocalFileToPath,
@@ -116,6 +116,7 @@ import {
 } from "./composerMentionDrag";
 import { serializeComposerImages } from "./composerImagePersistence";
 import {
+  isInsideBotWaitPanel,
   isInsideCollapsedComposerControls,
   isInsideRestingComposerControlScope,
   markOpenToEffort,
@@ -149,6 +150,7 @@ import { ComposerBanner } from "./ComposerBanner";
 import { ReadAloudBar } from "./ReadAloudBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
+import { MessageQuote } from "./MessageQuote";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
 import {
   attachmentsToReleaseOnUploadCapabilityLoss,
@@ -276,10 +278,8 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 import { m as resolveMessage } from "../../i18n/messages";
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { ArrowRightIcon, BuildingIcon, PlayIcon, XIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { assistantCitationLabel } from "@yunoo/shared/assistantCitations";
-import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
 import { Button } from "../ui/button";
 import { closeOpenPopups } from "../ui/open-popups";
 import { Spinner } from "../ui/spinner";
@@ -2799,6 +2799,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   // After /clear the next message starts a fresh session that cannot see what the suggestion refers to.
   const freshSessionArmed = useFreshSessionArmed(scopedThreadKey(routeThreadRef));
+  const replyTo = composerDraft?.replyTo ?? null;
   // Offered only where the default placeholder would show, so it never hides a pending question.
   const offeredPromptSuggestion =
     phase !== "running" &&
@@ -2806,6 +2807,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !freshSessionArmed &&
     !speechInput.freezesEditor &&
     composerContextRecords.size === 0 &&
+    replyTo === null &&
     !isComposerApprovalState &&
     !activePendingProgress &&
     !projectSelectionRequired &&
@@ -3018,7 +3020,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   // An open question owns the space above the composer. Only a machine problem,
   // which is why an answer could not go through, stays beside it.
-  const replyTo = composerDraft?.replyTo ?? null;
   // A send waits for compressing images, so they count as attached.
   const holdsNoAttachedContext =
     composerImages.length + composerFiles.length + allPreparingComposerImages.length === 0 &&
@@ -3043,41 +3044,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     holdsNoAttachedContext &&
     parseCodexFeedbackCommand(composerSendState.trimmedPrompt) !== null;
   const draftRunsLocally = commandRunsLocally || feedbackRunsLocally;
-  const replyBannerItems: readonly ComposerBannerStackItem[] = replyTo
-    ? [
-        {
-          id: "reply-to",
-          variant: "default",
-          icon: <ReplyIcon />,
-          title: replyTo.subagents
-            ? gt`Replying to ${{ titles: replyTo.subagents.map((subagent) => subagent.title).join(", ") }}`
-            : gt({ context: "banner title; the message being replied to follows" })`Replying to`,
-          description: (
-            <button
-              type="button"
-              className="cursor-pointer hover:text-foreground"
-              onClick={() => {
-                const { citation } = replyTo;
-                const source = readThreadShell(
-                  scopeThreadRef(citation.environmentId, citation.threadId),
-                );
-                void navigate(assistantCitationNavigation(citation, source));
-              }}
-            >
-              {assistantCitationLabel(replyTo.citation)}
-            </button>
-          ),
-          dismissLabel: gt`Cancel reply`,
-          onDismiss: () => setComposerDraftReplyTo(composerDraftTarget, null),
-        },
-      ]
-    : [];
   const bannerItems: readonly ComposerBannerStackItem[] =
     runtimeModeCeilingDenial === undefined || activePendingProgress
-      ? [...props.bannerItems, ...replyBannerItems]
+      ? props.bannerItems
       : [
           ...props.bannerItems,
-          ...replyBannerItems,
           {
             id: "managed-runtime-mode",
             variant: "warning",
@@ -4269,6 +4240,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (isInsideCollapsedComposerControls(activeElement)) {
           return;
         }
+        // Expanding under the panel would move it away from the click that focused it.
+        if (isComposerCollapsedMobile && isInsideBotWaitPanel(activeElement)) {
+          return;
+        }
         if (composerBlurFrameRef.current !== null) {
           window.cancelAnimationFrame(composerBlurFrameRef.current);
           composerBlurFrameRef.current = null;
@@ -4367,6 +4342,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               composerProviderState.composerSurfaceClassName,
             )}
           >
+            {/* An open question owns the composer, and its answer would not carry the reply. */}
+            {replyTo !== null && !hasBlockingComposerTopDrawer ? (
+              <div className="flex items-start gap-2 ps-4 pe-2.5 pt-3">
+                <MessageQuote record={replyTo} threadRef={routeThreadRef} className="flex-1" />
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Cancel reply`}
+                  onClick={() => setComposerDraftReplyTo(composerDraftTarget, null)}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            ) : null}
             {showCollapsedMobilePromptRow ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <button
@@ -4395,6 +4385,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     <span dir="auto" className="block truncate text-start">
                       {offeredPromptSuggestion}
                     </span>
+                  ) : replyTo !== null ? (
+                    gt`Your reply`
                   ) : (
                     gt`Ask anything...`
                   )}
@@ -4600,7 +4592,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Choose a project above to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                : replyTo !== null
+                                  ? gt`Your reply`
+                                  : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

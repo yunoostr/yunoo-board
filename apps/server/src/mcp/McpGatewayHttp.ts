@@ -18,6 +18,7 @@ import {
 } from "effect/http";
 
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
+import * as Bots from "../bots/Bots.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { requestUrl } from "../requestUrl.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -25,6 +26,7 @@ import * as McpClientOAuth from "./McpClientOAuth.ts";
 import * as McpGateway from "./McpGateway.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import { gatewayStillAllows } from "./mcpGatewayPolicy.ts";
+import { mcpServerHolder } from "./mcpServerAccess.ts";
 import * as McpSignInNotices from "./McpSignInNotices.ts";
 
 /** JSON-RPC requests are small; a body past this is not one an MCP client sends. */
@@ -94,6 +96,7 @@ const makeHandler = Effect.gen(function* () {
   const oauth = yield* McpClientOAuth.McpClientOAuth;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const client = yield* HttpClient.HttpClient;
+  const bots = yield* Bots.Bots;
 
   /**
    * Whether current settings still give the thread this server at the routed address. Routes are
@@ -101,11 +104,11 @@ const makeHandler = Effect.gen(function* () {
    */
   const stillAllowed = Effect.fn("McpGatewayHttp.stillAllowed")(
     function* (threadId: ThreadId, upstream: McpGateway.McpGatewayUpstream) {
-      return gatewayStillAllows(
-        yield* settings.getSettings,
-        yield* projections.getThreadShell(threadId),
-        upstream,
-      );
+      const current = yield* settings.getSettings;
+      const thread = yield* projections.getThreadShell(threadId);
+      if (thread === null) return false;
+      const holder = yield* mcpServerHolder(current, thread, Option.some(bots));
+      return gatewayStillAllows(current, thread, holder, upstream);
     },
     (effect) => effect.pipe(Effect.orElseSucceed(() => false)),
   );

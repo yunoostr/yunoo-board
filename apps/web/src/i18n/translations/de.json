@@ -5568,6 +5568,7 @@
   "81cddad25a0e45f4": "Ein Pfad im Archiv ist zu lang für die Vorschau.",
   "a8d5b9d8311f2ff6": "Das entpackte Archiv überschreitet das Größen- oder Kompressionslimit der Vorschau.",
   "3f88500d7601f8a7": "Diese Datei erfordert ein Passwort.",
+  "ee8d0f4b925f4ec4": "Diese Datei liegt im Ordner der geschützten Bots, und der Schutz ist ausgeschaltet oder unvollständig. Schalten Sie ihn wieder ein, um die Datei zu lesen.",
   "92b38d7625968c1e": "Falsches Passwort. Versuche es erneut.",
   "8ef0298ad4b4bc51": "Die Vorschau kann diese Verschlüsselung nicht öffnen.",
   "87d593f7d18f1d57": "Dies ist kein lesbares ZIP-Archiv.",
@@ -11847,7 +11848,6 @@
   "011b1ef726fa9928": "Scrolle in beiden Teilen, um alles zu lesen.",
   "6c6e16b9488f8b91": "Scrolle, um alles zu lesen.",
   "66d7c8b47243bc61": ["Zur zitierten Antwort: ", ["label"]],
-  "68022c0f55362724": ["Zur Antwort, auf die sich dies bezieht: ", ["label"]],
   "f0dee97ffafeeb7d": ["Zitierten Assistententext anzeigen: ", ["label"]],
   "df82478034ae69c6": "Zitatkommentar bearbeiten",
   "5eeb203080dd342c": "Kommentar zum Zitat hinzufügen",
@@ -11868,7 +11868,6 @@
   "3c8a9de1773bb67a": "Kommentar verwerfen?",
   "97585565390197f6": "Verwerfen",
   "abac141768d80661": "Weiter bearbeiten",
-  "4ba4497d44b69930": "Die zitierte Antwort konnte nicht geöffnet werden",
   "9589508432b3f913": "Klicke auf das Zitat, um es erneut zu versuchen.",
   "6d81f52fa8882a54": "Der zitierte Text hat sich geändert",
   "e6314752a98ebf43": "Die Quellantwort wird angezeigt. Das gespeicherte Zitat bleibt unverändert.",
@@ -11922,6 +11921,13 @@
       { "one": [["names"], " braucht Sie"], "other": [["names"], " brauchen Sie"] }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " reagiert nicht mehr"], "other": [["names"], " reagieren nicht mehr"] }
+    ]
+  ],
   "368b2184ebf5b6a5": ["Ich warte auf ", ["names"]],
   "5db288e4fb08ece9": ["Ich warte auf ", ["count"], " Bots"],
   "2b5aead14cc337e1": ["Ich warte noch auf ", ["names"]],
@@ -11953,6 +11959,25 @@
       { "one": [["count"], " weitere Anfrage"], "other": [["count"], " weitere Anfragen"] }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " muss nicht mehr antworten"],
+  "93c8f1b882c278b7": [["name"], " hat sich inzwischen gemeldet"],
+  "60f2681ac069c95e": [["name"], " wurde nicht neu angestoßen"],
+  "9048022a56d6109e": "Es wurde nichts gesendet",
+  "99b73cdaef7928d7": [["name"], " wird nicht gestoppt: Eine späte Antwort kommt trotzdem hier an"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Seit ", ["count"], " Min. nichts gehört"],
+        "other": ["Seit ", ["count"], " Min. nichts gehört"]
+      }
+    ]
+  ],
+  "7a65a09c427902de": [["name"], " wird neu angestoßen"],
+  "ee9d759f5a1d54a6": "Neu anstoßen",
+  "8f80085ed15f035d": ["Ohne ", ["name"], " weitermachen"],
+  "42c173252dd453b3": "Ohne weitermachen",
   "07b62455020483b0": "Vor der Antwort gestoppt",
   "3ba515343c0e5a36": "Diese Aufgabe wurde vor einer Antwort geschlossen",
   "17f925b37b929c9f": "Wartet auf Ihre Zustimmung",
@@ -12010,8 +12035,6 @@
   "27462e1470f4846e": "Spracheingabe wird vorbereitet",
   "3711f35d0ee40449": "Angehängter Kontext wird noch in diese Nachricht übernommen.",
   "1d6c2422201ab3f4": "Sende erneut, sobald der Chip aufgelöst ist.",
-  "62a79f2a27bb1017": ["Antwort auf ", ["titles"]],
-  "4735b9b3b4d00deb": "Antwort auf",
   "10f20fe7ed18a8e2": "Antwort abbrechen",
   "c2ed9fa66ed5d5c6": ["Der Pfad von „", ["name"], "“ konnte nicht ermittelt werden"],
   "b5971dabf86941ef": "Gib den Ordnerpfad stattdessen mit @ ein.",
@@ -12239,6 +12262,7 @@
   "90fb00d7799dd2a1": "Senden",
   "41f80cd5e5ee9ff2": "Weiter",
   "5df4ae7aee07f400": "Nächste Frage",
+  "a26d6014a02d2283": "Zurück zu den vorgeschlagenen Antworten",
   "3e6dabf84db3ba18": "Antworten senden",
   "2e34de0062311a6e": "Antwort senden",
   "3f3fb47cac945d51": "Wird gestoppt",
@@ -12246,6 +12270,7 @@
   "5274e0fdc6fa45c5": "Wird gestoppt…",
   "54ecd49e45235577": "Unterbrechen",
   "b81daff902d87761": "Vorherige Frage",
+  "8f370de93bb74052": "Ich habe ohne diese Antwort weitergemacht. Kommt sie später, erscheint sie hier",
   "786e36352b17e2bf": "Zurück",
   "1c536540feb64924": "Nachricht in der Warteschlange aktualisieren",
   "1649ccefd902d891": "Komprimieren und senden",
@@ -13550,8 +13575,24 @@
   "2eb5dc55455e0d27": "(leere Antwort)",
   "afe99176d9110617": "Ab dieser Antwort forken",
   "11fc20f20336b19a": "Auf diese Antwort antworten",
+  "8976389b36d80ded": "Zitierte Nachricht konnte nicht geöffnet werden",
+  "e57403cf31560e7d": "Deine Antwort",
+  "12543a98dc52468b": ["Zur Nachricht, auf die geantwortet wird: ", ["label"]],
+  "4cc673a4ac420643": "Diese Nachricht ist nicht mehr hier",
+  "a8695ec3c7bc6318": "Aus einer anderen Unterhaltung",
+  "f4edc93b154d3800": "Daumen hoch",
+  "dd1b83ddc99d5efb": "Herz",
+  "1d7af2c14e0022d7": "Feier",
+  "b7ce6f3b526cf561": "Lachen",
+  "3a0acd923aa1781c": ["Reaktionen: ", ["names"]],
+  "01ec35fdbea477db": "Reaktion konnte nicht geändert werden",
+  "f1abde33ed49fefd": "Deine Reaktionen ändern",
+  "c5b6a80a935c74f0": "Auf diese Nachricht reagieren",
+  "936c4ae43772d524": "Auf diese Nachricht antworten",
+  "2dd118c854e9771f": "Zitierte Nachricht konnte nicht geladen werden",
+  "2715376094da8114": "Die zitierte Nachricht ist nicht verfügbar",
+  "83dac6aba42c1aed": "Sie wurde möglicherweise entfernt. Dein gespeichertes Zitat ist unverändert.",
   "f6958f38dc87c712": "Ab dieser Antwort forken",
-  "72f8e14b1246d224": "Auf diese Antwort antworten",
   "b4d65967585aebbc": ["Zur Nachricht springen: ", ["text"]],
   "2e428efbedf8ca48": "Vorherige Runde",
   "97997b64983b4f64": "Nächste Runde",
@@ -13925,12 +13966,7 @@
   "9148aa99d92e4736": "Thread-Zustand konnte nicht zurückgesetzt werden.",
   "c1432981b7df3abf": ["Der Anbieter für ", ["model"], " ist nicht verfügbar."],
   "bce2fc5cb332bb18": ["Anhang '", ["name"], "' konnte nicht hochgeladen werden."],
-  "bb01141792e41958": "Die zitierte Antwort konnte nicht geladen werden",
   "cc6576da11011395": "Lade frühere Runden und klicke dann erneut auf das Zitat. Dein gespeichertes Zitat bleibt unverändert.",
-  "19eaab0f8c742cb5": "Die zitierte Antwort ist nicht verfügbar",
-  "908cb49cd4195300": "Sie wurde möglicherweise entfernt. Der ausgewählte Text ist weiterhin in deinem Zitat gespeichert.",
-  "93df0db4a795b0c2": "Das Zitat bezieht sich nicht auf eine Antwort des Assistenten",
-  "8b12cec191057d09": "Der ausgewählte Text ist weiterhin in deinem Zitat gespeichert.",
   "0114626b2f60c7b9": ["Wird bei etwa ", ["tokens"], " Tokens automatisch komprimiert."],
   "6aa6204471bcf63b": "Der Kontext wird bei Bedarf automatisch komprimiert.",
   "599230b637e5b1a8": "Warte auf den Server, bevor Dateianhänge gesendet werden können",
@@ -15245,6 +15281,10 @@
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
   "f1542f9c3b9e65a7": [["name"], " wartet auf Ihre Zustimmung, um weiterzumachen."],
   "f9069de91ef70184": "Die Antwort wurde nicht gesendet",
+  "ca96203107244d9d": ["Antworten für ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Ihre Antwort an ", ["name"]],
+  "2809aeaf6482b9b8": "Ihre Antwort",
+  "0efe255f0b681e79": ["Antwort an ", ["name"], " senden"],
   "4b572219b313cbf6": ["Gestartet durch ", ["item"]],
   "f17daf52bb2f774b": "Sie haben aus demselben Grund gestoppt, und jeder wartet auf Sie. Hier geht es um den letzten.",
   "0f0751de08d59c6a": [
@@ -15550,6 +15590,7 @@
     " mergen?"
   ],
   "e72fde0355deef79": "Antwort senden",
+  "709c1330fdb69056": "Andere Antwort",
   "d7d74ac6a9f96f6a": "Stoppen",
   "25f457f910ba96b7": "Empfohlen",
   "7d40793b2ec54d9a": "Diese Frage kann hier nicht mehr beantwortet werden. Öffne den Thread, um fortzufahren.",
@@ -16374,6 +16415,161 @@
   "41fe38af8bdc565f": "Verlinkter Prompt bereit",
   "714402c8d99aa6d8": "Dieser Thread hat bereits einen Entwurf. Durch den verlinkten Prompt ersetzen?",
   "dde8a7d665e59257": "Entwurf ersetzen",
+  "68553df32186312c": [
+    "Die Verbindung Ihrer Bots zu ",
+    { "i": 1, "v": "v" },
+    " fehlt. Diese Bots können nicht arbeiten: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "6b04c6f35946050d": "Verbinden",
+  "f2eb09d811b6dfb2": [
+    { "i": 1, "v": "v" },
+    " arbeitet mit vollem Zugriff: Er kann alle Ihre Apps nutzen, über das hinaus, was Sie ihm hier geben."
+  ],
+  "fa023bc8decfe428": [
+    { "i": 1, "v": "v" },
+    " arbeiten mit vollem Zugriff: Sie können alle Ihre Apps nutzen, über das hinaus, was Sie ihnen hier geben."
+  ],
+  "c244dbd55b582c1e": "Meine Apps schützen",
+  "dcb771f00ca00aa1": "Yunoo kann Ihre Apps auf diesem Computer noch nicht schützen.",
+  "49fe75854bf10e34": "Ihre Apps sind geschützt",
+  "849a58adb5d28a99": "GitHub trennen?",
+  "84b2034bd50f5892": "Ihre Bots sind von GitHub abgemeldet",
+  "ee5e328af5b00f7b": "Ihre Bots arbeiten weiter, können ihre Arbeit aber erst wieder pushen, wenn Sie es erneut verbinden.",
+  "2dda6b3f9d4c5a49": "Meine Apps schützen",
+  "29c4974bc26f1253": "Ein Bot, der gerade arbeitet, wechselt bei seinem nächsten Zug zum versteckten Konto. Was er vorher gestartet hat, behält Ihr Konto, bis es endet oder Sie es stoppen.",
+  "61dddc9a40aa3b8f": "Yunoo legt auf diesem Computer ein verstecktes Konto für Ihre Bots an. Sie müssen es nie öffnen. Die Bots behalten Ihre Projekte, nutzen aber nur die Apps, die Sie ihnen geben, auch mit vollem Zugriff.",
+  "dbdd4675884b735d": [
+    "Yunoo legt auf ",
+    { "i": 1, "v": "v" },
+    " ein verstecktes Konto für Ihre Bots an. Sie müssen es nie öffnen. Die Bots behalten Ihre Projekte, nutzen aber nur die Apps, die Sie ihnen geben, auch mit vollem Zugriff."
+  ],
+  "96f51fcc0ae28a13": "Befehl kopieren",
+  "05caa741db95a882": "Später",
+  "e26893153ef0ce42": [
+    "Starten nicht: ",
+    { "i": 1, "v": "v" },
+    ". Ihr Anbieter enthält einen API-Schlüssel oder eine Adresse von Ihnen, unter Einstellungen, Anbieter."
+  ],
+  "36f1d845f3da6fbc": [
+    "Starten nicht: ",
+    { "i": 1, "v": "v" },
+    ". Geschützte Bots laufen nur mit Claude und Codex."
+  ],
+  "be422bfd102b3837": [
+    "Starten ohne einige Einstellungen ihres Anbieters (",
+    { "i": 1, "v": "v" },
+    "): ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "5c001695a4260fea": [
+    "Yunoo kann die Datei von ",
+    { "i": 1, "v": "v" },
+    " nicht lesen und weiß daher nicht, ob sie starten."
+  ],
+  "4e939f20b554e5ad": "Geplante Aufgaben, die weiter unter Ihrem Konto laufen, obwohl sie vielleicht ein Bot geschrieben hat:",
+  "a7bf13c303d4ef90": "Führen Sie in einem Terminal auf diesem Computer diesen Befehl aus: Er fragt nach dem Passwort des Computers. Danach geht es in diesem Fenster von selbst weiter.",
+  "147396b23454f5b2": [
+    "Führen Sie in einem Terminal auf ",
+    { "i": 1, "v": "v" },
+    " diesen Befehl aus: Er fragt nach dem Passwort jenes Computers. Danach geht es in diesem Fenster von selbst weiter."
+  ],
+  "7aa50076d40ef3ee": "Sie geben das Passwort dieses Computers einmal ein, in dessen eigenem Fenster. Yunoo sieht es nie.",
+  "a55a2fa5fa7f9df4": [
+    "Jemand gibt das Passwort von ",
+    { "i": 1, "v": "v" },
+    " einmal ein, auf dessen Bildschirm. Yunoo sieht es nie."
+  ],
+  "d31d629189bdbfb8": [
+    "Sie verbinden ",
+    { "i": 1, "v": "v" },
+    " neu für Ihre Bots. Alle teilen sich diese Verbindung."
+  ],
+  "229e6f119a8db799": "Ihre Bots nutzen Ihre SSH-Schlüssel nicht mehr: Sie verbinden sie mit GitHub, mit allen Repositorys des Kontos, das Sie wählen.",
+  "858f7d9fa54a2f8c": "Sie teilen sich ein Konto: Ein Bot kann also die Threads der anderen lesen.",
+  "048f020bf19f6b50": "Yunoo konnte nicht beginnen. Nichts wurde geändert: Versuchen Sie es erneut.",
+  "2a3a62c84f440f20": "Vorbereitung",
+  "a2d8a5e0c66930cb": "Geben Sie das Passwort dieses Computers ein",
+  "89358e61b72e7631": ["Geben Sie das Passwort von ", { "i": 1, "v": "v" }, " ein"],
+  "c82fd6fe4455d12f": "Ihre Apps werden geschützt",
+  "71b05da7cce05b37": "Yunoo bereitet Claude und Codex für Ihre Bots vor. Der erste Download kann einige Minuten dauern. Noch wurde nichts geändert.",
+  "c2c81bfc01a91c88": "Das läuft weiter, auch wenn Sie dieses Fenster schließen.",
+  "87cbae391ec76ee3": "Sein Fenster hat sich vielleicht hinter Yunoo geöffnet.",
+  "dfafdf296156f840": [
+    "Das Fenster, das danach fragt, ist auf dem Bildschirm von ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "4a74e3baeff131d2": "Ihre Apps sind nicht geschützt",
+  "3078e143c9977f1c": "Das Passwort wurde nicht eingegeben, also wurde nichts geändert: Ihre Bots arbeiten wie zuvor und können mit vollem Zugriff weiterhin alle Ihre Apps nutzen.",
+  "f614fd885b8ed7ae": "Der Computer hat dieses Passwort nicht angenommen, oder dieses Konto darf ihn nicht ändern. Nichts wurde geändert: Ihre Bots arbeiten wie zuvor.",
+  "0e2988212144170c": "Niemand hat das Passwort innerhalb von zehn Minuten eingegeben, also wurde nichts geändert: Ihre Bots arbeiten wie zuvor.",
+  "4075d6c8a65eb0a8": "Claude und Codex konnten nicht für Ihre Bots heruntergeladen werden. Prüfen Sie die Internetverbindung des Computers. Nichts wurde geändert: Ihre Bots arbeiten wie zuvor.",
+  "5406a0237899ac91": "Der Computer konnte den Schutz nicht einrichten. Ihre Bots arbeiten wie zuvor.",
+  "ec84ac117c5dae81": "Schließen",
+  "9092a1b2355dd4bb": [
+    "Yunoo kann nicht bestätigen, dass alle GitHub-Schlüssel Ihrer Bots ungültig sind. Falls noch nicht geschehen, entfernen Sie „GitHub CLI“ aus",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Ihren GitHub-Anwendungen"
+    },
+    ": Das meldet auch die ab, die Sie selbst nutzen."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo kann nicht bestätigen, dass alle GitHub-Schlüssel Ihrer Bots ungültig sind. Falls noch nicht geschehen, löschen Sie das Token, das Sie ihnen gegeben haben, aus",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Ihren GitHub-Token"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo kann nicht bestätigen, dass alle GitHub-Schlüssel Ihrer Bots ungültig sind. Falls noch nicht geschehen, entfernen Sie „GitHub CLI“ aus",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Ihren GitHub-Anwendungen"
+    },
+    ", was auch die abmeldet, die Sie selbst nutzen, und löschen Sie jedes Token, das Sie ihnen gegeben haben, aus",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "Ihren GitHub-Token"
+    },
+    "."
+  ],
+  "531ba76cfadc99b0": "Was der Schutz abdeckt",
+  "06294a2831b9945b": "Ihre Bots arbeiten unter einem versteckten Konto des Computers. Sie können weder Ihre Dateien noch die von Yunoo öffnen und nutzen Ihre Apps nur mit dem, was Sie ihnen geben, auch mit Vollzugriff.",
+  "1d62317b9d6952af": "Was er nicht abdeckt",
+  "da773dc4c8fddbfd": "Er trennt Ihre Bots von Ihnen, nicht voneinander. Sie teilen sich ein Konto und je eine Verbindung zu Claude, Codex und GitHub: Ein Bot kann die Threads der anderen lesen.",
+  "0f0d6a57947e146a": "Der Verlauf zeigt nur, was über Yunoo läuft. Was ein Bot anders tut, etwa mit GitHub in seinem Terminal, steht nicht darin.",
+  "2b7700487bacc73d": "Ihre Threads ohne Bot bleiben unter Ihrem eigenen Konto.",
+  "240d05974f722c1b": "Er funktioniert vorerst nur unter Linux.",
+  "ba0cfbf6e9e4c85d": "Details für den Support kopieren",
+  "3d02f9cc3237bee9": "GitHub konnte nicht getrennt werden: Ihre Bots haben möglicherweise noch Zugriff. Versuchen Sie es erneut.",
+  "f8f7f72d105dff1a": "Ab ihrem nächsten Zug nutzen Ihre Bots Ihre Apps nur mit dem, was Sie ihnen geben, und mit nichts darüber hinaus. Ausgenommen ist, was sie vorher gestartet haben.",
+  "2b459474aae08e6f": "Fertig",
+  "77cd103dfe460887": [
+    { "i": 1, "v": "v" },
+    " fehlen. Bis zur Verbindung können diese Bots nicht arbeiten: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "21903319f1af5a20": [
+    { "i": 1, "v": "v" },
+    " fehlt. Bis zur Verbindung können diese Bots nicht arbeiten: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "476ebf05b2f63d29": "GitHub fehlt: Ihre Bots arbeiten, können ihre Arbeit aber erst pushen, wenn Sie es verbinden.",
   "a5f8407d3022c4c2": "Code",
   "25aabb11cf5057a7": "Tests",
   "5adf6b20efd9050f": "Mocks",
@@ -19274,6 +19470,98 @@
     "."
   ],
   "c543e53f7fef2e1e": "Composio trennen?",
+  "66a51be3780f5d1c": "Dein Composio-Tarif hat keine Aufrufe mehr",
+  "aa5e71bf20f79910": ["Für alle deine Bots pausiert: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Eine deiner Verbindungen zu ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }]
+  ],
+  "34b1be04beb93da8": [
+    "Die Verbindung zu ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }]
+  ],
+  "3edbd2a160e9a371": "Dieses Gerät kann nur lesen. Verbinde neu von einem Gerät aus, das deine Verbindungen verwalten kann.",
+  "e41d4e748075541f": [["name"], " im Atelier ansehen"],
+  "f39a84c8b61c1985": "Was Yunoo selbst verbindet, läuft weiter: Linear, GitHub und Jira nutzen Composio nicht.",
+  "547786c0d7f32f82": "Deine Apps laufen wieder, sobald dein Tarif Aufrufe hat: bei der nächsten Verlängerung oder wenn du ihn wechselst. Composio nennt das Datum nicht.",
+  "b4ded5a71bee2ffa": "Sie behalten ihren Zugriff für die Zeit nach dem erneuten Verbinden.",
+  "b6f11f0648091a88": ["Festgestellt am ", ["date"], "."],
+  "9bcc89f38250d9a2": "Das ist erledigt: Es gibt nichts mehr zu tun.",
+  "f17e281f4b3b1f37": "Pausiert",
+  "ec506d1d8c1bd26b": [["names"], " und ", ["count"], " weitere Bots"],
+  "d011e408bb77e535": [["names"], " und ", ["count"], " weitere Apps"],
+  "a45dfb0cc13af038": "Kein Bot nutzt sie.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot kann sie nicht mehr nutzen."],
+        "other": [["count"], " Bots können sie nicht mehr nutzen."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " kann sie nicht mehr nutzen."],
+        "other": [["names"], " können sie nicht mehr nutzen."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Melde dich mit demselben Konto an: Deine Bots behalten ihren Zugriff.",
+  "f4facb3e0bee5f18": [
+    "Die Verbindung ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "Die Verbindung von ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "Die Verbindung ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    ", festgestellt am ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "Die Verbindung von ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    ", festgestellt am ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Dein Composio-Tarif hat keine Aufrufe mehr: Kein Bot kann ",
+    ["name"],
+    " nutzen, bis er wieder welche hat."
+  ],
+  "0fb71d7ccff07972": [{ "i": 1, "v": "v" }, " neu verbinden"],
+  "872628eeec497918": "Meinen Tarif ansehen",
+  "0c98d6c806016be6": [
+    "Dein Composio-Tarif hat keine Aufrufe mehr. Pausiert, bis er wieder welche hat: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio akzeptiert deinen Schlüssel nicht mehr. Pausiert, bis er wieder eingetragen ist: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Schlüssel wieder eintragen",
   "b4bd6f26f8ec8ed0": "Ihre Konten bleiben bei Composio: Yunoo löscht sie nicht. Mit einem Schlüssel für dasselbe Konto erhält jeder Bot seine Rechte zurück.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },
@@ -20708,7 +20996,6 @@
   "6cf55bab5d92fa90": "Neu starten und einschalten",
   "46d479d1b152442f": [["server"], " gespeichert"],
   "d4a54e392cc7b9aa": [["server"], " hinzugefügt"],
-  "f59c4eab59b5c8dd": "MCP-Server hinzufügen",
   "d3262164682ff1f5": [["server"], " bearbeiten"],
   "c345db6c722a6da6": [["server"], " zu Yunoo hinzufügen"],
   "dbb90b89a7c202b2": "Wie Yunoo ihn erreicht",
@@ -20725,7 +21012,6 @@
   "a8f1086a51ee475d": "Variable entfernen",
   "4a679846e2fac305": "Jeder Agent erhält ihn über Yunoo. Die eigene Konfiguration des Agenten bleibt unverändert.",
   "c6441dec648218e1": "Jeder Agent in dieser Umgebung erhält ihn.",
-  "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argumente, eines pro Zeile",
   "6447d18e36447191": "Header",
   "9cdd790f59a62a8e": "Umgebungsvariablen",
@@ -20751,7 +21037,6 @@
   "7cdd2d273988c65d": "Token-Endpunkt, falls nicht unter der Adresse des Ausstellers",
   "27b44316eab62b46": "Server hinzufügen",
   "7e7e4063aac9b4f7": "Yunoo hat bereits einen Server mit diesem Namen.",
-  "d5ae1220fef464ca": "Verwende Kleinbuchstaben, Ziffern, - und _, beginnend mit einem Buchstaben.",
   "b8f689eb90bde889": "Gib den Befehl ein, der den Server startet.",
   "5997d8db800cf069": "Gib die URL des Servers ein.",
   "eed34bc76fe74838": "Gib eine http://- oder https://-URL ein.",
@@ -22433,6 +22718,17 @@
   "acceecbca182eb36": "Checkouts durchsuchen",
   "5e169fb3b957638c": "Projektbereich",
   "3a062e698b951ddc": "Projekt nicht verfügbar",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Einstellungen für"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -24205,6 +24501,7 @@
   "009cca2f3dd7fb4d": "Chat",
   "057b5e3a90013be0": "Diffs & Pull Requests",
   "6cc80e231e32f6d3": "Tastenkürzel",
+  "4aac025c9927ce3a": "App-Schutz",
   "c1d65ff684515b18": "Geplante Aufgaben",
   "6d094f19f872ffda": "Tools",
   "d539069ef50b4453": "Versionskontrolle & Issues",
@@ -24412,6 +24709,7 @@
   "27c0cd860622936f": "Pull-Request-Freigabe",
   "83842e5b2c69636a": "Composio-Verbindung",
   "a4e03367bbb48e1a": "composio api schlüssel verbinden trennen ändern apps gmail slack notion bots",
+  "59a1c30f80964144": "meine apps schützen bots verstecktes konto vollzugriff claude codex github anmelden neu verbinden",
   "f820aa6f07a35735": "Geheimnisanbieter",
   "59dec694d3e79544": "1password tresor zugangsdaten api-schlüssel",
   "1530004d22f67c92": "Geheimnisanbieter hinzufügen",
@@ -25631,6 +25929,79 @@
   "1169c7b1e8bea9b6": "Trennen…",
   "321aabe084aaaa04": [["name"], " trennen…"],
   "7ffdac6a3cb79f02": "Schließen Sie es im Browser ab",
+  "9e222167f632a862": ["Fügen Sie den Code ein, den ", { "i": 1, "v": "v" }, " Ihnen gibt"],
+  "9fb0ca26c26e1b74": [
+    "Die Seite von ",
+    { "i": 1, "v": "v" },
+    " wurde nicht geöffnet. Versuchen Sie es erneut."
+  ],
+  "f48788ad8e13756e": "Der Code ist nicht bei Yunoo angekommen. Versuchen Sie es erneut.",
+  "7dbf56c72df286e7": "GitHub konnte nicht verbunden werden. Der Computer, auf dem Yunoo läuft, braucht GitHub CLI 2.106 oder neuer, für alle seine Konten installiert.",
+  "371fc3816993fa9b": [
+    { "i": 1, "v": "v" },
+    " konnte nicht verbunden werden. Versuchen Sie es erneut."
+  ],
+  "72430185a00d183a": ["Die Verbindung der Bots zu ", { "i": 1, "v": "v" }, " ist abgelaufen."],
+  "42067a5021767cc8": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " anderer Bot"], "other": [["count"], " andere Bots"] }
+    ]
+  ],
+  "d72438dfca26e88a": "Alle Ihre Bots, um ihre Arbeit zu pushen",
+  "a79e08d14eb478b6": "Erledigt",
+  "05f08931f61852e4": "Jetzt",
+  "73cd85b7da783ede": "Danach",
+  "650e0e6413567c76": "Verbunden",
+  "8428575e6911cdac": "Wird geprüft",
+  "000465880319867c": "Nicht geprüft",
+  "81e369835393ab2c": "Verbindung abgelaufen: Ihre Bots arbeiten, können ihre Arbeit aber nicht pushen.",
+  "5e21034d8605cd6d": "Nicht verbunden: Ihre Bots arbeiten, können ihre Arbeit aber nicht pushen.",
+  "e282e68362ec2594": "Abgelaufen",
+  "a04666410f63ec76": "Nicht installiert",
+  "3071f1f909294961": "Nicht verbunden",
+  "a9a030e84b2af9e8": "Kopiert",
+  "d9daa4f6cf941fd5": "Das Kopieren hat nicht geklappt.",
+  "ca8dd4e6d1e4bcdc": "Ein Bot, der während des Versuchs zu arbeiten begann, wechselt bei seinem nächsten Zug zurück zum versteckten Konto. Was er vorher gestartet hat, behält Ihr Konto, bis es endet oder Sie es stoppen.",
+  "8ed533129721219d": "Das Passwort wurde nicht eingegeben, daher hat sich nichts geändert: Ihre Apps sind weiterhin geschützt.",
+  "0f593cb1a2a1cc90": "Der Computer hat dieses Passwort nicht akzeptiert, oder dieses Konto darf den Schutz nicht ändern. Nichts hat sich geändert: Ihre Apps sind weiterhin geschützt.",
+  "3fbdb59f8a2c7702": "Innerhalb von zehn Minuten hat niemand das Passwort eingegeben, daher hat sich nichts geändert: Ihre Apps sind weiterhin geschützt.",
+  "01476922c209ffbc": "Der Computer konnte den Schutz nicht deaktivieren, er ist also noch aktiv. Ihre Bots müssen eventuell neu verbunden werden.",
+  "cb0474415ca9c89f": "Ihre Bots arbeiten wieder unter Ihrem Konto, aber der Computer konnte ihres nicht vollständig entfernen. Führen Sie zum Abschluss diesen Befehl in seinem Terminal aus.",
+  "5bdb6346653cf749": "Ihre Apps sind weiterhin geschützt",
+  "41bc9b51d892c96a": "Der Schutz ist deaktiviert, aber nicht abgeschlossen",
+  "29f23cb5bc42412f": "Der Schutz ist aus",
+  "b3530bbb13ff6845": "Ihre Bots arbeiten wieder unter Ihrem Konto.",
+  "dbc7eb90dc5355f7": "Schutz deaktivieren?",
+  "d9985b80a571d8d8": "Ihre Bots wechseln auf diesem Computer zurück zu Ihrem Konto. Die mit Vollzugriff können wieder alle Ihre Apps nutzen.",
+  "a1cda79c4bb153d8": [
+    "Ihre Bots wechseln auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " zurück zu Ihrem Konto. Die mit Vollzugriff können wieder alle Ihre Apps nutzen."
+  ],
+  "ebd53a008f288241": "Was sie gerade tun, wird beendet, und sie verlieren ihre Verbindung zu GitHub.",
+  "71352c61c50bb141": "Führen Sie diesen Befehl in einem Terminal auf diesem Computer aus: Er fragt nach dem Passwort des Computers. Dieses Fenster schließt sich dann von selbst.",
+  "1175f5830d8b4e6b": [
+    "Führen Sie diesen Befehl in einem Terminal auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aus: Er fragt nach dem Passwort jenes Computers. Dieses Fenster schließt sich dann von selbst."
+  ],
+  "6bdeca91e3b521af": "Sie geben einmal das Passwort dieses Computers ein.",
+  "e1b5d76644842bb4": [
+    "Jemand gibt einmal das Passwort von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ein, an dessen Bildschirm."
+  ],
   "fc73a1b7a81a0aa6": "Composio wird gefragt, ob Sie fertig sind",
   "a93f44f6e6fec7c9": "Erneut öffnen",
   "0641f6cc4d790114": [
@@ -25669,6 +26040,152 @@
     },
     " verbinden"
   ],
+  "8c0ef86e4d194f66": ["Ohne ", { "i": 1, "v": "v" }, " abschließen"],
+  "0d53bbae65a5773b": "Verbindungen Ihrer Bots",
+  "6f852174b6422362": "Verlauf",
+  "fcfca3d7fb14ef0a": "Was Ihre Bots in den letzten 30 Tagen in Ihren Apps getan haben.",
+  "9ff60b0117b6f3a5": "Alle Apps sperren",
+  "fe81953804d97b08": "Alle Apps sind gesperrt",
+  "13ba3c43143270c3": "Ihre Bots verlieren sofort den Zugriff auf alle über Composio verbundenen Apps, bis Sie ihn wiederherstellen.",
+  "c9fb6128b1aebade": "Ihre Bots können keine über Composio verbundene App nutzen, bis Sie ihren Zugriff wiederherstellen.",
+  "d7e3ff9c439d1416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Verbindung abgelaufen: ", ["names"], " kann nicht arbeiten."],
+        "other": ["Verbindung abgelaufen: ", ["names"], " können nicht arbeiten."]
+      }
+    ]
+  ],
+  "68628bab982f7cbd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nicht verbunden: ", ["names"], " kann nicht arbeiten."],
+        "other": ["Nicht verbunden: ", ["names"], " können nicht arbeiten."]
+      }
+    ]
+  ],
+  "c905e9d819ee93f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Für Ihre Bots nicht installiert: ", ["names"], " kann nicht arbeiten."],
+        "other": ["Für Ihre Bots nicht installiert: ", ["names"], " können nicht arbeiten."]
+      }
+    ]
+  ],
+  "e9bd50f0aa073c92": "Verbinden Sie eine Umgebung, um zu sehen, wie ihre Apps geschützt sind.",
+  "6a8f423de9f886b9": "App-Schutz",
+  "d89b19f2e4a293e8": "Ein verstecktes Konto für Ihre Bots, das weder Ihre Apps noch Yunoo öffnen kann.",
+  "3ec68ce6ee6de338": [
+    "Yunoo auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ist zu alt, um Ihre Apps von hier aus zu schützen. Aktualisieren Sie es zuerst."
+  ],
+  "6905a95882824203": [
+    "Diese Verbindung darf nicht sehen, wie Apps auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " geschützt sind."
+  ],
+  "a97e6dbb3571f194": "Der Zustand des Schutzes konnte nicht gelesen werden.",
+  "b85c1b0a99ea6303": "Zustand des Schutzes wird gelesen…",
+  "67854ba5fd5ec6e1": "Ihre Bots arbeiten unter einem versteckten Konto dieses Computers.",
+  "bb1ab37f39600728": "Ihre Bots arbeiten unter einem versteckten Konto dieses Servers.",
+  "63b84a75251eb962": [
+    "Was der Schutz abdeckt und was nicht:",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "mehr erfahren"
+      }
+    }
+  ],
+  "6d2013cf89c51729": "Schutz wird deaktiviert",
+  "0a9b329b1e0bcf57": "Aktiviert",
+  "67457ac837b903b1": "Auf diesem Server deaktiviert",
+  "c390e88644eca745": "Deaktiviert",
+  "a554ef4174462273": "Ihre Bots wechseln zurück zu Ihrem Konto.",
+  "476e0868fc503b29": "Ihre Bots können Ihre Apps nur mit dem nutzen, was Sie ihnen geben.",
+  "d0e4fcdce3a09ae2": [
+    "Seit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Ihre Bots können Ihre Apps nur mit dem nutzen, was Sie ihnen geben."
+  ],
+  "86169829929aa002": "Um diesen Computer zu schützen, führen Sie diesen Befehl in seinem Terminal aus. Er fragt einmal nach sudo.",
+  "34c1dc0f49304a52": "Um diesen Server zu schützen, führen Sie diesen Befehl in seinem Terminal aus. Er fragt einmal nach sudo.",
+  "0e6459265dd06995": "Deaktivieren",
+  "625008237eaf89de": "Ein Bot mit Vollzugriff könnte alle Ihre Apps nutzen, über das hinaus, was Sie ihm geben.",
+  "763f2b5c3e88433b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " arbeitet mit Vollzugriff: Dieser Bot kann alle Ihre Apps nutzen, über das hinaus, was Sie ihm geben."
+  ],
+  "0a5eb8d58d1b8f73": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " arbeiten mit Vollzugriff: Sie können alle Ihre Apps nutzen, über das hinaus, was Sie ihnen geben."
+  ],
+  "0bf3a3dfc7c35382": "Yunoo hat versucht, ihn zu deaktivieren, aber ohne Erfolg.",
+  "edcdf53df360a8d2": "Nach dem Deaktivieren gibt es noch etwas anzusehen, etwa Dateien Ihrer Bots.",
+  "85291fccd0218df8": [
+    "Das Konto der Bots konnte nicht vollständig entfernt werden. Führen Sie zum Abschluss in seinem Terminal aus: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7c9bfdc42b874e72": "Details kopieren",
+  "ab33599680d7c437": "Einen Moment…",
+  "58fa2a39cbd1a2d7": "Seite erneut öffnen",
+  "8f908fae073f9331": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " für Ihre Bots erneut verbinden"
+  ],
+  "10b37ff68383399e": [{ "i": 1, "v": "v" }, " für Ihre Bots verbinden"],
+  "453e9a1b849e76e8": ["Ihre Bots haben ", { "i": 1, "v": "v" }, " noch nicht"],
+  "18e408fd389d4a2c": [
+    "Führen Sie diesen Befehl in einem Terminal auf dem Computer aus, auf dem Yunoo läuft: Er installiert ",
+    { "i": 1, "v": "v" },
+    " für sie. Danach geht es in diesem Fenster von selbst weiter."
+  ],
+  "20464a67a9179c47": "Um ihre Arbeit zu pushen, brauchen Ihre Bots einen eigenen Zugang zu GitHub. Sie erlauben ihn einmal, in Ihrem Browser. Er öffnet alle Repositorys des Kontos, das Sie wählen.",
+  "85a2275c56f78e36": [
+    "Ihre Bots arbeiten jetzt unter einem versteckten Konto: Sie brauchen eine eigene Verbindung zu ",
+    { "i": 1, "v": "v" },
+    ". Alle teilen sie sich."
+  ],
+  "5467d8de36305f18": [
+    "Geben Sie diesen Code auf der Seite von ",
+    { "i": 1, "v": "v" },
+    " ein und stimmen Sie dann zu."
+  ],
+  "9d1a3abe8311d089": ["Code kopieren und ", { "i": 1, "v": "v" }, " öffnen"],
+  "a097fb8f9bb53a31": [{ "i": 1, "v": "v" }, " öffnen"],
+  "5c1eae56a2ff5d9b": "Bestätigen",
   "42a2449bcecc69d8": "Konto hinzufügen",
   "ff36948237583c00": "Composio-Einstellungen",
   "1eb7a1558fd1087c": "Das Limit von Composio ist erreicht: Diese Liste ist möglicherweise nicht aktuell.",
@@ -26595,5 +27112,192 @@
     "-Konten verwendet wird."
   ],
   "5e66bd513bb7d3f9": "Wird an die App gesendet, in ihren eigenen Worten",
-  "17861e61f88936a8": "Es wurde nichts gesendet: Was die Karte gezeigt hat, stimmt nicht mehr."
+  "17861e61f88936a8": "Es wurde nichts gesendet: Was die Karte gezeigt hat, stimmt nicht mehr.",
+  "7b53bc5132022c61": "Server von Hand hinzufügen",
+  "85a52700c61c0ced": "Adresse",
+  "2f07bc8602bee869": "Schlüssel, falls er einen verlangt",
+  "3ed55b13358a3c27": "Gespeicherten Schlüssel entfernen",
+  "9650d94f88468623": "Argumente, eines pro Zeile",
+  "4525a61fd456ae86": "Für ein Werkzeug außerhalb von Composio: Ihres oder das eines Kollegen.",
+  "14c3713945588acc": "Nur die von Ihnen gewählten Bots bekommen ihn.",
+  "89c5986bf44f50e6": "Schlüssel, falls er einen verlangt",
+  "b242b18b1e0292fd": "Weitere Optionen",
+  "d9dbe708796a183a": [
+    { "i": 1, "v": "v" },
+    " verbirgt Gespeichertes, das einen Schlüssel enthalten kann. Lassen Sie es stehen, um es zu behalten, oder schreiben Sie alles neu."
+  ],
+  "1d86fa069a984b62": "Der Befehl läuft auf dem Computer, nur für diesen Versuch.",
+  "7c56f79945b8c2fe": "Trotzdem hinzufügen",
+  "c3efcb7958d35246": "Trotzdem speichern",
+  "db2d3157d47dd6ec": "Testen",
+  "162b699cf1dbc0dc": "Ein Teil davon ist verborgen. Schreiben Sie alles neu.",
+  "3ffea7066a0a8e12": "Dieser Name ist zu lang.",
+  "c8e45b3fda9e4b62": "Geben Sie einen Namen ein.",
+  "f33555f8ef9924ba": "Unter seiner Adresse antwortet nichts. Yunoo behält die Anmeldung.",
+  "6ed922d0c5f7fe0d": "Verwendet die hier gesetzten Header. Nur die von Ihnen gewählten Bots bekommen ihn.",
+  "1ae2161909db0e1c": "Benötigt keine Anmeldung. Nur die von Ihnen gewählten Bots bekommen ihn.",
+  "89699d54032df7ae": "Bots auswählen",
+  "207d82de4a6628f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Er antwortet, mit ", ["count"], " Werkzeug"],
+        "other": ["Er antwortet, mit ", ["count"], " Werkzeugen"]
+      }
+    ]
+  ],
+  "fd46a571200328a2": "Er antwortet und bittet Sie, sich anzumelden.",
+  "cd8b448d16cc90f5": "Er verlangt einen Schlüssel.",
+  "af62919986300637": "Er lehnt diesen Schlüssel ab.",
+  "45303efe803a84ac": "Unter dieser Adresse antwortet etwas, aber kein MCP-Server.",
+  "1c09a4bca30477bd": "Der Befehl läuft, antwortet aber nicht wie ein MCP-Server.",
+  "15006956c8d503e5": "Unter dieser Adresse antwortet nichts.",
+  "195008f2c855bf06": "Er hat nicht rechtzeitig geantwortet.",
+  "d410cf131a082c60": "Dieser Befehl wurde auf dem Computer nicht gefunden.",
+  "edb55980ac804931": "Der Befehl wurde beendet, bevor er antwortete.",
+  "3fb5d35714b53223": ["Auf dem Computer nicht gesetzt: ", ["names"], "."],
+  "807857ef7bfbb399": "Das Gespeicherte hat sich inzwischen geändert. Öffnen Sie es erneut.",
+  "9173525bf061f254": "Dieser Server wurde entfernt.",
+  "a302402d9541b210": "Diese Auswahl wurde inzwischen geändert. Schließen Sie dieses Fenster und sehen Sie sie erneut an.",
+  "f74a165e288701c1": "Ein markierter Bot wurde inzwischen entfernt oder neu erstellt. Schließen Sie dieses Fenster und wählen Sie erneut.",
+  "03dbc4314af1bb67": "Ihre Bots konnten nicht gelesen werden. Es wurde nichts geändert.",
+  "33943dae9c3a93ea": "Die Verbindung wurde getrennt: Prüfen Sie, wer diesen Server hat.",
+  "a3be3daccc601b59": "Speichern fehlgeschlagen. Es wurde nichts geändert.",
+  "95512aa661c21802": "Wer ihn bekommt",
+  "cef70998e7900e64": "Ein Bot, den Sie auslassen, sieht diesen Server nicht und kann ihn nicht verwenden.",
+  "e2a45dd357ebfda2": "Alle Ihre Bots und alle Ihre Threads",
+  "16a7d5f3529a619b": "Auch die, die Sie später erstellen.",
+  "c4c5ffc122c1e8f0": "Nur die, die ich ankreuze",
+  "b8843e3e16e2f1e5": "Dieser Bot existiert nicht mehr oder ist nicht lesbar",
+  "d6d351a65acbabdd": "Deaktiviert",
+  "8475dec9c7cd5e61": "Läuft auf dem Computer",
+  "e5aad568c0bc289c": "Wird geprüft…",
+  "e180f8027a1c3897": "Nicht geprüft",
+  "6ce8f518693645eb": "Antwortet nicht",
+  "66e7eb0c0869f2cd": "Anmeldung nötig",
+  "88a35faef578a394": "Antwortet",
+  "0ade0e9502815faf": "Threads ohne Bot",
+  "0b62e89176b1eb98": "Er verlangt eine Anmeldung. Aktivieren Sie das MCP-Gateway in Labs, um sich anzumelden.",
+  "787ff8767634a4db": "Er verlangt eine Anmeldung: Bis dahin kann ihn kein Bot verwenden.",
+  "a609f6d91ee35842": "Unter seiner Adresse antwortet nichts: Bis dahin kann ihn kein Bot verwenden.",
+  "fb6422fe3bb8defd": "Er ist in den Einstellungen deaktiviert: Kein Bot kann ihn verwenden.",
+  "7e962e6b2db7944e": "Jeder Agent startet diesen Befehl, wenn er ihn braucht.",
+  "dae917cfd77f173f": "Yunoo ist dort angemeldet.",
+  "d3892716b1e7ced8": "Er antwortet.",
+  "bdc7aa37d7e20be2": "Yunoo hat nicht geprüft, ob er antwortet.",
+  "f265322e5f35a9fb": "Testen",
+  "7ddc70d1008349ef": "Von Hand hinzugefügt",
+  "9ffb007b68b93fcb": ["Verwaltet von ", { "i": 1, "v": "v" }, "."],
+  "5b582902ec1cdcf2": "Direkt an seine Adresse.",
+  "d4f010c05a135507": "An einen Befehl auf dem Computer.",
+  "9c75bf55c1f053ee": "Sein Name für Ihre Bots",
+  "bfd442259ac6c9a6": "Yunoo ist auf diesem Computer zu alt, um seine Server hier zu zeigen. Sie stehen in seinen Einstellungen.",
+  "c755f25fcbf61a72": "Ihre Server werden gelesen…",
+  "05db568b8ff82bdd": ["Hier gibt es keinen Server namens ", { "i": 1, "v": "v" }, "."],
+  "2a1ee5c2a78e2f37": "App-Verlauf",
+  "c51eadedd3f3374f": "Noch keine Antwort von der App.",
+  "5fbad847438d5711": "Es hat nicht funktioniert.",
+  "301690fe8d75e944": "Es hat nicht funktioniert, aber die App hat es vielleicht trotzdem ausgeführt.",
+  "7a5c708161148d72": "Unterbrochen: Die App hat es vielleicht erhalten.",
+  "6d6c1cd589331c5b": ["Abgelehnt: ", ["name"], " hat dieses Konto nicht."],
+  "bc5b9340ea5af4b8": "Abgelehnt: Die App war nicht mehr verbunden.",
+  "42d9127cd8dfb975": ["Abgelehnt: ", ["name"], " hat nur Lesen."],
+  "2c300031162b5d02": "Abgelehnt: Die App hat keine solche Aktion.",
+  "5f8218142d73e8e9": "Nicht gesendet: Ihre Antwort stand noch aus.",
+  "43d09db7d3baf49b": "Nicht gesendet: Niemand hat es erlaubt.",
+  "4780dbe4d7153325": "Abgelehnt: zu lang, um es vor dem Erlauben zu lesen.",
+  "57aca13833b63e7f": "Abgelehnt: Vor dem Senden hatte sich etwas geändert.",
+  "c42a1e68b6eb74b6": "Nicht gesendet: Der Bot wurde vorher gestoppt.",
+  "f1ad012a8dca5fca": "Abgelehnt: Ihre Apps waren gesperrt.",
+  "d56c8331b4151c84": "Abgelehnt: Apps waren auf diesem Computer deaktiviert.",
+  "c0cda7e2309d1683": "Abgelehnt: Yunoo konnte nicht erkennen, wer darum bat.",
+  "9cd6af6368f470db": "Nicht gesendet: Composio oder Yunoo hatte ein Problem.",
+  "f8c45940a3d16b59": "Nicht gesendet: Ihr Composio-Tarif hatte keine Aufrufe mehr.",
+  "01c292e8db19604b": "Nicht gesendet: Composio erhielt zu viele Aufrufe auf einmal.",
+  "baeaa671bbaf493a": "Von Composio für dieses Konto abgelehnt.",
+  "4250a53febadf171": "Abgelehnt.",
+  "c1a318e7626aa219": ["auf Bitte von ", ["name"]],
+  "311da8a79477a8cf": [
+    ["count", "plural", { "one": [["count"], "-mal"], "other": [["count"], "-mal"] }]
+  ],
+  "7668e7adc05dd444": "Heute",
+  "9b8768af61c75035": [{ "i": 1, "v": "v" }, " hat nach „", { "i": 2, "v": "v" }, "“ gesucht"],
+  "63e5cecebe09ff51": [{ "i": 1, "v": "v" }, " wollte nach „", { "i": 2, "v": "v" }, "“ suchen"],
+  "9d43a4c9205f96a3": [{ "i": 1, "v": "v" }, " hat in ", { "i": 2, "v": "v" }, " geschrieben"],
+  "c6acd90cb00e0b75": [{ "i": 1, "v": "v" }, " wollte in ", { "i": 2, "v": "v" }, " schreiben"],
+  "40c7b2a5e666605f": [{ "i": 1, "v": "v" }, " hat „", { "i": 2, "v": "v" }, "“ erstellt"],
+  "e84791151ba0fa39": [{ "i": 1, "v": "v" }, " wollte „", { "i": 2, "v": "v" }, "“ erstellen"],
+  "f1e300cb411dcbc4": [{ "i": 1, "v": "v" }, " hat Nachrichten gelesen"],
+  "0491625ab5aaee9b": [{ "i": 1, "v": "v" }, " wollte Nachrichten lesen"],
+  "7106f9e202ca024c": [{ "i": 1, "v": "v" }, " hat Dateien oder Seiten angesehen"],
+  "0087704b26b70dd0": [{ "i": 1, "v": "v" }, " wollte Dateien oder Seiten ansehen"],
+  "f81e686db5d3d3f8": [{ "i": 1, "v": "v" }, " hat einen Kalender angesehen"],
+  "76ee47adfc966489": [{ "i": 1, "v": "v" }, " wollte einen Kalender ansehen"],
+  "5a16e9db28d23677": [{ "i": 1, "v": "v" }, " hat Kontakte oder Firmen nachgeschlagen"],
+  "9c0f650d66629386": [{ "i": 1, "v": "v" }, " wollte Kontakte oder Firmen nachschlagen"],
+  "6a997ee3c7307c1b": [{ "i": 1, "v": "v" }, " hat Aufgaben oder Projekte angesehen"],
+  "c5dc4510a8b9ce0b": [{ "i": 1, "v": "v" }, " wollte Aufgaben oder Projekte ansehen"],
+  "3347e8c99a729cfa": [{ "i": 1, "v": "v" }, " hat eine Nachricht gesendet oder veröffentlicht"],
+  "b2bbdbfd08858f4b": [{ "i": 1, "v": "v" }, " wollte eine Nachricht senden oder veröffentlichen"],
+  "33ff22d7379896e3": [{ "i": 1, "v": "v" }, " hat einen Entwurf vorbereitet"],
+  "633f5614959ef49c": [{ "i": 1, "v": "v" }, " wollte einen Entwurf vorbereiten"],
+  "2b82d71c7412bebe": [{ "i": 1, "v": "v" }, " hat etwas hinzugefügt: ", { "i": 2, "v": "v" }],
+  "56620dddb7f73de9": [{ "i": 1, "v": "v" }, " wollte etwas hinzufügen: ", { "i": 2, "v": "v" }],
+  "f0bd6e33bdd55620": [{ "i": 1, "v": "v" }, " hat etwas geändert: ", { "i": 2, "v": "v" }],
+  "d8698526bca8db79": [{ "i": 1, "v": "v" }, " wollte etwas ändern: ", { "i": 2, "v": "v" }],
+  "96d1410d9c1f194a": [{ "i": 1, "v": "v" }, " hat etwas gelöscht: ", { "i": 2, "v": "v" }],
+  "0c76d6fea9c2178b": [{ "i": 1, "v": "v" }, " wollte etwas löschen: ", { "i": 2, "v": "v" }],
+  "251a9e7224b70e21": [{ "i": 1, "v": "v" }, " hat „", { "i": 2, "v": "v" }, "“ benutzt"],
+  "bbe9a8f721a5d834": [{ "i": 1, "v": "v" }, " wollte „", { "i": 2, "v": "v" }, "“ benutzen"],
+  "73ec5cf56e5e7f9b": [{ "i": 1, "v": "v" }, " hat eine App benutzt"],
+  "900fe42c856fdfeb": [{ "i": 1, "v": "v" }, " wollte eine App benutzen"],
+  "5b6e9b705d61ab77": [
+    "Ihre über Composio verbundenen Apps sind gesperrt seit: ",
+    ["time"],
+    ". Kein Bot kann sie nutzen."
+  ],
+  "4899b90a60ba4fe8": "Die Verbindung wurde unterbrochen: Prüfen Sie den Verlauf, bevor Sie es erneut versuchen.",
+  "f835dcf07261e917": "Der Verlauf konnte nicht gelöscht werden. Versuchen Sie es erneut.",
+  "a22fd8a2626a5f44": "Alle Zeilen werden endgültig gelöscht, für alle Ihre Bots und alle Ihre Apps.",
+  "c2f14b6f184b2d59": "Nach Bot filtern",
+  "475585a29bbc9ea2": "Nach App filtern",
+  "9b079a4e1f7488d5": "Alle Apps",
+  "e34f5a4fafe5b5d9": "Verlauf löschen?",
+  "29c4a33b3eb8c857": "Löschen",
+  "52f1ab683dc8ae37": "Was Ihre Bots dürfen, ändert sich nicht, und Ihre Unterhaltungen mit ihnen bleiben. Yunoo speichert weiterhin, welche Aufgabe wann welches Konto genutzt hat.",
+  "51882032a8cef634": "Verlauf wird gelesen…",
+  "6e4089a51f37a724": "Der Verlauf konnte nicht gelesen werden.",
+  "b62f1ae00fd39c20": "Der Verlauf konnte nicht erneut gelesen werden: Er ist vielleicht nicht mehr aktuell.",
+  "a68d713a0c919850": "Der Verlauf ist leer.",
+  "4bca7aeb07da23c4": "Ältere Einträge konnten nicht gelesen werden. Versuchen Sie es erneut.",
+  "da585e5c7971dc1f": "Jede Zeile wird nach 30 Tagen gelöscht. Bis dahin enthält sie die Wörter einer Suche, den Namen dessen, was ein Bot erstellt, und den Kanal, in den er schreibt. Sie enthält nie den Inhalt Ihrer Nachrichten und Dokumente und auch nicht die Titel dessen, was ein Bot liest.",
+  "464a580496756b87": "Linear, GitHub und Jira, die Yunoo selbst verbindet, stehen hier nicht, ebenso wenig die von Hand hinzugefügten Server.",
+  "5d3764b74aabaf15": "Verlauf löschen",
+  "659c1a78b93c1338": "App-Verlauf",
+  "110b870db0cac0ab": "Was Ihre Bots in den letzten 30 Tagen in Ihren Apps getan haben.",
+  "ff7b11ea252572d9": "Alle Apps sperren",
+  "351f3878e9b8f48c": "Wiederherstellen",
+  "4437a0ddef95142b": "Yunoo konnte nicht feststellen, ob Ihre Apps gesperrt sind.",
+  "b2ba54910d8fecbe": "Yunoo auf diesem Computer ist zu alt, um einen App-Verlauf zu führen. Aktualisieren Sie es zuerst.",
+  "27e62bffbe1a93b3": "Was Ihre Bots getan haben",
+  "79425b28384ad791": "Gesamter Verlauf",
+  "db2bd4a4413b11f0": "Nichts im Verlauf zu dieser App.",
+  "89bec193871c48a1": "Ihre Apps sind gesperrt, aber das konnte nicht gespeichert werden: Wenn Yunoo neu startet, erhalten Ihre Bots sie zurück. Versuchen Sie es erneut.",
+  "1aa551a67282cee5": "Die Verbindung wurde unterbrochen: Prüfen Sie hier, ob Ihre Apps gesperrt sind.",
+  "68f805ed9f737db5": "Ihre Bots verlieren sofort den Zugriff auf alle über Composio verbundenen Apps, auch mitten in einer Aufgabe.",
+  "30c010e1e467fa5b": [
+    "Ihre Bots verlieren sofort den Zugriff auf ",
+    ["names"],
+    ", auch mitten in einer Aufgabe."
+  ],
+  "609fd87480f462dc": "Apps sind auf diesem Computer deaktiviert: Ihre Apps sind weiterhin gesperrt.",
+  "7733beb8761995c6": "Das konnte nicht gespeichert werden: Ihre Apps sind weiterhin gesperrt. Versuchen Sie es erneut.",
+  "527ccde687aff94c": "Ihre Bots erhalten sofort zurück, was Sie ihnen gegeben hatten, außer dem, was Sie inzwischen entzogen haben.",
+  "352f1235ed406cae": "Alle Apps sperren?",
+  "e45836f90581563c": "Sperren",
+  "81c1a833278ad4c2": "Was Sie ihnen gegeben haben, bleibt vermerkt: „Wiederherstellen“ stellt alles wieder her wie zuvor.",
+  "886e8d64e0ab703d": "Was bereits gesendet wurde, lässt sich nicht zurückholen: Die App kann es noch ausführen. Linear, GitHub und Jira, die Yunoo selbst verbindet, werden nicht gesperrt, ebenso wenig die von Hand hinzugefügten Server.",
+  "8ad88dedaecb9e57": "Ihre Apps wiederherstellen?",
+  "e4b4471c9ecd7012": "Was während der Sperre abgelehnt wurde, wird nicht von selbst gesendet."
 }

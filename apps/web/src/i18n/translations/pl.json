@@ -6230,6 +6230,7 @@
   "81cddad25a0e45f4": "Ścieżka w archiwum jest za długa do podglądu.",
   "a8d5b9d8311f2ff6": "Rozpakowane archiwum przekracza limit rozmiaru podglądu lub współczynnika kompresji.",
   "3f88500d7601f8a7": "Ten plik wymaga hasła.",
+  "ee8d0f4b925f4ec4": "Ten plik jest w folderze chronionych botów, a ochrona jest wyłączona lub niekompletna. Włącz ją ponownie, aby odczytać plik.",
   "92b38d7625968c1e": "Nieprawidłowe hasło. Spróbuj ponownie.",
   "8ef0298ad4b4bc51": "Ten plik używa szyfrowania, którego podgląd nie może otworzyć.",
   "87d593f7d18f1d57": "To nie jest czytelne archiwum ZIP.",
@@ -12813,7 +12814,6 @@
   "011b1ef726fa9928": "Przewiń każdą część, aby przeczytać całość.",
   "6c6e16b9488f8b91": "Przewiń, aby przeczytać całość.",
   "66d7c8b47243bc61": ["Przejdź do cytowanej odpowiedzi: ", ["label"]],
-  "68022c0f55362724": ["Przejdź do odpowiedzi, na którą to odpowiada: ", ["label"]],
   "f0dee97ffafeeb7d": ["Wyświetl przywołany tekst asystenta: ", ["label"]],
   "df82478034ae69c6": "Edytuj komentarz do cytatu",
   "5eeb203080dd342c": "Dodaj komentarz do cytatu",
@@ -12834,7 +12834,6 @@
   "3c8a9de1773bb67a": "Odrzucić komentarz?",
   "97585565390197f6": "Odrzuć",
   "abac141768d80661": "Edytuj dalej",
-  "4ba4497d44b69930": "Nie udało się otworzyć cytowanej odpowiedzi",
   "9589508432b3f913": "Kliknij cytat, aby ponowić.",
   "6d81f52fa8882a54": "Zacytowany tekst się zmienił",
   "e6314752a98ebf43": "Wyświetlanie odpowiedzi źródłowej. Zapisany cytat jest bez zmian.",
@@ -12900,6 +12899,18 @@
       }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Przestali odpowiadać: ", ["names"]],
+        "many": ["Przestali odpowiadać: ", ["names"]],
+        "one": [["names"], " przestał odpowiadać"],
+        "other": ["Przestali odpowiadać: ", ["names"]]
+      }
+    ]
+  ],
   "368b2184ebf5b6a5": ["Czekam na odpowiedź: ", ["names"]],
   "5db288e4fb08ece9": ["Czekam na boty: ", ["count"]],
   "2b5aead14cc337e1": ["Wciąż czekam na odpowiedź: ", ["names"]],
@@ -12940,6 +12951,27 @@
       }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " nie musi już odpowiadać"],
+  "93c8f1b882c278b7": ["Są nowe wieści od: ", ["name"]],
+  "60f2681ac069c95e": ["Nie wznowiono: ", ["name"]],
+  "9048022a56d6109e": "Nic nie wysłano",
+  "99b73cdaef7928d7": [["name"], " nie zostaje zatrzymany: późna odpowiedź i tak tu dotrze"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Brak wieści od ", ["count"], " min"],
+        "many": ["Brak wieści od ", ["count"], " min"],
+        "one": ["Brak wieści od ", ["count"], " min"],
+        "other": ["Brak wieści od ", ["count"], " min"]
+      }
+    ]
+  ],
+  "7a65a09c427902de": ["Wznawianie: ", ["name"]],
+  "ee9d759f5a1d54a6": "Wznów",
+  "8f80085ed15f035d": ["Kontynuuj bez: ", ["name"]],
+  "42c173252dd453b3": "Kontynuuj bez niego",
   "07b62455020483b0": "Praca zatrzymana przed odpowiedzią",
   "3ba515343c0e5a36": "To zadanie zamknięto przed odpowiedzią",
   "17f925b37b929c9f": "Czeka na Twoją zgodę",
@@ -13006,8 +13038,6 @@
   "27462e1470f4846e": "Przygotowywanie wprowadzania głosowego",
   "3711f35d0ee40449": "Nadal trwa dołączanie załączonego kontekstu do tej wiadomości.",
   "1d6c2422201ab3f4": "Wyślij ponownie, gdy jego kafelek będzie gotowy.",
-  "62a79f2a27bb1017": ["Odpowiadanie na ", ["titles"]],
-  "4735b9b3b4d00deb": "Odpowiadanie na",
   "10f20fe7ed18a8e2": "Anuluj odpowiedź",
   "c2ed9fa66ed5d5c6": ["Nie udało się uzyskać ścieżki \\\"", ["name"], "\\\""],
   "b5971dabf86941ef": "Wpisz zamiast tego ścieżkę folderu ze znakiem @.",
@@ -13241,6 +13271,7 @@
   "90fb00d7799dd2a1": "Prześlij",
   "41f80cd5e5ee9ff2": "Dalej",
   "5df4ae7aee07f400": "Następne pytanie",
+  "a26d6014a02d2283": "Wróć do proponowanych odpowiedzi",
   "3e6dabf84db3ba18": "Prześlij odpowiedzi",
   "2e34de0062311a6e": "Prześlij odpowiedź",
   "3f3fb47cac945d51": "Zatrzymywanie",
@@ -13248,6 +13279,7 @@
   "5274e0fdc6fa45c5": "Zatrzymywanie…",
   "54ecd49e45235577": "Przerwij",
   "b81daff902d87761": "Poprzednie pytanie",
+  "8f370de93bb74052": "Kontynuowano bez tej odpowiedzi. Jeśli nadejdzie później, pojawi się tutaj",
   "786e36352b17e2bf": "Poprzednie",
   "1c536540feb64924": "Zaktualizuj wiadomość w kolejce",
   "1649ccefd902d891": "Skompaktuj i wyślij",
@@ -14543,8 +14575,24 @@
   "2eb5dc55455e0d27": "(pusta odpowiedź)",
   "afe99176d9110617": "Forkuj z tej odpowiedzi",
   "11fc20f20336b19a": "Odpowiedz na tę odpowiedź",
+  "8976389b36d80ded": "Nie udało się otworzyć cytowanej wiadomości",
+  "e57403cf31560e7d": "Twoja odpowiedź",
+  "12543a98dc52468b": ["Przejdź do wiadomości, której dotyczy odpowiedź: ", ["label"]],
+  "4cc673a4ac420643": "Tej wiadomości już tu nie ma",
+  "a8695ec3c7bc6318": "Z innej rozmowy",
+  "f4edc93b154d3800": "Kciuk w górę",
+  "dd1b83ddc99d5efb": "Serce",
+  "1d7af2c14e0022d7": "Świętowanie",
+  "b7ce6f3b526cf561": "Śmiech",
+  "3a0acd923aa1781c": ["Reakcje: ", ["names"]],
+  "01ec35fdbea477db": "Nie udało się zmienić reakcji",
+  "f1abde33ed49fefd": "Zmień swoje reakcje",
+  "c5b6a80a935c74f0": "Zareaguj na tę wiadomość",
+  "936c4ae43772d524": "Odpowiedz na tę wiadomość",
+  "2dd118c854e9771f": "Nie udało się wczytać cytowanej wiadomości",
+  "2715376094da8114": "Cytowana wiadomość jest niedostępna",
+  "83dac6aba42c1aed": "Mogła zostać usunięta. Zapisany cytat pozostał bez zmian.",
   "f6958f38dc87c712": "Forkuj z tej odpowiedzi",
-  "72f8e14b1246d224": "Odpowiedz na tę odpowiedź",
   "b4d65967585aebbc": ["Przejdź do wiadomości: ", ["text"]],
   "2e428efbedf8ca48": "Poprzednia tura",
   "97997b64983b4f64": "Następna tura",
@@ -14926,12 +14974,7 @@
   "9148aa99d92e4736": "Nie udało się przywrócić stanu wątku.",
   "c1432981b7df3abf": ["Dostawca dla ", ["model"], " jest niedostępny."],
   "bce2fc5cb332bb18": ["Nie udało się przesłać załącznika '", ["name"], "'."],
-  "bb01141792e41958": "Nie udało się wczytać cytowanej odpowiedzi",
   "cc6576da11011395": "Wczytaj wcześniejsze tury, a potem kliknij cytat, aby spróbować ponownie. Zapisany cytat jest bez zmian.",
-  "19eaab0f8c742cb5": "Cytowana odpowiedź jest niedostępna",
-  "908cb49cd4195300": "Mogła zostać usunięta. Zaznaczony tekst jest nadal zapisany w Twoim cytacie.",
-  "93df0db4a795b0c2": "Cytat nie odnosi się do odpowiedzi asystenta",
-  "8b12cec191057d09": "Zaznaczony tekst jest nadal zapisany w Twoim cytacie.",
   "0114626b2f60c7b9": ["Kompaktuje automatycznie przy około ", ["tokens"], " tokenów."],
   "6aa6204471bcf63b": "Kontekst kompaktuje się automatycznie, gdy trzeba.",
   "599230b637e5b1a8": "Oczekiwanie na serwer, zanim będzie można wysłać załączniki plików",
@@ -16301,6 +16344,10 @@
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
   "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "f9069de91ef70184": "Odpowiedź nie została wysłana",
+  "ca96203107244d9d": ["Odpowiedzi dla: ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Twoja odpowiedź dla: ", ["name"]],
+  "2809aeaf6482b9b8": "Twoja odpowiedź",
+  "0efe255f0b681e79": ["Wyślij odpowiedź do: ", ["name"]],
   "4b572219b313cbf6": ["Uruchomiona przez ", ["item"]],
   "f17daf52bb2f774b": "Zatrzymały się z tego samego powodu i każde czeka na Ciebie. Ta wiadomość dotyczy ostatniego.",
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
@@ -16608,6 +16655,7 @@
     "?"
   ],
   "e72fde0355deef79": "Wyślij odpowiedź",
+  "709c1330fdb69056": "Inna odpowiedź",
   "d7d74ac6a9f96f6a": "Zatrzymaj",
   "25f457f910ba96b7": "Zalecane",
   "7d40793b2ec54d9a": "Na to pytanie nie można już odpowiedzieć tutaj. Otwórz wątek, aby kontynuować.",
@@ -17467,6 +17515,159 @@
   "41fe38af8bdc565f": "Podlinkowany prompt gotowy",
   "714402c8d99aa6d8": "Ten wątek ma już wersję roboczą. Zastąpić ją podlinkowanym promptem?",
   "dde8a7d665e59257": "Zastąp wersję roboczą",
+  "68553df32186312c": [
+    "Brakuje połączenia botów z ",
+    { "i": 1, "v": "v" },
+    ". Te boty nie mogą pracować: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "6b04c6f35946050d": "Połącz",
+  "f2eb09d811b6dfb2": [
+    { "i": 1, "v": "v" },
+    " pracuje z pełnym dostępem: może używać wszystkich Twoich aplikacji, nie tylko tego, co tu dostaje."
+  ],
+  "fa023bc8decfe428": [
+    { "i": 1, "v": "v" },
+    " pracują z pełnym dostępem: mogą używać wszystkich Twoich aplikacji, nie tylko tego, co tu dostają."
+  ],
+  "c244dbd55b582c1e": "Chroń moje aplikacje",
+  "dcb771f00ca00aa1": "Yunoo nie potrafi jeszcze chronić Twoich aplikacji na tym komputerze.",
+  "49fe75854bf10e34": "Twoje aplikacje są chronione",
+  "849a58adb5d28a99": "Rozłączyć GitHub?",
+  "84b2034bd50f5892": "Twoje boty opuściły GitHub",
+  "ee5e328af5b00f7b": "Boty nadal pracują, ale nie wypchną swojej pracy, dopóki nie połączysz go ponownie.",
+  "2dda6b3f9d4c5a49": "Chroń moje aplikacje",
+  "29c4974bc26f1253": "Bot, który już pracuje, przejdzie na ukryte konto w następnej turze. To, co uruchomił wcześniej, zachowa Twoje konto, aż się zakończy lub to zatrzymasz.",
+  "61dddc9a40aa3b8f": "Yunoo tworzy na tym komputerze ukryte konto dla Twoich botów. Nigdy nie musisz go otwierać. Boty zachowują Twoje projekty, ale używają tylko aplikacji, które im dasz, nawet z pełnym dostępem.",
+  "dbdd4675884b735d": [
+    "Yunoo tworzy na ",
+    { "i": 1, "v": "v" },
+    " ukryte konto dla Twoich botów. Nigdy nie musisz go otwierać. Boty zachowują Twoje projekty, ale używają tylko aplikacji, które im dasz, nawet z pełnym dostępem."
+  ],
+  "96f51fcc0ae28a13": "Skopiuj polecenie",
+  "05caa741db95a882": "Później",
+  "e26893153ef0ce42": [
+    "Nie uruchomią się: ",
+    { "i": 1, "v": "v" },
+    ". Ich dostawca zawiera Twój klucz API lub adres, w Ustawieniach, Dostawcy."
+  ],
+  "36f1d845f3da6fbc": [
+    "Nie uruchomią się: ",
+    { "i": 1, "v": "v" },
+    ". Chronione boty działają tylko z Claude i Codex."
+  ],
+  "be422bfd102b3837": [
+    "Uruchomią się bez niektórych ustawień dostawcy (",
+    { "i": 1, "v": "v" },
+    "): ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "5c001695a4260fea": [
+    "Yunoo nie może odczytać pliku ",
+    { "i": 1, "v": "v" },
+    ", więc nie wie, czy się uruchomią."
+  ],
+  "4e939f20b554e5ad": "Zaplanowane zadania, które nadal będą działać na Twoim koncie, choć mógł je napisać bot:",
+  "a7bf13c303d4ef90": "W terminalu na tym komputerze uruchom to polecenie: zapyta o hasło komputera. Potem to okno przejdzie dalej samo.",
+  "147396b23454f5b2": [
+    "W terminalu na ",
+    { "i": 1, "v": "v" },
+    " uruchom to polecenie: zapyta o hasło tamtego komputera. Potem to okno przejdzie dalej samo."
+  ],
+  "7aa50076d40ef3ee": "Raz wpisujesz hasło tego komputera, w jego własnym oknie. Yunoo nigdy go nie widzi.",
+  "a55a2fa5fa7f9df4": [
+    "Ktoś raz wpisuje hasło ",
+    { "i": 1, "v": "v" },
+    ", na jego ekranie. Yunoo nigdy go nie widzi."
+  ],
+  "d31d629189bdbfb8": [
+    "Ponownie łączysz ",
+    { "i": 1, "v": "v" },
+    " dla swoich botów. Wszystkie dzielą to połączenie."
+  ],
+  "229e6f119a8db799": "Boty nie używają już Twoich kluczy SSH: łączysz je z GitHubem, ze wszystkimi repozytoriami wybranego konta.",
+  "858f7d9fa54a2f8c": "Dzielą jedno konto, więc bot może czytać wątki innych.",
+  "048f020bf19f6b50": "Yunoo nie mogło zacząć. Nic się nie zmieniło: spróbuj ponownie.",
+  "2a3a62c84f440f20": "Przygotowanie",
+  "a2d8a5e0c66930cb": "Wpisz hasło tego komputera",
+  "89358e61b72e7631": ["Wpisz hasło ", { "i": 1, "v": "v" }],
+  "c82fd6fe4455d12f": "Włączanie ochrony aplikacji",
+  "71b05da7cce05b37": "Yunoo przygotowuje Claude i Codex dla Twoich botów. Pierwsze pobieranie może potrwać kilka minut. Nic się jeszcze nie zmieniło.",
+  "c2c81bfc01a91c88": "To trwa dalej, nawet jeśli zamkniesz to okno.",
+  "87cbae391ec76ee3": "Jego okno mogło otworzyć się za Yunoo.",
+  "dfafdf296156f840": ["Okno, które o nie pyta, jest na ekranie ", { "i": 1, "v": "v" }, "."],
+  "4a74e3baeff131d2": "Twoje aplikacje nie są chronione",
+  "3078e143c9977f1c": "Hasło nie zostało podane, więc nic się nie zmieniło: boty pracują jak wcześniej i z pełnym dostępem nadal mogą używać wszystkich Twoich aplikacji.",
+  "f614fd885b8ed7ae": "Komputer nie przyjął tego hasła albo to konto nie może go zmieniać. Nic się nie zmieniło: boty pracują jak wcześniej.",
+  "0e2988212144170c": "Nikt nie wpisał hasła w ciągu dziesięciu minut, więc nic się nie zmieniło: boty pracują jak wcześniej.",
+  "4075d6c8a65eb0a8": "Nie udało się pobrać Claude i Codex dla botów. Sprawdź połączenie komputera z internetem. Nic się nie zmieniło: boty pracują jak wcześniej.",
+  "5406a0237899ac91": "Komputer nie mógł włączyć ochrony. Boty pracują jak wcześniej.",
+  "ec84ac117c5dae81": "Zamknij",
+  "9092a1b2355dd4bb": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń „GitHub CLI” na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje aplikacje GitHub"
+    },
+    ": spowoduje to też wylogowanie tych, których używasz samodzielnie."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń przekazany im token na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje tokeny GitHub"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń „GitHub CLI” na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje aplikacje GitHub"
+    },
+    ", co wyloguje też te, których używasz samodzielnie, i usuń każdy przekazany im token na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "Twoje tokeny GitHub"
+    },
+    "."
+  ],
+  "531ba76cfadc99b0": "Co obejmuje ochrona",
+  "06294a2831b9945b": "Boty pracują na ukrytym koncie komputera. Nie mogą otwierać Twoich plików ani plików Yunoo i używają aplikacji tylko w zakresie, który im dasz, nawet z pełnym dostępem.",
+  "1d62317b9d6952af": "Czego nie obejmuje",
+  "da773dc4c8fddbfd": "Oddziela boty od Ciebie, a nie od siebie nawzajem. Dzielą jedno konto oraz po jednym połączeniu z Claude, Codex i GitHub: bot może czytać wątki pozostałych.",
+  "0f0d6a57947e146a": "Historia pokazuje tylko to, co przechodzi przez Yunoo. Nie ma w niej tego, co bot robi inaczej, na przykład z GitHub w swoim terminalu.",
+  "2b7700487bacc73d": "Twoje wątki bez bota pozostają na Twoim własnym koncie.",
+  "240d05974f722c1b": "Na razie działa tylko w systemie Linux.",
+  "ba0cfbf6e9e4c85d": "Skopiuj szczegóły dla pomocy",
+  "3d02f9cc3237bee9": "Nie udało się rozłączyć GitHub: boty mogą nadal mieć dostęp. Spróbuj ponownie.",
+  "f8f7f72d105dff1a": "Od następnej tury boty używają Twoich aplikacji tylko w zakresie, który im dajesz, z wyjątkiem tego, co uruchomiły wcześniej.",
+  "2b459474aae08e6f": "Gotowe",
+  "77cd103dfe460887": [
+    "Brakuje ",
+    { "i": 1, "v": "v" },
+    ". Do czasu połączenia te boty nie mogą pracować: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "21903319f1af5a20": [
+    "Brakuje ",
+    { "i": 1, "v": "v" },
+    ". Do czasu połączenia te boty nie mogą pracować: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "476ebf05b2f63d29": "Brakuje GitHuba: boty pracują, ale nie wypchną swojej pracy, dopóki go nie połączysz.",
   "a5f8407d3022c4c2": "Kod",
   "25aabb11cf5057a7": "Testy",
   "5adf6b20efd9050f": "Makiety",
@@ -20697,6 +20898,102 @@
     "."
   ],
   "c543e53f7fef2e1e": "Rozłączyć Composio?",
+  "66a51be3780f5d1c": "Twój plan Composio nie ma już wywołań",
+  "aa5e71bf20f79910": ["Wstrzymane dla wszystkich Twoich botów: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Jedno z Twoich połączeń z ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }]
+  ],
+  "34b1be04beb93da8": [
+    "Połączenie z ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }]
+  ],
+  "3edbd2a160e9a371": "To urządzenie może tylko odczytywać. Połącz ponownie z urządzenia, które może zarządzać Twoimi połączeniami.",
+  "e41d4e748075541f": ["Zobacz ", ["name"], " w Atelier"],
+  "f39a84c8b61c1985": "To, co Yunoo łączy samodzielnie, działa dalej: Linear, GitHub i Jira nie korzystają z Composio.",
+  "547786c0d7f32f82": "Twoje aplikacje wznowią działanie, gdy plan znów będzie miał wywołania: przy najbliższym odnowieniu albo po zmianie planu. Composio nie podaje daty.",
+  "b4ded5a71bee2ffa": "Zachowują dostęp na czas po ponownym połączeniu.",
+  "b6f11f0648091a88": ["Zauważono: ", ["date"], "."],
+  "9bcc89f38250d9a2": "Sprawa załatwiona: nie trzeba już nic robić.",
+  "f17e281f4b3b1f37": "Wstrzymane",
+  "ec506d1d8c1bd26b": [["names"], " i inne boty (", ["count"], ")"],
+  "d011e408bb77e535": [["names"], " i inne aplikacje (", ["count"], ")"],
+  "a45dfb0cc13af038": "Żaden bot z niego nie korzysta.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot nie może już z niego korzystać."],
+        "few": [["count"], " boty nie mogą już z niego korzystać."],
+        "many": [["count"], " botów nie może już z niego korzystać."],
+        "other": [["count"], " bota nie może już z niego korzystać."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " nie może już z niego korzystać."],
+        "few": [["names"], " nie mogą już z niego korzystać."],
+        "many": [["names"], " nie mogą już z niego korzystać."],
+        "other": [["names"], " nie mogą już z niego korzystać."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Zaloguj się na to samo konto: Twoje boty zachowują dostęp.",
+  "f4facb3e0bee5f18": [
+    "Połączenie ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "Połączenie konta ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "Połączenie ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    " (zauważono: ",
+    ["date"],
+    ")."
+  ],
+  "655eed477c5f8434": [
+    "Połączenie konta ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    " (zauważono: ",
+    ["date"],
+    ")."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Twój plan Composio nie ma już wywołań: żaden bot nie może korzystać z ",
+    ["name"],
+    ", dopóki znów ich nie będzie."
+  ],
+  "0fb71d7ccff07972": ["Połącz ponownie ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Zobacz mój plan",
+  "0c98d6c806016be6": [
+    "Twój plan Composio nie ma już wywołań. Wstrzymane, dopóki znów ich nie będzie: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio nie przyjmuje już Twojego klucza. Wstrzymane, dopóki nie podasz go ponownie: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Podaj klucz ponownie",
   "b4bd6f26f8ec8ed0": "Twoje konta pozostają w Composio: Yunoo ich nie usuwa. Z kluczem do tego samego konta każdy bot odzyska swoje prawa.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },
@@ -22219,7 +22516,6 @@
   "6cf55bab5d92fa90": "Uruchom ponownie i włącz",
   "46d479d1b152442f": ["Zapisano ", ["server"]],
   "d4a54e392cc7b9aa": ["Dodano ", ["server"]],
-  "f59c4eab59b5c8dd": "Dodaj serwer MCP",
   "d3262164682ff1f5": ["Edytuj ", ["server"]],
   "c345db6c722a6da6": ["Dodaj ", ["server"], " do Yunoo"],
   "dbb90b89a7c202b2": "Jak Yunoo się z nim łączy",
@@ -22236,7 +22532,6 @@
   "a8f1086a51ee475d": "Usuń zmienną",
   "4a679846e2fac305": "Każdy agent dostaje go od Yunoo. Własna konfiguracja agenta pozostaje bez zmian.",
   "c6441dec648218e1": "Każdy agent w tym środowisku go dostaje.",
-  "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argumenty, jeden na wiersz",
   "6447d18e36447191": "Nagłówki",
   "9cdd790f59a62a8e": "Zmienne środowiskowe",
@@ -22262,7 +22557,6 @@
   "7cdd2d273988c65d": "Endpoint tokenów, jeśli nie pod adresem wystawcy",
   "27b44316eab62b46": "Dodaj serwer",
   "7e7e4063aac9b4f7": "Yunoo ma już serwer o tej nazwie.",
-  "d5ae1220fef464ca": "Użyj małych liter, cyfr, - i _, zaczynając od litery.",
   "b8f689eb90bde889": "Wpisz polecenie, które uruchamia serwer.",
   "5997d8db800cf069": "Wpisz URL serwera.",
   "eed34bc76fe74838": "Wpisz URL http:// lub https://.",
@@ -23962,6 +24256,17 @@
   "acceecbca182eb36": "Szukaj checkoutów",
   "5e169fb3b957638c": "Zakres projektów",
   "3a062e698b951ddc": "Niedostępny projekt",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Ustawienia dla"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -25784,6 +26089,7 @@
   "009cca2f3dd7fb4d": "Czat",
   "057b5e3a90013be0": "Diffy i pull requesty",
   "6cc80e231e32f6d3": "Skróty klawiszowe",
+  "4aac025c9927ce3a": "Ochrona aplikacji",
   "c1d65ff684515b18": "Zaplanowane zadania",
   "6d094f19f872ffda": "Narzędzia",
   "d539069ef50b4453": "Kontrola wersji i zgłoszenia",
@@ -25991,6 +26297,7 @@
   "27c0cd860622936f": "Udostępnianie pull requestów",
   "83842e5b2c69636a": "Połączenie z Composio",
   "a4e03367bbb48e1a": "composio klucz api połącz rozłącz zmień aplikacje gmail slack notion boty",
+  "59a1c30f80964144": "chroń moje aplikacje boty ukryte konto pełny dostęp claude codex github logowanie połącz ponownie",
   "f820aa6f07a35735": "Dostawcy sekretów",
   "59dec694d3e79544": "1password sejf poświadczenia klucz api",
   "1530004d22f67c92": "Dodaj dostawcę sekretów",
@@ -27334,6 +27641,77 @@
   "1169c7b1e8bea9b6": "Rozłącz…",
   "321aabe084aaaa04": ["Rozłącz ", ["name"], "…"],
   "7ffdac6a3cb79f02": "Dokończ w przeglądarce",
+  "9e222167f632a862": ["Wklej kod, który podaje ", { "i": 1, "v": "v" }],
+  "9fb0ca26c26e1b74": ["Strona ", { "i": 1, "v": "v" }, " się nie otworzyła. Spróbuj ponownie."],
+  "f48788ad8e13756e": "Kod nie dotarł do Yunoo. Spróbuj ponownie.",
+  "7dbf56c72df286e7": "Nie udało się połączyć GitHuba. Komputer, na którym działa Yunoo, potrzebuje GitHub CLI 2.106 lub nowszego, zainstalowanego dla wszystkich kont.",
+  "371fc3816993fa9b": ["Nie udało się połączyć ", { "i": 1, "v": "v" }, ". Spróbuj ponownie."],
+  "72430185a00d183a": ["Połączenie botów z ", { "i": 1, "v": "v" }, " wygasło."],
+  "42067a5021767cc8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inny bot"],
+        "few": [["count"], " inne boty"],
+        "many": [["count"], " innych botów"],
+        "other": [["count"], " innego bota"]
+      }
+    ]
+  ],
+  "d72438dfca26e88a": "Wszystkie boty, aby wypychać pracę",
+  "a79e08d14eb478b6": "Gotowe",
+  "05f08931f61852e4": "Teraz",
+  "73cd85b7da783ede": "Następnie",
+  "650e0e6413567c76": "Połączono",
+  "8428575e6911cdac": "Sprawdzanie",
+  "000465880319867c": "Nie sprawdzono",
+  "81e369835393ab2c": "Połączenie wygasło: boty pracują, ale nie mogą wypchnąć swojej pracy.",
+  "5e21034d8605cd6d": "Brak połączenia: boty pracują, ale nie mogą wypchnąć swojej pracy.",
+  "e282e68362ec2594": "Wygasło",
+  "a04666410f63ec76": "Nie zainstalowano",
+  "3071f1f909294961": "Nie połączono",
+  "a9a030e84b2af9e8": "Skopiowano",
+  "d9daa4f6cf941fd5": "Nie udało się skopiować.",
+  "ca8dd4e6d1e4bcdc": "Bot, który zaczął pracować w trakcie próby, wróci na ukryte konto w następnej turze. To, co uruchomił wcześniej, zachowa Twoje konto, aż się zakończy lub to zatrzymasz.",
+  "8ed533129721219d": "Nie podano hasła, więc nic się nie zmieniło: aplikacje są nadal chronione.",
+  "0f593cb1a2a1cc90": "Komputer nie przyjął tego hasła albo to konto nie może zmienić ochrony. Nic się nie zmieniło: aplikacje są nadal chronione.",
+  "3fbdb59f8a2c7702": "Nikt nie wpisał hasła w ciągu dziesięciu minut, więc nic się nie zmieniło: aplikacje są nadal chronione.",
+  "01476922c209ffbc": "Komputer nie mógł wyłączyć ochrony, więc nadal jest włączona. Być może trzeba będzie ponownie połączyć boty.",
+  "cb0474415ca9c89f": "Boty znów pracują na Twoim koncie, ale komputer nie mógł usunąć całego ich konta. Aby dokończyć, uruchom to polecenie w jego terminalu.",
+  "5bdb6346653cf749": "Twoje aplikacje są nadal chronione",
+  "41bc9b51d892c96a": "Ochrona jest wyłączona, ale nie dokończono",
+  "29f23cb5bc42412f": "Ochrona jest wyłączona",
+  "b3530bbb13ff6845": "Twoje boty znów pracują na Twoim koncie.",
+  "dbc7eb90dc5355f7": "Wyłączyć ochronę?",
+  "d9985b80a571d8d8": "Boty wrócą na Twoje konto na tym komputerze. Te z pełnym dostępem znów będą mogły używać wszystkich aplikacji.",
+  "a1cda79c4bb153d8": [
+    "Boty wrócą na Twoje konto na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Te z pełnym dostępem znów będą mogły używać wszystkich aplikacji."
+  ],
+  "ebd53a008f288241": "To, co teraz robią, zostanie przerwane i stracą połączenie z GitHub.",
+  "71352c61c50bb141": "W terminalu na tym komputerze uruchom to polecenie: poprosi o hasło komputera. Potem to okno zamknie się samo.",
+  "1175f5830d8b4e6b": [
+    "W terminalu na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " uruchom to polecenie: poprosi o hasło tamtego komputera. Potem to okno zamknie się samo."
+  ],
+  "6bdeca91e3b521af": "Wpisujesz raz hasło tego komputera.",
+  "e1b5d76644842bb4": [
+    "Ktoś raz wpisuje hasło komputera ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " na jego ekranie."
+  ],
   "fc73a1b7a81a0aa6": "Sprawdzanie w Composio, czy logowanie zostało ukończone",
   "a93f44f6e6fec7c9": "Otwórz ponownie",
   "0641f6cc4d790114": [
@@ -27372,6 +27750,155 @@
       "v": "v"
     }
   ],
+  "8c0ef86e4d194f66": ["Zakończ bez ", { "i": 1, "v": "v" }],
+  "0d53bbae65a5773b": "Połączenia Twoich botów",
+  "6f852174b6422362": "Historia",
+  "fcfca3d7fb14ef0a": "Co Twoje boty zrobiły w Twoich aplikacjach przez ostatnie 30 dni.",
+  "9ff60b0117b6f3a5": "Odetnij wszystkie aplikacje",
+  "fe81953804d97b08": "Wszystkie aplikacje są odcięte",
+  "13ba3c43143270c3": "Twoje boty natychmiast tracą dostęp do wszystkich aplikacji połączonych przez Composio, dopóki go nie przywrócisz.",
+  "c9fb6128b1aebade": "Twoje boty nie mogą używać żadnej aplikacji połączonej przez Composio, dopóki nie przywrócisz im dostępu.",
+  "d7e3ff9c439d1416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Połączenie wygasło: ", ["names"], " nie może pracować."],
+        "few": ["Połączenie wygasło: ", ["names"], " nie mogą pracować."],
+        "many": ["Połączenie wygasło: ", ["names"], " nie mogą pracować."],
+        "other": ["Połączenie wygasło: ", ["names"], " nie mogą pracować."]
+      }
+    ]
+  ],
+  "68628bab982f7cbd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Brak połączenia: ", ["names"], " nie może pracować."],
+        "few": ["Brak połączenia: ", ["names"], " nie mogą pracować."],
+        "many": ["Brak połączenia: ", ["names"], " nie mogą pracować."],
+        "other": ["Brak połączenia: ", ["names"], " nie mogą pracować."]
+      }
+    ]
+  ],
+  "c905e9d819ee93f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Niezainstalowane dla Twoich botów: ", ["names"], " nie może pracować."],
+        "few": ["Niezainstalowane dla Twoich botów: ", ["names"], " nie mogą pracować."],
+        "many": ["Niezainstalowane dla Twoich botów: ", ["names"], " nie mogą pracować."],
+        "other": ["Niezainstalowane dla Twoich botów: ", ["names"], " nie mogą pracować."]
+      }
+    ]
+  ],
+  "e9bd50f0aa073c92": "Połącz środowisko, aby zobaczyć, jak chronione są jego aplikacje.",
+  "6a8f423de9f886b9": "Ochrona aplikacji",
+  "d89b19f2e4a293e8": "Ukryte konto dla botów, które nie może otwierać Twoich aplikacji ani Yunoo.",
+  "3ec68ce6ee6de338": [
+    "Yunoo na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " jest zbyt stare, aby chronić aplikacje z tego miejsca. Najpierw je zaktualizuj."
+  ],
+  "6905a95882824203": [
+    "To połączenie nie ma uprawnień, aby zobaczyć, jak chronione są aplikacje na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a97e6dbb3571f194": "Nie udało się odczytać stanu ochrony.",
+  "b85c1b0a99ea6303": "Odczytywanie stanu ochrony…",
+  "67854ba5fd5ec6e1": "Boty pracują na ukrytym koncie tego komputera.",
+  "bb1ab37f39600728": "Boty pracują na ukrytym koncie tego serwera.",
+  "63b84a75251eb962": [
+    "Co obejmuje ochrona, a czego nie:",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "dowiedz się więcej"
+      }
+    }
+  ],
+  "6d2013cf89c51729": "Wyłączanie ochrony",
+  "0a9b329b1e0bcf57": "Włączona",
+  "67457ac837b903b1": "Wyłączona na tym serwerze",
+  "c390e88644eca745": "Wyłączona",
+  "a554ef4174462273": "Boty wracają na Twoje konto.",
+  "476e0868fc503b29": "Boty mogą korzystać z Twoich aplikacji tylko w zakresie, który im dajesz.",
+  "d0e4fcdce3a09ae2": [
+    "Od ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Boty mogą korzystać z Twoich aplikacji tylko w zakresie, który im dajesz."
+  ],
+  "86169829929aa002": "Aby chronić ten komputer, uruchom to polecenie w jego terminalu. Raz poprosi o sudo.",
+  "34c1dc0f49304a52": "Aby chronić ten serwer, uruchom to polecenie w jego terminalu. Raz poprosi o sudo.",
+  "0e6459265dd06995": "Wyłącz",
+  "625008237eaf89de": "Bot z pełnym dostępem mógłby używać wszystkich aplikacji, wykraczając poza to, co mu dasz.",
+  "763f2b5c3e88433b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pracuje z pełnym dostępem: może używać wszystkich aplikacji, wykraczając poza to, co dajesz."
+  ],
+  "0a5eb8d58d1b8f73": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pracują z pełnym dostępem: mogą używać wszystkich aplikacji, wykraczając poza to, co im dajesz."
+  ],
+  "0bf3a3dfc7c35382": "Yunoo próbowało ją wyłączyć, ale bez powodzenia.",
+  "edcdf53df360a8d2": "Po wyłączeniu zostało coś do sprawdzenia, na przykład pliki botów.",
+  "85291fccd0218df8": [
+    "Nie udało się w całości usunąć konta botów. Aby dokończyć, uruchom w jego terminalu: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7c9bfdc42b874e72": "Skopiuj szczegóły",
+  "ab33599680d7c437": "Chwileczkę…",
+  "58fa2a39cbd1a2d7": "Otwórz stronę ponownie",
+  "8f908fae073f9331": [
+    "Połącz ponownie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dla swoich botów"
+  ],
+  "10b37ff68383399e": ["Połącz ", { "i": 1, "v": "v" }, " dla swoich botów"],
+  "453e9a1b849e76e8": ["Twoje boty nie mają jeszcze ", { "i": 1, "v": "v" }],
+  "18e408fd389d4a2c": [
+    "Uruchom to polecenie w terminalu na komputerze, na którym działa Yunoo: zainstaluje im ",
+    { "i": 1, "v": "v" },
+    ". Potem to okno przejdzie dalej samo."
+  ],
+  "20464a67a9179c47": "Aby wypychać swoją pracę, boty potrzebują własnego dostępu do GitHuba. Zezwalasz raz, w przeglądarce. Otwiera on wszystkie repozytoria wybranego konta.",
+  "85a2275c56f78e36": [
+    "Boty pracują teraz na ukrytym koncie: potrzebują własnego połączenia z ",
+    { "i": 1, "v": "v" },
+    ". Wszystkie je dzielą."
+  ],
+  "5467d8de36305f18": ["Wpisz ten kod na stronie ", { "i": 1, "v": "v" }, ", a potem wyraź zgodę."],
+  "9d1a3abe8311d089": ["Skopiuj kod i otwórz ", { "i": 1, "v": "v" }],
+  "a097fb8f9bb53a31": ["Otwórz ", { "i": 1, "v": "v" }],
+  "5c1eae56a2ff5d9b": "Potwierdź",
   "42a2449bcecc69d8": "Dodaj konto",
   "ff36948237583c00": "Ustawienia Composio",
   "1eb7a1558fd1087c": "Osiągnięto limit Composio: ta lista może być nieaktualna.",
@@ -28371,5 +28898,201 @@
     " to używa."
   ],
   "5e66bd513bb7d3f9": "Wysyłane do aplikacji, jej własnymi słowami",
-  "17861e61f88936a8": "Nic nie zostało wysłane: to, co pokazywała karta, nie jest już aktualne."
+  "17861e61f88936a8": "Nic nie zostało wysłane: to, co pokazywała karta, nie jest już aktualne.",
+  "7b53bc5132022c61": "Dodaj serwer ręcznie",
+  "85a52700c61c0ced": "Adres",
+  "2f07bc8602bee869": "Klucz, jeśli go wymaga",
+  "3ed55b13358a3c27": "Usuń zapisany klucz",
+  "9650d94f88468623": "Argumenty, po jednym w wierszu",
+  "4525a61fd456ae86": "Dla narzędzia spoza Composio: Twojego lub kolegi z pracy.",
+  "14c3713945588acc": "Dostają go tylko wybrane przez Ciebie boty.",
+  "89c5986bf44f50e6": "Klucz, jeśli go wymaga",
+  "b242b18b1e0292fd": "Więcej opcji",
+  "d9dbe708796a183a": [
+    { "i": 1, "v": "v" },
+    " ukrywa to, co zapisano i co może zawierać klucz. Zostaw, aby zachować, albo wpisz całość od nowa."
+  ],
+  "1d86fa069a984b62": "Polecenie działa na komputerze tylko na czas tej próby.",
+  "7c56f79945b8c2fe": "Dodaj mimo to",
+  "c3efcb7958d35246": "Zapisz mimo to",
+  "db2d3157d47dd6ec": "Wypróbuj",
+  "162b699cf1dbc0dc": "Część jest ukryta. Wpisz całość od nowa.",
+  "3ffea7066a0a8e12": "Ta nazwa jest za długa.",
+  "c8e45b3fda9e4b62": "Wpisz nazwę.",
+  "f33555f8ef9924ba": "Nic nie odpowiada pod jego adresem. Yunoo zachowuje logowanie.",
+  "6ed922d0c5f7fe0d": "Używa ustawionych tu nagłówków. Dostają go tylko wybrane przez Ciebie boty.",
+  "1ae2161909db0e1c": "Nie wymaga logowania. Dostają go tylko wybrane przez Ciebie boty.",
+  "89699d54032df7ae": "Wybierz boty",
+  "207d82de4a6628f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Odpowiada, narzędzia: ", ["count"]],
+        "other": ["Odpowiada, narzędzia: ", ["count"]]
+      }
+    ]
+  ],
+  "fd46a571200328a2": "Odpowiada i prosi o zalogowanie.",
+  "cd8b448d16cc90f5": "Wymaga klucza.",
+  "af62919986300637": "Odrzuca ten klucz.",
+  "45303efe803a84ac": "Coś odpowiada pod tym adresem, ale nie jest to serwer MCP.",
+  "1c09a4bca30477bd": "Polecenie działa, ale nie odpowiada jak serwer MCP.",
+  "15006956c8d503e5": "Nic nie odpowiada pod tym adresem.",
+  "195008f2c855bf06": "Nie odpowiedział na czas.",
+  "d410cf131a082c60": "Nie znaleziono tego polecenia na komputerze.",
+  "edb55980ac804931": "Polecenie zakończyło się, zanim odpowiedziało.",
+  "3fb5d35714b53223": ["Nieustawione na komputerze: ", ["names"], "."],
+  "807857ef7bfbb399": "Zapisane dane zmieniły się w międzyczasie. Otwórz ponownie.",
+  "9173525bf061f254": "Ten serwer został usunięty.",
+  "a302402d9541b210": "Ktoś zmienił ten wybór w międzyczasie. Zamknij to okno i sprawdź ponownie.",
+  "f74a165e288701c1": "Zaznaczony bot został w międzyczasie usunięty lub utworzony na nowo. Zamknij to okno i wybierz ponownie.",
+  "03dbc4314af1bb67": "Nie udało się odczytać botów. Nic nie zmieniono.",
+  "33943dae9c3a93ea": "Połączenie zostało przerwane: sprawdź, kto ma ten serwer.",
+  "a3be3daccc601b59": "Nie udało się zapisać. Nic nie zmieniono.",
+  "95512aa661c21802": "Kto go dostaje",
+  "cef70998e7900e64": "Pominięty bot nie widzi tego serwera i nie może go używać.",
+  "e2a45dd357ebfda2": "Wszystkie boty i wszystkie wątki",
+  "16a7d5f3529a619b": "Także te, które utworzysz później.",
+  "c4c5ffc122c1e8f0": "Tylko te, które zaznaczę",
+  "b8843e3e16e2f1e5": "Ten bot już nie istnieje albo nie można go odczytać",
+  "d6d351a65acbabdd": "Wyłączony",
+  "8475dec9c7cd5e61": "Działa na komputerze",
+  "e5aad568c0bc289c": "Sprawdzanie…",
+  "e180f8027a1c3897": "Niesprawdzony",
+  "6ce8f518693645eb": "Nie odpowiada",
+  "66e7eb0c0869f2cd": "Wymaga logowania",
+  "88a35faef578a394": "Odpowiada",
+  "0ade0e9502815faf": "Wątki bez bota",
+  "0b62e89176b1eb98": "Wymaga logowania. Włącz bramę MCP w Labs, aby się zalogować.",
+  "787ff8767634a4db": "Wymaga logowania: do tego czasu żaden bot nie może go używać.",
+  "a609f6d91ee35842": "Nic nie odpowiada pod jego adresem: do tego czasu żaden bot nie może go używać.",
+  "fb6422fe3bb8defd": "Jest wyłączony w ustawieniach: żaden bot nie może go używać.",
+  "7e962e6b2db7944e": "Każdy agent uruchamia to polecenie, gdy go potrzebuje.",
+  "dae917cfd77f173f": "Yunoo jest w nim zalogowane.",
+  "d3892716b1e7ced8": "Odpowiada.",
+  "bdc7aa37d7e20be2": "Yunoo nie sprawdziło, czy odpowiada.",
+  "f265322e5f35a9fb": "Wypróbuj",
+  "7ddc70d1008349ef": "Dodany ręcznie",
+  "9ffb007b68b93fcb": ["Zarządzane przez ", { "i": 1, "v": "v" }, "."],
+  "5b582902ec1cdcf2": "Bezpośrednio pod jego adres.",
+  "d4f010c05a135507": "Do polecenia na komputerze.",
+  "9c75bf55c1f053ee": "Jego nazwa dla Twoich botów",
+  "bfd442259ac6c9a6": "Yunoo na tym komputerze jest zbyt stare, by pokazać tu serwery. Są w jego ustawieniach.",
+  "c755f25fcbf61a72": "Wczytywanie serwerów…",
+  "05db568b8ff82bdd": ["Nie ma tu serwera o nazwie ", { "i": 1, "v": "v" }, "."],
+  "2a1ee5c2a78e2f37": "Historia aplikacji",
+  "c51eadedd3f3374f": "Aplikacja jeszcze nie odpowiedziała.",
+  "5fbad847438d5711": "Nie udało się.",
+  "301690fe8d75e944": "Nie udało się, ale aplikacja mogła to mimo wszystko zrobić.",
+  "7a5c708161148d72": "Przerwane w trakcie: aplikacja mogła to otrzymać.",
+  "6d6c1cd589331c5b": ["Odrzucono: ", ["name"], " nie ma tego konta."],
+  "bc5b9340ea5af4b8": "Odrzucono: aplikacja nie była już połączona.",
+  "42d9127cd8dfb975": ["Odrzucono: ", ["name"], " ma tylko Odczyt."],
+  "2c300031162b5d02": "Odrzucono: aplikacja nie ma takiej akcji.",
+  "5f8218142d73e8e9": "Nie wysłano: czekało na Twoją odpowiedź.",
+  "43d09db7d3baf49b": "Nie wysłano: nikt na to nie zezwolił.",
+  "4780dbe4d7153325": "Odrzucono: zbyt długie, aby przeczytać przed zezwoleniem.",
+  "57aca13833b63e7f": "Odrzucono: coś się zmieniło przed wysłaniem.",
+  "c42a1e68b6eb74b6": "Nie wysłano: bot został wcześniej zatrzymany.",
+  "f1ad012a8dca5fca": "Odrzucono: Twoje aplikacje były odcięte.",
+  "d56c8331b4151c84": "Odrzucono: aplikacje były wyłączone na tym komputerze.",
+  "c0cda7e2309d1683": "Odrzucono: Yunoo nie mogło ustalić, kto o to prosił.",
+  "9cd6af6368f470db": "Nie wysłano: Composio lub Yunoo miało problem.",
+  "f8c45940a3d16b59": "Nie wysłano: Twój plan Composio nie miał już wywołań.",
+  "01c292e8db19604b": "Nie wysłano: Composio otrzymywało zbyt wiele wywołań naraz.",
+  "baeaa671bbaf493a": "Odrzucone przez Composio dla tego konta.",
+  "4250a53febadf171": "Odrzucono.",
+  "c1a318e7626aa219": ["na prośbę: ", ["name"]],
+  "311da8a79477a8cf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " raz"],
+        "few": [["count"], " razy"],
+        "many": [["count"], " razy"],
+        "other": [["count"], " razy"]
+      }
+    ]
+  ],
+  "7668e7adc05dd444": "Dzisiaj",
+  "9b8768af61c75035": [{ "i": 1, "v": "v" }, ": wyszukanie „", { "i": 2, "v": "v" }, "”"],
+  "63e5cecebe09ff51": [{ "i": 1, "v": "v" }, ": próba wyszukania „", { "i": 2, "v": "v" }, "”"],
+  "9d43a4c9205f96a3": [{ "i": 1, "v": "v" }, ": wiadomość na ", { "i": 2, "v": "v" }],
+  "c6acd90cb00e0b75": [{ "i": 1, "v": "v" }, ": próba napisania na ", { "i": 2, "v": "v" }],
+  "40c7b2a5e666605f": [{ "i": 1, "v": "v" }, ": utworzenie „", { "i": 2, "v": "v" }, "”"],
+  "e84791151ba0fa39": [{ "i": 1, "v": "v" }, ": próba utworzenia „", { "i": 2, "v": "v" }, "”"],
+  "f1e300cb411dcbc4": [{ "i": 1, "v": "v" }, ": odczyt wiadomości"],
+  "0491625ab5aaee9b": [{ "i": 1, "v": "v" }, ": próba odczytu wiadomości"],
+  "7106f9e202ca024c": [{ "i": 1, "v": "v" }, ": przegląd plików lub stron"],
+  "0087704b26b70dd0": [{ "i": 1, "v": "v" }, ": próba przejrzenia plików lub stron"],
+  "f81e686db5d3d3f8": [{ "i": 1, "v": "v" }, ": przegląd kalendarza"],
+  "76ee47adfc966489": [{ "i": 1, "v": "v" }, ": próba przejrzenia kalendarza"],
+  "5a16e9db28d23677": [{ "i": 1, "v": "v" }, ": przegląd kontaktów lub firm"],
+  "9c0f650d66629386": [{ "i": 1, "v": "v" }, ": próba przejrzenia kontaktów lub firm"],
+  "6a997ee3c7307c1b": [{ "i": 1, "v": "v" }, ": przegląd zadań lub projektów"],
+  "c5dc4510a8b9ce0b": [{ "i": 1, "v": "v" }, ": próba przejrzenia zadań lub projektów"],
+  "3347e8c99a729cfa": [{ "i": 1, "v": "v" }, ": wysłanie lub publikacja wiadomości"],
+  "b2bbdbfd08858f4b": [{ "i": 1, "v": "v" }, ": próba wysłania lub publikacji wiadomości"],
+  "33ff22d7379896e3": [{ "i": 1, "v": "v" }, ": przygotowanie wersji roboczej"],
+  "633f5614959ef49c": [{ "i": 1, "v": "v" }, ": próba przygotowania wersji roboczej"],
+  "2b82d71c7412bebe": [{ "i": 1, "v": "v" }, ": dodanie czegoś, ", { "i": 2, "v": "v" }],
+  "56620dddb7f73de9": [{ "i": 1, "v": "v" }, ": próba dodania czegoś, ", { "i": 2, "v": "v" }],
+  "f0bd6e33bdd55620": [{ "i": 1, "v": "v" }, ": zmiana czegoś, ", { "i": 2, "v": "v" }],
+  "d8698526bca8db79": [{ "i": 1, "v": "v" }, ": próba zmiany czegoś, ", { "i": 2, "v": "v" }],
+  "96d1410d9c1f194a": [{ "i": 1, "v": "v" }, ": usunięcie czegoś, ", { "i": 2, "v": "v" }],
+  "0c76d6fea9c2178b": [{ "i": 1, "v": "v" }, ": próba usunięcia czegoś, ", { "i": 2, "v": "v" }],
+  "251a9e7224b70e21": [{ "i": 1, "v": "v" }, ": użycie „", { "i": 2, "v": "v" }, "”"],
+  "bbe9a8f721a5d834": [{ "i": 1, "v": "v" }, ": próba użycia „", { "i": 2, "v": "v" }, "”"],
+  "73ec5cf56e5e7f9b": [{ "i": 1, "v": "v" }, ": użycie aplikacji"],
+  "900fe42c856fdfeb": [{ "i": 1, "v": "v" }, ": próba użycia aplikacji"],
+  "5b6e9b705d61ab77": [
+    "Twoje aplikacje połączone przez Composio są odcięte od: ",
+    ["time"],
+    ". Żaden bot nie może ich używać."
+  ],
+  "4899b90a60ba4fe8": "Połączenie zostało przerwane: sprawdź historię, zanim spróbujesz ponownie.",
+  "f835dcf07261e917": "Nie udało się wymazać historii. Spróbuj ponownie.",
+  "a22fd8a2626a5f44": "Wszystkie wpisy zostaną trwale wymazane, dla wszystkich Twoich botów i aplikacji.",
+  "c2f14b6f184b2d59": "Filtruj według bota",
+  "475585a29bbc9ea2": "Filtruj według aplikacji",
+  "9b079a4e1f7488d5": "Wszystkie aplikacje",
+  "e34f5a4fafe5b5d9": "Wymazać historię?",
+  "29c4a33b3eb8c857": "Wymaż",
+  "52f1ab683dc8ae37": "To, co mogą Twoje boty, się nie zmienia, a Twoje rozmowy z nimi zostają. Yunoo nadal przechowuje informację, które zadanie użyło którego konta i kiedy.",
+  "51882032a8cef634": "Wczytywanie historii…",
+  "6e4089a51f37a724": "Nie udało się wczytać historii.",
+  "b62f1ae00fd39c20": "Nie udało się ponownie wczytać historii: może być nieaktualna.",
+  "a68d713a0c919850": "Historia jest pusta.",
+  "4bca7aeb07da23c4": "Nie udało się wczytać wcześniejszych wpisów. Spróbuj ponownie.",
+  "da585e5c7971dc1f": "Każdy wpis jest wymazywany po 30 dniach. Do tego czasu przechowuje słowa wyszukiwania, nazwę tego, co bot tworzy, i kanał, na którym pisze. Nigdy nie przechowuje treści Twoich wiadomości i dokumentów ani tytułów tego, co bot czyta.",
+  "464a580496756b87": "Linear, GitHub i Jira, które Yunoo łączy samo, nie są tu wymienione, podobnie jak serwery dodane ręcznie.",
+  "5d3764b74aabaf15": "Wymaż historię",
+  "659c1a78b93c1338": "Historia aplikacji",
+  "110b870db0cac0ab": "Co Twoje boty zrobiły w Twoich aplikacjach przez ostatnie 30 dni.",
+  "ff7b11ea252572d9": "Odetnij wszystkie aplikacje",
+  "351f3878e9b8f48c": "Przywróć",
+  "4437a0ddef95142b": "Yunoo nie mogło ustalić, czy Twoje aplikacje są odcięte.",
+  "b2ba54910d8fecbe": "Yunoo na tym komputerze jest zbyt stare, aby prowadzić historię aplikacji. Najpierw je zaktualizuj.",
+  "27e62bffbe1a93b3": "Co zrobiły Twoje boty",
+  "79425b28384ad791": "Cała historia",
+  "db2bd4a4413b11f0": "Brak wpisów w historii dla tej aplikacji.",
+  "89bec193871c48a1": "Twoje aplikacje są odcięte, ale nie udało się tego zapisać: jeśli Yunoo uruchomi się ponownie, Twoje boty je odzyskają. Spróbuj ponownie.",
+  "1aa551a67282cee5": "Połączenie zostało przerwane: sprawdź tutaj, czy Twoje aplikacje są odcięte.",
+  "68f805ed9f737db5": "Twoje boty natychmiast tracą dostęp do wszystkich aplikacji połączonych przez Composio, nawet w trakcie zadania.",
+  "30c010e1e467fa5b": [
+    "Twoje boty natychmiast tracą dostęp do tych aplikacji, nawet w trakcie zadania: ",
+    ["names"],
+    "."
+  ],
+  "609fd87480f462dc": "Aplikacje są wyłączone na tym komputerze: Twoje aplikacje są nadal odcięte.",
+  "7733beb8761995c6": "Nie udało się tego zapisać: Twoje aplikacje są nadal odcięte. Spróbuj ponownie.",
+  "527ccde687aff94c": "Twoje boty od razu odzyskują to, co im wcześniej dano, z wyjątkiem tego, co w międzyczasie odebrano.",
+  "352f1235ed406cae": "Odciąć wszystkie aplikacje?",
+  "e45836f90581563c": "Odetnij",
+  "81c1a833278ad4c2": "To, co im dano, pozostaje zapisane: „Przywróć” przywraca wszystko jak wcześniej.",
+  "886e8d64e0ab703d": "Tego, co już wysłano, nie da się cofnąć: aplikacja może to jeszcze wykonać. Linear, GitHub i Jira, które Yunoo łączy samo, nie zostaną odcięte, podobnie jak serwery dodane ręcznie.",
+  "8ad88dedaecb9e57": "Przywrócić Twoje aplikacje?",
+  "e4b4471c9ecd7012": "To, co odrzucono w trakcie odcięcia, nie zostanie wysłane samo."
 }

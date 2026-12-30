@@ -128,7 +128,8 @@ check "a worktree Yunoo adds there starts the copy's programs as the bots only" 
 check "so does a status" "ran git '$tree status --porcelain'"
 check "a diff" "ran git '$tree diff'"
 check "and a commit" "ran git '$tree -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m bot'"
-check "Yunoo pushes nothing from there, and says what to do" "server git '$tree push origin t1' | grep -q 'Ask the bot to push'"
+out=$(server git "$tree push origin t1")
+check "Yunoo pushes nothing from there, and says what to do" "printf '%s' \"\$out\" | grep -q '^failed .*Ask the bot to push'"
 # A folder a bot made outside its home is the bots' too. Git's own refusal of it can't be relied
 # on: a machine may set git to open any folder, as this runner does.
 echo "INFO the owner's git opens folders of others where: $(as_shell 'git -C / config --show-origin --get-all safe.directory' | tr '\n' ' ')"
@@ -470,5 +471,43 @@ in_terminal --off $password 1
 check "run again with the password, it goes off" "printf '%s' \"\$out\" | grep -q 'Protection is off' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
 yunoo --off --delete --yes --user trialowner >/dev/null
 
+# From the app: the machine's own window asks for the password, through polkit. No such window can
+# show here, so a rule of this throwaway machine answers $1 for it.
+[ -x /usr/bin/pkexec ] || { apt-get update && apt-get install -y pkexec; } >/dev/null 2>&1
+polkit_says() {
+  echo "polkit.addRule(function (action, subject) {
+    if (action.id === 'org.freedesktop.policykit.exec' && subject.user === 'trialowner') return polkit.Result.$1;
+  });" >/etc/polkit-1/rules.d/00-yunoo-trial.rules
+  systemctl restart polkit
+}
+from_app() {
+  as_shell "WAYLAND_DISPLAY=wayland-0 timeout -k 5 90 /usr/local/bin/node apps/server/scripts/protect-trial-server.ts ${1:-window} /home/trialowner/.yunoo" 2>&1
+}
+stand_ins trialowner
+out=$(from_app)
+check "from the app, a machine that can't ask gives the command instead" "printf '%s' \"\$out\" | grep -qx 'ok command' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+polkit_says NO
+out=$(from_app)
+check "an account the machine doesn't let through changes nothing" "printf '%s' \"\$out\" | grep -q '^failed notAllowed: ' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+polkit_says YES
+out=$(from_app)
+check "once the machine says yes, it turns on, as the command does" "printf '%s' \"\$out\" | grep -qx 'ok window' && [ \"\$(stat -c %U $state)\" = trialowner ] && as_owner status | grep -q 'This account can start them'"
+kept=$(cat $state)
+polkit_says NO
+out=$(from_app window-off)
+check "nor does turning it off, for an account the machine doesn't let through" "printf '%s' \"\$out\" | grep -q '^failed notAllowed: ' && [ \"\$(cat $state)\" = \"\$kept\" ] && as_owner status | grep -q 'This account can start them'"
+polkit_says YES
+flock /run/yunoo-protect.lock sleep 60 &
+lock=$!
+sleep 0.5
+out=$(from_app window-off)
+check "from the app too, an off that fails later leaves it on, and says why" "printf '%s' \"\$out\" | grep -q '^failed failed: ' && printf '%s' \"\$out\" | grep -q 'Protection is changing from another command' && [ \"\$(cat $state)\" = \"\$kept\" ] && as_owner status | grep -q 'This account can start them'"
+pkill -P $lock
+wait $lock 2>/dev/null
+out=$(from_app window-off)
+check "once the machine says yes, it goes off, as with the command" "printf '%s' \"\$out\" | grep -q '^ok window' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ] && [ ! -e /home/trialowner/.yunoo/userdata/protect.off.json ]"
+rm -f /etc/polkit-1/rules.d/00-yunoo-trial.rules
+yunoo --off --delete --yes --user trialowner >/dev/null
+
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 81 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 81 checks passed"; exit 1; fi
+if [ "$passed" -eq 87 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 87 checks passed"; exit 1; fi

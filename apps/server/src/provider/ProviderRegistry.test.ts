@@ -457,6 +457,7 @@ function makeMutableServerSettingsService(
         }),
       pickedTextGenerationModel: Effect.succeed(null),
       updateProjectMcpServer: () => Effect.die("Unexpected MCP server update"),
+      updateMcpServerAccess: () => Effect.die("Unexpected MCP server update"),
       withSettingsSnapshot: (use) => Ref.get(settingsRef).pipe(Effect.flatMap(use)),
       get streamChanges() {
         return Stream.fromPubSub(changes);
@@ -2533,6 +2534,25 @@ it.layer(
       }),
     );
 
+    it.effect("rescans a project opened through a link when its instance reports a change", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-rescan-link-" });
+        yield* fs.makeDirectory(`${root}/project`);
+        const link = `${root}/link`;
+        yield* fs.symlink(`${root}/project`, link);
+        const h = yield* makeWorkspaceRescanHarness;
+        yield* h.seed("/barrier");
+        // An instance reports a change under the path it scanned, so it must be the project's own.
+        yield* h.seed(link);
+        yield* Queue.offer(h.first.rescans, link);
+        const complete = yield* h.nextScan(link);
+        yield* complete("hook");
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf(link), ["hook"]);
+      }),
+    );
+
     it.effect("scans scanCwd and keys the workspace snapshot by cwd", () =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("codex");
@@ -2619,6 +2639,13 @@ it.layer(
               ?.find((snapshot) => snapshot.cwd === "/worktree")
               ?.skills?.map((skill) => skill.path),
             ["/project/finalize"],
+          );
+          // The owner's agent never looks around in a folder of the protected bots.
+          const theirs = "/var/lib/yunoo-bots/work/p1-abc-tasks/t1";
+          const unchanged = yield* registry.refreshWorkspaceSnapshot({ instanceId, cwd: theirs });
+          assert.deepStrictEqual(yield* Ref.get(scannedDirectories), ["/project"]);
+          assert.isFalse(
+            unchanged[0]?.workspaceSnapshots?.some((snapshot) => snapshot.cwd === theirs) ?? false,
           );
         }).pipe(Effect.provide(runtimeServices));
       }),

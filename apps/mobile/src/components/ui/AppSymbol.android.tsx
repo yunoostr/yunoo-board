@@ -8,6 +8,7 @@ import IconAlertTriangle from "@tabler/icons-react-native/IconAlertTriangle";
 import IconApps from "@tabler/icons-react-native/IconApps";
 import IconArchive from "@tabler/icons-react-native/IconArchive";
 import IconCalendarClock from "@tabler/icons-react-native/IconCalendarClock";
+import IconCursorText from "@tabler/icons-react-native/IconCursorText";
 import IconArrowBackUp from "@tabler/icons-react-native/IconArrowBackUp";
 import IconArrowDown from "@tabler/icons-react-native/IconArrowDown";
 import IconArrowForwardUp from "@tabler/icons-react-native/IconArrowForwardUp";
@@ -111,6 +112,10 @@ import IconPlayerPauseFilled from "@tabler/icons-react-native/IconPlayerPauseFil
 import IconPlayerPlay from "@tabler/icons-react-native/IconPlayerPlay";
 import IconPlayerPlayFilled from "@tabler/icons-react-native/IconPlayerPlayFilled";
 import IconPlayerStopFilled from "@tabler/icons-react-native/IconPlayerStopFilled";
+import IconTable from "@tabler/icons-react-native/IconTable";
+import IconMovie from "@tabler/icons-react-native/IconMovie";
+import IconMusic from "@tabler/icons-react-native/IconMusic";
+import IconPresentation from "@tabler/icons-react-native/IconPresentation";
 import IconVolume from "@tabler/icons-react-native/IconVolume";
 import IconPlus from "@tabler/icons-react-native/IconPlus";
 import IconQrcode from "@tabler/icons-react-native/IconQrcode";
@@ -179,6 +184,8 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "arrow.up.right": IconArrowUpRight,
   "arrow.up.right.circle": IconArrowUpRightCircle,
   "arrow.uturn.backward": IconArrowBackUp,
+  "arrowshape.turn.up.left": IconArrowBackUp,
+  "character.cursor.ibeam": IconCursorText,
   "arrow.uturn.forward": IconArrowForwardUp,
   archivebox: IconArchive,
   "archivebox.fill": IconArchive,
@@ -259,7 +266,11 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "person.fill.xmark": IconUserX,
   "person.badge.clock": IconUserQuestion,
   "person.badge.plus": IconUserPlus,
+  "music.note": IconMusic,
   photo: IconPhoto,
+  "play.rectangle": IconMovie,
+  "rectangle.on.rectangle": IconPresentation,
+  tablecells: IconTable,
   pin: IconPin,
   "pin.slash": IconPinnedOff,
   play: IconPlayerPlay,

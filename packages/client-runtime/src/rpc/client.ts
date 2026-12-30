@@ -77,7 +77,10 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.botsSkillLibraryChanges
   | typeof WS_METHODS.botMailSubscribe
   | typeof WS_METHODS.appsSignIns
+  | typeof WS_METHODS.botProtectionSubscribe
   | typeof WS_METHODS.composioStatus
+  | typeof WS_METHODS.appsStatus
+  | typeof WS_METHODS.appsTroubles
   | typeof WS_METHODS.inboxSubscribe
   | typeof WS_METHODS.automationsInboxSubscribe
   | typeof WS_METHODS.automationsInternetSubscribe
@@ -108,6 +111,7 @@ export type EnvironmentSubscriptionRpcTag =
 export type EnvironmentStreamCommandRpcTag =
   | typeof WS_METHODS.automationsWaitForCall
   | typeof WS_METHODS.chatGptHandoffSubscribe
+  | typeof WS_METHODS.designReadVersion
   | typeof WS_METHODS.gitRunStackedAction;
 
 export type EnvironmentStreamRpcTag =

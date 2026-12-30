@@ -120,6 +120,13 @@ vi.mock("react-native", () => ({
       props.children,
     ),
 }));
+// The feed's rows are under test here, not the menu a long press opens on them.
+vi.mock("../features/threads/MessageActions", () => ({
+  MessageActions: (props: { children?: ReactNode; footer?: ReactNode }) =>
+    createElement(Fragment, null, props.children, props.footer),
+  MessageReactionPill: () => null,
+}));
+vi.mock("../features/threads/MessageQuote", () => ({ MessageQuote: () => null }));
 vi.mock("../components/PierreEntryIcon", () => ({ PierreEntryIcon: () => null }));
 vi.mock("../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
@@ -200,6 +207,7 @@ vi.mock("../state/session", () => ({
 vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("../state/threads", () => ({ environmentThreadShells: {}, threadEnvironment: {} }));
 vi.mock("../state/entities", () => ({
+  useEnvironmentServerConfig: () => null,
   useLiveThreadLinkLabels: (text: string) => text,
   useThreadChipIcons: () => new Map(),
   useEnvironmentPreviewTunnelOff: () => false,
@@ -357,7 +365,18 @@ vi.mock("../features/layout/AdaptiveWorkspaceLayout", () => ({
   useWorkspacePaneState: () => ({ fileInspector: { supported: false } }),
 }));
 vi.mock("../features/threads/thread-workflow-opening", () => ({ useWorkflowOpening: () => null }));
-vi.mock("../features/threads/useFileChipShare", () => ({ useFileChipShare: () => vi.fn() }));
+vi.mock("../features/threads/useFileChipShare", () => ({
+  useFileChipShare: () => vi.fn(),
+  useFileShare: () => vi.fn(),
+}));
+vi.mock("../features/threads/ThreadReplyDeliverables", () => ({
+  replyPartsOf: (_row: object, text: string) => ({ body: text, deliverables: [] }),
+  ThreadReplyDeliverables: () => null,
+}));
+vi.mock("../features/threads/ThreadOutcomeRow", () => ({
+  NO_RESUME: { runId: null, busy: false, onResume: () => {} },
+  ThreadOutcomeRow: () => null,
+}));
 vi.mock("../features/threads/ZoomableImagePressable", async () => {
   const { Pressable } = await import("react-native");
   return { ZoomableImagePressable: Pressable };

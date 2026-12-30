@@ -15,6 +15,8 @@ import { View, type TextInputInstance } from "react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
+import { ControlPill } from "../../components/ui/ControlPill";
+import { cn } from "../../lib/cn";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
@@ -42,6 +44,8 @@ export function QuestionAttachments(props: {
   value: string;
   onChangeText: (value: string) => void;
   onInputFocusChange?: ((focused: boolean) => void) | undefined;
+  /** The send button of the only question: the field's text or files are the whole answer. */
+  send?: { readonly enabled: boolean; readonly onPress: () => void };
 }) {
   const gt = useGT();
   const { selectedThread } = useThreadSelection();
@@ -130,6 +134,9 @@ export function QuestionAttachments(props: {
       .finally(preparation.finish);
   });
   if (!selectedThread || props.question.allowCustomAnswer === false) return null;
+  const { send } = props;
+  // A suggested text to edit, which can run over several lines.
+  const editsText = props.question.initialAnswer !== undefined;
   const { environmentId, id: threadId } = selectedThread;
   const capabilities = configs.get(environmentId)?.environment.capabilities;
   const canAttach = capabilities !== undefined;
@@ -160,14 +167,6 @@ export function QuestionAttachments(props: {
   };
   return (
     <View className="gap-2">
-      {canAttach ? (
-        <ComposerAttachmentButton
-          disabled={props.disabled}
-          supportsFiles
-          onPickMedia={pick}
-          onPickFiles={() => pick("files")}
-        />
-      ) : null}
       <ComposerAttachmentStrip
         environmentId={environmentId}
         attachments={attachments}
@@ -192,29 +191,62 @@ export function QuestionAttachments(props: {
       />
       <FilePreviewModal source={previewFile} onRequestClose={() => setPreviewFile(null)} />
       <VideoPreviewModal source={previewVideo} onRequestClose={() => setPreviewVideo(null)} />
-      <TextInputWrapper onPaste={paste}>
-        <TextInput
-          ref={inputRef}
-          defaultValue={initialText}
-          multiline={props.question.initialAnswer !== undefined}
-          submitBehavior={props.question.initialAnswer !== undefined ? "newline" : undefined}
-          editable={!props.disabled}
-          onChangeText={(text) => {
-            nativeText.current = text;
-            props.onChangeText(text);
-          }}
-          onFocus={() => {
-            focusedRef.current = true;
-            onInputFocusChange?.(true);
-          }}
-          onBlur={() => {
-            focusedRef.current = false;
-            onInputFocusChange?.(false);
-          }}
-          placeholder={gt`Or type a custom answer`}
-          className="min-h-[54px] rounded-2xl border border-input-border bg-input px-3.5 py-3 font-sans text-base text-foreground"
-        />
-      </TextInputWrapper>
+      <View className="flex-row items-end rounded-[24px] border border-input-border bg-input p-0.5">
+        {canAttach ? (
+          <ComposerAttachmentButton
+            disabled={props.disabled}
+            supportsFiles
+            onPickMedia={pick}
+            onPickFiles={() => pick("files")}
+          />
+        ) : null}
+        <View className={cn("min-w-0 flex-1", !canAttach && "pl-3.5")}>
+          <TextInputWrapper onPaste={paste}>
+            <TextInput
+              ref={inputRef}
+              defaultValue={initialText}
+              multiline={editsText}
+              submitBehavior={editsText ? "newline" : undefined}
+              editable={!props.disabled}
+              onChangeText={(text) => {
+                nativeText.current = text;
+                props.onChangeText(text);
+              }}
+              onFocus={() => {
+                focusedRef.current = true;
+                onInputFocusChange?.(true);
+              }}
+              onBlur={() => {
+                focusedRef.current = false;
+                onInputFocusChange?.(false);
+              }}
+              {...(send && !editsText
+                ? {
+                    returnKeyType: "send" as const,
+                    onSubmitEditing: () => {
+                      if (send.enabled) send.onPress();
+                    },
+                  }
+                : {})}
+              placeholder={
+                props.question.options.length > 0
+                  ? gt`Or answer in your own words`
+                  : gt`Type your answer`
+              }
+              className="min-h-[44px] bg-transparent py-2.5 pr-3 font-sans text-base text-foreground"
+            />
+          </TextInputWrapper>
+        </View>
+        {send ? (
+          <ControlPill
+            accessibilityLabel={gt`Submit answer`}
+            icon="arrow.up"
+            variant="primary"
+            disabled={!send.enabled}
+            onPress={send.onPress}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }

@@ -146,7 +146,7 @@ function resolveProjectOverrides(
     // environment's entries instead of replacing the whole value, so a server
     // or skill added to the environment later still reaches the project.
     if (key === "mcpServers") {
-      effective[key] = mergeProjectMcpServers(settings.mcpServers, overrides.mcpServers);
+      effective[key] = mergeProjectMcpServers(settings, overrides.mcpServers);
       sources[key] = "project";
       continue;
     }
@@ -201,23 +201,30 @@ function resolveProjectOverrides(
 }
 
 /**
- * The environment's servers with a project's entries applied by name: an
- * entry with a transport adds or replaces a server, one without only switches
- * the inherited server. A switch for a server the environment no longer has
- * is dropped.
+ * An entry with a transport adds or replaces a server; one without only switches the inherited
+ * one, and is dropped once that is gone. Who may use the name stays the owner's choice, even once
+ * only the project has a server under it.
  */
 function mergeProjectMcpServers(
-  environment: McpServers,
+  {
+    mcpServers: environment,
+    keptMcpServerAccess: kept,
+  }: Pick<ServerSettings, "mcpServers" | "keptMcpServerAccess">,
   project: McpServerProjectOverrides | undefined,
 ): McpServers {
   if (project === undefined) return environment;
   const merged: Record<string, McpServerConfig> = { ...environment };
   for (const [name, entry] of Object.entries(project)) {
+    const inherited = Object.hasOwn(environment, name) ? environment[name] : undefined;
     if (entry.transport !== undefined) {
-      merged[name] = { enabled: entry.enabled, transport: entry.transport };
+      const access = inherited?.access ?? (Object.hasOwn(kept, name) ? kept[name] : undefined);
+      merged[name] = {
+        enabled: entry.enabled,
+        transport: entry.transport,
+        ...(access === undefined ? {} : { access }),
+      };
       continue;
     }
-    const inherited = Object.hasOwn(environment, name) ? environment[name] : undefined;
     if (inherited !== undefined) merged[name] = { ...inherited, enabled: entry.enabled };
   }
   return merged as McpServers;

@@ -119,6 +119,7 @@ import * as Keybindings from "../src/keybindings.ts";
 import * as BotMail from "../src/bots/BotMail.ts";
 import * as Bots from "../src/bots/Bots.ts";
 import * as BotAccountTestkit from "../src/protect/BotAccount.testkit.ts";
+import * as ProtectionSetupTestkit from "../src/protect/ProtectionSetup.testkit.ts";
 import * as Inbox from "../src/inbox/Inbox.ts";
 import * as PushDevices from "../src/push/PushDevices.ts";
 import * as Automations from "../src/automations/Automations.ts";
@@ -132,7 +133,9 @@ import * as AutomationRuns from "../src/automations/AutomationRuns.ts";
 import * as IssueWork from "../src/issues/IssueWork.ts";
 import * as BotMainThread from "../src/bots/BotMainThread.ts";
 import * as SkillDrafts from "../src/bots/SkillDrafts.ts";
+import * as AppCalls from "../src/composio/AppCalls.ts";
 import * as AppSignIns from "../src/composio/AppSignIns.ts";
+import * as AppTroubles from "../src/composio/AppTroubles.ts";
 import * as AtelierApps from "../src/composio/AtelierApps.ts";
 import * as ComposioConnection from "../src/composio/ComposioConnection.ts";
 import * as SkillGithub from "../src/bots/SkillGithub.ts";
@@ -140,6 +143,7 @@ import * as SkillSync from "../src/bots/SkillSync.ts";
 import * as DesignFiles from "../src/design/DesignFiles.ts";
 import * as YunooIssues from "../src/issues/YunooIssues.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
+import * as McpServerTrial from "../src/mcp/McpServerTrial.ts";
 import * as McpAppRequests from "../src/mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "../src/mcpApps/McpSignIn.ts";
 import * as OtlpEndpointCheck from "../src/observability/OtlpEndpointCheck.ts";
@@ -1094,6 +1098,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Keybindings.layer,
         Bots.layer,
         BotAccountTestkit.layerOff,
+        ProtectionSetupTestkit.layerTest(),
         Layer.mock(Inbox.Inbox)({}),
         Layer.mock(PushDevices.PushDevices)({}),
         Layer.mock(Automations.Automations)({ tasks: {} as never }),
@@ -1113,7 +1118,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(ComposioConnection.ComposioConnection)({}),
         Layer.mock(SkillSync.SkillSync)({}),
         Layer.mock(AtelierApps.AtelierApps)({}),
+        Layer.mock(AppCalls.AppCalls)({ isCut: () => false, status: Stream.empty }),
         Layer.mock(AppSignIns.AppSignIns)({}),
+        Layer.mock(AppTroubles.AppTroubles)({}),
         Layer.mock(SkillGithub.SkillGithub)({}),
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
         WorkspacePreviewRevisions.layer,
@@ -1409,6 +1416,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
         Layer.mock(IssueService.IssueService)({}),
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
+        Layer.mock(McpServerTrial.McpServerTrial)({}),
         Layer.mock(ThreadIssueService.ThreadIssueService)({}),
         Layer.mock(IssueTrackerConnections.IssueTrackerConnections)({}),
         Layer.mock(LinearWorkspaces.LinearWorkspaces)({}),

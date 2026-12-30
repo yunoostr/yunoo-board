@@ -5,6 +5,7 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
+  clientRpcRequiredScopes,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProviderDriverKind,
@@ -20,6 +21,7 @@ import {
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
   CommandId,
+  ComposerContextId,
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
   RunId,
@@ -51,6 +53,30 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.appsAccounts)).toBe(AuthSettingsWriteScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.appsActions)).toBe(AuthSettingsWriteScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.appsSetAccess)).toBe(AuthSettingsWriteScope);
+  });
+
+  it("asks to change settings and to manage providers to give or try an MCP server", () => {
+    for (const method of [WS_METHODS.mcpServersSetAccess, WS_METHODS.mcpServersTry]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
+      expect(clientRpcRequiredScopes(method, undefined)).toEqual([
+        AuthSettingsWriteScope,
+        AuthProvidersManageScope,
+      ]);
+    }
+  });
+
+  it("lets a device that may only read see that apps are cut or stopped, and change nothing", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.appsStatus)).toBe(AuthOrchestrationReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.appsTroubles)).toBe(AuthOrchestrationReadScope);
+    for (const method of [
+      WS_METHODS.appsHistory,
+      WS_METHODS.appsClearHistory,
+      WS_METHODS.appsCut,
+      WS_METHODS.appsRestore,
+      WS_METHODS.appsDismissPause,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
+    }
   });
 
   it("keeps an app's accounts to whoever manages providers, their list included", () => {
@@ -92,8 +118,20 @@ describe("RPC authorization scopes", () => {
   });
 
   it("lets who may only read watch a design, not change it", () => {
-    expect(requiredScopeForRpcMethod(WS_METHODS.designSubscribe)).toBe(AuthOrchestrationReadScope);
-    expect(requiredScopeForRpcMethod(WS_METHODS.designApply)).toBe(AuthOrchestrationOperateScope);
+    for (const method of [
+      WS_METHODS.designSubscribe,
+      WS_METHODS.designVersions,
+      WS_METHODS.designReadVersion,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    }
+    for (const method of [
+      WS_METHODS.designApply,
+      WS_METHODS.designRestoreVersion,
+      WS_METHODS.designCopyVersion,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+    }
   });
 
   it("separates passive terminal observation from operations that can change a shell", () => {
@@ -971,5 +1009,96 @@ it.effect("requires provider management to send /logout through chat", () =>
       "kept-attachments-edit",
       "manager",
     ]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("lets a device react only if it can operate, and quote only if it can read threads", () =>
+  Effect.gen(function* () {
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RPC_REQUIRED_SCOPES,
+          typeof ORCHESTRATION_V2_WS_METHODS.dispatchCommand
+        > => tag !== ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+      ),
+    );
+    const handler = group.toLayerHandler(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, () =>
+      Effect.succeed({ sequence: 1 }),
+    );
+    const as = (...scopes: Parameters<typeof RpcAuthorization.layer>[0]) =>
+      RpcTest.makeClient(group).pipe(
+        Effect.provide(Layer.merge(handler, RpcAuthorization.layer(scopes))),
+        Effect.map((client) => client[ORCHESTRATION_V2_WS_METHODS.dispatchCommand]),
+      );
+    const threadId = ThreadId.make("thread");
+    const reaction = {
+      type: "message.reaction.set" as const,
+      commandId: CommandId.make("react"),
+      threadId,
+      messageId: MessageId.make("message"),
+      kind: "heart" as const,
+      reacted: true,
+    };
+    const context = {
+      version: 1 as const,
+      records: [
+        {
+          version: 1 as const,
+          kind: "response" as const,
+          contextId: ComposerContextId.make("response_message"),
+          label: "Done",
+          itemId: TurnItemId.make("item"),
+          citation: {
+            version: 1 as const,
+            environmentId: EnvironmentId.make("environment"),
+            threadId: ThreadId.make("another-thread"),
+            messageId: MessageId.make("message"),
+            text: "Done",
+            start: 0,
+            end: 4,
+            prefix: "",
+            suffix: "",
+          },
+        },
+      ],
+    };
+    const reply = {
+      type: "message.dispatch" as const,
+      createdBy: "user" as const,
+      creationSource: "web" as const,
+      commandId: CommandId.make("reply"),
+      threadId,
+      messageId: MessageId.make("reply"),
+      text: "And this?",
+      attachments: [],
+      context,
+      dispatchMode: { type: "start_immediately" as const },
+    };
+    const edit = {
+      type: "queued-run.edit" as const,
+      commandId: CommandId.make("edit"),
+      threadId,
+      runId: RunId.make("run"),
+      text: "And this?",
+      context,
+    };
+
+    const reader = yield* as(AuthOrchestrationReadScope);
+    for (const command of [reaction, reply]) {
+      expect(yield* reader(command).pipe(Effect.flip)).toMatchObject({
+        requiredPermission: AuthOrchestrationOperateScope,
+      });
+    }
+    const writer = yield* as(AuthOrchestrationOperateScope);
+    yield* writer(reaction);
+    for (const command of [reply, edit]) {
+      expect(yield* writer(command).pipe(Effect.flip)).toMatchObject({
+        requiredPermission: AuthOrchestrationReadScope,
+      });
+    }
+    const both = yield* as(AuthOrchestrationReadScope, AuthOrchestrationOperateScope);
+    for (const command of [reaction, reply, edit]) yield* both(command);
   }).pipe(Effect.scoped),
 );

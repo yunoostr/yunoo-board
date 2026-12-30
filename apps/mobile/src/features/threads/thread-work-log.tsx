@@ -1,5 +1,4 @@
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { Button } from "../../components/ui/Button";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import {
@@ -9,16 +8,9 @@ import {
   WorkLogIconSlot,
   WorkLogPressable,
 } from "./work-log-layout";
-import { QuestionAnswerHistory } from "./QuestionAnswerHistory";
 import { McpSignInSheet, type McpSignInTarget } from "./McpSignInSheet";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
-import {
-  getQuestionAnswerPreview,
-  hasQuestionAnswer,
-  userInputRequestQuestions,
-} from "@yunoo/client-runtime/work-log/user-input";
 import * as Haptics from "expo-haptics";
-import { providerFailureMessage } from "@yunoo/client-runtime/errors";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { Image } from "expo-image";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
@@ -48,11 +40,8 @@ import {
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
-  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
-  type RunId,
   type ScopedThreadRef,
-  type ThreadId,
   MessageId,
   type ToolActivityIcon,
 } from "@yunoo/contracts";
@@ -60,9 +49,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
-import { workspacePreparationRetryRunIds } from "@yunoo/client-runtime/state/turn-item-presentation";
-import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { threadEnvironment } from "../../state/threads";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { toolActivityFaviconUrl } from "@yunoo/shared/favicon";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
@@ -77,7 +64,6 @@ import { YunooWordmark } from "../../components/YunooWordmark";
 import { BrowserAppIcon } from "./BrowserAppIcon";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 import { cn } from "../../lib/cn";
-import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { THREAD_WORK_ROW_MIN_HEIGHT, type deriveThreadWorkLogSizing } from "../../lib/layout";
 import {
   formatItemFullDetail,
@@ -864,49 +850,6 @@ function workLogRowKey(row: ThreadFeedActivity): string {
   return row.id;
 }
 
-function WorkspacePreparationRetryButton(props: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly runId: RunId;
-  readonly inline?: boolean;
-}) {
-  const retryable = useAtomValue(
-    environmentThreadDetails.threadAtom(scopeThreadRef(props.environmentId, props.threadId)),
-    (thread) => {
-      const projection = thread?.projection;
-      const run = projection?.runs.find((candidate) => candidate.id === props.runId);
-      return (
-        projection !== undefined &&
-        run !== undefined &&
-        workspacePreparationRetryRunIds([run], projection.turnItems).has(run.id)
-      );
-    },
-  );
-  const gt = useGT();
-  const retry = useAtomCommand(threadEnvironment.retryWorkspacePreparation, "retry setup");
-  const [busy, setBusy] = useState(false);
-  if (!retryable) return null;
-  return (
-    <View className={props.inline ? "shrink-0" : "ml-7 mt-2"}>
-      <Button
-        label={gt`Retry`}
-        tone="secondary"
-        accessibilityLabel={gt`Retry workspace preparation`}
-        disabled={busy}
-        onPress={() => {
-          setBusy(true);
-          void Haptics.selectionAsync();
-          void retry({
-            environmentId: props.environmentId,
-            input: { threadId: props.threadId, runId: props.runId },
-          }).finally(() => setBusy(false));
-        }}
-        icon="arrow.clockwise"
-      />
-    </View>
-  );
-}
-
 function ToolCodeText({
   code,
   language,
@@ -1085,103 +1028,6 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       ? { environmentId: props.environmentId, row: row.projectedItem }
       : null,
   );
-  const failureItem = row.projectedItem.item;
-  if (failureItem.type === "error" && failureItem.status === "failed") {
-    const warning = failureItem.failure.class === "usage_limit";
-    const timestamp = new Date(row.createdAt);
-    const resetAt = failureItem.failure.resetAt;
-    // The reset time is the viewer's local time; naming the zone keeps it unambiguous.
-    const resetTime = resetAt
-      ? `${new Date(resetAt).toLocaleString(undefined, {
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-        })} (${new Intl.DateTimeFormat().resolvedOptions().timeZone})`
-      : null;
-    const label = warning
-      ? resetTime
-        ? gt`Usage limit reached. Retry after ${{ resetTime }}.`
-        : gt`Usage limit reached.`
-      : row.summary;
-    const errorRow = (
-      <WorkLogPressable
-        accessibilityLabel={
-          warning
-            ? label
-            : gt`${{ summary: row.summary }}: ${{ message: failureItem.failure.message }}`
-        }
-        accessibilityHint={gt`Long press to copy.`}
-        onLongPress={() => props.onCopyRow({ row, fetchedItem: null, isRead: false })}
-      >
-        <View className="flex-1 py-1">
-          <View className="flex-row items-center gap-1.5">
-            <WorkLogIconSlot>
-              <WorkLogIcon
-                icon="exclamationmark.circle"
-                color={props.iconSubtleColor}
-                colorClassName={warning ? "accent-warning-foreground" : "accent-danger-foreground"}
-              />
-            </WorkLogIconSlot>
-            <Text
-              className={
-                warning
-                  ? "min-w-0 flex-1 font-yunoo-medium text-sm text-warning-foreground"
-                  : "min-w-0 flex-1 font-yunoo-medium text-sm text-adaptive-rose-600-400"
-              }
-            >
-              {label}
-            </Text>
-            {props.copied ? (
-              <Text className="pr-1 font-yunoo-medium text-3xs text-adaptive-emerald-600-400">
-                <T>Copied</T>
-              </Text>
-            ) : null}
-            <Text
-              accessibilityLabel={timestamp.toLocaleString()}
-              className="shrink-0 text-xs text-foreground-muted"
-            >
-              {timestamp.toLocaleString(undefined, {
-                month: "short",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
-            </Text>
-          </View>
-          {!warning ? (
-            <Text selectable className="ml-7 text-sm text-foreground">
-              {providerFailureMessage(failureItem.failure, messages)}
-            </Text>
-          ) : null}
-          {failureItem.failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE &&
-          failureItem.runId !== null ? (
-            <WorkspacePreparationRetryButton
-              environmentId={props.environmentId}
-              threadId={failureItem.threadId}
-              runId={failureItem.runId}
-            />
-          ) : null}
-        </View>
-      </WorkLogPressable>
-    );
-    const verificationUrl = failureItem.failure.verificationUrl;
-    return verificationUrl === undefined ? (
-      errorRow
-    ) : (
-      <View>
-        {errorRow}
-        <View className="ml-7 mt-1.5 pb-1">
-          <Button
-            label={gt`Verify Google account`}
-            size="compact"
-            tone="secondary"
-            onPress={() => void tryOpenExternalUrl(verificationUrl, "provider-auth")}
-          />
-        </View>
-      </View>
-    );
-  }
   const notifiedSubagentThreadId =
     row.projectedItem.item.type === "notification"
       ? notificationChildThreadId(row.projectedItem.item.source)
@@ -1235,11 +1081,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       ? shownItem.exitCode
       : null;
   const fullDetail =
-    expanded &&
-    !reasoning &&
-    !call &&
-    !row.workEntry.questionAnswer &&
-    !(shownItem.type === "notification" && row.fetchesDetail)
+    expanded && !reasoning && !call && !(shownItem.type === "notification" && row.fetchesDetail)
       ? fetchedItem && !isRead
         ? formatItemFullDetail(row.projectedItem, fetchedItem)
         : row.getFullDetail()
@@ -1274,13 +1116,6 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const toolPresentation = resolveWorkEntryToolPresentation(row.workEntry, undefined, messages);
   const previewText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
-  const answerPreview = row.workEntry.questionAnswer
-    ? getQuestionAnswerPreview(
-        row.workEntry.questionAnswer,
-        userInputRequestQuestions(row.projectedItem.item),
-      )
-    : null;
-  const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const displayText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, expanded, messages);
   const isSystemNotice = row.projectedItem.item.type === "system_notice";
@@ -1319,15 +1154,6 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                 iconColor={props.iconSubtleColor}
               />
             </View>
-          ) : row.projectedItem.visibility === "local" &&
-            notice.type === "run_interrupt_result" &&
-            notice.runId !== null ? (
-            <WorkspacePreparationRetryButton
-              inline
-              environmentId={props.environmentId}
-              threadId={notice.threadId}
-              runId={notice.runId}
-            />
           ) : null
         }
         accessibilityRole={
@@ -1339,10 +1165,10 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         }
         accessibilityLabel={
           failed
-            ? gt`${{ preview: accessiblePreview }}, tool call failed`
+            ? gt`${{ preview: previewText }}, tool call failed`
             : mcpSignInTarget !== null && mcpSignedIn
-              ? gt`${{ preview: accessiblePreview }}, signed in`
-              : accessiblePreview
+              ? gt`${{ preview: previewText }}, signed in`
+              : previewText
         }
         accessibilityHint={
           notifiedSubagentThreadId !== undefined
@@ -1414,20 +1240,10 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               )}
             </WorkLogIconSlot>
             <WorkLogLabel
+              whole={notice.type === "system_notice" && notice.appCallChanged === true}
               tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
             >
               {displayText}
-              {answerPreview ? (
-                <Text
-                  className={
-                    !expanded &&
-                    row.workEntry.questionAnswer &&
-                    hasQuestionAnswer(row.workEntry.questionAnswer)
-                      ? "text-foreground"
-                      : "text-foreground-muted"
-                  }
-                >{`  ${answerPreview}`}</Text>
-              ) : null}
             </WorkLogLabel>
           </>
         )}
@@ -1487,21 +1303,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         call ||
         fetchedOutput ||
         viewedImagePath ||
-        outputImages.length > 0 ||
-        row.workEntry.questionAnswer) ? (
+        outputImages.length > 0) ? (
         <Animated.View
           entering={WORK_LOG_DETAIL_ENTER_TRANSITION}
           exiting={WORK_LOG_DETAIL_EXIT_TRANSITION}
           layout={WORK_LOG_LAYOUT_TRANSITION}
           className={reasoning ? "ml-7 py-1" : "pb-1 pt-0.5"}
         >
-          {row.workEntry.questionAnswer ? (
-            <QuestionAnswerHistory
-              environmentId={props.environmentId}
-              answer={row.workEntry.questionAnswer}
-              questions={userInputRequestQuestions(row.projectedItem.item)}
-            />
-          ) : null}
           {viewedImagePath ? (
             <View className="pb-1.5">
               {props.renderImage({ href: viewedImagePath, alt: null, title: null })}

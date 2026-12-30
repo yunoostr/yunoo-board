@@ -131,24 +131,27 @@ offer_protection() {
   [ -z "${2:-}" ] || yunoo_command="$1"
   protect_command="$yunoo_command protect${2:+ --user $2}"
   protect_state="${yunoo_home}/userdata/protect.json"
-  needs='It needs sudo once. '
   if [ -n "${2:-}" ]; then
     protect_state="${yunoo_dir}/.yunoo/userdata/protect.json"
-    needs=
   fi
   if [ -n "${YUNOO_NO_SETUP:-}" ] || ! can_ask; then
-    printf '  Your apps are not protected: bots in full access can use all of them.\n' >&2
+    printf '  Your apps are not protected: bots in Full access can use all of them.\n' >&2
     printf '  Run %s%s%s to protect them%s.\n\n' "$bold" "$protect_command" "$reset" "${2:+, as root}" >&2
     return 0
   fi
-  printf '  %sProtect your apps?%s\n' "$bold" "$reset" >&2
+  # The same words as the app's own window, "Protect my apps" (ProtectDialog.tsx).
+  printf '  %sProtect my apps%s\n' "$bold" "$reset" >&2
   printf '  %s\n' \
-    'Your bots will run as a separate user, yunoo-bots. Even in full access,' \
-    "they can't read the keys of your apps or act as you in Yunoo." \
-    "${needs}Your bots then log in to Claude, Codex and GitHub on their own." >&2
-  printf '  You can turn it off later with %s%s --off%s.\n\n' "$bold" "$protect_command" "$reset" >&2
-  if ! ask 'Protect your apps?'; then
-    printf '  Skipped. Bots in full access can still use all your apps.\n' >&2
+    'Yunoo creates a hidden account for your bots on this server. You never have to open it.' \
+    'They keep your projects, but only use the apps you give them, even in Full access.' '' >&2
+  [ -n "${2:-}" ] || printf '  %s\n' "- You type this server's password once, if sudo asks for it." >&2
+  printf '  %s\n' \
+    '- You then connect Claude, Codex and GitHub for your bots. They all share that connection.' \
+    '- Your bots no longer use your SSH keys.' \
+    '- They share one account, so a bot can read the threads of the others.' >&2
+  printf '  - You can turn it off later with %s%s --off%s.\n\n' "$bold" "$protect_command" "$reset" >&2
+  if ! ask 'Protect my apps?'; then
+    printf '  Your apps are not protected: bots in Full access can use all of them.\n' >&2
     printf '  Run %s%s%s to protect them later%s.\n\n' "$bold" "$protect_command" "$reset" "${2:+, as root}" >&2
     return 0
   fi
@@ -160,10 +163,10 @@ offer_protection() {
   printf '\n' >&2
   if [ "$protected" -ne 0 ] && [ -f "$protect_state" ]; then
     # Stopped once it was on, while it looked at what the bots are signed in to.
-    printf '  Protection is on. Run %s%s protect status%s%s to see what your bots still have to log in to.\n\n' \
+    printf '  Your apps are protected. Run %s%s protect status%s%s to see what to connect for your bots.\n\n' \
       "$bold" "$yunoo_command" "$reset" "${2:+, as $2,}" >&2
   elif [ "$protected" -ne 0 ]; then
-    printf '  Protection did not go through. Yunoo is installed and works without it.\n' >&2
+    printf '  Your apps are not protected. Yunoo is installed, and your bots work without it.\n' >&2
     printf '  Run %s%s%s to try again%s.\n\n' "$bold" "$protect_command" "$reset" "${2:+, as root}" >&2
   fi
 }

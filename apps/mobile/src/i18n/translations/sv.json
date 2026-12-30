@@ -3473,6 +3473,7 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · Körs självständigt"],
   "5de8bd442d1af980": "Arbete",
   "43d4ed1d0f0b2b36": "Öppna överordnad",
+  "eaf3beb8101eccd9": "Inget valt",
   "79439ef13d052933": "Kön är pausad",
   "9df6e76c54408bf3": "Återuppta kön",
   "5ac735f4140f3a07": ["Kunde inte skicka köat meddelande. ", ["reason"]],
@@ -3496,6 +3497,32 @@
       }
     ]
   ],
+  "6f86d724a774c65b": "Den här enheten får inte läsa filer",
+  "9f6c627aabca2197": "Filen hittades inte",
+  "dd1a34acb69c9739": "Utanför projektet, så filen kan inte öppnas härifrån",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
+  "6d55f7af5d5b5d2c": "Öppna",
+  "6c21fae5090b910a": "kontroller godkända",
+  "f68f4552c9fb80dc": "kontroller misslyckades",
+  "a06eaf5986e223f2": "kontroller pågår",
+  "2071e8853f14eb31": "öppen",
+  "e05d21c55f164198": "utkast",
+  "f2f39aa9e6e2816d": "mergad",
+  "7677de21a6966d57": "stängd",
+  "097873d204a07603": [
+    ["term", "select", { "cr": "Ändringsbegäran", "mr": "Merge request", "other": "Pull request" }],
+    " #",
+    ["number"]
+  ],
+  "4bb41c5c2ba63eee": [
+    ["term", "select", { "cr": "Ändringsbegäran", "mr": "Merge request", "other": "Pull request" }],
+    " #",
+    ["number"],
+    ", ",
+    ["state"]
+  ],
+  "0082887708dcd391": "Granska",
+  "1b641f2cae80d86a": "Öppna",
   "00c7d74fcc606d43": "Leverantörsprocessen för den här begäran är inte längre tillgänglig. Avbryt eller starta om körningen för att fortsätta.",
   "47e42d183b693f86": "Tillåt en gång",
   "24f078c46b1fd531": "Tillåt för sessionen",
@@ -3513,21 +3540,11 @@
     " Texten slutar med:"
   ],
   "1da0581ed9634ac7": "Den här anslutningen kan inte svara på godkännanden.",
-  "c7fbdfe4a3bb4ac9": "Användarindata krävs",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fråga"],
-        "other": [["count"], " frågor"]
-      }
-    ]
-  ],
-  "dbee4a379a014b98": "Fyll i de väntande svaren",
-  "ae12c2b2be63ee1b": "Eller skriv ett eget svar",
+  "6537e5361e1a3b8b": "Eller svara med egna ord",
+  "f0974c4ebb196184": "Skriv ditt svar",
   "3e6dabf84db3ba18": "Skicka svar",
-  "fab1b6c87b210073": "Stäng utan att svara",
+  "2e34de0062311a6e": "Skicka svar",
+  "2b5e43938bc6c7cf": "Stäng frågan utan att svara",
   "c6fddc4b4b84daae": "Den här anslutningen kan inte skicka svar.",
   "2cbc00fbd0a5f4eb": "Stoppa arbetsflödet?",
   "db2eeccf47a34fa3": "Stoppa agenten?",
@@ -3722,6 +3739,8 @@
   "6c7a46304d5a10a9": ["Användningsgränsen har nåtts. Försök igen efter ", ["resetTime"], "."],
   "1879b8ed43369156": "Användningsgränsen har nåtts.",
   "8657b4fbc05cc08e": "Verifiera Google-konto",
+  "9fa95c01db322e2c": "Dölj detaljerna",
+  "1f525c10b7bb9745": "Visa detaljerna",
   "6000c9d9d237a5f1": "Ange en sökväg i arbetsytan",
   "0cd7bc65f49511c7": "Planen sparades i arbetsytan",
   "63dd1b5421a581ed": "Kunde inte spara planen",
@@ -4627,6 +4646,17 @@
   "fdd298e5952bda51": "Svara på frågan för att redigera köade meddelanden",
   "efe351f7ec99eea8": "Det gick inte att läsa upp det här svaret.",
   "15dd6ee655517763": "Det gick inte att återuppta uppläsningen.",
+  "49c0b3dbdb117aa1": "Text",
+  "51e81f3498050b5e": "Dokument",
+  "d11e7e7945d53843": "Kalkylblad",
+  "d9ee6bc55737dc8f": "Presentation",
+  "19a62b09a683d309": "Bild",
+  "b81295fea9233ab2": "Video",
+  "49e6829e0b44c180": "Ljud",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Webbsida",
+  "b2eb9d6b9208a206": "Arkiv",
+  "eade691ca9025c33": "Fil",
   "84207cfdd492fd97": "Kontext, ingen kod",
   "ea21c65daf87e2cb": "Ange ett namn för den här vyn.",
   "e904762129dd1de6": ["Använd högst ", ["max"], " tecken."],
@@ -7209,6 +7239,8 @@
   "f1b60a28c714227b": "Den här webbläsaren kan inte avkoda Android-strömmen (WebCodecs är inte tillgängligt).",
   "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
   "b23b0ab12fb065a9": "Den här frågan har redan besvarats.",
+  "cf08e690c050c0af": "Det gick inte att skicka användarinmatningen.",
+  "23461ee9ffbb6b52": "Det gick inte att stänga frågan.",
   "bf4ef3248071d711": "Den här frågan väntar inte längre på ett svar.",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
@@ -7539,6 +7571,10 @@
       }
     ]
   ],
+  "f4edc93b154d3800": "Tummen upp",
+  "dd1b83ddc99d5efb": "Hjärta",
+  "1d7af2c14e0022d7": "Fest",
+  "b7ce6f3b526cf561": "Skratt",
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
@@ -8111,6 +8147,23 @@
       }
     ]
   ],
+  "8127882f7c3499e4": "Arbetsytan kunde inte förberedas.",
+  "ccfe28d433fd45e1": "Agenten tog inte emot meddelandet.",
+  "b150e1209f088631": "Yunoo kunde inte bekräfta ditt svar.",
+  "352659bd08f0e96c": "Det kanske inte har nått agenten. Om arbetet inte kommer vidare stoppar du det och skriver ditt svar i ett meddelande.",
+  "cee8f362dea21749": "Agenten kan redan ha tagit emot meddelandet. Kontrollera vad som är gjort innan du ber igen.",
+  "9eed48a3c839f614": "Allt ovanför finns kvar.",
+  "270eda326d025891": "Agenten kunde inte starta.",
+  "3d2c6947e78e3511": "Meddelandet är för långt.",
+  "dcc491762da46352": "Agenten tog inte emot det. Korta ner det och skicka det igen.",
+  "14c0cbb3e2ce388d": "Vissa åtgärder kan redan vara gjorda: kontrollera dem innan du ber igen.",
+  "a5f7dd80d97fed26": "Allt ovanför finns kvar. Vissa åtgärder kan redan vara gjorda: kontrollera dem innan du ber igen.",
+  "00cf11df248a5b30": "Arbetet stoppades på grund av ett fel.",
+  "a26bb6198c530a8c": "Ett fel inträffade under arbetet.",
+  "16a2f951f7665fe3": "Arbetet stoppades på din begäran",
+  "3ff74838baf5ae82": "Arbetet stoppades av leverantören",
+  "589434ff20ec4bc5": "Arbetet stoppades innan det började",
+  "e4f46012f240c38b": "Arbetet stoppades",
   "e9425ec49c42b470": "Tanke",
   "547f96861c267f10": "Läste fil",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " till"],
@@ -13133,7 +13186,6 @@
   "82d19e72f239570e": "Inga matchande trådar",
   "499860ca38e0c4e4": "Integritet",
   "3da77fec4cf68ab5": "Support",
-  "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Rensa cache för ", ["environment"], "?"],
   "439396cf73bd66d6": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
   "8c213eeb0e2cd68e": "Rensa cache",
@@ -13665,6 +13717,18 @@
   ],
   "22061afc7cad5f74": "Adressen till sidan som webbläsaren öppnade",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
+  "31b88f2895566abc": "Svara",
+  "c5b6a80a935c74f0": "Reagera på meddelandet",
+  "01ec35fdbea477db": "Det gick inte att ändra reaktionen",
+  "199ae5bb54c090f5": "Klar",
+  "f10aa55a563e2dc2": "Meddelandeåtgärder",
+  "3a0acd923aa1781c": ["Reaktioner: ", ["names"]],
+  "20a2962d99f6f628": "Håll fingret på texten för att markera den.",
+  "dfcaa7a8efd41b6e": "Du",
+  "12543a98dc52468b": ["Gå till meddelandet som besvaras: ", ["label"]],
+  "10f20fe7ed18a8e2": "Avbryt svar",
+  "4cc673a4ac420643": "Meddelandet finns inte längre här",
+  "a8695ec3c7bc6318": "Från en annan konversation",
   "4740c38b2edd194d": "Endast läsning. De här subagenterna kan inte ta emot meddelanden.",
   "5a0125dd9241cdec": "Läser in…",
   "292cccd1075abd6e": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
@@ -13754,46 +13818,8 @@
   "a5060e6a344b5097": "Leverantörsprocessen för den här begäran är inte längre tillgänglig. Avbryt eller starta om körningen för att fortsätta.",
   "72eea7fa7943b0d7": "Den här anslutningen kan inte svara på godkännanden.",
   "87b0fa38f9b4a6f9": "Stoppa",
-  "6f4adb92c63e4dd7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Fäll ut användarindata, ", ["count"], " fråga"],
-        "other": ["Fäll ut användarindata, ", ["count"], " frågor"]
-      }
-    ]
-  ],
-  "14e81fc5c0d311d9": "Fäll ihop användarindata",
-  "4a498d0b15b91d52": "Användarindata krävs",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " fråga"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " frågor"
-        ]
-      },
-      "t": "p"
-    }
-  },
-  "a5ab121035166e53": "Fyll i de väntande svaren",
+  "6c11f1262e9345cf": "Visa frågan och dess alternativ",
+  "8d81f55316b149aa": "Dölj frågan och dess alternativ",
   "545e67cafc32dc6b": "Den här anslutningen kan inte skicka svar.",
   "24072b0c95f5549b": [
     "Klonar ",
@@ -13844,6 +13870,7 @@
   "7ad36fe589384935": "Behåller hela historiken",
   "7761fa9716fb211b": "Den inklistrade texten är för stor för det här meddelandet",
   "9b670a4e1fb62e4a": "Ta bort lite text eller en bilaga och klistra sedan in igen.",
+  "e57403cf31560e7d": "Ditt svar",
   "3731005840e1f431": "Stoppa agenten",
   "80391d61ed9e0839": "Återuppta tråd",
   "c19358bac32e58e8": "Den här anslutningen kan inte styra uppgiften. Du kan fortfarande redigera ditt utkast.",
@@ -13949,6 +13976,8 @@
   "2ef0a0cae25e2ffd": "Kön är pausad",
   "62180f6d3648fd2f": "Inga meddelanden väntar i kön.",
   "d506b798402041ab": "Skicka nu",
+  "85d2ab5b7dcc911f": ["Dela ", ["name"]],
+  "e990e77c26149ed6": ["Granska ", ["title"]],
   "93588122692ad0be": "Öppnar tråden…",
   "8f8642c009bcb299": [["environment"], " är avstängd"],
   "25d88defe97b83fd": "Slå på den för att öppna tråden.",
@@ -14172,8 +14201,9 @@
   "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Leverantörshanterad agent",
   "dcdf040dcbb09692": "Försök förbereda arbetsytan igen",
-  "63023e9894d35df8": [["summary"], ": ", ["message"]],
   "7d74a624fd65f8a2": "Tryck länge för att kopiera.",
+  "a6d47df469ab9603": "Dölj detaljerna",
+  "9f633753d8a31220": "Visa detaljerna",
   "5bc8a1e94c73fec7": [["preview"], ", verktygsanropet misslyckades"],
   "8c619cae0c6c6a08": [["preview"], ", inloggad"],
   "366f45c9a43941f7": "Öppnar agentens tråd. Tryck länge för att kopiera.",
@@ -14952,6 +14982,88 @@
     ]
   ],
   "01e0d41be6d964b8": "Arbetsflödesfiler pausas inte: de stoppas från sin egen sida.",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " behöver dig"], "other": [["names"], " behöver dig"] }
+    ]
+  ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " har slutat svara"], "other": [["names"], " har slutat svara"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Jag väntar på ", ["names"]],
+  "5db288e4fb08ece9": ["Jag väntar på ", ["count"], " bottar"],
+  "2b5aead14cc337e1": ["Jag väntar fortfarande på ", ["names"]],
+  "ee72ee04b1719f6c": ["Jag väntar fortfarande på ", ["count"], " bottar"],
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " av ", ["total"], " svar"],
+        "other": [["count"], " av ", ["total"], " svar"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " svar väntas"], "other": [["count"], " svar väntas"] }
+    ]
+  ],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ytterligare ", ["count"], " svar väntas"],
+        "other": ["Ytterligare ", ["count"], " svar väntas"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot till har svarat"],
+        "other": [["count"], " bottar till har svarat"]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " förfrågan till"], "other": [["count"], " förfrågningar till"] }
+    ]
+  ],
+  "4d7d4a6112f85310": "Besvarad",
+  "07b62455020483b0": "Stoppades före svaret",
+  "3ba515343c0e5a36": "Den här uppgiften stängdes före ett svar",
+  "17f925b37b929c9f": "Väntar på ditt godkännande",
+  "4e6eeb790936d49e": "Ställer en fråga till dig",
+  "9bb3271397ec7649": ["Börjar snart: ", ["subject"]],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Inget livstecken på ", ["count"], " min"],
+        "other": ["Inget livstecken på ", ["count"], " min"]
+      }
+    ]
+  ],
+  "c80cc4f1a88177d6": [["name"], " behöver inte svara längre"],
+  "93c8f1b882c278b7": [["name"], " har hört av sig sedan dess"],
+  "60f2681ac069c95e": [["name"], " väcktes inte"],
+  "9048022a56d6109e": "Inget skickades",
   "695f89bf972df339": "Automatiseringarna är stoppade",
   "d07e0c35775f1e89": "Inget startar förrän du startar om dem. Det som skulle ha körts under tiden tas inte igen.",
   "7575262873ed33c2": "Läser vad som skulle fortsätta…",
@@ -15166,6 +15278,9 @@
     ["command"],
     " på datorn där Yunoo körs och skicka sedan ditt meddelande igen."
   ],
+  "cafd27a84718a7ad": "En uppdatering är klar. Stäng Yunoo helt och öppna det igen för att använda den.",
+  "a145bd84864d0f2f": "Uppdatering",
+  "0821e76afb490d3d": "Installerad version",
   "58ed033cca5d7eb0": "Från",
   "b2f269b1a9b7d4af": "Till",
   "db43238f0144b840": "Kopia",
@@ -15326,5 +15441,38 @@
     "Ingen bekräftelse från ",
     ["machine"],
     ": boten kanske redan finns där. Titta bland dina botar innan du försöker igen."
-  ]
+  ],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Texten är avkortad: ", ["hidden"], " tecken till."],
+        "other": ["Texten är avkortad: ", ["hidden"], " tecken till."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "En bokstav i adressen liknar en annan: det kanske inte är rätt person. Den visas med sin kod.",
+  "94b59f7f4693fc19": "Skickas till appen, med dess egna ord",
+  "d1bf20934acea2a7": "Skickas också till appen, med dess egna ord",
+  "1270c125b16d48bd": ["Visa mindre av ", ["field"]],
+  "0f9d046324b36603": ["Visa hela ", ["field"]],
+  "6bc7d41e095831d3": "Visa allt",
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Inga fler svar att vänta på",
+  "f09166916b051c7d": ["Öppna ", ["name"], "s uppgift"],
+  "3824d29c8e4a162a": ["Skrivet av ", ["name"], ", inte av dig"],
+  "6f850a2d501c9b19": "Öppna den länkade tråden",
+  "99b73cdaef7928d7": [["name"], " stoppas inte: ett sent svar kommer ändå hit"],
+  "ee9d759f5a1d54a6": "Väck",
+  "7a65a09c427902de": ["Väcker ", ["name"]],
+  "42c173252dd453b3": "Fortsätt utan",
+  "8f80085ed15f035d": ["Fortsätt utan ", ["name"]],
+  "88ac0b8ff5a06eac": ["Ditt svar till ", ["name"]],
+  "0efe255f0b681e79": ["Skicka svaret till ", ["name"]],
+  "5df4ae7aee07f400": "Nästa fråga",
+  "709c1330fdb69056": "Annat svar",
+  "b81daff902d87761": "Föregående fråga",
+  "2809aeaf6482b9b8": "Ditt svar",
+  "a26d6014a02d2283": "Tillbaka till de föreslagna svaren"
 }

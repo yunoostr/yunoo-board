@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ComposioClient from "./ComposioClient.ts";
@@ -289,7 +291,10 @@ it.effect("runs a tool in a session limited to one app and one account", () => {
       access: "read" as const,
       stillAllowed: Effect.void,
     };
-    assert.deepStrictEqual(yield* composio.execute(input), { labels: ["INBOX"] });
+    assert.deepStrictEqual(yield* composio.execute(input), {
+      data: { labels: ["INBOX"] },
+      failed: false,
+    });
     assert.deepStrictEqual(fake.sessions, [
       {
         user_id: "env-a",
@@ -323,4 +328,207 @@ it.effect("runs a tool in a session limited to one app and one account", () => {
     assert.strictEqual(sent(), 1);
     assert.deepStrictEqual(fake.deleted, ["trs_fake", "trs_fake"]);
   }).pipe(Effect.provide(layer(fake)));
+});
+
+it.effect("sends nothing with a key changed while the last check ran", () => {
+  const fake = new FakeComposio();
+  fake.accounts.push({
+    id: "ca_gmail",
+    status: "ACTIVE",
+    user_id: "env-a",
+    toolkit: { slug: "gmail" },
+  });
+  return Effect.gen(function* () {
+    const composio = yield* ComposioClient.ComposioClient;
+    const error = yield* Effect.flip(
+      composio.execute({
+        accountId: "ca_gmail",
+        app: "gmail",
+        tool: "GMAIL_LIST_LABELS",
+        arguments: {},
+        access: "read",
+        stillAllowed: Effect.orDie(composio.forget),
+      }),
+    );
+    assert.strictEqual(error.reason, "no-key");
+    assert.isFalse(fake.requests.some((request) => request.endsWith("/execute")));
+  }).pipe(Effect.provide(layer(fake)));
+});
+
+const gmail = (): FakeComposio["accounts"][number] => ({
+  id: "ca_gmail",
+  status: "ACTIVE",
+  user_id: "env-a",
+  toolkit: { slug: "gmail" },
+});
+const listLabels = {
+  accountId: "ca_gmail",
+  app: "gmail",
+  tool: "GMAIL_LIST_LABELS",
+  arguments: {},
+  access: "read" as const,
+  stillAllowed: Effect.void,
+};
+/** As Composio's own command line reads it in its tests: no call was made against a used-up plan. */
+const USED_UP = {
+  status: 402,
+  body: {
+    error: {
+      code: 5509,
+      slug: "Metering_FreeAllowanceExhausted",
+      message: "You have reached the free tool call limit for the Hobby plan.",
+      status: 402,
+    },
+  },
+};
+const now = Effect.gen(function* () {
+  const composio = yield* ComposioClient.ComposioClient;
+  return Option.getOrThrow(yield* Stream.runHead(composio.troubles));
+});
+const failure = Effect.gen(function* () {
+  const composio = yield* ComposioClient.ComposioClient;
+  return yield* composio.execute(listLabels).pipe(
+    Effect.as("ok"),
+    Effect.catch((error) => Effect.succeed(error.reason)),
+  );
+});
+
+it.effect(
+  "pauses once the plan is used up, through a restart, and tries it again sparingly",
+  () => {
+    const fake = new FakeComposio();
+    fake.accounts.push(gmail());
+    const executions = () => fake.requests.filter((request) => request.endsWith("/execute")).length;
+    return Effect.gen(function* () {
+      yield* Effect.gen(function* () {
+        const composio = yield* ComposioClient.ComposioClient;
+        yield* composio.accounts;
+        // Too many calls at once, or an outage, is no used-up plan.
+        for (const [status, reason] of [
+          [429, "limit"],
+          [500, "unavailable"],
+        ] as const) {
+          fake.executes = { status, body: { error: { code: 0, status } } };
+          assert.strictEqual(yield* failure, reason);
+          assert.isNull((yield* now).pause);
+        }
+        // An empty prepaid balance refuses one tool, not every account.
+        fake.executes = { status: 402, body: { error: { code: 5508, status: 402 } } };
+        assert.strictEqual(yield* failure, "refused");
+        assert.isNull((yield* now).pause);
+
+        yield* TestClock.adjust("1 minute");
+        fake.executes = USED_UP;
+        assert.strictEqual(yield* failure, "used-up");
+        assert.deepStrictEqual((yield* now).pause, { at: 60_000, seen: false });
+        assert.isTrue(yield* composio.isPaused);
+
+        // Ten bots at once: nothing leaves, and the message stays the same one.
+        fake.requests.length = 0;
+        const all = yield* Effect.all(
+          Array.from({ length: 10 }, () => failure),
+          { concurrency: "unbounded" },
+        );
+        assert.deepStrictEqual([...new Set(all)], ["used-up"]);
+        assert.deepStrictEqual(fake.requests, []);
+        yield* composio.dismissPause(1);
+        assert.strictEqual((yield* now).pause?.seen, false);
+        yield* composio.dismissPause(60_000);
+      }).pipe(Effect.provide(client()));
+
+      yield* Effect.gen(function* () {
+        const composio = yield* ComposioClient.ComposioClient;
+        assert.deepStrictEqual((yield* now).pause, { at: 60_000, seen: true });
+        assert.isTrue(yield* composio.isPaused);
+        // A quarter of an hour later one call goes and see, and one only.
+        yield* TestClock.adjust("15 minutes");
+        const again = yield* Effect.all(
+          Array.from({ length: 10 }, () => failure),
+          { concurrency: "unbounded" },
+        );
+        assert.deepStrictEqual([...new Set(again)], ["used-up"]);
+        assert.strictEqual(executions(), 1);
+        assert.deepStrictEqual((yield* now).pause, { at: 60_000, seen: true });
+        // The plan has calls again: said by the first that works.
+        fake.executes = null;
+        assert.strictEqual(yield* failure, "used-up");
+        yield* TestClock.adjust("15 minutes");
+        assert.strictEqual(yield* failure, "ok");
+        assert.isNull((yield* now).pause);
+        assert.isFalse(yield* composio.isPaused);
+      }).pipe(Effect.provide(client()));
+    }).pipe(Effect.provide(services(fake)));
+  },
+);
+
+it.effect("ends a pause no plan can still be in, and one of another key", () => {
+  const fake = new FakeComposio();
+  fake.accounts.push(gmail());
+  return Effect.gen(function* () {
+    const composio = yield* ComposioClient.ComposioClient;
+    yield* composio.accounts;
+    fake.executes = USED_UP;
+    yield* failure;
+    yield* TestClock.adjust("30 days");
+    yield* composio.accounts;
+    assert.isNotNull((yield* now).pause);
+    yield* TestClock.adjust("1 day");
+    yield* composio.accounts;
+    assert.isNull((yield* now).pause);
+
+    yield* failure;
+    assert.isNotNull((yield* now).pause);
+    yield* composio.forget;
+    assert.deepStrictEqual(yield* now, { lost: [], pause: null });
+  }).pipe(Effect.provide(layer(fake)));
+});
+
+it.effect("dates a lost account once, through a restart, until it works again or is gone", () => {
+  const fake = new FakeComposio();
+  const lost = gmail();
+  fake.accounts = [lost];
+  return Effect.gen(function* () {
+    yield* Effect.gen(function* () {
+      const composio = yield* ComposioClient.ComposioClient;
+      yield* composio.accounts;
+      assert.deepStrictEqual((yield* now).lost, []);
+      // Composio learns it from the call: the tool fails, then the account is no longer active.
+      yield* TestClock.adjust("1 minute");
+      fake.executes = { status: 200, body: { data: {}, successful: false, error: "401" } };
+      fake.before = (route) => {
+        if (route.endsWith("/execute")) lost.status = "EXPIRED";
+      };
+      assert.deepStrictEqual(yield* composio.execute(listLabels), {
+        data: { error: "401", data: {} },
+        failed: true,
+        accountLost: true,
+      });
+      fake.before = () => {};
+      assert.deepStrictEqual((yield* now).lost, [{ id: "ca_gmail", seenAt: 60_000 }]);
+      // From then on nothing is sent.
+      fake.requests.length = 0;
+      assert.strictEqual(yield* failure, "signed-out");
+      assert.isFalse(fake.requests.some((request) => request.endsWith("/execute")));
+    }).pipe(Effect.provide(client()));
+
+    yield* Effect.gen(function* () {
+      const composio = yield* ComposioClient.ComposioClient;
+      yield* TestClock.adjust("1 hour");
+      yield* composio.accounts;
+      assert.deepStrictEqual((yield* now).lost, [{ id: "ca_gmail", seenAt: 60_000 }]);
+      // Out of reach, the last known state stands.
+      fake.online = false;
+      yield* composio.accounts;
+      assert.strictEqual((yield* now).lost.length, 1);
+      fake.online = true;
+      lost.status = "ACTIVE";
+      yield* composio.accounts;
+      assert.deepStrictEqual((yield* now).lost, []);
+      lost.status = "REVOKED";
+      yield* composio.accounts;
+      assert.strictEqual((yield* now).lost.length, 1);
+      yield* composio.disconnect("ca_gmail");
+      assert.deepStrictEqual((yield* now).lost, []);
+    }).pipe(Effect.provide(client()));
+  }).pipe(Effect.provide(services(fake)));
 });

@@ -1,9 +1,14 @@
 import {
   DesignApplyInput,
   DesignApplyResult,
+  DesignCopyVersionInput,
   DesignError,
   DesignEvent,
+  DesignReadVersionInput,
+  DesignRestoreVersionInput,
   DesignSubscribeInput,
+  DesignVersions,
+  DesignVersionsInput,
 } from "./design.ts";
 import {
   AppAccessError,
@@ -16,10 +21,15 @@ import {
   AppConnectionError,
   AppDisconnectInput,
   AppDisconnectResult,
+  AppHistory,
+  AppHistoryInput,
   AppOwnApp,
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
+  AppsDismissPauseInput,
+  AppsStatus,
+  AppTroubles,
   AppSignIn,
   AppSignInInput,
 } from "./apps.ts";
@@ -42,6 +52,10 @@ import {
   AgentToolsList,
   AgentToolsListError,
   AgentToolsListInput,
+  McpServerAccessError,
+  McpServerSetAccessInput,
+  McpServerTryInput,
+  McpServerTryResult,
 } from "./agentTools.ts";
 import {
   McpAppCallToolInput,
@@ -94,7 +108,7 @@ import {
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
-import { BotProtectionState } from "./botProtection.ts";
+import { BotProtectionError, BotProtectionState } from "./botProtection.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -587,6 +601,8 @@ import {
   BotLayout,
   BotExchangeDecisionError,
   BotExchangeDecisionInput,
+  BotSilentTaskError,
+  BotSilentTaskInput,
   BotIdInput,
   BotImportSkillInput,
   BotList,
@@ -750,6 +766,9 @@ export const WS_METHODS = {
   providerAuthLogout: "provider.auth.logout",
   providerAuthSubscribe: "provider.auth.subscribe",
   botProtectionSubscribe: "botProtection.subscribe",
+  botProtectionTurnOn: "botProtection.turnOn",
+  botProtectionTurnOff: "botProtection.turnOff",
+  botProtectionCancel: "botProtection.cancel",
   providerInstallStart: "provider.install.start",
   providerInstallCancel: "provider.install.cancel",
   providerInstallSubscribe: "provider.install.subscribe",
@@ -806,6 +825,8 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
+  mcpServersSetAccess: "mcpServers.setAccess",
+  mcpServersTry: "mcpServers.try",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverUpdateProvider: "server.updateProvider",
   serverUpsertKeybinding: "server.upsertKeybinding",
@@ -940,6 +961,13 @@ export const WS_METHODS = {
   appsAccounts: "apps.accounts",
   appsActions: "apps.actions",
   appsSetAccess: "apps.setAccess",
+  appsHistory: "apps.history",
+  appsClearHistory: "apps.clearHistory",
+  appsStatus: "apps.status",
+  appsCut: "apps.cut",
+  appsRestore: "apps.restore",
+  appsTroubles: "apps.troubles",
+  appsDismissPause: "apps.dismissPause",
   appsSignIns: "apps.signIns",
   appsSignIn: "apps.signIn",
   appsCancelSignIn: "apps.cancelSignIn",
@@ -981,6 +1009,7 @@ export const WS_METHODS = {
   botsSetLayout: "bots.setLayout",
   botMailSubscribe: "botMail.subscribe",
   botsDecideExchange: "bots.decideExchange",
+  botsHandleSilentTask: "bots.handleSilentTask",
   inboxList: "inbox.list",
   inboxSubscribe: "inbox.subscribe",
   inboxMarkRead: "inbox.markRead",
@@ -1001,6 +1030,10 @@ export const WS_METHODS = {
   yunooIssuesDecidePlan: "yunooIssues.decidePlan",
   designSubscribe: "design.subscribe",
   designApply: "design.apply",
+  designVersions: "design.versions",
+  designReadVersion: "design.readVersion",
+  designRestoreVersion: "design.restoreVersion",
+  designCopyVersion: "design.copyVersion",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -1279,6 +1312,20 @@ const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
   error: EnvironmentAuthorizationError,
+});
+
+/** Gives an MCP server to the bots the owner chose, and to threads without one or not. */
+const WsMcpServersSetAccessRpc = Rpc.make(WS_METHODS.mcpServersSetAccess, {
+  payload: McpServerSetAccessInput,
+  success: Schema.Void,
+  error: Schema.Union([McpServerAccessError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** Reaches an MCP server once, or runs its command, before it is saved. */
+const WsMcpServersTryRpc = Rpc.make(WS_METHODS.mcpServersTry, {
+  payload: McpServerTryInput,
+  success: McpServerTryResult,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
@@ -3257,6 +3304,24 @@ const WsBotProtectionSubscribeRpc = Rpc.make(WS_METHODS.botProtectionSubscribe, 
   stream: true,
 });
 
+/** Answers once it started: `botProtection.subscribe` says how it goes. */
+const WsBotProtectionTurnOnRpc = Rpc.make(WS_METHODS.botProtectionTurnOn, {
+  payload: Schema.Struct({}),
+  error: Schema.Union([BotProtectionError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** As `turnOn`: `setup.turnOff` says how it goes. */
+const WsBotProtectionTurnOffRpc = Rpc.make(WS_METHODS.botProtectionTurnOff, {
+  payload: Schema.Struct({}),
+  error: Schema.Union([BotProtectionError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** Gives up while nothing changed yet; does nothing once the password is given. */
+const WsBotProtectionCancelRpc = Rpc.make(WS_METHODS.botProtectionCancel, {
+  payload: Schema.Struct({}),
+  error: EnvironmentAuthorizationError,
+});
+
 const WsBotsListRpc = Rpc.make(WS_METHODS.botsList, {
   payload: Schema.Struct({}),
   success: BotList,
@@ -3380,6 +3445,58 @@ const WsAppsDisconnectRpc = Rpc.make(WS_METHODS.appsDisconnect, {
   payload: AppDisconnectInput,
   success: AppDisconnectResult,
   error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
+const WsAppsHistoryRpc = Rpc.make(WS_METHODS.appsHistory, {
+  payload: AppHistoryInput,
+  success: AppHistory,
+  error: Schema.Union([AppsError, EnvironmentAuthorizationError]),
+});
+
+/** Erases the words of every call so far, for good. */
+const WsAppsClearHistoryRpc = Rpc.make(WS_METHODS.appsClearHistory, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** Whether every app is cut, then again each time that changes. */
+const WsAppsStatusRpc = Rpc.make(WS_METHODS.appsStatus, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+/**
+ * No call leaves once this has answered; one the app already received is not recalled. With a
+ * `storage` error the apps are cut all the same, until the server restarts.
+ */
+const WsAppsCutRpc = Rpc.make(WS_METHODS.appsCut, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** Bots may again use what they were given, less what was taken away meanwhile. */
+const WsAppsRestoreRpc = Rpc.make(WS_METHODS.appsRestore, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** What stops bots from using their apps, then again each time that changes. */
+const WsAppsTroublesRpc = Rpc.make(WS_METHODS.appsTroubles, {
+  payload: Schema.Struct({}),
+  success: AppTroubles,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsAppsDismissPauseRpc = Rpc.make(WS_METHODS.appsDismissPause, {
+  payload: AppsDismissPauseInput,
+  success: Schema.Void,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
 });
 
 const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
@@ -3602,6 +3719,11 @@ const WsBotsDecideExchangeRpc = Rpc.make(WS_METHODS.botsDecideExchange, {
   error: Schema.Union([BotExchangeDecisionError, EnvironmentAuthorizationError]),
 });
 
+const WsBotsHandleSilentTaskRpc = Rpc.make(WS_METHODS.botsHandleSilentTask, {
+  payload: BotSilentTaskInput,
+  error: Schema.Union([BotSilentTaskError, EnvironmentAuthorizationError]),
+});
+
 const InboxRpcError = Schema.Union([InboxStorageError, EnvironmentAuthorizationError]);
 
 const WsInboxListRpc = Rpc.make(WS_METHODS.inboxList, {
@@ -3733,6 +3855,31 @@ const WsDesignApplyRpc = Rpc.make(WS_METHODS.designApply, {
   error: DesignRpcError,
 });
 
+const WsDesignVersionsRpc = Rpc.make(WS_METHODS.designVersions, {
+  payload: DesignVersionsInput,
+  success: DesignVersions,
+  error: DesignRpcError,
+});
+
+const WsDesignReadVersionRpc = Rpc.make(WS_METHODS.designReadVersion, {
+  payload: DesignReadVersionInput,
+  success: DesignEvent,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignRestoreVersionRpc = Rpc.make(WS_METHODS.designRestoreVersion, {
+  payload: DesignRestoreVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
+const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
+  payload: DesignCopyVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -3799,6 +3946,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
+  WsMcpServersSetAccessRpc,
+  WsMcpServersTryRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
   WsProviderAuthStartRpc,
@@ -3812,6 +3961,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderAuthLogoutRpc,
   WsProviderAuthSubscribeRpc,
   WsBotProtectionSubscribeRpc,
+  WsBotProtectionTurnOnRpc,
+  WsBotProtectionTurnOffRpc,
+  WsBotProtectionCancelRpc,
   WsProviderInstallStartRpc,
   WsProviderInstallCancelRpc,
   WsProviderInstallSubscribeRpc,
@@ -3937,6 +4089,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsAccountsRpc,
   WsAppsActionsRpc,
   WsAppsSetAccessRpc,
+  WsAppsHistoryRpc,
+  WsAppsClearHistoryRpc,
+  WsAppsStatusRpc,
+  WsAppsCutRpc,
+  WsAppsRestoreRpc,
+  WsAppsTroublesRpc,
+  WsAppsDismissPauseRpc,
   WsAppsSignInsRpc,
   WsAppsSignInRpc,
   WsAppsCancelSignInRpc,
@@ -3977,6 +4136,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetLayoutRpc,
   WsBotMailSubscribeRpc,
   WsBotsDecideExchangeRpc,
+  WsBotsHandleSilentTaskRpc,
   WsInboxListRpc,
   WsInboxSubscribeRpc,
   WsInboxMarkReadRpc,
@@ -3997,6 +4157,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesDecidePlanRpc,
   WsDesignSubscribeRpc,
   WsDesignApplyRpc,
+  WsDesignVersionsRpc,
+  WsDesignReadVersionRpc,
+  WsDesignRestoreVersionRpc,
+  WsDesignCopyVersionRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

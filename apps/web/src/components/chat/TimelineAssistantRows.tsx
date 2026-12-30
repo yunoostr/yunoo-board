@@ -13,9 +13,9 @@ import { T, useGT, useMessages } from "gt-react";
 import { use, useState, type ReactNode } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
-import { GitForkIcon, ReplyIcon } from "lucide-react";
+import { GitForkIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
-import { responseContextRecord } from "~/lib/composerContextRecords";
+import { responseContextRecord } from "@yunoo/client-runtime/message-reply";
 import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { ReplyDeliverables, useReplyParts } from "./ReplyDeliverables";
@@ -33,6 +33,8 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ReplyReactions } from "./MessageReactions";
+import { ReplyButton } from "./MessageReplyButton";
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -334,43 +336,56 @@ function AssistantMessageMetaLine({
 }: Omit<AssistantMessageMetaProps, "workFold" | "rowId"> & { children?: ReactNode }) {
   const ctx = use(TimelineRowCtx);
   const m = useMessages();
+  // The reactions stay in view on their own, so each side of the line hides by itself.
+  const visibility = cn(
+    "transition-opacity duration-200",
+    !alwaysVisible &&
+      "opacity-0 pointer-coarse:opacity-100 group-focus-within/reply-meta:opacity-100 group-hover/assistant:opacity-100 group-has-data-popup-open/reply-meta:opacity-100",
+  );
 
   return (
-    <div
-      className={cn(
-        "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200",
-        alwaysVisible
-          ? "opacity-100"
-          : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100",
-        className,
+    <div className={cn("group/reply-meta flex items-center gap-2 text-xs tabular-nums", className)}>
+      {message.streaming ? null : (
+        <ReplyReactions
+          messageId={message.id}
+          projectedItem={projectedItem}
+          hiddenClassName={visibility}
+        />
       )}
-    >
-      {projectedItem && projectedItem.item.status !== "completed" ? (
-        <AssistantStatusBadge status={projectedItem.item.status} />
-      ) : null}
-      <AssistantCopyButton
-        message={message}
-        showCopyButton={showCopyButton}
-        streaming={copyStreaming}
-      />
-      {projectedItem?.item.type === "assistant_message" ? (
-        <AssistantForkButton projectedItem={projectedItem} />
-      ) : null}
-      {!message.streaming && projectedItem ? (
-        <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
-      ) : null}
-      {!copyStreaming && message.text?.trim() && (
-        <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
-      )}
-      {!message.streaming && (
-        <SharedTooltipTrigger
-          render={<p className="text-muted-foreground text-xs tabular-nums" />}
-          label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
-        >
-          {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
-        </SharedTooltipTrigger>
-      )}
-      {children}
+      <div className={cn("flex min-w-0 items-center gap-2", visibility)}>
+        {projectedItem && projectedItem.item.status !== "completed" ? (
+          <AssistantStatusBadge status={projectedItem.item.status} />
+        ) : null}
+        <AssistantCopyButton
+          message={message}
+          showCopyButton={showCopyButton}
+          streaming={copyStreaming}
+        />
+        {projectedItem?.item.type === "assistant_message" ? (
+          <AssistantForkButton projectedItem={projectedItem} />
+        ) : null}
+        {!message.streaming && projectedItem ? (
+          <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
+        ) : null}
+        {!copyStreaming && message.text?.trim() && (
+          <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
+        )}
+        {!message.streaming && (
+          <SharedTooltipTrigger
+            render={<p className="text-muted-foreground text-xs tabular-nums" />}
+            label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
+          >
+            {formatDayAwareTimestamp(
+              message.updatedAt,
+              ctx.timestampFormat,
+              undefined,
+              undefined,
+              m,
+            )}
+          </SharedTooltipTrigger>
+        )}
+        {children}
+      </div>
     </div>
   );
 }
@@ -378,8 +393,8 @@ function AssistantMessageMetaLine({
 function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemId: TurnItemId }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
-  const { threadRef, onReplyToResponse } = ctx;
-  if (!threadRef || !onReplyToResponse || !message.text.trim()) return null;
+  const { threadRef, canOperateThread, onReplyToResponse } = ctx;
+  if (!threadRef || !canOperateThread || !onReplyToResponse || !message.text.trim()) return null;
 
   const reply = () => {
     // The meta row can sit below trailing tool rows, so the message may be virtualized away.
@@ -402,26 +417,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
     );
   };
 
-  return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost-muted"
-          onClick={reply}
-          aria-label={gt`Reply to this response`}
-        />
-      }
-      label={
-        <>
-          <T>Reply to this response</T>
-        </>
-      }
-    >
-      <ReplyIcon className="size-3" />
-    </SharedTooltipTrigger>
-  );
+  return <ReplyButton label={gt`Reply to this response`} onReply={reply} />;
 }
 
 function AssistantStatusBadge({ status }: { status: string }) {

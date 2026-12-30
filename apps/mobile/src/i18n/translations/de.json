@@ -3464,6 +3464,7 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · Läuft eigenständig"],
   "5de8bd442d1af980": "Arbeit",
   "43d4ed1d0f0b2b36": "Übergeordnetes Element öffnen",
+  "eaf3beb8101eccd9": "Nichts ausgewählt",
   "79439ef13d052933": "Warteschlange pausiert",
   "9df6e76c54408bf3": "Warteschlange fortsetzen",
   "5ac735f4140f3a07": ["Eingereihte Nachricht konnte nicht gesendet werden. ", ["reason"]],
@@ -3487,6 +3488,42 @@
       }
     ]
   ],
+  "6f86d724a774c65b": "Dieses Gerät darf keine Dateien lesen",
+  "9f6c627aabca2197": "Datei nicht gefunden",
+  "dd1a34acb69c9739": "Außerhalb des Projekts, daher kann die Datei hier nicht geöffnet werden",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
+  "6d55f7af5d5b5d2c": "Öffnen",
+  "6c21fae5090b910a": "Prüfungen bestanden",
+  "f68f4552c9fb80dc": "Prüfungen fehlgeschlagen",
+  "a06eaf5986e223f2": "Prüfungen laufen",
+  "2071e8853f14eb31": "offen",
+  "e05d21c55f164198": "Entwurf",
+  "f2f39aa9e6e2816d": "gemergt",
+  "7677de21a6966d57": "geschlossen",
+  "097873d204a07603": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Änderungsanfrage #", ["number"]],
+        "mr": ["Merge Request #", ["number"]],
+        "other": ["Pull Request #", ["number"]]
+      }
+    ]
+  ],
+  "4bb41c5c2ba63eee": [
+    [
+      "term",
+      "select",
+      { "cr": "Änderungsanfrage", "mr": "Merge Request", "other": "Pull Request" }
+    ],
+    " #",
+    ["number"],
+    ", ",
+    ["state"]
+  ],
+  "0082887708dcd391": "Prüfen",
+  "1b641f2cae80d86a": "Öffnen",
   "00c7d74fcc606d43": "Der Anbieterprozess für diese Anfrage ist nicht mehr verfügbar. Unterbrich den Lauf oder starte ihn neu, um fortzufahren.",
   "47e42d183b693f86": "Einmal erlauben",
   "24f078c46b1fd531": "Für die Sitzung erlauben",
@@ -3504,21 +3541,11 @@
     " Der Text endet mit:"
   ],
   "1da0581ed9634ac7": "Diese Verbindung kann nicht auf Genehmigungsanfragen antworten.",
-  "c7fbdfe4a3bb4ac9": "Benutzereingabe erforderlich",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Frage"],
-        "other": [["count"], " Fragen"]
-      }
-    ]
-  ],
-  "dbee4a379a014b98": "Fülle die ausstehenden Antworten aus",
-  "ae12c2b2be63ee1b": "Oder gib eine eigene Antwort ein",
+  "6537e5361e1a3b8b": "Oder antworte mit eigenen Worten",
+  "f0974c4ebb196184": "Gib deine Antwort ein",
   "3e6dabf84db3ba18": "Antworten senden",
-  "fab1b6c87b210073": "Ohne Antwort schließen",
+  "2e34de0062311a6e": "Antwort senden",
+  "2b5e43938bc6c7cf": "Frage ohne Antwort schließen",
   "c6fddc4b4b84daae": "Diese Verbindung kann keine Antworten absenden.",
   "2cbc00fbd0a5f4eb": "Workflow stoppen?",
   "db2eeccf47a34fa3": "Agent stoppen?",
@@ -3711,6 +3738,8 @@
   "6c7a46304d5a10a9": ["Nutzungslimit erreicht. Versuche es nach ", ["resetTime"], " erneut."],
   "1879b8ed43369156": "Nutzungslimit erreicht.",
   "8657b4fbc05cc08e": "Google-Konto bestätigen",
+  "9fa95c01db322e2c": "Details ausblenden",
+  "1f525c10b7bb9745": "Details anzeigen",
   "6000c9d9d237a5f1": "Gib einen Arbeitsbereichspfad ein",
   "0cd7bc65f49511c7": "Plan im Arbeitsbereich gespeichert",
   "63dd1b5421a581ed": "Plan konnte nicht gespeichert werden",
@@ -4633,6 +4662,17 @@
   "fdd298e5952bda51": "Beantworte die Frage, um Nachrichten in der Warteschlange zu bearbeiten",
   "efe351f7ec99eea8": "Diese Antwort konnte nicht vorgelesen werden.",
   "15dd6ee655517763": "Wiedergabe konnte nicht fortgesetzt werden.",
+  "49c0b3dbdb117aa1": "Text",
+  "51e81f3498050b5e": "Dokument",
+  "d11e7e7945d53843": "Tabelle",
+  "d9ee6bc55737dc8f": "Präsentation",
+  "19a62b09a683d309": "Bild",
+  "b81295fea9233ab2": "Video",
+  "49e6829e0b44c180": "Audio",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Webseite",
+  "b2eb9d6b9208a206": "Archiv",
+  "eade691ca9025c33": "Datei",
   "84207cfdd492fd97": "Kontext, kein Code",
   "ea21c65daf87e2cb": "Gib einen Namen für diese Ansicht ein.",
   "e904762129dd1de6": ["Verwende höchstens ", ["max"], " Zeichen."],
@@ -7230,6 +7270,8 @@
   "f1b60a28c714227b": "Dieser Browser kann den Android-Stream nicht decodieren (WebCodecs nicht verfügbar).",
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "b23b0ab12fb065a9": "Diese Frage wurde bereits beantwortet.",
+  "cf08e690c050c0af": "Benutzereingabe konnte nicht übermittelt werden.",
+  "23461ee9ffbb6b52": "Die Frage konnte nicht geschlossen werden.",
   "bf4ef3248071d711": "Diese Frage wartet nicht mehr auf eine Antwort.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
@@ -7585,6 +7627,10 @@
       }
     ]
   ],
+  "f4edc93b154d3800": "Daumen hoch",
+  "dd1b83ddc99d5efb": "Herz",
+  "1d7af2c14e0022d7": "Feier",
+  "b7ce6f3b526cf561": "Lachen",
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " Min."],
   "87bf9917a9349f91": [["hours"], " Std. ", ["minutes"], " Min."],
@@ -8157,6 +8203,23 @@
       }
     ]
   ],
+  "8127882f7c3499e4": "Der Arbeitsbereich konnte nicht vorbereitet werden.",
+  "ccfe28d433fd45e1": "Der Agent hat die Nachricht nicht erhalten.",
+  "b150e1209f088631": "Yunoo konnte deine Antwort nicht bestätigen.",
+  "352659bd08f0e96c": "Möglicherweise hat sie den Agenten nicht erreicht. Wenn die Arbeit nicht weitergeht, stoppe sie und gib deine Antwort in einer Nachricht.",
+  "cee8f362dea21749": "Der Agent hat die Nachricht möglicherweise schon erhalten. Prüfe, was bereits erledigt ist, bevor du erneut fragst.",
+  "9eed48a3c839f614": "Alles Obige bleibt erhalten.",
+  "270eda326d025891": "Der Agent konnte nicht starten.",
+  "3d2c6947e78e3511": "Die Nachricht ist zu lang.",
+  "dcc491762da46352": "Der Agent hat sie nicht erhalten. Kürze sie und sende sie erneut.",
+  "14c0cbb3e2ce388d": "Einige Aktionen wurden möglicherweise bereits ausgeführt: Prüfe sie, bevor du erneut fragst.",
+  "a5f7dd80d97fed26": "Alles Obige bleibt erhalten. Einige Aktionen wurden möglicherweise bereits ausgeführt: Prüfe sie, bevor du erneut fragst.",
+  "00cf11df248a5b30": "Die Arbeit wurde wegen eines Fehlers beendet.",
+  "a26bb6198c530a8c": "Während der Arbeit ist ein Fehler aufgetreten.",
+  "16a2f951f7665fe3": "Arbeit auf deinen Wunsch gestoppt",
+  "3ff74838baf5ae82": "Arbeit vom Anbieter gestoppt",
+  "589434ff20ec4bc5": "Arbeit vor dem Start gestoppt",
+  "e4f46012f240c38b": "Arbeit gestoppt",
   "e9425ec49c42b470": "Gedanke",
   "547f96861c267f10": "Datei gelesen",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " weitere"],
@@ -13292,7 +13355,6 @@
   "82d19e72f239570e": "Keine passenden Threads",
   "499860ca38e0c4e4": "Datenschutz",
   "3da77fec4cf68ab5": "Support",
-  "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Cache für ", ["environment"], " leeren?"],
   "439396cf73bd66d6": "Dadurch werden Offline-Threads, Server-Metadaten und zwischengespeicherte Branches dieser Umgebung entfernt. Die gespeicherte Verbindung und die Anmeldedaten bleiben erhalten.",
   "8c213eeb0e2cd68e": "Cache leeren",
@@ -13825,6 +13887,18 @@
   ],
   "22061afc7cad5f74": "Adresse der Seite, die dein Browser geöffnet hat",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
+  "31b88f2895566abc": "Antworten",
+  "c5b6a80a935c74f0": "Auf diese Nachricht reagieren",
+  "01ec35fdbea477db": "Reaktion konnte nicht geändert werden",
+  "199ae5bb54c090f5": "Fertig",
+  "f10aa55a563e2dc2": "Nachrichtenaktionen",
+  "3a0acd923aa1781c": ["Reaktionen: ", ["names"]],
+  "20a2962d99f6f628": "Halte den Text gedrückt, um ihn auszuwählen.",
+  "dfcaa7a8efd41b6e": "Du",
+  "12543a98dc52468b": ["Zur Nachricht, auf die geantwortet wird: ", ["label"]],
+  "10f20fe7ed18a8e2": "Antwort abbrechen",
+  "4cc673a4ac420643": "Diese Nachricht ist nicht mehr hier",
+  "a8695ec3c7bc6318": "Aus einer anderen Unterhaltung",
   "4740c38b2edd194d": "Nur lesen. Diese Subagenten können keine Nachrichten annehmen.",
   "5a0125dd9241cdec": "Wird geladen…",
   "292cccd1075abd6e": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
@@ -13914,46 +13988,8 @@
   "a5060e6a344b5097": "Der Anbieterprozess für diese Anfrage ist nicht mehr verfügbar. Unterbrich den Lauf oder starte ihn neu, um fortzufahren.",
   "72eea7fa7943b0d7": "Diese Verbindung kann nicht auf Genehmigungsanfragen antworten.",
   "87b0fa38f9b4a6f9": "Stoppen",
-  "6f4adb92c63e4dd7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Benutzereingabe ausklappen, ", ["count"], " Frage"],
-        "other": ["Benutzereingabe ausklappen, ", ["count"], " Fragen"]
-      }
-    ]
-  ],
-  "14e81fc5c0d311d9": "Benutzereingabe einklappen",
-  "4a498d0b15b91d52": "Benutzereingabe erforderlich",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " Frage"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " Fragen"
-        ]
-      },
-      "t": "p"
-    }
-  },
-  "a5ab121035166e53": "Fülle die ausstehenden Antworten aus",
+  "6c11f1262e9345cf": "Frage und Optionen anzeigen",
+  "8d81f55316b149aa": "Frage und Optionen ausblenden",
   "545e67cafc32dc6b": "Diese Verbindung kann keine Antworten absenden.",
   "24072b0c95f5549b": [
     {
@@ -14014,6 +14050,7 @@
   "7ad36fe589384935": "Behält den vollständigen Verlauf",
   "7761fa9716fb211b": "Der eingefügte Text ist zu groß für diese Nachricht",
   "9b670a4e1fb62e4a": "Entferne etwas Text oder einen Anhang und füge dann erneut ein.",
+  "e57403cf31560e7d": "Deine Antwort",
   "3731005840e1f431": "Agent stoppen",
   "80391d61ed9e0839": "Thread fortsetzen",
   "c19358bac32e58e8": "Diese Verbindung kann diese Aufgabe nicht steuern. Du kannst deinen Entwurf weiterhin bearbeiten.",
@@ -14127,6 +14164,8 @@
   "2ef0a0cae25e2ffd": "Warteschlange pausiert",
   "62180f6d3648fd2f": "Keine wartenden Nachrichten in dieser Warteschlange.",
   "d506b798402041ab": "Jetzt senden",
+  "85d2ab5b7dcc911f": [["name"], " teilen"],
+  "e990e77c26149ed6": [["title"], " prüfen"],
   "93588122692ad0be": "Thread wird geöffnet…",
   "8f8642c009bcb299": [["environment"], " ist ausgeschaltet"],
   "25d88defe97b83fd": "Schalte sie ein, um diesen Thread zu öffnen.",
@@ -14358,8 +14397,9 @@
   "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Vom Anbieter verwalteter Agent",
   "dcdf040dcbb09692": "Vorbereitung des Arbeitsbereichs wiederholen",
-  "63023e9894d35df8": [["summary"], ": ", ["message"]],
   "7d74a624fd65f8a2": "Lange drücken zum Kopieren.",
+  "a6d47df469ab9603": "Details ausblenden",
+  "9f633753d8a31220": "Details anzeigen",
   "5bc8a1e94c73fec7": [["preview"], ", Tool-Aufruf fehlgeschlagen"],
   "8c619cae0c6c6a08": [["preview"], ", angemeldet"],
   "366f45c9a43941f7": "Öffnet den Thread dieses Agenten. Lange drücken zum Kopieren.",
@@ -15147,6 +15187,88 @@
     ]
   ],
   "01e0d41be6d964b8": "Workflow-Dateien werden nicht pausiert: Sie werden auf ihrer eigenen Seite gestoppt.",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " braucht Sie"], "other": [["names"], " brauchen Sie"] }
+    ]
+  ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " reagiert nicht mehr"], "other": [["names"], " reagieren nicht mehr"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Ich warte auf ", ["names"]],
+  "5db288e4fb08ece9": ["Ich warte auf ", ["count"], " Bots"],
+  "2b5aead14cc337e1": ["Ich warte noch auf ", ["names"]],
+  "ee72ee04b1719f6c": ["Ich warte noch auf ", ["count"], " Bots"],
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " von ", ["total"], " Antworten"],
+        "other": [["count"], " von ", ["total"], " Antworten"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Antwort erwartet"], "other": [["count"], " Antworten erwartet"] }
+    ]
+  ],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Noch ", ["count"], " Antwort erwartet"],
+        "other": ["Noch ", ["count"], " Antworten erwartet"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weiterer Bot hat geantwortet"],
+        "other": [["count"], " weitere Bots haben geantwortet"]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " weitere Anfrage"], "other": [["count"], " weitere Anfragen"] }
+    ]
+  ],
+  "4d7d4a6112f85310": "Beantwortet",
+  "07b62455020483b0": "Vor der Antwort gestoppt",
+  "3ba515343c0e5a36": "Diese Aufgabe wurde vor einer Antwort geschlossen",
+  "17f925b37b929c9f": "Wartet auf Ihre Zustimmung",
+  "4e6eeb790936d49e": "Stellt Ihnen eine Frage",
+  "9bb3271397ec7649": ["Beginnt bald: ", ["subject"]],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Seit ", ["count"], " Min. nichts gehört"],
+        "other": ["Seit ", ["count"], " Min. nichts gehört"]
+      }
+    ]
+  ],
+  "c80cc4f1a88177d6": [["name"], " muss nicht mehr antworten"],
+  "93c8f1b882c278b7": [["name"], " hat sich inzwischen gemeldet"],
+  "60f2681ac069c95e": [["name"], " wurde nicht neu angestoßen"],
+  "9048022a56d6109e": "Es wurde nichts gesendet",
   "695f89bf972df339": "Die Automatisierungen sind angehalten",
   "d07e0c35775f1e89": "Nichts startet, bis du sie neu startest. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
   "7575262873ed33c2": "Es wird gelesen, was weitergehen würde…",
@@ -15379,6 +15501,9 @@
     ["command"],
     " auf dem Rechner aus, auf dem Yunoo läuft, und sende deine Nachricht dann erneut."
   ],
+  "cafd27a84718a7ad": "Ein Update ist bereit. Schließe Yunoo vollständig und öffne es erneut, um es zu verwenden.",
+  "a145bd84864d0f2f": "Update",
+  "0821e76afb490d3d": "Installierter Build",
   "58ed033cca5d7eb0": "Von",
   "b2f269b1a9b7d4af": "An",
   "db43238f0144b840": "Cc",
@@ -15543,5 +15668,38 @@
     "Keine Bestätigung von ",
     ["machine"],
     ": Der Bot existiert dort vielleicht schon. Sieh bei deinen Bots nach, bevor du es erneut versuchst."
-  ]
+  ],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Text gekürzt: noch ", ["hidden"], " Zeichen."],
+        "other": ["Text gekürzt: noch ", ["hidden"], " Zeichen."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "Ein Buchstabe in dieser Adresse sieht wie ein anderer aus: Es ist vielleicht nicht die richtige Person. Er wird mit seinem Code angezeigt.",
+  "94b59f7f4693fc19": "Wird an die App gesendet, in ihren eigenen Worten",
+  "d1bf20934acea2a7": "Wird auch an die App gesendet, in ihren eigenen Worten",
+  "1270c125b16d48bd": ["Weniger von ", ["field"], " anzeigen"],
+  "0f9d046324b36603": [["field"], " ganz anzeigen"],
+  "6bc7d41e095831d3": "Alles anzeigen",
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Keine Antworten mehr zu erwarten",
+  "f09166916b051c7d": ["Aufgabe von ", ["name"], " öffnen"],
+  "3824d29c8e4a162a": ["Von ", ["name"], " geschrieben, nicht von dir"],
+  "6f850a2d501c9b19": "Verknüpften Thread öffnen",
+  "99b73cdaef7928d7": [["name"], " wird nicht gestoppt: Eine späte Antwort kommt trotzdem hier an"],
+  "ee9d759f5a1d54a6": "Neu anstoßen",
+  "7a65a09c427902de": [["name"], " wird neu angestoßen"],
+  "42c173252dd453b3": "Ohne weitermachen",
+  "8f80085ed15f035d": ["Ohne ", ["name"], " weitermachen"],
+  "88ac0b8ff5a06eac": ["Ihre Antwort an ", ["name"]],
+  "0efe255f0b681e79": ["Antwort an ", ["name"], " senden"],
+  "5df4ae7aee07f400": "Nächste Frage",
+  "709c1330fdb69056": "Andere Antwort",
+  "b81daff902d87761": "Vorherige Frage",
+  "2809aeaf6482b9b8": "Ihre Antwort",
+  "a26d6014a02d2283": "Zurück zu den vorgeschlagenen Antworten"
 }

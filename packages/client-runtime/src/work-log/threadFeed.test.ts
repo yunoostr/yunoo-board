@@ -71,6 +71,8 @@ it("words the notice of an app call that was not sent in the app's language", ()
   );
   expect(activity?.icon).toBe("warning");
   expect(activity?.summary).toBe("Nothing was sent: what the card showed is no longer true.");
+  // Nothing opens onto the server's words.
+  expect(activity?.canExpand).toBe(false);
 });
 
 it("words the notice of a server restart in the app's language", () => {
@@ -332,7 +334,7 @@ it("folds a stopped run once a newer run has finished after it", () => {
 
   expect(rows.find((entry) => entry.id === "run-fold:run-1")).toMatchObject({
     type: "run-fold",
-    label: "You stopped after 1s",
+    label: "You stopped after 3s",
   });
   expect(rows.find((entry) => entry.id === "run-fold:run-2")).toMatchObject({
     label: "Worked for 3s",

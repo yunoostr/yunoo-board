@@ -23,6 +23,7 @@ import {
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
   ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationMessageContext,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadLaunchInput,
   AuthTerminalReadScope,
@@ -89,6 +90,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.providerAuthLogout]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthSubscribe]: AuthProvidersManageScope,
   [WS_METHODS.botProtectionSubscribe]: AuthProvidersManageScope,
+  // No agent's session has this scope, whatever its access: a bot never changes its own protection.
+  [WS_METHODS.botProtectionTurnOn]: AuthProvidersManageScope,
+  [WS_METHODS.botProtectionTurnOff]: AuthProvidersManageScope,
+  [WS_METHODS.botProtectionCancel]: AuthProvidersManageScope,
   [WS_METHODS.providerInstallStart]: AuthProvidersManageScope,
   [WS_METHODS.providerInstallCancel]: AuthProvidersManageScope,
   [WS_METHODS.providerInstallSubscribe]: AuthOrchestrationReadScope,
@@ -104,6 +109,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.toolsList]: AuthOrchestrationReadScope,
   // Other agents' configs can name private URLs and commands; only someone who manages agents sees them.
   [WS_METHODS.toolsAgentMcpServers]: AuthProvidersManageScope,
+  // `clientRpcRequiredScopes` asks for the providers permission too.
+  [WS_METHODS.mcpServersSetAccess]: AuthSettingsWriteScope,
+  [WS_METHODS.mcpServersTry]: AuthSettingsWriteScope,
   [WS_METHODS.peerLinksList]: AuthAccessReadScope,
   // Names only, so a client that reads threads can open a linked environment's.
   [WS_METHODS.peerLinksNames]: AuthOrchestrationReadScope,
@@ -155,6 +163,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.appsCatalog]: AuthSettingsWriteScope,
   [WS_METHODS.appsAccounts]: AuthSettingsWriteScope,
   [WS_METHODS.appsActions]: AuthSettingsWriteScope,
+  // It holds the words bots looked for.
+  [WS_METHODS.appsHistory]: AuthSettingsWriteScope,
+  [WS_METHODS.appsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.appsTroubles]: AuthOrchestrationReadScope,
   [WS_METHODS.appsOwnApp]: AuthProvidersManageScope,
   // Holds the links that connect an account to this server.
   [WS_METHODS.appsSignIns]: AuthProvidersManageScope,
@@ -178,6 +190,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.yunooIssuesSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.yunooIssuesGet]: AuthOrchestrationReadScope,
   [WS_METHODS.designSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.designVersions]: AuthOrchestrationReadScope,
+  [WS_METHODS.designReadVersion]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsCounts]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsGet]: AuthOrchestrationReadScope,
@@ -387,6 +401,22 @@ const sendsProviderSignOutPrompt = (method: string, payload: unknown): boolean =
   }
 };
 
+const quotesMessage = (context: OrchestrationMessageContext | undefined): boolean =>
+  context?.records.some((record) => record.kind === "response") === true;
+
+/** A quote shows a message's opening and tells the agent how to read the rest of it. */
+const quotesThreadMessage = (method: string, payload: unknown): boolean => {
+  if (method === ORCHESTRATION_V2_WS_METHODS.launchThread) {
+    return quotesMessage((payload as OrchestrationV2ThreadLaunchInput).initialMessage?.context);
+  }
+  if (method !== ORCHESTRATION_V2_WS_METHODS.dispatchCommand) return false;
+  const command = payload as OrchestrationV2Command;
+  return (
+    (command.type === "message.dispatch" || command.type === "queued-run.edit") &&
+    quotesMessage(command.context)
+  );
+};
+
 const requiredScopesForRpcCall = (
   method: string,
   payload: unknown,
@@ -430,9 +460,12 @@ const requiredScopesForRpcCall = (
   }
   const guarded = clientRpcRequiredScopes(method, payload);
   const scopes = guarded.length > 0 ? guarded : [requiredScopeForRpcMethod(method)];
-  return sendsProviderSignOutPrompt(method, payload)
-    ? [...scopes, AuthProvidersManageScope]
-    : scopes;
+  return [
+    ...scopes,
+    ...(sendsProviderSignOutPrompt(method, payload) ? [AuthProvidersManageScope] : []),
+    // Only someone who can read threads can quote a message of one.
+    ...(quotesThreadMessage(method, payload) ? [AuthOrchestrationReadScope] : []),
+  ];
 };
 
 /**

@@ -34,6 +34,17 @@ in place.
 
 See [images and videos](#images-and-videos-in-messages) for previewing and saving media.
 
+## React or reply to a message
+
+Point at a message (in a browser on a touch screen, the buttons are always there), or touch and hold it in the phone app:
+
+- **React** opens 👍 ❤️ 🎉 😂 🤔. Pick one to leave it, pick it again to take it off. A reaction starts nothing: the agent learns of it with your next message.
+- **Reply** quotes the message in the composer, then in the message you send. Click the quote to go back to the original. If the original is gone, the quote keeps its first words and says so.
+
+Both work on the agent's answers and on your own messages. A device that can only read a thread sees reactions but cannot leave one.
+
+On the phone, the same menu copies the message. To select part of its text, choose **Select text**, touch and hold the words, then tap **Done**. With VoiceOver or TalkBack on, each message also has a **Message actions** button.
+
 ## Send while the agent is working
 
 Choose your default follow-up behavior in **Settings → Chat → Follow-up behavior** (per client):
@@ -156,7 +167,7 @@ If you stop the agent or the server restarts, queued messages pause in order. Cl
 
 ## Questions, errors and stops
 
-- **A question** from the agent opens above the composer with its choices. Click one, press its key, or type your own answer. Afterwards the question and your answer stay in the thread. If you answered on another device, the question closes here too; when two answers cross, the first one counts and the other window says that the question has already been answered.
+- **A question** from the agent opens above the composer with its choices. Click one, press its key, or type your own answer. On a phone, one tap on a choice sends it, and the arrow beside the question folds it to one line while you read. Afterwards the question and your answer stay in the thread. If you answered on another device, the question closes here too; when two answers cross, the first one counts and the other window says that the question has already been answered.
 - **An error** says what failed and what to check. **Retry** only appears when Yunoo knows that the agent never received your message. If the server restarted while it was sending it, or once the agent had started, some actions may already be done: check them and send a new message. **See the detail** shows the technical message.
 - **A stop** you asked for is a plain line, not an error. **Resume** continues the work when the provider supports it.
 

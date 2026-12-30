@@ -260,6 +260,8 @@ export class McpClientOAuth extends Context.Service<
       refused?: string,
     ) => Effect.Effect<string | undefined>;
     readonly holdsToken: (server: ResolvedMcpServer) => Effect.Effect<boolean>;
+    /** Whether anything answers at the server's address. Sends no credential, so refreshes none. */
+    readonly answers: (server: ResolvedMcpServer) => Effect.Effect<boolean>;
     /** Forgets yunoo's sign-in to the server, and any sign-in still waiting for its address. */
     readonly signOut: (server: ResolvedMcpServer) => Effect.Effect<void, McpClientOAuthError>;
   }
@@ -747,6 +749,11 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => false),
     );
 
+  const serverAnswers = Effect.fn("McpClientOAuth.answers")(function* (server: ResolvedMcpServer) {
+    const url = urlOf(server);
+    return url !== undefined && (yield* answers(url));
+  });
+
   const status = Effect.fn("McpClientOAuth.status")(function* (server: ResolvedMcpServer) {
     const url = urlOf(server);
     if (url === undefined) return undefined;
@@ -795,7 +802,15 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return McpClientOAuth.of({ start, complete, status, accessToken, holdsToken, signOut });
+  return McpClientOAuth.of({
+    start,
+    complete,
+    status,
+    accessToken,
+    holdsToken,
+    answers: serverAnswers,
+    signOut,
+  });
 });
 
 export const layer = Layer.effect(McpClientOAuth, make).pipe(Layer.provide(FetchHttpClient.layer));

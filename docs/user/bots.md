@@ -153,7 +153,7 @@ Deleting a bot moves its folder to `.trash/` in the same place, so nothing is er
 
 ## Protect your apps
 
-On Linux, bots can run as a separate user, `yunoo-bots`. Even in Full access, they then can't read your files, the keys of your apps or Yunoo's secrets. Installing Yunoo on a server offers it, and you can turn it on later:
+On Linux, bots can run under a hidden account of their own, `yunoo-bots`. Even in Full access, they then can't read your files, the keys of your apps or Yunoo's secrets. Installing Yunoo on a server offers it, and you can turn it on later, from the page of an app, in **Settings → App protection** when apps are turned on, or with a command:
 
 | Command                       | What it does                                                                                                        |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |

@@ -3633,6 +3633,7 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · Działa samodzielnie"],
   "5de8bd442d1af980": "Praca",
   "43d4ed1d0f0b2b36": "Otwórz nadrzędny",
+  "eaf3beb8101eccd9": "Nic nie wybrano",
   "79439ef13d052933": "Kolejka wstrzymana",
   "9df6e76c54408bf3": "Wznów kolejkę",
   "5ac735f4140f3a07": ["Could not send queued message. ", ["reason"]],
@@ -3655,6 +3656,40 @@
       }
     ]
   ],
+  "6f86d724a774c65b": "To urządzenie nie ma uprawnień do odczytu plików",
+  "9f6c627aabca2197": "Nie znaleziono pliku",
+  "dd1a34acb69c9739": "Poza projektem, więc nie można otworzyć stąd tego pliku",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
+  "6d55f7af5d5b5d2c": "Otwórz",
+  "6c21fae5090b910a": "testy zaliczone",
+  "f68f4552c9fb80dc": "testy niezaliczone",
+  "a06eaf5986e223f2": "testy w toku",
+  "2071e8853f14eb31": "otwarty",
+  "e05d21c55f164198": "szkic",
+  "f2f39aa9e6e2816d": "scalony",
+  "7677de21a6966d57": "zamknięty",
+  "097873d204a07603": [
+    [
+      "term",
+      "select",
+      { "cr": "Zgłoszenie zmian", "mr": "Merge request", "other": "Pull request" }
+    ],
+    " #",
+    ["number"]
+  ],
+  "4bb41c5c2ba63eee": [
+    [
+      "term",
+      "select",
+      { "cr": "Zgłoszenie zmian", "mr": "Merge request", "other": "Pull request" }
+    ],
+    " #",
+    ["number"],
+    ", ",
+    ["state"]
+  ],
+  "0082887708dcd391": "Sprawdź",
+  "1b641f2cae80d86a": "Otwórz",
   "00c7d74fcc606d43": "Proces dostawcy dla tego żądania nie jest już dostępny. Przerwij lub uruchom ponownie, aby kontynuować.",
   "47e42d183b693f86": "Zezwól raz",
   "24f078c46b1fd531": "Zezwól na czas sesji",
@@ -3674,23 +3709,11 @@
     " Tekst kończy się na:"
   ],
   "1da0581ed9634ac7": "To połączenie nie może odpowiadać na zatwierdzenia.",
-  "c7fbdfe4a3bb4ac9": "Wymagane dane od użytkownika",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " pytanie"],
-        "few": [["count"], " pytania"],
-        "many": [["count"], " pytań"],
-        "other": [["count"], " pytania"]
-      }
-    ]
-  ],
-  "dbee4a379a014b98": "Wypełnij oczekujące odpowiedzi",
-  "ae12c2b2be63ee1b": "Albo wpisz własną odpowiedź",
+  "6537e5361e1a3b8b": "Lub odpowiedz własnymi słowami",
+  "f0974c4ebb196184": "Wpisz swoją odpowiedź",
   "3e6dabf84db3ba18": "Prześlij odpowiedzi",
-  "fab1b6c87b210073": "Odrzuć bez odpowiadania",
+  "2e34de0062311a6e": "Prześlij odpowiedź",
+  "2b5e43938bc6c7cf": "Zamknij pytanie bez udzielania odpowiedzi",
   "c6fddc4b4b84daae": "To połączenie nie może przesłać odpowiedzi.",
   "2cbc00fbd0a5f4eb": "Zatrzymać workflow?",
   "db2eeccf47a34fa3": "Zatrzymać agenta?",
@@ -3883,6 +3906,8 @@
   "6c7a46304d5a10a9": ["Osiągnięto limit użycia. Ponów po ", ["resetTime"], "."],
   "1879b8ed43369156": "Osiągnięto limit użycia.",
   "8657b4fbc05cc08e": "Zweryfikuj konto Google",
+  "9fa95c01db322e2c": "Ukryj szczegóły",
+  "1f525c10b7bb9745": "Pokaż szczegóły",
   "6000c9d9d237a5f1": "Podaj ścieżkę obszaru roboczego",
   "0cd7bc65f49511c7": "Plan zapisany w obszarze roboczym",
   "63dd1b5421a581ed": "Nie udało się zapisać planu",
@@ -4822,6 +4847,17 @@
   "fdd298e5952bda51": "Odpowiedz na pytanie, aby edytować wiadomości w kolejce",
   "efe351f7ec99eea8": "Nie udało się odczytać tej odpowiedzi.",
   "15dd6ee655517763": "Nie udało się wznowić mowy.",
+  "49c0b3dbdb117aa1": "Tekst",
+  "51e81f3498050b5e": "Dokument",
+  "d11e7e7945d53843": "Arkusz",
+  "d9ee6bc55737dc8f": "Prezentacja",
+  "19a62b09a683d309": "Obraz",
+  "b81295fea9233ab2": "Wideo",
+  "49e6829e0b44c180": "Dźwięk",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Strona internetowa",
+  "b2eb9d6b9208a206": "Archiwum",
+  "eade691ca9025c33": "Plik",
   "84207cfdd492fd97": "Kontekst, bez kodu",
   "ea21c65daf87e2cb": "Podaj nazwę tego widoku.",
   "e904762129dd1de6": ["Użyj co najwyżej ", ["max"], " znaków."],
@@ -7993,6 +8029,8 @@
   "f1b60a28c714227b": "Ta przeglądarka nie potrafi dekodować strumienia Androida (WebCodecs niedostępne).",
   "65dacd78e64ee408": "Ta przeglądarka nie potrafi dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
   "b23b0ab12fb065a9": "Na to pytanie już udzielono odpowiedzi.",
+  "cf08e690c050c0af": "Nie udało się przesłać odpowiedzi użytkownika.",
+  "23461ee9ffbb6b52": "Nie udało się zamknąć pytania.",
   "bf4ef3248071d711": "To pytanie nie czeka już na odpowiedź.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
   "94bf1f38fc8b649e": [["host"], " nie potwierdził wiadomości w ciągu 60 sekund."],
@@ -8344,6 +8382,10 @@
       }
     ]
   ],
+  "f4edc93b154d3800": "Kciuk w górę",
+  "dd1b83ddc99d5efb": "Serce",
+  "1d7af2c14e0022d7": "Świętowanie",
+  "b7ce6f3b526cf561": "Śmiech",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], " godz. ", ["minutes"], " min"],
@@ -8968,6 +9010,23 @@
       }
     ]
   ],
+  "8127882f7c3499e4": "Nie udało się przygotować workspace.",
+  "ccfe28d433fd45e1": "Agent nie otrzymał wiadomości.",
+  "b150e1209f088631": "Yunoo nie może potwierdzić Twojej odpowiedzi.",
+  "352659bd08f0e96c": "Mogła nie dotrzeć do agenta. Jeśli praca nadal stoi, zatrzymaj ją i podaj odpowiedź w wiadomości.",
+  "cee8f362dea21749": "Agent mógł już otrzymać wiadomość. Sprawdź, co zostało zrobione, zanim poprosisz ponownie.",
+  "9eed48a3c839f614": "Wszystko powyżej zostało zachowane.",
+  "270eda326d025891": "Nie udało się uruchomić agenta.",
+  "3d2c6947e78e3511": "Wiadomość jest za długa.",
+  "dcc491762da46352": "Agent jej nie otrzymał. Skróć ją i wyślij ponownie.",
+  "14c0cbb3e2ce388d": "Niektóre działania mogły już zostać wykonane: sprawdź je, zanim poprosisz ponownie.",
+  "a5f7dd80d97fed26": "Wszystko powyżej zostało zachowane. Niektóre działania mogły już zostać wykonane: sprawdź je, zanim poprosisz ponownie.",
+  "00cf11df248a5b30": "Praca została przerwana z powodu błędu.",
+  "a26bb6198c530a8c": "Podczas pracy wystąpił błąd.",
+  "16a2f951f7665fe3": "Praca zatrzymana na Twoją prośbę",
+  "3ff74838baf5ae82": "Praca zatrzymana przez dostawcę",
+  "589434ff20ec4bc5": "Praca zatrzymana przed rozpoczęciem",
+  "e4f46012f240c38b": "Praca zatrzymana",
   "e9425ec49c42b470": "Myśl",
   "547f96861c267f10": "Przeczytano plik",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " więcej"],
@@ -14396,7 +14455,6 @@
   "82d19e72f239570e": "Brak pasujących wątków",
   "499860ca38e0c4e4": "Prywatność",
   "3da77fec4cf68ab5": "Pomoc",
-  "18040c4f55f3b533": "Wersja",
   "89607fc089432360": ["Wyczyścić pamięć podręczną ", ["environment"], "?"],
   "439396cf73bd66d6": "Usuwa to wątki offline, metadane serwera i zapisane w pamięci podręcznej gałęzie dla tego środowiska. Zachowane połączenie i dane uwierzytelniające pozostają nienaruszone.",
   "8c213eeb0e2cd68e": "Wyczyść pamięć podręczną",
@@ -14936,6 +14994,18 @@
   ],
   "22061afc7cad5f74": "Adres strony, którą otworzyła przeglądarka",
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
+  "31b88f2895566abc": "Odpowiedz",
+  "c5b6a80a935c74f0": "Zareaguj na tę wiadomość",
+  "01ec35fdbea477db": "Nie udało się zmienić reakcji",
+  "199ae5bb54c090f5": "Gotowe",
+  "f10aa55a563e2dc2": "Działania na wiadomości",
+  "3a0acd923aa1781c": ["Reakcje: ", ["names"]],
+  "20a2962d99f6f628": "Przytrzymaj tekst, aby go zaznaczyć.",
+  "dfcaa7a8efd41b6e": "Ty",
+  "12543a98dc52468b": ["Przejdź do wiadomości, której dotyczy odpowiedź: ", ["label"]],
+  "10f20fe7ed18a8e2": "Anuluj odpowiedź",
+  "4cc673a4ac420643": "Tej wiadomości już tu nie ma",
+  "a8695ec3c7bc6318": "Z innej rozmowy",
   "4740c38b2edd194d": "Tylko do odczytu. Te subagenty nie mogą odbierać wiadomości.",
   "5a0125dd9241cdec": "Ładowanie…",
   "292cccd1075abd6e": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
@@ -15023,48 +15093,8 @@
   "a5060e6a344b5097": "Proces dostawcy dla tego żądania nie jest już dostępny. Przerwij lub uruchom ponownie, aby kontynuować.",
   "72eea7fa7943b0d7": "To połączenie nie może odpowiadać na zatwierdzenia.",
   "87b0fa38f9b4a6f9": "Zatrzymaj",
-  "6f4adb92c63e4dd7": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Rozwiń dane użytkownika, ", ["count"], " pytania"],
-        "many": ["Rozwiń dane użytkownika, ", ["count"], " pytań"],
-        "one": ["Rozwiń dane użytkownika, ", ["count"], " pytanie"],
-        "other": ["Rozwiń dane użytkownika, ", ["count"], " pytań"]
-      }
-    ]
-  ],
-  "14e81fc5c0d311d9": "Zwiń dane użytkownika",
-  "4a498d0b15b91d52": "Wymagane dane od użytkownika",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " pytanie"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " pytania"
-        ]
-      },
-      "t": "p"
-    }
-  },
-  "a5ab121035166e53": "Wypełnij oczekujące odpowiedzi",
+  "6c11f1262e9345cf": "Pokaż pytanie i jego opcje",
+  "8d81f55316b149aa": "Ukryj pytanie i jego opcje",
   "545e67cafc32dc6b": "To połączenie nie może przesłać odpowiedzi.",
   "24072b0c95f5549b": [
     "Klonowanie ",
@@ -15118,6 +15148,7 @@
   "7ad36fe589384935": "Zachowuje pełną historię",
   "7761fa9716fb211b": "Wklejony tekst jest za duży dla tej wiadomości",
   "9b670a4e1fb62e4a": "Usuń trochę tekstu lub załącznik, a następnie wklej ponownie.",
+  "e57403cf31560e7d": "Twoja odpowiedź",
   "3731005840e1f431": "Zatrzymaj agenta",
   "80391d61ed9e0839": "Wznów wątek",
   "c19358bac32e58e8": "To połączenie nie może kontrolować tego zadania. Nadal możesz edytować szkic.",
@@ -15241,6 +15272,8 @@
   "2ef0a0cae25e2ffd": "Kolejka wstrzymana",
   "62180f6d3648fd2f": "Brak wiadomości czekających w tej kolejce.",
   "d506b798402041ab": "Wyślij teraz",
+  "85d2ab5b7dcc911f": ["Udostępnij: ", ["name"]],
+  "e990e77c26149ed6": ["Sprawdź ", ["title"]],
   "93588122692ad0be": "Otwieranie wątku…",
   "8f8642c009bcb299": [["environment"], " jest wyłączone"],
   "25d88defe97b83fd": "Włącz je, aby otworzyć ten wątek.",
@@ -15489,8 +15522,9 @@
   "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Agent zarządzany przez dostawcę",
   "dcdf040dcbb09692": "Ponów przygotowanie obszaru roboczego",
-  "63023e9894d35df8": [["summary"], ": ", ["message"]],
   "7d74a624fd65f8a2": "Przytrzymaj, aby skopiować.",
+  "a6d47df469ab9603": "Ukryj szczegóły",
+  "9f633753d8a31220": "Pokaż szczegóły",
   "5bc8a1e94c73fec7": [["preview"], ", wywołanie narzędzia nie powiodło się"],
   "8c619cae0c6c6a08": [["preview"], ", zalogowano"],
   "366f45c9a43941f7": "Otwiera wątek tego agenta. Przytrzymaj, aby skopiować.",
@@ -16356,6 +16390,116 @@
     ]
   ],
   "01e0d41be6d964b8": "Pliki workflowów nie są wstrzymywane: zatrzymuje się je na ich własnej stronie.",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["names"], " Cię potrzebują"],
+        "many": [["names"], " Cię potrzebują"],
+        "one": [["names"], " Cię potrzebuje"],
+        "other": [["names"], " Cię potrzebują"]
+      }
+    ]
+  ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Przestali odpowiadać: ", ["names"]],
+        "many": ["Przestali odpowiadać: ", ["names"]],
+        "one": [["names"], " przestał odpowiadać"],
+        "other": ["Przestali odpowiadać: ", ["names"]]
+      }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Czekam na odpowiedź: ", ["names"]],
+  "5db288e4fb08ece9": ["Czekam na boty: ", ["count"]],
+  "2b5aead14cc337e1": ["Wciąż czekam na odpowiedź: ", ["names"]],
+  "ee72ee04b1719f6c": ["Wciąż czekam na boty: ", ["count"]],
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "many": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "one": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "other": ["Odpowiedzi: ", ["count"], " z ", ["total"]]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "many": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "one": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "other": ["Oczekiwane odpowiedzi: ", ["count"]]
+      }
+    ]
+  ],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "many": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "one": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "other": ["Oczekiwane kolejne odpowiedzi: ", ["count"]]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odpowiedzi od innych botów: ", ["count"]],
+        "many": ["Odpowiedzi od innych botów: ", ["count"]],
+        "one": ["Odpowiedzi od innych botów: ", ["count"]],
+        "other": ["Odpowiedzi od innych botów: ", ["count"]]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Inne prośby: ", ["count"]],
+        "many": ["Inne prośby: ", ["count"]],
+        "one": ["Inne prośby: ", ["count"]],
+        "other": ["Inne prośby: ", ["count"]]
+      }
+    ]
+  ],
+  "4d7d4a6112f85310": "Odpowiedziano",
+  "07b62455020483b0": "Praca zatrzymana przed odpowiedzią",
+  "3ba515343c0e5a36": "To zadanie zamknięto przed odpowiedzią",
+  "17f925b37b929c9f": "Czeka na Twoją zgodę",
+  "4e6eeb790936d49e": "Zadaje Ci pytanie",
+  "9bb3271397ec7649": ["Wkrótce się zacznie: ", ["subject"]],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Brak wieści od ", ["count"], " min"],
+        "many": ["Brak wieści od ", ["count"], " min"],
+        "one": ["Brak wieści od ", ["count"], " min"],
+        "other": ["Brak wieści od ", ["count"], " min"]
+      }
+    ]
+  ],
+  "c80cc4f1a88177d6": [["name"], " nie musi już odpowiadać"],
+  "93c8f1b882c278b7": ["Są nowe wieści od: ", ["name"]],
+  "60f2681ac069c95e": ["Nie wznowiono: ", ["name"]],
+  "9048022a56d6109e": "Nic nie wysłano",
   "695f89bf972df339": "Automatyzacje są zatrzymane",
   "d07e0c35775f1e89": "Nic nie ruszy, dopóki nie uruchomisz ich ponownie. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
   "7575262873ed33c2": "Odczytywanie, co ruszyłoby dalej…",
@@ -16593,6 +16737,9 @@
     ["command"],
     " na komputerze, na którym działa Yunoo, a potem wyślij wiadomość ponownie."
   ],
+  "cafd27a84718a7ad": "Aktualizacja jest gotowa. Zamknij całkowicie Yunoo, a potem otwórz ponownie, aby z niej skorzystać.",
+  "a145bd84864d0f2f": "Aktualizacja",
+  "0821e76afb490d3d": "Zainstalowana wersja",
   "58ed033cca5d7eb0": "Od",
   "b2f269b1a9b7d4af": "Do",
   "db43238f0144b840": "DW",
@@ -16753,5 +16900,40 @@
     "Brak potwierdzenia (",
     ["machine"],
     "): bot może już tam istnieć. Sprawdź swoje boty, zanim spróbujesz ponownie."
-  ]
+  ],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tekst skrócony: jeszcze ", ["hidden"], " znak."],
+        "few": ["Tekst skrócony: jeszcze ", ["hidden"], " znaki."],
+        "many": ["Tekst skrócony: jeszcze ", ["hidden"], " znaków."],
+        "other": ["Tekst skrócony: jeszcze ", ["hidden"], " znaku."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "Litera w tym adresie przypomina inną: to może nie być właściwa osoba. Jest pokazana ze swoim kodem.",
+  "94b59f7f4693fc19": "Wysyłane do aplikacji, jej własnymi słowami",
+  "d1bf20934acea2a7": "Wysyłane do aplikacji także to, jej własnymi słowami",
+  "1270c125b16d48bd": ["Pokaż mniej: ", ["field"]],
+  "0f9d046324b36603": ["Pokaż całość: ", ["field"]],
+  "6bc7d41e095831d3": "Pokaż całość",
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Nie ma już na jakie odpowiedzi czekać",
+  "f09166916b051c7d": ["Otwórz zadanie ", ["name"]],
+  "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
+  "6f850a2d501c9b19": "Otwórz powiązany wątek",
+  "99b73cdaef7928d7": [["name"], " nie zostaje zatrzymany: późna odpowiedź i tak tu dotrze"],
+  "ee9d759f5a1d54a6": "Wznów",
+  "7a65a09c427902de": ["Wznawianie: ", ["name"]],
+  "42c173252dd453b3": "Kontynuuj bez niego",
+  "8f80085ed15f035d": ["Kontynuuj bez: ", ["name"]],
+  "88ac0b8ff5a06eac": ["Twoja odpowiedź dla: ", ["name"]],
+  "0efe255f0b681e79": ["Wyślij odpowiedź do: ", ["name"]],
+  "5df4ae7aee07f400": "Następne pytanie",
+  "709c1330fdb69056": "Inna odpowiedź",
+  "b81daff902d87761": "Poprzednie pytanie",
+  "2809aeaf6482b9b8": "Twoja odpowiedź",
+  "a26d6014a02d2283": "Wróć do proponowanych odpowiedzi"
 }

@@ -380,19 +380,40 @@ cd "$dir" || exit 1
 exec env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/local/bin:/usr/bin:/bin LANGUAGE=C LC_ALL=C "$@"
 `;
 
-/**
- * As the bots' account: a worktree of the bots' copy `$1` at `$2`, both under BOTS_WORK, on a new
- * branch `$3` from `$4`: a commit's full hash, or the owner's branch as last brought in.
- */
-export const BOT_WORKTREE_SCRIPT = `umask 077
-copy="$1"
+/** `$copy` and `$path`: the bots' copy `$1` and a task's worktree `$2` of it. */
+const COPY_AND_WORKTREE = `copy="$1"
 path="$2"
 case "$copy$path" in *..*) exit 2 ;; esac
 case "$copy" in "${BOTS_WORK}"/*.git) ;; *) exit 2 ;; esac
-case "$path" in "${BOTS_WORK}"/*) ;; *) exit 2 ;; esac
+case "$path" in "\${copy%.git}-tasks"/?*) ;; *) exit 2 ;; esac`;
+
+/**
+ * As the bots' account: a worktree of the bots' copy `$1` at `$2`, both under BOTS_WORK, on a new
+ * branch `$3` from `$4`: a commit's full hash, or the owner's branch as last brought in. Exits 3
+ * when that branch is there already. A failure or a stop halfway leaves neither folder nor branch.
+ */
+export const BOT_WORKTREE_SCRIPT = `umask 077
+${COPY_AND_WORKTREE}
+git -C "$copy" show-ref --verify --quiet "refs/heads/$3" && exit 3
+[ ! -e "$path" ] || exit 1
+stopped=
+trap 'stopped=1' TERM INT HUP
 start="refs/remotes/owner/$4"
 case "$4" in *[!0-9a-f]*) ;; *) [ "\${#4}" -ge 40 ] && start="$4" ;; esac
-exec git -C "$copy" worktree add --quiet -b "$3" "$path" "$start"
+git -C "$copy" worktree add --quiet -b "$3" "$path" "$start" && [ -z "$stopped" ] && exit 0
+rm -rf -- "$path"
+git -C "$copy" worktree prune
+git -C "$copy" branch --quiet -D "$3" 2>/dev/null
+exit 1
+`;
+
+/** As the bots' account: removes the worktree `$2` of the copy `$1`, and the branch it is on. */
+export const BOT_WORKTREE_REMOVE_SCRIPT = `${COPY_AND_WORKTREE}
+[ -d "$path" ] || exit 0
+branch=$(git -C "$path" symbolic-ref --quiet --short HEAD)
+rm -rf -- "$path" || exit 1
+git -C "$copy" worktree prune || exit 1
+[ -z "$branch" ] || git -C "$copy" branch --quiet -D "$branch"
 `;
 
 /** As the bots' account: the commit `$2` names in `$1`, a copy or worktree under BOTS_WORK; nothing when it has none. */
@@ -701,21 +722,46 @@ exit 0
 `;
 
 /**
+ * Opens the regular file `$named` on descriptor 3 as `$file`, its real path. What follows is about
+ * the file that is open, so a name that leads elsewhere since changes nothing. Exits 4 for what the
+ * bots' account keeps to itself: the hidden files of its home, sign-ins first, under any name.
+ */
+const OPEN_TO_READ = `[ -f "$named" ] || exit 5
+exec 3<"$named" || exit 1
+file=$(readlink /proc/self/fd/3) || exit 1
+[ -f "$file" ] && [ "$(stat -Lc %d:%i /proc/self/fd/3)" = "$(stat -c %d:%i -- "$file")" ] || exit 1
+home=$(realpath -e -- "${BOTS_HOME}") || home="${BOTS_HOME}"
+case "$file" in "$home"/.*) exit 4 ;; esac
+for secret in ${[...KEPT_SIGN_INS, ...SIGN_INS].join(" ")}; do
+  [ "$(stat -Lc %d:%i /proc/self/fd/3)" != "$(stat -Lc %d:%i -- "$home/$secret" 2>/dev/null)" ] || exit 4
+done`;
+
+/**
  * As the bots' account: the file `$2` of their folder `$1`, which must stay inside it, as its
  * size on a line then at most `$3` bytes. Exits 3 when it is missing, 4 when it leads out of the
- * folder, 5 when it isn't a regular file.
+ * folder or is theirs alone (see OPEN_TO_READ), 5 when it isn't a regular file.
  */
 export const BOT_READ_SCRIPT = `root=$(realpath -e -- "$1") || exit 3
-target=$(cd "$root" && realpath -e -- "$2") || exit 3
-case "$target" in "$root" | "$root"/*) ;; *) exit 4 ;; esac
-[ -f "$target" ] || exit 5
-stat -c %s -- "$target" || exit 1
-exec head -c "$3" -- "$target"
+named=$(cd "$root" && realpath -e -- "$2") || exit 3
+inside() { case "$1" in "$root" | "$root"/*) ;; *) exit 4 ;; esac; }
+inside "$named"
+${OPEN_TO_READ}
+inside "$file"
+stat -Lc %s /proc/self/fd/3 || exit 1
+exec head -c "$3" <&3
+`;
+
+/** The same for a file `$1` a bot names, in no folder in particular: at most `$2` bytes, no size. */
+export const BOT_READ_NAMED_SCRIPT = `named=$(realpath -e -- "$1") || exit 3
+${OPEN_TO_READ}
+exec head -c "$2" <&3
 `;
 
 /** As the bots' account: `<KiB>\t<path>` for each copy set aside. */
 export const BOT_ASIDES_SCRIPT = `for aside in "${BOTS_WORK}"/*-aside-*.git; do
-  [ -d "$aside" ] && printf '%s\\t%s\\n' "$(du -sk "$aside" | cut -f1)" "$aside"
+  [ -d "$aside" ] || continue
+  # Printable characters only: a terminal shows it.
+  printf '%s\\t%s\\n' "$(du -sk "$aside" | head -n 1 | cut -f1)" "$(printf '%s' "$aside" | LC_ALL=C tr -cd '\\040-\\176')"
 done
 exit 0
 `;

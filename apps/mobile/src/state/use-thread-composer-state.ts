@@ -50,6 +50,7 @@ import { resolveThreadWorkingStartedAt } from "@yunoo/client-runtime/state/model
 import { deriveThreadTitleSeed } from "@yunoo/client-runtime/operations";
 import type { UpgradedLegacyContext } from "@yunoo/shared/composerContextLegacy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@yunoo/shared/composerContextReferences";
+import { messageWithReply } from "@yunoo/client-runtime/message-reply";
 import { trimMessageText } from "@yunoo/shared/model";
 import {
   composerContextSendBlockReason,
@@ -451,7 +452,11 @@ export function useThreadComposerState(input: {
   // is resumed; the queue sheet lists only the user's own messages.
   const queueHeld = queueWorkflow?.isHeld === true;
   const resumableRunId = selectedThreadProjection
-    ? deriveResumableRunId(selectedThreadProjection.projection, selectedThreadRuntime)
+    ? deriveResumableRunId(
+        selectedThreadProjection.projection,
+        selectedThreadRuntime,
+        serverConfig?.environment.capabilities.unsentRunRetry === true,
+      )
     : null;
   const canResume = selectedThreadProjection
     ? canResumeThread(selectedThreadProjection.projection, resumableRunId, queueHeld)
@@ -593,25 +598,30 @@ export function useThreadComposerState(input: {
       finishSave(false);
       return;
     }
-    const payload = resolveQueuedEditPayload({
+    const { context: editedContext, ...payload } = resolveQueuedEditPayload({
       edit,
       draftContext: draft.context,
       draftAttachments: draft.attachments,
       uploaded: prepared.value.attachments,
     });
+    const edited = messageWithReply(
+      restoreAttachmentOnlyBootstrapPrompt(text, payload.attachments.length > 0),
+      editedContext,
+      draft.replyTo,
+    );
     const result = await editQueuedRun({
       environmentId: thread.environmentId,
       input: {
         threadId: thread.id,
         runId: edit.runId,
-        text: restoreAttachmentOnlyBootstrapPrompt(text, payload.attachments.length > 0),
+        text: edited.text,
         ...(!edit.followsThreadSelection || draft.modelSelection
           ? { modelSelection: draft.modelSelection ?? thread.modelSelection }
           : {}),
         edit: {
           messageId: edit.messageId,
           attachments: payload.attachments,
-          ...(payload.context ? { context: payload.context } : {}),
+          ...(edited.context ? { context: edited.context } : {}),
         },
       },
     });
@@ -710,7 +720,9 @@ export function useThreadComposerState(input: {
       return null;
     }
 
-    const contextBlockReason = composerContextSendBlockReason(draft.context);
+    const contextBlockReason = composerContextSendBlockReason(
+      messageWithReply(text, draft.context, draft.replyTo).context,
+    );
     if (contextBlockReason) {
       Dialog.alert(m(msg("Too much context")), contextBlockReason);
       return null;
@@ -751,16 +763,18 @@ export function useThreadComposerState(input: {
             }),
           );
           if (prepared.status !== "ready") return false;
+          const message = messageWithReply(
+            restoreAttachmentOnlyBootstrapPrompt(
+              sideChatCommand.prompt,
+              prepared.attachments.length > 0,
+            ),
+            uploadedComposerContext(draft.context, attachments, prepared.attachments),
+            draft.replyTo,
+          );
           return input.startSideChat(
             { environmentId: thread.environmentId, threadId: thread.id },
             {
-              ...serializeComposerMessageForServer(
-                restoreAttachmentOnlyBootstrapPrompt(
-                  sideChatCommand.prompt,
-                  prepared.attachments.length > 0,
-                ),
-                uploadedComposerContext(draft.context, attachments, prepared.attachments),
-              ),
+              ...serializeComposerMessageForServer(message.text, message.context),
               attachments: prepared.attachments,
               titleSeed: deriveThreadTitleSeed({ text: sideChatCommand.prompt, attachments }, m),
             },
@@ -778,6 +792,7 @@ export function useThreadComposerState(input: {
           await mergeComposerDraftContent(threadKey, {
             text: draft.text,
             context: draft.context,
+            replyTo: draft.replyTo,
             attachments: [],
           }).catch(() => undefined);
           appendComposerDraftAttachments(threadKey, attachments, { restore: true });
@@ -801,6 +816,7 @@ export function useThreadComposerState(input: {
       thread.latestRun != null &&
       attachments.length === 0 &&
       draft.context === undefined &&
+      draft.replyTo === undefined &&
       isClearComposerCommand(text)
     ) {
       setFreshSessionPending(threadKey, true);
@@ -864,7 +880,7 @@ export function useThreadComposerState(input: {
     if (beforeDispatch !== undefined) {
       const response = await beforeDispatch(
         text,
-        attachments.length > 0 || draft.context !== undefined,
+        attachments.length > 0 || draft.context !== undefined || draft.replyTo !== undefined,
       );
       if (!response) return null;
       // A context paste still landing, or any draft or settings change while approvals were
@@ -874,6 +890,7 @@ export function useThreadComposerState(input: {
       if (
         current.text !== draft.text ||
         JSON.stringify(current.context) !== JSON.stringify(draft.context) ||
+        current.replyTo !== draft.replyTo ||
         JSON.stringify(current.modelSelection) !== JSON.stringify(draft.modelSelection) ||
         current.runtimeMode !== draft.runtimeMode ||
         current.interactionMode !== draft.interactionMode ||
@@ -923,9 +940,8 @@ export function useThreadComposerState(input: {
       threadId: selectedThreadShell.id,
       messageId,
       commandId: CommandId.make(metadata.commandId),
-      text,
+      ...messageWithReply(text, draft.context, draft.replyTo),
       attachments,
-      context: draft.context,
       modelSelection,
       runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -949,6 +965,7 @@ export function useThreadComposerState(input: {
         void mergeComposerDraftContent(threadKey, {
           text,
           context: draft.context,
+          replyTo: draft.replyTo,
           attachments: [],
         });
         appendComposerDraftAttachments(threadKey, attachments, { restore: true });

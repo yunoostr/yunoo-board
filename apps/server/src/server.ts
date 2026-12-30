@@ -47,6 +47,7 @@ import * as Ws from "./ws.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
 import * as BotAccount from "./protect/BotAccount.ts";
 import * as BotAgents from "./protect/BotAgents.ts";
+import * as ProtectionSetup from "./protect/ProtectionSetup.ts";
 import * as BotSignIn from "./protect/BotSignIn.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as AsarSafeFileSystem from "./AsarSafeFileSystem.ts";
@@ -101,8 +102,10 @@ import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceR
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
+import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppLogos from "./composio/AppLogos.ts";
 import * as AppSignIns from "./composio/AppSignIns.ts";
+import * as AppTroubles from "./composio/AppTroubles.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as BotAppAccess from "./composio/BotAppAccess.ts";
 import * as RunAppData from "./composio/RunAppData.ts";
@@ -126,6 +129,7 @@ import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as McpClientOAuth from "./mcp/McpClientOAuth.ts";
 import * as McpGateway from "./mcp/McpGateway.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as McpServerTrial from "./mcp/McpServerTrial.ts";
 import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
 import * as AppCallNotices from "./mcp/toolkits/apps/AppCallNotices.ts";
@@ -707,7 +711,7 @@ const layerServerRestart = Layer.effect(
   }),
 );
 
-const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).pipe(
+const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer, AppCalls.layer).pipe(
   Layer.provide(ComposioKeyStore.layer),
 );
 // What bots read of runs, through /mcp and among the automations.
@@ -739,6 +743,7 @@ const layerAppsAvailable = Layer.effect(
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   BotAgents.layer,
+  ProtectionSetup.layer,
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
@@ -864,6 +869,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       AppSignIns.layer,
       AppLogos.layer,
       ComposioConnection.layer,
+      AppTroubles.layer,
+      // The very one the bots' calls look at: a cut made by a client must hold for them.
+      Layer.effect(AppCalls.AppCalls, AppCalls.AppCalls),
     ).pipe(Layer.provide(layerComposio)),
   ),
   Layer.provideMerge(SecretResolver.layer),
@@ -1207,6 +1215,7 @@ const layerMakeServer = Layer.unwrap(
     );
 
     return layerServerApplication.pipe(
+      Layer.provide(McpServerTrial.layer),
       Layer.provideMerge(layerRuntimeServices),
       // One gateway for the sessions that route through it and the /mcp/up route that serves them.
       Layer.provideMerge(

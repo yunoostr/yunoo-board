@@ -1,9 +1,8 @@
-import { type AppAccess, type Bot, BotId, type ThreadId } from "@yunoo/contracts";
+import { type AppAccess, type Bot, BotId } from "@yunoo/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -11,11 +10,10 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
-
-export type AppCallResult = "ok" | "refused" | "failed";
 
 /**
  * Whether a right lets a bot run an action of this kind. The one rule: every call is checked with
@@ -33,17 +31,6 @@ export interface AppRight {
   readonly waiting: boolean;
 }
 
-export interface AppCall {
-  readonly botId: BotId;
-  readonly threadId: ThreadId;
-  readonly app: string;
-  readonly accountId: string;
-  readonly tool: string;
-  readonly kind: AppAccess;
-  /** A search or a title, 120 characters at most; never a message body, an address or a file. */
-  readonly label: string | null;
-}
-
 export class BotAppAccessError extends Schema.TaggedError<BotAppAccessError>()(
   "BotAppAccessError",
   {
@@ -57,14 +44,11 @@ export class BotAppAccessError extends Schema.TaggedError<BotAppAccessError>()(
   }
 }
 
-// The history keeps a month: its longest, and a day for a change of clock, so the calls of the month
-// in progress are all there on its last day.
-const HISTORY = Duration.days(32);
 const FOLLOW_RETRY = "5 seconds";
 
 /**
- * What each bot may do on each Composio account, and the trace of every call. The server is the
- * only writer: no tool given to bots changes a right.
+ * What each bot may do on each Composio account. The server is the only writer: no tool given to
+ * bots changes a right.
  */
 export class BotAppAccess extends Context.Service<
   BotAppAccess,
@@ -73,6 +57,8 @@ export class BotAppAccess extends Context.Service<
     readonly of: (botId: BotId) => Effect.Effect<ReadonlyMap<string, AppAccess>, BotAppAccessError>;
     /** Every right of every bot, those that wait for an unreadable bot included. */
     readonly all: Effect.Effect<ReadonlyArray<AppRight>, BotAppAccessError>;
+    /** Now, then again each time a right is given, changed, moved or taken away. */
+    readonly changes: Stream.Stream<number>;
     /**
      * With `createdAt`, the creation date of the bot the person chose: one made again under its
      * name since then gets nothing.
@@ -92,18 +78,6 @@ export class BotAppAccess extends Context.Service<
     readonly move: (fromId: string, toId: string) => Effect.Effect<void, BotAppAccessError>;
     /** Takes away every right on an account that is gone. */
     readonly forgetAccount: (accountId: string) => Effect.Effect<void, BotAppAccessError>;
-    /** Writes the trace before the call, so a stop in the middle still leaves one. */
-    readonly begin: (call: AppCall) => Effect.Effect<string, BotAppAccessError>;
-    readonly finish: (callId: string, result: AppCallResult) => Effect.Effect<void>;
-    /** How many calls a thread made to each app, as the trace has them. */
-    readonly callsIn: (
-      threadId: ThreadId,
-    ) => Effect.Effect<
-      ReadonlyArray<{ readonly app: string; readonly count: number }>,
-      BotAppAccessError
-    >;
-    /** How many calls bots made since `millis`, the refused ones left out. */
-    readonly callsSince: (millis: number) => Effect.Effect<number, BotAppAccessError>;
   }
 >()("yunoo/composio/BotAppAccess") {}
 
@@ -116,9 +90,6 @@ const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
 const decodeAll = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ ...Row.fields, bot_id: BotId })),
 );
-const decodeCalls = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ app: Schema.String, count: Schema.Number })),
-);
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -128,6 +99,9 @@ const make = Effect.gen(function* () {
   const now = Clock.currentTimeMillis.pipe(
     Effect.map((millis) => DateTime.formatIso(DateTime.makeUnsafe(millis))),
   );
+
+  const version = yield* SubscriptionRef.make(0);
+  const changed = SubscriptionRef.update(version, (count) => count + 1);
 
   const pruneExcept = (kept: ReadonlyArray<string>) =>
     kept.length === 0
@@ -221,7 +195,7 @@ const make = Effect.gen(function* () {
       yield* sql`
         DELETE FROM bot_app_access WHERE bot_id = ${botId} AND account_id = ${accountId}
       `.pipe(Effect.mapError(failed));
-      return;
+      return yield* changed;
     }
     // Only a bot that exists gets a right; its first one starts its generation.
     const bot = yield* bots
@@ -251,12 +225,13 @@ const make = Effect.gen(function* () {
         access = excluded.access,
         granted_at = excluded.granted_at
     `.pipe(Effect.mapError(failed));
+    yield* changed;
   });
 
   const forgetAccount = (accountId: string) =>
     sql`DELETE FROM bot_app_access WHERE account_id = ${accountId}`.pipe(
       Effect.mapError(failed),
-      Effect.asVoid,
+      Effect.andThen(changed),
     );
   const move = (fromId: string, toId: string) =>
     sql`
@@ -264,61 +239,21 @@ const make = Effect.gen(function* () {
       SELECT bot_id, generation, ${toId}, access, granted_at FROM bot_app_access
       WHERE account_id = ${fromId}
       ON CONFLICT (bot_id, account_id) DO NOTHING
-    `.pipe(Effect.andThen(forgetAccount(fromId)), sql.withTransaction, Effect.mapError(failed));
-
-  const begin = Effect.fn("BotAppAccess.begin")(function* (call: AppCall) {
-    const callId = yield* random.uuidV4().pipe(Effect.mapError(failed));
-    const millis = yield* Clock.currentTimeMillis;
-    const at = DateTime.formatIso(DateTime.makeUnsafe(millis));
-    const oldest = DateTime.formatIso(DateTime.makeUnsafe(millis - Duration.toMillis(HISTORY)));
-    const label = call.label === null ? null : call.label.slice(0, 120);
-    yield* sql`DELETE FROM app_calls WHERE started_at < ${oldest}`.pipe(Effect.mapError(failed));
-    yield* sql`
-      INSERT INTO app_calls
-        (call_id, started_at, bot_id, thread_id, app, account_id, tool, kind, label, result)
-      VALUES (${callId}, ${at}, ${call.botId}, ${call.threadId}, ${call.app}, ${call.accountId},
-        ${call.tool}, ${call.kind}, ${label}, 'pending')
-    `.pipe(Effect.mapError(failed));
-    return callId;
-  });
-
-  const finish = (callId: string, result: AppCallResult) =>
-    now.pipe(
-      Effect.flatMap(
-        (at) => sql`
-          UPDATE app_calls SET result = ${result}, finished_at = ${at} WHERE call_id = ${callId}
-        `,
-      ),
-      // The call already happened: a trace that cannot be finished stays "pending".
-      Effect.ignore,
-    );
-
-  const callsIn = (threadId: ThreadId) =>
-    sql`
-      SELECT app, COUNT(*) AS count FROM app_calls WHERE thread_id = ${threadId} GROUP BY app
-    `.pipe(Effect.flatMap(decodeCalls), Effect.mapError(failed));
-
-  const callsSince = (millis: number) =>
-    sql`
-      SELECT 'all' AS app, COUNT(*) AS count FROM app_calls
-      WHERE started_at >= ${DateTime.formatIso(DateTime.makeUnsafe(millis))} AND result <> 'refused'
     `.pipe(
-      Effect.flatMap(decodeCalls),
-      Effect.map((rows) => rows[0]?.count ?? 0),
+      Effect.andThen(forgetAccount(fromId)),
+      sql.withTransaction,
       Effect.mapError(failed),
+      Effect.andThen(changed),
     );
 
   return BotAppAccess.of({
     of,
     all,
+    changes: SubscriptionRef.changes(version),
     set,
     exclusive: (yield* Semaphore.make(1)).withPermits(1),
     move,
     forgetAccount,
-    begin,
-    finish,
-    callsIn,
-    callsSince,
   });
 });
 

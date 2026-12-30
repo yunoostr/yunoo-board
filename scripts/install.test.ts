@@ -240,7 +240,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh yun
   });
 });
 
-const PROTECT_QUESTION = "Protect your apps? [Y/n]";
+const PROTECT_QUESTION = "Protect my apps? [Y/n]";
 /** What the help of `yunoo protect` says in a release this script can offer it with. */
 const OFFERED_HELP = "Offered at install.";
 const SETUP_QUESTION =
@@ -438,12 +438,14 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         protectHelp: OFFERED_HELP,
         line: 'cat "$INSTALLER" | sh',
       });
-      expect(result.output).toContain("Your bots will run as a separate user, yunoo-bots.");
+      expect(result.output).toContain(
+        "Yunoo creates a hidden account for your bots on this server.",
+      );
       expect(result.output.indexOf(PROTECT_QUESTION)).toBeLessThan(
         result.output.indexOf(SETUP_QUESTION),
       );
       expect(result.ran).toBe("protect secret\n");
-      expect(result.output).not.toContain("Protection did not go through");
+      expect(result.output).not.toContain("Your apps are not protected");
       expect(result.code).toBe(0);
     });
 
@@ -456,7 +458,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         ],
         protectHelp: OFFERED_HELP,
       });
-      expect(result.output).toContain("Skipped. Bots in full access can still use all your apps.");
+      expect(result.output).toContain(
+        "Your apps are not protected: bots in Full access can use all of them.",
+      );
       expect(result.output).toContain("Run yunoo protect to protect them later.");
       expect(result.ran).toBe("up hello\n");
     });
@@ -472,7 +476,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         protectCode: 1,
       });
       expect(result.output).toContain(
-        "Protection did not go through. Yunoo is installed and works without it.",
+        "Your apps are not protected. Yunoo is installed, and your bots work without it.",
       );
       expect(result.ran).toBe("protect x\nup hello\n");
     });
@@ -550,8 +554,8 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         protectCode: 130,
         protectIsOn: true,
       });
-      expect(result.output).toContain("Protection is on. Run yunoo protect status to see");
-      expect(result.output).not.toContain("Protection did not go through");
+      expect(result.output).toContain("Your apps are protected. Run yunoo protect status to see");
+      expect(result.output).not.toContain("Your apps are not protected");
       expect(result.code).toBe(0);
     });
 
@@ -602,9 +606,33 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
     it("says nothing of it with a release that has yunoo protect but doesn't offer it", async () => {
       const result = await installThenAsk({ terminal: true, typed: [[SETUP_QUESTION, "n\n"]] });
       expect(result.output).toContain(SETUP_QUESTION);
-      expect(result.output).not.toContain("Protect your apps?");
+      expect(result.output).not.toContain("Protect my apps");
       expect(result.output).not.toContain("yunoo protect");
       expect(result.ran).toBeUndefined();
+    });
+
+    it("says it in the words of the app's own window", async () => {
+      const words = async (file: string) =>
+        (await NodeFSP.readFile(NodePath.resolve(import.meta.dirname, file), "utf8")).replace(
+          /\s+/g,
+          " ",
+        );
+      const dialog = await words("../apps/web/src/components/protection/ProtectDialog.tsx");
+      const script = await words("install.sh");
+      for (const said of [
+        "Protect my apps",
+        "Yunoo creates a hidden account for your bots on",
+        "You never have to open it.",
+        "They keep your projects, but only use the apps you give them, even in Full access.",
+        "They all share that connection.",
+        "Your bots no longer use your SSH keys",
+        "They share one account, so a bot can read the threads of the others.",
+        "Your apps are not protected",
+        "Your apps are protected",
+      ]) {
+        expect(dialog).toContain(said);
+        expect(script).toContain(said);
+      }
     });
 
     it("looks for the words the command's help has", async () => {
