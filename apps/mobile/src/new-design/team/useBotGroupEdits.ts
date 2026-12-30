@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { addBotGroup, removeBotGroup, renameBotGroup } from "@yunoo/client-runtime/state/bots";
-import { BotGroupId, type BotLayout, type EnvironmentId } from "@yunoo/contracts";
+import {
+  botLayoutOfSpace,
+  type ShownSpaces,
+  withBotLayoutOfSpace,
+} from "@yunoo/client-runtime/state/spaces";
+import { BotGroupId, type BotLayout, type EnvironmentId, type SpaceId } from "@yunoo/contracts";
 import { msg } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -15,15 +20,28 @@ const hasGroup = (layout: BotLayout, id: BotGroupId) =>
 
 /**
  * What the team page may do to a machine's groups. Null while this phone may not change them, or
- * while the order on screen is not the server's own.
+ * while the order on screen is not the server's own. With a space, only its groups are there: a new
+ * one goes in it, and one moves among them.
  */
-export function useBotGroupEdits(environmentId: EnvironmentId) {
+export function useBotGroupEdits(
+  environmentId: EnvironmentId,
+  space: { readonly of: ShownSpaces; readonly id: SpaceId } | null = null,
+) {
   const shown = useAtomValue(shownBotsAtom(environmentId));
   const permitted = useAtomValue(botEnvironment.setLayout.permissionAtom(environmentId));
-  const save = useSaveBotLayout(environmentId);
+  const saveAll = useSaveBotLayout(environmentId);
   if (!shown.live || shown.layout === null || !permitted) return null;
+  const save = (failureTitle: string, change: (layout: BotLayout) => BotLayout | null) =>
+    saveAll(failureTitle, (layout, bots) => {
+      if (space === null) return change(layout);
+      const next = change(botLayoutOfSpace(bots, layout, space.of, space.id));
+      return next === null ? null : withBotLayoutOfSpace(layout, space.of, space.id, next);
+    });
   return {
-    groups: shown.layout.groups,
+    groups:
+      space === null
+        ? shown.layout.groups
+        : botLayoutOfSpace(shown.bots ?? [], shown.layout, space.of, space.id).groups,
     create: () => {
       const failureTitle = m(msg("Could not create the group"));
       promptBotGroupName({
