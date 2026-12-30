@@ -35,6 +35,26 @@ export interface NewBotProps {
   readonly environmentId?: EnvironmentId | null;
 }
 
+/** What the page opens on. Nothing of the bot composed before goes into the next one. */
+const newDraft = (from: {
+  readonly role: string;
+  readonly color: BotDraft["color"];
+  readonly accessory: BotDraft["accessory"];
+  readonly opensWith: NewBotProps["template"];
+  readonly opensOn: EnvironmentId | null;
+}): BotDraft => ({
+  name: from.opensWith === undefined ? "" : TEAM_LEAD_TEMPLATE.name,
+  role: from.role,
+  shape: "round",
+  color: from.color,
+  accessory: from.accessory,
+  photo: null,
+  environmentId: from.opensOn,
+  fromLead: from.opensWith !== undefined,
+  pickedSkills: {},
+  chosenLook: {},
+});
+
 /** A bot being composed: its draft, which the sidebar shows too, and what creates it. */
 export function useNewBot(props: NewBotProps) {
   const gt = useGT();
@@ -44,8 +64,6 @@ export function useNewBot(props: NewBotProps) {
   const create = useAtomCommand(botEnvironment.create, { reportFailure: false });
   const setPicture = useAtomCommand(botEnvironment.setPicture, { reportFailure: false });
   const createSkill = useAtomCommand(botEnvironment.createSkill, { reportFailure: false });
-  const [startedFromLead, setStartedFromLead] = useState(false);
-  const template = props.template === undefined && !startedFromLead ? null : TEAM_LEAD_TEMPLATE;
   // Drawn once, when the page opens, so the preview shows the accessory the bot is created with.
   const [drawn] = useState(
     () => RANDOM_BOT_ACCESSORIES[Math.floor(Math.random() * RANDOM_BOT_ACCESSORIES.length)]!,
@@ -55,15 +73,9 @@ export function useNewBot(props: NewBotProps) {
     props.accessory ?? (props.template === undefined ? drawn : TEAM_LEAD_TEMPLATE.accessory);
   const stored = useBotDraftStore((state) => state.draft);
   const setDraft = useBotDraftStore((state) => state.set);
-  const draft: BotDraft = stored ?? {
-    name: template?.name ?? "",
-    role: props.role,
-    shape: "round",
-    color: props.color,
-    accessory,
-    photo: null,
-    environmentId: props.environmentId ?? null,
-  };
+  const { color, role, template: opensWith, environmentId: opensOn = null } = props;
+  const draft = stored ?? newDraft({ role, color, accessory, opensWith, opensOn });
+  const template = draft.fromLead ? TEAM_LEAD_TEMPLATE : null;
   const { options, environmentId, environmentLabel, showChoice, showEnvironment } = useBotCreation(
     draft.environmentId,
   );
@@ -78,47 +90,37 @@ export function useNewBot(props: NewBotProps) {
   );
   const change = (part: Partial<BotDraft>) =>
     setDraft({ ...(useBotDraftStore.getState().draft ?? draft), ...part });
-  const choice = useFaceChoice({ look: draft, team, onChange: change });
+  const choice = useFaceChoice({
+    look: draft,
+    team,
+    onChange: ({ photo, ...part }) =>
+      change({ ...part, photo, chosenLook: { ...draft.chosenLook, ...part } }),
+  });
   const { dropReading, setError } = choice;
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the sidebar's draft row lives only while this page is open
   useEffect(() => {
-    setDraft({
-      name: props.template === undefined ? "" : TEAM_LEAD_TEMPLATE.name,
-      role: props.role,
-      shape: "round",
-      color: props.color,
-      accessory,
-      photo: null,
-      environmentId: props.environmentId ?? null,
-    });
+    setDraft(newDraft({ role, color, accessory, opensWith, opensOn }));
     return () => {
       dropReading();
       setDraft(null);
     };
-  }, [
-    props.role,
-    props.color,
-    accessory,
-    props.template,
-    props.environmentId,
-    setDraft,
-    dropReading,
-  ]);
+  }, [role, color, accessory, opensWith, opensOn, setDraft, dropReading]);
 
   const name = draft.name.trim();
   // What is on screen while the bot is being created is what it is created with.
   const disabled = environmentId === null || creating;
 
-  /** Fills in what the person has not typed yet, and gives the bot the lead's face. */
+  /** Fills in only what the person has not typed or chosen yet. */
   const startFromLead = () => {
-    setStartedFromLead(true);
     change({
+      fromLead: true,
       name: name === "" ? TEAM_LEAD_TEMPLATE.name : draft.name,
       role: draft.role.trim() === "" ? TEAM_LEAD_TEMPLATE.role : draft.role,
       shape: "round",
       color: TEAM_LEAD_TEMPLATE.color,
       accessory: TEAM_LEAD_TEMPLATE.accessory,
+      ...draft.chosenLook,
     });
   };
 
@@ -198,6 +200,10 @@ export function useNewBot(props: NewBotProps) {
     choice,
     template,
     startFromLead,
+    /** The bot gets none of the lead's instructions and skills; what is on screen stays. */
+    dropLead: () => change({ fromLead: false }),
+    pickSkill: (skill: string, on: boolean) =>
+      change({ pickedSkills: { ...draft.pickedSkills, [skill]: on } }),
     options,
     environmentId,
     environmentLabel,

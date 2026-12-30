@@ -1,5 +1,5 @@
 import type { Bot, BotId, EnvironmentId, SkillLibrary } from "@yunoo/contracts";
-import { botLookOf } from "@yunoo/shared/botLook";
+import { botLookOf, botPictureOf } from "@yunoo/shared/botLook";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -18,7 +18,7 @@ const felix = {
   id: "felix" as BotId,
   name: "Felix",
   role: "Potter",
-  picture: { kind: "yunoo", color: "#f3cb3e", accessory: "cap" },
+  picture: botPictureOf({ color: "#f3cb3e", accessory: "cap" }),
   projects: [],
   model: null,
   effort: null,
@@ -84,17 +84,18 @@ import { botEnvironment } from "~/state/bots";
 import { SidebarProvider } from "../../ui/sidebar";
 import { NewBot } from "./NewBot";
 
+const composing = (role: string) => (
+  <SidebarProvider>
+    <NewBot role={role} color="#38a8f5" accessory="beret" />
+  </SidebarProvider>
+);
 const openPage = async () => {
   await page.viewport(1440, 900);
   machines.several = false;
   commands.create.mockReset().mockResolvedValue(AsyncResult.success({ id: "lola", name: "Lola" }));
   commands.setPicture.mockReset().mockResolvedValue(AsyncResult.success({ id: "lola" }));
   commands.createSkill.mockReset().mockResolvedValue(AsyncResult.success({ name: "skill" }));
-  return render(
-    <SidebarProvider>
-      <NewBot role="" color="#38a8f5" accessory="beret" />
-    </SidebarProvider>,
-  );
+  return render(composing(""));
 };
 const input = () => commands.create.mock.calls[0]![0].input;
 
@@ -141,6 +142,48 @@ it("starts from the team lead without losing what was typed", async () => {
   // The machine already has this one: it is given, not written a second time.
   expect(input().skills).toEqual(["split-issue"]);
   expect(commands.createSkill.mock.calls[0]![0].input.name).toBe("assign-task");
+});
+
+it("gives the next bot nothing of the team lead the form started over from", async () => {
+  await using screen = await openPage();
+  await screen.getByRole("button", { name: "Start from the team lead" }).click();
+  await screen.getByRole("button", { name: "price-a-piece" }).click();
+  await expect
+    .element(screen.getByText("It will also get the team lead's instructions."))
+    .toBeVisible();
+  await screen.rerender(composing("Potter"));
+  await expect.element(screen.getByRole("textbox", { name: "Name" })).toHaveValue("");
+  await expect
+    .element(screen.getByText("It will also get the team lead's instructions."))
+    .not.toBeInTheDocument();
+  await screen.getByRole("textbox", { name: "Name" }).fill("Lola");
+  await screen.getByRole("button", { name: "Create Lola" }).click();
+  await vi.waitFor(() => expect(commands.create).toHaveBeenCalledTimes(1));
+  expect(input()).toMatchObject({ name: "Lola", role: "Potter" });
+  expect(input()).not.toHaveProperty("instructions");
+  expect(input()).not.toHaveProperty("skills");
+  expect(commands.createSkill).not.toHaveBeenCalled();
+});
+
+it("drops the team lead's instructions when the person thinks better of it", async () => {
+  await using screen = await openPage();
+  await screen.getByRole("radio", { name: "Flower" }).click();
+  await screen.getByRole("button", { name: "Start from the team lead" }).click();
+  // A part of the face that was chosen stays; the others become the lead's.
+  await expect.element(screen.getByRole("radio", { name: "Flower" })).toBeChecked();
+  await expect.element(screen.getByRole("radio", { name: "Glasses" })).toBeChecked();
+  await screen.getByRole("textbox", { name: "Name" }).fill("Lola");
+  await screen.getByRole("textbox", { name: "Role" }).fill("Firing and kiln");
+  await screen.getByRole("button", { name: "Remove them" }).click();
+  await expect
+    .element(screen.getByRole("button", { name: "Start from the team lead" }))
+    .toBeVisible();
+  await screen.getByRole("button", { name: "Create Lola" }).click();
+  await vi.waitFor(() => expect(commands.create).toHaveBeenCalledTimes(1));
+  expect(input()).toMatchObject({ name: "Lola", role: "Firing and kiln" });
+  expect(input()).not.toHaveProperty("instructions");
+  expect(input()).not.toHaveProperty("skills");
+  expect(commands.createSkill).not.toHaveBeenCalled();
 });
 
 it("asks where the bot lives only when there are several machines", async () => {

@@ -56,7 +56,7 @@ import { botExchanges } from "./botExchanges.logic";
 import { BotMemory } from "./BotMemory";
 import { BotThreads } from "./BotThreads";
 
-const thread = (id: string, title: string) =>
+const thread = (id: string, title: string): BotThread =>
   ({
     id: ThreadId.make(id),
     environmentId: HOME,
@@ -68,7 +68,7 @@ const thread = (id: string, title: string) =>
     latestRun: null,
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
-  }) as BotThread;
+  }) as never;
 
 it("finds a thread by its name", async () => {
   await using screen = await render(

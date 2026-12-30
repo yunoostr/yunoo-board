@@ -21,7 +21,7 @@ import { PageButton } from "../PageButton";
 import { PageInput } from "../PageInput";
 import { Panel } from "../Panel";
 import { Segments } from "../Segments";
-import { Block, FRAMED_ROW_CLASS, FramedList, FramedText } from "./Block";
+import { Block, BlockAction, FRAMED_ROW_CLASS, FramedList, FramedText } from "./Block";
 import { FaceChoices, FaceTools } from "./FaceChoices";
 
 /** How many skills show before the person asks for the others. */
@@ -37,9 +37,8 @@ function useStartingSkills(bot: NewBotState) {
     skill.versions.some((version) => version.botId === undefined),
   );
   const written = bot.template?.skills ?? [];
-  const [picked, setPicked] = useState<Readonly<Record<string, boolean>>>({});
   const isOn = (name: string) =>
-    picked[name] ?? written.some((skill) => (skill.name as string) === name);
+    bot.draft.pickedSkills[name] ?? written.some((skill) => (skill.name as string) === name);
   const inLibrary = (name: string) => shared.some((skill) => skill.name === name);
   return {
     skills: [
@@ -52,7 +51,7 @@ function useStartingSkills(bot: NewBotState) {
     error: library.data === null ? library.error : null,
     loading: library.data === null && library.error === null,
     isOn,
-    toggle: (name: string) => setPicked((before) => ({ ...before, [name]: !isOn(name) })),
+    toggle: (name: string) => bot.pickSkill(name, !isOn(name)),
     /** What the machine has is given; the rest of the template is written for the bot. */
     chosen: {
       give: shared.flatMap(({ name }) => (isOn(name) ? [name] : [])),
@@ -341,6 +340,14 @@ export function NewBot(props: NewBotProps) {
                         />
                       </div>
                     </div>
+                    {bot.template === null ? null : (
+                      <p className="mb-7 flex flex-wrap items-center gap-x-3 gap-y-1 text-nd-text-muted">
+                        <span>{gt`It will also get the team lead's instructions.`}</span>
+                        <BlockAction disabled={disabled} onClick={bot.dropLead}>
+                          {gt`Remove them`}
+                        </BlockAction>
+                      </p>
+                    )}
                     <FaceChoices
                       look={draft}
                       worn={draft.photo === null}
