@@ -2,10 +2,12 @@
  * One element as a drawing of its own, for a file. `DesignShape` draws it, as it does on the canvas,
  * in a corner of the page that nobody sees and only for as long as it is measured.
  */
+import { isDesignGroup } from "@yunoo/shared/designElement";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
+import { asDrawn } from "../combine/combinedNode";
 import { type DesignBox, PAGE_SPACE } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
 import { type DesignNode, type DesignTree, placeOf } from "../designTree";
@@ -31,7 +33,7 @@ export interface ExportDrawing extends Measured {
 }
 
 const holdsNothingSeen = ({ element, children }: DesignNode): boolean =>
-  element.type === "group" &&
+  isDesignGroup(element.type) &&
   children.every((child) => child.element.props.hidden === true || holdsNothingSeen(child));
 
 const imagesIn = ({ element, children }: DesignNode): ReadonlyArray<string> =>
@@ -69,7 +71,7 @@ const wholeAround = (rects: ReadonlyArray<DesignRect>): DesignRect => {
  * its slanted edges are those of the canvas.
  */
 export function aloneBox(tree: DesignTree, node: DesignNode): DesignBox {
-  const { angle, middle, width, height } = placeOf(tree, node);
+  const { angle, middle, width, height } = placeOf(tree, asDrawn(node));
   const rotation = angle % 360;
   return rotation === 0
     ? { x: 0, y: 0, width, height, rotation }
@@ -198,7 +200,7 @@ export async function exportDrawing(
   selected: DesignNode,
   box: DesignBox,
 ): Promise<PreparedDrawing> {
-  const node = { ...selected, box };
+  const node = { ...asDrawn(selected), box };
   await importedFontsSettled();
   const fonts = exportFonts(node);
   const files = await whenLoaded([...new Set(imagesIn(node))]);

@@ -21,12 +21,13 @@ interface LinkedNode {
   readonly node: DesignNode;
   readonly link: DesignLink;
 }
-/** The linked elements among `nodes` and all they hold, except what is hidden. */
+/** The linked elements among `nodes` and all they hold, except what is hidden or not drawn itself. */
 export const linkedAmong = (nodes: ReadonlyArray<DesignNode>): ReadonlyArray<LinkedNode> =>
   nodes.flatMap((node) => {
     if (node.element.props.hidden === true) return [];
     const link = designLinkOf(node.element.props);
-    const inside = linkedAmong(node.children);
+    // Shapes that are combined into one have no place of their own to press.
+    const inside = linkedAmong((node.combined?.node ?? node).children);
     return link === null ? inside : [{ node, link }, ...inside];
   });
 

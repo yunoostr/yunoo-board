@@ -85,7 +85,7 @@ const writing = <T extends Tool.Any>(tool: T, destructive: boolean): T =>
 const DesignListTool = reading(
   Tool.make("design_list", {
     description:
-      'List the elements of this project\'s Design file, which you and the user draw in together. One line each, indented under what holds it, the first drawn under the others: id, type, "name", version, x,y, width×height, how many it holds and their #code. A frame marked row or column places what it holds, so those have no x,y; fill is a side that takes the room left in the frame, hug one as long as what is inside. saved lists the colors and text styles saved for the file: use them, by name, before any new value. Then read only the element you need.',
+      'List the elements of this project\'s Design file, which you and the user draw in together. One line each, indented under what holds it, the first drawn under the others: id, type, "name", version, x,y, width×height, how many it holds and their #code. A frame marked row or column places what it holds, so those have no x,y; fill is a side that takes the room left in the frame, hug one as long as what is inside. a→b is a line that joins these two. saved lists the colors and text styles saved for the file: use them, by name, before any new value. Then read only the element you need.',
     parameters: Schema.Struct({
       inside: Schema.optionalKey(Id.annotate({ description: "Only what this element holds." })),
       after: Schema.optionalKey(Id.annotate({ description: "next, from the part before." })),
@@ -109,7 +109,7 @@ const DesignListTool = reading(
 
 const DesignReadTool = reading(
   Tool.make("design_read", {
-    description: "Read one element of the Design file: its settings and its version.",
+    description: "Read one element of the Design file: settings and version.",
     parameters: Schema.Struct({ id: Id }),
     success: BotDesignElement,
     failure,
@@ -121,7 +121,7 @@ const DesignReadTool = reading(
 const DesignLookTool = reading(
   Tool.make("design_look", {
     description:
-      "Check how an element of the Design file comes out, with all it holds: a description, not a picture. Says what goes past an edge, does not fit, does not show or is hard to read.",
+      "Describe how an element of the Design file comes out, with all it holds, and say what goes past an edge, does not fit, does not show or is hard to read.",
     parameters: Schema.Struct({ id: Id }),
     success: Schema.Struct({ description: Schema.String }),
     failure,
@@ -132,7 +132,7 @@ const DesignLookTool = reading(
 
 const DesignCreateTool = writing(
   Tool.make("design_create", {
-    description: `Draw elements in the Design file, one after the other; the user sees each appear. Types: page, frame and group, which hold others, rectangle, ellipse, line, polygon, star, path, text, image. Settings, all optional: name, x and y from the top left corner of what holds it, width, height, rotation, opacity, fill "#1a2b3c", stroke {color, width}, radius. Text: text, fontSize, fontWeight, fontFamily (${FONT_NAMES}, or one the user imported that the file uses), align, list (bullet or number: each line of text is an item), grow "height" or "width" to be as large as its words. Frame: layout {mode: row or column, gap, padding: {top, right, bottom, left}, align: start, center, end or stretch, justify: start, center, end or space-between, wrap: true for a row that goes on below}, which places what it holds in order, whatever their x and y. sizing {horizontal, vertical}: hug for such a frame to be as large as what it holds, fill for what is in it to take the room left. Line: end "arrow". Path: data, any d of SVG. Image: attachment, a file attached to this conversation, and fit cover or contain. As a background: fills {photo: {order: "a0", kind: "image", attachment, fit}}. Saved for the whole file, without a parent: color {name, light, dark} and text-style {name, fontSize, fontWeight…}; then fill "its name" and textStyle "its name" follow it, and colorMode dark on a frame takes the dark colors. A frame with role "component" is drawn once and shown again by type instance {component: its name, parts: {"name of a text or shape in it": {text, fill}}}, which follows it. In a frame with role "variants", components are states of one: component "Card/Hover". link {to: a frame of the same page, transition: none, fade or slide, duration in ms, direction: left, right, up or down} on any element opens that screen when the user tries the page; start on the page is the first screen. Asked for several directions, draw a frame for each on the same page, side by side and of the same size, each with a name and track: "its idea in a sentence"; the user keeps one, or asks to mix some, which is one more track beside them. A refusal lists every setting of the type.`,
+    description: `Draw elements in the Design file; the user sees each appear. Types: page, frame and group, which hold others, rectangle, ellipse, line, polygon, star, path, text, image, combination. Settings, all optional: name, x and y from the top left corner of what holds it, width, height, rotation, opacity, fill "#1a2b3c", stroke {color, width}, radius. Text: text, fontSize, fontWeight, fontFamily (${FONT_NAMES}, or an imported one that the file uses), align, list (bullet or number, one item a line), grow "height" or "width" to be as large as its words. Frame: layout {mode: row or column, gap, padding: {top, right, bottom, left}, align: start, center, end or stretch, justify: start, center, end or space-between, wrap: true for a row to go on below}, which places what it holds in order, not by x and y. sizing {horizontal, vertical}: hug to be as large as what it holds, fill, for what is in it, to take the room left. Note: a text with note yellow, pink, blue, green, orange, violet or a color. Line: end "arrow", curved true; from and to, each an id or key, join two elements and follow them, without x or y. Path: data, any d of SVG. Combination: one shape of those it holds, by operation unite, subtract (cuts the first with the others), intersect or exclude. Image: attachment, a file attached to this conversation, and fit cover or contain. As a background: fills {photo: {order: "a0", kind: "image", attachment, fit}}. Saved for the whole file, without a parent: color {name, light, dark} and text-style {name, fontSize, fontWeight…}; then fill "its name" and textStyle "its name" follow it, and colorMode dark on a frame takes the dark colors. A frame with role "component" is drawn once and shown again by type instance {component: its name, parts: {"name of a text or shape in it": {text, fill}}}, which follows it. In a frame with role "variants", components are states of one: component "Card/Hover". link {to: a frame of the same page, transition: none, fade or slide, duration in ms, direction: left, right, up or down} on any element opens that screen when the user tries the page; start on the page is the first screen. Asked for several directions, draw a frame for each on the same page, side by side and of the same size, each with a name and track: "its idea in a sentence"; the user keeps one, or asks to mix some, which is one more track beside them. A refusal lists every setting of the type.`,
     parameters: Schema.Struct({
       elements: Schema.Array(
         Schema.Struct({
@@ -147,7 +147,7 @@ const DesignCreateTool = writing(
             Id.annotate({ description: "The one it goes right under. Default: on top." }),
           ),
           key: Schema.optionalKey(
-            Id.annotate({ description: "A name for later elements of this call to use." }),
+            Id.annotate({ description: "A name for later elements of this call." }),
           ),
         }),
       ).check(Schema.isMinLength(1), Schema.isMaxLength(MAX_CREATED)),
@@ -163,7 +163,7 @@ const DesignCreateTool = writing(
 const DesignUpdateTool = writing(
   Tool.make("design_update", {
     description:
-      "Change the settings of one element of the Design file: only those you name, and null removes one. A layout given to a frame puts what it holds in the order it is read on the drawing; layout null leaves all of it where it is. If someone changed it since you read it, nothing is changed and you get it as it is now: keep their change, and decide again.",
+      "Change the settings of one element of the Design file: only those you name, and null removes one. A layout given to a frame puts what it holds in the order it is read on the drawing; layout null leaves all of it where it is. If someone changed it since you read it, nothing changes and you get it as it is now: decide again, and keep their change.",
     parameters: Schema.Struct({
       id: Id,
       version: Version,
@@ -171,7 +171,7 @@ const DesignUpdateTool = writing(
       answer: Schema.optionalKey(
         Schema.String.check(Schema.isMaxLength(LONGEST_ANSWER)).annotate({
           description:
-            "Only for an element the user commented: what you did about it, or why you did not, in a sentence or two. Shown under the comment. With settings {}, it only answers.",
+            "Only for an element the user commented: what you did about it, or why not, in a sentence or two. Shown under the comment. With settings {}, it only answers.",
         }),
       ),
     }),
@@ -189,14 +189,14 @@ const DesignUpdateTool = writing(
 const DesignMoveTool = writing(
   Tool.make("design_move", {
     description:
-      "Move one element of the Design file: to x and y, into another parent, or under another element. In a frame that has a layout, before is what gives a place, not x and y.",
+      "Move one element of the Design file: to x and y, into another parent, or under another element. In a frame with a layout, before gives the place, not x and y.",
     parameters: Schema.Struct({
       id: Id,
       version: Version,
       x: Schema.optionalKey(Schema.Finite),
       y: Schema.optionalKey(Schema.Finite),
       parent: Schema.optionalKey(
-        Id.annotate({ description: "What holds it from now on. It goes on top there." }),
+        Id.annotate({ description: "What holds it then. It goes on top." }),
       ),
       before: Schema.optionalKey(
         Id.annotate({ description: "The one it goes right under, in the same parent." }),

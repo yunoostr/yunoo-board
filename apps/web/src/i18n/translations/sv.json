@@ -471,6 +471,7 @@
   "88682efee81ef2eb": [["step"], " väntar på ditt svar"],
   "1508633e3e562e47": [["step"], " väntar på att ", ["machine"], " ska vara online igen"],
   "fa8574804caba656": ["Sover vid ", ["step"]],
+  "8d3351f5a9cea365": "Kombinerad form",
   "2f83677044ff3a39": ["Köar för ", ["pool"]],
   "9857884318f5d36c": ["Kör ", ["run"]],
   "b587ba15d20394a8": [["count"], " körningar pågår"],
@@ -3230,6 +3231,7 @@
   "b12dcbefd1207cca": "Test",
   "cf48122cc0de72b7": ["Committa och pusha till ", ["branch"]],
   "c6a62a801b7b9054": "Pusha till standardgrenen?",
+  "e83d2019b3a9a362": "Böjd",
   "01717a8c21b9b8f8": [
     "Den här åtgärden pushar lokala commits på ”",
     ["branch"],
@@ -5917,6 +5919,7 @@
   "57b9b005b24f55c5": "Oformaterad text",
   "d09775b3946ffc98": "Assembly",
   "2e90146a23faa738": "Fråga vad som helst. @ filer, $ färdigheter, / kommandon",
+  "0219a0a3c95db7fa": "Snitt",
   "33d049d4935616a6": "Snabbmeny",
   "4e2dae5c8bcc5804": "Unable to restart to update",
   "c40b40d7ba8493a7": ["Yunoo ", ["version"], " is ready"],
@@ -6531,6 +6534,7 @@
   "c3d067503b300cdb": "Förslag",
   "ecba5df38e97ffdd": "Projekt",
   "5c9546c1890c92e4": "Inställningar",
+  "779fddd2f8e111e3": "Orange",
   "12f9d264060c664a": "I meddelanden",
   "f201ccf0028e4ba8": "Kataloger",
   "21909c9df33e218b": "Åtgärder",
@@ -6698,6 +6702,7 @@
   "7c067f50ce59afde": "Kunde inte spara temavalet",
   "988da29897defaed": "Försök igen.",
   "978d2fa74487f6d1": "För ljust läge",
+  "27aad5d4c3cbfdec": "Blå",
   "7091b38857ecfc7b": "För mörkt läge",
   "26561a1523aa23d3": "Ändra utseende",
   "5e351fc3c9f2c301": "Växla temaredigerare",
@@ -10636,6 +10641,7 @@
   "1438cb9cdf8c0b6e": "Den här boten har tagits bort. Välj en annan: det den skulle göra finns kvar.",
   "67a8a386c94d4e96": "Boten arbetar inte i det här projektet: välj ett av dess egna.",
   "444da840c888fa49": "Det här tillståndet finns inte i projektets ärendehanterare.",
+  "528208dbd25da99f": "Anteckning",
   "4ddcc7e653c70682": "Yunoo kan inte bevaka detta i projektets tjänst än.",
   "d209e9aa218a5e83": "För att kontrollera anropens signatur behövs din tjänsts hemliga nyckel.",
   "46b279d9ecfd3c76": "Den hemliga nyckeln är för kort.",
@@ -11285,6 +11291,7 @@
     ["automations"]
   ],
   "51a79cd943da43c5": "startades inte, Yunoo var avstängt då",
+  "c9299e142f810b29": "Uteslut",
   "a568f6c960c97825": "startades inte, Yunoo var avstängt i mer än tolv timmar",
   "ab3429b5d82ffda8": "startades inte, dess version kunde inte köras vid den tiden: den väntar på nästa",
   "a9dcf87775524a46": [
@@ -14115,6 +14122,7 @@
   "d68b45e475008816": [["text"], " Mer i tråden."],
   "463fcb12d9b63828": "Kunde inte tillämpa modellvalet",
   "7e29ccd5cb6fa639": ["Det här modellvalet sparades inte. ", ["detail"]],
+  "3529b80a1398ba6d": "Rak",
   "9d12409279d83ea5": ["Det gick inte att köra skriptet ”", ["name"], "”."],
   "0a58171324dc365f": "Kunde inte öppna förhandsvisningen",
   "d20f79d41609a48e": "Kodblock i chatten",
@@ -14779,6 +14787,7 @@
       }
     ]
   ],
+  "e80253f315ff42d9": "Formerna är för komplexa för att kombineras.",
   "e61305ccf2bbfec5": [
     [
       "count",
@@ -16317,6 +16326,7 @@
   "880ccf5aa9af9214": "Ingen förhandsvisning än",
   "3131370acd047db2": "Skriv en URL ovan eller kör ett utvecklingsskript. Lokala servrar som den här tråden startar visas här automatiskt.",
   "b40c8b13dee08ca5": "Senast använda",
+  "02564848c7fc3378": "Grön",
   "d27f4c181a424585": "Lokala servrar",
   "455002c606a67b6d": "Välj en aktiv lokal server för att öppna den i den här webbläsarfliken.",
   "a0a687c70df01066": "Sök på sidan",
@@ -16948,6 +16958,7 @@
     ]
   ],
   "050b22cc7940fd2c": "Ändra storlek på PR-kodfiler",
+  "a2231c4c9475e8a7": "Subtrahera",
   "c55f7505a683844c": [
     "Filer i ",
     [
@@ -18420,6 +18431,7 @@
   ],
   "106c1bf3308a8c33": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter",
   "15a560968264b0ed": "Öppna",
+  "0262e0086f40c2de": "På det här sättet blir inget kvar av formerna. De finns kvar bland lagren.",
   "a4e0e1e0bad3dcd8": "Inga länkade pull requests",
   "973b668999e33451": "Pull requests som agenten öppnar från den här tråden hamnar här. Länka en själv från en URL eller ett nummer.",
   "c90f05b0ffda7189": [
@@ -21411,6 +21423,7 @@
   "a6f0345697704afa": "Läser in meddelanden om öppen källkod…",
   "b52370a0dcac31a2": "Spela upp förhandsvisningen av panelanimeringen igen",
   "1ecf552066a9867c": ["Skicka ", ["signal"]],
+  "4a0831c4f61a2121": "Formerna är för komplexa för att kombineras. De visas ovanpå varandra och ingen går förlorad.",
   "7048eb1a797cac72": [
     "Skicka ",
     {
@@ -21558,6 +21571,7 @@
   "d2c450be66287f70": "Fästa projekt visas först i projektväljare.",
   "3da73251e71a30f9": "Arkiv",
   "cae1a7e34f4bb4f7": "Dold i projektväljare. Trådar och filer behålls.",
+  "cc7145f2d0b4da13": "Vissa former på sidan är inte kombinerade än.",
   "ae211d5b43d0bd29": "Döljer projektet i projektväljare. Trådar och filer behålls.",
   "40149cfc72f02040": "Kunde inte arkivera projektet",
   "1e8868890c6605c5": "Arkivera",
@@ -21616,6 +21630,7 @@
   "eb576a5feda7b535": "Öppna",
   "e134599f9e75ef5e": "Accentfärgens nyans",
   "340fc68974240080": "Anpassad hexadecimal accentfärg",
+  "84d1e338c51baa2d": "Gul",
   "85d7a63aefd8fb99": ["Ändra accentfärg för ", ["provider"]],
   "df9aaa22af7d85f6": ["Lägg till accentfärg för ", ["provider"]],
   "6dfc513ab89edf28": "Lägg till färg",
@@ -21718,6 +21733,7 @@
   "bd07ccc79ad985fc": "Begränsat stöd",
   "99bf362c59c64097": [["status"], ", visa detaljer"],
   "791034d8f578b489": "Kopiera uppdateringskommando",
+  "4c92504a9c207b8c": "Kombinera",
   "2e8d6bb7d3ab294e": ["Välj ", ["provider"]],
   "18e3d04a9ccf0009": ["Uppdaterar · ", ["progress"]],
   "c8dd07c646952679": ["Återställ aktivering av ", ["provider"], " till standard"],
@@ -23026,6 +23042,7 @@
     ["modifier"],
     "-klick eller mittenklick öppnar den i sidopanelen i stället."
   ],
+  "75e6ec430dafba38": "Förena",
   "18b71ad624469523": "Återställ var subagenter och sidochattar öppnas till standard",
   "0a997a64c44d2d82": "Från din Atelier",
   "8467ff4782eb3d00": "Sidopanel",
@@ -24358,6 +24375,7 @@
     ]
   ],
   "19c7ec61f092f059": "Välj en färg nedan",
+  "2a76ff10f1dad9eb": "Linjens form",
   "f370c46f73ef391a": "Avbryt granskning av appens färger",
   "35a275b83e5d5e80": "Granska appens färger",
   "0635b2d5968758f7": "Granska",
@@ -24536,6 +24554,7 @@
   "fa7d4ad3c25e571f": "Välj vad kortet med tråddetaljer visar. På kortet högerklickar du för den här listan eller drar ett objekt för att flytta det.",
   "924e03e2b25540c1": "Återställ tråddetaljer till standard",
   "6376ba05eace0f70": ["Tråddetaljer: ", ["enabled"], " av ", ["total"], " på"],
+  "a23cc61d7b7a4df4": "Lila",
   "101fae6e491fcc9e": "Läggs till i prompten för nya och omgenererade trådtitlar.",
   "c8d5543577ecec87": "Återställ instruktioner för trådtitlar till standard",
   "4a1a459e284d0d3e": "Håll titlarna till några ord. Börja med huvudämnet.",
@@ -24696,6 +24715,7 @@
   "49db3568f5951da3": "Projektordlista",
   "4cc78a4b83d91915": "Gemensam ordlista",
   "52ef3fd63ce86c7e": ["Används av alla som dikterar i ", ["label"], "."],
+  "268ec7e42e5e9e51": "Vissa former på sidan är inte kombinerade än.",
   "7fe127faedc0decb": "Används av alla som dikterar i den här miljön.",
   "f7f02a74c7e47854": "projektordlistan",
   "d2ab60edcbe5bf62": "den gemensamma ordlistan",
@@ -25247,6 +25267,7 @@
   "85f5f7c3376675f8": "Välkomstsida",
   "52cc0414cbdbfbcf": "introduktion konfiguration första start kom igång agenter importera projekt",
   "4986d3a75824bb24": "Ett test börjar med den här skärmen",
+  "3b96a71c6b2d5d46": "Slå ihop till en bana",
   "4a235d1b7925d25e": "OTel OTLP telemetri export slutpunkter loggar spår mätvärden Grafana",
   "ed563ada609c0b4a": "loggar spår processer resurshistorik fel spans cpu minne",
   "5201b8c26ff58c79": "kortkommandon snabbtangenter kommandon tangentbindningar json",
@@ -26469,6 +26490,7 @@
   "2a6fa46fe792cd77": "Ingen app matchar.",
   "af2f2af4b5658423": "Ingen app eller skill matchar.",
   "75f7682c3b2c3f0a": "Läser katalogen…",
+  "8a5e7118d9008f59": "Resultatet har för många punkter för att bli en enda bana.",
   "fadb3248ef893897": "Populära appar",
   "e88dbde7d614267a": "Dina mest använda skills",
   "fa28317c61e214ad": ["kräver en egen ", ["name"], "-app"],
@@ -26966,6 +26988,7 @@
   "439df7b1891176f0": "Kontot är anslutet, och ingen bot har det.",
   "1a9e42f5c5cf1962": "Kontot är anslutet igen, och dina bottar behöll sin åtkomst.",
   "cc44173ff59dec0f": "Appar är avstängda på den här datorn.",
+  "a584827f658e56b7": "Rosa",
   "c56c3389a69caa51": ["Yunoo kan inte ansluta ", ["name"], " ännu."],
   "e14751185248a7c7": [
     "Composio har inte längre koderna till din ",
@@ -28327,6 +28350,7 @@
   "4d198e1647849a54": "Vänster panel",
   "999014d81edfab2b": "Lager",
   "2a727823866aa977": "Bibliotek",
+  "02f4821f30c44641": "Anteckningens färg",
   "d2821d9054523d84": "Ramens färger",
   "afe290eaf4357c9c": "Ljust",
   "e7ecfac80e599fd3": "Mörkt",
@@ -28343,6 +28367,7 @@
   "d9219e0cd82a5dbc": "Spara hur en text är skriven för att ge andra samma utseende.",
   "88a39e0c762b396d": "Samma som i ljust",
   "074164e4f966a997": "Samma som i ljust tills du väljer en annan här.",
+  "659c9f147d22b2d3": "Hur formerna kombineras",
   "c803211dc6e36811": "Sparade färger",
   "168558706dc71323": "Spara den här",
   "79b03e9fec20e2b4": "Textstil",

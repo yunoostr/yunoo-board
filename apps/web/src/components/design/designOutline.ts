@@ -1,5 +1,5 @@
 /** The outline of what a CSS box cannot draw: lines, polygons, stars and paths. */
-import type { DesignProps } from "@yunoo/contracts";
+import { writeDesignPath } from "@yunoo/shared/designPath";
 
 import { minus, plus } from "./designGeometry";
 import { cornersOf, type DesignNode } from "./designTree";
@@ -13,50 +13,67 @@ interface Chain {
 
 /** An arrow head is this many times as long as its line is thick. */
 const HEAD = 4;
-const lineChains = (width: number, thickness: number, { start, end }: DesignProps) => {
+const headsOf = ({ element, box, curve }: DesignNode, thickness: number): ReadonlyArray<Chain> => {
   const head = thickness * HEAD;
-  const headAt = (tip: number, back: number): Chain => ({
-    points: [
-      { x: back, y: -head },
-      { x: tip, y: 0 },
-      { x: back, y: head },
-    ],
-    closed: false,
-  });
-  return [
-    {
+  const [first, last] = curve?.[0]?.points ?? [];
+  /** `way` is where the line leaves the tip for. */
+  const headAt = (tip: DesignPoint, way: DesignPoint): Chain => {
+    const length = Math.hypot(way.x, way.y) || 1;
+    const back = { x: (way.x / length) * head, y: (way.y / length) * head };
+    return {
       points: [
-        { x: 0, y: 0 },
-        { x: width, y: 0 },
+        { x: tip.x + back.x + back.y, y: tip.y + back.y - back.x },
+        tip,
+        { x: tip.x + back.x - back.y, y: tip.y + back.y + back.x },
       ],
       closed: false,
-    },
-    ...(start === "arrow" ? [headAt(0, head)] : []),
-    ...(end === "arrow" ? [headAt(width, width - head)] : []),
+    };
+  };
+  const [start, end] = [
+    { x: 0, y: 0 },
+    { x: box.width, y: 0 },
+  ];
+  return [
+    ...(element.props.start === "arrow" ? [headAt(start, first?.out ?? { x: 1, y: 0 })] : []),
+    ...(element.props.end === "arrow"
+      ? [headAt(end, last?.in ? minus(last.in, end) : { x: -1, y: 0 })]
+      : []),
   ];
 };
+const lineChains = (node: DesignNode, thickness: number): ReadonlyArray<Chain> => [
+  {
+    points: [
+      { x: 0, y: 0 },
+      { x: node.box.width, y: 0 },
+    ],
+    closed: false,
+  },
+  ...headsOf(node, thickness),
+];
 
 /** Null for a path, which is not made of straight lines. The heads of a line follow its thickness. */
-const chainsOf = ({ element, box }: DesignNode, thickness: number): ReadonlyArray<Chain> | null =>
-  element.type === "path"
+const chainsOf = (node: DesignNode, thickness: number): ReadonlyArray<Chain> | null =>
+  node.element.type === "path"
     ? null
-    : element.type === "line"
-      ? lineChains(box.width, thickness, element.props)
-      : [{ points: cornersOf(element, box), closed: true }];
+    : node.element.type === "line"
+      ? lineChains(node, thickness)
+      : [{ points: cornersOf(node.element, node.box), closed: true }];
 
 /** As the `d` of an SVG path. */
 export function outlinePath(node: DesignNode, thickness = 0): string {
-  const chains = chainsOf(node, thickness);
+  const { curve } = node;
+  const chains = curve === undefined ? chainsOf(node, thickness) : headsOf(node, thickness);
   if (chains === null) {
     const { data } = node.element.props;
     return typeof data === "string" ? data : "";
   }
-  return chains
+  const heads = chains
     .map(({ points, closed }) => {
       const through = points.map(({ x, y }) => `${x},${y}`).join("L");
       return `M${through}${closed ? "Z" : ""}`;
     })
     .join("");
+  return curve === undefined ? heads : writeDesignPath(curve) + heads;
 }
 
 /** SVG's own: past it, a corner is cut instead of pointed. */

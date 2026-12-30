@@ -481,6 +481,7 @@
   "88682efee81ef2eb": [["step"], " attend votre réponse"],
   "1508633e3e562e47": [["step"], " attend que ", ["machine"], " soit de nouveau en ligne"],
   "fa8574804caba656": ["En veille à ", ["step"]],
+  "8d3351f5a9cea365": "Forme combinée",
   "2f83677044ff3a39": ["En attente de ", ["pool"]],
   "9857884318f5d36c": ["Exécute ", ["run"]],
   "b587ba15d20394a8": [["count"], " exécutions en cours"],
@@ -3262,6 +3263,7 @@
   "b12dcbefd1207cca": "Essai",
   "cf48122cc0de72b7": ["Commiter et pousser sur ", ["branch"]],
   "c6a62a801b7b9054": "Pousser sur la branche par défaut ?",
+  "e83d2019b3a9a362": "Courbe",
   "01717a8c21b9b8f8": [
     "Cette action va pousser les commits locaux sur « ",
     ["branch"],
@@ -5965,6 +5967,7 @@
   "57b9b005b24f55c5": "Texte brut",
   "d09775b3946ffc98": "Assembleur",
   "2e90146a23faa738": "Demandez ce que vous voulez. @ fichiers, $ skills, / commandes",
+  "0219a0a3c95db7fa": "Croiser",
   "33d049d4935616a6": "Menu contextuel",
   "4e2dae5c8bcc5804": "Impossible de redémarrer pour mettre à jour",
   "c40b40d7ba8493a7": ["Yunoo ", ["version"], " est prêt"],
@@ -6605,6 +6608,7 @@
   "c3d067503b300cdb": "Suggestions",
   "ecba5df38e97ffdd": "Projets",
   "5c9546c1890c92e4": "Paramètres",
+  "779fddd2f8e111e3": "Orange",
   "12f9d264060c664a": "Dans les messages",
   "f201ccf0028e4ba8": "Dossiers",
   "21909c9df33e218b": "Actions",
@@ -6772,6 +6776,7 @@
   "7c067f50ce59afde": "Impossible d’enregistrer le choix du thème",
   "988da29897defaed": "Réessayez.",
   "978d2fa74487f6d1": "Pour le mode clair",
+  "27aad5d4c3cbfdec": "Bleu",
   "7091b38857ecfc7b": "Pour le mode sombre",
   "26561a1523aa23d3": "Changer l’apparence",
   "5e351fc3c9f2c301": "Afficher/masquer l’éditeur de thème",
@@ -10743,6 +10748,7 @@
   "1438cb9cdf8c0b6e": "Ce bot a été supprimé. Choisissez-en un autre : ce qu'il devait faire est gardé.",
   "67a8a386c94d4e96": "Le bot ne travaille pas dans ce projet : choisissez l'un des siens.",
   "444da840c888fa49": "Ce statut n'existe pas dans l'outil de tickets du projet.",
+  "528208dbd25da99f": "Note",
   "4ddcc7e653c70682": "Yunoo ne peut pas encore suivre cela sur le service de ce projet.",
   "d209e9aa218a5e83": "Vérifier la signature des appels demande la clé secrète de votre service.",
   "46b279d9ecfd3c76": "La clé secrète est trop courte.",
@@ -11435,6 +11441,7 @@
     ["automations"]
   ],
   "51a79cd943da43c5": "pas lancée, Yunoo était éteint à ce moment-là",
+  "c9299e142f810b29": "Exclure",
   "a568f6c960c97825": "pas lancée, Yunoo a été éteint plus de douze heures",
   "ab3429b5d82ffda8": "non lancée, sa version ne pouvait pas tourner à cette heure-là : elle attend la prochaine",
   "a9dcf87775524a46": [
@@ -14275,6 +14282,7 @@
   "d68b45e475008816": [["text"], " Plus de détails dans le fil."],
   "463fcb12d9b63828": "Impossible d’appliquer le choix du modèle",
   "7e29ccd5cb6fa639": ["Ce choix de modèle n’a pas été enregistré. ", ["detail"]],
+  "3529b80a1398ba6d": "Droite",
   "9d12409279d83ea5": ["Échec de l’exécution du script « ", ["name"], " »."],
   "0a58171324dc365f": "Impossible d’ouvrir l’aperçu",
   "d20f79d41609a48e": "Bloc de code de la discussion",
@@ -14961,6 +14969,7 @@
       }
     ]
   ],
+  "e80253f315ff42d9": "Ces formes sont trop complexes pour être combinées.",
   "e61305ccf2bbfec5": [
     [
       "count",
@@ -16532,6 +16541,7 @@
   "880ccf5aa9af9214": "Pas encore d’aperçu",
   "3131370acd047db2": "Saisissez une URL ci-dessus, ou lancez un script de dev. Les serveurs locaux démarrés par ce fil apparaîtront ici automatiquement.",
   "b40c8b13dee08ca5": "Utilisés récemment",
+  "02564848c7fc3378": "Vert",
   "d27f4c181a424585": "Serveurs locaux",
   "455002c606a67b6d": "Sélectionnez un serveur local actif pour l’ouvrir dans cet onglet du navigateur.",
   "a0a687c70df01066": "Rechercher dans la page",
@@ -17165,6 +17175,7 @@
     ]
   ],
   "050b22cc7940fd2c": "Redimensionner les fichiers du code de la PR",
+  "a2231c4c9475e8a7": "Soustraire",
   "c55f7505a683844c": [
     "Fichiers de la ",
     [
@@ -18642,6 +18653,7 @@
   ],
   "106c1bf3308a8c33": "Surveillance : l’agent se réveille quand les checks se terminent, que quelqu’un commente ou que la branche entre en conflit",
   "15a560968264b0ed": "Ouvrir",
+  "0262e0086f40c2de": "De cette façon, il ne reste rien de ces formes. Elles sont toujours dans les calques.",
   "a4e0e1e0bad3dcd8": "Aucune pull request associée",
   "973b668999e33451": "Les pull requests que l’agent ouvre depuis ce fil arrivent ici. Associez-en une vous-même à partir d’une URL ou d’un numéro.",
   "c90f05b0ffda7189": [
@@ -21708,6 +21720,7 @@
   "a6f0345697704afa": "Chargement des mentions open source…",
   "b52370a0dcac31a2": "Rejouer l’aperçu de l’animation du panneau",
   "1ecf552066a9867c": ["Envoyer ", ["signal"]],
+  "4a0831c4f61a2121": "Ces formes sont trop complexes pour être combinées. Elles sont affichées l’une sur l’autre, et aucune n’est perdue.",
   "7048eb1a797cac72": [
     "Envoyer ",
     {
@@ -21855,6 +21868,7 @@
   "d2c450be66287f70": "Les projets épinglés apparaissent en premier dans les sélecteurs de projet.",
   "3da73251e71a30f9": "Archives",
   "cae1a7e34f4bb4f7": "Masqué dans les sélecteurs de projet. Les fils et les fichiers sont conservés.",
+  "cc7145f2d0b4da13": "Certaines formes de cette page ne sont pas encore combinées.",
   "ae211d5b43d0bd29": "Masque le projet dans les sélecteurs de projet. Les fils et les fichiers sont conservés.",
   "40149cfc72f02040": "Échec de l’archivage du projet",
   "1e8868890c6605c5": "Archiver",
@@ -21909,6 +21923,7 @@
   "eb576a5feda7b535": "Ouvrir",
   "e134599f9e75ef5e": "Teinte de la couleur d’accent",
   "340fc68974240080": "Couleur d’accent hexadécimale personnalisée",
+  "84d1e338c51baa2d": "Jaune",
   "85d7a63aefd8fb99": ["Changer la couleur d’accent de ", ["provider"]],
   "df9aaa22af7d85f6": ["Ajouter une couleur d’accent pour ", ["provider"]],
   "6dfc513ab89edf28": "Ajouter une couleur",
@@ -22011,6 +22026,7 @@
   "bd07ccc79ad985fc": "Prise en charge limitée",
   "99bf362c59c64097": [["status"], ", voir les détails"],
   "791034d8f578b489": "Copier la commande de mise à jour",
+  "4c92504a9c207b8c": "Combiner",
   "2e8d6bb7d3ab294e": ["Sélectionner ", ["provider"]],
   "18e3d04a9ccf0009": ["Mise à jour · ", ["progress"]],
   "c8dd07c646952679": ["Réinitialiser l’activation de ", ["provider"], " à la valeur par défaut"],
@@ -23344,6 +23360,7 @@
     ["modifier"],
     "-clic ou un clic du milieu l’ouvre plutôt dans le panneau latéral."
   ],
+  "75e6ec430dafba38": "Unir",
   "18b71ad624469523": "Réinitialiser l’emplacement d’ouverture des sous-agents et discussions annexes à la valeur par défaut",
   "0a997a64c44d2d82": "Prises dans votre Atelier",
   "8467ff4782eb3d00": "Panneau latéral",
@@ -24683,6 +24700,7 @@
     ]
   ],
   "19c7ec61f092f059": "Sélectionnez une couleur ci-dessous",
+  "2a76ff10f1dad9eb": "Forme de la ligne",
   "f370c46f73ef391a": "Annuler l’inspection des couleurs de l’app",
   "35a275b83e5d5e80": "Inspecter les couleurs de l’app",
   "0635b2d5968758f7": "Inspecter",
@@ -24867,6 +24885,7 @@
   "fa7d4ad3c25e571f": "Choisissez ce qu’affiche la carte des détails du fil. Sur la carte, faites un clic droit pour cette liste ou faites glisser un élément pour le déplacer.",
   "924e03e2b25540c1": "Réinitialiser les détails du fil à la valeur par défaut",
   "6376ba05eace0f70": ["Détails du fil : ", ["enabled"], " sur ", ["total"], " activés"],
+  "a23cc61d7b7a4df4": "Violet",
   "101fae6e491fcc9e": "Ajouté au prompt pour les titres de fil nouveaux ou régénérés.",
   "c8d5543577ecec87": "Réinitialiser les instructions de titre des fils à la valeur par défaut",
   "4a1a459e284d0d3e": "Limiter les titres à quelques mots. Commencer par le sujet principal.",
@@ -25039,6 +25058,7 @@
   "49db3568f5951da3": "Dictionnaire du projet",
   "4cc78a4b83d91915": "Dictionnaire partagé",
   "52ef3fd63ce86c7e": ["Utilisé par tous ceux qui dictent dans ", ["label"], "."],
+  "268ec7e42e5e9e51": "Certaines formes de cette page ne sont pas encore combinées.",
   "7fe127faedc0decb": "Utilisé par tous ceux qui dictent dans cet environnement.",
   "f7f02a74c7e47854": "dictionnaire du projet",
   "d2ab60edcbe5bf62": "dictionnaire partagé",
@@ -25597,6 +25617,7 @@
   "85f5f7c3376675f8": "Page d’accueil",
   "52cc0414cbdbfbcf": "prise en main configuration premier lancement démarrer agents importer projets",
   "4986d3a75824bb24": "Un essai commence par cet écran",
+  "3b96a71c6b2d5d46": "Aplatir en un seul tracé",
   "4a235d1b7925d25e": "OTel OTLP télémétrie export points de terminaison journaux traces métriques Grafana",
   "ed563ada609c0b4a": "journaux traces processus historique des ressources échecs spans cpu mémoire",
   "5201b8c26ff58c79": "raccourcis clavier touches commandes associations json",
@@ -26825,6 +26846,7 @@
   "2a6fa46fe792cd77": "Aucune app ne correspond.",
   "af2f2af4b5658423": "Aucune app ni aucun skill ne correspond.",
   "75f7682c3b2c3f0a": "Lecture du catalogue…",
+  "8a5e7118d9008f59": "Le résultat a trop de points pour devenir un seul tracé.",
   "fadb3248ef893897": "Apps populaires",
   "e88dbde7d614267a": "Vos skills les plus utilisés",
   "fa28317c61e214ad": ["demande votre propre app ", ["name"]],
@@ -27329,6 +27351,7 @@
   "439df7b1891176f0": "Le compte est connecté, et aucun bot ne l’a.",
   "1a9e42f5c5cf1962": "Le compte est reconnecté, et vos bots ont gardé leur accès.",
   "cc44173ff59dec0f": "Les apps sont désactivées sur cet ordinateur.",
+  "a584827f658e56b7": "Rose",
   "c56c3389a69caa51": ["Yunoo ne sait pas encore connecter ", ["name"], "."],
   "e14751185248a7c7": ["Composio n’a plus les codes de votre app ", ["name"], ". Recollez-les."],
   "0187df066a7c447c": [
@@ -28760,6 +28783,7 @@
   "4d198e1647849a54": "Panneau de gauche",
   "999014d81edfab2b": "Calques",
   "2a727823866aa977": "Bibliothèque",
+  "02f4821f30c44641": "Couleur de la note",
   "d2821d9054523d84": "Couleurs du cadre",
   "afe290eaf4357c9c": "Clair",
   "e7ecfac80e599fd3": "Sombre",
@@ -28776,6 +28800,7 @@
   "d9219e0cd82a5dbc": "Enregistrez l’écriture d’un texte pour donner la même apparence à d’autres.",
   "88a39e0c762b396d": "Comme en clair",
   "074164e4f966a997": "La même qu’en clair, tant que vous n’en choisissez pas une autre ici.",
+  "659c9f147d22b2d3": "Façon de combiner les formes",
   "c803211dc6e36811": "Couleurs enregistrées",
   "168558706dc71323": "Enregistrer celle-ci",
   "79b03e9fec20e2b4": "Style de texte",

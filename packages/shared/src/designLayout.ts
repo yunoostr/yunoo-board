@@ -7,6 +7,8 @@
  */
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 
+import { isInDesignFlow } from "./designArrows.ts";
+
 type Json = DesignProps[string];
 type Length = "width" | "height";
 type Element = Pick<DesignElement, "type" | "props">;
@@ -185,7 +187,7 @@ export const isLaidOutWithin = (element: Element) =>
 /**
  * The size of `root`, at its own id, and the place of all it lays out, each in what holds it. What
  * another frame in it lays out is there too, unless that one is turned or in a group: it is then
- * laid out by itself. A hidden element has no place.
+ * laid out by itself. A hidden element has no place, nor does a line that hangs on others.
  */
 export function layOutDesign<E extends DesignElement>(
   root: E,
@@ -194,7 +196,7 @@ export function layOutDesign<E extends DesignElement>(
   const places = new Map<string, DesignLayoutRect>();
   const naturals = new Map<string, number>();
   const heights = new Map<string, number>();
-  const shownIn = ({ id }: E) => childrenOf(id).filter(({ props }) => props.hidden !== true);
+  const shownIn = ({ id }: E) => childrenOf(id).filter(isInDesignFlow);
   const isInner = (element: E) => element === root || isLaidOutWithin(element);
 
   /** As wide as what it holds. */

@@ -345,6 +345,17 @@ export function designPathBounds(path: DesignPath): Rect | null {
   return left > right ? null : { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+/** A path as it is written in the box its curves cover, and where that box starts. */
+export function writtenDesignPath(path: DesignPath) {
+  const bounds = designPathBounds(path) ?? { x: 0, y: 0, width: 0, height: 0 };
+  // Rounded before anything is worked out from them: nothing then moves by what is cut off.
+  const corner = { x: written(bounds.x), y: written(bounds.y) };
+  const data = writeDesignPath(
+    mapDesignPath(path, ({ x, y }) => ({ x: x - corner.x, y: y - corner.y })),
+  );
+  return { corner, size: { width: written(bounds.width), height: written(bounds.height) }, data };
+}
+
 /**
  * The settings that put a path in the box its curves cover, with every curve where it was. `box` is
  * the one its places are written in now; without a size, it turns around what the curves cover.
@@ -358,11 +369,9 @@ export function fittedDesignPath(
     readonly height?: number | undefined;
     readonly rotation?: number | undefined;
   },
+  /** For a path that goes in several places: it is written once. */
+  { corner, size, data } = writtenDesignPath(path),
 ) {
-  const bounds = designPathBounds(path) ?? { x: 0, y: 0, width: 0, height: 0 };
-  // Rounded before anything is worked out from them: nothing then moves by what is cut off.
-  const corner = { x: written(bounds.x), y: written(bounds.y) };
-  const size = { width: written(bounds.width), height: written(bounds.height) };
   const middle = { x: corner.x + size.width / 2, y: corner.y + size.height / 2 };
   const half = {
     x: box.width === undefined ? middle.x : box.width / 2,
@@ -375,8 +384,6 @@ export function fittedDesignPath(
     x: written(box.x + half.x + cos * off.x - sin * off.y - size.width / 2),
     y: written(box.y + half.y + sin * off.x + cos * off.y - size.height / 2),
     ...size,
-    data: writeDesignPath(
-      mapDesignPath(path, ({ x, y }) => ({ x: x - corner.x, y: y - corner.y })),
-    ),
+    data,
   };
 }

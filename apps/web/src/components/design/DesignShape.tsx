@@ -1,4 +1,5 @@
 import type { DesignProps } from "@yunoo/contracts";
+import { boxEdge } from "@yunoo/shared/designShapes";
 import { type CSSProperties, Fragment, memo, useId } from "react";
 
 import type { DesignBox } from "./designGeometry";
@@ -7,7 +8,6 @@ import {
   blendOf,
   borderRadius,
   boxBackground,
-  boxEdge,
   castShadows,
   dashOf,
   type DesignGradientPaint,
@@ -23,7 +23,7 @@ import {
   svgStops,
   tintOf,
 } from "./designPaint";
-import { runsOf, runStyle, textStyle } from "./designText";
+import { noteOf, runsOf, runStyle, textStyle } from "./designText";
 import type { DesignNode } from "./designTree";
 import type { DesignSize } from "./designView";
 import { BoxFills, ImageContent, ShapeImage } from "./images/DesignImagePaint";
@@ -76,7 +76,7 @@ function layerStyle(props: DesignProps): CSSProperties {
  * elements in view, the browser would sort them all into layers at each step of a gesture.
  */
 export const DesignShape = memo(function DesignShape({
-  node,
+  node: given,
   isOnPage = false,
   writingId,
 }: {
@@ -85,6 +85,7 @@ export const DesignShape = memo(function DesignShape({
   /** The text being typed, which its field shows instead. */
   readonly writingId: string | null;
 }) {
+  const node = given.combined?.node ?? given;
   const { element, box, children, clips } = node;
   const { type, props } = element;
   const castId = useId();
@@ -159,7 +160,11 @@ export const DesignShape = memo(function DesignShape({
       );
     case "text":
       return (
-        <div data-design-element={element.id} className="absolute" style={style}>
+        <div
+          data-design-element={element.id}
+          className="absolute"
+          style={{ ...style, ...noteStyle(element) }}
+        >
           {shadows}
           <DesignText props={props} size={box} />
         </div>
@@ -227,6 +232,14 @@ export const DesignShape = memo(function DesignShape({
       );
   }
 });
+
+/** The sheet of a note, behind its letters. */
+export const noteStyle = (
+  element: Pick<DesignNode["element"], "type" | "props">,
+): CSSProperties | undefined => {
+  const note = noteOf(element);
+  return note === null ? undefined : { background: note.color, borderRadius: note.radius };
+};
 
 /** Farther than any shadow goes. The browser itself works out only what is in view. */
 const EVERYWHERE = { x: -1e5, y: -1e5, width: 2e5, height: 2e5 };

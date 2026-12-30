@@ -12,6 +12,7 @@ import {
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
+import { withLineEnds } from "@yunoo/shared/designArrows";
 import { componentLook, DESIGN_COPY, readCopyPart } from "@yunoo/shared/designCopies";
 import {
   DESIGN_KEPT,
@@ -469,6 +470,8 @@ export const designCopyOperations = (input: {
     if (source.type !== DESIGN_COPY || changed.has(source.id)) return element;
     return source.id === element.id ? source : [];
   });
+  const all = downwards(byParent(drawn), [seen.get(page.id)!]);
+  const copied = new Set<string>(all.map(({ id }) => id));
   // The screens of the new page open each other, not those of the page it was made from.
   const screens = new Set(
     drawn.filter(({ parentId }) => parentId === page.id).map(({ id }) => id as string),
@@ -476,7 +479,8 @@ export const designCopyOperations = (input: {
   const screenOf = (id: string) => (screens.has(id) ? copyId(id) : null);
   const { start, ...pageProps } = page.props;
   const newStart = typeof start === "string" ? screenOf(start) : null;
-  const propsOf = ({ type, props }: DesignElement) => {
+  const propsOf = (element: DesignElement) => {
+    const props = withLineEnds(element, (id) => (copied.has(id) ? copyId(id) : null));
     // The component is the one that is on its page.
     const {
       role: _role,
@@ -484,9 +488,9 @@ export const designCopyOperations = (input: {
       component,
       ...rest
     } = relinkedDesignProps(unlinkedDesignProps(props, isKnown), screenOf);
-    return type === DESIGN_COPY ? { ...rest, component: component! } : rest;
+    return element.type === DESIGN_COPY ? { ...rest, component: component! } : rest;
   };
-  return downwards(byParent(drawn), [seen.get(page.id)!]).map((element) => ({
+  return all.map((element) => ({
     type: "create",
     id: copyId(element.id),
     parentId: element.id === page.id ? null : copyId(element.parentId!),

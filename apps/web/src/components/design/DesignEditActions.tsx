@@ -50,6 +50,8 @@ export interface DesignActions {
   readonly hasSelection: boolean;
   /** Some of it is not locked. */
   readonly canChange: boolean;
+  /** They can go into a group or a frame: the shapes of a combination cannot. */
+  readonly canHold: boolean;
   readonly canUngroup: boolean;
   readonly isLocked: boolean;
   readonly isHidden: boolean;
@@ -72,7 +74,7 @@ export interface DesignActions {
 function ActionItems({ actions }: { readonly actions: DesignActions }) {
   const gt = useGT();
   const canPaste = useSyncExternalStore(subscribeCopied, () => lastCopied() !== null);
-  const { canEdit, hasSelection, canChange, canUngroup, isLocked, isHidden } = actions;
+  const { canEdit, hasSelection, canChange, canHold, canUngroup, isLocked, isHidden } = actions;
   const copy = (
     <MenuItem disabled={!hasSelection} onClick={actions.onCopy}>
       <CopyIcon />
@@ -83,7 +85,7 @@ function ActionItems({ actions }: { readonly actions: DesignActions }) {
   if (!canEdit) return copy;
   return (
     <>
-      <MenuItem disabled={!canChange} onClick={() => actions.onHold("group")}>
+      <MenuItem disabled={!canChange || !canHold} onClick={() => actions.onHold("group")}>
         <GroupIcon />
         <T context="puts elements together">Group</T>
         <MenuShortcut>{shortcut("G")}</MenuShortcut>
@@ -93,7 +95,7 @@ function ActionItems({ actions }: { readonly actions: DesignActions }) {
         <T context="takes elements out of their group">Ungroup</T>
         <MenuShortcut>{shortcut("G", "Shift")}</MenuShortcut>
       </MenuItem>
-      <MenuItem disabled={!canChange} onClick={() => actions.onHold("frame")}>
+      <MenuItem disabled={!canChange || !canHold} onClick={() => actions.onHold("frame")}>
         <FrameIcon />
         <T>Put in a frame</T>
         <MenuShortcut>{shortcut("G", "Alt")}</MenuShortcut>

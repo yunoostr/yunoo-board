@@ -485,6 +485,7 @@
   "88682efee81ef2eb": [["step"], " czeka na Twoją odpowiedź"],
   "1508633e3e562e47": [["step"], " czeka, aż ", ["machine"], " znów będzie online"],
   "fa8574804caba656": ["Uśpione przy kroku ", ["step"]],
+  "8d3351f5a9cea365": "Kształt połączony",
   "2f83677044ff3a39": ["W kolejce dla ", ["pool"]],
   "9857884318f5d36c": ["Uruchomienia: ", ["run"]],
   "b587ba15d20394a8": [["count"], " uruchomień w toku"],
@@ -3916,6 +3917,7 @@
   "b12dcbefd1207cca": "Próba",
   "cf48122cc0de72b7": ["Commit i push na ", ["branch"]],
   "c6a62a801b7b9054": "Push na domyślną gałąź?",
+  "e83d2019b3a9a362": "Zakrzywiona",
   "01717a8c21b9b8f8": [
     "Ta akcja wypchnie lokalne commity na \"",
     ["branch"],
@@ -6672,6 +6674,7 @@
   "57b9b005b24f55c5": "Zwykły tekst",
   "d09775b3946ffc98": "Asembler",
   "2e90146a23faa738": "Zapytaj o cokolwiek. @ pliki, $ umiejętności, / polecenia",
+  "0219a0a3c95db7fa": "Część wspólna",
   "33d049d4935616a6": "Menu kontekstowe",
   "4e2dae5c8bcc5804": "Unable to restart to update",
   "c40b40d7ba8493a7": ["Yunoo ", ["version"], " is ready"],
@@ -7329,6 +7332,7 @@
   "c3d067503b300cdb": "Sugestie",
   "ecba5df38e97ffdd": "Projekty",
   "5c9546c1890c92e4": "Ustawienia",
+  "779fddd2f8e111e3": "Pomarańczowy",
   "12f9d264060c664a": "W wiadomościach",
   "f201ccf0028e4ba8": "Katalogi",
   "21909c9df33e218b": "Akcje",
@@ -7500,6 +7504,7 @@
   "7c067f50ce59afde": "Nie udało się zapisać wyboru motywu",
   "988da29897defaed": "Spróbuj ponownie.",
   "978d2fa74487f6d1": "Dla trybu jasnego",
+  "27aad5d4c3cbfdec": "Niebieski",
   "7091b38857ecfc7b": "Dla trybu ciemnego",
   "26561a1523aa23d3": "Zmień wygląd",
   "5e351fc3c9f2c301": "Przełącz edytor motywów",
@@ -11690,6 +11695,7 @@
   "1438cb9cdf8c0b6e": "Ten bot został usunięty. Wybierz innego: to, co miał zrobić, zostaje.",
   "67a8a386c94d4e96": "Bot nie pracuje w tym projekcie: wybierz jeden z jego projektów.",
   "444da840c888fa49": "Ten stan nie istnieje w trackerze projektu.",
+  "528208dbd25da99f": "Notatka",
   "4ddcc7e653c70682": "Yunoo nie może jeszcze tego obserwować w usłudze tego projektu.",
   "d209e9aa218a5e83": "Sprawdzanie podpisu wywołań wymaga tajnego klucza Twojej usługi.",
   "46b279d9ecfd3c76": "Tajny klucz jest za krótki.",
@@ -12423,6 +12429,7 @@
     ["automations"]
   ],
   "51a79cd943da43c5": "nie uruchomiono, Yunoo było wtedy wyłączone",
+  "c9299e142f810b29": "Wyklucz",
   "a568f6c960c97825": "nie uruchomiono, Yunoo było wyłączone ponad dwanaście godzin",
   "ab3429b5d82ffda8": "nie uruchomiono, jej wersja nie mogła wtedy działać: czeka na następny termin",
   "a9dcf87775524a46": [
@@ -15428,6 +15435,7 @@
   "d68b45e475008816": [["text"], " Więcej w wątku."],
   "463fcb12d9b63828": "Nie udało się zastosować wyboru modelu",
   "7e29ccd5cb6fa639": ["Ten wybór modelu nie został zapisany. ", ["detail"]],
+  "3529b80a1398ba6d": "Prosta",
   "9d12409279d83ea5": ["Nie udało się uruchomić skryptu \\\"", ["name"], "\\\"."],
   "0a58171324dc365f": "Nie udało się otworzyć podglądu",
   "d20f79d41609a48e": "Blok kodu w czacie",
@@ -16137,6 +16145,7 @@
       }
     ]
   ],
+  "e80253f315ff42d9": "Te kształty są zbyt złożone, aby je połączyć.",
   "e61305ccf2bbfec5": [
     [
       "count",
@@ -17782,6 +17791,7 @@
   "880ccf5aa9af9214": "Brak podglądu",
   "3131370acd047db2": "Wpisz powyżej adres URL lub uruchom skrypt deweloperski. Lokalne serwery uruchomione przez ten wątek pojawią się tutaj automatycznie.",
   "b40c8b13dee08ca5": "Ostatnio używane",
+  "02564848c7fc3378": "Zielony",
   "d27f4c181a424585": "Serwery lokalne",
   "455002c606a67b6d": "Wybierz aktywny serwer lokalny, aby otworzyć go w tej karcie przeglądarki.",
   "a0a687c70df01066": "Znajdź na stronie",
@@ -18451,6 +18461,7 @@
     ]
   ],
   "050b22cc7940fd2c": "Zmień rozmiar plików PR Code",
+  "a2231c4c9475e8a7": "Odejmij",
   "c55f7505a683844c": [
     "Pliki ",
     [
@@ -20093,6 +20104,7 @@
   ],
   "106c1bf3308a8c33": "Obserwowanie: agent budzi się, gdy sprawdzenia się zakończą, ktoś skomentuje albo gałąź wchodzi w konflikt",
   "15a560968264b0ed": "Otwarte",
+  "0262e0086f40c2de": "W ten sposób nic nie zostaje z tych kształtów. Nadal są na warstwach.",
   "a4e0e1e0bad3dcd8": "Brak powiązanych pull requestów",
   "973b668999e33451": "Pull requesty otwierane przez agenta z tego wątku trafiają tutaj. Powiąż sam któryś z adresu URL albo numeru.",
   "c90f05b0ffda7189": [
@@ -23294,6 +23306,7 @@
   "a6f0345697704afa": "Wczytywanie uwag open source…",
   "b52370a0dcac31a2": "Podgląd animacji panelu powtórek",
   "1ecf552066a9867c": ["Wyślij ", ["signal"]],
+  "4a0831c4f61a2121": "Te kształty są zbyt złożone, aby je połączyć. Są pokazane jeden na drugim i żaden nie przepadł.",
   "7048eb1a797cac72": [
     "Wyślij ",
     {
@@ -23441,6 +23454,7 @@
   "d2c450be66287f70": "Przypięte projekty są pierwsze w selektorach projektów.",
   "3da73251e71a30f9": "Archiwizuj",
   "cae1a7e34f4bb4f7": "Ukryte w selektorach projektów. Wątki i pliki są zachowane.",
+  "cc7145f2d0b4da13": "Niektóre kształty na tej stronie nie są jeszcze połączone.",
   "ae211d5b43d0bd29": "Ukrywa projekt w selektorach projektów. Wątki i pliki są zachowane.",
   "40149cfc72f02040": "Nie udało się zarchiwizować projektu",
   "1e8868890c6605c5": "Archiwizuj",
@@ -23494,6 +23508,7 @@
   "eb576a5feda7b535": "Otwórz",
   "e134599f9e75ef5e": "Odcień koloru akcentu",
   "340fc68974240080": "Niestandardowy kolor akcentu (hex)",
+  "84d1e338c51baa2d": "Żółty",
   "85d7a63aefd8fb99": ["Zmień kolor akcentu dla ", ["provider"]],
   "df9aaa22af7d85f6": ["Dodaj kolor akcentu dla ", ["provider"]],
   "6dfc513ab89edf28": "Dodaj kolor",
@@ -23596,6 +23611,7 @@
   "bd07ccc79ad985fc": "Ograniczona obsługa",
   "99bf362c59c64097": [["status"], ", zobacz szczegóły"],
   "791034d8f578b489": "Skopiuj polecenie aktualizacji",
+  "4c92504a9c207b8c": "Połącz kształty",
   "2e8d6bb7d3ab294e": ["Wybierz ", ["provider"]],
   "18e3d04a9ccf0009": ["Aktualizowanie · ", ["progress"]],
   "c8dd07c646952679": ["Przywróć domyślny stan włączenia ", ["provider"]],
@@ -24926,6 +24942,7 @@
     ["modifier"],
     " lub środkowym przyciskiem otwiera go zamiast tego w panelu bocznym."
   ],
+  "75e6ec430dafba38": "Połącz",
   "18b71ad624469523": "Zresetuj miejsce otwierania subagentów i rozmów bocznych do domyślnego",
   "0a997a64c44d2d82": "Z Twojego Atelier",
   "8467ff4782eb3d00": "Panel boczny",
@@ -26308,6 +26325,7 @@
     ]
   ],
   "19c7ec61f092f059": "Wybierz kolor poniżej",
+  "2a76ff10f1dad9eb": "Kształt linii",
   "f370c46f73ef391a": "Anuluj sprawdzanie kolorów aplikacji",
   "35a275b83e5d5e80": "Sprawdzaj kolory aplikacji",
   "0635b2d5968758f7": "Sprawdź",
@@ -26484,6 +26502,7 @@
   "fa7d4ad3c25e571f": "Wybierz, co pokazuje karta szczegółów wątku. Na karcie kliknij prawym przyciskiem, aby otworzyć tę listę, albo przeciągnij element, aby go przenieść.",
   "924e03e2b25540c1": "Zresetuj szczegóły wątku do domyślnych",
   "6376ba05eace0f70": ["Szczegóły wątku: włączone ", ["enabled"], " z ", ["total"]],
+  "a23cc61d7b7a4df4": "Fioletowy",
   "101fae6e491fcc9e": "Dołączane do promptu przy nowych i ponownie generowanych tytułach wątków.",
   "c8d5543577ecec87": "Zresetuj instrukcje tytułów wątków do domyślnych",
   "4a1a459e284d0d3e": "Ograniczaj tytuły do kilku słów. Zaczynaj od głównego tematu.",
@@ -26648,6 +26667,7 @@
   "49db3568f5951da3": "Słownik projektu",
   "4cc78a4b83d91915": "Słownik współdzielony",
   "52ef3fd63ce86c7e": ["Używany przez wszystkich, którzy dyktują w ", ["label"], "."],
+  "268ec7e42e5e9e51": "Niektóre kształty na tej stronie nie są jeszcze połączone.",
   "7fe127faedc0decb": "Używany przez wszystkich, którzy dyktują w tym środowisku.",
   "f7f02a74c7e47854": "słownik projektu",
   "d2ab60edcbe5bf62": "słownik współdzielony",
@@ -27214,6 +27234,7 @@
   "85f5f7c3376675f8": "Strona powitalna",
   "52cc0414cbdbfbcf": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty",
   "4986d3a75824bb24": "Próba zaczyna się od tego ekranu",
+  "3b96a71c6b2d5d46": "Spłaszcz do jednej ścieżki",
   "4a235d1b7925d25e": "OTel OTLP telemetria eksport punkty końcowe logi trace'y metryki Grafana",
   "ed563ada609c0b4a": "logi trace'y procesy historia zasobów awarie spany cpu pamięć",
   "5201b8c26ff58c79": "skróty klawiszowe skróty komendy powiązania json",
@@ -28576,6 +28597,7 @@
   "2a6fa46fe792cd77": "Żadna aplikacja nie pasuje.",
   "af2f2af4b5658423": "Żadna aplikacja ani skill nie pasuje.",
   "75f7682c3b2c3f0a": "Wczytywanie katalogu…",
+  "8a5e7118d9008f59": "Wynik ma zbyt wiele punktów, aby stać się jedną ścieżką.",
   "fadb3248ef893897": "Popularne aplikacje",
   "e88dbde7d614267a": "Twoje najczęściej używane skille",
   "fa28317c61e214ad": ["wymaga własnej aplikacji ", ["name"]],
@@ -29095,6 +29117,7 @@
   "439df7b1891176f0": "Konto jest połączone i żaden bot go nie ma.",
   "1a9e42f5c5cf1962": "Konto jest znów połączone, a boty zachowały dostęp.",
   "cc44173ff59dec0f": "Aplikacje są wyłączone na tym komputerze.",
+  "a584827f658e56b7": "Różowy",
   "c56c3389a69caa51": ["Yunoo nie potrafi jeszcze połączyć ", ["name"], "."],
   "e14751185248a7c7": [
     "Composio nie ma już kodów Twojej aplikacji ",
@@ -30601,6 +30624,7 @@
   "4d198e1647849a54": "Lewy panel",
   "999014d81edfab2b": "Warstwy",
   "2a727823866aa977": "Biblioteka",
+  "02f4821f30c44641": "Kolor notatki",
   "d2821d9054523d84": "Kolory ramki",
   "afe290eaf4357c9c": "Jasny",
   "e7ecfac80e599fd3": "Ciemny",
@@ -30617,6 +30641,7 @@
   "d9219e0cd82a5dbc": "Zapisz wygląd tekstu, aby nadać go innym tekstom.",
   "88a39e0c762b396d": "Jak w jasnym",
   "074164e4f966a997": "Taki sam jak w jasnym, dopóki nie wybierzesz tu innego.",
+  "659c9f147d22b2d3": "Sposób łączenia kształtów",
   "c803211dc6e36811": "Zapisane kolory",
   "168558706dc71323": "Zapisz ten",
   "79b03e9fec20e2b4": "Styl tekstu",

@@ -1,6 +1,7 @@
 /** The elements of a page as the canvas draws, finds and places them. */
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { isInDesignFlow, isRoutedLine, lineTarget, routeLine } from "@yunoo/shared/designArrows";
 import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { resolveDesign } from "@yunoo/shared/designLibrary";
 import {
@@ -9,21 +10,27 @@ import {
   isLaidOutWithin,
   layOutDesign,
 } from "@yunoo/shared/designLayout";
+import { combineTime } from "@yunoo/shared/designCombine";
+import { isDesignGroup } from "@yunoo/shared/designElement";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
+import { type DesignPath, designPathBounds } from "@yunoo/shared/designPath";
+import { shapeCorners } from "@yunoo/shared/designShapes";
 
+import { type CombinedNode, combinedNode, nodeAt } from "./combine/combinedNode";
 import {
+  boxAt,
   type DesignBox,
   type DesignPlace,
   type DesignSpace,
   isInPolygon,
+  lineEnds,
+  linePlace,
   middleOf,
   minus,
   PAGE_SPACE,
   placeIn,
   plus,
-  polygonPoints,
   spaceInside,
-  starPoints,
   turned,
   uprightAround,
 } from "./designGeometry";
@@ -59,8 +66,12 @@ export interface DesignNode {
   readonly extent: DesignRect;
   /** What is painted there: `extent` with strokes, shadows and blurs, which take no room. */
   readonly ink: DesignRect;
+  /** Of a curved line, in its own space: from one end of its box to the other. */
+  readonly curve?: DesignPath;
   /** A frame that hides what goes past its edges. One that has nothing to hide does not say so. */
   readonly clips: boolean;
+  /** What a combination draws in its place: one path, or a group when its shapes are not combined. */
+  readonly combined?: CombinedNode;
 }
 
 export interface DesignTree {
@@ -69,16 +80,21 @@ export interface DesignTree {
   /** What the page itself holds, from back to front. */
   readonly top: ReadonlyArray<DesignNode>;
   readonly nodes: ReadonlyMap<string, DesignNode>;
+  /** Some combinations were left for another go, which has the others already. */
+  readonly isPending: boolean;
 }
 
 const numberOr = (value: DesignProps[string] | undefined, other: number) =>
   typeof value === "number" ? value : other;
 
-/** The settings of a polygon and of a star, for an element that does not say. */
 export const cornersOf = ({ type, props }: DesignElement, size: DesignSize) =>
-  type === "star"
-    ? starPoints(numberOr(props.points, 5), numberOr(props.innerRadius, 0.4), size)
-    : polygonPoints(numberOr(props.sides, 6), size);
+  shapeCorners(type, props, size);
+
+/** What says how large a group is: not the lines that go to it, or from one thing in it to another. */
+const holding = (children: ReadonlyArray<DesignNode>) => {
+  const others = children.filter(({ element }) => !isRoutedLine(element));
+  return others.length === 0 ? children : others;
+};
 
 const boxOf = (element: DesignElement, children: ReadonlyArray<DesignNode>): DesignBox => {
   const { type, props } = element;
@@ -96,7 +112,7 @@ const boxOf = (element: DesignElement, children: ReadonlyArray<DesignNode>): Des
     };
   }
   if (type === "group") {
-    const held = boundsOf(children.map(({ extent }) => extent));
+    const held = boundsOf(holding(children).map(({ extent }) => extent));
     return {
       ...rect,
       width: numberOr(props.width, held === null ? 0 : Math.max(0, held.x + held.width)),
@@ -127,7 +143,8 @@ const outlineOf = (
   children: ReadonlyArray<DesignNode>,
 ): DesignBox => {
   if (type !== "group" || children.length === 0) return box;
-  return outside(box, boundsOf(children.map(({ outline }) => uprightAround(asPlace(outline))))!);
+  const edges = holding(children).map(({ outline }) => uprightAround(asPlace(outline)));
+  return outside(box, boundsOf(edges)!);
 };
 const asPlace = (box: DesignBox) => placeIn(PAGE_SPACE, box);
 
@@ -135,14 +152,32 @@ function makeNode(
   element: DesignElement,
   children: ReadonlyArray<DesignNode>,
   given: DesignRect | undefined,
+  route: LineRoute | undefined,
+  isOver: () => boolean,
 ): DesignNode {
+  if (element.type === "combination") {
+    return combinedNode(
+      element,
+      children,
+      (drawn, held) => makeNode(drawn, held, undefined, undefined, isOver),
+      outside,
+      isOver,
+    );
+  }
   const box =
-    given === undefined
-      ? boxOf(element, children)
-      : { ...given, rotation: numberOr(element.props.rotation, 0) };
+    route !== undefined
+      ? route.box
+      : given === undefined
+        ? boxOf(element, children)
+        : { ...given, rotation: numberOr(element.props.rotation, 0) };
   const inside = { x: 0, y: 0, width: box.width, height: box.height };
   // The curves of a path may leave the box that a file gives it.
-  const curves = element.type === "path" ? pathShape(element).bounds : null;
+  const curves =
+    element.type === "path"
+      ? pathShape(element).bounds
+      : route?.curve === undefined
+        ? null
+        : designPathBounds(route.curve);
   const held = curves ?? boundsOf(children.map(({ extent }) => extent));
   const painted = curves ?? boundsOf(children.map(({ ink }) => ink));
   const isFrame = element.type === "frame";
@@ -162,13 +197,14 @@ function makeNode(
     children,
     extent: upright(withInside(held)),
     ink: upright(inkAround(element.type, element.props, withInside(painted))),
+    ...(route?.curve !== undefined && { curve: route.curve }),
     clips,
   };
 }
 
 /** What keeps its own size and is put with all of it in the room it takes: a group, what is turned. */
 const isPutWhole = ({ type, props }: DesignElement) =>
-  type === "group" || numberOr(props.rotation, 0) !== 0;
+  isDesignGroup(type) || numberOr(props.rotation, 0) !== 0;
 
 /** The node of an element that its frame puts elsewhere than its settings say. */
 function putAt(node: DesignNode, to: DesignPoint): DesignNode {
@@ -180,8 +216,7 @@ function putAt(node: DesignNode, to: DesignPoint): DesignNode {
   const moved = <Rect extends DesignRect>(rect: Rect): Rect => ({ ...rect, ...plus(rect, by) });
   const { box, outline, extent, ink } = node;
   const put = {
-    ...node,
-    box: moved(box),
+    ...nodeAt(node, moved(box)),
     outline: moved(outline),
     extent: moved(extent),
     ink: moved(ink),
@@ -190,21 +225,81 @@ function putAt(node: DesignNode, to: DesignPoint): DesignNode {
   return put;
 }
 
+/** Where a line that hangs on others goes, in what holds it. */
+interface LineRoute {
+  readonly box: DesignBox;
+  readonly curve?: DesignPath;
+}
+
+/** What each end of a line hangs on, null for one that is free. */
+export function lineHolds(tree: DesignTree, line: DesignElement) {
+  const holds = (end: "from" | "to") => {
+    const target = lineTarget((id) => tree.nodes.get(id)?.element, line, end);
+    return (target && tree.nodes.get(target.id)) ?? null;
+  };
+  return { from: holds("from"), to: holds("to") };
+}
+
+/** From the places that a tree gives to what the line hangs on. */
+function routeOf(tree: DesignTree, line: DesignElement): LineRoute {
+  const { props, parentId } = line;
+  const space = spaceOf(tree, parentId);
+  const saved = lineEnds(placeIn(space, boxOf(line, [])));
+  const { from, to } = lineHolds(tree, line);
+  const endOf = (node: DesignNode | null, free: DesignPoint) =>
+    node === null
+      ? free
+      : { ...outlinePlace(tree, node), isRound: node.element.type === "ellipse" };
+  const { start, startHandle, endHandle, end } = routeLine(
+    endOf(from, saved.start),
+    endOf(to, saved.end),
+    props.curved === true,
+    { start: props.start === "arrow", end: props.end === "arrow" },
+  );
+  const place = linePlace(start, end);
+  const box = boxAt(space, place);
+  if (startHandle === start && endHandle === end) return { box };
+  const into = (point: DesignPoint) => turned(minus(point, start), -place.angle);
+  return {
+    box,
+    curve: [
+      {
+        points: [
+          { x: 0, y: 0, in: null, out: into(startHandle) },
+          { x: box.width, y: 0, in: into(endHandle), out: null },
+        ],
+        closed: false,
+      },
+    ],
+  };
+}
+const isSameRoute = (one: LineRoute | undefined, other: LineRoute) =>
+  JSON.stringify(one) === JSON.stringify(other);
+
 interface KnownNodes {
   readonly fonts: number;
   /** The node an element had last: kept while nothing in it changed, so only what did is drawn. */
   readonly nodes: WeakMap<
     DesignElement,
-    { readonly node: DesignNode; readonly given: DesignRect | undefined }
+    {
+      readonly node: DesignNode;
+      readonly given: DesignRect | undefined;
+      readonly route: LineRoute | undefined;
+    }
   >;
+  /** Where each line that hangs on others went last. */
+  readonly routes: WeakMap<DesignElement, LineRoute>;
   readonly put: WeakMap<DesignNode, { readonly by: DesignPoint; readonly node: DesignNode }>;
 }
 const nothingKnown = (fonts: number): KnownNodes => ({
   fonts,
   nodes: new WeakMap(),
+  routes: new WeakMap(),
   put: new WeakMap(),
 });
 let known = nothingKnown(0);
+/** In milliseconds, what combining shapes may take of one go: the page answers in between. */
+export const COMBINE_SLICE = 80;
 
 const isSameRect = (one: DesignRect | undefined, other: DesignRect | undefined) =>
   one === other ||
@@ -217,9 +312,14 @@ const isSameRect = (one: DesignRect | undefined, other: DesignRect | undefined) 
 
 /**
  * What follows a saved color or text style has its values here. `fonts` goes up when a font comes in:
- * texts are then measured again.
+ * texts are then measured again. Past what `isOver` says, shapes are left for another go to combine.
  */
-export function designTree(elements: DesignElements, page: string, fonts: number): DesignTree {
+export function designTree(
+  elements: DesignElements,
+  page: string,
+  fonts: number,
+  isOver: () => boolean = combineTime(COMBINE_SLICE),
+): DesignTree {
   if (known.fonts !== fonts) known = nothingKnown(fonts);
   const held = new Map<string, Array<DesignElement>>();
   for (const element of resolveDesign(elements).values()) {
@@ -230,6 +330,31 @@ export function designTree(elements: DesignElements, page: string, fonts: number
   }
   for (const siblings of held.values()) siblings.sort(compareDesignSiblings);
   const childrenOf = (id: string) => held.get(id) ?? [];
+  let tree = placedTree(childrenOf, page, fonts, isOver);
+  // Lines go where the last tree had them, until the places of this one say otherwise. More than one
+  // round is for a line that goes to a group of nothing but lines.
+  const lines = [...tree.nodes.values()].flatMap(({ element }) =>
+    isRoutedLine(element) ? [element] : [],
+  );
+  for (let left = 3; lines.length > 0 && left > 0; left--) {
+    const moved = lines.filter((line) => {
+      const route = routeOf(tree, line);
+      if (isSameRoute(known.routes.get(line), route)) return false;
+      known.routes.set(line, route);
+      return true;
+    });
+    if (moved.length === 0) break;
+    tree = placedTree(childrenOf, page, fonts, isOver);
+  }
+  return tree;
+}
+
+function placedTree(
+  childrenOf: (id: string) => ReadonlyArray<DesignElement>,
+  page: string,
+  fonts: number,
+  isOver: () => boolean,
+): DesignTree {
   const nodes = new Map<string, DesignNode>();
   /** Those a frame puts whole, before it does. */
   const whole = new Map<string, DesignNode>();
@@ -278,25 +403,32 @@ export function designTree(elements: DesignElements, page: string, fonts: number
       const { x, y } = rectOf(element);
       given = { ...places.get(element.id)!, x, y };
     }
+    const route = isRoutedLine(element) ? known.routes.get(element) : undefined;
     const before = known.nodes.get(element);
     if (
       before !== undefined &&
+      before.route === route &&
       isSameRect(before.given, given) &&
       before.node.children.length === children.length &&
       before.node.children.every((child, index) => child === children[index])
     ) {
       return before.node;
     }
-    const node = makeNode(element, children, given);
-    known.nodes.set(element, { node, given });
+    const node = makeNode(element, children, given, route, isOver);
+    if (node.combined?.result.isPending === true) isPending = true;
+    else known.nodes.set(element, { node, given, route });
     return node;
   };
-  return { page, fonts, top: childrenOf(page).map((element) => nodeOf(element, undefined)), nodes };
+  let isPending = false;
+  const top = childrenOf(page).map((element) => nodeOf(element, undefined));
+  return { page, fonts, top, nodes, isPending };
 }
 
 /** The layout of what holds an element, when that decides where it is. */
-export function layoutAround(tree: DesignTree, { parentId, props }: DesignElement) {
-  return props.hidden === true ? null : autoLayoutOf(tree.nodes.get(parentId ?? "")?.element);
+export function layoutAround(tree: DesignTree, element: DesignElement) {
+  return isInDesignFlow(element)
+    ? autoLayoutOf(tree.nodes.get(element.parentId ?? "")?.element)
+    : null;
 }
 
 /** The space inside an element, or the page's own. */
@@ -358,8 +490,11 @@ const hitsPath = (element: DesignElement, box: DesignBox, at: DesignPoint, reach
   return isInPath(inside, fillRule === "evenodd" ? "evenodd" : "nonzero", at);
 };
 
-const hits = ({ element, box }: DesignNode, at: DesignPoint, reach: number) => {
+const hits = (node: DesignNode, point: DesignPoint, reach: number) => {
+  const { element, box, curve } = node.combined?.node ?? node;
+  const at = into(box, point);
   const { width, height } = box;
+  if (curve !== undefined) return nearestOnPath(curve, at, reach) !== null;
   const inside = { x: 0, y: 0, width, height };
   const spot = { ...at, width: 0, height: 0 };
   const isOnPath = element.type === "path" ? hitsPath(element, box, at, reach) : null;
@@ -377,22 +512,35 @@ const hits = ({ element, box }: DesignNode, at: DesignPoint, reach: number) => {
 
 /**
  * What is under a point, from what the page holds to the element on top. `reach` is how far from a
- * thin or tiny element a click still counts, in units of the page.
+ * thin or tiny element a click still counts, in units of the page. The shapes of a combination are found
+ * where it shows, or anywhere once it `isOpen`: chosen, with the outlines of its shapes, or entered.
+ * What `skips` says is seen through.
  */
 export function nodesAt(
   nodes: ReadonlyArray<DesignNode>,
   point: DesignPoint,
   reach: number,
+  {
+    isOpen = () => false,
+    skips = () => false,
+  }: {
+    readonly isOpen?: (id: string) => boolean;
+    readonly skips?: (node: DesignNode) => boolean;
+  } = {},
 ): ReadonlyArray<DesignNode> {
   for (const node of nodes.toReversed()) {
-    if (node.element.props.hidden === true) continue;
+    if (node.element.props.hidden === true || skips(node)) continue;
     const at = into(node.box, point);
-    const isHit = hits(node, at, reach);
-    if (isHit || !node.clips) {
-      const deeper = nodesAt(node.children, at, reach);
+    const isHit = hits(node, point, reach);
+    const drawn = node.combined?.node ?? node;
+    const isGroup = drawn.element.type === "group";
+    // The shapes of a combination that could not be made are there, as those of a group are.
+    const hasMore = node.combined === undefined || isGroup ? !node.clips : isOpen(node.element.id);
+    if (isHit || hasMore) {
+      const deeper = nodesAt(node.children, at, reach, { isOpen, skips });
       if (deeper.length > 0) return [node, ...deeper];
     }
-    if (isHit && node.element.type !== "group") return [node];
+    if (isHit && !isGroup) return [node];
   }
   return [];
 }
@@ -403,7 +551,7 @@ export function pickedNode(
   under: ReadonlyArray<DesignNode>,
   selected: ReadonlyArray<string>,
 ): DesignNode | null {
-  const group = under.find(({ element }) => element.type === "group");
+  const group = under.find(({ element }) => isDesignGroup(element.type));
   const isEntered = ({ element }: DesignNode) =>
     selected.some((id) => id !== element.id && isInside(tree, id, element.id));
   const whole = under.find(

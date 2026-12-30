@@ -112,6 +112,7 @@ overrides:
   "@react-native-menu/menu": 2.0.0
   "@react-navigation/native-stack": 7.21.0
   dbus-next: 0.10.2
+  path-bool: 1.0.5
   node-pty: 1.2.0-beta.15
   "@vitest/browser": 5.1.2
   react-native-gesture-handler: 3.5.0
@@ -265,6 +266,8 @@ patchedDependencies:
   # reconnect then opens but the tester keeps waiting on the dead attempt and fails after 60s.
   # https://github.com/vitest-dev/vitest/issues/10166
   "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
+  # Counts its steps and gives up past a limit, so that a drawing stays quick to show.
+  path-bool@1.0.5: patches/path-bool@1.0.5.patch
   # Hermes cannot parse the computed import for optional external codecs. Built-in ZIP codecs still work.
   "@zip.js/zip.js@2.25.0": patches/@zip.js__zip.js@2.25.0.patch
   # Android: a color cache hit no longer deletes and re-adds its entry, which stalled renders of
