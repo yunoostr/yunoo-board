@@ -1,12 +1,10 @@
-import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
-import { issueTrackerBindings } from "@yunoo/client-runtime/state/issue-trackers";
 import {
-  type EnvironmentId,
-  type IssueTrackerConnectionList,
-  ProjectId,
-  type SourceControlDiscoveryResult,
-  type WorkflowStepFailure,
-} from "@yunoo/contracts";
+  hostConnection,
+  isHostService,
+  type ServiceConnection,
+  trackerConnection,
+} from "@yunoo/client-runtime/automation-services";
+import type { EnvironmentId, WorkflowStepFailure } from "@yunoo/contracts";
 import { useState } from "react";
 
 import { LIVE_REFRESH_MIN_INTERVAL_MS, useLiveRefresh } from "~/hooks/useLiveRefresh";
@@ -18,41 +16,7 @@ import {
   sourceControlHostSettingsSearchId,
 } from "../settings/settingsSearch";
 
-/** `unknown` when it could not be checked. */
-export type ServiceConnection = "checking" | "connected" | "disconnected" | "unknown";
-
-const isHost = (service: string) => sourceControlClients.find(service) !== undefined;
-
-/** The account the project reads the tracker through, or its first one. */
-const trackerConnection = (
-  list: IssueTrackerConnectionList,
-  service: string,
-  project: string | undefined,
-): ServiceConnection => {
-  const rows = [...list.trackers, ...(list.accounts ?? [])].filter(
-    (each) => each.tracker === service,
-  );
-  const binding =
-    project === undefined ? undefined : issueTrackerBindings(list)[ProjectId.make(project)];
-  const row =
-    rows.find((each) => binding?.tracker === service && each.accountId === binding.accountId) ??
-    rows[0];
-  if (row === undefined) return "unknown";
-  return row.connected && row.account !== null ? "connected" : "disconnected";
-};
-
-const hostConnection = (
-  result: SourceControlDiscoveryResult,
-  service: string,
-): ServiceConnection => {
-  const host = result.sourceControlProviders.find((each) => each.kind === service);
-  if (host === undefined || (host.status === "available" && host.auth.status === "unknown")) {
-    return "unknown";
-  }
-  return host.status === "available" && host.auth.status === "authenticated"
-    ? "connected"
-    : "disconnected";
-};
+export type { ServiceConnection };
 
 /**
  * Whether the account a step was turned down for works now; asked only for that failure. `pause` is
@@ -64,7 +28,7 @@ export function useServiceConnection(
   pause: number,
 ): ServiceConnection {
   const service = failure?.code === "disconnected" ? failure.service : undefined;
-  const host = service !== undefined && isHost(service);
+  const host = service !== undefined && isHostService(service);
   const target = { environmentId, input: {} };
   const trackers = useEnvironmentQuery(
     service === undefined || host ? null : issueTrackerEnvironment.connections(target),
@@ -99,12 +63,14 @@ export function useServiceConnections(
 ): ReadonlyArray<ServiceConnection> {
   const target = { environmentId, input: {} };
   const trackers = useEnvironmentQuery(
-    used.some(({ service }) => !isHost(service))
+    used.some(({ service }) => !isHostService(service))
       ? issueTrackerEnvironment.connections(target)
       : null,
   );
   const hosts = useEnvironmentQuery(
-    used.some(({ service }) => isHost(service)) ? sourceControlEnvironment.discovery(target) : null,
+    used.some(({ service }) => isHostService(service))
+      ? sourceControlEnvironment.discovery(target)
+      : null,
   );
   const isPending = trackers.isPending || hosts.isPending;
   const refresh = () => {
@@ -118,7 +84,7 @@ export function useServiceConnections(
     refreshOnShow: true,
   });
   return used.map(({ service, project }) => {
-    const { data, error } = isHost(service) ? hosts : trackers;
+    const { data, error } = isHostService(service) ? hosts : trackers;
     if (data === null) return error === null ? "checking" : "unknown";
     return "sourceControlProviders" in data
       ? hostConnection(data, service)
@@ -134,7 +100,7 @@ export const connectionSettings = (environmentId: EnvironmentId, service: string
     hash:
       service === undefined
         ? "issue-trackers"
-        : isHost(service)
+        : isHostService(service)
           ? sourceControlHostSettingsSearchId(service)
           : issueTrackerSettingsId(service),
   }) as const;

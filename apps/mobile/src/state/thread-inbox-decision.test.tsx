@@ -56,15 +56,15 @@ let container: HTMLDivElement;
 let root: Root;
 let latest: ReturnType<typeof useThreadInboxDecision>;
 
-function Probe(props: { readonly threadId: string }) {
-  latest = useThreadInboxDecision(environmentId, ThreadId.make(props.threadId));
+function Probe(props: { readonly threadId: string; readonly threadAsks?: boolean }) {
+  latest = useThreadInboxDecision(environmentId, ThreadId.make(props.threadId), props.threadAsks);
   return null;
 }
-const show = (threadId: string) =>
+const show = (threadId: string, threadAsks = false) =>
   act(() =>
     root.render(
       <RegistryContext.Provider value={appAtomRegistry}>
-        <Probe threadId={threadId} />
+        <Probe threadId={threadId} threadAsks={threadAsks} />
       </RegistryContext.Provider>,
     ),
   );
@@ -93,6 +93,13 @@ describe("useThreadInboxDecision", () => {
     show("thread-a");
     expect(block()).toBe("a1");
     expect(latest.covered).toEqual(["request-a1"]);
+  });
+
+  it("leaves a question to the thread that shows it itself", () => {
+    serverHolds(entry("a1", "thread-a"));
+    show("thread-a", true);
+    expect(block()).toBeNull();
+    expect(latest.covered).toEqual([]);
   });
 
   it("holds the block while the answer is on its way, then shows the line", () => {

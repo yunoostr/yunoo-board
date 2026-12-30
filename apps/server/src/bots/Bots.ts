@@ -93,6 +93,7 @@ import {
   skillFileParts,
   withLineEnds,
 } from "./skillFolder.ts";
+import { pictureFormat } from "./pictureFormat.ts";
 
 const BOT_FILE = "bot.json";
 const SOUL_FILE = "SOUL.md";
@@ -283,15 +284,6 @@ const botIdFromName = (name: string) => {
   return RESERVED_NAME.test(slug) ? `${slug}-bot` : slug;
 };
 
-/** Reads the format from the bytes themselves; the data URL's declared type is the client's claim. */
-const pictureFile = (bytes: Uint8Array): (typeof BOT_AVATAR_FILES)[number] | undefined => {
-  const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
-  if (bytes[0] === 0x89 && ascii(1, 4) === "PNG") return "avatar.png";
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "avatar.jpg";
-  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "avatar.webp";
-  return undefined;
-};
-
 const decodePicture = Effect.fn("Bots.decodePicture")(function* (dataUrl: string) {
   const parsed = parseBase64DataUrl(dataUrl);
   if (parsed === null) {
@@ -301,10 +293,11 @@ const decodePicture = Effect.fn("Bots.decodePicture")(function* (dataUrl: string
   if (bytes.byteLength > BOT_PICTURE_MAX_BYTES) {
     return yield* new BotPictureRejectedError({ reason: "too-large" });
   }
-  const file = pictureFile(bytes);
-  if (file === undefined) {
+  const format = pictureFormat(bytes);
+  if (format === undefined) {
     return yield* new BotPictureRejectedError({ reason: "unsupported-format" });
   }
+  const file: (typeof BOT_AVATAR_FILES)[number] = `avatar.${format}`;
   return { bytes, file };
 });
 

@@ -14,7 +14,7 @@ import {
   chosenDestination,
   creatableTrackerScopes,
   trackerDestinationKey,
-} from "./newIssue.logic";
+} from "./newIssueDestinations.ts";
 
 const mac = EnvironmentId.make("mac");
 const capabilities = (create: boolean): IssueCapabilities => ({

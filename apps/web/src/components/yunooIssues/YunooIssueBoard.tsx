@@ -21,9 +21,8 @@ import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import {
   type EnvironmentYunooIssue,
   YUNOO_ISSUE_STATUSES,
-  environmentKey,
-  groupIssuesByStatus,
-} from "./yunooIssues.logic";
+} from "@yunoo/client-runtime/yunoo-issues";
+import { environmentKey, groupIssuesByStatus } from "./yunooIssues.logic";
 
 /** The bots of each issue's environment, and whether to name that environment. */
 interface BoardEnvironments {

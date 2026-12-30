@@ -16,6 +16,8 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useChatDesign } from "../../new-design/chat/chatContext";
+import { PlanBubble } from "../../new-design/requests/PlanBubble";
 import { CopyTextButton } from "./CopyTextButton";
 
 export function ProposedPlanCard(props: {
@@ -25,6 +27,7 @@ export function ProposedPlanCard(props: {
   readonly renderMarkdown: (text: string) => ReactNode;
 }) {
   const gt = useGT();
+  const chat = useChatDesign();
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(props.environmentId));
   const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const inFlight = useRef(false);
@@ -57,6 +60,29 @@ export function ProposedPlanCard(props: {
     }
   };
 
+  const askWhereToSave = () =>
+    Dialog.prompt({
+      title: gt`Save plan to workspace`,
+      // The write replaces an existing file, and the RPC has no create-only mode.
+      message: gt`Enter a path relative to the thread's workspace. A file already at that path is replaced.`,
+      initialValue: lastPath,
+      confirmText: gt({ context: "verb, confirm button" })`Save`,
+      onConfirm: (path) => void save(path),
+    });
+  const title = proposedPlanTitle(props.markdown) ?? gt`Proposed plan`;
+  const body = props.renderMarkdown(stripDisplayedPlanMarkdown(props.markdown));
+
+  if (chat !== null) {
+    return (
+      <PlanBubble
+        title={title}
+        text={contents}
+        onSave={canWrite && props.workspaceRoot && !saving ? askWhereToSave : null}
+      >
+        {body}
+      </PlanBubble>
+    );
+  }
   return (
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="flex-row items-center gap-2">
@@ -64,26 +90,17 @@ export function ProposedPlanCard(props: {
           accessibilityRole="header"
           className="flex-1 font-yunoo-bold text-base text-foreground"
         >
-          {proposedPlanTitle(props.markdown) ?? gt`Proposed plan`}
+          {title}
         </Text>
         <CopyTextButton accessibilityLabel={gt`Copy plan`} text={contents} />
       </View>
-      {props.renderMarkdown(stripDisplayedPlanMarkdown(props.markdown))}
+      {body}
       <View className="flex-row">
         <Button
           label={saving ? gt`Saving...` : gt`Save to workspace`}
           tone="secondary"
           disabled={!canWrite || !props.workspaceRoot || saving}
-          onPress={() =>
-            Dialog.prompt({
-              title: gt`Save plan to workspace`,
-              // The write replaces an existing file, and the RPC has no create-only mode.
-              message: gt`Enter a path relative to the thread's workspace. A file already at that path is replaced.`,
-              initialValue: lastPath,
-              confirmText: gt({ context: "verb, confirm button" })`Save`,
-              onConfirm: (path) => void save(path),
-            })
-          }
+          onPress={askWhereToSave}
         />
       </View>
     </View>

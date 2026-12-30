@@ -32,6 +32,8 @@ import { AppFrameContext, FrameList } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
 import { PageRail } from "./PageRail";
 import { railPageOf } from "./railPage";
+import { SpaceFormDialog } from "./spaces/SpaceForm";
+import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
 
 // Kept in step with --nd-rail-width, --nd-sidebar-width, --nd-sidebar-compact-width and --nd-gap in
 // new-design.css.
@@ -72,8 +74,12 @@ function TopRowStart({
       className={cn(
         "flex shrink-0 items-center gap-1 pr-4 pl-(--nd-titlebar-start)",
         // As wide as the icon column and the bar under it, so the tabs start on the panel's edge.
-        state === "expanded" && !isMobile && "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
-        state === "collapsed" &&
+        // Settings and Usage always show a panel there, even while the bar is folded.
+        (state === "expanded" || !foldable) &&
+          !isMobile &&
+          "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
+        foldable &&
+          state === "collapsed" &&
           !isMobile &&
           foldsToFaces &&
           "min-w-[calc(var(--nd-rail-width)+var(--sidebar-width-icon))] pr-2",
@@ -180,6 +186,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [topRow, setTopRow] = useState<HTMLElement | null>(null);
   const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [coverRow, setCoverRow] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);
   const [listTitle, setListTitle] = useState<string | null>(null);
@@ -199,12 +206,14 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
     resizable,
   } = useThreadSidebarFrame({ defaultWidth: BAR_WIDTH, reservedWidth: RAIL_WIDTH + GAP });
 
+  useFollowOpenedSpace();
+
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the native macOS window buttons centered on the top row
   useEffect(() => (rowRef.current ? centerWindowButtons(rowRef.current) : undefined), []);
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
-      <AppFrameContext value={{ topRow, tools, page, list, setListTitle }}>
+      <AppFrameContext value={{ topRow, tools, coverRow, page, list, setListTitle }}>
         <SidebarProvider
           className={cn(
             "h-dvh! min-h-0!",
@@ -247,6 +256,14 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
                 data-frame-tools
                 className={cn("ml-2 flex h-full shrink-0 items-center", covered && "hidden")}
               />
+              <div
+                ref={setCoverRow}
+                data-frame-cover-row
+                className={cn(
+                  "flex h-full min-w-0 flex-1 items-center gap-1",
+                  !covered && "hidden",
+                )}
+              />
             </div>
             <div className="flex min-h-0 flex-1">
               <PageRail className="relative z-20 hidden md:flex" />
@@ -277,6 +294,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
               </div>
             </div>
           </div>
+          <SpaceFormDialog />
           <BackgroundThreadAnnouncer />
           {isElectron ? <HistorySwipeNavigation /> : null}
         </SidebarProvider>

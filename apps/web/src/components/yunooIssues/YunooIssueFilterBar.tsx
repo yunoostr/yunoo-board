@@ -25,9 +25,8 @@ import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import {
   YUNOO_ISSUE_PRIORITY_ORDER,
   YUNOO_ISSUE_STATUSES,
-  type YunooIssueFacet,
-  actorKey,
-} from "./yunooIssues.logic";
+} from "@yunoo/client-runtime/yunoo-issues";
+import { type YunooIssueFacet, actorKey } from "./yunooIssues.logic";
 
 const sameValue = (left: string | YunooIssueActor | YunooIssueAssigneeFilter, right: typeof left) =>
   typeof left === "string" || typeof right === "string"

@@ -3,10 +3,8 @@ import { createYunooIssueEnvironmentAtoms } from "@yunoo/client-runtime/state/yu
 import type { EnvironmentId, YunooIssue, YunooIssueId } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
-import type {
-  EnvironmentYunooIssue,
-  EnvironmentYunooIssueView,
-} from "../components/yunooIssues/yunooIssues.logic";
+import type { EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
+import type { EnvironmentYunooIssueView } from "../components/yunooIssues/yunooIssues.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSummaries } from "./presentation";
 import { environmentQueryDataAtom, useEnvironmentQuery } from "./query";

@@ -154,6 +154,8 @@ html[data-new-design][data-theme-id] {
     color-mix(in oklab, var(--nd-text-faint) var(--appearance-contrast-base), var(--nd-panel)),
     var(--appearance-contrast-target) var(--appearance-contrast-boost)
   );
+  /* The icon or the letter on the color of a space. */
+  --color-nd-space-mark: #fbeee3;
   --color-nd-added: var(--nd-added);
   --color-nd-removed: var(--nd-removed);
   --color-nd-badge: var(--nd-badge);

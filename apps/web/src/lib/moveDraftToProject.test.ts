@@ -4,7 +4,7 @@ import {
   scopeThreadRef,
 } from "@yunoo/client-runtime/environment";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, ProjectId, ProviderInstanceId } from "@yunoo/contracts";
 import { createModelSelection } from "@yunoo/shared/model";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -12,7 +12,7 @@ import { draftFanoutSelectionsAtom } from "../components/chat/chatViewSend";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readPendingWorkspaceDefault } from "./draftWorkspaceDefaults";
-import { moveDraftToProject } from "./moveDraftToProject";
+import { moveDraftToProject, openProjectDraftFrom } from "./moveDraftToProject";
 
 const destinationWorkspace = vi.hoisted(() => ({
   read: null as Promise<{ envMode?: "local" | "worktree" }> | null,
@@ -103,5 +103,41 @@ describe("moveDraftToProject", () => {
     read.resolve({ envMode: "worktree" });
     await sendWaits;
     expect(store.getDraftSession(draftId)?.envMode).toBe("worktree");
+  });
+
+  it("keeps the draft's bot on the same machine only", () => {
+    const store = useComposerDraftStore.getState();
+    store.setPrompt(draftId, "Plan the next project");
+    store.setDraftThreadContext(draftId, { botId: BotId.make("ines") });
+
+    moveDraftToProject(draftId, added);
+    expect(store.getDraftSession(draftId)?.botId).toBe("ines");
+
+    moveDraftToProject(draftId, {
+      ...current,
+      environmentId: EnvironmentId.make("environment-remote"),
+    });
+    expect(store.getDraftSession(draftId)?.botId).toBeUndefined();
+  });
+});
+
+describe("openProjectDraftFrom", () => {
+  it("gives the project's own draft the bot, in place of the several models it had", async () => {
+    const store = useComposerDraftStore.getState();
+    store.setDraftThreadContext(draftId, { botId: BotId.make("ines") });
+    const ownDraftId = DraftId.make("draft-added");
+    store.setProjectDraftThreadId(addedRef, ownDraftId);
+    const { threadId } = store.getDraftSession(ownDraftId)!;
+    const selections = draftFanoutSelectionsAtom(
+      scopedThreadKey(scopeThreadRef(environmentId, threadId)),
+    );
+    appAtomRegistry.set(selections, [
+      createModelSelection(ProviderInstanceId.make("codex"), "model-a"),
+    ]);
+
+    await openProjectDraftFrom(draftId, addedRef, async () => ({ draftId: ownDraftId, threadId }));
+
+    expect(store.getDraftSession(ownDraftId)?.botId).toBe("ines");
+    expect(appAtomRegistry.get(selections)).toBeNull();
   });
 });
