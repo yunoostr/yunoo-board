@@ -39,6 +39,7 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
+import { useSpaceView } from "../../state/spaces";
 import { useProjects } from "../../state/entities";
 import { issueEnvironment, useIssueList } from "../../state/issues";
 import { useDebouncedValue } from "../../state/queries";
@@ -129,6 +130,7 @@ export function IssuesScreen(
   const workspace = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.tabs.issues)!;
   const space = useSpaceProjects();
+  const { open: openSpace } = useSpaceView();
   const environments = machinesInSpace(useWorkspaceState().environments, space);
   // Without providers, so a provider status check does not re-render the list.
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
@@ -543,7 +545,9 @@ export function IssuesScreen(
                 detail={
                   list.error ??
                   (connected.length > 0
-                    ? gt`Issues from your environments' projects appear here.`
+                    ? openSpace === null
+                      ? gt`Issues from your environments' projects appear here.`
+                      : gt`Only what belongs to ${{ space: openSpace.name }} shows here.`
                     : capable.length > 0
                       ? gt`Reconnect to load issues.`
                       : environments.length > 0

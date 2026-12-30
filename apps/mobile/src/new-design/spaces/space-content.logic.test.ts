@@ -15,6 +15,7 @@ import {
   pullRequestInputInSpace,
   type SpaceProjects,
   spacesOfInboxEntry,
+  waitingElsewhere,
 } from "./space-content.logic";
 
 const laptop = EnvironmentId.make("laptop");
@@ -76,6 +77,22 @@ describe("spacesOfInboxEntry", () => {
   it("leaves a workflow written in code in the default space", () => {
     const question = { source: "workflow", environmentId: laptop } as InboxPageEntry;
     expect(spaces(question, [])).toEqual([pottery]);
+  });
+});
+
+describe("waitingElsewhere", () => {
+  const inPottery = { environmentId: laptop, spaceId: pottery };
+  const inBooks = { environmentId: laptop, spaceId: books };
+  const onStudio = { environmentId: studio, spaceId: pottery };
+  // Each request, by the spaces it is in; the last one is not known yet.
+  const requests = [[inPottery, onStudio], [inPottery, inBooks], [inBooks], [inPottery], []];
+
+  it("counts each request that only waits in other spaces once", () => {
+    expect(waitingElsewhere(view, requests)).toBe(2);
+  });
+
+  it("counts none while every space shows", () => {
+    expect(waitingElsewhere({ ...view, open: null }, requests)).toBe(0);
   });
 });
 

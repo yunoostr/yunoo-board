@@ -11408,6 +11408,8 @@
   "8e4277cf7192b12d": "Something went wrong.",
   "2b3e8bb9ccde9e01": "It checks the signature of calls",
   "09d8a44770921cd7": "The automations could not be paused",
+  "de000addeb068a7b": "Pause all automations of every space?",
+  "024300271ed075c0": ["Pause all automations of every space on ", ["machines"], "?"],
   "3fa37f3ea0acee45": "Pause all automations?",
   "27516101033228bb": ["Pause all automations on ", ["machines"], "?"],
   "26ba30007ee1bc28": "Pause all",
@@ -11424,6 +11426,7 @@
       }
     ]
   ],
+  "7da5e89e93015fe9": "This is for every space.",
   "e1c5ed6908b1cd40": "Those that were paused before stay paused. What came due in the meantime is not caught up.",
   "ce87715e8adeb654": "Turn them back on",
   "71d7be15521c37d8": "Cannot start",
@@ -13034,6 +13037,7 @@
   "6fe4f3dc8564a2e4": "Loading more issues",
   "916ef61df1b2381a": "Retry loading more issues",
   "ceb3277ddbff1866": "Load more issues",
+  "40f5000372dc4641": ["Only what belongs to ", ["space"], " shows here."],
   "c0a2d58ea50122a3": "The tracker refused it.",
   "f101ed3586e8039c": "Close command palette",
   "fc080539514cc277": "Search commands, projects, and threads",
@@ -13052,6 +13056,7 @@
   "37f93cf8a394f529": "Search",
   "c2d5baa7f1db1236": "Maximize content",
   "01b207e2441ffb52": "Show sidebar",
+  "c20d489312dee4b4": ["Nothing is waiting in ", ["space"], "."],
   "89d3ca7a3816eb39": "See everything together",
   "12019a2608ba018f": "Resize detail pane",
   "94085cbbb38a0351": "Make pane wider",
@@ -15290,6 +15295,7 @@
   ],
   "627b14be9aa10437": "The device could not save your views. Try again.",
   "90ad2e9842897efe": "Threads",
+  "9e40a7ca076dc5e8": ["No bot in ", ["space"], " yet."],
   "f90f0350d232b28f": "Filter threads",
   "f1f93588e6aae8ba": "Thread list options",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
@@ -15526,6 +15532,17 @@
   "6d2b4dd6d68b94fa": [["theme"], " dark theme"],
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " request is waiting in other spaces."],
+        "other": [["count"], " requests are waiting in other spaces."]
+      }
+    ]
+  ],
+  "76c0530eb32b622c": "The other topics show under “All”.",
   "fc81bc22e1922b68": [["mode"], " appearance"],
   "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
   "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],

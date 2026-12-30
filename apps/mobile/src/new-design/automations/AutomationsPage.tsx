@@ -6,6 +6,7 @@ import {
   findBot,
   needsChange,
 } from "@yunoo/client-runtime/state/automations-by-bot";
+import { isInOpenSpace, spaceRefOfBot } from "@yunoo/client-runtime/state/open-space";
 import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react-native";
 import type { ReactNode } from "react";
@@ -47,6 +48,7 @@ import {
 import { useKnownBots } from "../../state/bot-directory";
 import { useMachineCodeWorkflows } from "../../state/code-workflows";
 import { useEnvironmentQuery } from "../../state/query";
+import { useSpaceView } from "../../state/spaces";
 import { useConnectionsReady } from "../../state/workspace";
 import { IconTile } from "../inbox/InboxFace";
 import { ND } from "../metrics";
@@ -54,6 +56,7 @@ import { NdEmptyState } from "../NdEmptyState";
 import { NdRow, NdSectionTitle } from "../NdRow";
 import { NdText } from "../NdText";
 import { RowFormSurface } from "../rows/RowFormSurface";
+import { useIsInboxEntryHere } from "../spaces/space-inbox";
 
 /** The first bot it wakes, or what starts it when it wakes none that is known here. */
 function AutomationFace(props: { readonly entry: EnvironmentAutomation }) {
@@ -433,8 +436,12 @@ function Lists(props: { readonly machines: ReadonlyArray<EnvironmentAutomations>
   const { machines } = props;
   const isNamed = machines.length > 1;
   const known = useKnownBots();
-  const proposals = useAutomationProposals();
-  const { waiting } = useAutomationInbox();
+  const view = useSpaceView();
+  const proposals = useAutomationProposals().filter(({ environmentId, proposal }) =>
+    isInOpenSpace(view, spaceRefOfBot(view, environmentId, proposal.botId)),
+  );
+  const isHere = useIsInboxEntryHere();
+  const waiting = useAutomationInbox().waiting.filter(isHere);
   const listed = machines.flatMap((machine) => (machine.kind === "listed" ? [machine] : []));
   const labelOf = (id: EnvironmentId) =>
     isNamed ? (machines.find(({ environmentId }) => environmentId === id)?.label ?? null) : null;
@@ -529,7 +536,9 @@ function Lists(props: { readonly machines: ReadonlyArray<EnvironmentAutomations>
               )
             }
           >
-            {gt`Nothing runs yet. Create an automation on a computer, and it shows here.`}
+            {view.open === null
+              ? gt`Nothing runs yet. Create an automation on a computer, and it shows here.`
+              : gt`Only what belongs to ${{ space: view.open.name }} shows here.`}
           </NdEmptyState>
         </View>
       ) : null}

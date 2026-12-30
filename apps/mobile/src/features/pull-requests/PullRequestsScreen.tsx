@@ -22,6 +22,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { useSpaceView } from "../../state/spaces";
 import { useWorkspaceState } from "../../state/workspace";
 import { useProjects } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
@@ -116,6 +117,7 @@ export function PullRequestsScreen(
   const workspace = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.tabs.pullRequests)!;
   const space = useSpaceProjects();
+  const { open: openSpace } = useSpaceView();
   const environments = machinesInSpace(useWorkspaceState().environments, space);
   // Without providers, so a provider status check does not re-render the list.
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
@@ -458,7 +460,9 @@ export function PullRequestsScreen(
                   (targets.length && connectedTargets.length === 0
                     ? gt`Reconnect to load pull requests that aren't saved on this device.`
                     : targets.length
-                      ? gt`Pull requests from the selected environments' projects appear here.`
+                      ? openSpace === null
+                        ? gt`Pull requests from the selected environments' projects appear here.`
+                        : gt`Only what belongs to ${{ space: openSpace.name }} shows here.`
                       : gt`Add an environment in Settings to browse its pull requests.`)
                 }
                 variant="plain"

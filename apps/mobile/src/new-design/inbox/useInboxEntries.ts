@@ -23,8 +23,7 @@ export function useInboxEntries() {
     // A workflow's run keeps what it was answered: its question is not listed again.
     decided: inboxPage(inbox.done, automations.done, [], "doneAt").filter(isHere),
     loaded: inbox.loaded && automations.loaded && workflows.loading.length === 0,
-    // Counted by machine: nothing says in which space they are.
-    othersCount: view.open === null ? inbox.othersCount : 0,
+    othersCount: inbox.othersCount,
     offline: inbox.offlineEnvironmentIds.filter(isMachineHere),
     unanswered: inbox.unansweredEnvironmentIds.filter(isMachineHere),
     unreadWorkflows: workflows.unread.filter(isMachineHere),

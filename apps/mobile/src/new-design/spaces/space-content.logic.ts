@@ -2,6 +2,7 @@ import type { HeldIssuePage } from "@yunoo/client-runtime/issue-list";
 import type { PullRequestListControls } from "@yunoo/client-runtime/pull-request-list";
 import {
   defaultSpaceRef,
+  isInOpenSpace,
   spaceRefOfInboxItem,
   spaceRefsOfAutomationItem,
   type SpaceRef,
@@ -44,6 +45,18 @@ export function spacesOfInboxEntry(
         defaultSpaceRef(view, environmentId);
   return space === null ? [] : [space];
 }
+
+/**
+ * How many requests wait outside the open space, from the spaces of each. One that is in several
+ * counts once, and one that no space could be told of yet does not count.
+ */
+export const waitingElsewhere = (
+  view: SpaceView,
+  requests: ReadonlyArray<ReadonlyArray<SpaceRef>>,
+): number =>
+  view.open === null
+    ? 0
+    : requests.filter((spaces) => spaces.length > 0 && !isInOpenSpace(view, spaces)).length;
 
 /** The projects of the open space's machine, told apart; null while every space shows. */
 export interface SpaceProjects {

@@ -11618,6 +11618,12 @@
   "8e4277cf7192b12d": "Etwas ist schiefgelaufen.",
   "2b3e8bb9ccde9e01": "Prüfung der Signatur von Aufrufen",
   "09d8a44770921cd7": "Die Automatisierungen konnten nicht pausiert werden",
+  "de000addeb068a7b": "Alle Automatisierungen in allen Bereichen pausieren?",
+  "024300271ed075c0": [
+    "Alle Automatisierungen in allen Bereichen auf ",
+    ["machines"],
+    " pausieren?"
+  ],
   "3fa37f3ea0acee45": "Alle Automatisierungen pausieren?",
   "27516101033228bb": ["Alle Automatisierungen auf ", ["machines"], " pausieren?"],
   "26ba30007ee1bc28": "Alle pausieren",
@@ -11638,6 +11644,7 @@
       }
     ]
   ],
+  "7da5e89e93015fe9": "Das gilt für alle Bereiche.",
   "e1c5ed6908b1cd40": "Was vorher schon pausiert war, bleibt pausiert. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
   "ce87715e8adeb654": "Wieder einschalten",
   "71d7be15521c37d8": "Kann nicht starten",
@@ -13332,6 +13339,7 @@
   "6fe4f3dc8564a2e4": "Weitere Issues werden geladen",
   "916ef61df1b2381a": "Laden weiterer Issues wiederholen",
   "ceb3277ddbff1866": "Weitere Issues laden",
+  "40f5000372dc4641": ["Hier erscheint nur, was zu ", ["space"], " gehört."],
   "c0a2d58ea50122a3": "Der Tracker hat es abgelehnt.",
   "f101ed3586e8039c": "Befehlspalette schließen",
   "fc080539514cc277": "Befehle, Projekte und Threads durchsuchen",
@@ -13350,6 +13358,7 @@
   "37f93cf8a394f529": "Suchen",
   "c2d5baa7f1db1236": "Inhalt maximieren",
   "01b207e2441ffb52": "Seitenleiste anzeigen",
+  "c20d489312dee4b4": ["In ", ["space"], " wartet nichts."],
   "89d3ca7a3816eb39": "Alles zusammen anzeigen",
   "12019a2608ba018f": "Detailbereich skalieren",
   "94085cbbb38a0351": "Bereich verbreitern",
@@ -15617,6 +15626,7 @@
   ],
   "627b14be9aa10437": "Das Gerät konnte deine Ansichten nicht speichern. Versuche es erneut.",
   "90ad2e9842897efe": "Threads",
+  "9e40a7ca076dc5e8": ["Noch kein Bot in ", ["space"], "."],
   "f90f0350d232b28f": "Threads filtern",
   "f1f93588e6aae8ba": "Optionen für Thread-Liste",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
@@ -15870,6 +15880,17 @@
   "6d2b4dd6d68b94fa": ["Dunkles Design ", ["theme"]],
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Anfrage wartet in anderen Bereichen."],
+        "other": [["count"], " Anfragen warten in anderen Bereichen."]
+      }
+    ]
+  ],
+  "76c0530eb32b622c": "Die anderen Themen erscheinen unter „Alle“.",
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
   "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
   "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],

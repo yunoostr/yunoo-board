@@ -11613,6 +11613,8 @@
   "8e4277cf7192b12d": "Algo salió mal.",
   "2b3e8bb9ccde9e01": "Comprueba la firma de las llamadas",
   "09d8a44770921cd7": "No se pudieron pausar las automatizaciones",
+  "de000addeb068a7b": "¿Pausar las automatizaciones de todos los espacios?",
+  "024300271ed075c0": ["¿Pausar las automatizaciones de todos los espacios en ", ["machines"], "?"],
   "3fa37f3ea0acee45": "¿Pausar todas las automatizaciones?",
   "27516101033228bb": ["¿Pausar todas las automatizaciones en ", ["machines"], "?"],
   "26ba30007ee1bc28": "Pausar todas",
@@ -11634,6 +11636,7 @@
       }
     ]
   ],
+  "7da5e89e93015fe9": "Esto afecta a todos los espacios.",
   "e1c5ed6908b1cd40": "Las que ya estaban en pausa siguen en pausa. Lo que tocaba mientras tanto no se recupera.",
   "ce87715e8adeb654": "Volver a activarlas",
   "71d7be15521c37d8": "No puede iniciarse",
@@ -13271,6 +13274,7 @@
   "6fe4f3dc8564a2e4": "Cargando más issues",
   "916ef61df1b2381a": "Reintentar cargar más issues",
   "ceb3277ddbff1866": "Cargar más issues",
+  "40f5000372dc4641": ["Aquí solo aparece lo que pertenece a ", ["space"], "."],
   "c0a2d58ea50122a3": "El gestor de issues lo rechazó.",
   "f101ed3586e8039c": "Cerrar paleta de comandos",
   "fc080539514cc277": "Buscar comandos, proyectos e hilos",
@@ -13289,6 +13293,7 @@
   "37f93cf8a394f529": "Buscar",
   "c2d5baa7f1db1236": "Maximizar contenido",
   "01b207e2441ffb52": "Mostrar barra lateral",
+  "c20d489312dee4b4": ["No hay nada pendiente en ", ["space"], "."],
   "89d3ca7a3816eb39": "Ver todo junto",
   "12019a2608ba018f": "Cambiar el tamaño del panel de detalles",
   "94085cbbb38a0351": "Ensanchar panel",
@@ -15545,6 +15550,7 @@
   ],
   "627b14be9aa10437": "El dispositivo no pudo guardar tus vistas. Vuelve a intentarlo.",
   "90ad2e9842897efe": "Hilos",
+  "9e40a7ca076dc5e8": ["Todavía no hay ningún bot en ", ["space"], "."],
   "f90f0350d232b28f": "Filtrar hilos",
   "f1f93588e6aae8ba": "Opciones de la lista de hilos",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
@@ -15795,6 +15801,17 @@
   "6d2b4dd6d68b94fa": ["Tema oscuro ", ["theme"]],
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " solicitud espera en otros espacios."],
+        "other": [["count"], " solicitudes esperan en otros espacios."]
+      }
+    ]
+  ],
+  "76c0530eb32b622c": "Los demás temas aparecen en «Todo».",
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
   "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
   "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],

@@ -9,7 +9,7 @@ import { automationsAtom, type EnvironmentAutomations } from "../../state/automa
 import { useWorkflowQuestions } from "../../state/code-workflows";
 import { useInbox, useInboxBadgeCount } from "../../state/inbox";
 import { useSpaceView } from "../../state/spaces";
-import { spacesOfInboxEntry } from "./space-content.logic";
+import { spacesOfInboxEntry, waitingElsewhere } from "./space-content.logic";
 
 const noAutomationsAtom = Atom.make<ReadonlyArray<EnvironmentAutomations>>([]);
 
@@ -42,6 +42,13 @@ export function useOpenSpaceWaiting(): number {
   const entries = useWaitingEntries();
   const isHere = useIsInboxEntryHere();
   return open === null ? everywhere : entries.filter(isHere).length;
+}
+
+/** How many decisions wait in other spaces than the open one; none under "All". */
+export function useWaitingElsewhere(): number {
+  const view = useSpaceView();
+  const entries = useWaitingEntries();
+  return waitingElsewhere(view, entries.map(useInboxSpaces(view)));
 }
 
 /** The spaces where a decision waits for the person, by `spaceKey`. */

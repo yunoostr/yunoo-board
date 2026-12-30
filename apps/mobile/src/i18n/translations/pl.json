@@ -12628,6 +12628,12 @@
   "8e4277cf7192b12d": "Coś poszło nie tak.",
   "2b3e8bb9ccde9e01": "Sprawdzanie podpisu wywołań",
   "09d8a44770921cd7": "Nie udało się wstrzymać automatyzacji",
+  "de000addeb068a7b": "Wstrzymać automatyzacje we wszystkich przestrzeniach?",
+  "024300271ed075c0": [
+    "Wstrzymać automatyzacje we wszystkich przestrzeniach na ",
+    ["machines"],
+    "?"
+  ],
   "3fa37f3ea0acee45": "Wstrzymać wszystkie automatyzacje?",
   "27516101033228bb": ["Wstrzymać wszystkie automatyzacje na ", ["machines"], "?"],
   "26ba30007ee1bc28": "Wstrzymaj wszystkie",
@@ -12650,6 +12656,7 @@
       }
     ]
   ],
+  "7da5e89e93015fe9": "Dotyczy to wszystkich przestrzeni.",
   "e1c5ed6908b1cd40": "Te, które były wstrzymane wcześniej, pozostają wstrzymane. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
   "ce87715e8adeb654": "Włącz je ponownie",
   "71d7be15521c37d8": "Nie może się uruchomić",
@@ -14412,6 +14419,7 @@
   "6fe4f3dc8564a2e4": "Wczytywanie kolejnych zgłoszeń",
   "916ef61df1b2381a": "Ponów wczytywanie kolejnych zgłoszeń",
   "ceb3277ddbff1866": "Wczytaj więcej zgłoszeń",
+  "40f5000372dc4641": ["Tutaj widać tylko to, co należy do ", ["space"], "."],
   "c0a2d58ea50122a3": "Tracker to odrzucił.",
   "f101ed3586e8039c": "Zamknij paletę poleceń",
   "fc080539514cc277": "Szukaj poleceń, projektów i wątków",
@@ -14430,6 +14438,7 @@
   "37f93cf8a394f529": "Szukaj",
   "c2d5baa7f1db1236": "Zmaksymalizuj zawartość",
   "01b207e2441ffb52": "Pokaż pasek boczny",
+  "c20d489312dee4b4": ["W ", ["space"], " nic nie czeka."],
   "89d3ca7a3816eb39": "Pokaż wszystko razem",
   "12019a2608ba018f": "Zmień rozmiar panelu szczegółów",
   "94085cbbb38a0351": "Poszerz panel",
@@ -16787,6 +16796,7 @@
   ],
   "627b14be9aa10437": "Urządzenie nie mogło zapisać Twoich widoków. Spróbuj ponownie.",
   "90ad2e9842897efe": "Wątki",
+  "9e40a7ca076dc5e8": ["W ", ["space"], " nie ma jeszcze żadnego bota."],
   "f90f0350d232b28f": "Filtruj wątki",
   "f1f93588e6aae8ba": "Opcje listy wątków",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
@@ -17069,6 +17079,19 @@
   "6d2b4dd6d68b94fa": ["Ciemny motyw ", ["theme"]],
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " prośba czeka w innych przestrzeniach."],
+        "few": [["count"], " prośby czekają w innych przestrzeniach."],
+        "many": [["count"], " próśb czeka w innych przestrzeniach."],
+        "other": [["count"], " prośby czeka w innych przestrzeniach."]
+      }
+    ]
+  ],
+  "76c0530eb32b622c": "Pozostałe tematy są widoczne w „Wszystko”.",
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
   "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
   "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],

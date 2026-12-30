@@ -11590,6 +11590,8 @@
   "8e4277cf7192b12d": "Algo deu errado.",
   "2b3e8bb9ccde9e01": "Verificação da assinatura das chamadas",
   "09d8a44770921cd7": "Não foi possível pausar as automações",
+  "de000addeb068a7b": "Pausar as automações de todos os espaços?",
+  "024300271ed075c0": ["Pausar as automações de todos os espaços em ", ["machines"], "?"],
   "3fa37f3ea0acee45": "Pausar todas as automações?",
   "27516101033228bb": ["Pausar todas as automações em ", ["machines"], "?"],
   "26ba30007ee1bc28": "Pausar todas",
@@ -11611,6 +11613,7 @@
       }
     ]
   ],
+  "7da5e89e93015fe9": "Isso vale para todos os espaços.",
   "e1c5ed6908b1cd40": "As que já estavam pausadas continuam pausadas. O que estava previsto nesse meio-tempo não é recuperado.",
   "ce87715e8adeb654": "Reativá-las",
   "71d7be15521c37d8": "Não pode iniciar",
@@ -13264,6 +13267,7 @@
   "6fe4f3dc8564a2e4": "Carregando mais issues",
   "916ef61df1b2381a": "Tentar carregar mais issues novamente",
   "ceb3277ddbff1866": "Carregar mais issues",
+  "40f5000372dc4641": ["Só o que pertence a ", ["space"], " aparece aqui."],
   "c0a2d58ea50122a3": "O rastreador recusou.",
   "f101ed3586e8039c": "Fechar paleta de comandos",
   "fc080539514cc277": "Pesquisar comandos, projetos e threads",
@@ -13282,6 +13286,7 @@
   "37f93cf8a394f529": "Pesquisar",
   "c2d5baa7f1db1236": "Maximizar conteúdo",
   "01b207e2441ffb52": "Mostrar barra lateral",
+  "c20d489312dee4b4": ["Nada está esperando em ", ["space"], "."],
   "89d3ca7a3816eb39": "Ver tudo junto",
   "12019a2608ba018f": "Redimensionar painel de detalhes",
   "94085cbbb38a0351": "Alargar painel",
@@ -15546,6 +15551,7 @@
   ],
   "627b14be9aa10437": "O dispositivo não conseguiu salvar suas visualizações. Tente novamente.",
   "90ad2e9842897efe": "Threads",
+  "9e40a7ca076dc5e8": ["Ainda não há nenhum bot em ", ["space"], "."],
   "f90f0350d232b28f": "Filtrar threads",
   "f1f93588e6aae8ba": "Opções da lista de threads",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
@@ -15788,6 +15794,17 @@
   "6d2b4dd6d68b94fa": ["Tema escuro ", ["theme"]],
   "1ab119761e56e578": "Define as aparências clara e escura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " solicitação espera em outros espaços."],
+        "other": [["count"], " solicitações esperam em outros espaços."]
+      }
+    ]
+  ],
+  "76c0530eb32b622c": "Os outros assuntos aparecem em “Tudo”.",
   "fc81bc22e1922b68": ["Aparência ", ["mode"]],
   "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
   "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],

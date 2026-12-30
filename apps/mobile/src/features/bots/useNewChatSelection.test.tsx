@@ -60,6 +60,7 @@ vi.mock("../home/home-list-filter-menu", () => ({
   homeListFilterEnvironments: (environments: ReadonlyArray<object>) => environments,
 }));
 vi.mock("../../state/spaces", () => ({ useSpaceView: () => fixture.view }));
+vi.mock("../../new-design/spaces/space-projects", () => ({ useSpaceProjects: () => null }));
 vi.mock("../../state/entities", () => ({
   useProjects: () =>
     fixture.machines.map(({ environmentId }) => ({

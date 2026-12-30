@@ -11638,6 +11638,12 @@
   "8e4277cf7192b12d": "Une erreur s’est produite.",
   "2b3e8bb9ccde9e01": "Vérification de la signature des appels",
   "09d8a44770921cd7": "Impossible de mettre les automatisations en pause",
+  "de000addeb068a7b": "Mettre en pause les automatisations de tous les espaces ?",
+  "024300271ed075c0": [
+    "Mettre en pause les automatisations de tous les espaces sur ",
+    ["machines"],
+    " ?"
+  ],
   "3fa37f3ea0acee45": "Mettre en pause toutes les automatisations ?",
   "27516101033228bb": ["Mettre en pause toutes les automatisations sur ", ["machines"], " ?"],
   "26ba30007ee1bc28": "Tout mettre en pause",
@@ -11665,6 +11671,7 @@
       }
     ]
   ],
+  "7da5e89e93015fe9": "Cela concerne tous les espaces.",
   "e1c5ed6908b1cd40": "Celles qui étaient déjà en pause le restent. Ce qui devait partir entre-temps n’est pas rattrapé.",
   "ce87715e8adeb654": "Les réactiver",
   "71d7be15521c37d8": "Ne peut pas démarrer",
@@ -13325,6 +13332,7 @@
   "6fe4f3dc8564a2e4": "Chargement de tickets supplémentaires",
   "916ef61df1b2381a": "Réessayer de charger plus de tickets",
   "ceb3277ddbff1866": "Charger plus de tickets",
+  "40f5000372dc4641": ["Seul ce qui appartient à ", ["space"], " s’affiche ici."],
   "c0a2d58ea50122a3": "Le gestionnaire de tickets l’a refusé.",
   "f101ed3586e8039c": "Fermer la palette de commandes",
   "fc080539514cc277": "Rechercher des commandes, des projets et des fils",
@@ -13343,6 +13351,7 @@
   "37f93cf8a394f529": "Rechercher",
   "c2d5baa7f1db1236": "Agrandir le contenu",
   "01b207e2441ffb52": "Afficher la barre latérale",
+  "c20d489312dee4b4": ["Rien n’attend dans ", ["space"], "."],
   "89d3ca7a3816eb39": "Tout voir ensemble",
   "12019a2608ba018f": "Redimensionner le volet de détails",
   "94085cbbb38a0351": "Élargir le volet",
@@ -15598,6 +15607,7 @@
   ],
   "627b14be9aa10437": "L’appareil n’a pas pu enregistrer vos vues. Réessayez.",
   "90ad2e9842897efe": "Conversations",
+  "9e40a7ca076dc5e8": ["Pas encore de bot dans ", ["space"], "."],
   "f90f0350d232b28f": "Filtrer les fils",
   "f1f93588e6aae8ba": "Options de la liste des fils",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
@@ -15856,6 +15866,17 @@
   "6d2b4dd6d68b94fa": ["Thème sombre ", ["theme"]],
   "1ab119761e56e578": "Définit les apparences claire et sombre",
   "24acaf6376f08666": ["Thème ", ["theme"]],
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " demande attend dans d’autres espaces."],
+        "other": [["count"], " demandes attendent dans d’autres espaces."]
+      }
+    ]
+  ],
+  "76c0530eb32b622c": "Les autres sujets s’affichent sous « Tout ».",
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
   "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
   "3b18b924e0bbe898": [["machine"], " a redémarré et a coupé cette étape."],

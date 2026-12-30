@@ -11504,6 +11504,8 @@
   "8e4277cf7192b12d": "Något gick fel.",
   "2b3e8bb9ccde9e01": "Kontroll av anropens signatur",
   "09d8a44770921cd7": "Automatiseringarna kunde inte pausas",
+  "de000addeb068a7b": "Pausa automatiseringarna i alla utrymmen?",
+  "024300271ed075c0": ["Pausa automatiseringarna i alla utrymmen på ", ["machines"], "?"],
   "3fa37f3ea0acee45": "Pausa alla automatiseringar?",
   "27516101033228bb": ["Pausa alla automatiseringar på ", ["machines"], "?"],
   "26ba30007ee1bc28": "Pausa alla",
@@ -11524,6 +11526,7 @@
       }
     ]
   ],
+  "7da5e89e93015fe9": "Detta gäller alla utrymmen.",
   "e1c5ed6908b1cd40": "De som redan var pausade förblir pausade. Det som skulle ha körts under tiden tas inte igen.",
   "ce87715e8adeb654": "Slå på dem igen",
   "71d7be15521c37d8": "Kan inte starta",
@@ -13138,6 +13141,7 @@
   "6fe4f3dc8564a2e4": "Läser in fler ärenden",
   "916ef61df1b2381a": "Försök läsa in fler ärenden igen",
   "ceb3277ddbff1866": "Läs in fler ärenden",
+  "40f5000372dc4641": ["Här visas bara det som hör till ", ["space"], "."],
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
   "f101ed3586e8039c": "Stäng kommandopaletten",
   "fc080539514cc277": "Sök kommandon, projekt och trådar",
@@ -13156,6 +13160,7 @@
   "37f93cf8a394f529": "Sök",
   "c2d5baa7f1db1236": "Maximera innehållet",
   "01b207e2441ffb52": "Visa sidofältet",
+  "c20d489312dee4b4": ["Inget väntar i ", ["space"], "."],
   "89d3ca7a3816eb39": "Visa allt tillsammans",
   "12019a2608ba018f": "Ändra storlek på detaljpanelen",
   "94085cbbb38a0351": "Gör panelen bredare",
@@ -15401,6 +15406,7 @@
   ],
   "627b14be9aa10437": "Enheten kunde inte spara dina vyer. Försök igen.",
   "90ad2e9842897efe": "Trådar",
+  "9e40a7ca076dc5e8": ["Ingen bot i ", ["space"], " än."],
   "f90f0350d232b28f": "Filtrera trådar",
   "f1f93588e6aae8ba": "Alternativ för trådlistan",
   "a7d580b66c9dff55": [["product"], ", ", ["title"]],
@@ -15651,6 +15657,17 @@
   "6d2b4dd6d68b94fa": ["Mörkt tema ", ["theme"]],
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " förfrågan väntar i andra utrymmen."],
+        "other": [["count"], " förfrågningar väntar i andra utrymmen."]
+      }
+    ]
+  ],
+  "76c0530eb32b622c": "De andra ämnena visas under ”Alla”.",
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
   "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
   "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
