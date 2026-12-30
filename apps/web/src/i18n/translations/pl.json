@@ -29668,6 +29668,20 @@
     ]
   ],
   "c384ec3747c61156": "Kopia robocza też zostanie usunięta",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza też może zostać usunięta"],
+        "few": [["count"], " kopie robocze też mogą zostać usunięte"],
+        "many": [["count"], " kopii roboczych też może zostać usuniętych"],
+        "other": [["count"], " kopii roboczej też może zostać usunięte"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "Kopia robocza też może zostać usunięta",
+  "72e3d1ea9a4f8dc2": "Też zostanie usunięta, jeśli ostatnie sprawdzenie wykaże, że wszystko wysłano, razem z plikami ignorowanymi przez Git, jak .env.",
   "6e533e9264ba31de": "Po ostatnim sprawdzeniu, że cała praca została wysłana. Pliki ignorowane przez Git, takie jak .env, też znikną.",
   "1e9fc44dbf170586": [
     [

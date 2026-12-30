@@ -15345,6 +15345,17 @@
     ]
   ],
   "c384ec3747c61156": "The working copy is deleted too",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy may be deleted too"],
+        "other": [["count"], " working copies may be deleted too"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "The working copy may be deleted too",
   "6e533e9264ba31de": "After a last check that all work there was sent. Files Git ignores, such as .env, go too.",
   "1e9fc44dbf170586": [
     [

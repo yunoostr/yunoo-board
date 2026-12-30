@@ -27488,6 +27488,18 @@
     ]
   ],
   "c384ec3747c61156": "Arbetskopian tas också bort",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia kan också tas bort"],
+        "other": [["count"], " arbetskopior kan också tas bort"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "Arbetskopian kan också tas bort",
+  "72e3d1ea9a4f8dc2": "Tas också bort om en sista kontroll visar att allt har skickats, även filer som Git ignorerar, som .env.",
   "6e533e9264ba31de": "Efter en sista kontroll av att allt arbete där har skickats. Filer som Git ignorerar, som .env, följer med.",
   "1e9fc44dbf170586": [
     [

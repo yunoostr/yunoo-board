@@ -15723,6 +15723,17 @@
     ]
   ],
   "c384ec3747c61156": "Die Arbeitskopie wird auch gelöscht",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie wird eventuell auch gelöscht"],
+        "other": [["count"], " Arbeitskopien werden eventuell auch gelöscht"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "Die Arbeitskopie wird eventuell auch gelöscht",
   "6e533e9264ba31de": "Nach einer letzten Prüfung, dass alle Arbeit darin gesendet wurde. Von Git ignorierte Dateien wie .env werden mitgelöscht.",
   "1e9fc44dbf170586": [
     [

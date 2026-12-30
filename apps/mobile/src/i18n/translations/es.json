@@ -15645,6 +15645,17 @@
     ]
   ],
   "c384ec3747c61156": "La copia de trabajo también se elimina",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copia de trabajo podría eliminarse también"],
+        "other": [["count"], " copias de trabajo podrían eliminarse también"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "La copia de trabajo podría eliminarse también",
   "6e533e9264ba31de": "Tras una última comprobación de que todo su trabajo se envió. Los archivos que Git ignora, como .env, también se eliminan.",
   "1e9fc44dbf170586": [
     [

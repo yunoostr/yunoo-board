@@ -15642,6 +15642,17 @@
     ]
   ],
   "c384ec3747c61156": "A cópia de trabalho também é excluída",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho também pode ser excluída"],
+        "other": [["count"], " cópias de trabalho também podem ser excluídas"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "A cópia de trabalho também pode ser excluída",
   "6e533e9264ba31de": "Após uma última verificação de que todo o trabalho foi enviado. Os arquivos que o Git ignora, como .env, vão junto.",
   "1e9fc44dbf170586": [
     [
