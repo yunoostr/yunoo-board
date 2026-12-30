@@ -16,6 +16,7 @@ type PillProps = {
 const state = vi.hoisted(() => ({
   canWrite: true,
   refName: "main",
+  folder: "/pottery",
   ran: [] as object[],
 }));
 const Box = vi.hoisted(() => (props: { readonly children?: ReactNode }) => (
@@ -63,7 +64,7 @@ vi.mock("../../state/use-thread-selection", () => ({
   }),
 }));
 vi.mock("../../state/use-selected-thread-worktree", () => ({
-  useSelectedThreadWorktree: () => ({ selectedThreadCwd: "/pottery" }),
+  useSelectedThreadWorktree: () => ({ selectedThreadCwd: state.folder }),
 }));
 vi.mock("../../state/use-selected-thread-git-state", () => ({
   useSelectedThreadGitState: () => ({ gitOperationLabel: null }),
@@ -142,6 +143,7 @@ function open(sheet: ReactElement) {
 
 beforeEach(() => {
   state.canWrite = true;
+  state.folder = "/pottery";
   state.ran = [];
 });
 
@@ -161,6 +163,8 @@ it("commits only the files left ticked, on the branch the sheet showed", async (
 });
 
 it("offers no commit once every file is left out", async () => {
+  // A commit that did not go through keeps what was ticked in its folder.
+  state.folder = "/glazes";
   using sheet = open(<NdGitCommitSheet params={thread} />);
   await sheet.press("Deselect all");
   expect(sheet.button("Commit changes").disabled).toBe(true);
