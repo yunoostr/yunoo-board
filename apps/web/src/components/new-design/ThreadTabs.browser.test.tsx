@@ -431,7 +431,7 @@ it("finds the closed threads", async () => {
 it("names the open bot before its tabs only while the bar lists the threads", async () => {
   using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
   __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarMode: "bots" });
-  const own = { ...thread(3), source: { ...thread(3).source, botId: null } };
+  const own = thread(3, { source: { ...thread(3).source, botId: null } });
   await using screen = await renderRow("t1", [thread(1), thread(2), own]);
   const bot = screen.getByTestId("open-bot");
   await expect.element(screen.getByRole("tab", { name: /Thread 1$/ })).toBeVisible();
