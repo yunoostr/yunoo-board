@@ -190,6 +190,18 @@ describe("several servers", () => {
     }
   });
 
+  it("knows a space that only waits for a server to be back to be gone", () => {
+    const leavingOnceDeleted = (deletedAt: string) => {
+      const without = { ...list, spaces: list.spaces.filter(({ id }) => id !== shop) };
+      const ofMac = shownSpaces({ ...without, deleted: [{ id: shop, deletedAt }] }, "Mac");
+      const { spaces } = spaceView(new Map([[mac, ofMac], both[0]]), null);
+      return spaces.map(({ name, isLeaving }) => [name, isLeaving]);
+    };
+    expect(leavingOnceDeleted(at(21))).toContainEqual(["Books", true]);
+    // Changed since where it still is: it stays.
+    expect(leavingOnceDeleted(at(19))).toContainEqual(["Books", undefined]);
+  });
+
   it("changes nothing of the spaces there are when a server is added, or taken away", () => {
     const before = spaceView(new Map([both[1]]), null).spaces;
     const alone = shownSpaces({ spaces: vpsList.spaces.slice(0, 1), bots: [] }, "Server");

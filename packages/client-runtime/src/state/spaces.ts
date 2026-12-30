@@ -37,6 +37,8 @@ export interface ShownSpaces {
   readonly defaultId: SpaceId;
   /** Only the bots outside the default space. */
   readonly ofBot: ReadonlyMap<string, SpaceId>;
+  /** When each space it no longer has was deleted. */
+  readonly deleted: ReadonlyMap<string, string>;
 }
 
 /**
@@ -61,6 +63,7 @@ export function shownSpaces(list: SpaceList | null, serverName: string): ShownSp
     spaces: spaces.includes(first) ? spaces : [first, ...spaces],
     defaultId: first.id,
     ofBot: new Map(list?.bots.map(({ botId, spaceId }) => [botId, spaceId])),
+    deleted: new Map(list?.deleted?.map(({ id, deletedAt }) => [id, deletedAt])),
   };
 }
 

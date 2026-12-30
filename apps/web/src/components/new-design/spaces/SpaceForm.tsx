@@ -265,6 +265,9 @@ function SpaceFields({
     const at = look.name === null ? defaultAt : space.parts.find((part) => editable.includes(part));
     const hasNewLook = Object.keys(look).length > 0;
     const first = hasNewLook && at !== undefined ? [at] : [];
+    // A copy of a server's own space has the name that server had: sent as it is now, for the
+    // server to know its own name when this version reaches it.
+    const nameNow = defaultAt === undefined || at === defaultAt ? {} : { name: space.name };
     for (const environmentId of new Set([...first, ...removed.keys(), ...added.keys()])) {
       const addBots = added.get(environmentId);
       const removeBots = removed.get(environmentId);
@@ -274,7 +277,7 @@ function SpaceFields({
             environmentId,
             input: {
               id: space.id,
-              ...(isFirst ? look : {}),
+              ...(isFirst ? { ...nameNow, ...look } : {}),
               ...(isFirst && space.parts.length > 1 ? { after: space.updatedAt } : {}),
               ...(addBots === undefined ? {} : { addBots }),
               ...(removeBots === undefined ? {} : { removeBots }),

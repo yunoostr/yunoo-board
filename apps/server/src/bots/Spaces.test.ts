@@ -502,6 +502,13 @@ describe("a space on two servers", () => {
       yield* mac.spaces.update({ id: home.id, icon: "book" });
       yield* repair(mac, vps);
       assert.strictEqual(yield* repair({ ...mac, serverName: "Studio" }, vps), 0);
+      // The VPS has the name from before the Mac was renamed. With a color, the app sends the name
+      // of now, so the Mac goes on without one of its own.
+      const { updatedAt } = (yield* mac.spaces.list).spaces[0]!;
+      yield* vps.spaces.update({ id: home.id, name: "Old Mac", copyOf: updatedAt });
+      yield* vps.spaces.update({ id: home.id, name: "Mac", color: "#e5534b" });
+      yield* repair(mac, vps);
+      assert.deepInclude((yield* mac.spaces.list).spaces[0]!, { name: null, color: "#e5534b" });
       // Deleting the VPS's part never reaches the Mac's own space.
       yield* vps.spaces.remove({ id: home.id });
       assert.strictEqual(yield* repair(mac, vps), 0);

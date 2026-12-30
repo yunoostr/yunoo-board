@@ -26,7 +26,13 @@ import { useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { readLocalApi } from "~/localApi";
 import { useSidebarBots } from "~/state/bots";
-import { readSpaceView, spaceEnvironment, useEditableSpaceServers } from "~/state/spaces";
+import { useEnvironments } from "~/state/environments";
+import {
+  readSpaceView,
+  spaceEnvironment,
+  useEditableSpaceServers,
+  useIsSpaceAway,
+} from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { toastManager } from "../../ui/toast";
 import { useSpaceFormStore } from "./spaceFormStore";
@@ -68,7 +74,10 @@ export function useAddBotsToSpace() {
 }
 
 /** The spaces a bot can go to, whichever server they are on. */
-const openToBots = () => readSpaceView().spaces.filter((space) => space.id !== UNSENT_SPACE_ID);
+const openToBots = () =>
+  readSpaceView().spaces.filter(
+    (space) => space.id !== UNSENT_SPACE_ID && space.isLeaving === undefined,
+  );
 
 /** Moves a bot to another space, and offers to take it back. */
 function useMoveBotToSpace() {
@@ -157,6 +166,8 @@ export function useSpaceOrder() {
   const succeeded = useSpaceOutcome();
   const { entries } = useSidebarBots();
   const editable = useEditableSpaceServers();
+  const isAway = useIsSpaceAway();
+  const { environments } = useEnvironments();
   const reorder = useAtomCommand(spaceEnvironment.reorder, { reportFailure: false });
   const remove = useAtomCommand(spaceEnvironment.remove, { reportFailure: false });
 
@@ -216,19 +227,30 @@ export function useSpaceOrder() {
       if (!succeeded(result, gt`Could not delete ${{ space: space.name }}`)) return;
       if (result._tag !== "Success") return;
       const { movedBots } = result.value;
-      const returned = bots.filter(
-        (entry) => entry.environmentId !== environmentId || movedBots.includes(entry.bot.id),
+      // The servers that are away still hold it, and its bots there.
+      const away = space.parts.filter((part) => isAway({ parts: [part] }));
+      const returned = bots.filter((entry) =>
+        entry.environmentId === environmentId
+          ? movedBots.includes(entry.bot.id)
+          : !away.includes(entry.environmentId),
       );
+      const servers = new Intl.ListFormat(locale).format(
+        environments.flatMap((entry) => (away.includes(entry.environmentId) ? [entry.label] : [])),
+      );
+      const description = [
+        ...(returned.length === 0
+          ? []
+          : [
+              shared
+                ? gt`Back in the first space of their machine: ${{ bots: names(returned) }}.`
+                : gt`Back in ${{ space: back.name }}: ${{ bots: names(returned) }}.`,
+            ]),
+        ...(away.length === 0 ? [] : [gt`It stays in gray until the return of ${{ servers }}.`]),
+      ].join(" ");
       toastManager.add({
         type: "success",
         title: gt`${{ space: space.name }} is deleted`,
-        ...(returned.length === 0
-          ? {}
-          : {
-              description: shared
-                ? gt`Back in the first space of their machine: ${{ bots: names(returned) }}.`
-                : gt`Back in ${{ space: back.name }}: ${{ bots: names(returned) }}.`,
-            }),
+        ...(description === "" ? {} : { description }),
       });
     },
   };

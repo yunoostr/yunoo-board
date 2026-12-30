@@ -34,6 +34,8 @@ export interface ListedSpace extends ShownSpace {
   readonly environmentId: EnvironmentId;
   /** Every server that holds a part of it, with its own bots. */
   readonly parts: ReadonlyArray<EnvironmentId>;
+  /** Deleted on another server: it goes once those that still hold it are back. */
+  readonly isLeaving?: true;
 }
 
 /** The spaces of every server this app knows, and the one the person is in. */
@@ -88,7 +90,12 @@ function joinedSpaces(
       });
     }
   }
-  return [...joined.values()];
+  return [...joined.values()].map((space) =>
+    !space.isDefault &&
+    servers.some(([, { deleted }]) => (deleted.get(space.id) ?? "") >= space.updatedAt)
+      ? { ...space, isLeaving: true }
+      : space,
+  );
 }
 
 /**
