@@ -375,35 +375,147 @@ describe("the keys of the drawing", () => {
   });
 });
 
-it("shows a color under a drag and sends it once, when it ends", async () => {
-  await using _ = await open(LARGE);
-  await expect.poll(() => document.querySelector("[data-design-element]")).not.toBeNull();
-  await drawn("left").click({ force: true });
-  await page.getByRole("button", { name: "Choose a color" }).click();
-  const plane = page.getByRole("group", { name: /^Color/ }).element();
-  const { left, top, width } = plane.getBoundingClientRect();
-  plane.setPointerCapture = () => {};
-  const point = (type: string, x: number) =>
-    plane.dispatchEvent(
-      new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: left + x, clientY: top }),
-    );
+describe("the look of the selected element", () => {
+  const solid = (order: string, color: string) => ({ order, kind: "solid", color });
+  const stops = { a: { at: 0, color: "#ff0000" }, b: { at: 1, color: "#0000ff" } };
+  const fills = {
+    back: solid("a0", "#00ff00"),
+    front: {
+      order: "a1",
+      kind: "linear",
+      from: { x: 0, y: 0.5 },
+      to: { x: 1, y: 0.5 },
+      stops,
+    },
+  };
+  const painted = (props: DesignElement["props"]) =>
+    new Map([...elements, ["left", element("left", "frame", "first", { ...box, x: 0, ...props })]]);
+  const select = async (props: DesignElement["props"], width = LARGE) => {
+    const screen = await open(width, painted(props));
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(3);
+    await drawn("left").click({ force: true });
+    return screen;
+  };
   const background = () => getComputedStyle(drawn("left").element()).backgroundImage;
-  const before = background();
-  point("pointerdown", width / 2);
-  point("pointermove", width);
-  await expect.poll(background).not.toBe(before);
-  expect(sent).not.toHaveBeenCalled();
-  point("pointerup", width);
-  expect(sent.mock.calls).toEqual([
-    [update("left", { fills: { base: { order: "a0", kind: "solid", color: "#ff0000" } } })],
-  ]);
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
+  const point = (target: Element, type: string, x: number, y = 0) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: "mouse",
+        buttons: type === "pointerup" ? 0 : 1,
+        clientX: x,
+        clientY: y,
+      }),
+    );
 
-  // Escape closes the colors and gives up the one that was being looked for.
-  point("pointerdown", width / 2);
-  await expect.poll(background).not.toBe(before);
-  await userEvent.keyboard("{Escape}");
-  point("pointermove", width / 3);
-  point("pointerup", width / 3);
-  await expect.poll(background).toBe(before);
-  expect(sent).toHaveBeenCalledOnce();
+  it("shows a color under a drag and sends it once, when it ends", async () => {
+    await using _ = await select({ fills: { base: solid("a0", "#ffffff") } });
+    await button("Fill, #ffffff").click();
+    const plane = page.getByRole("group", { name: /^Color s/ }).element();
+    const { left, top, width } = plane.getBoundingClientRect();
+    plane.setPointerCapture = () => {};
+    const before = background();
+    point(plane, "pointerdown", left + width / 2, top);
+    point(plane, "pointermove", left + width, top);
+    await expect.poll(background).not.toBe(before);
+    expect(sent).not.toHaveBeenCalled();
+    point(plane, "pointerup", left + width, top);
+    expect(sent.mock.calls).toEqual([[update("left", { fills: { base: { color: "#ff0000" } } })]]);
+
+    // Escape closes the colors and gives up the one that was being looked for.
+    point(plane, "pointerdown", left + width / 2, top);
+    await expect.poll(background).not.toBe(before);
+    await userEvent.keyboard("{Escape}");
+    point(plane, "pointermove", left + width / 3, top);
+    point(plane, "pointerup", left + width / 3, top);
+    await expect.poll(background).toBe(before);
+    expect(sent).toHaveBeenCalledOnce();
+  });
+
+  it("hides one fill, moves another and names nothing else", async () => {
+    await using _ = await select({ fills });
+    await button("Hide Fill").first().click();
+    await button("Actions for Fill").last().click();
+    await page.getByRole("menuitem", { name: "Bring forward" }).click();
+    expect(sent.mock.calls).toEqual([
+      [update("left", { fills: { front: { hidden: true } } })],
+      [update("left", { fills: { back: { order: "a2" } } })],
+    ]);
+  });
+
+  it("moves a color along a gradient, and a held key is one change", async () => {
+    await using _ = await select({ fills });
+    await button("Fill, Linear").click();
+    const end = page.getByRole("slider", { name: "Place of the color #0000ff" });
+    end.element().focus();
+    await userEvent.keyboard("{ArrowLeft>5/}");
+    expect(sent.mock.calls).toHaveLength(1);
+    const [[[operation]]] = sent.mock.calls as [[ReadonlyArray<DesignOperation>]];
+    expect(operation).toMatchObject({ props: { fills: { front: { stops: { b: {} } } } } });
+  });
+
+  it("places a gradient on the drawing with its settings open, and Escape gives it up", async () => {
+    await using _ = await select({ fills });
+    await button("Fill, Linear").click();
+    const grip = () => document.querySelector("[data-design-grip='gradient-to']")!;
+    await expect.poll(grip).not.toBeNull();
+    const canvas = page.getByRole("application").element();
+    canvas.setPointerCapture = () => {};
+    const before = background();
+    const { x, y } = grip().getBoundingClientRect();
+    const drag = () => {
+      point(grip(), "pointerdown", x + 8, y + 8);
+      point(canvas, "pointermove", x - 30, y + 8);
+      point(canvas, "pointermove", x - 42, y + 8);
+    };
+    drag();
+    await expect.poll(background).not.toBe(before);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(background).toBe(before);
+    point(canvas, "pointerup", x - 42, y + 8);
+    expect(sent).not.toHaveBeenCalled();
+    await expect.poll(() => document.querySelector("[aria-label='Kind of fill']")).not.toBeNull();
+
+    drag();
+    point(canvas, "pointerup", x - 42, y + 8);
+    expect(sent.mock.calls).toHaveLength(1);
+    const [[[operation]]] = sent.mock.calls as [[ReadonlyArray<DesignOperation>]];
+    expect(operation).toMatchObject({ props: { fills: { front: { to: { y: 0.5 } } } } });
+    expect(Object.keys((operation as { props: DesignElement["props"] }).props)).toEqual(["fills"]);
+  });
+
+  it("keeps an image it cannot change, and shows it", async () => {
+    const image = { order: "a2", kind: "image", asset: "a".repeat(64), fit: "cover" };
+    await using _ = await select({ fills: { ...fills, image } });
+    await expect.element(page.getByText("Image", { exact: true })).toBeVisible();
+    // Only the two others have a button that hides them.
+    await expect.poll(() => button("Hide Fill").elements().length).toBe(2);
+  });
+
+  it("shows every value and changes none where nothing may be changed", async () => {
+    const effects = { a: { order: "a0", kind: "blur", radius: 3 } };
+    const strokes = { a: { order: "a0", color: "#123456", width: 3, style: "dashed" } };
+    await using screen = await open(
+      LARGE,
+      painted({ fills, effects, strokes, locked: true, opacity: 0.4 }),
+    );
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(3);
+    await drawn("left").click({ force: true });
+    await expect.element(page.getByRole("textbox", { name: "Opacity" })).toHaveValue("40%");
+    await expect.element(page.getByRole("textbox", { name: "Width of the stroke" })).toBeDisabled();
+    expect(screen.container.querySelector("[aria-label='Hide Fill']")).toBeNull();
+    await button("Fill, Linear").click();
+    await expect.element(page.getByRole("textbox", { name: "Angle" })).toHaveValue("0°");
+    await expect.element(page.getByRole("textbox", { name: "Color" })).toBeDisabled();
+    expect(document.querySelector("[data-design-gradient]")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await button("Blur, Blur").click();
+    await expect
+      .element(page.getByRole("textbox", { name: "Strength of the blur" }))
+      .toHaveValue("3");
+    expect(sent).not.toHaveBeenCalled();
+  });
 });

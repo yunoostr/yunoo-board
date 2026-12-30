@@ -96,6 +96,7 @@ import {
   zoomedAt,
 } from "./designView";
 import { uprightAround } from "./designGeometry";
+import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 
@@ -161,6 +162,10 @@ export function DesignEditor({
       : withDesignOperations(saved, [updateOf(previewed, preview.props)]);
   const pages = designChildren(elements, null);
   const page = pages.find(({ id }) => id === shownPageId) ?? pages[0] ?? null;
+  /** The fill whose settings are open, on this element: its gradient can be placed on the drawing. */
+  const [openFill, setOpenFill] = useState<{ readonly element: string; readonly id: string }>();
+  /** The settings in a bubble, where there is no room for the side panel. */
+  const [isBubbleOpen, setIsBubbleOpen] = useState(false);
   const fonts = useDesignFonts();
   const tree = page === null ? null : designTree(elements, page.id, fonts);
   const top = tree?.top ?? [];
@@ -347,8 +352,9 @@ export function DesignEditor({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const { target, currentTarget } = event;
-    // Popups are portals: React hands over their keys too.
-    if (!(target instanceof Node) || !currentTarget.contains(target)) return;
+    // Popups are portals: React hands over their keys too. What they changed is undone from there.
+    const isInPopup = !(target instanceof Node) || !currentTarget.contains(target);
+    if (isInPopup && !event.ctrlKey && !event.metaKey) return;
     if (event.defaultPrevented || event.altKey || isEditableFocused(target)) return;
     const run = event.ctrlKey || event.metaKey ? turnAction(event) : keyAction(event);
     if (run === null) return;
@@ -378,7 +384,7 @@ export function DesignEditor({
     return found === undefined ? null : () => chooseTool(found.tool);
   };
 
-  const fields =
+  const fieldsOf = (placeOnDrawing?: (id: string) => ReactNode) =>
     tree === null || selected === null ? null : (
       <DesignElementFields
         tree={tree}
@@ -390,6 +396,11 @@ export function DesignEditor({
           setPreview(props === null ? undefined : { id: selected.element.id, props })
         }
         onSet={setSettings}
+        fileColors={() => colorsIn(saved.values())}
+        onOpenFill={(id) =>
+          setOpenFill(id === null ? undefined : { element: selected.element.id, id })
+        }
+        placeOnDrawing={placeOnDrawing}
       />
     );
   const pagesProps = { ...pageActions, pages, shownId: page?.id ?? null, disabled: !canEdit };
@@ -489,16 +500,30 @@ export function DesignEditor({
             canEdit={canEdit}
             size={size}
             onResize={setSize}
-            onSelect={setSelectedId}
+            onSelect={(id) => {
+              setSelectedId(id);
+              setOpenFill(undefined);
+            }}
             onChange={change}
             onDrawn={() => setTool("select")}
             onWrite={write}
             frameName={frameName}
+            gradientId={
+              openFill !== undefined && openFill.element === selected?.element.id
+                ? openFill.id
+                : null
+            }
             renderSize={(text) =>
-              fields === null ? (
+              selected === null ? (
                 <span className={DESIGN_SIZE_CLASS}>{text}</span>
               ) : (
-                <Popover>
+                <Popover
+                  open={isBubbleOpen}
+                  onOpenChange={(open) => {
+                    setIsBubbleOpen(open);
+                    setOpenFill(undefined);
+                  }}
+                >
                   <PopoverTrigger
                     render={
                       <button
@@ -511,7 +536,23 @@ export function DesignEditor({
                   >
                     <span className={DESIGN_SIZE_CLASS}>{text}</span>
                   </PopoverTrigger>
-                  <PopoverPopup width="sm">{fields}</PopoverPopup>
+                  <PopoverPopup width="sm">
+                    {fieldsOf((id) => (
+                      <div className="px-3 pt-3">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => {
+                            setIsBubbleOpen(false);
+                            setOpenFill({ element: selected.element.id, id });
+                          }}
+                        >
+                          <T>Place on the drawing</T>
+                        </Button>
+                      </div>
+                    ))}
+                  </PopoverPopup>
                 </Popover>
               )
             }
@@ -576,7 +617,7 @@ export function DesignEditor({
             {selected === null ? (
               <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
             ) : (
-              <SelectedElement element={selected.element}>{fields}</SelectedElement>
+              <SelectedElement element={selected.element}>{fieldsOf()}</SelectedElement>
             )}
           </aside>
         )}

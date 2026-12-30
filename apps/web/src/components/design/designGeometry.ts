@@ -238,3 +238,17 @@ export const isInPolygon = (corners: ReadonlyArray<DesignPoint>, { x, y }: Desig
   });
   return isInside;
 };
+
+/** A point given in shares of an element's box, on the page, and back. */
+export const pointOfShare = (place: DesignPlace, { x, y }: DesignPoint): DesignPoint =>
+  plus(
+    place.middle,
+    turned({ x: (x - 0.5) * place.width, y: (y - 0.5) * place.height }, place.angle),
+  );
+export const shareOfPoint = (place: DesignPlace, point: DesignPoint): DesignPoint => {
+  const { x, y } = turned(minus(point, place.middle), -place.angle);
+  return {
+    x: place.width === 0 ? 0.5 : rounded(x / place.width + 0.5, 4),
+    y: place.height === 0 ? 0.5 : rounded(y / place.height + 0.5, 4),
+  };
+};

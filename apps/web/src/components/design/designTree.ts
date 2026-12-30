@@ -19,6 +19,7 @@ import {
   turned,
   uprightAround,
 } from "./designGeometry";
+import { inkAround } from "./designPaint";
 import { textSize } from "./designText";
 import {
   boundsOf,
@@ -38,6 +39,8 @@ export interface DesignNode {
   readonly children: ReadonlyArray<DesignNode>;
   /** What it covers in the element that holds it, with what goes past its own edges. */
   readonly extent: DesignRect;
+  /** What is painted there: `extent` with strokes, shadows and blurs, which take no room. */
+  readonly ink: DesignRect;
   /** A frame that hides what goes past its edges. One that has nothing to hide does not say so. */
   readonly clips: boolean;
 }
@@ -81,16 +84,25 @@ function makeNode(element: DesignElement, children: ReadonlyArray<DesignNode>): 
   const box = boxOf(element, children);
   const inside = { x: 0, y: 0, width: box.width, height: box.height };
   const held = boundsOf(children.map(({ extent }) => extent));
-  const isPast = held !== null && !contains(inside, held);
-  const clips = isPast && element.type === "frame" && element.props.overflow !== true;
-  const covered = isPast && !clips ? boundsOf([inside, held])! : inside;
-  const upright = uprightAround({
-    middle: plus(middleOf(box), turned(minus(middleOf(covered), middleOf(inside)), box.rotation)),
-    angle: box.rotation,
-    width: covered.width,
-    height: covered.height,
-  });
-  return { element, box, children, extent: upright, clips };
+  const painted = boundsOf(children.map(({ ink }) => ink));
+  const clips =
+    painted !== null &&
+    !contains(inside, painted) &&
+    element.type === "frame" &&
+    element.props.overflow !== true;
+  /** In the element that holds this one. */
+  const upright = (covered: DesignRect) =>
+    uprightAround({
+      middle: plus(middleOf(box), turned(minus(middleOf(covered), middleOf(inside)), box.rotation)),
+      angle: box.rotation,
+      width: covered.width,
+      height: covered.height,
+    });
+  const withInside = (rect: DesignRect | null) =>
+    rect === null || clips || contains(inside, rect) ? inside : boundsOf([inside, rect])!;
+  const extent = upright(withInside(held));
+  const ink = upright(inkAround(element.type, element.props, withInside(painted)));
+  return { element, box, children, extent, ink, clips };
 }
 
 /** The node an element had last: kept while nothing in it changed, so only what did is drawn. */

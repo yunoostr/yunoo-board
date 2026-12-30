@@ -32,7 +32,8 @@ const ENDS = ["start", "end"] as const;
 export type DesignGrip =
   | { readonly type: "resize"; readonly handle: DesignHandle }
   | { readonly type: "turn" }
-  | { readonly type: "start" | "end" };
+  | { readonly type: "start" | "end" }
+  | { readonly type: "gradient"; readonly end: "from" | "to" };
 
 /** The part of the selection under the pointer. */
 export function gripAt(target: EventTarget): DesignGrip | null {
@@ -41,6 +42,8 @@ export function gripAt(target: EventTarget): DesignGrip | null {
       ? target.closest("[data-design-grip]")?.getAttribute("data-design-grip")
       : null;
   if (name === "turn" || name === "start" || name === "end") return { type: name };
+  if (name === "gradient-from") return { type: "gradient", end: "from" };
+  if (name === "gradient-to") return { type: "gradient", end: "to" };
   const handle = HANDLES.find(({ x, y }) => `${x},${y}` === name);
   return handle === undefined ? null : { type: "resize", handle };
 }

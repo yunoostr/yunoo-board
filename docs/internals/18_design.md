@@ -131,6 +131,32 @@ The canvas is plain HTML and CSS, in
 - **A color under a drag is shown and not sent.** Work out what is sent from the saved elements: the
   shown ones already have some of what the change adds.
 
+### Colors, gradients, strokes and effects
+
+[`designPaint.ts`](../../apps/web/src/components/design/designPaint.ts) turns the settings of an
+element into what the browser paints. The panel has one file for each section, in
+[`style/`](../../apps/web/src/components/design/style).
+
+- **What this version cannot paint is left out and kept.** The panel lists it with nothing to change.
+  An image fill, the stroke of a text, and the spread or the inside shadow of anything but a frame, a
+  rectangle or an ellipse are such cases.
+- **A gradient's points are shares of the box, and it is painted in units.** A linear one has its
+  colors at right angles to its line and a radial one is a circle, whatever the shape of the box. A
+  box is painted by CSS and a free shape by SVG: both must give the same picture.
+- **The blur of a shadow is twice the deviation of its Gaussian**, as in `box-shadow`. `drop-shadow`,
+  used for free shapes and text, takes the deviation itself.
+- **A node has two rectangles.** `extent` is what the element covers, for picking and framing. `ink`
+  adds what its strokes and effects paint around it, and decides what is out of view and what a frame
+  has to clip. A new effect that paints outside must grow `inkAround`.
+- **A setting names only itself** (`designEntries.ts`): one key of one entry, null to go back to what
+  a missing one means. What someone else did to another setting or entry stays.
+- **A slider shows with `onPreview` and saves once with `onSet`** (`useLookedFor`): a drag or a held
+  key is one change and one undo. When what holds it closes, by Escape too, the old value is back.
+- **The handles of a gradient are there while its settings are open.** A press on them does not close
+  the popup. The canvas captures the pointer, so the press is what tells, not the click. In a narrow
+  panel the settings cover the drawing: a button closes them and leaves the handles until the next
+  press elsewhere.
+
 ### Sending a change
 
 A change is shown at once, on top of the file, and sent by

@@ -9,6 +9,7 @@ import {
   type RefObject,
   type SyntheticEvent,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,7 +20,7 @@ import { cn, randomUUID } from "~/lib/utils";
 
 import { DesignCursors } from "./cursor/DesignCursors";
 import type { DesignCameraStore } from "./designCameras";
-import { type DesignDrawTool, draw, newText, placeAt, resize } from "./designChanges";
+import { type DesignDrawTool, draw, newText, placeAt, resize, updateOf } from "./designChanges";
 import {
   type DesignPlace,
   lineEndAt,
@@ -29,9 +30,12 @@ import {
   movedPlace,
   PAGE_SPACE,
   placeIn,
+  pointOfShare,
+  shareOfPoint,
   turnedPlace,
   uprightAround,
 } from "./designGeometry";
+import { entriesOf, gradientOf } from "./designPaint";
 import { presetIcon } from "./designPresets";
 import { type DesignGrip, DesignSelection, gripAt, zoomed } from "./DesignSelection";
 import { DesignShape } from "./DesignShape";
@@ -62,6 +66,7 @@ import {
   visibleRect,
   zoomedAt,
 } from "./designView";
+import { DesignGradientLine } from "./style/DesignGradientLine";
 import { useDesignSize } from "./useDesignSize";
 
 export type DesignTool = "select" | "hand" | DesignDrawTool;
@@ -142,6 +147,8 @@ export interface DesignCanvasProps {
     readonly isKept: boolean;
   }) => void;
   readonly frameName: string;
+  /** The fill of the selected element whose gradient is being placed. */
+  readonly gradientId?: string | null;
   /** Wraps the size shown under the selected element. */
   readonly renderSize: (size: string) => ReactNode;
 }
@@ -162,6 +169,7 @@ export function DesignCanvas({
   onDrawn,
   onWrite,
   frameName,
+  gradientId = null,
   renderSize,
 }: DesignCanvasProps) {
   const gt = useGT();
@@ -312,6 +320,16 @@ export function DesignCanvas({
         const place = turnedPlace(placeOf(now, node), middle, from.point, point, shift);
         return placeAt(now, id, place, node.element.parentId ?? now.page);
       });
+    } else if (grip.type === "gradient") {
+      const fillId = gradientId;
+      begin(id, from, (now, node, { point, shift }) => {
+        const gradient = fillId === null ? null : gradientIn(node, fillId);
+        if (fillId === null || gradient === null) return [];
+        const place = placeOf(now, node);
+        const still = pointOfShare(place, gradient[grip.end === "from" ? "to" : "from"]);
+        const { x, y } = shareOfPoint(place, lineEndAt(still, point, shift));
+        return [updateOf(node.element, { fills: { [fillId]: { [grip.end]: { x, y } } } })];
+      });
     } else {
       begin(id, from, (now, node, { point, shift }) => {
         const ends = lineEnds(placeOf(now, node));
@@ -363,10 +381,11 @@ export function DesignCanvas({
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!isOnCanvas(event)) return;
     // What is being typed belongs to the element selected until now: sent before that changes. A
-    // press inside the text being typed only moves its caret.
+    // press inside the text being typed only moves its caret. The settings of a gradient stay open.
     const typing = document.activeElement;
+    const isGradient = gripAt(event.target)?.type === "gradient";
     const isCaret = event.target instanceof Node && typing?.contains(event.target) === true;
-    if (typing instanceof HTMLElement && !isCaret) typing.blur();
+    if (typing instanceof HTMLElement && !isCaret && !isGradient) typing.blur();
     const view = camera?.get() ?? null;
     if (view === null || event.button > 1) return;
     // The size under an element is a button of its own, and a text being typed a field.
@@ -493,6 +512,22 @@ export function DesignCanvas({
     setWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
   };
 
+  // The hand may be on the drawing while the keys go to the settings of a gradient.
+  const onEscape = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    stopGesture();
+  });
+  const isDragging = draft !== undefined;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- listens to the whole window for as long as something is dragged
+  useEffect(() => {
+    if (!isDragging) return;
+    const listener = (event: globalThis.KeyboardEvent) => onEscape(event);
+    window.addEventListener("keydown", listener, { capture: true });
+    return () => window.removeEventListener("keydown", listener, { capture: true });
+  }, [isDragging]);
+
   const draftElements =
     draft === undefined ? null : withDesignOperations(elements, draft.operations);
   const drawnTree =
@@ -502,7 +537,7 @@ export function DesignCanvas({
   const top = drawnTree?.top ?? [];
   const selected = drawnTree?.nodes.get(draft?.id ?? selectedId ?? "");
   const shown =
-    region === null ? [] : top.filter((node) => touches(region, node.extent) || node === selected);
+    region === null ? [] : top.filter((node) => touches(region, node.ink) || node === selected);
   const named =
     region === null
       ? []
@@ -512,6 +547,16 @@ export function DesignCanvas({
   const place = selected === undefined || drawnTree === null ? null : placeOf(drawnTree, selected);
   const bounds = place === null ? null : uprightAround(place);
   const isLine = selected?.element.type === "line";
+  const canGrip =
+    canEdit &&
+    tool === "select" &&
+    selected !== undefined &&
+    drawnTree !== null &&
+    !isLocked(drawnTree, selected.element.id);
+  const gradient =
+    gradientId === null || selected === undefined || !canGrip
+      ? null
+      : gradientIn(selected, gradientId);
   const sizeShown =
     place === null
       ? ""
@@ -636,14 +681,7 @@ export function DesignCanvas({
             <DesignSelection
               place={place}
               isLine={isLine}
-              hasGrips={
-                draft === undefined &&
-                canEdit &&
-                tool === "select" &&
-                selected?.element.type !== "group" &&
-                drawnTree !== null &&
-                !isLocked(drawnTree, selected!.element.id)
-              }
+              hasGrips={draft === undefined && canGrip && selected.element.type !== "group"}
             />
             <div
               className="absolute mt-3 flex w-0 justify-center"
@@ -658,6 +696,7 @@ export function DesignCanvas({
                 <span className={DESIGN_SIZE_CLASS}>{sizeShown}</span>
               )}
             </div>
+            {gradient === null ? null : <DesignGradientLine gradient={gradient} place={place} />}
           </>
         )}
         <DesignCursors />
@@ -668,6 +707,11 @@ export function DesignCanvas({
 
 export const DESIGN_SIZE_CLASS =
   "block shrink-0 whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 font-medium text-2xs text-primary-foreground tabular-nums";
+
+const gradientIn = ({ element }: DesignNode, fillId: string) => {
+  const fill = entriesOf(element.props.fills).find(({ id }) => id === fillId);
+  return fill === undefined ? null : gradientOf(fill.settings);
+};
 
 /** Where a text is typed: a new one starts as tall as one line. */
 const writingPlace = (tree: DesignTree, { id, holder, props }: Writing): DesignPlace => {
