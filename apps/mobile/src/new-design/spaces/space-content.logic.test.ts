@@ -1,4 +1,5 @@
 import type { HeldIssuePage } from "@yunoo/client-runtime/issue-list";
+import { DEFAULT_PR_LIST_CONTROLS } from "@yunoo/client-runtime/pull-request-list";
 import { spaceView } from "@yunoo/client-runtime/state/open-space";
 import { shownSpaces } from "@yunoo/client-runtime/state/spaces";
 import { BotId, EnvironmentId, ProjectId, SPACE_COLORS, SpaceId } from "@yunoo/contracts";
@@ -114,17 +115,19 @@ describe("what a page of the open space asks and keeps", () => {
   });
 
   it("asks for its projects alone, and for everything under All", () => {
-    expect(issueInputInSpace({}, inBooks)).toEqual({ excludeProjectIds: [site] });
-    expect(pullRequestInputInSpace({}, inBooks)).toEqual({ projectIds: [shop] });
-    expect(pullRequestInputInSpace({ projectId: shop }, inBooks)).toEqual({ projectId: shop });
-    expect(issueInputInSpace({}, null)).toEqual({});
-    expect(pullRequestInputInSpace({}, null)).toEqual({});
+    const asked = { state: "open" } as const;
+    const ofShop = { ...asked, projectId: shop };
+    expect(issueInputInSpace(asked, inBooks)).toEqual({ ...asked, excludeProjectIds: [site] });
+    expect(pullRequestInputInSpace(asked, inBooks)).toEqual({ ...asked, projectIds: [shop] });
+    expect(pullRequestInputInSpace(ofShop, inBooks)).toEqual(ofShop);
+    expect(issueInputInSpace(asked, null)).toEqual(asked);
+    expect(pullRequestInputInSpace(asked, null)).toEqual(asked);
   });
 
   it("leaves aside a project filter chosen in another space", () => {
     const filtered = (projectId: ProjectId, projectEnvironmentId: EnvironmentId) =>
       pullRequestControlsInSpace(
-        { projectId, projectEnvironmentId } as Parameters<typeof pullRequestControlsInSpace>[0],
+        { ...DEFAULT_PR_LIST_CONTROLS, projectId, projectEnvironmentId },
         inBooks,
       ).projectId;
     expect(filtered(shop, laptop)).toBe(shop);
