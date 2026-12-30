@@ -508,6 +508,8 @@ export interface ChatComposerProps {
   onRespondToApproval: ReturnType<typeof usePendingThreadRequests>["onRespondToApproval"];
   /** The plan the conversation ends on, when nothing was said about it. */
   planToAccept: PlanRef | null;
+  /** Whether the server still takes its acceptance: a plain message says yes otherwise. */
+  planToAcceptIsOpen: boolean;
   /** A sub-agent asks too: its request comes after this thread's own. */
   childAsks: boolean;
   pendingApprovals: PendingApproval[];
@@ -668,6 +670,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingApproval: incomingPendingApproval,
     onRespondToApproval,
     planToAccept,
+    planToAcceptIsOpen,
     childAsks,
     pendingApprovals,
     onHeldRequestIdsChange,
@@ -2799,8 +2802,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const yes = gt`The plan suits me. Go ahead.`;
     promptRef.current = yes;
     setPrompt(yes);
-    // A fork shows the plan of the thread it comes from, which is accepted or not over there.
-    submitCitationAndSend(planToAccept.threadId === activeThreadId ? planToAccept : undefined);
+    submitCitationAndSend(planToAcceptIsOpen ? planToAccept : undefined);
   };
   const submitCitationAndSendStable = useStableCallback(submitCitationAndSend);
   // A question or another thread took the editor while a citation comment was

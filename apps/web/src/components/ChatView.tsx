@@ -262,7 +262,7 @@ import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { AsksBelowContext } from "./new-design/requests/asksBelow";
 import { useClosedElsewhere } from "./new-design/requests/useClosedElsewhere";
-import { type PlanRef, waitingPlan } from "./new-design/requests/waitingPlan";
+import { isOpenPlan, type PlanRef, waitingPlan } from "./new-design/requests/waitingPlan";
 import { NewThreadTeam, useShowsNewThreadTeam } from "./chat/NewThreadTeam";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
@@ -2178,6 +2178,9 @@ export default function ChatView(props: ChatViewProps) {
     newComposerLayout && phase !== "running" && phase !== "connecting"
       ? waitingPlan(serverVisibleTurnItems)
       : null;
+  const planToAcceptIsOpen =
+    planToAccept !== null &&
+    isOpenPlan(planToAccept, activeThreadId, serverProjection?.plans ?? []);
   useClosedElsewhere({
     enabled: newComposerLayout,
     threadRef: activeThreadRef,
@@ -4644,6 +4647,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activePendingApproval={activePendingApproval}
                                 onRespondToApproval={onRespondToApprovalStable}
                                 planToAccept={planToAccept}
+                                planToAcceptIsOpen={planToAcceptIsOpen}
                                 childAsks={childAsks}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}

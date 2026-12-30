@@ -338,10 +338,21 @@ it("asks a question before an approval, and a number answers it", async () => {
 });
 
 const PLAN = "# Winter firing\n\n1. Dry the bowls\n2. Fire them at 1 240 °C";
-const planned = (): FakeThread => {
+const planned = (status: "active" | "completed" = "active"): FakeThread => {
   const base = threadAsking([]);
   return {
     ...base,
+    plans: [
+      {
+        id: PlanId.make("plan"),
+        threadId: ASKER,
+        runId: null,
+        nodeId: NodeId.make("plan-node"),
+        kind: "proposed_plan",
+        status,
+        markdown: PLAN,
+      },
+    ],
     items: [
       ...base.items,
       {
@@ -375,6 +386,17 @@ it("accepts a plan with one message, once nothing else is written", async () => 
       sourcePlanRef: { threadId: ASKER, planId: "plan" },
     },
   ]);
+});
+
+it("accepts again, with a plain message, a plan brought back by editing the first yes", async () => {
+  // "Edit from here" removes the message, and leaves the plan accepted.
+  await using _app = await open([planned("completed")]);
+  await expect.element(card()).toHaveAccessibleName("Does this plan suit you?");
+  settle();
+  await button("Accept the plan").click();
+  const sent = () => dispatchedCommands().filter((command) => command.type === "message.dispatch");
+  await expect.poll(sent).toMatchObject([{ text: "The plan suits me. Go ahead." }]);
+  expect(sent()[0]).not.toHaveProperty("sourcePlanRef");
 });
 
 const subAgentAsking = (): FakeThread => {
