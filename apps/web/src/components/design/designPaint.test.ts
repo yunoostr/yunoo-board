@@ -48,7 +48,7 @@ describe("fills", () => {
     );
     expect(background(down.from, down.from)).toBe("linear-gradient(#0000ff, #0000ff)");
     expect(boxBackground({ one: { ...down, kind: "radial", opacity: 0.5 } }, size)).toBe(
-      "radial-gradient(circle 100px at 100px 0px, color-mix(in srgb, #ff0000 50%, transparent) 0px, color-mix(in srgb, #0000ff 50%, transparent) 100px)",
+      "radial-gradient(circle 100px at 100px 0px, #ff000080 0px, #0000ff80 100px)",
     );
   });
 

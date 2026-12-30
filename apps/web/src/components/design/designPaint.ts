@@ -38,10 +38,6 @@ const shownIn = (list: Json | undefined) => entriesOf(list).filter(({ isHidden }
 const numberOr = (value: Json | undefined, other: number) =>
   typeof value === "number" ? value : other;
 const px = (length: number) => `${Math.round(length * 1000) / 1000}px`;
-/** A color and its opacity as one CSS value. */
-export const seen = (color: string, opacity: number) =>
-  opacity === 1 ? color : `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)`;
-
 /** Draws nothing at all. */
 export const isClear = (color: string, opacity: number) =>
   opacity <= 0 || /^#([0-9a-f]{3}0|[0-9a-f]{6}00)$/i.test(color);
@@ -58,6 +54,13 @@ export const alphaOf = (color: string) => bytesOf(color)[3]! / 255;
 /** Six digits, and two more only for a color one can see through. */
 export const withAlpha = (color: string, alpha: number) =>
   color.slice(0, 7).toLowerCase() + (alpha >= 1 ? "" : hexOf([alpha * 255]));
+
+/**
+ * A color and its opacity as one CSS value. In digits: between colors made by `color-mix`, a gradient
+ * takes another way than between these.
+ */
+export const seen = (color: string, opacity: number) =>
+  opacity === 1 ? color : withAlpha(color, alphaOf(color) * opacity);
 
 export interface DesignStop {
   readonly id: string;

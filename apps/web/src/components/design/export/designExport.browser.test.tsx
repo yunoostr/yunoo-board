@@ -214,11 +214,14 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
     element("bb", "ellipse", "gradients", {
       ...at(170, 20, 90, 60),
       fills: {
-        one: gradient("radial", { x: 0.5, y: 0.5 }, { x: 1, y: 0.5 }, [
-          "#ffffff",
-          "#ffb400",
-          "#0b5c5c",
-        ]),
+        one: {
+          ...gradient("radial", { x: 0.5, y: 0.5 }, { x: 1, y: 0.5 }, [
+            "#ff0000",
+            "#00ff00",
+            "#0000ff",
+          ]),
+          opacity: 0.8,
+        },
       },
     }),
     element("ccc", "star", "gradients", {
