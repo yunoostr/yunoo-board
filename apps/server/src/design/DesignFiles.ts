@@ -175,8 +175,8 @@ export class DesignFiles extends Context.Service<
 const PART_ELEMENTS = 500;
 const PART_BYTES = 1024 * 1024;
 /** In milliseconds, for shapes that are combined for an older app: in one go, and for a whole file. */
-const COMBINE_SLICE = 50;
-const MOST_COMBINING = 10_000;
+const COMBINE_SLICE = 80;
+const MOST_COMBINING = 30_000;
 /** The batches a snapshot names: more than a client can have on their way at once. */
 const KNOWN_BATCHES = 100;
 
