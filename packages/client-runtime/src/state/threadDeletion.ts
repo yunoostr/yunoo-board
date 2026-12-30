@@ -1,5 +1,7 @@
 import type { EnvironmentId, ServerConfig, ThreadId, ThreadWorkingCopies } from "@yunoo/contracts";
 import * as Arr from "effect/Array";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
@@ -59,15 +61,19 @@ export async function readWorkingCopiesOutcome(
       async (group) => ({
         environmentId: group[0].environmentId,
         group,
-        answer: await Promise.race([
-          machine.ask(
-            group[0].environmentId,
-            group.map(({ threadId }) => threadId),
+        answer: await Effect.runPromise(
+          Effect.promise(() =>
+            machine.ask(
+              group[0].environmentId,
+              group.map(({ threadId }) => threadId),
+            ),
+          ).pipe(
+            Effect.timeoutOrElse({
+              duration: machine.timeoutMs ?? Duration.infinity,
+              orElse: () => Effect.succeed(null),
+            }),
           ),
-          ...(machine.timeoutMs === undefined
-            ? []
-            : [new Promise<null>((resolve) => setTimeout(resolve, machine.timeoutMs, null))]),
-        ]),
+        ),
       }),
     ),
   );

@@ -88,9 +88,9 @@ const decodeCleanupThread = Schema.decodeUnknownEffect(
 const decodeCleanupSession = Schema.decodeUnknownEffect(
   Schema.fromJsonString(OrchestrationV2ProviderSessionJson),
 );
-const decodeRequestedCopies = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Array(ThreadId)),
-);
+const RequestedCopies = Schema.fromJsonString(Schema.Array(ThreadId));
+const decodeRequestedCopies = Schema.decodeUnknownEffect(RequestedCopies);
+const encodeRequestedCopies = Schema.encodeEffect(RequestedCopies);
 const decodeWorktreeLeftovers = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Array(Schema.Struct({ adminDir: Schema.String, entry: StorageCleanupReportEntry })),
@@ -2309,11 +2309,10 @@ const make = Effect.gen(function* () {
   const saveRequestedCopies = Effect.suspend(() =>
     requestedCopies.size === 0
       ? fs.remove(requestsPath, { force: true })
-      : writeFileStringAtomically({
-          filePath: requestsPath,
-          contents: `${JSON.stringify([...requestedCopies])}\n`,
-        }),
-  );
+      : Effect.flatMap(encodeRequestedCopies([...requestedCopies]), (json) =>
+          writeFileStringAtomically({ filePath: requestsPath, contents: `${json}\n` }),
+        ),
+  ).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.provideService(Path.Path, path));
   /** A request turns on, for its thread alone, the rule that deletes copies with their threads. */
   const withRequest = (rules: WorktreeCleanupRules, threadId: ThreadId): WorktreeCleanupRules =>
     requestedCopies.has(threadId) ? { ...rules, worktreeOnDelete: true } : rules;
