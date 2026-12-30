@@ -280,22 +280,35 @@ it("says that a request was settled elsewhere, and does not send it again", asyn
 
 it("offers to close the run of a request nothing can answer", async () => {
   const ask = approval("fire", 1, { prompt: "kiln fire" });
-  await using _app = await open([
-    threadAsking([
-      {
-        ...ask,
-        request: {
-          ...ask.request,
-          responseCapability: { type: "not_resumable", reason: "The session is over." },
-        },
+  const asking = threadAsking([
+    {
+      ...ask,
+      request: {
+        ...ask.request,
+        responseCapability: { type: "not_resumable", reason: "The session is over." },
       },
-    ]),
+    },
+  ]);
+  // Its run still waits for the answer that cannot come.
+  const runs = asking.runs.map(
+    (run) => ({ ...run, status: "running", completedAt: null }) as const,
+  );
+  await using _app = await open([
+    {
+      ...asking,
+      runs,
+      shell: { ...asking.shell, status: "running", activeRunId: runs.at(-1)!.id },
+    },
   ]);
   await expect
     .element(card())
     .toMatchTextContent("The agent has stopped: this request can no longer be answered.");
   await expect.element(button("Allow")).not.toBeInTheDocument();
-  await expect.element(button("Close this run")).toBeVisible();
+  settle();
+  await button("Close this run").click();
+  await expect
+    .poll(() => dispatchedCommands().filter((command) => command.type === "thread.stop"))
+    .toMatchObject([{ threadId: ASKER }]);
 });
 
 it("asks a question before an approval, and a number answers it", async () => {
@@ -319,7 +332,8 @@ it("asks a question before an approval, and a number answers it", async () => {
   await expect.element(card()).toMatchTextContent("Another request comes after this one.");
   expect(card().elements()).toHaveLength(1);
   settle();
-  await userEvent.keyboard("2");
+  // The message field has the focus, where a bare digit is typed.
+  await userEvent.keyboard("{Alt>}2{/Alt}");
   await expect.poll(answers).toMatchObject([{ requestId: "glaze", answers: { color: "Tenmoku" } }]);
 });
 

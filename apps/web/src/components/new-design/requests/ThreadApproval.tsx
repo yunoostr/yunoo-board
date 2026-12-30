@@ -8,6 +8,7 @@ import {
 import type {
   ProviderApprovalDecision,
   ProviderApprovalFullAccessOverride,
+  ProviderApprovalOption,
   ScopedThreadRef,
 } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
@@ -63,6 +64,7 @@ function WhyAsked({ override }: { readonly override: ProviderApprovalFullAccessO
  */
 export function ThreadApproval({
   threadRef,
+  askedIn = threadRef,
   approval,
   subAgent,
   position,
@@ -73,6 +75,8 @@ export function ThreadApproval({
 }: {
   /** The thread that asks: a sub-agent's own thread for its request. */
   readonly threadRef: ScopedThreadRef;
+  /** The thread the owner reads, whose bot gave a sub-agent its part: a sub-agent's names none. */
+  readonly askedIn?: ScopedThreadRef | undefined;
   readonly approval: PendingApproval;
   /** The title of the sub-agent that asks, when it is not the thread's own agent. */
   readonly subAgent?: string | undefined;
@@ -88,8 +92,8 @@ export function ThreadApproval({
   const m = useMessages();
   const [sent, setSent] = useState(false);
   const shell = useThreadShell(threadRef);
-  const botId = shell?.source.botId ?? null;
-  const { bots } = useBotsOf(botId === null ? null : threadRef.environmentId);
+  const botId = useThreadShell(askedIn)?.source.botId ?? null;
+  const { bots } = useBotsOf(botId === null ? null : askedIn.environmentId);
   const bot = bots.find((candidate) => candidate.id === botId);
   const name = subAgent === undefined ? (bot?.name ?? null) : gt`“${{ title: subAgent }}”`;
   const words = useApprovalWords(approval.requestKind, name);
@@ -106,7 +110,7 @@ export function ThreadApproval({
           .flatMap((asker) => asker.said)
           .join(" ")
           .trim();
-  const options =
+  const options: ReadonlyArray<ProviderApprovalOption> =
     approval.options ??
     DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const optionOf = (decision: "accept" | "decline") =>
@@ -123,7 +127,7 @@ export function ThreadApproval({
     <AskCard
       label={title}
       bot={bot ?? null}
-      environmentId={threadRef.environmentId}
+      environmentId={askedIn.environmentId}
       waiting={answerable}
       title={title}
       note={

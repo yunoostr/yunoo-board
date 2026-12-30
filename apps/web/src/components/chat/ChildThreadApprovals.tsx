@@ -29,10 +29,13 @@ import { useNewComposerLayout } from "./useNewComposerLayout";
 
 export function ChildApproval({
   entry,
+  askedIn,
   asCard = false,
   position,
 }: {
   entry: ChildThreadApproval;
+  /** The thread the owner reads, for the new design's card. */
+  askedIn?: ScopedThreadRef | undefined;
   /** Drawn as the new design's card. */
   asCard?: boolean;
   /** "1 of 2", when several children ask. */
@@ -66,6 +69,7 @@ export function ChildApproval({
     return (
       <ThreadApproval
         threadRef={entry.thread}
+        askedIn={askedIn}
         approval={approval}
         subAgent={entry.title}
         position={position}
@@ -174,6 +178,7 @@ export function ChildThreadApprovals({
         <ChildApproval
           key={childApprovalKey(entry)}
           entry={entry}
+          askedIn={threadRef ?? undefined}
           asCard
           position={
             approvals.length > 1 ? gt`${{ step: 1 }} of ${{ total: approvals.length }}` : undefined
