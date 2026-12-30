@@ -402,7 +402,7 @@ export function DesignEditor({
             elements={elements}
             isLoaded={page !== null}
             canEdit={canEdit}
-            isPageEmpty={top.length === 0}
+            isPageEmpty={top.length === 0 && !isLooking}
             isDrawing={tool !== "select" && tool !== "hand"}
             canvas={canvas}
           />
