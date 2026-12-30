@@ -15,6 +15,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   botListsOfSpaces,
   isInOpenSpace,
+  isServerInOpenSpace,
+  projectsInOpenSpace,
   spaceOfNewBot,
   isServerInOpenSpace,
   projectsInOpenSpace,
@@ -23,6 +25,7 @@ import {
   spaceRefsOfAutomation,
   spaceRefsOfAutomationItem,
   sameSpace,
+  spaceRefsOfAutomationItem,
   spaceToMakeIn,
   spaceView,
   wholeBotLayout,
@@ -273,6 +276,11 @@ describe("several servers", () => {
       ]);
       expect(spaces[1]).toMatchObject({ color: "#3f6f8f", environmentId: mac });
     }
+  });
+
+  it("shows what each server that holds the open space says of itself", () => {
+    const opened = spaceView(new Map(both), { environmentId: mac, spaceId: shop });
+    expect([mac, vps].map((id) => isServerInOpenSpace(opened, id))).toEqual([true, true]);
   });
 
   it("shows the last picture given, from a server that has it", () => {

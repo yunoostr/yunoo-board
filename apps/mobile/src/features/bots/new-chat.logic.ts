@@ -1,7 +1,11 @@
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import type { EnvironmentId, ProjectId } from "@yunoo/contracts";
 
-import type { DirectoryBot } from "../../state/bot-directory.logic";
+import {
+  type DirectoryBot,
+  type EnvironmentSelection,
+  isSelected,
+} from "../../state/bot-directory.logic";
 
 interface ProjectRef {
   readonly environmentId: EnvironmentId;
@@ -21,8 +25,8 @@ export function resolveNewChatProject(input: {
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly chosen: ProjectRef | null;
   readonly last: ProjectRef | undefined;
-  /** The environment the Bots tab shows; null for all of them. */
-  readonly scope: EnvironmentId | null;
+  /** The environments the Bots tab shows; null for all of them. */
+  readonly scope: EnvironmentSelection;
   readonly connected: ReadonlySet<EnvironmentId>;
 }): EnvironmentProject | null {
   const find = (ref: ProjectRef | null | undefined) =>
@@ -32,8 +36,7 @@ export function resolveNewChatProject(input: {
           (project) => project.environmentId === ref.environmentId && project.id === ref.projectId,
         );
   const inScope = (project: EnvironmentProject) =>
-    input.connected.has(project.environmentId) &&
-    (input.scope === null || project.environmentId === input.scope);
+    input.connected.has(project.environmentId) && isSelected(input.scope, project.environmentId);
   const chosen = find(input.chosen);
   if (usable(chosen)) return chosen;
   const last = find(input.last);

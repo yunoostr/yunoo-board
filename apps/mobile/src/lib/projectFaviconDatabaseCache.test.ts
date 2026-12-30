@@ -2,7 +2,7 @@ import {
   BOT_PHOTO_FIT,
   PROJECT_FAVICON_MAX_DATA_URL_LENGTH,
 } from "@yunoo/client-runtime/project-favicon-cache";
-import { BotId, EnvironmentId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, SpaceImage } from "@yunoo/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
@@ -202,6 +202,27 @@ describe("bot photos on the phone", () => {
     // The same picture is not downloaded again.
     expect(await next.resolve(photoOf(laptop), url("a"), signal())).toBe(photo);
     expect(phone.downloads).toHaveLength(1);
+  });
+
+  it("has a space's image offline once seen, and downloads a damaged one again", async () => {
+    const image = {
+      environmentId: laptop,
+      spaceImage: SpaceImage.make(`${"a".repeat(64)}.webp`),
+    };
+    const first = await launch();
+    const seen = await first.resolve(image, url("a"), signal());
+    await first.flush();
+
+    const offline = await launch();
+    await offline.hydrate();
+    expect(seen).toMatch(/^data:image/);
+    expect(offline.peek(image)).toBe(seen);
+    expect(await offline.resolve(image, null, signal())).toBe(seen);
+
+    for (const [key, row] of rows) rows.set(key, row.replace(/base64,[^"]+/, "base64,AAAA"));
+    const next = await launch();
+    await next.hydrate();
+    expect(next.peek(image)).toBeNull();
   });
 
   it("shrinks a heavy photo on its short side until it fits, and leaves no copy behind", async () => {

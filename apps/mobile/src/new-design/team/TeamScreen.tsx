@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import type { BotGroupId, EnvironmentId } from "@yunoo/contracts";
+import type { BotGroupId, EnvironmentId, SpaceId } from "@yunoo/contracts";
 import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -15,7 +15,8 @@ import { botFaceIsStale } from "../../features/bots/bots-list.logic";
 import { useDisconnectedEnvironments } from "../../features/connection/useDisconnectedEnvironments";
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { cn } from "../../lib/cn";
-import type { DirectoryBot } from "../../state/bot-directory.logic";
+import { type DirectoryBot, isSelected } from "../../state/bot-directory.logic";
+import { useSpaceView } from "../../state/spaces";
 import { BotActionsSheet } from "../discussions/BotActionsSheet";
 import { useDiscussionsSpace } from "../discussions/discussions-space";
 import { AwayMachinesRow } from "../discussions/MachineNotices";
@@ -65,8 +66,18 @@ function TeamRow(props: {
   );
 }
 
+/** What this phone may do to the groups a space has on a machine; on one with a single space, to all. */
+function useSpaceGroupEdits(environmentId: EnvironmentId, spaceId: SpaceId) {
+  const of = useSpaceView().servers.get(environmentId);
+  return useBotGroupEdits(
+    environmentId,
+    of === undefined || of.spaces.length < 2 ? null : { of, id: spaceId },
+  );
+}
+
 interface TeamGroupRef {
   readonly environmentId: EnvironmentId;
+  readonly spaceId: SpaceId;
   readonly id: BotGroupId;
   readonly name: string;
 }
@@ -79,7 +90,7 @@ function TeamGroupSheet(props: {
 }) {
   const gt = useGT();
   const { group } = props;
-  const edits = useBotGroupEdits(group.environmentId);
+  const edits = useSpaceGroupEdits(group.environmentId, group.spaceId);
   const { choose, onClosed } = useSheetChoice(props.onClose);
   const groups = edits?.groups ?? [];
   const at = groups.findIndex((entry) => entry.id === group.id);
@@ -118,12 +129,13 @@ function TeamGroupSheet(props: {
 /** The name of a group; touching it opens what can be done to it, where that is allowed. */
 function TeamGroupTitle(props: {
   readonly environmentId: EnvironmentId;
+  readonly spaceId: SpaceId;
   readonly title: string;
   readonly name: string;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
-  const edits = useBotGroupEdits(props.environmentId);
+  const edits = useSpaceGroupEdits(props.environmentId, props.spaceId);
   if (edits === null) return <NdSectionTitle>{props.title}</NdSectionTitle>;
   return (
     <Pressable
@@ -141,19 +153,20 @@ function TeamGroupTitle(props: {
   );
 }
 
-/** Not there while this phone may not change the groups of the machine. */
+/** Puts the group in the space of its block. Not there while this phone may not change the groups. */
 function NewGroupRow(props: {
   readonly environmentId: EnvironmentId;
-  readonly machine: string | null;
+  readonly spaceId: SpaceId;
+  readonly place: string | null;
 }) {
   const gt = useGT();
-  const edits = useBotGroupEdits(props.environmentId);
+  const edits = useSpaceGroupEdits(props.environmentId, props.spaceId);
   if (edits === null) return null;
   return (
     <NdRow
       icon="plus"
       title={gt({ context: "title, names a new group of bots" })`New group`}
-      {...(props.machine === null ? {} : { trailing: props.machine })}
+      {...(props.place === null ? {} : { trailing: props.place })}
       onPress={edits.create}
     />
   );
@@ -165,11 +178,9 @@ export function TeamScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const selectDetail = useSelectWorkspaceDetail();
-  const { directory, environmentId, environments } = useDiscussionsSpace();
+  const { directory, selection, environments, titled, nameOf } = useDiscussionsSpace();
   const away = useDisconnectedEnvironments(
-    environmentId === null
-      ? environments
-      : environments.filter((environment) => environment.environmentId === environmentId),
+    environments.filter(({ environmentId }) => isSelected(selection, environmentId)),
   );
   const [menu, setMenu] = useState<{ readonly entry: DirectoryBot; readonly open: boolean } | null>(
     null,
@@ -177,18 +188,20 @@ export function TeamScreen() {
   const [group, setGroup] = useState<{ readonly of: TeamGroupRef; readonly open: boolean } | null>(
     null,
   );
-  const blocks = teamBlocks(directory);
+  const blocks = teamBlocks(directory, (space) => (titled ? nameOf(space) : null));
   const isEmpty = blocks.every(({ sections }) => sections.length === 0);
 
   const heading = (section: TeamSection) => {
     if (!section.titled) return null;
     const name = section.group?.name ?? gt`No group`;
-    const title = section.machine === null ? name : `${name} · ${section.machine}`;
+    const title = section.place === null ? name : `${name} · ${section.place}`;
     if (section.group === null) return <NdSectionTitle>{title}</NdSectionTitle>;
-    const of = { environmentId: section.environmentId, ...section.group };
+    const { environmentId, spaceId } = section;
+    const of = { environmentId, spaceId, ...section.group };
     return (
       <TeamGroupTitle
-        environmentId={section.environmentId}
+        environmentId={environmentId}
+        spaceId={spaceId}
         title={title}
         name={name}
         onPress={() => setGroup({ of, open: true })}
@@ -205,7 +218,10 @@ export function TeamScreen() {
             accessibilityLabel: gt`New bot`,
             icon: "plus",
             onPress: () =>
-              navigation.navigate("NewBot", environmentId === null ? undefined : { environmentId }),
+              navigation.navigate(
+                "NewBotPage",
+                selection === null ? undefined : { environmentId: selection[0]! },
+              ),
           },
         ]}
       />
@@ -257,7 +273,11 @@ export function TeamScreen() {
               </View>
             ))}
             {isEmpty ? null : (
-              <NewGroupRow environmentId={block.environmentId} machine={block.machine} />
+              <NewGroupRow
+                environmentId={block.environmentId}
+                spaceId={block.spaceId}
+                place={block.place}
+              />
             )}
           </View>
         ))}

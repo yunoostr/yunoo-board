@@ -47,6 +47,7 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
+import { useSpaceView } from "../../state/spaces";
 import { useProjects } from "../../state/entities";
 import { issueEnvironment, useIssueList } from "../../state/issues";
 import { useDebouncedValue } from "../../state/queries";
@@ -68,6 +69,13 @@ import {
   issueListFiltersAtom,
   issueSearchQuery,
 } from "./issueListFilters";
+import {
+  issueInputInSpace,
+  issuePagesInSpace,
+  machinesInSpace,
+  projectsInSpace,
+} from "../../new-design/spaces/space-content.logic";
+import { useSpaceProjects } from "../../new-design/spaces/space-projects";
 import type { PagedListView } from "../layout/workspace/paged-list-view";
 import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
 import { SavedViewsMenu, type SavedViewsMenuProps } from "../layout/workspace/SavedViewsMenu";
@@ -145,10 +153,12 @@ export function IssuesScreen(
   const primaryColumn = use(NativePrimaryColumnContext);
   const workspace = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.tabs.issues)!;
-  const { environments } = useWorkspaceState();
+  const space = useSpaceProjects();
+  const { open: openSpace } = useSpaceView();
+  const environments = machinesInSpace(useWorkspaceState().environments, space);
   // Without providers, so a provider status check does not re-render the list.
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
-  const projects = useProjects();
+  const projects = projectsInSpace(useProjects(), space);
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
   // UIKit insets the list by its column's safe area, which this context can report as 0.
@@ -171,7 +181,7 @@ export function IssuesScreen(
   const [{ labels, assignee }, setFilters] = useAtom(issueListFiltersAtom);
   const { themeAppearance } = useAppearancePreferences();
   const [sort, setSort] = useState<IssueListSort>("updated");
-  const listInput: IssueListInput = {
+  const chosenInput: IssueListInput = {
     ...DEFAULT_ISSUE_LIST_INPUT,
     state,
     involvement,
@@ -180,6 +190,7 @@ export function IssuesScreen(
     ...(assignee === null ? {} : { assignee: assignee.login }),
     ...(sort === "updated" ? {} : { sort }),
   };
+  const listInput = issueInputInSpace(chosenInput, space);
   const capable = environments.filter(
     (environment) =>
       configs.get(environment.environmentId)?.environment.capabilities.issues === true,
@@ -245,9 +256,10 @@ export function IssuesScreen(
     setPages((current) => applyIssueContinuations(current, list.readAnswers(), listKey, loaded));
   };
 
-  const groups = groupIssues(held, query, projects, sort);
+  const shown = issuePagesInSpace(held, space);
+  const groups = groupIssues(shown, query, projects, sort);
   const entries = groups.flatMap((group) => group.rows).sort(issueOrder(sort));
-  const filterScopes = issueFilterScopes(held, projects);
+  const filterScopes = issueFilterScopes(shown, projects);
   const notices = [
     // An environment that failed while another answered: its issues are missing from the rows.
     ...(entries.length > 0 && list.error ? [list.error] : []),
@@ -388,7 +400,9 @@ export function IssuesScreen(
     detail:
       list.error ??
       (connected.length > 0
-        ? gt`Issues from your environments' projects appear here.`
+        ? openSpace === null
+          ? gt`Issues from your environments' projects appear here.`
+          : gt`Only what belongs to ${{ space: openSpace.name }} shows here.`
         : capable.length > 0
           ? gt`Reconnect to load issues.`
           : environments.length > 0

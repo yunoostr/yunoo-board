@@ -1,49 +1,58 @@
-import type { BotGroupId, BotLayout, EnvironmentId } from "@yunoo/contracts";
+import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
+import type { BotGroupId, BotLayout, EnvironmentId, SpaceId } from "@yunoo/contracts";
 
-import type { BotDirectory, DirectoryBot } from "../../state/bot-directory.logic";
+import type { DirectoryBot } from "../../state/bot-directory.logic";
+import type { SpaceDirectory } from "../spaces/spaces.logic";
 
-/** One group of one machine, or its bots without a group. */
+/** One group of a space on one machine, or its bots without a group. */
 export interface TeamSection {
   readonly key: string;
   readonly environmentId: EnvironmentId;
+  readonly spaceId: SpaceId;
   readonly group: { readonly id: BotGroupId; readonly name: string } | null;
-  /** Set when several machines are shown, so the title says whose it is. */
-  readonly machine: string | null;
+  /** Its space when several are shown, and its machine when the space is on several. */
+  readonly place: string | null;
   /** False for a team without groups: one plain list has nothing to be told apart from. */
   readonly titled: boolean;
   readonly bots: ReadonlyArray<DirectoryBot>;
 }
 
-/** The bots of one machine, or of one of its spaces. */
+/** The bots a space has on one machine. */
 export interface TeamBlock {
   readonly key: string;
   readonly environmentId: EnvironmentId;
-  readonly machine: string | null;
+  readonly spaceId: SpaceId;
+  readonly place: string | null;
   readonly sections: ReadonlyArray<TeamSection>;
 }
 
 /**
  * For each block, its groups in the owner's order, the empty ones too since a bot can be put in
- * them, then its bots in none. A machine can have several blocks.
+ * them, then its bots in none. `nameOf` gives the name to show of a space, or null when it is
+ * already known.
  */
-export function teamBlocks(directory: BotDirectory): ReadonlyArray<TeamBlock> {
-  const several = directory.blocks.length > 1;
-  const blocksOf = new Map<EnvironmentId, number>();
+export function teamBlocks(
+  directory: SpaceDirectory,
+  nameOf: (space: ListedSpace) => string | null,
+): ReadonlyArray<TeamBlock> {
   return directory.blocks.map((block) => {
-    const { environmentId } = block;
-    const place = blocksOf.get(environmentId) ?? 0;
-    blocksOf.set(environmentId, place + 1);
-    const key = `${environmentId}:${place}`;
-    const machine = several ? block.label : null;
+    const { space } = block;
+    const key = `${block.environmentId}:${space.id}`;
+    const name = nameOf(space);
+    const place =
+      space.parts.length < 2
+        ? name
+        : name === null
+          ? block.label
+          : `${space.name} · ${block.label}`;
+    const of = { environmentId: block.environmentId, spaceId: space.id, place };
     return {
+      ...of,
       key,
-      environmentId,
-      machine,
       sections: [
         ...block.groups.map((group) => ({
+          ...of,
           key: `${key}:${group.id}`,
-          environmentId,
-          machine,
           group: { id: group.id, name: group.name },
           titled: true,
           bots: group.bots,
@@ -52,11 +61,10 @@ export function teamBlocks(directory: BotDirectory): ReadonlyArray<TeamBlock> {
           ? []
           : [
               {
+                ...of,
                 key: `${key}:none`,
-                environmentId,
-                machine,
                 group: null,
-                titled: several || block.groups.length > 0,
+                titled: place !== null || block.groups.length > 0,
                 bots: block.ungrouped,
               },
             ]),

@@ -19,6 +19,10 @@ vi.mock("./presentation", async () => {
     environmentPresentations: { presentationAtom: () => Atom.make(null) },
   };
 });
+vi.mock("./spaces", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return { spaceViewAtom: Atom.make(null), useSpaceView: () => null };
+});
 vi.mock("./server", () => ({ serverEnvironment: { workflowsLive: () => null } }));
 
 import { automationOfTask, automationsWithoutList } from "./automations";
