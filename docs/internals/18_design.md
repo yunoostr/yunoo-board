@@ -709,6 +709,31 @@ around what it holds, not with its own box.
 - **Limits are checked before painting** (`exportFile.ts`). A browser gives an empty image past its
   own, so one pixel is read back too.
 
+## On the phone
+
+The mobile app shows designs and does not change them. It has no renderer of its own: `DesignShape`
+draws there too, in a WebView, built by
+[`generate-design-view.mts`](../../apps/mobile/scripts/generate-design-view.mts) from
+[`design/phone`](../../apps/web/src/components/design/phone) when Metro starts. Keep that folder's
+imports to Design itself and the shared packages: one `~/lib/utils` brings the whole web app along.
+
+- **The page can reach nothing.** It has no address, a policy without a network, and one script, its
+  own ([`design-document.ts`](../../apps/mobile/src/features/design/design-document.ts)). The app reads
+  the file, the images and the fonts, and hands them over; both sides read each other's messages
+  through [`designPhone.ts`](../../packages/shared/src/designPhone.ts). `originWhitelist` lets every
+  address through on purpose: the library opens in the phone's browser those it leaves out, and
+  `onShouldStartLoadWithRequest` is what refuses them all.
+- **Only what changed crosses over.** `followDesign` keeps the object of an element until it changes,
+  and `drawingCommands` sends the others. A page that the system ended gets everything again.
+- **The camera belongs to the page**, the names around it to the app: the page says which screen is
+  shown, and the app writes its name and lists the others. A screen is a frame of the page.
+- **The last version seen stays on the device**, with its images and fonts, in the client cache: the
+  kinds `design` and `design-file`, each with a limit in
+  [`mobile-database.ts`](../../apps/mobile/src/persistence/mobile-database.ts). They go with the
+  rest of the machine's cache.
+- **A file of a newer format is not shown.** The server sends one without what the client cannot
+  draw, which is enough to look at beside the editor, and a wrong screen on its own.
+
 ## A bot's hand on the canvas
 
 [`DesignGestures`](../../apps/server/src/design/DesignGestures.ts) keeps, in memory, the last gesture

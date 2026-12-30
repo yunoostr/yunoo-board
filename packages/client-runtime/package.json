@@ -452,6 +452,10 @@
       "types": "./src/state/design.ts",
       "default": "./src/state/design.ts"
     },
+    "./state/design-availability": {
+      "types": "./src/state/designAvailability.ts",
+      "default": "./src/state/designAvailability.ts"
+    },
     "./state/design-history": {
       "types": "./src/state/designHistory.ts",
       "default": "./src/state/designHistory.ts"

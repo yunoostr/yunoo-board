@@ -4,9 +4,13 @@ import * as Layer from "effect/Layer";
 
 import { MobileDatabase } from "../persistence/mobile-database";
 
-/** The bots have a kind of their own: the limits on pull requests must not evict them. */
+/** The bots and the designs have kinds of their own: pull requests must not evict them. */
 const kindOf = (key: string) =>
-  key.startsWith('["environment-data:bots:') ? ("bots" as const) : ("pull-request" as const);
+  key.startsWith('["environment-data:bots:')
+    ? ("bots" as const)
+    : key.startsWith('["environment-data:design:')
+      ? ("design" as const)
+      : ("pull-request" as const);
 
 export const layer = Layer.effect(
   EnvironmentQueryStore,

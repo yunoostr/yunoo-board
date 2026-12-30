@@ -14,7 +14,7 @@ import { designEnvironment } from "~/state/design";
 import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentQuerySelector } from "~/state/query";
 
-import { designAvailability } from "../designAvailability";
+import { designAvailability } from "@yunoo/client-runtime/state/design-availability";
 import { designElementLook, designElementRecord } from "./designElementRecord";
 import { requestDesignElement } from "./designElementRequest";
 
