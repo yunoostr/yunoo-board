@@ -93,7 +93,7 @@ const make = Effect.gen(function* () {
   }).pipe(Effect.withSpan("Spaces.list"));
 
   /** In one transaction, then told to every device; neither stops halfway when a caller hangs up. */
-  const changing = <A, E>(change: Effect.Effect<A, E | SqlError.SqlError>) =>
+  const changing = <A>(change: Effect.Effect<A, SpaceError | SqlError.SqlError>) =>
     lock.withPermits(1)(
       sql.withTransaction(change).pipe(
         Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }),

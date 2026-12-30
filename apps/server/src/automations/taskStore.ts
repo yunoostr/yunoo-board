@@ -622,7 +622,7 @@ export const makeTaskStore = (input: {
     taskId: string,
     next: (task: StoredTask | undefined) => Effect.Effect<ScheduledTaskRow | undefined, E>,
     agent?: AgentWriter,
-    /** Where it is put, for when no bot says it. */
+    /** Where it is put, for when no bot says it. One a bot makes is put in that bot's space. */
     spaceId?: SpaceId,
   ) =>
     sql
@@ -648,9 +648,12 @@ export const makeTaskStore = (input: {
               ? { isPublished: true, task: yield* add(row, by) }
               : yield* put(task, row, by);
           if (writer !== null) yield* noteWriter(changed.automationId, row.prompt, writer);
-          if (spaceId !== undefined) {
+          const maker = task === undefined ? (agent?.botId ?? null) : null;
+          if (spaceId !== undefined || maker !== null) {
             yield* sql`
-              UPDATE automations SET space_id = ${spaceId}
+              UPDATE automations SET space_id = COALESCE(
+                ${spaceId ?? null}, (SELECT space_id FROM space_bots WHERE bot_id = ${maker})
+              )
               WHERE automation_id = ${changed.automationId}
             `;
           }
