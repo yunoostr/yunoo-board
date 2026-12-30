@@ -1,5 +1,4 @@
 import {
-  type OrchestrationV2TurnItem,
   type OrchestrationV2UserInputQuestion,
   type UserInputAttachmentAnswerPayload,
 } from "@yunoo/contracts";
@@ -12,12 +11,6 @@ function record(value: unknown): Record<string, unknown> | undefined {
 }
 
 type AnsweredQuestion = Pick<OrchestrationV2UserInputQuestion, "id" | "options">;
-
-export function userInputRequestQuestions(
-  item: OrchestrationV2TurnItem | undefined,
-): ReadonlyArray<AnsweredQuestion> | undefined {
-  return item?.type === "user_input_request" ? item.questions : undefined;
-}
 
 export function getQuestionAnswerText(
   value: unknown,
@@ -63,11 +56,4 @@ export function getQuestionAnswerPreview(
   )
     .replace(/\s+/g, " ")
     .trim();
-}
-
-export function hasQuestionAnswer(answer: UserInputAttachmentAnswerPayload): boolean {
-  return (
-    Object.values(answer.answers).some((value) => getQuestionAnswerText(value)) ||
-    Object.values(answer.attachmentsByQuestionId).some((attachments) => attachments.length > 0)
-  );
 }

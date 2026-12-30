@@ -1,9 +1,14 @@
 import {
   DesignApplyInput,
   DesignApplyResult,
+  DesignCopyVersionInput,
   DesignError,
   DesignEvent,
+  DesignReadVersionInput,
+  DesignRestoreVersionInput,
   DesignSubscribeInput,
+  DesignVersions,
+  DesignVersionsInput,
 } from "./design.ts";
 import {
   AppAccessError,
@@ -596,6 +601,8 @@ import {
   BotLayout,
   BotExchangeDecisionError,
   BotExchangeDecisionInput,
+  BotSilentTaskError,
+  BotSilentTaskInput,
   BotIdInput,
   BotImportSkillInput,
   BotList,
@@ -1002,6 +1009,7 @@ export const WS_METHODS = {
   botsSetLayout: "bots.setLayout",
   botMailSubscribe: "botMail.subscribe",
   botsDecideExchange: "bots.decideExchange",
+  botsHandleSilentTask: "bots.handleSilentTask",
   inboxList: "inbox.list",
   inboxSubscribe: "inbox.subscribe",
   inboxMarkRead: "inbox.markRead",
@@ -1022,6 +1030,10 @@ export const WS_METHODS = {
   yunooIssuesDecidePlan: "yunooIssues.decidePlan",
   designSubscribe: "design.subscribe",
   designApply: "design.apply",
+  designVersions: "design.versions",
+  designReadVersion: "design.readVersion",
+  designRestoreVersion: "design.restoreVersion",
+  designCopyVersion: "design.copyVersion",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -3707,6 +3719,11 @@ const WsBotsDecideExchangeRpc = Rpc.make(WS_METHODS.botsDecideExchange, {
   error: Schema.Union([BotExchangeDecisionError, EnvironmentAuthorizationError]),
 });
 
+const WsBotsHandleSilentTaskRpc = Rpc.make(WS_METHODS.botsHandleSilentTask, {
+  payload: BotSilentTaskInput,
+  error: Schema.Union([BotSilentTaskError, EnvironmentAuthorizationError]),
+});
+
 const InboxRpcError = Schema.Union([InboxStorageError, EnvironmentAuthorizationError]);
 
 const WsInboxListRpc = Rpc.make(WS_METHODS.inboxList, {
@@ -3834,6 +3851,31 @@ const WsDesignSubscribeRpc = Rpc.make(WS_METHODS.designSubscribe, {
 
 const WsDesignApplyRpc = Rpc.make(WS_METHODS.designApply, {
   payload: DesignApplyInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
+const WsDesignVersionsRpc = Rpc.make(WS_METHODS.designVersions, {
+  payload: DesignVersionsInput,
+  success: DesignVersions,
+  error: DesignRpcError,
+});
+
+const WsDesignReadVersionRpc = Rpc.make(WS_METHODS.designReadVersion, {
+  payload: DesignReadVersionInput,
+  success: DesignEvent,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignRestoreVersionRpc = Rpc.make(WS_METHODS.designRestoreVersion, {
+  payload: DesignRestoreVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
+const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
+  payload: DesignCopyVersionInput,
   success: DesignApplyResult,
   error: DesignRpcError,
 });
@@ -4094,6 +4136,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetLayoutRpc,
   WsBotMailSubscribeRpc,
   WsBotsDecideExchangeRpc,
+  WsBotsHandleSilentTaskRpc,
   WsInboxListRpc,
   WsInboxSubscribeRpc,
   WsInboxMarkReadRpc,
@@ -4114,6 +4157,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesDecidePlanRpc,
   WsDesignSubscribeRpc,
   WsDesignApplyRpc,
+  WsDesignVersionsRpc,
+  WsDesignReadVersionRpc,
+  WsDesignRestoreVersionRpc,
+  WsDesignCopyVersionRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

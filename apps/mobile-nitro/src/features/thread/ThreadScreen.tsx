@@ -56,7 +56,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import {
@@ -162,6 +162,8 @@ import {
   isRunFoldLoadFailed,
 } from "./runFoldExpansion.ts";
 import { threadStreamHaptics } from "./threadStreamHaptics.ts";
+import { replyPartsOf } from "./ReplyDeliverables.tsx";
+import { ThreadResumeContext } from "./RunOutcomeRow.tsx";
 import {
   LoadEarlier,
   type TimelineActions,
@@ -342,6 +344,7 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
 
 export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
   const theme = useTheme();
+  const m = useMessages();
   const insets = useSafeArea("bottom");
   const contentSides = useThreadContentInsets();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
@@ -444,11 +447,30 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const missingWorkspace = useMissingWorkspace(shell);
   const resume = async () => {
     if (missingWorkspace !== null) return;
-    await resumeThreadRun(
+    const result = await resumeThreadRun(
       threadRef,
       appAtomRegistry.get(composerSettingsAtom(threadRef)).modelSelection ?? null,
     );
+    if (result?._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    void showAlert(
+      m(msg("Could not resume thread")),
+      errorDisplayMessage(squashAtomCommandFailure(result), m) ?? m(msg("Try again.")),
+    );
   };
+  const resumeRef = useRef(resume);
+  useLayoutEffect(() => {
+    resumeRef.current = resume;
+  });
+  const resumableRunId =
+    runControls.canResume && missingWorkspace === null ? runControls.resumableRunId : null;
+  const threadResume = useMemo(
+    () => ({
+      runId: resumableRunId,
+      busy: runControls.resuming,
+      onResume: () => void resumeRef.current(),
+    }),
+    [resumableRunId, runControls.resuming],
+  );
 
   const toolCallVisibility = useAtomValue(preferencesAtom, (p) => p.toolCallVisibility);
   const projectId = shell?.projectId ?? thread?.projection.thread.projectId ?? null;
@@ -508,6 +530,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const hostPressure = useThreadHostPressureNote(environmentId, threadId);
 
   const { cwd } = useThreadWorkspace(threadRef);
+  // Until the server has said what it can do, take it that it can: a reopened conversation would
+  // otherwise show links first and move once the rows replace them.
+  const listsReplyFiles = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config === null || config.environment.capabilities.workspaceFileDownloads === true,
+  );
+  const deliverablesCwd = listsReplyFiles ? cwd : null;
   const activeInspectorMode: ThreadInspectorMode = (() => {
     if (chosenInspectorMode !== null) {
       if (chosenInspectorMode === "files" && cwd === null) return "git";
@@ -614,7 +643,6 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     if (canUseInspectorColumn) toggleInspectorMode("agents");
     else navigation.push("ThreadAgents", threadRef);
   };
-  const m = useMessages();
   const hasDevin = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.availableEditors.includes("devin") === true,
@@ -1281,14 +1309,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           !entry.message.streaming &&
           entry.message.text.trim().length > 0
         ) {
-          prewarmMarkdown(entry.message.text, theme, m, {
+          const { body } = replyPartsOf(entry.message, entry.message.text, deliverablesCwd);
+          prewarmMarkdown(body, theme, m, {
             splitImages: true,
             width: embedWidth,
             variant: "reply",
           });
           prewarmed += 1;
         } else if (entry.type === "sent-message" && entry.text.trim().length > 0) {
-          prewarmMarkdown(entry.text, theme, m, {
+          const { body } = replyPartsOf(entry, entry.text, deliverablesCwd);
+          prewarmMarkdown(body, theme, m, {
             splitImages: true,
             width: embedWidth,
             variant: "reply",
@@ -1300,6 +1330,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   }, [
     activeWorkStartedAt,
     awaitingUser,
+    deliverablesCwd,
     embedWidth,
     expandedGroups,
     expandedRows,
@@ -1338,6 +1369,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     () => ({
       threadRef,
       workspaceRoot: cwd,
+      deliverablesCwd,
       canQuote,
       onQuote: (citation) => insertComposerCitation(threadRef, citation),
       copyWorkRow: (request, onCopied) => {
@@ -1377,7 +1409,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           input: { threadId },
         }),
     }),
-    [canQuote, cwd, environmentId, foldExpansion, threadId, threadRef],
+    [canQuote, cwd, deliverablesCwd, environmentId, foldExpansion, threadId, threadRef],
   );
 
   const timeline = useMemo(
@@ -1489,7 +1521,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                   },
                 })}
           />
-          {timeline}
+          <ThreadResumeContext.Provider value={threadResume}>
+            {timeline}
+          </ThreadResumeContext.Provider>
           {items.length === 0 &&
           !preparingWorktree &&
           worktreeSetupProps === null &&

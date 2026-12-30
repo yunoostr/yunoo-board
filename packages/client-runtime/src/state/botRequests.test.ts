@@ -246,3 +246,25 @@ describe("requestsInWait", () => {
     ]);
   });
 });
+
+describe("a request the person went on without", () => {
+  const tracked = (messages: ReadonlyArray<BotMessage>) =>
+    botRequestsFrom(messages, asker).map((request) => ({
+      ...request,
+      task: request.outcome === "waiting" ? { kind: "working" as const } : null,
+    }));
+  const given = ask("a", 0, { continuedWithout: true });
+
+  it("is waited for no more, and leaves the others in the same wait", () => {
+    const requests = tracked([given, ask("b", 1), ask("c", 2), answer("b", 3)]);
+    expect(requests.map(isStillWaiting)).toEqual([false, false, true]);
+    expect(requestsInWait(requests).map(({ message }) => message.id)).toEqual(["b", "c"]);
+    expect(requestsInWait(tracked([given]))).toEqual([]);
+  });
+
+  it("counts as answered once its late reply came", () => {
+    expect(outcomes([given, answer("a", 9)])).toEqual(["a:answered"]);
+    const requests = tracked([given, ask("b", 1), answer("a", 9)]);
+    expect(requestsInWait(requests).map(({ message }) => message.id)).toEqual(["a", "b"]);
+  });
+});

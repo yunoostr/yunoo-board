@@ -11778,6 +11778,13 @@
       { "one": [["names"], " te necesita"], "other": [["names"], " te necesitan"] }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " ya no responde"], "other": [["names"], " ya no responden"] }
+    ]
+  ],
   "368b2184ebf5b6a5": ["Espero a ", ["names"]],
   "5db288e4fb08ece9": ["Espero a ", ["count"], " bots"],
   "2b5aead14cc337e1": ["Todavía espero a ", ["names"]],
@@ -11806,6 +11813,25 @@
       { "one": [["count"], " petición más"], "other": [["count"], " peticiones más"] }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " ya no tiene que responder"],
+  "93c8f1b882c278b7": [["name"], " ha dado señales entretanto"],
+  "60f2681ac069c95e": ["No se ha reactivado a ", ["name"]],
+  "9048022a56d6109e": "No se ha enviado nada",
+  "99b73cdaef7928d7": [["name"], " no se detiene: si responde tarde, su respuesta llegará aquí"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sin noticias desde hace ", ["count"], " min"],
+        "other": ["Sin noticias desde hace ", ["count"], " min"]
+      }
+    ]
+  ],
+  "7a65a09c427902de": ["Reactivando a ", ["name"]],
+  "ee9d759f5a1d54a6": "Reactivar",
+  "8f80085ed15f035d": ["Continuar sin ", ["name"]],
+  "42c173252dd453b3": "Continuar sin él",
   "07b62455020483b0": "Se detuvo antes de responder",
   "3ba515343c0e5a36": "Esta tarea se cerró antes de una respuesta",
   "17f925b37b929c9f": "Espera tu aprobación",
@@ -12083,6 +12109,7 @@
   "90fb00d7799dd2a1": "Enviar",
   "41f80cd5e5ee9ff2": "Siguiente",
   "5df4ae7aee07f400": "Siguiente pregunta",
+  "a26d6014a02d2283": "Volver a las respuestas propuestas",
   "3e6dabf84db3ba18": "Enviar respuestas",
   "2e34de0062311a6e": "Enviar respuesta",
   "3f3fb47cac945d51": "Deteniendo",
@@ -12090,6 +12117,7 @@
   "5274e0fdc6fa45c5": "Deteniendo…",
   "54ecd49e45235577": "Interrumpir",
   "b81daff902d87761": "Pregunta anterior",
+  "8f370de93bb74052": "He continuado sin esta respuesta. Si llega más tarde, aparecerá aquí",
   "786e36352b17e2bf": "Anterior",
   "1c536540feb64924": "Actualizar mensaje en cola",
   "1649ccefd902d891": "Compactar y enviar",
@@ -15038,6 +15066,10 @@
   "9b3a47f376d19968": "La automatización espera su aprobación para continuar.",
   "f1542f9c3b9e65a7": [["name"], " espera su aprobación para continuar."],
   "f9069de91ef70184": "La respuesta no se envió",
+  "ca96203107244d9d": ["Respuestas para ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Tu respuesta para ", ["name"]],
+  "2809aeaf6482b9b8": "Tu respuesta",
+  "0efe255f0b681e79": ["Enviar la respuesta a ", ["name"]],
   "4b572219b313cbf6": ["Iniciada por ", ["item"]],
   "f17daf52bb2f774b": "Se detuvieron por el mismo motivo y cada una te espera. Este mensaje muestra la última.",
   "0f0751de08d59c6a": [
@@ -15346,6 +15378,7 @@
     "?"
   ],
   "e72fde0355deef79": "Enviar respuesta",
+  "709c1330fdb69056": "Otra respuesta",
   "d7d74ac6a9f96f6a": "Detener",
   "25f457f910ba96b7": "Recomendado",
   "7d40793b2ec54d9a": "Esta pregunta ya no se puede responder aquí. Abre el hilo para continuar.",
