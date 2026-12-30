@@ -1053,6 +1053,8 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   useEffect(() => subscribePullRequestFileJump(routeKey, (path) => jumpToFile(path)), [routeKey]);
   const { nativeReviewDiffStyle } = useAppearanceCodeSurface();
   const { themeAppearance, appearance, setCodeWordBreak } = useAppearancePreferences();
+  const allFiles = filter.parsed.kind === "files" ? filter.parsed.files : [];
+  const currentPath = (targetFile ?? (oneFile ? data.files[0] : undefined))?.path;
   const bridge = useNativeReviewDiffBridge({
     threadKey: null,
     sectionId: `pull-request:${route.params.repository}:${route.params.number}:${commit ?? "all"}${oneFile ? `:${currentPath ?? ""}` : ""}`,
@@ -1064,8 +1066,6 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     canHighlight: true,
   });
   const [NativeDiffView] = useState(() => resolveNativeReviewDiffView());
-  const allFiles = filter.parsed.kind === "files" ? filter.parsed.files : [];
-  const currentPath = (targetFile ?? (oneFile ? data.files[0] : undefined))?.path;
   const fileIndex = allFiles.findIndex((file) => file.path === currentPath);
   const currentFile = allFiles[fileIndex];
   const nextFile = allFiles[fileIndex + 1];

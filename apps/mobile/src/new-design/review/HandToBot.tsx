@@ -1,3 +1,4 @@
+import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { threadPullRequestKeyOf } from "@yunoo/client-runtime/thread-pull-requests";
 import type { PullRequestDetail } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
@@ -18,7 +19,13 @@ export function HandToBot(props: {
   const gt = useGT();
   const { params, pr, path } = props;
   const agent = usePullRequestAgentActions(params, pr, path ?? undefined);
-  const linked = useLinkedBots().pullRequests.get(threadPullRequestKeyOf(pr));
+  const host = params.host ?? sourceControlClients.parseChangeRequestUrl(pr.url)?.link.host;
+  const { pullRequests } = useLinkedBots();
+  const linked = host
+    ? pullRequests.get(
+        threadPullRequestKeyOf({ host, repository: pr.repository, number: pr.number, url: pr.url }),
+      )
+    : undefined;
   const sheets = useSheets<"ask">();
   if (!agent.canAsk || pr.state !== "open") return null;
   return (

@@ -388,13 +388,12 @@ function PullRequestRows(props: {
   const conflicting = pr.state === "open" && pr.mergeability === "conflicting";
   const behind = pr.state === "open" && pr.baseComparison === "behind";
   const hidden = remarks.length - SHOWN_REMARKS;
-  // The list already said how many there are: their rows keep their place until they are read.
+  // Where the page was opened from may know how many there are: their rows keep their place.
+  const known = params.initialSummary;
+  const awaited = known && "unresolvedReviewThreads" in known ? known.unresolvedReviewThreads : 0;
   const waited =
     activity === null && props.activityError === null
-      ? Array.from(
-          { length: Math.min(params.initialSummary?.unresolvedReviewThreads ?? 0, SHOWN_REMARKS) },
-          (_, index) => index,
-        )
+      ? Array.from({ length: Math.min(awaited ?? 0, SHOWN_REMARKS) }, (_, index) => index)
       : [];
   return (
     <>

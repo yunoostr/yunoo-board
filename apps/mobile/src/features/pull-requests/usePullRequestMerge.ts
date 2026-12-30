@@ -158,7 +158,7 @@ export function usePullRequestMerge(props: {
                 : checkingStack && !busy
                   ? { label: gt`Checking stack…`, icon: PullRequestGlyph.merged }
                   : null;
-  const autoAction = pr.autoMergeEnabled ? "disable-auto-merge" : "enable-auto-merge";
+  const autoAction: MergeAction = pr.autoMergeEnabled ? "disable-auto-merge" : "enable-auto-merge";
   // A stack auto-merge request on this layer also covers the open layers below it.
   const stackAutoMerge =
     stack.stack !== null &&
