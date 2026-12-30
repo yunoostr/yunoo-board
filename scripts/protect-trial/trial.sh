@@ -74,6 +74,13 @@ if [ "$mode" = plain ]; then
   check "failure halfway leaves no sudo rule" "[ ! -e /etc/sudoers.d/yunoo-protect ]"
   check "failure halfway leaves no home" "[ ! -d /var/lib/yunoo-bots ]"
   rm -f /usr/local/bin/loginctl && rmdir /run/systemd/system
+  # Killed once the account is made, before it gets its folder.
+  printf '#!/bin/sh\nkill -KILL $PPID\n' >/usr/local/bin/chown && chmod +x /usr/local/bin/chown
+  sh /work/root.sh on owner /opt/agents >/dev/null 2>&1
+  rm -f /usr/local/bin/chown
+  check "an activation cut short leaves the account without its folder" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(stat -c %U /var/lib/yunoo-bots)\" = root ]"
+  check "and the next one finishes it" "sh /work/root.sh on owner /opt/agents >/dev/null && [ \"\$(stat -c '%U %G %a' /var/lib/yunoo-bots)\" = 'yunoo-bots yunoo-work 700' ] && [ -d /var/lib/yunoo-bots/work ]"
+  sh /work/root.sh off owner delete >/dev/null
 fi
 
 out=$(sh /work/root.sh on owner /opt/agents)
@@ -426,5 +433,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 130 || echo 119)
+expected=$([ "$mode" = plain ] && echo 132 || echo 119)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi
