@@ -121,11 +121,11 @@ const layerFiles = (world: World) =>
       const files = yield* DesignFiles.DesignFiles;
       return DesignFiles.DesignFiles.of({
         ...files,
-        apply: (input, caller, stillAllowed) =>
+        apply: (input, caller, stillAllowed, answer) =>
           (caller.type === "bot"
             ? world.beforeChange.run.pipe(Effect.provideService(DesignFiles.DesignFiles, files))
             : Effect.void
-          ).pipe(Effect.andThen(files.apply(input, caller, stillAllowed))),
+          ).pipe(Effect.andThen(files.apply(input, caller, stillAllowed, answer))),
       });
     }),
   ).pipe(Layer.provide(DesignFiles.layer));

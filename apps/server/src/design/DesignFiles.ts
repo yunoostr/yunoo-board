@@ -9,16 +9,20 @@ import {
   DesignActor as DesignActorSchema,
   type DesignApplyInput,
   DesignApplyResult,
+  type DesignCommentWork,
   type DesignCopyVersionInput,
   DesignElement,
   type DesignElementId,
   DesignError,
   type DesignEvent,
+  type DesignKeepCommentsInput,
   type DesignOperation,
   DesignProps,
   type DesignReadVersionInput,
   type DesignRestoreVersionInput,
   type DesignTarget,
+  type DesignUndoCommentsInput,
+  type DesignUndoCommentsResult,
   type DesignVersion,
   type DesignVersions,
   type OrchestrationV2ThreadShell,
@@ -70,6 +74,16 @@ import {
   planDesignBatch,
 } from "./designBatch.ts";
 import {
+  COMMENT_TABLES,
+  commentedOver,
+  keepComments as keepCommentsIn,
+  leftOfComments,
+  markUndone,
+  noteCommentWork,
+  planCommentUndo,
+  readCommentWork,
+} from "./comments/commentWork.ts";
+import {
   coverEarlierDesign,
   designCopyOperations,
   designPropsPatch,
@@ -108,7 +122,17 @@ export class DesignFiles extends Context.Service<
       caller: DesignCaller,
       /** Asked once the change's turn has come, right before it is made: a failure stops it. */
       stillAllowed?: Effect.Effect<void, E>,
+      /** A bot's words about the comments on an element. Without operations, it only answers. */
+      answer?: { readonly elementId: DesignElementId; readonly text: string },
     ) => Effect.Effect<DesignApplyResult, DesignError | E>;
+    /** What bots did about the comments of a file, whole each time it changes. */
+    readonly commentWork: (target: DesignTarget) => Stream.Stream<DesignCommentWork, DesignError>;
+    /** Takes back what bots did about some comments, except where someone else drew since. */
+    readonly undoComments: (
+      input: DesignUndoCommentsInput,
+    ) => Effect.Effect<DesignUndoCommentsResult, DesignError>;
+    /** Ends the review of some comments. */
+    readonly keepComments: (input: DesignKeepCommentsInput) => Effect.Effect<void, DesignError>;
     /** The whole file first, then each change. */
     readonly events: (target: DesignTarget) => Stream.Stream<DesignEvent, DesignError>;
     /** What the file was after each request to a bot and each series of changes by hand. */
@@ -184,6 +208,8 @@ type Owner =
 type Notice =
   | { readonly type: "thread"; readonly threadId: ThreadId }
   | { readonly fileId: string; readonly type: "reload" }
+  /** The drawing is the same: a comment was answered, or its review ended. */
+  | { readonly fileId: string; readonly type: "comments" }
   | {
       readonly fileId: string;
       readonly type: "changed";
@@ -436,7 +462,7 @@ const make = Effect.gen(function* () {
             SELECT json_group_object(element_id, NULL) AS "before" FROM design_elements
             WHERE file_id = ${source.fileId}
           `;
-          yield* sql`DELETE FROM design_versions WHERE file_id = ${source.fileId}`;
+          yield* deleteFrom(["design_versions", ...COMMENT_TABLES], source.fileId);
           yield* sql`
             UPDATE design_elements SET file_id = ${file.fileId}, revision = ${revision}
             WHERE file_id = ${source.fileId}
@@ -486,6 +512,9 @@ const make = Effect.gen(function* () {
     yield* PubSub.publish(notices, { type: "reload", fileId: target });
     yield* PubSub.publish(notices, { type: "thread", threadId });
   });
+
+  const deleteFrom = (tables: ReadonlyArray<string>, fileId: string) =>
+    Effect.forEach(tables, (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${fileId}`);
 
   const saveFile = (owner: Owner, file: FileRow, revision: number, now: string) =>
     sql`
@@ -622,14 +651,21 @@ const make = Effect.gen(function* () {
       file: FileRow,
       nodes: ReadonlyMap<string, DesignNode>,
     ) => Effect.Effect<
-      { readonly work: DesignWork; readonly operations: ReadonlyArray<DesignOperation> },
+      {
+        readonly work: DesignWork;
+        readonly operations: ReadonlyArray<DesignOperation>;
+        /** Written with the batch, even when it changes nothing of the drawing. */
+        readonly note?: (batchId: string | null) => Effect.Effect<void, SqlError>;
+      },
       E,
       R
     >;
     /** For operations the caller did not write: what changed after this revision is not undone. */
     readonly seenRevision?: number;
+    /** The settings come from an older drawing. */
+    readonly isKept?: boolean;
     /** The work answers comments on these elements, and changes nothing else. */
-    readonly commented?: ReadonlySet<string> | null;
+    readonly commented?: ReadonlySet<string> | undefined;
   }
 
   const applyBatch = Effect.fn("DesignFiles.applyBatch")(function* <E, R>(
@@ -654,7 +690,7 @@ const make = Effect.gen(function* () {
       if (receipt.fileId !== file.fileId || receipt.digest !== digest) {
         return yield* refuse("batch-reused", "This batch id was used for another change.");
       }
-      return { result: yield* decodeResult(receipt.result), notice: null };
+      return { result: yield* decodeResult(receipt.result), notice: undefined };
     }
     if (file.format > DESIGN_FORMAT) {
       return yield* refuse(
@@ -687,9 +723,13 @@ const make = Effect.gen(function* () {
       });
     }
 
-    const { operations, work } = yield* batch.plan(file, nodes);
+    const { operations, work, note } = yield* batch.plan(file, nodes);
     if (operations.length === 0) {
-      return { result: { revision: file.revision, versions: {} }, notice: null };
+      if (note !== undefined) yield* note(null);
+      return {
+        result: { revision: file.revision, versions: {} },
+        notice: note && ({ type: "comments", fileId: file.fileId } satisfies Notice),
+      };
     }
 
     const missing = yield* useDesignAssets(sql, file.fileId, operations);
@@ -717,10 +757,10 @@ const make = Effect.gen(function* () {
     for (const row of propsRows) props.set(row.id, yield* decodeProps(row.props));
 
     const { seenRevision } = batch;
-    const isKept = work.kind !== "drawn";
+    const isKept = batch.isKept ?? work.kind !== "drawn";
     const drawn = planDesignBatch({ nodes, props, operations, revision, now, isKept });
     if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, drawn);
-    if (batch.commented != null) {
+    if (batch.commented !== undefined) {
       const after = Result.isSuccess(drawn)
         ? new Map(drawn.success.nodes.map((node) => [node.id, node]))
         : undefined;
@@ -810,6 +850,7 @@ const make = Effect.gen(function* () {
         ${encodeResult(result)}, ${toJson(before)}, ${now}
       )
     `;
+    if (note !== undefined) yield* note(batchId);
     yield* recordDesignVersion(sql, {
       fileId: file.fileId,
       revision,
@@ -853,6 +894,7 @@ const make = Effect.gen(function* () {
     input: DesignApplyInput,
     caller: DesignCaller,
     stillAllowed: Effect.Effect<void, E> = Effect.void,
+    answer?: { readonly elementId: DesignElementId; readonly text: string },
   ) {
     const owner = yield* resolve(input.target, caller, true);
     if (designPropsBytes({ operations: input.operations }) > DESIGN_LIMITS.batchBytes) {
@@ -879,8 +921,42 @@ const make = Effect.gen(function* () {
       {
         batchId,
         asked: { by, operations },
-        commented,
-        plan: () => Effect.succeed({ work, operations }),
+        commented: commented?.elements,
+        plan: Effect.fnUntraced(function* (file, nodes) {
+          if (caller.type === "owner") return { work, operations };
+          const parentOf = (id: string) => nodes.get(id)?.parentId;
+          // A bot's batch is about one element: the first, and the neighbours that make room for it.
+          const [first] = operations;
+          const about =
+            answer?.elementId ?? (first?.type === "create" ? first.parentId : (first?.id ?? null));
+          const elementId = commented
+            ? commentedOver(about, parentOf, commented.elements)
+            : undefined;
+          if (commented == null || elementId === undefined) {
+            if (answer === undefined) return { work, operations };
+            return yield* refuse(
+              "invalid",
+              `Nothing was changed: the user has no comment on "${answer.elementId}" in this work. Leave answer out.`,
+            );
+          }
+          const { botId, threadId } = caller;
+          const now = DateTime.formatIso(yield* DateTime.now);
+          return {
+            work,
+            operations,
+            note: (batchId) =>
+              noteCommentWork(sql, {
+                fileId: file.fileId,
+                threadId,
+                botId,
+                work: commented,
+                elementId,
+                batchId,
+                answer: answer?.text ?? null,
+                now,
+              }),
+          };
+        }),
       },
       by,
       checkAgain.pipe(Effect.andThen(stillAllowed)),
@@ -896,10 +972,83 @@ const make = Effect.gen(function* () {
   ) =>
     stillAllowed.pipe(
       Effect.andThen(storageOrRefusal(sql.withTransaction(applyBatch(owner, batch, by)))),
-      Effect.tap(({ notice }) => (notice === null ? Effect.void : PubSub.publish(notices, notice))),
+      Effect.tap(({ notice }) =>
+        notice === undefined ? Effect.void : PubSub.publish(notices, notice),
+      ),
       Effect.map(({ result }) => result),
       Effect.uninterruptible,
       writes.withPermits(1),
+    );
+
+  const undoComments = Effect.fn("DesignFiles.undoComments")(function* (
+    input: DesignUndoCommentsInput,
+  ) {
+    const by = { type: "owner" } as const;
+    const owner = yield* resolve(input.target, by, true);
+    yield* settleOwner(input.target, owner);
+    const { batchId, elements } = input;
+    yield* save(
+      owner,
+      {
+        batchId,
+        asked: { kind: "undo-comments", elements },
+        isKept: true,
+        plan: Effect.fnUntraced(function* (file, nodes) {
+          const { fileId, revision } = file;
+          const { operations, undone } = yield* planCommentUndo(sql, {
+            fileId,
+            revision,
+            asked: elements,
+            nodes,
+          });
+          return {
+            work: HAND_WORK,
+            operations,
+            // Its own changes may already be gone: there is then no batch, and nothing to undo.
+            note: () => markUndone(sql, undone, batchId),
+          };
+        }),
+      },
+      by,
+    );
+    const { fileId } = yield* storage(readFile(owner));
+    return { left: yield* storage(leftOfComments(sql, fileId, elements)) };
+  });
+
+  const keepComments = Effect.fn("DesignFiles.keepComments")(function* ({
+    target,
+    elements,
+  }: DesignKeepCommentsInput) {
+    const owner = yield* resolve(target, { type: "owner" }, true);
+    const { fileId } = yield* storage(readFile(owner));
+    const now = DateTime.formatIso(yield* DateTime.now);
+    yield* storage(keepCommentsIn(sql, fileId, elements, now)).pipe(writes.withPermits(1));
+    yield* PubSub.publish(notices, { type: "comments", fileId });
+  });
+
+  const commentWork: DesignFiles["Service"]["commentWork"] = (target) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(notices);
+        let shownId = "";
+        const look = Effect.gen(function* () {
+          const owner = yield* resolve(target, { type: "owner" }, false);
+          const { fileId } = yield* storage(readFile(owner));
+          shownId = fileId;
+          return yield* storage(readCommentWork(sql, fileId).pipe(NodeSqliteClient.readOnly));
+        });
+        return Stream.concat(
+          Stream.fromEffect(look),
+          Stream.fromSubscription(subscription).pipe(
+            Stream.filter((notice) =>
+              notice.type === "thread"
+                ? target.type === "thread" && notice.threadId === target.threadId
+                : notice.fileId === shownId,
+            ),
+            Stream.mapEffect(() => look),
+          ),
+        ).pipe(Stream.changesWith((before, after) => toJson(before) === toJson(after)));
+      }),
     );
 
   const besideFile: DesignFiles["Service"]["besideFile"] = (target, caller, writing, work) =>
@@ -1116,6 +1265,7 @@ const make = Effect.gen(function* () {
                     : Effect.succeed([]);
                 }
                 if (notice.fileId !== shown.fileId) return Effect.succeed([]);
+                if (notice.type === "comments") return Effect.succeed([]);
                 if (notice.type === "reload") return whole;
                 const { revision } = notice.event;
                 // Already in the file as it was read.
@@ -1144,15 +1294,16 @@ const make = Effect.gen(function* () {
         sql.withTransaction(
           Effect.andThen(
             mendJoinedAssets(sql, file.fileId),
-            Effect.forEach(
+            deleteFrom(
               [
+                ...COMMENT_TABLES,
                 "design_elements",
                 "design_changes",
                 "design_versions",
                 "design_assets",
                 "design_files",
               ],
-              (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
+              file.fileId,
             ),
           ),
         ),
@@ -1211,6 +1362,9 @@ const make = Effect.gen(function* () {
     readVersion,
     restoreVersion,
     copyVersion,
+    commentWork,
+    undoComments,
+    keepComments,
     besideFile,
     settleThread,
     start,

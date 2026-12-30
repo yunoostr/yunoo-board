@@ -5,11 +5,13 @@
 import {
   type DesignOperation,
   isCompactionCommandMessage,
+  type MessageId,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
   type RunId,
   type ThreadId,
 } from "@yunoo/contracts";
+import { formatComposerContextHref } from "@yunoo/shared/composerContextReferences";
 import { runRanAfter } from "@yunoo/shared/orchestrationV2ThreadError";
 import * as Effect from "effect/Effect";
 
@@ -20,13 +22,47 @@ import { type DesignNode, keepsDesignRank } from "../designBatch.ts";
 /** More would hide the rest of what a refused bot reads. */
 const NAMED = 20;
 
-/** Elements that have a comment in a message. */
-const commentedIn = ({ context }: Pick<OrchestrationV2ConversationMessage, "context">) =>
-  (context?.records ?? []).flatMap((record) =>
-    record.kind === "design-element" && "commentId" in record && record.commentId !== undefined
-      ? [record.elementId]
-      : [],
-  );
+export interface CommentedMessage {
+  readonly messageId: MessageId;
+  /** The words about each commented element, in the order of the comments. */
+  readonly comments: ReadonlyMap<string, ReadonlyArray<string>>;
+}
+
+export interface CommentedWork {
+  /** Oldest first. */
+  readonly messages: ReadonlyArray<CommentedMessage>;
+  readonly elements: ReadonlySet<string>;
+}
+
+/**
+ * The comments of a message, which is a numbered list: the marker of an element, then the words
+ * about it. Markers are found by their address, as a comment may hold any other text.
+ */
+const commentsIn = ({
+  id,
+  text,
+  context,
+}: Pick<OrchestrationV2ConversationMessage, "id" | "text" | "context">): CommentedMessage => {
+  const found = (context?.records ?? []).flatMap((record) => {
+    if (record.kind !== "design-element" || !("commentId" in record)) return [];
+    if (record.commentId === undefined) return [];
+    const address = `](${formatComposerContextHref(record.kind, record.contextId)})`;
+    const at = text.indexOf(address);
+    return [{ elementId: record.elementId, at, from: at + address.length }];
+  });
+  const comments = new Map<string, Array<string>>();
+  for (const [index, { elementId, at, from }] of found.entries()) {
+    const words = comments.get(elementId) ?? [];
+    comments.set(elementId, words);
+    if (at === -1) continue;
+    const next = found.slice(index + 1).find((each) => each.at > at);
+    // The next marker is on a line of its own, after its number.
+    const said = text.slice(from, next === undefined ? undefined : text.lastIndexOf("\n", next.at));
+    const margin = " ".repeat(`${index + 1}. `.length);
+    words.push(said.replaceAll(`\n${margin}`, "\n").trim());
+  }
+  return { messageId: id, comments };
+};
 
 /** The turn that this one says it goes on with. A restart says it on the turn itself. */
 const namedSource = (
@@ -76,9 +112,9 @@ export const readCommentedElements = Effect.fn("commentedElements.read")(functio
   const { runs } = yield* threads.getThreadRecords(threadId, ["runs"], { runIds: [runId] });
   let run = runs.find(({ id }) => id === runId);
   let asked = run && (yield* messageOf(run));
+  const seen = new Set<RunId>();
   if (run !== undefined && asked !== undefined && goesOn(run, asked)) {
     const all = (yield* threads.getThreadRecords(threadId, ["runs"])).runs;
-    const seen = new Set<RunId>();
     while (run !== undefined && asked !== undefined && goesOn(run, asked) && !seen.has(run.id)) {
       seen.add(run.id);
       const named = namedSource(run, asked);
@@ -87,13 +123,21 @@ export const readCommentedElements = Effect.fn("commentedElements.read")(functio
     }
   }
   if (run === undefined || asked === undefined) return null;
-  const commented = commentedIn(asked);
-  if (commented.length === 0) return null;
-  // The user may have put more comments into the same work.
+  const first = commentsIn(asked);
+  if (first.comments.size === 0) return null;
+  // The user may have put more comments into the same work, or into a turn that went on with it.
   const { messages } = yield* threads.getThreadRecords(threadId, ["messages"], {
-    messageRunIds: [run.id],
+    messageRunIds: [run.id, ...seen],
   });
-  return new Set<string>([...commented, ...messages.flatMap(commentedIn)]);
+  const more = messages.flatMap((message) => {
+    const each = commentsIn(message);
+    return message.id === first.messageId || each.comments.size === 0 ? [] : [each];
+  });
+  const all = [first, ...more];
+  return {
+    messages: all,
+    elements: new Set(all.flatMap(({ comments }) => [...comments.keys()])),
+  } satisfies CommentedWork;
 });
 
 /**

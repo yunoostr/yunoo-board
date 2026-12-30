@@ -51,6 +51,7 @@ import { isEditableFocused } from "~/lib/editableFocus";
 import { cn, randomUUID } from "~/lib/utils";
 
 import { useDesignCommenting } from "./comments/useDesignCommenting";
+import type { DesignReview } from "./comments/useDesignReview";
 import { DesignCanvas, type DesignCanvasProps, type DesignTool } from "./DesignCanvas";
 import {
   allBeside,
@@ -160,6 +161,7 @@ export interface DesignEditorProps {
     | undefined;
   /** Absent before the server is known. */
   readonly messages?: DesignInMessages;
+  readonly review?: DesignReview;
 }
 
 const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | undefined }> = [
@@ -189,6 +191,7 @@ export function DesignEditor({
   onToggleMaximized,
   history,
   messages,
+  review,
 }: DesignEditorProps) {
   const gt = useGT();
   const canvas = useRef<HTMLDivElement>(null);
@@ -248,12 +251,19 @@ export function DesignEditor({
     onSelect: (id) => setSelection([id]),
   });
   const isCommenting = tool === "comment";
+  const noChange = isNewer
+    ? gt`A newer version of Yunoo made this design. Update this server to change it.`
+    : readOnly
+      ? gt`This device can look at designs, not change them.`
+      : null;
   const {
     hasTool: hasCommentTool,
     canComment,
     onPoint,
     renderPins,
     panel: commentsPanel,
+    bar: reviewBar,
+    reminder,
   } = useDesignCommenting({
     environmentId,
     fileKey,
@@ -266,6 +276,8 @@ export function DesignEditor({
     isOn: isCommenting,
     canvas,
     onTurn: (isOn) => chooseTool(isOn ? "comment" : "select"),
+    review,
+    readOnly: noChange,
   });
   // The history was opened from its button, or the design can no longer be changed.
   if (isCommenting && (!canComment || history?.panel !== undefined)) setTool("select");
@@ -872,6 +884,7 @@ export function DesignEditor({
             isDrawing={tool !== "select" && tool !== "hand" && !isCommenting}
             canvas={canvas}
           />
+          {isPast ? null : reminder}
           <div className="pointer-events-none absolute inset-x-2 bottom-4 flex flex-col items-center gap-2">
             {isAdding && canEdit ? (
               <div className="popup-surface pointer-events-auto flex items-center gap-2 rounded-xl py-1 ps-3 pe-1 text-xs">
@@ -884,11 +897,11 @@ export function DesignEditor({
             {canEdit && (tool === "pen" || pen.state !== null) ? (
               <PenBar pen={pen} onUsed={focusCanvas} />
             ) : null}
-            {isPast ? null : readOnly || isNewer ? (
+            {isPast ? null : reviewBar !== null ? (
+              reviewBar
+            ) : noChange !== null ? (
               <p className="popup-surface rounded-xl px-3 py-2 text-center text-muted-foreground text-xs">
-                {isNewer
-                  ? gt`A newer version of Yunoo made this design. Update this server to change it.`
-                  : gt`This device can look at designs, not change them.`}
+                {noChange}
               </p>
             ) : (
               <div
