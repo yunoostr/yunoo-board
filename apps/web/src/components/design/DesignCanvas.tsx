@@ -80,6 +80,7 @@ import {
   type DesignRect,
   type DesignSize,
   fitted,
+  fromMiddle,
   grown,
   panned,
   pointAt,
@@ -87,9 +88,12 @@ import {
   visibleRect,
   zoomedAt,
 } from "./designView";
+import type { PenPress, PenState } from "./pen/penGestures";
+import { PenOverlay } from "./pen/PenOverlay";
+import type { DesignPen } from "./pen/usePen";
 import { DesignGradientLine } from "./style/DesignGradientLine";
 
-export type DesignTool = "select" | "hand" | DesignDrawTool;
+export type DesignTool = "select" | "hand" | "pen" | DesignDrawTool;
 /** `look` is for a drawing that takes no change: a click selects, and a drag moves the page. */
 type CanvasTool = DesignTool | "look";
 
@@ -140,7 +144,14 @@ type Gesture =
       /** Worked out on the elements as they are by then: someone else may change them meanwhile. */
       readonly change: (tree: DesignTree, aim: Aim) => DesignGesture;
     }
-  | { readonly type: "write"; readonly from: DesignPoint };
+  | { readonly type: "write"; readonly from: DesignPoint }
+  /** The pen draws or corrects a path: a change that a click makes too. */
+  | {
+      readonly type: "pen";
+      readonly from: DesignPoint;
+      readonly hasLeft: boolean;
+      readonly press: PenPress;
+    };
 
 /** A text being typed. */
 interface Writing {
@@ -188,6 +199,7 @@ export interface DesignCanvasProps {
   readonly frameName: string;
   /** The fill of the selected element whose gradient is being placed. */
   readonly gradientId?: string | null;
+  readonly pen?: DesignPen;
   /** Wraps the size shown under what is selected. */
   readonly renderSize: (
     selected: DesignSize & {
@@ -218,6 +230,7 @@ export function DesignCanvas({
   onWrite,
   frameName,
   gradientId = null,
+  pen,
   renderSize,
 }: DesignCanvasProps) {
   const gt = useGT();
@@ -229,13 +242,21 @@ export function DesignCanvas({
   const [region, setRegion] = useState<(DesignRect & { readonly zoom: number }) | null>(null);
   const aim = useRef<Aim | null>(null);
   /** What the gesture has changed so far, on this screen only. */
-  const [draft, setDraft] = useState<DesignGesture & { readonly ids: ReadonlyArray<string> }>();
+  const [draft, setDraft] = useState<
+    DesignGesture & {
+      readonly ids: ReadonlyArray<string>;
+      /** What the pen is at with this change. */
+      readonly pen?: PenState | null;
+    }
+  >();
   /** The area being drawn around elements, and what is selected with it. */
   const [area, setArea] = useState<{
     readonly rect: DesignRect;
     readonly ids: ReadonlyArray<string>;
   }>();
   const [writing, setWriting] = useState<Writing | null>(null);
+  const penState = pen?.state ?? null;
+  const penShown = draft?.pen ?? penState;
   const [panning, setPanning] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
   /** Reached with Tab. Its shortcuts are keys too, so `focus-visible` would outline it all along. */
@@ -455,6 +476,23 @@ export function DesignCanvas({
       }
       setArea(areaTo(tree, current.from, next));
     }
+    if (current?.type === "pen") {
+      const hasLeft = current.hasLeft || distance(next.at, current.from) >= SLIP;
+      if (hasLeft !== current.hasLeft) gesture.current = { ...current, hasLeft };
+      const step = current.press(tree, next, !hasLeft);
+      const id = step?.state == null || step.state.type === "start" ? null : step.state.id;
+      setDraft(
+        step === null
+          ? undefined
+          : {
+              operations: step.operations,
+              guides: null,
+              ids: id === null ? selectedIds : [id],
+              pen: step.state,
+            },
+      );
+      return;
+    }
     if (current?.type !== "change") return;
     if (!current.hasLeft) {
       if (distance(next.at, current.from) < SLIP) return;
@@ -521,6 +559,16 @@ export function DesignCanvas({
     if (tree === null) return;
     if (tool === "look") {
       gesture.current = { type: "touch", from: from.at };
+      return;
+    }
+    if (tool === "pen" || penState !== null) {
+      const isMouse = event.pointerType === "mouse";
+      const press = pen?.press(from, { zoom: view.zoom, isMouse }) ?? null;
+      gesture.current =
+        press === null
+          ? { type: "touch", from: from.at }
+          : { type: "pen", from: from.at, hasLeft: false, press };
+      if (press !== null) showChange(from);
       return;
     }
     if (tool !== "select") {
@@ -620,6 +668,10 @@ export function DesignCanvas({
       }
       if (current?.type === "area" && current.hasLeft) {
         onSelect(areaTo(tree, current.from, to).ids);
+      }
+      if (current?.type === "pen") {
+        const isClick = !current.hasLeft && distance(to.at, current.from) < SLIP;
+        pen?.take(current.press(tree, to, isClick));
       }
       if (current?.type === "write") {
         const start = pointAt(view, current.from);
@@ -744,12 +796,16 @@ export function DesignCanvas({
       onDoubleClick={(event) => {
         if (!isOnCanvas(event)) return;
         const view = camera?.get() ?? null;
-        if (view === null || tree === null || tool !== "select") return;
+        // Both presses did what the pen does already.
+        if (view === null || tree === null || tool !== "select" || penState !== null) return;
         if (event.target instanceof Element && event.target.closest("[data-design-control]"))
           return;
         const node = under(view, aimOf(view, event).point).at(-1);
         if (node?.element.type === "text") write(tree, node);
-        else if (node !== undefined) onSelect([node.element.id]);
+        else if (node !== undefined) {
+          onSelect([node.element.id]);
+          pen?.enter(node.element.id);
+        }
       }}
       onContextMenu={(event) => {
         if (!isOnCanvas(event) || isEditableFocused(event.target)) return;
@@ -839,7 +895,11 @@ export function DesignCanvas({
           />
         ))}
         {draft?.guides == null ? null : <DesignGuideLines guides={draft.guides} />}
-        {place === null || bounds === null || region === null || writing !== null ? null : (
+        {place === null ||
+        bounds === null ||
+        region === null ||
+        writing !== null ||
+        penShown !== null ? null : (
           <>
             {selected.length < 2 || drawnTree === null ? null : (
               <DesignOutlines
@@ -888,6 +948,15 @@ export function DesignCanvas({
               width: zoomed(area.rect.width),
               height: zoomed(area.rect.height),
             }}
+          />
+        )}
+        {penShown === null || drawnTree === null || camera === null || region === null ? null : (
+          <PenOverlay
+            tree={drawnTree}
+            state={penShown}
+            viewport={ref}
+            camera={camera}
+            isStill={draft === undefined}
           />
         )}
         <DesignCursors />
@@ -973,15 +1042,5 @@ function FrameLabel({
 const isOnCanvas = (event: SyntheticEvent<HTMLDivElement>) =>
   event.target instanceof Node && event.currentTarget.contains(event.target);
 
-const fromMiddle = (
-  viewport: Element,
-  event: { readonly clientX: number; readonly clientY: number },
-): DesignPoint => {
-  const box = viewport.getBoundingClientRect();
-  return {
-    x: event.clientX - box.left - box.width / 2,
-    y: event.clientY - box.top - box.height / 2,
-  };
-};
 const midway = (a: DesignPoint, b: DesignPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distance = (a: DesignPoint, b: DesignPoint) => Math.hypot(a.x - b.x, a.y - b.y);

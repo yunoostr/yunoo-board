@@ -16,6 +16,7 @@ import {
   HandIcon,
   MessageSquareTextIcon,
   MousePointer2Icon,
+  PenToolIcon,
   ShapesIcon,
   TypeIcon,
 } from "lucide-react";
@@ -120,6 +121,9 @@ import {
 import { DesignWelcome } from "./DesignWelcome";
 import { uprightAround } from "./designGeometry";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
+import { PenBar } from "./pen/PenBar";
+import { PenFields } from "./pen/PenFields";
+import { usePen } from "./pen/usePen";
 import { colorsIn } from "./style/designEntries";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
@@ -158,6 +162,7 @@ const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | und
   { tool: "hand", key: "h" },
   { tool: "frame", key: "f" },
   { tool: "text", key: "t" },
+  { tool: "pen", key: "p" },
   ...SHAPE_TOOLS.flatMap(({ tool, key, shift }) =>
     key === undefined ? [] : [{ tool, key, shift }],
   ),
@@ -317,15 +322,27 @@ export function DesignEditor({
     if (element !== undefined) change([updateOf(element, props)]);
   };
   const canChangeSelected = canEdit && changeable.length > 0;
+  const revision = file?.revision ?? 0;
+  const pen = usePen({
+    tree,
+    revision,
+    selectedIds,
+    tool,
+    canEdit,
+    onChange: changeTogether,
+    onSelect: (id) => setSelection([id]),
+    onTool: setTool,
+  });
+  // The size it opens from makes room for the points.
+  if (isBubbleOpen && pen.state !== null) setIsBubbleOpen(false);
 
   const turn = (way: "undo" | "redo") => {
-    if (design === null || !canEdit) return;
+    if (design === null || !canEdit || (way === "undo" && pen.undoStart())) return;
     setPreview(undefined);
     const shown = design.turn(way);
     if (shown !== null && shown !== page?.id) showDesignPage(fileKey, shown);
     focusCanvas();
   };
-  const revision = file?.revision ?? 0;
   const deleteSelected = () => {
     if (tree !== null) changeTogether(deleteAll(tree, selectedIds, revision));
   };
@@ -539,6 +556,13 @@ export function DesignEditor({
     if (shiftKey && code === "Digit2") return showSelected;
     if (key === "+" || key === "=") return () => zoomBy(1);
     if (key === "-") return () => zoomBy(-1);
+    // On a button, it presses the button.
+    if (key === "Enter" && event.target !== canvas.current) return null;
+    const penAction = pen.keyAction(key);
+    if (penAction !== null) return penAction;
+    if (key === "Enter") {
+      return selected?.element.type === "path" ? () => pen.enter(selected.element.id) : null;
+    }
     if (key === "Delete" || key === "Backspace") return canChangeSelected ? deleteSelected : null;
     if (key === "Escape") {
       if (tool !== "select") return () => setTool("select");
@@ -560,6 +584,16 @@ export function DesignEditor({
         <DesignAlignFields {...arranged} onChange={changeTogether} />
         {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
+        ) : null}
+        {selected?.element.type === "path" ? (
+          <PenFields
+            pen={pen}
+            disabled={!canChangeSelected}
+            onEnter={() => {
+              pen.enter(selected.element.id);
+              focusCanvas();
+            }}
+          />
         ) : null}
         {/* Colors and effects are those of one element: several show none, so none changes unseen. */}
         {selected === null ? null : (
@@ -710,6 +744,7 @@ export function DesignEditor({
             onSelect={(ids) => {
               setSelection(ids);
               setOpenFill(undefined);
+              pen.release();
             }}
             onChange={change}
             onMenu={(event) => {
@@ -727,6 +762,7 @@ export function DesignEditor({
             onWrite={write}
             frameName={frameName}
             gradientId={openFill?.id ?? null}
+            pen={pen}
             renderSize={({ width, height, count, isLine, isStill }) => {
               const size = isLine ? sizeText.length(width) : sizeText.size({ width, height });
               const text = count > 1 ? gt`${{ elements: severalText }}, ${{ size }}` : size;
@@ -803,6 +839,9 @@ export function DesignEditor({
                 </Button>
               </div>
             ) : null}
+            {canEdit && (tool === "pen" || pen.state !== null) ? (
+              <PenBar pen={pen} onUsed={focusCanvas} />
+            ) : null}
             {isPast ? null : readOnly || isNewer ? (
               <p className="popup-surface rounded-xl px-3 py-2 text-center text-muted-foreground text-xs">
                 {isNewer
@@ -840,6 +879,14 @@ export function DesignEditor({
                 />
                 <FrameFormats disabled={!canEdit} onChoose={chooseFrame} />
                 <ShapeTools tool={tool} disabled={!canEdit} onChoose={chooseTool} />
+                <ToolButton
+                  icon={PenToolIcon}
+                  label={gt({ context: "design tool, draws curves" })`Pen`}
+                  shortcut="P"
+                  active={tool === "pen"}
+                  disabled={!canEdit}
+                  onClick={() => chooseTool("pen")}
+                />
                 <ToolButton
                   icon={TypeIcon}
                   label={gt({ context: "design tool, writes on the canvas" })`Text`}
