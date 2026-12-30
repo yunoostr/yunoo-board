@@ -4460,6 +4460,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Zwischenfrage",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -10072,6 +10073,7 @@
   "9136d176885f47ad": "Daran testen",
   "d6a2fed7345a37c6": "Wirklich ausführen",
   "ab8d20793d6873ff": "Test schließen",
+  "b6242cb07c843a78": "Verknüpfte Elemente",
   "e20c131d6ea42c01": "Ihre Änderungen laufen noch nicht",
   "3c23ca6d10f67270": "Änderungen übernehmen",
   "a3bf9c945c7318bb": "Automatisierungen",
@@ -15136,6 +15138,7 @@
   "a7be648c647dbb14": "Eine Tabellenzelle ist zu groß für die Vorschau.",
   "8fe52f1fad4a4e9c": "Diese Tabelle hat zu viel Text für die Vorschau.",
   "31325a7e80a9c84f": "Dieses Dokument hat keine oder zu viele Seiten für die Vorschau.",
+  "df131db9261d633e": "Gerät über dem Chat schweben lassen",
   "544ca0669101a2cc": "Dieses EPUB hat kein lesbares Paket.",
   "5834f1af0bd80ae1": "Dieses EPUB hat keine oder zu viele Kapitel für die Vorschau.",
   "118c1c3478dc67f9": "Diese EPUB-Datei enthält keine lesbaren Kapitel oder Bildseiten.",

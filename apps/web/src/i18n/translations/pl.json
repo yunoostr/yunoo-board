@@ -5126,6 +5126,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Pytanie na boku",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -10955,6 +10956,7 @@
   "9136d176885f47ad": "Wypróbuj na nim",
   "d6a2fed7345a37c6": "Wykonaj naprawdę",
   "ab8d20793d6873ff": "Zamknij próbę",
+  "b6242cb07c843a78": "Powiązane elementy",
   "e20c131d6ea42c01": "Twoje zmiany jeszcze nie działają",
   "3c23ca6d10f67270": "Zastosuj zmiany",
   "a3bf9c945c7318bb": "Automatyzacje",
@@ -16219,6 +16221,7 @@
   "a7be648c647dbb14": "Komórka arkusza jest zbyt duża do podglądu.",
   "8fe52f1fad4a4e9c": "Ten arkusz ma zbyt dużo tekstu do podglądu.",
   "31325a7e80a9c84f": "Ten dokument nie ma stron lub ma ich zbyt dużo do podglądu.",
+  "df131db9261d633e": "Umieść urządzenie nad czatem",
   "544ca0669101a2cc": "Ten plik EPUB nie ma czytelnego pakietu.",
   "5834f1af0bd80ae1": "Ten plik EPUB nie ma rozdziałów lub ma ich zbyt dużo do podglądu.",
   "118c1c3478dc67f9": "Ten plik EPUB nie zawiera czytelnych rozdziałów ani stron z obrazami.",

@@ -4313,6 +4313,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Side question",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -9838,6 +9839,7 @@
   "9136d176885f47ad": "Try on it",
   "d6a2fed7345a37c6": "Do it for real",
   "ab8d20793d6873ff": "Close the try",
+  "b6242cb07c843a78": "Linked items",
   "e20c131d6ea42c01": "Your changes do not run yet",
   "3c23ca6d10f67270": "Apply the changes",
   "a3bf9c945c7318bb": "Automations",
@@ -14692,6 +14694,7 @@
   "a7be648c647dbb14": "A spreadsheet cell is too large to preview.",
   "8fe52f1fad4a4e9c": "This spreadsheet has too much text to preview.",
   "31325a7e80a9c84f": "This document has no pages or too many pages to preview.",
+  "df131db9261d633e": "Float device over chat",
   "544ca0669101a2cc": "This EPUB has no readable package.",
   "5834f1af0bd80ae1": "This EPUB has no chapters or too many chapters to preview.",
   "118c1c3478dc67f9": "This EPUB has no readable chapters or image pages.",
