@@ -7,15 +7,21 @@ import { AutomationIcon } from "../../features/automations/AutomationIcon";
 import { CodeIcon } from "../../features/automations/CodeWorkflowRows";
 import { useNamedBot } from "../../features/inbox/AutomationAnswersAhead";
 import { InboxFaces } from "../../features/inbox/InboxRow";
+import { cn } from "../../lib/cn";
 import { useBot } from "../../state/bot-directory";
 import type { InboxEntry } from "./useInboxEntries";
 
 /** Stands where a bot's face would, for what no bot asks. */
-function IconTile(props: { readonly size: number; readonly children: ReactNode }) {
+export function IconTile(props: {
+  readonly size: number;
+  /** Another background than the soft fill. */
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
   const { size } = props;
   return (
     <View
-      className="items-center justify-center bg-nd-bubble"
+      className={cn("items-center justify-center", props.className ?? "bg-nd-bubble")}
       style={{ width: size, height: size, borderRadius: size * 0.3 }}
     >
       {props.children}
