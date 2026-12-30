@@ -122,7 +122,7 @@ const designWith = (elements: DesignElements): DesignEditorProps["design"] => ({
   turn: () => null,
 });
 const editorOf = (fileKey: string, elements: DesignElements, isLooking = false) => (
-  <div style={{ display: "flex", width: 1200, height: 700 }}>
+  <div style={{ display: "flex", width: "min(1200px, 100vw)", height: 700 }}>
     <DesignEditor
       environmentId={EnvironmentId.make("server")}
       fileKey={fileKey}
@@ -368,6 +368,25 @@ it.each([
     expect(sent).not.toHaveBeenCalled();
   },
 );
+
+it("has room for every tool on one line of a small phone", async () => {
+  await using screen = await open();
+  await page.viewport(360, 740);
+  const bar = screen.getByRole("toolbar", { name: "Tools" }).element();
+  for (const name of [/^Select/, /^Pen/, /^Image/, /^Comment/]) {
+    await expect.element(screen.getByRole("button", { name }).first()).toBeVisible();
+  }
+  const { left, right } = bar.getBoundingClientRect();
+  expect(left).toBeGreaterThanOrEqual(8);
+  expect(right).toBeLessThanOrEqual(352);
+  const lines = new Set(
+    [...bar.children].map((tool) => {
+      const { top, height } = tool.getBoundingClientRect();
+      return Math.round(top + height / 2);
+    }),
+  );
+  expect(lines.size).toBe(1);
+});
 
 it("offers no image on a server that cannot keep one", async () => {
   await using screen = await open(false);
