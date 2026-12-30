@@ -216,7 +216,7 @@ canvas, the crop and both exports ask it.
 - **The bytes are read once and kept by their asset** (`imageFiles.ts`), as object URLs. An asset never
   changes, so nothing has to be read again while the page is open, and those no longer shown go first.
 - **An image that is not there yet keeps its place.** The element has its size from the file, so
-  nothing moves when the picture arrives. One that cannot be read says so in its frame.
+  nothing moves when the picture arrives. The panel says when one cannot be read.
 - **A file is checked twice**: here to answer at once, on the server to be sure.
 - **An export holds its images as `data:`**, and waits for them. An image used several times is in an
   SVG once.
