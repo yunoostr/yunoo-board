@@ -1104,9 +1104,14 @@ export type BotMessageStatus = typeof BotMessageStatus.Type;
 /**
  * Why a message was dropped: `loop` past the hourly limit of its chain, `recipient-gone` or
  * `sender-gone` when that bot or its thread no longer exists, `stopped` when the owner had stopped
- * the exchange.
+ * the exchange, `other-space` when one of the two bots moved to another space before it left.
  */
-export type BotMessageDropReason = "loop" | "recipient-gone" | "sender-gone" | "stopped";
+export type BotMessageDropReason =
+  | "loop"
+  | "recipient-gone"
+  | "sender-gone"
+  | "stopped"
+  | "other-space";
 
 export const BotMessageLinks = Schema.Struct({
   pullRequestUrl: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2048))),

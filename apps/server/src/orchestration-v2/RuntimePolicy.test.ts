@@ -29,6 +29,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
+import { moveBots } from "../bots/spaceMates.testkit.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
@@ -152,6 +153,7 @@ const layerWithPolicy = (
       }),
     ),
     Layer.provide(layerProjectStore),
+    Layer.provideMerge(SqlitePersistence.layerMemory),
   );
 
 const layerTest = layerWithPolicy();
@@ -282,6 +284,14 @@ it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
         assert.deepEqual(bot?.skills, ["tdd"]);
         assert.deepEqual(bot?.ownSkillDirs, ["/bots/arthur/skills/review"]);
         assert.isUndefined(yield* botFor("deleted"));
+
+        // It is told of the bots it can write to, from the turn after a move.
+        const camille = BotId.make("camille");
+        yield* moveBots("shop", camille);
+        const apart = (yield* botFor("arthur"))?.instructions ?? "";
+        yield* moveBots(null, camille);
+        assert.include(apart, "You are Arthur");
+        assert.notInclude(apart, "Camille");
       }),
   );
 
