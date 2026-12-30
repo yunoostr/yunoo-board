@@ -14,7 +14,7 @@ import * as Result from "effect/Result";
 
 type Elements = ReadonlyMap<string, DesignElement>;
 
-export interface PhoneState {
+interface PhoneState {
   /** Null until the app has handed over a drawing. */
   readonly elements: Elements | null;
   /** Where the app asked to go last. Another object each time, to go there again. */
