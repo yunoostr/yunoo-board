@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { type ClientSettings, DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
+import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -8,7 +8,7 @@ import { AppRoot } from "~/AppRoot";
 // Its first transform takes seconds: importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import "~/index.css";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { __setClientSettingsForTests, updateClientSettings } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import { ASKER, serveBotTeam } from "../../test/botTeam";
 import {
@@ -33,16 +33,12 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-const setDesign = (settings: Partial<ClientSettings>) =>
+it("keeps the message being written when the composer changes layout", async () => {
+  await page.viewport(1280, 800);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    ...settings,
   });
-
-it("keeps the message being written when the composer changes layout", async () => {
-  await page.viewport(1280, 800);
-  setDesign({ newDesignEnabled: false });
   const cleanup = new AsyncDisposableStack();
   await using _cleanup = cleanup;
   cleanup.use(installFakeEnvironment(serveBotTeam().threads(), { acceptCommands: true }));
@@ -58,7 +54,7 @@ it("keeps the message being written when the composer changes layout", async () 
   await userEvent.keyboard("Glaze ten bowls");
   await expect.element(add).not.toBeInTheDocument();
 
-  setDesign({ newDesignEnabled: true });
+  await updateClientSettings({ newDesignEnabled: true });
   await expect.element(add).toBeVisible();
   await expect.element(editor).toHaveTextContent("Glaze ten bowls");
 
