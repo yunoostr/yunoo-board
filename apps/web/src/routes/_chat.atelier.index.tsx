@@ -1,11 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AtelierPage, type AtelierSearch, isAtelierView } from "../components/atelier/AtelierPage";
+import { AtelierPage } from "../components/atelier/AtelierPage";
+import { type AtelierSearch, isAtelierView } from "../components/atelier/atelierSearch";
+import { useAppFrame } from "../components/new-design/appFrameSlots";
+import { NewAtelierPage } from "../components/new-design/atelier/NewAtelierPage";
 
 const SEARCH_MAX = 200;
 
 function AtelierRoute() {
-  return <AtelierPage search={Route.useSearch()} />;
+  const Page = useAppFrame() === null ? AtelierPage : NewAtelierPage;
+  return <Page search={Route.useSearch()} />;
 }
 
 export const Route = createFileRoute("/_chat/atelier/")({

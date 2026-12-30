@@ -401,6 +401,7 @@
   "f6ee86dff72ea9ff": "Provider",
   "bbb06b41a032f146": "Running subagents",
   "502c2928cca1b269": "States",
+  "2f22e1e83e0ead9d": "In the same category",
   "62d0b7045746d0a3": "Time and status",
   "064952735a6b1186": "Spacer",
   "671bbeb40c37e051": "Add dynamic workflows to mobile",
@@ -440,6 +441,7 @@
   "88682efee81ef2eb": [["step"], " waits for your answer"],
   "1508633e3e562e47": [["step"], " waits for ", ["machine"], " to be back online"],
   "fa8574804caba656": ["Sleeping at ", ["step"]],
+  "81e04f699dc54f0f": ["What ", ["name"], " has"],
   "2f83677044ff3a39": ["Queued for ", ["pool"]],
   "9857884318f5d36c": ["Runs ", ["run"]],
   "b587ba15d20394a8": [["count"], " runs under way"],
@@ -2844,6 +2846,7 @@
   "0a923bdf389555ac": "The environment credential does not grant the required access.",
   "b554ce38015db36b": "The environment rejected the authentication request.",
   "db50d2b507e02eee": "The environment endpoint could not be found.",
+  "3a4515b5c6c052a3": "Nothing in this category.",
   "c168c9fffdde7ad8": "The environment could not authorize the connection.",
   "306dc7a7b3d1ea18": [["host"], " froze for ", ["seconds"], "s"],
   "3fefb8cc98706b0e": [
@@ -2949,6 +2952,7 @@
   "19dd7c79d1e9f4bd": "Watching",
   "92e9afbfdc86045e": "This server's host blocks the sandbox its browser runs in. Run this once on the host, then try again:",
   "edb75d060a9d1e01": "This server's host is missing libraries its browser needs. Run this once on the host, then try again:",
+  "1324302ac71f52f4": "Nothing is connected, and no bot has a skill yet.",
   "3d04fa76db44a4c8": ["This connection requires ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " is not connected."],
   "0521142bfed308ba": [
@@ -5640,6 +5644,7 @@
   "749971a0806cfceb": "No reset credits banked",
   "aabca63ff16b7016": [["count"], " banked · expires in ", ["expires"]],
   "3ad4d91af683023d": [["count"], " banked"],
+  "081b25d07f073dc6": ["Give ", ["skill"], " to ", ["name"]],
   "b0c838db2850912e": [
     [
       "count",
@@ -5912,6 +5917,7 @@
   "347ed011ccf92113": "Picture",
   "143cfe80090c5c1f": "Shopping",
   "60d9ed20e2651553": "Fire",
+  "b8a6d95eee67574f": "Places of the Atelier",
   "7a5bb786adb17731": "All",
   "2b54c039e43778f1": "Idea",
   "bfc39d8ddada60e9": "Puzzle",
@@ -6738,6 +6744,7 @@
   "1dee05196915a0c0": "Mini PC",
   "e72aa4c8d6e56a06": "Workstation",
   "02f954df6654aca8": "Pulling latest changes...",
+  "df95ae6669b0cbd2": "Who can use it",
   "d200c02e56cb9211": "Starting source control action...",
   "ee305820609daa52": [
     "Create ",
@@ -8126,6 +8133,7 @@
   "46807acd02a4ff72": "Approve and continue",
   "720e66619feea1db": ["Repositories in the new worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filter repositories",
+  "015c0222921e8ee8": "Change the filters, or add what you need.",
   "d87b38032676a512": "Choose the repositories this thread works on",
   "59f0d878369be3d3": "Each gets its own worktree on the thread's branch",
   "50a7e9b35b0be77b": "Each repository's default branch",
@@ -10234,6 +10242,7 @@
   "8ac796b5618efe86": "This issue is in another project. Choose one of the step's project.",
   "c82ca8ac068d55f7": "This pull request is in another project. Choose one of the step's project.",
   "26dc9213731726ff": "It no longer exists. Choose another one.",
+  "8993e50aa3ed1c20": "Discover",
   "d535aedfb842b451": "It could not be checked: the service did not answer. Try again.",
   "ae5dfea42992dbd2": "It cannot be used here.",
   "31d3ac89e32b9541": "This issue is closed. The step is done on it all the same.",
@@ -11263,6 +11272,7 @@
   "f31355f229892eb4": "Message in your inbox",
   "0b3ae331de4579f1": "Question in your inbox",
   "f6f79278fdb55128": "Two paths",
+  "8aae1a22121df87b": "Connect",
   "c6dcee5a1c3c8661": ["By ", ["count"], " rules"],
   "40f2ad5cbc0eb10f": "By a rule",
   "45e52a58ff90d91d": ["By the answer of ", ["name"]],
@@ -14189,6 +14199,7 @@
   "d29cec697cb73237": "Starting agent tools…",
   "ac676312546f0910": "Updating agent access…",
   "8d799de7b2485481": "Ready",
+  "4da4bf05a167a708": ["Give ", ["app"], " to ", ["name"]],
   "2ee1dc9bd13ec6e7": [
     {
       "i": 1,
@@ -14218,6 +14229,7 @@
   "2b998f08a74ca924": "Stream failed.",
   "a9c9ac8d192e9ac8": "Connecting video…",
   "5a0a2b331e23188f": "Flat",
+  "2da0b611585ce8be": "Search an app",
   "27333e09aaf7ce13": "Waiting for device video…",
   "ff9d14c71cfe9ba0": "Agent device",
   "ad766ee78d4207ae": [["tool"], ": version ", ["version"], ". Show details"],
@@ -16067,6 +16079,7 @@
     ["provider"],
     ", which is not set up here, so your default model is used."
   ],
+  "7dfe6b0eee15f46f": "Give",
   "b9cbbc45b37e385f": [
     "The link asked for ",
     ["model"],
@@ -20805,6 +20818,7 @@
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
   "9920fdb274a59504": "Prefer",
   "ca272a649715dd4d": "Normal",
+  "24d4fe66cb054bc2": "Most used skills",
   "796905c02c52d80b": "Less often",
   "830cff6cd71685a3": "Manual only",
   "96fd7b15a8863857": [["environment"], " prefer"],
@@ -21672,6 +21686,7 @@
   "88d6ef5c57943bb2": "No matching bots.",
   "5980af7915ca477f": "No speech model file was found at that path.",
   "f604a0ac7b8d5637": "Path to a model file or folder already on this environment",
+  "fa816acb15af6d52": "You have no bot yet.",
   "18cdcfdb859e8bde": "Already downloaded elsewhere? Paste the model file or folder path",
   "4c322a734555389a": "Smallest",
   "7cf85962765685ae": "Downloaded once to the selected environment, which reads replies without the text leaving it.",
@@ -23897,6 +23912,7 @@
   "f9a96943b2430d2b": "Search themes...",
   "ac8133513996336f": "Sort themes",
   "5828ed299c99b791": "Searching themes...",
+  "42659d6bf5398acc": "Try another word, or add what you need.",
   "53efbc666d4e729a": [
     [
       "count",
@@ -23997,6 +24013,7 @@
   "46f452f48c809231": "Select the variants you want to remove. You can restore them by importing the extension again.",
   "fb599b0210c389e2": "You can bring it back anytime by importing its JSON file.",
   "1f359038826418ff": ["Remove selected (", ["count"], ")"],
+  "dd4ef9d6a31281b4": "In your Atelier",
   "e5d2c41a59c3848f": "Remove selected",
   "ca8b75a7d7d7ce7e": "Duplicate theme",
   "f2043e87a10cb831": "Edit theme",
@@ -24208,6 +24225,7 @@
   "a836a4f621b15434": "Apple Speech (unavailable)",
   "f08f50f15e5fb4d4": "Manage key",
   "84f46bbfb6d142e3": "Input",
+  "5d2402cfd70ca050": "Yes, except a bot in full access",
   "c24ee4d1a8a1787a": "Voice input uses the first connected microphone in this list.",
   "6b881c141776e1a9": "Dictation shortcut",
   "e8cf331376ab432d": "Dictation shortcut mode",
@@ -24594,6 +24612,7 @@
   "12133f2f0cd67b83": "typography family size composer input",
   "1057f5f3ef32dcb3": "7d",
   "f6fb2301f2796641": "typography family size monospace code blocks diffs file previews",
+  "ffb80e434f388fad": ["Nothing ", ["name"], " has matches."],
   "a129ff57c65b1a19": "typography family size monospace output",
   "31ca09a5a167e0ab": "typography advanced prompt code terminal font family size individually",
   "a21b972592cbd8b3": "typography text grayscale anti aliasing macos thin",
@@ -24862,6 +24881,7 @@
   "25ec058309ad6cd3": "Automations: one needs you",
   "0728a315e728f99e": ["Automations: ", ["count"], " need you"],
   "31e8f90ffa80ae62": "Atelier",
+  "375fd5f8061f11bd": [["name"], " has nothing here yet."],
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
@@ -25465,6 +25485,7 @@
       }
     ]
   ],
+  "09211ec5391ee8d5": "Info",
   "2d6ab186583e49a7": "queued, next in line",
   "3b6b67cac10b6869": [
     [
@@ -25619,6 +25640,7 @@
       "v": "v"
     }
   ],
+  "7abce4ea06b776d5": "Added by hand",
   "1c8fbdd3d75ac3ae": [
     "Thread on ",
     {
@@ -26419,6 +26441,7 @@
   "6b04156c1d459bb5": "Composio’s limit is reached. Try again later.",
   "f0fcc9efd9f34a06": "Composio does not answer. Try again.",
   "a684f31fec6cbb72": "The connection was cut: check your accounts before trying again.",
+  "adf3c5698fb49dcb": "What it allows",
   "0f6d03b1323bca27": "Something went wrong. Try again.",
   "4b35574a296d8848": "This bot no longer exists, or its file cannot be read.",
   "ab34f53be408bacc": "Composio does not answer, so nothing was given. Try again.",
@@ -26460,6 +26483,7 @@
   "727c3968b4b0e167": ["Layers found: ", ["count"]],
   "6625c89f59260552": "Saved as you type",
   "5aabc529f5360ef7": "Search the layers",
+  "f3565ee80cc3e911": "Asks before writing",
   "618d3ea92317069c": "Close the search",
   "13340bf067cf6077": "No layer has this in its name.",
   "580a2aa986e6ac0b": "No layers yet.",
@@ -27347,6 +27371,7 @@
   "5b582902ec1cdcf2": "Straight to its address.",
   "d4f010c05a135507": "To a command on the computer.",
   "9c75bf55c1f053ee": "Its name for your bots",
+  "c25aa2f611e5a096": "Nothing matches",
   "bfd442259ac6c9a6": "Yunoo is too old on this computer to show its servers here. They are in its settings.",
   "c755f25fcbf61a72": "Reading your servers…",
   "05db568b8ff82bdd": ["No server is named ", { "i": 1, "v": "v" }, " here."],
