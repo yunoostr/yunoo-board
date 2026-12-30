@@ -6946,6 +6946,7 @@
     " i przenieś lokalne pliki, których git nie śledzi."
   ],
   "77494a56d6315a2e": "Klonowanie przez",
+  "436c7c8ee0f0a482": "Dodaj stan",
   "1c7a3992dd8e38af": "Kopiuj ignorowane pliki",
   "7d4bb884e519b298": "Pliki są kopiowane po zakończeniu klonowania. Foldery ignorowane w całości przez gita, jak node_modules, są pomijane.",
   "10da7d087cc8511f": "Zamknij",
@@ -10121,6 +10122,7 @@
   "43183d639174802a": "Daje botowi uprawnienia",
   "e6d35cfef85fd311": "Sam uruchamia polecenia",
   "3413b68f5f79db92": "Przeczytaj każdy plik: Yunoo nie potrafi ocenić, czy skill jest bezpieczny.",
+  "80fb0ccf30e8d63a": "Stan",
   "7ce35dfd07546e03": [
     "Skopiowane bez zmian z commita ",
     {
@@ -12736,6 +12738,7 @@
   "72cf0ab29a45c884": "nieznany błąd",
   "86b415033575912d": "Nie udało się utworzyć.",
   "712210c2da0cba5e": "Twój pierwszy bot",
+  "4c53e22e39267d0f": ["Stan ", ["number"]],
   "a611745974723093": ["Nie możesz tworzyć botów w środowisku ", ["environment"], "."],
   "ce46b6108c889e99": [
     "Jego folder, zadania i poczta znajdują się w środowisku ",
@@ -14096,6 +14099,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Zatrzymywanie...",
+  "b1d9413eab17e251": "Normalny",
   "4bf9327818b58241": "Zatrzymaj",
   "b39e709c216e32ce": [
     "Ten wątek ostatnio działał na ",
@@ -14814,6 +14818,19 @@
   ],
   "46119b67f9a0235a": ["Wznawia się ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia go pokazuje."],
+        "few": [["count"], " kopie go pokazują."],
+        "many": [["count"], " kopii go pokazuje."],
+        "other": [["count"], " kopii go pokazuje."]
+      }
+    ],
+    " Wybierz stan, który ma być pokazany zamiast niego. Własne teksty i kolory kopii pozostaną."
+  ],
   "48ccf4190b671dc7": ["Reset o ", ["time"]],
   "80dfbd830cae1af9": "Czas resetu niedostępny; ponów ręcznie",
   "79a3055f03746fc2": "Osiągnięto limit użycia ChatGPT",
@@ -15476,6 +15493,7 @@
   "b7fc3c8b11777d62": ["Otwórz ", ["name"]],
   "c85769280573010d": ["Uruchom ", ["name"]],
   "3e25582e410be2d4": "Otwórz",
+  "3bfe1e8e2771791b": "Stan pokazywany zamiast niego",
   "106257ae43a893f4": "Uruchom",
   "72bf1ab52466d9a7": "Odrzuć błąd urządzenia",
   "b3f6e86612461e0c": [
@@ -16810,6 +16828,7 @@
   "882a7614e3caa566": "Podlinkuj do tego wątku",
   "bdb2f1444e74c895": "Podlinkuj zgłoszenie do wątku",
   "0b5fd614f5e2d41c": "Otwarte",
+  "a88e9dc928e6208a": ["Usunąć stan „", ["name"], "”?"],
   "aafd11c2573b140b": "Zamknięte",
   "80934a4c6acdae70": "Wszystkie",
   "c2e2e420465925fb": "Wszyscy",
@@ -22970,6 +22989,18 @@
   "7d01ccd5023dea7a": "Sprawdzanie poświadczeń i ładowanie modeli…",
   "1930483bf4818623": "Sprawdzanie Twojego konta…",
   "134a7d9754fc2217": "Dokończ logowanie w terminalu poniżej.",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wariant"],
+        "few": [["count"], " warianty"],
+        "many": [["count"], " wariantów"],
+        "other": [["count"], " wariantu"]
+      }
+    ]
+  ],
   "effd613ec02d2f4c": "Wpisz swoje poświadczenia poniżej.",
   "0739a81c1e02a6b3": "Zalogowano.",
   "87db335d17f1a59a": "Wykrywanie metod logowania…",
@@ -25441,6 +25472,7 @@
   "a93110dedc086b1c": ["Odrzucono · HTTP ", ["status"]],
   "1471c1a627424816": "Przekroczono limit czasu",
   "ae8232a856c7a755": "Eksport OpenTelemetry",
+  "502c2928cca1b269": "Stany",
   "56658a30ce5e5c0a": "Wybierz jedno środowisko, aby skonfigurować jego eksporty telemetrii.",
   "94c6908fba9b107a": "Zapisano. Uruchom serwer ponownie, aby zastosować.",
   "9025be40db4cc87f": [
@@ -26631,6 +26663,7 @@
   "9664d6196205ab00": "eksponuj backend zdalne parowanie lokalna maszyna interfejsy host restart",
   "e40a92cba662a890": "serve magicdns punkt końcowy zdalny bezpieczna sieć",
   "da569a02e37e8e7a": "windows subsystem linux dystrybucja drugi serwer projekty stop windows backend restart tylko wsl",
+  "137adfe616a23567": ["Usuń stan ", ["name"]],
   "cbd886a9eb4918dc": "URL MCP",
   "7d0153532b939385": "zewnętrzni agenci chatgpt claude codex hostowany bot oauth serwer adres kopiuj",
   "918229b38ab2c831": "Tunel podglądu",
@@ -29440,6 +29473,7 @@
   "c3efcb7958d35246": "Zapisz mimo to",
   "db2d3157d47dd6ec": "Wypróbuj",
   "162b699cf1dbc0dc": "Część jest ukryta. Wpisz całość od nowa.",
+  "26d8a32dad9a13ca": ["Nazwa stanu ", ["name"]],
   "3ffea7066a0a8e12": "Ta nazwa jest za długa.",
   "c8e45b3fda9e4b62": "Wpisz nazwę.",
   "f33555f8ef9924ba": "Nic nie odpowiada pod jego adresem. Yunoo zachowuje logowanie.",

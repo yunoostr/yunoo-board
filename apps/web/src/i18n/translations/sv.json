@@ -6165,6 +6165,7 @@
     " och ta med de lokala filer som git inte spårar."
   ],
   "77494a56d6315a2e": "Klona via",
+  "436c7c8ee0f0a482": "Lägg till ett tillstånd",
   "1c7a3992dd8e38af": "Kopiera ignorerade filer",
   "7d4bb884e519b298": "Filerna kopieras när kloningen är klar. Mappar som git ignorerar helt, som node_modules, utelämnas.",
   "10da7d087cc8511f": "Stäng",
@@ -9130,6 +9131,7 @@
   "43183d639174802a": "Ger boten rättigheter",
   "e6d35cfef85fd311": "Kör kommandon av sig själv",
   "3413b68f5f79db92": "Läs varje fil: Yunoo kan inte avgöra om en skill är säker.",
+  "80fb0ccf30e8d63a": "Tillstånd",
   "7ce35dfd07546e03": [
     "Kopierad som den är från commit ",
     {
@@ -11560,6 +11562,7 @@
   "72cf0ab29a45c884": "okänt fel",
   "86b415033575912d": "Det gick inte att skapa.",
   "712210c2da0cba5e": "Din första bot",
+  "4c53e22e39267d0f": ["Tillstånd ", ["number"]],
   "a611745974723093": ["Du kan inte skapa botar i ", ["environment"], "."],
   "ce46b6108c889e99": ["Dess mapp, uppgifter och post finns i ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -12847,6 +12850,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Stoppar...",
+  "b1d9413eab17e251": "Normal",
   "4bf9327818b58241": "Stoppa",
   "b39e709c216e32ce": [
     "Den här tråden kördes senast på ",
@@ -13555,6 +13559,14 @@
   ],
   "46119b67f9a0235a": ["Återupptas ", ["time"]],
   "d476966d0432c477": ["Återställdes ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " kopia visar det."], "other": [["count"], " kopior visar det."] }
+    ],
+    " Välj tillståndet som ska visas i stället. Kopiornas egna texter och färger finns kvar."
+  ],
   "48ccf4190b671dc7": ["Återställs ", ["time"]],
   "80dfbd830cae1af9": "Återställningstiden är inte tillgänglig; försök igen manuellt",
   "79a3055f03746fc2": "Användningsgränsen för ChatGPT har nåtts",
@@ -14164,6 +14176,7 @@
   "b7fc3c8b11777d62": ["Öppna ", ["name"]],
   "c85769280573010d": ["Starta ", ["name"]],
   "3e25582e410be2d4": "Öppna",
+  "3bfe1e8e2771791b": "Tillstånd att visa i stället",
   "106257ae43a893f4": "Starta",
   "72bf1ab52466d9a7": "Stäng enhetsfel",
   "b3f6e86612461e0c": [
@@ -15435,6 +15448,7 @@
   "882a7614e3caa566": "Länka till den här tråden",
   "bdb2f1444e74c895": "Länka ärendet till en tråd",
   "0b5fd614f5e2d41c": "Öppet",
+  "a88e9dc928e6208a": ["Ta bort tillståndet ”", ["name"], "”?"],
   "aafd11c2573b140b": "Stängt",
   "80934a4c6acdae70": "Alla",
   "c2e2e420465925fb": "Alla personer",
@@ -21142,6 +21156,9 @@
   "7d01ccd5023dea7a": "Kontrollerar autentiseringsuppgifter och läser in modeller…",
   "1930483bf4818623": "Kontrollerar ditt konto…",
   "134a7d9754fc2217": "Slutför inloggningen i terminalen nedan.",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " variant"], "other": [["count"], " varianter"] }]
+  ],
   "effd613ec02d2f4c": "Ange dina autentiseringsuppgifter nedan.",
   "0739a81c1e02a6b3": "Inloggad.",
   "87db335d17f1a59a": "Söker efter inloggningsmetoder…",
@@ -23566,6 +23583,7 @@
   "a93110dedc086b1c": ["Avvisad · HTTP ", ["status"]],
   "1471c1a627424816": "Tidsgränsen överskreds",
   "ae8232a856c7a755": "OpenTelemetry-export",
+  "502c2928cca1b269": "Tillstånd",
   "56658a30ce5e5c0a": "Välj en miljö för att konfigurera dess telemetriexport.",
   "94c6908fba9b107a": "Sparat. Starta om servern för att tillämpa.",
   "9025be40db4cc87f": [
@@ -24720,6 +24738,7 @@
   "9664d6196205ab00": "exponera backend fjärr parkoppling lokal dator gränssnitt värd starta om",
   "e40a92cba662a890": "serve magicdns slutpunkt fjärr säkert nätverk",
   "da569a02e37e8e7a": "windows subsystem linux distro andra server projekt stoppa windows backend starta om bara wsl",
+  "137adfe616a23567": ["Ta bort tillståndet ", ["name"]],
   "cbd886a9eb4918dc": "MCP-URL",
   "7d0153532b939385": "externa agenter chatgpt claude codex molnbaserad bot oauth server adress kopiera",
   "918229b38ab2c831": "Förhandsgranskningstunnel",
@@ -27269,6 +27288,7 @@
   "c3efcb7958d35246": "Spara ändå",
   "db2d3157d47dd6ec": "Testa",
   "162b699cf1dbc0dc": "En del är dold. Skriv om allt.",
+  "26d8a32dad9a13ca": ["Namn på tillståndet ", ["name"]],
   "3ffea7066a0a8e12": "Namnet är för långt.",
   "c8e45b3fda9e4b62": "Ange ett namn.",
   "f33555f8ef9924ba": "Inget svarar på dess adress. Yunoo behåller inloggningen.",

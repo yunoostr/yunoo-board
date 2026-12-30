@@ -6235,6 +6235,7 @@
     " et apporter les fichiers locaux que git ne suit pas."
   ],
   "77494a56d6315a2e": "Cloner via",
+  "436c7c8ee0f0a482": "Ajouter un état",
   "1c7a3992dd8e38af": "Copier les fichiers ignorés",
   "7d4bb884e519b298": "Les fichiers sont copiés une fois le clonage terminé. Les dossiers entièrement ignorés par git, comme node_modules, sont exclus.",
   "10da7d087cc8511f": "Fermer",
@@ -9221,6 +9222,7 @@
   "43183d639174802a": "Donne des droits au bot",
   "e6d35cfef85fd311": "Lance des commandes tout seul",
   "3413b68f5f79db92": "Lisez chaque fichier : Yunoo ne peut pas dire si un skill est sûr.",
+  "80fb0ccf30e8d63a": "État",
   "7ce35dfd07546e03": [
     "Copié tel quel depuis le commit ",
     {
@@ -11720,6 +11722,7 @@
   "72cf0ab29a45c884": "erreur inconnue",
   "86b415033575912d": "Impossible de créer.",
   "712210c2da0cba5e": "Votre premier bot",
+  "4c53e22e39267d0f": ["État ", ["number"]],
   "a611745974723093": ["Vous ne pouvez pas créer de bots sur ", ["environment"], "."],
   "ce46b6108c889e99": ["Son dossier, ses tâches et son courrier vivent sur ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -13013,6 +13016,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Arrêt...",
+  "b1d9413eab17e251": "Normal",
   "4bf9327818b58241": "Arrêter",
   "b39e709c216e32ce": [
     "Ce fil a tourné pour la dernière fois sur ",
@@ -13721,6 +13725,18 @@
   ],
   "46119b67f9a0235a": ["Reprise ", ["time"]],
   "d476966d0432c477": ["Réinitialisé ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie l’affiche."],
+        "many": [["count"], " copies l’affichent."],
+        "other": [["count"], " copies l’affichent."]
+      }
+    ],
+    " Choisissez l’état à afficher à la place. Leurs propres textes et couleurs restent."
+  ],
   "48ccf4190b671dc7": ["Réinitialisation ", ["time"]],
   "80dfbd830cae1af9": "Heure de réinitialisation indisponible ; réessayez manuellement",
   "79a3055f03746fc2": "Limite d’utilisation ChatGPT atteinte",
@@ -14346,6 +14362,7 @@
   "b7fc3c8b11777d62": ["Ouvrir ", ["name"]],
   "c85769280573010d": ["Démarrer ", ["name"]],
   "3e25582e410be2d4": "Ouvrir",
+  "3bfe1e8e2771791b": "État à afficher à la place",
   "106257ae43a893f4": "Démarrer",
   "72bf1ab52466d9a7": "Ignorer l’erreur de l’appareil",
   "b3f6e86612461e0c": [
@@ -15646,6 +15663,7 @@
   "882a7614e3caa566": "Associer à ce fil",
   "bdb2f1444e74c895": "Associer le ticket à un fil",
   "0b5fd614f5e2d41c": "Ouvert",
+  "a88e9dc928e6208a": ["Supprimer l’état « ", ["name"], " » ?"],
   "aafd11c2573b140b": "Fermé",
   "80934a4c6acdae70": "Tous",
   "c2e2e420465925fb": "Tout le monde",
@@ -21441,6 +21459,17 @@
   "7d01ccd5023dea7a": "Vérification des identifiants et chargement des modèles…",
   "1930483bf4818623": "Vérification de votre compte…",
   "134a7d9754fc2217": "Terminez la connexion dans le terminal ci-dessous.",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " variante"],
+        "many": [["count"], " variantes"],
+        "other": [["count"], " variantes"]
+      }
+    ]
+  ],
   "effd613ec02d2f4c": "Saisissez vos identifiants ci-dessous.",
   "0739a81c1e02a6b3": "Connecté.",
   "87db335d17f1a59a": "Recherche des méthodes de connexion…",
@@ -23886,6 +23915,7 @@
   "a93110dedc086b1c": ["Refusé · HTTP ", ["status"]],
   "1471c1a627424816": "Délai dépassé",
   "ae8232a856c7a755": "Export OpenTelemetry",
+  "502c2928cca1b269": "États",
   "56658a30ce5e5c0a": "Choisissez un environnement pour configurer ses exports de télémétrie.",
   "94c6908fba9b107a": "Enregistré. Redémarrez le serveur pour appliquer.",
   "9025be40db4cc87f": [
@@ -25068,6 +25098,7 @@
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "e40a92cba662a890": "serve magicdns point de terminaison distant sécurisé réseau",
   "da569a02e37e8e7a": "windows sous-système linux distribution second serveur projets arrêter backend windows redémarrer wsl uniquement",
+  "137adfe616a23567": ["Supprimer l’état ", ["name"]],
   "cbd886a9eb4918dc": "URL MCP",
   "7d0153532b939385": "agents externes chatgpt claude codex hébergé bot oauth serveur adresse copier",
   "918229b38ab2c831": "Tunnel d’aperçu",
@@ -27661,6 +27692,7 @@
   "c3efcb7958d35246": "Enregistrer quand même",
   "db2d3157d47dd6ec": "Essayer",
   "162b699cf1dbc0dc": "Une partie est cachée. Réécrivez le tout.",
+  "26d8a32dad9a13ca": ["Nom de l’état ", ["name"]],
   "3ffea7066a0a8e12": "Ce nom est trop long.",
   "c8e45b3fda9e4b62": "Donnez un nom.",
   "f33555f8ef9924ba": "Rien ne répond à son adresse. Yunoo garde sa connexion.",

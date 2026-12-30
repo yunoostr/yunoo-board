@@ -6208,6 +6208,7 @@
     " e traga os arquivos locais que o git não rastreia."
   ],
   "77494a56d6315a2e": "Clonar via",
+  "436c7c8ee0f0a482": "Adicionar um estado",
   "1c7a3992dd8e38af": "Copiar arquivos ignorados",
   "7d4bb884e519b298": "Os arquivos são copiados depois que o clone termina. Pastas que o git ignora por inteiro, como node_modules, ficam de fora.",
   "10da7d087cc8511f": "Fechar",
@@ -9218,6 +9219,7 @@
   "43183d639174802a": "Dá permissões ao bot",
   "e6d35cfef85fd311": "Executa comandos sozinho",
   "3413b68f5f79db92": "Leia cada arquivo: o Yunoo não consegue dizer se um skill é seguro.",
+  "80fb0ccf30e8d63a": "Estado",
   "7ce35dfd07546e03": [
     "Copiado tal como está do commit ",
     {
@@ -11674,6 +11676,7 @@
   "72cf0ab29a45c884": "erro desconhecido",
   "86b415033575912d": "Não foi possível criar.",
   "712210c2da0cba5e": "Seu primeiro bot",
+  "4c53e22e39267d0f": ["Estado ", ["number"]],
   "a611745974723093": ["Você não pode criar bots em ", ["environment"], "."],
   "ce46b6108c889e99": ["A pasta, as tarefas e o e-mail dele ficam em ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -12953,6 +12956,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Parando...",
+  "b1d9413eab17e251": "Normal",
   "4bf9327818b58241": "Parar",
   "b39e709c216e32ce": [
     "Esta thread rodou por último em ",
@@ -13660,6 +13664,18 @@
   ],
   "46119b67f9a0235a": ["Retoma ", ["time"]],
   "d476966d0432c477": ["Renovado ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia o mostra."],
+        "many": [["count"], " cópias o mostram."],
+        "other": [["count"], " cópias o mostram."]
+      }
+    ],
+    " Escolha o estado a mostrar no lugar. Os textos e as cores próprios das cópias ficam."
+  ],
   "48ccf4190b671dc7": ["Renova ", ["time"]],
   "80dfbd830cae1af9": "Horário de renovação indisponível; tente novamente manualmente",
   "79a3055f03746fc2": "Limite de uso do ChatGPT atingido",
@@ -14278,6 +14294,7 @@
   "b7fc3c8b11777d62": ["Abrir ", ["name"]],
   "c85769280573010d": ["Iniciar ", ["name"]],
   "3e25582e410be2d4": "Abrir",
+  "3bfe1e8e2771791b": "Estado a mostrar no lugar",
   "106257ae43a893f4": "Iniciar",
   "72bf1ab52466d9a7": "Dispensar erro do dispositivo",
   "b3f6e86612461e0c": [
@@ -15573,6 +15590,7 @@
   "882a7614e3caa566": "Vincular a esta thread",
   "bdb2f1444e74c895": "Vincular a issue a uma thread",
   "0b5fd614f5e2d41c": "Aberta",
+  "a88e9dc928e6208a": ["Excluir o estado “", ["name"], "”?"],
   "aafd11c2573b140b": "Fechada",
   "80934a4c6acdae70": "Todas",
   "c2e2e420465925fb": "Todos",
@@ -21331,6 +21349,17 @@
   "7d01ccd5023dea7a": "Verificando credenciais e carregando modelos…",
   "1930483bf4818623": "Verificando sua conta…",
   "134a7d9754fc2217": "Conclua o login no terminal abaixo.",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " variante"],
+        "many": [["count"], " variantes"],
+        "other": [["count"], " variantes"]
+      }
+    ]
+  ],
   "effd613ec02d2f4c": "Informe suas credenciais abaixo.",
   "0739a81c1e02a6b3": "Conectado.",
   "87db335d17f1a59a": "Descobrindo métodos de login…",
@@ -23753,6 +23782,7 @@
   "a93110dedc086b1c": ["Rejeitado · HTTP ", ["status"]],
   "1471c1a627424816": "Tempo esgotado",
   "ae8232a856c7a755": "Exportação OpenTelemetry",
+  "502c2928cca1b269": "Estados",
   "56658a30ce5e5c0a": "Escolha um ambiente para configurar as exportações de telemetria dele.",
   "94c6908fba9b107a": "Salvo. Reinicie o servidor para aplicar.",
   "9025be40db4cc87f": [
@@ -24910,6 +24940,7 @@
   "9664d6196205ab00": "expor backend remoto pareamento máquina local interfaces host reiniciar",
   "e40a92cba662a890": "serve magicdns endpoint remoto seguro rede",
   "da569a02e37e8e7a": "windows subsystem linux distro segundo servidor projetos parar backend do windows reiniciar só wsl",
+  "137adfe616a23567": ["Excluir o estado ", ["name"]],
   "cbd886a9eb4918dc": "URL do MCP",
   "7d0153532b939385": "agentes externos chatgpt claude codex hospedado bot oauth servidor endereço copiar",
   "918229b38ab2c831": "Túnel de pré-visualização",
@@ -27491,6 +27522,7 @@
   "c3efcb7958d35246": "Salvar mesmo assim",
   "db2d3157d47dd6ec": "Testar",
   "162b699cf1dbc0dc": "Uma parte está oculta. Escreva tudo de novo.",
+  "26d8a32dad9a13ca": ["Nome do estado ", ["name"]],
   "3ffea7066a0a8e12": "Este nome é longo demais.",
   "c8e45b3fda9e4b62": "Digite um nome.",
   "f33555f8ef9924ba": "Nada responde no endereço dele. O Yunoo mantém o login.",

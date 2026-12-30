@@ -6262,6 +6262,7 @@
     " klonen und die lokalen Dateien mitnehmen, die git nicht verfolgt."
   ],
   "77494a56d6315a2e": "Klonen über",
+  "436c7c8ee0f0a482": "Zustand hinzufügen",
   "1c7a3992dd8e38af": "Ignorierte Dateien kopieren",
   "7d4bb884e519b298": "Dateien werden nach dem Klonen kopiert. Ordner, die git komplett ignoriert, etwa node_modules, werden ausgelassen.",
   "10da7d087cc8511f": "Schließen",
@@ -9247,6 +9248,7 @@
   "43183d639174802a": "Gibt dem Bot Rechte",
   "e6d35cfef85fd311": "Führt selbst Befehle aus",
   "3413b68f5f79db92": "Lesen Sie jede Datei: Yunoo kann nicht sagen, ob ein Skill sicher ist.",
+  "80fb0ccf30e8d63a": "Zustand",
   "7ce35dfd07546e03": [
     "Unverändert aus Commit ",
     {
@@ -11772,6 +11774,7 @@
   "72cf0ab29a45c884": "unbekannter Fehler",
   "86b415033575912d": "Erstellen fehlgeschlagen.",
   "712210c2da0cba5e": "Dein erster Bot",
+  "4c53e22e39267d0f": ["Zustand ", ["number"]],
   "a611745974723093": ["Du kannst auf ", ["environment"], " keine Bots erstellen."],
   "ce46b6108c889e99": [
     "Sein Ordner, seine Aufgaben und seine Post liegen auf ",
@@ -13083,6 +13086,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Wird gestoppt...",
+  "b1d9413eab17e251": "Normal",
   "4bf9327818b58241": "Stoppen",
   "b39e709c216e32ce": [
     "Dieser Thread lief zuletzt auf ",
@@ -13814,6 +13818,14 @@
   ],
   "46119b67f9a0235a": ["Wird ", ["time"], " fortgesetzt"],
   "d476966d0432c477": ["Wurde ", ["time"], " zurückgesetzt"],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Kopie zeigt ihn."], "other": [["count"], " Kopien zeigen ihn."] }
+    ],
+    " Wähle den Zustand, der stattdessen gezeigt wird. Eigene Texte und Farben bleiben."
+  ],
   "48ccf4190b671dc7": ["Wird ", ["time"], " zurückgesetzt"],
   "80dfbd830cae1af9": "Zeitpunkt der Zurücksetzung nicht verfügbar; manuell erneut versuchen",
   "79a3055f03746fc2": "ChatGPT-Nutzungslimit erreicht",
@@ -14430,6 +14442,7 @@
   "b7fc3c8b11777d62": [["name"], " öffnen"],
   "c85769280573010d": [["name"], " starten"],
   "3e25582e410be2d4": "Öffnen",
+  "3bfe1e8e2771791b": "Stattdessen gezeigter Zustand",
   "106257ae43a893f4": "Starten",
   "72bf1ab52466d9a7": "Gerätefehler schließen",
   "b3f6e86612461e0c": [
@@ -15739,6 +15752,7 @@
   "882a7614e3caa566": "Mit diesem Thread verknüpfen",
   "bdb2f1444e74c895": "Issue mit einem Thread verknüpfen",
   "0b5fd614f5e2d41c": "Offen",
+  "a88e9dc928e6208a": ["Zustand „", ["name"], "“ löschen?"],
   "aafd11c2573b140b": "Geschlossen",
   "80934a4c6acdae70": "Alle",
   "c2e2e420465925fb": "Alle Personen",
@@ -21459,6 +21473,9 @@
   "7d01ccd5023dea7a": "Anmeldedaten werden geprüft und Modelle geladen…",
   "1930483bf4818623": "Dein Konto wird geprüft…",
   "134a7d9754fc2217": "Schließe die Anmeldung im Terminal unten ab.",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " Variante"], "other": [["count"], " Varianten"] }]
+  ],
   "effd613ec02d2f4c": "Gib unten deine Anmeldedaten ein.",
   "0739a81c1e02a6b3": "Angemeldet.",
   "87db335d17f1a59a": "Anmeldemethoden werden ermittelt…",
@@ -23884,6 +23901,7 @@
   "a93110dedc086b1c": ["Abgelehnt · HTTP ", ["status"]],
   "1471c1a627424816": "Zeitüberschreitung",
   "ae8232a856c7a755": "OpenTelemetry-Export",
+  "502c2928cca1b269": "Zustände",
   "56658a30ce5e5c0a": "Wähle eine Umgebung, um ihre Telemetrie-Exporte zu konfigurieren.",
   "94c6908fba9b107a": "Gespeichert. Starte den Server neu, um es anzuwenden.",
   "9025be40db4cc87f": [
@@ -25045,6 +25063,7 @@
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "e40a92cba662a890": "serve magicdns endpunkt remote sicher netzwerk",
   "da569a02e37e8e7a": "windows subsystem linux distro zweiter server projekte stoppen windows backend neustart nur wsl",
+  "137adfe616a23567": ["Zustand ", ["name"], " löschen"],
   "cbd886a9eb4918dc": "MCP-URL",
   "7d0153532b939385": "externe Agenten chatgpt claude codex gehostet Bot oauth Server Adresse kopieren",
   "918229b38ab2c831": "Vorschau-Tunnel",
@@ -27648,6 +27667,7 @@
   "c3efcb7958d35246": "Trotzdem speichern",
   "db2d3157d47dd6ec": "Testen",
   "162b699cf1dbc0dc": "Ein Teil davon ist verborgen. Schreiben Sie alles neu.",
+  "26d8a32dad9a13ca": ["Name des Zustands ", ["name"]],
   "3ffea7066a0a8e12": "Dieser Name ist zu lang.",
   "c8e45b3fda9e4b62": "Geben Sie einen Namen ein.",
   "f33555f8ef9924ba": "Unter seiner Adresse antwortet nichts. Yunoo behält die Anmeldung.",

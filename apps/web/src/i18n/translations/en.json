@@ -6096,6 +6096,7 @@
     " and bring the local files git does not track."
   ],
   "77494a56d6315a2e": "Clone over",
+  "436c7c8ee0f0a482": "Add a state",
   "1c7a3992dd8e38af": "Copy ignored files",
   "7d4bb884e519b298": "Files are copied after the clone finishes. Folders git ignores whole, like node_modules, are left out.",
   "10da7d087cc8511f": "Close",
@@ -9051,6 +9052,7 @@
   "43183d639174802a": "Gives the bot rights",
   "e6d35cfef85fd311": "Runs commands by itself",
   "3413b68f5f79db92": "Read each file: Yunoo cannot tell whether a skill is safe.",
+  "80fb0ccf30e8d63a": "State",
   "7ce35dfd07546e03": [
     "Copied as it is from commit ",
     {
@@ -11458,6 +11460,7 @@
   "72cf0ab29a45c884": "unknown error",
   "86b415033575912d": "Could not create.",
   "712210c2da0cba5e": "Your first bot",
+  "4c53e22e39267d0f": ["State ", ["number"]],
   "a611745974723093": ["You can't create bots on ", ["environment"], "."],
   "ce46b6108c889e99": ["Its folder, tasks and mail live on ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -12709,6 +12712,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Stopping...",
+  "b1d9413eab17e251": "Normal",
   "4bf9327818b58241": "Stop",
   "b39e709c216e32ce": [
     "This thread last ran on ",
@@ -13413,6 +13417,14 @@
   ],
   "46119b67f9a0235a": ["Resumes ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " copy shows it."], "other": [["count"], " copies show it."] }
+    ],
+    " Choose the state to show instead. Texts and colors of their own stay."
+  ],
   "48ccf4190b671dc7": ["Resets ", ["time"]],
   "80dfbd830cae1af9": "Reset time unavailable; retry manually",
   "79a3055f03746fc2": "ChatGPT usage limit reached",
@@ -14011,6 +14023,7 @@
   "b7fc3c8b11777d62": ["Open ", ["name"]],
   "c85769280573010d": ["Start ", ["name"]],
   "3e25582e410be2d4": "Open",
+  "3bfe1e8e2771791b": "State to show instead",
   "106257ae43a893f4": "Start",
   "72bf1ab52466d9a7": "Dismiss device error",
   "b3f6e86612461e0c": [
@@ -15274,6 +15287,7 @@
   "882a7614e3caa566": "Link to this thread",
   "bdb2f1444e74c895": "Link issue to a thread",
   "0b5fd614f5e2d41c": "Open",
+  "a88e9dc928e6208a": ["Delete the state “", ["name"], "”?"],
   "aafd11c2573b140b": "Closed",
   "80934a4c6acdae70": "All",
   "c2e2e420465925fb": "Everyone",
@@ -21007,6 +21021,9 @@
   "7d01ccd5023dea7a": "Checking credentials and loading models…",
   "1930483bf4818623": "Checking your account…",
   "134a7d9754fc2217": "Complete sign-in in the terminal below.",
+  "b1cc6cc12d36aa13": [
+    ["count", "plural", { "one": [["count"], " variant"], "other": [["count"], " variants"] }]
+  ],
   "effd613ec02d2f4c": "Enter your credentials below.",
   "0739a81c1e02a6b3": "Signed in.",
   "87db335d17f1a59a": "Discovering sign-in methods…",
@@ -23408,6 +23425,7 @@
   "a93110dedc086b1c": ["Rejected · HTTP ", ["status"]],
   "1471c1a627424816": "Timed out",
   "ae8232a856c7a755": "OpenTelemetry export",
+  "502c2928cca1b269": "States",
   "56658a30ce5e5c0a": "Choose one environment to configure its telemetry exports.",
   "94c6908fba9b107a": "Saved. Restart the server to apply.",
   "9025be40db4cc87f": [
@@ -24535,6 +24553,7 @@
   "9664d6196205ab00": "expose backend remote pairing local machine interfaces host restart",
   "e40a92cba662a890": "serve magicdns endpoint remote secure network",
   "da569a02e37e8e7a": "windows subsystem linux distro second server projects stop windows backend restart wsl only",
+  "137adfe616a23567": ["Delete the state ", ["name"]],
   "cbd886a9eb4918dc": "MCP URL",
   "7d0153532b939385": "outside agents chatgpt claude codex hosted bot oauth server address copy",
   "918229b38ab2c831": "Preview tunnel",
@@ -27054,6 +27073,7 @@
   "c3efcb7958d35246": "Save anyway",
   "db2d3157d47dd6ec": "Try",
   "162b699cf1dbc0dc": "Part of this is hidden. Write the whole again.",
+  "26d8a32dad9a13ca": ["Name of the state ", ["name"]],
   "3ffea7066a0a8e12": "This name is too long.",
   "c8e45b3fda9e4b62": "Enter a name.",
   "f33555f8ef9924ba": "Nothing answers at its address. Yunoo still holds its sign-in.",
