@@ -254,6 +254,7 @@ import * as AcpRegistrySupport from "@yunoo/provider-acp-registry/server/AcpRegi
 import * as AcpRegistryRuntimeCoordinator from "@yunoo/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import { botProtection, type BotProtectionServices } from "./protect/botProtection.ts";
+import * as ProtectionSetup from "./protect/ProtectionSetup.ts";
 import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
@@ -1242,6 +1243,7 @@ const SPLIT_WS_RPC_PREFIXES = [
 ] as const;
 const BOT_WS_RPC_PREFIXES = [
   "bots",
+  "botProtection",
   "automations",
   "workflows",
   "apps",
@@ -2147,6 +2149,7 @@ export const layerWsRpc = (
       const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
       const providerAuth = yield* ProviderAuthService.ProviderAuthService;
       const protection = yield* Effect.context<BotProtectionServices>();
+      const protectionSetup = yield* ProtectionSetup.ProtectionSetup;
       const providerInstallation = yield* ProviderInstallation.ProviderInstallation;
       const config = yield* ServerConfig.ServerConfig;
       const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
@@ -3500,6 +3503,10 @@ export const layerWsRpc = (
         [WS_METHODS.pushSetKinds]: (input) => pushDevices.setKinds(currentSessionId, input),
         [WS_METHODS.designSubscribe]: (input) => designFiles.events(input.target),
         [WS_METHODS.designApply]: (input) => designFiles.apply(input, { type: "owner" }),
+        [WS_METHODS.designVersions]: (input) => designFiles.versions(input.target),
+        [WS_METHODS.designReadVersion]: (input) => designFiles.readVersion(input),
+        [WS_METHODS.designRestoreVersion]: (input) => designFiles.restoreVersion(input),
+        [WS_METHODS.designCopyVersion]: (input) => designFiles.copyVersion(input),
         [WS_METHODS.yunooIssuesList]: (input) =>
           yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),
         [WS_METHODS.yunooIssuesSubscribe]: (_input) => yunooIssues.events,
@@ -3520,6 +3527,7 @@ export const layerWsRpc = (
               message: "This exchange is no longer waiting for you.",
             }),
           ),
+        [WS_METHODS.botsHandleSilentTask]: (input) => botMail.handleSilentTask(input),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
@@ -3898,6 +3906,9 @@ export const layerWsRpc = (
           providerAuth.subscribe(input, currentSessionId),
         [WS_METHODS.botProtectionSubscribe]: () =>
           botProtection.pipe(Stream.provideContext(protection)),
+        [WS_METHODS.botProtectionTurnOn]: () => protectionSetup.turnOn,
+        [WS_METHODS.botProtectionTurnOff]: () => protectionSetup.turnOff,
+        [WS_METHODS.botProtectionCancel]: () => protectionSetup.cancel,
         [WS_METHODS.providerInstallStart]: (input) => providerInstallation.start(input),
         [WS_METHODS.providerInstallCancel]: (input) => providerInstallation.cancel(input),
         [WS_METHODS.providerInstallSubscribe]: (input) => providerInstallation.subscribe(input),

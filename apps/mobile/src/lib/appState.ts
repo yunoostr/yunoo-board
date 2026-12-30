@@ -70,3 +70,30 @@ export function readReduceMotionEnabled(): boolean {
 export function useReduceMotionEnabled(): boolean {
   return useSyncExternalStore(subscribeReduceMotion, readReduceMotionEnabled);
 }
+
+let screenReaderEnabled = false;
+const screenReaderListeners = new Set<Listener>();
+let observingScreenReader = false;
+
+function setScreenReaderEnabled(next: boolean) {
+  if (next === screenReaderEnabled) return;
+  screenReaderEnabled = next;
+  for (const listener of screenReaderListeners) listener();
+}
+
+function subscribeScreenReader(onChange: Listener): () => void {
+  screenReaderListeners.add(onChange);
+  if (!observingScreenReader) {
+    observingScreenReader = true;
+    AccessibilityInfo.addEventListener("screenReaderChanged", setScreenReaderEnabled);
+    void AccessibilityInfo.isScreenReaderEnabled().then(setScreenReaderEnabled, () => undefined);
+  }
+  return () => {
+    screenReaderListeners.delete(onChange);
+  };
+}
+
+/** VoiceOver or TalkBack is on, so what a long press opens needs a button of its own. */
+export function useScreenReaderEnabled(): boolean {
+  return useSyncExternalStore(subscribeScreenReader, () => screenReaderEnabled);
+}

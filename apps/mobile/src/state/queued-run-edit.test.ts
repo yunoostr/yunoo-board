@@ -3,12 +3,16 @@ import { Atom } from "effect/reactivity";
 import {
   ChatAttachmentId,
   ComposerContextId,
+  EnvironmentId,
   MessageId,
   RunId,
+  ThreadId,
+  TurnItemId,
   type ChatAttachment,
   type ComposerContextRecord,
   type OrchestrationMessageContext,
 } from "@yunoo/contracts";
+import { messageWithReply, responseContextRecord } from "@yunoo/client-runtime/message-reply";
 import { appAtomRegistry } from "./atom-registry";
 import {
   beginQueuedRunEdit,
@@ -153,6 +157,43 @@ describe("beginQueuedRunEdit", () => {
     expect(appAtomRegistry.get(threadComposerErrorsAtom)[threadKey]?.message).toBe(
       "That message already started. Your edit is back in the composer.",
     );
+  });
+
+  it("shows the reply above the field, and gives it back with the recovered text", async () => {
+    await waitForComposerDraftsLoaded();
+    const threadKey = "env-exit:thread-reply";
+    const runId = RunId.make("run-1");
+    const runs = Atom.make<ReadonlyArray<{ readonly id: RunId; readonly status: string }> | null>([
+      { id: runId, status: "queued" },
+    ]);
+    const replyTo = responseContextRecord({
+      citation: {
+        version: 1,
+        environmentId: EnvironmentId.make("env-exit"),
+        threadId: ThreadId.make("thread-reply"),
+        messageId: MessageId.make("message-0"),
+        text: "Seven sign-ups cover it.",
+        prefix: "",
+        suffix: "",
+        start: 0,
+        end: 24,
+      },
+      itemId: TurnItemId.make("item-0"),
+      subagents: [],
+    });
+    const sent = messageWithReply("original", undefined, replyTo);
+    beginQueuedRunEdit(
+      threadKey,
+      { ...edit([]), originalText: sent.text, ...(sent.context ? { context: sent.context } : {}) },
+      runs,
+    );
+    const editKey = queuedEditDraftKey(threadKey, runId);
+    expect(getComposerDraftSnapshot(editKey)).toMatchObject({ text: "original", replyTo });
+
+    setComposerDraftText(editKey, "revised");
+    appAtomRegistry.set(runs, [{ id: runId, status: "running" }]);
+    await flushComposerDrafts();
+    expect(getComposerDraftSnapshot(threadKey)).toMatchObject({ text: "revised", replyTo });
   });
 
   it("ends a changed edit when its run starts, without the thread's composer mounted", () => {

@@ -510,6 +510,7 @@ export const make = Effect.gen(function* () {
             name,
             args,
             env,
+            shared,
           });
       if (bot !== undefined)
         return {

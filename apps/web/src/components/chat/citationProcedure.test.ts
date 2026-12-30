@@ -4,9 +4,8 @@ import type { TimelineEntry } from "../../session-logic";
 import {
   type CitedThreadSnapshot,
   citedThreadSnapshot,
-  loadCitedHistory,
-  resolveCitationPhase,
-} from "./citationProcedure";
+} from "@yunoo/client-runtime/state/cited-thread";
+import { loadCitedHistory, resolveCitationPhase } from "./citationProcedure";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 function scriptedHistory(snapshots: ReadonlyArray<CitedThreadSnapshot | null>) {

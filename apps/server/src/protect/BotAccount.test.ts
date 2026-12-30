@@ -4,6 +4,7 @@ import * as NodeOS from "node:os";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProviderDriverKind, type ProviderInstanceConfig } from "@yunoo/contracts";
+import { AgentScope } from "@yunoo/shared/AgentScope";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -13,6 +14,9 @@ import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
+import { makeCodexAppServerSpawnCommand } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import * as AgentScopes from "../process/agentScope.ts";
+import * as ProviderProcesses from "../process/providerProcesses.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as BotAccount from "./BotAccount.ts";
 import { givenRoot, givenServerRoot } from "./botFolders.ts";
@@ -412,6 +416,60 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       assert.isFalse(account.bound("bot"));
       sudoWorks = true;
     }).pipe(Effect.provide(layer(true))),
+  );
+
+  it.effect("stops an agent process two threads share with its session, not with one of them", () =>
+    Effect.gen(function* () {
+      sudoWorks = true;
+      const account = yield* BotAccount.BotAccount;
+      const scope = yield* AgentScopes.make.pipe(
+        Effect.provide(runner),
+        Effect.provideService(ProviderProcesses.ProviderProcesses, { hasOtherLiveOwner: false }),
+        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provideService(HostProcess.Environment, { PATH: "/usr/bin:/bin" }),
+      );
+      const providerSessionId = "session-shared";
+      const prepare = (threadId: string, driver: "claudeAgent" | "codex") =>
+        account.prepare({ threadId, providerSessionId, botThread: true, driver, cwd: botsFolder });
+      const launch = (threadId: string) =>
+        makeCodexAppServerSpawnCommand({ command: "codex", args: ["app-server"], threadId }).pipe(
+          Effect.provideService(AgentScope, scope),
+          Effect.provideService(HostProcess.Platform, "linux"),
+          Effect.map(({ unit }) => unit!),
+        );
+      const stopped = (unit: string) => runs.some(({ args }) => args.includes(unit));
+
+      yield* prepare("opener", "codex");
+      yield* prepare("other", "codex");
+      const shared = yield* launch("opener");
+      runs.length = 0;
+      assert.isFalse(yield* scope.kill("opener"));
+      assert.isFalse(yield* scope.kill("other"));
+      assert.isFalse(stopped(shared), "the other thread lost its agent");
+      // The thread that opened it leaves, then the session closes late.
+      account.release(providerSessionId, "opener");
+      yield* account.killSession(providerSessionId);
+      assert.isTrue(stopped(shared), "the process outlived its session");
+
+      // As the adapter's close does.
+      yield* prepare("opener", "codex");
+      const next = yield* launch("opener");
+      runs.length = 0;
+      yield* scope.stop(next);
+      assert.isTrue(stopped(next));
+
+      // A process of its own still ends with its thread.
+      yield* prepare("own", "claudeAgent");
+      const own = yield* scope.wrap({
+        command: "claude",
+        args: [],
+        name: "claude",
+        threadId: "own",
+      });
+      runs.length = 0;
+      assert.isTrue(yield* scope.kill("own"));
+      assert.isTrue(stopped(own.unit!));
+    }).pipe(Effect.scoped, Effect.provide(layer(true))),
   );
 
   it.effect("fails a bot's task rather than run it as the owner", () =>

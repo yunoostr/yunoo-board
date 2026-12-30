@@ -49,8 +49,8 @@ export const quote = (text: string) => {
       while (chars[index + run] === char) run += 1;
       const escaped = ESCAPES[char];
       if (escaped !== undefined) {
-        out += escaped;
-        index += 1;
+        out += escaped.repeat(run);
+        index += run;
       } else if (
         hidden(char) ||
         (address && code > 0x7e) ||
@@ -62,8 +62,8 @@ export const quote = (text: string) => {
         out += run >= RUN ? `\\u{${hex} ×${run}}` : `\\u{${hex}}`.repeat(run);
         index += run;
       } else {
-        out += char;
-        index += 1;
+        out += char.repeat(run);
+        index += run;
       }
     }
   }

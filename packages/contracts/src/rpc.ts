@@ -1,9 +1,14 @@
 import {
   DesignApplyInput,
   DesignApplyResult,
+  DesignCopyVersionInput,
   DesignError,
   DesignEvent,
+  DesignReadVersionInput,
+  DesignRestoreVersionInput,
   DesignSubscribeInput,
+  DesignVersions,
+  DesignVersionsInput,
 } from "./design.ts";
 import {
   AppAccessError,
@@ -103,7 +108,7 @@ import {
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
-import { BotProtectionState } from "./botProtection.ts";
+import { BotProtectionError, BotProtectionState } from "./botProtection.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -596,6 +601,8 @@ import {
   BotLayout,
   BotExchangeDecisionError,
   BotExchangeDecisionInput,
+  BotSilentTaskError,
+  BotSilentTaskInput,
   BotIdInput,
   BotImportSkillInput,
   BotList,
@@ -759,6 +766,9 @@ export const WS_METHODS = {
   providerAuthLogout: "provider.auth.logout",
   providerAuthSubscribe: "provider.auth.subscribe",
   botProtectionSubscribe: "botProtection.subscribe",
+  botProtectionTurnOn: "botProtection.turnOn",
+  botProtectionTurnOff: "botProtection.turnOff",
+  botProtectionCancel: "botProtection.cancel",
   providerInstallStart: "provider.install.start",
   providerInstallCancel: "provider.install.cancel",
   providerInstallSubscribe: "provider.install.subscribe",
@@ -999,6 +1009,7 @@ export const WS_METHODS = {
   botsSetLayout: "bots.setLayout",
   botMailSubscribe: "botMail.subscribe",
   botsDecideExchange: "bots.decideExchange",
+  botsHandleSilentTask: "bots.handleSilentTask",
   inboxList: "inbox.list",
   inboxSubscribe: "inbox.subscribe",
   inboxMarkRead: "inbox.markRead",
@@ -1019,6 +1030,10 @@ export const WS_METHODS = {
   yunooIssuesDecidePlan: "yunooIssues.decidePlan",
   designSubscribe: "design.subscribe",
   designApply: "design.apply",
+  designVersions: "design.versions",
+  designReadVersion: "design.readVersion",
+  designRestoreVersion: "design.restoreVersion",
+  designCopyVersion: "design.copyVersion",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -3289,6 +3304,24 @@ const WsBotProtectionSubscribeRpc = Rpc.make(WS_METHODS.botProtectionSubscribe, 
   stream: true,
 });
 
+/** Answers once it started: `botProtection.subscribe` says how it goes. */
+const WsBotProtectionTurnOnRpc = Rpc.make(WS_METHODS.botProtectionTurnOn, {
+  payload: Schema.Struct({}),
+  error: Schema.Union([BotProtectionError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** As `turnOn`: `setup.turnOff` says how it goes. */
+const WsBotProtectionTurnOffRpc = Rpc.make(WS_METHODS.botProtectionTurnOff, {
+  payload: Schema.Struct({}),
+  error: Schema.Union([BotProtectionError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** Gives up while nothing changed yet; does nothing once the password is given. */
+const WsBotProtectionCancelRpc = Rpc.make(WS_METHODS.botProtectionCancel, {
+  payload: Schema.Struct({}),
+  error: EnvironmentAuthorizationError,
+});
+
 const WsBotsListRpc = Rpc.make(WS_METHODS.botsList, {
   payload: Schema.Struct({}),
   success: BotList,
@@ -3686,6 +3719,11 @@ const WsBotsDecideExchangeRpc = Rpc.make(WS_METHODS.botsDecideExchange, {
   error: Schema.Union([BotExchangeDecisionError, EnvironmentAuthorizationError]),
 });
 
+const WsBotsHandleSilentTaskRpc = Rpc.make(WS_METHODS.botsHandleSilentTask, {
+  payload: BotSilentTaskInput,
+  error: Schema.Union([BotSilentTaskError, EnvironmentAuthorizationError]),
+});
+
 const InboxRpcError = Schema.Union([InboxStorageError, EnvironmentAuthorizationError]);
 
 const WsInboxListRpc = Rpc.make(WS_METHODS.inboxList, {
@@ -3817,6 +3855,31 @@ const WsDesignApplyRpc = Rpc.make(WS_METHODS.designApply, {
   error: DesignRpcError,
 });
 
+const WsDesignVersionsRpc = Rpc.make(WS_METHODS.designVersions, {
+  payload: DesignVersionsInput,
+  success: DesignVersions,
+  error: DesignRpcError,
+});
+
+const WsDesignReadVersionRpc = Rpc.make(WS_METHODS.designReadVersion, {
+  payload: DesignReadVersionInput,
+  success: DesignEvent,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignRestoreVersionRpc = Rpc.make(WS_METHODS.designRestoreVersion, {
+  payload: DesignRestoreVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
+const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
+  payload: DesignCopyVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -3898,6 +3961,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderAuthLogoutRpc,
   WsProviderAuthSubscribeRpc,
   WsBotProtectionSubscribeRpc,
+  WsBotProtectionTurnOnRpc,
+  WsBotProtectionTurnOffRpc,
+  WsBotProtectionCancelRpc,
   WsProviderInstallStartRpc,
   WsProviderInstallCancelRpc,
   WsProviderInstallSubscribeRpc,
@@ -4070,6 +4136,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetLayoutRpc,
   WsBotMailSubscribeRpc,
   WsBotsDecideExchangeRpc,
+  WsBotsHandleSilentTaskRpc,
   WsInboxListRpc,
   WsInboxSubscribeRpc,
   WsInboxMarkReadRpc,
@@ -4090,6 +4157,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesDecidePlanRpc,
   WsDesignSubscribeRpc,
   WsDesignApplyRpc,
+  WsDesignVersionsRpc,
+  WsDesignReadVersionRpc,
+  WsDesignRestoreVersionRpc,
+  WsDesignCopyVersionRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
