@@ -1,5 +1,5 @@
 import type { DesignElement } from "@yunoo/contracts";
-import { isDesignComponent, isDesignCopy } from "@yunoo/shared/designCopies";
+import { holdsDesignStates, isDesignComponent, isDesignCopy } from "@yunoo/shared/designCopies";
 import { msg, type Msg, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
@@ -77,7 +77,7 @@ const COPY: Kind = {
 const UNKNOWN: Kind = { label: msg({ context: "of a drawing" })`Element`, icon: ShapesIcon };
 
 export function elementKind(element: DesignElement): Kind {
-  if (isDesignComponent(element)) return COMPONENT;
+  if (isDesignComponent(element) || holdsDesignStates(element)) return COMPONENT;
   if (isDesignCopy(element)) return COPY;
   const { type, props } = element;
   const isArrow = type === "line" && (props.start === "arrow" || props.end === "arrow");
