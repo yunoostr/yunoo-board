@@ -33,6 +33,7 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 import {
+  canAnswerApproval,
   type PendingThreadRequests,
   type ThreadUserInputQuestion,
   onThreadRequestsResolved,
@@ -381,12 +382,8 @@ export function useSelectedThreadRequests() {
     ) {
       return;
     }
-    if (
-      activePendingApprovals.find((approval) => approval.requestId === requestId)
-        ?.responseCapability !== "live"
-    ) {
-      return;
-    }
+    const approval = activePendingApprovals.find((candidate) => candidate.requestId === requestId);
+    if (approval?.responseCapability !== "live" || !canAnswerApproval(approval, decision)) return;
 
     setRespondingApprovalId(requestId);
     const result = await respondToApproval({

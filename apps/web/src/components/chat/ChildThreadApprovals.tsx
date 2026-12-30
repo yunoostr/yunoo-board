@@ -25,6 +25,7 @@ import { AppCallCard } from "./AppCallCard";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
+import { useApprovalTextGuard } from "./useApprovalTextGuard";
 import { useNewComposerLayout } from "./useNewComposerLayout";
 
 export function ChildApproval({
@@ -48,8 +49,9 @@ export function ChildApproval({
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { approval } = entry;
+  const isMeant = useApprovalTextGuard(approval);
   const answer = async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => {
-    if (!canRespond || responding) return;
+    if (!canRespond || responding || !isMeant(decision)) return;
     setResponding(true);
     setError(null);
     const result = await respond({
@@ -119,6 +121,10 @@ export function ChildApproval({
           <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
+      ) : approval.detailPending ? (
+        <p>
+          <T>The text of this request has not arrived yet.</T>
+        </p>
       ) : (
         <ApprovalText text={approval.detail || approval.requestKind} />
       )}
@@ -140,6 +146,7 @@ export function ChildApproval({
           isResponding={responding}
           canRespond={approval.responseCapability === "live"}
           disabled={!canRespond}
+          refuseOnly={approval.detailPending === true}
           options={approval.options}
           onRespondToApproval={answer}
         />

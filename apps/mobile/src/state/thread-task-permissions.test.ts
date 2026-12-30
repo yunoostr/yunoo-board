@@ -604,6 +604,24 @@ describe("mobile task permissions", () => {
     expect(state.enqueue).not.toHaveBeenCalled();
   });
 
+  it("sends only a refusal while the text of an approval has not arrived", async () => {
+    state.grantedEnvironments.add("secondary");
+    const [approval] = state.pendingRequests.approvals;
+    state.pendingRequests = {
+      approvals: [{ ...approval!, detailPending: true }],
+      userInputs: [],
+    };
+    const requests = useSelectedThreadRequests();
+    await requests.onRespondToApproval(RuntimeRequestId.make("approval"), "accept");
+    await requests.onRespondToApproval(RuntimeRequestId.make("approval"), "acceptForSession");
+    expect(state.approve).not.toHaveBeenCalled();
+    await requests.onRespondToApproval(RuntimeRequestId.make("approval"), "decline");
+    expect(state.approve).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "secondary",
+      input: { threadId: "thread", requestId: "approval", decision: "decline" },
+    });
+  });
+
   it("rechecks the target environment before an approval response", async () => {
     state.grantedEnvironments.add("secondary");
     const requests = useSelectedThreadRequests();
