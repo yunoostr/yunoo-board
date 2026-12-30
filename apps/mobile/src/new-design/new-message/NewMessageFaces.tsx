@@ -145,7 +145,6 @@ function TeamFaces(props: { readonly locked: boolean }) {
             />
           );
         })}
-        {/* The phone's only way to make one, until the team's page has its own. */}
         <Tile
           label={gt`New bot`}
           name={gt`New bot`}
@@ -153,7 +152,7 @@ function TeamFaces(props: { readonly locked: boolean }) {
           large={large}
           disabled={props.locked}
           onPress={() =>
-            navigation.navigate("NewBot", environmentId === null ? {} : { environmentId })
+            navigation.navigate("NewBotPage", environmentId === null ? {} : { environmentId })
           }
         >
           <View
