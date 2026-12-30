@@ -195,6 +195,25 @@ export const pullRequest = decodeItem({
   },
 });
 
+/** The same pull request as its host has it now: open, and one that merges. */
+export const pullRequestDetail = {
+  state: "open",
+  isDraft: false,
+  mergeability: "mergeable",
+  provider: "github",
+  baseBranch: "main",
+  headSha: "a41c9e2f0b7d4c5e8a9b0c1d2e3f4a5b6c7d8e9f",
+  additions: 254,
+  deletions: 29,
+  changedFiles: 6,
+  reviewThreads: [],
+  overviewThreads: [],
+  checks: [],
+  capabilities: { actions: ["merge"], mergeMethods: ["squash"] },
+  mergeCapabilities: { squash: true },
+  viewerPermissions: { actions: ["merge"] },
+};
+
 export const betweenBots = decodeItem({
   ...base("echange", "marin", "Prix du mercredi", 40),
   kind: "between-bots",
@@ -288,7 +307,8 @@ export const workflow: EnvironmentWorkflowQuestion = {
       name: "prix",
       request: {
         title: "Quel prix pour l'atelier des enfants ?",
-        choices: [
+        choices: ["14 €", "16 €"],
+        choiceDetails: [
           { value: "14 €", description: "S'équilibre dès huit enfants." },
           { value: "16 €", description: "S'équilibre dès sept enfants." },
         ],
