@@ -279,6 +279,19 @@ it.effect("keeps on disk what another design still holds", () =>
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("never deletes from the disk what an element of any design still names", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const { asset } = yield* added(png(3, 2));
+    const unnamed = yield* added(png(4, 2));
+    yield* placed(asset);
+    yield* sql`DELETE FROM design_assets`;
+    yield* sweep;
+    assert.deepEqual((yield* stored).names, [`${asset}.png`]);
+    assert.notEqual(unnamed.asset, asset);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 const withPhoto = Effect.fnUntraced(function* (world: ReturnType<typeof makeWorld>, name: string) {
   const id = `thread-${name}-${uuid()}`;
   world.attached.set(threadId(name), [
@@ -330,5 +343,22 @@ it.effect("lets a bot place an image of its own conversation, and no other", () 
       (yield* assets.addAttached(inApp, asPainter("own"), "image", path).pipe(Effect.flip)).reason,
       "not-allowed",
     );
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("reads an attached image once in a call, however many elements show it", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const attachment = yield* withPhoto(world, "own");
+    let reads = 0;
+    const read = world.attached.get.bind(world.attached);
+    world.attached.get = (id) => {
+      reads++;
+      return read(id);
+    };
+    const image = { type: "image", settings: { attachment } } as const;
+    const answer = yield* ask("design_create", { elements: [image, image, image] });
+    assert.isFalse(answer.isError, answer.text);
+    assert.equal(reads, 1);
   }).pipe(Effect.provide(layerWorld(world)));
 });

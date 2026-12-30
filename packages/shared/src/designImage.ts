@@ -42,9 +42,13 @@ const join = (parts: ReadonlyArray<Uint8Array>) => {
 const lettersAt = (bytes: Uint8Array, at: number, length: number) =>
   String.fromCharCode(...bytes.subarray(at, at + length));
 
+/** Far more than an image has. Each costs time, and a file made for that could hold millions. */
+const MAX_PARTS = 50_000;
+
 /** Reads numbers out of a file, and refuses it where it ends too early. */
 class Reader {
   readonly bytes: Uint8Array;
+  private parts = 0;
   private readonly view: DataView;
   constructor(bytes: Uint8Array) {
     this.bytes = bytes;
@@ -67,6 +71,10 @@ class Reader {
   u32(at: number, little = false) {
     this.has(at, 4);
     return this.view.getUint32(at, little);
+  }
+  /** To call at each part of the file. */
+  countPart() {
+    if (++this.parts > MAX_PARTS) damaged();
   }
   part(from: number, to: number) {
     this.has(from, Math.max(0, to - from));
@@ -95,6 +103,7 @@ function readPng(bytes: Uint8Array): DesignImage {
   const kept = [reader.part(0, 8)];
   let [width, height, wasAnimated, hasPicture] = [0, 0, false, false];
   for (let at = 8, type = ""; type !== "IEND";) {
+    reader.countPart();
     const length = reader.u32(at);
     type = reader.letters(at + 4, 4);
     const end = at + 12 + length;
@@ -147,10 +156,14 @@ const turnedBy = (orientation: number) => {
   return Uint8Array.from([...head, ...directory, ...entry]);
 };
 
+/** Its version and its density, without the small picture that may follow: 0 by 0 of it. */
+const jfif = (inside: Uint8Array) =>
+  Uint8Array.of(0xff, 0xe0, 0, 16, ...inside.subarray(0, 12), 0, 0);
+
 function readJpeg(bytes: Uint8Array): DesignImage {
   const reader = new Reader(bytes);
   const kept: Array<Uint8Array> = [];
-  let [width, height, orientation, hasPicture] = [0, 0, 1, false];
+  let [width, height, orientation, hasStart, hasPicture] = [0, 0, 1, false, false];
   for (let at = 2; ;) {
     if (reader.u8(at) !== 0xff) damaged();
     const marker = reader.u8(at + 1);
@@ -161,6 +174,7 @@ function readJpeg(bytes: Uint8Array): DesignImage {
     }
     // What comes after the end is another picture, or something that is none.
     if (marker === 0xd9) break;
+    reader.countPart();
     const length = reader.u16(at + 2);
     if (length < 2 || marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd8)) damaged();
     const end = at + 2 + length;
@@ -174,7 +188,10 @@ function readJpeg(bytes: Uint8Array): DesignImage {
       checkSize(width, height);
       kept.push(part);
     } else if (marker === 0xe0) {
-      if (startsWith("JFIF\0")) kept.push(part);
+      if (startsWith("JFIF\0") && inside.length >= 12 && !hasStart) {
+        hasStart = true;
+        kept.push(jfif(inside));
+      }
     } else if (marker === 0xe1) {
       if (startsWith("Exif\0\0") && orientation === 1) {
         orientation = orientationIn(inside.subarray(6));
@@ -182,7 +199,9 @@ function readJpeg(bytes: Uint8Array): DesignImage {
     } else if (marker === 0xe2) {
       if (startsWith("ICC_PROFILE\0")) kept.push(part);
     } else if (marker === 0xee) {
-      if (startsWith("Adobe")) kept.push(part);
+      if (startsWith("Adobe") && inside.length >= 12) {
+        kept.push(Uint8Array.of(0xff, 0xee, 0, 14, ...inside.subarray(0, 12)));
+      }
     } else if (marker === 0xda) {
       if (width === 0) damaged();
       hasPicture = true;
@@ -240,6 +259,7 @@ function readGif(bytes: Uint8Array): DesignImage {
   for (let at = start; ;) {
     const kind = reader.u8(at);
     if (kind === 0x3b) break;
+    reader.countPart();
     if (kind === 0x21) {
       const end = pastBlocks(at + 2);
       // How the next picture is drawn: its clear color.
@@ -288,6 +308,7 @@ function readWebp(bytes: Uint8Array): DesignImage {
   const partsIn = (from: number, to: number) => {
     const parts = new Map<string, Uint8Array>();
     for (let at = from; at + 8 <= to;) {
+      reader.countPart();
       const length = reader.u32(at + 4, true);
       const end = at + 8 + length;
       if (end > to) damaged();

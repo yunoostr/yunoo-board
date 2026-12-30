@@ -60,14 +60,17 @@ An element never holds an image, only its `asset`: the SHA-256 of a file kept be
   name or the announced type. Sizes are read from the headers, before anything is decoded.
 - **An image is written again from the parts that draw it**
   ([`designImage.ts`](../../packages/shared/src/designImage.ts)). When and where a photo was taken is
-  left out, and an animation keeps its first picture. The browser runs the same code to say at once
-  what is wrong; the server's answer is the one that counts.
+  left out with its thumbnail, and an animation keeps its first picture. The browser runs the same
+  code to say at once what is wrong; the server's answer is the one that counts.
 - **Every setting that names a file is called `asset`.** `apply` finds them by that name and refuses
   one that the design does not hold.
 - **A file is read through a signed asset URL**, made only for who may read that design.
 - **What is of no use is deleted after 30 days.** Elements, deleted ones and the journal all count as
   uses, so an undo or an old version finds its images. `apply` clears the wait in its own transaction,
   so a sweep cannot delete what was just placed. Only images are swept: another use decides for itself.
+- **A server from before these files moves a thread's pages without them.** The journal tells which
+  thread joined which project, so `mendJoinedAssets` copies what is missing before any row is moved or
+  deleted. And no file leaves the disk while an element of any design names it.
 
 ## Whose file it is
 
