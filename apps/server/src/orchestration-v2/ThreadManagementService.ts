@@ -523,6 +523,18 @@ export interface ThreadManagementServiceShape {
   readonly forceStopThread: (
     input: OrchestrationV2ForceStopThreadInput,
   ) => Effect.Effect<OrchestrationV2ForceStopThreadResult, OrchestrationV2ForceStopThreadError>;
+  /**
+   * Closes the agent of a turn that never confirmed its stop, for the next turn to start on a new
+   * one. Settles no run, and does nothing while one is under way. A process other working threads
+   * share only lets this thread go.
+   */
+  readonly closeUnresponsiveAgent: (input: {
+    readonly threadId: ThreadId;
+    readonly providerSessionId: ProviderSessionId;
+  }) => Effect.Effect<
+    void,
+    Orchestrator.OrchestratorV2Error | ProviderSessionManager.ProviderSessionManagerV2Error
+  >;
   readonly awaitBackgroundTasks: (input: {
     readonly threadId: ThreadId;
     readonly taskIds: ReadonlyArray<string>;
@@ -635,6 +647,41 @@ const SETTLE_AFTER_RUN_WAIT_MS = 24 * 60 * 60 * 1_000;
 const FORCE_STOP_REASON = "Force stopped by user";
 const FORCE_STOP_RELEASE_WAIT = "10 seconds";
 const isForceStopThreadError = Schema.is(OrchestrationV2ForceStopThreadError);
+
+export const closeUnresponsiveAgent = Effect.fnUntraced(function* (
+  orchestrator: Pick<Orchestrator.OrchestratorV2["Service"], "getThreadRecords">,
+  {
+    threadId,
+    providerSessionId,
+  }: Parameters<ThreadManagementServiceShape["closeUnresponsiveAgent"]>[0],
+) {
+  const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+  const agentScope = yield* AgentScope;
+  const { runs, providerThreads } = yield* orchestrator.getThreadRecords(
+    threadId,
+    ["runs", "providerThreads"],
+    { runStatuses: ACTIVE_RUN_STATUSES, includeLatestRun: true },
+  );
+  if (runs.some(({ status }) => status === "running" || status === "waiting")) return;
+  const detail = "The agent did not confirm that its turn stopped.";
+  if (yield* sessions.isLive(providerSessionId)) {
+    const others = yield* sessions.otherWorkingThreads({ providerSessionId, threadId });
+    const released =
+      others.length === 0 &&
+      (yield* sessions.releaseUnlessBusy({
+        providerSessionId,
+        ownProviderThreadIds: providerThreads.flatMap(({ id, appThreadId }) =>
+          appThreadId === threadId ? [id] : [],
+        ),
+        throughRunOrdinal: Math.max(0, ...runs.map(({ ordinal }) => ordinal)),
+        reason: "manual_shutdown",
+        detail,
+      }));
+    if (!released) yield* sessions.detach({ providerSessionId, threadId, detail });
+  }
+  // The release gives up on a process that does not exit. Shared ones are never killed here.
+  yield* agentScope.kill(threadId);
+});
 
 const make = Effect.gen(function* () {
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
@@ -2324,6 +2371,12 @@ const make = Effect.gen(function* () {
     stopWorkOfTurn,
     stopWorkflow,
     forceStopThread,
+    closeUnresponsiveAgent: Effect.fn("ThreadManagementService.closeUnresponsiveAgent")((input) =>
+      closeUnresponsiveAgent(orchestrator, input).pipe(
+        Effect.provideService(ProviderSessionManager.ProviderSessionManagerV2, sessions),
+        Effect.provideService(AgentScope, agentScope),
+      ),
+    ),
     awaitBackgroundTasks,
     getThreadEventSequence: orchestrator.getThreadEventSequence,
     recoverDelegatedTask: orchestrator.recoverDelegatedTask,

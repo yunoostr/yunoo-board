@@ -32,6 +32,7 @@ import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadTitleRegenerationService from "./ThreadTitleRegenerationService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { OWN_MESSAGE } from "./ownMessages.ts";
 import { continueRestartedRun } from "./RestartContinuation.ts";
 
 const isProviderTurnControlError = Schema.is(ProviderTurnControlService.ProviderTurnControlError);
@@ -70,6 +71,13 @@ const ownsStartingRun = (request: EffectOutbox.OrchestrationEffectV2["request"])
   request.type === "provider-turn.start" ||
   request.type === "provider-turn.restart" ||
   (request.type === "provider-session.detach" && request.handoffRunId !== undefined);
+
+/**
+ * The owner relaunches a task that went quiet. Its agent may ignore the interruption too: it is
+ * then closed, where any other stop waits for the agent or for Force stop.
+ */
+const isSilentRelaunch = (effect: EffectOutbox.OrchestrationEffectV2) =>
+  effect.commandId.startsWith(OWN_MESSAGE.silentRelaunch);
 
 const cannotSettleRun = (cause: Cause.Cause<unknown>) =>
   Cause.findErrorOption(cause).pipe(
@@ -311,6 +319,15 @@ export const layerExecutor: Layer.Layer<
                       }),
                 ),
                 Effect.map((outcome) => ({ unresponsive: false, outcome }) as const),
+                Effect.catchIf(
+                  (cause) =>
+                    isSilentRelaunch(effect) &&
+                    !isNonRetryableProviderTurnControlFailure(
+                      request.type,
+                      Cause.pretty(Cause.fail(cause)),
+                    ),
+                  () => Effect.succeed({ unresponsive: "close", outcome: undefined } as const),
+                ),
                 // Settling here would end the run while the agent may still be running; the
                 // user decides with Force stop instead.
                 Effect.catchIf(
@@ -326,8 +343,8 @@ export const layerExecutor: Layer.Layer<
                     ),
                   () => Effect.succeed({ unresponsive: false, outcome: undefined } as const),
                 ),
-                Effect.andThen(({ unresponsive, outcome }) =>
-                  unresponsive
+                Effect.tap(({ unresponsive, outcome }) =>
+                  unresponsive === true
                     ? threads.dispatch({
                         type: "thread.interrupt.unresponsive",
                         commandId: CommandId.make(`${effect.id}:unresponsive`),
@@ -353,6 +370,15 @@ export const layerExecutor: Layer.Layer<
                           providerThreadId: request.providerThreadId,
                           providerTurnId: request.providerTurnId,
                         }),
+                ),
+                // Before this effect ends, which holds back the turn the settlement promoted.
+                Effect.andThen(({ unresponsive }) =>
+                  unresponsive === "close"
+                    ? threads.closeUnresponsiveAgent({
+                        threadId: effect.threadId,
+                        providerSessionId: request.providerSessionId,
+                      })
+                    : Effect.void,
                 ),
                 Effect.mapError(
                   (cause) =>
@@ -472,7 +498,8 @@ export const layerExecutor: Layer.Layer<
                     }),
                 ),
               );
-          case "provider-turn.restart":
+          case "provider-turn.restart": {
+            const { providerSessionId } = effect.request;
             return providerTurnControl
               .interruptAndAwaitTerminal({
                 threadId: effect.threadId,
@@ -488,6 +515,21 @@ export const layerExecutor: Layer.Layer<
                   : {}),
               })
               .pipe(
+                Effect.catchIf(
+                  () => isSilentRelaunch(effect),
+                  (cause) =>
+                    Effect.logWarning("Closing a silent agent that did not confirm its stop", {
+                      effectId: effect.id,
+                      cause,
+                    }).pipe(
+                      Effect.andThen(
+                        threads.closeUnresponsiveAgent({
+                          threadId: effect.threadId,
+                          providerSessionId,
+                        }),
+                      ),
+                    ),
+                ),
                 Effect.andThen(
                   effect.request.sessionTransition?.type === "replace"
                     ? providerSessions.detach({
@@ -516,6 +558,7 @@ export const layerExecutor: Layer.Layer<
                     }),
                 ),
               );
+          }
           case "runtime-request.respond": {
             const requestId = effect.request.requestId;
             return runtimeRequests
