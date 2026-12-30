@@ -15,7 +15,9 @@ import {
   type ScopedProjectRef,
   type ScopedThreadRef,
   type ServerConfig,
+  type TurnItemId,
 } from "@yunoo/contracts";
+import { responseSubagents } from "@yunoo/client-runtime/message-reply";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import {
   guessThreadLinkRef,
@@ -335,4 +337,22 @@ export function useThreadReportedModelSelection(ref: ScopedThreadRef | null) {
     ref === null ? EMPTY_THREAD_ATOM : environmentThreadDetails.threadAtom(ref),
     selectReportedModelSelection,
   );
+}
+
+/** The subagents a response reported on, read at the moment of the reply to it. */
+export function readResponseSubagents(ref: ScopedThreadRef, itemId: TurnItemId) {
+  const projection = appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection;
+  return projection
+    ? responseSubagents(
+        projection,
+        itemId,
+        (child) =>
+          appAtomRegistry.get(
+            environmentThreadShells.quietThreadShellAtom({
+              environmentId: child.environmentId ?? ref.environmentId,
+              threadId: child.threadId,
+            }),
+          )?.title,
+      )
+    : [];
 }

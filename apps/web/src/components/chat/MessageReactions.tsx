@@ -1,38 +1,26 @@
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { isInheritedMessage } from "@yunoo/client-runtime/message-reply";
+import {
+  MESSAGE_REACTIONS,
+  type ShownMessageReactions,
+} from "@yunoo/client-runtime/state/message-reactions";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import type { MessageId, MessageReactionKind } from "@yunoo/contracts";
-import { msg, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { SmilePlusIcon } from "lucide-react";
 import { use, useState, type ReactElement } from "react";
 
 import { cn } from "~/lib/utils";
-import {
-  setMessageReaction,
-  useMessageReactions,
-  type ShownMessageReactions,
-} from "~/state/messageReactions";
+import { setMessageReaction, useMessageReactions } from "~/state/messageReactions";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
 import { stackedThreadToast } from "../ui/toastHelpers";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
-
-/** In the order the picker offers them, which a message's own reactions keep. */
-const REACTIONS: ReadonlyArray<{
-  readonly kind: MessageReactionKind;
-  readonly emoji: string;
-  readonly label: string;
-}> = [
-  { kind: "thumbs_up", emoji: "👍", label: msg("Thumbs up") },
-  { kind: "heart", emoji: "❤️", label: msg("Heart") },
-  { kind: "party", emoji: "🎉", label: msg("Party") },
-  { kind: "laugh", emoji: "😂", label: msg("Laugh") },
-  { kind: "thinking", emoji: "🤔", label: msg("Thinking") },
-];
 
 const NO_KINDS: ReadonlySet<MessageReactionKind> = new Set();
 
@@ -46,10 +34,8 @@ interface ReactionTarget {
 /** `offered` is false where this device, server or thread takes no reaction to the message. */
 function useReactionTarget({ messageId, projectedItem }: ReactionTarget) {
   const { threadRef, canReact } = use(TimelineRowCtx);
-  // A fork shows its parent's messages; the server holds their reactions in the parent.
   const inherited =
-    projectedItem !== undefined &&
-    (projectedItem.visibility !== "local" || projectedItem.sourceThreadId !== threadRef?.threadId);
+    projectedItem !== undefined && isInheritedMessage(projectedItem, threadRef?.threadId);
   return {
     threadRef,
     offered: canReact && threadRef !== null && !inherited,
@@ -62,7 +48,7 @@ function useReactionTarget({ messageId, projectedItem }: ReactionTarget) {
 function useReactionsLabel(shown: ShownMessageReactions["shown"]) {
   const gt = useGT();
   const m = useMessages();
-  const names = REACTIONS.flatMap(({ kind, label }) => (shown.has(kind) ? [m(label)] : []));
+  const names = MESSAGE_REACTIONS.flatMap(({ kind, label }) => (shown.has(kind) ? [m(label)] : []));
   return gt`Reactions: ${{ names: names.join(", ") }}`;
 }
 
@@ -109,7 +95,7 @@ function ReactionPicker({
         finalFocus={(closeType) => closeType === "keyboard"}
       >
         <div className="flex gap-0.5 p-1">
-          {REACTIONS.map(({ kind, emoji, label }) => (
+          {MESSAGE_REACTIONS.map(({ kind, emoji, label }) => (
             <button
               key={kind}
               type="button"
@@ -130,7 +116,7 @@ function ReactionPicker({
 function ReactionEmojis({ shown }: { shown: ShownMessageReactions["shown"] }) {
   return (
     <span aria-hidden className="-mx-1 flex gap-0.5">
-      {REACTIONS.flatMap(({ kind, emoji }) =>
+      {MESSAGE_REACTIONS.flatMap(({ kind, emoji }) =>
         shown.has(kind)
           ? [
               <span key={kind} className="w-4 text-center text-xs leading-none">

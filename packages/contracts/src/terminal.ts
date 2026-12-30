@@ -531,10 +531,15 @@ export class TerminalCwdStatError extends Schema.TaggedError<TerminalCwdStatErro
   "TerminalCwdStatError",
   {
     cwd: Schema.String,
+    /** The folder is the protected bots', where the owner's shell never starts. */
+    botsFolder: Schema.optional(Schema.Boolean),
     cause: Schema.Defect(),
   },
 ) {
   override get message() {
+    if (this.botsFolder === true) {
+      return `A terminal runs under your account, so it doesn't open in a folder of the protected bots: ${this.cwd}`;
+    }
     return `Failed to access terminal cwd: ${this.cwd}`;
   }
 }

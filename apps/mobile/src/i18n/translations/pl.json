@@ -8382,6 +8382,10 @@
       }
     ]
   ],
+  "f4edc93b154d3800": "Kciuk w górę",
+  "dd1b83ddc99d5efb": "Serce",
+  "1d7af2c14e0022d7": "Świętowanie",
+  "b7ce6f3b526cf561": "Śmiech",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], " godz. ", ["minutes"], " min"],
@@ -14990,6 +14994,18 @@
   ],
   "22061afc7cad5f74": "Adres strony, którą otworzyła przeglądarka",
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
+  "31b88f2895566abc": "Odpowiedz",
+  "c5b6a80a935c74f0": "Zareaguj na tę wiadomość",
+  "01ec35fdbea477db": "Nie udało się zmienić reakcji",
+  "199ae5bb54c090f5": "Gotowe",
+  "f10aa55a563e2dc2": "Działania na wiadomości",
+  "3a0acd923aa1781c": ["Reakcje: ", ["names"]],
+  "20a2962d99f6f628": "Przytrzymaj tekst, aby go zaznaczyć.",
+  "dfcaa7a8efd41b6e": "Ty",
+  "12543a98dc52468b": ["Przejdź do wiadomości, której dotyczy odpowiedź: ", ["label"]],
+  "10f20fe7ed18a8e2": "Anuluj odpowiedź",
+  "4cc673a4ac420643": "Tej wiadomości już tu nie ma",
+  "a8695ec3c7bc6318": "Z innej rozmowy",
   "4740c38b2edd194d": "Tylko do odczytu. Te subagenty nie mogą odbierać wiadomości.",
   "5a0125dd9241cdec": "Ładowanie…",
   "292cccd1075abd6e": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
@@ -15132,6 +15148,7 @@
   "7ad36fe589384935": "Zachowuje pełną historię",
   "7761fa9716fb211b": "Wklejony tekst jest za duży dla tej wiadomości",
   "9b670a4e1fb62e4a": "Usuń trochę tekstu lub załącznik, a następnie wklej ponownie.",
+  "e57403cf31560e7d": "Twoja odpowiedź",
   "3731005840e1f431": "Zatrzymaj agenta",
   "80391d61ed9e0839": "Wznów wątek",
   "c19358bac32e58e8": "To połączenie nie może kontrolować tego zadania. Nadal możesz edytować szkic.",
@@ -16373,6 +16390,116 @@
     ]
   ],
   "01e0d41be6d964b8": "Pliki workflowów nie są wstrzymywane: zatrzymuje się je na ich własnej stronie.",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["names"], " Cię potrzebują"],
+        "many": [["names"], " Cię potrzebują"],
+        "one": [["names"], " Cię potrzebuje"],
+        "other": [["names"], " Cię potrzebują"]
+      }
+    ]
+  ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Przestali odpowiadać: ", ["names"]],
+        "many": ["Przestali odpowiadać: ", ["names"]],
+        "one": [["names"], " przestał odpowiadać"],
+        "other": ["Przestali odpowiadać: ", ["names"]]
+      }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Czekam na odpowiedź: ", ["names"]],
+  "5db288e4fb08ece9": ["Czekam na boty: ", ["count"]],
+  "2b5aead14cc337e1": ["Wciąż czekam na odpowiedź: ", ["names"]],
+  "ee72ee04b1719f6c": ["Wciąż czekam na boty: ", ["count"]],
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "many": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "one": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "other": ["Odpowiedzi: ", ["count"], " z ", ["total"]]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "many": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "one": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "other": ["Oczekiwane odpowiedzi: ", ["count"]]
+      }
+    ]
+  ],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "many": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "one": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "other": ["Oczekiwane kolejne odpowiedzi: ", ["count"]]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odpowiedzi od innych botów: ", ["count"]],
+        "many": ["Odpowiedzi od innych botów: ", ["count"]],
+        "one": ["Odpowiedzi od innych botów: ", ["count"]],
+        "other": ["Odpowiedzi od innych botów: ", ["count"]]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Inne prośby: ", ["count"]],
+        "many": ["Inne prośby: ", ["count"]],
+        "one": ["Inne prośby: ", ["count"]],
+        "other": ["Inne prośby: ", ["count"]]
+      }
+    ]
+  ],
+  "4d7d4a6112f85310": "Odpowiedziano",
+  "07b62455020483b0": "Praca zatrzymana przed odpowiedzią",
+  "3ba515343c0e5a36": "To zadanie zamknięto przed odpowiedzią",
+  "17f925b37b929c9f": "Czeka na Twoją zgodę",
+  "4e6eeb790936d49e": "Zadaje Ci pytanie",
+  "9bb3271397ec7649": ["Wkrótce się zacznie: ", ["subject"]],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Brak wieści od ", ["count"], " min"],
+        "many": ["Brak wieści od ", ["count"], " min"],
+        "one": ["Brak wieści od ", ["count"], " min"],
+        "other": ["Brak wieści od ", ["count"], " min"]
+      }
+    ]
+  ],
+  "c80cc4f1a88177d6": [["name"], " nie musi już odpowiadać"],
+  "93c8f1b882c278b7": ["Są nowe wieści od: ", ["name"]],
+  "60f2681ac069c95e": ["Nie wznowiono: ", ["name"]],
+  "9048022a56d6109e": "Nic nie wysłano",
   "695f89bf972df339": "Automatyzacje są zatrzymane",
   "d07e0c35775f1e89": "Nic nie ruszy, dopóki nie uruchomisz ich ponownie. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
   "7575262873ed33c2": "Odczytywanie, co ruszyłoby dalej…",
@@ -16791,5 +16918,22 @@
   "d1bf20934acea2a7": "Wysyłane do aplikacji także to, jej własnymi słowami",
   "1270c125b16d48bd": ["Pokaż mniej: ", ["field"]],
   "0f9d046324b36603": ["Pokaż całość: ", ["field"]],
-  "6bc7d41e095831d3": "Pokaż całość"
+  "6bc7d41e095831d3": "Pokaż całość",
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Nie ma już na jakie odpowiedzi czekać",
+  "f09166916b051c7d": ["Otwórz zadanie ", ["name"]],
+  "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
+  "6f850a2d501c9b19": "Otwórz powiązany wątek",
+  "99b73cdaef7928d7": [["name"], " nie zostaje zatrzymany: późna odpowiedź i tak tu dotrze"],
+  "ee9d759f5a1d54a6": "Wznów",
+  "7a65a09c427902de": ["Wznawianie: ", ["name"]],
+  "42c173252dd453b3": "Kontynuuj bez niego",
+  "8f80085ed15f035d": ["Kontynuuj bez: ", ["name"]],
+  "88ac0b8ff5a06eac": ["Twoja odpowiedź dla: ", ["name"]],
+  "0efe255f0b681e79": ["Wyślij odpowiedź do: ", ["name"]],
+  "5df4ae7aee07f400": "Następne pytanie",
+  "709c1330fdb69056": "Inna odpowiedź",
+  "b81daff902d87761": "Poprzednie pytanie",
+  "2809aeaf6482b9b8": "Twoja odpowiedź",
+  "a26d6014a02d2283": "Wróć do proponowanych odpowiedzi"
 }

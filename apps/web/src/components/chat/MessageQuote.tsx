@@ -1,5 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { isCitationOfThread } from "@yunoo/client-runtime/message-reply";
+import { quotePlace, type QuotePlace } from "@yunoo/client-runtime/state/cited-thread";
 import type { ResponseContextRecord, ScopedThreadRef } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import type { ReactNode } from "react";
@@ -16,19 +18,13 @@ import { useEnvironmentQuery } from "~/state/query";
 import { textDirection } from "~/textDirection";
 import { useMessageHeld } from "./citationProcedure";
 
-type QuotePlace = "here" | "elsewhere" | "gone";
-
 /** Where the quoted message is, seen from the thread that quotes it. */
 function useQuotePlace(
   { citation }: ResponseContextRecord,
   threadRef: ScopedThreadRef | null,
   sourceKnown: boolean,
 ): QuotePlace {
-  const ownThread =
-    threadRef !== null &&
-    citation.environmentId === threadRef.environmentId &&
-    citation.threadId === threadRef.threadId;
-  // A copied thread holds its own copy of the message, under the same id.
+  const ownThread = threadRef !== null && isCitationOfThread(citation, threadRef);
   const held = useMessageHeld(threadRef, citation.messageId);
   // The list of threads is partial, so only the server can say that one was deleted.
   const lookup = useEnvironmentQuery(
@@ -39,11 +35,12 @@ function useQuotePlace(
           input: { threadIds: [citation.threadId] },
         }),
   );
-  if (held === true) return "here";
-  if (ownThread) return held === false ? "gone" : "here";
-  const deleted =
-    lookup.isSuccess && lookup.data !== null && lookup.data[citation.threadId] === undefined;
-  return deleted ? "gone" : "elsewhere";
+  return quotePlace({
+    held,
+    ownThread,
+    threadDeleted:
+      lookup.isSuccess && lookup.data !== null && lookup.data[citation.threadId] === undefined,
+  });
 }
 
 /**
