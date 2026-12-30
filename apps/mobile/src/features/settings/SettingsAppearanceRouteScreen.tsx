@@ -12,6 +12,7 @@ import { TerminalAppearanceSection } from "./appearance/sections/TerminalAppeara
 import { TextAppearanceSection } from "./appearance/sections/TextAppearanceSection";
 import { ThemeAppearanceSection } from "./appearance/sections/ThemeAppearanceSection";
 import { ToolCallsAppearanceSection } from "./appearance/sections/ToolCallsAppearanceSection";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { AppearanceHead } from "../../new-design/settings/AppearanceHead";
 import { useRowForm } from "../../new-design/rows/row-form-context";
 
@@ -31,6 +32,7 @@ function AppearanceStart() {
 
 export function SettingsAppearanceRouteScreen() {
   const gt = useGT();
+  const newFrame = useNewFrame();
   const insets = useSafeAreaInsets();
 
   return (
@@ -48,9 +50,15 @@ export function SettingsAppearanceRouteScreen() {
         <TerminalAppearanceSection />
         <CodeAppearanceSection />
         <ToolCallsAppearanceSection />
-        <SettingsSection>
-          <SettingsRow icon="text.alignleft" label={gt`Thread rows`} target="SettingsThreadRows" />
-        </SettingsSection>
+        {newFrame ? null : (
+          <SettingsSection>
+            <SettingsRow
+              icon="text.alignleft"
+              label={gt`Thread rows`}
+              target="SettingsThreadRows"
+            />
+          </SettingsSection>
+        )}
       </ScrollView>
     </SettingsScreen>
   );

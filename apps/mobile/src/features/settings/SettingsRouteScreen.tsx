@@ -13,6 +13,7 @@ import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics
 import { deriveProjectGroupLabel } from "@yunoo/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
@@ -174,6 +175,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 
 function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
+  const newFrame = useNewFrame();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -205,7 +207,8 @@ function useSettingsIndexSections(): SettingsListSection[] {
       rows: [
         page("SettingsOrganization", "gearshape", gt`General`),
         page("SettingsAppearance", "paintbrush", gt`Appearance`),
-        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
+        // The lists of the new design draw their own rows: nothing there follows this page.
+        ...(newFrame ? [] : [page("SettingsThreadRows", "text.alignleft", gt`Thread rows`)]),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
         page("SettingsNotifications", "bell.badge", gt`Notifications`),
