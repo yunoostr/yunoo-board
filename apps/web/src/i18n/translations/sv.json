@@ -16240,6 +16240,7 @@
   ],
   "531ba76cfadc99b0": "Vad skyddet täcker",
   "06294a2831b9945b": "Dina botar arbetar under ett dolt konto på datorn. De kan inte öppna dina eller Yunoos filer och använder dina appar bara med det du ger dem, även med full åtkomst.",
+  "7acf3dac4aee9121": "Skyddet fungerar inte i WSL: dina botar kan komma åt dina filer och appar. Stäng av det.",
   "1d62317b9d6952af": "Vad det inte täcker",
   "da773dc4c8fddbfd": "Det skiljer dina botar från dig, inte från varandra. De delar ett konto och en anslutning vardera till Claude, Codex och GitHub: en bot kan läsa de andras trådar.",
   "0f0d6a57947e146a": "Historiken visar bara det som går genom Yunoo. Det en bot gör på annat sätt, till exempel med GitHub i sin terminal, finns inte med.",

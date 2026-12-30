@@ -10,6 +10,7 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NetService from "@yunoo/shared/Net";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
@@ -71,7 +72,12 @@ const isUserError = Schema.is(CliError.UserError);
 const REFUSED = [1, "sudo: 3 incorrect password attempts"] as const;
 
 /** Runs `yunoo protect` over a Yunoo whose protection is on or off, and says what it left. */
-const protect = (args: ReadonlyArray<string>, isOn: boolean, answer: Answer) =>
+const protect = (
+  args: ReadonlyArray<string>,
+  isOn: boolean,
+  answer: Answer,
+  kernel = "6.8.0-generic",
+) =>
   Effect.gen(function* () {
     const baseDir = yield* Effect.acquireRelease(
       Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-protect-cli-"))),
@@ -93,6 +99,13 @@ const protect = (args: ReadonlyArray<string>, isOn: boolean, answer: Answer) =>
       Effect.raceFirst(Deferred.await(interrupted).pipe(Effect.as("interrupted"))),
       Effect.provide(spawner(spawned, answer, interrupted)),
       Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.updateService(FileSystem.FileSystem, (fs) => ({
+        ...fs,
+        readFileString: (at, encoding) =>
+          at === "/proc/sys/kernel/osrelease"
+            ? Effect.succeed(kernel)
+            : fs.readFileString(at, encoding),
+      })),
     );
     const read = (name: string) =>
       NodeFS.existsSync(file(name)) ? NodeFS.readFileSync(file(name), "utf8") : undefined;
@@ -125,6 +138,19 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32" || isRoot)("yuno
         result.sudo.map((command) => [asked(command), command.options.detached]),
         [["ready", false]],
       );
+    }),
+  );
+
+  it.effect("refuses in WSL before asking for anything, but still turns off there", () =>
+    Effect.gen(function* () {
+      const kernel = "5.15.0-microsoft-standard-WSL2";
+      const on = yield* protect([], false, () => [0, ""], kernel);
+      assert.include(on.said, "isn't available in WSL");
+      assert.include(on.said, "yunoo protect --off");
+      assert.deepEqual(on.sudo, []);
+      const off = yield* protect(["--off"], true, () => REFUSED, kernel);
+      assert.deepEqual(off.asked, ["check"]);
+      assert.include(off.said, "Protection is still on.");
     }),
   );
 

@@ -39,7 +39,7 @@ import {
   ROOT_SCRIPT,
 } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
-import { asBots, offersProtection } from "../protect/system.ts";
+import { asBots, isInWsl, offersProtection } from "../protect/system.ts";
 import { WIN_SCRIPTS } from "../protect/winLaunch.ts";
 import { runOnWindows } from "../protect/winProtect.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
@@ -400,6 +400,11 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
       yield* Console.log(
         [
           `Protection is on since ${state.value.since}: bots' tasks run as ${state.value.account}.`,
+          ...((yield* isInWsl)
+            ? [
+                "But it doesn't hold in WSL: your bots may reach your files. Turn it off with: yunoo protect --off",
+              ]
+            : []),
           state.value.systemd
             ? "Each task runs in a systemd scope of that account; stopping it stops all its processes."
             : onWindows
@@ -465,11 +470,14 @@ export const protectCommand = Command.make("protect", {
         flags.off &&
         (platform === "darwin" || platform === "win32") &&
         (yield* isLeft(yield* ProcessRunner.make()));
-      if (!isOffered && !isThere) {
+      const inWsl = yield* isInWsl;
+      if (!isOffered && !isThere && !(inWsl && flags.off)) {
         return yield* userError(
-          onMac || onWindows
-            ? `Protection isn't available on ${onMac ? "macOS" : "Windows"} yet. It runs on Linux only for now.`
-            : "Protection runs on Linux only for now.",
+          inWsl
+            ? "Protection isn't available in WSL. Nothing changed. If it is on here, turn it off with: yunoo protect --off"
+            : onMac || onWindows
+              ? `Protection isn't available on ${onMac ? "macOS" : "Windows"} yet. It runs on Linux only for now.`
+              : "Protection runs on Linux only for now.",
         );
       }
       const target = yield* resolveTarget(flags);

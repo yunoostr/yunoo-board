@@ -360,6 +360,9 @@ turn it on. The `yunoo protect` command does the same.
   scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **In WSL** protection doesn't hold, so it is never offered: `setup.turnOn` is `none` and the
+  command refuses. One an earlier Yunoo turned on there stays as it is: `setup.holds` is false,
+  Settings and `yunoo protect status` say so, and `--off` still takes it away.
 - **The owner's home folder** must be closed to other accounts, or the bots could read files there:
   turning protection on stops before it changes anything when any account can list it or go through
   it, and says which command closes it. Yunoo never changes that folder's rights itself. Opened

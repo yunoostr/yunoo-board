@@ -16085,6 +16085,7 @@
   ],
   "531ba76cfadc99b0": "What protection covers",
   "06294a2831b9945b": "Your bots work under a hidden account of the computer. They can’t open your files or Yunoo’s, and use your apps only with what you give them, even in Full access.",
+  "7acf3dac4aee9121": "Protection doesn’t hold in WSL: your bots may reach your files and apps. Turn it off.",
   "1d62317b9d6952af": "What it does not cover",
   "da773dc4c8fddbfd": "It separates your bots from you, not from each other. They share one account, and one connection for each of Claude, Codex and GitHub: a bot can read the threads of the others.",
   "0f0d6a57947e146a": "The history only shows what goes through Yunoo. What a bot does another way, such as with GitHub in its terminal, is not in it.",

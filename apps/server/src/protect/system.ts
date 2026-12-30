@@ -32,10 +32,21 @@ const TRIALS: Partial<Record<NodeJS.Platform, string>> = {
   win32: "YUNOO_PROTECT_WINDOWS_TRIAL",
 };
 
+/** Whether this machine is Windows' Linux, where protection doesn't hold. */
+export const isInWsl = Effect.gen(function* () {
+  if ((yield* HostProcess.Platform) !== "linux") return false;
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.readFileString("/proc/sys/kernel/osrelease").pipe(
+    Effect.map((kernel) => kernel.toLowerCase().includes("microsoft")),
+    Effect.orElseSucceed(() => false),
+  );
+});
+
 /** The same for this machine, where the trial may run. */
 export const offersProtection = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
+  if (yield* isInWsl) return false;
   const trial = TRIALS[platform];
   return protects(platform) || (trial !== undefined && env[trial] === "1");
 });

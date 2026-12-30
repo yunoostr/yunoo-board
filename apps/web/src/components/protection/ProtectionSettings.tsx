@@ -29,8 +29,8 @@ import { DisconnectGitHubDialog } from "./DisconnectGitHubDialog";
 import { GitHubKeysLeft } from "./GitHubKeysLeft";
 import { LimitsDialog } from "./LimitsDialog";
 import { ProtectDialog, useDistantComputer } from "./ProtectDialog";
-import { isTurnedOff } from "./protection.logic";
-import { ConnectionIcon, ConnectName, CopyButton, useBotNames } from "./Step";
+import { isProtected, isTurnedOff } from "./protection.logic";
+import { ConnectionIcon, ConnectName, CopyButton, notHeld, useBotNames } from "./Step";
 import { startedMeanwhile, TurnOffDialog } from "./TurnOffDialog";
 
 /** The state of the bots' protection on one computer, their connections, and both ways to change it. */
@@ -314,7 +314,7 @@ function StateRow(props: {
               aria-hidden
               className={cn(
                 "size-2 shrink-0 rounded-full",
-                state.isOn ? "bg-success" : "bg-warning",
+                isProtected(state) ? "bg-success" : "bg-warning",
               )}
             />
           )}
@@ -324,6 +324,8 @@ function StateRow(props: {
       description={
         isTurningOff ? (
           <T>Your bots are going back to your account.</T>
+        ) : state.isOn && !isProtected(state) ? (
+          notHeld
         ) : state.isOn ? (
           since === null ? (
             <T>Your bots can only touch your apps with what you give them.</T>

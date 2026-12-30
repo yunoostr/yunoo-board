@@ -188,6 +188,15 @@ it("says since when it is on, and who works through each connection", async () =
   await expect.element(screen.getByText("All your bots, to push their work")).toBeVisible();
 });
 
+it("says that protection doesn't hold in WSL, and keeps the way to turn it off", async () => {
+  await using screen = await show({
+    ...on(),
+    setup: { ...on().setup, holds: false, turnOn: "none" },
+  });
+  await expect.element(screen.getByText(/^Protection doesn’t hold in WSL/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Turn off" })).toBeVisible();
+});
+
 it("turns off once confirmed, follows the server, and gives focus back", async () => {
   await using _screen = await show(on());
   await press("Turn off");

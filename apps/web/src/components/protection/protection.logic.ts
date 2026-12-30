@@ -28,6 +28,9 @@ export interface ProtectSteps {
   readonly chosen: BotsConnection["id"] | null;
 }
 
+/** Whether the bots are kept to what they are given: on, and where that holds. */
+export const isProtected = ({ isOn, setup }: BotProtectionState) => isOn && setup.holds !== false;
+
 /** Where the window is: always read from the server's state, so any part of it can be redone. */
 export function protectView(state: BotProtectionState, steps: ProtectSteps): ProtectView {
   if (!state.isOn) {

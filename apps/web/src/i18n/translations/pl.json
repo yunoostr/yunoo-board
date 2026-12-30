@@ -17670,6 +17670,7 @@
   ],
   "531ba76cfadc99b0": "Co obejmuje ochrona",
   "06294a2831b9945b": "Boty pracują na ukrytym koncie komputera. Nie mogą otwierać Twoich plików ani plików Yunoo i używają aplikacji tylko w zakresie, który im dasz, nawet z pełnym dostępem.",
+  "7acf3dac4aee9121": "Ochrona nie działa w WSL: Twoje boty mogą mieć dostęp do Twoich plików i aplikacji. Wyłącz ją.",
   "1d62317b9d6952af": "Czego nie obejmuje",
   "da773dc4c8fddbfd": "Oddziela boty od Ciebie, a nie od siebie nawzajem. Dzielą jedno konto oraz po jednym połączeniu z Claude, Codex i GitHub: bot może czytać wątki pozostałych.",
   "0f0d6a57947e146a": "Historia pokazuje tylko to, co przechodzi przez Yunoo. Nie ma w niej tego, co bot robi inaczej, na przykład z GitHub w swoim terminalu.",

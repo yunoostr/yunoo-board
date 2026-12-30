@@ -7,7 +7,7 @@ import { useBotProtection } from "~/state/botProtection";
 import { useAppsShown } from "../atelier/apps/useAtelierApps";
 import { Button } from "../ui/button";
 import { ProtectDialog } from "./ProtectDialog";
-import { missingAgents } from "./protection.logic";
+import { isProtected, missingAgents } from "./protection.logic";
 import { useNames } from "./Step";
 
 /** False until what this notice says is known, so a page can wait for it and not move after. */
@@ -38,19 +38,8 @@ export function AppProtectionNotice(props: {
   const missing = missingAgents(state);
   let text: ReactNode = null;
   let action: ReactNode = null;
-  if (missing.length > 0) {
-    text = (
-      <T>
-        Your bots’ connection to <Var>{names(missing.map(({ name }) => name))}</Var> is missing.
-        These bots can’t work:{" "}
-        <Var>
-          {names([...new Set(missing.flatMap((each) => each.bots ?? []).map((bot) => bot.name))])}
-        </Var>
-        .
-      </T>
-    );
-    action = <T context="a sign-in">Connect</T>;
-  } else if (!state.isOn && beyond.length > 0) {
+  // First where protection is on but doesn't hold: it must not pass for the apps being kept.
+  if (!isProtected(state) && beyond.length > 0) {
     text =
       beyond.length === 1 ? (
         <T>
@@ -64,6 +53,18 @@ export function AppProtectionNotice(props: {
         </T>
       );
     action = state.setup.turnOn === "none" ? null : <T>Protect my apps</T>;
+  } else if (missing.length > 0) {
+    text = (
+      <T>
+        Your bots’ connection to <Var>{names(missing.map(({ name }) => name))}</Var> is missing.
+        These bots can’t work:{" "}
+        <Var>
+          {names([...new Set(missing.flatMap((each) => each.bots ?? []).map((bot) => bot.name))])}
+        </Var>
+        .
+      </T>
+    );
+    action = <T context="a sign-in">Connect</T>;
   }
   return (
     <>
@@ -90,7 +91,7 @@ export function AppProtectionNotice(props: {
           )}
         </div>
       )}
-      {wasOpened && state.isOn && text === null ? (
+      {wasOpened && isProtected(state) && text === null ? (
         // Where focus comes back to, once the button is gone.
         <p ref={end} tabIndex={-1} className="sr-only">
           <T>Your apps are protected</T>

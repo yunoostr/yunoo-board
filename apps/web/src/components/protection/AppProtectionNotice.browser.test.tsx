@@ -278,6 +278,33 @@ it("names what is missing and the bots it stops, and comes back to it", async ()
   await expect.element(button("Connect")).toHaveFocus();
 });
 
+/** On, in a place where it doesn't hold. */
+const notHeld = (given: Parameters<typeof signedIn>[0]) => {
+  const state = signedIn(given);
+  return { ...state, setup: { ...state.setup, turnOn: "none" as const, holds: false } };
+};
+
+it("still warns of full access where protection is on but doesn't hold", async () => {
+  await using screen = await show(notHeld({ claude: "notConnected" }));
+  await expect.element(screen.getByText(/^Hugo works in Full access/)).toBeVisible();
+  await expect.element(screen.getByText(/is missing/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button")).not.toBeInTheDocument();
+});
+
+it("never calls the apps protected there, with a sign-in missing or with all of them", async () => {
+  await using _screen = await show(notHeld({ claude: "notConnected" }), {
+    bots: [bot(hugo, "auto-accept-edits")],
+  });
+  await press("Connect");
+  await expect.element(title("Your apps are not protected")).toBeVisible();
+  await expect.element(page.getByText(/^Protection doesn’t hold in WSL/)).toBeVisible();
+  await expect.element(button("Connect Claude")).toBeVisible();
+  await says(notHeld({}));
+  await expect.element(title("Your apps are not protected")).toBeVisible();
+  await expect.element(page.getByText(/^Protection doesn’t hold in WSL/)).toBeVisible();
+  await expect.element(page.getByText("Your apps are protected")).not.toBeInTheDocument();
+});
+
 it("speaks of both agents when neither is connected", async () => {
   await using _screen = await show(signedIn({ claude: "notConnected", codex: "notConnected" }));
   await press("Connect");
