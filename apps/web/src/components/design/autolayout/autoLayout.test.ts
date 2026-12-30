@@ -4,7 +4,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { at, fileOf, treeOf } from "../../../../test/designFile";
 import { align, holdTogether, moveAll, resizeAll, ungroup } from "../designArrange";
-import { createIn, sizeTo } from "../designChanges";
+import { createIn, placeAt, sizeTo } from "../designChanges";
+import { copyDesign, pasteDesign } from "../designClipboard";
 import type { DesignTree } from "../designTree";
 import { freeFrame, layOutFrame, sizeAs, sizingsFor } from "./autoLayout";
 
@@ -157,7 +158,47 @@ const NESTED = fileOf(
   ["rule", "f", "line", { ...box(0, 0, 100, 0), sizing: { horizontal: "fill" } }],
 );
 
+/** Frames as large as what they hold, but stretched by the one they are in. */
+const stretched = (mode: "row" | "column") => {
+  const hug = { sizing: { horizontal: "hug", vertical: "hug" } };
+  return fileOf(
+    ["f", "page", "frame", { ...box(0, 0, 300, 200), ...layout({ mode, align: "stretch" }) }],
+    ["in", "f", "frame", { ...hug, ...layout({ mode, align: "end", justify: "end" }) }],
+    ["x", "in", "rectangle", box(0, 0, 40, 30)],
+    ["words", "f", "text", { ...box(0, 0, 90, 40), grow: "none", ...hug }],
+  );
+};
+
 describe("from automatic to free", () => {
+  it.each(["row", "column"] as const)("keeps what a %s stretches as large as it is", (mode) => {
+    const file = stretched(mode);
+    const tree = treeOf(file);
+    expect(boxes(tree, "in", "x")).toEqual(
+      mode === "row"
+        ? [
+            [0, 0, 40, 200],
+            [0, 170, 40, 30],
+          ]
+        : [
+            [0, 0, 300, 30],
+            [260, 0, 40, 30],
+          ],
+    );
+    expectStill(tree, treeOf(after(file, freeFrame(tree, "f"))));
+    // Taken out by hand, too: it is as far from its corner as before.
+    const { box: before } = tree.nodes.get("in")!;
+    const out = placeAt(tree, "in", { ...at(tree, "in"), middle: { x: 900, y: 900 } }, "page");
+    const now = treeOf(after(file, out));
+    expect(now.nodes.get("in")!.box).toMatchObject({ width: before.width, height: before.height });
+    expect(now.nodes.get("x")!.box).toEqual(tree.nodes.get("x")!.box);
+    // And copied to another page.
+    const other = fileOf();
+    const pasted = pasteDesign(treeOf(other), copyDesign(tree, file, ["in"])!, { x: 0, y: 0 });
+    const copy = treeOf(after(other, pasted.operations)).nodes.get(pasted.ids[0]!)!;
+    expect(copy.box).toMatchObject({ width: before.width, height: before.height });
+    expect(copy.children[0]!.box).toEqual(tree.nodes.get("x")!.box);
+  });
+
   it.each(["f", "row", "deep"])("moves nothing when %s is freed", (id) => {
     const tree = treeOf(NESTED);
     const operations = freeFrame(tree, id);

@@ -26758,16 +26758,6 @@
     ["largest"],
     "× passt es."
   ],
-  "065ad4c39a1fcae4": [
-    "Schriften, die nicht in der Datei sind: ",
-    ["names"],
-    ". Wo sie nicht installiert sind, sieht der Text anders aus."
-  ],
-  "2753c392d7fbe3e2": [
-    "Schriften, die diesem Gerät fehlen: ",
-    ["names"],
-    ". Das Bild zeigt den Text in einer anderen Schrift, so wie die Zeichnung hier."
-  ],
   "7a373bac3a08e738": "Ein Rahmen schneidet einen Teil des Textes ab. Die Datei enthält diesen Text vollständig, auch den Teil, den du nicht siehst.",
   "f81d202c10796b34": "Eine SVG-Datei kann nicht weichzeichnen, was hinter einem Element liegt. Exportieren Sie ein PNG, um diese Unschärfe zu behalten.",
   "50d3631a8d7c9bd4": [
@@ -27717,5 +27707,22 @@
   "81c1a833278ad4c2": "Was Sie ihnen gegeben haben, bleibt vermerkt: „Wiederherstellen“ stellt alles wieder her wie zuvor.",
   "886e8d64e0ab703d": "Was bereits gesendet wurde, lässt sich nicht zurückholen: Die App kann es noch ausführen. Linear, GitHub und Jira, die Yunoo selbst verbindet, werden nicht gesperrt, ebenso wenig die von Hand hinzugefügten Server.",
   "8ad88dedaecb9e57": "Ihre Apps wiederherstellen?",
-  "e4b4471c9ecd7012": "Was während der Sperre abgelehnt wurde, wird nicht von selbst gesendet."
+  "e4b4471c9ecd7012": "Was während der Sperre abgelehnt wurde, wird nicht von selbst gesendet.",
+  "91afa5eec8d50264": [
+    "Fehlende Schriften: ",
+    ["names"],
+    ". Ihr Text steht in der Datei in Inter, wie auf der Zeichnung."
+  ],
+  "3741468b0dd10165": [["font"], " konnte nicht geladen werden"],
+  "34a4b294e52df6f4": "Der Text behält seine Schrift. Prüfe deine Verbindung und wähle sie dann noch einmal.",
+  "04d6fb8cbeb10b67": "Schrift",
+  "cb5f2101a3d2bc1c": ["Fehlende Schriften: ", ["names"], ". Ihr Text wird in Inter angezeigt."],
+  "146af122d335c63e": [
+    "Schriften, die nicht geladen werden konnten: ",
+    ["names"],
+    ". Ihr Text wird möglicherweise in Inter angezeigt, bis du Yunoo neu lädst."
+  ],
+  "56429643f7a29309": "Liste",
+  "ddca30cbd8fd6ce8": "Aufzählung",
+  "80420869800efa4f": "Nummerierte Liste"
 }

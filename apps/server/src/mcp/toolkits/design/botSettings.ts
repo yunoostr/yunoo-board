@@ -11,6 +11,7 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 import { isDesignElementType, patchDesignProps } from "@yunoo/shared/designElement";
+import { DESIGN_FONTS, designFontNamed } from "@yunoo/shared/designFonts";
 import {
   designPathBounds,
   designPathFromSvg,
@@ -123,13 +124,13 @@ const settingsOf = (type: DesignElementType) =>
     return short === undefined ? [setting] : [`${short} (or ${setting})`];
   });
 
-/** Letters, digits, spaces and hyphens: a name, never a piece of style. */
-const FONT_NAME = /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u;
+/** The fonts a bot may choose from. */
+export const FONT_NAMES = DESIGN_FONTS.map(({ name }) => name).join(", ");
 
 const COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /** Every value given for `key`, at any depth. */
-const valuesOf = (key: string, value: Json | undefined): ReadonlyArray<Json> =>
+export const valuesOf = (key: string, value: Json | undefined): ReadonlyArray<Json> =>
   isObject(value)
     ? Object.entries(value).flatMap(([name, inside]) =>
         name === key && inside !== null ? [inside] : valuesOf(key, inside),
@@ -253,9 +254,11 @@ export const fromBotSettings = (
     }
     patch[short.stored] = short.toStored(value, current[short.stored]);
   }
+  // One the element already names may stay in a part that is written again.
+  const named = new Set(valuesOf("fontFamily", current));
   for (const font of valuesOf("fontFamily", patch)) {
-    if (typeof font !== "string" || !FONT_NAME.test(font)) {
-      return Result.fail("fontFamily: expected the name of one font, as Inter.");
+    if (typeof font !== "string" || (designFontNamed(font) === undefined && !named.has(font))) {
+      return Result.fail(`fontFamily: expected one of ${FONT_NAMES}.`);
     }
   }
   if (valuesOf("color", patch).some((color) => typeof color !== "string" || !COLOR.test(color))) {

@@ -292,7 +292,7 @@ function TooLarge({
 /** What the file will not show as this screen does, and what it holds that the screen does not show. */
 function FileNotes({
   format,
-  fonts: { named, missing, strays },
+  fonts: { missing, strays },
   shown: { isTextCut, hasBlurBehind },
 }: {
   readonly format: ExportFormat;
@@ -300,7 +300,6 @@ function FileNotes({
   readonly shown: ShownParts;
 }) {
   const gt = useGT();
-  const absent = (format === "svg" ? named : missing).join(", ");
   const notes = [
     format === "svg" && isTextCut
       ? gt`A frame cuts some of the text. The file holds that text in full, even the part you do not see.`
@@ -308,11 +307,9 @@ function FileNotes({
     format === "svg" && hasBlurBehind
       ? gt`An SVG cannot blur what is behind an element. Export a PNG to keep that blur.`
       : null,
-    absent === ""
+    missing.length === 0
       ? null
-      : format === "svg"
-        ? gt`Fonts that are not in the file: ${{ names: absent }}. Where they are not installed, the text will look different.`
-        : gt`Fonts this device does not have: ${{ names: absent }}. The image shows the text in another font, as the drawing does here.`,
+      : gt`Missing fonts: ${{ names: missing.join(", ") }}. Their text is in Inter in the file, as on the drawing.`,
     format === "svg" && strays !== ""
       ? gt`Some characters use this device's own fonts, which are not in the file: ${{ characters: strays }}. They may look different elsewhere.`
       : null,

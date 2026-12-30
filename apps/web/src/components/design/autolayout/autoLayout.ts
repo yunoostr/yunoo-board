@@ -9,6 +9,7 @@ import {
   type DesignSizing,
   layoutFrom,
   sizingOf,
+  unstretched,
 } from "@yunoo/shared/designLayout";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 
@@ -128,16 +129,17 @@ export function layOutFrame(tree: DesignTree, id: string, newId: () => string): 
 /** A frame leaves what it holds exactly where it has put it. */
 export function freeFrame(tree: DesignTree, id: string): Operations {
   const frame = tree.nodes.get(id);
-  if (frame === undefined || autoLayoutOf(frame.element) === null) return [];
+  const layout = autoLayoutOf(frame?.element);
+  if (frame === undefined || layout === null) return [];
   const children = frame.children.filter(isShown).flatMap((node) => {
     const { element, box } = node;
     const isGroup = element.type === "group";
     const settings = isGroup ? (["x", "y"] as const) : (["x", "y", "width", "height"] as const);
     const moved = settings.filter((setting) => box[setting] !== (element.props[setting] ?? 0));
-    const stale = fillsOf(node);
+    const stale = { ...unsaid(fillsOf(node)), ...unstretched(element, layout) };
     const patch: DesignProps = {
       ...Object.fromEntries(moved.map((setting) => [setting, box[setting]])),
-      ...(stale.length > 0 && { sizing: unsaid(stale) }),
+      ...(Object.keys(stale).length > 0 && { sizing: stale }),
     };
     return Object.keys(patch).length === 0 ? [] : [updateOf(element, patch)];
   });
