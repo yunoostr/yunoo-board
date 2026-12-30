@@ -216,8 +216,10 @@ point, a path being drawn, or one being corrected.
   since the file has no place for one that draws nothing.
 - **A new point does not change the curve**: it is cut in two there (`withPointOn`).
 - **Nothing goes over someone else's points.** A gesture keeps the `data` it began on. When that has
-  changed by the end, nothing is sent and the person is told. The server refuses the rest, as pen
-  batches are never sent on top.
+  changed by the end, or the path takes no change any more, nothing is sent and the person is told.
+  The server refuses the rest, as pen batches are never sent on top.
+- **A press first takes the number that was being typed**, which may move the points, and only then
+  aims at them.
 
 ### The settings of a text
 
