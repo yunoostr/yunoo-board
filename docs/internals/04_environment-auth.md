@@ -608,13 +608,12 @@ spells another way comes before it as shell functions of the same names
   login window nor System Settings lists it. Its number is set last: a record without one was cut
   short, and is made again or removed. Files are in `/private/var/yunoo-bots`.
 - **Starting something as the bots** ([`macLaunch.ts`](../../apps/server/src/protect/macLaunch.ts))
-  doesn't go through sudo. There, a program sudo starts stays in the owner's login session: it reads
-  the clipboard, captures the screen, and has the owner's launchd and Finder start programs as the
-  owner. So root installs a launchd job, `org.yunoo.bots`, in place of the sudo rule: launchd starts
-  a process of the bots' in a session of its own for each connection to a socket that only the owner
-  may open. The command, its input and its exit code go through that connection, and the command
-  ends when the owner's side goes. What the administrator step starts as the bots, from the owner's
-  session, runs in a sandbox without that session's services.
+  doesn't go through sudo: a program it starts there stays in the owner's login session, with that
+  session's services. So root installs a launchd job, `org.yunoo.bots`, in place of the sudo rule:
+  launchd starts a process of the bots' in a session of its own for each connection to a socket that
+  only the owner may open. The command, its input and its exit code go through that connection, and
+  the command ends when the owner's side goes. What the administrator step starts as the bots, from
+  the owner's session, runs in a sandbox without that session's services.
 - **An owner's home every account may enter** (mode 755, from older Macs) stops the activation,
   which says how to close it.
 - **Stopping** finds a run's processes by the name they carry and by their parents and groups, as
