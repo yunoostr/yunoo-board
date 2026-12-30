@@ -18,6 +18,7 @@ import {
   SPACE_ICONS,
   SpaceRejectedError,
 } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { ImageIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -36,7 +37,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../../ui/button";
 import { Dialog, DialogPopup } from "../../ui/dialog";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
-import { FlatFace } from "../BotBarRow";
+import { FlatFace } from "../FlatFace";
 import { SpaceIcon, spaceGlyph, spaceLetter, SpaceMark, SpacePicture } from "./SpaceIcon";
 import { SpaceImageSteps } from "./SpaceImageSteps";
 import { type SpaceForm, useSpaceFormStore } from "./spaceFormStore";
@@ -45,6 +46,8 @@ import { useSpaceNavigation } from "./useSpaceNavigation";
 
 /** The value of the choice without an icon, which no icon is named. */
 const LETTER = "";
+
+const isSpaceRejected = Schema.is(SpaceRejectedError);
 
 function useColorNames(): Readonly<Record<(typeof SPACE_COLORS)[number], string>> {
   const gt = useGT();
@@ -207,7 +210,7 @@ function SpaceFields({
 
   const failed = <A, E>(result: AtomCommandResult<A, E>, title: string) => {
     const error = result._tag === "Success" ? null : squashAtomCommandFailure(result);
-    if (error instanceof SpaceRejectedError && error.reason === "name-taken") {
+    if (isSpaceRejected(error) && error.reason === "name-taken") {
       // Another device took it since.
       setRefused(name);
       nameRef.current?.focus();
@@ -275,6 +278,9 @@ function SpaceFields({
     const at = look.name === null ? defaultAt : space.parts.find((part) => editable.includes(part));
     const hasNewLook = Object.keys(look).length > 0;
     const first = hasNewLook && at !== undefined ? [at] : [];
+    // A copy of a server's own space has the name that server had: sent as it is now, for the
+    // server to know its own name when this version reaches it.
+    const nameNow = defaultAt === undefined || at === defaultAt ? {} : { name: space.name };
     for (const environmentId of new Set([...first, ...removed.keys(), ...added.keys()])) {
       const addBots = added.get(environmentId);
       const removeBots = removed.get(environmentId);
@@ -284,7 +290,7 @@ function SpaceFields({
             environmentId,
             input: {
               id: space.id,
-              ...(isFirst ? look : {}),
+              ...(isFirst ? { ...nameNow, ...look } : {}),
               ...(isFirst && space.parts.length > 1 ? { after: space.updatedAt } : {}),
               ...(addBots === undefined ? {} : { addBots }),
               ...(removeBots === undefined ? {} : { removeBots }),
@@ -409,7 +415,7 @@ function SpaceFields({
           </RadioGroup>
           <RadioGroup
             aria-label={gt`Icon`}
-            value={spaceGlyph(icon) === null ? LETTER : icon}
+            value={icon === null || spaceGlyph(icon) === null ? LETTER : icon}
             onValueChange={(value: string) => setIcon(value === LETTER ? null : value)}
             className="-ms-1.25 -me-1.5 mt-1.5 flex flex-wrap gap-x-px gap-y-0.5"
           >
@@ -488,7 +494,7 @@ function SpaceFields({
                   label={label}
                 >
                   <span>
-                    <FlatFace environmentId={environmentId} bot={bot} size={30} still />
+                    <FlatFace environmentId={environmentId} bot={bot} mood="idle" size={30} still />
                   </span>
                 </SharedTooltipTrigger>
               );

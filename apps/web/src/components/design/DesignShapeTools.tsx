@@ -1,8 +1,11 @@
 import type { DesignElement } from "@yunoo/contracts";
+import { isDesignComponent, isDesignCopy } from "@yunoo/shared/designCopies";
 import { msg, type Msg, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
   CircleIcon,
+  ComponentIcon,
+  DiamondIcon,
   FrameIcon,
   GroupIcon,
   HexagonIcon,
@@ -63,9 +66,20 @@ const OTHER_KINDS: Readonly<Record<string, Kind>> = {
   path: { label: msg({ context: "a free shape made of curves" })`Path`, icon: SplineIcon },
   image: { label: msg("Image"), icon: ImageIcon },
 };
+const COMPONENT: Kind = {
+  label: msg({ context: "a drawing made once, whose copies follow it" })`Component`,
+  icon: ComponentIcon,
+};
+const COPY: Kind = {
+  label: msg({ context: "of a component, which it follows" })`Copy`,
+  icon: DiamondIcon,
+};
 const UNKNOWN: Kind = { label: msg({ context: "of a drawing" })`Element`, icon: ShapesIcon };
 
-export function elementKind({ type, props }: DesignElement): Kind {
+export function elementKind(element: DesignElement): Kind {
+  if (isDesignComponent(element)) return COMPONENT;
+  if (isDesignCopy(element)) return COPY;
+  const { type, props } = element;
   const isArrow = type === "line" && (props.start === "arrow" || props.end === "arrow");
   const tool = isArrow ? "arrow" : type;
   return (

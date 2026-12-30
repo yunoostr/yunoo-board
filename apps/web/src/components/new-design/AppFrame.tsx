@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { isElectron } from "../../env";
+import { useClientSettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
@@ -25,6 +26,7 @@ import {
 import { BackgroundThreadAnnouncer } from "../BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
+import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
 import { AppFrameContext, FrameList } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
@@ -33,9 +35,12 @@ import { railPageOf } from "./railPage";
 import { SpaceFormDialog } from "./spaces/SpaceForm";
 import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
 
-// Kept in step with --nd-rail-width, --nd-sidebar-width and --nd-gap in new-design.css.
+// Kept in step with --nd-rail-width, --nd-sidebar-width, --nd-sidebar-compact-width and --nd-gap in
+// new-design.css.
 const RAIL_WIDTH = 52;
 const BAR_WIDTH = 272;
+/** The bar folded to its faces, with the gap after it. */
+const FACES_WIDTH = 72;
 const GAP = 8;
 /** The desktop app centers the macOS window buttons on a row this tall (DesktopWindow.ts). */
 const NATIVE_TITLEBAR_HEIGHT = 52;
@@ -56,10 +61,12 @@ function centerWindowButtons(row: HTMLElement) {
 function TopRowStart({
   title,
   foldable,
+  foldsToFaces,
 }: {
   readonly title: string | null;
   /** The bar's panel shows under this title, so it can be folded and opened again. */
   readonly foldable: boolean;
+  readonly foldsToFaces: boolean;
 }) {
   const { state, isMobile } = useSidebar();
   return (
@@ -68,10 +75,15 @@ function TopRowStart({
         "flex shrink-0 items-center gap-1 pr-4 pl-(--nd-titlebar-start)",
         // As wide as the icon column and the bar under it, so the tabs start on the panel's edge.
         state === "expanded" && !isMobile && "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
+        state === "collapsed" &&
+          !isMobile &&
+          foldsToFaces &&
+          "min-w-[calc(var(--nd-rail-width)+var(--sidebar-width-icon))] pr-2",
       )}
     >
       {title === null ? null : (
-        <h1 className="truncate px-1 text-nd-body font-semibold text-nd-text max-md:order-last">
+        // On a phone's width a page's tabs need the room: they say where one is.
+        <h1 className="truncate px-1 text-nd-body font-semibold text-nd-text max-md:order-last max-sm:group-has-data-[slot=nd-tab-row]/top-row:sr-only">
           {title}
         </h1>
       )}
@@ -79,6 +91,11 @@ function TopRowStart({
       {title === null ? (
         <div className="flex items-center max-md:hidden">
           <BotBarActions />
+        </div>
+      ) : foldable && isElectron ? (
+        <div className="flex items-center max-md:hidden">
+          <HistoryNavigationButton direction="back" />
+          <HistoryNavigationButton direction="forward" />
         </div>
       ) : null}
       {/* Mounted on every page: it also carries the app's shortcuts. */}
@@ -97,12 +114,15 @@ function TopRowStart({
 function BarPanel({
   listTitle,
   setList,
+  foldsToFaces,
   onResetWidth,
   ...props
 }: Pick<ComponentProps<typeof Sidebar>, "resizable" | "style"> & {
   /** The open page's name, while it shows its own list here in place of the bots. */
   readonly listTitle: string | null;
   readonly setList: (list: HTMLElement | null) => void;
+  /** Folded, the bar keeps its bots' faces in reach. Otherwise it goes away entirely. */
+  readonly foldsToFaces: boolean;
   readonly onResetWidth: () => void;
 }) {
   const gt = useGT();
@@ -131,7 +151,7 @@ function BarPanel({
     <Sidebar
       side="left"
       variant="panel"
-      collapsible="offcanvas"
+      collapsible={foldsToFaces ? "icon" : "offcanvas"}
       data-app-sidebar=""
       {...workspaceAreaProps("sidebar", 0)}
       role="navigation"
@@ -169,6 +189,9 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
   // Settings and Usage cover the bar and the panel; the page under them stays mounted.
   const covered = isAppModalPage(pathname);
   const title = covered ? (pathname === "/usage" ? gt`Usage` : gt`Settings`) : listTitle;
+  const showsBots = useClientSettings((settings) => settings.sidebarMode === "bots");
+  // A page's own list has no faces to keep.
+  const foldsToFaces = showsBots && listTitle === null;
   const {
     panelAnimationsSuppressed,
     macosButtonsShown,
@@ -197,6 +220,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
             {
               ...providerProps.style,
               "--sidebar-offset-left": `${RAIL_WIDTH}px`,
+              "--sidebar-width-icon": `${FACES_WIDTH}px`,
               // The top row already clears the window's buttons and the bar's.
               "--workspace-titlebar-content-left": "0px",
               ...(macosButtonsShown
@@ -209,11 +233,11 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
             <div
               ref={rowRef}
               className={cn(
-                "relative z-30 mt-(--workspace-controls-top) flex h-(--workspace-topbar-height) shrink-0 items-center pr-2 wco:pr-(--workspace-native-controls-inset)",
+                "group/top-row relative z-30 mt-(--workspace-controls-top) flex h-(--workspace-topbar-height) shrink-0 items-center pr-2 wco:pr-(--workspace-native-controls-inset)",
                 isElectron && "drag-region",
               )}
             >
-              <TopRowStart title={title} foldable={!covered} />
+              <TopRowStart title={title} foldable={!covered} foldsToFaces={foldsToFaces} />
               <div
                 ref={setTopRow}
                 data-frame-top-row
@@ -235,6 +259,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
                   <BarPanel
                     listTitle={listTitle}
                     setList={setList}
+                    foldsToFaces={foldsToFaces}
                     resizable={resizable}
                     onResetWidth={resetSidebarWidth}
                     style={windowControlsInsetStyle}

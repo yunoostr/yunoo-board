@@ -47,6 +47,7 @@ import { forkParked } from "../serverActivation.ts";
 import * as Bots from "./Bots.ts";
 import { botLaunch } from "./botTask.ts";
 import { makeSilentTasks, SILENCE_CHECK_INTERVAL } from "./silentTasks.ts";
+import { spaceMates } from "./spaceMates.ts";
 
 export class BotMailRefusedError extends Schema.TaggedError<BotMailRefusedError>()(
   "BotMailRefusedError",
@@ -518,6 +519,13 @@ const make = Effect.gen(function* () {
       Effect.mapError(storageError),
     );
 
+  /** The bots `bot` may write to, itself included. */
+  const matesOf = (bot: Bot["id"]) =>
+    spaceMates(bot).pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
+      Effect.mapError(storageError),
+    );
+
   /** The first reply to a question or handoff: without it, the bot that asked waits forever. */
   const isFirstAnswer = (message: BotMessage) =>
     message.type !== "reply" || message.inReplyTo === null
@@ -721,6 +729,15 @@ const make = Effect.gen(function* () {
                 : "The user stopped this chain of bot tasks. Don't write to other bots about it again; carry on without it.",
             );
           }
+          // Between two spaces only an answer still waited for goes: one of the bots moved since.
+          if (
+            !(yield* matesOf(message.fromBotId))(message.toBotId) &&
+            !(yield* isFirstAnswer(message))
+          ) {
+            return yield* refuse(
+              `Not sent: you and the bot ${message.inReplyTo === null ? "you wrote to" : `of message ${message.inReplyTo}`} are no longer in the same space, so only the first reply to its own question or handoff still reaches it. Carry on without it, and tell the user if you need it.`,
+            );
+          }
           if (
             (yield* chainMessagesInHour(chain.id, message.createdAt)) >=
               BOT_CHAIN_HOURLY_MESSAGE_LIMIT &&
@@ -769,14 +786,24 @@ const make = Effect.gen(function* () {
     if (shell?.botId === undefined) {
       return yield* refuse("Only a bot's task can write to other bots.");
     }
-    const team = yield* bots.list.pipe(Effect.mapError(storageError));
-    const from = team.bots.find((bot) => bot.id === shell.botId);
+    const all = (yield* bots.list.pipe(Effect.mapError(storageError))).bots;
+    const from = all.find((bot) => bot.id === shell.botId);
     if (from === undefined) return yield* refuse("This task's bot no longer exists.");
-    const others = team.bots.filter((bot) => bot.id !== from.id);
+    const replied = input.inReplyTo === undefined ? null : yield* get(input.inReplyTo);
+    const isMate = yield* matesOf(from.id);
+    const others = all.filter((bot) => bot.id !== from.id && isMate(bot.id));
+    // The bot of the message it names may have moved since: `post` tells what still goes to it.
+    const partner =
+      replied?.toBotId === from.id
+        ? replied.fromBotId
+        : replied?.fromBotId === from.id
+          ? replied.toBotId
+          : undefined;
+    const reached = all.filter((bot) => isMate(bot.id) || bot.id === partner);
     const known = others.map((bot) => `${bot.name} (${bot.id})`).join(", ") || "none";
-    const named = team.bots.filter((bot) => bot.id === input.to.trim());
+    const named = reached.filter((bot) => bot.id === input.to.trim());
     const matches =
-      named.length > 0 ? named : team.bots.filter((bot) => sameName(bot.name, input.to.trim()));
+      named.length > 0 ? named : reached.filter((bot) => sameName(bot.name, input.to.trim()));
     if (matches.length > 1) {
       return yield* refuse(
         `Several bots are named ${input.to}. Use an id: ${matches.map((bot) => bot.id).join(", ")}.`,
@@ -785,12 +812,13 @@ const make = Effect.gen(function* () {
     const to = matches[0];
     if (to === undefined) {
       return yield* refuse(
-        `No bot is named ${input.to}. The other bots: ${known}. Bots on other environments can't be reached.`,
+        all.every((bot) => isMate(bot.id))
+          ? `No bot is named ${input.to}. The other bots: ${known}. Bots on other environments can't be reached.`
+          : `No bot of your space is named ${input.to}. The other bots of your space: ${known}. Bots of other spaces or environments can't be reached: don't look for another way, and tell the user if you need one.`,
       );
     }
     if (to.id === from.id) return yield* refuse("A bot can't write to itself.");
 
-    const replied = input.inReplyTo === undefined ? null : yield* get(input.inReplyTo);
     if (input.inReplyTo !== undefined && replied === null) {
       return yield* refuse(`No message has the id ${input.inReplyTo}.`);
     }
@@ -966,6 +994,16 @@ const make = Effect.gen(function* () {
         Effect.mapError(storageError),
       );
 
+  /** Whether the task of a question or handoff was opened just before a restart. */
+  const taskWasOpened = (message: BotMessage) =>
+    sql<{ readonly opened: number }>`
+      SELECT COUNT(*) AS opened FROM orchestration_command_receipts
+      WHERE command_id = ${botMailThreadMessageId(message.id)} AND status = 'accepted'
+    `.pipe(
+      Effect.map((found) => (found[0]?.opened ?? 0) > 0),
+      Effect.mapError(storageError),
+    );
+
   /**
    * Delivers a message a restart, or an older version, left behind. One that has nowhere to go is
    * dropped with the reason; one whose thread is archived waits for a start that finds it open.
@@ -990,7 +1028,11 @@ const make = Effect.gen(function* () {
       return yield* drop(message, "sender-gone");
     }
     if (sender.state === "archived") return;
-    if (yield* botExists(message.toBotId)) {
+    const exists = yield* botExists(message.toBotId);
+    if (
+      exists &&
+      ((yield* matesOf(message.fromBotId))(message.toBotId) || (yield* taskWasOpened(message)))
+    ) {
       yield* deliver(message, released);
       return;
     }
@@ -1001,14 +1043,14 @@ const make = Effect.gen(function* () {
         commandId: CommandId.make(id),
         threadId: message.fromThreadId,
         messageId: MessageId.make(id),
-        text: `Your message "${message.subject}" was not delivered: the bot ${message.toBotId} no longer exists. Carry on without its answer.`,
+        text: `Your message "${message.subject}" was not delivered: ${exists ? "the bot it was for is no longer in your space" : `the bot ${message.toBotId} no longer exists`}. Carry on without its answer.`,
         attachments: [],
         mode: "auto",
         createdBy: "system",
         creationSource: "server",
       })
       .pipe(Effect.mapError(storageError));
-    yield* drop(message, "recipient-gone");
+    yield* drop(message, exists ? "other-space" : "recipient-gone");
   });
 
   const catchUp: BotMail["Service"]["catchUp"] = Effect.gen(function* () {

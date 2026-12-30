@@ -1,31 +1,14 @@
-import type { ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
-import { useRowForm } from "../../new-design/rows/row-form-context";
-import { RowFormLayout } from "../../new-design/rows/RowFormParts";
+import { useRowFormParts } from "../../new-design/rows/row-form-context";
 import { AppText } from "./AppText";
-import { SymbolView, type AppSymbolName } from "./AppSymbol";
-
-export interface ListRowContentProps {
-  readonly icon?: AppSymbolName;
-  /** Drawn in the icon column for marks a single symbol can't express. */
-  readonly leading?: ReactNode;
-  readonly label: string;
-  readonly description?: string;
-  readonly detail?: string;
-  /** Rich secondary content under the description, such as scores with emphasized values. */
-  readonly meta?: ReactNode;
-  readonly disabled?: boolean;
-}
-
-type ListRowLayoutProps = ListRowContentProps & {
-  readonly accessory?: ReactNode;
-  readonly tone?: "default" | "danger";
-};
+import { SymbolView } from "./AppSymbol";
+import type { ListRowLayoutProps } from "./ListRowLayout.types";
 
 export function ListRowLayout(props: ListRowLayoutProps) {
-  return useRowForm() ? <RowFormLayout {...props} /> : <CardRowLayout {...props} />;
+  const parts = useRowFormParts();
+  return parts === null ? <CardRowLayout {...props} /> : <parts.Layout {...props} />;
 }
 
 function CardRowLayout({

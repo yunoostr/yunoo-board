@@ -36,6 +36,8 @@ export interface ListedSpace extends ShownSpace {
   readonly parts: ReadonlyArray<EnvironmentId>;
   /** The server to load `image` from. */
   readonly imageAt?: EnvironmentId;
+  /** Deleted on another server: it goes once those that still hold it are back. */
+  readonly isLeaving?: true;
 }
 
 /** The spaces of every server this app knows, and the one the person is in. */
@@ -88,6 +90,10 @@ function joinedSpaces(
       .map(({ space }) => space)
       .reduce((a, b) => (isLaterSpace(b, a) ? b : a));
     const shown = partWithImage(held, latest);
+    const isDefault = held.some(({ space }) => space.isDefault);
+    const isLeaving =
+      !isDefault &&
+      servers.some(([, { deleted }]) => (deleted.get(latest.id) ?? "") >= latest.updatedAt);
     return {
       ...latest,
       ...(shown?.space.image === undefined
@@ -95,7 +101,8 @@ function joinedSpaces(
         : { image: shown.space.image, imageAt: shown.environmentId }),
       environmentId: held[0]!.environmentId,
       parts: held.map(({ environmentId }) => environmentId),
-      isDefault: held.some(({ space }) => space.isDefault),
+      isDefault,
+      ...(isLeaving && { isLeaving }),
     };
   });
 }

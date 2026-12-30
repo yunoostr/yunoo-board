@@ -39,12 +39,7 @@ type RoutePlace =
   | { readonly kind: "thread"; readonly threadRef: ScopedThreadRef }
   | { readonly kind: "bot"; readonly environmentId: EnvironmentId; readonly botId: BotId };
 
-function placeOfParams(params: {
-  readonly environmentId?: string;
-  readonly threadId?: string;
-  readonly draftId?: string;
-  readonly botId?: string;
-}): RoutePlace | null {
+function placeOfParams(params: Readonly<Partial<Record<string, string>>>): RoutePlace | null {
   const target = resolveThreadRouteTarget(params);
   if (target?.kind === "server") return { kind: "thread", threadRef: target.threadRef };
   if (target?.kind === "draft") {

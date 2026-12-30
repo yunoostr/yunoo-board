@@ -634,6 +634,18 @@ describe("a space on two servers", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("keeps its picture when the copy of a change comes without one", () =>
+    Effect.gen(function* () {
+      const { mac, shop } = yield* sharing;
+      const { image } = yield* mac.spaces.update({ id: shop.id, image: picture(64) });
+      const later = "2099-01-01T00:00:00.000Z";
+      const copied = yield* mac.spaces.update({ id: shop.id, name: "Books", copyOf: later });
+      assert.isDefined(image);
+      assert.deepStrictEqual([copied.name, copied.image], ["Books", image]);
+      assert.strictEqual(yield* mac.imageOf(image!), picture(64));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("shares a server's own space, which keeps the name of the server", () =>
     Effect.gen(function* () {
       const mac = yield* server("Mac", "Hugo");
@@ -648,6 +660,13 @@ describe("a space on two servers", () => {
       yield* mac.spaces.update({ id: home.id, icon: "book" });
       yield* repair(mac, vps);
       assert.strictEqual(yield* repair({ ...mac, serverName: "Studio" }, vps), 0);
+      // The VPS has the name from before the Mac was renamed. With a color, the app sends the name
+      // of now, so the Mac goes on without one of its own.
+      const { updatedAt } = (yield* mac.spaces.list).spaces[0]!;
+      yield* vps.spaces.update({ id: home.id, name: "Old Mac", copyOf: updatedAt });
+      yield* vps.spaces.update({ id: home.id, name: "Mac", color: "#e5534b" });
+      yield* repair(mac, vps);
+      assert.deepInclude((yield* mac.spaces.list).spaces[0]!, { name: null, color: "#e5534b" });
       // Deleting the VPS's part never reaches the Mac's own space.
       yield* vps.spaces.remove({ id: home.id });
       assert.strictEqual(yield* repair(mac, vps), 0);

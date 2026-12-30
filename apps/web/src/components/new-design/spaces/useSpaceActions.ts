@@ -20,18 +20,28 @@ import {
   SpaceRejectedError,
   SPACES_MAX,
 } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { readLocalApi } from "~/localApi";
 import { useSidebarBots } from "~/state/bots";
-import { readSpaceView, spaceEnvironment, useEditableSpaceServers } from "~/state/spaces";
+import { useEnvironments } from "~/state/environments";
+import {
+  readSpaceView,
+  spaceEnvironment,
+  useEditableSpaceServers,
+  useIsSpaceAway,
+} from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { toastManager } from "../../ui/toast";
 import { useSpaceFormStore } from "./spaceFormStore";
 
 const SPACE_ITEM = "space:";
 const NEW_SPACE_ITEM = "new-space";
+
+const isSpaceNotFound = Schema.is(SpaceNotFoundError);
+const isSpaceRejected = Schema.is(SpaceRejectedError);
 
 /** Says why a change to the spaces did not go through; true when it did. */
 export function useSpaceOutcome() {
@@ -43,16 +53,15 @@ export function useSpaceOutcome() {
     toastManager.add({
       type: "error",
       title: failed,
-      description:
-        error instanceof SpaceNotFoundError
-          ? gt`This space no longer exists.`
-          : error instanceof SpaceRejectedError && error.reason === "too-many"
-            ? gt`A server holds ${{ count: SPACES_MAX }} spaces at most.`
-            : error instanceof SpaceRejectedError && error.reason === "image-too-large"
-              ? gt`This image is too large.`
-              : error instanceof SpaceRejectedError && error.reason === "image-unreadable"
-                ? gt`This image can't be opened. Try a PNG, a JPEG or a WebP.`
-                : (thrownErrorMessage(error, m) ?? gt`unknown error`),
+      description: isSpaceNotFound(error)
+        ? gt`This space no longer exists.`
+        : isSpaceRejected(error) && error.reason === "too-many"
+          ? gt`A server holds ${{ count: SPACES_MAX }} spaces at most.`
+          : isSpaceRejected(error) && error.reason === "image-too-large"
+            ? gt`This image is too large.`
+            : isSpaceRejected(error) && error.reason === "image-unreadable"
+              ? gt`This image can't be opened. Try a PNG, a JPEG or a WebP.`
+              : (thrownErrorMessage(error, m) ?? gt`unknown error`),
     });
     return false;
   };
@@ -69,7 +78,10 @@ export function useAddBotsToSpace() {
 }
 
 /** The spaces a bot can go to, whichever server they are on. */
-const openToBots = () => readSpaceView().spaces.filter((space) => space.id !== UNSENT_SPACE_ID);
+const openToBots = () =>
+  readSpaceView().spaces.filter(
+    (space) => space.id !== UNSENT_SPACE_ID && space.isLeaving === undefined,
+  );
 
 /** Moves a bot to another space, and offers to take it back. */
 function useMoveBotToSpace() {
@@ -158,6 +170,8 @@ export function useSpaceOrder() {
   const succeeded = useSpaceOutcome();
   const { entries } = useSidebarBots();
   const editable = useEditableSpaceServers();
+  const isAway = useIsSpaceAway();
+  const { environments } = useEnvironments();
   const reorder = useAtomCommand(spaceEnvironment.reorder, { reportFailure: false });
   const remove = useAtomCommand(spaceEnvironment.remove, { reportFailure: false });
 
@@ -217,19 +231,30 @@ export function useSpaceOrder() {
       if (!succeeded(result, gt`Could not delete ${{ space: space.name }}`)) return;
       if (result._tag !== "Success") return;
       const { movedBots } = result.value;
-      const returned = bots.filter(
-        (entry) => entry.environmentId !== environmentId || movedBots.includes(entry.bot.id),
+      // The servers that are away still hold it, and its bots there.
+      const away = space.parts.filter((part) => isAway({ parts: [part] }));
+      const returned = bots.filter((entry) =>
+        entry.environmentId === environmentId
+          ? movedBots.includes(entry.bot.id)
+          : !away.includes(entry.environmentId),
       );
+      const servers = new Intl.ListFormat(locale).format(
+        environments.flatMap((entry) => (away.includes(entry.environmentId) ? [entry.label] : [])),
+      );
+      const description = [
+        ...(returned.length === 0
+          ? []
+          : [
+              shared
+                ? gt`Back in the first space of their machine: ${{ bots: names(returned) }}.`
+                : gt`Back in ${{ space: back.name }}: ${{ bots: names(returned) }}.`,
+            ]),
+        ...(away.length === 0 ? [] : [gt`It stays in gray until the return of ${{ servers }}.`]),
+      ].join(" ");
       toastManager.add({
         type: "success",
         title: gt`${{ space: space.name }} is deleted`,
-        ...(returned.length === 0
-          ? {}
-          : {
-              description: shared
-                ? gt`Back in the first space of their machine: ${{ bots: names(returned) }}.`
-                : gt`Back in ${{ space: back.name }}: ${{ bots: names(returned) }}.`,
-            }),
+        ...(description === "" ? {} : { description }),
       });
     },
   };

@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   vps: false,
   away: false,
   image: undefined as string | undefined,
+  shared: false,
 }));
 
 const bot = (id: string, name: string): Bot => ({
@@ -84,8 +85,11 @@ const viewNow = (open: SpaceRef | null) =>
               VPS,
               shownSpaces(
                 {
-                  spaces: [{ ...space(GARDEN, null), createdAt: "2026-12-20T00:00:00.000Z" }],
-                  bots: [],
+                  spaces: [
+                    { ...space(GARDEN, null), createdAt: "2026-12-20T00:00:00.000Z" },
+                    ...(mocks.shared ? [space(SHOP, "Bookshop")] : []),
+                  ],
+                  bots: mocks.shared ? [{ botId: lea.id, spaceId: SHOP }] : [],
                 },
                 "Garden",
               ),
@@ -213,6 +217,7 @@ const setUp = async () => {
   mocks.vps = false;
   mocks.away = false;
   mocks.image = undefined;
+  mocks.shared = false;
   useSpaceStore.setState({ open: inHome, lastThreads: {}, known: {} });
 };
 
@@ -352,6 +357,28 @@ it("says which bots go back before it deletes a space", async () => {
     ["down", true],
     ["delete", false],
   ]);
+});
+
+it("says that a deleted space stays while a server that holds it is away", async () => {
+  await setUp();
+  mocks.vps = true;
+  mocks.away = true;
+  mocks.shared = true;
+  mocks.menu.mockResolvedValue("delete");
+  mocks.confirm.mockResolvedValue(true);
+  mocks.run.mockResolvedValue(success({ movedBots: [paul.id] }));
+  await using _screen = await screenOf();
+  switcher.element().focus();
+  await userEvent.keyboard("{Enter}{ArrowDown}");
+  await expect.element(page.getByTestId(`space-${SHOP}`)).toHaveFocus();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await expect
+    .poll(() => mocks.toast.mock.calls[0]?.[0]?.description)
+    .toMatch(/^Back in the first space of their machine: Paul\. It stays in gray until the return/);
+  expect(mocks.run).toHaveBeenCalledExactlyOnceWith("delete", {
+    environmentId: ENV,
+    input: { id: SHOP, after: "2026-12-10T00:00:00.000Z" },
+  });
 });
 
 it("moves a bot, says where it went and takes it back", async () => {
