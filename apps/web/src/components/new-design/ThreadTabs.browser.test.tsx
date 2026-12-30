@@ -202,7 +202,8 @@ it("fits the first of forty threads in the row and always shows the open one", a
   const strip = screen.container.querySelector("[data-thread-tabs]")!;
   expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
   await screen.rerender(row("t33", 150));
-  expect(names(screen)).toEqual(["Thread 33"]);
+  // The row measures its new width a frame later.
+  await expect.poll(() => names(screen)).toEqual(["Thread 33"]);
   expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
 });
 
