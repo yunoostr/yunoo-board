@@ -77,7 +77,7 @@ import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
 import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@yunoo/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@yunoo/shared/threadPullRequests";
-import type { UsageLimitSourceSnapshots } from "@yunoo/contracts";
+import type { Bot, UsageLimitSourceSnapshots } from "@yunoo/contracts";
 import { useDraftBot, useDraftBotId } from "./chat/ComposerBotPicker";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
@@ -263,6 +263,7 @@ import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { AsksBelowContext } from "./new-design/requests/asksBelow";
 import { useClosedElsewhere } from "./new-design/requests/useClosedElsewhere";
 import { waitingPlanId } from "./new-design/requests/waitingPlan";
+import { NewThreadTeam, useShowsNewThreadTeam } from "./chat/NewThreadTeam";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
@@ -2188,6 +2189,7 @@ export default function ChatView(props: ChatViewProps) {
         ? [...respondingRequestIds, activePendingUserInput.requestId]
         : respondingRequestIds,
   });
+  const showsNewThreadTeam = useShowsNewThreadTeam(draftId);
   const showComposerContextStrip =
     !embedded &&
     shouldShowComposerContextStrip({
@@ -2254,6 +2256,14 @@ export default function ChatView(props: ChatViewProps) {
 
   const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
     useComposerFocus(composerRef);
+  const onSelectDraftBot = (bot: Bot | null) => {
+    if (draftId === null) return;
+    useComposerDraftStore.getState().setDraftThreadContext(draftId, { botId: bot?.id ?? null });
+    // A bot runs on its own model.
+    setMultipleModelSelections(null);
+    // On a touch screen this would open the keyboard.
+    if (!isCoarsePointer) scheduleComposerFocusStable();
+  };
   const canInterruptRunningThread =
     canOperateThread && deriveCanInterruptRunningThread(activeThread !== undefined, activeRuntime);
   const onInterrupt = async () => {
@@ -4439,7 +4449,12 @@ export default function ChatView(props: ChatViewProps) {
               data-chat-composer-overlay="true"
               className={
                 isDraftHeroState
-                  ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
+                  ? cn(
+                      "pointer-events-none absolute inset-0 z-20 flex flex-col *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]",
+                      showsNewThreadTeam
+                        ? "before:basis-1/2"
+                        : "before:basis-[max(0px,calc(50%-5rem))]",
+                    )
                   : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
               }
             >
@@ -4454,20 +4469,28 @@ export default function ChatView(props: ChatViewProps) {
                 >
                   {isComposerInHero ? (
                     <div className="absolute inset-x-0 bottom-full">
-                      <div
-                        className="pb-4 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0"
-                        style={
-                          forceExpandedMobileComposer
-                            ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME }
-                            : undefined
-                        }
-                      >
-                        <DraftHeroHeadline
+                      {draftId && showsNewThreadTeam ? (
+                        <NewThreadTeam
                           draftId={draftId}
-                          activeProjectRef={activeProjectRef}
-                          activeProjectTitle={activeProject?.title ?? null}
+                          environmentId={environmentId}
+                          onSelect={onSelectDraftBot}
                         />
-                      </div>
+                      ) : (
+                        <div
+                          className="pb-4 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0"
+                          style={
+                            forceExpandedMobileComposer
+                              ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME }
+                              : undefined
+                          }
+                        >
+                          <DraftHeroHeadline
+                            draftId={draftId}
+                            activeProjectRef={activeProjectRef}
+                            activeProjectTitle={activeProject?.title ?? null}
+                          />
+                        </div>
+                      )}
                     </div>
                   ) : null}
                   <div

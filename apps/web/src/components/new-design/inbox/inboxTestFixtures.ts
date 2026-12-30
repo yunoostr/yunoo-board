@@ -307,7 +307,8 @@ export const workflow: EnvironmentWorkflowQuestion = {
       name: "prix",
       request: {
         title: "Quel prix pour l'atelier des enfants ?",
-        choices: [
+        choices: ["14 €", "16 €"],
+        choiceDetails: [
           { value: "14 €", description: "S'équilibre dès huit enfants." },
           { value: "16 €", description: "S'équilibre dès sept enfants." },
         ],

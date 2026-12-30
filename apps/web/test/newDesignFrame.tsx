@@ -10,7 +10,7 @@ export function NewDesignFrame({ children }: { readonly children: ReactNode }) {
   const [list, setList] = useState<HTMLElement | null>(null);
   const [title, setListTitle] = useState<string | null>(null);
   return (
-    <AppFrameContext value={{ topRow, tools, page: null, list, setListTitle }}>
+    <AppFrameContext value={{ topRow, tools, coverRow: null, page: null, list, setListTitle }}>
       <SidebarProvider className="flex-col">
         <header className="flex h-10 shrink-0">
           <h1>{title}</h1>
