@@ -148,7 +148,7 @@ import {
   threadDetailErrorIsCurrent,
   threadRouteConnectionWait,
   threadRouteIsHydrating,
-  threadRouteOpensDraft,
+  threadRouteFallback,
   threadUnavailableReason,
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
@@ -163,6 +163,7 @@ import {
   OpenedInboxItem,
   SettledInboxExchange,
   SettledInboxItem,
+  useSettledRequest,
 } from "../../new-design/inbox/OpenedInboxItem";
 import { BotThreadsSheet } from "../../new-design/threads/BotThreadsSheet";
 import { useBotHomeContent } from "../bots/bot-home";
@@ -507,6 +508,12 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const environmentIdRaw = firstRouteParam(params.environmentId);
   const threadIdRaw = firstRouteParam(params.threadId);
   const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
+  const openedItemId = newFrame ? openedInboxItemId(params) : null;
+  const settledRequest = useSettledRequest({
+    environmentId,
+    threadId: threadIdRaw === null ? null : ThreadId.make(threadIdRaw),
+    itemId: openedItemId,
+  });
   const routeEnvironment = connectedEnvironments.find(
     (environment) => environment.environmentId === environmentId,
   );
@@ -672,25 +679,31 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     return withInspectorHeader(<OpeningThreadLoadingScreen />);
   }
 
-  if (
-    routeName === "Thread" &&
-    !props.inspectorPresentation &&
-    threadRouteOpensDraft({
-      detailStatus: selectedThreadDetailState.status,
-      threadWasShown: shownThreadKey === routeThreadKey,
-    })
-  ) {
+  const fallback = threadRouteFallback({
+    detailStatus: selectedThreadDetailState.status,
+    threadWasShown: shownThreadKey === routeThreadKey,
+    openedOnSettledRequest: settledRequest !== null,
+  });
+  if (fallback === "settled-request" && settledRequest !== null) {
+    return withInspectorHeader(
+      <InboxItemWithoutThread
+        environmentId={environmentId}
+        threadId={ThreadId.make(threadIdRaw)}
+        itemId={settledRequest.id}
+      />,
+    );
+  }
+  if (fallback === "draft" && routeName === "Thread" && !props.inspectorPresentation) {
     return <UnavailableThreadDraftRedirect environmentId={environmentId} />;
   }
 
-  const unavailableReason = threadUnavailableReason({
-    environmentRegistered: routeEnvironmentRuntime !== null,
-    environmentEnabled: routeEnvironment?.isEnabled !== false,
-    connectionState: routeConnectionState,
-  });
-  const unavailable = (
+  return withInspectorHeader(
     <ThreadUnavailableScreen
-      reason={unavailableReason}
+      reason={threadUnavailableReason({
+        environmentRegistered: routeEnvironmentRuntime !== null,
+        environmentEnabled: routeEnvironment?.isEnabled !== false,
+        connectionState: routeConnectionState,
+      })}
       environment={routeEnvironment?.environmentLabel ?? environmentId}
       onReconnect={() => onReconnectEnvironment(environmentId)}
       onOpenConnections={() => {
@@ -699,21 +712,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
       onAddEnvironment={() => {
         void navigation.navigate("ConnectionsNew", { linked: environmentId });
       }}
-    />
-  );
-  const openedItemId = newFrame ? openedInboxItemId(params) : null;
-  return withInspectorHeader(
-    unavailableReason === "missing" && openedItemId !== null ? (
-      <InboxItemWithoutThread
-        environmentId={environmentId}
-        threadId={ThreadId.make(threadIdRaw)}
-        itemId={openedItemId}
-      >
-        {unavailable}
-      </InboxItemWithoutThread>
-    ) : (
-      unavailable
-    ),
+    />,
   );
 }
 

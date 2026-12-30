@@ -7,7 +7,6 @@ import {
 } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { useGT, useMessages } from "gt-react-native";
-import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -38,16 +37,24 @@ interface OpenedOn {
   readonly itemId: InboxItemId;
 }
 
-/** The request a conversation was opened on, once it is settled, in words. */
-function useSettledItem({ environmentId, itemId, threadId }: OpenedOn) {
+/** The request a conversation was opened on, once it is settled. */
+export function useSettledRequest(opened: {
+  readonly [Key in keyof OpenedOn]: OpenedOn[Key] | null;
+}) {
+  const item = useInboxItem(opened.environmentId, opened.itemId)?.item;
+  if (item === undefined || item.doneAt === null) return null;
+  // The conversation went on to another thread, or the item never asked anything.
+  return item.threadId !== opened.threadId || isInboxUpdate(item) ? null : item;
+}
+
+/** The same request, in words. */
+function useSettledItem(opened: OpenedOn) {
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
-  const item = useInboxItem(environmentId, itemId)?.item;
-  const botName = useInboxBotName(environmentId);
-  if (item === undefined || item.doneAt === null) return null;
-  // The conversation went on to another thread, or the item never asked anything.
-  if (item.threadId !== threadId || isInboxUpdate(item)) return null;
+  const item = useSettledRequest(opened);
+  const botName = useInboxBotName(opened.environmentId);
+  if (item === null || item.doneAt === null) return null;
   return {
     item,
     asker: botName(item.botId) ?? inboxTicketLine(item),
@@ -78,16 +85,11 @@ export function SettledInboxExchange(props: OpenedOn) {
 }
 
 /** Where the conversation would be, once its thread is deleted: what was decided can still be read. */
-export function InboxItemWithoutThread(
-  props: OpenedOn & {
-    /** For a request that still waits, or that is not known here. */
-    readonly children: ReactNode;
-  },
-) {
+export function InboxItemWithoutThread(props: OpenedOn) {
   const { environmentId } = props;
   const goBack = useWorkspaceBackNavigation();
   const settled = useSettledItem(props);
-  if (settled === null) return props.children;
+  if (settled === null) return null;
   const { asker, decision, item, question, time } = settled;
   return (
     <ThreadScreenFallback header={<AppBar title={asker} onBackToList={goBack} hideBottomBorder />}>

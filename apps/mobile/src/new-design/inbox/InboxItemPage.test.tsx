@@ -274,18 +274,16 @@ it("still lets a settled exchange between two bots be read in the conversation",
 
 it("keeps a page for what was decided in a thread that is deleted", () => {
   const opened = () => (
-    <InboxItemWithoutThread environmentId={environmentId} threadId={item.threadId} itemId={item.id}>
-      Thread not found
-    </InboxItemWithoutThread>
+    <InboxItemWithoutThread
+      environmentId={environmentId}
+      threadId={item.threadId}
+      itemId={item.id}
+    />
   );
-  app.entry = { environmentId, item };
-  render(opened());
-  expect(container.textContent).toBe("Thread not found");
   app.entry = { environmentId, item: settledItem };
   render(opened());
   expect(container.querySelector("h1")?.textContent).toBe("Colette");
   expect(container.textContent).toContain("Send the announcement?You answered Colette · ");
-  expect(container.textContent).not.toContain("Thread not found");
   expect(buttons()).toEqual([]);
   app.entry = { environmentId, item: exchange };
   render(opened());
