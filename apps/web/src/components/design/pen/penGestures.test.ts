@@ -124,7 +124,7 @@ describe("a path drawn with the pen", () => {
 
   it("stays where it is drawn over a frame that lays out what it holds", () => {
     const size = { x: 0, y: 0, width: 400, height: 300 };
-    const column = { layout: { mode: "column", paddingTop: 16, paddingLeft: 16 } };
+    const column = { layout: { mode: "column", padding: { top: 16, left: 16 } } };
     const box: Drawn = ["box", "inner", "rectangle", { x: 0, y: 0, width: 50, height: 50 }];
     const drawnIn = (
       clicks: ReadonlyArray<readonly [number, number]>,
