@@ -1,5 +1,6 @@
 /** Which kept files a design holds, read and written inside the transactions of `DesignFiles`. */
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import type * as Path from "effect/Path";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -89,6 +90,7 @@ export const mendJoinedAssets = Effect.fn("designAssetRows.mendJoined")(function
   sql: SqlClient.SqlClient,
   from?: string,
 ) {
+  // Not in a transaction: a project can be long to read, and each copy stands on its own.
   // A batch id ends with how many times the thread had joined before.
   const joins = yield* sql<{ readonly source: string; readonly target: string }>`
     SELECT DISTINCT held.file_id AS "source", change.file_id AS "target"
@@ -102,12 +104,14 @@ export const mendJoinedAssets = Effect.fn("designAssetRows.mendJoined")(function
     WHERE change.digest = ''
       AND substr(change.batch_id, length('joined-' || held.file_id || '-') + 1) NOT GLOB '*[^0-9]*'
   `;
-  for (const { source, target } of joins) {
-    const used = yield* assetsInUse(sql, target);
+  for (const target of new Set(joins.map((join) => join.target))) {
+    const used = yield* assetsInUse(sql, target).pipe(NodeSqliteClient.readOnly);
+    const sources = joins.flatMap((join) => (join.target === target ? [join.source] : []));
     yield* sql`
       INSERT INTO design_assets
       SELECT ${target}, asset, use, file_name, mime_type, bytes, width, height, added_at, NULL
-      FROM design_assets WHERE file_id = ${source} AND asset IN (${amongAssets(sql, used)})
+      FROM design_assets
+      WHERE file_id IN (${amongAssets(sql, sources)}) AND asset IN (${amongAssets(sql, used)})
       ON CONFLICT (file_id, asset) DO NOTHING
     `;
   }

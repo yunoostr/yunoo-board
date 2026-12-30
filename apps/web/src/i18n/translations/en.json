@@ -27236,11 +27236,6 @@
   "a31569c18e1e332c": "This copy could not be pasted",
   "546f2bbe51033ae3": "Its images could not be read. Check your connection, then copy it again.",
   "61494019e1ba4996": "Its images are on another server. Add them to this design from their files.",
-  "1189d09d124d2d2e": [
-    "Drop your images here: PNG, JPEG, WebP or GIF, up to ",
-    ["size"],
-    " MB each."
-  ],
   "38ec4bcf17136458": ["Image, up to ", ["size"], " MB"],
   "9a97a3959b74e786": ["The file is too large. An image can be up to ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
@@ -27258,6 +27253,30 @@
   "efe9697ded124c3d": ["“", ["name"], "” was not added"],
   "a03a8f1487151768": [["count"], " files were not added: ", ["names"], ["more"]],
   "2c37918cbee3bced": "Adding images…",
+  "894b6b0a0b7f443c": "Pasted icons",
+  "087a06c2237601ad": [
+    "Drop your images here: PNG, JPEG, WebP or GIF up to ",
+    ["size"],
+    " MB each, or SVG."
+  ],
+  "9dccd86e825f92b6": ["The file is too large. An SVG can be up to ", ["size"], " MB."],
+  "8bbb1c162ffb3b13": ["The drawing is too complex. An SVG can have up to ", ["count"], " shapes."],
+  "bc483b6495728ba4": "There is no shape to draw in it.",
+  "0a4f111107882fbb": "This SVG was not added",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element of the SVG was left out"],
+        "other": [["count"], " elements of the SVG were left out"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Only its shapes become layers, in plain colors: no text, image, gradient or style sheet.",
   "6bf4dd9f99b4e969": "Where it was going was deleted, or can no longer be changed. Paste it again.",
-  "b31ca6e9885f8e2c": "Where it was going was deleted, or can no longer be changed. Add it again."
+  "b31ca6e9885f8e2c": "Where it was going was deleted, or can no longer be changed. Add it again.",
+  "350ce1c3b7458610": "The strokes of the SVG are no longer rounded",
+  "ee2710fab078c50a": "Design draws the ends and corners of strokes straight.",
+  "e5602be20090b593": "The gradients of the SVG became plain colors"
 }

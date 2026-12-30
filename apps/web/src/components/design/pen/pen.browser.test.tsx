@@ -214,6 +214,27 @@ it("corrects the points of a path that is there, one change per gesture", async 
   await expect.poll(isAtWork).toBe(false);
 });
 
+it("corrects a pasted SVG point by point, inside its group", async () => {
+  await using pen = await open();
+  const clipboardData = new DataTransfer();
+  clipboardData.setData(
+    "text/plain",
+    '<svg viewBox="0 0 60 40"><path d="M0 0c10 0 20 20 30 20s20-20 30-20"/><path d="M0 30h60v10H0z"/></svg>',
+  );
+  page
+    .getByRole("application")
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+  await expect.poll(pen.paths).toHaveLength(2);
+  // Around the middle of the view: its corner is at -30, -20.
+  await expect.poll(pen.data).toBe(WAVE);
+  pen.doubleClick(0, -2);
+  await expect.element(button("Done")).toBeVisible();
+  pen.drag([0, 0], [0, 6]);
+  await expect.poll(pen.data).toBe("M0,0C10,0 20,26 30,26C40,26 50,0 60,0");
+  expect(pen.sent).toHaveLength(2);
+});
+
 it("puts nothing over what someone else drew during the gesture", async () => {
   await using pen = await open(wave);
   pen.doubleClick(30, 20);

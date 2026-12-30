@@ -27451,11 +27451,6 @@
   "a31569c18e1e332c": "Kopian kunde inte klistras in",
   "546f2bbe51033ae3": "Bilderna i den kunde inte läsas. Kontrollera anslutningen och kopiera den igen.",
   "61494019e1ba4996": "Bilderna i den finns på en annan server. Lägg till dem i designen från deras filer.",
-  "1189d09d124d2d2e": [
-    "Släpp dina bilder här: PNG, JPEG, WebP eller GIF, högst ",
-    ["size"],
-    " MB var."
-  ],
   "38ec4bcf17136458": ["Bild, högst ", ["size"], " MB"],
   "9a97a3959b74e786": ["Filen är för stor. En bild får vara högst ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
@@ -27473,6 +27468,30 @@
   "efe9697ded124c3d": ["”", ["name"], "” lades inte till"],
   "a03a8f1487151768": ["Filer som inte lades till: ", ["count"], ". ", ["names"], ["more"]],
   "2c37918cbee3bced": "Lägger till bilder…",
+  "894b6b0a0b7f443c": "Inklistrade ikoner",
+  "087a06c2237601ad": [
+    "Släpp dina bilder här: PNG, JPEG, WebP eller GIF, högst ",
+    ["size"],
+    " MB var, eller SVG."
+  ],
+  "9dccd86e825f92b6": ["Filen är för stor. En SVG får vara högst ", ["size"], " MB."],
+  "8bbb1c162ffb3b13": ["Teckningen är för komplex. En SVG får ha högst ", ["count"], " former."],
+  "bc483b6495728ba4": "Den innehåller ingen form att rita.",
+  "0a4f111107882fbb": "SVG-filen lades inte till",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element i SVG-filen togs inte med"],
+        "other": [["count"], " element i SVG-filen togs inte med"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Bara formerna blir lager, i enfärgat: ingen text, bild, övertoning eller stilmall.",
   "6bf4dd9f99b4e969": "Platsen togs bort eller kan inte längre ändras. Klistra in den igen.",
-  "b31ca6e9885f8e2c": "Platsen togs bort eller kan inte längre ändras. Lägg till bilden igen."
+  "b31ca6e9885f8e2c": "Platsen togs bort eller kan inte längre ändras. Lägg till bilden igen.",
+  "350ce1c3b7458610": "SVG-filens konturer är inte längre rundade",
+  "ee2710fab078c50a": "I Design är konturernas ändar och hörn raka.",
+  "e5602be20090b593": "SVG-filens övertoningar blev enfärgade"
 }
