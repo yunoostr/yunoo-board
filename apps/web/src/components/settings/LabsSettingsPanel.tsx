@@ -15,6 +15,7 @@ export function LabsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
+        <NewDesignRow />
         <BoringSidebarRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         <LinkedEnvironmentsRow />
@@ -26,6 +27,27 @@ export function LabsSettingsPanel() {
         <FastWorktreeCheckoutRow />
       </SettingsSection>
     </SettingsPageContainer>
+  );
+}
+
+function NewDesignRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("new-design")}
+      devicePreference
+      description={gt`Neutral colors, thin lines and no shadows. Still being built: only part of the app has it.`}
+      control={
+        <Switch
+          checked={settings.newDesignEnabled}
+          onCheckedChange={(checked) => updateSettings({ newDesignEnabled: Boolean(checked) })}
+          aria-label={gt`New design`}
+        />
+      }
+    />
   );
 }
 
