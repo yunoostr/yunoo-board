@@ -4,7 +4,7 @@ import { type DesignPath, fittedDesignPath, mapDesignPath } from "@yunoo/shared/
 
 import { createIn, inkOn, updateOf, withGroupsStill } from "../designChanges";
 import { intoSpace, minus, ontoPage, turned } from "../designGeometry";
-import { type DesignTree, spaceOf } from "../designTree";
+import { type DesignTree, layoutAround, spaceOf } from "../designTree";
 import type { DesignPoint } from "../designView";
 import { pathShape } from "./pathShape";
 import { movedPoint, type PenPoint, pointAtPlace } from "./penPath";
@@ -16,14 +16,20 @@ export interface PenChange {
 }
 
 const PLACE = ["x", "y", "width", "height", "data"] as const;
-/** Other points in a path, everything else of it where it was. */
+/**
+ * Other points in a path, everything else of it where it was. In a frame that lays out what it holds,
+ * the place is the frame's to give and is not written.
+ */
 export function repath(tree: DesignTree, id: string, path: DesignPath): PenChange {
   const node = tree.nodes.get(id);
   if (node === undefined) return { operations: [], data: "" };
   const { element, box } = node;
   const fitted = fittedDesignPath(path, box);
+  const isLaidOut = layoutAround(tree, element) !== null;
   const props: DesignProps = Object.fromEntries(
-    PLACE.filter((key) => fitted[key] !== element.props[key]).map((key) => [key, fitted[key]]),
+    PLACE.filter(
+      (key) => fitted[key] !== element.props[key] && !(isLaidOut && (key === "x" || key === "y")),
+    ).map((key) => [key, fitted[key]]),
   );
   const operations = Object.keys(props).length === 0 ? [] : [updateOf(element, props)];
   return {

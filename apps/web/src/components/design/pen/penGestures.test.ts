@@ -272,6 +272,25 @@ describe("the points of a path under the pointer", () => {
     expectAt(pointsOnPage(after, "path")[1], 160, 60);
   });
 
+  it("change where a frame lays the path out, without a place of its own", () => {
+    const file = fileOf(
+      [
+        "frame",
+        "page",
+        "frame",
+        { x: 0, y: 0, width: 400, height: 100, layout: { mode: "row", gap: 10 } },
+      ],
+      ["box", "frame", "rectangle", { x: 0, y: 0, width: 50, height: 50 }],
+      ["path", "frame", "path", { x: 7, y: 7, width: 50, height: 50, data: "M0,0L50,50" }],
+    );
+    const [first, last] = pointsOnPage(treeOf(file), "path");
+    expect(first).toMatchObject({ x: 60 });
+    const pen = hand(file, editing(file, "path"));
+    pen.drag([last!.x, last!.y], [last!.x + 20, last!.y + 10]);
+    expect(pen.props("path")).toMatchObject({ x: 7, y: 7, width: 70, data: "M0,0L70,60" });
+    expectAt(pointsOnPage(treeOf(pen.elements()), "path")[1], last!.x + 20, last!.y + 10);
+  });
+
   it.each(["path", "group", "frame"])("stay when the %s was locked meanwhile", (locked) => {
     const inside = (isLocked: boolean) => {
       const more = (id: string) => (isLocked && id === locked ? { locked: true } : {});
