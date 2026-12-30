@@ -1,46 +1,11 @@
-import type { AppCategory } from "@yunoo/contracts";
+import type { KnownApp } from "@yunoo/client-runtime/atelier/apps";
 import { useGT } from "gt-react";
 
-/** An app the Atelier names and describes itself, in the person's language. */
-export interface KnownApp {
-  readonly slug: string;
-  readonly name: string;
-  readonly description: string;
-  readonly categories: ReadonlyArray<AppCategory>;
-  readonly site: string;
-}
-
-/** The services Yunoo connects itself, without Composio: every bot has them. */
-export const YUNOO_APPS = ["linear", "github", "jira"] as const;
-export type YunooApp = (typeof YUNOO_APPS)[number];
-
-/**
- * Where someone creates an app of their own, for the providers that ask for one: Composio has none
- * of its own there. Its catalog says so too, later than the page shows.
- */
-export const DEVELOPER_PORTALS: ReadonlyMap<string, string> = new Map([
-  ["twitter", "https://console.x.com"],
-]);
-
-/** Shown first among the popular apps, before Composio's own ranking and without it. */
-export const POPULAR_APPS: ReadonlyArray<string> = [
-  "googlecalendar",
-  "notion",
-  "outlook",
-  "googlesheets",
-  "supabase",
-  "googledocs",
-  "airtable",
-  "asana",
-  "microsoft_teams",
-  "salesforce",
-  "figma",
-  "twitter",
-  "gmail",
-  "slack",
-  "googledrive",
-  "hubspot",
-];
+export {
+  DEVELOPER_PORTALS,
+  type KnownApp,
+  type YunooApp,
+} from "@yunoo/client-runtime/atelier/apps";
 
 export function useKnownApps(): ReadonlyMap<string, KnownApp> {
   const gt = useGT();

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { servicesOf } from "@yunoo/client-runtime/automation-services";
 import {
   AUTOMATION_TRIGGER_ID,
   type AutomationGraph,
@@ -336,32 +337,6 @@ export function Changes(props: {
     </ul>
   );
 }
-
-/** The services its start and its steps go through, once each, with a project that uses each. */
-const servicesOf = (
-  graph: AutomationGraph,
-  servicesAt: ReturnType<typeof useServicesAt>,
-  projectAt: ReturnType<typeof useProjectAt>,
-) => {
-  const used = new Map<string, string>();
-  const add = (named: string | undefined, kind: "issues" | "pullRequests") => {
-    const project = projectAt(named)?.id ?? named;
-    const service = servicesAt(named)?.[kind];
-    if (project !== undefined && service !== undefined && service !== null && !used.has(service)) {
-      used.set(service, project);
-    }
-  };
-  const { trigger } = graph;
-  if (trigger?.type === "issueOpened" || trigger?.type === "issueChanged") {
-    add(trigger.project, "issues");
-  }
-  if (trigger?.type === "pullRequestOpened") add(trigger.project, "pullRequests");
-  for (const step of graph.steps) {
-    if (step.type === "issue") add(step.project, "issues");
-    if (step.type === "pullRequest") add(step.project, "pullRequests");
-  }
-  return [...used].map(([service, project]) => ({ service, project }));
-};
 
 /** What a proposal lacks to run, and the accounts it goes through. */
 export function useProposalNeeds(
