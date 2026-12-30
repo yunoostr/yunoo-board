@@ -3834,18 +3834,6 @@ export default function Sidebar({
         }),
       )
     : null;
-  const draftBlockProps = {
-    routeDraftComposer,
-    terminalLabels: draftTerminalLabels,
-    jumpLabelByDraftId: draftJumpLabelById,
-    projectByKey,
-    projectIconFallbacksByKey,
-    projectDisplayNameByKey,
-    routeDraftId: routeDraftIdForRows,
-    layout: rowLayout,
-    onNavigateToDraft: navigateToDraft,
-    onDraftContextMenu: handleDraftContextMenu,
-  };
 
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
     if (botBar !== undefined && event?.shiftKey !== true) {
@@ -4316,7 +4304,16 @@ export default function Sidebar({
             // The folded bar shows faces alone.
             <ul role="presentation" className="flex flex-col gap-px [[data-compact]~&]:hidden">
               <SidebarDraftBlock
-                {...draftBlockProps}
+                routeDraftComposer={routeDraftComposer}
+                terminalLabels={draftTerminalLabels}
+                jumpLabelByDraftId={draftJumpLabelById}
+                projectByKey={projectByKey}
+                projectIconFallbacksByKey={projectIconFallbacksByKey}
+                projectDisplayNameByKey={projectDisplayNameByKey}
+                routeDraftId={routeDraftIdForRows}
+                layout={rowLayout}
+                onNavigateToDraft={navigateToDraft}
+                onDraftContextMenu={handleDraftContextMenu}
                 draftIds={botDraftIds}
                 bots={environmentBots}
               />
@@ -4652,7 +4649,16 @@ export default function Sidebar({
                     const items: ReactNode[] = [
                       <SidebarDraftBlock
                         key="draft-sessions"
-                        {...draftBlockProps}
+                        routeDraftComposer={routeDraftComposer}
+                        terminalLabels={draftTerminalLabels}
+                        jumpLabelByDraftId={draftJumpLabelById}
+                        projectByKey={projectByKey}
+                        projectIconFallbacksByKey={projectIconFallbacksByKey}
+                        projectDisplayNameByKey={projectDisplayNameByKey}
+                        routeDraftId={routeDraftIdForRows}
+                        layout={rowLayout}
+                        onNavigateToDraft={navigateToDraft}
+                        onDraftContextMenu={handleDraftContextMenu}
                         draftIds={looseDraftIds}
                       />,
                     ];

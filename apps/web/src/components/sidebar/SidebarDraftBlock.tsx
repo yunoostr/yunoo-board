@@ -320,7 +320,7 @@ export function useSidebarDrafts(
   terminalLabels: ReadonlyMap<string, string>,
   spaces: SpaceView,
   /** Whether the drafts written to a bot stand under the bots, and not with the others. */
-  partsBots: boolean,
+  partsBots = false,
 ): {
   draftIds: readonly DraftId[];
   botDraftIds: readonly DraftId[];
