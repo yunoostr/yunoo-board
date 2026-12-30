@@ -106,7 +106,9 @@ jobs:
             YUNOO_INSTALL_SCRIPT_URL=file:///tmp/install.sh sh -c 'curl -fsSL file:///tmp/install.sh | sh'" < /dev/null
 
       - name: Check yunoo's home is closed to other accounts
-        run: vps root 'test "$(stat -c %a /home/yunoo)" = 750' < /dev/null
+        run: |
+          # shellcheck disable=SC2016 # the VPS shell expands the $(...)
+          vps root 'test "$(stat -c %a /home/yunoo)" = 750' < /dev/null
 
       - name: yunoo up --ssh as yunoo
         run: |
