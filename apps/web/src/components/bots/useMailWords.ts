@@ -37,6 +37,8 @@ export function useMailWords() {
           return gt`The bot or the thread that sent it no longer exists`;
         case "stopped":
           return gt`You had stopped this exchange`;
+        case "other-space":
+          return gt`These two bots are no longer in the same space`;
         default:
           return null;
       }
