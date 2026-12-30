@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -68,7 +69,7 @@ import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
-const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
+export const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
 function subscribeToViewportWidth(onChange: () => void): () => void {
   window.addEventListener("resize", onChange);
@@ -82,7 +83,7 @@ function readViewportWidth(): number {
 // Cache the synchronous fullscreen IPC read until subscription.
 let windowFullscreenSnapshot: boolean | null = null;
 
-function macosDesktopBridge() {
+export function macosDesktopBridge() {
   if (!isElectron || !isMacPlatform(navigator.platform)) return null;
   return window.desktopBridge ?? null;
 }
@@ -116,14 +117,15 @@ function readWindowFullscreen(): boolean {
   return windowFullscreenSnapshot;
 }
 
-function readInitialThreadSidebarWidth(): number {
+function readInitialThreadSidebarWidth(defaultWidth?: number): number {
   try {
     return resolveInitialThreadSidebarWidth(
       getLocalStorageItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY, Schema.Finite),
+      defaultWidth,
     );
   } catch (error) {
     console.error("Could not read persisted thread sidebar width.", error);
-    return resolveInitialThreadSidebarWidth(null);
+    return resolveInitialThreadSidebarWidth(null, defaultWidth);
   }
 }
 
@@ -349,7 +351,13 @@ function SheetFrameDragStrip() {
   );
 }
 
-function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
+export function SidebarControl({
+  showSidebar,
+  className,
+}: {
+  readonly showSidebar: boolean;
+  readonly className?: string;
+}) {
   const gt = useGT();
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
@@ -422,6 +430,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
         "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
         // With the sidebar closed, the toggle sits in the sheet's header row.
         "group-data-[sidebar-state=collapsed]/sidebar-wrapper:top-[calc(var(--workspace-controls-top)+var(--workspace-sheet-inset,0px))]",
+        className,
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
@@ -447,6 +456,82 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   );
 }
 
+/** The thread sidebar's width, animations and native window inset, for each frame that holds it. */
+export function useThreadSidebarFrame({
+  brandWidth = 0,
+  defaultWidth,
+  reservedWidth = 0,
+}: {
+  readonly brandWidth?: number;
+  readonly defaultWidth?: number;
+  /** Width the frame itself takes beside the sidebar and the page. */
+  readonly reservedWidth?: number;
+}) {
+  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
+    usePanelAnimationSettings();
+  // The rendered route, not the location: a navigation moves the location one commit before
+  // its route renders, and suppressing from there rendered the outgoing thread once more.
+  const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
+  const panelAnimationsSuppressed = usePanelNavigationSuppression(
+    renderedPathname,
+    panelAnimationsActive,
+  );
+  const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
+  const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
+  const [sidebarWidth, setSidebarWidth] = useState(() =>
+    readInitialThreadSidebarWidth(defaultWidth),
+  );
+  // A clamped drag may not change width, so viewport changes need a separate subscription.
+  const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
+  const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
+  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
+  const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(
+    viewportWidth - reservedWidth,
+    sidebarMinimumWidth,
+  );
+  const resetSidebarWidth = () => {
+    try {
+      removeLocalStorageItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY);
+    } catch (error) {
+      console.error("Could not clear persisted thread sidebar width.", error);
+    }
+    setSidebarWidth(resolveInitialThreadSidebarWidth(null, defaultWidth));
+  };
+  const isWindowFullscreen = useSyncExternalStore(
+    subscribeToWindowFullscreen,
+    readWindowFullscreen,
+  );
+  const macosButtonsShown = isMacosDesktop && !isWindowFullscreen;
+  const windowControlsInsetStyle = (
+    macosButtonsShown ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET } : {}
+  ) as CSSProperties;
+  return {
+    panelAnimationsSuppressed,
+    macosButtonsShown,
+    windowControlsInsetStyle,
+    resetSidebarWidth,
+    providerProps: {
+      "data-panel-animations": routePanelAnimationsActive ? "true" : "false",
+      storageKey: "chat_thread_sidebar_open",
+      style: {
+        "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
+        "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
+        ...windowControlsInsetStyle,
+      } as CSSProperties,
+    },
+    resizable: {
+      collapseOnResize: true,
+      maxWidth: sidebarMaximumWidth,
+      minWidth: sidebarMinimumWidth,
+      shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
+        nextWidth <= currentWidth ||
+        wrapper.clientWidth - reservedWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
+      storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
+      onResize: setSidebarWidth,
+    } satisfies ComponentProps<typeof Sidebar>["resizable"],
+  };
+}
+
 export function AppSidebarLayout({
   children,
   showSidebar = true,
@@ -460,55 +545,18 @@ export function AppSidebarLayout({
     observedKey: null,
     pendingKey: null,
   }));
-  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
-    usePanelAnimationSettings();
-  // The rendered route, not the location: a navigation moves the location one commit before
-  // its route renders, and suppressing from there rendered the outgoing thread once more.
-  const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
-  const panelAnimationsSuppressed = usePanelNavigationSuppression(
-    renderedPathname,
-    panelAnimationsActive,
-  );
-  const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
-  const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
-  const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
-  // A clamped drag may not change width, so viewport changes need a separate subscription.
-  const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
   const [brandWidth, setBrandWidth] = useState(0);
-  const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
-  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
-  const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
-  const resetSidebarWidth = () => {
-    try {
-      removeLocalStorageItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY);
-    } catch (error) {
-      console.error("Could not clear persisted thread sidebar width.", error);
-    }
-    setSidebarWidth(resolveInitialThreadSidebarWidth(null));
-  };
-  const isWindowFullscreen = useSyncExternalStore(
-    subscribeToWindowFullscreen,
-    readWindowFullscreen,
-  );
-  const windowControlsInsetStyle = (
-    isMacosDesktop && !isWindowFullscreen
-      ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
-      : {}
-  ) as CSSProperties;
-  const sidebarProviderStyle = {
-    "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
-    "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
-    ...windowControlsInsetStyle,
-  } as CSSProperties;
+  const {
+    panelAnimationsSuppressed,
+    windowControlsInsetStyle,
+    resetSidebarWidth,
+    providerProps,
+    resizable,
+  } = useThreadSidebarFrame({ brandWidth });
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
-      <SidebarProvider
-        className="h-dvh! min-h-0!"
-        data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
-        storageKey="chat_thread_sidebar_open"
-        style={sidebarProviderStyle}
-      >
+      <SidebarProvider className="h-dvh! min-h-0!" {...providerProps}>
         {/* Before the sidebar, so its rail's no-drag box is applied after this drag box. */}
         {isElectron ? <SheetFrameDragStrip /> : null}
         {showSidebar ? (
@@ -522,16 +570,7 @@ export function AppSidebarLayout({
               {...sidebarArea}
               role="navigation"
               aria-label={gt`Threads`}
-              resizable={{
-                collapseOnResize: true,
-                maxWidth: sidebarMaximumWidth,
-                minWidth: sidebarMinimumWidth,
-                shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
-                  nextWidth <= currentWidth ||
-                  wrapper.clientWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
-                storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
-                onResize: setSidebarWidth,
-              }}
+              resizable={resizable}
               style={windowControlsInsetStyle}
             >
               <ThreadSidebar routeReveal={sidebarRouteReveal} />

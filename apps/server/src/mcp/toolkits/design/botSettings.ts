@@ -23,11 +23,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
-type Json = DesignProps[string];
-type JsonObject = { readonly [key: string]: Json };
-
-export const isObject = (value: Json | undefined): value is JsonObject =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+import { isObject, type Json, type JsonObject } from "./json.ts";
+import { type SavedStyles, withColorNames, withColorValues, withTextStyle } from "./savedStyles.ts";
 
 const only = (entry: JsonObject, keys: ReadonlyArray<string>) =>
   Object.keys(entry).every((key) => keys.includes(key));
@@ -46,8 +43,21 @@ const CORNERS = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
 
 const withoutFontFile = ({ fontFile: _, ...rest }: DesignProps): DesignProps => rest;
 
-export const toBotSettings = (props: DesignProps): DesignProps => {
-  const { fills, strokes, runs: written, corners, ...rest } = withoutFontFile(props);
+/** The lists where a color may follow a saved one. */
+const COLORED = ["fills", "strokes", "effects", "runs"];
+
+export const toBotSettings = (props: DesignProps, styles: SavedStyles): DesignProps => {
+  const named: Record<string, Json> = { ...withoutFontFile(props) };
+  for (const list of COLORED) {
+    if (named[list] !== undefined) named[list] = withColorNames(named[list], styles);
+  }
+  // Out of the library, a style has no name left: the text says how it is written.
+  if (typeof named.textStyle === "string") {
+    const label = styles.labelOf(named.textStyle);
+    if (label === undefined) delete named.textStyle;
+    else named.textStyle = label;
+  }
+  const { fills, strokes, runs: written, corners, ...rest } = named;
   const runs = isObject(written)
     ? Object.fromEntries(
         Object.entries(written).map(([id, run]) => [
@@ -109,11 +119,12 @@ const SHORT_FORMS: Readonly<
   fill: {
     stored: "fills",
     toStored: (color, now) =>
-      replaced(now, ["kind", "color"], color === null ? null : { kind: "solid", color }),
+      replaced(now, ["kind", "color", "colorId"], color === null ? null : { kind: "solid", color }),
   },
   stroke: {
     stored: "strokes",
-    toStored: (stroke, now) => replaced(now, ["color", "width"], isObject(stroke) ? stroke : null),
+    toStored: (stroke, now) =>
+      replaced(now, ["color", "colorId", "width"], isObject(stroke) ? stroke : null),
   },
   text: {
     stored: "runs",
@@ -137,8 +148,6 @@ const settingsOf = (type: DesignElementType) =>
 
 /** The fonts a bot may choose from. */
 export const FONT_NAMES = DESIGN_FONTS.map(({ name }) => name).join(", ");
-
-const COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /** Every value given for `key`, at any depth. */
 const valuesOf = (key: string, value: Json | undefined): ReadonlyArray<Json> =>
@@ -300,6 +309,7 @@ export const fromBotSettings = (
   settings: DesignProps,
   assets: ReadonlySet<Json>,
   imported: ImportedFonts,
+  styles: SavedStyles,
 ): Result.Result<DesignProps, string> => {
   if (!isDesignElementType(type)) {
     return Result.fail(
@@ -333,7 +343,7 @@ export const fromBotSettings = (
   if (fontLevels(patch).some((level) => Object.hasOwn(level, "fontFile"))) {
     return Result.fail("fontFile: name the font as fontFamily, and nothing more.");
   }
-  if (type === "text") {
+  if (type === "text" || type === "text-style") {
     const runsNow = isObject(current.runs) ? current.runs : {};
     const whole = withFontFile(current, patch, imported);
     const next: Record<string, Json> = { ...whole };
@@ -354,10 +364,25 @@ export const fromBotSettings = (
     }
     patch = next;
   }
-  if (valuesOf("color", patch).some((color) => typeof color !== "string" || !COLOR.test(color))) {
-    return Result.fail(
-      `${settings.fill === undefined ? "color" : "fill"}: expected a color, as "#1a2b3c", or "#1a2b3c80" to see through it.`,
-    );
+  for (const list of COLORED) {
+    const value = patch[list];
+    if (value === undefined) continue;
+    const valued = withColorValues(value, styles);
+    if (Result.isSuccess(valued)) patch[list] = valued.success;
+    if (
+      Result.isFailure(valued) ||
+      valuesOf("color", valued.success).some((color) => typeof color !== "string")
+    ) {
+      const labels = styles.labels("color").slice(0, 20);
+      return Result.fail(
+        `${settings.fill === undefined ? "color" : "fill"}: expected a color, as "#1a2b3c", or "#1a2b3c80" to see through it${labels.length === 0 ? "" : `, or a saved one: ${labels.join(", ")}`}.`,
+      );
+    }
+  }
+  if (type === "text") {
+    const styled = withTextStyle(current, patch, styles);
+    if (Result.isFailure(styled)) return styled;
+    patch = { ...styled.success };
   }
   if (valuesOf("asset", patch).some((asset) => !assets.has(asset))) {
     return Result.fail(
