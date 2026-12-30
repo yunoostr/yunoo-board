@@ -19,6 +19,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
 
 const reasonOf = (result: AtomCommandResult<unknown, unknown>) => {
@@ -36,6 +37,8 @@ export function PauseAll(props: {
   }>;
   readonly entries: ReadonlyArray<EnvironmentAutomation>;
   readonly isSeveral: boolean;
+  /** Its icon alone, among the tools of the new design. */
+  readonly isIcon?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -105,16 +108,31 @@ export function PauseAll(props: {
     }
     await Promise.all(machines.map(({ id }) => readList({ environmentId: id, input: {} })));
   };
+  const onClick = () => {
+    // Busy while the question is up, so a second click asks nothing more.
+    setBusy(true);
+    void ask().finally(() => setBusy(false));
+  };
+  if (props.isIcon === true) {
+    return (
+      <SharedTooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={gt`Pause all`}
+            disabled={busy}
+            onClick={onClick}
+          />
+        }
+        label={gt`Pause all`}
+      >
+        <PauseIcon />
+      </SharedTooltipTrigger>
+    );
+  }
   return (
-    <Button
-      variant="outline"
-      disabled={busy}
-      onClick={() => {
-        // Busy while the question is up, so a second click asks nothing more.
-        setBusy(true);
-        void ask().finally(() => setBusy(false));
-      }}
-    >
+    <Button variant="outline" disabled={busy} onClick={onClick}>
       <PauseIcon />
       <T>Pause all</T>
     </Button>

@@ -1,6 +1,6 @@
 import { openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
-import { type EnvironmentBot, resolveBotLaunchProject } from "../components/bots/botAddress.logic";
+import { type BotToStart, resolveBotLaunchProject } from "../components/bots/botAddress.logic";
 import { useProjects } from "../state/entities";
 import { useHandleNewThread } from "./useHandleNewThread";
 
@@ -11,7 +11,7 @@ import { useHandleNewThread } from "./useHandleNewThread";
 export function useStartBotThread() {
   const { defaultProjectRef, defaultProjectFallbackReady, handleNewThread } = useHandleNewThread();
   const projects = useProjects();
-  const start = async (entry: EnvironmentBot | null, options?: { replace?: boolean }) => {
+  const start = async (entry: BotToStart | null, options?: { replace?: boolean }) => {
     const projectRef =
       entry === null
         ? defaultProjectRef

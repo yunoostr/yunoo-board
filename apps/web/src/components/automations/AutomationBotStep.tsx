@@ -42,13 +42,22 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { Bouille } from "../bots/Bouille";
 import { BotPickerList } from "../catalog/BotPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
+import { useAppFrame } from "../new-design/appFrameSlots";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SelectButton } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { Choice, Field, Missing, NumberField, StillToFill, ValueField } from "./automationFields";
+import {
+  Choice,
+  Field,
+  LengthField,
+  Missing,
+  SettingsList,
+  StillToFill,
+  ValueField,
+} from "./automationFields";
 
 export type BotStep = Extract<AutomationStep, { readonly type: "bot" }>;
 
@@ -629,6 +638,7 @@ function BotOptions(props: {
   const gt = useGT();
   const m = useMessages();
   const missing = use(Missing);
+  const framed = useAppFrame() !== null;
   const { bot, step } = props;
   const modes = runtimeModeOptions.filter((mode) => !isRuntimeModeAbove(mode, bot.permissions));
   const chosen = isRuntimeMode(step.runtimeMode) ? step.runtimeMode : undefined;
@@ -640,6 +650,54 @@ function BotOptions(props: {
   const projects = useProjects().filter(
     (each) => bot.projects.includes(each.id) || each.id === project,
   );
+  const projectChoice =
+    projects.length === 0 && step.project === undefined ? null : (
+      <Choice
+        label={gt`Project`}
+        name="project"
+        value={project}
+        options={projects.map((each) => [each.id, each.title] as const)}
+        onChange={(next) => props.onChange({ ...step, project: next })}
+      />
+    );
+  const permissions = (
+    <Choice
+      label={gt`Permissions`}
+      value={isNewer ? step.runtimeMode : mode}
+      options={modes.map((each) => [each, m(runtimeModeConfig[each].label)] as const)}
+      onChange={(runtimeMode) => props.onChange({ ...step, runtimeMode })}
+    />
+  );
+  const permissionsNote = isNewer ? null : (
+    <p className="text-xs text-muted-foreground">
+      {chosen === undefined && props.asksFirst
+        ? gt`${{ name: bot.name }} asks you before it acts: anyone may have written what it reads.`
+        : m(runtimeModeConfig[mode].description)}
+    </p>
+  );
+  const time = (
+    <LengthField
+      label={gt`Time it has`}
+      name="timeout"
+      amount={step.timeout?.amount ?? 1}
+      unit={step.timeout?.unit ?? "hours"}
+      onAmount={(amount) =>
+        props.onChange({ ...step, timeout: { amount, unit: step.timeout?.unit ?? "hours" } })
+      }
+      onUnit={(unit) =>
+        props.onChange({ ...step, timeout: { amount: step.timeout?.amount ?? 1, unit } })
+      }
+    />
+  );
+  if (framed) {
+    return (
+      <SettingsList label={gt`Settings`} note={permissionsNote}>
+        {projectChoice}
+        {permissions}
+        {time}
+      </SettingsList>
+    );
+  }
   return (
     <Collapsible defaultOpen={missing.has("project")}>
       <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
@@ -652,55 +710,12 @@ function BotOptions(props: {
       </CollapsibleTrigger>
       <CollapsiblePanel>
         <div className="flex flex-col gap-4 pt-4">
-          {projects.length === 0 && step.project === undefined ? null : (
-            <Choice
-              label={gt`Project`}
-              name="project"
-              value={project}
-              options={projects.map((each) => [each.id, each.title] as const)}
-              onChange={(next) => props.onChange({ ...step, project: next })}
-            />
-          )}
+          {projectChoice}
           <div className="flex flex-col gap-1.5">
-            <Choice
-              label={gt`Permissions`}
-              value={isNewer ? step.runtimeMode : mode}
-              options={modes.map((each) => [each, m(runtimeModeConfig[each].label)] as const)}
-              onChange={(runtimeMode) => props.onChange({ ...step, runtimeMode })}
-            />
-            {isNewer ? null : (
-              <p className="text-xs text-muted-foreground">
-                {chosen === undefined && props.asksFirst
-                  ? gt`${{ name: bot.name }} asks you before it acts: anyone may have written what it reads.`
-                  : m(runtimeModeConfig[mode].description)}
-              </p>
-            )}
+            {permissions}
+            {permissionsNote}
           </div>
-          <div className="flex gap-2">
-            <NumberField
-              label={gt`Time it has`}
-              name="timeout"
-              value={step.timeout?.amount ?? 1}
-              onChange={(amount) =>
-                props.onChange({
-                  ...step,
-                  timeout: { amount, unit: step.timeout?.unit ?? "hours" },
-                })
-              }
-            />
-            <Choice
-              label={gt`Unit`}
-              value={step.timeout?.unit ?? "hours"}
-              options={[
-                ["minutes", gt`minutes`],
-                ["hours", gt`hours`],
-                ["days", gt`days`],
-              ]}
-              onChange={(unit) =>
-                props.onChange({ ...step, timeout: { amount: step.timeout?.amount ?? 1, unit } })
-              }
-            />
-          </div>
+          {time}
         </div>
       </CollapsiblePanel>
     </Collapsible>

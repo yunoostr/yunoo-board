@@ -9,7 +9,7 @@ import { useState } from "react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useRelativeTimeState } from "~/hooks/useRelativeTimeState";
 import type { useBotDetails, useBotMemory } from "~/state/bots";
-import { keyOf, TriggerIcon, useAutomationLine } from "../../automations/AutomationsPage";
+import { keyOf, TriggerGlyph, useAutomationLine } from "../../automations/AutomationsPage";
 import { AutomationsUnread } from "../../automations/AutomationsUnread";
 import { BotAutomationEditor } from "../../bots/BotAutomationEditor";
 import { type BotProfileTab, type MemoryEntry } from "../../bots/botProfile.logic";
@@ -72,7 +72,7 @@ function ThreadRow({ thread }: { readonly thread: BotThread }) {
   );
 }
 
-const LINE_ICON_CLASS = "size-4 border-0 [&_svg]:size-4";
+const LINE_ICON_CLASS = "flex shrink-0 text-nd-text-muted [&_svg]:size-4";
 
 type ReadAutomations = Extract<ReturnType<typeof useBotAutomations>, { readonly state: "ready" }>;
 
@@ -91,11 +91,9 @@ function AutomationLine(props: {
   return (
     <FramedRow
       icon={
-        <TriggerIcon
-          trigger={automation.trigger}
-          service={automation.triggerService}
-          className={LINE_ICON_CLASS}
-        />
+        <span aria-hidden className={LINE_ICON_CLASS}>
+          <TriggerGlyph trigger={automation.trigger} service={automation.triggerService} />
+        </span>
       }
       end={
         isPaused
