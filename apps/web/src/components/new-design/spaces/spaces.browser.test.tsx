@@ -169,8 +169,9 @@ const setUp = async () => {
   mocks.editable = true;
   mocks.shop = true;
   mocks.image = undefined;
-  useSpaceStore.setState({ open: inHome, lastThreads: {}, known: {} });
+  // A test that failed with the window open does not leave it over the next one.
   useSpaceFormStore.setState({ form: null });
+  useSpaceStore.setState({ open: inHome, lastThreads: {}, known: {} });
 };
 
 const switcher = page.getByTestId("space-switcher");
@@ -272,7 +273,7 @@ it("sends only what changed, and keeps the bots of the first space in it", async
   await page.getByTestId(`space-${HOME}`).hover();
   await page.getByTestId(`space-edit-${HOME}`).click();
   const own = page.getByRole("checkbox", { name: /^Inès, choose another space/ });
-  // It says it is off, which a plain click would wait on.
+  // Nothing takes it out from here, and the browser would wait for it to be enabled.
   await own.click({ force: true });
   await expect.element(own).toHaveAttribute("aria-checked", "true");
   await page.getByRole("textbox", { name: "Name of the space" }).fill("");

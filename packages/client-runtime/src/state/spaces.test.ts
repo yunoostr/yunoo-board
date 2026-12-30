@@ -163,6 +163,21 @@ describe("the order of the bots in one space", () => {
     expect(inSales(chosen)).toEqual([lea]);
   });
 
+  it("keeps the order of the other spaces' bots, however this one is arranged", () => {
+    // Zoé and Hugo are in the default space, Léa and Marc in the shop.
+    const both = shownSpaces(
+      {
+        spaces: [space(home, null), space(shop, "Shop")],
+        bots: [lea, marc].map((botId) => ({ botId, spaceId: shop })),
+      },
+      "VPS",
+    );
+    const saved = { ungrouped: [zoe, lea, hugo, marc], groups: [] };
+    const next = withBotLayoutOfSpace(saved, both, home, { ungrouped: [hugo, zoe], groups: [] });
+    expect(botLayoutOfSpace(bots, next, both, home).ungrouped).toEqual([hugo, zoe]);
+    expect(botLayoutOfSpace(bots, next, both, shop).ungrouped).toEqual([lea, marc]);
+  });
+
   it("puts a bot that was moved away outside any group once its group is deleted", () => {
     const next = withBotLayoutOfSpace(layout, spaces, shop, { ungrouped: [lea], groups: [] });
     expect(next.ungrouped).toEqual([zoe, lea, hugo]);

@@ -8,6 +8,7 @@ import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelSto
 import { render } from "../../../test/render";
 import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
 import { AppFrameContext } from "./appFrameSlots";
+import { DeviceViewTools } from "./DeviceViewTools";
 import { TerminalTabs } from "./TerminalTabs";
 
 const frame = { topRow: null, tools: null, page: null, list: null, setListTitle: () => {} };
@@ -93,6 +94,46 @@ it("offers Design only while its setting is on", async () => {
   await expect.element(page.getByRole("menuitem", { name: "Design" })).not.toBeInTheDocument();
   await screen.rerender(<SidePanel onAddDesign={noop} />);
   await expect.element(page.getByRole("menuitem", { name: "Design" })).toBeVisible();
+});
+
+it("names a view the same on its tab and in the menu that opens it", async () => {
+  await using _screen = await render(
+    <SidePanel
+      surfaces={[{ id: "pull-requests", kind: "pull-requests" }]}
+      activeSurfaceId="pull-requests"
+    />,
+  );
+  await expect
+    .element(page.getByRole("button", { name: "Linked items", exact: true }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Add panel surface" }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Changes" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Diff" })).not.toBeInTheDocument();
+});
+
+it("keeps an open device's float and power actions on its row", async () => {
+  const calls = { float: vi.fn(), powerOff: vi.fn() };
+  await using _screen = await render(
+    <DeviceViewTools
+      device={{
+        hostId: "local",
+        id: "phone",
+        platform: "ios",
+        name: "Workshop phone",
+        version: "iOS 19",
+        booted: true,
+        physical: false,
+      }}
+      hostKind="local"
+      onFloat={calls.float}
+      onPowerOff={calls.powerOff}
+    />,
+  );
+  await expect.element(page.getByText("Workshop phone")).toBeVisible();
+  await page.getByRole("button", { name: "Float device over chat" }).click();
+  await page.getByRole("button", { name: "Power off device" }).click();
+  expect(calls.float).toHaveBeenCalledOnce();
+  expect(calls.powerOff).toHaveBeenCalledOnce();
 });
 
 it("goes back to the details without losing the open tabs", () => {
