@@ -217,10 +217,18 @@ kill_askers
 ended_within 10 'sleep 31[12]'
 check "a command ends with what asked for it" "[ $? -eq 0 ]"
 wait
+asks=
 # Many, killed as they start or later, with a part that doesn't end when asked to.
 for one in $(seq 1 30); do
   as_person 'as-bots /bin/sh -c "(trap \"\" TERM; exec sleep 313) & sleep 314"' >/dev/null 2>&1 &
+  asks="$asks $!"
   [ $((one % 10)) -ne 0 ] || sleep 0.3
+done
+# Some have to run by then, or nothing would be left to end.
+for try in $(seq 1 100); do
+  running=$(pgrep -u yunoo-bots -f '^sleep 314' | wc -l | tr -d ' ')
+  [ "$running" -lt 10 ] || break
+  sleep 0.1
 done
 for try in $(seq 1 50); do
   pgrep -f 'as-bots|PF_UNIX' >/dev/null || break
@@ -229,6 +237,13 @@ for try in $(seq 1 50); do
 done
 ended_within 10 'sleep 31[34]'
 check "and thirty do, even what ignores being asked to" "[ $? -eq 0 ]"
+many=0
+for ask in $asks; do
+  wait "$ask" 2>/dev/null
+  [ $? -ne 137 ] || many=$((many + 1))
+done
+echo "($running of the thirty ran by then, $many were killed)"
+check "(most of the thirty were killed, some once running)" "[ $running -ge 10 ] && [ $many -ge 20 ]"
 check "(only what asked for them was killed)" "[ -s /tmp/killed ] && ! grep -v '^kills *[0-9]* *[0-9]* $person ' /tmp/killed"
 wait
 as_person 'RUN=yunoo-bot-hid-claude-1.scope as-bots /bin/sh -c "env -i /bin/sleep 321 & env -i /bin/sh -c \"sleep 322; :\"" >/dev/null 2>&1' &
@@ -350,6 +365,6 @@ sh /opt/work/trial.sh mac 2>&1 | tee /tmp/trial.out
 ! grep -q '^FAIL' /tmp/trial.out && grep -q '^DONE' /tmp/trial.out || failed=1
 
 # Every check above ran: this number changes with each one added or removed.
-[ "$mac" -eq 59 ] || { echo "FAIL $mac checks passed of macOS's own"; failed=1; }
+[ "$mac" -eq 62 ] || { echo "FAIL $mac checks passed of macOS's own"; failed=1; }
 [ "$failed" -eq 0 ] && echo "DONE mac $mac"
 exit $failed
