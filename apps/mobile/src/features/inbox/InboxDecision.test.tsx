@@ -195,3 +195,48 @@ it("answers a call to an app from its card, not from the English summary", async
   );
   expect(card.props).toBeNull();
 });
+
+it("offers nothing but a refusal until the text of a request has arrived", async () => {
+  const item = (more: { readonly command: string; readonly detailPending?: true }) => ({
+    environmentId: entry.environmentId,
+    item: decodeItem({
+      id: "late",
+      threadId: "thread",
+      botId: "plume",
+      projectId: "project",
+      title: "Kiln",
+      summary: more.command,
+      createdAt: "2026-12-30T10:00:00.000Z",
+      readAt: null,
+      doneAt: null,
+      kind: "approval",
+      requestId: "late-request",
+      requestKind: "command",
+      reason: null,
+      worktreePath: null,
+      runtimeMode: "approval-required",
+      options: [],
+      projectRules: { rules: ["Bash(rm:*)"], file: "settings.json" },
+      ask: { type: "approve" },
+      ...more,
+    }),
+  });
+  const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+  respond.mockReset();
+  respond.mockRejectedValue(new Error("offline"));
+  const show = (next: EnvironmentInboxItem) =>
+    act(() => root.render(<InboxDecision entry={next} layout="stack" />));
+  await show(item({ command: "", detailPending: true }));
+  expect(props()).toMatchObject({ primary: null, secondary: null, stop: { label: "Deny" } });
+  expect(props().context).toBe("The text of this request has not arrived yet.");
+
+  await show(item({ command: "rm -rf kiln" }));
+  expect(props().secondary).not.toBeNull();
+  expect(props().primary?.label).toBe("Allow");
+  await act(async () => props().primary?.onPress());
+  expect(respond).not.toHaveBeenCalled();
+  now.mockReturnValue(2_000);
+  await act(async () => props().primary?.onPress());
+  expect(respond).toHaveBeenCalledOnce();
+  now.mockRestore();
+});

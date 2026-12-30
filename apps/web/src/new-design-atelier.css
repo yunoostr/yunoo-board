@@ -1,0 +1,112 @@
+/* The Atelier in the new design's frame. Only the frame carries `data-nd-atelier`. */
+
+/* An app's logo or a skill's icon in its square, whatever the size it has in a row. */
+[data-slot="nd-shelf-tile"] {
+  --nd-tile-size: 40px;
+
+  width: var(--nd-tile-size);
+  height: var(--nd-tile-size);
+  border-radius: 26%;
+
+  &[data-large] {
+    --nd-tile-size: 64px;
+  }
+
+  /* The logo's own box and frame give way to the square's. */
+  & > span,
+  & > span > span[aria-hidden] {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+  }
+
+  & img,
+  & svg {
+    width: calc(var(--nd-tile-size) * 0.5);
+    height: calc(var(--nd-tile-size) * 0.5);
+  }
+
+  &[data-tint] {
+    border-color: transparent;
+    background: var(--nd-tint, var(--nd-raised));
+    color: var(--nd-tint-text, var(--nd-text-muted));
+
+    & svg {
+      stroke-width: 1.75;
+    }
+  }
+
+  /* prettier-ignore */
+  &[data-tint="writing"] { --nd-tint: #f6e3ee; --nd-tint-text: #9b3f78; }
+  /* prettier-ignore */
+  &[data-tint="design"] { --nd-tint: #ebe4fa; --nd-tint-text: #6a45b8; }
+  /* prettier-ignore */
+  &[data-tint="projects"] { --nd-tint: #dff0e4; --nd-tint-text: #2f7a48; }
+  /* prettier-ignore */
+  &[data-tint="code"] { --nd-tint: #dde9f8; --nd-tint-text: #2d64ae; }
+  /* prettier-ignore */
+  &[data-tint="data"] { --nd-tint: #dcf0f0; --nd-tint-text: #1f7475; }
+  /* prettier-ignore */
+  &[data-tint="security"] { --nd-tint: #f8e6d8; --nd-tint-text: #a3521c; }
+
+  @variant dark {
+    /* prettier-ignore */
+    &[data-tint="writing"] { --nd-tint: #35202e; --nd-tint-text: #e19bca; }
+    /* prettier-ignore */
+    &[data-tint="design"] { --nd-tint: #2a2240; --nd-tint-text: #b9a0f3; }
+    /* prettier-ignore */
+    &[data-tint="projects"] { --nd-tint: #1c3123; --nd-tint-text: #8ccd9f; }
+    /* prettier-ignore */
+    &[data-tint="code"] { --nd-tint: #1b2a3f; --nd-tint-text: #8bb8f0; }
+    /* prettier-ignore */
+    &[data-tint="data"] { --nd-tint: #183030; --nd-tint-text: #82cccd; }
+    /* prettier-ignore */
+    &[data-tint="security"] { --nd-tint: #38261a; --nd-tint-text: #eba878; }
+  }
+}
+
+/* What the pages of an app, a server and the history share with the current design, at the sizes
+   of the frame: names in 13px, and each list of rows in one frame. */
+[data-nd-atelier],
+[data-nd-atelier-tools] {
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(20 / 13);
+}
+
+[data-nd-atelier] {
+  & h1.text-3xl {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    letter-spacing: normal;
+  }
+
+  & h2.text-base {
+    margin-bottom: 8px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: calc(20 / 13);
+  }
+
+  & p.text-base {
+    font-size: 0.8125rem;
+    line-height: calc(20 / 13);
+  }
+
+  & ul:has(> li.border-b) {
+    overflow: hidden;
+    border: 1px solid var(--color-nd-line);
+    border-radius: var(--nd-radius-panel);
+
+    & > li.border-b {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-color: var(--color-nd-line);
+
+      &:last-child {
+        border-bottom: 0;
+      }
+    }
+  }
+}

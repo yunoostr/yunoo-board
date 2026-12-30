@@ -179,6 +179,7 @@ import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
 import { useBotsOf } from "~/state/bots";
+import { readSpaceToMakeIn } from "~/state/spaces";
 import { takeComposerBotMention } from "../../composer-bot-mentions";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
@@ -1653,6 +1654,7 @@ export function useComposerSend(input: ComposerSendInput) {
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
       const sendGroup = draftSendGroup(draftThread?.group, environmentId);
+      const spaceId = readSpaceToMakeIn(environmentId);
       const bootstrap =
         isLocalDraftThread || baseBranchForWorktree
           ? {
@@ -1668,7 +1670,11 @@ export function useComposerSend(input: ComposerSendInput) {
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
                       ...(sendGroup ? { group: sendGroup } : {}),
-                      ...(launchBot === undefined ? {} : { botId: launchBot.id }),
+                      ...(launchBot !== undefined
+                        ? { botId: launchBot.id }
+                        : spaceId === undefined
+                          ? {}
+                          : { spaceId }),
                     },
                   }
                 : {

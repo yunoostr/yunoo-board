@@ -20,6 +20,7 @@ import {
   EnvironmentThemeId,
   BotId,
   BotPicture,
+  SpaceImage,
 } from "@yunoo/contracts";
 import {
   hostPreviewMimeTypeFromExtension,
@@ -55,6 +56,7 @@ import * as AssetSigner from "./AssetSigner.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import { spaceImagesFolder } from "../bots/spaceImages.ts";
 import { designAssetsFolder } from "../design/assets/designAssetRows.ts";
 import { findThemeBackground } from "../environmentTheme.ts";
 import * as AppLogos from "../composio/AppLogos.ts";
@@ -200,6 +202,12 @@ const AssetClaimsSchema = Schema.Union([
     kind: Schema.Literal("bot-avatar"),
     botId: BotId,
     thumbnail: Schema.optionalKey(Schema.Literal(true)),
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
+    kind: Schema.Literal("space-image"),
+    image: SpaceImage,
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -1060,6 +1068,13 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       }
       break;
     }
+    case "space-image": {
+      const { image } = input.resource;
+      claims = { version: 1, kind: "space-image", image, expiresAt };
+      // As a bot's picture: what a client keeps is known by this revision.
+      fileName = `v${image.replace(".", "-space.")}`;
+      break;
+    }
     case "app-logos": {
       // Stable for a while, so a page opened again finds its logos in the browser's cache.
       expiresAt = Math.ceil(expiresAt / APP_LOGOS_TOKEN_BUCKET_MS) * APP_LOGOS_TOKEN_BUCKET_MS;
@@ -1264,6 +1279,15 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
     return thumbnail === null
       ? ({ kind: "file", ...avatar } satisfies ResolvedAsset)
       : ({ kind: "bytes", bytes: thumbnail, mimeType: "image/png" } satisfies ResolvedAsset);
+  }
+
+  if (claims.kind === "space-image") {
+    const config = yield* ServerConfig.ServerConfig;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const kept = path.join(spaceImagesFolder(config.stateDir, path), claims.image);
+    const isThere = yield* fileSystem.exists(kept).pipe(Effect.orElseSucceed(() => false));
+    return isThere ? ({ kind: "file", path: kept } satisfies ResolvedAsset) : null;
   }
 
   if (claims.kind === "design-asset") {

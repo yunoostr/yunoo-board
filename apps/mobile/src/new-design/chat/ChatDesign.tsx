@@ -5,13 +5,13 @@ import {
   useAppearancePreferences,
 } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { getNewDesignColors } from "../colors";
-import { useNewDesignEnabled } from "../useNewDesignEnabled";
+import { useNewFrame } from "../frame/new-frame-context";
 import { ChatDesignContext } from "./chatContext";
 import { chatThemeVariables } from "./chatTheme";
 
-/** Reads the setting once for a whole conversation, which is in one design or in the other. */
+/** Decides once for a whole conversation, which is in one design or in the other: tablets keep the current one. */
 export function ChatDesign(props: { readonly children: ReactNode }) {
-  return useNewDesignEnabled() ? <NewChatDesign>{props.children}</NewChatDesign> : props.children;
+  return useNewFrame() ? <NewChatDesign>{props.children}</NewChatDesign> : props.children;
 }
 
 function NewChatDesign(props: { readonly children: ReactNode }) {

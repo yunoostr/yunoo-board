@@ -25,6 +25,8 @@ import { Button } from "../../components/ui/Button";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { compareTimestamps, relativeTime } from "../../lib/time";
 import { composerPullRequests } from "../../state/pull-requests";
+import { useInFramePage } from "../../new-design/frame/new-frame-context";
+import { HandToBot } from "../../new-design/review/HandToBot";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { PullRequestMarkdown, PullRequestMarkdownRepository } from "./PullRequestMarkdown";
@@ -49,6 +51,7 @@ export function PullRequestDiscussionScreen({
 }
 
 function Discussion({ params }: { params: PullRequestParams & { readonly discussionId: string } }) {
+  const inFrame = useInFramePage();
   const target = pullRequestTarget(params);
   const navigation = useNavigation();
   const gt = useGT();
@@ -284,6 +287,11 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                 />
               </View>
             ))}
+            {inFrame && thread && !thread.isResolved && detail.data ? (
+              <View className="pt-4">
+                <HandToBot params={params} pr={detail.data} path={filePath} />
+              </View>
+            ) : null}
             {nextCursor ? (
               <Button
                 label={busy ? gt`Loading…` : gt`Load more replies`}

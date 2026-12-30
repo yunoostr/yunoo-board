@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
+import { Button } from "../components/ui/Button";
 import { ND } from "./metrics";
 import { NdText } from "./NdText";
 
@@ -9,6 +10,8 @@ export function NdEmptyState(props: {
   /** `ND.emptyFace` wide. */
   readonly face?: ReactNode;
   readonly children: string;
+  /** The one thing to do from here. */
+  readonly action?: { readonly label: string; readonly onPress: () => void };
 }) {
   return (
     <View
@@ -17,6 +20,11 @@ export function NdEmptyState(props: {
     >
       {props.face}
       <NdText className="text-center text-nd-muted">{props.children}</NdText>
+      {props.action === undefined ? null : (
+        <View className="items-center">
+          <Button {...props.action} />
+        </View>
+      )}
     </View>
   );
 }
