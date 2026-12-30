@@ -14,7 +14,7 @@ export type AtelierTab = "all" | "apps" | "skills";
 
 export const isSkillCategory = (value: AtelierView): value is SkillCategory =>
   SKILL_CATEGORIES.some((id) => id === value);
-export const isAppCategory = (value: AtelierView): value is AppCategory =>
+const isAppCategory = (value: AtelierView): value is AppCategory =>
   APP_CATEGORIES.some((id) => id === value);
 
 /** The view the address asks for, when the open tab has it. */

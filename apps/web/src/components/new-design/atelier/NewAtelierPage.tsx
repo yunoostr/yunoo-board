@@ -18,12 +18,7 @@ import { useSlashFocus } from "../../catalog/useSlashFocus";
 import { Button } from "../../ui/button";
 import { Switch } from "../../ui/switch";
 import { EmptyState } from "../EmptyState";
-import {
-  AtelierFrame,
-  AtelierNote,
-  atelierShelves,
-  useShelfCategoryLabels,
-} from "./AtelierFrame";
+import { AtelierFrame, AtelierNote, atelierShelves, useShelfCategoryLabels } from "./AtelierFrame";
 import { Shelf, ShelfGrid } from "./Shelf";
 import { firstOf, SHELF_CATEGORIES } from "./shelfCategories";
 
