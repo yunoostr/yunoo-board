@@ -47,6 +47,8 @@ const SetupFailure = Schema.Struct({
   reason: Schema.Literals(["refused", "notAllowed", "noAnswer", "download", "failed"]),
   /** In English, for whoever helps. */
   detail: Schema.String,
+  /** The command that closes the owner's home folder, when other accounts can open it: nothing changed. */
+  closeHome: Schema.optionalKey(Schema.String),
   at: Schema.String,
 });
 

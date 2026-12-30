@@ -312,6 +312,18 @@ it.each([
   await expect.element(title("Your apps are not protected")).toBeVisible();
 });
 
+it("shows the command that closes a home folder every account can open", async () => {
+  await using _screen = await show(protection());
+  await openDialog();
+  const closeHome = "chmod o-rwx /home/me";
+  const failure = { reason: "failed", detail: "open", at: "2026-12-29T20:00:00.000Z" } as const;
+  await says(protection({ setup: { failure: { ...failure, closeHome } } }));
+  await expect.element(page.getByText(/can open your home folder/)).toBeVisible();
+  await expect.element(page.getByText(closeHome)).toBeVisible();
+  await expect.element(button("Copy the command")).toBeVisible();
+  await expect.element(button("Copy the details for support")).not.toBeInTheDocument();
+});
+
 it("gives up when closed before the password, not after", async () => {
   await using _screen = await show(protection());
   await openDialog();

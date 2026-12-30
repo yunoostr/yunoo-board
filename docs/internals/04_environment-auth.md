@@ -360,6 +360,11 @@ turn it on. The `yunoo protect` command does the same.
   scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **The owner's home folder** must be closed to other accounts, or the bots could read files there:
+  turning protection on stops before it changes anything when any account can list it or go through
+  it, and says which command closes it. Yunoo never changes that folder's rights itself. Opened
+  while protection is on, `yunoo protect status` says it. What the owner keeps outside that folder
+  has its own rights, which nothing checks; the server's state folder is always the owner's alone.
 - **From the app** ([`ProtectionSetup.ts`](../../apps/server/src/protect/ProtectionSetup.ts)):
   `botProtection.turnOn` does the same where the machine can ask for the password in a window of its
   own, through the system's own `pkexec`: Yunoo never sees it. What needs no right comes first (the agents'
@@ -594,3 +599,28 @@ turn it on. The `yunoo protect` command does the same.
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
 containers, with and without systemd, in its own CI workflow, which also runs the real
 `yunoo protect` command, and the app's way through polkit, on the throwaway runner.
+
+### On macOS, in trial
+
+Nobody can turn protection on there yet: the command says it isn't available and `setup.turnOn` is
+`none`, unless `YUNOO_PROTECT_MACOS_TRIAL=1`, which only the
+[`Protect on macOS`](../../.github/workflows/protect-macos.yml) workflow sets. Once on, it holds and
+can be turned off without that variable. The scripts are Linux's own text: what macOS lacks or
+spells another way comes before it as shell functions of the same names
+([`macCommands.ts`](../../apps/server/src/protect/macCommands.ts)). What differs:
+
+- **The account** is made with `dscl`, hidden (`IsHidden`) and numbered below 500, so neither the
+  login window nor System Settings lists it. Its number is set last: a record without one was cut
+  short, and is made again or removed. Files are in `/private/var/yunoo-bots`.
+- **Starting something as the bots** ([`macLaunch.ts`](../../apps/server/src/protect/macLaunch.ts))
+  doesn't go through sudo: a program it starts there stays in the owner's login session, with that
+  session's services. So root installs a launchd job, `org.yunoo.bots`, in place of the sudo rule:
+  launchd starts a process of the bots' in a session of its own for each connection to a socket that
+  only the owner may open. The command, its input and its exit code go through that connection, and
+  the command ends when the owner's side goes. What the administrator step starts as the bots, from
+  the owner's session, runs in a sandbox without that session's services.
+- **Stopping** finds a run's processes by the name they carry and by their parents and groups, as
+  Linux does without systemd.
+- **A project in Documents, on the Desktop or in Downloads** works like any other: only Yunoo, as the
+  owner, reads it, and the bots work in their copy.
+- **The window** that asks for the password is macOS's own, through `osascript`. No test shows it.
