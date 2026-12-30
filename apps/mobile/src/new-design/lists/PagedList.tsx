@@ -101,7 +101,7 @@ export function PagedList<Item, Group extends string>(props: {
       initialScrollOffset={
         view.initialScrollOffset > 0 ? view.initialScrollOffset - view.contentTopInset : undefined
       }
-      contentContainerStyle={{ paddingBottom: view.bottom }}
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: view.bottom }}
       onScroll={(event) => view.recordScroll(event.nativeEvent.contentOffset.y)}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
