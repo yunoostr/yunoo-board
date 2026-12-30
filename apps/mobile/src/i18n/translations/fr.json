@@ -2266,6 +2266,7 @@
   "9d31e7cd446b847f": "Résolvez les conflits de la branche avant de fusionner.",
   "c89d8c9ab933775f": "Ce dépôt n’a aucune méthode de fusion disponible.",
   "e8500c4f637918ac": "Par où commencer",
+  "ed7bbaea3eff4e10": "Aucun autre dépôt",
   "205d0815dc742152": "Votre revue est demandée",
   "5b773c314d28d6ea": "Impossible de charger la pile.",
   "936d9a0e60f04dcf": [
@@ -4321,6 +4322,7 @@
   "5ca92b106f07b22b": "Suivante",
   "29178d667d6088bb": "Utiliser le crédit",
   "b7a969be583e9bde": "Cette connexion ne peut pas gérer les comptes des fournisseurs.",
+  "a97910e8deef4f1d": "Revue indisponible",
   "f4371ee0a9c00c07": "Ce compte ne signale plus de limites dans les environnements sélectionnés.",
   "48ccf4190b671dc7": ["Réinitialisation ", ["time"]],
   "5b31351313f09d8a": ["Rythme régulier : ", ["evenPace"], " % restants à ce stade"],
@@ -4374,6 +4376,14 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "Le fichier reste fermé",
+  "f9a392363cdde0db": [
+    "Impossible de lister les modifications de ce tour dans ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "a74e623662d5b953": "L'en-tête de ce SKILL.md est trop long pour être lu.",
   "4564e9e5b4079c9a": "Aucune activité dans cette fenêtre.",
   "fc558c93bfb05661": [["share"], " du coût · ", ["tokens"], " jetons"],
@@ -6060,6 +6070,7 @@
   ],
   "1a6ec61d6d4a42d1": "Pour cet envoi",
   "030215fe053caa3c": "Connecté",
+  "2d7d1b0c9cbc05bf": "Diff partiel",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -7363,6 +7374,7 @@
       }
     ]
   ],
+  "b149fb469599d6d0": "Annuler la sélection",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -14147,14 +14159,6 @@
   "3431477a42a1792e": "Ce diff est vide.",
   "ea27dee4af84c962": "Diff partiel",
   "c3ceec490d628d41": "Revue indisponible",
-  "e2688849f060f4c9": [
-    "Impossible de lister les modifications de ce tour dans ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "f9e124abc0696b12": "Vue native du diff indisponible. Affichage du patch brut.",
   "872ff6a35b52bd14": [["start"], " à ", ["end"]],
   "b0de4bd3441de464": "Revue",
@@ -16132,7 +16136,6 @@
   "81b1680c7d256484": ["Ajout d’un worktree de ", ["name"], "…"],
   "391e76391af3a049": "Ajouter un dépôt suivi à ce fil",
   "303cd42c8d9bc7e3": "Ajouter un worktree d’un dépôt suivi",
-  "562eeedc0de805fe": "Aucun autre dépôt",
   "e290137d462c8040": "Portez ce vieux whisky au juge blond qui fume.",
   "db6e935f737ae3c0": "Les messages, libellés et titres s’adaptent à cette taille.",
   "fb2d61f270655dc8": "Les modifications de ce ticket seront perdues.",

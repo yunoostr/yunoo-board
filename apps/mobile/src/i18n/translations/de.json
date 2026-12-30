@@ -2222,6 +2222,7 @@
   "9d31e7cd446b847f": "Löse die Branch-Konflikte vor dem Mergen.",
   "c89d8c9ab933775f": "Dieses Repository hat keine verfügbaren Merge-Methoden.",
   "e8500c4f637918ac": "Womit anfangen",
+  "ed7bbaea3eff4e10": "Keine weiteren Repositorys",
   "205d0815dc742152": "Dein Review angefordert",
   "5b773c314d28d6ea": "Der Stack konnte nicht geladen werden.",
   "936d9a0e60f04dcf": [
@@ -4270,6 +4271,7 @@
   "5ca92b106f07b22b": "Nächste",
   "29178d667d6088bb": "Guthaben verwenden",
   "b7a969be583e9bde": "Diese Verbindung kann keine Anbieterkonten verwalten.",
+  "a97910e8deef4f1d": "Review nicht verfügbar",
   "f4371ee0a9c00c07": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
   "48ccf4190b671dc7": ["Zurücksetzung ", ["time"]],
   "5b31351313f09d8a": ["Gleichmäßiges Tempo: jetzt ", ["evenPace"], " % übrig"],
@@ -4323,6 +4325,14 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "Die Datei bleibt geschlossen",
+  "f9a392363cdde0db": [
+    "Die Änderungen dieser Runde in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " können nicht aufgelistet werden."
+  ],
   "a74e623662d5b953": "Der Kopf dieser SKILL.md ist zu lang zum Lesen.",
   "4564e9e5b4079c9a": "Keine Aktivität in diesem Zeitraum.",
   "fc558c93bfb05661": [["share"], " der Kosten · ", ["tokens"], " Tokens"],
@@ -6009,6 +6019,7 @@
   ],
   "1a6ec61d6d4a42d1": "Für diesen Push",
   "030215fe053caa3c": "Verbunden",
+  "2d7d1b0c9cbc05bf": "Unvollständiger Diff",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -7318,6 +7329,7 @@
       }
     ]
   ],
+  "b149fb469599d6d0": "Auswahl aufheben",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -14147,14 +14159,6 @@
   "3431477a42a1792e": "Dieser Diff ist leer.",
   "ea27dee4af84c962": "Unvollständiger Diff",
   "c3ceec490d628d41": "Review nicht verfügbar",
-  "e2688849f060f4c9": [
-    "Die Änderungen dieser Runde in ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " können nicht aufgelistet werden."
-  ],
   "f9e124abc0696b12": "Native Diff-Ansicht nicht verfügbar. Der rohe Patch wird angezeigt.",
   "872ff6a35b52bd14": [["start"], " bis ", ["end"]],
   "b0de4bd3441de464": "Review",
@@ -16145,7 +16149,6 @@
   "81b1680c7d256484": ["Worktree von ", ["name"], " wird hinzugefügt…"],
   "391e76391af3a049": "Ein verfolgtes Repository zu diesem Thread hinzufügen",
   "303cd42c8d9bc7e3": "Einen Worktree eines verfolgten Repositorys hinzufügen",
-  "562eeedc0de805fe": "Keine weiteren Repositorys",
   "e290137d462c8040": "Victor jagt zwölf Boxkämpfer quer über den großen Sylter Deich.",
   "db6e935f737ae3c0": "Nachrichten, Labels und Überschriften skalieren mit dieser Größe.",
   "fb2d61f270655dc8": "Die Änderungen an diesem Issue gehen verloren.",

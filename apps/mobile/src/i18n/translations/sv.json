@@ -2231,6 +2231,7 @@
   "9d31e7cd446b847f": "Lös grenkonflikterna innan du mergar.",
   "c89d8c9ab933775f": "Repot har inga tillgängliga merge-metoder.",
   "e8500c4f637918ac": "Var du börjar",
+  "ed7bbaea3eff4e10": "Inga andra repon",
   "205d0815dc742152": "Din granskning begärd",
   "5b773c314d28d6ea": "Kunde inte läsa in stacken.",
   "936d9a0e60f04dcf": [
@@ -4256,6 +4257,7 @@
   "5ca92b106f07b22b": "Nästa",
   "29178d667d6088bb": "Använd kredit",
   "b7a969be583e9bde": "Den här anslutningen kan inte hantera leverantörskonton.",
+  "a97910e8deef4f1d": "Granskningen är inte tillgänglig",
   "f4371ee0a9c00c07": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
   "48ccf4190b671dc7": ["Återställs ", ["time"]],
   "5b31351313f09d8a": ["Jämn takt: ", ["evenPace"], " % kvar vid det här laget"],
@@ -4306,6 +4308,14 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "Filen förblir stängd",
+  "f9a392363cdde0db": [
+    "Den här omgångens ändringar i ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kan inte listas."
+  ],
   "a74e623662d5b953": "Huvudet i den här SKILL.md är för långt för att läsas.",
   "4564e9e5b4079c9a": "Ingen aktivitet i det här fönstret.",
   "fc558c93bfb05661": [["share"], " av kostnaden · ", ["tokens"], " tokens"],
@@ -5975,6 +5985,7 @@
   ],
   "1a6ec61d6d4a42d1": "För den här pushen",
   "030215fe053caa3c": "Ansluten",
+  "2d7d1b0c9cbc05bf": "Ofullständig diff",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -7280,6 +7291,7 @@
       }
     ]
   ],
+  "b149fb469599d6d0": "Rensa markeringen",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -13945,14 +13957,6 @@
   "3431477a42a1792e": "Diffen är tom.",
   "ea27dee4af84c962": "Ofullständig diff",
   "c3ceec490d628d41": "Granskningen är inte tillgänglig",
-  "e2688849f060f4c9": [
-    "Den här omgångens ändringar i ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " kan inte listas."
-  ],
   "f9e124abc0696b12": "Den inbyggda diff-vyn är inte tillgänglig. Visar den råa patchen.",
   "872ff6a35b52bd14": [["start"], " till ", ["end"]],
   "b0de4bd3441de464": "Granskning",
@@ -15913,7 +15917,6 @@
   "81b1680c7d256484": ["Lägger till en worktree av ", ["name"], "…"],
   "391e76391af3a049": "Lägg till ett spårat repo i den här tråden",
   "303cd42c8d9bc7e3": "Lägg till en worktree av ett spårat repo",
-  "562eeedc0de805fe": "Inga andra repon",
   "e290137d462c8040": "Flygande bäckasiner söka hwila på mjuka tuvor.",
   "db6e935f737ae3c0": "Meddelanden, etiketter och rubriker skalas med den här storleken.",
   "fb2d61f270655dc8": "Ändringarna i ärendet går förlorade.",

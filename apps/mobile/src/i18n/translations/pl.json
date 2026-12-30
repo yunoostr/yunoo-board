@@ -2376,6 +2376,7 @@
   "9d31e7cd446b847f": "Rozwiąż konflikty gałęzi przed scaleniem.",
   "c89d8c9ab933775f": "To repozytorium nie ma dostępnych metod scalania.",
   "e8500c4f637918ac": "Od czego zacząć",
+  "ed7bbaea3eff4e10": "Brak innych repozytoriów",
   "205d0815dc742152": "Twój przegląd zażądany",
   "5b773c314d28d6ea": "Couldn't load the stack.",
   "936d9a0e60f04dcf": [
@@ -4452,6 +4453,7 @@
   "5ca92b106f07b22b": "Następne",
   "29178d667d6088bb": "Użyj kredytu",
   "b7a969be583e9bde": "To połączenie nie może zarządzać kontami dostawców.",
+  "a97910e8deef4f1d": "Przegląd niedostępny",
   "f4371ee0a9c00c07": "To konto nie zgłasza już limitów w wybranych środowiskach.",
   "48ccf4190b671dc7": ["Reset o ", ["time"]],
   "5b31351313f09d8a": ["Even pace: ", ["evenPace"], "% left by now"],
@@ -4504,6 +4506,14 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "Plik pozostaje zamknięty",
+  "f9a392363cdde0db": [
+    "Zmiany tej tury w ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nie mogą zostać wyświetlone na liście."
+  ],
   "a74e623662d5b953": "Nagłówek tego SKILL.md jest za długi, by go odczytać.",
   "4564e9e5b4079c9a": "Brak aktywności w tym oknie.",
   "fc558c93bfb05661": [["share"], " kosztu · ", ["tokens"], " tokenów"],
@@ -6346,6 +6356,7 @@
   ],
   "1a6ec61d6d4a42d1": "Dla tego wypchnięcia",
   "030215fe053caa3c": "Połączono",
+  "2d7d1b0c9cbc05bf": "Częściowy diff",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -8031,6 +8042,7 @@
       }
     ]
   ],
+  "b149fb469599d6d0": "Wyczyść zaznaczenie",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -15291,15 +15303,6 @@
   "3431477a42a1792e": "Ten diff jest pusty.",
   "ea27dee4af84c962": "Częściowy diff",
   "c3ceec490d628d41": "Przegląd niedostępny",
-  "e2688849f060f4c9": [
-    "Zmiany tej tury w ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "nie mogą zostać wyświetlone na liście."
-  ],
   "f9e124abc0696b12": "Natywny widok diffu niedostępny. Wyświetlanie surowej łatki.",
   "872ff6a35b52bd14": [["start"], " do ", ["end"]],
   "b0de4bd3441de464": "Przegląd",
@@ -17374,7 +17377,6 @@
   "81b1680c7d256484": ["Dodawanie worktree repozytorium ", ["name"], "…"],
   "391e76391af3a049": "Dodaj śledzone repozytorium do tego wątku",
   "303cd42c8d9bc7e3": "Dodaj worktree śledzonego repozytorium",
-  "562eeedc0de805fe": "Brak innych repozytoriów",
   "e290137d462c8040": "Pchnąć w tę łódź jeża lub ośm skrzyń fig.",
   "db6e935f737ae3c0": "Wiadomości, etykiety i nagłówki skalują się z tym rozmiarem.",
   "fb2d61f270655dc8": "Zmiany w tym zgłoszeniu zostaną utracone.",

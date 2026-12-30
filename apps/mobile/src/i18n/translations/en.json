@@ -2242,6 +2242,7 @@
   "9d31e7cd446b847f": "Resolve the branch conflicts before merging.",
   "c89d8c9ab933775f": "This repository has no available merge methods.",
   "e8500c4f637918ac": "Where to start",
+  "ed7bbaea3eff4e10": "No other repositories",
   "205d0815dc742152": "Your review requested",
   "5b773c314d28d6ea": "Couldn't load the stack.",
   "936d9a0e60f04dcf": [
@@ -4243,6 +4244,7 @@
   "5ca92b106f07b22b": "Next",
   "29178d667d6088bb": "Use credit",
   "b7a969be583e9bde": "This connection cannot manage provider accounts.",
+  "a97910e8deef4f1d": "Review unavailable",
   "f4371ee0a9c00c07": "This account is no longer reporting limits on the selected environments.",
   "48ccf4190b671dc7": ["Resets ", ["time"]],
   "5b31351313f09d8a": ["Even pace: ", ["evenPace"], "% left by now"],
@@ -4293,6 +4295,14 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "The file stays closed",
+  "f9a392363cdde0db": [
+    "This turn's changes in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " cannot be listed."
+  ],
   "a74e623662d5b953": "The header of this SKILL.md is too long to read.",
   "4564e9e5b4079c9a": "No activity in this window.",
   "fc558c93bfb05661": [["share"], " of cost · ", ["tokens"], " tokens"],
@@ -5927,6 +5937,7 @@
   ],
   "1a6ec61d6d4a42d1": "For this push",
   "030215fe053caa3c": "Connected",
+  "2d7d1b0c9cbc05bf": "Partial diff",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -7220,6 +7231,7 @@
       }
     ]
   ],
+  "b149fb469599d6d0": "Clear selection",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -13837,15 +13849,6 @@
   "3431477a42a1792e": "This diff is empty.",
   "ea27dee4af84c962": "Partial diff",
   "c3ceec490d628d41": "Review unavailable",
-  "e2688849f060f4c9": [
-    "This turn's changes in ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "cannot be listed."
-  ],
   "f9e124abc0696b12": "Native diff view unavailable. Showing the raw patch.",
   "872ff6a35b52bd14": [["start"], " to ", ["end"]],
   "b0de4bd3441de464": "Review",
@@ -15784,7 +15787,6 @@
   "81b1680c7d256484": ["Adding a worktree of ", ["name"], "…"],
   "391e76391af3a049": "Add a tracked repository to this thread",
   "303cd42c8d9bc7e3": "Add a worktree of a tracked repository",
-  "562eeedc0de805fe": "No other repositories",
   "e290137d462c8040": "The quick brown fox jumps over the lazy dog.",
   "db6e935f737ae3c0": "Messages, labels, and headings scale with this size.",
   "fb2d61f270655dc8": "The changes to this issue are lost.",
