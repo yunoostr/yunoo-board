@@ -41,6 +41,9 @@ export function createBotProtectionEnvironmentAtoms<R, E>(
   };
 }
 
+/** Whether the bots are kept to what they are given: on, and where that holds. */
+export const isProtected = ({ isOn, setup }: BotProtectionState) => isOn && setup.holds !== false;
+
 type SignIn = BotProtectionState["gitHub"]["signIn"];
 
 /** A sign-in the bots share, with who waits for it. */

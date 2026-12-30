@@ -28,6 +28,8 @@ export function AutomationsPauseAll(props: {
   readonly machine: string | undefined;
   /** Workflows written in code run there: they are not paused. */
   readonly hasCode: boolean;
+  /** Only what tells of those paused together, or only the button that pauses them all. */
+  readonly part?: "paused" | "pause";
   /** Reads the list again. */
   readonly onChanged: () => void;
 }) {
@@ -107,7 +109,7 @@ export function AutomationsPauseAll(props: {
     });
   return (
     <>
-      {paused === 0 ? null : (
+      {paused === 0 || props.part === "pause" ? null : (
         <View className="mx-5 my-2 gap-2 rounded-2xl border border-warning-border bg-warning p-4">
           <Text
             accessibilityRole="header"
@@ -131,7 +133,7 @@ export function AutomationsPauseAll(props: {
           ) : null}
         </View>
       )}
-      {isSomeOn && mayWrite ? (
+      {isSomeOn && mayWrite && props.part !== "paused" ? (
         <View className="px-5 py-2">
           <Button size="compact" label={gt`Pause all`} loading={busy} onPress={() => void ask()} />
         </View>

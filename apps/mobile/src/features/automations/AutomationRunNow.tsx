@@ -344,7 +344,7 @@ export function AutomationRunNow(props: {
 const botAtWork = (bots: StepBots, { step, isMaybe }: ToWriteLine) =>
   step.type === "bot" && !isMaybe ? botOf(bots, step) : undefined;
 
-function Group(props: {
+export function Group(props: {
   readonly group: ToWriteGroup;
   readonly bots: StepBots;
   readonly services: AutomationProjectServices;
