@@ -39,6 +39,8 @@ namespace YunooBots {
     public static readonly string Owner = Path.Combine(Root, "owner");
     /** What each run needs while it lasts; the service takes another when this one can't be cleared. */
     public static string Runs = Path.Combine(Home, ".yunoo-runs");
+    /** What git obeys in a repository's folder, itself first; the hooks each count too. */
+    public static readonly string[] GitSettings = new string[] { "", "config", "config.worktree", "commondir", "hooks" };
     public const string HiddenKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList";
 
     /** Git for Windows, installed for every account of the machine; null without it. */
@@ -192,6 +194,8 @@ namespace YunooBots {
     [DllImport("advapi32", SetLastError = true)] public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
     [DllImport("advapi32", SetLastError = true)]
     public static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr info, int size, out int needed);
+    [DllImport("advapi32", SetLastError = true)]
+    public static extern bool GetKernelObjectSecurity(SafeFileHandle file, int what, byte[] info, int size, out int needed);
     [DllImport("advapi32", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool LookupPrivilegeValueW(string system, string name, out Luid luid);
     [DllImport("advapi32", SetLastError = true)]
@@ -343,6 +347,21 @@ namespace YunooBots {
         return size > 0 && size < name.Capacity ? name.ToString() : null;
       }
     }
+    /** Whose a link itself is, then what it leads to; none when there is nothing at that path. */
+    public static List<SecurityIdentifier> Owners(string at) {
+      List<SecurityIdentifier> all = new List<SecurityIdentifier>();
+      foreach (uint kind in new uint[] { 0x02200000, 0x02000000 })
+        using (SafeFileHandle found = Native.CreateFileW(at, 0x20000, 7, IntPtr.Zero, 3, kind, IntPtr.Zero)) {
+          if (found.IsInvalid && Marshal.GetLastWin32Error() == 2 && all.Count == 0) return all;
+          byte[] info = new byte[1024];
+          int needed;
+          if (found.IsInvalid || !Native.GetKernelObjectSecurity(found, 1, info, info.Length, out needed)) throw Native.Last("Could not look at " + at);
+          SecurityIdentifier owner = new RawSecurityDescriptor(info, 0).Owner;
+          if (owner == null) throw new Refusal("Nothing tells whose " + at + " is.");
+          all.Add(owner);
+        }
+      return all;
+    }
     static bool IsAt(SafeFileHandle file, string at) { return Opened(file).Equals(at, StringComparison.OrdinalIgnoreCase); }
 
     /** Keeps a folder from being moved or made to lead elsewhere, by a file held open in it. */
@@ -438,6 +457,50 @@ namespace YunooBots {
       return new Raw(new SafeFileHandle(handle, false));
     }
 
+    /**
+     * What git obeys in a folder that is the bots' account's own; null when nothing is. An owner can
+     * give themselves any right back, and may have written it before. Looked at from this side: the
+     * bots' account can't read whose a file closed to it is.
+     */
+    static string Theirs(string folder, SecurityIdentifier bots) {
+      List<string> names = new List<string>(Names.GitSettings);
+      for (int at = 0; at < names.Count; at++) {
+        string file = names[at] == "" ? folder : folder + "\\" + names[at];
+        List<SecurityIdentifier> owners = Tree.Owners(file);
+        foreach (SecurityIdentifier owner in owners) {
+          if (owner.Equals(bots)) return names[at];
+          // An account of this computer that is gone may have been theirs, before protection was turned off.
+          if (owner.IsEqualDomainSid(bots)) owner.Translate(typeof(NTAccount));
+        }
+        if (names[at] == "hooks" && owners.Count > 0)
+          foreach (string hook in Directory.GetFileSystemEntries(file)) names.Add("hooks\\" + Path.GetFileName(hook));
+      }
+      return null;
+    }
+    /** Puts after each folder where it really is, for the service; its exit code when there is no need to ask. */
+    static int Look(List<string> asked) {
+      try {
+        SecurityIdentifier bots = Names.AccountSid();
+        if (bots == null) throw new Refusal("The bots' account isn't there.");
+        for (int each = asked.Count - 1; each > 5; each--) {
+          // A drive's letter is the owner's session's own.
+          string there = Tree.OnThisComputer(asked[each]);
+          if (there == null) throw new Refusal("Nothing tells who can write " + asked[each] + ".");
+          string theirs = Theirs(there, bots);
+          if (theirs != null) {
+            byte[] said = Encoding.UTF8.GetBytes(Path.Combine(asked[each], theirs) + "\n");
+            Console.OpenStandardOutput().Write(said, 0, said.Length);
+            return 4;
+          }
+          asked.Insert(each + 1, there);
+        }
+        return 0;
+      } catch (Exception error) {
+        Console.Error.WriteLine(error.Message);
+        return 1;
+      }
+    }
+
     public static int Begin(string[] args) {
       string run = "", settings = "";
       bool input = false;
@@ -452,15 +515,8 @@ namespace YunooBots {
       List<string> asked = new List<string>(new string[] { "1", run, input ? "1" : "0", settings });
       for (; at < args.Length; at++) asked.Add(args[at]);
       if (asked[4] == "yunoo:writes") {
-        // Each folder, then where it really is: a drive's letter is the owner's session's own.
-        for (int each = asked.Count - 1; each > 5; each--) {
-          string there = Tree.OnThisComputer(asked[each]);
-          if (there == null) {
-            Console.Error.WriteLine("Nothing tells who can write " + asked[each] + ".");
-            return 1;
-          }
-          asked.Insert(each + 1, there);
-        }
+        int known = Look(asked);
+        if (known != 0) return known;
       }
       Stream values = input ? Inherited(5) : null;
       return Call(asked, values, Console.OpenStandardInput(), Console.OpenStandardOutput(), Console.OpenStandardError());
@@ -1161,7 +1217,7 @@ namespace YunooBots {
     static int Writes(Frames frames, List<string> folders) {
       for (int each = 0; each + 1 < folders.Count; each += 2) {
         string there = folders[each + 1];
-        List<string> names = new List<string>(new string[] { "", "config", "config.worktree", "commondir", "hooks" });
+        List<string> names = new List<string>(Names.GitSettings);
         for (int at = 0; at < names.Count; at++) {
           string file = names[at] == "" ? there : there + "\\" + names[at];
           Reach reach = ToWrite(file);

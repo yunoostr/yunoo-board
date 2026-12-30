@@ -262,21 +262,21 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
       yield* fs.symlink(copy, `${root}/link`);
       const asked: Array<ReadonlyArray<string>> = [];
       const on =
-        (answer: string | undefined | null, home = true) =>
+        (answer: string | undefined | null, { home = true, isTheirs = false } = {}) =>
         <A, E, R>(effect: Effect.Effect<A, E, R>) =>
           effect.pipe(
             Effect.provideService(BotsWrite, async (gitDirs) => {
               asked.push(gitDirs);
-              return answer;
+              return typeof answer === "string" ? { file: answer, isTheirs } : answer;
             }),
             withBots([], { home, platform: "win32" }),
           );
       // Until bots have a home there, commands run as they are written and nobody is asked.
       const before = yield* opensBotsFolder({ command: "git", args: ["status"], cwd: copy }).pipe(
-        on(null, false),
+        on(null, { home: false }),
       );
       assert.isFalse(before);
-      assert.isUndefined(yield* refusesGit(project).pipe(on(null, false)));
+      assert.isUndefined(yield* refusesGit(project).pipe(on(null, { home: false })));
       assert.deepStrictEqual(asked, []);
       // Their home is closed to the owner: it is known by its path, once links are followed.
       for (const cwd of [copy, `${root}/link`]) {
@@ -293,6 +293,10 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
       const open = yield* refusesGit(project).pipe(on(config));
       assert.include(open, config);
       assert.include(open, `icacls "${project}"`);
+      // What is the bots' own stays theirs once closed: nothing says to close it.
+      const theirs = yield* refusesGit(project).pipe(on(config, { isTheirs: true }));
+      assert.include(theirs, `${config}, which git obeys, belongs to the protected bots' account`);
+      assert.notInclude(theirs, "icacls");
       // For a worktree, the project to close is its repository's; a bare one is closed by itself.
       const tree = `${root}/tree`;
       yield* fs.makeDirectory(tree);

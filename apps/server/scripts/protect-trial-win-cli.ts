@@ -245,7 +245,7 @@ check("a folder a bot made outside its home is refused, and starts nothing", () 
   );
   noted();
   server("git", "C:\\trial-who-repo", "status", "--porcelain");
-  return says(/^failed .*can write/) && noted() === "";
+  return says(/^failed .*belongs to the protected/) && noted() === "";
 });
 /** The commands that a refusal of git in `folder` gives, for the person to close it. */
 const closing = (folder: string, ...args: ReadonlyArray<string>) => {
@@ -275,6 +275,41 @@ check("a project of the person's that bots can write is refused, with what close
 check("one whose rights can't be known is refused", () => {
   server("git", "\\\\localhost\\C$\\trial-open", "status", "--porcelain");
   return says(/^failed .*couldn't check/);
+});
+/** Whether git runs in a new repository only the person can write, until `file` of it is `account`'s. */
+const opensUntilOwned = (folder: string, file: string, account: string) => {
+  run("git", ["init", "-q", folder]);
+  const me = `${NodeOS.userInfo().username}:(OI)(CI)F`;
+  // What an owner may do, whoever that is, is said there too.
+  run("icacls.exe", [folder, "/inheritance:r", "/grant", me, "*S-1-3-4:(OI)(CI)RX", "/Q"]);
+  server("git", folder, "status", "--porcelain");
+  if (!says(/^exit 0/)) return false;
+  return run("icacls.exe", [NodePath.join(folder, file), "/setowner", account, "/T", "/Q"]);
+};
+check("one of the bots' own is refused, whoever can write it now", () =>
+  ["", ".git\\config", ".git\\hooks\\pre-commit.sample"].every((file, at) => {
+    const folder = `C:\\trial-theirs-${at}`;
+    if (!opensUntilOwned(folder, file, "yunoo-bots")) return false;
+    server("git", folder, "status", "--porcelain");
+    return says(/^failed .*belongs to the protected/);
+  }),
+);
+check("one whose owner can't be known is refused", () => {
+  const folder = "C:\\trial-unread";
+  const config = NodePath.join(folder, ".git", "config");
+  if (!opensUntilOwned(folder, ".git\\config", "*S-1-5-18")) return false;
+  run("icacls.exe", [config, "/inheritance:r", "/grant:r", "*S-1-5-18:F", "/Q"]);
+  run("icacls.exe", [config, "/remove:g", NodeOS.userInfo().username, "*S-1-3-4", "/Q"]);
+  server("git", folder, "status", "--porcelain");
+  return says(/^failed .*couldn't check/);
+});
+check("as is one of an account that is gone", () => {
+  const password = `aA1!${NodeCrypto.randomUUID().slice(0, 8)}`;
+  if (!run("net.exe", ["user", "trial-gone", password, "/add"])) return false;
+  const isOwned = opensUntilOwned("C:\\trial-gone", ".git\\config", "trial-gone");
+  run("net.exe", ["user", "trial-gone", "/delete"]);
+  server("git", "C:\\trial-gone", "status", "--porcelain");
+  return isOwned && says(/^failed .*couldn't check/);
 });
 check("a worktree is closed with its repository, and a bare repository alone", () => {
   const parent = "C:\\trial-parent";

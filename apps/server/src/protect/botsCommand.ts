@@ -28,8 +28,11 @@ const openRefused = (file: string, folder: string) => {
   const others = `icacls "${folder}" /remove:g ${WIN_ALL.map((sid) => `*${sid}`).join(" ")} /T /Q`;
   return `Yunoo doesn't run git in this repository: the protected bots' account can write ${file}, which git obeys, and git would run under your account. Check what it holds, then move the project to a folder of yours, or close it to other accounts with ${close}\nand then ${others}`;
 };
+/** Closing it to them changes nothing there: its owner opens it again. A copy is the person's. */
+const theirsRefused = (file: string) =>
+  `Yunoo doesn't run git in this repository: ${file}, which git obeys, belongs to the protected bots' account, and git would run under your account. Check what it holds, then copy the project to a folder of yours.`;
 const UNKNOWN_REFUSED =
-  "Yunoo doesn't run git in this repository: it couldn't check whether the protected bots' account can write its settings, which git obeys. A project has to be on a disk of this computer. If this one is, run yunoo protect again.";
+  "Yunoo doesn't run git in this repository: it couldn't check whether the protected bots' account can write its settings, which git obeys. A project has to be on a disk of this computer, and belong to an account that is still on it. If this one does, run yunoo protect again.";
 
 interface CommandInput {
   readonly command: string;
@@ -126,10 +129,11 @@ const makeFollowOnWindows = Effect.gen(function* () {
     const written = yield* Effect.promise(() => botsWrite(open));
     if (written === undefined) return undefined;
     if (written === null) return UNKNOWN_REFUSED;
+    if (written.isTheirs) return theirsRefused(written.file);
     // The repository a worktree belongs to comes last; a bare one is no folder's `.git`.
     const repository = gitDirs.at(-1)!;
     return openRefused(
-      written,
+      written.file,
       path.basename(repository).toLowerCase() === ".git" ? path.dirname(repository) : repository,
     );
   });

@@ -7,12 +7,18 @@ import { BOTS_ACCOUNT } from "./scripts.ts";
 import { asBots } from "./system.ts";
 import { WIN_SCRIPTS } from "./winLaunch.ts";
 
+/** One of git's settings, and whether it is the bots' own, or the person's and open to them. */
+interface BotsSetting {
+  readonly file: string;
+  readonly isTheirs: boolean;
+}
+
 /**
- * On Windows, the first of git's settings in these folders that the bots can write, asked of their
- * own service; undefined when there is none, null when it didn't answer.
+ * On Windows, the first of git's settings in these folders that the bots own or can write, asked of
+ * their own service; undefined when there is none, null when that can't be known.
  */
 export const BotsWrite = Context.Reference<
-  (gitDirs: ReadonlyArray<string>) => Promise<string | undefined | null>
+  (gitDirs: ReadonlyArray<string>) => Promise<BotsSetting | undefined | null>
 >("yunoo/protect/BotsWrite", {
   defaultValue: () => {
     // Yunoo runs git often, and these rights seldom change.
@@ -32,7 +38,11 @@ export const BotsWrite = Context.Reference<
             // Protection is off: the program went with the account.
             const isNone = error === null || error.code === "ENOENT";
             if (isNone) closed.set(key, performance.now());
-            resolve(isNone ? undefined : Number(error.code) === 3 ? stdout.trim() : null);
+            if (isNone) return resolve(undefined);
+            const isTheirs = Number(error.code) === 4;
+            resolve(
+              isTheirs || Number(error.code) === 3 ? { file: stdout.trim(), isTheirs } : null,
+            );
           },
         ).stdin?.end();
       });
