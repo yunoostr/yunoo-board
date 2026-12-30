@@ -542,6 +542,21 @@ describe("several elements", () => {
     ]);
   });
 
+  it("are not exported together: the export says so and makes no file", async () => {
+    await using _ = await open(LARGE);
+    await ready();
+    const several = page.getByText(/^One element, group or frame is exported at a time/);
+    const preview = page.getByRole("img", { name: "Preview of the export" });
+    await drawn("left").click({ force: true });
+    await page.getByRole("button", { name: "Export" }).click();
+    await expect.element(preview).toBeVisible();
+    await drawn("right").click(shift);
+    await expect.element(several).toBeVisible();
+    await expect.element(preview).not.toBeInTheDocument();
+    await drawn("right").click(shift);
+    await expect.element(preview).toBeVisible();
+  });
+
   it("get the gap that is typed", async () => {
     await using _ = await open(LARGE);
     await selectAll();

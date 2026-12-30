@@ -11,7 +11,7 @@ import { designCamera } from "../designCameras";
 import { designTree } from "../designTree";
 import type { DesignPoint, DesignRect, DesignSize } from "../designView";
 import { drawingSvg } from "./drawingSvg";
-import { aloneBox, drawingPage, exportDrawing } from "./exportDrawing";
+import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
 
 type Props = DesignElement["props"];
@@ -345,6 +345,25 @@ it("gives a text alone the size it has on the canvas, and room for letters that 
   });
   const tight = await sizeOf(words("Éj", { fontSize: 60, lineHeight: 0.4 }));
   expect(tight.height).toBeGreaterThan(50);
+});
+
+it("leaves no room for a group's own box, which stays behind when what it holds is moved", async () => {
+  const group = element("group", "group", "page", at(0, 0, 200, 100));
+  const box = { ...at(150, 20, 40, 30), fills: fill("#0b5c5c") };
+  const drawing = await drawingOf([group, element("a", "rectangle", "group", box)], "group");
+  expect(drawing.size).toMatchObject({ width: 40, height: 30 });
+});
+
+it("takes a group with nothing left to see for a hidden one", () => {
+  const isGroupHidden = (hidden: boolean) => {
+    const drawn = [
+      element("group", "group", "page", at(0, 0, 200, 100)),
+      element("a", "rectangle", "group", { ...at(0, 0, 40, 30), hidden }),
+    ];
+    const tree = designTree(new Map(drawn.map((each) => [each.id, each])), "page", 0);
+    return isHidden(tree, tree.nodes.get("group")!);
+  };
+  expect([isGroupHidden(false), isGroupHidden(true)]).toEqual([false, true]);
 });
 
 const TAGS = ["svg", "title", "style", "g", "path", "ellipse", "text", "clipPath"];

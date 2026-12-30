@@ -277,6 +277,9 @@ under the pages. What is in front comes first, the reverse of the order keys.
 element, in the browser and from what is shown: an old version exports that version, and someone who
 may only read can export too. Nothing is sent to the server.
 
+One element is exported at a time. With several selected, the panel says so and makes no file. A group
+is exported around what it holds, not with its own box.
+
 - **A PNG is drawn by the canvas's own component.** `DesignShape` is rendered apart, written as HTML
   in an SVG `foreignObject`, and the browser paints that at the chosen scale. Do not draw shapes a
   second time here. A test compares each family of elements with a screenshot of the canvas.

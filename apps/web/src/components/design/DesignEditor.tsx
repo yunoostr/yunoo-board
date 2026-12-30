@@ -615,6 +615,7 @@ export function DesignEditor({
         <DesignExportButton
           tree={tree}
           node={selected}
+          isSeveral={chosen.length > 1}
           // The side panel has it already, where there is one.
           className={history?.panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
         />
@@ -780,18 +781,20 @@ export function DesignEditor({
           <aside className="@min-[60rem]/design:block hidden w-65 shrink-0 overflow-y-auto border-border border-s">
             {chosen.length === 0 ? (
               <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
-            ) : selected === null ? (
-              <section aria-label={severalText} className="flex flex-col gap-3 p-4">
-                <h2 className="flex items-center gap-2 font-medium text-sm">
-                  <ShapesIcon className="size-4 text-muted-foreground" />
-                  {severalText}
-                </h2>
-                {fields}
-              </section>
             ) : (
               <>
-                <SelectedElement element={selected.element}>{fields}</SelectedElement>
-                <DesignExport tree={tree} node={selected} />
+                {selected === null ? (
+                  <section aria-label={severalText} className="flex flex-col gap-3 p-4">
+                    <h2 className="flex items-center gap-2 font-medium text-sm">
+                      <ShapesIcon className="size-4 text-muted-foreground" />
+                      {severalText}
+                    </h2>
+                    {fields}
+                  </section>
+                ) : (
+                  <SelectedElement element={selected.element}>{fields}</SelectedElement>
+                )}
+                <DesignExport tree={tree} node={selected} isSeveral={selected === null} />
               </>
             )}
           </aside>
