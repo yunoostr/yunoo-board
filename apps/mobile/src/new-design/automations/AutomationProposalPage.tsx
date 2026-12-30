@@ -31,6 +31,7 @@ import { type StepBots, useStepBots } from "../../features/automations/automatio
 import { useWhen, useWithheldText } from "../../features/automations/automationText";
 import { useSilentText } from "../../features/automations/automationTryText";
 import { hasUnknownStep, useForReal } from "../../features/automations/useForReal";
+import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { automationEnvironment, useEnvironmentAutomations } from "../../state/automations";
 import { useKnownBots } from "../../state/bot-directory";
 import { useEnvironmentServerConfig } from "../../state/entities";
@@ -135,6 +136,7 @@ function useProposal({ automationId, environmentId }: AutomationParams) {
     live === undefined ? null : `${live.stamp} ${live.updatedAt} ${String(live.isStale)}`;
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- reads the proposal from its server each time its bot or its owner moves it
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the state changes once the server has answered
     if (liveKey !== null) void follow(false);
   }, [liveKey]);
 
@@ -261,7 +263,7 @@ function useDecision(props: {
     list.refresh();
     navigation.dispatch(StackActions.replace("Automation", { environmentId, automationId: id }));
   };
-  const failed = (failure: unknown, otherwise: string) => {
+  const failed = (failure: ReturnType<typeof squashAtomCommandFailure>, otherwise: string) => {
     props.onDeciding(false);
     if (isConflict(failure) || isGone(failure)) {
       props.onSettled();
@@ -382,12 +384,12 @@ function Review(props: {
   readonly onSettled: () => void;
 }) {
   const gt = useGT();
-  const navigation = useNavigation();
   const when = useWhen();
   const withheld = useWithheldText();
   const { environmentId, hasMoved, isAway, proposal } = props;
   const { automation, graph, threadId } = proposal;
   const bots = useStepBots(environmentId);
+  const selectDetail = useSelectWorkspaceDetail();
   const ownRights = useOwnRights(environmentId);
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const services = listed.data?.services;
@@ -467,7 +469,7 @@ function Review(props: {
             <Button
               size="compact"
               label={gt`Reply to ${{ name }}`}
-              onPress={() => navigation.navigate("Thread", { environmentId, threadId })}
+              onPress={() => selectDetail({ name: "Thread", params: { environmentId, threadId } })}
             />
           </View>
         )}

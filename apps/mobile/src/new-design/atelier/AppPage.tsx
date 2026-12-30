@@ -287,10 +287,12 @@ function ComposioAppBody(props: AppBodyProps) {
   const access = useAppAccess(environmentId, view);
   const connections = useAppConnections(environmentId, app, view.refreshAccounts);
   const [accountId, setAccountId] = useState<string | null>(null);
+  // Kept while the sheet closes: it stays drawn until it has left the screen.
   const [leaving, setLeaving] = useState<AppAccount | null>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
   const accounts = view.accounts
     .filter((account) => account.app === app.slug)
-    .toSorted(appAccountOrder);
+    .sort(appAccountOrder);
   // The account just connected is the one to show, once.
   const [arrived, setArrived] = useState<string | null>(null);
   const latest = connections?.signIns.findLast(
@@ -356,7 +358,10 @@ function ComposioAppBody(props: AppBodyProps) {
               ? gt`Disconnect…`
               : gt`Disconnect ${{ name: accountText(account.id, accounts) ?? name }}…`,
           destructive: true,
-          onPress: () => setLeaving(account),
+          onPress: () => {
+            setLeaving(account);
+            setIsLeaving(true);
+          },
         }))),
   ];
   return (
@@ -425,11 +430,13 @@ function ComposioAppBody(props: AppBodyProps) {
       <DisconnectSheet
         environmentId={environmentId}
         app={app}
+        open={isLeaving}
         account={leaving}
         siblings={accounts}
         bots={bots}
         onChanged={view.refreshAccounts}
-        onClose={() => setLeaving(null)}
+        onClose={() => setIsLeaving(false)}
+        onClosed={() => setLeaving(null)}
       />
     </>
   );

@@ -119,13 +119,15 @@ function DisconnectBody(props: {
 export function DisconnectSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly app: AtelierApp;
-  /** The one to disconnect; null while the sheet is closed. */
+  readonly open: boolean;
+  /** The one to disconnect; null once the sheet has left the screen. */
   readonly account: AppAccount | null;
   /** The accounts of its app as they stand now, to tell it apart. */
   readonly siblings: ReadonlyArray<AppAccount>;
   readonly bots: ReadonlyArray<Bot>;
   readonly onChanged: () => void;
   readonly onClose: () => void;
+  readonly onClosed: () => void;
 }) {
   const gt = useGT();
   const accountText = useAccountText();
@@ -137,8 +139,9 @@ export function DisconnectSheet(props: {
       : accountText(account.id, [...props.siblings.filter(({ id }) => id !== account.id), account]);
   return (
     <NdSheet
-      open={account !== null}
+      open={props.open}
       onClose={props.onClose}
+      onClosed={props.onClosed}
       title={
         label === null
           ? gt`Disconnect ${{ name: app.name }}?`

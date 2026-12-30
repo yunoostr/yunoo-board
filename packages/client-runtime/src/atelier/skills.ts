@@ -40,12 +40,12 @@ const byName = (left: SkillLibraryEntry, right: SkillLibraryEntry) =>
 export const mostUsed = (skills: ReadonlyArray<SkillLibraryEntry>) =>
   skills
     .filter((skill) => skill.botIds.length > 0)
-    .toSorted((left, right) => right.botIds.length - left.botIds.length || byName(left, right));
+    .sort((left, right) => right.botIds.length - left.botIds.length || byName(left, right));
 
 export const givenToNone = (skills: ReadonlyArray<SkillLibraryEntry>) =>
-  skills.filter((skill) => skill.botIds.length === 0).toSorted(byName);
+  skills.filter((skill) => skill.botIds.length === 0).sort(byName);
 
-export const sortedByName = (skills: ReadonlyArray<SkillLibraryEntry>) => skills.toSorted(byName);
+export const sortedByName = (skills: ReadonlyArray<SkillLibraryEntry>) => [...skills].sort(byName);
 
 /** One version per file: a folder linked to another one is the same version, found twice. */
 export const fileVersions = (versions: ReadonlyArray<SkillVersion>) =>

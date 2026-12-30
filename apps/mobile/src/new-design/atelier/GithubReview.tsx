@@ -114,17 +114,17 @@ export function GithubReview(props: { readonly preview: SkillGithubPreview }) {
     preview.files.filter((file) => file.signals.includes(signal)).map((file) => file.path);
   const grants = withSignal("grants");
   const runsAlone = withSignal("runs-alone");
+  // Exact: owner, repository, folder and commit.
+  const folder = preview.path === "" ? "" : `/${preview.path}`;
+  const source = `github.com/${preview.owner}/${preview.repo}${folder} @ ${preview.commit}`;
   return (
     <>
-      {/* The source, exact: owner, repository, folder and commit. */}
-      <Verbatim>
-        {`github.com/${preview.owner}/${preview.repo}${preview.path === "" ? "" : `/${preview.path}`} @ ${preview.commit}`}
-      </Verbatim>
+      <Verbatim>{source}</Verbatim>
       {grants.length === 0 ? null : (
-        <Note tone="warning">{`${gt`Gives the bot rights`} : ${grants.join(", ")}`}</Note>
+        <Note tone="warning">{gt`${{ label: gt`Gives the bot rights` }}: ${{ value: grants.join(", ") }}`}</Note>
       )}
       {runsAlone.length === 0 ? null : (
-        <Note tone="warning">{`${gt`Runs commands by itself`} : ${runsAlone.join(", ")}`}</Note>
+        <Note tone="warning">{gt`${{ label: gt`Runs commands by itself` }}: ${{ value: runsAlone.join(", ") }}`}</Note>
       )}
       <Note>{gt`Read each file: Yunoo cannot tell whether a skill is safe.`}</Note>
       {preview.files.map((file) => {

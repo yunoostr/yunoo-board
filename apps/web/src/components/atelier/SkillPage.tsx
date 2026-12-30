@@ -43,7 +43,7 @@ import {
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { AtelierBreadcrumb } from "./AtelierPage";
 import { type SkillDraft, SkillEditor } from "./SkillEditor";
-import { fileVersions } from "./atelierSkills.logic";
+import { fileVersions, skillBody, withoutRemoteImages } from "./atelierSkills.logic";
 import { SkillIcon, SkillRow, useCategoryLabels, useSourceLabels } from "./skillPresentation";
 import { SkillGithubUpdates } from "./SkillFromGithub";
 import { SkillVersions } from "./SkillVersions";

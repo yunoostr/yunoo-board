@@ -311,7 +311,8 @@ function StepLine(props: {
 /** Every setting of a step or of what starts it, each with its value whole. */
 function StepSheet(props: {
   readonly graph: AutomationGraph;
-  /** The step, null for what starts it; undefined while it is closed. */
+  readonly open: boolean;
+  /** The step, null for what starts it; undefined before one was touched. */
   readonly step: AutomationStep | null | undefined;
   readonly lines: StepLines;
   readonly bots: StepBots;
@@ -328,7 +329,7 @@ function StepSheet(props: {
       : [];
   const about = step ? lines.step(step) : lines.start;
   return (
-    <NdSheet open={step !== undefined} onClose={props.onClose} title={about.kind}>
+    <NdSheet open={props.open} onClose={props.onClose} title={about.kind}>
       <View style={{ gap: 16, paddingHorizontal: ND.gutter }}>
         <NdText selectable>{about.text}</NdText>
         {settings.map((setting) => {
@@ -365,7 +366,9 @@ export function AutomationSteps(props: {
   const { bots, graph } = props;
   const lines = useStepLines(graph, props.services, bots);
   const [answers, setAnswers] = useState<ReadonlyMap<string, AutomationBranch>>(new Map());
+  // The step stays while the sheet closes: it is drawn until it has left the screen.
   const [opened, setOpened] = useState<AutomationStep | null | undefined>();
+  const [isOpen, setIsOpen] = useState(false);
   const { loose, root } = canvasTree(graph);
   const path = (from: CanvasNode) => {
     const { joins, stops } = shownPath(from, answers);
@@ -382,7 +385,10 @@ export function AutomationSteps(props: {
             lines={lines}
             bots={bots}
             note={props.noteOf?.(node.id) ?? null}
-            onOpen={() => setOpened(node.step)}
+            onOpen={() => {
+              setOpened(node.step);
+              setIsOpen(true);
+            }}
             onAnswer={(each) => setAnswers((now) => new Map(now).set(node.id, each))}
           />
         ))}
@@ -414,12 +420,13 @@ export function AutomationSteps(props: {
         </View>
       )}
       <StepSheet
+        open={isOpen}
         graph={graph}
         step={opened}
         lines={lines}
         bots={bots}
         ownRights={props.ownRights}
-        onClose={() => setOpened(undefined)}
+        onClose={() => setIsOpen(false)}
       />
     </>
   );

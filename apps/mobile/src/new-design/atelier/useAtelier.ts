@@ -234,7 +234,7 @@ export function useAtelierServers(environmentId: EnvironmentId) {
             config: server,
             status: statuses.get(name),
           }))
-          .toSorted((left, right) => left.label.localeCompare(right.label))
+          .sort((left, right) => left.label.localeCompare(right.label))
       : [],
     checking: isAsked && gateway.data === null && gateway.error === null,
     refresh: gateway.refresh,

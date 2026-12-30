@@ -125,7 +125,6 @@ function InstallNew(props: { readonly environmentId: EnvironmentId }) {
       <View style={{ gap: 12, paddingHorizontal: ND.bubbleGutter, paddingVertical: 8 }}>
         <AppTextInput
           accessibilityLabel={label}
-          // oxlint-disable-next-line yunoo/no-untranslated-copy -- an address, not words
           placeholder="github.com/owner/repo"
           value={address}
           onChangeText={setAddress}
@@ -200,15 +199,19 @@ function ReviewUpdate(props: { readonly environmentId: EnvironmentId; readonly n
   const [problem, setProblem] = useState<string | null>(null);
 
   const read = async () => {
-    setProblem(null);
-    setPreview(null);
     const result = await readUpdate({ environmentId, input: { name: BotSkillName.make(name) } });
     if (result._tag === "Success") setPreview(result.value);
     else setProblem(problemOf(result));
   };
+  const retry = () => {
+    setProblem(null);
+    setPreview(null);
+    void read();
+  };
   const readOnce = useEffectEvent(read);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the page opens on what GitHub holds now, which only this command reads
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the state changes once GitHub has answered
     void readOnce();
   }, []);
   const installIt = async (skill: SkillGithubPreview) => {
@@ -246,7 +249,7 @@ function ReviewUpdate(props: { readonly environmentId: EnvironmentId; readonly n
         <Note
           tone="error"
           {...(preview === null
-            ? { action: <SmallButton label={gt`Try again`} onPress={() => void read()} /> }
+            ? { action: <SmallButton label={gt`Try again`} onPress={retry} /> }
             : {})}
         >
           {problem}

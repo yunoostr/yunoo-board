@@ -17,7 +17,8 @@ type Access = ReturnType<typeof useAppAccess>;
 
 /** What a bot may do on the account: read, also write, or nothing any more. */
 function LevelSheet(props: {
-  /** Null while the sheet is closed. */
+  readonly open: boolean;
+  /** Null once the bot has none any more. */
   readonly right: AppAccountBot | null;
   readonly name: string;
   readonly onChange: (access: AppAccess | "none") => void;
@@ -31,7 +32,7 @@ function LevelSheet(props: {
     onClose();
   };
   return (
-    <NdSheet open={right !== null} onClose={onClose} title={props.name}>
+    <NdSheet open={props.open} onClose={onClose} title={props.name}>
       {/* The right of a bot that cannot be read can only be taken away. */}
       {right === null || right.waiting === true
         ? null
@@ -71,7 +72,9 @@ export function AppBots(props: {
 }) {
   const gt = useGT();
   const levels = useLevelText();
+  // The bot stays while the sheet closes: it is drawn until it has left the screen.
   const [opened, setOpened] = useState<AppAccountBot["id"] | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const { access, account, bots, environmentId } = props;
   const rights = access.botsOf(account);
   const rightOf = (id: AppAccountBot["id"]) => rights.find((right) => right.id === id);
@@ -99,7 +102,13 @@ export function AppBots(props: {
             has={right !== undefined}
             {...(right === undefined
               ? {}
-              : { note: noteOf(right), onPress: () => setOpened(bot.id) })}
+              : {
+                  note: noteOf(right),
+                  onPress: () => {
+                    setOpened(bot.id);
+                    setIsOpen(true);
+                  },
+                })}
             pending={access.isPending(account.id, bot.id)}
             onChange={(has) => change(bot.id, has ? "read" : "none")}
           />
@@ -129,12 +138,13 @@ export function AppBots(props: {
       {bots.length + unknown.length === 0 ? <Note>{gt`You have no bot yet.`}</Note> : null}
       {access.error === null ? null : <Note tone="error">{access.error}</Note>}
       <LevelSheet
+        open={isOpen && opened !== null && rightOf(opened) !== undefined}
         right={opened === null ? null : (rightOf(opened) ?? null)}
         name={bots.find(({ id }) => id === opened)?.name ?? props.app.name}
         onChange={(level) => {
           if (opened !== null) change(opened, level);
         }}
-        onClose={() => setOpened(null)}
+        onClose={() => setIsOpen(false)}
       />
     </>
   );
