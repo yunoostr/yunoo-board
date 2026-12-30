@@ -45,18 +45,30 @@ it("lists the devices of each machine, and never offers one that is billed", () 
   const listed = listDevices(state, thread).map((entry) => [
     entry.label,
     entry.state,
-    entry.devices.map((row) => [row.device.name, row.state, row.open]),
+    entry.devices.map((row) => [row.device.name, row.state, row.press]),
   ]);
   expect(listed).toEqual([
     [
       null,
       "ready",
       [
-        ["iPhone 17", "on", true],
-        ["iPad Air", "off", false],
-        ["Pixel 10", "starting", false],
+        ["iPhone 17", "on", "show"],
+        ["iPad Air", "off", "start"],
+        ["Pixel 10", "starting", "start"],
       ],
     ],
     ["Server", "failed", []],
   ]);
+});
+
+it("starts again a device shut down in the thread, but not one that is billed", () => {
+  const sessions = [
+    { threadId: thread, hostId: "local", deviceId: "air", platform: "ios", openedAt: "" },
+    { threadId: thread, hostId: "expo", deviceId: "cloud", platform: "ios", openedAt: "" },
+  ] as const;
+  const press = listDevices({ ...state, sessions }, thread).flatMap((entry) =>
+    entry.devices.map((row) => [row.device.name, row.state, row.press]),
+  );
+  expect(press).toContainEqual(["iPad Air", "off", "start"]);
+  expect(press).toContainEqual(["Cloud phone", "off", "show"]);
 });

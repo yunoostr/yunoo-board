@@ -14,7 +14,7 @@ export const deviceEnvironment = createDeviceEnvironmentAtoms(connectionAtomRunt
 
 /**
  * Asks the environment's device hosts what they have while mounted: a remote host says nothing
- * before. It never installs or starts anything there.
+ * before. On an SSH host this can install the device service, as it does on the computer.
  */
 export const deviceHostProbeAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>

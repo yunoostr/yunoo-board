@@ -137,8 +137,8 @@ export function DevicesScreen({
                         : gt({ context: "a device that is not running" })`Off`
                   }
                   chevron
-                  disabled={busy || !(entry.open || canOpen)}
-                  onPress={() => (entry.open ? show(entry.key) : void start(entry))}
+                  disabled={busy || (entry.press === "start" && !canOpen)}
+                  onPress={() => (entry.press === "show" ? show(entry.key) : void start(entry))}
                 />
               );
             })}

@@ -4,8 +4,11 @@ export type ListedDevice = {
   readonly key: string;
   readonly device: DeviceSummary;
   readonly state: "on" | "off" | "starting";
-  /** Already in this thread: it only has to be shown. */
-  readonly open: boolean;
+  /**
+   * What touching it does. A device can stay in the thread after it was shut down, and then has
+   * to be started again; one billed by the minute is only ever shown.
+   */
+  readonly press: "show" | "start";
 };
 
 type ListedDeviceHost = {
@@ -39,16 +42,19 @@ export function listDevices(
   return state.hosts.flatMap((host): ReadonlyArray<ListedDeviceHost> => {
     const devices = state.devices
       .filter((device) => device.hostId === host.id)
-      .map((device): ListedDevice => {
+      .flatMap((device): ReadonlyArray<ListedDevice> => {
         const key = devicePreviewKey(device.hostId, device.id);
-        return {
-          key,
-          device,
-          state: booting.has(key) ? "starting" : device.booted ? "on" : "off",
-          open: open.has(key),
-        };
+        const billed = host.kind === "eas";
+        if (billed && !open.has(key)) return [];
+        return [
+          {
+            key,
+            device,
+            state: booting.has(key) ? "starting" : device.booted ? "on" : "off",
+            press: open.has(key) && (device.booted || billed) ? "show" : "start",
+          },
+        ];
       })
-      .filter((device) => host.kind !== "eas" || device.open)
       // Its own array already: Hermes has no toSorted.
       .sort(
         (left, right) =>
