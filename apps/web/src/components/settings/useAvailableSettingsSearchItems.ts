@@ -64,6 +64,27 @@ export const hidesComposio = (
     (environment) => environment.serverConfig !== null && !managesComposio(environment),
   );
 
+/**
+ * Whether the server lets bots use apps, whatever it knows of their protection: the page says so
+ * itself of a server too old for it.
+ */
+export const usesApps = (environment: Pick<EnvironmentPresentation, "serverConfig">) =>
+  environment.serverConfig?.environment.capabilities.apps === true &&
+  environment.serverConfig.settings.appsEnabled;
+
+/** Whether the App protection page has nothing to show; as `hidesComposio`, not before it is known. */
+export const hidesAppProtection = (
+  environments: ReadonlyArray<Pick<EnvironmentPresentation, "serverConfig">>,
+) =>
+  environments.length > 0 &&
+  environments.every((environment) => environment.serverConfig !== null && !usesApps(environment));
+
+/** Any environment where bots use apps; gates the App protection page, nav and search. */
+export function useHasAppProtectionEnvironment() {
+  const { environments } = useEnvironments();
+  return environments.some(usesApps);
+}
+
 /** Any environment with apps turned on in Labs; gates the Composio page, nav and search. */
 export function useHasComposioEnvironment() {
   const { environments } = useEnvironments();
@@ -110,6 +131,7 @@ export function useAvailableSettingsSearchItems() {
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
   const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
   const hasComposioEnvironment = useHasComposioEnvironment();
+  const hasAppProtectionEnvironment = useHasAppProtectionEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -140,5 +162,6 @@ export function useAvailableSettingsSearchItems() {
     hasSecretProvidersEnvironment,
     hasMcpGatewayEnvironment,
     hasComposioEnvironment,
+    hasAppProtectionEnvironment,
   });
 }

@@ -9,17 +9,24 @@ import {
   DesignActor as DesignActorSchema,
   type DesignApplyInput,
   DesignApplyResult,
+  type DesignCopyVersionInput,
   DesignElement,
   type DesignElementId,
   DesignError,
   type DesignEvent,
+  type DesignOperation,
   DesignProps,
+  type DesignReadVersionInput,
+  type DesignRestoreVersionInput,
   type DesignTarget,
+  type DesignVersion,
+  type DesignVersions,
   type OrchestrationV2ThreadShell,
   type ProjectId,
   ThreadId,
 } from "@yunoo/contracts";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
+import { truncate } from "@yunoo/shared/String";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -35,6 +42,7 @@ import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { SqlError } from "effect/sql/SqlError";
 
 import * as Bots from "../bots/Bots.ts";
 import * as ServerConfig from "../config.ts";
@@ -50,6 +58,19 @@ import {
   firstDesignPage,
   planDesignBatch,
 } from "./designBatch.ts";
+import {
+  coverEarlierDesign,
+  designCopyOperations,
+  designPropsPatch,
+  designRequestTitle,
+  designRestoreOperations,
+  type DesignWork,
+  forgetOldDesign,
+  HAND_WORK,
+  insertDesignVersion,
+  readDesignAt,
+  recordDesignVersion,
+} from "./designVersions.ts";
 
 /** Who reads or changes a file. A bot acts from the thread its agent runs in. */
 export type DesignCaller =
@@ -77,6 +98,20 @@ export class DesignFiles extends Context.Service<
     ) => Effect.Effect<DesignApplyResult, DesignError>;
     /** The whole file first, then each change. */
     readonly events: (target: DesignTarget) => Stream.Stream<DesignEvent, DesignError>;
+    /** What the file was after each request to a bot and each series of changes by hand. */
+    readonly versions: (target: DesignTarget) => Effect.Effect<DesignVersions, DesignError>;
+    /** A version, as a whole file. Changes nothing, and keeps nobody from drawing. */
+    readonly readVersion: (
+      input: DesignReadVersionInput,
+    ) => Stream.Stream<DesignEvent, DesignError>;
+    /** Makes the file what a version was, by operations on its elements. */
+    readonly restoreVersion: (
+      input: DesignRestoreVersionInput,
+    ) => Effect.Effect<DesignApplyResult, DesignError>;
+    /** Adds a page of a version as a new page. */
+    readonly copyVersion: (
+      input: DesignCopyVersionInput,
+    ) => Effect.Effect<DesignApplyResult, DesignError>;
     /** Gives the file of a thread that got a project to it; deletes that of a deleted thread. */
     readonly settleThread: (threadId: ThreadId) => Effect.Effect<void, DesignError>;
     /** Settles every thread that has a file, then each one as it moves or is deleted. */
@@ -84,9 +119,6 @@ export class DesignFiles extends Context.Service<
   }
 >()("yunoo/design/DesignFiles") {}
 
-/** What a batch replaced is kept this long, and always for this many batches. */
-const KEPT_DAYS = 30;
-const KEPT_REVISIONS = 1000;
 /** A part of a snapshot stays under both. */
 const PART_ELEMENTS = 500;
 const PART_BYTES = 1024 * 1024;
@@ -102,6 +134,8 @@ const decodeResult = Schema.decodeEffect(ResultJson);
 const decodeElements = Schema.decodeEffect(
   Schema.Array(Schema.Struct({ ...DesignElement.fields, props: PropsJson })),
 );
+const decodeActor = Schema.decodeEffect(Schema.fromJsonString(DesignActorSchema));
+const TITLE_LENGTH = 120;
 /** Written by this file, and read back by SQLite's own JSON functions. */
 const toJson = (value: object) => JSON.stringify(value);
 
@@ -365,14 +399,45 @@ const make = Effect.gen(function* () {
             FROM json_each(${toJson(moving.map(({ id }, at) => ({ id, order: orders[at]! })))}) AS page
             WHERE element_id = json_extract(page.value, '$.id')
           `;
+          // The project's earlier versions had none of these. The thread's own versions end here:
+          // each was a whole file, which the project's never was.
+          const joinedElements = yield* sql<{ readonly before: string }>`
+            SELECT json_group_object(element_id, NULL) AS "before" FROM design_elements
+            WHERE file_id = ${source.fileId}
+          `;
+          yield* sql`DELETE FROM design_versions WHERE file_id = ${source.fileId}`;
           yield* sql`
             UPDATE design_elements SET file_id = ${file.fileId}, revision = ${revision}
             WHERE file_id = ${source.fileId}
           `;
+          // Null would say that the project forgot what came before: these replaced nothing in it.
           yield* sql`
-            UPDATE design_changes SET file_id = ${file.fileId}, revision = ${revision}
+            UPDATE design_changes
+            SET file_id = ${file.fileId}, revision = ${revision}, before_json = '{}'
             WHERE file_id = ${source.fileId}
           `;
+          yield* coverEarlierDesign(sql, file.fileId, file.revision);
+          const actorJson = encodeActor({ type: "owner" });
+          yield* sql`
+            INSERT INTO design_changes (
+              batch_id, file_id, revision, digest, actor_json, result_json, before_json, created_at
+            ) VALUES (
+              ${`joined-${source.fileId}-${source.timesEmptied}`}, ${file.fileId}, ${revision}, '',
+              ${actorJson}, ${encodeResult({ revision, versions: {} })},
+              ${joinedElements[0]!.before}, ${now}
+            )
+          `;
+          yield* insertDesignVersion(sql, {
+            fileId: file.fileId,
+            revision,
+            kind: "joined",
+            series: "joined",
+            actorJson,
+            title: null,
+            sourceAt: null,
+            now,
+          });
+          yield* forgetOldDesign(sql, file.fileId, revision, now);
           // The thread's file starts over, should the thread leave its project again.
           yield* sql`
             UPDATE design_files
@@ -417,33 +482,78 @@ const make = Effect.gen(function* () {
     return { format: file.format, revision: file.revision, elements };
   });
 
-  /** Forgets what batches replaced, and elements deleted, long ago. */
-  const forgetOld = Effect.fn("DesignFiles.forgetOld")(function* (
-    fileId: string,
-    revision: number,
-    before: string,
-  ) {
-    const last = revision - KEPT_REVISIONS;
-    yield* sql`
-      UPDATE design_changes SET before_json = NULL
-      WHERE file_id = ${fileId} AND before_json IS NOT NULL AND created_at < ${before}
-        AND revision <= ${last}
-    `;
-    yield* sql`
-      DELETE FROM design_elements
-      WHERE file_id = ${fileId} AND deleted_at < ${before} AND revision <= ${last}
-    `;
+  /**
+   * What a bot's change is part of: the request its thread works on. A background subagent goes on
+   * after its turn, and is still at that same request.
+   */
+  const workOf = Effect.fn("DesignFiles.workOf")(function* (caller: DesignCaller) {
+    if (caller.type === "owner") return HAND_WORK;
+    const shell = yield* readShell(caller.threadId);
+    const runId = shell?.activeRunId ?? shell?.latestRunId ?? null;
+    if (runId === null) return { ...HAND_WORK, series: `thread:${caller.threadId}` };
+    const title = Effect.gen(function* () {
+      const { runs } = yield* threads.getThreadRecords(caller.threadId, ["runs"], {
+        runIds: [runId],
+      });
+      const messageId = runs.find((run) => run.id === runId)?.userMessageId;
+      if (messageId === undefined) return null;
+      const { messages } = yield* threads.getThreadRecords(caller.threadId, ["messages"], {
+        messageIds: [messageId],
+      });
+      const message = messages.find(({ id }) => id === messageId);
+      // Yunoo wrote these itself, for the agent alone.
+      if (
+        message === undefined ||
+        message.notification !== undefined ||
+        message.delegatedCompletion !== undefined ||
+        message.workflowScript === true
+      ) {
+        return null;
+      }
+      const asked = designRequestTitle(message.text);
+      return asked === null ? null : truncate(asked, TITLE_LENGTH);
+    }).pipe(
+      // A version without a name is better than a drawing that is refused.
+      Effect.catchCause((cause) =>
+        Effect.logWarning("a design version's request could not be read", { cause }).pipe(
+          Effect.as(null),
+        ),
+      ),
+    );
+    return {
+      kind: "drawn",
+      series: `run:${runId}`,
+      isRequest: true,
+      title,
+      sourceAt: null,
+    } satisfies DesignWork;
   });
 
-  const applyBatch = Effect.fn("DesignFiles.applyBatch")(function* (
+  /** A change to make once its turn has come, on the file as it is then. */
+  interface Batch<E, R> {
+    readonly batchId: string;
+    /** What the caller sent: the same again is the same batch. */
+    readonly asked: object;
+    readonly plan: (
+      file: FileRow,
+      nodes: ReadonlyMap<string, DesignNode>,
+    ) => Effect.Effect<
+      { readonly work: DesignWork; readonly operations: ReadonlyArray<DesignOperation> },
+      E,
+      R
+    >;
+    /** For operations the caller did not write: what changed after this revision is not undone. */
+    readonly seenRevision?: number;
+  }
+
+  const applyBatch = Effect.fn("DesignFiles.applyBatch")(function* <E, R>(
     owner: Owner,
-    input: DesignApplyInput,
+    batch: Batch<E, R>,
     by: DesignActor,
   ) {
-    const { batchId, operations } = input;
-    const at = yield* DateTime.now;
-    const now = DateTime.formatIso(at);
-    const digest = digestOf({ by, operations });
+    const { batchId } = batch;
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const digest = digestOf(batch.asked);
     const file = yield* readFile(owner);
     const receipts = yield* sql<{
       readonly fileId: string;
@@ -491,6 +601,11 @@ const make = Effect.gen(function* () {
       });
     }
 
+    const { operations, work } = yield* batch.plan(file, nodes);
+    if (operations.length === 0) {
+      return { result: { revision: file.revision, versions: {} }, notice: null };
+    }
+
     const creating = operations.flatMap((operation) =>
       operation.type === "create" ? operation.id : [],
     );
@@ -510,7 +625,16 @@ const make = Effect.gen(function* () {
     const props = new Map<string, DesignProps>();
     for (const row of propsRows) props.set(row.id, yield* decodeProps(row.props));
 
-    const planned = planDesignBatch({ nodes, props, operations, revision, now });
+    const { seenRevision } = batch;
+    const drawn = planDesignBatch({ nodes, props, operations, revision, now });
+    const unseen =
+      seenRevision === undefined || Result.isFailure(drawn)
+        ? []
+        : drawn.success.nodes.flatMap(({ id }) =>
+            (nodes.get(id)?.revision ?? 0) > seenRevision ? [id] : [],
+          );
+    const planned: typeof drawn =
+      unseen.length > 0 ? Result.fail({ reason: "conflict", ids: unseen }) : drawn;
     if (Result.isFailure(planned)) {
       const refusal = planned.failure;
       if (refusal.reason === "invalid") return yield* refuse("invalid", refusal.message);
@@ -531,6 +655,7 @@ const make = Effect.gen(function* () {
 
     const plan = planned.success;
     yield* saveFile(owner, file, revision, now);
+    if (!isBlank) yield* coverEarlierDesign(sql, file.fileId, file.revision);
     // One statement for the whole batch: deleting a page can touch thousands of elements.
     yield* sql`
       INSERT INTO design_elements (
@@ -555,7 +680,15 @@ const make = Effect.gen(function* () {
         bytes = excluded.bytes, deleted_at = excluded.deleted_at,
         deleted_with = excluded.deleted_with
     `;
-    const named = new Set<string>(operations.map((operation) => operation.id));
+    // What the caller named itself, or the page that a copy is on.
+    const named = new Set<string>(
+      (work.kind === "drawn"
+        ? operations
+        : work.kind === "copied"
+          ? operations.slice(0, 1)
+          : []
+      ).map(({ id }) => id),
+    );
     const result: DesignApplyResult = {
       revision,
       versions: Object.fromEntries(
@@ -574,11 +707,14 @@ const make = Effect.gen(function* () {
         ${encodeResult(result)}, ${toJson(before)}, ${now}
       )
     `;
-    yield* forgetOld(
-      file.fileId,
+    yield* recordDesignVersion(sql, {
+      fileId: file.fileId,
       revision,
-      DateTime.formatIso(DateTime.subtract(at, { days: KEPT_DAYS })),
-    );
+      actorJson: encodeActor(by),
+      work,
+      now,
+    });
+    yield* forgetOldDesign(sql, file.fileId, revision, now);
 
     const live = plan.nodes.filter((node) => node.deletedAt === null);
     const isWide = live.reduce((bytes, node) => bytes + node.bytes, 0) > PART_BYTES;
@@ -621,16 +757,170 @@ const make = Effect.gen(function* () {
     const by: DesignActor =
       caller.type === "bot" ? { type: "bot", botId: caller.botId } : { type: "owner" };
     yield* settleOwner(input.target, owner);
-    // Whoever asked may leave: the batch is then saved and told, or neither.
-    const { result } = yield* storageOrRefusal(
-      sql.withTransaction(applyBatch(owner, input, by)),
-    ).pipe(
+    const work = yield* workOf(caller);
+    const { batchId, operations } = input;
+    return yield* save(
+      owner,
+      {
+        batchId,
+        asked: { by, operations },
+        plan: () => Effect.succeed({ work, operations }),
+      },
+      by,
+    );
+  });
+
+  /** Whoever asked may leave: the batch is then saved and told, or neither. */
+  const save = <E, R>(owner: Owner, batch: Batch<E, R>, by: DesignActor) =>
+    storageOrRefusal(sql.withTransaction(applyBatch(owner, batch, by))).pipe(
       Effect.tap(({ notice }) => (notice === null ? Effect.void : PubSub.publish(notices, notice))),
+      Effect.map(({ result }) => result),
       Effect.uninterruptible,
       writes.withPermits(1),
     );
-    return result;
+
+  const versions = Effect.fn("DesignFiles.versions")(function* (target: DesignTarget) {
+    const owner = yield* resolve(target, { type: "owner" }, false);
+    yield* settleOwner(target, owner);
+    return yield* storage(
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const file = yield* readFile(owner);
+            const rows = yield* sql<Omit<DesignVersion, "by"> & { readonly by: string }>`
+              SELECT version_id AS "id", last_revision AS "revision", kind, actor_json AS "by",
+                title, source_at AS "sourceAt", changes, started_at AS "startedAt",
+                ended_at AS "endedAt"
+              FROM design_versions
+              WHERE file_id = ${file.fileId} AND last_revision >= COALESCE((
+                SELECT MAX(revision) FROM design_changes
+                WHERE file_id = ${file.fileId} AND before_json IS NULL
+              ), 0)
+              ORDER BY last_revision DESC
+            `;
+            return {
+              format: file.format,
+              revision: file.revision,
+              versions: yield* Effect.forEach(rows, (row) =>
+                decodeActor(row.by).pipe(Effect.map((by): DesignVersion => ({ ...row, by }))),
+              ),
+            };
+          }),
+        )
+        .pipe(NodeSqliteClient.readOnly),
+    );
   });
+
+  /** The elements of a version, and when it was made. */
+  const loadVersion = Effect.fn("DesignFiles.loadVersion")(function* (
+    file: FileRow,
+    { versionId, revision }: Pick<DesignReadVersionInput, "versionId" | "revision">,
+  ) {
+    const [version] = yield* sql<{ readonly endedAt: string }>`
+      SELECT ended_at AS "endedAt" FROM design_versions
+      WHERE version_id = ${versionId} AND file_id = ${file.fileId}
+        AND ${revision} BETWEEN first_revision AND last_revision
+    `;
+    const rows = version && (yield* readDesignAt(sql, file.fileId, revision, file.revision));
+    if (!version || !rows) {
+      return yield* refuse("not-found", "This version is no longer kept.");
+    }
+    return { endedAt: version.endedAt, rows };
+  });
+
+  const readVersion: DesignFiles["Service"]["readVersion"] = (input) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const owner = yield* resolve(input.target, { type: "owner" }, false);
+        const { file, elements } = yield* storageOrRefusal(
+          sql
+            .withTransaction(
+              Effect.gen(function* () {
+                const file = yield* readFile(owner);
+                const { rows } = yield* loadVersion(file, input);
+                return { file, elements: yield* decodeElements(rows) };
+              }),
+            )
+            .pipe(NodeSqliteClient.readOnly),
+        );
+        return Stream.fromIterable(
+          snapshot({ format: file.format, revision: input.revision, elements }),
+        );
+      }),
+    );
+
+  /** Work that starts from a version, which only a person does. */
+  const saveFromVersion = Effect.fn("DesignFiles.saveFromVersion")(function* (
+    input: DesignRestoreVersionInput | DesignCopyVersionInput,
+    kind: "restored" | "copied",
+    operations: (
+      rows: NonNullable<Effect.Success<ReturnType<typeof readDesignAt>>>,
+      file: FileRow,
+      nodes: ReadonlyMap<string, DesignNode>,
+    ) => Effect.Effect<ReadonlyArray<DesignOperation>, DesignError | SqlError | Schema.SchemaError>,
+  ) {
+    const owner = yield* resolve(input.target, { type: "owner" }, true);
+    yield* settleOwner(input.target, owner);
+    const { target: _target, ...asked } = input;
+    return yield* save(
+      owner,
+      {
+        batchId: input.batchId,
+        asked: { kind, ...asked },
+        plan: Effect.fnUntraced(function* (file, nodes) {
+          const { endedAt, rows } = yield* loadVersion(file, input);
+          return {
+            work: {
+              kind,
+              series: kind,
+              isRequest: false,
+              title: Effect.succeed(null),
+              sourceAt: endedAt,
+            },
+            operations: yield* operations(rows, file, nodes),
+          };
+        }),
+        ...("seenRevision" in input && { seenRevision: input.seenRevision }),
+      },
+      { type: "owner" },
+    );
+  });
+
+  const restoreVersion = (input: DesignRestoreVersionInput) =>
+    saveFromVersion(input, "restored", (rows, file, nodes) =>
+      Effect.gen(function* () {
+        const present = new Map(
+          (yield* sql<{ readonly id: string; readonly props: string }>`
+            SELECT element_id AS "id", props_json AS "props" FROM design_elements
+            WHERE file_id = ${file.fileId}
+          `).map(({ id, props }) => [id, props]),
+        );
+        const patches = new Map<string, DesignProps>();
+        for (const { id, props } of rows) {
+          const now = present.get(id)!;
+          if (now === props) continue;
+          const patch = designPropsPatch(yield* decodeProps(now), yield* decodeProps(props));
+          if (patch !== null) patches.set(id, patch);
+        }
+        const then = yield* decodeElements(rows);
+        return designRestoreOperations({ nodes, then, patches, revision: file.revision });
+      }),
+    );
+
+  const copyVersion = (input: DesignCopyVersionInput) =>
+    saveFromVersion(input, "copied", (rows, _file, nodes) =>
+      Effect.gen(function* () {
+        const operations = designCopyOperations({
+          ...input,
+          then: yield* decodeElements(rows),
+          nodes,
+        });
+        if (operations.length === 0) {
+          return yield* refuse("invalid", "There is no such page in this version.");
+        }
+        return operations;
+      }),
+    );
 
   const snapshot = (file: DesignFile): ReadonlyArray<DesignEvent> => {
     const parts: Array<Array<DesignElement>> = [[]];
@@ -711,7 +1001,7 @@ const make = Effect.gen(function* () {
       yield* storage(
         sql.withTransaction(
           Effect.forEach(
-            ["design_elements", "design_changes", "design_files"],
+            ["design_elements", "design_changes", "design_versions", "design_files"],
             (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
           ),
         ),
@@ -762,7 +1052,17 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return DesignFiles.of({ read, apply, events, settleThread, start });
+  return DesignFiles.of({
+    read,
+    apply,
+    events,
+    versions,
+    readVersion,
+    restoreVersion,
+    copyVersion,
+    settleThread,
+    start,
+  });
 });
 
 export const layer = Layer.effect(DesignFiles, make);

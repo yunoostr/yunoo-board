@@ -320,6 +320,10 @@
       "types": "./src/state/composio.ts",
       "default": "./src/state/composio.ts"
     },
+    "./state/botProtection": {
+      "types": "./src/state/botProtection.ts",
+      "default": "./src/state/botProtection.ts"
+    },
     "./state/bots": {
       "types": "./src/state/bots.ts",
       "default": "./src/state/bots.ts"
