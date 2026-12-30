@@ -9,6 +9,8 @@ import {
   DeviceScreenshotError,
 } from "@yunoo/client-runtime/device/screenshot";
 import { refreshDeviceHubAccess, useDeviceHubAccess } from "~/state/device";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { DeviceViewTools } from "../new-design/DeviceViewTools";
 import { DeviceControlsRail } from "./DeviceControlsRail";
 import { DeviceStreamView } from "./DeviceStreamView";
 import { DeviceToolsPanel } from "./DeviceToolsPanel";
@@ -30,6 +32,7 @@ export function DeviceWorkspace(props: {
   onPowerOff: () => void;
 }) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const [toolsOpen, setToolsOpen] = useState(false);
   const [axOverlay, setAxOverlay] = useState(false);
   const [screenshotPending, setScreenshotPending] = useState(false);
@@ -77,7 +80,7 @@ export function DeviceWorkspace(props: {
         setScreenshotPending(false);
       });
   };
-  return (
+  const view = (
     <>
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {screenshotError || (controls.error && !toolsOpen) ? (
@@ -111,6 +114,7 @@ export function DeviceWorkspace(props: {
                 onFloat={props.onFloat}
                 onClose={props.onClose}
                 onPowerOff={props.onPowerOff}
+                showMore={!framed}
               />
             )}
           />
@@ -125,9 +129,25 @@ export function DeviceWorkspace(props: {
           axOverlay={axOverlay}
           onAxOverlayChange={setAxOverlay}
           onClose={() => setToolsOpen(false)}
-          className="absolute inset-y-0 right-0 z-10 w-full max-w-72 border-l shadow-lg @[700px]:static @[700px]:w-72 @[700px]:shrink-0 @[700px]:shadow-none"
+          className={
+            framed
+              ? "max-h-1/2 shrink-0 border-t @[700px]:max-h-none @[700px]:w-72 @[700px]:border-t-0 @[700px]:border-l"
+              : "absolute inset-y-0 right-0 z-10 w-full max-w-72 border-l shadow-lg @[700px]:static @[700px]:w-72 @[700px]:shrink-0 @[700px]:shadow-none"
+          }
         />
       ) : null}
     </>
+  );
+  if (!framed) return view;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <DeviceViewTools
+        device={props.device}
+        hostKind={props.hostKind}
+        onFloat={props.onFloat}
+        onPowerOff={props.onPowerOff}
+      />
+      <div className="flex min-h-0 flex-1 flex-col @[700px]:flex-row">{view}</div>
+    </div>
   );
 }

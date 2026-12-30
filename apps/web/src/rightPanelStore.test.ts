@@ -1,6 +1,6 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { BotId, EnvironmentId, RunId, ThreadId } from "@yunoo/contracts";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
 import {
@@ -17,10 +17,14 @@ import {
   useRightPanelStore,
 } from "./rightPanelStore";
 
+const design = vi.hoisted(() => ({ isNew: false }));
+vi.mock("./hooks/useNewDesign", () => ({ isNewDesign: () => design.isNew }));
+
 const refA = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-A"));
 const refB = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-B"));
 
 beforeEach(() => {
+  design.isNew = false;
   useClosedViewStore.setState({ entries: [] });
   useRightPanelStore.setState({
     byThreadKey: {},
@@ -994,5 +998,69 @@ describe("rightPanelStore", () => {
       "diff",
       "file:src/next.ts",
     ]);
+  });
+});
+
+describe("the new design's details", () => {
+  const read = () => selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+  const onDetails = { isOpen: true, activeSurfaceId: null };
+  beforeEach(() => {
+    design.isNew = true;
+  });
+
+  it("stay chosen while the agent's browser tabs come, go and reload", async () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    store.openBrowser(refA, "tab-a");
+    store.showDetails(refA);
+    store.reconcileBrowserSurfaces(refA, ["tab-a", "tab-b"]);
+    expect(read()).toMatchObject(onDetails);
+    expect(read().surfaces.map((surface) => surface.id)).toEqual([
+      "diff",
+      "browser:tab-a",
+      "browser:tab-b",
+    ]);
+    store.reconcileBrowserSurfaces(refA, []);
+    expect(read()).toMatchObject(onDetails);
+
+    await reloadRightPanelStore();
+    store.reconcileBrowserSurfaces(refA, []);
+    expect(read()).toMatchObject(onDetails);
+    expect(read().surfaces.map((surface) => surface.id)).toEqual(["diff"]);
+  });
+
+  it("are left when the last view goes, whoever closed it", () => {
+    const store = useRightPanelStore.getState();
+    store.openBrowser(refA, "tab-a");
+    store.reconcileBrowserSurfaces(refA, []);
+    expect(read()).toMatchObject({ ...onDetails, surfaces: [] });
+
+    store.openTerminal(refA, "term-1");
+    store.reconcileTerminalSurfaces(refA, ["term-1"], "snapshot");
+    store.reconcileTerminalSurfaces(refA, [], "snapshot");
+    expect(read()).toMatchObject({ ...onDetails, surfaces: [] });
+
+    store.openTerminal(refA, "term-2");
+    store.closeTerminal(refA, "terminal:term-2", "term-2");
+    expect(read()).toMatchObject({ ...onDetails, surfaces: [] });
+
+    store.open(refA, "diff");
+    store.closeSurface(refA, "diff");
+    expect(read()).toMatchObject({ ...onDetails, surfaces: [] });
+  });
+
+  it("do not reopen a closed panel, nor hold one of a page without details", () => {
+    const store = useRightPanelStore.getState();
+    store.openBrowser(refA, "tab-a");
+    store.close(refA);
+    store.reconcileBrowserSurfaces(refA, []);
+    expect(read()).toMatchObject({ isOpen: false, surfaces: [] });
+
+    const list = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("pull-requests-panel"));
+    store.open(list, "diff");
+    store.closeSurface(list, "diff");
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, list).isOpen,
+    ).toBe(false);
   });
 });

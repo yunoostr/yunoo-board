@@ -1,4 +1,9 @@
-import { isDesignComponent, isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
+import {
+  holdsDesignStates,
+  isDesignComponent,
+  isDesignCopy,
+  readCopyPart,
+} from "@yunoo/shared/designCopies";
 import type { CSSProperties, ReactNode } from "react";
 
 import { uprightAround } from "../designGeometry";
@@ -6,9 +11,12 @@ import { placedOnScreen } from "../DesignSelection";
 import { type DesignNode, type DesignTree, outlinePlace } from "../designTree";
 import { COMPONENT_COLOR } from "./designCopies";
 
-/** Whether an element is a component, a copy of one, or a part of a copy. */
+/** Whether an element is a component, holds the states of one, or is a copy or a part of a copy. */
 export const isOfComponent = ({ element }: DesignNode): boolean =>
-  isDesignComponent(element) || isDesignCopy(element) || readCopyPart(element.id) !== null;
+  isDesignComponent(element) ||
+  holdsDesignStates(element) ||
+  isDesignCopy(element) ||
+  readCopyPart(element.id) !== null;
 
 const COLORED: CSSProperties & Readonly<Record<"--primary", string>> = {
   "--primary": COMPONENT_COLOR,
@@ -33,6 +41,8 @@ const componentsIn = (nodes: ReadonlyArray<DesignNode>): ReadonlyArray<DesignNod
     const { element, children } = node;
     // What a copy shows of its component has nothing to mark.
     if (element.props.hidden === true || isDesignCopy(element)) return [];
+    // One outline goes around all the states.
+    if (holdsDesignStates(element)) return [node];
     const inside = componentsIn(children);
     return isDesignComponent(element) ? [node, ...inside] : inside;
   });
@@ -79,7 +89,9 @@ export function ComponentLink({
   const { component } = copy.element.props;
   const original = typeof component === "string" ? tree.nodes.get(component) : undefined;
   if (original === undefined || !isDesignComponent(original.element)) return null;
-  const from = uprightAround(outlinePlace(tree, original));
+  const holder = tree.nodes.get(original.element.parentId ?? "");
+  const isState = holder !== undefined && holdsDesignStates(holder.element);
+  const from = uprightAround(outlinePlace(tree, isState ? holder : original));
   const to = uprightAround(outlinePlace(tree, copy));
   const way = to.x + to.width / 2 >= from.x + from.width / 2 ? 1 : -1;
   const start = { x: way === 1 ? from.x + from.width : from.x, y: from.y + from.height / 2 };
