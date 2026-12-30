@@ -112,6 +112,10 @@ export const ProviderAuthRespondInput = Schema.Struct({
 });
 export type ProviderAuthRespondInput = typeof ProviderAuthRespondInput.Type;
 
+/** How the bots were given a GitHub key: `account` from the browser, `token` by hand. */
+export const GitHubKeyKind = Schema.Literals(["account", "token"]);
+export type GitHubKeyKind = typeof GitHubKeyKind.Type;
+
 export const ProviderAuthState = Schema.Struct({
   instanceId: ProviderInstanceId,
   phase: Schema.Literals([
@@ -133,6 +137,8 @@ export const ProviderAuthState = Schema.Struct({
   ),
   interaction: ForwardCompatibleOptional(Schema.NullOr(ProviderAuthInteraction)),
   credentialOwner: ForwardCompatibleOptional(Schema.Literals(["provider", "yunoo"])),
+  /** After signing the bots out of GitHub: the kinds of their keys that may still work. */
+  gitHubKeysLeft: ForwardCompatibleOptional(Schema.Array(GitHubKeyKind)),
 });
 export type ProviderAuthState = typeof ProviderAuthState.Type;
 

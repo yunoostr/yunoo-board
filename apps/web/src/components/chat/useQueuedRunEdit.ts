@@ -49,10 +49,10 @@ import {
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
 import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
+import { isResponseContextRecord } from "@yunoo/client-runtime/message-reply";
 import {
   buildMessageContext,
   isDesignElementContextRecord,
-  isResponseContextRecord,
 } from "../../lib/composerContextRecords";
 import {
   collectInlineContextIds,

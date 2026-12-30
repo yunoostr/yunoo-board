@@ -343,7 +343,8 @@ agent commands run as that user. What the server does close:
 
 With protection on, a bot's thread runs its agent under `yunoo-bots`, an account without login
 that can't read the owner's files nor the server's state. Threads without a bot stay the owner's.
-The command that turns it on and off is hidden until the screens ship.
+Settings → App protection turns it on and off, behind `appsEnabled`; an app of the Atelier offers to
+turn it on. The `yunoo protect` command does the same.
 
 - **Turning it on** asks for one administrator step, once: it makes the account and its group, a
   sudo rule that only lets the owner run commands as that account (never as root), and with
@@ -359,6 +360,19 @@ The command that turns it on and off is hidden until the screens ship.
   scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **From the app** ([`ProtectionSetup.ts`](../../apps/server/src/protect/ProtectionSetup.ts)):
+  `botProtection.turnOn` does the same where the machine can ask for the password in a window of its
+  own, through the system's own `pkexec`: Yunoo never sees it. What needs no right comes first (the agents'
+  download), so there is one window. The root shell then waits for a word from the server before it
+  changes anything: given up, or the server gone before that, the machine stays as it was; after it,
+  nothing stops it halfway. `setup.turnOn` says what a client may offer: `window`; `command` without
+  a desktop session, over SSH, or once `pkexec` found nothing to ask with; `none` on macOS, on
+  Windows and for a Yunoo running as root. `botProtection.turnOff` goes the same way, and only one
+  of the two runs at a time; a server from before it has no `setup.turnOff`, and gets the command. `setup.turnOff.left`
+  is what the command would have told of files or sign-ins left to look at; `gitHubKeysLeft` says
+  which kinds of GitHub key may still work, read again from `bot-github-keys.json` while protection
+  is off, so also after a restart or the command. These calls take the scope
+  of the providers' settings, which no bot and no read-only device has.
 - **The bots' own agents** ([`agentReleases.ts`](../../apps/server/src/protect/agentReleases.ts)):
   bots never run the owner's Claude Code or Codex, often in the owner's home. `yunoo protect`
   downloads both from their publishers before it changes anything, checks their size (Claude Code)
@@ -425,7 +439,7 @@ The command that turns it on and off is hidden until the screens ship.
   given when that fails; if the sign-in then fails, the note goes only when GitHub refuses the
   token to Yunoo. A browser sign-in's key is noted as gh reports it, or as an unknown one. When
   the key found is another one, or there is none, or no record, Yunoo says that one may still
-  work, and which page of GitHub ends it. After a browser sign-in "GitHub CLI" stays in the
+  work, and which page of GitHub ends it (`gitHubKeysLeft` for a client: `account`, `token`). After a browser sign-in "GitHub CLI" stays in the
   account's authorized applications: it is shared with the owner's own gh, so revoking it there
   signs that one out too. Pushed work stays.
 - **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the
@@ -436,7 +450,8 @@ The command that turns it on and off is hidden until the screens ship.
   `yunoo_bots_sign_in_claude` or `yunoo_bots_sign_in_codex`, and a bot that can't run under protection
   with `yunoo_bot_cannot_start`; clients put both in their own words. `botProtection.subscribe`
   ([`botProtection.ts`](../../apps/server/src/protect/botProtection.ts)) gives a screen each agent's
-  version, state and bots, and the bots that can't start or go without some settings.
+  version, state and bots, the bots that can't start or go without some settings, and where turning
+  protection on is at. Its first answer is immediate: an agent not asked yet is `checking`.
 - **Yunoo's tools** ([`botTools.ts`](../../apps/server/src/protect/botTools.ts)): a protected bot
   calls only the MCP tools a written list allows, checked by the gateway at each call. It reads
   and writes to bots' threads only (not one whose live session still runs as the owner), stays in
@@ -453,7 +468,9 @@ The command that turns it on and off is hidden until the screens ship.
   What counts then is who wrote its prompt, not who made the task or which bot it has now
   (`automation_bot_prompts`, one row per prompt a bot wrote, set with the save): a bot's words leave
   only for a bot's thread, in a project the bot that wrote them still has, or the task is paused and
-  says why. Only the owner's own rewriting makes a prompt theirs. The same goes for what else leaves
+  says why. Only the owner's own rewriting makes a prompt theirs. A task an agent made before those
+  rows existed, with no bot left on it, still counts as the owner's: before protection goes on, the
+  app names those tasks ([`unsignedTasks.ts`](../../apps/server/src/protect/unsignedTasks.ts)). The same goes for what else leaves
   later: a call that waited, a failed start tried again, an answer between bots and the resume after
   a usage limit never go on as the owner in a thread that lost its bot. A task that opens a new thread runs with the bot's own
   rights and no word of who asked, so a thread working for another bot, or with fewer tools than its
@@ -489,7 +506,10 @@ The command that turns it on and off is hidden until the screens ship.
   copy git can't count all through counts as holding work for `--off --delete` too. A failed write of what was sent is
   logged, and the next update then sends everything. `--off` keeps the copies; `--off --delete`
   first counts that same work, as the bots' id even once the account is gone, and erases them only after a yes in a terminal or
-  `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); so does the trial of a skill draft, which never works in the owner's folder. A bot's thread
+  `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); so does the trial of a skill draft, which never works in the owner's folder. One that can't be made
+  leaves neither folder nor branch, and touches no folder that was there before; a launch that fails
+  later removes the ones it made, in the copy only: the
+  same branch works next time. A bot's thread
   whose folder isn't the bots' (a worktree of the owner's, a thread made before protection, a skill
   draft being written) doesn't start. The failed turn carries the code
   `yunoo_bot_owners_folder`, which clients put in their own words (`providerFailureMessage`): start
@@ -525,17 +545,30 @@ The command that turns it on and off is hidden until the screens ship.
   is the choice made here.
 - **Programs Yunoo runs in the bots' folders** ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts),
   asked by `VcsProcess` and by the git driver's own spawn): a command runs as the bots' account
-  when a folder it opens is theirs, on real paths: in their home or owned by their account
-  anywhere else (a machine's git may be set to open any folder). It looks at where it starts, and for git at every parent of it and of what `-C`, `--git-dir`, `--work-tree`, `GIT_DIR` and `GIT_WORK_TREE` name, up to the root, and at what a `.git` file names. A path that
-  doesn't resolve is decided on its nearest folder that does. Whether protection is on doesn't
+  when a folder it opens is theirs, in their home or owned by their account anywhere else (a
+  machine's git may be set to open any folder), or is reached through a link or a folder of theirs.
+  It looks at where it starts, and for git at what `-C`, `--git-dir`, `--work-tree`, `GIT_DIR`,
+  `GIT_WORK_TREE` and `GIT_COMMON_DIR` name, at the repository git finds from there, and at that
+  one's own when it is a worktree. A path that doesn't exist is decided on its nearest folder that
+  does. On Linux, the command then gets the paths that were looked at, without a link: one that
+  leads elsewhere meanwhile changes nothing. Their account's id is the owner of
+  `/var/lib/yunoo-bots`, which stays once the account is gone. Whether protection is on doesn't
   matter: there a command never runs as the owner, and without protection sudo refuses it. It
   gets an empty environment but git's settings and the language, and no terminal, so a
   repository's own configuration and hooks run nothing as the owner. Yunoo pushes nothing from
   there and says to ask the bot, signed in as itself. Git's refusal of a folder another account
-  owns (`safe.directory`) is never turned off either.
+  owns (`safe.directory`) is never turned off either. In a repository of the owner's, git doesn't
+  run, and says which file, when the bots own or can reach and write its settings or its hooks: it
+  runs the programs they name. That refusal is an error of its own (`VcsGitRefusedError`), decided
+  before anything starts and never taken for a missing repository; its text reaches the person.
   Git started by any other means in the server or its packages is listed with its reason in
-  `vcs/gitLaunches.test.ts`, which fails on a new one. The project's setup script doesn't run
-  in these folders.
+  `vcs/gitLaunches.test.ts`, which fails on a new one. The owner's other programs don't start in
+  these folders (`ownersFolder`): no setup script, terminal, editor or agent of the owner's, nor its
+  look for a project's skills; a title or a commit message is written from an empty folder.
+- **Reading a bots' file** for the app or a page (`BOT_READ_SCRIPT`, `BOT_READ_NAMED_SCRIPT`) runs as
+  their account, on the file once it is open: a regular one, inside the thread's folder for the app,
+  and never a hidden file of their home nor one of their sign-ins under another name. Once protection
+  is off, nobody reads as them: the app says so and to turn it on again.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its
@@ -543,7 +576,8 @@ The command that turns it on and off is hidden until the screens ship.
   At startup the server stops what its previous run left under the account; it owns its state
   folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
   server's protection is off, the log and `yunoo protect status` say so.
-- **Turning it off** first asks for the administrator password and, with the root script's
+- **Turning it off** ([`deactivation.ts`](../../apps/server/src/protect/deactivation.ts), for the
+  command and the app) first asks for the administrator password and, with the root script's
   `check`, whether anything would refuse it: until then nothing changes. An off that then fails,
   or is stopped, while that account is still there leaves protection on, as it was. It stops every
   process of the account, signs it out of Claude Code, Codex and GitHub (as the account, so its
@@ -559,4 +593,4 @@ The command that turns it on and off is hidden until the screens ship.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
 containers, with and without systemd, in its own CI workflow, which also runs the real
-`yunoo protect` command on the throwaway runner.
+`yunoo protect` command, and the app's way through polkit, on the throwaway runner.

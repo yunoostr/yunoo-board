@@ -28,6 +28,7 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/snap-shot"
   | "/settings/bots"
+  | "/settings/app-protection"
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
@@ -70,6 +71,8 @@ export interface SettingsSearchItem {
   readonly mcpGatewayOnly?: boolean;
   /** Shown only where apps are on. */
   readonly composioOnly?: boolean;
+  /** Shown only where the apps bots use are on. */
+  readonly appProtectionOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
   readonly localBackendManagementOnly?: boolean;
@@ -104,6 +107,7 @@ export interface SettingsSearchAvailability {
   readonly hasSecretProvidersEnvironment?: boolean;
   readonly hasMcpGatewayEnvironment?: boolean;
   readonly hasComposioEnvironment?: boolean;
+  readonly hasAppProtectionEnvironment?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -116,6 +120,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/bots": msg("Bots"),
+  "/settings/app-protection": msg("App protection"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -167,6 +172,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/bots",
+      "/settings/app-protection",
       "/settings/providers",
       "/settings/tools",
       "/settings/threads",
@@ -192,18 +198,20 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
 
 /**
  * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools and Composio only when some environment has the Labs MCP gateway or apps on.
+ * Tools, Composio and App protection only when some environment has the Labs MCP gateway or apps on.
  */
 export function settingsNavGroups(
   hasSecretProvidersEnvironment: boolean,
   hasMcpGatewayEnvironment: boolean,
   hasComposioEnvironment: boolean,
+  hasAppProtectionEnvironment: boolean,
 ) {
   return navGroupsFor(
     [
       hasSecretProvidersEnvironment ? null : "/settings/secrets",
       hasMcpGatewayEnvironment ? null : "/settings/tools",
       hasComposioEnvironment ? null : "/settings/composio",
+      hasAppProtectionEnvironment ? null : "/settings/app-protection",
     ]
       .filter((path) => path !== null)
       .join(" "),
@@ -1592,6 +1600,15 @@ const SETTINGS_SEARCH_ITEMS = [
     composioOnly: true,
   },
   {
+    id: "app-protection",
+    title: msg("App protection"),
+    to: "/settings/app-protection",
+    searchTerms: [
+      msg("protect my apps bots hidden account full access claude codex github sign in reconnect"),
+    ],
+    appProtectionOnly: true,
+  },
+  {
     id: "secret-providers",
     title: msg("Secret providers"),
     to: "/settings/secrets",
@@ -1629,6 +1646,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
   "/settings/bots": null,
+  "/settings/app-protection": null,
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/browser": null,
@@ -1784,7 +1802,8 @@ export function filterAvailableSettingsSearchItems(
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
       (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&
-      (!item.composioOnly || availability.hasComposioEnvironment === true),
+      (!item.composioOnly || availability.hasComposioEnvironment === true) &&
+      (!item.appProtectionOnly || availability.hasAppProtectionEnvironment === true),
   );
 }
 

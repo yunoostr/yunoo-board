@@ -121,6 +121,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
     it.effect("reads a file of the protected bots' folders as their account, read-only", () =>
       Effect.gen(function* () {
         const runs: Array<ReadonlyArray<string>> = [];
+        let answer = Buffer.from("6\nhello\n");
+        let refusal = "";
         const service = yield* WorkspaceFileSystem.make.pipe(
           Effect.provideService(
             ProcessRunner.ProcessRunner,
@@ -128,10 +130,11 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
               run: (input) =>
                 Effect.sync(() => {
                   runs.push([input.command, ...(input.args ?? [])]);
+                  input.onStdoutChunk?.(answer);
                   return {
-                    stdout: "6\nhello\n",
-                    stderr: "",
-                    code: ChildProcessSpawner.ExitCode(0),
+                    stdout: answer.toString("utf8"),
+                    stderr: refusal,
+                    code: ChildProcessSpawner.ExitCode(refusal === "" ? 0 : 1),
                     timedOut: false,
                     stdoutTruncated: false,
                     stderrTruncated: false,
@@ -144,10 +147,39 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           Effect.provide(layerKnownWorkspacesTest),
         );
         const tree = "/var/lib/yunoo-bots/work/p1-abc-tasks/t1";
-        const read = yield* service.readFile({ cwd: tree, relativePath: "src/a.ts" });
-        expect(read).toMatchObject({ contents: "hello\n", byteLength: 6, readOnly: true });
+        const file = { cwd: tree, relativePath: "src/a.ts" };
+        expect(yield* service.readFile(file)).toMatchObject({
+          contents: "hello\n",
+          byteLength: 6,
+          readOnly: true,
+        });
         expect(runs[0]?.slice(0, 4)).toEqual(["sudo", "-n", "-u", "yunoo-bots"]);
         expect(runs[0]?.slice(-3)).toEqual([tree, "src/a.ts", String(1024 * 1024)]);
+
+        // A big text whose last character the size limit cuts is still a text.
+        const text = "a".repeat(1024 * 1024 - 1);
+        answer = Buffer.concat([
+          Buffer.from(`${1024 * 1024 + 1}\n`),
+          Buffer.from(`${text}é`).subarray(0, 1024 * 1024),
+        ]);
+        const big = yield* service.readFile(file);
+        expect(big).toMatchObject({ byteLength: 1024 * 1024 + 1, truncated: true });
+        expect(big.contents === text).toBe(true);
+        // A small one that ends in the middle of a character isn't.
+        answer = Buffer.concat([Buffer.from("2\na"), Buffer.from("é").subarray(0, 1)]);
+        expect((yield* Effect.flip(service.readFile(file)))._tag).toBe("WorkspaceBinaryFileError");
+
+        // Once protection is off, the machine lets nobody read as them: the message says so.
+        answer = Buffer.alloc(0);
+        refusal = "sudo: a password is required\n";
+        const closed = yield* Effect.flip(service.readFile(file));
+        expect(closed._tag).toBe("WorkspaceBotsFolderClosedError");
+        expect(closed.message).toContain("protection is off or incomplete");
+        // Another failure isn't taken for that one.
+        refusal = "head: error reading\n";
+        expect((yield* Effect.flip(service.readFile(file)))._tag).toBe(
+          "WorkspaceFileSystemOperationError",
+        );
       }),
     );
 

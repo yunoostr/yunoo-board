@@ -1,3 +1,4 @@
+import { withReplyReference } from "@yunoo/client-runtime/message-reply";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
@@ -29,7 +30,6 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type PreviewAnnotationPayload,
-  type ResponseContextRecord,
   type ScopedThreadRef,
   type DesignElementContextRecord,
   type ThreadContextRecord,
@@ -111,7 +111,6 @@ import {
   buildMessageContext,
   copyableAttachmentContextRecord,
   previewAnnotationContextReference,
-  responseContextReference,
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { readThreadShell } from "../../state/entities";
@@ -204,14 +203,6 @@ function liveAttachmentCapabilities(
         config?.environment.capabilities.fileAttachments?.maxUploadBytes ?? null,
     }),
   };
-}
-
-// The reply leads the message, so its card sits above the text it is about. Text that
-// already points at that response, from a pasted card, keeps its one reference.
-function withReplyReference(prompt: string, replyTo: ResponseContextRecord | null) {
-  return replyTo && !collectInlineContextIds(prompt).includes(replyTo.contextId)
-    ? `${formatInlineContextReference(responseContextReference(replyTo))} ${prompt}`
-    : prompt;
 }
 
 function draftHasNonPromptContent(target: ComposerThreadTarget) {
