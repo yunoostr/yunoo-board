@@ -237,6 +237,7 @@ export const make = Effect.gen(function* () {
       designVersions: true,
       appSignIn: true,
       botLooks: true,
+      botProtection: true,
       sideChats: true,
       vcsBranchStatus: true,
       inlineMessageContext: true,
