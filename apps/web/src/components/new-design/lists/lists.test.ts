@@ -180,17 +180,17 @@ describe("linked bots", () => {
   it("names the bot of the latest thread, and no thread without a bot", () => {
     const { issues, pullRequests } = linkBots(
       [
-        { environmentId, updatedAt: "2026-07-03T00:00:00Z", issues: [issue] },
+        { environmentId, source: {}, updatedAt: "2026-07-03T00:00:00Z", issues: [issue] },
         {
           environmentId,
-          botId: BotId.make("felix"),
+          source: { botId: BotId.make("felix") },
           updatedAt: "2026-07-01T00:00:00Z",
           issues: [issue],
           pullRequests: [{ ...pullRequest, source: "created" }],
         },
         {
           environmentId,
-          botId: BotId.make("nour"),
+          source: { botId: BotId.make("nour") },
           updatedAt: "2026-07-02T00:00:00Z",
           issues: [issue],
           pullRequests: [{ ...pullRequest, source: "stack-dismissed" }],

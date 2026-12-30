@@ -39,10 +39,10 @@ export interface EnvironmentPullRequestError extends PullRequestListProjectError
   readonly environmentId: EnvironmentId;
 }
 
+type PullRequestRoleKey = "reviewRequested" | "authored" | "others";
+
 export type PullRequestGroupKey =
-  | "reviewRequested"
-  | "authored"
-  | "others"
+  | PullRequestRoleKey
   // The new design's groups, made from the ones above.
   | "waiting"
   | "inProgress"
@@ -72,7 +72,7 @@ type ScopedEntry = PullRequestListEntry & { readonly environmentId?: string };
 const pullRequestViewerKey = (entry: ScopedEntry): string =>
   `${entry.environmentId ?? ""} ${entry.host}`;
 
-const GROUP_LABELS: Record<PullRequestGroupKey, string> = {
+const GROUP_LABELS: Record<PullRequestRoleKey, string> = {
   reviewRequested: msg("Review requested"),
   authored: msg("Authored"),
   others: msg("Others"),
@@ -368,7 +368,7 @@ export function groupPullRequestsByInvolvement<Entry extends ScopedEntry>(
   entries: ReadonlyArray<Entry>,
   viewers: PullRequestViewers,
 ): ReadonlyArray<PullRequestGroup<Entry>> {
-  const buckets: Record<PullRequestGroupKey, Entry[]> = {
+  const buckets: Record<PullRequestRoleKey, Entry[]> = {
     reviewRequested: [],
     authored: [],
     others: [],
