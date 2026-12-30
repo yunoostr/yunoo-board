@@ -364,7 +364,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         ];
     return (
       <>
-        {botId === undefined ? null : (
+        {/* In the new design the bots bar already shows it. */}
+        {botId === undefined || framed ? null : (
           <BotPanelBlock environmentId={props.environmentId} botId={botId} />
         )}
         <div className="group/details-items">

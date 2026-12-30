@@ -27,6 +27,12 @@ vi.mock(import("~/state/bots"), async (original) => ({
   })) as never,
 }));
 
+const design = vi.hoisted(() => ({ isNew: false }));
+vi.mock(import("~/hooks/useNewDesign"), async (original) => ({
+  ...(await original()),
+  useNewDesign: () => design.isNew,
+}));
+
 import { MessagesTimeline } from "./MessagesTimeline";
 
 type TimelineProps = ComponentProps<typeof MessagesTimeline>;
@@ -244,6 +250,24 @@ describe("the last line of a conversation", () => {
     const line = liveLines(screen.container)[0]!.textContent;
     expect(line).toContain("I look at the requests");
     expect(line).not.toContain("Waiting on a subagent");
+  });
+
+  it("leaves the bot's face after the reply, except in the new design", async () => {
+    onTestFinished(() => {
+      design.isNew = false;
+    });
+    const entries = [ask, message("reply", "assistant", "Thursday.")];
+    await using current = await render(
+      <MessagesTimeline {...props(false)} botId={BOT} timelineEntries={entries} />,
+    );
+    await vi.waitFor(() => expect(face(current.container)).not.toBeNull());
+
+    design.isNew = true;
+    await using next = await render(
+      <MessagesTimeline {...props(false)} botId={BOT} timelineEntries={entries} />,
+    );
+    await expect.element(next.getByText("Thursday.").last()).toBeVisible();
+    expect(face(next.container)).toBeNull();
   });
 
   it("moves nothing when the reader asked for less motion", async () => {
