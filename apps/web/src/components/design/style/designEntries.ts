@@ -108,7 +108,7 @@ export function patchFill(element: DesignElement, id: string, patch: DesignProps
   };
 }
 
-export type DesignFillKind = "solid" | DesignGradient["kind"];
+export type DesignFillKind = "solid" | DesignGradient["kind"] | "image";
 
 const LINES = {
   linear: { from: { x: 0.5, y: 0 }, to: { x: 0.5, y: 1 } },
@@ -116,7 +116,13 @@ const LINES = {
 } as const;
 
 /** What makes a fill another kind, with the colors it had as far as that kind has them. */
-export function kindPatch(settings: DesignSettings, kind: DesignFillKind): DesignProps {
+export function kindPatch(
+  settings: DesignSettings,
+  kind: Exclude<DesignFillKind, "image">,
+): DesignProps {
+  if (settings.kind === "image") {
+    return { ...kindPatch({}, kind), asset: null, fit: null };
+  }
   const gradient = gradientOf(settings);
   if (kind === "solid") {
     const color = gradient?.stops[0]?.color ?? "#d4d4d4";
@@ -132,6 +138,17 @@ export function kindPatch(settings: DesignSettings, kind: DesignFillKind): Desig
     stops: { start: { at: 0, color }, end: { at: 1, color: other } },
   };
 }
+
+/** What makes a fill an image, which covers the whole shape until someone says otherwise. */
+export const imagePatch = (asset: string): DesignProps => ({
+  kind: "image",
+  asset,
+  fit: "cover",
+  color: null,
+  from: null,
+  to: null,
+  stops: null,
+});
 
 const share = (value: number) => Math.round(value * 10_000) / 10_000 + 0;
 

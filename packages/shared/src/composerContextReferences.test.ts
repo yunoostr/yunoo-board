@@ -69,6 +69,12 @@ describe("an element of a design", () => {
     expect(given.match(/<\/yunoo_context>/g)).toHaveLength(1);
   });
 
+  it("says what a bot may change only when the user commented on the element", () => {
+    const limit = "change only the commented elements";
+    expect(project(element)).not.toContain(limit);
+    expect(project({ ...element, commentId: "one" })).toContain(limit);
+  });
+
   it("says no name for an element that has none, and none for a missing record", () => {
     expect(project({ ...element, label: "frame", name: null }, "frame")).not.toContain(
       "name, data",

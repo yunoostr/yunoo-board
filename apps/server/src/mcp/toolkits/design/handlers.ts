@@ -1,5 +1,6 @@
 import {
   type BotId,
+  type DesignAsset,
   type DesignElement,
   DesignElementId,
   type DesignError,
@@ -8,20 +9,30 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@yunoo/contracts";
 import { holdsDesignElements } from "@yunoo/shared/designElement";
+import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Effect from "effect/Effect";
 import * as Random from "effect/Random";
 import * as Result from "effect/Result";
 
 import { designLockOver, lockedForBots } from "../../../design/designBatch.ts";
+import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
 import { restartStopRequested } from "../../../orchestration-v2/RestartContinuation.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
-import { assetsIn, fromBotSettings, isObject, toBotSettings } from "./botSettings.ts";
+import {
+  assetsIn,
+  fromBotSettings,
+  isObject,
+  toBotSettings,
+  withAttachments,
+} from "./botSettings.ts";
 import { describeDesign } from "./describeDesign.ts";
+import { layoutChange, sizeOutside } from "./designPlaces.ts";
 import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts";
+import { withoutMeasured } from "./textSizes.ts";
 import { DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
 
 /** Longer settings are named, not shown. */
@@ -119,6 +130,7 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     return yield* refuse("capability_denied", "Only a bot's task can draw in a design.");
   }
   const files = yield* DesignFiles.DesignFiles;
+  const kept = yield* DesignAssets.DesignAssets;
   const gestures = yield* DesignGestures.DesignGestures;
   const target = { type: "thread", threadId: shell.id } as const;
   const caller = { type: "bot", botId: shell.botId, threadId: shell.id } as const;
@@ -171,6 +183,15 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     return yield* lockedIn(tree, element) ?? changed(tree, element);
   });
 
+  /** Read and checked once in a call, however many elements show it. */
+  const attached = new Map<string, DesignAsset>();
+  const attachedAs = Effect.fn("design.attachedAs")(function* (attachment: string) {
+    const known = attached.get(attachment);
+    if (known !== undefined) return known;
+    const asset = yield* kept.addAttached(target, caller, "image", attachment);
+    attached.set(attachment, asset);
+    return asset;
+  });
   return {
     read,
     /** The element at the version the bot knows, or what it is now. */
@@ -190,14 +211,34 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
       id: DesignElementId,
       operations: ReadonlyArray<DesignOperation>,
       gesture: DesignGestures.DesignGesture["gesture"],
+      answer?: string,
     ) {
       const result = yield* files
-        .apply({ target, batchId: yield* newId(24), operations }, caller, stillWorking)
+        .apply(
+          { target, batchId: yield* newId(24), operations },
+          caller,
+          stillWorking,
+          answer === undefined ? undefined : { elementId: id, text: answer },
+        )
         .pipe(Effect.catchTags({ DesignError: (error) => refusalOf(id, error) }));
       yield* made(id, gesture);
       return result.versions[id] ?? 0;
     }),
     pointAt: (id: DesignElementId) => made(id, "point"),
+    /** Puts the attached files that settings name beside the design, and says which they are. */
+    attach: Effect.fn("design.attach")(function* (settings: DesignProps) {
+      const added: Array<DesignAsset> = [];
+      const props = yield* withAttachments(settings, (attachment) =>
+        attachedAs(attachment).pipe(
+          Effect.map((asset) => {
+            added.push(asset);
+            return asset.asset;
+          }),
+          Effect.mapError(refusedByFile),
+        ),
+      );
+      return { props, added };
+    }),
   };
 
   function made(elementId: DesignElementId, gesture: DesignGestures.DesignGesture["gesture"]) {
@@ -278,6 +319,12 @@ const placeFor = (
   });
 };
 
+/** Said with a layout that is given or ended, when it rests on estimates. */
+const noteOf = (texts: string, isGiven: boolean) =>
+  isGiven
+    ? `This server cannot measure text: the size of ${texts} was estimated to read the order of what it holds. See with design_list that the order is right.`
+    : `What it holds stays where it was, as far as this server can tell: it cannot measure text, and the size of ${texts} was estimated. Tell the user that places may be a little off.`;
+
 const handlers = {
   design_list: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
@@ -326,22 +373,35 @@ const handlers = {
       };
 
       // What is wrong whatever happens meanwhile is refused before anything is drawn.
-      const assets = assetsIn(there);
+      const assets = new Set(assetsIn(there));
       const typeOf = new Map<string, string>();
       const stored: Array<DesignProps> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
         const wrong = (message: string) =>
           refuse("invalid_request", `Nothing was drawn. ${nameOf(at)}: ${message}`);
-        const props = fromBotSettings(type, {}, settings ?? {}, assets);
+        const { props: named, added } = yield* bot
+          .attach(settings ?? {})
+          .pipe(Effect.mapError(({ message }) => wrong(message)));
+        for (const { asset } of added) assets.add(asset);
+        const { width, height } = added[0] ?? {};
+        const isSized = named.width !== undefined || named.height !== undefined;
+        const props = fromBotSettings(
+          type,
+          {},
+          type === "image" && !isSized && width !== undefined && height !== undefined
+            ? { ...named, width, height }
+            : named,
+          assets,
+        );
         if (Result.isFailure(props)) return yield* wrong(props.failure);
-        stored.push(props.success);
-        for (const [argument, named] of [
+        stored.push(withoutMeasured(type, {}, props.success));
+        for (const [argument, other] of [
           ["parent", parent] as const,
           ["before", before] as const,
         ]) {
-          if (named === undefined || typeOf.has(named) || tree.get(named) !== undefined) continue;
+          if (other === undefined || typeOf.has(other) || tree.get(other) !== undefined) continue;
           return yield* wrong(
-            `${argument} ${quoted(named, 64)} is neither an element of this file nor the key of an earlier one in this call.`,
+            `${argument} ${quoted(other, 64)} is neither an element of this file nor the key of an earlier one in this call.`,
           );
         }
         const holder =
@@ -408,12 +468,19 @@ const handlers = {
   design_update: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { element, elements } = yield* bot.readAt(input);
+      const answer = input.answer?.trim() || undefined;
+      if (answer !== undefined && Object.keys(input.settings).length === 0) {
+        // The element may be deleted by now, or changed: only its comments count.
+        yield* bot.apply(DesignElementId.make(input.id), [], "point", answer);
+        return { version: input.version };
+      }
+      const { element, elements, tree } = yield* bot.readAt(input);
+      const attached = yield* bot.attach(input.settings);
       const props = fromBotSettings(
         element.type,
         element.props,
-        input.settings,
-        assetsIn(elements),
+        attached.props,
+        new Set([...assetsIn(elements), ...attached.added.map(({ asset }) => asset)]),
       );
       if (Result.isFailure(props)) {
         return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
@@ -422,6 +489,13 @@ const handlers = {
       if (settings.length === 0) {
         return yield* refuse("invalid_request", "Name at least one setting to change.");
       }
+      const layout = layoutChange(tree, elements, element, props.success);
+      if (layout !== undefined && layout.moved.length > 0) {
+        return yield* refuse(
+          "capability_denied",
+          `Nothing was changed. The user locked ${layout.moved.map((id) => quoted(id, 64)).join(", ")} in this frame, and this layout would move it. Ask the user to unlock it first.`,
+        );
+      }
       const version = yield* bot.apply(
         element.id,
         [
@@ -429,16 +503,30 @@ const handlers = {
             type: "update",
             id: element.id,
             expectedVersion: input.version,
-            props: props.success,
+            props: {
+              ...layout?.props,
+              ...withoutMeasured(element.type, element.props, props.success),
+            },
           },
+          ...(layout?.operations ?? []),
         ],
         isObject(props.success.runs)
           ? "write"
           : settings.every((setting) => setting === "x" || setting === "y")
             ? "move"
             : "grab",
+        answer,
       );
-      return { version };
+      return {
+        version,
+        ...(layout !== undefined &&
+          layout.guessed > 0 && {
+            note: noteOf(
+              layout.guessed === 1 ? "1 text" : `${layout.guessed} texts`,
+              layout.isGiven,
+            ),
+          }),
+      };
     }),
   ),
   design_move: McpToolAccess.actsAsCaller((input) =>
@@ -447,10 +535,12 @@ const handlers = {
       const { element, elements, tree } = yield* bot.readAt(input);
       const { x, y, parent, before } = input;
       const operations: Array<DesignOperation> = [];
+      let holder = element.parentId;
       if (parent !== undefined || before !== undefined) {
         const place = yield* Effect.fromResult(
           placeFor(tree, element.type, { parent, before }, element.id),
         );
+        holder = place.parentId;
         operations.push(
           {
             type: "move",
@@ -462,8 +552,13 @@ const handlers = {
           ...place.moves,
         );
       }
-      if (x !== undefined || y !== undefined) {
-        const settings = { ...(x !== undefined && { x }), ...(y !== undefined && { y }) };
+      const isLaidOut = autoLayoutOf(tree.get(holder ?? "")) !== null;
+      const settings = {
+        ...(!isLaidOut && holder !== element.parentId && sizeOutside(tree, element)),
+        ...(x !== undefined && { x }),
+        ...(y !== undefined && { y }),
+      };
+      if (Object.keys(settings).length > 0) {
         const props = fromBotSettings(element.type, element.props, settings, assetsIn(elements));
         if (Result.isFailure(props)) {
           return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
@@ -474,6 +569,12 @@ const handlers = {
           expectedVersion: input.version,
           props: props.success,
         });
+      }
+      if ((x !== undefined || y !== undefined) && isLaidOut) {
+        return yield* refuse(
+          "invalid_request",
+          "Nothing was changed: that frame places what it holds, whatever their x and y. Say which one it goes before, or change the frame's layout.",
+        );
       }
       if (operations.length === 0) {
         return yield* refuse("invalid_request", "Say where to: x, y, parent or before.");

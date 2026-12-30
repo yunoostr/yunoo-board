@@ -122,6 +122,7 @@ import {
   usageLimitSourceCheckStamps,
   type FilesystemBrowseFailure,
   FilesystemBrowseError,
+  AssetAttachmentNotFoundError,
   AssetWorkspaceContextNotFoundError,
   AssetWorkspaceContextResolutionError,
   SOURCE_CONTROL_MEDIA_ASSET,
@@ -181,6 +182,7 @@ import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
+import * as DesignAssets from "./design/assets/DesignAssets.ts";
 import * as DesignFiles from "./design/DesignFiles.ts";
 import * as DesignGestures from "./design/DesignGestures.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
@@ -2024,6 +2026,7 @@ export const layerWsRpc = (
       const automationHistory = yield* AutomationHistory.AutomationHistory;
       const automationFix = yield* AutomationFix.AutomationFix;
       const designFiles = yield* DesignFiles.DesignFiles;
+      const designAssets = yield* DesignAssets.DesignAssets;
       const designGestures = yield* DesignGestures.DesignGestures;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
@@ -3509,6 +3512,10 @@ export const layerWsRpc = (
         [WS_METHODS.designReadVersion]: (input) => designFiles.readVersion(input),
         [WS_METHODS.designRestoreVersion]: (input) => designFiles.restoreVersion(input),
         [WS_METHODS.designCopyVersion]: (input) => designFiles.copyVersion(input),
+        [WS_METHODS.designCommentWork]: (input) => designFiles.commentWork(input.target),
+        [WS_METHODS.designUndoComments]: (input) => designFiles.undoComments(input),
+        [WS_METHODS.designKeepComments]: (input) => designFiles.keepComments(input),
+        [WS_METHODS.designAddAsset]: (input) => designAssets.add(input),
         [WS_METHODS.designBots]: () => designGestures.atWork.pipe(Stream.map((bots) => ({ bots }))),
         [WS_METHODS.yunooIssuesList]: (input) =>
           yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),
@@ -4456,6 +4463,19 @@ export const layerWsRpc = (
                 !isNetworkPath(input.resource.path))
             ) {
               return yield* issueAssetUrl({ resource: input.resource });
+            }
+            if (input.resource._tag === "design-asset") {
+              const { target, asset } = input.resource;
+              return yield* issueAssetUrl({
+                resource: input.resource,
+                designAssetFileName: yield* designAssets
+                  .fileNameOf(target, asset)
+                  .pipe(
+                    Effect.mapError(
+                      () => new AssetAttachmentNotFoundError({ resource: input.resource }),
+                    ),
+                  ),
+              });
             }
             if (input.resource._tag === "draft-workspace-file") {
               return yield* issueAssetUrl({
