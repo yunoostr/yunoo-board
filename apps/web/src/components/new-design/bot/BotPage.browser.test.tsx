@@ -151,6 +151,24 @@ it("opens each setting from its line", async () => {
   }
 });
 
+it("offers the face in the menu when a small window has no room for its button", async () => {
+  await page.viewport(767, 900);
+  await using screen = await renderPage();
+  const button = screen.getByRole("button", { name: "Change face" });
+  const menu = screen.getByRole("button", { name: "Actions for Felix" });
+  await expect.element(button).not.toBeInTheDocument();
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Change face" }).click();
+  await expect.element(page.getByRole("dialog", { name: "Felix's face" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await page.viewport(768, 900);
+  await expect.element(button).toBeVisible();
+  await menu.click();
+  await expect.element(page.getByRole("menuitem", { name: "Name and role" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Change face" })).not.toBeInTheDocument();
+});
+
 it("loses no instruction when the server does not answer and the page is left", async () => {
   await page.viewport(1440, 900);
   dropText(KEY);
