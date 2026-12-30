@@ -311,6 +311,7 @@
   "b2a7d77844630500": "Öffne sie in Safari oder teile sie mit einer anderen App.",
   "fce66601871797c5": "Vorschau",
   "fa845d24c3cb96c3": "Quelltext",
+  "db9fd6853442261f": "Hauptunterhaltung",
   "2986641f41a54a69": "Zeilenumbruch deaktivieren",
   "c8a123ec7e3693d5": "Was er ohne Nachfrage tut",
   "cd5b9b44450869c0": "Zeilenumbruch aktivieren",
@@ -10251,6 +10252,7 @@
   "669ab9125fd81a10": "Selektor",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Stile",
+  "da35fe3a419e9691": "Verschieben",
   "2b4bba10fa47d233": "Pfad",
   "f9c26ab7f31b864b": "Thread",
   "9387a8d2fa579d7d": "Rechner",
@@ -12457,6 +12459,13 @@
   ],
   "c9c000c7afae13bd": "Du hast geantwortet.",
   "9bd09744be886094": ["Du hast geantwortet: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " älterer Thread"], "other": [["count"], " ältere Threads"] }
+    ]
+  ],
   "ab4993bda49324a2": "Diese Nachricht ist abgelegt: Ihre Ausführungen gingen weiter oder wurden gestoppt, oder du hast sie abgelegt.",
   "ee05afef10050397": "Ordner",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
@@ -13694,6 +13703,7 @@
   "42fe2a15ae1a545c": "vorschau-browser",
   "04999b7c7a17727c": "erledigen",
   "5d505dd46f6e4654": "erledigte Threads löschen",
+  "2d65018bab3cc387": "Zeigt die Threads des Bots",
   "fdd539ba2fe4dd04": "zurückstellen",
   "c574c9ec59fa6145": "nutzungslimits",
   "0fd8b9a4441ca901": "automatisch fortsetzen",
@@ -15854,15 +15864,5 @@
   ],
   "92b9b72e2e61787f": "Die Arbeitskopie bleibt, außer Sie löschen sie auch",
   "25a02aff339f1fb5": "Mit Arbeitskopien löschen",
-  "2280f9324b5b06c6": "Mit Arbeitskopie löschen",
-  "2d65018bab3cc387": "Zeigt die Threads des Bots",
-  "db9fd6853442261f": "Hauptunterhaltung",
-  "9f28e4f5465722dc": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " älterer Thread"], "other": [["count"], " ältere Threads"] }
-    ]
-  ],
-  "da35fe3a419e9691": "Verschieben"
+  "2280f9324b5b06c6": "Mit Arbeitskopie löschen"
 }

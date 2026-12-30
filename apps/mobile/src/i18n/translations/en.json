@@ -300,6 +300,7 @@
   "b2a7d77844630500": "Open it in Safari or share it to another app.",
   "fce66601871797c5": "Preview",
   "fa845d24c3cb96c3": "Source",
+  "db9fd6853442261f": "Main conversation",
   "2986641f41a54a69": "Disable word wrap",
   "c8a123ec7e3693d5": "What it does without asking",
   "cd5b9b44450869c0": "Enable word wrap",
@@ -10084,6 +10085,7 @@
   "669ab9125fd81a10": "Selector",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Styles",
+  "da35fe3a419e9691": "Move",
   "2b4bba10fa47d233": "Path",
   "f9c26ab7f31b864b": "Thread",
   "9387a8d2fa579d7d": "Machine",
@@ -12195,6 +12197,13 @@
   ],
   "c9c000c7afae13bd": "You answered.",
   "9bd09744be886094": ["You answered: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " older thread"], "other": [["count"], " older threads"] }
+    ]
+  ],
   "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
   "ee05afef10050397": "Folder",
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
@@ -13418,6 +13427,7 @@
   "42fe2a15ae1a545c": "preview browser",
   "04999b7c7a17727c": "settle",
   "5d505dd46f6e4654": "delete settled threads",
+  "2d65018bab3cc387": "Shows its threads",
   "fdd539ba2fe4dd04": "snooze",
   "c574c9ec59fa6145": "usage limits",
   "0fd8b9a4441ca901": "auto-resume",
@@ -15476,15 +15486,5 @@
   ],
   "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
   "25a02aff339f1fb5": "Delete with working copies",
-  "2280f9324b5b06c6": "Delete with working copy",
-  "2d65018bab3cc387": "Shows its threads",
-  "db9fd6853442261f": "Main conversation",
-  "9f28e4f5465722dc": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " older thread"], "other": [["count"], " older threads"] }
-    ]
-  ],
-  "da35fe3a419e9691": "Move"
+  "2280f9324b5b06c6": "Delete with working copy"
 }
