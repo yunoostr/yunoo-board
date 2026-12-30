@@ -146,6 +146,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32" || isRoot)("yuno
       const kernel = "5.15.0-microsoft-standard-WSL2";
       const on = yield* protect([], false, () => [0, ""], kernel);
       assert.include(on.said, "isn't available in WSL");
+      assert.include(on.said, "yunoo protect --off");
       assert.deepEqual(on.sudo, []);
       const off = yield* protect(["--off"], true, () => REFUSED, kernel);
       assert.deepEqual(off.asked, ["check"]);

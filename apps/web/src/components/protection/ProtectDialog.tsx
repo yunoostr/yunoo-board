@@ -25,7 +25,7 @@ import { isLocalConnection } from "../settings/providerSignInRouting";
 import { Button } from "../ui/button";
 import { Dialog, DialogAction, DialogClose, DialogPopup } from "../ui/dialog";
 import { Spinner } from "../ui/spinner";
-import { protectView, type SetupFailure, viewKey } from "./protection.logic";
+import { isProtected, protectView, type SetupFailure, viewKey } from "./protection.logic";
 import { SignInStep } from "./SignInStep";
 import {
   CommandLine,
@@ -33,6 +33,7 @@ import {
   ConnectionRows,
   ConnectName,
   CopyButton,
+  notHeld,
   Row,
   Rows,
   Step,
@@ -379,12 +380,33 @@ function Protected(props: {
   const { missing } = props;
   const agents = missing.filter(({ bots }) => bots !== null);
   const next = missing[0];
+  const isHeld = isProtected(props.state);
   const rows = (
     <>
+      {isHeld || next === undefined ? null : (
+        <p className="mb-4 text-center text-sm text-balance text-warning-foreground">{notHeld}</p>
+      )}
       <ConnectionRows connections={botsConnections(props.state)} />
       <p className="mt-4 text-center text-xs text-balance text-muted-foreground">{atWork}</p>
     </>
   );
+  if (next === undefined && !isHeld) {
+    return (
+      <Step
+        takesFocus={props.takesFocus}
+        icon={<TriangleAlertIcon />}
+        title={<T>Your apps are not protected</T>}
+        text={notHeld}
+        actions={
+          <CloseButton>
+            <T context="button, closes the dialog">Close</T>
+          </CloseButton>
+        }
+      >
+        {rows}
+      </Step>
+    );
+  }
   if (next === undefined) {
     return (
       <Step
@@ -414,8 +436,8 @@ function Protected(props: {
   return (
     <Step
       takesFocus={props.takesFocus}
-      icon={<ShieldCheckIcon />}
-      title={<T>Your apps are protected</T>}
+      icon={isHeld ? <ShieldCheckIcon /> : <TriangleAlertIcon />}
+      title={isHeld ? <T>Your apps are protected</T> : <T>Your apps are not protected</T>}
       text={
         agents.length > 1 ? (
           <T>

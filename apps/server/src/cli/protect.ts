@@ -461,7 +461,7 @@ export const protectCommand = Command.make("protect", {
       if (!isOffered && !isLeft && !(inWsl && flags.off)) {
         return yield* userError(
           inWsl
-            ? "Protection isn't available in WSL. Nothing changed."
+            ? "Protection isn't available in WSL. Nothing changed. If it is on here, turn it off with: yunoo protect --off"
             : onMac
               ? "Protection isn't available on macOS yet. It runs on Linux only for now."
               : "Protection runs on Linux only for now.",

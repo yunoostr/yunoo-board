@@ -30,7 +30,7 @@ import { GitHubKeysLeft } from "./GitHubKeysLeft";
 import { LimitsDialog } from "./LimitsDialog";
 import { ProtectDialog, useDistantComputer } from "./ProtectDialog";
 import { isProtected, isTurnedOff } from "./protection.logic";
-import { ConnectionIcon, ConnectName, CopyButton, useBotNames } from "./Step";
+import { ConnectionIcon, ConnectName, CopyButton, notHeld, useBotNames } from "./Step";
 import { startedMeanwhile, TurnOffDialog } from "./TurnOffDialog";
 
 /** The state of the bots' protection on one computer, their connections, and both ways to change it. */
@@ -325,9 +325,7 @@ function StateRow(props: {
         isTurningOff ? (
           <T>Your bots are going back to your account.</T>
         ) : state.isOn && !isProtected(state) ? (
-          <T>
-            Protection doesn’t hold in WSL: your bots may reach your files and apps. Turn it off.
-          </T>
+          notHeld
         ) : state.isOn ? (
           since === null ? (
             <T>Your bots can only touch your apps with what you give them.</T>

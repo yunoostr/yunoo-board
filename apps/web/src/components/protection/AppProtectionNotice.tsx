@@ -38,19 +38,8 @@ export function AppProtectionNotice(props: {
   const missing = missingAgents(state);
   let text: ReactNode = null;
   let action: ReactNode = null;
-  if (missing.length > 0) {
-    text = (
-      <T>
-        Your bots’ connection to <Var>{names(missing.map(({ name }) => name))}</Var> is missing.
-        These bots can’t work:{" "}
-        <Var>
-          {names([...new Set(missing.flatMap((each) => each.bots ?? []).map((bot) => bot.name))])}
-        </Var>
-        .
-      </T>
-    );
-    action = <T context="a sign-in">Connect</T>;
-  } else if (!isProtected(state) && beyond.length > 0) {
+  // First where protection is on but doesn't hold: it must not pass for the apps being kept.
+  if (!isProtected(state) && beyond.length > 0) {
     text =
       beyond.length === 1 ? (
         <T>
@@ -64,6 +53,18 @@ export function AppProtectionNotice(props: {
         </T>
       );
     action = state.setup.turnOn === "none" ? null : <T>Protect my apps</T>;
+  } else if (missing.length > 0) {
+    text = (
+      <T>
+        Your bots’ connection to <Var>{names(missing.map(({ name }) => name))}</Var> is missing.
+        These bots can’t work:{" "}
+        <Var>
+          {names([...new Set(missing.flatMap((each) => each.bots ?? []).map((bot) => bot.name))])}
+        </Var>
+        .
+      </T>
+    );
+    action = <T context="a sign-in">Connect</T>;
   }
   return (
     <>

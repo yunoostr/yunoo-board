@@ -23,6 +23,11 @@ export function ConnectionIcon(props: {
 }
 
 /** The button that led to a screen is gone, and focus with it. */
+/** Said wherever protection is on but doesn't hold (`isProtected`). */
+export const notHeld = (
+  <T>Protection doesn’t hold in WSL: your bots may reach your files and apps. Turn it off.</T>
+);
+
 export const focusTitle = (title: HTMLElement | null) => title?.focus({ preventScroll: true });
 
 /** One screen of the window. Mount it with a key: a new one is read out from its title. */
