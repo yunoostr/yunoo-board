@@ -22,15 +22,22 @@ import { useAutomationsView } from "./automationsView";
 export function AutomationsBar() {
   const gt = useGT();
   const navigate = useNavigate();
-  const { machines, query, show } = useAutomationsView();
+  const { machines: chosen, query, show } = useAutomationsView();
   const listed = useShownAutomations();
   // The count of a tab is what it opens, whichever is open.
-  const all = useListedAutomations({ show: "all", machines, query: query ?? "", only: null });
+  const all = useListedAutomations({
+    show: "all",
+    machines: chosen,
+    query: query ?? "",
+    only: null,
+  });
   const groups = groupsOf(all.shown);
   /** The machine whose bot is asked for an automation, while that window is open. */
   const [asking, setAsking] = useState<EnvironmentId | null>(null);
   const { automationId, environmentId } = useParams({ strict: false });
-  const { entries, environments, everywhere, isSeveral, labelOf, places } = listed;
+  const { entries, environments, everywhere, isSeveral, labelOf, machines, places } = listed;
+  const toPause =
+    everywhere?.machines ?? places.filter((id) => machines.length === 0 || machines.includes(id));
   const isListed = entries.some(({ automation }) => automation.id === automationId);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the page opens on the last automation its address had
   useEffect(() => {
@@ -77,17 +84,20 @@ export function AutomationsBar() {
             onChange={(next) => useAutomationsView.setState({ machines: next })}
           />
           <PauseAll
-            machines={places
-              .filter((id) => machines.length === 0 || machines.includes(id))
-              .map((id) => ({
-                id,
-                label: labelOf(id),
-                hasCode: everywhere.codeOf.some(
-                  (each) => each.environmentId === id && each.workflows.length > 0,
-                ),
-              }))}
-            entries={everywhere.entries}
-            isSeveral={isSeveral}
+            machines={toPause.map((id) => ({
+              id,
+              label: labelOf(id),
+              hasCode: listed.everyCode.some(
+                (each) => each.environmentId === id && each.workflows.length > 0,
+              ),
+            }))}
+            entries={listed.everyEntry}
+            isSeveral={
+              everywhere === null
+                ? isSeveral
+                : everywhere.machines.length + everywhere.away.length > 1
+            }
+            away={everywhere?.away ?? []}
             isIcon
           />
           <CreateMenu

@@ -921,12 +921,17 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         .map((id) => (
           <PausedTogether
             key={id}
-            environmentId={id}
-            count={pausedTogetherIn(
-              entries.flatMap(({ automation, environmentId }) =>
-                environmentId === id ? [automation] : [],
-              ),
-            )}
+            machines={[
+              {
+                id,
+                label: labelOf(id),
+                count: pausedTogetherIn(
+                  entries.flatMap(({ automation, environmentId }) =>
+                    environmentId === id ? [automation] : [],
+                  ),
+                ),
+              },
+            ]}
             machine={isSeveral ? labelOf(id) : undefined}
           />
         ))}

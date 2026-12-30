@@ -10575,6 +10575,7 @@
   "699b36ab35fe13ff": "Seine Adresse",
   "281fb671ae439d19": "Label suchen",
   "37f93cf8a394f529": "Suchen",
+  "020353c52ab092a7": "Die Version oder dein Zugriff erlaubt es nicht.",
   "f6df9fb5e46ca92b": "Kein Label passt.",
   "a46ed730961c1afd": "Zeitzone",
   "bd44654c31394963": "Zeitzone suchen",
@@ -21688,6 +21689,11 @@
   "094ddd39c2536c8d": "Monogramm",
   "91547f3c1c36c209": "Keine Symbole gefunden.",
   "236f83dec2ef4eba": "Buchstaben",
+  "32b2532bdc4864e4": [
+    "Die Automatisierungen von ",
+    ["machine"],
+    " konnten nicht wieder eingeschaltet werden"
+  ],
   "cd2acbace965052d": "Ein oder zwei Buchstaben oder Ziffern.",
   "fc10b8da35c8560e": "Oder füge ein beliebiges Emoji ein",
   "4051af9bdf152942": "Symbol speichern",
