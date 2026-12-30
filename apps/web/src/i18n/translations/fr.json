@@ -2876,6 +2876,7 @@
     ["host"],
     " de cet appareil puis ajoutez-le à nouveau."
   ],
+  "b50c784eb3b5e2c1": "inactif",
   "be9c037310085460": [
     "La connexion de cet appareil à ",
     ["host"],
@@ -10748,6 +10749,7 @@
   "14b670049af453a7": ["Automatisation préparée par ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " y travaille"],
   "979236529d974fd5": "Nouvelle automatisation, pas encore activée",
+  "4719b347dca59d5d": "en pause",
   "de522ed5b1ea3144": "Un changement à une automatisation, pas encore appliqué",
   "2d0ab4c1d065a9e3": [
     [
@@ -13635,6 +13637,7 @@
   "66e4b3e778f6dc5b": ["Déplacer vers ", ["machine"]],
   "5c22704c8f35eb62": "Continuer sur une autre machine",
   "f174b5d3c91658f9": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",
+  "e3dc27dd2d2d2214": "en cours",
   "619892264737e0aa": "Interrogation des machines associées…",
   "560be3ec0622a04c": "en cours",
   "f854bef94bef8739": "en échec",
@@ -22085,6 +22088,7 @@
     ]
   ],
   "984d1a8ef47aef2a": "Aucun modèle ne correspond.",
+  "db56a8404ab100ed": "en attente",
   "a75d7b59cdac8aa8": "Aucun modèle signalé pour ce fournisseur pour l’instant.",
   "3771eea5f0948aef": "Tous",
   "b6fe0eff47b6e3ff": "Masqué dans le sélecteur",
@@ -22114,6 +22118,7 @@
   "6673eeb805e9cfe7": "Polygone",
   "0be24cb4f1e9d2db": "Étoile",
   "1d67e846ad6f0d5f": "Texte",
+  "d9d7546620cfd7e4": "échoué",
   "e864974db486dc5c": "Groupe",
   "dba35dd6a7858219": "Tracé",
   "702ed15f0c1f2d23": "Plume",
@@ -25302,6 +25307,7 @@
   "5145e5f0cbd6a98b": "Ce checkout n’est plus disponible dans le projet et l’environnement sélectionnés.",
   "a1b1741582304d10": "Ce projet n’a pas de checkout dans cet environnement.",
   "0ece23c84a555473": "L’environnement de ce checkout n’est plus disponible.",
+  "f4503925630e06eb": "interrompu",
   "236a3358c0e50ed0": "Général",
   "009cca2f3dd7fb4d": "Discussion",
   "057b5e3a90013be0": "Diffs et pull requests",
@@ -25332,6 +25338,7 @@
   "c0e127fe8a7e8a62": "Largeur",
   "52f60403fce4ab23": "Hauteur",
   "54855a6638834c01": "Rotation",
+  "824ddf8bd1854cbf": "terminé",
   "c84cb145080c4950": "Répartir",
   "1b96717a4952fc91": "Coins arrondis",
   "e10e8a3a2f17a1aa": "Chaque coin",
@@ -27135,6 +27142,7 @@
   "0a9b329b1e0bcf57": "Activée",
   "67457ac837b903b1": "Désactivée sur ce serveur",
   "c390e88644eca745": "Désactivée",
+  "d637b939e1249cd1": "annulé",
   "a554ef4174462273": "Vos bots reprennent votre compte.",
   "476e0868fc503b29": "Vos bots ne peuvent toucher à vos apps qu’avec ce que vous leur donnez.",
   "d0e4fcdce3a09ae2": [

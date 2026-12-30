@@ -2860,6 +2860,7 @@
     ["host"],
     " deste dispositivo e adicione-o novamente."
   ],
+  "b50c784eb3b5e2c1": "inativa",
   "be9c037310085460": [
     "O login deste dispositivo em ",
     ["host"],
@@ -10739,6 +10740,7 @@
   "14b670049af453a7": ["Automação preparada por ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " está trabalhando nela"],
   "979236529d974fd5": "Automação nova, ainda não ativada",
+  "4719b347dca59d5d": "em espera",
   "de522ed5b1ea3144": "Uma mudança em uma automação, ainda não aplicada",
   "2d0ab4c1d065a9e3": [
     [
@@ -13577,6 +13579,7 @@
   "66e4b3e778f6dc5b": ["Mover para ", ["machine"]],
   "5c22704c8f35eb62": "Continuar em outra máquina",
   "f174b5d3c91658f9": "A thread é movida com a conversa e o código, incluindo commits que você não enviou e alterações não commitadas. Esta cópia passa a ser somente leitura.",
+  "e3dc27dd2d2d2214": "em andamento",
   "619892264737e0aa": "Consultando as máquinas vinculadas…",
   "560be3ec0622a04c": "em execução",
   "f854bef94bef8739": "com falha",
@@ -21974,6 +21977,7 @@
     ]
   ],
   "984d1a8ef47aef2a": "Nenhum modelo corresponde.",
+  "db56a8404ab100ed": "pendente",
   "a75d7b59cdac8aa8": "Nenhum modelo informado por este provedor ainda.",
   "3771eea5f0948aef": "Todos",
   "b6fe0eff47b6e3ff": "Oculto no seletor",
@@ -22003,6 +22007,7 @@
   "6673eeb805e9cfe7": "Polígono",
   "0be24cb4f1e9d2db": "Estrela",
   "1d67e846ad6f0d5f": "Texto",
+  "d9d7546620cfd7e4": "com falha",
   "e864974db486dc5c": "Grupo",
   "dba35dd6a7858219": "Caminho",
   "702ed15f0c1f2d23": "Caneta",
@@ -25144,6 +25149,7 @@
   "5145e5f0cbd6a98b": "Este checkout não está mais disponível no projeto e no ambiente selecionados.",
   "a1b1741582304d10": "Este projeto não tem checkout neste ambiente.",
   "0ece23c84a555473": "O ambiente deste checkout não está mais disponível.",
+  "f4503925630e06eb": "interrompida",
   "236a3358c0e50ed0": "Geral",
   "009cca2f3dd7fb4d": "Chat",
   "057b5e3a90013be0": "Diffs e pull requests",
@@ -25174,6 +25180,7 @@
   "c0e127fe8a7e8a62": "Largura",
   "52f60403fce4ab23": "Altura",
   "54855a6638834c01": "Rotação",
+  "824ddf8bd1854cbf": "concluída",
   "c84cb145080c4950": "Distribuir",
   "1b96717a4952fc91": "Cantos arredondados",
   "e10e8a3a2f17a1aa": "Cada canto",
@@ -26973,6 +26980,7 @@
   "0a9b329b1e0bcf57": "Ativada",
   "67457ac837b903b1": "Desativada neste servidor",
   "c390e88644eca745": "Desativada",
+  "d637b939e1249cd1": "cancelada",
   "a554ef4174462273": "Seus bots estão voltando para a sua conta.",
   "476e0868fc503b29": "Seus bots só podem mexer nos seus apps com o que você dá.",
   "d0e4fcdce3a09ae2": [

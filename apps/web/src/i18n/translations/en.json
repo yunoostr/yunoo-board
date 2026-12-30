@@ -2816,6 +2816,7 @@
     ["host"],
     " from this device and add it again."
   ],
+  "b50c784eb3b5e2c1": "idle",
   "be9c037310085460": [
     "This device's sign-in to ",
     ["host"],
@@ -10541,6 +10542,7 @@
   "14b670049af453a7": ["Automation prepared by ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " is working on it"],
   "979236529d974fd5": "New automation, not turned on",
+  "4719b347dca59d5d": "waiting",
   "de522ed5b1ea3144": "A change to an automation, not applied",
   "2d0ab4c1d065a9e3": [
     [
@@ -13322,6 +13324,7 @@
   "66e4b3e778f6dc5b": ["Move to ", ["machine"]],
   "5c22704c8f35eb62": "Continue on another machine",
   "f174b5d3c91658f9": "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
+  "e3dc27dd2d2d2214": "running",
   "619892264737e0aa": "Asking linked machines…",
   "560be3ec0622a04c": "running",
   "f854bef94bef8739": "failed",
@@ -21627,6 +21630,7 @@
     ]
   ],
   "984d1a8ef47aef2a": "No models match.",
+  "db56a8404ab100ed": "pending",
   "a75d7b59cdac8aa8": "No models reported for this provider yet.",
   "3771eea5f0948aef": "All",
   "b6fe0eff47b6e3ff": "Hidden from picker",
@@ -21656,6 +21660,7 @@
   "6673eeb805e9cfe7": "Polygon",
   "0be24cb4f1e9d2db": "Star",
   "1d67e846ad6f0d5f": "Text",
+  "d9d7546620cfd7e4": "failed",
   "e864974db486dc5c": "Group",
   "dba35dd6a7858219": "Path",
   "702ed15f0c1f2d23": "Pen",
@@ -24746,6 +24751,7 @@
   "5145e5f0cbd6a98b": "This checkout is no longer available in the selected project and environment.",
   "a1b1741582304d10": "This project has no checkout on this environment.",
   "0ece23c84a555473": "This checkout's environment is no longer available.",
+  "f4503925630e06eb": "interrupted",
   "236a3358c0e50ed0": "General",
   "009cca2f3dd7fb4d": "Chat",
   "057b5e3a90013be0": "Diffs & pull requests",
@@ -24776,6 +24782,7 @@
   "c0e127fe8a7e8a62": "Width",
   "52f60403fce4ab23": "Height",
   "54855a6638834c01": "Rotation",
+  "824ddf8bd1854cbf": "completed",
   "c84cb145080c4950": "Distribute",
   "1b96717a4952fc91": "Rounded corners",
   "e10e8a3a2f17a1aa": "Each corner",
@@ -26562,6 +26569,7 @@
   "0a9b329b1e0bcf57": "On",
   "67457ac837b903b1": "Off on this server",
   "c390e88644eca745": "Off",
+  "d637b939e1249cd1": "cancelled",
   "a554ef4174462273": "Your bots are going back to your account.",
   "476e0868fc503b29": "Your bots can only touch your apps with what you give them.",
   "d0e4fcdce3a09ae2": [

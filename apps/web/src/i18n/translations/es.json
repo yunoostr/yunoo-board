@@ -2878,6 +2878,7 @@
     ["host"],
     " de este dispositivo y vuelve a añadirlo."
   ],
+  "b50c784eb3b5e2c1": "inactivo",
   "be9c037310085460": [
     "El inicio de sesión de este dispositivo en ",
     ["host"],
@@ -10699,6 +10700,7 @@
   "14b670049af453a7": ["Automatización preparada por ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " está trabajando en ella"],
   "979236529d974fd5": "Automatización nueva, sin activar",
+  "4719b347dca59d5d": "en espera",
   "de522ed5b1ea3144": "Un cambio en una automatización, sin aplicar",
   "2d0ab4c1d065a9e3": [
     [
@@ -13542,6 +13544,7 @@
   "66e4b3e778f6dc5b": ["Mover a ", ["machine"]],
   "5c22704c8f35eb62": "Continuar en otra máquina",
   "f174b5d3c91658f9": "El hilo se mueve con su conversación y su código, incluidos los commits que no has enviado y los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
+  "e3dc27dd2d2d2214": "en curso",
   "619892264737e0aa": "Consultando las máquinas vinculadas…",
   "560be3ec0622a04c": "en curso",
   "f854bef94bef8739": "fallida",
@@ -21966,6 +21969,7 @@
     ]
   ],
   "984d1a8ef47aef2a": "Ningún modelo coincide.",
+  "db56a8404ab100ed": "pendiente",
   "a75d7b59cdac8aa8": "Este proveedor aún no ha informado de ningún modelo.",
   "3771eea5f0948aef": "Todos",
   "b6fe0eff47b6e3ff": "Oculto en el selector",
@@ -21995,6 +21999,7 @@
   "6673eeb805e9cfe7": "Polígono",
   "0be24cb4f1e9d2db": "Estrella",
   "1d67e846ad6f0d5f": "Texto",
+  "d9d7546620cfd7e4": "fallido",
   "e864974db486dc5c": "Grupo",
   "dba35dd6a7858219": "Trazado",
   "702ed15f0c1f2d23": "Pluma",
@@ -25135,6 +25140,7 @@
   "5145e5f0cbd6a98b": "Este checkout ya no está disponible en el proyecto y entorno seleccionados.",
   "a1b1741582304d10": "Este proyecto no tiene checkout en este entorno.",
   "0ece23c84a555473": "El entorno de este checkout ya no está disponible.",
+  "f4503925630e06eb": "interrumpido",
   "236a3358c0e50ed0": "General",
   "009cca2f3dd7fb4d": "Chat",
   "057b5e3a90013be0": "Diffs y pull requests",
@@ -25165,6 +25171,7 @@
   "c0e127fe8a7e8a62": "Ancho",
   "52f60403fce4ab23": "Alto",
   "54855a6638834c01": "Rotación",
+  "824ddf8bd1854cbf": "completado",
   "c84cb145080c4950": "Distribuir",
   "1b96717a4952fc91": "Esquinas redondeadas",
   "e10e8a3a2f17a1aa": "Cada esquina",
@@ -26980,6 +26987,7 @@
   "0a9b329b1e0bcf57": "Activada",
   "67457ac837b903b1": "Desactivada en este servidor",
   "c390e88644eca745": "Desactivada",
+  "d637b939e1249cd1": "cancelado",
   "a554ef4174462273": "Tus bots vuelven a tu cuenta.",
   "476e0868fc503b29": "Tus bots solo pueden tocar tus apps con lo que les das.",
   "d0e4fcdce3a09ae2": [

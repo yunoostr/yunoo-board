@@ -28,6 +28,11 @@ html[data-new-design] {
     margin-inline: -0.25rem;
   }
 
+  /* The bubble of an answer keeps to the column's edge: in the row's margin it is cut. */
+  & [data-question-exchange] [data-user-message-bubble] {
+    margin-inline-end: 0.25rem;
+  }
+
   /* The reply's first action lines up with the text, so its button starts a little before it. */
   & .chat-content-lane {
     overflow-clip-margin: 0.5rem;

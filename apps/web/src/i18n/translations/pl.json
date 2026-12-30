@@ -3525,6 +3525,7 @@
     ["host"],
     " z tego urządzenia i dodaj go ponownie."
   ],
+  "b50c784eb3b5e2c1": "bezczynna",
   "be9c037310085460": [
     "Logowanie tego urządzenia do ",
     ["host"],
@@ -11686,6 +11687,7 @@
   "14b670049af453a7": ["Automatyzacja, którą przygotowuje ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " nad tym pracuje"],
   "979236529d974fd5": "Nowa automatyzacja, jeszcze niewłączona",
+  "4719b347dca59d5d": "wstrzymana",
   "de522ed5b1ea3144": "Zmiana w automatyzacji, jeszcze niezastosowana",
   "2d0ab4c1d065a9e3": [
     [
@@ -14755,6 +14757,7 @@
   "66e4b3e778f6dc5b": ["Przenieś na ", ["machine"]],
   "5c22704c8f35eb62": "Kontynuuj na innym komputerze",
   "f174b5d3c91658f9": "Wątek przenosi się z rozmową i kodem, łącznie z niewypchniętymi commitami i niezatwierdzonymi zmianami. Ta kopia staje się tylko do odczytu.",
+  "e3dc27dd2d2d2214": "w toku",
   "619892264737e0aa": "Odpytywanie powiązanych komputerów…",
   "560be3ec0622a04c": "w toku",
   "f854bef94bef8739": "zakończone niepowodzeniem",
@@ -23667,6 +23670,7 @@
     ]
   ],
   "984d1a8ef47aef2a": "Brak pasujących modeli.",
+  "db56a8404ab100ed": "oczekująca",
   "a75d7b59cdac8aa8": "Ten dostawca nie zgłosił jeszcze żadnych modeli.",
   "3771eea5f0948aef": "Wszystkie",
   "b6fe0eff47b6e3ff": "Ukryte w selektorze",
@@ -23696,6 +23700,7 @@
   "6673eeb805e9cfe7": "Wielokąt",
   "0be24cb4f1e9d2db": "Gwiazda",
   "1d67e846ad6f0d5f": "Tekst",
+  "d9d7546620cfd7e4": "nieudana",
   "e864974db486dc5c": "Grupa",
   "dba35dd6a7858219": "Ścieżka",
   "702ed15f0c1f2d23": "Pióro",
@@ -26917,6 +26922,7 @@
   "5145e5f0cbd6a98b": "Ten checkout nie jest już dostępny w wybranym projekcie i środowisku.",
   "a1b1741582304d10": "Ten projekt nie ma checkoutu w tym środowisku.",
   "0ece23c84a555473": "Środowisko tego checkoutu nie jest już dostępne.",
+  "f4503925630e06eb": "przerwana",
   "236a3358c0e50ed0": "Ogólne",
   "009cca2f3dd7fb4d": "Czat",
   "057b5e3a90013be0": "Diffy i pull requesty",
@@ -26947,6 +26953,7 @@
   "c0e127fe8a7e8a62": "Szerokość",
   "52f60403fce4ab23": "Wysokość",
   "54855a6638834c01": "Obrót",
+  "824ddf8bd1854cbf": "zakończona",
   "c84cb145080c4950": "Rozłóż",
   "1b96717a4952fc91": "Zaokrąglone rogi",
   "e10e8a3a2f17a1aa": "Każdy róg",
@@ -28903,6 +28910,7 @@
   "0a9b329b1e0bcf57": "Włączona",
   "67457ac837b903b1": "Wyłączona na tym serwerze",
   "c390e88644eca745": "Wyłączona",
+  "d637b939e1249cd1": "anulowana",
   "a554ef4174462273": "Boty wracają na Twoje konto.",
   "476e0868fc503b29": "Boty mogą korzystać z Twoich aplikacji tylko w zakresie, który im dajesz.",
   "d0e4fcdce3a09ae2": [

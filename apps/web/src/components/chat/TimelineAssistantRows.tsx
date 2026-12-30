@@ -6,7 +6,7 @@ import {
   readAloudHighlightRoot,
 } from "../../speech/readAloudHighlight";
 import { shouldPreserveAssistantLineBreaks } from "@yunoo/shared/assistantInsights";
-import { MessageId, type TurnItemId } from "@yunoo/contracts";
+import { MessageId, type OrchestrationV2TurnItemStatus, type TurnItemId } from "@yunoo/contracts";
 import { canForkProjectedAssistantItem } from "@yunoo/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@yunoo/client-runtime/workspace-basename-lookup";
 import { T, useGT, useMessages } from "gt-react";
@@ -23,6 +23,7 @@ import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
 import { MessageCopyButton } from "./MessageCopyButton";
+import { MESSAGE_STATUS_LABELS } from "./messageStatusLabels";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState, type TimelineWorkFold } from "./MessagesTimeline.logic";
 import { useDeferredWorkLoading, WorkHistorySkeleton } from "./deferredWorkLoading";
@@ -420,10 +421,11 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
   return <ReplyButton label={gt`Reply to this response`} onReply={reply} />;
 }
 
-function AssistantStatusBadge({ status }: { status: string }) {
+function AssistantStatusBadge({ status }: { status: OrchestrationV2TurnItemStatus }) {
+  const m = useMessages();
   return (
     <span className="rounded-full border border-border/70 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
-      {status}
+      {m(MESSAGE_STATUS_LABELS[status])}
     </span>
   );
 }
