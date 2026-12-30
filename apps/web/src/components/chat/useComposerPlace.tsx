@@ -22,7 +22,7 @@ export function useComposerPlace(): ComposerPlace & { readonly isAway: boolean }
 /** Where the composer stands as long as no slot takes it. */
 export function ComposerLane({
   ref,
-  place,
+  place: { home, node },
   children,
 }: {
   readonly ref: Ref<HTMLDivElement>;
@@ -31,8 +31,8 @@ export function ComposerLane({
 }) {
   return (
     <div ref={ref} className="chat-composer-lane w-full">
-      <div ref={place.home} className="contents" />
-      {createPortal(children, place.node)}
+      <div ref={home} className="contents" />
+      {createPortal(children, node)}
     </div>
   );
 }
