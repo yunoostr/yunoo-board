@@ -30,9 +30,11 @@ import {
   readSpaceView,
   spaceEnvironment,
   useEditableSpaceMachines,
+  useIsSpaceAway,
   useSpaceView,
 } from "../../state/spaces";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import { movedSpaceIds } from "./spaces.logic";
 import { showSpaceNotice } from "./space-notice";
 
@@ -121,6 +123,8 @@ export function useSpaceOrder() {
   const conjunction = useConjunction();
   const succeeded = useSpaceOutcome();
   const { entries } = useKnownBots();
+  const isAway = useIsSpaceAway();
+  const machineLabels = useSavedEnvironmentLabels();
   const editable = useEditableSpaceMachines();
   const reorder = useAtomCommand(spaceEnvironment.reorder, { reportFailure: false });
   const remove = useAtomCommand(spaceEnvironment.remove, { reportFailure: false });
@@ -160,18 +164,27 @@ export function useSpaceOrder() {
         if (result._tag !== "Success") return;
         onDeleted?.();
         const { movedBots } = result.value;
-        const returned = bots.filter(
-          (entry) => entry.environmentId !== environmentId || movedBots.includes(entry.bot.id),
+        // The machines that are away still hold it, and its bots there.
+        const away = space.parts.filter((part) => isAway({ parts: [part] }));
+        const returned = bots.filter((entry) =>
+          entry.environmentId === environmentId
+            ? movedBots.includes(entry.bot.id)
+            : !away.includes(entry.environmentId),
         );
-        showSpaceNotice({
-          message: gt`${{ space: space.name }} is deleted`,
+        const servers = conjunction(away.map((part) => machineLabels.get(part) ?? part));
+        const description = [
           ...(returned.length === 0
-            ? {}
-            : {
-                description: shared
+            ? []
+            : [
+                shared
                   ? gt`Back in the first space of their machine: ${{ bots: names(returned) }}.`
                   : gt`Back in ${{ space: back }}: ${{ bots: names(returned) }}.`,
-              }),
+              ]),
+          ...(away.length === 0 ? [] : [gt`It stays in gray until the return of ${{ servers }}.`]),
+        ].join(" ");
+        showSpaceNotice({
+          message: gt`${{ space: space.name }} is deleted`,
+          ...(description === "" ? {} : { description }),
         });
       };
       Dialog.confirm({
