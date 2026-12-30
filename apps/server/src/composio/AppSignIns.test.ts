@@ -1,7 +1,8 @@
 import { assert, it } from "@effect/vitest";
 import { type AppConnectionError, BotId } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import type * as Duration from "effect/Duration";
+import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -11,6 +12,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import * as Supervisor from "effect/Supervisor";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as Bots from "../bots/Bots.ts";
@@ -29,10 +31,56 @@ const HUGO = BotId.make("hugo");
 const OLD = "ca_fake000003";
 
 const bot = (id: BotId) => ({ id, createdAt: "2026-12-01T00:00:00.000Z" });
+/** Knows when the fibers a test started have nothing left to do but wait for the clock or for it. */
+class Background extends Context.Service<Background, { readonly settled: Effect.Effect<void> }>()(
+  "yunoo/composio/AppSignIns.test/Background",
+) {
+  static readonly layer = Layer.unwrap(
+    Effect.sync(() => {
+      // Running, or waiting on something real: a file, a digest, the body of an answer.
+      const busy = new Set<object>();
+      let events = 0;
+      let onSettled: (() => void) | undefined;
+      const look = () => {
+        if (busy.size > 0 || onSettled === undefined) return;
+        const seen = events;
+        // What a fiber did last may wake another one, in a task that is already scheduled.
+        setImmediate(() => {
+          if (events === seen) onSettled?.();
+        });
+      };
+      const note = (fiber: object, isBusy: boolean) => {
+        events += 1;
+        if (isBusy) busy.add(fiber);
+        else busy.delete(fiber);
+        look();
+      };
+      return Layer.mergeAll(
+        Supervisor.layer({
+          onStart: (fiber) => note(fiber, true),
+          onEnd: (fiber) => note(fiber, false),
+          // Effect names what a fiber waits on, except when it is outside of the program.
+          onBlock: (fiber, blockedOn) => note(fiber, blockedOn === undefined),
+          onUnblock: (fiber) => note(fiber, true),
+        }),
+        Layer.succeed(Background, {
+          settled: Effect.callback<void>((resume) => {
+            onSettled = () => {
+              onSettled = undefined;
+              resume(Effect.void);
+            };
+            look();
+          }),
+        }),
+      );
+    }),
+  );
+}
 /** What outlives a server: Composio, the data directory and the database. */
 const lasting = (fake: FakeComposio) =>
   Layer.mergeAll(SqlitePersistence.layerMemory, SecureRandom.layerWebCrypto).pipe(
     Layer.provideMerge(services(fake)),
+    Layer.provideMerge(Background.layer),
   );
 const server = ({ appsEnabled = true } = {}) =>
   Layer.mergeAll(AppSignIns.layer, AtelierApps.layer).pipe(
@@ -70,14 +118,21 @@ const now = Effect.gen(function* () {
   const list = yield* (yield* AppSignIns.AppSignIns).all.pipe(Stream.runHead);
   return Option.getOrThrow(list).map(({ id, state }) => [id, state]);
 });
-/** Lets the clock run, then the files be written: those take real time. */
-const pass = (duration: Duration.Input) =>
-  TestClock.adjust(duration).pipe(
-    Effect.andThen(TestClock.withLive(Effect.sleep("60 millis"))),
-    // What waited on a file goes on, and may wait on the clock again.
-    Effect.andThen(TestClock.adjust("1 millis")),
-    Effect.andThen(TestClock.withLive(Effect.sleep("20 millis"))),
-  );
+/**
+ * Lets the clock run, from one sleep to the next. It stands still while files are written: a sleep
+ * that starts after them would otherwise start late, and end after what the test then looks at.
+ */
+const pass = Effect.fn(function* (duration: Duration.Input) {
+  const { settled } = yield* Background;
+  const clock = yield* TestClock.testClockWith(Effect.succeed);
+  yield* settled;
+  const end = clock.currentTimeMillisUnsafe() + Duration.toMillis(duration);
+  const nextWake = () => Math.min(end, clock.stateUnsafe().sleeps[0]?.[0] ?? end);
+  while (clock.currentTimeMillisUnsafe() < end) {
+    yield* clock.setTime(nextWake());
+    yield* settled;
+  }
+});
 const accounts = Effect.gen(function* () {
   const read = yield* (yield* ComposioClient.ComposioClient).accounts;
   return read.accounts
