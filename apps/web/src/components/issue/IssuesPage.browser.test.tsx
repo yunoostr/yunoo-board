@@ -46,6 +46,7 @@ const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
   useNavigate: (() => state.navigate) as never,
+  useBlocker: (() => undefined) as never,
   useSearch: (() => state.search ?? selectedIssue) as never,
 }));
 vi.mock(import("~/state/server"), async (original) => {
@@ -512,6 +513,31 @@ describe("IssuesPage sources", () => {
         .toBeInTheDocument();
       await page.getByRole("button", { name: /^All issues ?3\+$/ }).click();
       expect(lastSearch()).not.toHaveProperty("hideProjects");
+    });
+
+    it("opens a Yunoo issue as a page over the list, and Issues goes back", async () => {
+      using setupState = setup();
+      setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+      state.yunooIssues = [yunooIssue];
+      const list = { who: "all", status: "open" };
+      await using screen = await renderFramed(list);
+      const row = page.getByText("Hand this to a bot");
+      await expect.element(row).toBeInTheDocument();
+      const kept = row.element();
+      await screen.follow({ ...list, yunooEnvironmentId: "env-1", yunooIssueId: "issue-1" });
+      await expect
+        .element(page.getByRole("textbox", { name: "Title" }))
+        .toHaveValue("Hand this to a bot");
+      // The list waits under the page, where it was, out of reach of the keyboard.
+      expect(kept.isConnected).toBe(true);
+      expect(kept.closest("[inert]")).not.toBeNull();
+      await expect.element(page.getByRole("tab", { name: "Open" })).not.toBeInTheDocument();
+      await page.getByRole("button", { name: "Issues", exact: true }).click();
+      expect(lastSearch()).toMatchObject({ status: "open" });
+      expect(lastSearch()).not.toHaveProperty("yunooIssueId");
+      await screen.follow(list);
+      await expect.element(row).toBeVisible();
+      expect(row.element()).toBe(kept);
     });
 
     it("shows what no bot has", async () => {
