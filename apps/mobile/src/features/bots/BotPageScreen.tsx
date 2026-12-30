@@ -506,12 +506,12 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
     useAtomValue(botEnvironment.setPicture.permissionAtom(environmentId)) &&
     lookup.status === "found" &&
     !lookup.entry.offline;
+  const newFrame = useNewFrame();
   const openEdit = () =>
-    navigation.navigate("EditBot", {
+    navigation.navigate(newFrame ? "EditBotPage" : "EditBot", {
       environmentId: route.params.environmentId,
       botId: route.params.botId,
     });
-  const newFrame = useNewFrame();
   if (newFrame && lookup.status === "found" && !showsBotThreads(route.params)) {
     return (
       <BotProfile

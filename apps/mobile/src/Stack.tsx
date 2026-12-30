@@ -58,7 +58,10 @@ import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { BotExchangesScreen } from "./new-design/bot/BotExchangesScreen";
 import { BotSettingsScreen } from "./new-design/bot/BotSettingsScreen";
+import { EditBotPage } from "./new-design/bot/EditBotPage";
+import { NewBotPage } from "./new-design/bot/NewBotPage";
 import { TeamScreen } from "./new-design/team/TeamScreen";
 import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
@@ -195,7 +198,10 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ListPullRequests: msg("Pull requests"),
   ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
   ListTeam: msg("The team"),
+  BotExchanges: msg("Messages between bots"),
   BotSettings: msg("Settings"),
+  EditBotPage: msg("Edit the bot"),
+  NewBotPage: msg("New bot"),
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
@@ -934,8 +940,21 @@ const RootStackConfig = createWorkspaceStackNavigator({
       linking: "bots/:environmentId/:botId",
       options: pageRoute({ duoMinimize: "never" }),
     }),
+    BotExchanges: createNativeStackScreen({
+      screen: BotExchangesScreen,
+      options: pageRoute(),
+    }),
     BotSettings: createNativeStackScreen({
       screen: BotSettingsScreen,
+      options: pageRoute(),
+    }),
+    // `NewBot` and `EditBot` as pages of the new design.
+    NewBotPage: createNativeStackScreen({
+      screen: NewBotPage,
+      options: pageRoute(),
+    }),
+    EditBotPage: createNativeStackScreen({
+      screen: EditBotPage,
       options: pageRoute(),
     }),
     BotInstructions: createNativeStackScreen({
