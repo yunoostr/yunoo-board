@@ -20,7 +20,9 @@ export interface PhoneState {
   /** Where the app asked to go last. Another object each time, to go there again. */
   readonly place: { readonly pageId: string | null; readonly screenId: string | null };
   readonly isTrying: boolean;
+  readonly marks: PhoneMarks;
 }
+export type PhoneMarks = Omit<Extract<DesignPhoneCommand, { type: "marks" }>, "type">;
 
 export interface PhoneHost {
   readonly receive: (message: string) => void;
@@ -38,6 +40,7 @@ export function phoneHost(
     elements: null,
     place: { pageId: null, screenId: null },
     isTrying: false,
+    marks: { selectedId: null, isWriting: false, pins: [] },
   };
   /** The parts of a change that is still coming in. */
   let arriving: Map<string, DesignElement> | null = null;
@@ -96,7 +99,10 @@ export function phoneHost(
       if (command.type === "drawing") draw(command);
       else if (command.type === "file") take(command);
       else if (command.type === "try") set({ isTrying: command.isTrying });
-      else set({ place: { pageId: command.pageId, screenId: command.screenId } });
+      else if (command.type === "marks") {
+        const { selectedId, isWriting, pins } = command;
+        set({ marks: { selectedId, isWriting, pins } });
+      } else set({ place: { pageId: command.pageId, screenId: command.screenId } });
     },
     tell: (news) => post(JSON.stringify(news)),
     state: () => state,

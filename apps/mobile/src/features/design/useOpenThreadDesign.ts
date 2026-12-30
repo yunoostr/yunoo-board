@@ -25,5 +25,5 @@ export function useOpenThreadDesign(
   const target: DesignTarget = project.isScratch
     ? { type: "thread", threadId }
     : { type: "project", projectId: project.id };
-  return () => navigation.navigate("Design", { environmentId, target });
+  return () => navigation.navigate("Design", { environmentId, target, threadId });
 }

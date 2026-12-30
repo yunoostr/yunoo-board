@@ -15,7 +15,8 @@ import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentQuerySelector } from "~/state/query";
 
 import { designAvailability } from "@yunoo/client-runtime/state/design-availability";
-import { designElementLook, designElementRecord } from "./designElementRecord";
+import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
+import { designElementLook } from "./designElementRecord";
 import { requestDesignElement } from "./designElementRequest";
 
 /** The element as it is now. Null once deleted, undefined while this device does not have the file. */

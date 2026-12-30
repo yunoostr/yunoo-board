@@ -24,6 +24,8 @@ export interface PhoneView {
   readonly currentId: string;
   readonly size: DesignSize;
   readonly isTrying: boolean;
+  /** What a comment is written on, which is then shown and not its screen. */
+  readonly focus: DesignRect | null;
 }
 
 /** The screen of a page that has no frame: all that it holds. */
@@ -33,6 +35,8 @@ const MARGIN = { x: 20, y: 12 };
 /** Below this share of the width, a long screen is shown from its top and not whole. */
 const NARROW = 0.42;
 const LARGEST = 2;
+/** The same for an element a comment is written on, which may be tiny. */
+const LARGEST_FOCUS = 3;
 /** How far past the edge of a screen a finger goes on to the next, in shares of the view. */
 const FAR = 0.16;
 /** How long a movement goes on after the finger, in milliseconds. */
@@ -88,6 +92,15 @@ export function atRest({ rect }: PhoneScreen, { size, isTrying }: PhoneView): De
   const zoom = isTrying ? wide : Math.min(LARGEST, isLong ? wide : Math.min(wide, high));
   const { x, y } = middle(rect);
   return { x, y: isLong ? rect.y + (size.height / 2 - margin.y) / zoom : y, zoom };
+}
+
+/** Where the view comes to rest: on its screen, or on the element a comment is written on. */
+export function atRestNow(view: PhoneView): DesignCamera {
+  const { focus, size } = view;
+  if (focus === null) return atRest(currentScreen(view), view);
+  const wide = Math.max(1, size.width - 2 * MARGIN.y) / Math.max(1, focus.width);
+  const high = Math.max(1, size.height - 2 * MARGIN.y) / Math.max(1, focus.height);
+  return { ...middle(focus), zoom: Math.min(LARGEST_FOCUS, wide, high) };
 }
 
 /** The same zoom, without going past the edges of `rect`: a side that fits is in the middle. */

@@ -11,26 +11,30 @@ import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 
 import { observeResize } from "~/lib/observeResize";
 
+import { pointOfShare, shareOfPoint, uprightAround } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
-import { designTree } from "../designTree";
-import { type DesignSize, touches } from "../designView";
+import { designTree, nodesAt, outlinePlace, pickedNode } from "../designTree";
+import { type DesignPoint, type DesignSize, touches } from "../designView";
 import { importedFontsOf } from "../fonts/fontsOfText";
 import { importedState } from "../fonts/importedFonts";
 import { imageFileOf, imagesOf, showImages } from "../images/imageStore";
 import { useDesignFonts } from "../useDesignFonts";
 import type { PhoneHost } from "./phoneHost";
+import { PhoneMarks } from "./PhoneMarks";
 import { currentScreen, phoneScreens, WHOLE_PAGE } from "./phoneScreens";
 import { usePhoneCamera } from "./usePhoneCamera";
 
 /** Past this many bytes, the images of the other pages are let go: a phone has little room. */
 const MOST_KEPT = 48 * 1024 * 1024;
+/** How far from a tiny element, or from a pin, a finger still takes it, in pixels. */
+const REACH = 16;
 
 /**
  * A page of a design on a phone: the drawing itself, to look at. What is around it (names, pages,
  * history) belongs to the app.
  */
 export function PhoneDesign({ host }: { readonly host: PhoneHost }) {
-  const { elements, place, isTrying } = useSyncExternalStore(host.subscribe, host.state);
+  const { elements, place, isTrying, marks } = useSyncExternalStore(host.subscribe, host.state);
   const [size, setSize] = useState<DesignSize | null>(null);
   /** Where the fingers went since the app last asked for a place. */
   const [moved, setMoved] = useState<{ readonly since: typeof place; readonly screenId: string }>();
@@ -43,6 +47,8 @@ export function PhoneDesign({ host }: { readonly host: PhoneHost }) {
   const tree = elements === null || page === null ? null : designTree(elements, page.id, fonts);
   const screens = tree === null ? [] : phoneScreens(tree);
   const wantedId = (moved?.since === place ? moved.screenId : place.screenId) ?? WHOLE_PAGE;
+  const selected = marks.selectedId === null ? undefined : tree?.nodes.get(marks.selectedId);
+  const isWriting = marks.isWriting && tree !== null && selected !== undefined;
   const view =
     size === null || screens.length === 0
       ? null
@@ -51,13 +57,38 @@ export function PhoneDesign({ host }: { readonly host: PhoneHost }) {
           currentId: currentScreen({ screens, currentId: wantedId }).id,
           size,
           isTrying,
+          focus: isWriting ? uprightAround(outlinePlace(tree, selected)) : null,
         };
 
-  const { viewport, world, region, handlers, rested } = usePhoneCamera({
+  /** What a finger pressed. The pins are over the drawing, the last one on top. */
+  const pressed = (point: DesignPoint, zoom: number) => {
+    if (tree === null) return;
+    const pin = marks.pins.findLast(({ elementId, at }) => {
+      const node = tree.nodes.get(elementId);
+      if (node === undefined) return false;
+      const { x, y } = pointOfShare(outlinePlace(tree, node), at);
+      return Math.hypot(x - point.x, y - point.y) * zoom <= REACH;
+    });
+    const node = pickedNode(
+      tree,
+      nodesAt(tree.top, point, REACH / zoom),
+      marks.selectedId === null ? [] : [marks.selectedId],
+    );
+    const share = node === null ? { x: 0, y: 0 } : shareOfPoint(outlinePlace(tree, node), point);
+    const within = (value: number) => Math.min(1, Math.max(0, value));
+    host.tell({
+      type: "pressed",
+      elementId: node?.element.id ?? null,
+      at: { x: within(share.x), y: within(share.y) },
+      pinId: pin?.id ?? null,
+    });
+  };
+
+  const { viewport, world, over, region, handlers, rested } = usePhoneCamera({
     view,
     onCurrent: (screenId) => setMoved({ since: place, screenId }),
     // While trying, this is the one place that a press on a link between two screens will go through.
-    onPress: () => host.tell({ type: "pressed" }),
+    onPress: pressed,
   });
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- measures the page for as long as it is on screen
@@ -74,6 +105,10 @@ export function PhoneDesign({ host }: { readonly host: PhoneHost }) {
   const goThere = useEffectEvent((_: typeof place) => rested());
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the app asked for a place, and the camera is outside React
   useEffect(() => goThere(place), [place]);
+  const focusOn = useEffectEvent((_: string | null) => rested());
+  const focused = isWriting ? marks.selectedId : null;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the same, for the element a comment is written on, and back to its screen after
+  useEffect(() => focusOn(focused), [focused]);
 
   const images =
     tree === null ? [] : [...tree.nodes.values()].flatMap(({ element }) => imagesOf(element));
@@ -125,6 +160,9 @@ export function PhoneDesign({ host }: { readonly host: PhoneHost }) {
               .map((node) => (
                 <DesignShape key={node.element.id} node={node} isOnPage writingId={null} />
               ))}
+      </div>
+      <div ref={over}>
+        {tree === null || isTrying ? null : <PhoneMarks tree={tree} marks={marks} />}
       </div>
     </div>
   );

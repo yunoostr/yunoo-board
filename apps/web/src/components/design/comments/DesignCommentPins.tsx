@@ -1,3 +1,4 @@
+import { type DesignComment, LONGEST_COMMENT } from "@yunoo/client-runtime/state/design-comments";
 import { T, useGT } from "gt-react";
 import { type RefObject, useRef, useState } from "react";
 
@@ -10,7 +11,6 @@ import { pointOfShare } from "../designGeometry";
 import { DesignOutlines, zoomed } from "../DesignSelection";
 import { type DesignTree, outlinePlace } from "../designTree";
 import type { DesignPoint } from "../designView";
-import { type DesignComment, LONGEST_COMMENT } from "./commentStore";
 
 /** The comment whose bubble is open. */
 export interface OpenComment extends DesignComment {
