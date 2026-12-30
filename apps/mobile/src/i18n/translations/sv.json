@@ -314,6 +314,7 @@
   "2986641f41a54a69": "Inaktivera radbrytning",
   "c8a123ec7e3693d5": "Vad den gör utan att fråga",
   "cd5b9b44450869c0": "Aktivera radbrytning",
+  "4aa7c0dc860510a2": "Byt",
   "ee361b7450085f83": "Kopiera förhandsvisning",
   "537ec701af9e7cd6": "Kopiera innehåll",
   "25dc9ca4a6b85807": "Kunde inte visa filen",
@@ -629,6 +630,7 @@
   "e2550d1d5f21fd6c": "Koden",
   "0dd9c50df357f591": ["Markera som oläst (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Ta bort (", ["count"], ")"],
+  "1d46fe3caed27d03": "Bild att placera",
   "8738fbeb3a1cf5db": [
     [
       "count",
@@ -913,6 +915,7 @@
   "8000324897b0612e": "Arkiverad tråd",
   "ade9e61c4ba82bd0": "Projekt",
   "ba3fa151a0d1cbad": "Läs in äldre kommentarer",
+  "566f3f27c3b7bed1": "Behåll",
   "0973e04154d07e98": "Inget har hänt här än.",
   "76a4114404a71d1e": "Någon",
   "8766d8fd086c8040": "Ärendedetaljer",
@@ -961,6 +964,7 @@
   "5e187b57c02408b8": "Ärenden tilldelade till mig",
   "4414a8cc89aee2a4": "Filtrera efter status",
   "f2fd6e03515d9abc": "Filtrera efter inblandning",
+  "c7ec91ef1c281aab": "Lägg till en bild",
   "7a821793d52b4864": ["Etiketter ", ["count"]],
   "4ca6604763ab9ec4": "Tilldelad",
   "259ecde6f0782070": "Sortera ärenden",
@@ -1284,6 +1288,7 @@
   "dc7b9a7105f8a050": "Inga granskningar",
   "22e86c320ddd2541": "Alla kontroller",
   "d82c798dc86b7efd": "Godkända",
+  "d5a9391896b94fa2": "Bilden är för stor.",
   "cc499174112e9433": "Misslyckade",
   "17b859921fce5ab1": "Senast skapade",
   "093d5b4900e8179d": "Äldst uppdaterade",
@@ -1301,6 +1306,7 @@
   "2f268cdafba84d0a": "Jag",
   "5d330bbc9723eef1": "Miljö",
   "db75c621532c2eac": "Tillstånd",
+  "2567ae478180f385": "Storlek",
   "1a855e24dac40594": "Delaktighet",
   "a1e1ea84c3e2f563": "Meddelande",
   "7bfe6d72241ff293": "Filter",
@@ -3115,7 +3121,15 @@
   "6584426816280685": "Miljön är inte ansluten",
   "70db8b135e278033": "Kunde inte läsa in nycklar · Försök igen",
   "ba58854bab834273": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ]
   ],
   "6c91097864a2f81e": "Kontrollerar API-nycklar…",
   "f48e45a740513248": ["Ljudet skickas via ", ["environment"], " med dess API-nyckel."],
@@ -3512,6 +3526,7 @@
   "3751256d2cd6d469": "Kopiera fullständig sökväg",
   "a8d56811af708de0": "Kopiera relativ sökväg",
   "dc739255cb39d311": "Öppna i filvisaren",
+  "4be14dddca9d7a91": "Ta bort",
   "9fe86c1eda93d28b": ["Bilden är inte tillgänglig. ", ["detail"]],
   "b0869ddd3f0cf8c2": "Den här anslutningen kan inte läsa värdens filer. Parkoppla igen med en ny länk för att visa den.",
   "bd07c6957afd1119": "Kunde inte läsa in underagentens arbete.",
@@ -3562,12 +3577,28 @@
   "f2f39aa9e6e2816d": "mergad",
   "7677de21a6966d57": "stängd",
   "097873d204a07603": [
-    ["term", "select", { "cr": "Ändringsbegäran", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Ändringsbegäran",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " #",
     ["number"]
   ],
   "4bb41c5c2ba63eee": [
-    ["term", "select", { "cr": "Ändringsbegäran", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Ändringsbegäran",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " #",
     ["number"],
     ", ",
@@ -4880,6 +4911,7 @@
   ],
   "911942606f91a955": "tjänsten",
   "c1d271399b06019d": [["service"], " sa inte om steget gick igenom."],
+  "5bbafa403795c1db": "Byt bild",
   "7595b3c16551e06c": [
     ["service"],
     " sa inte om det blev gjort, och Yunoo kan inte kontrollera det. Titta i ",
@@ -10067,6 +10099,7 @@
   "9b207e808b17bba9": "Ta bort länkar till pull requests efter status",
   "390ef0d79b238cff": "Kontrollera länkade pull requests",
   "29489e2aaa5dfbda": "Bevaka en pull request",
+  "a38f2cba7a305880": "Dra den för att centrera den.",
   "3d0a4088eec48975": "Sluta bevaka en pull request",
   "87b82145094d0571": "Skriv granskningsguider",
   "adc6158b841d1e4a": "Läs en granskningsguide",
@@ -10301,6 +10334,7 @@
   "7cbaaa60f257a398": "Försök igen. Om det fortsätter att hända kopierar du detaljerna till en felrapport.",
   "aa068f21963581f9": ["Kunde inte ta bort den lokala anslutningskatalogen: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
+  "6fc79448c5239cbb": "Bilden kan inte öppnas. Prova en PNG, JPEG eller WebP.",
   "8d312dd412580772": "Återanslut till den här miljön och försök igen.",
   "5cc512fd5cc02f57": "Den lokala filen är inte tillgänglig.",
   "42c2b330d1501e1d": "Bilagan är inte tillgänglig.",
@@ -10845,6 +10879,7 @@
   "a6f484c568ee728c": "Anslut den igen på en dator och återuppta sedan här.",
   "1ebf9c09bfdb2e61": ["Den försöker igen av sig själv ", ["when"], "."],
   "a74b1d454b025d9f": "Körningen återupptogs inte",
+  "dab133a3ab30d8e1": "Placera bilden",
   "77b53a1c71ca3353": "Körningen stoppades inte",
   "8edaf062169b7629": "Inget svar kom",
   "b8e3e98b8ca93ce3": "Titta var körningen är innan du försöker igen.",
@@ -12381,7 +12416,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " äldre tråd"], "other": [["count"], " äldre trådar"] }
+      {
+        "one": [["count"], " äldre tråd"],
+        "other": [["count"], " äldre trådar"]
+      }
     ]
   ],
   "ab4993bda49324a2": "Meddelandet är undanlagt: körningarna fortsatte eller stoppades, eller så lade du undan det.",
@@ -15155,14 +15193,20 @@
     [
       "count",
       "plural",
-      { "one": [["names"], " behöver dig"], "other": [["names"], " behöver dig"] }
+      {
+        "one": [["names"], " behöver dig"],
+        "other": [["names"], " behöver dig"]
+      }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      { "one": [["names"], " har slutat svara"], "other": [["names"], " har slutat svara"] }
+      {
+        "one": [["names"], " har slutat svara"],
+        "other": [["names"], " har slutat svara"]
+      }
     ]
   ],
   "368b2184ebf5b6a5": ["Jag väntar på ", ["names"]],
@@ -15183,7 +15227,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " svar väntas"], "other": [["count"], " svar väntas"] }
+      {
+        "one": [["count"], " svar väntas"],
+        "other": [["count"], " svar väntas"]
+      }
     ]
   ],
   "07792407ab4818e8": [
@@ -15210,7 +15257,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " förfrågan till"], "other": [["count"], " förfrågningar till"] }
+      {
+        "one": [["count"], " förfrågan till"],
+        "other": [["count"], " förfrågningar till"]
+      }
     ]
   ],
   "4d7d4a6112f85310": "Besvarad",

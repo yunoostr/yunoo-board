@@ -318,6 +318,7 @@
   "2986641f41a54a69": "Désactiver le retour à la ligne",
   "c8a123ec7e3693d5": "Ce qu’il fait sans demander",
   "cd5b9b44450869c0": "Activer le retour à la ligne",
+  "4aa7c0dc860510a2": "Changer",
   "ee361b7450085f83": "Copier l’aperçu",
   "537ec701af9e7cd6": "Copier le contenu",
   "25dc9ca4a6b85807": "Impossible d’afficher ce fichier",
@@ -638,6 +639,7 @@
   "e2550d1d5f21fd6c": "Le code",
   "0dd9c50df357f591": ["Marquer comme non lu (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Supprimer (", ["count"], ")"],
+  "1d46fe3caed27d03": "Image à placer",
   "8738fbeb3a1cf5db": [
     [
       "count",
@@ -934,6 +936,7 @@
   "8000324897b0612e": "Fil archivé",
   "ade9e61c4ba82bd0": "Projet",
   "ba3fa151a0d1cbad": "Charger les commentaires plus anciens",
+  "566f3f27c3b7bed1": "Garder",
   "0973e04154d07e98": "Rien ne s’est encore passé ici.",
   "76a4114404a71d1e": "Quelqu’un",
   "8766d8fd086c8040": "Détails du ticket",
@@ -982,6 +985,7 @@
   "5e187b57c02408b8": "Tickets qui me sont assignés",
   "4414a8cc89aee2a4": "Filtrer par état",
   "f2fd6e03515d9abc": "Filtrer par participation",
+  "c7ec91ef1c281aab": "Ajouter une image",
   "7a821793d52b4864": ["Libellés ", ["count"]],
   "4ca6604763ab9ec4": "Assigné",
   "259ecde6f0782070": "Trier les tickets",
@@ -1305,6 +1309,7 @@
   "dc7b9a7105f8a050": "Aucune revue",
   "22e86c320ddd2541": "Toutes les vérifications",
   "d82c798dc86b7efd": "Réussies",
+  "d5a9391896b94fa2": "Cette image est trop lourde.",
   "cc499174112e9433": "En échec",
   "17b859921fce5ab1": "Créées le plus récemment",
   "093d5b4900e8179d": "Mises à jour le plus anciennement",
@@ -1322,6 +1327,7 @@
   "2f268cdafba84d0a": "Moi",
   "5d330bbc9723eef1": "Environnement",
   "db75c621532c2eac": "État",
+  "2567ae478180f385": "Taille",
   "1a855e24dac40594": "Participation",
   "a1e1ea84c3e2f563": "Message",
   "7bfe6d72241ff293": "Filtres",
@@ -3148,7 +3154,11 @@
     [
       "term",
       "select",
-      { "cr": "Demande de modification", "mr": "Demande de fusion", "other": "Pull request" }
+      {
+        "cr": "Demande de modification",
+        "mr": "Demande de fusion",
+        "other": "Pull request"
+      }
     ]
   ],
   "6c91097864a2f81e": "Vérification des clés d’API…",
@@ -3550,6 +3560,7 @@
   "3751256d2cd6d469": "Copier le chemin complet",
   "a8d56811af708de0": "Copier le chemin relatif",
   "dc739255cb39d311": "Ouvrir dans la visionneuse de fichiers",
+  "4be14dddca9d7a91": "Retirer",
   "9fe86c1eda93d28b": ["Image indisponible. ", ["detail"]],
   "b0869ddd3f0cf8c2": "Cette connexion ne peut pas lire les fichiers de l’hôte. Appairez à nouveau avec un nouveau lien pour les voir.",
   "bd07c6957afd1119": "Impossible de charger le travail du sous-agent.",
@@ -3603,7 +3614,11 @@
     [
       "term",
       "select",
-      { "cr": "Demande de modification", "mr": "Merge request", "other": "Pull request" }
+      {
+        "cr": "Demande de modification",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
     ],
     " #",
     ["number"]
@@ -3612,7 +3627,11 @@
     [
       "term",
       "select",
-      { "cr": "Demande de modification", "mr": "Merge request", "other": "Pull request" }
+      {
+        "cr": "Demande de modification",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
     ],
     " #",
     ["number"],
@@ -4942,6 +4961,7 @@
   ],
   "911942606f91a955": "le service",
   "c1d271399b06019d": [["service"], " n'a pas dit si cette étape a abouti."],
+  "5bbafa403795c1db": "Changer d’image",
   "7595b3c16551e06c": [
     ["service"],
     " n'a pas dit si c'était fait, et Yunoo ne peut pas le vérifier. Regardez dans ",
@@ -10173,6 +10193,7 @@
   "9b207e808b17bba9": "Dissocier des pull requests par état",
   "390ef0d79b238cff": "Vérifier les pull requests associées",
   "29489e2aaa5dfbda": "Suivre une pull request",
+  "a38f2cba7a305880": "Glissez-la pour la centrer.",
   "3d0a4088eec48975": "Arrêter de suivre une pull request",
   "87b82145094d0571": "Rédiger des guides de revue",
   "adc6158b841d1e4a": "Lire un guide de revue",
@@ -10411,6 +10432,7 @@
     ["feature"],
     " ne sont disponibles que dans l’app de bureau."
   ],
+  "6fc79448c5239cbb": "Cette image ne s’ouvre pas. Essayez un PNG, un JPEG ou un WebP.",
   "8d312dd412580772": "Reconnectez-vous à cet environnement et réessayez.",
   "5cc512fd5cc02f57": "Le fichier local n’est pas disponible.",
   "42c2b330d1501e1d": "La pièce jointe est indisponible.",
@@ -10963,6 +10985,7 @@
   "a6f484c568ee728c": "Reconnectez-le sur un ordinateur, puis reprenez ici.",
   "1ebf9c09bfdb2e61": ["Elle réessaie toute seule ", ["when"], "."],
   "a74b1d454b025d9f": "L'exécution n'a pas été reprise",
+  "dab133a3ab30d8e1": "Placer l’image",
   "77b53a1c71ca3353": "L'exécution n'a pas été arrêtée",
   "8edaf062169b7629": "Aucune réponse n'est arrivée",
   "b8e3e98b8ca93ce3": "Regardez où en est l'exécution avant de réessayer.",
@@ -12555,7 +12578,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " fil plus ancien"], "other": [["count"], " fils plus anciens"] }
+      {
+        "one": [["count"], " fil plus ancien"],
+        "other": [["count"], " fils plus anciens"]
+      }
     ]
   ],
   "ab4993bda49324a2": "Ce message est rangé : ses exécutions ont repris ou ont été arrêtées, ou vous l'avez rangé.",
@@ -15360,14 +15386,20 @@
     [
       "count",
       "plural",
-      { "one": [["names"], " a besoin de vous"], "other": [["names"], " ont besoin de vous"] }
+      {
+        "one": [["names"], " a besoin de vous"],
+        "other": [["names"], " ont besoin de vous"]
+      }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      { "one": [["names"], " ne répond plus"], "other": [["names"], " ne répondent plus"] }
+      {
+        "one": [["names"], " ne répond plus"],
+        "other": [["names"], " ne répondent plus"]
+      }
     ]
   ],
   "368b2184ebf5b6a5": ["J’attends ", ["names"]],
@@ -15388,7 +15420,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " réponse attendue"], "other": [["count"], " réponses attendues"] }
+      {
+        "one": [["count"], " réponse attendue"],
+        "other": [["count"], " réponses attendues"]
+      }
     ]
   ],
   "07792407ab4818e8": [
@@ -15415,7 +15450,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " autre demande"], "other": [["count"], " autres demandes"] }
+      {
+        "one": [["count"], " autre demande"],
+        "other": [["count"], " autres demandes"]
+      }
     ]
   ],
   "4d7d4a6112f85310": "Répondu",

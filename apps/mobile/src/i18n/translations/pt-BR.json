@@ -311,6 +311,7 @@
   "2986641f41a54a69": "Desativar quebra automática",
   "c8a123ec7e3693d5": "O que faz sem perguntar",
   "cd5b9b44450869c0": "Ativar quebra automática",
+  "4aa7c0dc860510a2": "Trocar",
   "ee361b7450085f83": "Copiar pré-visualização",
   "537ec701af9e7cd6": "Copiar conteúdo",
   "25dc9ca4a6b85807": "Não foi possível exibir este arquivo",
@@ -631,6 +632,7 @@
   "e2550d1d5f21fd6c": "O código",
   "0dd9c50df357f591": ["Marcar como não lida (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Excluir (", ["count"], ")"],
+  "1d46fe3caed27d03": "Imagem a posicionar",
   "8738fbeb3a1cf5db": [
     [
       "count",
@@ -927,6 +929,7 @@
   "8000324897b0612e": "Thread arquivada",
   "ade9e61c4ba82bd0": "Projeto",
   "ba3fa151a0d1cbad": "Carregar comentários mais antigos",
+  "566f3f27c3b7bed1": "Manter",
   "0973e04154d07e98": "Nada aconteceu aqui ainda.",
   "76a4114404a71d1e": "Alguém",
   "8766d8fd086c8040": "Detalhes da issue",
@@ -975,6 +978,7 @@
   "5e187b57c02408b8": "Issues atribuídas a mim",
   "4414a8cc89aee2a4": "Filtrar por estado",
   "f2fd6e03515d9abc": "Filtrar por envolvimento",
+  "c7ec91ef1c281aab": "Adicionar uma imagem",
   "7a821793d52b4864": ["Rótulos ", ["count"]],
   "4ca6604763ab9ec4": "Responsável",
   "259ecde6f0782070": "Ordenar issues",
@@ -1298,6 +1302,7 @@
   "dc7b9a7105f8a050": "Sem revisões",
   "22e86c320ddd2541": "Todas as verificações",
   "d82c798dc86b7efd": "Passando",
+  "d5a9391896b94fa2": "Esta imagem é grande demais.",
   "cc499174112e9433": "Falhando",
   "17b859921fce5ab1": "Criados mais recentemente",
   "093d5b4900e8179d": "Atualizados há mais tempo",
@@ -1315,6 +1320,7 @@
   "2f268cdafba84d0a": "Eu",
   "5d330bbc9723eef1": "Ambiente",
   "db75c621532c2eac": "Estado",
+  "2567ae478180f385": "Tamanho",
   "1a855e24dac40594": "Envolvimento",
   "a1e1ea84c3e2f563": "Mensagem",
   "7bfe6d72241ff293": "Filtros",
@@ -3136,7 +3142,15 @@
   "6584426816280685": "Ambiente não conectado",
   "70db8b135e278033": "Não foi possível carregar as chaves · Tentar novamente",
   "ba58854bab834273": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ]
   ],
   "6c91097864a2f81e": "Verificando chaves de API…",
   "f48e45a740513248": ["O áudio é enviado por ", ["environment"], " usando a chave de API dele."],
@@ -3537,6 +3551,7 @@
   "3751256d2cd6d469": "Copiar caminho completo",
   "a8d56811af708de0": "Copiar caminho relativo",
   "dc739255cb39d311": "Abrir no visualizador de arquivos",
+  "4be14dddca9d7a91": "Remover",
   "9fe86c1eda93d28b": ["Imagem indisponível. ", ["detail"]],
   "b0869ddd3f0cf8c2": "Esta conexão não consegue ler arquivos do host. Pareie novamente com um novo link para vê-lo.",
   "bd07c6957afd1119": "Não foi possível carregar o trabalho do subagente.",
@@ -3590,7 +3605,11 @@
     [
       "term",
       "select",
-      { "cr": "Solicitação de alteração", "mr": "Merge request", "other": "Pull request" }
+      {
+        "cr": "Solicitação de alteração",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
     ],
     " #",
     ["number"]
@@ -3599,7 +3618,11 @@
     [
       "term",
       "select",
-      { "cr": "Solicitação de alteração", "mr": "Merge request", "other": "Pull request" }
+      {
+        "cr": "Solicitação de alteração",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
     ],
     " #",
     ["number"],
@@ -4916,6 +4939,7 @@
   ],
   "911942606f91a955": "o serviço",
   "c1d271399b06019d": [["service"], " não informou se esta etapa foi concluída."],
+  "5bbafa403795c1db": "Trocar a imagem",
   "7595b3c16551e06c": [
     ["service"],
     " não disse se isso foi feito, e o Yunoo não consegue verificar. Olhe em ",
@@ -10133,6 +10157,7 @@
   "9b207e808b17bba9": "Desvincular pull requests por estado",
   "390ef0d79b238cff": "Verificar os pull requests vinculados",
   "29489e2aaa5dfbda": "Acompanhar um pull request",
+  "a38f2cba7a305880": "Arraste para centralizar.",
   "3d0a4088eec48975": "Parar de acompanhar um pull request",
   "87b82145094d0571": "Escrever guias de revisão",
   "adc6158b841d1e4a": "Ler um guia de revisão",
@@ -10367,6 +10392,7 @@
   "7cbaaa60f257a398": "Tente novamente. Se continuar acontecendo, copie os detalhes para um relatório de bug.",
   "aa068f21963581f9": ["Não foi possível excluir o catálogo local de conexões: ", ["cause"]],
   "4a7775ae5fe46d1b": ["Ambientes ", ["feature"], " só estão disponíveis no app desktop."],
+  "6fc79448c5239cbb": "Não é possível abrir esta imagem. Tente um PNG, um JPEG ou um WebP.",
   "8d312dd412580772": "Reconecte-se a este ambiente e tente novamente.",
   "5cc512fd5cc02f57": "O arquivo local não está disponível.",
   "42c2b330d1501e1d": "O anexo não está disponível.",
@@ -10911,6 +10937,7 @@
   "a6f484c568ee728c": "Reconecte-o em um computador e depois retome aqui.",
   "1ebf9c09bfdb2e61": ["Ela tenta de novo sozinha ", ["when"], "."],
   "a74b1d454b025d9f": "A execução não foi retomada",
+  "dab133a3ab30d8e1": "Posicionar a imagem",
   "77b53a1c71ca3353": "A execução não foi parada",
   "8edaf062169b7629": "Nenhuma resposta chegou",
   "b8e3e98b8ca93ce3": "Veja em que ponto a execução está antes de tentar de novo.",
@@ -12497,7 +12524,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " thread mais antiga"], "other": [["count"], " threads mais antigas"] }
+      {
+        "one": [["count"], " thread mais antiga"],
+        "other": [["count"], " threads mais antigas"]
+      }
     ]
   ],
   "ab4993bda49324a2": "Esta mensagem está arquivada: as execuções continuaram ou foram paradas, ou você a arquivou.",
@@ -15290,14 +15320,20 @@
     [
       "count",
       "plural",
-      { "one": [["names"], " precisa de você"], "other": [["names"], " precisam de você"] }
+      {
+        "one": [["names"], " precisa de você"],
+        "other": [["names"], " precisam de você"]
+      }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      { "one": [["names"], " parou de responder"], "other": [["names"], " pararam de responder"] }
+      {
+        "one": [["names"], " parou de responder"],
+        "other": [["names"], " pararam de responder"]
+      }
     ]
   ],
   "368b2184ebf5b6a5": ["Estou esperando ", ["names"]],
@@ -15318,7 +15354,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " resposta esperada"], "other": [["count"], " respostas esperadas"] }
+      {
+        "one": [["count"], " resposta esperada"],
+        "other": [["count"], " respostas esperadas"]
+      }
     ]
   ],
   "07792407ab4818e8": [
@@ -15345,7 +15384,10 @@
     [
       "count",
       "plural",
-      { "one": ["Mais ", ["count"], " pedido"], "other": ["Mais ", ["count"], " pedidos"] }
+      {
+        "one": ["Mais ", ["count"], " pedido"],
+        "other": ["Mais ", ["count"], " pedidos"]
+      }
     ]
   ],
   "4d7d4a6112f85310": "Respondido",

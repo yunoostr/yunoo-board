@@ -315,6 +315,7 @@
   "2986641f41a54a69": "Wyłącz zawijanie wierszy",
   "c8a123ec7e3693d5": "Co robi bez pytania",
   "cd5b9b44450869c0": "Włącz zawijanie wierszy",
+  "4aa7c0dc860510a2": "Zmień",
   "ee361b7450085f83": "Skopiuj podgląd",
   "537ec701af9e7cd6": "Skopiuj zawartość",
   "25dc9ca4a6b85807": "Couldn't show this file",
@@ -689,6 +690,7 @@
   "e2550d1d5f21fd6c": "Kod",
   "0dd9c50df357f591": ["Oznacz jako nieprzeczytane (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Usuń (", ["count"], ")"],
+  "1d46fe3caed27d03": "Obraz do umieszczenia",
   "8738fbeb3a1cf5db": [
     [
       "count",
@@ -1019,6 +1021,7 @@
   "8000324897b0612e": "Wątek zarchiwizowany",
   "ade9e61c4ba82bd0": "Projekt",
   "ba3fa151a0d1cbad": "Wczytaj starsze komentarze",
+  "566f3f27c3b7bed1": "Zachowaj",
   "0973e04154d07e98": "Nic się tu jeszcze nie wydarzyło.",
   "76a4114404a71d1e": "Ktoś",
   "8766d8fd086c8040": "Szczegóły zgłoszenia",
@@ -1069,6 +1072,7 @@
   "5e187b57c02408b8": "Zgłoszenia przydzielone do mnie",
   "4414a8cc89aee2a4": "Filtruj według stanu",
   "f2fd6e03515d9abc": "Filtruj według udziału",
+  "c7ec91ef1c281aab": "Dodaj obraz",
   "7a821793d52b4864": ["Etykiety ", ["count"]],
   "4ca6604763ab9ec4": "Przydzielony",
   "259ecde6f0782070": "Sortuj zgłoszenia",
@@ -1396,6 +1400,7 @@
   "dc7b9a7105f8a050": "Brak przeglądów",
   "22e86c320ddd2541": "Wszystkie kontrole",
   "d82c798dc86b7efd": "Przechodzą",
+  "d5a9391896b94fa2": "Ten obraz jest za duży.",
   "cc499174112e9433": "Nie przechodzą",
   "17b859921fce5ab1": "Najnowsze",
   "093d5b4900e8179d": "Najstarsze zaktualizowane",
@@ -1413,6 +1418,7 @@
   "2f268cdafba84d0a": "Ja",
   "5d330bbc9723eef1": "Środowisko",
   "db75c621532c2eac": "Stan",
+  "2567ae478180f385": "Rozmiar",
   "1a855e24dac40594": "Udział",
   "a1e1ea84c3e2f563": "Wiadomość",
   "7bfe6d72241ff293": "Filtry",
@@ -3251,7 +3257,15 @@
   "6584426816280685": "Środowisko nie jest połączone",
   "70db8b135e278033": "Nie udało się wczytać kluczy · Ponów",
   "ba58854bab834273": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ]
   ],
   "6c91097864a2f81e": "Sprawdzanie kluczy API…",
   "f48e45a740513248": [
@@ -3672,6 +3686,7 @@
   "3751256d2cd6d469": "Skopiuj pełną ścieżkę",
   "a8d56811af708de0": "Skopiuj ścieżkę względną",
   "dc739255cb39d311": "Otwórz w przeglądarce plików",
+  "4be14dddca9d7a91": "Usuń",
   "9fe86c1eda93d28b": ["Obraz niedostępny. ", ["detail"]],
   "b0869ddd3f0cf8c2": "To połączenie nie może odczytać plików hosta. Sparuj ponownie z nowym linkiem, aby go wyświetlić.",
   "bd07c6957afd1119": "Nie udało się wczytać pracy podagenta.",
@@ -3724,7 +3739,11 @@
     [
       "term",
       "select",
-      { "cr": "Zgłoszenie zmian", "mr": "Merge request", "other": "Pull request" }
+      {
+        "cr": "Zgłoszenie zmian",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
     ],
     " #",
     ["number"]
@@ -3733,7 +3752,11 @@
     [
       "term",
       "select",
-      { "cr": "Zgłoszenie zmian", "mr": "Merge request", "other": "Pull request" }
+      {
+        "cr": "Zgłoszenie zmian",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
     ],
     " #",
     ["number"],
@@ -5077,6 +5100,7 @@
   ],
   "911942606f91a955": "usługa",
   "c1d271399b06019d": [["service"], " nie podaje, czy ten krok się powiódł."],
+  "5bbafa403795c1db": "Zmień obraz",
   "7595b3c16551e06c": [
     ["service"],
     " nie podał, czy to zostało zrobione, a Yunoo nie może tego sprawdzić. Sprawdź w ",
@@ -10943,6 +10967,7 @@
   "9b207e808b17bba9": "Odłącz pull requesty po stanie",
   "390ef0d79b238cff": "Sprawdź podłączone pull requesty",
   "29489e2aaa5dfbda": "Obserwuj pull requesta",
+  "a38f2cba7a305880": "Przeciągnij, aby wyśrodkować.",
   "3d0a4088eec48975": "Przestań obserwować pull requesta",
   "87b82145094d0571": "Napisz przewodniki przeglądu",
   "adc6158b841d1e4a": "Przeczytaj przewodnik przeglądu",
@@ -11179,6 +11204,7 @@
   "7cbaaa60f257a398": "Spróbuj ponownie. Jeśli to się powtarza, skopiuj szczegóły do zgłoszenia błędu.",
   "aa068f21963581f9": ["Nie udało się usunąć lokalnego katalogu połączeń: ", ["cause"]],
   "4a7775ae5fe46d1b": ["Środowiska ", ["feature"], " są dostępne tylko w aplikacji desktopowej."],
+  "6fc79448c5239cbb": "Nie można otworzyć tego obrazu. Spróbuj PNG, JPEG lub WebP.",
   "8d312dd412580772": "Połącz się ponownie z tym środowiskiem i spróbuj ponownie.",
   "5cc512fd5cc02f57": "Lokalny plik jest niedostępny.",
   "42c2b330d1501e1d": "Załącznik jest niedostępny.",
@@ -11921,6 +11947,7 @@
   "a6f484c568ee728c": "Połącz go ponownie na komputerze, a potem wznów tutaj.",
   "1ebf9c09bfdb2e61": ["Ponowi próbę samo ", ["when"], "."],
   "a74b1d454b025d9f": "Uruchomienie nie zostało wznowione",
+  "dab133a3ab30d8e1": "Umieść obraz",
   "77b53a1c71ca3353": "Uruchomienie nie zostało zatrzymane",
   "8edaf062169b7629": "Nie nadeszła odpowiedź",
   "b8e3e98b8ca93ce3": "Zanim spróbujesz ponownie, sprawdź, na jakim etapie jest uruchomienie.",

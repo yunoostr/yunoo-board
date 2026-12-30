@@ -322,6 +322,7 @@
   "2986641f41a54a69": "Zeilenumbruch deaktivieren",
   "c8a123ec7e3693d5": "Was er ohne Nachfrage tut",
   "cd5b9b44450869c0": "Zeilenumbruch aktivieren",
+  "4aa7c0dc860510a2": "Ändern",
   "ee361b7450085f83": "Vorschau kopieren",
   "537ec701af9e7cd6": "Inhalt kopieren",
   "25dc9ca4a6b85807": "Diese Datei kann nicht angezeigt werden",
@@ -645,6 +646,7 @@
   "e2550d1d5f21fd6c": "Der Code",
   "0dd9c50df357f591": ["Als ungelesen markieren (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Löschen (", ["count"], ")"],
+  "1d46fe3caed27d03": "Zu platzierendes Bild",
   "8738fbeb3a1cf5db": [
     [
       "count",
@@ -941,6 +943,7 @@
   "8000324897b0612e": "Archivierter Thread",
   "ade9e61c4ba82bd0": "Projekt",
   "ba3fa151a0d1cbad": "Ältere Kommentare laden",
+  "566f3f27c3b7bed1": "Übernehmen",
   "0973e04154d07e98": "Hier ist noch nichts passiert.",
   "76a4114404a71d1e": "Jemand",
   "8766d8fd086c8040": "Issue-Details",
@@ -989,6 +992,7 @@
   "5e187b57c02408b8": "Mir zugewiesene Issues",
   "4414a8cc89aee2a4": "Nach Status filtern",
   "f2fd6e03515d9abc": "Nach Beteiligung filtern",
+  "c7ec91ef1c281aab": "Bild hinzufügen",
   "7a821793d52b4864": ["Labels ", ["count"]],
   "4ca6604763ab9ec4": "Zugewiesene Person",
   "259ecde6f0782070": "Issues sortieren",
@@ -1310,6 +1314,7 @@
   "dc7b9a7105f8a050": "Keine Reviews",
   "22e86c320ddd2541": "Alle Checks",
   "d82c798dc86b7efd": "Erfolgreich",
+  "d5a9391896b94fa2": "Dieses Bild ist zu groß.",
   "cc499174112e9433": "Fehlgeschlagen",
   "17b859921fce5ab1": "Zuletzt erstellt",
   "093d5b4900e8179d": "Am längsten nicht aktualisiert",
@@ -1327,6 +1332,7 @@
   "2f268cdafba84d0a": "Ich",
   "5d330bbc9723eef1": "Umgebung",
   "db75c621532c2eac": "Status",
+  "2567ae478180f385": "Größe",
   "1a855e24dac40594": "Beteiligung",
   "a1e1ea84c3e2f563": "Nachricht",
   "7bfe6d72241ff293": "Filter",
@@ -3098,7 +3104,15 @@
   "6584426816280685": "Umgebung nicht verbunden",
   "70db8b135e278033": "Schlüssel konnten nicht geladen werden · Erneut versuchen",
   "ba58854bab834273": [
-    ["term", "select", { "cr": "Change Request", "mr": "Merge Request", "other": "Pull Request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change Request",
+        "mr": "Merge Request",
+        "other": "Pull Request"
+      }
+    ]
   ],
   "6c91097864a2f81e": "API-Schlüssel werden geprüft…",
   "f48e45a740513248": ["Audio wird über ", ["environment"], " mit deren API-Schlüssel gesendet."],
@@ -3503,6 +3517,7 @@
   "3751256d2cd6d469": "Vollständigen Pfad kopieren",
   "a8d56811af708de0": "Relativen Pfad kopieren",
   "dc739255cb39d311": "Im Dateibetrachter öffnen",
+  "4be14dddca9d7a91": "Entfernen",
   "9fe86c1eda93d28b": ["Bild nicht verfügbar. ", ["detail"]],
   "b0869ddd3f0cf8c2": "Diese Verbindung kann keine Dateien des Hosts lesen. Kopple erneut mit einem neuen Link, um sie anzuzeigen.",
   "bd07c6957afd1119": "Arbeit des Subagenten konnte nicht geladen werden.",
@@ -3567,7 +3582,11 @@
     [
       "term",
       "select",
-      { "cr": "Änderungsanfrage", "mr": "Merge Request", "other": "Pull Request" }
+      {
+        "cr": "Änderungsanfrage",
+        "mr": "Merge Request",
+        "other": "Pull Request"
+      }
     ],
     " #",
     ["number"],
@@ -4899,6 +4918,7 @@
   ],
   "911942606f91a955": "der Dienst",
   "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],
+  "5bbafa403795c1db": "Bild ändern",
   "7595b3c16551e06c": [
     ["service"],
     " hat nicht gemeldet, ob das erledigt wurde, und Yunoo kann es nicht prüfen. Sehen Sie in ",
@@ -10152,6 +10172,7 @@
   "9b207e808b17bba9": "Verknüpfung von Pull Requests nach Status aufheben",
   "390ef0d79b238cff": "Verknüpfte Pull Requests prüfen",
   "29489e2aaa5dfbda": "Pull Request beobachten",
+  "a38f2cba7a305880": "Ziehen Sie es, um es zu zentrieren.",
   "3d0a4088eec48975": "Beobachtung eines Pull Requests beenden",
   "87b82145094d0571": "Review-Leitfäden schreiben",
   "adc6158b841d1e4a": "Review-Leitfaden lesen",
@@ -10385,6 +10406,7 @@
   "7cbaaa60f257a398": "Versuch es erneut. Wenn es weiterhin passiert, kopiere die Details für einen Fehlerbericht.",
   "aa068f21963581f9": ["Der lokale Verbindungskatalog konnte nicht gelöscht werden: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
+  "6fc79448c5239cbb": "Dieses Bild lässt sich nicht öffnen. Versuchen Sie es mit PNG, JPEG oder WebP.",
   "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
   "5cc512fd5cc02f57": "Die lokale Datei ist nicht verfügbar.",
   "42c2b330d1501e1d": "Der Anhang ist nicht verfügbar.",
@@ -10933,6 +10955,7 @@
   "a6f484c568ee728c": "Verbinden Sie es an einem Computer neu und setzen Sie dann hier fort.",
   "1ebf9c09bfdb2e61": ["Er versucht es von selbst erneut: ", ["when"], "."],
   "a74b1d454b025d9f": "Die Ausführung wurde nicht fortgesetzt",
+  "dab133a3ab30d8e1": "Bild platzieren",
   "77b53a1c71ca3353": "Die Ausführung wurde nicht beendet",
   "8edaf062169b7629": "Es kam keine Antwort",
   "b8e3e98b8ca93ce3": "Sehen Sie nach, wo die Ausführung steht, bevor Sie es erneut versuchen.",
@@ -12540,7 +12563,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " älterer Thread"], "other": [["count"], " ältere Threads"] }
+      {
+        "one": [["count"], " älterer Thread"],
+        "other": [["count"], " ältere Threads"]
+      }
     ]
   ],
   "ab4993bda49324a2": "Diese Nachricht ist abgelegt: Ihre Ausführungen gingen weiter oder wurden gestoppt, oder du hast sie abgelegt.",
@@ -15360,14 +15386,20 @@
     [
       "count",
       "plural",
-      { "one": [["names"], " braucht Sie"], "other": [["names"], " brauchen Sie"] }
+      {
+        "one": [["names"], " braucht Sie"],
+        "other": [["names"], " brauchen Sie"]
+      }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      { "one": [["names"], " reagiert nicht mehr"], "other": [["names"], " reagieren nicht mehr"] }
+      {
+        "one": [["names"], " reagiert nicht mehr"],
+        "other": [["names"], " reagieren nicht mehr"]
+      }
     ]
   ],
   "368b2184ebf5b6a5": ["Ich warte auf ", ["names"]],
@@ -15388,7 +15420,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " Antwort erwartet"], "other": [["count"], " Antworten erwartet"] }
+      {
+        "one": [["count"], " Antwort erwartet"],
+        "other": [["count"], " Antworten erwartet"]
+      }
     ]
   ],
   "07792407ab4818e8": [
@@ -15415,7 +15450,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " weitere Anfrage"], "other": [["count"], " weitere Anfragen"] }
+      {
+        "one": [["count"], " weitere Anfrage"],
+        "other": [["count"], " weitere Anfragen"]
+      }
     ]
   ],
   "4d7d4a6112f85310": "Beantwortet",

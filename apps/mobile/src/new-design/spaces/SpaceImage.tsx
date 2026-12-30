@@ -14,11 +14,13 @@ import type { Icon } from "@tabler/icons-react-native/types";
 import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
 import { SPACE_ICONS } from "@yunoo/contracts";
 import { Image } from "expo-image";
+import { useState } from "react";
 import { type ColorValue, View } from "react-native";
 import { withUniwind } from "uniwind";
 
 import { YUNOO_BRAND_MARK_SOURCE } from "../../components/brandAssets";
 import { AppText } from "../../components/ui/AppText";
+import { useAssetUrl, useSpaceImageUrl } from "../../state/assets";
 import { ND } from "../metrics";
 
 export type SpaceIconName = (typeof SPACE_ICONS)[number];
@@ -69,10 +71,66 @@ export const SpaceGlyph = withUniwind(
   { color: { fromClassName: "colorClassName", styleProperty: "accentColor" } },
 );
 
-const corner = (size: number) => Math.round(size * 0.28);
+/** The corners of a space's picture, as a part of its edge. */
+export const SPACE_IMAGE_RADIUS = 0.28;
+const corner = (size: number) => Math.round(size * SPACE_IMAGE_RADIUS);
 
-/** A space's picture: its icon on its color, or the first letter of its name. */
-export function SpaceImage(props: {
+type PicturedSpace = Pick<ListedSpace, "name" | "color" | "icon" | "image" | "environmentId">;
+
+/** A space's picture: its image, its icon on its color, or the first letter of its name. */
+export function SpaceImage(props: { readonly space: PicturedSpace; readonly size: number }) {
+  const { space, size } = props;
+  const url = useSpaceImageUrl(space.environmentId, space.image);
+  // Its icon holds the place until the image is there.
+  return url === null ? (
+    <SpaceMark space={space} size={size} />
+  ) : (
+    <SpacePicture uri={url} size={size} />
+  );
+}
+
+/** A space's image drawn large, sharper than the copy kept on this device once it answers. */
+export function LargeSpaceImage(props: { readonly space: PicturedSpace; readonly size: number }) {
+  const { environmentId, image } = props.space;
+  const whole = useAssetUrl(
+    image === undefined ? null : environmentId,
+    image === undefined ? null : { _tag: "space-image", image },
+  );
+  const [shown, setShown] = useState<string | null>(null);
+  return (
+    <View style={{ width: props.size, height: props.size }}>
+      {whole !== null && shown === whole ? null : <SpaceImage {...props} />}
+      {whole === null ? null : (
+        <View className="absolute inset-0">
+          <SpacePicture uri={whole} size={props.size} onLoad={() => setShown(whole)} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function SpacePicture(props: {
+  readonly uri: string;
+  readonly size: number;
+  readonly onLoad?: () => void;
+}) {
+  const { size } = props;
+  return (
+    <Image
+      source={props.uri}
+      contentFit="cover"
+      // What this device keeps of an environment leaves with it: nothing more goes on the disk.
+      cachePolicy="memory"
+      accessible={false}
+      accessibilityIgnoresInvertColors
+      {...(props.onLoad === undefined ? {} : { onLoad: props.onLoad })}
+      style={{ width: size, height: size, borderRadius: corner(size) }}
+    />
+  );
+}
+
+/** What a space without an image shows. */
+export function SpaceMark(props: {
   readonly space: Pick<ListedSpace, "name" | "color" | "icon">;
   readonly size: number;
 }) {

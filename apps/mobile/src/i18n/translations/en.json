@@ -311,6 +311,7 @@
   "2986641f41a54a69": "Disable word wrap",
   "c8a123ec7e3693d5": "What it does without asking",
   "cd5b9b44450869c0": "Enable word wrap",
+  "4aa7c0dc860510a2": "Change",
   "ee361b7450085f83": "Copy preview",
   "537ec701af9e7cd6": "Copy contents",
   "25dc9ca4a6b85807": "Couldn't show this file",
@@ -626,6 +627,7 @@
   "e2550d1d5f21fd6c": "The code",
   "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
+  "1d46fe3caed27d03": "Image to place",
   "8738fbeb3a1cf5db": [
     [
       "count",
@@ -922,6 +924,7 @@
   "8000324897b0612e": "Archived thread",
   "ade9e61c4ba82bd0": "Project",
   "ba3fa151a0d1cbad": "Load older comments",
+  "566f3f27c3b7bed1": "Keep",
   "0973e04154d07e98": "Nothing has happened here yet.",
   "76a4114404a71d1e": "Someone",
   "8766d8fd086c8040": "Issue details",
@@ -970,6 +973,7 @@
   "5e187b57c02408b8": "Issues Assigned to Me",
   "4414a8cc89aee2a4": "Filter by state",
   "f2fd6e03515d9abc": "Filter by involvement",
+  "c7ec91ef1c281aab": "Add an image",
   "7a821793d52b4864": ["Labels ", ["count"]],
   "4ca6604763ab9ec4": "Assignee",
   "259ecde6f0782070": "Sort issues",
@@ -1292,6 +1296,7 @@
   "dc7b9a7105f8a050": "No reviews",
   "22e86c320ddd2541": "All checks",
   "d82c798dc86b7efd": "Passing",
+  "d5a9391896b94fa2": "This image is too large.",
   "cc499174112e9433": "Failing",
   "17b859921fce5ab1": "Newest created",
   "093d5b4900e8179d": "Oldest updated",
@@ -1309,6 +1314,7 @@
   "2f268cdafba84d0a": "Me",
   "5d330bbc9723eef1": "Environment",
   "db75c621532c2eac": "State",
+  "2567ae478180f385": "Size",
   "1a855e24dac40594": "Involvement",
   "a1e1ea84c3e2f563": "Message",
   "7bfe6d72241ff293": "Filters",
@@ -3105,7 +3111,15 @@
   "6584426816280685": "Environment not connected",
   "70db8b135e278033": "Could not load keys · Retry",
   "ba58854bab834273": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ]
   ],
   "6c91097864a2f81e": "Checking API keys…",
   "f48e45a740513248": ["Audio is sent through ", ["environment"], " using its API key."],
@@ -3502,6 +3516,7 @@
   "3751256d2cd6d469": "Copy full path",
   "a8d56811af708de0": "Copy relative path",
   "dc739255cb39d311": "Open in file viewer",
+  "4be14dddca9d7a91": "Remove",
   "9fe86c1eda93d28b": ["Image unavailable. ", ["detail"]],
   "b0869ddd3f0cf8c2": "This connection cannot read host files. Pair again with a new link to view it.",
   "bd07c6957afd1119": "Could not load subagent work.",
@@ -3551,12 +3566,28 @@
   "f2f39aa9e6e2816d": "merged",
   "7677de21a6966d57": "closed",
   "097873d204a07603": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " #",
     ["number"]
   ],
   "4bb41c5c2ba63eee": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " #",
     ["number"],
     ", ",
@@ -4838,6 +4869,7 @@
   ],
   "911942606f91a955": "the service",
   "c1d271399b06019d": [["service"], " did not say whether this went through."],
+  "5bbafa403795c1db": "Change the image",
   "7595b3c16551e06c": [
     ["service"],
     " did not say whether this was done, and Yunoo cannot check it. Look in ",
@@ -9985,6 +10017,7 @@
   "9b207e808b17bba9": "Unlink pull requests by state",
   "390ef0d79b238cff": "Check linked pull requests",
   "29489e2aaa5dfbda": "Watch a pull request",
+  "a38f2cba7a305880": "Drag it to center it.",
   "3d0a4088eec48975": "Stop watching a pull request",
   "87b82145094d0571": "Write review guides",
   "adc6158b841d1e4a": "Read a review guide",
@@ -10219,6 +10252,7 @@
   "7cbaaa60f257a398": "Try again. If it keeps happening, copy the details for a bug report.",
   "aa068f21963581f9": ["Could not delete the local connection catalog: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], " environments are only available in the desktop app."],
+  "6fc79448c5239cbb": "This image can't be opened. Try a PNG, a JPEG or a WebP.",
   "8d312dd412580772": "Reconnect to this environment and try again.",
   "5cc512fd5cc02f57": "The local file is unavailable.",
   "42c2b330d1501e1d": "The attachment is unavailable.",
@@ -10753,6 +10787,7 @@
   "a6f484c568ee728c": "Reconnect it on a computer, then resume here.",
   "1ebf9c09bfdb2e61": ["It tries again by itself ", ["when"], "."],
   "a74b1d454b025d9f": "The run was not resumed",
+  "dab133a3ab30d8e1": "Place the image",
   "77b53a1c71ca3353": "The run was not stopped",
   "8edaf062169b7629": "No answer came",
   "b8e3e98b8ca93ce3": "Look at where the run is before you try again.",
@@ -12278,7 +12313,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " older thread"], "other": [["count"], " older threads"] }
+      {
+        "one": [["count"], " older thread"],
+        "other": [["count"], " older threads"]
+      }
     ]
   ],
   "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
@@ -15028,13 +15066,23 @@
   ],
   "01e0d41be6d964b8": "Workflow files are not paused: they are stopped from their own page.",
   "9a19587375907c0b": [
-    ["count", "plural", { "one": [["names"], " needs you"], "other": [["names"], " need you"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " needs you"],
+        "other": [["names"], " need you"]
+      }
+    ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      { "one": [["names"], " stopped responding"], "other": [["names"], " stopped responding"] }
+      {
+        "one": [["names"], " stopped responding"],
+        "other": [["names"], " stopped responding"]
+      }
     ]
   ],
   "368b2184ebf5b6a5": ["I'm waiting for ", ["names"]],
@@ -15055,28 +15103,40 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " reply expected"], "other": [["count"], " replies expected"] }
+      {
+        "one": [["count"], " reply expected"],
+        "other": [["count"], " replies expected"]
+      }
     ]
   ],
   "07792407ab4818e8": [
     [
       "count",
       "plural",
-      { "one": [["count"], " more reply expected"], "other": [["count"], " more replies expected"] }
+      {
+        "one": [["count"], " more reply expected"],
+        "other": [["count"], " more replies expected"]
+      }
     ]
   ],
   "ec5558620979af56": [
     [
       "count",
       "plural",
-      { "one": [["count"], " other bot replied"], "other": [["count"], " other bots replied"] }
+      {
+        "one": [["count"], " other bot replied"],
+        "other": [["count"], " other bots replied"]
+      }
     ]
   ],
   "4f4cef7b1250a4ca": [
     [
       "count",
       "plural",
-      { "one": [["count"], " other request"], "other": [["count"], " other requests"] }
+      {
+        "one": [["count"], " other request"],
+        "other": [["count"], " other requests"]
+      }
     ]
   ],
   "4d7d4a6112f85310": "Replied",
@@ -15089,7 +15149,10 @@
     [
       "count",
       "plural",
-      { "one": ["No news for ", ["count"], " min"], "other": ["No news for ", ["count"], " min"] }
+      {
+        "one": ["No news for ", ["count"], " min"],
+        "other": ["No news for ", ["count"], " min"]
+      }
     ]
   ],
   "c80cc4f1a88177d6": [["name"], " no longer has to reply"],

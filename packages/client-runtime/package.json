@@ -140,6 +140,10 @@
       "types": "./src/projectFaviconCache.ts",
       "default": "./src/projectFaviconCache.ts"
     },
+    "./space-image-placing": {
+      "types": "./src/spaceImagePlacing.ts",
+      "default": "./src/spaceImagePlacing.ts"
+    },
     "./message-reply": {
       "types": "./src/messageReply.ts",
       "default": "./src/messageReply.ts"

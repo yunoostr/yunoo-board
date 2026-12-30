@@ -311,6 +311,7 @@
   "2986641f41a54a69": "Desactivar ajuste de palabras",
   "c8a123ec7e3693d5": "Lo que hace sin preguntar",
   "cd5b9b44450869c0": "Activar ajuste de palabras",
+  "4aa7c0dc860510a2": "Cambiar",
   "ee361b7450085f83": "Copiar vista previa",
   "537ec701af9e7cd6": "Copiar contenido",
   "25dc9ca4a6b85807": "No se pudo mostrar este archivo",
@@ -631,6 +632,7 @@
   "e2550d1d5f21fd6c": "El código",
   "0dd9c50df357f591": ["Marcar como no leído (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Eliminar (", ["count"], ")"],
+  "1d46fe3caed27d03": "Imagen que colocar",
   "8738fbeb3a1cf5db": [
     [
       "count",
@@ -927,6 +929,7 @@
   "8000324897b0612e": "Hilo archivado",
   "ade9e61c4ba82bd0": "Proyecto",
   "ba3fa151a0d1cbad": "Cargar comentarios anteriores",
+  "566f3f27c3b7bed1": "Conservar",
   "0973e04154d07e98": "Aquí no ha pasado nada todavía.",
   "76a4114404a71d1e": "Alguien",
   "8766d8fd086c8040": "Detalles de la incidencia",
@@ -975,6 +978,7 @@
   "5e187b57c02408b8": "Issues asignadas a mí",
   "4414a8cc89aee2a4": "Filtrar por estado",
   "f2fd6e03515d9abc": "Filtrar por participación",
+  "c7ec91ef1c281aab": "Añadir una imagen",
   "7a821793d52b4864": ["Etiquetas ", ["count"]],
   "4ca6604763ab9ec4": "Asignado",
   "259ecde6f0782070": "Ordenar issues",
@@ -1298,6 +1302,7 @@
   "dc7b9a7105f8a050": "Sin revisiones",
   "22e86c320ddd2541": "Todas las comprobaciones",
   "d82c798dc86b7efd": "Correctas",
+  "d5a9391896b94fa2": "Esta imagen pesa demasiado.",
   "cc499174112e9433": "Con fallos",
   "17b859921fce5ab1": "Creadas más recientemente",
   "093d5b4900e8179d": "Actualizadas hace más tiempo",
@@ -1315,6 +1320,7 @@
   "2f268cdafba84d0a": "Yo",
   "5d330bbc9723eef1": "Entorno",
   "db75c621532c2eac": "Estado",
+  "2567ae478180f385": "Tamaño",
   "1a855e24dac40594": "Participación",
   "a1e1ea84c3e2f563": "Mensaje",
   "7bfe6d72241ff293": "Filtros",
@@ -3135,7 +3141,15 @@
   "6584426816280685": "Entorno no conectado",
   "70db8b135e278033": "No se pudieron cargar las claves · Reintentar",
   "ba58854bab834273": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ]
   ],
   "6c91097864a2f81e": "Comprobando claves de API…",
   "f48e45a740513248": ["El audio se envía a través de ", ["environment"], " con su clave de API."],
@@ -3536,6 +3550,7 @@
   "3751256d2cd6d469": "Copiar ruta completa",
   "a8d56811af708de0": "Copiar ruta relativa",
   "dc739255cb39d311": "Abrir en el visor de archivos",
+  "4be14dddca9d7a91": "Quitar",
   "9fe86c1eda93d28b": ["Imagen no disponible. ", ["detail"]],
   "b0869ddd3f0cf8c2": "Esta conexión no puede leer archivos del host. Vuelve a emparejar con un enlace nuevo para verlo.",
   "bd07c6957afd1119": "No se pudo cargar el trabajo del subagente.",
@@ -3589,7 +3604,11 @@
     [
       "term",
       "select",
-      { "cr": "Solicitud de cambios", "mr": "Merge request", "other": "Pull request" }
+      {
+        "cr": "Solicitud de cambios",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
     ],
     " #",
     ["number"]
@@ -3598,7 +3617,11 @@
     [
       "term",
       "select",
-      { "cr": "Solicitud de cambios", "mr": "Merge request", "other": "Pull request" }
+      {
+        "cr": "Solicitud de cambios",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
     ],
     " #",
     ["number"],
@@ -4923,6 +4946,7 @@
   ],
   "911942606f91a955": "el servicio",
   "c1d271399b06019d": [["service"], " no dijo si este paso se completó."],
+  "5bbafa403795c1db": "Cambiar la imagen",
   "7595b3c16551e06c": [
     ["service"],
     " no ha dicho si se hizo, y Yunoo no puede comprobarlo. Mire en ",
@@ -10152,6 +10176,7 @@
   "9b207e808b17bba9": "Desvincular pull requests por estado",
   "390ef0d79b238cff": "Consultar las pull requests vinculadas",
   "29489e2aaa5dfbda": "Seguir una pull request",
+  "a38f2cba7a305880": "Arrástrela para centrarla.",
   "3d0a4088eec48975": "Dejar de seguir una pull request",
   "87b82145094d0571": "Escribir guías de revisión",
   "adc6158b841d1e4a": "Leer una guía de revisión",
@@ -10390,6 +10415,7 @@
     ["feature"],
     " solo están disponibles en la app de escritorio."
   ],
+  "6fc79448c5239cbb": "No se puede abrir esta imagen. Pruebe con un PNG, un JPEG o un WebP.",
   "8d312dd412580772": "Vuelve a conectarte a este entorno e inténtalo de nuevo.",
   "5cc512fd5cc02f57": "El archivo local no está disponible.",
   "42c2b330d1501e1d": "El adjunto no está disponible.",
@@ -10936,6 +10962,7 @@
   "a6f484c568ee728c": "Vuelve a conectarlo en un ordenador y luego reanuda aquí.",
   "1ebf9c09bfdb2e61": ["Vuelve a intentarlo por sí sola ", ["when"], "."],
   "a74b1d454b025d9f": "La ejecución no se ha reanudado",
+  "dab133a3ab30d8e1": "Colocar la imagen",
   "77b53a1c71ca3353": "La ejecución no se ha detenido",
   "8edaf062169b7629": "No llegó ninguna respuesta",
   "b8e3e98b8ca93ce3": "Mira en qué punto está la ejecución antes de volver a intentarlo.",
@@ -12511,7 +12538,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " hilo más antiguo"], "other": [["count"], " hilos más antiguos"] }
+      {
+        "one": [["count"], " hilo más antiguo"],
+        "other": [["count"], " hilos más antiguos"]
+      }
     ]
   ],
   "ab4993bda49324a2": "Este mensaje está archivado: sus ejecuciones continuaron o se detuvieron, o lo archivaste tú.",
@@ -15303,14 +15333,20 @@
     [
       "count",
       "plural",
-      { "one": [["names"], " te necesita"], "other": [["names"], " te necesitan"] }
+      {
+        "one": [["names"], " te necesita"],
+        "other": [["names"], " te necesitan"]
+      }
     ]
   ],
   "ddb2b6bb88635af3": [
     [
       "count",
       "plural",
-      { "one": [["names"], " ya no responde"], "other": [["names"], " ya no responden"] }
+      {
+        "one": [["names"], " ya no responde"],
+        "other": [["names"], " ya no responden"]
+      }
     ]
   ],
   "368b2184ebf5b6a5": ["Espero a ", ["names"]],
@@ -15331,7 +15367,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " respuesta esperada"], "other": [["count"], " respuestas esperadas"] }
+      {
+        "one": [["count"], " respuesta esperada"],
+        "other": [["count"], " respuestas esperadas"]
+      }
     ]
   ],
   "07792407ab4818e8": [
@@ -15348,14 +15387,20 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " bot más respondió"], "other": [["count"], " bots más respondieron"] }
+      {
+        "one": [["count"], " bot más respondió"],
+        "other": [["count"], " bots más respondieron"]
+      }
     ]
   ],
   "4f4cef7b1250a4ca": [
     [
       "count",
       "plural",
-      { "one": [["count"], " petición más"], "other": [["count"], " peticiones más"] }
+      {
+        "one": [["count"], " petición más"],
+        "other": [["count"], " peticiones más"]
+      }
     ]
   ],
   "4d7d4a6112f85310": "Respondido",

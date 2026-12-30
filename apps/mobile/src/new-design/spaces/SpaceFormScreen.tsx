@@ -1,3 +1,4 @@
+import { useAtom } from "@effect/atom-react";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import {
   type ListedSpace,
@@ -17,7 +18,7 @@ import {
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react-native";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
@@ -41,11 +42,21 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import { ND } from "../metrics";
+import { NdIcon } from "../NdIcon";
 import { NdPageActions, NdPill } from "../NdPill";
 import { NdRow, NdSectionTitle } from "../NdRow";
 import { NdText, useNewDesignTextStyle } from "../NdText";
-import { knownSpaceIcon, SpaceGlyph, SpaceImage, spaceLetter } from "./SpaceImage";
+import { keptSpaceImageAtom } from "./space-picture";
+import {
+  knownSpaceIcon,
+  LargeSpaceImage,
+  SpaceGlyph,
+  spaceLetter,
+  SpaceMark,
+  SpacePicture,
+} from "./SpaceImage";
 import { spaceNameProblem } from "./spaces.logic";
+import { usePickPicture } from "./usePickPicture";
 import { useSpaceOrder, useSpaceOutcome } from "./useSpaceActions";
 
 const isSpaceRejectedError = Schema.is(SpaceRejectedError);
@@ -57,6 +68,7 @@ type SpaceFormParams = {
 
 const NAME_MAX_LENGTH = 64;
 const GAP = 4;
+const PICTURE = 104;
 
 function useColorNames(): Readonly<Record<(typeof SPACE_COLORS)[number], string>> {
   const gt = useGT();
@@ -194,6 +206,9 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
   );
   const [color, setColor] = useState<string>(firstColor);
   const [icon, setIcon] = useState<string | null>(edited?.icon ?? null);
+  const formId = useId();
+  const [image, setImage] = useAtom(keptSpaceImageAtom(formId));
+  const pick = usePickPicture();
   const [chosen, setChosen] = useState<ReadonlyArray<BotId>>(before);
   const [submitted, setSubmitted] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -202,6 +217,8 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
   const running = useRef(false);
 
   const isDefault = edited?.isDefault === true;
+  const hasImage = image === undefined ? edited?.image !== undefined : image !== null;
+  const newImage = image === null && edited?.image === undefined ? undefined : image;
   const name = typed.trim();
   const others = spaces.filter((space) => space.id !== edited?.id);
   const problem = refused === name ? "taken" : spaceNameProblem(name, others, isDefault);
@@ -214,6 +231,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
     name !== (edited?.name ?? "") ||
     color !== firstColor ||
     icon !== (edited?.icon ?? null) ||
+    newImage !== undefined ||
     addBots.length + removeBots.length > 0;
   const leave = useDiscardGuard({
     dirty,
@@ -237,7 +255,13 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
     if (edited === null) {
       const result = await create({
         environmentId: at,
-        input: { name, color, icon, ...(chosen.length === 0 ? {} : { addBots: chosen }) },
+        input: {
+          name,
+          color,
+          icon,
+          ...(typeof image === "string" ? { image } : {}),
+          ...(chosen.length === 0 ? {} : { addBots: chosen }),
+        },
       });
       if (failed(result, gt`Could not create ${{ space: name }}`)) return false;
       if (result._tag !== "Success") return false;
@@ -250,6 +274,7 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
       ...(name === edited.name ? {} : { name: name === "" ? null : name }),
       ...(color === edited.color ? {} : { color }),
       ...(icon === edited.icon ? {} : { icon }),
+      ...(newImage === undefined ? {} : { image: newImage }),
       ...(addBots.length === 0 ? {} : { addBots }),
       ...(removeBots.length === 0 ? {} : { removeBots }),
     };
@@ -271,6 +296,13 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
     running.current = false;
     setBusy(false);
     if (saved) leave();
+  };
+
+  const importImage = async () => {
+    const picture = await pick();
+    // The person may have left while the picture was opened.
+    if (picture === null || !navigation.isFocused()) return;
+    navigation.navigate("PlaceSpaceImage", { formId, picture });
   };
 
   const knownIcon = knownSpaceIcon(icon);
@@ -314,7 +346,27 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
           contentContainerStyle={{ paddingTop: 8, paddingBottom: 16 }}
         >
           <View className="items-center">
-            <SpaceImage space={{ name, color, icon }} size={104} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={hasImage ? gt`Change the image` : gt`Add an image`}
+              disabled={busy}
+              onPress={() => void importImage()}
+              className="active:opacity-55"
+            >
+              {typeof image === "string" ? (
+                <SpacePicture uri={image} size={PICTURE} />
+              ) : edited !== null && hasImage ? (
+                <LargeSpaceImage space={edited} size={PICTURE} />
+              ) : (
+                <SpaceMark space={{ name, color, icon }} size={PICTURE} />
+              )}
+              <View
+                className="absolute items-center justify-center rounded-full border-nd-canvas bg-nd-fill"
+                style={{ width: 46, height: 46, right: -12, bottom: -12, borderWidth: 4 }}
+              >
+                <NdIcon name="photo" size={20} tintColorClassName="accent-nd-fill-text" />
+              </View>
+            </Pressable>
           </View>
           <AppTextInput
             ref={nameRef}
@@ -351,64 +403,83 @@ export function SpaceFormScreen({ route }: StaticScreenProps<SpaceFormParams | u
                 : gt`Give this space a name.`}
             </NdText>
           )}
-          <View style={{ height: 18 }} />
-          <Grid columns={5} label={gt`Color`} role="radiogroup">
-            {SPACE_COLORS.map((value) => (
-              <Cell
-                key={value}
-                role="radio"
-                label={colorNames[value]}
-                chosen={value === color}
-                height={ND.touch}
-                disabled={busy}
-                onPress={() => setColor(value)}
-              >
-                <View
-                  className="rounded-full"
-                  style={{ width: 28, height: 28, backgroundColor: value }}
-                />
-              </Cell>
-            ))}
-          </Grid>
-          <View style={{ height: 20 }} />
-          <Grid columns={6} label={gt`Icon`} role="radiogroup">
-            {[
-              <Cell
-                key="letter"
-                role="radio"
-                label={gt`First letter`}
-                chosen={knownIcon === null}
-                height={48}
-                disabled={busy}
-                onPress={() => setIcon(null)}
-              >
-                <NdText
-                  weight="semibold"
-                  className={knownIcon === null ? "text-nd-fill-text" : "text-nd-muted"}
-                  allowFontScaling={false}
-                >
-                  {spaceLetter(name)}
-                </NdText>
-              </Cell>,
-              ...SPACE_ICONS.map((value) => (
-                <Cell
-                  key={value}
-                  role="radio"
-                  label={iconNames[value]}
-                  chosen={value === knownIcon}
-                  height={48}
-                  disabled={busy}
-                  onPress={() => setIcon(value)}
-                >
-                  <SpaceGlyph
-                    icon={value}
-                    size={ND.icon}
-                    colorClassName={value === knownIcon ? "accent-nd-fill-text" : "accent-nd-muted"}
-                  />
-                </Cell>
-              )),
-            ]}
-          </Grid>
+          <View style={{ height: 14 }} />
+          {hasImage ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => setImage(null)}
+              className="self-center justify-center active:opacity-55"
+              style={{ minHeight: ND.touch, paddingHorizontal: ND.gutter }}
+            >
+              <NdText className="text-nd-muted">
+                {gt({ context: "button, takes the image of a space away" })`Remove`}
+              </NdText>
+            </Pressable>
+          ) : (
+            <>
+              <View style={{ height: 4 }} />
+              <Grid columns={5} label={gt`Color`} role="radiogroup">
+                {SPACE_COLORS.map((value) => (
+                  <Cell
+                    key={value}
+                    role="radio"
+                    label={colorNames[value]}
+                    chosen={value === color}
+                    height={ND.touch}
+                    disabled={busy}
+                    onPress={() => setColor(value)}
+                  >
+                    <View
+                      className="rounded-full"
+                      style={{ width: 28, height: 28, backgroundColor: value }}
+                    />
+                  </Cell>
+                ))}
+              </Grid>
+              <View style={{ height: 20 }} />
+              <Grid columns={6} label={gt`Icon`} role="radiogroup">
+                {[
+                  <Cell
+                    key="letter"
+                    role="radio"
+                    label={gt`First letter`}
+                    chosen={knownIcon === null}
+                    height={48}
+                    disabled={busy}
+                    onPress={() => setIcon(null)}
+                  >
+                    <NdText
+                      weight="semibold"
+                      className={knownIcon === null ? "text-nd-fill-text" : "text-nd-muted"}
+                      allowFontScaling={false}
+                    >
+                      {spaceLetter(name)}
+                    </NdText>
+                  </Cell>,
+                  ...SPACE_ICONS.map((value) => (
+                    <Cell
+                      key={value}
+                      role="radio"
+                      label={iconNames[value]}
+                      chosen={value === knownIcon}
+                      height={48}
+                      disabled={busy}
+                      onPress={() => setIcon(value)}
+                    >
+                      <SpaceGlyph
+                        icon={value}
+                        size={ND.icon}
+                        colorClassName={
+                          value === knownIcon ? "accent-nd-fill-text" : "accent-nd-muted"
+                        }
+                      />
+                    </Cell>
+                  )),
+                ]}
+              </Grid>
+            </>
+          )}
           {edited === null && editable.length > 1 ? (
             <View style={{ marginTop: 14 }}>
               <Menu
