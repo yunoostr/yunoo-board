@@ -1,0 +1,89 @@
+import { botLineMessage } from "@yunoo/client-runtime/state/botStatus";
+import { completeBotLayout, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
+import type { Bot, BotGroupId, BotId, BotLayout, EnvironmentId } from "@yunoo/contracts";
+
+import type { BotsListItem } from "../../features/bots/bots-list.logic";
+import type { DirectoryBot } from "../../state/bot-directory.logic";
+
+interface AwayMachine {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}
+
+export type DiscussionItem =
+  | BotsListItem
+  /** A machine short of memory, disk or processor. */
+  | { readonly type: "pressure"; readonly key: string }
+  /** One machine that does not answer, or all of them once they are many. */
+  | { readonly type: "away"; readonly key: string; readonly machines: ReadonlyArray<AwayMachine> };
+
+const MAX_SEPARATE_MACHINES = 2;
+
+/** The list with what is wrong with the machines above it; a search shows only what it found. */
+export function discussionItems(input: {
+  readonly items: ReadonlyArray<BotsListItem>;
+  readonly pressure: boolean;
+  readonly away: ReadonlyArray<AwayMachine>;
+  readonly searching: boolean;
+}): ReadonlyArray<DiscussionItem> {
+  if (input.searching) return input.items;
+  const { away } = input;
+  const rows: ReadonlyArray<DiscussionItem> =
+    away.length > MAX_SEPARATE_MACHINES
+      ? [{ type: "away", key: "away", machines: away }]
+      : away.map((machine) => ({
+          type: "away",
+          key: `away:${machine.environmentId}`,
+          machines: [machine],
+        }));
+  return [
+    ...(input.pressure ? [{ type: "pressure", key: "pressure" } as const] : []),
+    ...rows,
+    ...input.items,
+  ];
+}
+
+/** What a bot last said, or its role; its face says its state, so no word does. */
+export function discussionLine(entry: DirectoryBot, showEnvironment: boolean): string {
+  const message = botLineMessage({
+    message: entry.latestMessage?.text ?? null,
+    role: entry.bot.role,
+    hasLead: false,
+  });
+  return [showEnvironment ? entry.environmentLabel : "", message].filter(Boolean).join(" · ");
+}
+
+/** Whether two readings of a bot draw the same row: the directory is rebuilt at each word written. */
+export function sameDiscussion(left: DirectoryBot, right: DirectoryBot): boolean {
+  return (
+    left === right ||
+    (left.environmentId === right.environmentId &&
+      left.environmentLabel === right.environmentLabel &&
+      left.bot === right.bot &&
+      left.mood === right.mood &&
+      left.latestMessage?.text === right.latestMessage?.text &&
+      left.latestMessage?.at === right.latestMessage?.at &&
+      left.activityAt === right.activityAt &&
+      left.unread === right.unread &&
+      left.waiting?.count === right.waiting?.count &&
+      left.offline === right.offline &&
+      left.away === right.away &&
+      left.fromCache === right.fromCache)
+  );
+}
+
+/** The group a bot is in, or null. */
+export const groupOf = (layout: BotLayout, botId: BotId): BotGroupId | null =>
+  layout.groups.find((group) => group.botIds.includes(botId))?.id ?? null;
+
+/** The layout with the bot last in a group, or last outside any for null; null when it is there already. */
+export function putInGroup(
+  bots: ReadonlyArray<Pick<Bot, "id">>,
+  layout: BotLayout,
+  botId: BotId,
+  groupId: BotGroupId | null,
+): BotLayout | null {
+  if (groupOf(layout, botId) === groupId) return null;
+  if (groupId !== null && !layout.groups.some((group) => group.id === groupId)) return null;
+  return moveBotInLayout(completeBotLayout(bots, layout), botId, groupId, Infinity);
+}

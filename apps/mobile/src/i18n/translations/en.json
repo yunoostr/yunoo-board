@@ -15400,5 +15400,11 @@
   ],
   "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
   "25a02aff339f1fb5": "Delete with working copies",
-  "2280f9324b5b06c6": "Delete with working copy"
+  "2280f9324b5b06c6": "Delete with working copy",
+  "43090dec66974ea1": ["Put ", ["name"], " in"],
+  "62c2e92fffafcb5d": "Its page",
+  "50f91e76f526bd2d": "Put in a group",
+  "8879e4ad81f04a01": "Could not change the bot's group",
+  "36dbc1edd984c2c3": "New group",
+  "b129c2eb00d6eb05": "Create"
 }

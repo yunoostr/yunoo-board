@@ -15759,5 +15759,11 @@
   ],
   "92b9b72e2e61787f": "La copie de travail reste, sauf si vous la supprimez aussi",
   "25a02aff339f1fb5": "Supprimer avec les copies de travail",
-  "2280f9324b5b06c6": "Supprimer avec la copie de travail"
+  "2280f9324b5b06c6": "Supprimer avec la copie de travail",
+  "43090dec66974ea1": ["Mettre ", ["name"], " dans"],
+  "62c2e92fffafcb5d": "Sa page",
+  "50f91e76f526bd2d": "Mettre dans un groupe",
+  "8879e4ad81f04a01": "Impossible de changer le groupe du bot",
+  "36dbc1edd984c2c3": "Nouveau groupe",
+  "b129c2eb00d6eb05": "Créer"
 }

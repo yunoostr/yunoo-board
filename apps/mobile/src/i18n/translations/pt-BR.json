@@ -15697,5 +15697,11 @@
   ],
   "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
   "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
-  "2280f9324b5b06c6": "Excluir com a cópia de trabalho"
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho",
+  "43090dec66974ea1": ["Colocar ", ["name"], " em"],
+  "62c2e92fffafcb5d": "Página do bot",
+  "50f91e76f526bd2d": "Colocar em um grupo",
+  "8879e4ad81f04a01": "Não foi possível mudar o grupo do bot",
+  "36dbc1edd984c2c3": "Novo grupo",
+  "b129c2eb00d6eb05": "Criar"
 }

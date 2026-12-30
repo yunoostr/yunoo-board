@@ -15551,5 +15551,11 @@
   ],
   "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
   "25a02aff339f1fb5": "Ta bort med arbetskopior",
-  "2280f9324b5b06c6": "Ta bort med arbetskopian"
+  "2280f9324b5b06c6": "Ta bort med arbetskopian",
+  "43090dec66974ea1": ["Lägg ", ["name"], " i"],
+  "62c2e92fffafcb5d": "Botens sida",
+  "50f91e76f526bd2d": "Lägg i en grupp",
+  "8879e4ad81f04a01": "Det gick inte att byta botens grupp",
+  "36dbc1edd984c2c3": "Ny grupp",
+  "b129c2eb00d6eb05": "Skapa"
 }
