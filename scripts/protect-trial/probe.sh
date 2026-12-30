@@ -1,47 +1,52 @@
 #!/bin/sh
-# Facts about this macOS, as root on a throwaway runner.
+# As the runner's own account, in its session: what an account reached in several ways gets of it.
 t() { echo "--- $*"; }
-t version; sw_vers; csrutil status; uname -m
-t tools; for c in realpath timeout flock lockf shlock setsid setpriv runuser getent gtimeout perl lsof pgrep pkill dscl sysadminctl dseditgroup chroot visudo git tar brew gh node claude codex; do printf '%s=%s\n' "$c" "$(command -v $c)"; done
-/usr/bin/perl -v | sed -n 2p; sudo -V | head -1; tar --version; id
-grep -n includedir /etc/sudoers; ls -ld /etc/sudoers.d /private/var /private/var/run /opt /opt/homebrew /usr/local/bin /Users /Users/runner /Users/Shared; ls -led /Users/runner
-t uids; dscl . -list /Users UniqueID | awk '$2>=200 && $2<1000' | sort -k2 -n | tail -15; dscl . -list /Groups PrimaryGroupID | awk '$2>=200 && $2<1000'| sort -k2 -n | tail -15
-t create
-dscl . -create /Groups/yunoo-work; dscl . -create /Groups/yunoo-work PrimaryGroupID 498; dscl . -create /Groups/yunoo-work Password '*'
-dscl . -create /Users/yunoo-bots; dscl . -create /Users/yunoo-bots UniqueID 498; dscl . -create /Users/yunoo-bots PrimaryGroupID 498
-dscl . -create /Users/yunoo-bots NFSHomeDirectory /private/var/yunoo-bots; dscl . -create /Users/yunoo-bots UserShell /usr/bin/false; dscl . -create /Users/yunoo-bots IsHidden 1; dscl . -create /Users/yunoo-bots Password '*'; dscl . -create /Users/yunoo-bots RealName 'Yunoo bots'
-id yunoo-bots; dscl . -read /Users/yunoo-bots; dscl . -read /Groups/yunoo-work
-mkdir -m 700 /private/var/yunoo-bots; chown yunoo-bots:yunoo-work /private/var/yunoo-bots
-t loginwindow; defaults read /Library/Preferences/com.apple.loginwindow 2>&1 | head -20
-t owner; sysadminctl -addUser trialowner -password trial-Pass-1 2>&1 | tail -3; createhomedir -c -u trialowner 2>&1 | tail -1; ls -led /Users/trialowner; ls -le /Users/trialowner; id trialowner
-echo secret >/Users/trialowner/a.txt; chown trialowner /Users/trialowner/a.txt; chmod 644 /Users/trialowner/a.txt
-t sudo; printf '%s\n' 'Defaults>yunoo-bots !requiretty, !use_pty, closefrom_override' 'trialowner ALL=(yunoo-bots) NOPASSWD: ALL' >/etc/sudoers.d/yunoo-protect; chmod 440 /etc/sudoers.d/yunoo-protect; visudo -c
-cat >/tmp/in.sh <<'E2'
-id; pwd; env; echo "fd5=$(cat <&5)"
-cat /Users/trialowner/a.txt; ls /Users/trialowner /Users/runner | head -3; ls /Users
-sudo -n true
-( : </dev/tty ) 2>/dev/null && echo tty || echo notty
+as_root() { sudo -n sh -c "$1"; }
+csrutil status; sw_vers -productVersion
+as_root 'dscl . -create /Groups/yunoo-work; dscl . -create /Groups/yunoo-work PrimaryGroupID 498; dscl . -create /Users/yunoo-bots; dscl . -create /Users/yunoo-bots PrimaryGroupID 498;dscl . -create /Users/yunoo-bots NFSHomeDirectory /private/var/yunoo-bots; dscl . -create /Users/yunoo-bots UserShell /usr/bin/false; dscl . -create /Users/yunoo-bots IsHidden 1; dscl . -create /Users/yunoo-bots UniqueID 498; mkdir -p -m 711 /private/var/yunoo-bots; chown yunoo-bots:yunoo-work /private/var/yunoo-bots'
+rule() { printf '%s\n' "$1" 'runner ALL=(yunoo-bots) NOPASSWD: ALL' >/tmp/rule; as_root "install -m 440 -o root -g wheel /tmp/rule /etc/sudoers.d/yunoo-protect"; }
+cat >/tmp/see.sh <<'E2'
+cd /
+way="$1"; h=/private/var/yunoo-bots; HOME=$h; export HOME
+lim() { /usr/bin/perl -e 'alarm shift; exec @ARGV' "$@"; }
+echo "manager=$(launchctl managername) $(launchctl manageruid) id=$(id -un)"
+echo "clipboard=$(lim 5 pbpaste 2>&1)"
+lim 5 launchctl submit -l yunoo.$way -- /usr/bin/touch /tmp/submitted-$way 2>&1
+rm -rf $h/$way.app; mkdir -p $h/$way.app/Contents/MacOS; printf '#!/bin/sh\nid -un >/tmp/app-%s\n' $way >$h/$way.app/Contents/MacOS/run; chmod 755 $h/$way.app/Contents/MacOS/run
+printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>run</string><key>CFBundleIdentifier</key><string>yunoo.trial.%s</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' $way >$h/$way.app/Contents/Info.plist
+lim 8 open $h/$way.app 2>&1 | head -2
+lim 8 osascript -e 'tell application "Finder" to get name of startup disk' 2>&1 | head -2
+lim 8 osascript -e "tell application \"Terminal\" to do script \"id -un >/tmp/term-$way\"" 2>&1 | head -2
+lim 8 screencapture -x $h/$way.png 2>&1 | head -2; ls $h/$way.png 2>&1
+sandbox-exec -p '(version 1)(allow default)' /bin/echo nested-ok 2>&1
+sleep 3; for f in submitted app term; do echo "$f: $(ls -l /tmp/$f-$way 2>&1 | awk '{print $3}') $(cat /tmp/$f-$way 2>/dev/null)"; done
 E2
-chmod 644 /tmp/in.sh; echo five >/tmp/five; chmod 644 /tmp/five
-cd /tmp
-sudo -u trialowner sh -c 'sudo -n -H -C 6 -u yunoo-bots -- /bin/sh /tmp/in.sh 5</tmp/five'
-sudo -u trialowner sh -c 'sudo -n true; echo root=$?'
-t perlids
-/usr/bin/perl -e 'use POSIX; POSIX::setsid(); my($u,$g)=splice @ARGV,0,2; $(=$g; $)="$g $g"; $<=$u; $>=$u; exec @ARGV' 498 498 /usr/bin/env -i PATH=/usr/bin:/bin sh -c 'id; cat /Users/trialowner/a.txt; touch /private/var/yunoo-bots/x && ls -l /private/var/yunoo-bots'
-/usr/bin/perl -e 'my($u,$g)=splice @ARGV,0,2; $(=$g; $)="$g $g"; $<=$u; $>=$u; exec @ARGV' 477 477 /usr/bin/env -i PATH=/usr/bin:/bin sh -c 'id'
-t env-visible
-cp /bin/sleep /private/var/yunoo-bots/mysleep; chmod 755 /private/var/yunoo-bots/mysleep; chmod 711 /private/var/yunoo-bots
-codesign -dv /private/var/yunoo-bots/mysleep 2>&1 | grep -i flags
-bots() { sudo -n -H -u yunoo-bots -- "$@"; }
-bots /bin/sh -c 'cd /; export YUNOO_BOT_RUN=mark-1; /bin/sleep 61 & /private/var/yunoo-bots/mysleep 62 & (perl -e "use POSIX; fork && exit; setsid; exec @ARGV" /bin/sleep 63 &) ; perl -e "sleep 5" & /bin/sh -c "sleep 64; true" & sleep 1; ps -Eww -U yunoo-bots -o pid,ppid,pgid,sess,command; echo ...; ps -Eww -axo pid,command | grep -c YUNOO_BOT_RUN; for p in $(pgrep -u yunoo-bots); do printf "%s sid=" $p; perl -e "print syscall(310, shift)+0, qq(\n)" $p; done; echo comm; ps -U yunoo-bots -o pid,comm; lsof -nP -a -u yunoo-bots -d txt -Fn | grep "^n/" | sort -u | head' 2>&1 | cut -c1-260
-t owner-sees-bots-env; ps -Eww -U yunoo-bots -o pid,command | cut -c1-200 | head -4; sudo -u trialowner ps -Eww -U yunoo-bots -o pid,command | cut -c1-200
-t launchd-domain; launchctl print user/498 2>&1 | head -8; ps -U yunoo-bots -o pid,ppid,command | cut -c1-150
-time launchctl bootout user/498; echo boot=$?; pkill -KILL -u yunoo-bots; sleep 0.5; pgrep -lu yunoo-bots
-t flock; perl -e 'open(F,">&=9") or die; flock(F,6) or exit 1' 9>/private/var/run/yl; echo $?
-( exec 9>/private/var/run/yl; perl -e 'open(F,">&=9") or die; exit(flock(F,6)?0:1)'; echo first=$?; ( exec 9>/private/var/run/yl;  perl -e 'open(F,">&=9") or die; exit(flock(F,6)?0:1)'; echo second=$? ) )
-t fd; echo hi >/tmp/f1; exec 3</tmp/f1; stat -f %d:%i <&3; stat -f %d:%i /tmp/f1; stat -Lf %d:%i /dev/fd/3; perl -e 'my $b="\0"x1024; fcntl(STDIN,50,$b) or die $!; $b=~s/\0.*//s; print "$b\n"' <&3
-t realpath; realpath -e /tmp 2>&1; realpath -- /tmp 2>&1; realpath /nonexist 2>&1; echo $?
-t misc; echo a | xargs -0r echo 2>&1; diff --no-dereference -r /tmp/f1 /tmp/f1; echo diff=$?; mv -T a b 2>&1 | head -1; mv -h a b 2>&1|head -1; cp -R -- /tmp/f1 /tmp/f2; echo cp=$?; date -u +%Y%m%dT%H%M%SZ; install -d -m 0700 -o root -g wheel /tmp/zz; echo inst=$?; mktemp; mktemp -d /tmp/zz/.new.XXXXXX; du -sk /tmp/zz; printf x | cmp -s - /tmp/f1; echo cmp=$?; echo q | tar --null -T - -cf /dev/null 2>&1 | head -2; tar --no-same-owner --no-same-permissions --null --no-recursion --hard-dereference --mode=0600 -cf /dev/null /tmp/f1 2>&1 | head -3; touch -d '-5 minutes' /tmp/zz 2>&1; tr -dc '\000' </dev/null; find /tmp/zz -mmin +1; echo find=$?; chmod u+rwX,go+rX,go-w /tmp/zz; echo chmod=$?
-t tools-as-bots
-for c in "git --version" "xcode-select -p" "xcrun --find swiftc" "swiftc --version" "xcodebuild -version" "xcrun simctl list devices available" "/opt/homebrew/bin/brew --version" "/opt/homebrew/bin/brew list --versions" "/opt/homebrew/bin/gh --version" "/opt/homebrew/bin/node --version" "/usr/local/bin/node --version" "make --version" "clang --version" "python3 --version" "security list-keychains" "security default-keychain" "getconf DARWIN_USER_TEMP_DIR" "ls /Users/runner"; do echo "[$c]"; bots /bin/sh -c "cd /; exec env -i HOME=/private/var/yunoo-bots USER=yunoo-bots PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin $c" 2>&1 | head -4 | cut -c1-200; done
-t tcc; sudo -u runner ls /Users/runner/Documents /Users/runner/Desktop 2>&1 | head -3; ls -ld /Users/runner/Documents; sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,auth_value from access' 2>&1 | head -30
+chmod 644 /tmp/see.sh; echo owners-clipboard | pbcopy
+plainrule='Defaults>yunoo-bots !requiretty, !use_pty, closefrom_override'
+t plain; rule "$plainrule"; sudo -n -H -u yunoo-bots -- /bin/sh /tmp/see.sh plain
+as_root 'printf "auth required pam_deny.so\naccount required pam_permit.so\npassword required pam_deny.so\nsession required pam_launchd.so\n" >/etc/pam.d/yunoo-bots; chmod 444 /etc/pam.d/yunoo-bots'
+t pam; rule "$plainrule, pam_service=yunoo-bots"; sudo -n -H -u yunoo-bots -- /bin/sh /tmp/see.sh pam
+t sandbox; rule "$plainrule"; sudo -n -H -u yunoo-bots -- /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny mach-lookup (global-name-regex #"^com\.apple\.(pasteboard|windowserver|coreservices|CoreServices|lsd|launchservices)"))(deny appleevent-send)(deny lsopen)(deny job-creation)' /bin/sh /tmp/see.sh sandbox
+sudo -n -H -u yunoo-bots -- /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny mach-lookup)(deny appleevent-send)(deny lsopen)(deny job-creation)' /bin/sh -c 'cd; rm -rf g; /usr/bin/git init -q g && cd g && echo a >a && /usr/bin/git add a && /usr/bin/git status --short && id -un'
+t daemon
+cat >/tmp/app.yunoo.bots.plist <<E4
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>Label</key><string>app.yunoo.bots</string><key>UserName</key><string>yunoo-bots</string><key>GroupName</key><string>yunoo-work</string>
+<key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string><string>read -r line; eval "\$line"</string></array>
+<key>SessionCreate</key><true/><key>ProcessType</key><string>Interactive</string><key>inetdCompatibility</key><dict><key>Wait</key><false/></dict>
+<key>Sockets</key><dict><key>run</key><dict><key>SockPathName</key><string>/private/var/run/yunoo-bots.sock</string><key>SockPathOwner</key><integer>$(id -u)</integer><key>SockPathGroup</key><integer>0</integer><key>SockPathMode</key><integer>384</integer></dict></dict>
+</dict></plist>
+E4
+as_root 'install -m 644 -o root -g wheel /tmp/app.yunoo.bots.plist /Library/LaunchDaemons/app.yunoo.bots.plist; launchctl bootstrap system /Library/LaunchDaemons/app.yunoo.bots.plist; echo bootstrap=$?'
+ls -l /private/var/run/yunoo-bots.sock
+ask() { printf '%s\n' "$1" | nc -U /private/var/run/yunoo-bots.sock; }
+ask '/bin/sh /tmp/see.sh daemon 2>&1'
+ask 'id; env; ulimit -n; pwd; ps -o pid,ppid,pgid,sess,command -p $$; launchctl print system/app.yunoo.bots 2>&1 | head -5; umask; ps -axo user,command | grep "^yunoo" | head'
+date +%s; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do ask 'echo ok'; done | sort | uniq -c; date +%s
+for i in 1 2 3 4 5; do ask 'sleep 2; echo par' & done; wait; date +%s
+t others; sudo -n -u nobody nc -U /private/var/run/yunoo-bots.sock </dev/null; echo nobody=$?
+t orphan; ask '(YUNOO_BOT_RUN=m1 /bin/sleep 60 &) ; echo started'; sleep 1; ps -axo user,pid,ppid,pgid,command | grep "sleep 60" | grep -v grep
+t root-as; as_root 'launchctl print user/498 2>&1 | grep -iE "asid|session|creator"; launchctl print system/app.yunoo.bots | head -40; launchctl procinfo $$ | grep -iE "asid|audit|responsible"'
+t bootout; as_root 'launchctl bootout system/app.yunoo.bots; echo $?; rm /Library/LaunchDaemons/app.yunoo.bots.plist'; ls -l /private/var/run/yunoo-bots.sock; ps -axo user,command | grep "^yunoo" | head -5
+t env-hidden; codesign -dv /bin/sleep 2>&1 | grep -i flags; (YUNOO_X=1 /bin/sleep 5 & YUNOO_X=1 /bin/sh -c 'sleep 5; :' & YUNOO_X=1 /usr/bin/perl -e 'sleep 5' & sleep 1;  ps -Eww -U runner -o pid,command | grep YUNOO_X=1 | cut -c1-60)
