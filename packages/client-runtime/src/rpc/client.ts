@@ -110,6 +110,7 @@ export type EnvironmentSubscriptionRpcTag =
 export type EnvironmentStreamCommandRpcTag =
   | typeof WS_METHODS.automationsWaitForCall
   | typeof WS_METHODS.chatGptHandoffSubscribe
+  | typeof WS_METHODS.designReadVersion
   | typeof WS_METHODS.gitRunStackedAction;
 
 export type EnvironmentStreamRpcTag =
