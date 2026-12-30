@@ -68,3 +68,18 @@ it.effect("keeps the folded sections of the automations between two launches", (
     expect(yield* read.pipe(Effect.provide(launch(disk)))).toEqual(["atelier\nnone"]);
   }),
 );
+
+it.effect("knows which threads waited for bots between two launches", () =>
+  Effect.gen(function* () {
+    const disk: { json: string | null } = { json: null };
+    yield* Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      yield* store.savePatch({ threadsWaitingOnBots: ["atelier:planning"] });
+    }).pipe(Effect.provide(launch(disk)));
+    const read = Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      return (yield* store.load).threadsWaitingOnBots;
+    });
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toEqual(["atelier:planning"]);
+  }),
+);

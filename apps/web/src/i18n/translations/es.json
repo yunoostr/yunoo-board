@@ -5531,6 +5531,7 @@
   "81cddad25a0e45f4": "Una ruta del archivo comprimido es demasiado larga para previsualizarla.",
   "a8d5b9d8311f2ff6": "El archivo comprimido descomprimido supera el límite de tamaño o de tasa de compresión de la vista previa.",
   "3f88500d7601f8a7": "Este archivo requiere una contraseña.",
+  "ee8d0f4b925f4ec4": "Este archivo está en la carpeta de los bots protegidos y la protección está desactivada o incompleta. Vuelve a activarla para leer el archivo.",
   "92b38d7625968c1e": "Contraseña incorrecta. Inténtalo de nuevo.",
   "8ef0298ad4b4bc51": "La vista previa no puede abrir archivos con este tipo de cifrado.",
   "87d593f7d18f1d57": "No es un archivo ZIP legible.",
@@ -16222,6 +16223,159 @@
   "41fe38af8bdc565f": "Prompt enlazado listo",
   "714402c8d99aa6d8": "Este hilo ya tiene un borrador. ¿Reemplazarlo por el prompt enlazado?",
   "dde8a7d665e59257": "Reemplazar borrador",
+  "68553df32186312c": [
+    "Falta la conexión de tus bots con ",
+    { "i": 1, "v": "v" },
+    ". Estos bots no pueden trabajar: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "6b04c6f35946050d": "Conectar",
+  "f2eb09d811b6dfb2": [
+    { "i": 1, "v": "v" },
+    " trabaja con acceso completo: puede usar todas tus apps, más allá de lo que le das aquí."
+  ],
+  "fa023bc8decfe428": [
+    { "i": 1, "v": "v" },
+    " trabajan con acceso completo: pueden usar todas tus apps, más allá de lo que les das aquí."
+  ],
+  "c244dbd55b582c1e": "Proteger mis apps",
+  "dcb771f00ca00aa1": "Yunoo aún no puede proteger tus apps en este ordenador.",
+  "49fe75854bf10e34": "Tus apps están protegidas",
+  "849a58adb5d28a99": "¿Desconectar GitHub?",
+  "84b2034bd50f5892": "Tus bots han salido de GitHub",
+  "ee5e328af5b00f7b": "Tus bots siguen trabajando, pero no podrán subir su trabajo hasta que lo conectes de nuevo.",
+  "2dda6b3f9d4c5a49": "Proteger mis apps",
+  "29c4974bc26f1253": "Un bot que ya trabaja pasa a la cuenta oculta en su próximo turno. Lo que inició antes conserva tu cuenta hasta que termine o lo detengas.",
+  "61dddc9a40aa3b8f": "Yunoo crea en este ordenador una cuenta oculta para tus bots. Nunca tendrás que abrirla. Conservan tus proyectos, pero solo usan las apps que les das, incluso con acceso completo.",
+  "dbdd4675884b735d": [
+    "Yunoo crea en ",
+    { "i": 1, "v": "v" },
+    " una cuenta oculta para tus bots. Nunca tendrás que abrirla. Conservan tus proyectos, pero solo usan las apps que les das, incluso con acceso completo."
+  ],
+  "96f51fcc0ae28a13": "Copiar el comando",
+  "05caa741db95a882": "Más tarde",
+  "e26893153ef0ce42": [
+    "No arrancarán: ",
+    { "i": 1, "v": "v" },
+    ". Su proveedor contiene una clave de API o una dirección tuya, en Ajustes, Proveedores."
+  ],
+  "36f1d845f3da6fbc": [
+    "No arrancarán: ",
+    { "i": 1, "v": "v" },
+    ". Los bots protegidos solo funcionan con Claude y Codex."
+  ],
+  "be422bfd102b3837": [
+    "Arrancarán sin algunos ajustes de su proveedor (",
+    { "i": 1, "v": "v" },
+    "): ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "5c001695a4260fea": [
+    "Yunoo no puede leer el archivo de ",
+    { "i": 1, "v": "v" },
+    ", así que no sabe si arrancarán."
+  ],
+  "4e939f20b554e5ad": "Tareas programadas que seguirán funcionando con tu cuenta, aunque quizá las escribió un bot:",
+  "a7bf13c303d4ef90": "En un terminal de este ordenador, ejecuta este comando: pide la contraseña del ordenador. Después esta ventana continúa sola.",
+  "147396b23454f5b2": [
+    "En un terminal de ",
+    { "i": 1, "v": "v" },
+    ", ejecuta este comando: pide la contraseña de ese ordenador. Después esta ventana continúa sola."
+  ],
+  "7aa50076d40ef3ee": "Escribes una vez la contraseña de este ordenador, en su propia ventana. Yunoo nunca la ve.",
+  "a55a2fa5fa7f9df4": [
+    "Alguien escribe una vez la contraseña de ",
+    { "i": 1, "v": "v" },
+    ", en su pantalla. Yunoo nunca la ve."
+  ],
+  "d31d629189bdbfb8": [
+    "Vuelves a conectar ",
+    { "i": 1, "v": "v" },
+    " para tus bots. Todos comparten esa conexión."
+  ],
+  "229e6f119a8db799": "Tus bots ya no usan tus claves SSH: los conectas a GitHub, con todos los repositorios de la cuenta que elijas.",
+  "858f7d9fa54a2f8c": "Comparten una cuenta, así que un bot puede leer los hilos de los demás.",
+  "048f020bf19f6b50": "Yunoo no pudo empezar. No cambió nada: inténtalo de nuevo.",
+  "2a3a62c84f440f20": "Preparando",
+  "a2d8a5e0c66930cb": "Escribe la contraseña de este ordenador",
+  "89358e61b72e7631": ["Escribe la contraseña de ", { "i": 1, "v": "v" }],
+  "c82fd6fe4455d12f": "Protegiendo tus apps",
+  "71b05da7cce05b37": "Yunoo prepara Claude y Codex para tus bots. La primera descarga puede tardar unos minutos. Aún no ha cambiado nada.",
+  "c2c81bfc01a91c88": "Esto continúa aunque cierres esta ventana.",
+  "87cbae391ec76ee3": "Puede que su ventana se haya abierto detrás de Yunoo.",
+  "dfafdf296156f840": ["La ventana que la pide está en la pantalla de ", { "i": 1, "v": "v" }, "."],
+  "4a74e3baeff131d2": "Tus apps no están protegidas",
+  "3078e143c9977f1c": "No se dio la contraseña, así que no cambió nada: tus bots trabajan como antes y, con acceso completo, aún pueden usar todas tus apps.",
+  "f614fd885b8ed7ae": "El ordenador no aceptó esa contraseña, o esa cuenta no puede cambiarlo. No cambió nada: tus bots trabajan como antes.",
+  "0e2988212144170c": "Nadie escribió la contraseña en diez minutos, así que no cambió nada: tus bots trabajan como antes.",
+  "4075d6c8a65eb0a8": "No se pudieron descargar Claude y Codex para tus bots. Comprueba la conexión a internet del ordenador. No cambió nada: tus bots trabajan como antes.",
+  "5406a0237899ac91": "El ordenador no pudo activar la protección. Tus bots trabajan como antes.",
+  "ec84ac117c5dae81": "Cerrar",
+  "9092a1b2355dd4bb": [
+    "Yunoo no puede confirmar que todas las claves de GitHub de tus bots hayan dejado de funcionar. Si aún no lo has hecho, quita «GitHub CLI» de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "tus aplicaciones de GitHub"
+    },
+    ": también cierra la sesión de los que usas tú."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo no puede confirmar que todas las claves de GitHub de tus bots hayan dejado de funcionar. Si aún no lo has hecho, elimina el token que les diste de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "tus tokens de GitHub"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo no puede confirmar que todas las claves de GitHub de tus bots hayan dejado de funcionar. Si aún no lo has hecho, quita «GitHub CLI» de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "tus aplicaciones de GitHub"
+    },
+    ", lo que también cierra la sesión de los que usas tú, y elimina cualquier token que les hayas dado de",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "tus tokens de GitHub"
+    },
+    "."
+  ],
+  "531ba76cfadc99b0": "Qué cubre la protección",
+  "06294a2831b9945b": "Tus bots trabajan con una cuenta oculta del ordenador. No pueden abrir tus archivos ni los de Yunoo, y usan tus apps solo con lo que les das, incluso con acceso completo.",
+  "1d62317b9d6952af": "Qué no cubre",
+  "da773dc4c8fddbfd": "Separa a tus bots de ti, no entre ellos. Comparten una sola cuenta y una sola conexión para Claude, para Codex y para GitHub: un bot puede leer los hilos de los demás.",
+  "0f0d6a57947e146a": "El historial solo muestra lo que pasa por Yunoo. Lo que un bot hace de otra forma, por ejemplo con GitHub en su terminal, no aparece.",
+  "2b7700487bacc73d": "Tus hilos sin bot siguen en tu propia cuenta.",
+  "240d05974f722c1b": "Por ahora solo funciona en Linux.",
+  "ba0cfbf6e9e4c85d": "Copiar los detalles para soporte",
+  "3d02f9cc3237bee9": "No se pudo desconectar GitHub: puede que tus bots aún tengan acceso. Vuelve a intentarlo.",
+  "f8f7f72d105dff1a": "Desde su próximo turno, tus bots usan tus apps con lo que les das, nada más, salvo en lo que iniciaron antes.",
+  "2b459474aae08e6f": "Listo",
+  "77cd103dfe460887": [
+    "Faltan ",
+    { "i": 1, "v": "v" },
+    ". Hasta que estén conectados, estos bots no pueden trabajar: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "21903319f1af5a20": [
+    "Falta ",
+    { "i": 1, "v": "v" },
+    ". Hasta que esté conectado, estos bots no pueden trabajar: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "476ebf05b2f63d29": "Falta GitHub: tus bots trabajan, pero no pueden subir su trabajo hasta que lo conectes.",
   "a5f8407d3022c4c2": "Código",
   "25aabb11cf5057a7": "Pruebas",
   "5adf6b20efd9050f": "Mocks",
@@ -22557,6 +22711,17 @@
   "acceecbca182eb36": "Buscar checkouts",
   "5e169fb3b957638c": "Ámbito de proyectos",
   "3a062e698b951ddc": "Proyecto no disponible",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Ajustes de"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -24308,6 +24473,7 @@
   "009cca2f3dd7fb4d": "Chat",
   "057b5e3a90013be0": "Diffs y pull requests",
   "6cc80e231e32f6d3": "Atajos de teclado",
+  "4aac025c9927ce3a": "Protección de apps",
   "c1d65ff684515b18": "Tareas programadas",
   "6d094f19f872ffda": "Herramientas",
   "bcb7cbc467d9b90a": "Seleccionar",
@@ -24537,6 +24703,7 @@
   "27c0cd860622936f": "Compartir pull requests",
   "83842e5b2c69636a": "Conexión con Composio",
   "a4e03367bbb48e1a": "composio clave api conectar desconectar cambiar apps gmail slack notion bots",
+  "59a1c30f80964144": "proteger mis apps bots cuenta oculta acceso completo claude codex github iniciar sesión reconectar",
   "f820aa6f07a35735": "Proveedores de secretos",
   "59dec694d3e79544": "1password bóveda credenciales clave de api",
   "1530004d22f67c92": "Añadir proveedor de secretos",
@@ -25785,6 +25952,68 @@
   "1169c7b1e8bea9b6": "Desconectar…",
   "321aabe084aaaa04": ["Desconectar ", ["name"], "…"],
   "7ffdac6a3cb79f02": "Termine en su navegador",
+  "9e222167f632a862": ["Pega el código que te da ", { "i": 1, "v": "v" }],
+  "9fb0ca26c26e1b74": ["La página de ", { "i": 1, "v": "v" }, " no se abrió. Inténtalo de nuevo."],
+  "f48788ad8e13756e": "El código no llegó a Yunoo. Inténtalo de nuevo.",
+  "7dbf56c72df286e7": "No se pudo conectar GitHub. El ordenador donde funciona Yunoo necesita GitHub CLI 2.106 o posterior, instalado para todas sus cuentas.",
+  "371fc3816993fa9b": ["No se pudo conectar ", { "i": 1, "v": "v" }, ". Inténtalo de nuevo."],
+  "72430185a00d183a": ["La conexión de los bots con ", { "i": 1, "v": "v" }, " ha caducado."],
+  "42067a5021767cc8": [
+    ["count", "plural", { "one": [["count"], " bot más"], "other": [["count"], " bots más"] }]
+  ],
+  "d72438dfca26e88a": "Todos tus bots, para subir su trabajo",
+  "a79e08d14eb478b6": "Hecho",
+  "05f08931f61852e4": "Ahora",
+  "73cd85b7da783ede": "Después",
+  "650e0e6413567c76": "Conectado",
+  "8428575e6911cdac": "Comprobando",
+  "000465880319867c": "Sin comprobar",
+  "81e369835393ab2c": "Conexión caducada: tus bots trabajan, pero no pueden subir su trabajo.",
+  "5e21034d8605cd6d": "Sin conectar: tus bots trabajan, pero no pueden subir su trabajo.",
+  "e282e68362ec2594": "Caducado",
+  "a04666410f63ec76": "No instalado",
+  "3071f1f909294961": "No conectado",
+  "a9a030e84b2af9e8": "Copiado",
+  "d9daa4f6cf941fd5": "No se pudo copiar.",
+  "ca8dd4e6d1e4bcdc": "Un bot que empezó a trabajar durante el intento vuelve a la cuenta oculta en su próximo turno. Lo que inició antes conserva tu cuenta hasta que termine o lo detengas.",
+  "8ed533129721219d": "No se dio la contraseña, así que nada cambió: tus apps siguen protegidas.",
+  "0f593cb1a2a1cc90": "El ordenador no aceptó esa contraseña, o esa cuenta no puede cambiar la protección. Nada cambió: tus apps siguen protegidas.",
+  "3fbdb59f8a2c7702": "Nadie escribió la contraseña en diez minutos, así que nada cambió: tus apps siguen protegidas.",
+  "01476922c209ffbc": "El ordenador no pudo desactivar la protección, así que sigue activada. Puede que haya que volver a conectar tus bots.",
+  "cb0474415ca9c89f": "Tus bots vuelven a trabajar con tu cuenta, pero el ordenador no pudo quitar por completo la suya. Para terminar, ejecuta este comando en su terminal.",
+  "5bdb6346653cf749": "Tus apps siguen protegidas",
+  "41bc9b51d892c96a": "La protección está desactivada, pero falta terminar",
+  "29f23cb5bc42412f": "La protección está desactivada",
+  "b3530bbb13ff6845": "Tus bots vuelven a trabajar con tu cuenta.",
+  "dbc7eb90dc5355f7": "¿Desactivar la protección?",
+  "d9985b80a571d8d8": "Tus bots volverán a tu cuenta en este ordenador. Los que tienen acceso completo podrán usar de nuevo todas tus apps.",
+  "a1cda79c4bb153d8": [
+    "Tus bots volverán a tu cuenta en ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Los que tienen acceso completo podrán usar de nuevo todas tus apps."
+  ],
+  "ebd53a008f288241": "Lo que estén haciendo ahora se detiene, y pierden su conexión con GitHub.",
+  "71352c61c50bb141": "En un terminal de este ordenador, ejecuta este comando: pide la contraseña del ordenador. Después, esta ventana se cierra sola.",
+  "1175f5830d8b4e6b": [
+    "En un terminal de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", ejecuta este comando: pide la contraseña de ese ordenador. Después, esta ventana se cierra sola."
+  ],
+  "6bdeca91e3b521af": "Escribes una vez la contraseña de este ordenador.",
+  "e1b5d76644842bb4": [
+    "Alguien escribe una vez la contraseña de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", en su pantalla."
+  ],
   "fc73a1b7a81a0aa6": "Preguntando a Composio si ha terminado",
   "a93f44f6e6fec7c9": "Volver a abrir",
   "0641f6cc4d790114": [
@@ -25823,6 +26052,153 @@
       "v": "v"
     }
   ],
+  "8c0ef86e4d194f66": ["Terminar sin ", { "i": 1, "v": "v" }],
+  "0d53bbae65a5773b": "Conexiones de tus bots",
+  "6f852174b6422362": "Historial",
+  "fcfca3d7fb14ef0a": "Lo que sus bots han hecho en sus apps en los últimos 30 días.",
+  "9ff60b0117b6f3a5": "Cortar todas las apps",
+  "fe81953804d97b08": "Todas las apps están cortadas",
+  "13ba3c43143270c3": "Tus bots pierden al instante el acceso a todas las apps conectadas con Composio, hasta que lo restablezcas.",
+  "c9fb6128b1aebade": "Tus bots no pueden usar ninguna app conectada con Composio hasta que restablezcas su acceso.",
+  "d7e3ff9c439d1416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Conexión caducada: ", ["names"], " no puede trabajar."],
+        "other": ["Conexión caducada: ", ["names"], " no pueden trabajar."]
+      }
+    ]
+  ],
+  "68628bab982f7cbd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sin conectar: ", ["names"], " no puede trabajar."],
+        "other": ["Sin conectar: ", ["names"], " no pueden trabajar."]
+      }
+    ]
+  ],
+  "c905e9d819ee93f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sin instalar para tus bots: ", ["names"], " no puede trabajar."],
+        "other": ["Sin instalar para tus bots: ", ["names"], " no pueden trabajar."]
+      }
+    ]
+  ],
+  "e9bd50f0aa073c92": "Conecta un entorno para ver cómo están protegidas sus apps.",
+  "6a8f423de9f886b9": "Protección de apps",
+  "d89b19f2e4a293e8": "Una cuenta oculta para tus bots, que no puede abrir tus apps ni Yunoo.",
+  "3ec68ce6ee6de338": [
+    "Yunoo en ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " es demasiado antiguo para proteger tus apps desde aquí. Actualízalo primero."
+  ],
+  "6905a95882824203": [
+    "Esta conexión no tiene permiso para ver cómo están protegidas las apps en ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a97e6dbb3571f194": "No se pudo leer el estado de la protección.",
+  "b85c1b0a99ea6303": "Leyendo el estado de la protección…",
+  "67854ba5fd5ec6e1": "Tus bots trabajan con una cuenta oculta de este ordenador.",
+  "bb1ab37f39600728": "Tus bots trabajan con una cuenta oculta de este servidor.",
+  "63b84a75251eb962": [
+    "Qué cubre la protección y qué no:",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "más información"
+      }
+    }
+  ],
+  "6d2013cf89c51729": "Desactivando la protección",
+  "0a9b329b1e0bcf57": "Activada",
+  "67457ac837b903b1": "Desactivada en este servidor",
+  "c390e88644eca745": "Desactivada",
+  "a554ef4174462273": "Tus bots vuelven a tu cuenta.",
+  "476e0868fc503b29": "Tus bots solo pueden tocar tus apps con lo que les das.",
+  "d0e4fcdce3a09ae2": [
+    "Desde el ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Tus bots solo pueden tocar tus apps con lo que les das."
+  ],
+  "86169829929aa002": "Para proteger este ordenador, ejecuta este comando en su terminal. Pide sudo una vez.",
+  "34c1dc0f49304a52": "Para proteger este servidor, ejecuta este comando en su terminal. Pide sudo una vez.",
+  "0e6459265dd06995": "Desactivar",
+  "625008237eaf89de": "Un bot con acceso completo podría usar todas tus apps, más allá de lo que le das.",
+  "763f2b5c3e88433b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " trabaja con acceso completo: puede usar todas tus apps, más allá de lo que le das."
+  ],
+  "0a5eb8d58d1b8f73": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " trabajan con acceso completo: pueden usar todas tus apps, más allá de lo que les das."
+  ],
+  "0bf3a3dfc7c35382": "Yunoo intentó desactivarla y no pudo.",
+  "edcdf53df360a8d2": "Al desactivarla quedó algo por revisar, como archivos de tus bots.",
+  "85291fccd0218df8": [
+    "No se pudo quitar por completo la cuenta de los bots. Para terminar, ejecuta en su terminal: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7c9bfdc42b874e72": "Copiar los detalles",
+  "ab33599680d7c437": "Un momento…",
+  "58fa2a39cbd1a2d7": "Abrir la página de nuevo",
+  "8f908fae073f9331": [
+    "Vuelve a conectar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para tus bots"
+  ],
+  "10b37ff68383399e": ["Conecta ", { "i": 1, "v": "v" }, " para tus bots"],
+  "453e9a1b849e76e8": ["Tus bots aún no tienen ", { "i": 1, "v": "v" }],
+  "18e408fd389d4a2c": [
+    "Ejecuta este comando en un terminal del ordenador donde funciona Yunoo: les instala ",
+    { "i": 1, "v": "v" },
+    ". Después esta ventana continúa sola."
+  ],
+  "20464a67a9179c47": "Para subir su trabajo, tus bots necesitan su propio acceso a GitHub. Lo autorizas una vez, en tu navegador. Abre todos los repositorios de la cuenta que elijas.",
+  "85a2275c56f78e36": [
+    "Tus bots trabajan ahora con una cuenta oculta: necesitan su propia conexión con ",
+    { "i": 1, "v": "v" },
+    ". Todos la comparten."
+  ],
+  "5467d8de36305f18": [
+    "Escribe este código en la página de ",
+    { "i": 1, "v": "v" },
+    " y da tu consentimiento."
+  ],
+  "9d1a3abe8311d089": ["Copiar el código y abrir ", { "i": 1, "v": "v" }],
+  "a097fb8f9bb53a31": ["Abrir ", { "i": 1, "v": "v" }],
+  "5c1eae56a2ff5d9b": "Confirmar",
   "42a2449bcecc69d8": "Añadir una cuenta",
   "ff36948237583c00": "Ajustes de Composio",
   "1eb7a1558fd1087c": "Se alcanzó el límite de Composio: es posible que esta lista no esté actualizada.",

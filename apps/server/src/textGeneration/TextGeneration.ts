@@ -1,8 +1,10 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import type {
   ModelSelection,
   ProjectId,
@@ -24,6 +26,8 @@ import type { ProviderTextGeneration } from "@yunoo/provider-core/server/textGen
 import { TextGenerationError } from "@yunoo/contracts";
 import { isCommandMissingCause } from "@yunoo/provider-core/server/snapshotProbe";
 
+import * as ServerConfig from "../config.ts";
+import { ownersFolder } from "../protect/botsCommand.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
@@ -124,6 +128,40 @@ export const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
   const textGenerators = yield* TextGenerators.TextGenerators;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { providerStatusCacheDir } = yield* ServerConfig.ServerConfig;
+  /**
+   * Where the owner's agent that writes a text starts: `cwd`, but never a folder of the bots',
+   * whose instructions and settings it would obey. The prompt holds what the text is about, so an
+   * empty folder does; a review guide reads the checkout itself.
+   */
+  const startIn = Effect.fn("TextGeneration.startIn")(
+    function* (operation: TextGenerationOp, cwd: string) {
+      if (Option.isSome(yield* ownersFolder(cwd))) return cwd;
+      if (operation === "generateReviewGuide") {
+        return yield* new TextGenerationError({
+          operation,
+          detail:
+            "This checkout belongs to the protected bots, and the agent that writes the guide runs under your account: it doesn't open their folders.",
+        });
+      }
+      const empty = path.join(providerStatusCacheDir, "bots-text");
+      yield* fs.makeDirectory(empty, { recursive: true }).pipe(
+        Effect.mapError(
+          (cause) =>
+            new TextGenerationError({
+              operation,
+              detail: "Could not make a folder to write this text in.",
+              cause,
+            }),
+        ),
+      );
+      return empty;
+    },
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, path),
+  );
   const generate = Effect.fn("TextGeneration.generate")(function* <A>(
     operation: TextGenerationOp,
     selection: ModelSelection,
@@ -324,49 +362,48 @@ export const make = Effect.gen(function* () {
       : attempt(selection, []);
   });
   return TextGeneration.of({
-    generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
-      return generate(
-        "generateCommitMessage",
-        input.modelSelection,
-        input,
-        (service, modelSelection) => service.generateCommitMessage({ ...input, modelSelection }),
+    generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function* (input) {
+      const operation = "generateCommitMessage";
+      const cwd = yield* startIn(operation, input.cwd);
+      return yield* generate(operation, input.modelSelection, input, (service, modelSelection) =>
+        service.generateCommitMessage({ ...input, cwd, modelSelection }),
       );
     }),
-    generatePrContent: Effect.fn("TextGeneration.generatePrContent")(function (input) {
-      return generate("generatePrContent", input.modelSelection, input, (service, modelSelection) =>
-        service.generatePrContent({ ...input, modelSelection }),
+    generatePrContent: Effect.fn("TextGeneration.generatePrContent")(function* (input) {
+      const operation = "generatePrContent";
+      const cwd = yield* startIn(operation, input.cwd);
+      return yield* generate(operation, input.modelSelection, input, (service, modelSelection) =>
+        service.generatePrContent({ ...input, cwd, modelSelection }),
       );
     }),
-    generateBranchName: Effect.fn("TextGeneration.generateBranchName")(function (input) {
-      return generate(
-        "generateBranchName",
-        input.modelSelection,
-        input,
-        (service, modelSelection) => service.generateBranchName({ ...input, modelSelection }),
+    generateBranchName: Effect.fn("TextGeneration.generateBranchName")(function* (input) {
+      const operation = "generateBranchName";
+      const cwd = yield* startIn(operation, input.cwd);
+      return yield* generate(operation, input.modelSelection, input, (service, modelSelection) =>
+        service.generateBranchName({ ...input, cwd, modelSelection }),
       );
     }),
-    generateReviewGuide: Effect.fn("TextGeneration.generateReviewGuide")(function (input) {
-      return generate(
-        "generateReviewGuide",
-        input.modelSelection,
-        input,
-        (service, modelSelection) => service.generateReviewGuide({ ...input, modelSelection }),
+    generateReviewGuide: Effect.fn("TextGeneration.generateReviewGuide")(function* (input) {
+      const operation = "generateReviewGuide";
+      const cwd = yield* startIn(operation, input.cwd);
+      return yield* generate(operation, input.modelSelection, input, (service, modelSelection) =>
+        service.generateReviewGuide({ ...input, cwd, modelSelection }),
       );
     }),
     generateTranscriptionPostProcessing: Effect.fn(
       "TextGeneration.generateTranscriptionPostProcessing",
-    )(function (input) {
-      return generate(
-        "generateTranscriptionPostProcessing",
-        input.modelSelection,
-        {},
-        (service, modelSelection) =>
-          service.generateTranscriptionPostProcessing({ ...input, modelSelection }),
+    )(function* (input) {
+      const operation = "generateTranscriptionPostProcessing";
+      const cwd = yield* startIn(operation, input.cwd);
+      return yield* generate(operation, input.modelSelection, {}, (service, modelSelection) =>
+        service.generateTranscriptionPostProcessing({ ...input, cwd, modelSelection }),
       );
     }),
-    generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function (input) {
-      return generate(
-        "generateThreadTitle",
+    generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function* (input) {
+      const operation = "generateThreadTitle";
+      const cwd = yield* startIn(operation, input.cwd);
+      return yield* generate(
+        operation,
         input.modelSelection,
         input,
         (textGeneration, modelSelection) =>
@@ -381,6 +418,7 @@ export const make = Effect.gen(function* () {
               ));
             return yield* textGeneration.generateThreadTitle({
               ...input,
+              cwd,
               linkedContext,
               modelSelection,
             });

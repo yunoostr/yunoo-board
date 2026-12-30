@@ -61,7 +61,11 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
     methodId: string,
     context: ProviderAuthFlowContext,
   ) => Effect.Effect<void, ProviderSetupError, Scope.Scope>;
-  readonly logout: Effect.Effect<void | string, ProviderSetupError>;
+  /** Gives what to say, and what else its state holds from there. */
+  readonly logout: Effect.Effect<
+    void | string | Pick<ProviderAuthState, "message" | "gitHubKeysLeft">,
+    ProviderSetupError
+  >;
   readonly removeMethod?: (methodId: string) => Effect.Effect<void, ProviderSetupError>;
   /**
    * Text for the failed state when it needs more than the error's fixed detail, such as a bounded
@@ -492,17 +496,15 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
         if (flow?.responseFiber) yield* Fiber.interrupt(flow.responseFiber);
         if (flow?.fiber) yield* Fiber.interrupt(flow.fiber);
         yield* stopSessions.pipe(Effect.ensuring(stopOwnedSessions));
-        const message = yield* options.logout;
+        const said = yield* options.logout;
         if (options.refreshMethodsAfterAuth) yield* refreshMethods;
-        return message;
+        return typeof said === "object" ? said : { message: said ?? "Signed out." };
       }).pipe(Effect.exit);
       const state: ProviderAuthState = {
         ...empty,
         methods: snapshot.value.state.methods ?? [],
         phase: Exit.isSuccess(result) ? "idle" : "failed",
-        message: Exit.isSuccess(result)
-          ? (result.value ?? "Signed out.")
-          : "Could not sign out. Try again.",
+        ...(Exit.isSuccess(result) ? result.value : { message: "Could not sign out. Try again." }),
       };
       yield* lock.withPermit(
         Effect.gen(function* () {

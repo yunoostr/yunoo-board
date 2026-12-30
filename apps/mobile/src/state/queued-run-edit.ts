@@ -3,6 +3,7 @@ import type {
   MessageId,
   ModelSelection,
   OrchestrationMessageContext,
+  ResponseContextRecord,
   RunId,
   UploadChatAttachment,
 } from "@yunoo/contracts";
@@ -18,6 +19,7 @@ import {
   restoreTrailingTokenSpace,
 } from "@yunoo/shared/composerInlineTokens";
 import { markdownMathRanges } from "@yunoo/shared/markdownMath";
+import { takeReply } from "@yunoo/client-runtime/message-reply";
 import { collectComposerModelMentions } from "@yunoo/client-runtime/composer-model-mentions";
 import {
   makeQueuedRunEditStore,
@@ -37,6 +39,7 @@ import {
   mergeComposerDraftContent,
   removeComposerDraftAttachment,
   setComposerDraftContext,
+  setComposerDraftReplyTo,
   setComposerDraftText,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
@@ -47,6 +50,8 @@ export interface QueuedRunEdit {
   readonly runId: RunId;
   readonly messageId: MessageId;
   readonly originalText: string;
+  /** The reply the message carried when the edit began; the draft holds the one it carries now. */
+  readonly originalReplyTo?: ResponseContextRecord;
   /** Includes files whose chips the user deleted; read `keptQueuedEditAttachments` instead. */
   readonly existingAttachments: ReadonlyArray<ChatAttachment>;
   readonly context?: OrchestrationMessageContext;
@@ -120,11 +125,13 @@ function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
       modelChanged ||
       editDraft.text !== edit.originalText ||
       editDraft.attachments.length > 0 ||
+      editDraft.replyTo !== edit.originalReplyTo ||
       edit.removedExistingAttachment === true,
     // A cleared edit has nothing to put back, so it can only be discarded.
     threadDraftEmpty:
       editRestorable &&
       threadDraft.text.trim().length === 0 &&
+      threadDraft.replyTo === undefined &&
       threadDraft.attachments.length === 0,
   });
   if (recovery === "kept") {
@@ -135,6 +142,7 @@ function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
       text: recoveredText,
       attachments: editDraft.attachments,
       ...(editDraft.context ? { context: editDraft.context } : {}),
+      ...(editDraft.replyTo ? { replyTo: editDraft.replyTo } : {}),
     }).catch((error: unknown) => {
       console.warn("[queued-run-edit] could not persist the recovered edit", error);
     });
@@ -162,23 +170,21 @@ export function beginQueuedRunEdit(
   // The composer moves off the thread draft, so a paste or pick still running for it is dropped.
   abortComposerDraftOperations(threadKey);
   const draftKey = queuedEditDraftKey(threadKey, edit.runId);
-  const originalText = restoreTrailingTokenSpace(
-    stripAttachmentOnlyBootstrapPrompt(edit.originalText),
-    (text) => [
-      ...collectComposerInlineTokens(text, { findMath: markdownMathRanges }),
-      ...collectComposerModelMentions(text).filter((mention) =>
-        /\s/u.test(text[mention.end] ?? ""),
-      ),
-    ],
-  );
+  const written = takeReply(edit.originalText, edit.context);
+  const ownText = stripAttachmentOnlyBootstrapPrompt(written.text);
+  const originalText = restoreTrailingTokenSpace(ownText, (text) => [
+    ...collectComposerInlineTokens(text, { findMath: markdownMathRanges }),
+    ...collectComposerModelMentions(text).filter((mention) => /\s/u.test(text[mention.end] ?? "")),
+  ]);
   clearComposerDraft(draftKey);
   setComposerDraftText(draftKey, originalText);
   if (edit.modelSelection && !edit.followsThreadSelection)
     updateComposerDraftSettings(draftKey, { modelSelection: edit.modelSelection });
-  setComposerDraftContext(draftKey, edit.context);
+  setComposerDraftContext(draftKey, written.context);
+  setComposerDraftReplyTo(draftKey, written.replyTo);
   queuedRunEdits.begin(
     threadKey,
-    { ...edit, originalText },
+    { ...edit, originalText, ...(written.replyTo ? { originalReplyTo: written.replyTo } : {}) },
     { runs, onRunLeftQueue: exitQueuedRunEdit },
   );
 }

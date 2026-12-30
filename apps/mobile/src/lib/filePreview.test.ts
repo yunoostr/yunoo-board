@@ -120,6 +120,13 @@ vi.mock("react-native", () => ({
       props.children,
     ),
 }));
+// The feed's rows are under test here, not the menu a long press opens on them.
+vi.mock("../features/threads/MessageActions", () => ({
+  MessageActions: (props: { children?: ReactNode; footer?: ReactNode }) =>
+    createElement(Fragment, null, props.children, props.footer),
+  MessageReactionPill: () => null,
+}));
+vi.mock("../features/threads/MessageQuote", () => ({ MessageQuote: () => null }));
 vi.mock("../components/PierreEntryIcon", () => ({ PierreEntryIcon: () => null }));
 vi.mock("../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
