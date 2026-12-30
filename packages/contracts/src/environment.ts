@@ -259,6 +259,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designVersions: Schema.optionalKey(Schema.Boolean),
   /** Tells the agent which element of a design a message is about. */
   designInMessages: Schema.optionalKey(Schema.Boolean),
+  /** Keeps a bot that answers comments to the commented elements of a design. */
+  designComments: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.bots`, which tells what each bot does in a design. */
   designBots: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.addAsset`, and keeps the images of a design. */
