@@ -26564,16 +26564,6 @@
     ["largest"],
     "×."
   ],
-  "065ad4c39a1fcae4": [
-    "Fuentes que no están en el archivo: ",
-    ["names"],
-    ". Donde no estén instaladas, el texto se verá distinto."
-  ],
-  "2753c392d7fbe3e2": [
-    "Fuentes que este dispositivo no tiene: ",
-    ["names"],
-    ". La imagen muestra el texto con otra fuente, igual que el dibujo aquí."
-  ],
   "7a373bac3a08e738": "Un marco corta parte del texto. El archivo contiene ese texto completo, incluso la parte que no ves.",
   "f81d202c10796b34": "Un SVG no puede desenfocar lo que hay detrás de un elemento. Exporte un PNG para conservar ese desenfoque.",
   "50d3631a8d7c9bd4": [
@@ -27531,6 +27521,23 @@
   "886e8d64e0ab703d": "Lo que ya se envió no se puede recuperar: la app aún puede hacerlo. Linear, GitHub y Jira, que Yunoo conecta directamente, no se cortan, ni tampoco los servidores añadidos a mano.",
   "8ad88dedaecb9e57": "¿Restablecer sus apps?",
   "e4b4471c9ecd7012": "Lo que se rechazó durante el corte no se envía solo.",
+  "91afa5eec8d50264": [
+    "Fuentes que faltan: ",
+    ["names"],
+    ". Su texto está en Inter en el archivo, como en el dibujo."
+  ],
+  "3741468b0dd10165": ["No se pudo cargar ", ["font"]],
+  "34a4b294e52df6f4": "El texto conserva su fuente. Comprueba tu conexión y vuelve a elegirla.",
+  "04d6fb8cbeb10b67": "Fuente",
+  "cb5f2101a3d2bc1c": ["Fuentes que faltan: ", ["names"], ". Su texto se muestra en Inter."],
+  "146af122d335c63e": [
+    "Fuentes que no se pudieron cargar: ",
+    ["names"],
+    ". Su texto puede mostrarse en Inter hasta que recargues Yunoo."
+  ],
+  "56429643f7a29309": "Lista",
+  "ddca30cbd8fd6ce8": "Lista con viñetas",
+  "80420869800efa4f": "Lista numerada",
   "c449b3f6d89a581e": "La parte de la imagen que se conserva",
   "c57e384501cc15b6": "Recortar la imagen",
   "625d10b713424a3c": "Forma de la parte que se conserva",

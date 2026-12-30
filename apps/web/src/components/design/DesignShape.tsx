@@ -27,6 +27,8 @@ import { runsOf, runStyle, textStyle } from "./designText";
 import type { DesignNode } from "./designTree";
 import type { DesignSize } from "./designView";
 import { BoxFills, ImageContent, ShapeImage } from "./images/DesignImagePaint";
+import { DesignListLines } from "./text/DesignListLines";
+import { listItems } from "./text/designLists";
 
 /**
  * Where an element is drawn in the one that holds it. The browser puts boxes on whole pixels before
@@ -271,11 +273,18 @@ function DesignText({ props, size }: { readonly props: DesignProps; readonly siz
       color: "transparent",
     }),
   };
-  const runs = runsOf(props).map((run) => (
-    <span key={run.id} style={runStyle(run)}>
-      {run.text}
-    </span>
-  ));
+  const parts = runsOf(props);
+  const items = listItems(props, parts);
+  const runs =
+    items === null ? (
+      parts.map((run) => (
+        <span key={run.id} style={runStyle(run)}>
+          {run.text}
+        </span>
+      ))
+    ) : (
+      <DesignListLines items={items} />
+    );
   const isLower = verticalAlign === "middle" || verticalAlign === "bottom";
   if (!isLower && background === undefined) return <div style={style}>{runs}</div>;
   const alignContent = verticalAlign === "middle" ? "center" : isLower ? "end" : "start";

@@ -201,7 +201,8 @@ export function useDesignImages(input: Input) {
   /** For what is around the canvas. */
   const dropProps = {
     onDragOver: (event: DragEvent) => {
-      if (!canAdd || !hasFiles(event)) return;
+      // The composer of an empty design takes what is over it.
+      if (!canAdd || !hasFiles(event) || event.defaultPrevented) return setIsOver(false);
       event.preventDefault();
       event.stopPropagation();
       event.dataTransfer.dropEffect = "copy";
@@ -214,7 +215,7 @@ export function useDesignImages(input: Input) {
     },
     onDrop: (event: DragEvent) => {
       setIsOver(false);
-      if (!canAdd || !hasFiles(event)) return;
+      if (!canAdd || !hasFiles(event) || event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
       void add([...event.dataTransfer.files], pointOf(event));

@@ -166,9 +166,9 @@ while the panel is open, even when that element is deleted.
   at any zoom and what a frame cuts cannot.
 - **What is dropped goes into the frame under the pointer.** A frame laid on the page stays there, or
   arranging frames would nest them.
-- **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
-  The size in the file is what it took where it was written, for whoever has no browser. The default
-  font is never the interface's, which each person can change.
+- **A text that grows is measured where it is shown** (`designText.ts`), since a character none of the
+  fonts holds comes from the device. The size in the file is what it took where it was written, for
+  whoever has no browser.
 - **A color under a drag is shown and not sent.** Work out what is sent from the saved elements: the
   shown ones already have some of what the change adds.
 
@@ -246,7 +246,36 @@ server. Each `M` starts another part, and `fillRule` says whether one inside ano
   first line starts where it did, in a turned text too.
 - **The box follows the text, keeps its width, or keeps its size** (`grow`). A width that is typed or
   dragged makes it keep that width.
-- The vertical alignment and the lists of the format are not drawn yet, so the panel has neither.
+- The panel has no vertical alignment and no italic, which the format has and the canvas draws.
+
+### Fonts
+
+The fonts that come with Yunoo are in [`designFonts.ts`](../../packages/shared/src/designFonts.ts), for
+the server too. The rest is in [`fonts/`](../../apps/web/src/components/design/fonts).
+
+- **The file has the name of a font, never its files.** Each is declared under a name of its own
+  (`Literata Variable`), so a font installed on one device never passes for it.
+- **A font that is not there is shown in Inter, on every device, and said** in the panel and before an
+  export. Do not ask the device for it: lines would break in other places on another one. The same
+  holds for the default font, which is not the interface's.
+- **Nothing is read before it is used.** The declarations come with the editor and the browser reads a
+  file only for a text on the page. So the list of the panel is in the panel's own letters.
+- **A font is read before it is chosen**, or the size saved with it would be that of another one. When
+  it cannot be read, the text keeps the one it has.
+- **To add one**: a license that lets it go into a file and reserves no name (these are cut into
+  parts, which such a clause forbids), its own `LICENSE` in the package, and a line in both files.
+  The license page is made from the packages.
+- Chinese, Japanese, Korean, Arabic and emoji are in none of them and come from the device.
+
+### Lists
+
+A list is a setting of the whole text, and each line typed is an item.
+[`designLists.ts`](../../apps/web/src/components/design/text/designLists.ts) makes the items for the
+canvas, the ruler, the field and the export.
+
+- **The indent is worked out, not measured**, so the field that is typed in wraps as the drawing does.
+- **A marker is the browser's own** (`list-style-type`), outside of the line: it takes no part in how
+  the line breaks. An SVG has none, so `textLayout.ts` writes it as text, where a copy says it is.
 
 ### Several elements
 
@@ -371,7 +400,8 @@ project, and take no other target. While Design is off they are not listed, and 
 - **A path is any path of SVG.** Its box is worked out from the curves unless the bot gives a size,
   and a new size alone draws them larger, as under a hand.
 - **A bot brings in no address and no style.** It may name an image its design file already uses, or
-  one attached to its own conversation (`attachment`), and a font only by its name.
+  one attached to its own conversation (`attachment`), and a font only by the name of one that comes
+  with Yunoo.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
   the element. A revision would not do: the bot also learns newer ones from its other calls, without
   seeing what they changed.
@@ -431,8 +461,8 @@ is exported around what it holds, not with its own box.
   away is still in the file while its shadow reaches back in.
 - **Lines of text are read from the browser**, which is the one that broke them (`textLayout.ts`).
   An SVG has each line at its place, as text that can still be selected.
-- **A file says which fonts it does not hold.** Only the default font comes with the app. For any
-  other, or for characters it does not have, the panel says so before the export.
+- **A file holds the fonts it uses.** The panel says before the export which ones are missing, and
+  which characters none of the fonts has.
 - **The size is that of what shows**, not of the box: outlines, letters and what goes past a frame
   that does not cut are in it. Hidden elements are not, in either file.
 - **Limits are checked before painting** (`exportFile.ts`). A browser gives an empty image past its

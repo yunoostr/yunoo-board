@@ -290,8 +290,8 @@ export function drawingSvg(drawing: PreparedDrawing): string {
     props: DesignProps,
     isRightToLeft: boolean,
   ) => {
-    const { run, font } = piece;
-    const lines = [props.decoration, run.settings.decoration].filter(
+    const { run, font, isMarker } = piece;
+    const lines = (isMarker ? [] : [props.decoration, run.settings.decoration]).filter(
       (each, index, all) =>
         (each === "underline" || each === "line-through") && all.indexOf(each) === index,
     );
@@ -299,8 +299,8 @@ export function drawingSvg(drawing: PreparedDrawing): string {
       x: piece.x,
       y: piece.baseline,
       ...look,
-      // Its name before it was one file for every weight, which other apps know it by.
-      "font-family": font.family.replace('"Inter Variable"', '"Inter Variable", Inter'),
+      // And its name before it was one file for every weight, which other apps know it by.
+      "font-family": font.family.replace(/"([^"]+) Variable"/g, '$&, "$1"'),
       "font-size": Number.parseFloat(font.size),
       "font-weight": font.weight === "400" ? undefined : font.weight,
       "font-style": font.italic ? "italic" : undefined,
