@@ -524,7 +524,7 @@ it.effect("deletes the file of a deleted thread, heard or not, never what is its
     yield* deleteThread("joining");
     const restarted = yield* boot;
     const project = yield* Queue.unbounded<DesignEvent>();
-    yield* restarted.events({ type: "project", projectId: app }).pipe(
+    yield* restarted.events({ target: { type: "project", projectId: app } }).pipe(
       Stream.runForEach((event) => Queue.offer(project, event)),
       Effect.forkScoped,
     );
@@ -540,7 +540,7 @@ it.effect("deletes the file of a deleted thread, heard or not, never what is its
     assert.deepStrictEqual(yield* drawn, ["joining", "loose", "one", "other"]);
 
     const watching = yield* restarted
-      .events(inThread("loose"))
+      .events({ target: inThread("loose") })
       .pipe(Stream.runDrain, reasonOf, Effect.forkScoped);
     yield* deleteThread("one");
     yield* deleteThread("loose");
@@ -558,7 +558,7 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
     yield* createThread("loose", scratch);
     const target = inThread("loose");
     const heard = yield* Queue.unbounded<DesignEvent>();
-    yield* files.events(target).pipe(
+    yield* files.events({ target }).pipe(
       Stream.runForEach((event) => Queue.offer(heard, event)),
       Effect.forkScoped,
     );
@@ -592,7 +592,7 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
     yield* moveThread("loose", app, scratch);
     yield* drawsIn((yield* shown).elements[0]!.id, "own");
     // Whoever opens it now is told which batches are in it, the newest at the end.
-    const later = yield* files.events(target).pipe(Stream.take(1), Stream.runCollect);
+    const later = yield* files.events({ target }).pipe(Stream.take(1), Stream.runCollect);
     const [opened] = [...later];
     assert(opened?.type === "snapshot");
     assert.deepEqual(opened.batches?.slice(-1), [`batch-${batches}`]);
@@ -738,7 +738,7 @@ it.effect("answers nothing while Design is off", () =>
     const target = inThread("one");
     assert.equal(yield* reasonOf(files.read(target, owner)), "off");
     assert.equal(yield* reasonOf(change(files, target, [add("box", null, "page")])), "off");
-    assert.equal(yield* reasonOf(Stream.runDrain(files.events(target))), "off");
+    assert.equal(yield* reasonOf(Stream.runDrain(files.events({ target }))), "off");
   }).pipe(Effect.provide(layerWorld(makeWorld(), false))),
 );
 
@@ -747,7 +747,7 @@ it.effect("tells who watches a file of its changes, and of no other file's", () 
   return Effect.gen(function* () {
     const files = yield* boot;
     const heard = yield* Queue.unbounded<DesignEvent>();
-    yield* files.events(inThread("loose")).pipe(
+    yield* files.events({ target: inThread("loose") }).pipe(
       Stream.runForEach((event) => Queue.offer(heard, event)),
       Effect.forkScoped,
     );
@@ -1189,6 +1189,150 @@ it.effect("forgets the oldest versions first past the limit, never the file as i
     Effect.provide(layerWorld(world)),
   );
 });
+
+const clay = { name: "Clay", light: "#c2410c", dark: "#fdba74" };
+const inClay = {
+  fills: { base: { order: "a0", kind: "solid", color: "#c2410c", colorId: "clay" } },
+};
+const placeOf = (elements: ReadonlyArray<DesignElement>, name: string) =>
+  elements.find((element) => String(element.id) === name)?.parentId;
+
+it.effect("saves colors for the whole file, and keeps a deleted one for what follows it", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [add("night", page, "frame", { colorMode: "dark", ...inClay })]);
+    // An older app goes on with a file that has nothing it does not know.
+    assert.equal((yield* files.read(target, owner)).format, 1);
+    yield* change(files, target, [add("clay", "library", "color", clay)]);
+    assert.equal((yield* files.read(target, owner)).format, 2);
+
+    for (const wrong of [
+      add("lost", page, "color", clay),
+      add("lost", null, "color", clay),
+      add("shape", "library"),
+      add("library", page),
+      add("see-through", "library", "color", { light: "#c2410c80" }),
+    ]) {
+      assert.equal(yield* reasonOf(change(files, target, [wrong])), "invalid");
+    }
+
+    yield* change(files, target, [
+      { type: "delete", id: id("clay"), expectedVersion: 1, seenRevision: 2 },
+    ]);
+    const { elements } = yield* files.read(target, owner);
+    assert.equal(placeOf(elements, "clay"), id("library-kept"));
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("shows an older app the drawing alone, as it is seen", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const follow = (format?: number) =>
+      Effect.gen(function* () {
+        const heard = yield* Queue.unbounded<DesignEvent>();
+        yield* files.events({ target, ...(format !== undefined && { format }) }).pipe(
+          Stream.runForEach((event) => Queue.offer(heard, event)),
+          Effect.forkScoped,
+        );
+        yield* Queue.take(heard);
+        return heard;
+      });
+    const older = yield* follow();
+    const newer = yield* follow(2);
+    yield* change(files, target, [
+      add("clay", "library", "color", clay),
+      add("night", page, "frame", { colorMode: "dark", ...inClay }),
+    ]);
+    // The format comes with a whole file.
+    const whole = yield* Queue.take(newer);
+    assert(whole.type === "snapshot");
+    assert.deepEqual([whole.format, whole.elements.length], [2, 3]);
+    const seen = Effect.gen(function* () {
+      const event = yield* Queue.take(older);
+      assert(event.type === "snapshot");
+      assert.equal(event.format, 2);
+      assert.equal(placeOf(event.elements, "clay"), undefined);
+      const night = event.elements.find((element) => element.id === "night")!;
+      return (night.props.fills as typeof inClay.fills).base.color;
+    });
+    assert.equal(yield* seen, "#fdba74");
+
+    yield* change(files, target, [
+      { type: "update", id: id("clay"), expectedVersion: 1, props: { dark: "#ffedd5" } },
+    ]);
+    assert.equal(yield* seen, "#ffedd5");
+    assert.equal((yield* Queue.take(newer)).type, "changed");
+
+    const [version] = yield* versionsOf(files, target);
+    const [old] = yield* files
+      .readVersion({ target, versionId: version!.id, revision: version!.revision })
+      .pipe(Stream.runCollect);
+    assert(old?.type === "snapshot");
+    assert.deepEqual(old.elements.map((element) => String(element.id)).toSorted(), [
+      "night",
+      String(page),
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("takes saved colors back with a version, and copies a page as it looked then", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("clay", "library", "color", clay),
+      add("sand", "library", "color", { name: "Sand", light: "#fde68a" }),
+      add("pot", page, "rectangle", inClay),
+      add("wheel", page, "rectangle", {
+        fills: { base: { ...inClay.fills.base, colorId: "sand" } },
+      }),
+    ]);
+    const first = yield* drawing(files, target);
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [
+      { type: "update", id: id("clay"), expectedVersion: 1, props: { light: "#7c2d12" } },
+      { type: "delete", id: id("sand"), expectedVersion: 1, seenRevision: 1 },
+      add("late", "library", "color", { name: "Late", light: "#000000" }),
+    ]);
+    const old = (yield* versionsOf(files, target))[1]!;
+    yield* files.copyVersion({
+      target,
+      versionId: old.id,
+      revision: old.revision,
+      pageId: page,
+      name: "Before",
+      batchId: "copy",
+    });
+    const { elements } = yield* files.read(target, owner);
+    const copy = elements.find((element) => element.props.name === "Before")!;
+    const fills = elements
+      .filter(({ parentId }) => parentId === copy.id)
+      .map(({ props }) => (props.fills as typeof inClay.fills).base);
+    assert.sameDeepMembers(fills, [
+      // It would be another color now.
+      { order: "a0", kind: "solid", color: "#c2410c" } as never,
+      { order: "a0", kind: "solid", color: "#fde68a", colorId: "sand" },
+    ]);
+
+    const { revision } = yield* files.read(target, owner);
+    yield* restore(files, target, old, revision);
+    const back = (yield* files.read(target, owner)).elements;
+    assert.equal(placeOf(back, "sand"), id("library"));
+    // Made since: out of the list, for whoever takes this back.
+    assert.equal(placeOf(back, "late"), id("library-kept"));
+    assert.deepStrictEqual(
+      (yield* drawing(files, target)).filter(
+        (element) => JSON.stringify(element).includes("late") === false,
+      ),
+      first,
+    );
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
 
 it.effect("lets a newer format be looked at, and neither restored nor copied", () =>
   Effect.gen(function* () {

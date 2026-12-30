@@ -10,6 +10,7 @@ import {
 } from "@yunoo/contracts";
 import { holdsDesignElements } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
+import { DESIGN_LIBRARY, isSavedDesign, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Effect from "effect/Effect";
 import * as Random from "effect/Random";
@@ -26,24 +27,32 @@ import {
   assetsIn,
   fromBotSettings,
   importedFontsIn,
-  isObject,
   toBotSettings,
   withAttachments,
 } from "./botSettings.ts";
 import { describeDesign } from "./describeDesign.ts";
 import { layoutChange, sizeOutside } from "./designPlaces.ts";
 import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts";
-import { withoutMeasured } from "./textSizes.ts";
+import { isObject } from "./json.ts";
+import { savedIn, type SavedStyles, savedStylesIn } from "./savedStyles.ts";
+import { asSeen, withoutMeasured } from "./textSizes.ts";
 import { DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
 
+/** The saved colors and text styles that come with a list of the drawing. */
+const SAVED_LISTED = 60;
 /** Longer settings are named, not shown. */
 const MAX_SETTINGS_CHARACTERS = 40_000;
 
 const refuse = (code: DesignToolFailure["code"], message: string) =>
   new DesignToolFailure({ code, message });
 
+/** The saved colors and text styles that a bot may name. */
+const stylesOf = (tree: DesignTree): SavedStyles =>
+  savedStylesIn(savedIn(tree.childrenOf(DESIGN_LIBRARY)));
+
 const elementForBot = (tree: DesignTree, element: DesignElement) => {
-  const all = Object.entries(toBotSettings(element.props)).map(([setting, value]) => ({
+  const styles = stylesOf(tree);
+  const all = Object.entries(toBotSettings(element.props, styles)).map(([setting, value]) => ({
     setting,
     value,
     length: JSON.stringify(value).length,
@@ -164,7 +173,11 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
   }).pipe(Effect.provide(services));
 
   const read = files.read(target, caller).pipe(
-    Effect.map(({ elements, revision }) => ({ elements, revision, tree: designTree(elements) })),
+    Effect.map(({ elements: saved, revision }) => {
+      const seen = resolveDesign(new Map(saved.map((element) => [element.id, element])));
+      const elements = saved.map((element) => asSeen(element, seen.get(element.id)!));
+      return { elements, revision, tree: designTree(elements) };
+    }),
     Effect.mapError(refusedByFile),
   );
 
@@ -258,6 +271,9 @@ const newId = Effect.fn("design.newId")(function* (length: number) {
   return DesignElementId.make(id);
 });
 
+const savedElsewhere = (type: string) =>
+  `A ${type} is saved for the whole file: it has no parent but "${DESIGN_LIBRARY}".`;
+
 /**
  * Where an element goes: on top of what `parent` holds, or right under `before`. With `before`
  * alone, its parent is the one. `moves` makes room when the siblings there share one order key.
@@ -279,7 +295,12 @@ const placeFor = (
   if (input.before !== undefined && before === undefined)
     return Result.fail(notFound(input.before));
   let parentId: DesignElementId | null = null;
-  if (input.parent !== undefined) {
+  if (isSavedDesign(type)) {
+    if (input.parent !== undefined && input.parent !== DESIGN_LIBRARY) {
+      return Result.fail(refuse("invalid_request", savedElsewhere(type)));
+    }
+    parentId = DESIGN_LIBRARY;
+  } else if (input.parent !== undefined) {
     const parent = tree.get(input.parent);
     if (parent === undefined) return Result.fail(notFound(input.parent));
     if (type === "page") {
@@ -330,7 +351,8 @@ const handlers = {
   design_list: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       const { tree } = yield* (yield* botAtWork()).read;
-      if (input.inside !== undefined && tree.get(input.inside) === undefined) {
+      const isInLibrary = input.inside === DESIGN_LIBRARY;
+      if (input.inside !== undefined && !isInLibrary && tree.get(input.inside) === undefined) {
         return yield* notFound(input.inside);
       }
       const listing = listDesign(tree, { ...input, limit: input.limit ?? LISTED });
@@ -340,7 +362,14 @@ const handlers = {
           "The element in after is no longer in this list. List again without after.",
         );
       }
-      return listing;
+      if (input.inside !== undefined || input.after !== undefined) return listing;
+      const saved = listDesign(tree, { inside: DESIGN_LIBRARY, limit: SAVED_LISTED });
+      if (saved === null || saved.total === 0) return listing;
+      const more = saved.total - SAVED_LISTED;
+      return {
+        ...listing,
+        saved: `${saved.elements}${more > 0 ? `\nand ${more} more: list inside "${DESIGN_LIBRARY}"` : ""}`,
+      };
     }),
   ),
   design_read: McpToolAccess.readsAsCaller(({ id }) =>
@@ -376,6 +405,9 @@ const handlers = {
       // What is wrong whatever happens meanwhile is refused before anything is drawn.
       const assets = new Set(assetsIn(there));
       const fonts = importedFontsIn(there);
+      const ids = yield* Effect.forEach(input.elements, () => newId(8));
+      /** With those of this call, for what comes after them in it. */
+      const saved = [...savedIn(there)];
       const typeOf = new Map<string, string>();
       const stored: Array<DesignProps> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
@@ -395,11 +427,17 @@ const handlers = {
             : named,
           assets,
           fonts,
+          savedStylesIn(saved),
         );
         if (Result.isFailure(props)) return yield* wrong(props.failure);
+        const isSaved = isSavedDesign(type);
+        if (isSaved && parent !== undefined && parent !== DESIGN_LIBRARY) {
+          return yield* wrong(savedElsewhere(type));
+        }
+        if (isSaved) saved.push({ id: ids[at]!, type, props: props.success });
         stored.push(withoutMeasured(type, {}, props.success));
         for (const [argument, other] of [
-          ["parent", parent] as const,
+          ["parent", isSaved ? undefined : parent] as const,
           ["before", before] as const,
         ]) {
           if (other === undefined || typeOf.has(other) || tree.get(other) !== undefined) continue;
@@ -408,7 +446,9 @@ const handlers = {
           );
         }
         const holder =
-          parent === undefined ? undefined : (typeOf.get(parent) ?? tree.get(parent)?.type);
+          parent === undefined || isSaved
+            ? undefined
+            : (typeOf.get(parent) ?? tree.get(parent)?.type);
         if (holder !== undefined && !holdsDesignElements(holder)) {
           return yield* wrong(
             `a ${holder} cannot hold other elements. Its parent is a page, a frame or a group.`,
@@ -434,7 +474,7 @@ const handlers = {
               before: before === undefined ? undefined : (idOf.get(before) ?? before),
             }),
           );
-          const id = yield* newId(8);
+          const id = ids[at]!;
           const version = yield* bot.apply(
             id,
             [
@@ -485,6 +525,7 @@ const handlers = {
         attached.props,
         new Set([...assetsIn(elements), ...attached.added.map(({ asset }) => asset)]),
         importedFontsIn(elements),
+        stylesOf(tree),
       );
       if (Result.isFailure(props)) {
         return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
@@ -569,6 +610,7 @@ const handlers = {
           settings,
           assetsIn(elements),
           importedFontsIn(elements),
+          stylesOf(tree),
         );
         if (Result.isFailure(props)) {
           return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);

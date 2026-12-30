@@ -52,7 +52,7 @@ it.effect("draws a phone screen as the user watches, each element saved on its o
   Effect.gen(function* () {
     const files = yield* DesignFiles.DesignFiles;
     const events = yield* Queue.unbounded<DesignEvent>();
-    yield* files.events(inApp).pipe(
+    yield* files.events({ target: inApp }).pipe(
       Stream.runForEach((event) => Queue.offer(events, event)),
       Effect.forkScoped,
     );

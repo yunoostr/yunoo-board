@@ -1,6 +1,7 @@
+import type { DesignProps } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { PipetteIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { ColorHueSlider, ColorSaturationValuePlane } from "~/components/ui/color-picker";
@@ -8,6 +9,8 @@ import { hexToHsv, type HsvColor, hsvToHex } from "~/lib/color";
 
 import { readColor } from "../designColor";
 import { DesignField } from "../DesignFields";
+import { DesignLibraryContext, type LinkColor, linkTo } from "../library/designLibrary";
+import { SavedColors } from "../library/SavedColors";
 import { DesignOpacityField } from "./DesignStyleParts";
 import { type DesignChange, useLookedFor } from "./useLookedFor";
 
@@ -36,23 +39,35 @@ export function DesignColorFields({
   fileColors,
   onOpacity,
   children,
+  colorId,
+  onLink,
   ...change
 }: DesignChange<string> & {
   /** `#rrggbb`, with two more digits when the color itself is see-through. */
   readonly color: string;
-  readonly opacity: number;
-  readonly opacityLabel: string;
+  /** Absent for a color that is always whole. */
+  readonly opacity?: number;
+  readonly opacityLabel?: string;
   readonly disabled: boolean;
   readonly isClosing: boolean;
   readonly fileColors: () => ReadonlyArray<string>;
-  readonly onOpacity: (opacity: number) => void;
+  readonly onOpacity?: (opacity: number) => void;
+  /** The saved color that it follows. */
+  readonly colorId?: DesignProps[string] | undefined;
+  /** Makes it follow a saved color. Absent for a saved color itself. */
+  readonly onLink?: LinkColor;
   /** Settings next to the color. */
   readonly children?: ReactNode;
 }) {
   const gt = useGT();
   const title = gt`Colors of the file`;
   // As they were when this opened: a color would move under the hand that chooses it.
-  const [known] = useState(fileColors);
+  const [all] = useState(fileColors);
+  const library = use(DesignLibraryContext);
+  const saved = new Set(
+    library?.colors.flatMap(({ props }) => [props.light, props.dark].map(String)) ?? [],
+  );
+  const known = onLink === undefined ? all : all.filter((each) => !saved.has(each));
   const choose = (next: string) => {
     if (next !== color.toLowerCase()) change.onCommit(next);
   };
@@ -70,12 +85,14 @@ export function DesignColorFields({
             if (read !== null) choose(read);
           }}
         />
-        <DesignOpacityField
-          label={opacityLabel}
-          value={opacity}
-          disabled={disabled}
-          onCommit={onOpacity}
-        />
+        {opacity === undefined || opacityLabel === undefined || onOpacity === undefined ? null : (
+          <DesignOpacityField
+            label={opacityLabel}
+            value={opacity}
+            disabled={disabled}
+            onCommit={onOpacity}
+          />
+        )}
         {children}
         {disabled || !("EyeDropper" in window) ? null : (
           <Button
@@ -91,6 +108,17 @@ export function DesignColorFields({
           </Button>
         )}
       </div>
+      {disabled || library === null || onLink === undefined ? null : (
+        <SavedColors
+          library={library}
+          colorId={colorId}
+          onChoose={(each) => onLink(linkTo(color, each, library.mode))}
+          onSave={(name) => {
+            const { id, operations } = library.make("color", { name, light: opaque(color) });
+            onLink({ color, colorId: id }, operations);
+          }}
+        />
+      )}
       {disabled || known.length === 0 ? null : (
         <div role="group" aria-label={title} className="px-3 pb-3">
           <p className="pb-1.5 text-muted-foreground text-xs">{title}</p>

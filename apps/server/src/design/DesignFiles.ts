@@ -20,6 +20,7 @@ import {
   DesignProps,
   type DesignReadVersionInput,
   type DesignRestoreVersionInput,
+  type DesignSubscribeInput,
   type DesignTarget,
   type DesignUndoCommentsInput,
   type DesignUndoCommentsResult,
@@ -29,6 +30,12 @@ import {
   type ProjectId,
   ThreadId,
 } from "@yunoo/contracts";
+import {
+  DESIGN_KEPT,
+  DESIGN_LIBRARY,
+  designFormatOf,
+  drawnDesign,
+} from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
 import { truncate } from "@yunoo/shared/String";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
@@ -134,7 +141,7 @@ export class DesignFiles extends Context.Service<
     /** Ends the review of some comments. */
     readonly keepComments: (input: DesignKeepCommentsInput) => Effect.Effect<void, DesignError>;
     /** The whole file first, then each change. */
-    readonly events: (target: DesignTarget) => Stream.Stream<DesignEvent, DesignError>;
+    readonly events: (input: DesignSubscribeInput) => Stream.Stream<DesignEvent, DesignError>;
     /** What the file was after each request to a bot and each series of changes by hand. */
     readonly versions: (target: DesignTarget) => Effect.Effect<DesignVersions, DesignError>;
     /** A version, as a whole file. Changes nothing, and keeps nobody from drawing. */
@@ -219,6 +226,8 @@ type Notice =
 const digestOf = (value: object) =>
   NodeCrypto.createHash("sha256").update(toJson(value)).digest("hex");
 
+/** A file says this until something is saved in it that older apps do not know. */
+const FIRST_FORMAT = 1;
 const FIRST_ORDER = placeDesignElements([], 0).orders[0]!;
 
 const refuse = (reason: DesignError["reason"], message: string) =>
@@ -367,7 +376,7 @@ const make = Effect.gen(function* () {
       ? {
           // Known before anything is saved, so whoever looks at an empty file hears of its first change.
           fileId: digestOf(owner).slice(0, 32),
-          format: DESIGN_FORMAT,
+          format: FIRST_FORMAT,
           revision: 0,
           timesEmptied: 0,
           saved: false,
@@ -450,8 +459,9 @@ const make = Effect.gen(function* () {
           `;
           const moving = (yield* pagesOf(source.fileId)).toSorted(compareDesignSiblings);
           if (moving.length === 0) return null;
-          // Two formats are never mixed: the pages wait for a version that reads both.
-          if (source.format !== file.format || file.format > DESIGN_FORMAT) {
+          // What this version cannot read is not mixed with the rest: it waits for one that does.
+          const format = Math.max(source.format, file.format);
+          if (format > DESIGN_FORMAT) {
             yield* Effect.logWarning("a thread's design file waits to join its project's", {
               threadId,
               projectId,
@@ -459,7 +469,7 @@ const make = Effect.gen(function* () {
             return null;
           }
           const revision = file.revision + 1;
-          yield* saveFile({ type: "project", projectId }, file, revision, now);
+          yield* saveFile({ type: "project", projectId }, { ...file, format }, revision, now);
           const staying = (yield* pagesOf(file.fileId)).toSorted(compareDesignSiblings);
           const { orders } = placeDesignElements(staying, staying.length, moving.length);
           yield* sql`
@@ -533,7 +543,8 @@ const make = Effect.gen(function* () {
         ${file.fileId}, ${owner.type === "project" ? owner.projectId : null},
         ${owner.type === "thread" ? owner.threadId : null}, ${file.format}, ${revision}, ${now}, ${now}
       )
-      ON CONFLICT (file_id) DO UPDATE SET revision = excluded.revision, updated_at = excluded.updated_at
+      ON CONFLICT (file_id) DO UPDATE SET
+        format = excluded.format, revision = excluded.revision, updated_at = excluded.updated_at
     `;
 
   /** Joins the thread's own file to its project's first, if it has one. */
@@ -806,7 +817,14 @@ const make = Effect.gen(function* () {
     }
 
     const plan = planned.success;
-    yield* saveFile(owner, file, revision, now);
+    const format = operations.reduce(
+      (newest, operation) =>
+        operation.type === "create"
+          ? Math.max(newest, designFormatOf(operation.elementType))
+          : newest,
+      file.format,
+    );
+    yield* saveFile(owner, { ...file, format }, revision, now);
     if (!isBlank) yield* coverEarlierDesign(sql, file.fileId, file.revision);
     // One statement for the whole batch: deleting a page can touch thousands of elements.
     yield* sql`
@@ -871,25 +889,27 @@ const make = Effect.gen(function* () {
 
     const live = plan.nodes.filter((node) => node.deletedAt === null);
     const isWide = live.reduce((bytes, node) => bytes + node.bytes, 0) > PART_BYTES;
-    const notice: Notice = isWide
-      ? { type: "reload", fileId: file.fileId }
-      : {
-          type: "changed",
-          fileId: file.fileId,
-          event: {
+    // Only a whole file says its format.
+    const notice: Notice =
+      isWide || format !== file.format
+        ? { type: "reload", fileId: file.fileId }
+        : {
             type: "changed",
-            revision,
-            batchId,
-            by,
-            at: now,
-            elements: yield* readLive([
-              ...new Set([...(isBlank ? [page.id] : []), ...live.map((node) => node.id)]),
-            ]),
-            deleted: plan.nodes.flatMap((node) =>
-              node.deletedAt === null ? [] : (node.id as DesignElementId),
-            ),
-          },
-        };
+            fileId: file.fileId,
+            event: {
+              type: "changed",
+              revision,
+              batchId,
+              by,
+              at: now,
+              elements: yield* readLive([
+                ...new Set([...(isBlank ? [page.id] : []), ...live.map((node) => node.id)]),
+              ]),
+              deleted: plan.nodes.flatMap((node) =>
+                node.deletedAt === null ? [] : (node.id as DesignElementId),
+              ),
+            },
+          };
     return { result, notice };
   });
 
@@ -1139,7 +1159,11 @@ const make = Effect.gen(function* () {
             .pipe(NodeSqliteClient.readOnly),
         );
         return Stream.fromIterable(
-          snapshot({ format: file.format, revision: input.revision, elements }),
+          snapshot({
+            format: file.format,
+            revision: input.revision,
+            elements: shownIn(input.format, file.format, elements),
+          }),
         );
       }),
     );
@@ -1203,12 +1227,17 @@ const make = Effect.gen(function* () {
     );
 
   const copyVersion = (input: DesignCopyVersionInput) =>
-    saveFromVersion(input, "copied", (rows, _file, nodes) =>
+    saveFromVersion(input, "copied", (rows, file, nodes) =>
       Effect.gen(function* () {
+        const saved = yield* sql<(typeof DesignElement)["Encoded"] & { readonly props: string }>`
+          ${selectElements} WHERE file_id = ${file.fileId} AND deleted_at IS NULL
+            AND parent_id IN (SELECT value FROM json_each(${toJson([DESIGN_LIBRARY, DESIGN_KEPT])}))
+        `.pipe(Effect.flatMap(decodeElements));
         const operations = designCopyOperations({
           ...input,
           then: yield* decodeElements(rows),
           nodes,
+          saved,
         });
         if (operations.length === 0) {
           return yield* refuse("invalid", "There is no such page in this version.");
@@ -1216,6 +1245,16 @@ const make = Effect.gen(function* () {
         return operations;
       }),
     );
+
+  /** A file for a client that reads up to `known`: past it, only the drawing, as it is seen. */
+  const shownIn = (
+    known: number | undefined,
+    format: number,
+    elements: ReadonlyArray<DesignElement>,
+  ) =>
+    format > (known ?? FIRST_FORMAT)
+      ? drawnDesign(new Map(elements.map((element) => [element.id, element])))
+      : elements;
 
   const snapshot = (
     file: DesignFile,
@@ -1246,18 +1285,18 @@ const make = Effect.gen(function* () {
     }));
   };
 
-  const events: DesignFiles["Service"]["events"] = (target) =>
+  const events: DesignFiles["Service"]["events"] = ({ target, format: known }) =>
     Stream.unwrap(
       Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(notices);
         // The thread's file changes when the thread gets a project.
-        let shown = { fileId: "", revision: 0 };
+        let shown = { fileId: "", revision: 0, format: FIRST_FORMAT };
         const whole = Effect.gen(function* () {
           const owner = yield* resolve(target, { type: "owner" }, false);
           yield* settleOwner(target, owner);
           const { file, elements, batches } = yield* load(owner);
           shown = file;
-          return snapshot({ ...file, elements }, batches);
+          return snapshot({ ...file, elements: shownIn(known, file.format, elements) }, batches);
         });
         const moved = resolve(target, { type: "owner" }, false).pipe(
           Effect.flatMap((owner) => storage(readFile(owner))),
@@ -1280,7 +1319,9 @@ const make = Effect.gen(function* () {
                 // Already in the file as it was read.
                 if (revision <= shown.revision) return Effect.succeed([]);
                 if (revision > shown.revision + 1) return whole;
-                shown = { fileId: notice.fileId, revision };
+                // One change can show on every page: a saved color.
+                if (shown.format > (known ?? FIRST_FORMAT)) return whole;
+                shown = { ...shown, revision };
                 return Effect.succeed([notice.event]);
               }),
               Stream.flattenIterable,
