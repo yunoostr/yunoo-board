@@ -18,7 +18,7 @@ import {
   UNSENT_SPACE_ID,
   withBotLayoutOfSpace,
 } from "./spaces.ts";
-import { isLaterSpace, partWithImage } from "./sharedSpaces.ts";
+import { isLaterSpace, partOfImage } from "./sharedSpaces.ts";
 
 /**
  * Names a space, and one server that holds it. Several can hold a part of the same one, under the
@@ -86,10 +86,12 @@ function joinedSpaces(
     }
   }
   return [...joined.values()].map((held): ListedSpace => {
-    const { image: _image, ...latest } = held
-      .map(({ space }) => space)
-      .reduce((a, b) => (isLaterSpace(b, a) ? b : a));
-    const shown = partWithImage(held, latest);
+    const {
+      image: _image,
+      imageUpdatedAt: _imageUpdatedAt,
+      ...latest
+    } = held.map(({ space }) => space).reduce((a, b) => (isLaterSpace(b, a) ? b : a));
+    const shown = partOfImage(held);
     const isDefault = held.some(({ space }) => space.isDefault);
     const isLeaving =
       !isDefault &&

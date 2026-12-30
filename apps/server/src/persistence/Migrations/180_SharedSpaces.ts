@@ -10,4 +10,7 @@ export default Effect.gen(function* () {
       deleted_at TEXT NOT NULL
     ) WITHOUT ROWID
   `;
+  // When the picture was given or taken away. Null: this server was never told of one.
+  yield* sql`ALTER TABLE spaces ADD COLUMN image_updated_at TEXT`;
+  yield* sql`UPDATE spaces SET image_updated_at = updated_at WHERE image IS NOT NULL`;
 });

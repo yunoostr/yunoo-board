@@ -8,6 +8,7 @@ import {
   spaceRefOf,
   spaceRefOfBot,
 } from "@yunoo/client-runtime/state/open-space";
+import { nameToCopy } from "@yunoo/client-runtime/state/shared-spaces";
 import {
   type AtomCommandResult,
   squashAtomCommandFailure,
@@ -268,7 +269,7 @@ function SpaceFields({
     const space =
       readSpaceView().spaces.find((entry) => sameSpace(spaceRefOf(entry), spaceRefOf(opened))) ??
       opened;
-    const look = {
+    const changed = {
       ...(name === opened.name ? {} : { name: name === "" ? null : name }),
       ...(color === opened.color ? {} : { color }),
       ...(icon === opened.icon ? {} : { icon }),
@@ -277,12 +278,26 @@ function SpaceFields({
     const added = byServer(chosen, before);
     const removed = byServer(before, chosen);
     // One server is told of the look; the repairs copy it to the others, now or once they are back.
-    const at = look.name === null ? defaultAt : space.parts.find((part) => editable.includes(part));
-    const hasNewLook = Object.keys(look).length > 0;
-    const first = hasNewLook && at !== undefined ? [at] : [];
-    // A copy of a server's own space has the name that server had: sent as it is now, for the
-    // server to know its own name when this version reaches it.
-    const nameNow = defaultAt === undefined || at === defaultAt ? {} : { name: space.name };
+    const servers = readSpaceView().servers;
+    const partAt = (part: EnvironmentId) =>
+      servers.get(part)?.spaces.find((entry) => entry.id === space.id);
+    const reachable = space.parts.filter((part) => editable.includes(part));
+    const at =
+      changed.name === null
+        ? defaultAt
+        : (reachable.find((part) => partAt(part)?.updatedAt === space.updatedAt) ?? reachable[0]);
+    const first = Object.keys(changed).length > 0 && at !== undefined ? [at] : [];
+    // The version this makes wins whole, so it also says what that server has otherwise: a change
+    // it missed, or the name of a server's own space from before that server was renamed.
+    const held = at === undefined ? undefined : partAt(at);
+    const look = {
+      ...(held === undefined || nameToCopy(held.name) === nameToCopy(space.name)
+        ? {}
+        : { name: nameToCopy(space.name) }),
+      ...(held === undefined || held.color === space.color ? {} : { color: space.color }),
+      ...(held === undefined || held.icon === space.icon ? {} : { icon: space.icon }),
+      ...changed,
+    };
     for (const environmentId of new Set([...first, ...removed.keys(), ...added.keys()])) {
       const addBots = added.get(environmentId);
       const removeBots = removed.get(environmentId);
@@ -292,7 +307,7 @@ function SpaceFields({
             environmentId,
             input: {
               id: space.id,
-              ...(isFirst ? { ...nameNow, ...look } : {}),
+              ...(isFirst ? look : {}),
               ...(isFirst && space.parts.length > 1 ? { after: space.updatedAt } : {}),
               ...(addBots === undefined ? {} : { addBots }),
               ...(removeBots === undefined ? {} : { removeBots }),

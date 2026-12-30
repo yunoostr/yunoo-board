@@ -43,6 +43,7 @@ const decodeSpaces = Schema.decodeUnknownEffect(
     Space.mapFields((fields) => ({
       ...fields,
       image: Schema.NullOr(SpaceImage),
+      imageUpdatedAt: Schema.NullOr(IsoDateTime),
       isDefault: Schema.BooleanFromBit,
     })),
   ),
@@ -111,13 +112,17 @@ const make = Effect.gen(function* () {
     );
 
   const spaces = sql`
-    SELECT space_id AS "id", name, color, icon, image, is_default AS "isDefault",
-      created_at AS "createdAt", updated_at AS "updatedAt"
+    SELECT space_id AS "id", name, color, icon, image, image_updated_at AS "imageUpdatedAt",
+      is_default AS "isDefault", created_at AS "createdAt", updated_at AS "updatedAt"
     FROM spaces ORDER BY position, created_at, space_id
   `.pipe(
     Effect.flatMap(decodeSpaces),
     Effect.map((rows) =>
-      rows.map(({ image, ...space }): Space => (image === null ? space : { ...space, image })),
+      rows.map(({ image, imageUpdatedAt, ...space }): Space => ({
+        ...space,
+        ...(image === null ? {} : { image }),
+        ...(imageUpdatedAt === null ? {} : { imageUpdatedAt }),
+      })),
     ),
     Effect.mapError(readFailed),
   );
@@ -207,21 +212,23 @@ const make = Effect.gen(function* () {
         // Another server took the name first: two of a name here are better than half a space.
         if (shared === undefined) yield* requireFree(input.name, all, server);
         const now = yield* nowIso;
+        const updatedAt = shared?.updatedAt ?? now;
         const space: Space = {
           id: shared?.id ?? SpaceId.make(yield* Effect.orDie(random.uuidV4())),
           name: input.name,
           color: input.color,
           icon: input.icon,
-          ...(image === undefined ? {} : { image: image.name }),
+          ...(image === undefined ? {} : { image: image.name, imageUpdatedAt: updatedAt }),
           isDefault: false,
           createdAt: now,
-          updatedAt: shared?.updatedAt ?? now,
+          updatedAt,
         };
         if (image !== undefined) yield* keepImage(image);
         yield* sql`
-          INSERT INTO spaces (space_id, name, color, icon, image, position, created_at, updated_at)
+          INSERT INTO spaces
+            (space_id, name, color, icon, image, image_updated_at, position, created_at, updated_at)
           SELECT ${space.id}, ${space.name}, ${space.color}, ${space.icon}, ${space.image ?? null},
-            COALESCE(MAX(position), 0) + 1, ${now}, ${space.updatedAt}
+            ${space.imageUpdatedAt ?? null}, COALESCE(MAX(position), 0) + 1, ${now}, ${space.updatedAt}
           FROM spaces
         `;
         yield* sql`DELETE FROM deleted_spaces WHERE space_id = ${space.id}`;
@@ -237,9 +244,12 @@ const make = Effect.gen(function* () {
     return yield* changing(
       Effect.gen(function* () {
         const { all, space } = yield* found(input.id);
-        const { copyOf } = input;
+        const { copyOf, imageCopyOf } = input;
         if (copyOf !== undefined && copyOf < space.updatedAt) return space;
-        const { image: before, ...bare } = space;
+        const { image: before, imageUpdatedAt: imageBefore, ...bare } = space;
+        if (imageCopyOf !== undefined && imageBefore !== undefined && imageCopyOf < imageBefore) {
+          return space;
+        }
         if (input.name === null && !space.isDefault) {
           return yield* new SpaceRejectedError({ reason: "name-missing" });
         }
@@ -256,8 +266,23 @@ const make = Effect.gen(function* () {
         const color = input.color ?? space.color;
         const icon = input.icon === undefined ? space.icon : input.icon;
         const shown = input.image === undefined ? before : image?.name;
+        // What is no change here can be one to the servers that hold the space too: with `after`, the
+        // picture chosen, or none, is the last word whatever this server had.
+        const keepsImage =
+          input.image === undefined || (input.after === undefined && shown === before);
+        const missedChange = input.after !== undefined && input.after > space.updatedAt;
         const isSame =
-          name === space.name && color === space.color && icon === space.icon && shown === before;
+          name === space.name &&
+          color === space.color &&
+          icon === space.icon &&
+          keepsImage &&
+          !missedChange;
+        const updatedAt =
+          copyOf ??
+          (isSame || imageCopyOf !== undefined
+            ? space.updatedAt
+            : yield* versionAfter(space.updatedAt, imageBefore, input.after));
+        const imageUpdatedAt = imageCopyOf ?? (keepsImage ? imageBefore : updatedAt);
         if (image !== undefined) yield* keepImage(image);
         const next: Space = {
           ...bare,
@@ -265,13 +290,13 @@ const make = Effect.gen(function* () {
           color,
           icon,
           ...(shown === undefined ? {} : { image: shown }),
-          updatedAt:
-            copyOf ??
-            (isSame ? space.updatedAt : yield* versionAfter(space.updatedAt, input.after)),
+          ...(imageUpdatedAt === undefined ? {} : { imageUpdatedAt }),
+          updatedAt,
         };
         yield* sql`
           UPDATE spaces SET name = ${name}, color = ${color}, icon = ${icon},
-            image = ${shown ?? null}, updated_at = ${next.updatedAt}
+            image = ${shown ?? null}, image_updated_at = ${imageUpdatedAt ?? null},
+            updated_at = ${updatedAt}
           WHERE space_id = ${space.id}
         `;
         // Only from here: a bot another device moved elsewhere meanwhile stays there.

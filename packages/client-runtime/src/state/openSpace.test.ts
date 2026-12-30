@@ -3,6 +3,7 @@ import {
   BotId,
   type BotLayout,
   EnvironmentId,
+  type Space,
   SpaceId,
   SpaceImage,
   type SpaceList,
@@ -191,32 +192,35 @@ describe("several servers", () => {
     }
   });
 
-  it("shows the picture of the latest version, from a server that has it", () => {
+  it("shows the last picture given, from a server that has it", () => {
     const image = SpaceImage.make(`${"a".repeat(64)}.webp`);
-    const shopOf = (ofMac: SpaceImage | null, ofVps: SpaceImage | null, macDay: number) => {
-      const withShop = (name: string, day: number, picture: SpaceImage | null) =>
+    const given = (day: number) => ({ image, imageUpdatedAt: at(day) });
+    const takenAway = (day: number) => ({ imageUpdatedAt: at(day) });
+    const shopOf = (ofMac: Partial<Space>, ofVps: Partial<Space>) => {
+      const withShop = (name: string, picture: Partial<Space>) =>
         shownSpaces(
           {
             spaces: [
               { ...space(SpaceId.make(name), null, true), createdAt: at(name === "Mac" ? 1 : 2) },
-              { ...space(shop, "Shop"), updatedAt: at(day), ...(picture && { image: picture }) },
+              { ...space(shop, "Shop"), updatedAt: at(name === "Mac" ? 10 : 20), ...picture },
             ],
             bots: [],
           },
           name,
         );
       const servers = new Map([
-        [mac, withShop("Mac", macDay, ofMac)],
-        [vps, withShop("Server", 20, ofVps)],
+        [mac, withShop("Mac", ofMac)],
+        [vps, withShop("Server", ofVps)],
       ]);
       const found = spaceView(servers, null).spaces.find(({ id }) => id === shop);
       return [found?.image, found?.imageAt];
     };
-    // The one that just joined has the version, not the picture yet.
-    expect(shopOf(null, image, 20)).toEqual([image, vps]);
-    expect(shopOf(image, null, 20)).toEqual([image, mac]);
+    expect(shopOf({}, given(20))).toEqual([image, vps]);
+    // Renamed since on a server that does not have it yet.
+    expect(shopOf(given(10), {})).toEqual([image, mac]);
     // Taken away since on the other.
-    expect(shopOf(image, null, 19)).toEqual([undefined, undefined]);
+    expect(shopOf(given(10), takenAway(20))).toEqual([undefined, undefined]);
+    expect(shopOf(given(10), takenAway(9))).toEqual([image, mac]);
   });
 
   it("knows a space that only waits for a server to be back to be gone", () => {

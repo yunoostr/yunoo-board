@@ -194,29 +194,26 @@ async function readSpaceImage(environmentId: EnvironmentId, image: SpaceImage) {
 
 /** Makes the servers agree on the spaces they share, as long as this app is connected to them. */
 export function startSpaceRepairs(): () => void {
-  const repair = createSpaceRepairer((change) => {
+  const update = async (environmentId: EnvironmentId, input: SpaceUpdateInput) => {
+    const target = { environmentId, input };
+    const quiet = { reportFailure: false };
+    const result = await runAtomCommand(appAtomRegistry, spaceEnvironment.update, target, quiet);
+    return result._tag === "Success";
+  };
+  const repair = createSpaceRepairer(async (change) => {
     const { environmentId } = change;
-    // The next change of either server, or its return, brings another try.
     if (change.kind === "delete") {
-      void runAtomCommand(
+      const result = await runAtomCommand(
         appAtomRegistry,
         spaceEnvironment.remove,
         { environmentId, input: change.input },
         { reportFailure: false },
       );
-      return;
+      return result._tag === "Success";
     }
-    const send = (input: SpaceUpdateInput) =>
-      void runAtomCommand(
-        appAtomRegistry,
-        spaceEnvironment.update,
-        { environmentId, input },
-        { reportFailure: false },
-      );
-    if (change.image === undefined) return send(change.input);
-    void readSpaceImage(change.image.from, change.image.name)
-      .catch(() => null)
-      .then((image) => (image === null ? undefined : send({ ...change.input, image })));
+    if (change.image === undefined) return update(environmentId, change.input);
+    const image = await readSpaceImage(change.image.from, change.image.name).catch(() => null);
+    return image !== null && update(environmentId, { ...change.input, image });
   });
   const connectedListsAtom = Atom.make((get) => {
     const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);

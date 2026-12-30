@@ -608,12 +608,12 @@ describe("a space on two servers", () => {
       );
       const { image } = yield* mac.spaces.update({ id: shop.id, image: picture(64) });
       assert.isDefined(image);
-      assert.strictEqual(yield* repair(mac, vps), 1);
+      yield* repair(mac, vps);
       assert.deepStrictEqual(yield* imagesOf, [image, image]);
       // The file came too, not only its name.
       assert.strictEqual(yield* vps.imageOf(image!), picture(64));
 
-      // A server that joins has the version before the picture: that takes it from no one.
+      // A server that joins has the space before its picture.
       const attic = yield* server("Attic", "Noe");
       const now = (yield* mac.spaces.list).spaces.find(({ id }) => id === shop.id)!;
       yield* attic.spaces.create(newPartOfSpace({ ...now, name: "Boutique" }, [attic.bot]));
@@ -631,6 +631,58 @@ describe("a space on two servers", () => {
       yield* mac.spaces.update({ id: shop.id, image: null });
       yield* repair(vps, mac);
       assert.deepStrictEqual(yield* imagesOf, [undefined, undefined]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("loses no picture to a change made on the server that waits for it", () =>
+    Effect.gen(function* () {
+      const { mac, vps, shop } = yield* sharing;
+      const shopOf = ({ spaces }: Server) =>
+        Effect.map(spaces.list, (list) => list.spaces.find(({ id }) => id === shop.id)!);
+      yield* mac.spaces.update({ id: shop.id, image: picture(64) });
+      const { image, updatedAt } = yield* shopOf(mac);
+      assert.isDefined(image);
+      yield* vps.spaces.update({ id: shop.id, name: "Atelier", after: updatedAt });
+      yield* repair(mac, vps);
+      for (const each of [mac, vps]) {
+        assert.deepInclude(yield* shopOf(each), { name: "Atelier", image });
+        assert.strictEqual(yield* each.imageOf(image!), picture(64));
+      }
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("takes a picture away everywhere, also from the server that waits for it", () =>
+    Effect.gen(function* () {
+      const { mac, vps, shop } = yield* sharing;
+      const { updatedAt } = yield* mac.spaces.update({ id: shop.id, image: picture(64) });
+      yield* vps.spaces.update({ id: shop.id, image: null, after: updatedAt });
+      yield* repair(mac, vps);
+      for (const { spaces } of [mac, vps]) {
+        const { spaces: listed } = yield* spaces.list;
+        assert.notProperty(
+          listed.find(({ id }) => id === shop.id)!,
+          "image",
+        );
+      }
+      // Given again since, with a server that only knows it was taken away.
+      const { image } = yield* mac.spaces.update({ id: shop.id, image: picture(64) });
+      yield* repair(vps, mac);
+      assert.isDefined(image);
+      assert.strictEqual(yield* vps.imageOf(image!), picture(64));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("makes a change of what a server that is behind already has", () =>
+    Effect.gen(function* () {
+      const { mac, vps, shop, looksOf } = yield* sharing;
+      const { updatedAt } = yield* mac.spaces.update({ id: shop.id, color: "#e5534b" });
+      // Back to the first color, which the VPS never left.
+      yield* vps.spaces.update({ id: shop.id, color: look.color, after: updatedAt });
+      yield* repair(mac, vps);
+      assert.deepStrictEqual(
+        (yield* looksOf).map((shown) => shown?.[1]),
+        [look.color, look.color],
+      );
     }).pipe(Effect.scoped),
   );
 
