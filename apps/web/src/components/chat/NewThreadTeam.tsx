@@ -1,6 +1,7 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
+import { isInOpenSpace, spaceRefOfBot } from "@yunoo/client-runtime/state/open-space";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { BotIcon, EllipsisIcon } from "lucide-react";
@@ -9,6 +10,7 @@ import { useState } from "react";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useProject } from "~/state/entities";
 import { useBotLayouts, useBotsOf } from "~/state/bots";
+import { useSpaceView } from "~/state/spaces";
 import { BotFace } from "../bots/BotFace";
 import {
   Combobox,
@@ -64,7 +66,7 @@ function useTeam(environmentId: EnvironmentId): ReadonlyArray<Bot> | null {
   );
 }
 
-/** Over a new thread's message field: a face for each bot the thread can go to. */
+/** Over a new thread's message field: a face for each bot of the open space, and all of them behind. */
 export function NewThreadTeam(props: {
   readonly draftId: DraftId;
   readonly environmentId: EnvironmentId;
@@ -72,10 +74,13 @@ export function NewThreadTeam(props: {
 }) {
   const gt = useGT();
   const { draftId, environmentId } = props;
+  const view = useSpaceView();
   const team = useTeam(environmentId);
   const chosen = useDraftBot(environmentId, draftId);
   if (team === null) return null;
-  const { shown, hasMore } = teamRow(team, chosen?.id ?? null);
+  const { shown, hasMore } = teamRow(team, chosen?.id ?? null, (bot) =>
+    isInOpenSpace(view, spaceRefOfBot(view, environmentId, bot.id)),
+  );
   return (
     <div className="flex flex-col items-center gap-4 pb-18">
       <h1

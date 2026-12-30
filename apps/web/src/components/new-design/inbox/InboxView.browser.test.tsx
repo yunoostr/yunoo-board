@@ -1,4 +1,6 @@
-import type { AutomationInboxItem, InboxItem } from "@yunoo/contracts";
+import { spaceView } from "@yunoo/client-runtime/state/open-space";
+import { shownSpaces } from "@yunoo/client-runtime/state/spaces";
+import { type AutomationInboxItem, type BotId, type InboxItem, SpaceId } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -14,6 +16,8 @@ const store = vi.hoisted(() => ({
   workflows: [] as Array<object>,
   apps: [] as Array<object>,
   threads: [] as Array<object>,
+  /** The bots of the second space, when there is one. */
+  shop: null as ReadonlyArray<string> | null,
   /** Every command sent, by what it is, with its input. */
   sent: [] as Array<{ readonly command: string; readonly input: object }>,
   /** What the last answer would bring back if it did not go through. */
@@ -58,6 +62,10 @@ vi.mock(import("~/state/inbox"), async (original) => {
     }),
   };
 });
+vi.mock(import("~/state/spaces"), async (original) => ({
+  ...(await original()),
+  useSpaceView: () => viewNow(useSpaceStore(({ open }) => open)),
+}));
 vi.mock(import("~/state/codeWorkflows"), async (original) => ({
   ...(await original()),
   useWorkflowQuestions: () => ({
@@ -150,15 +158,38 @@ vi.mock(import("../../pullRequest/usePullRequestDetail"), async (original) => ({
     ({ detail: fixtures.pullRequestDetail, detailQuery: { refresh: () => {} } }) as never,
 }));
 
+import { useSpaceStore } from "~/spaceStore";
 import { InboxPage } from "../../inbox/InboxPage";
 import { AppFrame } from "../AppFrame";
+
+const SHOP = SpaceId.make("shop");
+const space = (id: SpaceId, name: string | null) => ({
+  id,
+  name,
+  color: "#c8643c",
+  icon: null,
+  isDefault: name === null,
+  createdAt: "2026-12-10T00:00:00.000Z",
+  updatedAt: "2026-12-10T00:00:00.000Z",
+});
+const viewNow = (open: Parameters<typeof spaceView>[1]) => {
+  const { shop } = store;
+  if (shop === null) return spaceView(new Map(), null);
+  const spaces = [space(SpaceId.make("home"), null), space(SHOP, "Bookshop")];
+  const bots = shop.map((id) => ({ botId: id as BotId, spaceId: SHOP }));
+  return spaceView(new Map([[fixtures.home, shownSpaces({ spaces, bots }, "Pottery")]]), open);
+};
+const enter = (spaceId: SpaceId) =>
+  useSpaceStore.getState().setOpen({ environmentId: fixtures.home, spaceId });
 
 const seed = (next: Partial<Omit<typeof store, "sent" | "kept">>) => {
   Object.assign(
     store,
     { items: [], done: [], automations: [], workflows: [], apps: [], threads: [], sent: [] },
+    { shop: null },
     next,
   );
+  useSpaceStore.getState().setOpen(null);
 };
 const open = async () => {
   await page.viewport(1440, 900);
@@ -498,4 +529,37 @@ it("keeps what was decided readable, and lists what moves on without the owner",
   await screen.getByRole("tab", { name: "Decided" }).click();
   await expect.element(screen.getByText("node scripts/commande.mjs --sacs 20")).toBeVisible();
   await expect.element(screen.getByText("You refused the command").last()).toBeVisible();
+});
+
+it("shows the open space's requests and topics, and says what waits in the others", async () => {
+  seed({
+    shop: ["paul"],
+    items: [fixtures.question],
+    threads: [
+      fixtures.movingThread("thread-four", "paul", "Réparer le four"),
+      fixtures.movingThread("thread-site", "marin", "Refaire le site"),
+    ],
+  });
+  enter(SHOP);
+  await using screen = await open();
+  await expect.element(screen.getByText("Nothing is waiting in Bookshop.").first()).toBeVisible();
+  await expect.element(screen.getByTestId("inbox-item-annonce")).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "1 other topic moves on without you" }).click();
+  await expect.element(page.getByText("Réparer le four")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(screen.getByText("1 request is waiting in other spaces.")).toBeVisible();
+  await screen.getByRole("button", { name: "See everything together" }).click();
+  await expect.element(screen.getByTestId("inbox-item-annonce")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "2 other topics move on without you" }))
+    .toBeVisible();
+});
+
+it("closes what is read when a space without it opens", async () => {
+  seed({ shop: ["paul"], items: [fixtures.question] });
+  await using screen = await open();
+  await expect.element(title(screen)).toHaveTextContent("J'envoie l'annonce aux 42 personnes ?");
+  enter(SHOP);
+  await expect.element(title(screen)).not.toBeInTheDocument();
+  await expect.element(screen.getByText("1 request is waiting in other spaces.")).toBeVisible();
 });
