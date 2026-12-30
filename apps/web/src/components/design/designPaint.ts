@@ -68,6 +68,8 @@ export interface DesignStop {
   readonly id: string;
   readonly at: number;
   readonly color: string;
+  /** The saved color it follows. */
+  readonly colorId?: string;
 }
 /** Its points are shares of the element's box. */
 export interface DesignGradient {
@@ -91,7 +93,14 @@ export function gradientOf({ kind, from, to, stops }: DesignSettings): DesignGra
   const known = Object.entries(stops)
     .flatMap(([id, stop]) =>
       isSettings(stop) && typeof stop.at === "number" && typeof stop.color === "string"
-        ? [{ id, at: stop.at, color: stop.color }]
+        ? [
+            {
+              id,
+              at: stop.at,
+              color: stop.color,
+              ...(typeof stop.colorId === "string" && { colorId: stop.colorId }),
+            },
+          ]
         : [],
     )
     .sort((one, other) => one.at - other.at || (one.id < other.id ? -1 : 1));

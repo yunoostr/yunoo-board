@@ -242,6 +242,8 @@ export interface Answer {
     readonly element: Answer["data"];
     readonly settings: Record<string, unknown>;
     readonly holds: { readonly count: number; readonly code: string };
+    /** What the library lists, on the first part of a list. */
+    readonly saved?: string;
     readonly leftOut: ReadonlyArray<string>;
     readonly elements: string;
     readonly total: number;

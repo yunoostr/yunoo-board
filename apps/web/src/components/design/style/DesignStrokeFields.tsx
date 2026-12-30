@@ -1,6 +1,7 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { MinusIcon } from "lucide-react";
+import { use } from "react";
 
 import { DesignNumberField, readSize } from "../DesignFields";
 import {
@@ -11,6 +12,7 @@ import {
   strokeAlignOf,
   strokeStyleOf,
 } from "../designPaint";
+import { colorName, DesignLibraryContext } from "../library/designLibrary";
 import { DesignColorFields } from "./DesignColorFields";
 import { addEntry, patchEntry } from "./designEntries";
 import {
@@ -32,6 +34,7 @@ export function DesignStrokeFields({
 }) {
   const gt = useGT();
   const { disabled, onSet, onPreview, fileColors } = section;
+  const library = use(DesignLibraryContext);
   const strokes = entriesOf(element.props.strokes);
   const name = gt({ context: "the line around an element" })`Stroke`;
   const isLine = element.type === "line";
@@ -73,7 +76,7 @@ export function DesignStrokeFields({
               <ul>
                 <DesignEntryRow
                   swatch={<DesignSwatch paint={color} />}
-                  label={color}
+                  label={colorName(library, settings)}
                   name={name}
                   isHidden={isHidden}
                   opacity={opacity}
@@ -96,6 +99,8 @@ export function DesignStrokeFields({
                       onPreview={(next) => onPreview(next === null ? null : patch({ color: next }))}
                       onCommit={(next) => set({ color: next })}
                       onOpacity={setOpacity}
+                      colorId={settings.colorId}
+                      onLink={(link, also) => onSet(patch(link), also)}
                     />
                   )}
                 </DesignEntryRow>
