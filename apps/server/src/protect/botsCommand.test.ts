@@ -80,7 +80,7 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
         cwd: copy,
         env: { GIT_OPTIONAL_LOCKS: "0", GIT_TRACE2_EVENT: "/tmp/x", API_KEY: "kept-out" },
       });
-      assert.isTrue(inTheirs.replaced);
+      assert.isTrue(inTheirs.asBots);
       assert.deepStrictEqual(
         [inTheirs.command, inTheirs.cwd, ...inTheirs.args.slice(-4)],
         ["sudo", "/", copy, "GIT_OPTIONAL_LOCKS=0", "git", "status"],
@@ -90,8 +90,8 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
         command: "git",
         args: ["-c", "core.hooksPath=/dev/null", "push", "origin", "main"],
         cwd: copy,
-      });
-      assert.deepStrictEqual([push.command, push.args.at(-1)], ["/bin/sh", BOTS_PUSH_REFUSED]);
+      }).pipe(Effect.flip);
+      assert.deepStrictEqual([push._tag, push.message], ["VcsGitRefusedError", BOTS_PUSH_REFUSED]);
     }),
   );
 
@@ -146,7 +146,7 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
 
       const started = yield* place(["status"], at("link/src"));
       assert.deepStrictEqual(started, {
-        replaced: false,
+        asBots: false,
         command: "git",
         args: ["status"],
         cwd: at("project/src"),
@@ -184,7 +184,7 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
       const bots = withBots([at("their-link"), at("theirs")]);
       const asBots = (cwd: string) =>
         placeCommand({ command: "git", args: ["status"], cwd }).pipe(
-          Effect.map((placed) => placed.replaced),
+          Effect.map((placed) => placed.asBots),
           bots,
         );
       assert.isFalse(yield* asBots(at("project")));
@@ -259,15 +259,15 @@ it.layer(NodeServices.layer)("placeCommand", (it) => {
       yield* fs.chmod(config, 0o666);
       assert.include(yield* refusal(project), config);
       assert.include(yield* refusal(tree), config);
-      // Git starts nowhere, and the command that does says why.
+      // Refused before anything starts, with the reason; only git obeys them.
       const place = (command: string) =>
         placeCommand({ command, args: ["status"], cwd: project }).pipe(
           withBots([], { home: true }),
         );
-      const git = yield* place("git");
-      assert.deepStrictEqual([git.replaced, git.command, git.cwd], [true, "/bin/sh", "/"]);
-      assert.include(git.args.at(-1), config);
-      assert.isFalse((yield* place("ls")).replaced);
+      const refused = yield* Effect.flip(place("git"));
+      assert.deepStrictEqual([refused._tag, refused.cwd], ["VcsGitRefusedError", project]);
+      assert.include(refused.message, config);
+      assert.isFalse((yield* place("ls")).asBots);
       // Without their home on the machine, there is nothing to look for.
       assert.isUndefined(yield* refusal(project, [], false));
       // Nor is there when they can't enter the folder it is in.

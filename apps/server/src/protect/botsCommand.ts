@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- a link's own owner, which FileSystem doesn't tell.
 import * as NodeFSP from "node:fs/promises";
 
+import { VcsGitRefusedError } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -327,31 +328,25 @@ const isGit = (command: string, basename: (file: string) => string) =>
   /^git(\.exe|\.cmd)?$/i.test(basename(command.replaceAll("\\", "/")));
 
 /**
- * A command as it must start: as the bots, without the owner's environment, in a folder of theirs;
- * the owner's elsewhere, in the very folders looked at, unless git would obey what the bots wrote.
- * `replaced`: another program starts in its place, to run it as the bots or say why it doesn't run.
+ * A command as it must start: as the bots (`asBots`), without the owner's environment, in a folder
+ * of theirs; the owner's elsewhere, in the very folders looked at. Fails before anything starts
+ * where git would obey what the bots may have written, and for a push from their folders.
  */
 export const placeCommand = Effect.fn("protect.placeCommand")(function* (input: CommandInput) {
   const placed = yield* place(input);
-  const env = input.env ?? {};
-  const refused = (why: string) => ({
-    replaced: true,
-    command: "/bin/sh",
-    args: ["-c", 'printf "%s\\n" "$1" >&2; exit 1', "yunoo", why],
-    cwd: "/",
-    env,
-  });
-  if (placed.settings !== undefined) return refused(settingsRefused(placed.settings));
+  const refused = (detail: string) => new VcsGitRefusedError({ cwd: input.cwd, detail });
+  if (placed.settings !== undefined) return yield* refused(settingsRefused(placed.settings));
   if (!placed.theirs) {
     return {
-      replaced: false,
+      asBots: false,
       command: input.command,
       args: placed.args,
       cwd: placed.cwd,
       env: { ...input.env, ...placed.env },
     };
   }
-  if (placed.subcommand === "push") return refused(BOTS_PUSH_REFUSED);
+  if (placed.subcommand === "push") return yield* refused(BOTS_PUSH_REFUSED);
+  const env = input.env ?? {};
   // Only git's settings and the language pass, as `NAME=value` for env(1): no secret. Git's trace
   // goes to a file of the owner's, which the bots can't write.
   const passed = Object.entries(env).flatMap(([name, value]) =>
@@ -360,7 +355,7 @@ export const placeCommand = Effect.fn("protect.placeCommand")(function* (input: 
       : [],
   );
   return {
-    replaced: true,
+    asBots: true,
     command: "sudo",
     args: [
       "-n",

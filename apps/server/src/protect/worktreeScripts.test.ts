@@ -79,6 +79,14 @@ describe.skipIf(!isLinux)("a task's worktree in the bots' copy", () => {
     assert.deepStrictEqual(branches(), ["kept"]);
   });
 
+  it("leaves a folder that was there before as it is", () => {
+    NodeFS.mkdirSync(tree, { recursive: true });
+    NodeFS.writeFileSync(`${tree}/work`, "theirs");
+    assert.strictEqual(add("fix"), 1);
+    assert.strictEqual(NodeFS.readFileSync(`${tree}/work`, "utf8"), "theirs");
+    assert.deepStrictEqual(branches(), ["kept"]);
+  });
+
   it("removes one with its branch, and nothing else", () => {
     const other = `${root}/work/p1-tasks/t2`;
     assert.deepStrictEqual([add("fix"), add("other", other)], [0, 0]);

@@ -490,7 +490,8 @@ The command that turns it on and off is hidden until the screens ship.
   logged, and the next update then sends everything. `--off` keeps the copies; `--off --delete`
   first counts that same work, as the bots' id even once the account is gone, and erases them only after a yes in a terminal or
   `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); so does the trial of a skill draft, which never works in the owner's folder. One that can't be made
-  leaves neither folder nor branch, and a launch that fails later removes both, in the copy only: the
+  leaves neither folder nor branch, and touches no folder that was there before; a launch that fails
+  later removes the ones it made, in the copy only: the
   same branch works next time. A bot's thread
   whose folder isn't the bots' (a worktree of the owner's, a thread made before protection, a skill
   draft being written) doesn't start. The failed turn carries the code
@@ -541,7 +542,8 @@ The command that turns it on and off is hidden until the screens ship.
   there and says to ask the bot, signed in as itself. Git's refusal of a folder another account
   owns (`safe.directory`) is never turned off either. In a repository of the owner's, git doesn't
   run, and says which file, when the bots own or can reach and write its settings or its hooks: it
-  runs the programs they name.
+  runs the programs they name. That refusal is an error of its own (`VcsGitRefusedError`), decided
+  before anything starts and never taken for a missing repository; its text reaches the person.
   Git started by any other means in the server or its packages is listed with its reason in
   `vcs/gitLaunches.test.ts`, which fails on a new one. The owner's other programs don't start in
   these folders (`ownersFolder`): no setup script, terminal, editor or agent of the owner's, nor its
