@@ -559,6 +559,7 @@
   "5981ef597085937e": "What stopped this run could not be read yet. Read it before you resume.",
   "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
   "425b7fcd586082d5": "The run had already moved on, so it was not stopped. This is where it is now.",
+  "7eaaed35e1ba6ea2": "Your threads, sorted by project",
   "714fc58594f960e9": [["seconds"], "s"],
   "449bdf8b5897d197": [
     [
@@ -4313,6 +4314,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Side question",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -9737,7 +9739,6 @@
   "404be65e484039dc": "Too many runs already wait their turn: nothing was written, and nothing will start later. Do it for real again once fewer do.",
   "2379f863c3f3590d": "It may not have started. You can safely do it for real again: the same try never runs twice.",
   "8b1c7dc8062e563d": "It could not be run.",
-  "7eaaed35e1ba6ea2": "Your threads, sorted by project",
   "e0dc937e9d3d1f60": ["Delete “", ["name"], "”? A run going on would stop now."],
   "f50e56546d8236b4": ["Delete “", ["name"], "”? Its run going on stops now."],
   "772f75ad1bcdf277": ["Delete “", ["name"], "”? This cannot be undone."],
@@ -9839,6 +9840,7 @@
   "9136d176885f47ad": "Try on it",
   "d6a2fed7345a37c6": "Do it for real",
   "ab8d20793d6873ff": "Close the try",
+  "b6242cb07c843a78": "Linked items",
   "e20c131d6ea42c01": "Your changes do not run yet",
   "3c23ca6d10f67270": "Apply the changes",
   "a3bf9c945c7318bb": "Automations",
@@ -14002,7 +14004,6 @@
   "98d972592024c01a": "Could not open the link",
   "66c2203e8ec53f5e": "Could not add backend",
   "54012076139dd46f": "Failed to add backend.",
-  "bac36b0d6b7c54fb": "The bar",
   "aed00530c8bb0c82": ["Add the backend at ", ["origin"], "?"],
   "f27e279e67a9c931": "Backend added",
   "7a8dae29148e27a5": "The environment is saved and will reconnect on app startup.",
@@ -14694,6 +14695,7 @@
   "a7be648c647dbb14": "A spreadsheet cell is too large to preview.",
   "8fe52f1fad4a4e9c": "This spreadsheet has too much text to preview.",
   "31325a7e80a9c84f": "This document has no pages or too many pages to preview.",
+  "df131db9261d633e": "Float device over chat",
   "544ca0669101a2cc": "This EPUB has no readable package.",
   "5834f1af0bd80ae1": "This EPUB has no chapters or too many chapters to preview.",
   "118c1c3478dc67f9": "This EPUB has no readable chapters or image pages.",
@@ -18471,7 +18473,6 @@
     },
     ". The key stays on that server."
   ],
-  "51022f60e804c0d8": "One row per bot, its threads in tabs",
   "2324770ba91371ac": "Endpoint URL",
   "556a695b117565ac": "Hub URL",
   "e4e5b75bba51396c": "Bearer token (optional)",
@@ -21128,6 +21129,7 @@
   "067beea7d8f6e2c9": "Show all environments",
   "eb576a5feda7b535": "Open",
   "e134599f9e75ef5e": "Accent color hue",
+  "51022f60e804c0d8": "One row per bot, its threads in tabs",
   "340fc68974240080": "Custom hex accent color",
   "85d7a63aefd8fb99": ["Change accent color for ", ["provider"]],
   "df9aaa22af7d85f6": ["Add accent color for ", ["provider"]],
@@ -22244,7 +22246,6 @@
   "43f019329c652bc0": ["Could not update ", ["host"], ": ", ["message"], "."],
   "6866dd9c8655b6f9": ["Updating ", ["host"], "…"],
   "7ac088902cbb314e": [["host"], " is on Yunoo ", ["version"]],
-  "275c55fe603970de": "Settled and snoozed threads",
   "f1d42b26fae9d703": ["Update ", ["host"], "?"],
   "bb0df26cdab81cf0": [
     "Yunoo on ",
@@ -23762,6 +23763,7 @@
     "” has no dark palette. Create a theme with the same name to add one."
   ],
   "e34c0cf9c4be0faf": ["“", ["label"], "” already has a light palette."],
+  "bac36b0d6b7c54fb": "The bar",
   "adde00a9aed5e0c0": ["“", ["label"], "” already has a dark palette."],
   "31a5d0d40a2acad4": "Name your theme first.",
   "50abd8033ed14ca4": [
@@ -25327,6 +25329,7 @@
   "04dbd50dba035a4c": "USD / million tokens",
   "d35fe55664fb3c2c": "Model ID",
   "3ace8fd09305b601": "Map to",
+  "275c55fe603970de": "Settled and snoozed threads",
   "cb4c62402fe1409a": "Automatic pricing after saving",
   "30a1e6aebc984cc5": [
     "Counted as ",

@@ -611,6 +611,7 @@
   "5981ef597085937e": "Was diesen Lauf angehalten hat, konnte noch nicht gelesen werden. Lesen Sie es, bevor Sie fortsetzen.",
   "4eb868e7a22f2530": "Der Lauf war schon weitergegangen und wurde deshalb nicht von hier fortgesetzt. So steht es jetzt um ihn.",
   "425b7fcd586082d5": "Der Lauf war schon weitergegangen und wurde deshalb nicht gestoppt. So steht es jetzt um ihn.",
+  "7eaaed35e1ba6ea2": "Ihre Threads, nach Projekt geordnet",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -4460,6 +4461,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Zwischenfrage",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -9956,7 +9958,6 @@
   "404be65e484039dc": "Es warten bereits zu viele Ausführungen: Es wurde nichts geschrieben, und später startet auch nichts. Führen Sie es erneut wirklich aus, wenn weniger warten.",
   "2379f863c3f3590d": "Sie ist vielleicht nicht gestartet. Sie können sie gefahrlos noch einmal wirklich ausführen: Derselbe Test läuft nie zweimal.",
   "8b1c7dc8062e563d": "Sie konnte nicht ausgeführt werden.",
-  "7eaaed35e1ba6ea2": "Ihre Threads, nach Projekt geordnet",
   "e0dc937e9d3d1f60": ["„", ["name"], "“ löschen? Ein laufender Durchlauf würde sofort stoppen."],
   "f50e56546d8236b4": ["„", ["name"], "“ löschen? Der laufende Durchlauf stoppt sofort."],
   "772f75ad1bcdf277": ["„", ["name"], "“ löschen? Das lässt sich nicht rückgängig machen."],
@@ -10073,6 +10074,7 @@
   "9136d176885f47ad": "Daran testen",
   "d6a2fed7345a37c6": "Wirklich ausführen",
   "ab8d20793d6873ff": "Test schließen",
+  "b6242cb07c843a78": "Verknüpfte Elemente",
   "e20c131d6ea42c01": "Ihre Änderungen laufen noch nicht",
   "3c23ca6d10f67270": "Änderungen übernehmen",
   "a3bf9c945c7318bb": "Automatisierungen",
@@ -14433,7 +14435,6 @@
   "98d972592024c01a": "Der Link konnte nicht geöffnet werden",
   "66c2203e8ec53f5e": "Backend konnte nicht hinzugefügt werden",
   "54012076139dd46f": "Backend konnte nicht hinzugefügt werden.",
-  "bac36b0d6b7c54fb": "Die Leiste",
   "aed00530c8bb0c82": ["Das Backend unter ", ["origin"], " hinzufügen?"],
   "f27e279e67a9c931": "Backend hinzugefügt",
   "7a8dae29148e27a5": "Die Umgebung ist gespeichert und verbindet sich beim App-Start neu.",
@@ -15138,6 +15139,7 @@
   "a7be648c647dbb14": "Eine Tabellenzelle ist zu groß für die Vorschau.",
   "8fe52f1fad4a4e9c": "Diese Tabelle hat zu viel Text für die Vorschau.",
   "31325a7e80a9c84f": "Dieses Dokument hat keine oder zu viele Seiten für die Vorschau.",
+  "df131db9261d633e": "Gerät über dem Chat schweben lassen",
   "544ca0669101a2cc": "Dieses EPUB hat kein lesbares Paket.",
   "5834f1af0bd80ae1": "Dieses EPUB hat keine oder zu viele Kapitel für die Vorschau.",
   "118c1c3478dc67f9": "Diese EPUB-Datei enthält keine lesbaren Kapitel oder Bildseiten.",
@@ -18875,7 +18877,6 @@
     },
     ". Der Schlüssel bleibt auf diesem Server."
   ],
-  "51022f60e804c0d8": "Eine Zeile pro Bot, seine Threads als Tabs",
   "2324770ba91371ac": "Endpunkt-URL",
   "556a695b117565ac": "Hub-URL",
   "e4e5b75bba51396c": "Bearer-Token (optional)",
@@ -21597,6 +21598,7 @@
   "067beea7d8f6e2c9": "Alle Umgebungen anzeigen",
   "eb576a5feda7b535": "Öffnen",
   "e134599f9e75ef5e": "Farbton der Akzentfarbe",
+  "51022f60e804c0d8": "Eine Zeile pro Bot, seine Threads als Tabs",
   "340fc68974240080": "Eigene Akzentfarbe als Hex-Wert",
   "85d7a63aefd8fb99": ["Akzentfarbe für ", ["provider"], " ändern"],
   "df9aaa22af7d85f6": ["Akzentfarbe für ", ["provider"], " hinzufügen"],
@@ -22726,7 +22728,6 @@
   "43f019329c652bc0": [["host"], " konnte nicht aktualisiert werden: ", ["message"], "."],
   "6866dd9c8655b6f9": [["host"], " wird aktualisiert…"],
   "7ac088902cbb314e": [["host"], " läuft mit Yunoo ", ["version"]],
-  "275c55fe603970de": "Erledigte und zurückgestellte Threads",
   "f1d42b26fae9d703": [["host"], " aktualisieren?"],
   "bb0df26cdab81cf0": [
     "Yunoo auf ",
@@ -24260,6 +24261,7 @@
     "“ hat keine dunkle Palette. Erstelle ein Design mit demselben Namen, um eine hinzuzufügen."
   ],
   "e34c0cf9c4be0faf": ["„", ["label"], "“ hat bereits eine helle Palette."],
+  "bac36b0d6b7c54fb": "Die Leiste",
   "adde00a9aed5e0c0": ["„", ["label"], "“ hat bereits eine dunkle Palette."],
   "31a5d0d40a2acad4": "Gib deinem Design zuerst einen Namen.",
   "50abd8033ed14ca4": [
@@ -25872,6 +25874,7 @@
   "04dbd50dba035a4c": "USD / Million Tokens",
   "d35fe55664fb3c2c": "Modell-ID",
   "3ace8fd09305b601": "Zuordnen zu",
+  "275c55fe603970de": "Erledigte und zurückgestellte Threads",
   "cb4c62402fe1409a": "Automatische Preise nach dem Speichern",
   "30a1e6aebc984cc5": [
     "Gezählt als ",

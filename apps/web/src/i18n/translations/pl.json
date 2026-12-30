@@ -622,6 +622,7 @@
   "5981ef597085937e": "Nie udało się jeszcze odczytać, co zatrzymało to uruchomienie. Przeczytaj to przed wznowieniem.",
   "4eb868e7a22f2530": "Uruchomienie poszło już dalej, więc nie zostało stąd wznowione. Oto jego obecny stan.",
   "425b7fcd586082d5": "Uruchomienie poszło już dalej, więc nie zostało zatrzymane. Oto jego obecny stan.",
+  "7eaaed35e1ba6ea2": "Twoje wątki, ułożone według projektów",
   "714fc58594f960e9": [["seconds"], "s"],
   "449bdf8b5897d197": [
     [
@@ -5126,6 +5127,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Pytanie na boku",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -10832,7 +10834,6 @@
   "404be65e484039dc": "Zbyt wiele uruchomień już czeka na swoją kolej: nic nie zapisano i nic nie ruszy później. Zrób to naprawdę ponownie, gdy będzie ich mniej.",
   "2379f863c3f3590d": "Mogła się nie uruchomić. Możesz bezpiecznie wykonać ją naprawdę jeszcze raz: ta sama próba nigdy nie wykona się dwa razy.",
   "8b1c7dc8062e563d": "Nie udało się jej uruchomić.",
-  "7eaaed35e1ba6ea2": "Twoje wątki, ułożone według projektów",
   "e0dc937e9d3d1f60": ["Usunąć „", ["name"], "”? Trwające uruchomienie zatrzymałoby się od razu."],
   "f50e56546d8236b4": ["Usunąć „", ["name"], "”? Trwające uruchomienie zatrzyma się od razu."],
   "772f75ad1bcdf277": ["Usunąć „", ["name"], "”? Tego nie można cofnąć."],
@@ -10956,6 +10957,7 @@
   "9136d176885f47ad": "Wypróbuj na nim",
   "d6a2fed7345a37c6": "Wykonaj naprawdę",
   "ab8d20793d6873ff": "Zamknij próbę",
+  "b6242cb07c843a78": "Powiązane elementy",
   "e20c131d6ea42c01": "Twoje zmiany jeszcze nie działają",
   "3c23ca6d10f67270": "Zastosuj zmiany",
   "a3bf9c945c7318bb": "Automatyzacje",
@@ -15488,7 +15490,6 @@
   "98d972592024c01a": "Nie udało się otworzyć linku",
   "66c2203e8ec53f5e": "Nie udało się dodać backendu",
   "54012076139dd46f": "Nie udało się dodać backendu.",
-  "bac36b0d6b7c54fb": "Pasek",
   "aed00530c8bb0c82": ["Dodać backend pod ", ["origin"], "?"],
   "f27e279e67a9c931": "Backend dodany",
   "7a8dae29148e27a5": "Środowisko jest zapisane i połączy się ponownie przy uruchomieniu aplikacji.",
@@ -16221,6 +16222,7 @@
   "a7be648c647dbb14": "Komórka arkusza jest zbyt duża do podglądu.",
   "8fe52f1fad4a4e9c": "Ten arkusz ma zbyt dużo tekstu do podglądu.",
   "31325a7e80a9c84f": "Ten dokument nie ma stron lub ma ich zbyt dużo do podglądu.",
+  "df131db9261d633e": "Umieść urządzenie nad czatem",
   "544ca0669101a2cc": "Ten plik EPUB nie ma czytelnego pakietu.",
   "5834f1af0bd80ae1": "Ten plik EPUB nie ma rozdziałów lub ma ich zbyt dużo do podglądu.",
   "118c1c3478dc67f9": "Ten plik EPUB nie zawiera czytelnych rozdziałów ani stron z obrazami.",
@@ -20289,7 +20291,6 @@
     },
     ". Klucz pozostaje na tym serwerze."
   ],
-  "51022f60e804c0d8": "Jeden wiersz na bota, jego wątki w kartach",
   "2324770ba91371ac": "Adres URL punktu końcowego",
   "556a695b117565ac": "Adres URL huba",
   "e4e5b75bba51396c": "Token Bearer (opcjonalnie)",
@@ -23117,6 +23118,7 @@
   "067beea7d8f6e2c9": "Pokaż wszystkie środowiska",
   "eb576a5feda7b535": "Otwórz",
   "e134599f9e75ef5e": "Odcień koloru akcentu",
+  "51022f60e804c0d8": "Jeden wiersz na bota, jego wątki w kartach",
   "340fc68974240080": "Niestandardowy kolor akcentu (hex)",
   "85d7a63aefd8fb99": ["Zmień kolor akcentu dla ", ["provider"]],
   "df9aaa22af7d85f6": ["Dodaj kolor akcentu dla ", ["provider"]],
@@ -24261,7 +24263,6 @@
   "43f019329c652bc0": ["Nie udało się zaktualizować ", ["host"], ": ", ["message"], "."],
   "6866dd9c8655b6f9": ["Aktualizowanie ", ["host"], "…"],
   "7ac088902cbb314e": [["host"], " działa na Yunoo ", ["version"]],
-  "275c55fe603970de": "Dokończone i uśpione wątki",
   "f1d42b26fae9d703": ["Zaktualizować ", ["host"], "?"],
   "bb0df26cdab81cf0": [
     "Yunoo na ",
@@ -25847,6 +25848,7 @@
     "” nie ma ciemnej palety. Utwórz motyw o tej samej nazwie, żeby ją dodać."
   ],
   "e34c0cf9c4be0faf": ["„", ["label"], "” ma już jasną paletę."],
+  "bac36b0d6b7c54fb": "Pasek",
   "adde00a9aed5e0c0": ["„", ["label"], "” ma już ciemną paletę."],
   "31a5d0d40a2acad4": "Najpierw nazwij swój motyw.",
   "50abd8033ed14ca4": [
@@ -27575,6 +27577,7 @@
   "04dbd50dba035a4c": "USD / milion tokenów",
   "d35fe55664fb3c2c": "Identyfikator modelu",
   "3ace8fd09305b601": "Mapuj na",
+  "275c55fe603970de": "Dokończone i uśpione wątki",
   "cb4c62402fe1409a": "Automatyczne ceny po zapisaniu",
   "30a1e6aebc984cc5": [
     "Liczone jako ",

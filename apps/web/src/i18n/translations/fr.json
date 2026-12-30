@@ -601,6 +601,7 @@
   "5981ef597085937e": "Ce qui a arrêté cette exécution n'a pas encore pu être lu. Lisez-le avant de reprendre.",
   "4eb868e7a22f2530": "L'exécution avait déjà continué, elle n'a donc pas été reprise d'ici. Voici où elle en est.",
   "425b7fcd586082d5": "L'exécution avait déjà continué, elle n'a donc pas été arrêtée. Voici où elle en est.",
+  "7eaaed35e1ba6ea2": "Vos fils, rangés par projet",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -4426,6 +4427,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Question à part",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -9913,7 +9915,6 @@
   "404be65e484039dc": "Trop d'exécutions attendent déjà leur tour : rien n'a été écrit, et rien ne partira plus tard. Refaites-le pour de vrai quand il y en aura moins.",
   "2379f863c3f3590d": "Elle n'a peut-être pas démarré. Vous pouvez le refaire pour de vrai sans risque : un même essai n'est jamais lancé deux fois.",
   "8b1c7dc8062e563d": "Elle n'a pas pu être lancée.",
-  "7eaaed35e1ba6ea2": "Vos fils, rangés par projet",
   "e0dc937e9d3d1f60": [
     "Supprimer « ",
     ["name"],
@@ -10035,6 +10036,7 @@
   "9136d176885f47ad": "Essayer dessus",
   "d6a2fed7345a37c6": "Le faire pour de vrai",
   "ab8d20793d6873ff": "Fermer l'essai",
+  "b6242cb07c843a78": "Éléments liés",
   "e20c131d6ea42c01": "Vos changements ne tournent pas encore",
   "3c23ca6d10f67270": "Appliquer les changements",
   "a3bf9c945c7318bb": "Automatisations",
@@ -14343,7 +14345,6 @@
   "98d972592024c01a": "Impossible d’ouvrir le lien",
   "66c2203e8ec53f5e": "Impossible d’ajouter le backend",
   "54012076139dd46f": "Échec de l’ajout du backend.",
-  "bac36b0d6b7c54fb": "La barre",
   "aed00530c8bb0c82": ["Ajouter le backend à l’adresse ", ["origin"], " ?"],
   "f27e279e67a9c931": "Backend ajouté",
   "7a8dae29148e27a5": "L’environnement est enregistré et se reconnectera au démarrage de l’app.",
@@ -15041,6 +15042,7 @@
   "a7be648c647dbb14": "Une cellule de la feuille de calcul est trop volumineuse pour l’aperçu.",
   "8fe52f1fad4a4e9c": "Cette feuille de calcul contient trop de texte pour l’aperçu.",
   "31325a7e80a9c84f": "Ce document n’a aucune page ou en a trop pour l’aperçu.",
+  "df131db9261d633e": "Faire flotter l’appareil au-dessus de la discussion",
   "544ca0669101a2cc": "Cet EPUB n’a aucun package lisible.",
   "5834f1af0bd80ae1": "Cet EPUB n’a aucun chapitre ou en a trop pour l’aperçu.",
   "118c1c3478dc67f9": "Cet EPUB ne contient aucun chapitre ni aucune page illustrée lisible.",
@@ -18843,7 +18845,6 @@
     },
     ". La clé reste sur ce serveur."
   ],
-  "51022f60e804c0d8": "Une ligne par bot, ses fils en onglets",
   "2324770ba91371ac": "URL du point de terminaison",
   "556a695b117565ac": "URL du hub",
   "e4e5b75bba51396c": "Jeton Bearer (facultatif)",
@@ -21573,6 +21574,7 @@
   "067beea7d8f6e2c9": "Afficher tous les environnements",
   "eb576a5feda7b535": "Ouvrir",
   "e134599f9e75ef5e": "Teinte de la couleur d’accent",
+  "51022f60e804c0d8": "Une ligne par bot, ses fils en onglets",
   "340fc68974240080": "Couleur d’accent hexadécimale personnalisée",
   "85d7a63aefd8fb99": ["Changer la couleur d’accent de ", ["provider"]],
   "df9aaa22af7d85f6": ["Ajouter une couleur d’accent pour ", ["provider"]],
@@ -22726,7 +22728,6 @@
   "43f019329c652bc0": ["Impossible de mettre à jour ", ["host"], " : ", ["message"], "."],
   "6866dd9c8655b6f9": ["Mise à jour de ", ["host"], "…"],
   "7ac088902cbb314e": [["host"], " est sur Yunoo ", ["version"]],
-  "275c55fe603970de": "Fils clos et en veille",
   "f1d42b26fae9d703": ["Mettre à jour ", ["host"], " ?"],
   "bb0df26cdab81cf0": [
     "Yunoo sur ",
@@ -24257,6 +24258,7 @@
     " » n’a pas de palette sombre. Créez un thème du même nom pour en ajouter une."
   ],
   "e34c0cf9c4be0faf": ["« ", ["label"], " » a déjà une palette claire."],
+  "bac36b0d6b7c54fb": "La barre",
   "adde00a9aed5e0c0": ["« ", ["label"], " » a déjà une palette sombre."],
   "31a5d0d40a2acad4": "Nommez d’abord votre thème.",
   "50abd8033ed14ca4": [
@@ -25882,6 +25884,7 @@
   "04dbd50dba035a4c": "USD / million de tokens",
   "d35fe55664fb3c2c": "ID du modèle",
   "3ace8fd09305b601": "Faire correspondre à",
+  "275c55fe603970de": "Fils clos et en veille",
   "cb4c62402fe1409a": "Tarification automatique après l’enregistrement",
   "30a1e6aebc984cc5": [
     "Compté comme ",

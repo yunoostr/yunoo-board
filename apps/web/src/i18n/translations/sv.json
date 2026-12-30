@@ -594,6 +594,7 @@
   "5981ef597085937e": "Det gick inte att läsa vad som stoppade körningen än. Läs det innan du återupptar.",
   "4eb868e7a22f2530": "Körningen hade redan gått vidare, så den återupptogs inte härifrån. Så här är läget nu.",
   "425b7fcd586082d5": "Körningen hade redan gått vidare, så den stoppades inte. Så här är läget nu.",
+  "7eaaed35e1ba6ea2": "Dina trådar, sorterade efter projekt",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -4386,6 +4387,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Sidofråga",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -9827,7 +9829,6 @@
   "404be65e484039dc": "För många körningar väntar redan på sin tur: inget skrevs, och inget startar senare. Gör det på riktigt igen när färre väntar.",
   "2379f863c3f3590d": "Den kanske inte startade. Du kan tryggt göra det på riktigt igen: samma test körs aldrig två gånger.",
   "8b1c7dc8062e563d": "Den kunde inte köras.",
-  "7eaaed35e1ba6ea2": "Dina trådar, sorterade efter projekt",
   "e0dc937e9d3d1f60": ["Ta bort ”", ["name"], "”? En pågående körning skulle stoppas nu."],
   "f50e56546d8236b4": ["Ta bort ”", ["name"], "”? Körningen som pågår stoppas nu."],
   "772f75ad1bcdf277": ["Ta bort ”", ["name"], "”? Det går inte att ångra."],
@@ -9933,6 +9934,7 @@
   "9136d176885f47ad": "Testa på det",
   "d6a2fed7345a37c6": "Gör det på riktigt",
   "ab8d20793d6873ff": "Stäng testet",
+  "b6242cb07c843a78": "Länkade objekt",
   "e20c131d6ea42c01": "Dina ändringar körs inte än",
   "3c23ca6d10f67270": "Tillämpa ändringarna",
   "a3bf9c945c7318bb": "Automatiseringar",
@@ -14163,7 +14165,6 @@
   "98d972592024c01a": "Kunde inte öppna länken",
   "66c2203e8ec53f5e": "Kunde inte lägga till backend",
   "54012076139dd46f": "Det gick inte att lägga till backend.",
-  "bac36b0d6b7c54fb": "Listen",
   "aed00530c8bb0c82": ["Lägga till backenden på ", ["origin"], "?"],
   "f27e279e67a9c931": "Backend tillagd",
   "7a8dae29148e27a5": "Miljön är sparad och återansluter när appen startar.",
@@ -14863,6 +14864,7 @@
   "a7be648c647dbb14": "En kalkylbladscell är för stor för att förhandsvisas.",
   "8fe52f1fad4a4e9c": "Det här kalkylbladet har för mycket text för att förhandsvisas.",
   "31325a7e80a9c84f": "Det här dokumentet har inga sidor eller för många sidor för att förhandsvisas.",
+  "df131db9261d633e": "Låt enheten sväva över chatten",
   "544ca0669101a2cc": "Den här EPUB-filen har inget läsbart paket.",
   "5834f1af0bd80ae1": "Den här EPUB-filen har inga kapitel eller för många kapitel för att förhandsvisas.",
   "118c1c3478dc67f9": "Den här EPUB-filen saknar läsbara kapitel eller bildsidor.",
@@ -18616,7 +18618,6 @@
     },
     ". Nyckeln stannar på den servern."
   ],
-  "51022f60e804c0d8": "En rad per bot, dess trådar i flikar",
   "2324770ba91371ac": "Slutpunktens URL",
   "556a695b117565ac": "Hubb-URL",
   "e4e5b75bba51396c": "Bearer-token (valfritt)",
@@ -21276,6 +21277,7 @@
   "067beea7d8f6e2c9": "Visa alla miljöer",
   "eb576a5feda7b535": "Öppna",
   "e134599f9e75ef5e": "Accentfärgens nyans",
+  "51022f60e804c0d8": "En rad per bot, dess trådar i flikar",
   "340fc68974240080": "Anpassad hexadecimal accentfärg",
   "85d7a63aefd8fb99": ["Ändra accentfärg för ", ["provider"]],
   "df9aaa22af7d85f6": ["Lägg till accentfärg för ", ["provider"]],
@@ -22408,7 +22410,6 @@
   "43f019329c652bc0": ["Det gick inte att uppdatera ", ["host"], ": ", ["message"], "."],
   "6866dd9c8655b6f9": ["Uppdaterar ", ["host"], "…"],
   "7ac088902cbb314e": [["host"], " kör Yunoo ", ["version"]],
-  "275c55fe603970de": "Klara och snoozade trådar",
   "f1d42b26fae9d703": ["Uppdatera ", ["host"], "?"],
   "bb0df26cdab81cf0": [
     "Yunoo på ",
@@ -23936,6 +23937,7 @@
     "” har ingen mörk palett. Skapa ett tema med samma namn för att lägga till en."
   ],
   "e34c0cf9c4be0faf": ["”", ["label"], "” har redan en ljus palett."],
+  "bac36b0d6b7c54fb": "Listen",
   "adde00a9aed5e0c0": ["”", ["label"], "” har redan en mörk palett."],
   "31a5d0d40a2acad4": "Namnge ditt tema först.",
   "50abd8033ed14ca4": [
@@ -25535,6 +25537,7 @@
   "04dbd50dba035a4c": "USD / miljon token",
   "d35fe55664fb3c2c": "Modell-id",
   "3ace8fd09305b601": "Mappa till",
+  "275c55fe603970de": "Klara och snoozade trådar",
   "cb4c62402fe1409a": "Automatisk prissättning efter att du har sparat",
   "30a1e6aebc984cc5": [
     "Räknas som ",

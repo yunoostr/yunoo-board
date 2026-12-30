@@ -595,6 +595,7 @@
   "5981ef597085937e": "Ainda não foi possível ler o que parou esta execução. Leia antes de retomar.",
   "4eb868e7a22f2530": "A execução já tinha continuado, então não foi retomada daqui. Veja como ela está agora.",
   "425b7fcd586082d5": "A execução já tinha continuado, então não foi interrompida. Veja como ela está agora.",
+  "7eaaed35e1ba6ea2": "Suas threads, organizadas por projeto",
   "714fc58594f960e9": [["seconds"], "s"],
   "449bdf8b5897d197": [
     [
@@ -4414,6 +4415,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Pergunta à parte",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -9921,7 +9923,6 @@
   "404be65e484039dc": "Já há execuções demais esperando a vez: nada foi escrito e nada começará depois. Faça de verdade de novo quando houver menos.",
   "2379f863c3f3590d": "Talvez ela não tenha começado. Você pode fazer de verdade outra vez sem risco: o mesmo teste nunca é executado duas vezes.",
   "8b1c7dc8062e563d": "Não foi possível executar.",
-  "7eaaed35e1ba6ea2": "Suas threads, organizadas por projeto",
   "e0dc937e9d3d1f60": ["Excluir “", ["name"], "”? Uma execução em andamento pararia agora."],
   "f50e56546d8236b4": ["Excluir “", ["name"], "”? A execução em andamento para agora."],
   "772f75ad1bcdf277": ["Excluir “", ["name"], "”? Isso não pode ser desfeito."],
@@ -10031,6 +10032,7 @@
   "9136d176885f47ad": "Testar nele",
   "d6a2fed7345a37c6": "Fazer de verdade",
   "ab8d20793d6873ff": "Fechar o teste",
+  "b6242cb07c843a78": "Itens vinculados",
   "e20c131d6ea42c01": "Suas mudanças ainda não rodam",
   "3c23ca6d10f67270": "Aplicar as mudanças",
   "a3bf9c945c7318bb": "Automações",
@@ -14278,7 +14280,6 @@
   "98d972592024c01a": "Não foi possível abrir o link",
   "66c2203e8ec53f5e": "Não foi possível adicionar o backend",
   "54012076139dd46f": "Falha ao adicionar o backend.",
-  "bac36b0d6b7c54fb": "A barra",
   "aed00530c8bb0c82": ["Adicionar o backend em ", ["origin"], "?"],
   "f27e279e67a9c931": "Backend adicionado",
   "7a8dae29148e27a5": "O ambiente foi salvo e vai se reconectar quando o app iniciar.",
@@ -14978,6 +14979,7 @@
   "a7be648c647dbb14": "Uma célula da planilha é grande demais para pré-visualizar.",
   "8fe52f1fad4a4e9c": "Esta planilha tem texto demais para pré-visualizar.",
   "31325a7e80a9c84f": "Este documento não tem páginas ou tem páginas demais para pré-visualizar.",
+  "df131db9261d633e": "Flutuar o dispositivo sobre o chat",
   "544ca0669101a2cc": "Este EPUB não tem um pacote legível.",
   "5834f1af0bd80ae1": "Este EPUB não tem capítulos ou tem capítulos demais para pré-visualizar.",
   "118c1c3478dc67f9": "Este EPUB não tem capítulos nem páginas de imagem legíveis.",
@@ -18775,7 +18777,6 @@
     },
     ". A chave fica nesse servidor."
   ],
-  "51022f60e804c0d8": "Uma linha por bot, as threads dele em abas",
   "2324770ba91371ac": "URL do endpoint",
   "556a695b117565ac": "URL do hub",
   "e4e5b75bba51396c": "Token Bearer (opcional)",
@@ -21466,6 +21467,7 @@
   "067beea7d8f6e2c9": "Mostrar todos os ambientes",
   "eb576a5feda7b535": "Abrir",
   "e134599f9e75ef5e": "Matiz da cor de destaque",
+  "51022f60e804c0d8": "Uma linha por bot, as threads dele em abas",
   "340fc68974240080": "Cor de destaque hexadecimal personalizada",
   "85d7a63aefd8fb99": ["Alterar a cor de destaque de ", ["provider"]],
   "df9aaa22af7d85f6": ["Adicionar cor de destaque a ", ["provider"]],
@@ -22596,7 +22598,6 @@
   "43f019329c652bc0": ["Não foi possível atualizar ", ["host"], ": ", ["message"], "."],
   "6866dd9c8655b6f9": ["Atualizando ", ["host"], "…"],
   "7ac088902cbb314e": [["host"], " está no Yunoo ", ["version"]],
-  "275c55fe603970de": "Threads concluídas e adiadas",
   "f1d42b26fae9d703": ["Atualizar ", ["host"], "?"],
   "bb0df26cdab81cf0": [
     "O Yunoo em ",
@@ -24127,6 +24128,7 @@
     "” não tem paleta escura. Crie um tema com o mesmo nome para adicionar uma."
   ],
   "e34c0cf9c4be0faf": ["“", ["label"], "” já tem uma paleta clara."],
+  "bac36b0d6b7c54fb": "A barra",
   "adde00a9aed5e0c0": ["“", ["label"], "” já tem uma paleta escura."],
   "31a5d0d40a2acad4": "Dê um nome ao seu tema primeiro.",
   "50abd8033ed14ca4": [
@@ -25728,6 +25730,7 @@
   "04dbd50dba035a4c": "USD / milhão de tokens",
   "d35fe55664fb3c2c": "ID do modelo",
   "3ace8fd09305b601": "Mapear para",
+  "275c55fe603970de": "Threads concluídas e adiadas",
   "cb4c62402fe1409a": "Preço automático após salvar",
   "30a1e6aebc984cc5": [
     "Contado como ",

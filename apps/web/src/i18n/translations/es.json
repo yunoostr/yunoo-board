@@ -603,6 +603,7 @@
   "5981ef597085937e": "Todavía no se pudo leer qué detuvo esta ejecución. Léalo antes de reanudarla.",
   "4eb868e7a22f2530": "La ejecución ya había continuado, así que no se reanudó desde aquí. Este es su estado actual.",
   "425b7fcd586082d5": "La ejecución ya había continuado, así que no se detuvo. Este es su estado actual.",
+  "7eaaed35e1ba6ea2": "Tus hilos, ordenados por proyecto",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -4424,6 +4425,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Pregunta aparte",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -9875,7 +9877,6 @@
   "404be65e484039dc": "Ya hay demasiadas ejecuciones esperando su turno: no se ha escrito nada y nada empezará más tarde. Hazlo de verdad otra vez cuando haya menos.",
   "2379f863c3f3590d": "Puede que no haya empezado. Puedes hacerlo de verdad otra vez sin riesgo: una misma prueba nunca se ejecuta dos veces.",
   "8b1c7dc8062e563d": "No se pudo ejecutar.",
-  "7eaaed35e1ba6ea2": "Tus hilos, ordenados por proyecto",
   "e0dc937e9d3d1f60": ["¿Eliminar «", ["name"], "»? Una ejecución en curso se detendría ahora."],
   "f50e56546d8236b4": ["¿Eliminar «", ["name"], "»? Su ejecución en curso se detiene ahora."],
   "772f75ad1bcdf277": ["¿Eliminar «", ["name"], "»? No se puede deshacer."],
@@ -9989,6 +9990,7 @@
   "9136d176885f47ad": "Probar con este",
   "d6a2fed7345a37c6": "Hacerlo de verdad",
   "ab8d20793d6873ff": "Cerrar la prueba",
+  "b6242cb07c843a78": "Elementos vinculados",
   "e20c131d6ea42c01": "Tus cambios aún no se ejecutan",
   "3c23ca6d10f67270": "Aplicar los cambios",
   "a3bf9c945c7318bb": "Automatizaciones",
@@ -14239,7 +14241,6 @@
   "98d972592024c01a": "No se pudo abrir el enlace",
   "66c2203e8ec53f5e": "No se pudo añadir el backend",
   "54012076139dd46f": "No se pudo añadir el backend.",
-  "bac36b0d6b7c54fb": "La barra",
   "aed00530c8bb0c82": ["¿Añadir el backend en ", ["origin"], "?"],
   "f27e279e67a9c931": "Backend añadido",
   "7a8dae29148e27a5": "El entorno está guardado y se volverá a conectar al iniciar la app.",
@@ -14941,6 +14942,7 @@
   "a7be648c647dbb14": "Una celda de la hoja de cálculo es demasiado grande para previsualizarla.",
   "8fe52f1fad4a4e9c": "Esta hoja de cálculo tiene demasiado texto para previsualizarla.",
   "31325a7e80a9c84f": "Este documento no tiene páginas o tiene demasiadas para previsualizarlo.",
+  "df131db9261d633e": "Dispositivo flotante sobre el chat",
   "544ca0669101a2cc": "Este EPUB no tiene un paquete legible.",
   "5834f1af0bd80ae1": "Este EPUB no tiene capítulos o tiene demasiados para previsualizarlo.",
   "118c1c3478dc67f9": "Este EPUB no contiene capítulos ni páginas de imágenes legibles.",
@@ -18741,7 +18743,6 @@
     },
     ". La clave se queda en ese servidor."
   ],
-  "51022f60e804c0d8": "Una fila por bot, sus hilos en pestañas",
   "2324770ba91371ac": "URL del punto de conexión",
   "556a695b117565ac": "URL del hub",
   "e4e5b75bba51396c": "Token de portador (opcional)",
@@ -21450,6 +21451,7 @@
   "067beea7d8f6e2c9": "Mostrar todos los entornos",
   "eb576a5feda7b535": "Abrir",
   "e134599f9e75ef5e": "Tono del color de acento",
+  "51022f60e804c0d8": "Una fila por bot, sus hilos en pestañas",
   "340fc68974240080": "Color de acento hexadecimal personalizado",
   "85d7a63aefd8fb99": ["Cambiar el color de acento de ", ["provider"]],
   "df9aaa22af7d85f6": ["Añadir color de acento a ", ["provider"]],
@@ -22592,7 +22594,6 @@
   "43f019329c652bc0": ["No se pudo actualizar ", ["host"], ": ", ["message"], "."],
   "6866dd9c8655b6f9": ["Actualizando ", ["host"], "…"],
   "7ac088902cbb314e": [["host"], " usa Yunoo ", ["version"]],
-  "275c55fe603970de": "Hilos resueltos y pospuestos",
   "f1d42b26fae9d703": ["¿Actualizar ", ["host"], "?"],
   "bb0df26cdab81cf0": [
     "Yunoo en ",
@@ -24120,6 +24121,7 @@
     "» no tiene paleta oscura. Crea un tema con el mismo nombre para añadir una."
   ],
   "e34c0cf9c4be0faf": ["«", ["label"], "» ya tiene una paleta clara."],
+  "bac36b0d6b7c54fb": "La barra",
   "adde00a9aed5e0c0": ["«", ["label"], "» ya tiene una paleta oscura."],
   "31a5d0d40a2acad4": "Primero ponle nombre a tu tema.",
   "50abd8033ed14ca4": [
@@ -25723,6 +25725,7 @@
   "04dbd50dba035a4c": "USD / millón de tokens",
   "d35fe55664fb3c2c": "ID de modelo",
   "3ace8fd09305b601": "Asignar a",
+  "275c55fe603970de": "Hilos resueltos y pospuestos",
   "cb4c62402fe1409a": "Precio automático tras guardar",
   "30a1e6aebc984cc5": [
     "Contado como ",

@@ -8,6 +8,7 @@ import { useEnvironmentPresentation } from "../../state/presentation";
 import { useConnectionsReady } from "../../state/workspace";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
+import { closeOpenSheets } from "../../new-design/open-sheets";
 import {
   LIST_WAIT_LIMIT_MS,
   notificationDestination,
@@ -61,6 +62,9 @@ function OpenNotificationTarget(props: { readonly pending: PendingNotification }
       // The tab goes under the page, so Back returns to the Inbox. Right after a launch the tabs
       // are still settling, and a tab selected or a page pushed in that tick is lost.
       if (launched) await afterLayout();
+      // A sheet of the new design would stay over the page that opens.
+      const sheetsGone = closeOpenSheets();
+      if (sheetsGone !== null) await sheetsGone;
       selectTab("inbox");
       if (where === "inbox") return;
       if (launched) await afterLayout();
