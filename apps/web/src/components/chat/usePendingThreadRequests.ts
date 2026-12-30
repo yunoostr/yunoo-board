@@ -12,6 +12,7 @@ import {
   type UserInputAttachments,
 } from "@yunoo/contracts";
 import {
+  canAnswerApproval,
   derivePendingThreadRequests,
   seedUserInputDraftAnswers,
   userInputDraftKey,
@@ -383,11 +384,8 @@ export function usePendingThreadRequests(input: {
   ) => {
     if (!activeThreadId || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
       return;
-    if (
-      pendingApprovals.find((approval) => approval.requestId === requestId)?.responseCapability !==
-      "live"
-    )
-      return;
+    const approval = pendingApprovals.find((candidate) => candidate.requestId === requestId);
+    if (approval?.responseCapability !== "live" || !canAnswerApproval(approval, decision)) return;
 
     setRespondingRequestIds((existing) =>
       existing.includes(requestId) ? existing : [...existing, requestId],

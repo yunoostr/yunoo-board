@@ -36,7 +36,8 @@ export function EnvironmentBadge(props: {
   );
 }
 
-function useBotLead(entry: DirectoryBot) {
+/** The state of a bot in words; null at rest. */
+export function useBotLead(entry: DirectoryBot) {
   const gt = useGT();
   switch (botLine(entry)) {
     case "working":

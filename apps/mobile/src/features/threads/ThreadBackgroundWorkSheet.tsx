@@ -19,6 +19,8 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { SubagentsSheet } from "../../new-design/tools/SubagentsScreen";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
@@ -32,7 +34,15 @@ const KIND_LABELS = {
 
 type BackgroundWorkTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
-export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<BackgroundWorkTarget>) {
+export function ThreadBackgroundWorkSheet(props: StaticScreenProps<BackgroundWorkTarget>) {
+  return useNewFrame() ? (
+    <SubagentsSheet {...props.route.params} />
+  ) : (
+    <CurrentBackgroundWorkSheet {...props} />
+  );
+}
+
+function CurrentBackgroundWorkSheet({ route }: StaticScreenProps<BackgroundWorkTarget>) {
   const navigation = useNavigation();
   const openLinkedRead = useOpenLinkedThreadRead();
   const insets = useSafeAreaInsets();

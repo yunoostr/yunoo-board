@@ -60,7 +60,9 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   ...(await original()),
   trackRpcRequestSent: () => {},
 }));
-vi.mock(import("./designAvailability"), () => ({ designAvailability: () => "on" as const }));
+vi.mock(import("@yunoo/client-runtime/state/design-availability"), () => ({
+  designAvailability: () => "on" as const,
+}));
 
 const element = (id: string, parentId: string | null, name: string): DesignElement => ({
   id: DesignElementId.make(id),

@@ -1,6 +1,7 @@
 import type { EnvironmentIssueEntry } from "@yunoo/client-runtime/issue-list";
 import { issueEntryKey } from "@yunoo/client-runtime/state/issues";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
+import { safePullRequestUrl, type EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 import { threadIssueKeyOf, type Bot, type EnvironmentId } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { LayersIcon, UserIcon } from "lucide-react";
@@ -18,12 +19,7 @@ import { pullRequestProjectKey } from "../../pullRequest/PullRequestListFilters"
 import { PullRequestActorAvatar } from "../../pullRequest/pullRequestPresentation";
 import { YunooIssueAssigneeMenu } from "../../yunooIssues/YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "../../yunooIssues/YunooIssueIcons";
-import {
-  botsOfEnvironment,
-  environmentKey,
-  safePullRequestUrl,
-  type EnvironmentYunooIssue,
-} from "../../yunooIssues/yunooIssues.logic";
+import { botsOfEnvironment, environmentKey } from "../../yunooIssues/yunooIssues.logic";
 import { useYunooIssueLabels } from "../../yunooIssues/useYunooIssueLabels";
 import { PageListItem } from "../PageList";
 import { groupByStatus, trackerIssueStatus } from "./issueGroups";

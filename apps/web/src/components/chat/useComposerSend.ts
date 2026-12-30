@@ -128,6 +128,7 @@ import {
   multipleModelSendBlock,
   referencedThreadContexts,
 } from "./composerSend.logic";
+import type { PlanRef } from "../new-design/requests/waitingPlan";
 import { useMultipleModelSend } from "./useMultipleModelSend";
 import type { SideChatMessage } from "./useSideChat";
 import { type ComposerDispatchMode } from "@yunoo/client-runtime/state/composer-dispatch";
@@ -179,6 +180,7 @@ import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
 import { useBotsOf } from "~/state/bots";
+import { readSpaceToMakeIn } from "~/state/spaces";
 import { takeComposerBotMention } from "../../composer-bot-mentions";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
@@ -461,6 +463,8 @@ export function useComposerSend(input: ComposerSendInput) {
       readonly prompt: string;
       readonly sendContext: ReturnType<NonNullable<ComposerHandleRef["current"]>["getSendContext"]>;
     },
+    /** The plan this message accepts: the server refuses it once that plan no longer waits. */
+    acceptedPlan?: PlanRef,
   ) => {
     e?.preventDefault();
     // What the user pressed send on; uploads below can take a while, and a redirect must not
@@ -1653,6 +1657,7 @@ export function useComposerSend(input: ComposerSendInput) {
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
       const sendGroup = draftSendGroup(draftThread?.group, environmentId);
+      const spaceId = readSpaceToMakeIn(environmentId);
       const bootstrap =
         isLocalDraftThread || baseBranchForWorktree
           ? {
@@ -1668,7 +1673,11 @@ export function useComposerSend(input: ComposerSendInput) {
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
                       ...(sendGroup ? { group: sendGroup } : {}),
-                      ...(launchBot === undefined ? {} : { botId: launchBot.id }),
+                      ...(launchBot !== undefined
+                        ? { botId: launchBot.id }
+                        : spaceId === undefined
+                          ? {}
+                          : { spaceId }),
                     },
                   }
                 : {
@@ -1723,6 +1732,7 @@ export function useComposerSend(input: ComposerSendInput) {
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
           ...(freshArm === undefined ? {} : { freshContext: true }),
+          ...(acceptedPlan === undefined ? {} : { sourceProposedPlan: acceptedPlan }),
           ...(bootstrap ? { bootstrap } : {}),
           createdAt: messageCreatedAt,
         },

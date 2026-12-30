@@ -16,19 +16,20 @@ import type { ComponentProps, ReactNode } from "react";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { cn } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
-import { usePrimaryEnvironment, usePullRequestsSupported } from "../../state/environments";
-import { BrandMark } from "../bots/BrandMark";
+import { usePullRequestsSupported } from "../../state/environments";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
-import { isSidebarUtilityPage, useNavigateToMainApp } from "../sidebar/mainAppLocation";
+import { isSidebarUtilityPage } from "../sidebar/mainAppLocation";
 import { useAutomationsEntry } from "../sidebar/SidebarChrome";
 import { useInboxEntry } from "../sidebar/SidebarInboxEntry";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebarMobile } from "../ui/sidebar";
 import { railPageOf } from "./railPage";
+import { SpaceSwitcher } from "./spaces/SpaceSwitcher";
+import { useSpaceNavigation } from "./spaces/useSpaceNavigation";
 
 function RailButton({
   active = false,
@@ -79,14 +80,13 @@ function RailItem({
 export function PageRail({ className }: { readonly className?: string }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const navigateToMainApp = useNavigateToMainApp();
+  const { goToChats } = useSpaceNavigation();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const page = useLocation({ select: (location) => railPageOf(location.pathname) });
   // A project's page and a bot's profile light Chats without being a conversation.
   const inConversation = useLocation({
     select: ({ pathname }) => railPageOf(pathname) === "threads" && !isSidebarUtilityPage(pathname),
   });
-  const serverName = usePrimaryEnvironment()?.label ?? "Yunoo";
   const pullRequestsSupported = usePullRequestsSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
   const inbox = useInboxEntry();
@@ -105,29 +105,18 @@ export function PageRail({ className }: { readonly className?: string }) {
       {...workspaceAreaProps("pages", -1)}
       aria-label={gt`Pages`}
       className={cn(
-        "flex w-(--nd-rail-width) shrink-0 flex-col items-center gap-1 scrollbar-gutter-both overflow-y-auto bg-nd-canvas pb-2 outline-hidden [scrollbar-width:none]",
+        // The padding leaves room for the outline of the first icon, which the scroll would cut.
+        "-mt-0.5 flex w-(--nd-rail-width) shrink-0 flex-col items-center gap-1 scrollbar-gutter-both overflow-y-auto bg-nd-canvas pt-0.5 pb-2 outline-hidden [scrollbar-width:none]",
         className,
       )}
     >
-      <SharedTooltipTrigger
-        render={
-          <RailButton
-            aria-label={gt`Home, ${{ server: serverName }}`}
-            className="border-nd-line bg-nd-raised"
-            onClick={open(() => navigate({ to: "/" }))}
-          />
-        }
-        label={serverName}
-        side="right"
-      >
-        <BrandMark size={22} />
-      </SharedTooltipTrigger>
+      <SpaceSwitcher />
       <span aria-hidden className="my-1 h-px w-5 shrink-0 bg-nd-line" />
       <RailItem
         name={gt({ context: "icon that opens the conversations with your bots" })`Chats`}
         active={page === "threads"}
         onOpen={open(async () => {
-          if (!inConversation) await navigateToMainApp();
+          if (!inConversation) await goToChats();
         })}
       >
         <MessageCircleIcon />

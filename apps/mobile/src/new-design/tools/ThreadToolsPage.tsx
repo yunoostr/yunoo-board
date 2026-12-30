@@ -77,6 +77,7 @@ export function ThreadToolsPage(props: ToolsProps & { readonly onOpenSideQuestio
         title={gt`Files`}
         onPress={() => close(() => navigation.navigate("ThreadFiles", route))}
       />
+      <LiveTool icon="paintbrush" title={gt`Design`} item={live.design} />
       <LiveTool icon="globe" title={gt`Browser`} item={live.browser} />
       <LiveTool
         icon="iphone"
@@ -87,7 +88,7 @@ export function ThreadToolsPage(props: ToolsProps & { readonly onOpenSideQuestio
         <NdRow
           icon="person.2"
           title={gt`Subagents`}
-          onPress={() => close(() => navigation.navigate("ThreadAgents", route))}
+          onPress={() => close(() => navigation.navigate("ThreadSubagents", route))}
         />
       ) : null}
       {sideQuestions.length > 0 ? (

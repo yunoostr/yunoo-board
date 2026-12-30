@@ -25,12 +25,11 @@ function InboxBetweenBotsMessages(props: {
   return <InboxBotExchange {...props} />;
 }
 
-export function InboxBetweenBotsDetail(props: {
-  item: InboxBetweenBotsItem;
-  environmentId: EnvironmentId;
-  primaryLabel: string | null;
-  replyPlaceholder: string;
-  onSent: () => void;
+/** What the owner decides of an exchange two bots wait on. Both designs use it. */
+export function useInboxBetweenBots(props: {
+  readonly item: InboxBetweenBotsItem;
+  readonly environmentId: EnvironmentId;
+  readonly onSent: () => void;
 }) {
   const { item, environmentId } = props;
   const gt = useGT();
@@ -64,6 +63,25 @@ export function InboxBetweenBotsDetail(props: {
     return false;
   };
 
+  return {
+    disabled: !canDecide || deciding,
+    error,
+    restoredText: decision$.restored()?.text,
+    send,
+  };
+}
+
+export function InboxBetweenBotsDetail(props: {
+  item: InboxBetweenBotsItem;
+  environmentId: EnvironmentId;
+  primaryLabel: string | null;
+  replyPlaceholder: string;
+  onSent: () => void;
+}) {
+  const { item, environmentId } = props;
+  const gt = useGT();
+  const { disabled, error, restoredText, send } = useInboxBetweenBots(props);
+
   const exchangeId = item.exchangeId;
   return (
     <div className="flex flex-col gap-5">
@@ -79,14 +97,14 @@ export function InboxBetweenBotsDetail(props: {
         }
         reply={{
           placeholder: props.replyPlaceholder,
-          restored: decision$.restored()?.text,
+          restored: restoredText,
           onSend: (text) => send({ exchangeId, decision: "answer", text }),
         }}
         stop={{
           label: gt({ context: "verb, ends an exchange between two bots" })`Stop`,
           onPress: () => void send({ exchangeId, decision: "stop" }),
         }}
-        disabled={!canDecide || deciding}
+        disabled={disabled}
         error={error}
       />
     </div>

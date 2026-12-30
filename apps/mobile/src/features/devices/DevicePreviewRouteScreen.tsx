@@ -1,11 +1,6 @@
 import { SheetCloseButton } from "../../components/ui/SheetHeader";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import {
-  deviceToolVersionLabels,
-  deviceToolUpdateOwnership,
-  deviceToolUpdatePolicy,
-} from "@yunoo/client-runtime/state/device";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
@@ -34,6 +29,9 @@ import { useAppForeground } from "../../lib/appState";
 import { useHardwareBack } from "../../lib/backHandler";
 import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { DevicePage } from "../../new-design/tools/DevicePage";
+import type { MenuLeaf } from "../../new-design/tools/MenuItemsSheet";
 import { uuidv4 } from "../../lib/uuid";
 import { deviceEnvironment, useDeviceHubAccess } from "../../state/device";
 import { useEnvironmentQuery } from "../../state/query";
@@ -45,6 +43,7 @@ import {
   threadDevicePreviews,
   type ThreadDevicePreview,
 } from "./threadDevicePreviews";
+import { showDeviceToolVersions } from "./deviceToolVersions";
 import { createShakeDetector } from "./shakeDetector";
 
 const OVERLAY_ENTERING = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
@@ -90,6 +89,7 @@ export function DevicePreviewScreen({
   readonly initialDeviceKey?: string;
 }) {
   const embedded = onMaximize !== undefined;
+  const newFrame = useNewFrame() && !embedded;
   const insets = useSafeAreaInsets();
   // In a pane the stream sits below the pane's bar, which content otherwise slides under.
   const barOverlap = useBarOverlap();
@@ -151,7 +151,7 @@ export function DevicePreviewScreen({
     }
   };
 
-  const controls: AppBarMenuItem[] = [
+  const controls: MenuLeaf[] = [
     ...(state.data?.hosts
       .filter(
         (host) =>
@@ -181,26 +181,7 @@ export function DevicePreviewScreen({
       id: "device-tools",
       title: gt`Device tool versions`,
       icon: "info.circle",
-      onPress: () =>
-        Dialog.alert(
-          m(msg("Device tool versions")),
-          m(deviceToolUpdateOwnership) +
-            "\n\n" +
-            deviceToolUpdatePolicy(
-              state.data?.hosts.find((host) => host.id === preview?.session.hostId)?.tools,
-              m,
-            ) +
-            "\n\n" +
-            deviceToolVersionLabels(
-              state.data?.hosts.find((host) => host.id === preview?.session.hostId)?.tools,
-              m,
-            ).join("\n") +
-            "\n" +
-            (state.data?.hosts.find((host) => host.id === preview?.session.hostId)
-              ?.toolInspectionError ??
-              state.data?.hostStatuses[preview?.session.hostId ?? ""]?.detail ??
-              ""),
-        ),
+      onPress: () => showDeviceToolVersions(state.data, preview?.session.hostId),
     },
     {
       id: "reload",
@@ -250,25 +231,72 @@ export function DevicePreviewScreen({
     },
   ];
   const pressHome = () => streamRef.current?.home();
+  const switchDevice: MenuLeaf[] =
+    previews.length > 1
+      ? previews.map((device) => ({
+          id: device.key,
+          title: device.name,
+          subtitle: device.description,
+          selected: device.key === preview?.key,
+          onPress: () => setSelectedKey(device.key),
+        }))
+      : [];
   const menuItems: AppBarMenuItem[] = [
-    ...(previews.length > 1
+    ...(switchDevice.length > 0
       ? [
           {
             id: "devices",
             title: gt({ context: "device list heading" })`Devices`,
             inline: true,
-            items: previews.map((device) => ({
-              id: device.key,
-              title: device.name,
-              subtitle: device.description,
-              selected: device.key === preview?.key,
-              onPress: () => setSelectedKey(device.key),
-            })),
+            items: switchDevice,
           },
         ]
       : []),
     ...controls,
   ];
+  const stream =
+    preview && focused && foreground ? (
+      <OpenDevicePreview
+        key={`${preview.key}:${streamAttempt}`}
+        environmentId={environmentId}
+        preview={preview}
+        streamRef={streamRef}
+        onInputConnected={onInputConnected}
+      />
+    ) : (
+      <View className="flex-1 items-center justify-center gap-4 px-6">
+        {state.error ? (
+          <>
+            <AppText selectable className="text-center text-sm text-foreground-muted">
+              {state.error}
+            </AppText>
+            <View className="items-center">
+              <Button label={gt`Retry`} tone="secondary" onPress={state.refresh} />
+            </View>
+          </>
+        ) : focused && foreground ? (
+          <AppActivityIndicator color={themeVariables["--color-icon"]} />
+        ) : null}
+      </View>
+    );
+  if (newFrame) {
+    return (
+      <DevicePage
+        title={preview?.name ?? gt({ context: "screen title" })`Devices`}
+        subtitle={preview?.hostLabel}
+        platform={preview?.session.platform ?? null}
+        controls={controls}
+        otherDevices={switchDevice}
+        connected={inputConnected}
+        onHome={pressHome}
+        fullScreen={!controlsVisible}
+        onFullScreen={(on) => setControlsVisible(!on)}
+        onClose={onClose}
+      >
+        {stream}
+      </DevicePage>
+    );
+  }
   return (
     <View className="flex-1" style={{ backgroundColor: themeVariables["--color-sheet-solid"] }}>
       {embedded ? (
@@ -293,30 +321,7 @@ export function DevicePreviewScreen({
           <View style={{ height: barOverlap }} />
         </>
       ) : null}
-      {preview && focused && foreground ? (
-        <OpenDevicePreview
-          key={`${preview.key}:${streamAttempt}`}
-          environmentId={environmentId}
-          preview={preview}
-          streamRef={streamRef}
-          onInputConnected={onInputConnected}
-        />
-      ) : (
-        <View className="flex-1 items-center justify-center gap-4 px-6">
-          {state.error ? (
-            <>
-              <AppText selectable className="text-center text-sm text-foreground-muted">
-                {state.error}
-              </AppText>
-              <View className="items-center">
-                <Button label={gt`Retry`} tone="secondary" onPress={state.refresh} />
-              </View>
-            </>
-          ) : focused && foreground ? (
-            <AppActivityIndicator color={themeVariables["--color-icon"]} />
-          ) : null}
-        </View>
-      )}
+      {stream}
       {embedded ? null : controlsVisible ? (
         <Animated.View
           entering={OVERLAY_ENTERING}

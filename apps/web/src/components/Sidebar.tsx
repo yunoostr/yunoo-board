@@ -64,6 +64,7 @@ import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@yunoo/client-runtime/state/models";
+import { isInOpenSpace } from "@yunoo/client-runtime/state/open-space";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
@@ -219,6 +220,7 @@ import {
 import { canOperateThreads, checkThreadOperations, openThreadGroupMenu } from "./threadGroupMenu";
 import { useSetThreadBot } from "../hooks/useSetThreadBot";
 import { useSidebarBots } from "../state/bots";
+import { botsOfOpenSpace, spaceRefOfShell, useSpaceView } from "../state/spaces";
 import { useEmptyShell } from "../state/emptyShell";
 import { botGroupKey, useBotListStore } from "../botListStore";
 import { shownSidebarBots, sidebarBotRowKey } from "./sidebar/botProjectScope.logic";
@@ -1290,7 +1292,10 @@ export default function Sidebar({
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
   const sidebarBots = useSidebarBots();
-  const { entries: environmentBots, lists: botLists, waiting: botsWaiting } = sidebarBots;
+  const { entries: environmentBots, waiting: botsWaiting } = sidebarBots;
+  // Outside the new design no space is open: every bot and every thread shows.
+  const spaces = useSpaceView();
+  const spaceBots = botsOfOpenSpace(spaces, sidebarBots);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   // The bots mode files a bot's threads under the bot; the threads mode lists no bot, so no main
   // chat. The bar's search still finds what either leaves out.
@@ -1300,10 +1305,15 @@ export default function Sidebar({
       ? // One machine that is slow to answer changes nothing for the threads of the others.
         withoutBotThreads(threads, environmentBots, new Set(botsWaiting.map(({ key }) => key)))
       : withoutBotMainChats(threads, environmentBots);
+  // The search looks everywhere.
+  const spaceThreads =
+    isSearchingThreads || spaces.open === null
+      ? unhiddenThreads
+      : unhiddenThreads.filter((thread) => isInOpenSpace(spaces, spaceRefOfShell(spaces, thread)));
   const listedThreads =
     promotingDraftThreadKeys.length === 0
-      ? unhiddenThreads
-      : unhiddenThreads.map((thread) =>
+      ? spaceThreads
+      : spaceThreads.map((thread) =>
           promotingDraftThreadKeys.includes(threadShellKey(thread))
             ? asLaunchingThread(thread)
             : thread,
@@ -1341,7 +1351,8 @@ export default function Sidebar({
         ? threads.find((candidate) => threadShellKey(candidate) === key)
         : undefined,
   });
-  const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
+  // The new bar has no project picker: a project chosen in the current design hides nothing there.
+  const projectScopeKeys = revealWidensScope || bar !== null ? [] : chosenProjectScopeKeys;
   const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
   const toggleProjectScopeKey = (key: string) =>
     setProjectScopeKeys(
@@ -2536,7 +2547,7 @@ export default function Sidebar({
   const botByRowKey = new Map(
     (showBotsSection
       ? shownSidebarBots({
-          layouts: botLists.filter((list) => !list.away),
+          layouts: (bar === null ? sidebarBots : spaceBots).lists.filter((list) => !list.away),
           bots: environmentBots,
           scope: botProjectScope,
           isGroupCollapsed: (environmentId, groupId) =>
@@ -4165,7 +4176,7 @@ export default function Sidebar({
         <SidebarGroup className="flex-1" role="presentation">
           {bar !== null ? (
             <bar.List
-              bots={sidebarBots}
+              bots={spaceBots}
               pinned={pinnedThreads}
               threadActions={botThreadActions}
               selectedBotKey={routeBotKey}

@@ -23,7 +23,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "../ui/menu";
-import { assigneeBots } from "./yunooIssues.logic";
+import { assigneeBots } from "@yunoo/client-runtime/yunoo-issues";
 
 /** The assignee's avatar, or a dashed circle when nobody is assigned. */
 export function Assignee(props: {

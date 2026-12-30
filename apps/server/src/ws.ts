@@ -3503,7 +3503,7 @@ export const layerWsRpc = (
         [WS_METHODS.spacesCreate]: (input) => spaces.create(input),
         [WS_METHODS.spacesUpdate]: (input) => spaces.update(input),
         [WS_METHODS.spacesReorder]: (input) => spaces.reorder(input),
-        [WS_METHODS.spacesDelete]: (input) => spaces.remove(input.id),
+        [WS_METHODS.spacesDelete]: (input) => spaces.remove(input),
         [WS_METHODS.botMailSubscribe]: (_input) =>
           botMail.events.pipe(
             Stream.mapError((cause) => new BotStorageError({ operation: "read", cause })),
@@ -4467,6 +4467,7 @@ export const layerWsRpc = (
               input.resource._tag === "native-app-icon" ||
               input.resource._tag === "environment-theme-background" ||
               input.resource._tag === "bot-avatar" ||
+              input.resource._tag === "space-image" ||
               input.resource._tag === "app-logos" ||
               input.resource._tag === "tool-output-image" ||
               input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||

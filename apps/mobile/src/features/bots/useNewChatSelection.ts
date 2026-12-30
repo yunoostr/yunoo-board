@@ -29,10 +29,8 @@ function lastProjectRef(saved: {
       };
 }
 
-/** The project and agent of the "without a bot" rows of the "New chat" sheet with this route key. */
-export function useNewChatSelection(routeKey: string) {
-  const flowKey = newChatFlowKey(routeKey);
-  const flow = useAtomValue(newTaskFlowStateAtom(flowKey));
+/** The project a new chat starts in: the one whose key is given, else the default one. */
+export function useNewChatProject(chosenKey: string | null) {
   const projects = useProjects();
   const { environments, environmentId: scope } = useEnvironmentScope();
   const preferences = useAtomValue(mobilePreferencesAtom);
@@ -42,7 +40,7 @@ export function useNewChatSelection(routeKey: string) {
       .map((environment) => environment.environmentId),
   );
   const chosen = projects.find(
-    (project) => scopedProjectKey(project.environmentId, project.id) === flow.projectKey,
+    (project) => scopedProjectKey(project.environmentId, project.id) === chosenKey,
   );
   const project = resolveNewChatProject({
     projects,
@@ -51,6 +49,14 @@ export function useNewChatSelection(routeKey: string) {
     scope,
     connected,
   });
+  return { project, projects, environments, scope, connected };
+}
+
+/** The project and agent of the "without a bot" rows of the "New chat" sheet with this route key. */
+export function useNewChatSelection(routeKey: string) {
+  const flowKey = newChatFlowKey(routeKey);
+  const flow = useAtomValue(newTaskFlowStateAtom(flowKey));
+  const { project, projects, environments, scope, connected } = useNewChatProject(flow.projectKey);
   const agent = useNewChatAgent(project, {
     model: flow.modelSelection,
     runtimeMode: flow.runtimeMode,

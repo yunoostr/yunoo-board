@@ -1,4 +1,7 @@
-import { creatableTrackerScopes, type TrackerDestination } from "../issue/newIssue.logic";
+import {
+  creatableTrackerScopes,
+  type TrackerDestination,
+} from "@yunoo/client-runtime/new-issue-destinations";
 import { NewIssueDialog } from "../issue/NewIssueDialog";
 import { issueListTargets } from "../issue/issuesSearch.logic";
 import { holdIssuePages, issueFilterScopes } from "@yunoo/client-runtime/issue-list";

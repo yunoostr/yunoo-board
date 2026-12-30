@@ -10,11 +10,11 @@ import { Pressable, View, type AccessibilityRole } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResolveClassNames } from "uniwind";
 
-import { startNewChat } from "../../features/bots/start-new-chat";
 import { inboxBadgeLabel } from "../../features/inbox/inbox-badge";
 import { useSelectWorkspaceTab } from "../../features/layout/workspace/useSelectWorkspaceTab";
 import { cn } from "../../lib/cn";
 import { useInboxBadgeCount } from "../../state/inbox";
+import { useStartNewMessage } from "../new-message/useStartNewMessage";
 import { lineStroke } from "./line-stroke";
 import { PagesSheet } from "./PagesSheet";
 import { scrollFrameListToTop } from "./scroll-to-top";
@@ -64,6 +64,7 @@ export function BottomBar(props: { readonly selected: "bots" | "inbox" }) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const selectTab = useSelectWorkspaceTab();
+  const startNewMessage = useStartNewMessage();
   const waiting = inboxBadgeLabel(useInboxBadgeCount());
   const [pagesOpen, setPagesOpen] = useState(false);
   // Its counts read whole lists, so they load with the first opening and then stay ready.
@@ -106,7 +107,13 @@ export function BottomBar(props: { readonly selected: "bots" | "inbox" }) {
           setPagesOpen(true);
         }}
       />
-      <BarButton role="button" label={gt`New chat`} icon={IconEdit} filled onPress={startNewChat} />
+      <BarButton
+        role="button"
+        label={gt`New message`}
+        icon={IconEdit}
+        filled
+        onPress={startNewMessage}
+      />
       {pagesOpened ? <PagesSheet open={pagesOpen} onClose={() => setPagesOpen(false)} /> : null}
     </View>
   );

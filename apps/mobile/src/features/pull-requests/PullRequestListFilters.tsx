@@ -88,6 +88,8 @@ export function usePullRequestListFilters(props: {
   readonly projects: readonly { id: string; title: string; environmentId: string }[];
   /** Opens a picker that searches the host, for a label or author no loaded row carries. */
   readonly onSearch: (kind: "labels" | "authors") => void;
+  /** Builds the full menu on iOS too, for a header that holds every filter there. */
+  readonly fullMenu?: boolean;
 }) {
   const { value } = props;
   const m = useMessages();
@@ -310,7 +312,7 @@ export function usePullRequestListFilters(props: {
   const customized = count > 0 || value.sort !== "updated" || props.environmentId !== null;
   // The Android header's filter button opens every filter.
   const headerMenu: PullRequestFilterMenu | null =
-    Platform.OS === "android"
+    Platform.OS === "android" || props.fullMenu
       ? {
           actions: [
             {

@@ -18,8 +18,25 @@ export const ClientCacheKind = Schema.Literals([
   "project-favicon",
   "pull-request",
   "bots",
+  "design",
+  "design-file",
 ]);
 export type ClientCacheKind = typeof ClientCacheKind.Type;
+
+const MIB = 1024 * 1024;
+/**
+ * The kinds that hold as many rows as the user opens, bounded per environment. A row larger than `row`
+ * is not kept: it would push out all the others.
+ */
+const LIMITS: Partial<
+  Record<ClientCacheKind, { readonly rows: number; readonly row: number; readonly all: number }>
+> = {
+  "pull-request": { rows: 256, row: 4 * MIB, all: 32 * MIB },
+  design: { rows: 64, row: 8 * MIB, all: 24 * MIB },
+  // The images and the fonts of the designs, in base64.
+  "design-file": { rows: 256, row: 8 * MIB, all: 48 * MIB },
+};
+const KEPT_FOR = 30 * 24 * 60 * 60_000;
 
 export interface ClientCacheSummaryRow {
   readonly environmentId: EnvironmentId;
@@ -180,11 +197,11 @@ const makeAvailable = Effect.gen(function* () {
             `SELECT payload
                      FROM client_cache
                      WHERE environment_id = ? AND kind = ? AND cache_key = ?
-                       AND (kind != 'pull-request' OR updated_at >= ?)`,
+                       AND updated_at >= ?`,
             environmentId,
             kind,
             cacheKey,
-            now - 30 * 24 * 60 * 60_000,
+            LIMITS[kind] === undefined ? 0 : now - KEPT_FOR,
           ),
         catch: databaseError("load-cache"),
       });
@@ -204,12 +221,10 @@ const makeAvailable = Effect.gen(function* () {
       (environmentId, kind, cacheKey, schemaVersion, payload) =>
         Effect.tryPromise({
           try: async () => {
-            // Bound offline PR caches to 32 MiB and 256 responses per environment; reject huge diffs that would evict everything.
-            if (
-              kind === "pull-request" &&
-              new TextEncoder().encode(payload).length > 4 * 1024 * 1024
-            )
+            const limits = LIMITS[kind];
+            if (limits !== undefined && new TextEncoder().encode(payload).length > limits.row) {
               return;
+            }
             const save = async (transaction: SQLiteDatabase) => {
               await transaction.runAsync(
                 `INSERT INTO client_cache
@@ -226,9 +241,9 @@ const makeAvailable = Effect.gen(function* () {
                 payload,
                 Date.now(),
               );
-              if (kind === "pull-request") {
+              if (limits !== undefined) {
                 await transaction.runAsync(
-                  `DELETE FROM client_cache WHERE environment_id = ? AND kind = 'pull-request'
+                  `DELETE FROM client_cache WHERE environment_id = ? AND kind = ?
                    AND cache_key IN (
                      SELECT cache_key FROM (
                        SELECT cache_key, updated_at,
@@ -237,12 +252,16 @@ const makeAvailable = Effect.gen(function* () {
                          SUM(octet_length(payload)) OVER (
                            ORDER BY updated_at DESC, cache_key
                          ) AS total_bytes
-                       FROM client_cache WHERE environment_id = ? AND kind = 'pull-request'
-                     ) WHERE position > 256 OR total_bytes > 33554432 OR updated_at < ?
+                       FROM client_cache WHERE environment_id = ? AND kind = ?
+                     ) WHERE position > ? OR total_bytes > ? OR updated_at < ?
                    )`,
                   environmentId,
+                  kind,
                   environmentId,
-                  Date.now() - 30 * 24 * 60 * 60_000,
+                  kind,
+                  limits.rows,
+                  limits.all,
+                  Date.now() - KEPT_FOR,
                 );
               }
             };

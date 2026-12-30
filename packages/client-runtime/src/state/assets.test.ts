@@ -6,6 +6,7 @@ import {
   EnvironmentId,
   ThreadId,
   WS_METHODS,
+  SpaceImage,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -31,6 +32,7 @@ import {
   ASSET_URL_MAX_IN_FLIGHT,
   createAssetEnvironmentAtoms,
   createBotPhotoUrlAtomFamily,
+  createSpaceImageUrlAtomFamily,
   makeRevisionedAssetUrlFamily,
 } from "./assets.ts";
 
@@ -530,6 +532,39 @@ describe("createBotPhotoUrlAtomFamily", () => {
       yield* shows(header, fresh);
       expect([row, header].flat()).not.toContain(null);
       expect(loads).toHaveLength(1);
+    }),
+  );
+});
+
+describe("createSpaceImageUrlAtomFamily", () => {
+  it.effect("shows the kept picture of a space offline, and asks by its name", () =>
+    Effect.gen(function* () {
+      const environmentId = EnvironmentId.make("space-images");
+      const spaceImage = SpaceImage.make(`${"a".repeat(64)}.webp`);
+      const dataUrl = "data:image/webp;base64,a2VwdA==";
+      const asked: Array<AssetResource> = [];
+      const picture = createSpaceImageUrlAtomFamily({
+        imageCache: createProjectFaviconCache({
+          storage: {
+            list: async () => [{ environmentId, spaceImage, revision: spaceImage, dataUrl }],
+            put: async () => {},
+            remove: async () => {},
+          },
+          load: async () => null,
+        }),
+        createUrl: ({ input }) => {
+          asked.push(input.resource);
+          return Atom.make(AsyncResult.initial<never>(true));
+        },
+        preparedConnection: () => Atom.make(Option.none<{ readonly httpBaseUrl: string }>()),
+      });
+      const seen: Array<string | null> = [];
+      const registry = AtomRegistry.make();
+      registry.subscribe(picture({ environmentId, spaceImage }), (url) => seen.push(url), {
+        immediate: true,
+      });
+      yield* Effect.promise(() => vi.waitFor(() => expect(seen.at(-1)).toBe(dataUrl)));
+      expect(asked).toEqual([{ _tag: "space-image", image: spaceImage }]);
     }),
   );
 });

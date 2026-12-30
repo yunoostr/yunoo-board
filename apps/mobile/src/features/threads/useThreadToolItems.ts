@@ -7,10 +7,12 @@ import { Keyboard } from "react-native";
 import { useAtomValue } from "@effect/atom-react";
 
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { serverEnvironment } from "../../state/server";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { useThreadServerBrowserTabCount } from "../../state/preview";
 import { alertReadAloudError } from "../read-aloud/ReadAloudButton";
+import { useOpenThreadDesign } from "../design/useOpenThreadDesign";
 import { readAloudController } from "../read-aloud/playback";
 import { useReadAloudSettings } from "../read-aloud/useReadAloudSettings";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -21,6 +23,7 @@ import { useThreadQueuedCount } from "./ThreadQueueControl";
 const NO_THREAD = ThreadId.make("none");
 
 export interface ThreadToolItems {
+  readonly design: AppBarMenuItem | null;
   readonly devicePreview: AppBarMenuItem | null;
   readonly browser: AppBarMenuItem | null;
   readonly readAloud: AppBarMenuItem | null;
@@ -37,6 +40,7 @@ export function useThreadToolItems(props: {
   const gt = useGT();
   const navigation = useNavigation();
   const openInspector = useOpenThreadInspector();
+  const newFrame = useNewFrame();
   const settings = useReadAloudSettings();
   const speech = useSyncExternalStore(
     readAloudController.subscribe,
@@ -55,9 +59,10 @@ export function useThreadToolItems(props: {
     threadId: threadId ?? NO_THREAD,
     enabled: threadId !== null && serverConfig?.environment.capabilities.serverBrowser === true,
   });
+  const openDesign = useOpenThreadDesign(environmentId, threadId);
   const queuedCount = useThreadQueuedCount(threadId === null ? null : { environmentId, threadId });
   if (threadId === null) {
-    return { devicePreview: null, browser: null, readAloud: null, queue: null };
+    return { design: null, devicePreview: null, browser: null, readAloud: null, queue: null };
   }
   const thread = { environmentId, threadId };
 
@@ -68,6 +73,18 @@ export function useThreadToolItems(props: {
   const reply = props.reply;
 
   return {
+    design:
+      openDesign === null
+        ? null
+        : {
+            id: "tool-design",
+            title: gt`Design`,
+            icon: "paintbrush",
+            onPress: () => {
+              Keyboard.dismiss();
+              openDesign();
+            },
+          },
     devicePreview:
       devicePreviewCount > 0
         ? {
@@ -84,7 +101,7 @@ export function useThreadToolItems(props: {
                 })
               )
                 return;
-              navigation.navigate("ThreadDevicePreview", thread);
+              navigation.navigate(newFrame ? "ThreadDevices" : "ThreadDevicePreview", thread);
             },
           }
         : null,
