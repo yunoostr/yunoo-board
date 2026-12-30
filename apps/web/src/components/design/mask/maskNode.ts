@@ -1,5 +1,6 @@
 /** The shape of a mask, as the others beside it are cut. */
-import { designAreaOf } from "@yunoo/shared/designCombine";
+import type { DesignProps } from "@yunoo/contracts";
+import { designAreaOf, type DesignCombined } from "@yunoo/shared/designCombine";
 import { maskShapeOf } from "@yunoo/shared/designMask";
 import { type DesignPath, designPathBounds, writeDesignPath } from "@yunoo/shared/designPath";
 import type { CSSProperties } from "react";
@@ -18,29 +19,29 @@ export interface DesignMask {
   readonly bounds: DesignRect;
 }
 
-/** By its shape: the rest moves in it without this being worked out again. */
-const known = new WeakMap<DesignNode, DesignMask | null>();
+type Edge = Omit<DesignMask, "shape">;
+/** By the settings of the shape, which the copies of a component have in common. */
+const known = new WeakMap<
+  DesignProps,
+  { readonly made: DesignCombined | null; readonly edge: Edge | null }
+>();
+function edgeOf({ element, combined }: DesignNode): Edge | null {
+  const { props } = element;
+  const made = combined?.result ?? null;
+  const before = known.get(props);
+  if (before !== undefined && before.made === made) return before.edge;
+  const area = designAreaOf(element, made);
+  const bounds = area && designPathBounds(area.path);
+  const edge = area && bounds && { ...area, d: writeDesignPath(area.path), bounds };
+  known.set(props, { made, edge });
+  return edge;
+}
 /** Undefined when nothing cuts: the shape is hidden, or there is none. */
 export function maskOf(children: ReadonlyArray<DesignNode>): DesignMask | undefined {
   const shape = maskShapeOf(children.map(({ element }) => element));
   const node = children.find(({ element }) => element === shape);
-  if (node === undefined) return undefined;
-  const before = known.get(node);
-  if (before !== undefined) return before ?? undefined;
-  const area = designAreaOf(node.element, node.combined?.result ?? null);
-  const bounds = area && designPathBounds(area.path);
-  const mask =
-    area === null || bounds === null
-      ? null
-      : {
-          shape: node.element.id,
-          path: area.path,
-          d: writeDesignPath(area.path),
-          isEvenOdd: area.isEvenOdd,
-          bounds,
-        };
-  known.set(node, mask);
-  return mask ?? undefined;
+  const edge = node === undefined ? null : edgeOf(node);
+  return node && edge ? { ...edge, shape: node.element.id } : undefined;
 }
 
 /** What of `children` is drawn. */

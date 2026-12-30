@@ -70,12 +70,15 @@ it("cuts in the copies of a component too, and is changed in the component only"
     ["photo", "m", "image", { x: 0, y: 0, width: 300, height: 200 }],
     ["round", "m", "ellipse", { x: 50, y: 50, width: 100, height: 100, cuts: true }],
     ["mug", "page", "instance", { component: "card", x: 400 }],
+    ["cup", "page", "instance", { component: "card", x: 800 }],
   );
   const { nodes } = treeOf(file);
   expect(nodes.get("mug/m")!.mask).toMatchObject({
     shape: "mug/round",
     d: nodes.get("m")!.mask!.d,
   });
+  // Worked out once for all of them.
+  expect(nodes.get("cup/m")!.mask!.path).toBe(nodes.get("mug/m")!.mask!.path);
   expect(canMask(treeOf(file), ["mug/photo", "mug/round"])).toBe(false);
   // A copy can be cut like anything else.
   const both = fileOf(
