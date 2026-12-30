@@ -436,6 +436,7 @@
   "f6ee86dff72ea9ff": "Anbieter",
   "bbb06b41a032f146": "Laufende Subagenten",
   "502c2928cca1b269": "Zustände",
+  "2f22e1e83e0ead9d": "In derselben Kategorie",
   "62d0b7045746d0a3": "Zeit und Status",
   "064952735a6b1186": "Abstand",
   "671bbeb40c37e051": "Dynamische Workflows zur mobilen App hinzufügen",
@@ -475,6 +476,7 @@
   "88682efee81ef2eb": [["step"], " wartet auf Ihre Antwort"],
   "1508633e3e562e47": [["step"], " wartet, bis ", ["machine"], " wieder online ist"],
   "fa8574804caba656": ["Schläft bei ", ["step"]],
+  "81e04f699dc54f0f": ["Was ", ["name"], " hat"],
   "2f83677044ff3a39": ["Wartet auf ", ["pool"]],
   "9857884318f5d36c": ["Führt ", ["run"], " aus"],
   "b587ba15d20394a8": [["count"], " Ausführungen laufen"],
@@ -2919,6 +2921,7 @@
   "0a923bdf389555ac": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "b554ce38015db36b": "Die Umgebung hat die Authentifizierungsanfrage abgelehnt.",
   "db50d2b507e02eee": "Der Endpunkt der Umgebung wurde nicht gefunden.",
+  "3a4515b5c6c052a3": "Nichts in dieser Kategorie.",
   "c168c9fffdde7ad8": "Die Umgebung konnte die Verbindung nicht autorisieren.",
   "306dc7a7b3d1ea18": [["host"], " war ", ["seconds"], " s lang eingefroren"],
   "3fefb8cc98706b0e": [
@@ -3036,6 +3039,7 @@
   "19dd7c79d1e9f4bd": "Zuschauen",
   "92e9afbfdc86045e": "Der Host dieses Servers blockiert die Sandbox, in der sein Browser läuft. Führe dies einmal auf dem Host aus und versuche es dann erneut:",
   "edb75d060a9d1e01": "Auf dem Host dieses Servers fehlen Bibliotheken, die sein Browser braucht. Führe dies einmal auf dem Host aus und versuche es dann erneut:",
+  "1324302ac71f52f4": "Nichts ist verbunden, und noch kein Bot hat einen Skill.",
   "3d04fa76db44a4c8": ["Diese Verbindung erfordert ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " ist nicht verbunden."],
   "0521142bfed308ba": [
@@ -5795,6 +5799,7 @@
   "749971a0806cfceb": "Keine Reset-Guthaben angespart",
   "aabca63ff16b7016": [["count"], " angespart · läuft ab in ", ["expires"]],
   "3ad4d91af683023d": [["count"], " angespart"],
+  "081b25d07f073dc6": [["skill"], " an ", ["name"], " geben"],
   "b0c838db2850912e": [
     [
       "count",
@@ -6070,6 +6075,7 @@
   "347ed011ccf92113": "Bild",
   "143cfe80090c5c1f": "Einkaufen",
   "60d9ed20e2651553": "Feuer",
+  "b8a6d95eee67574f": "Bereiche des Ateliers",
   "7a5bb786adb17731": "Alle",
   "2b54c039e43778f1": "Idee",
   "bfc39d8ddada60e9": "Puzzle",
@@ -6916,6 +6922,7 @@
   "1dee05196915a0c0": "Mini-PC",
   "e72aa4c8d6e56a06": "Workstation",
   "02f954df6654aca8": "Neueste Änderungen werden gepullt...",
+  "df95ae6669b0cbd2": "Wer es nutzen kann",
   "d200c02e56cb9211": "Versionskontrollaktion wird gestartet...",
   "ee305820609daa52": [
     [
@@ -8283,6 +8290,7 @@
   "46807acd02a4ff72": "Genehmigen und fortfahren",
   "720e66619feea1db": ["Repositorys im neuen Worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Repositorys filtern",
+  "015c0222921e8ee8": "Ändern Sie die Filter oder fügen Sie hinzu, was Sie brauchen.",
   "d87b38032676a512": "Wähle die Repositorys, an denen dieser Thread arbeitet",
   "59f0d878369be3d3": "Jedes erhält einen eigenen Worktree auf dem Branch des Threads",
   "50a7e9b35b0be77b": "Standard-Branch des jeweiligen Repositorys",
@@ -10486,6 +10494,7 @@
   "8ac796b5618efe86": "Dieses Issue gehört zu einem anderen Projekt. Wählen Sie eines aus dem Projekt des Schritts.",
   "c82ca8ac068d55f7": "Dieser Pull Request gehört zu einem anderen Projekt. Wählen Sie einen aus dem Projekt des Schritts.",
   "26dc9213731726ff": "Dieser Wert existiert nicht mehr. Wählen Sie einen anderen.",
+  "8993e50aa3ed1c20": "Entdecken",
   "d535aedfb842b451": "Prüfung nicht möglich: Der Dienst hat nicht geantwortet. Versuchen Sie es erneut.",
   "ae5dfea42992dbd2": "Dieser Wert kann hier nicht verwendet werden.",
   "31d3ac89e32b9541": "Dieses Issue ist geschlossen. Der Schritt wird trotzdem darauf ausgeführt.",
@@ -11572,6 +11581,7 @@
   "f31355f229892eb4": "Nachricht in Ihrem Posteingang",
   "0b3ae331de4579f1": "Frage in Ihrem Posteingang",
   "f6f79278fdb55128": "Zwei Wege",
+  "8aae1a22121df87b": "Verbinden",
   "c6dcee5a1c3c8661": ["Nach ", ["count"], " Regeln"],
   "40f2ad5cbc0eb10f": "Nach einer Regel",
   "45e52a58ff90d91d": ["Je nach Antwort von ", ["name"]],
@@ -14625,6 +14635,7 @@
   "d29cec697cb73237": "Agenten-Tools werden gestartet…",
   "ac676312546f0910": "Agentenzugriff wird aktualisiert…",
   "8d799de7b2485481": "Bereit",
+  "4da4bf05a167a708": [["app"], " an ", ["name"], " geben"],
   "2ee1dc9bd13ec6e7": [
     {
       "i": 1,
@@ -14654,6 +14665,7 @@
   "2b998f08a74ca924": "Stream fehlgeschlagen.",
   "a9c9ac8d192e9ac8": "Video wird verbunden…",
   "5a0a2b331e23188f": "Flach",
+  "2da0b611585ce8be": "App suchen",
   "27333e09aaf7ce13": "Warte auf Gerätevideo…",
   "ff9d14c71cfe9ba0": "Agentengerät",
   "ad766ee78d4207ae": [["tool"], ": Version ", ["version"], ". Details anzeigen"],
@@ -16568,6 +16580,7 @@
     ["provider"],
     ", das hier nicht eingerichtet ist, daher wird dein Standardmodell verwendet."
   ],
+  "7dfe6b0eee15f46f": "Geben",
   "b9cbbc45b37e385f": [
     "Der Link verlangte ",
     ["model"],
@@ -21266,6 +21279,7 @@
   "dc9a0b68d101e904": "Bereits verknüpft. Erneutes Verknüpfen verlängert sie mit dem gewählten Zugriff.",
   "9920fdb274a59504": "Bevorzugen",
   "ca272a649715dd4d": "Normal",
+  "24d4fe66cb054bc2": "Meistgenutzte Skills",
   "796905c02c52d80b": "Seltener",
   "830cff6cd71685a3": "Nur manuell",
   "96fd7b15a8863857": [["environment"], " bevorzugen"],
@@ -22143,6 +22157,7 @@
   "88d6ef5c57943bb2": "Keine passenden Bots.",
   "5980af7915ca477f": "Unter diesem Pfad wurde keine Sprachmodelldatei gefunden.",
   "f604a0ac7b8d5637": "Pfad zu einer Modelldatei oder einem Modellordner, der bereits in dieser Umgebung liegt",
+  "fa816acb15af6d52": "Sie haben noch keinen Bot.",
   "18cdcfdb859e8bde": "Bereits anderswo heruntergeladen? Füge den Pfad der Modelldatei oder des Modellordners ein",
   "4c322a734555389a": "Kleinste",
   "7cf85962765685ae": "Wird einmal in die ausgewählte Umgebung heruntergeladen, die Antworten vorliest, ohne dass der Text sie verlässt.",
@@ -24407,6 +24422,7 @@
   "f9a96943b2430d2b": "Designs suchen...",
   "ac8133513996336f": "Designs sortieren",
   "5828ed299c99b791": "Designs werden gesucht...",
+  "42659d6bf5398acc": "Versuchen Sie ein anderes Wort oder fügen Sie hinzu, was Sie brauchen.",
   "53efbc666d4e729a": [
     [
       "count",
@@ -24507,6 +24523,7 @@
   "46f452f48c809231": "Wähle die Varianten, die du entfernen möchtest. Du kannst sie wiederherstellen, indem du die Erweiterung erneut importierst.",
   "fb599b0210c389e2": "Du kannst es jederzeit zurückholen, indem du seine JSON-Datei importierst.",
   "1f359038826418ff": ["Ausgewählte entfernen (", ["count"], ")"],
+  "dd4ef9d6a31281b4": "In Ihrem Atelier",
   "e5d2c41a59c3848f": "Ausgewählte entfernen",
   "ca8b75a7d7d7ce7e": "Design duplizieren",
   "f2043e87a10cb831": "Design bearbeiten",
@@ -24726,6 +24743,7 @@
   "a836a4f621b15434": "Apple Speech (nicht verfügbar)",
   "f08f50f15e5fb4d4": "Schlüssel verwalten",
   "84f46bbfb6d142e3": "Eingabe",
+  "5d2402cfd70ca050": "Ja, außer bei einem Bot mit Vollzugriff",
   "c24ee4d1a8a1787a": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste.",
   "6b881c141776e1a9": "Tastenkürzel zum Diktieren",
   "e8cf331376ab432d": "Modus des Tastenkürzels zum Diktieren",
@@ -25121,6 +25139,7 @@
   "12133f2f0cd67b83": "typografie schriftart größe eingabefeld eingabe",
   "1057f5f3ef32dcb3": "7 T.",
   "f6fb2301f2796641": "typografie schriftart größe monospace codeblöcke diffs dateivorschauen",
+  "ffb80e434f388fad": ["Nichts von ", ["name"], " passt."],
   "a129ff57c65b1a19": "typografie schriftart größe monospace ausgabe",
   "31ca09a5a167e0ab": "typografie erweitert prompt code terminal schriftart größe einzeln",
   "a21b972592cbd8b3": "typografie text graustufen kantenglättung macos dünn",
@@ -25399,6 +25418,7 @@
   "25ec058309ad6cd3": "Automatisierungen: eine braucht Sie",
   "0728a315e728f99e": ["Automatisierungen: ", ["count"], " brauchen Sie"],
   "31e8f90ffa80ae62": "Atelier",
+  "375fd5f8061f11bd": [["name"], " hat hier noch nichts."],
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
@@ -25910,6 +25930,7 @@
   "842d1da3568f931c": ["Änderungen gelten für ", ["destination"]],
   "e9c2ea712df2dc1c": "Ausstehende Änderungen verwerfen",
   "a96c8598ac960564": "Änderungen verwerfen",
+  "275c55fe603970de": "Erledigte und zurückgestellte Threads",
   "94bad292dda970dc": "Fehlgeschlagenes Speichern wiederholen",
   "444207c5e39fb191": "Eigene Modellpreise",
   "551ebfb727b3c9a4": "Preise und Zuordnungen gelten für alle vergangene und zukünftige Nutzung in den ausgewählten Umgebungen.",
@@ -26010,6 +26031,7 @@
       }
     ]
   ],
+  "09211ec5391ee8d5": "Infos",
   "2d6ab186583e49a7": "wartet, als Nächstes dran",
   "3b6b67cac10b6869": [
     [
@@ -26167,6 +26189,7 @@
       "v": "v"
     }
   ],
+  "7abce4ea06b776d5": "Von Hand hinzugefügt",
   "1c8fbdd3d75ac3ae": [
     "Thread auf ",
     {
@@ -26978,6 +27001,7 @@
   "6b04156c1d459bb5": "Das Limit von Composio ist erreicht. Versuchen Sie es später erneut.",
   "f0fcc9efd9f34a06": "Composio antwortet nicht. Versuchen Sie es erneut.",
   "a684f31fec6cbb72": "Die Verbindung wurde unterbrochen: Prüfen Sie Ihre Konten, bevor Sie es erneut versuchen.",
+  "adf3c5698fb49dcb": "Was sie ermöglicht",
   "0f6d03b1323bca27": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
   "4b35574a296d8848": "Diesen Bot gibt es nicht mehr, oder seine Datei ist nicht lesbar.",
   "ab34f53be408bacc": "Composio antwortet nicht, daher wurde nichts vergeben. Versuchen Sie es erneut.",
@@ -27019,6 +27043,7 @@
   "727c3968b4b0e167": ["Gefundene Ebenen: ", ["count"]],
   "6625c89f59260552": "Wird beim Tippen gespeichert",
   "5aabc529f5360ef7": "Ebenen durchsuchen",
+  "f3565ee80cc3e911": "Fragt vor dem Schreiben",
   "618d3ea92317069c": "Suche schließen",
   "13340bf067cf6077": "Keine Ebene hat das in ihrem Namen.",
   "580a2aa986e6ac0b": "Noch keine Ebenen.",
@@ -27958,6 +27983,7 @@
   "5b582902ec1cdcf2": "Direkt an seine Adresse.",
   "d4f010c05a135507": "An einen Befehl auf dem Computer.",
   "9c75bf55c1f053ee": "Sein Name für Ihre Bots",
+  "c25aa2f611e5a096": "Nichts gefunden",
   "bfd442259ac6c9a6": "Yunoo ist auf diesem Computer zu alt, um seine Server hier zu zeigen. Sie stehen in seinen Einstellungen.",
   "c755f25fcbf61a72": "Ihre Server werden gelesen…",
   "05db568b8ff82bdd": ["Hier gibt es keinen Server namens ", { "i": 1, "v": "v" }, "."],

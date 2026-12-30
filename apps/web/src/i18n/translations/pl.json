@@ -440,6 +440,7 @@
   "f6ee86dff72ea9ff": "Dostawca",
   "bbb06b41a032f146": "Działające podagenty",
   "502c2928cca1b269": "Stany",
+  "2f22e1e83e0ead9d": "W tej samej kategorii",
   "62d0b7045746d0a3": "Czas i status",
   "064952735a6b1186": "Odstęp",
   "671bbeb40c37e051": "Dodaj dynamiczne przepływy pracy do aplikacji mobilnej",
@@ -479,6 +480,7 @@
   "88682efee81ef2eb": [["step"], " czeka na Twoją odpowiedź"],
   "1508633e3e562e47": [["step"], " czeka, aż ", ["machine"], " znów będzie online"],
   "fa8574804caba656": ["Uśpione przy kroku ", ["step"]],
+  "81e04f699dc54f0f": ["Co ma ", ["name"]],
   "2f83677044ff3a39": ["W kolejce dla ", ["pool"]],
   "9857884318f5d36c": ["Uruchomienia: ", ["run"]],
   "b587ba15d20394a8": [["count"], " uruchomień w toku"],
@@ -3553,6 +3555,7 @@
   "0a923bdf389555ac": "Poświadczenie środowiska nie przyznaje wymaganego dostępu.",
   "b554ce38015db36b": "Środowisko odrzuciło żądanie uwierzytelnienia.",
   "db50d2b507e02eee": "Nie udało się znaleźć punktu końcowego środowiska.",
+  "3a4515b5c6c052a3": "Nic w tej kategorii.",
   "c168c9fffdde7ad8": "Środowisko nie mogło autoryzować połączenia.",
   "306dc7a7b3d1ea18": [["host"], " zawiesił się na ", ["seconds"], " s"],
   "3fefb8cc98706b0e": [
@@ -3668,6 +3671,7 @@
   "19dd7c79d1e9f4bd": "Ogląda",
   "92e9afbfdc86045e": "Host tego serwera blokuje piaskownicę, w której działa jego przeglądarka. Uruchom to raz na hoście, a następnie spróbuj ponownie:",
   "edb75d060a9d1e01": "Hostowi tego serwera brakuje bibliotek potrzebnych jego przeglądarce. Uruchom to raz na hoście, a następnie spróbuj ponownie:",
+  "1324302ac71f52f4": "Nic nie jest połączone i żaden bot nie ma jeszcze skilla.",
   "3d04fa76db44a4c8": ["To połączenie wymaga ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " nie jest połączony."],
   "0521142bfed308ba": [
@@ -6465,6 +6469,7 @@
   "749971a0806cfceb": "Brak zgromadzonych kredytów resetu",
   "aabca63ff16b7016": [["count"], " zgromadzone · wygasa za ", ["expires"]],
   "3ad4d91af683023d": [["count"], " zgromadzone"],
+  "081b25d07f073dc6": ["Daj botowi ", ["name"], " skill ", ["skill"]],
   "b0c838db2850912e": [
     [
       "count",
@@ -6745,6 +6750,7 @@
   "347ed011ccf92113": "Obraz",
   "143cfe80090c5c1f": "Zakupy",
   "60d9ed20e2651553": "Ogień",
+  "b8a6d95eee67574f": "Działy Atelier",
   "7a5bb786adb17731": "Wszystkie",
   "2b54c039e43778f1": "Pomysł",
   "bfc39d8ddada60e9": "Puzzle",
@@ -7615,6 +7621,7 @@
   "1dee05196915a0c0": "Mini PC",
   "e72aa4c8d6e56a06": "Stacja robocza",
   "02f954df6654aca8": "Pobieranie najnowszych zmian...",
+  "df95ae6669b0cbd2": "Kto może z tego korzystać",
   "d200c02e56cb9211": "Rozpoczynanie działania kontroli wersji...",
   "ee305820609daa52": [
     "Utwórz ",
@@ -9148,6 +9155,7 @@
   "46807acd02a4ff72": "Zatwierdź i kontynuuj",
   "720e66619feea1db": ["Repozytoria w nowym worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filtruj repozytoria",
+  "015c0222921e8ee8": "Zmień filtry albo dodaj to, czego potrzebujesz.",
   "d87b38032676a512": "Wybierz repozytoria, nad którymi pracuje ten wątek",
   "59f0d878369be3d3": "Każde otrzyma własny worktree na gałęzi wątku",
   "50a7e9b35b0be77b": "Domyślna gałąź każdego repozytorium",
@@ -11365,6 +11373,7 @@
   "8ac796b5618efe86": "To zgłoszenie jest w innym projekcie. Wybierz zgłoszenie z projektu tego kroku.",
   "c82ca8ac068d55f7": "Ten pull request jest w innym projekcie. Wybierz pull request z projektu tego kroku.",
   "26dc9213731726ff": "Ta wartość już nie istnieje. Wybierz inną.",
+  "8993e50aa3ed1c20": "Odkrywaj",
   "d535aedfb842b451": "Nie udało się sprawdzić: usługa nie odpowiedziała. Spróbuj ponownie.",
   "ae5dfea42992dbd2": "Tej wartości nie można tu użyć.",
   "31d3ac89e32b9541": "To zgłoszenie jest zamknięte. Krok i tak zostanie na nim wykonany.",
@@ -12551,6 +12560,7 @@
   "f31355f229892eb4": "Wiadomość w Twojej skrzynce odbiorczej",
   "0b3ae331de4579f1": "Pytanie w Twojej skrzynce odbiorczej",
   "f6f79278fdb55128": "Dwie ścieżki",
+  "8aae1a22121df87b": "Połącz",
   "c6dcee5a1c3c8661": ["Według reguł: ", ["count"]],
   "40f2ad5cbc0eb10f": "Według reguły",
   "45e52a58ff90d91d": ["Zależnie od odpowiedzi: ", ["name"]],
@@ -15678,6 +15688,7 @@
   "d29cec697cb73237": "Uruchamianie narzędzi agenta…",
   "ac676312546f0910": "Aktualizowanie dostępu agenta…",
   "8d799de7b2485481": "Gotowe",
+  "4da4bf05a167a708": ["Daj botowi ", ["name"], " aplikację ", ["app"]],
   "2ee1dc9bd13ec6e7": [
     {
       "i": 1,
@@ -15707,6 +15718,7 @@
   "2b998f08a74ca924": "Strumień nie powiódł się.",
   "a9c9ac8d192e9ac8": "Łączenie wideo…",
   "5a0a2b331e23188f": "Płaski",
+  "2da0b611585ce8be": "Szukaj aplikacji",
   "27333e09aaf7ce13": "Oczekiwanie na wideo z urządzenia…",
   "ff9d14c71cfe9ba0": "Urządzenie agenta",
   "ad766ee78d4207ae": [["tool"], ": wersja ", ["version"], ". Pokaż szczegóły"],
@@ -17679,6 +17691,7 @@
     ["provider"],
     ", który nie jest tutaj skonfigurowany, więc użyto Twojego domyślnego modelu."
   ],
+  "7dfe6b0eee15f46f": "Daj",
   "b9cbbc45b37e385f": [
     "Ten link prosi o ",
     ["model"],
@@ -22793,6 +22806,7 @@
   "dc9a0b68d101e904": "Już powiązane. Ponowne powiązanie odnawia go z wybranym dostępem.",
   "9920fdb274a59504": "Preferuj",
   "ca272a649715dd4d": "Normalnie",
+  "24d4fe66cb054bc2": "Najczęściej używane skille",
   "796905c02c52d80b": "Rzadziej",
   "830cff6cd71685a3": "Tylko ręcznie",
   "96fd7b15a8863857": [["environment"], ": preferuj"],
@@ -23664,6 +23678,7 @@
   "88d6ef5c57943bb2": "Brak pasujących botów.",
   "5980af7915ca477f": "Pod tą ścieżką nie znaleziono pliku modelu mowy.",
   "f604a0ac7b8d5637": "Ścieżka do pliku lub folderu modelu już obecnego w tym środowisku",
+  "fa816acb15af6d52": "Nie masz jeszcze żadnego bota.",
   "18cdcfdb859e8bde": "Już pobrane gdzie indziej? Wklej ścieżkę pliku lub folderu modelu",
   "4c322a734555389a": "Najmniejszy",
   "7cf85962765685ae": "Pobierany raz do wybranego środowiska, które czyta odpowiedzi bez wysyłania tekstu poza nie.",
@@ -25984,6 +25999,7 @@
   "f9a96943b2430d2b": "Szukaj motywów...",
   "ac8133513996336f": "Sortuj motywy",
   "5828ed299c99b791": "Wyszukiwanie motywów...",
+  "42659d6bf5398acc": "Spróbuj innego słowa albo dodaj to, czego potrzebujesz.",
   "53efbc666d4e729a": [
     [
       "count",
@@ -26092,6 +26108,7 @@
   "46f452f48c809231": "Wybierz warianty do usunięcia. Możesz je przywrócić, importując rozszerzenie ponownie.",
   "fb599b0210c389e2": "Możesz go przywrócić w każdej chwili, importując jego plik JSON.",
   "1f359038826418ff": ["Usuń zaznaczone (", ["count"], ")"],
+  "dd4ef9d6a31281b4": "W Twoim Atelier",
   "e5d2c41a59c3848f": "Usuń zaznaczone",
   "ca8b75a7d7d7ce7e": "Duplikuj motyw",
   "f2043e87a10cb831": "Edytuj motyw",
@@ -26311,6 +26328,7 @@
   "a836a4f621b15434": "Apple Speech (niedostępne)",
   "f08f50f15e5fb4d4": "Zarządzaj kluczem",
   "84f46bbfb6d142e3": "Wejście",
+  "5d2402cfd70ca050": "Tak, oprócz bota z pełnym dostępem",
   "c24ee4d1a8a1787a": "Wejście głosowe używa pierwszego połączonego mikrofonu z tej listy.",
   "6b881c141776e1a9": "Skrót dyktowania",
   "e8cf331376ab432d": "Tryb skrótu dyktowania",
@@ -26716,6 +26734,7 @@
   "12133f2f0cd67b83": "typografia rodzina rozmiar composer pole wprowadzania",
   "1057f5f3ef32dcb3": "7 dni",
   "f6fb2301f2796641": "typografia rodzina rozmiar monospace bloki kodu diffy podglądy plików",
+  "ffb80e434f388fad": ["Nic, co ma ", ["name"], ", nie pasuje."],
   "a129ff57c65b1a19": "typografia rodzina rozmiar monospace wyjście",
   "31ca09a5a167e0ab": "typografia zaawansowane prompt kod terminal czcionka rodzina rozmiar indywidualnie",
   "a21b972592cbd8b3": "typografia tekst skala szarości wygładzanie macos cienkie",
@@ -27012,6 +27031,7 @@
   "25ec058309ad6cd3": "Automatyzacje: jedna wymaga uwagi",
   "0728a315e728f99e": ["Automatyzacje: ", ["count"], " wymaga uwagi"],
   "31e8f90ffa80ae62": "Atelier",
+  "375fd5f8061f11bd": [["name"], " nie ma tu jeszcze nic."],
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
@@ -27613,6 +27633,7 @@
   "842d1da3568f931c": ["Zmiany mają zastosowanie do ", ["destination"]],
   "e9c2ea712df2dc1c": "Odrzuć oczekujące zmiany",
   "a96c8598ac960564": "Odrzuć zmiany",
+  "275c55fe603970de": "Dokończone i uśpione wątki",
   "94bad292dda970dc": "Ponów nieudane zapisy",
   "444207c5e39fb191": "Własne ceny modeli",
   "551ebfb727b3c9a4": "Ceny i mapowania mają zastosowanie do całego użycia przeszłego i przyszłego w wybranych środowiskach.",
@@ -27713,6 +27734,7 @@
       }
     ]
   ],
+  "09211ec5391ee8d5": "Informacje",
   "2d6ab186583e49a7": "w kolejce, jako następne",
   "3b6b67cac10b6869": [
     [
@@ -27871,6 +27893,7 @@
       "v": "v"
     }
   ],
+  "7abce4ea06b776d5": "Dodany ręcznie",
   "1c8fbdd3d75ac3ae": [
     "Wątek na ",
     {
@@ -28711,6 +28734,7 @@
   "6b04156c1d459bb5": "Osiągnięto limit Composio. Spróbuj ponownie później.",
   "f0fcc9efd9f34a06": "Composio nie odpowiada. Spróbuj ponownie.",
   "a684f31fec6cbb72": "Połączenie zostało przerwane: sprawdź swoje konta, zanim spróbujesz ponownie.",
+  "adf3c5698fb49dcb": "Na co pozwala",
   "0f6d03b1323bca27": "Coś poszło nie tak. Spróbuj ponownie.",
   "4b35574a296d8848": "Ten bot już nie istnieje albo nie można odczytać jego pliku.",
   "ab34f53be408bacc": "Composio nie odpowiada, więc niczego nie przyznano. Spróbuj ponownie.",
@@ -28752,6 +28776,7 @@
   "727c3968b4b0e167": ["Znalezione warstwy: ", ["count"]],
   "6625c89f59260552": "Zapisywane podczas pisania",
   "5aabc529f5360ef7": "Szukaj w warstwach",
+  "f3565ee80cc3e911": "Pyta przed zapisem",
   "618d3ea92317069c": "Zamknij wyszukiwanie",
   "13340bf067cf6077": "Żadna warstwa nie ma tego w nazwie.",
   "580a2aa986e6ac0b": "Nie ma jeszcze warstw.",
@@ -29768,6 +29793,7 @@
   "5b582902ec1cdcf2": "Bezpośrednio pod jego adres.",
   "d4f010c05a135507": "Do polecenia na komputerze.",
   "9c75bf55c1f053ee": "Jego nazwa dla Twoich botów",
+  "c25aa2f611e5a096": "Brak wyników",
   "bfd442259ac6c9a6": "Yunoo na tym komputerze jest zbyt stare, by pokazać tu serwery. Są w jego ustawieniach.",
   "c755f25fcbf61a72": "Wczytywanie serwerów…",
   "05db568b8ff82bdd": ["Nie ma tu serwera o nazwie ", { "i": 1, "v": "v" }, "."],

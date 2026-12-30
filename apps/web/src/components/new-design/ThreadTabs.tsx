@@ -19,6 +19,7 @@ import { hasUnseenCompletion } from "@yunoo/client-runtime/state/thread-status";
 import {
   AuthOrchestrationOperateScope,
   type Bot,
+  type EnvironmentId,
   type ScopedProjectRef,
   type ScopedThreadRef,
   type ThreadGroup,
@@ -71,6 +72,7 @@ import { canOperateThreads, openThreadGroupMenu } from "../threadGroupMenu";
 import { ChangeRequestStatusIcon, useThreadDisplayedPullRequest } from "../ThreadStatusIndicators";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { FlatFace } from "./FlatFace";
 import { OtherThreads, RowButton } from "./OtherThreads";
 import { RowTab, TabRow } from "./TabRow";
 import {
@@ -174,13 +176,35 @@ function ThreadTab({
   );
 }
 
+/** Whose thread is open. The bar that lists the threads names no bot: the top row does. */
+function OpenBot({ environmentId, bot }: { environmentId: EnvironmentId; bot: Bot | null }) {
+  const listsThreads = useClientSettings((settings) => settings.sidebarMode === "threads");
+  if (!listsThreads || bot === null) return null;
+  return (
+    <div
+      data-testid="open-bot"
+      className="flex max-w-40 shrink-0 items-center gap-1.5 ps-1 text-nd-control font-medium text-nd-text"
+    >
+      <span aria-hidden className="flex shrink-0">
+        <FlatFace environmentId={environmentId} bot={bot} mood="idle" size={20} still />
+      </span>
+      <bdi className="truncate @max-sm/tabs:sr-only">{bot.name}</bdi>
+    </div>
+  );
+}
+
 /** A thread not sent yet. Its bot's other threads come back once it is. */
-function DraftTab({ onOpenProjectSettings }: Pick<ChatHeaderProps, "onOpenProjectSettings">) {
+function DraftTab({
+  onOpenProjectSettings,
+  activeThreadEnvironmentId: environmentId,
+  threadBotId,
+}: ChatHeaderProps) {
   const gt = useGT();
+  const { bots } = useBotsOf(environmentId);
   const title = gt`New thread`;
   return (
     <div
-      className="flex min-w-0 flex-1 items-center"
+      className="@container/tabs flex min-w-0 flex-1 items-center gap-2"
       onContextMenu={(event) => {
         const api = readLocalApi();
         if (onOpenProjectSettings === undefined || !api) return;
@@ -196,6 +220,10 @@ function DraftTab({ onOpenProjectSettings }: Pick<ChatHeaderProps, "onOpenProjec
           });
       }}
     >
+      <OpenBot
+        environmentId={environmentId}
+        bot={bots.find((candidate) => candidate.id === threadBotId) ?? null}
+      />
       <TabRow value="draft" onValueChange={() => {}} label={gt`Threads`}>
         <RowTab value="draft" icon={<SquarePenIcon />} onKeyDown={openContextMenuFromKeyboard}>
           {title}
@@ -537,12 +565,13 @@ function OpenThreadTabs(props: ChatHeaderProps) {
   const byId = new Map(tabs.map((tab) => [tab.thread.id as string, tab]));
   return (
     <div
-      className="flex min-w-0 flex-1 items-center gap-2"
+      className="@container/tabs flex min-w-0 flex-1 items-center gap-2"
       // The rest of the row stands for the open thread: a bot's main chat has no tab to click.
       onContextMenu={(event) => {
         if (activeShell !== null) openMenuAt(event, activeThreadId);
       }}
     >
+      <OpenBot environmentId={environmentId} bot={bot} />
       <div
         ref={rowRef}
         data-thread-tabs
@@ -666,9 +695,5 @@ function TabDot({ entry }: { readonly entry: TabThread }) {
 /** The open bot's threads as tabs, in the top row above the conversation. */
 export function ThreadTabs(props: ChatHeaderProps) {
   useBotPanelTab(props);
-  return props.isServerThread ? (
-    <OpenThreadTabs {...props} />
-  ) : (
-    <DraftTab onOpenProjectSettings={props.onOpenProjectSettings} />
-  );
+  return props.isServerThread ? <OpenThreadTabs {...props} /> : <DraftTab {...props} />;
 }

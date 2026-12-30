@@ -123,7 +123,7 @@ export function AppearancePage() {
   const searchableSetting = useSearchableSetting();
   return (
     <SettingsPageContainer>
-      <SettingsSection title={gt`The bar`} variant="plain">
+      <SettingsSection {...searchableSetting("bar")} variant="plain">
         <BarChoice />
       </SettingsSection>
 

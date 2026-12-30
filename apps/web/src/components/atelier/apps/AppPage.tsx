@@ -68,7 +68,7 @@ function Fact(props: { readonly label: ReactNode; readonly children: ReactNode }
   );
 }
 
-function OutLink(props: { readonly href: string; readonly children: ReactNode }) {
+export function OutLink(props: { readonly href: string; readonly children: ReactNode }) {
   return (
     <a
       href={props.href}
@@ -116,7 +116,7 @@ function AppState(props: { readonly app: AtelierApp }) {
 }
 
 /** What a bot may do on an account, and the menu that changes it. */
-function LevelMenu(props: {
+export function LevelMenu(props: {
   readonly name: string;
   readonly access: AppAccess;
   /** Its bot cannot be read: the right can only be taken away. */
@@ -221,7 +221,7 @@ function BotRow(props: {
 }
 
 /** Why no bot can use the account, and its way back. */
-function LostAccount(props: { readonly app: AtelierApp; readonly account: AppAccount }) {
+export function LostAccount(props: { readonly app: AtelierApp; readonly account: AppAccount }) {
   const { connections } = useAppEntryPoints();
   const { account, app } = props;
   const signIn = useSignInOf(app.slug, account.id);
@@ -410,7 +410,7 @@ function MyBots(props: {
   );
 }
 
-function AbilityList(props: {
+export function AbilityList(props: {
   readonly title: ReactNode;
   readonly items: ReadonlyArray<string>;
   readonly others?: number;
@@ -496,7 +496,10 @@ function useAbilityLabels(): {
 }
 
 /** What each level allows, from the server's own rule; only the words are chosen here. */
-function BotAbilities(props: { readonly environmentId: EnvironmentId; readonly slug: string }) {
+export function BotAbilities(props: {
+  readonly environmentId: EnvironmentId;
+  readonly slug: string;
+}) {
   const gt = useGT();
   const labels = useAbilityLabels();
   const [all, setAll] = useState(false);
@@ -565,7 +568,7 @@ function BotAbilities(props: { readonly environmentId: EnvironmentId; readonly s
 }
 
 /** Linear, GitHub and Jira: Yunoo connects them itself, for every bot alike. */
-function useYunooAbilities(app: YunooApp) {
+export function useYunooAbilities(app: YunooApp) {
   const gt = useGT();
   return app === "github"
     ? {
@@ -692,7 +695,7 @@ function ComposioAppSections(props: {
 }
 
 /** What there is to do first with the app: connect it, finish signing in, or give it to a bot. */
-function AppAction(props: {
+export function AppAction(props: {
   readonly environmentId: EnvironmentId;
   readonly app: AtelierApp;
   readonly view: AtelierAppsView;
@@ -700,6 +703,8 @@ function AppAction(props: {
   readonly accounts: ReadonlyArray<AppAccount>;
   readonly selected: AppAccount | undefined;
   readonly access: ReturnType<typeof useAppAccess>;
+  /** Off where the page shows the app's menu itself, whatever the action. */
+  readonly withMenu?: boolean;
 }) {
   const gt = useGT();
   const { access, app, environmentId, selected, view } = props;
@@ -735,6 +740,7 @@ function AppAction(props: {
       />
     );
   }
+  if (props.withMenu === false) return <AppState app={app} />;
   return (
     <div className="flex items-center gap-2">
       <AppState app={app} />
@@ -743,20 +749,17 @@ function AppAction(props: {
   );
 }
 
-function AppBody(props: {
-  readonly environmentId: EnvironmentId;
-  readonly app: AtelierApp;
-  readonly view: AtelierAppsView;
-}) {
-  const gt = useGT();
-  const locale = useLocale();
-  const navigate = useNavigate();
+/** One app as its page shows it: its accounts and the one chosen, its bots, its categories. */
+export function useAppDetails(
+  environmentId: EnvironmentId,
+  app: AtelierApp,
+  view: AtelierAppsView,
+) {
   const categoryLabels = useAppCategoryLabels();
   const accountText = useAppAccountText();
-  const { bots } = useBotsOf(props.environmentId);
+  const { bots } = useBotsOf(environmentId);
   const [accountId, setAccountId] = useState<string | null>(null);
-  const { app, environmentId, view } = props;
-  const { name, yunoo } = app;
+  const { yunoo } = app;
   const access = useAppAccess(environmentId, view);
   const { connections } = useAppEntryPoints();
   const signIn = useSignInOf(app.slug);
@@ -788,6 +791,44 @@ function AppBody(props: {
     return label === undefined ? [] : [label];
   });
   const connectedAt = selected === undefined ? null : new Date(selected.connectedAt);
+  return {
+    access,
+    accounts,
+    bots,
+    connectedAt,
+    hasActionsRead,
+    labels,
+    near,
+    selected,
+    selectedText,
+    setAccountId,
+    signIn,
+  };
+}
+
+function AppBody(props: {
+  readonly environmentId: EnvironmentId;
+  readonly app: AtelierApp;
+  readonly view: AtelierAppsView;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const navigate = useNavigate();
+  const { app, environmentId, view } = props;
+  const { name, yunoo } = app;
+  const {
+    access,
+    accounts,
+    bots,
+    connectedAt,
+    hasActionsRead,
+    labels,
+    near,
+    selected,
+    selectedText,
+    setAccountId,
+    signIn,
+  } = useAppDetails(environmentId, app, view);
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-4 border-b pb-8">
