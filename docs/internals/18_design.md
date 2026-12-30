@@ -267,6 +267,33 @@ batch, so one undo.
 - **The keys of the drawing go before those of the app.** The editor lists them in
   `data-own-shortcuts`, and the app's own handler, which hears a key first, lets them through.
 
+### A frame that lays out what it holds
+
+A frame is free, or `layout.mode` is `row` or `column`. What it holds is then placed by
+[`designLayout.ts`](../../packages/shared/src/designLayout.ts): the rules of CSS flexbox for the few
+settings there are, without a browser, so that the server can use them too.
+
+- **`designTree` puts the result in `node.box`**, so the canvas, the guides, the layers, exports and
+  old versions all see the same places. Never read the `x`, `y`, `width` or `height` of a setting for
+  an element that a frame lays out: ask its node.
+- **A place that is worked out is not saved.** Two screens may measure a text differently, and each
+  would correct the other without end. Places and sizes are written only when an element leaves such a
+  frame or when the frame is free again (`freeFrame`), from what is on the screen of whoever does it.
+  A side its frame stretched then no longer follows its content (`unstretched`), or it would shrink.
+- **The order of the elements is the layout's.** The first one is also drawn under the others.
+- **`sizing` says what each side follows**: its own number, the room left in the frame (`fill`), or
+  what is inside (`hug`). Read it with `sizingOf`, which knows what cannot follow: a group, a free
+  path and a turned element keep their size and take the room of the upright box around them. A frame
+  and what it holds cannot each follow the other, so `sizeAs` fixes one of the two.
+- **Only a row wraps.** In a column, `wrap` is kept and ignored. A hidden element takes no room.
+- **`layOutFrame` is the closest layout to what was put by hand** (`layoutFrom`): the order it is
+  read, the usual gap, the margins that are there. Elements on top of each other are grouped, or they
+  would be pulled apart, and a tilt of a few degrees is straightened. It is one batch.
+- **`designLayoutCss` and `designSizeCss` say the same in CSS**, for a page made from a drawing. A
+  browser test lays out hundreds of random frames both ways and compares them. Change the three
+  together.
+- **An older app ignores the layout** and shows the places last saved. It keeps the settings.
+
 ### Sending a change
 
 A change is shown at once, on top of the file, and sent by
