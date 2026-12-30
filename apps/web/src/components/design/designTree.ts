@@ -134,7 +134,8 @@ export function spaceOf(tree: DesignTree, id: string | null): DesignSpace {
 export const placeOf = (tree: DesignTree, { element, box }: DesignNode): DesignPlace =>
   placeIn(spaceOf(tree, element.parentId), box);
 
-const isInside = (tree: DesignTree, id: string, outer: string): boolean => {
+/** Whether `id` is `outer` or something it holds. */
+export const isInside = (tree: DesignTree, id: string, outer: string): boolean => {
   for (let at: string | null = id; at !== null;) {
     if (at === outer) return true;
     at = tree.nodes.get(at)?.element.parentId ?? null;

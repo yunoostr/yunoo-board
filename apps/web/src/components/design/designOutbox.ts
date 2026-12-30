@@ -3,7 +3,14 @@
  * panel: closing it while the connection is lost is no reason to lose what was drawn.
  */
 import type { DesignFile } from "@yunoo/client-runtime/state/design";
-import { type DesignHistory, makeDesignHistory } from "@yunoo/client-runtime/state/design-history";
+import {
+  type DesignHistory,
+  type DesignStep,
+  DESIGN_PLACE,
+  DESIGN_POSITION,
+  isSameDesignElement,
+  makeDesignHistory,
+} from "@yunoo/client-runtime/state/design-history";
 import {
   type DesignApplyInput,
   type DesignApplyResult,
@@ -28,16 +35,26 @@ export type DesignAnswer =
 /** `lost`: there is no connection, or it went before the answer came. */
 export type DesignSendOutcome = DesignAnswer | { readonly type: "lost" };
 
+/** What this window did itself. */
+export interface OwnDesignWork {
+  /** The file's revision that has the last of it. */
+  readonly revision: number;
+  /** Whether an element is as this window left it. */
+  readonly has: (element: DesignElement) => boolean;
+}
+const NO_WORK: OwnDesignWork = { revision: 0, has: () => false };
+
 /**
  * Sends the very same batch until the server answers: it applies it once. Over someone else's change
  * of the element, it goes on top if `isOnTop`; never a deletion or an undo, which only take back
- * what the person has seen.
+ * what the person has seen. A deletion does take along what is their `own` work.
  */
 export async function sendDesignBatch(
   apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>,
   batch: DesignApplyInput,
   wait: (ms: number) => Promise<void>,
   isOnTop = true,
+  own = NO_WORK,
 ): Promise<DesignAnswer> {
   let input = batch;
   let rebases = 0;
@@ -50,15 +67,25 @@ export async function sendDesignBatch(
     if (outcome.type === "saved" || outcome.error.reason !== "conflict" || rebases++ >= REBASES) {
       return outcome;
     }
-    const now = new Map(outcome.error.elements?.map(({ id, version }) => [id, version]));
-    const isMissing = outcome.error.elements === undefined || (outcome.error.gone?.length ?? 0) > 0;
-    if (
-      !isOnTop ||
-      isMissing ||
-      input.operations.some(({ type }) => type === "delete" || type === "restore")
-    ) {
+    const { elements: changed, gone = [] } = outcome.error;
+    if (changed === undefined || gone.length > 0) return outcome;
+    const isBeforeOwn = input.operations.some(
+      (operation) => operation.type === "delete" && operation.seenRevision < own.revision,
+    );
+    if (isBeforeOwn && changed.every(own.has)) {
+      input = {
+        target: batch.target,
+        batchId: randomUUID(),
+        operations: input.operations.map((operation) =>
+          operation.type === "delete" ? { ...operation, seenRevision: own.revision } : operation,
+        ),
+      };
+      continue;
+    }
+    if (!isOnTop || input.operations.some(({ type }) => type === "delete" || type === "restore")) {
       return outcome;
     }
+    const now = new Map(changed.map(({ id, version }) => [id, version]));
     input = {
       target: batch.target,
       batchId: randomUUID(),
@@ -84,24 +111,18 @@ const REFUSALS = {
   storage: msg("The server could not save it."),
 } as const;
 
-/**
- * What was seen when a deletion was asked for includes one's own changes that were still on their
- * way: those saved right after `seen`, with nobody else's in between.
- */
-function seenWithOwn(seen: number, own: ReadonlySet<number>): number {
-  let revision = seen;
-  while (own.has(revision + 1)) revision++;
-  return revision;
-}
-
 export interface PendingBatch {
   /** Names it here for good. */
   readonly key: string;
-  /** The one it was sent with last: put on top of someone else's change, it gets another. */
+  /** The one it was sent with last: sent again otherwise, it gets another. */
   readonly batchId: string;
   readonly operations: ReadonlyArray<DesignOperation>;
   /** The deleted elements it brings back. */
   readonly restored: ReadonlyArray<DesignElement>;
+  /** What it does on the screen. */
+  readonly step: DesignStep;
+  readonly isOnTop: boolean;
+  readonly onRefused: () => void;
   /** The file's revision that has it, once saved. */
   readonly revision: number | null;
 }
@@ -111,17 +132,44 @@ export const isShown = (batch: PendingBatch, file: DesignFile) =>
   file.batches.includes(batch.batchId) ||
   (batch.revision !== null && batch.revision <= file.revision);
 
-type Change = Pick<PendingBatch, "operations" | "restored">;
-
-const changedIn = ({ operations, restored }: Change): ReadonlySet<string> =>
-  new Set([...operations, ...restored].map(({ id }) => id));
-/** What it is put into counts too: its place was worked out from there. */
-const countsOn = ({ operations }: Change): ReadonlyArray<string> =>
-  operations.flatMap((operation) =>
-    "parentId" in operation && operation.parentId !== null
-      ? [operation.id, operation.parentId]
-      : [operation.id],
+/**
+ * What is left of `batch` once those of `refused`, which it was made on, were not saved. It counts on
+ * the versions that they leave, and a version is only a number: someone else's change may have it by
+ * then. So a place, a deletion and an undo do not go. A text and any other setting still do, on top.
+ */
+function withoutRefused(
+  batch: PendingBatch,
+  refused: ReadonlyArray<PendingBatch>,
+): PendingBatch | null {
+  const changed = new Set<string>(
+    refused.flatMap(({ operations, restored }) => [...operations, ...restored]).map(({ id }) => id),
   );
+  // What it is put into counts too: its place was worked out from there.
+  const isMadeOnThem = batch.operations.some(
+    (operation) =>
+      changed.has(operation.id) ||
+      ("parentId" in operation && operation.parentId !== null && changed.has(operation.parentId)),
+  );
+  if (!isMadeOnThem) return batch;
+  const missing = new Set(
+    refused.flatMap(({ operations }) =>
+      operations.flatMap(({ type, id }) => (type === "create" ? [id] : [])),
+    ),
+  );
+  const operations: Array<DesignOperation> = [];
+  for (const operation of batch.operations) {
+    if (!batch.isOnTop || operation.type !== "update" || missing.has(operation.id)) return null;
+    // A text says its size, and a turned one its place, as it was written. Neither is what counts.
+    const props = Object.fromEntries(
+      Object.entries(operation.props).filter(
+        ([key]) => !("runs" in operation.props && DESIGN_POSITION.includes(key)),
+      ),
+    );
+    if (!("runs" in props) && DESIGN_PLACE.some((key) => key in props)) return null;
+    operations.push({ ...operation, props });
+  }
+  return { ...batch, operations };
+}
 
 export interface DesignOutbox {
   readonly history: DesignHistory;
@@ -129,15 +177,11 @@ export interface DesignOutbox {
   readonly subscribe: (listener: () => void) => () => void;
   /** Shows a change on top of `file` and sends it, after those before it. */
   readonly send: (
-    change: Change,
+    change: Pick<PendingBatch, "operations" | "restored" | "step" | "isOnTop" | "onRefused">,
     options: {
       readonly target: DesignTarget;
       readonly file: DesignFile;
-      /** The changes on their way that it was made on, by their `key`. */
-      readonly madeOn: ReadonlyArray<string>;
       readonly apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>;
-      readonly isOnTop: boolean;
-      readonly onRefused: () => void;
     },
   ) => void;
 }
@@ -149,12 +193,38 @@ export function makeDesignOutbox(): DesignOutbox {
     pending = next;
     for (const listener of listeners) listener();
   };
-  /** The revisions made from here. */
-  const own = new Set<number>();
+  const patch = (key: string, change: Partial<PendingBatch>) =>
+    setPending(pending.map((each) => (each.key === key ? { ...each, ...change } : each)));
+  /** Takes a batch off the screen, with those after it that were made on it. */
+  const refuse = (batch: PendingBatch, error: DesignError) => {
+    const refused = [batch];
+    const left: Array<PendingBatch> = [];
+    const at = pending.findIndex(({ key }) => key === batch.key);
+    for (const [index, each] of pending.entries()) {
+      if (index === at) continue;
+      const rest = index < at ? each : withoutRefused(each, refused);
+      if (rest === null) refused.push(each);
+      else left.push(rest);
+    }
+    setPending(left);
+    for (const { onRefused } of refused) onRefused();
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: m(
+          refused.length > 1
+            ? msg("Several changes were not kept")
+            : msg("The design was not changed"),
+        ),
+        description: m(REFUSALS[error.reason]),
+      }),
+    );
+  };
+  /** The elements as the changes made here left them. */
+  const own = new Map<string, DesignElement>();
+  let ownRevision = 0;
   // One batch at a time: the next one is made on the versions this one leaves.
   let line = Promise.resolve();
-  /** The elements of each change that was not saved, by its `key`. */
-  const unsaved = new Map<string, ReadonlySet<string>>();
   const history = makeDesignHistory();
 
   return {
@@ -164,66 +234,44 @@ export function makeDesignOutbox(): DesignOutbox {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    send: (change, { target, file, madeOn, apply, isOnTop, onRefused }) => {
-      const batchId = randomUUID();
-      const key = batchId;
-      const takeOff = () => {
-        unsaved.set(key, changedIn(change));
-        setPending(pending.filter((each) => each.key !== key));
-        onRefused();
-      };
+    send: (change, { target, file, apply }) => {
+      const key = randomUUID();
       setPending([
         ...pending.filter((each) => !isShown(each, file)),
-        { key, batchId, ...change, revision: null },
+        { ...change, key, batchId: key, revision: null },
       ]);
       line = line.then(async () => {
-        // It counts on the versions that those before it leave, and a version is only a number: when
-        // one was not saved, someone else's change may have taken it. The message is about them all.
-        const elements = countsOn(change);
-        if (madeOn.some((each) => elements.some((id) => unsaved.get(each)?.has(id) === true))) {
-          takeOff();
-          return;
-        }
-        const operations = change.operations.map((operation) =>
-          operation.type === "delete"
-            ? { ...operation, seenRevision: seenWithOwn(operation.seenRevision, own) }
-            : operation,
-        );
+        const batch = pending.find((each) => each.key === key);
+        // One it was made on was refused, and it went along.
+        if (batch === undefined) return;
         let late: ReturnType<typeof showLate> | undefined;
         const answer = await sendDesignBatch(
           (input) => {
-            if (input.batchId !== batchId) {
-              setPending(
-                pending.map((each) =>
-                  each.key === key ? { ...each, batchId: input.batchId } : each,
-                ),
-              );
-            }
+            if (input.batchId !== key) patch(key, { batchId: input.batchId });
             return apply(input);
           },
-          { target, batchId, operations },
+          { target, batchId: key, operations: batch.operations },
           (ms) => {
             // A connection that comes right back needs no word.
             if (ms > RETRY_WAITS[0]!) late ??= showLate();
             return new Promise((resolve) => setTimeout(resolve, ms));
           },
-          isOnTop,
+          batch.isOnTop,
+          {
+            revision: ownRevision,
+            has: (element) => isSameDesignElement(element, own.get(element.id)),
+          },
         );
         if (late !== undefined) toastManager.close(late);
-        if (answer.type === "saved") {
-          const { revision } = answer.result;
-          own.add(revision);
-          setPending(pending.map((each) => (each.key === key ? { ...each, revision } : each)));
+        if (answer.type === "refused") {
+          refuse(batch, answer.error);
           return;
         }
-        takeOff();
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: m(msg("The design was not changed")),
-            description: m(REFUSALS[answer.error.reason]),
-          }),
-        );
+        const { revision } = answer.result;
+        ownRevision = revision;
+        for (const { after } of batch.step.changed) own.set(after.id, after);
+        for (const element of batch.step.created) own.set(element.id, element);
+        patch(key, { revision });
       });
     },
   };

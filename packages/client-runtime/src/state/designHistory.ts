@@ -5,7 +5,7 @@
  */
 import type { DesignElement, DesignOperation, DesignProps } from "@yunoo/contracts";
 
-import type { DesignElements } from "./design.ts";
+import { type DesignElements, isInDesignElement } from "./design.ts";
 import { sameData } from "./sameData.ts";
 
 type Json = DesignProps[string];
@@ -63,9 +63,9 @@ const isSettings = (value: Json | undefined): value is Settings =>
  * Where an element is. What a step changed of it goes back together or not at all: half of it would
  * be nowhere the element ever was.
  */
-const PLACE = ["x", "y", "width", "height", "rotation", "grow", "data"];
+export const DESIGN_PLACE = ["x", "y", "width", "height", "rotation", "grow", "data"];
 /** What says where it is in its holder: another holder gives all of it another meaning. */
-const POSITION = ["x", "y", "rotation"];
+export const DESIGN_POSITION = ["x", "y", "rotation"];
 
 /** The patch that takes `now` from what `after` says back to what `before` says. */
 function settingsBack(
@@ -94,11 +94,11 @@ function elementBack(
   before: DesignElement,
   after: DesignElement,
   now: DesignElement,
-  isThere: (id: string) => boolean,
+  canHold: (holder: string) => boolean,
 ) {
   const { id, version } = now;
   const operations: Array<DesignOperation> = [];
-  const { patch, isWhole } = settingsBack(before.props, after.props, now.props, PLACE);
+  const { patch, isWhole } = settingsBack(before.props, after.props, now.props, DESIGN_PLACE);
   let isAllBack = isWhole;
   const goBack = () =>
     operations.push({
@@ -110,14 +110,14 @@ function elementBack(
     });
 
   const isHeldElsewhere = before.parentId !== after.parentId;
-  const moved = PLACE.filter((key) => !sameData(before.props[key], after.props[key]));
+  const moved = DESIGN_PLACE.filter((key) => !sameData(before.props[key], after.props[key]));
   if (isHeldElsewhere || moved.length > 0) {
     const isWhereLeft =
       now.parentId === after.parentId &&
-      [...moved, ...(isHeldElsewhere ? POSITION : [])].every((key) =>
+      [...moved, ...(isHeldElsewhere ? DESIGN_POSITION : [])].every((key) =>
         sameData(now.props[key], after.props[key]),
       ) &&
-      (!isHeldElsewhere || before.parentId === null || isThere(before.parentId));
+      (!isHeldElsewhere || before.parentId === null || canHold(before.parentId));
     if (isWhereLeft) {
       if (isHeldElsewhere) goBack();
       for (const key of moved) patch[key] = before.props[key] ?? null;
@@ -138,6 +138,9 @@ function elementBack(
   return { operations, isWhole: isAllBack };
 }
 
+/** Whether nobody changed it: the version says how often, the rest says by whom. */
+export const isSameDesignElement = (one: DesignElement, other: DesignElement | undefined) =>
+  sameData(one, other);
 const isSameContent = (one: DesignElement, other: DesignElement) =>
   one.type === other.type && one.parentId === other.parentId && sameData(one.props, other.props);
 
@@ -173,7 +176,10 @@ export function takeBackDesignStep(
       isWhole &&= isSameContent(before, after);
       continue;
     }
-    const back = elementBack(before, after, current, (id) => now.has(id));
+    // What held it may have been put into it since.
+    const canHold = (holder: string) =>
+      now.has(holder) && !isInDesignElement(now, holder, current.id);
+    const back = elementBack(before, after, current, canHold);
     operations.push(...back.operations);
     isWhole &&= back.isWhole;
   }
@@ -201,10 +207,12 @@ export function designStepPage(
 ): string | null {
   const first = created[0] ?? changed.at(-1)?.after ?? deleted[0];
   let at = first === undefined ? null : (after.get(first.id) ?? before.get(first.id) ?? null);
-  while (at !== null && at.parentId !== null) {
+  const seen = new Set<string>();
+  while (at !== null && at.parentId !== null && !seen.has(at.id)) {
+    seen.add(at.id);
     at = after.get(at.parentId) ?? before.get(at.parentId) ?? null;
   }
-  return at !== null && after.has(at.id) ? at.id : null;
+  return at !== null && at.parentId === null && after.has(at.id) ? at.id : null;
 }
 
 export type DesignHistoryWay = "undo" | "redo";

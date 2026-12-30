@@ -68,7 +68,7 @@ export const deleteOf = (
   seenRevision,
 });
 
-const heldBy = (tree: DesignTree, holder: string) =>
+export const heldBy = (tree: DesignTree, holder: string) =>
   (holder === tree.page ? tree.top : (tree.nodes.get(holder)?.children ?? [])).map(
     ({ element }) => element,
   );
@@ -98,13 +98,17 @@ export function createIn(
 
 const PLACE_SETTINGS = ["x", "y", "width", "height", "rotation"] as const;
 
-/** Puts an element at a place on the page, held by `holder`. Nothing when it is there already. */
+/**
+ * Puts an element at a place on the page, held by `holder`. Nothing when it is there already.
+ * `index` is its place among the others there, from back to front: a new holder has it in front.
+ */
 export function placeAt(
   tree: DesignTree,
   id: string,
   place: DesignPlace,
   holder: string,
   more: DesignProps = {},
+  index?: number,
 ): Operations {
   const node = tree.nodes.get(id);
   if (node === undefined || (holder !== tree.page && !tree.nodes.has(holder))) return [];
@@ -118,9 +122,9 @@ export function placeAt(
     ...more,
   };
   const update = Object.keys(props).length === 0 ? [] : [updateOf(element, props)];
-  if (element.parentId === holder) return update;
-  const siblings = heldBy(tree, holder);
-  const { orders, moved } = placeDesignElements(siblings, siblings.length);
+  if (element.parentId === holder && index === undefined) return update;
+  const siblings = heldBy(tree, holder).filter((sibling) => sibling.id !== id);
+  const { orders, moved } = placeDesignElements(siblings, index ?? siblings.length);
   return [
     ...makeRoom(siblings, moved),
     moveOf(element, orders[0]!, DesignElementId.make(holder)),

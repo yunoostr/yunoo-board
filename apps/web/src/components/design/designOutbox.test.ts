@@ -36,13 +36,20 @@ const changedMeanwhile = (gone: ReadonlyArray<DesignElementId> = []): DesignSend
 const saved: DesignSendOutcome = { type: "saved", result: { revision: 9, versions: { frame: 8 } } };
 
 /** Sends to a server that gives these answers in turn, and returns what it was sent. */
-async function send(batch: DesignApplyInput, ...answers: ReadonlyArray<DesignSendOutcome>) {
+const send = (batch: DesignApplyInput, ...answers: ReadonlyArray<DesignSendOutcome>) =>
+  sendAs(true, batch, ...answers);
+async function sendAs(
+  isOnTop: boolean,
+  batch: DesignApplyInput,
+  ...answers: ReadonlyArray<DesignSendOutcome>
+) {
   const sent: Array<DesignApplyInput> = [];
   const waits: Array<number> = [];
   const outcome = await sendDesignBatch(
     async (input) => answers[Math.min(sent.push(input), answers.length) - 1]!,
     batch,
     async (ms) => void waits.push(ms),
+    isOnTop,
   );
   return { outcome, sent, waits };
 }
@@ -70,6 +77,12 @@ describe("sendDesignBatch", () => {
     expect(sent[1]!.batchId).not.toBe("first");
   });
 
+  it("does not go on top when it is not to", async () => {
+    const { outcome, sent } = await sendAs(false, resized, { type: "lost" }, changedMeanwhile());
+    expect(outcome.type).toBe("refused");
+    expect(sent).toEqual([resized, resized]);
+  });
+
   it("never deletes over a change the person has not seen", async () => {
     const { outcome, sent } = await send(deleted, changedMeanwhile(), saved);
     expect(outcome.type).toBe("refused");
@@ -95,18 +108,18 @@ it("keeps what was changed without a connection, and sends each change once, in 
         {
           operations: [{ type: "update", id, expectedVersion: 1, props: { width } }],
           restored: [],
+          step: { changed: [], created: [], deleted: [] },
+          isOnTop: true,
+          onRefused,
         },
         {
           target,
           file: { format: 1, revision: 4, elements: new Map(), batches: [] },
-          madeOn: [],
           apply: async (input) => {
             if (!isConnected) return { type: "lost" };
             received.push(input);
             return { type: "saved", result: { revision: 4 + received.length, versions: {} } };
           },
-          isOnTop: true,
-          onRefused,
         },
       );
     change(200);

@@ -28,7 +28,7 @@ import { designEnvironment } from "~/state/design";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { designOutbox, type DesignSendOutcome, isShown, type PendingBatch } from "./designOutbox";
+import { designOutbox, type DesignSendOutcome, isShown } from "./designOutbox";
 
 const isDesignError = Schema.is(DesignError);
 const isUnavailable = Schema.is(EnvironmentRpcUnavailableError);
@@ -48,14 +48,15 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
   const canUndo = useSyncExternalStore(history.subscribe, () => history.last("undo") !== null);
   const canRedo = useSyncExternalStore(history.subscribe, () => history.last("redo") !== null);
   const file = query.data;
-  const onTop = file === null ? [] : pending.filter((batch) => !isShown(batch, file));
   const elements: DesignElements | null =
     file === null
       ? null
-      : onTop.reduce<DesignElements>(
-          (shown, batch) => withDesignOperations(shown, batch.operations, batch.restored),
-          file.elements,
-        );
+      : pending
+          .filter((batch) => !isShown(batch, file))
+          .reduce<DesignElements>(
+            (shown, batch) => withDesignOperations(shown, batch.operations, batch.restored),
+            file.elements,
+          );
 
   const applyOnce = async (input: DesignApplyInput): Promise<DesignSendOutcome> => {
     const result = await apply({ environmentId, input });
@@ -68,23 +69,19 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     return { type: "refused", error: new DesignError({ reason, message: String(error) }) };
   };
 
-  const send = (
-    batch: Pick<PendingBatch, "operations" | "restored">,
-    isOnTop: boolean,
-    onRefused: () => void,
-  ) => {
+  const send = (batch: Parameters<typeof outbox.send>[0]) => {
     if (file === null) return;
     // The last thing done is what the undo shortcut takes back, here or in the list of threads.
     releaseThreadUndoShortcut();
-    const madeOn = onTop.map(({ key }) => key);
-    outbox.send(batch, { target, file, madeOn, apply: applyOnce, isOnTop, onRefused });
+    outbox.send(batch, { target, file, apply: applyOnce });
   };
 
-  /** Over someone else's change of the same element, it goes on top, unless `isOnTop` is false. */
+  /** Not `isOnTop`, the change is refused when someone else changed one of its elements meanwhile. */
   const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true) => {
     if (elements === null) return;
-    const entry = history.add(designStep(elements, withDesignOperations(elements, operations)));
-    send({ operations, restored: [] }, isOnTop, () => history.drop(entry));
+    const step = designStep(elements, withDesignOperations(elements, operations));
+    const entry = history.add(step);
+    send({ operations, restored: [], step, isOnTop, onRefused: () => history.drop(entry) });
   };
 
   /** Undoes the last change of this window, or does it again. Returns the page that shows it. */
@@ -117,7 +114,8 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     }
     const after = withDesignOperations(elements, operations, restored);
     const step = designStep(elements, after);
-    send({ operations, restored }, false, history.turn(way, entry, step));
+    const onRefused = history.turn(way, entry, step);
+    send({ operations, restored, step, isOnTop: false, onRefused });
     return designStepPage(step, elements, after);
   };
 
