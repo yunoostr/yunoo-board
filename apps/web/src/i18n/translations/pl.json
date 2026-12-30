@@ -29641,7 +29641,6 @@
   "a31569c18e1e332c": "Nie udało się wkleić tej kopii",
   "546f2bbe51033ae3": "Nie udało się odczytać jej obrazów. Sprawdź połączenie i skopiuj ją ponownie.",
   "61494019e1ba4996": "Jej obrazy są na innym serwerze. Dodaj je do tego projektu z ich plików.",
-  "1189d09d124d2d2e": ["Upuść obrazy tutaj: PNG, JPEG, WebP lub GIF, każdy do ", ["size"], " MB."],
   "38ec4bcf17136458": ["Obraz, do ", ["size"], " MB"],
   "9a97a3959b74e786": ["Plik jest za duży. Obraz może mieć do ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
@@ -29659,6 +29658,36 @@
   "efe9697ded124c3d": ["Nie dodano „", ["name"], "”"],
   "a03a8f1487151768": ["Nie dodano plików: ", ["count"], ". ", ["names"], ["more"]],
   "2c37918cbee3bced": "Dodawanie obrazów…",
+  "894b6b0a0b7f443c": "Wklejone ikony",
+  "087a06c2237601ad": [
+    "Upuść obrazy tutaj: PNG, JPEG, WebP lub GIF, każdy do ",
+    ["size"],
+    " MB, albo SVG."
+  ],
+  "9dccd86e825f92b6": ["Plik jest za duży. SVG może mieć do ", ["size"], " MB."],
+  "8bbb1c162ffb3b13": [
+    "Rysunek jest zbyt złożony. Liczba kształtów w SVG nie może przekraczać ",
+    ["count"],
+    "."
+  ],
+  "bc483b6495728ba4": "Nie zawiera żadnego kształtu do narysowania.",
+  "0a4f111107882fbb": "Nie dodano tego SVG",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pominięto ", ["count"], " element SVG"],
+        "few": ["Pominięto ", ["count"], " elementy SVG"],
+        "many": ["Pominięto ", ["count"], " elementów SVG"],
+        "other": ["Pominięto ", ["count"], " elementu SVG"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Warstwami stają się tylko kształty w jednolitych kolorach: bez tekstu, obrazów, gradientów i arkuszy stylów.",
   "6bf4dd9f99b4e969": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Wklej ją ponownie.",
-  "b31ca6e9885f8e2c": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Dodaj obraz ponownie."
+  "b31ca6e9885f8e2c": "Miejsce docelowe zostało usunięte albo nie można go już zmienić. Dodaj obraz ponownie.",
+  "350ce1c3b7458610": "Obrysy z SVG nie są już zaokrąglone",
+  "ee2710fab078c50a": "W Projekcie końce i narożniki obrysów są proste.",
+  "e5602be20090b593": "Gradienty z SVG zmieniły się w jednolite kolory"
 }

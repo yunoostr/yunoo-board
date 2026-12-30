@@ -27687,11 +27687,6 @@
   "a31569c18e1e332c": "Não foi possível colar esta cópia",
   "546f2bbe51033ae3": "Não foi possível ler as imagens dela. Verifique sua conexão e copie de novo.",
   "61494019e1ba4996": "As imagens dela estão em outro servidor. Adicione-as a este design a partir dos arquivos.",
-  "1189d09d124d2d2e": [
-    "Solte suas imagens aqui: PNG, JPEG, WebP ou GIF, até ",
-    ["size"],
-    " MB cada."
-  ],
   "38ec4bcf17136458": ["Imagem, até ", ["size"], " MB"],
   "9a97a3959b74e786": ["O arquivo é grande demais. Uma imagem pode ter até ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
@@ -27709,6 +27704,31 @@
   "efe9697ded124c3d": ["“", ["name"], "” não foi adicionado"],
   "a03a8f1487151768": ["Arquivos não adicionados: ", ["count"], ". ", ["names"], ["more"]],
   "2c37918cbee3bced": "Adicionando imagens…",
+  "894b6b0a0b7f443c": "Ícones colados",
+  "087a06c2237601ad": [
+    "Solte suas imagens aqui: PNG, JPEG, WebP ou GIF, até ",
+    ["size"],
+    " MB cada, ou SVG."
+  ],
+  "9dccd86e825f92b6": ["O arquivo é grande demais. Um SVG pode ter até ", ["size"], " MB."],
+  "8bbb1c162ffb3b13": ["O desenho é complexo demais. Um SVG pode ter até ", ["count"], " formas."],
+  "bc483b6495728ba4": "Ele não contém nenhuma forma para desenhar.",
+  "0a4f111107882fbb": "Este SVG não foi adicionado",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento do SVG ficou de fora"],
+        "many": [["count"], " elementos do SVG ficaram de fora"],
+        "other": [["count"], " elementos do SVG ficaram de fora"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Só as formas viram camadas, em cores lisas: sem texto, imagem, gradiente nem folha de estilo.",
   "6bf4dd9f99b4e969": "O destino foi excluído ou não pode mais ser alterado. Cole de novo.",
-  "b31ca6e9885f8e2c": "O destino foi excluído ou não pode mais ser alterado. Adicione de novo."
+  "b31ca6e9885f8e2c": "O destino foi excluído ou não pode mais ser alterado. Adicione de novo.",
+  "350ce1c3b7458610": "Os contornos do SVG não são mais arredondados",
+  "ee2710fab078c50a": "No Design, as pontas e os cantos dos contornos são retos.",
+  "e5602be20090b593": "Os gradientes do SVG viraram cores lisas"
 }

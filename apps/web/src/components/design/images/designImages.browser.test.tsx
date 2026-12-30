@@ -431,6 +431,52 @@ it("has room for every tool on one line of a small phone", async () => {
   expect(lines.size).toBe(1);
 });
 
+it("makes layers of the code of an SVG, and says what it left out", async () => {
+  await using _ = await open(false);
+  const paste = (text: string) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    page
+      .getByRole("application")
+      .element()
+      .dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+  };
+  paste('<svg viewBox="0 0 24 24"><path d="M2 2h9v9z"/><circle r="4"/><text>a</text><use/></svg>');
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  expect(sent.mock.calls[0]![0]).toMatchObject([
+    { type: "create", elementType: "group", props: { name: "Pasted icons" } },
+    { type: "create", elementType: "path" },
+    { type: "create", elementType: "path" },
+  ]);
+  expect(JSON.stringify(toast.mock.calls)).toContain("2 elements of the SVG were left out");
+  toast.mockClear();
+  paste(
+    '<svg><linearGradient id="a"><stop/></linearGradient><path d="M2 2h9v9" fill="url(#a)"/></svg>',
+  );
+  expect(JSON.stringify(toast.mock.calls)).toContain(
+    "The gradients of the SVG became plain colors",
+  );
+  toast.mockClear();
+  paste('<svg stroke="red" stroke-linecap="round"><path d="M2 2h9"/></svg>');
+  expect(JSON.stringify(toast.mock.calls)).toContain(
+    "The strokes of the SVG are no longer rounded",
+  );
+  paste("<svg><path></svg>");
+  expect(toast).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(toast.mock.calls[1])).toContain("This SVG was not added");
+  expect(sent).toHaveBeenCalledTimes(3);
+});
+
+it("takes the shapes of an SVG file, never its picture", async () => {
+  await using _ = await open();
+  drop(new File(['<svg><path d="M0 0h9v9z"/></svg>'], "icon.png"), "board");
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  expect(sent.mock.calls[0]![0]).toMatchObject([
+    { type: "create", parentId: "board", elementType: "path" },
+  ]);
+  expect(server.uploads).toBe(0);
+});
+
 it("offers no image on a server that cannot keep one", async () => {
   await using screen = await open(false);
   await expect.element(screen.getByRole("button", { name: /^Text/ })).toBeVisible();

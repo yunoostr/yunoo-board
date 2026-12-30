@@ -109,6 +109,11 @@ export function sizingOf(element: Element, holder: DesignAutoLayout | null): Des
   return { horizontal: side("horizontal", "width"), vertical: side("vertical", "height") };
 }
 
+const WHOLE: DesignSizings = { horizontal: "fixed", vertical: "fixed" };
+/** What its room in `holder` follows. A turned element is put whole, though it may follow its content. */
+const roomSizing = (element: Element, holder: DesignAutoLayout | null): DesignSizings =>
+  holder !== null && isTurned(element) ? WHOLE : sizingOf(element, holder);
+
 /**
  * The sides of an element that its frame makes as long as itself, though they follow its content:
  * as CSS stretches what has no size of its own.
@@ -121,7 +126,7 @@ export const stretchedSides = (
   const side = holder.direction === "row" ? "vertical" : "horizontal";
   const isOneLine =
     side === "horizontal" && element.type === "text" && element.props.grow === "width";
-  return sizingOf(element, holder)[side] === "hug" && !isOneLine ? [side] : [];
+  return roomSizing(element, holder)[side] === "hug" && !isOneLine ? [side] : [];
 };
 
 /** The sides of an element that are as long as its content in `holder`, which gives them no length. */
@@ -137,13 +142,22 @@ export const naturalSides = (
 };
 
 /**
- * What an element says no more once it leaves `holder` with the size it has there. A side that says
- * it follows its content would go back to it, whatever length is written.
+ * What an element says anew to stay as long as `stretched` made it, once it leaves the frame. A side
+ * that says it follows its content would go back to it, whatever length is written. A text only does
+ * when its words are not at the top, since they would move: it then grows no more by itself.
  */
-export const unstretched = (element: Element, holder: DesignAutoLayout | null): DesignProps => {
-  const said = isObject(element.props.sizing) ? element.props.sizing : {};
-  const sides = stretchedSides(element, holder).filter((side) => said[side] === "hug");
-  return Object.fromEntries(sides.map((side) => [side, null]));
+export const unstretched = (
+  { type, props }: Element,
+  stretched: ReadonlyArray<DesignSide>,
+): { readonly sizing?: Readonly<Record<string, null>>; readonly grow?: "none" } => {
+  const said = isObject(props.sizing) ? props.sizing : {};
+  const sides = stretched.filter((side) => said[side] === "hug");
+  const isLower = props.verticalAlign === "middle" || props.verticalAlign === "bottom";
+  const isHeld = type === "text" && isLower && stretched.includes("vertical");
+  return {
+    ...(sides.length > 0 && { sizing: Object.fromEntries(sides.map((side) => [side, null])) }),
+    ...(isHeld && { grow: "none" }),
+  };
 };
 
 /** A frame is never smaller than its own padding. */
@@ -199,7 +213,7 @@ export function layOutDesign<E extends DesignElement>(
   };
   /** The width an element asks for, before any room is shared out. */
   const contentWidth = (element: E, holder: DesignAutoLayout): number => {
-    const { horizontal } = sizingOf(element, holder);
+    const { horizontal } = roomSizing(element, holder);
     if (horizontal === "fixed") {
       return Math.max(roomOf(element).width, leastOf(element, "width"));
     }
@@ -209,7 +223,7 @@ export function layOutDesign<E extends DesignElement>(
   };
   /** The height it asks for, once it has its width. */
   const contentHeight = (element: E, holder: DesignAutoLayout, width: number): number => {
-    const { horizontal, vertical } = sizingOf(element, holder);
+    const { horizontal, vertical } = roomSizing(element, holder);
     if (vertical === "fixed") {
       return Math.max(roomOf(element).height, leastOf(element, "height"));
     }
@@ -237,7 +251,7 @@ export function layOutDesign<E extends DesignElement>(
     const isRow = direction === "row";
     const across = Math.max(0, width - padding.left - padding.right);
     const items = shownIn(element).map((child) => {
-      const sizing = sizingOf(child, layout);
+      const sizing = roomSizing(child, layout);
       const isStretched = stretchedSides(child, layout).length > 0;
       return {
         child,
@@ -380,7 +394,7 @@ export function designSizeCss(
   holder: DesignAutoLayout | null,
   room: DesignLayoutSize,
 ): Readonly<Record<string, string>> {
-  const { horizontal, vertical } = sizingOf(element, holder);
+  const { horizontal, vertical } = roomSizing(element, holder);
   const isRow = holder?.direction === "row";
   const isStretched = stretchedSides(element, holder).includes("horizontal");
   const along = isRow ? horizontal : vertical;

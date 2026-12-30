@@ -34,8 +34,10 @@ import {
   resizeAll,
   turnByHand,
 } from "./designArrange";
+import { DesignLayoutSpaces } from "./autolayout/DesignLayoutSpaces";
 import { type DesignDrawTool, draw, newText, placeAt, updateOf } from "./designChanges";
 import {
+  boxAt,
   type DesignPlace,
   lineEndAt,
   lineEnds,
@@ -49,10 +51,11 @@ import {
 } from "./designGeometry";
 import type { DesignSnap } from "./designGuides";
 import { entriesOf, gradientOf } from "./designPaint";
-import { presetIcon } from "./designPresets";
+import { frameIcon } from "./designPresets";
 import {
   type DesignGrip,
   DesignGuideLines,
+  DesignLandingLine,
   DesignOutlines,
   DesignSelection,
   gripAt,
@@ -751,8 +754,11 @@ export function DesignCanvas({
     return () => window.removeEventListener("keydown", listener, { capture: true });
   }, [isDragging]);
 
+  const landing = draft?.landing ?? null;
+  // What the hand holds is drawn there. Its room in the frame is empty until it is let go.
+  const emptied = landing?.held.map(({ node }) => updateOf(node.element, { opacity: 0 })) ?? [];
   const draftElements =
-    draft === undefined ? null : withDesignOperations(elements, draft.operations);
+    draft === undefined ? null : withDesignOperations(elements, [...draft.operations, ...emptied]);
   const drawnTree =
     draftElements === null || tree === null
       ? tree
@@ -774,7 +780,11 @@ export function DesignCanvas({
   // What is locked stays where it is, so the box a hand takes is around the others.
   const held = drawnTree === null ? [] : movable(drawnTree, shownIds);
   const place =
-    drawnTree === null ? null : placeAround(drawnTree, held.length > 0 ? held : selected);
+    drawnTree === null
+      ? null
+      : landing !== null
+        ? landing.around
+        : placeAround(drawnTree, held.length > 0 ? held : selected);
   const bounds = place === null ? null : uprightAround(place);
   const [only, ...more] = held.length > 0 ? held : selected;
   const isLine = more.length === 0 && only?.element.type === "line";
@@ -902,6 +912,16 @@ export function DesignCanvas({
               writingId={crop?.id ?? writing?.id ?? null}
             />
           ))}
+          {landing === null || region === null ? null : (
+            <DesignLandingLine line={landing.line} zoom={region.zoom} />
+          )}
+          {landing?.held.map(({ node, place: at }) => (
+            <DesignShape
+              key={`held ${node.element.id}`}
+              node={{ ...node, box: boxAt(PAGE_SPACE, at) }}
+              writingId={null}
+            />
+          ))}
         </div>
         {writing === null || written === null ? null : (
           <DesignTextEditor
@@ -935,10 +955,18 @@ export function DesignCanvas({
         crop !== null ||
         penShown !== null ? null : (
           <>
-            {selected.length < 2 || drawnTree === null ? null : (
+            {selected.length < 2 || drawnTree === null || landing !== null ? null : (
               <DesignOutlines
                 places={selected.map((node) => [node.element.id, outlinePlace(drawnTree, node)])}
               />
+            )}
+            {drawnTree === null ||
+            only === undefined ||
+            selected.length > 1 ||
+            tool !== "select" ||
+            draft !== undefined ||
+            area !== undefined ? null : (
+              <DesignLayoutSpaces tree={drawnTree} node={only} zoom={region.zoom} />
             )}
             <DesignSelection
               place={place}
@@ -1039,7 +1067,7 @@ function FrameLabel({
   readonly onSelect: (adds: boolean) => void;
 }) {
   const gt = useGT();
-  const { name, preset, hidden } = frame.props;
+  const { name, hidden } = frame.props;
   if (hidden === true) return null;
   return (
     <button
@@ -1064,7 +1092,7 @@ function FrameLabel({
         }),
       }}
     >
-      {createElement(presetIcon(preset), { className: "size-3.5 shrink-0" })}
+      {createElement(frameIcon(frame), { className: "size-3.5 shrink-0" })}
       <span className="truncate">{typeof name === "string" && name !== "" ? name : gt`Frame`}</span>
     </button>
   );

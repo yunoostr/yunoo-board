@@ -62,6 +62,8 @@ export class DesignAssets extends Context.Service<
       caller: Extract<DesignCaller, { type: "bot" }>,
       use: DesignAssetUse,
       attachment: string,
+      /** What the same call kept already, by attachment id: none is read twice. */
+      kept?: Map<string, DesignAsset>,
     ) => Effect.Effect<DesignAsset, DesignError>;
     /** The name on disk of a file that the design holds, for the user, who may read them all. */
     readonly fileNameOf: (
@@ -275,7 +277,7 @@ const make = Effect.gen(function* () {
   }, storage);
 
   const addAttached: DesignAssets["Service"]["addAttached"] = Effect.fn("DesignAssets.addAttached")(
-    function* (target, caller, use, attachment) {
+    function* (target, caller, use, attachment, kept) {
       // Whether the bot may change the design comes before what it says of the file.
       yield* files.besideFile(target, caller, true, () => Effect.void);
       const { messages } = yield* threads.getThreadRecords(caller.threadId, ["messages"]);
@@ -295,7 +297,11 @@ const make = Effect.gen(function* () {
           problem: "gone",
         });
       }
-      return yield* keep(target, caller, use, source);
+      const known = kept?.get(found.id);
+      if (known !== undefined) return known;
+      const asset = yield* keep(target, caller, use, source);
+      kept?.set(found.id, asset);
+      return asset;
     },
     storage,
   );
@@ -358,7 +364,7 @@ const make = Effect.gen(function* () {
       ),
     );
   const sweep = Effect.gen(function* () {
-    yield* sql.withTransaction(mendJoinedAssets(sql));
+    yield* mendJoinedAssets(sql);
     const rows = yield* sql<{ readonly fileId: string }>`
       SELECT DISTINCT file_id AS "fileId" FROM design_assets WHERE use = 'image'
     `;

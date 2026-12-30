@@ -4,6 +4,7 @@ import { cn } from "~/lib/utils";
 
 import { type DesignHandle, type DesignPlace, ontoPage } from "./designGeometry";
 import { type DesignGuide, type DesignGuides, guidePoint } from "./designGuides";
+import type { DesignPoint } from "./designView";
 import { useDesignSize } from "./useDesignSize";
 
 /** Lengths of the page, on a layer whose own unit is the screen's pixel. */
@@ -182,11 +183,42 @@ export function DesignOutlines({
 }
 
 /** Set colors, not the theme's: guides are drawn over a person's design, the same on every theme. */
-const GUIDE_COLOR = "#db2777";
+export const GUIDE_COLOR = "#db2777";
+export const GUIDE_LABEL_CLASS =
+  "absolute -translate-1/2 whitespace-nowrap rounded-sm px-1 py-0.5 font-medium text-2xs text-white tabular-nums";
 
 /** The most there is at once: three lines along each axis, and the room on both sides of one. */
 const LINES = [0, 1, 2, 3, 4, 5] as const;
 const GAPS = [0, 1, 2, 3] as const;
+
+/**
+ * Where what is held goes, in a frame that lays out what it holds. In the page, so that what is held
+ * passes over it, and two pixels of the screen thick at any zoom.
+ */
+export function DesignLandingLine({
+  line: { from, to },
+  zoom,
+}: {
+  readonly line: { readonly from: DesignPoint; readonly to: DesignPoint };
+  readonly zoom: number;
+}) {
+  const [x, y] = [to.x - from.x, to.y - from.y];
+  const thickness = 2 / zoom;
+  return (
+    <div
+      aria-hidden
+      data-design-landing
+      className="absolute origin-left rounded-full bg-primary"
+      style={{
+        left: from.x,
+        top: from.y - thickness / 2,
+        width: Math.hypot(x, y),
+        height: thickness,
+        transform: `rotate(${(Math.atan2(y, x) * 180) / Math.PI}deg)`,
+      }}
+    />
+  );
+}
 
 /**
  * The guides of a gesture, with how far the neighbours are. They come and go at each step, so they
@@ -230,7 +262,7 @@ export function DesignGuideLines({
           <span
             key={index}
             data-design-gap={gap?.along}
-            className="absolute -translate-1/2 whitespace-nowrap rounded-sm px-1 py-0.5 font-medium text-2xs text-white tabular-nums"
+            className={GUIDE_LABEL_CLASS}
             style={
               gap === undefined
                 ? { display: "none" }

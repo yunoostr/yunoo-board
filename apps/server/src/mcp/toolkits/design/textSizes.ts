@@ -9,6 +9,8 @@ import {
   type DesignAutoLayout,
   type DesignLayoutSize,
   naturalSides,
+  stretchedSides,
+  unstretched,
 } from "@yunoo/shared/designLayout";
 import * as Result from "effect/Result";
 
@@ -69,14 +71,25 @@ export function savedSize(
 /**
  * What a text says of its size once the frame of `layout` lets it go, `place` large in it. A side that
  * was estimated is not written down, or it would pass for one that is known: the text is told to grow
- * that way, so the screen measures it.
+ * that way, so the screen measures it. `isTallKnown` when no estimate had a part in how high it is.
  */
 export function freedText(
   element: DesignElement,
   layout: DesignAutoLayout,
   place: DesignLayoutSize,
+  isTallKnown: boolean,
 ): DesignProps {
   const { props } = element;
+  const natural = naturalSides(element, layout);
+  const isWideKnown =
+    props.grow === "width"
+      ? savedSize(element, null) !== undefined
+      : !natural.includes("horizontal");
+  const { grow } = unstretched(element, stretchedSides(element, layout));
+  if (grow !== undefined && isWideKnown && isTallKnown) {
+    return { grow, width: place.width, height: place.height };
+  }
+  if (props.grow !== "width" && !isWideKnown) return { grow: "width", width: null, height: null };
   if (measuredSides(props).length > 0) {
     const isKept = savedSize(element, props.grow === "width" ? null : place.width) !== undefined;
     return {
@@ -87,9 +100,7 @@ export function freedText(
       ),
     };
   }
-  const follows = naturalSides(element, layout);
-  if (follows.includes("horizontal")) return { grow: "width", width: null, height: null };
-  return follows.includes("vertical")
+  return natural.includes("vertical")
     ? { grow: "height", width: place.width, height: null }
     : { width: place.width, height: place.height };
 }
