@@ -135,11 +135,20 @@ describe("useBotGroupEdits", () => {
     const home = SpaceId.make("home");
     const work = SpaceId.make("work");
     const space = (id: SpaceId, isDefault: boolean) =>
-      ({ id, name: id, color: SPACE_COLORS[0], icon: null, isDefault }) as const;
+      ({
+        id,
+        name: id,
+        color: SPACE_COLORS[0],
+        icon: null,
+        isDefault,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }) as const;
     const of: ShownSpaces = {
       spaces: [space(home, true), space(work, false)],
       defaultId: home,
       ofBot: new Map(),
+      deleted: new Map(),
     };
     const shop = { id: BotGroupId.make("shop"), name: "Shop", botIds: [], spaceId: work };
     const press = { id: BotGroupId.make("press"), name: "Press", botIds: [], spaceId: work };
