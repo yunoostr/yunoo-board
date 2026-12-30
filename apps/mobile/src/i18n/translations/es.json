@@ -16690,6 +16690,7 @@
   "fcc33dabec2335ed": "Iniciar ahora",
   "036aa8adeba0fac7": "Volver a poner en la cola",
   "31e8f90ffa80ae62": "Atelier",
+  "6342109d65055c7b": "Inicia los hilos nuevos en la copia de trabajo existente.",
   "beb47892b0e5f336": "Cambiar",
   "50fb32d957ddb309": "Espera a",
   "e788d438eef235f5": "Guardar y permitir",
@@ -16744,6 +16745,7 @@
   "07d4b886035cc07a": [["bot"], " quiere escribir un borrador de correo"],
   "1169c7b1e8bea9b6": "Desconectar…",
   "6298c6af418e025a": "Volver a la versión anterior",
+  "c427591ea0359182": "Copia de trabajo predeterminada",
   "ed41afae9fddd257": [["bot"], " quiere enviar un borrador de correo"],
   "e5e10344227aae4a": [
     "Yunoo no puede mostrar qué dice este borrador ni a quién va dirigido. Léelo en ",

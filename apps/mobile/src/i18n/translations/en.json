@@ -16362,6 +16362,7 @@
   "fcc33dabec2335ed": "Start now",
   "036aa8adeba0fac7": "Put back in the queue",
   "31e8f90ffa80ae62": "Atelier",
+  "6342109d65055c7b": "Start new threads in the existing working copy.",
   "beb47892b0e5f336": "Change",
   "50fb32d957ddb309": "Waits for",
   "e788d438eef235f5": "Save and allow",
@@ -16416,6 +16417,7 @@
   "07d4b886035cc07a": [["bot"], " wants to write an email draft"],
   "1169c7b1e8bea9b6": "Disconnect…",
   "6298c6af418e025a": "Go back to the version before",
+  "c427591ea0359182": "Default working copy",
   "ed41afae9fddd257": [["bot"], " wants to send an email draft"],
   "e5e10344227aae4a": [
     "Yunoo cannot show what this draft says, nor who it goes to. Read it in ",

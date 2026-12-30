@@ -8,6 +8,9 @@ import { ND } from "./metrics";
 import { NdFade } from "./NdFade";
 import { NdText } from "./NdText";
 
+/** Two of these share the foot of a page: a word that grows past this no longer fits in its half. */
+const PILL_MAX_SCALE = 2;
+
 /** The large button of a page or a sheet. `strong` is the one answer the page is there for. */
 export function NdPill(props: {
   readonly label: string;
@@ -47,6 +50,7 @@ export function NdPill(props: {
       ) : null}
       <NdText
         weight="medium"
+        maxFontSizeMultiplier={PILL_MAX_SCALE}
         className={cn("shrink text-center", strong ? "text-nd-strong-text" : "text-nd-fill-text")}
       >
         {props.label}
@@ -56,13 +60,27 @@ export function NdPill(props: {
 }
 
 /** The buttons at the foot of a page, side by side, over what scrolls behind them. */
-export function NdPageActions(props: { readonly children: ReactNode }) {
+export function NdPageActions(props: {
+  /** Said above the buttons, such as why one is turned off. */
+  readonly note?: string | null;
+  readonly children: ReactNode;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <View className="bg-nd-canvas">
       <View pointerEvents="none" className="absolute inset-x-0 top-0">
         <NdFade edge="bottom" />
       </View>
+      {props.note ? (
+        <NdText
+          size="note"
+          maxFontSizeMultiplier={PILL_MAX_SCALE}
+          className="text-center text-nd-muted"
+          style={{ paddingHorizontal: ND.gutter, paddingTop: 6 }}
+        >
+          {props.note}
+        </NdText>
+      ) : null}
       <View
         className="flex-row"
         style={{
