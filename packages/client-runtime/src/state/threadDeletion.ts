@@ -1,4 +1,11 @@
-import type { EnvironmentId, ServerConfig, ThreadId, ThreadWorkingCopies } from "@yunoo/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ServerConfig,
+  ThreadId,
+  ThreadWorkingCopies,
+} from "@yunoo/contracts";
+import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -16,6 +23,8 @@ export type WorkingCopyStayReason = NonNullable<WorkingCopy["kept"]> | "not-allo
 export interface WorkingCopiesOutcome {
   /** Go with their threads: the machine is set to do it. */
   readonly goes: number;
+  /** The machine is set to delete them, and whether it will is not known yet. */
+  readonly undecided: number;
   /** Stay, unless the person asks to delete them too. */
   readonly optional: number;
   readonly stays: ReadonlyArray<{ readonly reason: WorkingCopyStayReason; readonly count: number }>;
@@ -31,11 +40,14 @@ export interface DeletionTarget {
   readonly threadId: ThreadId;
   /** Whether the thread is known to have a working copy. */
   readonly hasWorkingCopy: boolean;
+  /** Whether its machine is set to delete copies with their threads. */
+  readonly automatic: boolean;
 }
 
 /**
- * Asks each machine once, whatever the number of threads. A machine that does not answer keeps the
- * copies it is known to have, and no copy is offered that it did not clear.
+ * Asks each machine once, whatever the number of threads. No copy is offered that its machine did
+ * not clear. Without an answer, a copy is only said to stay where the machine keeps copies: its
+ * cleanup checks again on its own, and may delete what this question could not learn about.
  */
 export async function readWorkingCopiesOutcome(
   targets: ReadonlyArray<DeletionTarget>,
@@ -51,10 +63,10 @@ export async function readWorkingCopiesOutcome(
   },
 ): Promise<WorkingCopiesOutcome> {
   const stays = new Map<WorkingCopyStayReason, number>();
-  const stay = (reason: WorkingCopyStayReason, count = 1) =>
-    stays.set(reason, (stays.get(reason) ?? 0) + count);
+  const stay = (reason: WorkingCopyStayReason) => stays.set(reason, (stays.get(reason) ?? 0) + 1);
   const offers: Array<WorkingCopiesOutcome["offers"][number]> = [];
   let goes = 0;
+  let undecided = 0;
   let optional = 0;
   const answers = await Promise.all(
     Object.values(Arr.groupBy(targets, ({ environmentId }) => environmentId)).map(
@@ -79,13 +91,17 @@ export async function readWorkingCopiesOutcome(
   );
   for (const { environmentId, group, answer } of answers) {
     if (answer === null) {
-      const known = group.filter(({ hasWorkingCopy }) => hasWorkingCopy).length;
-      if (known > 0) stay("unchecked", known);
+      for (const { hasWorkingCopy, automatic } of group) {
+        if (!hasWorkingCopy) continue;
+        if (automatic) undecided += 1;
+        else stay("unchecked");
+      }
       continue;
     }
     const offered: Array<ThreadId> = [];
     for (const { kept, automatic, threadIds } of answer.copies) {
-      if (kept !== null) stay(kept);
+      if (kept === "unchecked" && automatic) undecided += 1;
+      else if (kept !== null) stay(kept);
       else if (automatic) goes += 1;
       else if (!machine.canDelete(environmentId)) stay("not-allowed");
       else {
@@ -97,6 +113,7 @@ export async function readWorkingCopiesOutcome(
   }
   return {
     goes,
+    undecided,
     optional,
     stays: [...stays].map(([reason, count]) => ({ reason, count })),
     offers,
@@ -119,12 +136,24 @@ interface Said {
   readonly details: ReadonlyArray<string>;
 }
 
-/** The words of the outcome, one part for the copies that go, may go and stay. */
+/** The words of the outcome, one part for the copies that go, may go, can be chosen and stay. */
 export function workingCopiesWords(
-  { goes, optional, stays }: WorkingCopiesOutcome,
+  { goes, undecided, optional, stays }: WorkingCopiesOutcome,
   several: boolean,
   resolve: M = mFallback,
-): { readonly goes: Said | null; readonly optional: Said | null; readonly stays: Said | null } {
+): {
+  readonly goes: Said | null;
+  readonly undecided: Said | null;
+  readonly optional: Said | null;
+  readonly stays: Said | null;
+} {
+  const afterLastCheck = [
+    resolve(
+      msg(
+        "After a last check that all work there was sent. Files Git ignores, such as .env, go too.",
+      ),
+    ),
+  ];
   const staying = stays.reduce((total, { count }) => total + count, 0);
   return {
     goes:
@@ -142,13 +171,24 @@ export function workingCopiesWords(
                   )}`,
                 )
               : resolve(msg("The working copy is deleted too")),
-            details: [
-              resolve(
-                msg(
-                  "After a last check that all work there was sent. Files Git ignores, such as .env, go too.",
-                ),
-              ),
-            ],
+            details: afterLastCheck,
+          },
+    undecided:
+      undecided === 0
+        ? null
+        : {
+            title: several
+              ? resolve(
+                  msg`${plural(
+                    { count: undecided },
+                    {
+                      one: part`${{ count: undecided }} working copy may be deleted too`,
+                      other: part`${{ count: undecided }} working copies may be deleted too`,
+                    },
+                  )}`,
+                )
+              : resolve(msg("The working copy may be deleted too")),
+            details: afterLastCheck,
           },
     optional:
       optional === 0
@@ -199,7 +239,7 @@ export function workingCopiesAlert(
   several: boolean,
   resolve: M = mFallback,
 ): { readonly message: string; readonly deleteTooText: string | null } {
-  const { goes, optional, stays } = workingCopiesWords(outcome, several, resolve);
+  const { goes, undecided, optional, stays } = workingCopiesWords(outcome, several, resolve);
   const count = outcome.optional;
   const offer = optional && {
     title: several
@@ -216,7 +256,7 @@ export function workingCopiesAlert(
     details: optional.details,
   };
   return {
-    message: [goes, offer, stays]
+    message: [goes, undecided, offer, stays]
       .flatMap((said) => (said === null ? [] : [[said.title, ...said.details].join("\n")]))
       .join("\n\n"),
     deleteTooText:
@@ -254,15 +294,24 @@ export function createThreadDeletionCopies<ReadError, DeleteError>(app: {
       threads: ReadonlyArray<{
         readonly environmentId: EnvironmentId;
         readonly id: ThreadId;
+        readonly projectId: ProjectId;
         readonly worktreePath: string | null;
       }>,
     ): Promise<WorkingCopiesOutcome> | null => {
       const configs = app.registry.get(app.serverConfigsAtom);
-      const targets = threads.flatMap(({ environmentId, id, worktreePath }) =>
-        configs.get(environmentId)?.environment.capabilities.threadWorkingCopies === true
-          ? [{ environmentId, threadId: id, hasWorkingCopy: worktreePath !== null }]
-          : [],
-      );
+      const targets = threads.flatMap(({ environmentId, id, projectId, worktreePath }) => {
+        const config = configs.get(environmentId);
+        return config?.environment.capabilities.threadWorkingCopies === true
+          ? [
+              {
+                environmentId,
+                threadId: id,
+                hasWorkingCopy: worktreePath !== null,
+                automatic: resolveWorktreeCleanup(config.settings, projectId).worktreeOnDelete,
+              },
+            ]
+          : [];
+      });
       if (targets.length === 0) return null;
       return readWorkingCopiesOutcome(targets, {
         ask: async (environmentId, threadIds) => {

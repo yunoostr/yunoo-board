@@ -46,6 +46,7 @@ it("gives each question its own words and button, one after the other", async ()
 
 const outcomeOf = (over: Partial<WorkingCopiesOutcome> = {}): WorkingCopiesOutcome => ({
   goes: 0,
+  undecided: 0,
   optional: 0,
   stays: [],
   offers: [],
@@ -55,7 +56,10 @@ const offers = [
   { environmentId: EnvironmentId.make("machine"), threadIds: [ThreadId.make("thread")] },
 ];
 
-const ask = (outcome: Promise<WorkingCopiesOutcome>, { several = false, expected = true } = {}) => {
+const ask = (
+  outcome: Promise<WorkingCopiesOutcome>,
+  { several = false, expected = true, automatic = false } = {},
+) => {
   const choice = { deleteCopies: false };
   const confirmed = requestConfirmDialog("Delete it?\nThe conversation goes.", {
     variant: "destructive",
@@ -64,6 +68,7 @@ const ask = (outcome: Promise<WorkingCopiesOutcome>, { several = false, expected
         outcome={outcome}
         several={several}
         expected={expected}
+        automatic={automatic}
         onDeleteCopiesChange={(next) => {
           choice.deleteCopies = next;
         }}
@@ -77,6 +82,7 @@ const cancel = () => userEvent.click(dialog().getByRole("button", { name: "Cance
 
 it.each([
   ["goes", { goes: 1 }, /The working copy is deleted too/, /Files Git ignores/],
+  ["may go", { undecided: 1 }, /The working copy may be deleted too/, /Files Git ignores/],
   [
     "stays",
     { stays: [{ reason: "unsent-work", count: 1 }] },
@@ -93,6 +99,19 @@ it.each([
   await cancel();
   expect(await confirmed).toBe(false);
 });
+
+it.each([true, false])(
+  "warns before the answer where the machine deletes copies by itself (%s)",
+  async (automatic) => {
+    await using _screen = await render(<ConfirmDialogHost />);
+    const { confirmed } = ask(new Promise(() => {}), { automatic });
+    await expect.element(dialog().getByText("Checking the working copy…")).toBeVisible();
+    const warning = expect.element(dialog().getByText(/Files Git ignores/));
+    await (automatic ? warning.toBeVisible() : warning.not.toBeInTheDocument());
+    await cancel();
+    await confirmed;
+  },
+);
 
 it("offers to delete the copy too, unticked", async () => {
   await using _screen = await render(<ConfirmDialogHost />);

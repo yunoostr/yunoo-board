@@ -1775,6 +1775,15 @@ const make = Effect.gen(function* () {
     /** By repository, branch and commit. */
     branchPullRequests: new Map<string, GitManager.GitBranchPullRequest | null>(),
   });
+  const branchTip = Effect.fnUntraced(function* (cwd: string, branch: string | null) {
+    if (branch === null) return null;
+    const { stdout } = yield* git.execute({
+      operation: "StorageCleanup.branchTip",
+      cwd,
+      args: ["for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`],
+    });
+    return trimAsciiWhitespace(stdout) || null;
+  });
   /** Whether work left this machine, for one round of host and remote answers. */
   const sentWorkChecks = (
     answers: ReturnType<typeof newHostAnswers>,
@@ -2064,14 +2073,24 @@ const make = Effect.gen(function* () {
     /**
      * The one guard on commits, whatever rule wants the checkout gone: why the commit it is on, or
      * one it was on before, may exist only on this machine. Null once all are safe elsewhere.
-     * Git or the host not answering is a reason too.
+     * Git or the host not answering is a reason too. Given the branches of its deleted threads, it
+     * looks at those as well: the agent may have moved on and left commits there.
      */
     const unsentWorkReason = Effect.fn("StorageCleanup.unsentWorkReason")(
-      function* (checkout: SentCheckout, commit: string) {
+      function* (
+        checkout: SentCheckout,
+        commit: string,
+        branches: ReadonlyArray<string | null> = [],
+      ) {
         if (!(yield* commitSent(checkout, commit))) return UNSENT_COMMITS;
         const cwd = checkout.worktreePath;
         // A paused rebase is on commits of its own, so this is the reason that helps.
         if (yield* pausedOperation(cwd)) return PAUSED_OPERATION;
+        for (const branch of branches) {
+          const tip = yield* branchTip(cwd, branch);
+          if (tip !== null && tip !== commit && !(yield* commitSent({ ...checkout, branch }, tip)))
+            return UNSENT_COMMITS;
+        }
         const earlier = yield* earlierCommits(cwd, commit);
         if (earlier === null) return "could not read which commits it was on before";
         // A commit that was sent takes its ancestors with it.
@@ -2122,15 +2141,6 @@ const make = Effect.gen(function* () {
     const orReason = Effect.catch((error: Parameters<typeof cleanupFailureReason>[0]) =>
       Effect.succeed(`could not be checked: ${cleanupFailureReason(error)}`),
     );
-    const branchTip = Effect.fnUntraced(function* (cwd: string, branch: string | null) {
-      if (branch === null) return null;
-      const { stdout } = yield* git.execute({
-        operation: "StorageCleanup.branchTip",
-        cwd,
-        args: ["for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`],
-      });
-      return trimAsciiWhitespace(stdout) || null;
-    });
     const stillMissing = (target: string) =>
       isMissing(target).pipe(
         Effect.map((missing) => (missing ? null : "worktree came back since check")),
@@ -2198,12 +2208,9 @@ const make = Effect.gen(function* () {
         .resolveCommit({ cwd, revision: "HEAD" })
         .pipe(Effect.map(({ commitSha }) => commitSha));
       const head = yield* headCommit;
-      const unsent = yield* unsentWorkReason({ ...checkout, branch }, head);
-      if (unsent !== null) return keep(unsent);
-      // The agent may have moved on to another branch and left commits on the thread's own.
       const tip = yield* branchTip(cwd, branch);
-      if (tip !== null && tip !== head && !(yield* commitSent({ ...checkout, branch }, tip)))
-        return keep(UNSENT_COMMITS);
+      const unsent = yield* unsentWorkReason({ ...checkout, branch }, head, [branch]);
+      if (unsent !== null) return keep(unsent);
       const submodules = yield* submoduleRemoval(cwd, rules);
       if (submodules.reason !== null) return keep(submodules.reason);
       const recheck = Effect.gen(function* () {
@@ -2376,6 +2383,7 @@ const make = Effect.gen(function* () {
         ruleHead: string | null,
         activityAt: number,
         nestedCheckouts: ReadonlySet<string> = new Set(),
+        deletedBranches: ReadonlyArray<string | null> = [],
       ) {
         const stay = (keep: string) => ({ keep, force: false, bytes: null });
         const pathReason = yield* worktreePathReason(checkoutPath);
@@ -2390,6 +2398,7 @@ const make = Effect.gen(function* () {
         const unsent = yield* unsentWorkReason(
           { worktreePath: checkoutPath, repositoryPath },
           head,
+          deletedBranches,
         );
         if (unsent !== null) return stay(unsent);
         if (phase !== "preview")
@@ -2530,6 +2539,10 @@ const make = Effect.gen(function* () {
         : worktreeSettlementChain(thread, threadsById, now, serverSettings);
       const settledThread = settlementChain.at(-1);
       const members = deleted ? [thread, ...group] : group;
+      // The question that deletes a thread says its copy stays while its branch holds unsent work.
+      const deletedBranches = deleted
+        ? [...new Set(deletedByPath.get(worktreeKey)?.map(({ branch }) => branch))]
+        : [];
       const project = deleted
         ? { workspaceRoot: thread.workspaceRoot }
         : snapshot.projects.find((entry) => entry.id === thread.projectId);
@@ -2846,6 +2859,7 @@ const make = Effect.gen(function* () {
                         activityAt,
                         // Removed before the checkout holding them, which then sees their gitlinks gone.
                         nestedCheckoutsOf(taskFolder, checkout.worktreePath),
+                        deletedBranches,
                       ),
                     ),
                     Effect.tap(({ bytes }) =>
@@ -3030,7 +3044,7 @@ const make = Effect.gen(function* () {
           return;
         }
         if (taskFolder !== null) return yield* removeTaskFolder(taskFolder, head.commitSha);
-        const unsent = yield* unsentWorkReason(checkout, head.commitSha);
+        const unsent = yield* unsentWorkReason(checkout, head.commitSha, deletedBranches);
         if (unsent !== null) return keep(unsent);
         const adminDir = yield* worktreeAdminDir(worktreePath);
         if (yield* fs.exists(path.join(adminDir, REMOVAL_NOTE)))
@@ -3063,7 +3077,7 @@ const make = Effect.gen(function* () {
               .resolveCommit({ cwd: worktreePath, revision: "HEAD" })
               .pipe(Effect.map(({ commitSha }) => commitSha !== head.commitSha));
             if (yield* headMoved) return keep("commit changed since check");
-            const finalUnsent = yield* unsentWorkReason(checkout, head.commitSha);
+            const finalUnsent = yield* unsentWorkReason(checkout, head.commitSha, deletedBranches);
             if (finalUnsent !== null) return keep(finalUnsent);
             const finalChanges = yield* localChangesReason(worktreePath, settings);
             if (finalChanges !== null) return keep(finalChanges);
@@ -3662,10 +3676,10 @@ const make = Effect.gen(function* () {
         ({ key }) => key,
       );
       const unsentWork = yield* unsentWorkInspector;
-      const scheduled = new Set(yield* scheduledThreadIds(sql));
       const keptReason = Effect.fn("StorageCleanup.workingCopyKept")(function* (
         key: string,
         group: typeof bound,
+        automatic: boolean,
       ) {
         const { thread, worktreePath: stored } = group[0]!;
         if (isWslSharePath(stored)) return "unchecked" as const;
@@ -3681,8 +3695,6 @@ const make = Effect.gen(function* () {
           thread.branch === null &&
           scratchRoot !== null &&
           pathKey(path.dirname(key)) === pathKey(scratchRoot);
-        if (scratch && group.some((member) => scheduled.has(member.thread.id)))
-          return "in-use" as const;
         if (!scratch) {
           if (thread.branch === null) return "unmanaged" as const;
           if (taskFolder === null && (yield* unmanagedReason(roots, worktreePath)) !== null)
@@ -3697,14 +3709,20 @@ const make = Effect.gen(function* () {
             projectId: thread.projectId,
             projectRoot: project.workspaceRoot,
           });
-          if (work.reason !== null) return worktreeKeptReason(work.reason);
+          if (work.reason === null) continue;
+          // Cleanup goes through a task folder one repository at a time, so the others may go.
+          return taskFolder !== null && automatic ? "unchecked" : worktreeKeptReason(work.reason);
         }
         return null;
       });
       const copies = yield* Effect.forEach(
         groups,
-        ([key, group]) =>
-          keptReason(key, group).pipe(
+        ([key, group]) => {
+          // Each deleted thread's own rules can take the copy.
+          const automatic = group.some(
+            ({ thread }) => cleanupRules(serverSettings, thread.projectId).worktreeOnDelete,
+          );
+          return keptReason(key, group, automatic).pipe(
             // Someone waits for this answer, and a host may never give one.
             Effect.timeoutOrElse({
               duration: "20 seconds",
@@ -3722,13 +3740,13 @@ const make = Effect.gen(function* () {
                     {
                       threadIds: group.map(({ thread }) => thread.id),
                       path: group[0]!.worktreePath,
-                      automatic: cleanupRules(serverSettings, group[0]!.thread.projectId)
-                        .worktreeOnDelete,
+                      automatic,
                       kept,
                     },
                   ],
             ),
-          ),
+          );
+        },
         { concurrency: 4 },
       );
       return { copies: copies.flat() };

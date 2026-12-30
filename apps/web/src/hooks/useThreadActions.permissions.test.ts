@@ -365,6 +365,7 @@ describe("thread action permissions", () => {
 
   it("names an archived thread in its delete confirmation and preserves it on cancel", async () => {
     state.threads = [];
+    state.serverConfig.settings = DEFAULT_SERVER_SETTINGS;
     state.scopes.get(secondary)!.add(AuthOrchestrationOperateScope);
     state.confirm.mockResolvedValue(false);
     await useThreadActions().confirmAndDeleteThread(target, {
@@ -533,6 +534,14 @@ describe("thread action permissions", () => {
       await useThreadActions().confirmAndDeleteThread(target);
       expect(seen.outcome).toMatchObject({ optional: 0, stays: [{ reason, count: 1 }] });
       expect(actionsAsked()).not.toContain("deleteWorkingCopies");
+    });
+
+    it("may go when a machine that deletes copies by itself gives no answer", async () => {
+      state.serverConfig.settings = deletesCopies(true);
+      state.workingCopies = null;
+      const seen = answer({ confirmed: true, tick: true });
+      await useThreadActions().confirmAndDeleteThread(target);
+      expect(seen.outcome).toMatchObject({ undecided: 1, optional: 0, stays: [] });
     });
 
     it("is not mentioned by a server that cannot say", async () => {

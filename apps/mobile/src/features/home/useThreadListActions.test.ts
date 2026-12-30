@@ -312,7 +312,7 @@ describe("thread list operation permissions", () => {
 
   it("deletes the working copy with its thread only from the button that says so", async () => {
     const offers = [{ environmentId: primaryEnvironmentId, threadIds: [makeThread().id] }];
-    state.copies = Promise.resolve({ goes: 0, optional: 1, stays: [], offers });
+    state.copies = Promise.resolve({ goes: 0, undecided: 0, optional: 1, stays: [], offers });
     for (const [button, removed] of [
       ["Delete", []],
       ["Delete with working copy", offers],

@@ -13,6 +13,8 @@ interface NoticeProps {
   readonly several: boolean;
   /** Whether a thread is known to have a copy, so its line has a place before the answer. */
   readonly expected: boolean;
+  /** Whether a copy may go without being chosen, which holds before the answer too. */
+  readonly automatic: boolean;
   readonly onDeleteCopiesChange: (deleteCopies: boolean) => void;
 }
 
@@ -39,6 +41,14 @@ export function ThreadWorkingCopiesNotice(props: NoticeProps) {
                   <T>Checking the working copy…</T>
                 )
               }
+              detail={
+                props.automatic && (
+                  <T>
+                    Deleted too if a last check finds all work was sent. Files Git ignores, such as
+                    .env, go too.
+                  </T>
+                )
+              }
             />
           ) : null
         }
@@ -60,9 +70,9 @@ function Line({ title, detail }: { readonly title: ReactNode; readonly detail?: 
 
 function Answer({ outcome, several, expected, onDeleteCopiesChange }: NoticeProps) {
   const m = useMessages();
-  const { goes, optional, stays } = workingCopiesWords(use(outcome), several, m);
+  const { goes, undecided, optional, stays } = workingCopiesWords(use(outcome), several, m);
   const [checked, setChecked] = useState(false);
-  if (goes === null && optional === null && stays === null)
+  if (goes === null && undecided === null && optional === null && stays === null)
     return expected ? (
       <Line
         title={<T>No working copy left</T>}
@@ -72,6 +82,7 @@ function Answer({ outcome, several, expected, onDeleteCopiesChange }: NoticeProp
   return (
     <>
       {goes && <Line title={goes.title} detail={goes.details} />}
+      {undecided && <Line title={undecided.title} detail={undecided.details} />}
       {optional && (
         <label className="flex cursor-pointer items-start gap-2.5">
           <Checkbox

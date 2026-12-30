@@ -4813,6 +4813,7 @@ describe("the working copies of threads about to be deleted", () => {
     ["with an edited file", "unsaved-changes"],
     ["with an untracked file", "unsaved-changes"],
     ["with a commit never sent", "unsent-work"],
+    ["on no branch, with a commit never sent on its own", "unsent-work"],
     ["with a merge in progress", "unfinished-operation"],
     ["shared with a thread that stays", "shared"],
     ["shared with a side chat deleted with it", null],
@@ -4844,8 +4845,10 @@ describe("the working copies of threads about to be deleted", () => {
           yield* fs.writeFileString(`${worktree}/tracked.txt`, "edited\n");
         if (state === "with an untracked file")
           yield* fs.writeFileString(`${worktree}/notes.txt`, "notes\n");
-        if (state === "with a commit never sent")
+        if (state.endsWith("with a commit never sent") || state.startsWith("on no branch"))
           yield* command(worktree, ["commit", "--allow-empty", "-m", "own"]);
+        if (state.startsWith("on no branch"))
+          yield* command(worktree, ["checkout", "--detach", "main"]);
         if (state === "with a merge in progress") {
           yield* command(repo, ["commit", "--allow-empty", "-m", "main moves on"]);
           yield* command(worktree, ["merge", "--no-ff", "--no-commit", "main"]);
@@ -4939,6 +4942,63 @@ describe("the working copies of threads about to be deleted", () => {
           }
         }),
       ),
+  );
+
+  it.live("keeps a copy for unsent work on the branch of any thread deleted with it", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture(settingsWith(true));
+        const { fs, repo, worktree, command, service } = fixture;
+        const thread = { ...threadOf(fixture), deletedAt: at(-DAY_MS) };
+        yield* command(worktree, ["commit", "--allow-empty", "-m", "own"]);
+        yield* command(worktree, ["checkout", "--detach", "main"]);
+        fixture.setThreads([]);
+        fixture.setDeletedThreads([
+          { ...thread, id: ThreadId.make("sent"), branch: "main" },
+          thread,
+        ]);
+        yield* service.runNow;
+        expect(yield* fs.exists(worktree)).toBe(true);
+
+        yield* command(repo, ["merge", "--ff-only", "feature"]);
+        yield* service.runNow;
+        expect(yield* fs.exists(worktree)).toBe(false);
+      }),
+    ),
+  );
+
+  it.live("does not promise that a task folder stays when some of its repositories may go", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture(settingsWith(true));
+        const { repo, worktree, command, service } = fixture;
+        const second = `${worktree}-second`;
+        yield* command(repo, ["worktree", "add", "-b", "second", second]);
+        yield* command(second, ["commit", "--allow-empty", "-m", "own"]);
+        fixture.setTaskFolders({
+          find: () =>
+            Effect.succeed({
+              root: fixture.config.worktreesDir,
+              projectId: ProjectId.make("project-1"),
+              projectRoot: repo,
+              anchor: repo,
+              projectPath: worktree,
+              projectIsWorktree: true,
+              repositories: [{ repositoryPath: repo, worktreePath: second, name: "second" }],
+            }),
+          remove: () => Effect.succeed({ removed: [], kept: [] }),
+        });
+        fixture.setThreads([threadOf(fixture)]);
+        for (const [automatic, kept] of [
+          [true, "unchecked"],
+          [false, "unsent-work"],
+        ] as const) {
+          fixture.setSettings({ storageCleanup: settingsWith(automatic) });
+          const { copies } = yield* service.workingCopiesOf([ThreadId.make("thread-1")]);
+          expect(copies).toEqual([expect.objectContaining({ automatic, kept })]);
+        }
+      }),
+    ),
   );
 
   it.live("goes on after a restart with a copy that waited for its agent to stop", () =>

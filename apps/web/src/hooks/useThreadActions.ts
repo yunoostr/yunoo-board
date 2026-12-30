@@ -955,11 +955,18 @@ export function useThreadActions() {
     question: { readonly title: string; readonly detail: string },
   ): Promise<WorkingCopiesOutcome["offers"] | null> => {
     const configs = appAtomRegistry.get(environmentServerConfigsAtom);
-    const asked = targets.flatMap(({ ref, worktreePath }) =>
-      configs.get(ref.environmentId)?.environment.capabilities.threadWorkingCopies === true
-        ? [{ ...ref, hasWorkingCopy: worktreePath !== null }]
-        : [],
-    );
+    const asked = targets.flatMap(({ ref, projectId, worktreePath }) => {
+      const config = configs.get(ref.environmentId);
+      return config?.environment.capabilities.threadWorkingCopies === true
+        ? [
+            {
+              ...ref,
+              hasWorkingCopy: worktreePath !== null,
+              automatic: resolveWorktreeCleanup(config.settings, projectId).worktreeOnDelete,
+            },
+          ]
+        : [];
+    });
     // With no confirmation to show, only a copy the machine would keep is worth a question.
     const mayOffer = targets.some(({ ref, projectId, worktreePath }) => {
       const settings = configs.get(ref.environmentId)?.settings;
@@ -990,6 +997,7 @@ export function useThreadActions() {
               outcome,
               several: targets.length > 1,
               expected: asked.some(({ hasWorkingCopy }) => hasWorkingCopy),
+              automatic: asked.some((copy) => copy.hasWorkingCopy && copy.automatic),
               onDeleteCopiesChange: (next) => {
                 deleteCopies = next;
               },
