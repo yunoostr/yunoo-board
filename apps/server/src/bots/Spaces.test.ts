@@ -1,12 +1,22 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { newPartOfSpace, spaceRepairs } from "@yunoo/client-runtime/state/shared-spaces";
-import { type Bot, BotGroupId, BotId, EnvironmentId, SPACES_MAX, SpaceId } from "@yunoo/contracts";
+import {
+  type Bot,
+  BotGroupId,
+  BotId,
+  EnvironmentId,
+  SPACE_IMAGE_MAX_BYTES,
+  SPACE_IMAGE_MAX_EDGE,
+  SPACES_MAX,
+  SpaceId,
+} from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -39,6 +49,19 @@ const why = <A, E extends { readonly _tag: string }, R>(asked: Effect.Effect<A, 
   Effect.map(Effect.flip(asked), (error) =>
     "reason" in error ? `${error._tag}:${String(error.reason)}` : error._tag,
   );
+const dataUrl = (bytes: Uint8Array) =>
+  `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`;
+/** The head of a square PNG, then empty bytes: enough for what the server reads. */
+const picture = (edge: number, padding = 0) => {
+  const head = Buffer.from("89504e470d0a1a0a0000000d4948445200000000000000000806000000", "hex");
+  head.writeUInt32BE(edge, 16);
+  head.writeUInt32BE(edge, 20);
+  return dataUrl(Buffer.concat([head, Buffer.alloc(padding)]));
+};
+const files = Effect.gen(function* () {
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  return yield* (yield* FileSystem.FileSystem).readDirectory(`${stateDir}/space-images`);
+});
 /** The spaces by name, each with its bots, in their order. */
 const shown = Effect.gen(function* () {
   const { spaces, bots } = yield* (yield* Spaces.Spaces).list;
@@ -336,6 +359,82 @@ describe("Spaces", () => {
       assert.deepStrictEqual(yield* spaces.list, before);
     }).pipe(Effect.provide(layerSpaces())),
   );
+
+  it.effect("keeps a picture until it is replaced, taken away or its space deleted", () =>
+    Effect.gen(function* () {
+      const spaces = yield* Spaces.Spaces;
+      const image = Effect.map(spaces.list, (list) => list.spaces.at(-1)?.image);
+      const shop = yield* spaces.create({ name: "Boutique", ...look, image: picture(64) });
+      assert.match(shop.image ?? "", /^[0-9a-f]{64}\.png$/);
+      assert.strictEqual(yield* image, shop.image);
+      assert.deepStrictEqual(yield* files, [shop.image]);
+
+      // A change that does not speak of the picture leaves it, and the same one again is no change.
+      const renamed = yield* spaces.update({ id: shop.id, name: "Atelier" });
+      assert.strictEqual(renamed.image, shop.image);
+      yield* TestClock.adjust("1 second");
+      assert.deepStrictEqual(yield* spaces.update({ id: shop.id, image: picture(64) }), renamed);
+
+      const replaced = yield* spaces.update({ id: shop.id, image: picture(65) });
+      assert.notStrictEqual(replaced.image, shop.image);
+      assert.deepStrictEqual(yield* files, [replaced.image]);
+
+      // The other space shows the same picture, so it is still there for it.
+      const kiln = yield* spaces.create({
+        name: "Four",
+        icon: "house",
+        color: "#4f7d4a",
+        image: picture(65),
+      });
+      const bare = yield* spaces.update({ id: kiln.id, image: null });
+      assert.notProperty(bare, "image");
+      assert.deepInclude(bare, { icon: "house", color: "#4f7d4a" });
+      assert.isUndefined(yield* image);
+      assert.deepStrictEqual(yield* files, [replaced.image]);
+
+      yield* spaces.remove({ id: shop.id });
+      assert.deepStrictEqual(yield* files, []);
+    }).pipe(Effect.provide(layerSpaces())),
+  );
+
+  it.effect(
+    "refuses a picture too large or that no app opens, and leaves the space as it was",
+    () =>
+      Effect.gen(function* () {
+        const spaces = yield* Spaces.Spaces;
+        const shop = yield* spaces.create({ name: "Boutique", ...look, image: picture(64) });
+        const before = yield* spaces.list;
+        const refused = [
+          ["image-too-large", picture(64, SPACE_IMAGE_MAX_BYTES)],
+          ["image-too-large", picture(SPACE_IMAGE_MAX_EDGE + 1)],
+          ["image-unreadable", dataUrl(Buffer.from("not a picture at all, whatever it says"))],
+          ["image-unreadable", dataUrl(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"))],
+          ["image-unreadable", "data:image/png;base64,"],
+          ["image-unreadable", "https://example.com/shop.png"],
+        ] as const;
+        for (const [reason, image] of refused) {
+          const change = { name: "Atelier", image };
+          const error = `SpaceRejectedError:${reason}`;
+          assert.strictEqual(yield* why(spaces.update({ id: shop.id, ...change })), error);
+          assert.strictEqual(yield* why(spaces.create({ ...look, ...change })), error);
+        }
+        assert.deepStrictEqual(yield* spaces.list, before);
+        assert.deepStrictEqual(yield* files, [shop.image]);
+      }).pipe(Effect.provide(layerSpaces())),
+  );
+
+  it.effect("clears what a crash left behind at the next change", () =>
+    Effect.gen(function* () {
+      const spaces = yield* Spaces.Spaces;
+      const fs = yield* FileSystem.FileSystem;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      yield* fs.makeDirectory(`${stateDir}/space-images`, { recursive: true });
+      yield* fs.writeFileString(`${stateDir}/space-images/${"a".repeat(64)}.png.part`, "half");
+      yield* fs.writeFileString(`${stateDir}/space-images/${"b".repeat(64)}.png`, "orphan");
+      const shop = yield* spaces.create({ name: "Boutique", ...look, image: picture(64) });
+      assert.deepStrictEqual(yield* files, [shop.image]);
+    }).pipe(Effect.provide(layerSpaces())),
+  );
 });
 
 /** A server of its own, with one bot. */
@@ -344,7 +443,15 @@ const server = (label: string, bot: string) =>
     const context = yield* Layer.build(layerSpaces(label));
     const spaces = Context.get(context, Spaces.Spaces);
     const { id } = yield* spaces.createBot({ name: bot });
-    return { environmentId: EnvironmentId.make(label), serverName: label, spaces, bot: id };
+    /** The picture as the server holds it, to send to another one. */
+    const imageOf = (name: string) =>
+      Effect.gen(function* () {
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const kept = yield* FileSystem.FileSystem;
+        return dataUrl(yield* kept.readFile(`${stateDir}/space-images/${name}`));
+      }).pipe(Effect.provide(context));
+    const environmentId = EnvironmentId.make(label);
+    return { environmentId, serverName: label, spaces, bot: id, imageOf };
   });
 type Server = Effect.Success<ReturnType<typeof server>>;
 
@@ -356,11 +463,15 @@ const repair = Effect.fnUntraced(function* (...servers: ReadonlyArray<Server>) {
     );
     const repairs = spaceRepairs(live);
     if (repairs.length === 0) return changes;
+    const at = (id: EnvironmentId) => servers.find(({ environmentId }) => environmentId === id)!;
     for (const each of repairs) {
-      const { spaces } = servers.find(({ environmentId }) => environmentId === each.environmentId)!;
-      yield* Effect.asVoid(
-        each.kind === "update" ? spaces.update(each.input) : spaces.remove(each.input),
-      );
+      const { spaces } = at(each.environmentId);
+      if (each.kind === "delete") yield* spaces.remove(each.input);
+      else {
+        const { image, input } = each;
+        const sent = image && { image: yield* at(image.from).imageOf(image.name) };
+        yield* spaces.update({ ...input, ...sent });
+      }
       changes += 1;
     }
   }
@@ -489,6 +600,52 @@ describe("a space on two servers", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("gives the picture to the server that joins, and follows its changes", () =>
+    Effect.gen(function* () {
+      const { mac, vps, shop } = yield* sharing;
+      const imagesOf = Effect.forEach([mac, vps], ({ spaces }) =>
+        Effect.map(spaces.list, (list) => list.spaces.find(({ id }) => id === shop.id)?.image),
+      );
+      const { image } = yield* mac.spaces.update({ id: shop.id, image: picture(64) });
+      assert.isDefined(image);
+      assert.strictEqual(yield* repair(mac, vps), 1);
+      assert.deepStrictEqual(yield* imagesOf, [image, image]);
+      // The file came too, not only its name.
+      assert.strictEqual(yield* vps.imageOf(image!), picture(64));
+
+      // A server that joins has the version before the picture: that takes it from no one.
+      const attic = yield* server("Attic", "Noe");
+      const now = (yield* mac.spaces.list).spaces.find(({ id }) => id === shop.id)!;
+      yield* attic.spaces.create(newPartOfSpace({ ...now, name: "Boutique" }, [attic.bot]));
+      assert.strictEqual(yield* repair(attic, mac, vps), 1);
+      assert.strictEqual(yield* attic.imageOf(image!), picture(64));
+      assert.deepStrictEqual(yield* imagesOf, [image, image]);
+
+      // Replaced on one, then taken away on another while the first is away.
+      yield* TestClock.adjust("1 second");
+      yield* vps.spaces.update({ id: shop.id, image: picture(65) });
+      yield* repair(mac, vps);
+      const [replaced] = yield* imagesOf;
+      assert.notStrictEqual(replaced, image);
+      assert.deepStrictEqual(yield* imagesOf, [replaced, replaced]);
+      yield* mac.spaces.update({ id: shop.id, image: null });
+      yield* repair(vps, mac);
+      assert.deepStrictEqual(yield* imagesOf, [undefined, undefined]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps its picture when the copy of a change comes without one", () =>
+    Effect.gen(function* () {
+      const { mac, shop } = yield* sharing;
+      const { image } = yield* mac.spaces.update({ id: shop.id, image: picture(64) });
+      const later = "2099-01-01T00:00:00.000Z";
+      const copied = yield* mac.spaces.update({ id: shop.id, name: "Books", copyOf: later });
+      assert.isDefined(image);
+      assert.deepStrictEqual([copied.name, copied.image], ["Books", image]);
+      assert.strictEqual(yield* mac.imageOf(image!), picture(64));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("shares a server's own space, which keeps the name of the server", () =>
     Effect.gen(function* () {
       const mac = yield* server("Mac", "Hugo");
@@ -503,6 +660,13 @@ describe("a space on two servers", () => {
       yield* mac.spaces.update({ id: home.id, icon: "book" });
       yield* repair(mac, vps);
       assert.strictEqual(yield* repair({ ...mac, serverName: "Studio" }, vps), 0);
+      // The VPS has the name from before the Mac was renamed. With a color, the app sends the name
+      // of now, so the Mac goes on without one of its own.
+      const { updatedAt } = (yield* mac.spaces.list).spaces[0]!;
+      yield* vps.spaces.update({ id: home.id, name: "Old Mac", copyOf: updatedAt });
+      yield* vps.spaces.update({ id: home.id, name: "Mac", color: "#e5534b" });
+      yield* repair(mac, vps);
+      assert.deepInclude((yield* mac.spaces.list).spaces[0]!, { name: null, color: "#e5534b" });
       // Deleting the VPS's part never reaches the Mac's own space.
       yield* vps.spaces.remove({ id: home.id });
       assert.strictEqual(yield* repair(mac, vps), 0);

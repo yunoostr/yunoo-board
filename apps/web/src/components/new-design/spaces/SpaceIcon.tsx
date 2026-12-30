@@ -1,5 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
-import { SPACE_ICONS } from "@yunoo/contracts";
+import { SPACE_ICONS, type SpaceImage } from "@yunoo/contracts";
 import {
   BookOpenIcon,
   BriefcaseIcon,
@@ -13,6 +14,8 @@ import {
   SproutIcon,
 } from "lucide-react";
 import type { ReactElement } from "react";
+
+import { spaceImageUrlAtom } from "~/state/assets";
 
 const GLYPHS: Readonly<Record<(typeof SPACE_ICONS)[number], ReactElement>> = {
   house: <HouseIcon />,
@@ -35,13 +38,54 @@ export function spaceGlyph(icon: string | null): ReactElement | null {
 
 export const spaceLetter = (name: string) => ([...name.trim()][0] ?? "A").toLocaleUpperCase();
 
-/** A space's picture: its icon on its color, or the first letter of its name. */
-export function SpaceIcon({
+/** The corners of a space's picture, as a part of its edge. */
+export const SPACE_ICON_RADIUS = 0.28;
+
+interface SpaceIconProps {
+  readonly space: Pick<
+    ListedSpace,
+    "name" | "color" | "icon" | "image" | "imageAt" | "environmentId"
+  >;
+  /** Edge in px. */
+  readonly size: number;
+}
+
+/** A space's picture: its image, its icon on its color, or the first letter of its name. */
+export function SpaceIcon({ space, size }: SpaceIconProps) {
+  return space.image === undefined ? (
+    <SpaceMark space={space} size={size} />
+  ) : (
+    <LoadedImage space={space} size={size} image={space.image} />
+  );
+}
+
+function LoadedImage({ image, ...props }: SpaceIconProps & { readonly image: SpaceImage }) {
+  const environmentId = props.space.imageAt ?? props.space.environmentId;
+  const url = useAtomValue(spaceImageUrlAtom({ environmentId, spaceImage: image }));
+  // Its icon holds the place until the image is there.
+  return url === null ? <SpaceMark {...props} /> : <SpacePicture url={url} size={props.size} />;
+}
+
+export function SpacePicture({ url, size }: { readonly url: string; readonly size: number }) {
+  return (
+    <img
+      src={url}
+      alt=""
+      aria-hidden
+      data-space-icon
+      draggable={false}
+      className="shrink-0 object-cover"
+      style={{ width: size, height: size, borderRadius: size * SPACE_ICON_RADIUS }}
+    />
+  );
+}
+
+/** What a space without an image shows. */
+export function SpaceMark({
   space,
   size,
 }: {
   readonly space: Pick<ListedSpace, "name" | "color" | "icon">;
-  /** Edge in px. */
   readonly size: number;
 }) {
   const glyph = spaceGlyph(space.icon);
@@ -53,7 +97,7 @@ export function SpaceIcon({
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.28,
+        borderRadius: size * SPACE_ICON_RADIUS,
         background: space.color,
         fontSize: size * 0.44,
       }}

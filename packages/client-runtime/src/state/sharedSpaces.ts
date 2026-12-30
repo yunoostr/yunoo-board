@@ -8,6 +8,7 @@ import type {
   SpaceCreateInput,
   SpaceDeleteInput,
   SpaceId,
+  SpaceImage,
   SpaceList,
   SpaceUpdateInput,
 } from "@yunoo/contracts";
@@ -24,6 +25,17 @@ export const isLaterSpace = (
     ? space.isDefault && !than.isDefault
     : space.updatedAt > than.updatedAt;
 
+/**
+ * The part whose picture is right: one of the latest version that has one. A server that only just
+ * started holding the space has that version before the picture, so having none says nothing beside
+ * one that does. A picture taken away is a later version, which none has.
+ */
+export const partWithImage = <Part extends { readonly space: Pick<Space, "updatedAt" | "image"> }>(
+  parts: ReadonlyArray<Part>,
+  latest: Pick<Space, "updatedAt">,
+): Part | undefined =>
+  parts.find(({ space }) => space.updatedAt === latest.updatedAt && space.image !== undefined);
+
 /** What one connected server sent, now. */
 export interface LiveSpaces {
   readonly environmentId: EnvironmentId;
@@ -37,6 +49,11 @@ export type SpaceRepair =
       readonly kind: "update";
       readonly environmentId: EnvironmentId;
       readonly input: SpaceUpdateInput;
+      /**
+       * To read there and send with the rest. If it can't be read, send nothing: the server would
+       * hold this version with the picture of another.
+       */
+      readonly image?: { readonly from: EnvironmentId; readonly name: SpaceImage };
     }
   | {
       readonly kind: "delete";
@@ -87,18 +104,31 @@ export function spaceRepairs(servers: ReadonlyArray<LiveSpaces>): ReadonlyArray<
     }
     const { name, color, icon, updatedAt } = latest;
     if (name === null || name === "") return [];
+    const shown = partWithImage(held, latest);
+    const image = shown?.space.image;
     return held.flatMap(({ environmentId, space }) =>
       space.updatedAt === updatedAt &&
       // Two devices can know a server under two names: they would correct each other forever.
       (space.name === name || isServerName) &&
       space.color === color &&
-      space.icon === icon
+      space.icon === icon &&
+      space.image === image
         ? []
         : [
             {
               kind: "update",
               environmentId,
-              input: { id, name, color, icon, copyOf: updatedAt },
+              input: {
+                id,
+                name,
+                color,
+                icon,
+                ...(image === undefined && space.image !== undefined ? { image: null } : {}),
+                copyOf: updatedAt,
+              },
+              ...(shown === undefined || image === undefined || space.image === image
+                ? {}
+                : { image: { from: shown.environmentId, name: image } }),
             },
           ],
     );
@@ -126,7 +156,10 @@ export function createSpaceRepairer(run: (repair: SpaceRepair) => void) {
   };
 }
 
-/** Gives a server that holds none of the space a part of it, with these bots of its own. */
+/**
+ * Gives a server that holds none of the space a part of it, with these bots of its own. Its picture
+ * comes with the repairs.
+ */
 export const newPartOfSpace = (
   space: Pick<Space, "id" | "color" | "icon" | "updatedAt"> & { readonly name: string },
   addBots: ReadonlyArray<BotId>,

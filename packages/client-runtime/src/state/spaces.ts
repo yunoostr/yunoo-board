@@ -37,6 +37,8 @@ export interface ShownSpaces {
   readonly defaultId: SpaceId;
   /** Only the bots outside the default space. */
   readonly ofBot: ReadonlyMap<string, SpaceId>;
+  /** When each space it no longer has was deleted. */
+  readonly deleted: ReadonlyMap<string, string>;
 }
 
 /**
@@ -61,6 +63,7 @@ export function shownSpaces(list: SpaceList | null, serverName: string): ShownSp
     spaces: spaces.includes(first) ? spaces : [first, ...spaces],
     defaultId: first.id,
     ofBot: new Map(list?.bots.map(({ botId, spaceId }) => [botId, spaceId])),
+    deleted: new Map(list?.deleted?.map(({ id, deletedAt }) => [id, deletedAt])),
   };
 }
 
@@ -136,17 +139,23 @@ export function botLayoutOfSpace(
   };
 }
 
-/** `shown` with the bots of `saved` that `isHidden`, each still after the same one. */
+/**
+ * `shown` with the bots of `saved` that `isHidden`, each still after the same one, and in the order
+ * they have among themselves: another space shows it.
+ */
 function withHidden(
   shown: ReadonlyArray<BotId>,
   saved: ReadonlyArray<BotId>,
   isHidden: (id: BotId) => boolean,
 ): ReadonlyArray<BotId> {
   const ids = [...shown];
+  let next = 0;
   saved.forEach((id, index) => {
     if (!isHidden(id)) return;
     const previous = saved.slice(0, index).findLast((before) => ids.includes(before));
-    ids.splice(previous === undefined ? 0 : ids.indexOf(previous) + 1, 0, id);
+    const at = Math.max(next, previous === undefined ? 0 : ids.indexOf(previous) + 1);
+    ids.splice(at, 0, id);
+    next = at + 1;
   });
   return ids;
 }

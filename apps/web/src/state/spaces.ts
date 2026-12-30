@@ -19,13 +19,16 @@ import {
   spacesStatus,
 } from "@yunoo/client-runtime/state/spaces";
 import { createSpaceRepairer } from "@yunoo/client-runtime/state/shared-spaces";
-import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
+import { resolveAssetUrl } from "@yunoo/client-runtime/state/assets";
+import { executeAtomQuery, runAtomCommand } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import {
   type EnvironmentId,
   inboxBadgeCount,
   type SpaceId,
+  type SpaceImage,
   type SpaceList,
+  type SpaceUpdateInput,
 } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -33,10 +36,13 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { isNewDesign, useNewDesign } from "../hooks/useNewDesign";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useSpaceStore } from "../spaceStore";
+import { readFileAsDataUrl } from "../lib/imageCompression";
+import { assetEnvironment } from "./assets";
 import { AWAY_PHASES, type SidebarBots } from "./bots";
 import { readThreadShell } from "./entities";
 import { useEnvironmentInbox } from "./inbox";
 import { environmentSummaries } from "./presentation";
+import { readPreparedConnection } from "./session";
 
 export const spaceEnvironment = createSpaceEnvironmentAtoms(connectionAtomRuntime);
 
@@ -169,24 +175,48 @@ export function useIsSpaceAway(): (space: Pick<ListedSpace, "parts">) => boolean
   return (space) => space.parts.every((part) => away.includes(part));
 }
 
+/** The picture of a space as its server holds it, to send to another one; null when out of reach. */
+async function readSpaceImage(environmentId: EnvironmentId, image: SpaceImage) {
+  const signed = await executeAtomQuery(
+    appAtomRegistry,
+    assetEnvironment.createUrl({
+      environmentId,
+      input: { resource: { _tag: "space-image", image } },
+    }),
+    { reportFailure: false, refresh: true },
+  );
+  const connection = readPreparedConnection(environmentId);
+  if (signed._tag !== "Success" || connection === null) return null;
+  const url = resolveAssetUrl(connection.httpBaseUrl, signed.value.relativeUrl);
+  const response = url === null ? null : await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  return response?.ok === true ? readFileAsDataUrl(await response.blob()) : null;
+}
+
 /** Makes the servers agree on the spaces they share, as long as this app is connected to them. */
 export function startSpaceRepairs(): () => void {
   const repair = createSpaceRepairer((change) => {
     const { environmentId } = change;
-    // The next change of either server brings another try.
-    void (change.kind === "update"
-      ? runAtomCommand(
-          appAtomRegistry,
-          spaceEnvironment.update,
-          { environmentId, input: change.input },
-          { reportFailure: false },
-        )
-      : runAtomCommand(
-          appAtomRegistry,
-          spaceEnvironment.remove,
-          { environmentId, input: change.input },
-          { reportFailure: false },
-        ));
+    // The next change of either server, or its return, brings another try.
+    if (change.kind === "delete") {
+      void runAtomCommand(
+        appAtomRegistry,
+        spaceEnvironment.remove,
+        { environmentId, input: change.input },
+        { reportFailure: false },
+      );
+      return;
+    }
+    const send = (input: SpaceUpdateInput) =>
+      void runAtomCommand(
+        appAtomRegistry,
+        spaceEnvironment.update,
+        { environmentId, input },
+        { reportFailure: false },
+      );
+    if (change.image === undefined) return send(change.input);
+    void readSpaceImage(change.image.from, change.image.name)
+      .catch(() => null)
+      .then((image) => (image === null ? undefined : send({ ...change.input, image })));
   });
   const connectedListsAtom = Atom.make((get) => {
     const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);

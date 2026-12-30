@@ -309,7 +309,8 @@ it("titles each space under All, and saves the order of one without losing the o
   screen.getByTestId("bot-bar-felix").element().focus();
   await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
   expect(mocks.save).toHaveBeenCalledWith(ENV, {
-    ungrouped: [nour.id, felix.id, colette.id],
+    // Nour, of the other space, still comes after Félix.
+    ungrouped: [felix.id, nour.id, colette.id],
     groups: [],
   });
 });
