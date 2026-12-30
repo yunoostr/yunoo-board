@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -6,20 +6,24 @@ import {
   browserSurfaceElementId,
   useBrowserSurfaceStore,
 } from "./browserSurfaceStore";
+import { HiddenThreadContext } from "../components/chat/backgroundThread";
+import { useAppFrame } from "../components/new-design/appFrameSlots";
 import { observeResize } from "../lib/observeResize";
 
 // The webview's fixed layer sits outside the chat sheet, so it rounds the corners it shares with it.
 function resolveSlotCornerRadius(element: Element, rect: DOMRect, radius: number): number | string {
-  const sheet = element.closest('[data-slot="sidebar-inset"]');
+  const sheet = element.closest('[data-frame-panel], [data-slot="sidebar-inset"]');
   const sheetRadius = sheet
     ? Number.parseFloat(getComputedStyle(sheet).borderBottomRightRadius)
     : 0;
   if (!sheet || !(sheetRadius > radius)) return radius;
   const frame = sheet.getBoundingClientRect();
-  const left = Math.abs(rect.left - frame.left) < 1;
-  const right = Math.abs(rect.right - frame.right) < 1;
-  const top = Math.abs(rect.top - frame.top) < 1;
-  const bottom = Math.abs(rect.bottom - frame.bottom) < 1;
+  // A panel of the new frame has a border around what it shares its corners with.
+  const border = sheet.clientLeft;
+  const left = Math.abs(rect.left - frame.left - border) < 1;
+  const right = Math.abs(rect.right - frame.right + border) < 1;
+  const top = Math.abs(rect.top - frame.top - border) < 1;
+  const bottom = Math.abs(rect.bottom - frame.bottom + border) < 1;
   const corner = (shared: boolean) => `${shared ? sheetRadius : radius}px`;
   return [
     corner(top && left),
@@ -42,7 +46,6 @@ export function BrowserSurfaceSlot(props: {
 }) {
   const {
     tabId,
-    visible,
     cornerRadius = 0,
     zIndex = 30,
     layoutVersion,
@@ -50,6 +53,11 @@ export function BrowserSurfaceSlot(props: {
     fitSourceContent = false,
     children,
   } = props;
+  // The new frame opens Settings and Usage in place of the thread, where the webview's fixed layer
+  // would stay on top of them. The current design opens them in a modal over the visible thread.
+  const framed = useAppFrame() !== null;
+  const threadHidden = use(HiddenThreadContext);
+  const visible = props.visible && !(framed && threadHidden);
   const presentationRef = useRef({ visible, cornerRadius, zIndex });
   const updateRef = useRef<(() => void) | null>(null);
   const [lifted, setLifted] = useState<{ zIndex: number; container: Element } | null>(null);

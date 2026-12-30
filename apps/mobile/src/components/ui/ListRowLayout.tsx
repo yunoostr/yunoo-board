@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
+import { useRowForm } from "../../new-design/rows/row-form-context";
+import { RowFormLayout } from "../../new-design/rows/RowFormParts";
 import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 
@@ -17,7 +19,16 @@ export interface ListRowContentProps {
   readonly disabled?: boolean;
 }
 
-export function ListRowLayout({
+type ListRowLayoutProps = ListRowContentProps & {
+  readonly accessory?: ReactNode;
+  readonly tone?: "default" | "danger";
+};
+
+export function ListRowLayout(props: ListRowLayoutProps) {
+  return useRowForm() ? <RowFormLayout {...props} /> : <CardRowLayout {...props} />;
+}
+
+function CardRowLayout({
   icon,
   leading,
   label,
@@ -27,7 +38,7 @@ export function ListRowLayout({
   disabled,
   accessory,
   tone = "default",
-}: ListRowContentProps & { readonly accessory?: ReactNode; readonly tone?: "default" | "danger" }) {
+}: ListRowLayoutProps) {
   const { fontScale } = useWindowDimensions();
   const stackDetail = fontScale >= 1.5;
   return (

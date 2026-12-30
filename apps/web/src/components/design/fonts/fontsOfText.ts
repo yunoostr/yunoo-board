@@ -25,11 +25,11 @@ export const fontUses = (props: DesignProps): ReadonlyArray<FontUse> => {
   return [...new Map(uses.map((use) => [use.font?.face ?? use.name, use])).values()];
 };
 
-/** The imported fonts that texts of a file are written with, by name. */
+/** The imported fonts that texts and text styles of a file are written with, by name. */
 export function importedFontsOf(elements: Iterable<DesignElement>): ReadonlyArray<ImportedFont> {
   const found = new Map<string, ImportedFont>();
   for (const { type, props } of elements) {
-    if (type !== "text") continue;
+    if (type !== "text" && type !== "text-style") continue;
     for (const { font } of fontUses(props)) {
       if (font !== undefined && isImported(font)) found.set(font.asset, font);
     }

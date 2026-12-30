@@ -1,13 +1,16 @@
 import {
+  DESIGN_FORMAT,
   type DesignBotAtWork,
   type DesignElement,
   type DesignEvent,
   type DesignOperation,
   type DesignProps,
   type DesignReadVersionInput,
+  type DesignSubscribeInput,
   WS_METHODS,
 } from "@yunoo/contracts";
 import { patchDesignProps } from "@yunoo/shared/designElement";
+import { DESIGN_KEPT, DESIGN_LIBRARY } from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -17,13 +20,14 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { runStream } from "../rpc/client.ts";
+import { runStream, subscribe } from "../rpc/client.ts";
 import { EnvironmentSupervisor } from "../connection/supervisor.ts";
 import {
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
+  createEnvironmentSubscriptionAtomFamily,
 } from "./runtime.ts";
 
 export type DesignElements = ReadonlyMap<string, DesignElement>;
@@ -135,6 +139,9 @@ export function withDesignOperations(
       const { parentId } = operation;
       if (parentId !== null && isInDesignElement(next, parentId, element.id)) continue;
       put(element, { parentId: operation.parentId, order: operation.order });
+    } else if (operation.type === "delete" && element.parentId === DESIGN_LIBRARY) {
+      // What follows it still does.
+      put(element, { parentId: DESIGN_KEPT });
     } else if (operation.type === "delete") {
       const removed = new Set<string>([element.id]);
       for (const id of removed) {
@@ -150,12 +157,11 @@ export function createDesignEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
   /** The design file of a project or a thread, kept current by `design.subscribe`. */
-  const file = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+  const file = createEnvironmentSubscriptionAtomFamily(runtime, {
     label: "environment-data:design:file",
-    tag: WS_METHODS.designSubscribe,
     retryFailureOnNewSession: true,
-    transform: (events) =>
-      events.pipe(
+    subscribe: ({ target }: Pick<DesignSubscribeInput, "target">) =>
+      subscribe(WS_METHODS.designSubscribe, { target, format: DESIGN_FORMAT }).pipe(
         Stream.scan(() => NOTHING, followDesign),
         Stream.map((state) => state.file),
         Stream.filter((file) => file !== null),
@@ -219,7 +225,7 @@ export function createDesignEnvironmentAtoms<R, E>(
       staleTimeMs: VERSION_FRESH_MS,
       idleTtlMs: 60_000,
       execute: (input: DesignReadVersionInput) =>
-        runStream(WS_METHODS.designReadVersion, input).pipe(
+        runStream(WS_METHODS.designReadVersion, { ...input, format: DESIGN_FORMAT }).pipe(
           Stream.runFold(() => NOTHING, followDesign),
           Effect.map((state) => state.file),
         ),

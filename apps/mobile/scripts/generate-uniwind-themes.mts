@@ -10,6 +10,7 @@ import {
   DEFAULT_MOBILE_THEME_ID,
   type MobileThemeAppearance,
 } from "../src/lib/mobileTheme.ts";
+import { getNewDesignColors } from "../src/new-design/colors.ts";
 
 const APPEARANCES = ["light", "dark"] as const;
 const GENERATED_CSS_PATH = NodePath.resolve(import.meta.dirname, "../generated-uniwind-themes.css");
@@ -174,10 +175,17 @@ const adaptiveVariablesFor = (appearance: MobileThemeAppearance) =>
     ]),
   );
 
-const variablesFor = (themeId: BuiltInThemeId, appearance: MobileThemeAppearance) => ({
-  ...getMobileThemeVariables(themeId, appearance),
-  ...adaptiveVariablesFor(appearance),
-});
+const variablesFor = (
+  themeId: BuiltInThemeId | typeof DEFAULT_MOBILE_THEME_ID,
+  appearance: MobileThemeAppearance,
+) => {
+  const theme = getMobileThemeVariables(themeId, appearance);
+  return {
+    ...theme,
+    ...adaptiveVariablesFor(appearance),
+    ...getNewDesignColors(themeId, appearance, theme),
+  };
+};
 
 const renderVariant = (name: string, variables: Readonly<Record<string, string>>) => {
   const declarations = Object.entries(variables)
@@ -189,10 +197,7 @@ const renderVariant = (name: string, variables: Readonly<Record<string, string>>
 export const renderUniwindThemesCSS = () => {
   const variants = [
     ...APPEARANCES.map((appearance) =>
-      renderVariant(appearance, {
-        ...getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, appearance),
-        ...adaptiveVariablesFor(appearance),
-      }),
+      renderVariant(appearance, variablesFor(DEFAULT_MOBILE_THEME_ID, appearance)),
     ),
     ...BUILT_IN_THEME_IDS.flatMap((themeId) =>
       APPEARANCES.map((appearance) =>
