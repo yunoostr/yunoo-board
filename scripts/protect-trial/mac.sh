@@ -98,6 +98,14 @@ stand_in() {
 stand_in /opt/mac claude/1.0.0/claude 'echo 1.0.0'
 stand_in /opt/mac codex/1.0.0/bin/codex 'echo 1.0.0'
 job() { launchctl print system/org.yunoo.bots >/dev/null 2>&1; }
+# Kills what asked for the bots, and nothing of theirs: says each one, its parent and its account.
+# macOS reads no option after the pattern: one put there is a pattern too.
+kill_askers() {
+  asked=$(pgrep -U "$person" -f 'as-bots|PF_UNIX' | tr '\n' ' ')
+  [ -n "$asked" ] || return 0
+  ps -o pid=,ppid=,ruser=,command= -p "$(echo $asked | tr ' ' ',')" | cut -c1-60 | sed 's/^/kills /' | tee -a /tmp/killed
+  kill -KILL $asked
+}
 # Waits up to $1 seconds until the bots run nothing named $2, and says how long that took.
 ended_within() {
   /usr/bin/perl -MTime::HiRes=time,sleep -e 'my ($most, $name) = @ARGV; my $from = time;
@@ -204,8 +212,8 @@ as_person "head -c 60000000 /dev/urandom >/tmp/big"
 check "much goes through both ways, whole" "[ \"\$(as_person 'as-bots /bin/cat </tmp/big' | cksum)\" = \"\$(cksum </tmp/big)\" ]"
 as_person 'as-bots /bin/sh -c "sleep 311 & sleep 312"' &
 sleep 1
-asked=$(pgrep -f 'as-bots|PF_UNIX' -U "$person" | tr '\n' ' ')
-[ -z "$asked" ] || kill -KILL $asked
+: >/tmp/killed
+kill_askers
 ended_within 10 'sleep 31[12]'
 check "a command ends with what asked for it" "[ $? -eq 0 ]"
 wait
@@ -216,12 +224,12 @@ for one in $(seq 1 30); do
 done
 for try in $(seq 1 50); do
   pgrep -f 'as-bots|PF_UNIX' >/dev/null || break
-  asked=$(pgrep -f 'as-bots|PF_UNIX' -U "$person" | tr '\n' ' ')
-  [ -z "$asked" ] || kill -KILL $asked
+  kill_askers
   sleep 0.1
 done
 ended_within 10 'sleep 31[34]'
 check "and thirty do, even what ignores being asked to" "[ $? -eq 0 ]"
+check "(only what asked for them was killed)" "[ -s /tmp/killed ] && ! grep -v '^kills *[0-9]* *[0-9]* $person ' /tmp/killed"
 wait
 as_person 'RUN=yunoo-bot-hid-claude-1.scope as-bots /bin/sh -c "env -i /bin/sleep 321 & env -i /bin/sh -c \"sleep 322; :\"" >/dev/null 2>&1' &
 as_person 'RUN=yunoo-bot-other-claude-1.scope as-bots /bin/sleep 323' >/dev/null 2>&1 &
