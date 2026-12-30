@@ -31,6 +31,8 @@ import {
 } from "../../components/ComposerToolbar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
+import { useInFramePage } from "../../new-design/frame/new-frame-context";
+import { NdFade } from "../../new-design/NdFade";
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
 import {
   ComposerDictationCancelAction,
@@ -70,6 +72,7 @@ export function IssueCommentComposer(props: {
   readonly onFocusChange: (focused: boolean) => void;
 }) {
   const gt = useGT();
+  const inFramePage = useInFramePage();
   const registry = useContext(RegistryContext);
   const draftAtom = issueCommentDraftAtom(props.environmentId, props.issueUrl);
   const { audience, body: draft, posting } = useAtomValue(draftAtom);
@@ -218,20 +221,33 @@ export function IssueCommentComposer(props: {
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
-      className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-[12px]"}
+      className={
+        inFramePage
+          ? "bg-nd-canvas px-[12px]"
+          : Platform.OS === "android"
+            ? "bg-screen px-[12px]"
+            : "px-[12px]"
+      }
       style={{ paddingTop: 6, paddingBottom: props.bottomInset + COMPOSER_BOTTOM_GUTTER }}
     >
-      <View
-        className={
-          Platform.OS === "android"
-            ? "hidden"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
-        }
-        pointerEvents="none"
-      />
+      {inFramePage ? (
+        <View pointerEvents="none" className="absolute inset-x-0 top-0">
+          <NdFade edge="bottom" />
+        </View>
+      ) : (
+        <View
+          className={
+            Platform.OS === "android"
+              ? "hidden"
+              : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+          }
+          pointerEvents="none"
+        />
+      )}
       <View className="w-full self-center" style={{ maxWidth: props.contentMaxWidth }}>
         <ComposerSurface
           animateLayout={false}
+          flat={inFramePage}
           tone={props.audiences && audience === "internal" ? "warning" : undefined}
           style={{
             borderRadius: chrome.borderRadius,

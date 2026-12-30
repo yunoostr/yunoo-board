@@ -74,7 +74,7 @@ export function InboxList() {
       }}
     >
       <View style={{ paddingHorizontal: ND.gutter }}>
-        <PushPermissionRow />
+        <PushPermissionRow plain />
       </View>
       <InboxNotices inbox={inbox} />
       {waiting.map((entry) => (
