@@ -14,6 +14,7 @@ Shared vocabulary across Yunoo. Architecture and lifecycle constraints belong in
 | Worktree       | A separate Git checkout a thread can use instead of the project's main checkout.                  |
 | Thread         | The durable conversation and work history for a project. Survives provider process exits.         |
 | Turn           | One user-to-agent cycle (a run). Provider work can end before checkpoint and diff work settles.   |
+| Space          | An owner's grouping of bots, one per bot. See [spaces](#spaces).                                  |
 | Yunoo home     | The base data directory. Runtime state normally lives under its `userdata` directory.             |
 
 ## Orchestration
@@ -40,3 +41,21 @@ Shared vocabulary across Yunoo. Architecture and lifecycle constraints belong in
 | Runtime mode      | The thread's permission policy. See [permission modes](../user/permission-modes.md).                         |
 | Interaction mode  | How the agent approaches the task, such as planning. Separate from permission policy.                        |
 | Checkpoint        | A saved workspace state used for diffs and restore, stored as a hidden Git ref.                              |
+
+## Spaces
+
+The spaces of a server and which bot is in which are in its database
+([`Spaces.ts`](../../apps/server/src/bots/Spaces.ts)), not in the bots' folders, which their agents
+write. Changing them takes `settings:write`; no MCP tool does it.
+
+- One space is the default, made by the migration. It can't be deleted, and has the server's name
+  until it is given one. A bot with no row, or whose space is gone, is in it.
+- The rest is worked out from there by
+  [`spaces.ts`](../../packages/client-runtime/src/state/spaces.ts): a thread and its inbox items are
+  in the space of its bot, else in its own `spaceId`, else in that of the bot it was opened from; an
+  automation is in every space of the bots it wakes, else in the one it was made in.
+- Deleting a space rewrites none of what named it. Deleting a bot keeps its row, which tells where
+  its threads are; `Spaces.createBot` clears it when a new bot takes the id.
+- A client without the `spaces` capability on its server shows one space, under the server's name.
+  An app older than spaces shows every bot, and the server keeps each group's space when it saves
+  the order.

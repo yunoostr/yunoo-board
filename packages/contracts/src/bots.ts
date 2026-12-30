@@ -119,6 +119,12 @@ export const BotId = TrimmedNonEmptyString.check(
 ).pipe(Schema.brand("BotId"));
 export type BotId = typeof BotId.Type;
 
+/** A space of the owner's: see `spaces.ts`. Here, as what bots, threads and automations hold names one. */
+export const SpaceId = TrimmedNonEmptyString.check(Schema.isMaxLength(64)).pipe(
+  Schema.brand("SpaceId"),
+);
+export type SpaceId = typeof SpaceId.Type;
+
 /** Names the folder `skills/<name>` of a bot, so it follows the same rule as a bot id. */
 export const BotSkillName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(64),
@@ -309,6 +315,8 @@ export const BotCreateInput = Schema.Struct({
   effort: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
   permissions: Schema.optionalKey(RuntimeMode),
   skills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  /** The space it is made in; the default one when absent, or deleted meanwhile. */
+  spaceId: Schema.optionalKey(SpaceId),
 });
 export type BotCreateInput = typeof BotCreateInput.Type;
 
@@ -885,6 +893,11 @@ export type BotGroupId = typeof BotGroupId.Type;
 export const BotGroup = Schema.Struct({
   id: BotGroupId,
   name: BotName,
+  /**
+   * The space the group shows in. A save without it, as by an older app, keeps the one it had; a
+   * bot of another space the group still names shows outside any group, in its own space.
+   */
+  spaceId: Schema.optionalKey(SpaceId),
   botIds: BotIdList,
 });
 export type BotGroup = typeof BotGroup.Type;

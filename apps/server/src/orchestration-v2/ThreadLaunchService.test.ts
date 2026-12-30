@@ -34,6 +34,7 @@ import {
   TextGenerationError,
   VcsProcessExitError,
   VcsGitRefusedError,
+  SpaceId,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as HostProcess from "@yunoo/shared/HostProcess";
@@ -1694,7 +1695,11 @@ describe("where a bot's new thread works under protection", () => {
           commandId: CommandId.make("no-bot"),
           threadId,
           botId: null,
+          spaceId: SpaceId.make("shop"),
         });
+        // Written with the bot's leaving, so the thread is never without a space of its own.
+        const left = yield* threads.getThreadShell(threadId);
+        assert.deepStrictEqual([left?.spaceId, left?.botId], ["shop", undefined]);
         const retried = yield* launches
           .retryPreparation({
             commandId: CommandId.make("again"),
