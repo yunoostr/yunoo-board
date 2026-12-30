@@ -146,8 +146,8 @@ it("shows a bot's draft in the bot's space and under All, and one without a bot 
     const projectRef = scopeProjectRef(environmentId, ProjectId.make(id));
     initial.setProjectDraftThreadId(projectRef, DraftId.make(id), {
       threadId: ThreadId.make(id),
-      ...(botId === undefined ? {} : { botId }),
     });
+    if (botId !== undefined) initial.setDraftThreadContext(DraftId.make(id), { botId });
     initial.setPrompt(DraftId.make(id), prompt);
   };
   write("with-bot", "Order more clay", BotId.make("felix"));
