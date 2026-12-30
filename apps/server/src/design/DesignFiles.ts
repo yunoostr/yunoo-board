@@ -30,11 +30,10 @@ import {
   type ProjectId,
   ThreadId,
 } from "@yunoo/contracts";
-import { withoutCombinations } from "@yunoo/shared/designCombine";
 import { DESIGN_COPY } from "@yunoo/shared/designCopies";
 import { designFormatOf, drawnDesign } from "@yunoo/shared/designLibrary";
-import { withoutMasks } from "@yunoo/shared/designMask";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
+import { keepsDesignTrack } from "@yunoo/shared/designTracks";
 import { truncate } from "@yunoo/shared/String";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -98,10 +97,12 @@ import {
   type DesignWork,
   forgetOldDesign,
   HAND_WORK,
+  keptTrackWork,
   insertDesignVersion,
   readDesignAt,
   recordDesignVersion,
 } from "./designVersions.ts";
+import { forFormat } from "./plainNotes.ts";
 
 /** Who reads or changes a file. A bot acts from the thread its agent runs in. */
 export type DesignCaller =
@@ -832,11 +833,8 @@ const make = Effect.gen(function* () {
     }
 
     const plan = planned.success;
-    const format = operations.reduce(
-      (newest, operation) =>
-        operation.type === "create"
-          ? Math.max(newest, designFormatOf(operation.elementType))
-          : newest,
+    const format = plan.nodes.reduce(
+      (newest, { id, type }) => Math.max(newest, designFormatOf(type, plan.props.get(id))),
       file.format,
     );
     yield* saveFile(owner, { ...file, format }, revision, now);
@@ -984,9 +982,13 @@ const make = Effect.gen(function* () {
               () => refuse("conflict", "This thread's design file is now another one."),
             ),
           );
-    const work = yield* workOf(caller);
-    const commented = yield* commentedFor(caller);
     const { batchId, operations } = input;
+    // The version before still has the tracks, as they were last changed.
+    const work =
+      caller.type === "owner" && keepsDesignTrack(operations)
+        ? keptTrackWork(batchId)
+        : yield* workOf(caller);
+    const commented = yield* commentedFor(caller);
     return yield* save(
       owner,
       {
@@ -1288,11 +1290,13 @@ const make = Effect.gen(function* () {
     );
 
   /** A file for a client that reads up to `known`: past it, only the drawing, as it is seen. */
-  const shownIn = (known: number | undefined, { format, revision, elements }: DesignFile) => {
-    if (format <= (known ?? FIRST_FORMAT)) return elements;
-    const whole = drawnDesign(new Map(elements.map((element) => [element.id, element])), revision);
-    return withoutMasks(withoutCombinations(whole), whole);
-  };
+  const shownIn = (known: number | undefined, { format, revision, elements }: DesignFile) =>
+    format > (known ?? FIRST_FORMAT)
+      ? forFormat(
+          known ?? FIRST_FORMAT,
+          drawnDesign(new Map(elements.map((element) => [element.id, element])), revision),
+        )
+      : elements;
 
   const snapshot = (
     file: DesignFile,

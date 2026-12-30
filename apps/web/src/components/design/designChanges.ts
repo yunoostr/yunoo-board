@@ -9,9 +9,11 @@ import {
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
+import { isAttachedLine, isInDesignFlow } from "@yunoo/shared/designArrows";
 import { isDesignGroup, patchDesignProps } from "@yunoo/shared/designElement";
 import { autoLayoutOf, stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import { textStyleSettings } from "@yunoo/shared/designLibrary";
+import { isDesignNote, NEW_DESIGN_NOTE } from "@yunoo/shared/designNotes";
 import { type DesignSibling, placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
@@ -36,6 +38,7 @@ import {
   type DesignTree,
   designTree,
   layoutAround,
+  lineHolds,
   placeOf,
   spaceOf,
 } from "./designTree";
@@ -44,7 +47,7 @@ import { type DesignPoint, type DesignRect, drawnRect, type DesignSize } from ".
 type Operations = ReadonlyArray<DesignOperation>;
 
 export type DesignShapeTool = "rectangle" | "ellipse" | "line" | "arrow" | "polygon" | "star";
-export type DesignDrawTool = DesignShapeTool | "frame" | "text";
+export type DesignDrawTool = DesignShapeTool | "frame" | "text" | "note";
 
 export const moveOf = (
   { id, version, parentId }: DesignElement,
@@ -155,6 +158,10 @@ export function placeAll(
     const node = tree.nodes.get(id);
     if (node === undefined || (holder !== tree.page && !tree.nodes.has(holder))) continue;
     const { element } = node;
+    const { from, to } = lineHolds(tree, element);
+    // Both ends say where a line is. One that is free goes along, and its place is then all new.
+    const isAttached = isAttachedLine(element);
+    const isHeld = from !== null && to !== null && !("from" in more) && !("to" in more);
     const box = boxAt(spaceOf(tree, holder), place);
     // Compared as it would be written now, so rounding alone changes nothing.
     const before = boxAt(spaceOf(tree, element.parentId), placeOf(tree, node));
@@ -164,16 +171,20 @@ export function placeAll(
       "grow" in more && LENGTHS.includes(setting) && box[setting] !== element.props[setting];
     // A frame that lays out what it holds takes no place, and gave one that the file does not have.
     const isLaidOut =
-      element.props.hidden !== true && autoLayoutOf(tree.nodes.get(holder)?.element) !== null;
+      isInDesignFlow(element) && autoLayoutOf(tree.nodes.get(holder)?.element) !== null;
     const isLeaving = !isLaidOut && layoutAround(tree, element) !== null;
     const isUnsaid = (setting: PlaceSetting) =>
       isLeaving &&
       box[setting] !== (element.props[setting] ?? 0) &&
       !(isDesignGroup(element.type) && LENGTHS.includes(setting));
-    const changed = PLACE_SETTINGS.filter(
-      (setting) =>
-        !(isLaidOut && (setting === "x" || setting === "y")) &&
-        (box[setting] !== before[setting] || isFixed(setting) || isUnsaid(setting)),
+    const isMoved =
+      element.parentId !== holder ||
+      (!isHeld && PLACE_SETTINGS.some((setting) => box[setting] !== before[setting]));
+    const changed = PLACE_SETTINGS.filter((setting) =>
+      isAttached
+        ? isMoved && box[setting] !== (element.props[setting] ?? 0)
+        : !(isLaidOut && (setting === "x" || setting === "y")) &&
+          (box[setting] !== before[setting] || isFixed(setting) || isUnsaid(setting)),
     );
     const stretched = isLeaving ? stretchedSides(element, layoutAround(tree, element)) : [];
     const props = {
@@ -261,7 +272,7 @@ const looksOf = (tool: Exclude<DesignShapeTool, "line" | "arrow">): DesignProps 
 });
 
 export interface DesignDrawing {
-  readonly tool: Exclude<DesignDrawTool, "text">;
+  readonly tool: Exclude<DesignDrawTool, "text" | "note">;
   readonly id: string;
   readonly from: DesignPoint;
   /** Null for a click, which draws a usual size. */
@@ -331,6 +342,24 @@ export function newText(
     fills: solid(inkOn(tree, holder)),
   };
 }
+/** The same of a note, as wide as it is dragged. */
+export function newNote(
+  tree: DesignTree,
+  holder: string,
+  from: DesignPoint,
+  to: DesignPoint | null,
+): DesignProps {
+  const { x, y, width } = drawnIn(spaceOf(tree, holder), from, to, false);
+  return {
+    ...NEW_DESIGN_NOTE,
+    x,
+    y,
+    ...(to !== null && { width: Math.max(LEAST_NOTE, width) }),
+    fills: solid("#171717"),
+  };
+}
+/** Room for a word on each line. */
+const LEAST_NOTE = 80;
 /** The settings of a new text once it is typed. */
 export const typedText = (props: DesignProps, text: string): DesignProps => {
   const written = { ...props, runs: newRuns(text) };
@@ -434,7 +463,7 @@ const sidesOf = ({ width, height }: DesignSize, { x, y }: DesignHandle): DesignH
   y: height === 0 ? 0 : y,
 });
 
-/** An element dragged by a handle. A text held by its side takes the height it then needs. */
+/** An element dragged by a handle. A text held by its side takes the height it then needs, a note always. */
 export function resize(
   tree: DesignTree,
   id: string,
@@ -447,11 +476,17 @@ export function resize(
   if (node === undefined) return [];
   const { type, props } = node.element;
   const place = placeOf(tree, node);
-  const held = type === "path" ? sidesOf(place, handle) : handle;
+  const isNote = isDesignNote(node.element);
+  const held = isNote
+    ? { ...handle, y: 0 as const }
+    : type === "path"
+      ? sidesOf(place, handle)
+      : handle;
   if (held.x === 0 && held.y === 0) return [];
   const heightFor = type === "text" ? (width: number) => heightIn(props, width) : undefined;
-  const to = resizedPlace(place, held, by, keepsShape, heightFor, isExact);
-  const grow = held.y === 0 && !keepsShape ? "height" : "none";
+  const isInShape = keepsShape && !isNote;
+  const to = resizedPlace(place, held, by, isInShape, heightFor, isExact);
+  const grow = held.y === 0 && !isInShape ? "height" : "none";
   return placeSized(tree, id, { from: place, to, grow });
 }
 
@@ -466,6 +501,7 @@ export function sizeTo(
   const from = placeOf(tree, node);
   const isWidth = side === "width";
   if (element.type === "path" && from[side] === 0) return [];
+  if (isDesignNote(element) && !isWidth) return [];
   const width = isWidth ? length : from.width;
   const height = !isWidth
     ? length

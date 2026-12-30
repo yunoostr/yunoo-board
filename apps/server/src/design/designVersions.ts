@@ -12,6 +12,7 @@ import {
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
+import { withLineEnds } from "@yunoo/shared/designArrows";
 import { componentLook, DESIGN_COPY, readCopyPart } from "@yunoo/shared/designCopies";
 import {
   DESIGN_KEPT,
@@ -67,6 +68,13 @@ export const HAND_WORK: DesignWork = {
   title: Effect.succeed(null),
   sourceAt: null,
 };
+
+const KEPT_TRACK = "kept:";
+/** One track is kept, and the others deleted: a version of its own, which nothing goes on over. */
+export const keptTrackWork = (batchId: string): DesignWork => ({
+  ...HAND_WORK,
+  series: `${KEPT_TRACK}${batchId}`,
+});
 
 interface VersionRow {
   readonly id: string;
@@ -156,11 +164,13 @@ export const recordDesignVersion = Effect.fn("designVersions.record")(function* 
         (at - Date.parse(last.endedAt) > HAND_PAUSE_MS ||
           at - Date.parse(last.startedAt) > HAND_LENGTH_MS);
       // A request stays one version while others draw too, but nothing goes on over a restored
-      // version: what was there before it must stay in the list.
+      // version or a kept track: what was there before it must stay in the list.
       const since = yield* sql`
         SELECT 1 FROM design_versions
         WHERE file_id = ${fileId} AND first_revision > ${last.last}
-          AND (${work.isRequest ? 0 : 1} = 1 OR kind <> 'drawn')
+          AND (
+            ${work.isRequest ? 0 : 1} = 1 OR kind <> 'drawn' OR series LIKE ${`${KEPT_TRACK}%`}
+          )
         LIMIT 1
       `;
       if (!isOver && since.length === 0) {
@@ -460,6 +470,8 @@ export const designCopyOperations = (input: {
     if (source.type !== DESIGN_COPY || changed.has(source.id)) return element;
     return source.id === element.id ? source : [];
   });
+  const all = downwards(byParent(drawn), [seen.get(page.id)!]);
+  const copied = new Set<string>(all.map(({ id }) => id));
   // The screens of the new page open each other, not those of the page it was made from.
   const screens = new Set(
     drawn.filter(({ parentId }) => parentId === page.id).map(({ id }) => id as string),
@@ -467,7 +479,8 @@ export const designCopyOperations = (input: {
   const screenOf = (id: string) => (screens.has(id) ? copyId(id) : null);
   const { start, ...pageProps } = page.props;
   const newStart = typeof start === "string" ? screenOf(start) : null;
-  const propsOf = ({ type, props }: DesignElement) => {
+  const propsOf = (element: DesignElement) => {
+    const props = withLineEnds(element, (id) => (copied.has(id) ? copyId(id) : null));
     // The component is the one that is on its page.
     const {
       role: _role,
@@ -475,9 +488,9 @@ export const designCopyOperations = (input: {
       component,
       ...rest
     } = relinkedDesignProps(unlinkedDesignProps(props, isKnown), screenOf);
-    return type === DESIGN_COPY ? { ...rest, component: component! } : rest;
+    return element.type === DESIGN_COPY ? { ...rest, component: component! } : rest;
   };
-  return downwards(byParent(drawn), [seen.get(page.id)!]).map((element) => ({
+  return all.map((element) => ({
     type: "create",
     id: copyId(element.id),
     parentId: element.id === page.id ? null : copyId(element.parentId!),

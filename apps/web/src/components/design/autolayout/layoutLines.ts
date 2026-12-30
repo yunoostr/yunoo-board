@@ -1,4 +1,5 @@
 /** Where a frame that lays out what it holds has put it, line by line, and the room it leaves. */
+import { isInDesignFlow } from "@yunoo/shared/designArrows";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import { PAGE_SPACE, placeIn, uprightAround } from "../designGeometry";
@@ -20,7 +21,7 @@ export const rectInFrame = (node: DesignNode): DesignRect =>
 /** What takes a place in a frame, in the order it is laid out. */
 export const laidOutIn = (frame: DesignNode): ReadonlyArray<LaidOut> =>
   frame.children
-    .filter(({ element }) => element.props.hidden !== true)
+    .filter(({ element }) => isInDesignFlow(element))
     .map((node) => ({ id: node.element.id, rect: rectInFrame(node) }));
 
 /** The lines of a frame that goes on several: one that starts back to the left starts another. */

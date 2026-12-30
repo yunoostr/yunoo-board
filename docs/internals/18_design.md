@@ -308,7 +308,7 @@ back, what they have in common, or what an odd number of them cover.
   server refuses it in a combination. The path that flattening one leaves in a component has its name
   (`part`), so what copies say of it stays.
 - **Flattening writes that same path in the file** in the place of the combination, so nothing moves on
-  screen.
+  screen. The arrows that hang on it go to the path.
 
 ### Masks
 
@@ -322,6 +322,7 @@ A `mask` holds elements of any kind. One shape among them is not drawn, and cuts
 - **For the rest it is a group** (`isDesignGroup`). Removing the mask is Ungroup, so nothing is lost.
 - **Only what shows is under the pointer.** The shape itself is found through its layer, and then on
   the drawing for as long as it is selected.
+- **An arrow hangs on the whole mask**, as on a combination, and ends at the edges of its shape.
 - **It takes the file to format 4 too.** A client that asks for less gets a group with a frame around
   the shape, which cuts along straight sides (`withoutMasks`). A server without the `designMasks`
   capability gets a plain group (`drawnAlone`).
@@ -642,6 +643,40 @@ A component may have several states, such as normal and hovered
   Deleting it another way, as a bot does, keeps it for its copies as any deleted component.
 - **All the states stay together** when their frame is deleted and a copy still shows one of them.
 
+## Notes and arrows
+
+A note is a text with a color behind it (`note`), and an arrow is a line whose ends may hang on
+elements (`from`, `to`). Neither is a type of its own. The rules are in
+[`designNotes.ts`](../../packages/shared/src/designNotes.ts) and
+[`designArrows.ts`](../../packages/shared/src/designArrows.ts), what a hand does in
+[`designLines.ts`](../../apps/web/src/components/design/designLines.ts).
+
+- **A note is as tall as its words**, with room around them and a least height that follow the size of
+  its letters. Nobody sets its height.
+- **Where an arrow goes is worked out, never saved.** `routeLine` gives it from the places of what its
+  ends hang on, the same on the screen and on the server. So a box that moves writes nothing on its
+  arrows, and two people who move two boxes are never in conflict over the arrow between them.
+- **Its own place is for an end with nothing to hang on.** An end whose element is gone, or on another
+  page, is where that place says. Deleting an element therefore writes, in the same batch, where its
+  arrows are, and leaves `from` and `to` as they are: undoing hangs them on it again.
+- **An arrow takes no room**: a frame does not lay it out (`isInDesignFlow`), and it does not make
+  its group larger.
+- **It is in what holds both of its ends**, or a frame would cut it. An element that goes into another
+  frame takes its arrows along.
+- **An arrow between two parts of a component joins the parts of each copy.** The ids of its ends are
+  renamed wherever those of elements are: in a copy, a paste, a new state, a detached copy and a page
+  copied from a version (`withLineEnds`). A copy itself is one element to an arrow, not its parts.
+- **It hangs on a combination as a whole**, and is never in one, which holds only shapes. On the server
+  it stops at the edges of all the shapes, as the server combines nothing.
+- **It does not go around what is between its ends.**
+- **The first note, attached or curved line takes the file to format 5**, whether it is created or an
+  element becomes one. A client that asks for less gets a note as a frame with a text in it, and an
+  arrow as a straight line where it goes (`plainNotes.ts`), and may look at them only. One that reads
+  format 4 still gets combinations and masks (`forFormat`).
+- **A server without `designNotes`** is offered none of it: no note tool, and lines hang on nothing.
+- **A bot joins two elements by their ids or keys**, and gives no place (`arrows.ts` beside the tools).
+  The list says `a→b` for such a line.
+
 ## From screen to screen
 
 An element may open a screen when it is tapped, and "Try" goes through the screens of a page. The
@@ -665,6 +700,28 @@ screen of the computer in [`links/`](../../apps/web/src/components/design/links)
   under it, so quitting shows the same place. A tap opens the link of the nearest element around what
   is under the pointer. The keys have one button for each link, in reading order. When someone deletes
   the screen that is shown, the one before it is.
+
+## Tracks
+
+A bot that is asked for several directions draws them side by side, and one is kept or some are mixed.
+The panel's part is in [`tracks/`](../../apps/web/src/components/design/tracks).
+
+- **A track is a frame that the page itself holds, with one setting** (`track`: its idea, in a
+  sentence). Its title is its name. The setting is optional, so the file keeps its format. An app from
+  before shows plain frames. One track alone, or a hidden one, offers no choice and is not marked.
+- **Each track is a frame of its own**, drawn on its own. One that comes out empty or half drawn, or
+  that the server refuses, leaves the others as they are.
+- **Keeping one deletes the others and takes the mark away, in one change**: one undo brings all of it
+  back. A track the user locked is not deleted, and stays as a plain frame.
+- **That change is a version of its own** (`keepsDesignTrack`), even right after another change by the
+  same hand, and a bot still at its request goes on in another one. The version before it thus has every
+  track as it was last changed, for as long as versions are kept.
+- **A copy of a component that is a track is none**: `track` is left out like the other settings of the
+  frame alone.
+- **A request about the tracks is a message to the bot of the thread**, with one label for each track,
+  from left to right, so "the first" means the same to both. It waits for its turn behind the work in
+  progress. Without an answer from the server its words stay in the field, and the same message goes
+  again, which the server takes once. The words last as long as the window.
 
 ## What a bot draws with
 

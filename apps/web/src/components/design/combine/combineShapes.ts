@@ -18,6 +18,7 @@ import * as Struct from "effect/Struct";
 
 import { asOneBatch, holdTogether, movable, outermost, treeAfter } from "../designArrange";
 import { createAll, deleteOf, heldBy } from "../designChanges";
+import { goingOnTo } from "../designLines";
 import { entriesOf } from "../designPaint";
 import { type DesignNode, type DesignTree, isInside } from "../designTree";
 import { heldIn } from "./combinedNode";
@@ -88,7 +89,10 @@ export function flattenProblem({
     : null;
 }
 
-/** Puts a path that looks the same in the place of a combination and of its shapes. */
+/**
+ * Puts a path that looks the same in the place of a combination and of its shapes. The lines that hang
+ * on it go to the path.
+ */
 export function flatten(
   tree: DesignTree,
   node: DesignNode,
@@ -106,6 +110,7 @@ export function flatten(
   const part = isInComponent ? { part: element.id } : {};
   const props = { ...part, ...node.combined.node.element.props };
   return asOneBatch(tree, [
+    ...goingOnTo(tree, element.id, id),
     ...createAll(tree, holder, [{ id, type: "path", props }], index),
     deleteOf(element, seenRevision),
   ]);

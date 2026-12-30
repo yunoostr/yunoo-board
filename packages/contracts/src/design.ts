@@ -18,10 +18,11 @@ import { BotId } from "./bots.ts";
 
 /**
  * The newest format this version reads and writes: 2 has saved colors and text styles, 3 copies of
- * components, 4 combinations and masks. A file takes it with the first of them, so an older app goes
- * on changing the others. Raised only when an older version would misread a file.
+ * components, 4 combinations and masks, 5 notes and lines that bend or hang on elements. A file takes it
+ * with the first of them, so an older app goes on changing the others. Raised only when an older version
+ * would misread a file: a server refuses to write a newer format.
  */
-export const DESIGN_FORMAT = 4;
+export const DESIGN_FORMAT = 5;
 
 export const DESIGN_LIMITS = {
   operations: 500,
@@ -306,6 +307,8 @@ const PROPS = {
     preset: optional(Schema.String.check(Schema.isMaxLength(40))),
     /** A component is a frame that copies show. The components in a frame of variants are its states. */
     role: optional(Schema.Literals(["component", "variants"])),
+    /** The frame is one of several directions to choose from: its idea, in a sentence. */
+    track: optional(Schema.String.check(Schema.isMaxLength(300))),
   }),
   /**
    * A copy of a component: drawn as that frame is now, with what this one says instead. What it holds
@@ -354,6 +357,13 @@ const PROPS = {
     strokes: paint.strokes,
     start: optional(lineEnd),
     end: optional(lineEnd),
+    /**
+     * The elements its ends hang on. It then goes from one to the other wherever they are: its own box
+     * only says where an end is without one. See `@yunoo/shared/designArrows`.
+     */
+    from: optional(DesignElementId),
+    to: optional(DesignElementId),
+    curved: optional(Schema.Boolean),
   }),
   polygon: Schema.Struct({
     ...box,
@@ -408,6 +418,8 @@ const PROPS = {
     list: optional(Schema.Literals(["none", "bullet", "number"])),
     /** What grows with the text: its width, its height, or nothing. */
     grow: optional(Schema.Literals(["width", "height", "none"])),
+    /** The color of the note it is written on, which is as tall as the text. */
+    note: optional(OpaqueColor),
   }),
   /** A saved color, for `colorId` to name. Without `dark`, it is the same in dark frames. */
   color: Schema.Struct({ ...name, light: optional(OpaqueColor), dark: optional(OpaqueColor) }),

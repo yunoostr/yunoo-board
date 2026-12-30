@@ -18,13 +18,9 @@ const FILE = fileOf(
 );
 const cut = after(FILE, mask(treeOf(FILE), ["photo", "old", "round"], "mask", 1));
 const idsAt = (file: DesignElements, x: number, y: number, chosen: ReadonlyArray<string> = []) =>
-  nodesAt(
-    treeOf(file).top,
-    { x, y },
-    1,
-    () => false,
-    (id) => chosen.includes(id),
-  ).map(({ element }) => element.id);
+  nodesAt(treeOf(file).top, { x, y }, 1, { isChosen: (id) => chosen.includes(id) }).map(
+    ({ element }) => element.id,
+  );
 
 it("takes several elements with a shape among them", () => {
   const tree = treeOf(FILE);

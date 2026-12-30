@@ -17,8 +17,10 @@ import {
   showComponent,
 } from "@yunoo/shared/designCopies";
 import { DESIGN_KEPT, designColorMode, resolveDesign } from "@yunoo/shared/designLibrary";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import { designLinkOf, startScreen } from "@yunoo/shared/designScreens";
+import { keepsDesignTrack } from "@yunoo/shared/designTracks";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
@@ -156,7 +158,7 @@ import {
 import { DesignElementFields } from "./DesignElementFields";
 import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
-import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
+import { elementKind, NOTE, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
 import { layerName, textOf } from "./designText";
 import { DesignLibraryContext, designLibrary } from "./library/designLibrary";
 import { DesignLibraryPanel } from "./library/DesignLibraryPanel";
@@ -184,6 +186,7 @@ import {
 } from "./designView";
 import { DesignWelcome } from "./DesignWelcome";
 import { pointOfShare, uprightAround } from "./designGeometry";
+import { leftWhere } from "./designLines";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
 import "./fonts/designFontFiles";
 import { useFontWriter } from "./fonts/useFontWriter";
@@ -194,6 +197,9 @@ import { PENCIL_WIDTH, PencilBar } from "./pencil/PencilBar";
 import { MaskFields } from "./mask/MaskFields";
 import { canMask, mask } from "./mask/maskShapes";
 import { colorsIn } from "./style/designEntries";
+import { keepTrack, roomUnderTracks, tracksOf } from "./tracks/designTracks";
+import { TrackMarks } from "./tracks/TrackMarks";
+import { TrackRequestField } from "./tracks/TrackRequestField";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 import { useFollowedSides } from "./autolayout/DesignLayoutFields";
@@ -238,6 +244,7 @@ const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | und
   { tool: "hand", key: "h" },
   { tool: "frame", key: "f" },
   { tool: "text", key: "t" },
+  { tool: "note", key: "n" },
   { tool: "pen", key: "p" },
   { tool: "pencil", key: "p", shift: true },
   { tool: "comment", key: "c" },
@@ -264,6 +271,7 @@ export function DesignEditor({
   review,
 }: DesignEditorProps) {
   const gt = useGT();
+  const translated = useMessages();
   const target = messages?.design;
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<DesignSize | null>(null);
@@ -314,6 +322,7 @@ export function DesignEditor({
   const hasComponents = capabilities?.designComponents === true;
   const knowsCombinations = capabilities?.designCombine === true;
   const knowsMasks = capabilities?.designMasks === true;
+  const hasNotes = capabilities?.designNotes === true;
   const library = hasLibrary
     ? designLibrary(elements, designColorMode(seen, selected?.element.id ?? null))
     : null;
@@ -384,6 +393,7 @@ export function DesignEditor({
 
   const focusCanvas = () => canvas.current?.focus({ preventScroll: true });
   const chooseTool = (next: DesignTool) => {
+    if (next === "note" && !hasNotes) return;
     if (next === "comment") {
       if (!canComment) return;
       history?.onClose?.();
@@ -401,7 +411,9 @@ export function DesignEditor({
   const showAll = () =>
     move((view, within) => {
       const bounds = boundsOf(extents);
-      return bounds === null ? { x: 0, y: 0, zoom: 1 } : fitted(bounds, within);
+      return bounds === null || tree === null
+        ? { x: 0, y: 0, zoom: 1 }
+        : fitted(bounds, within, 1, roomUnderTracks(tree));
     });
   const showSelected = () => {
     const place = tree === null ? null : placeAround(tree, chosen);
@@ -522,12 +534,21 @@ export function DesignEditor({
     focusCanvas();
   };
   /** Deletes elements, once it is known what the copies of a state that goes show instead. */
+  const sendDeletion = (operations: ReadonlyArray<DesignOperation>) => {
+    const [lost] = lostStates(saved, operations);
+    if (lost !== undefined) return setLosing({ operations, lost });
+    if (!send(operations, false) || !keepsDesignTrack(operations) || history === undefined) return;
+    toastManager.add(
+      stackedThreadToast({
+        type: "success",
+        title: gt`This track is kept`,
+        description: gt`What left the page is in the history.`,
+      }),
+    );
+  };
   const remove = (ids: ReadonlyArray<string>) => {
     if (tree === null || !canEdit) return;
-    const operations = ownOperations(saved, deleteAll(tree, ids, revision));
-    const [lost] = lostStates(saved, operations);
-    if (lost === undefined) send(operations, false);
-    else setLosing({ operations, lost });
+    sendDeletion(ownOperations(saved, deleteAll(tree, ids, revision)));
   };
   /** The file may have changed while the question was open: who shows what is read again. */
   const removeLosing = (instead: string) => {
@@ -541,9 +562,7 @@ export function DesignEditor({
       now === undefined
         ? losing.operations
         : replaceStates(saved, losing.operations, now.lost, instead);
-    const [next] = lostStates(saved, operations);
-    if (next === undefined) send(operations, false);
-    else setLosing({ operations, lost: next });
+    sendDeletion(operations);
   };
   const deleteSelected = () => remove(selectedIds);
   /** On the page that is open, or at `place`, for a copy that had to wait for its files. */
@@ -562,6 +581,7 @@ export function DesignEditor({
             return component !== undefined && isDesignComponent(component);
           }
         : null,
+      hasNotes,
     );
     const sent = knowsCombinations && knowsMasks ? operations : drawnAlone(on, operations);
     if (!change(sent) || !isHere || (place !== undefined && isBusy())) return;
@@ -862,7 +882,8 @@ export function DesignEditor({
   };
   const write: DesignCanvasProps["onWrite"] = ({ holder, id, props, revision, text, isKept }) => {
     if (tree === null || !canEdit) return;
-    const isEmpty = text.trim() === "";
+    // A note without a word is still a sheet on the drawing.
+    const isEmpty = text.trim() === "" && !isDesignNote({ type: "text", props });
     if (id === null) {
       if (isEmpty) return;
       const newId = randomUUID();
@@ -876,7 +897,11 @@ export function DesignEditor({
     if (element === undefined || text === textOf(props)) return;
     // Emptied, it goes, unless someone changed it since it was opened. One in a copy only says nothing.
     const isGone = isEmpty && readCopyPart(id) === null;
-    change(isGone ? [deleteOf(element, revision)] : retype(tree, id, props, isEmpty ? "" : text));
+    change(
+      isGone
+        ? [...leftWhere(tree, (each) => each === id), deleteOf(element, revision)]
+        : retype(tree, id, props, isEmpty ? "" : text),
+    );
   };
 
   const pageActions: DesignPageActions = {
@@ -925,6 +950,16 @@ export function DesignEditor({
     },
   };
 
+  const tracks = tree === null ? [] : tracksOf(tree);
+  /** The bot can be asked about the tracks, while the hands are on nothing else. */
+  const isAsking =
+    tracks.length > 0 &&
+    canEdit &&
+    messages?.canPointAt === true &&
+    reviewBar === null &&
+    crop.open === null &&
+    (tool === "select" || tool === "hand") &&
+    pen.state === null;
   const screens = tree === null ? [] : screensOf(tree).map(({ element }) => element);
   const start = startScreen(page ?? undefined, screens);
   /** What the page holds that the selected element is in, when a tap on that one may open a screen. */
@@ -1137,6 +1172,7 @@ export function DesignEditor({
             placeOnDrawing={copyPart === null ? placeOnDrawing : undefined}
             images={images.fields}
             onFont={writeWithFont}
+            hasNotes={hasNotes}
           />
         )}
       </div>
@@ -1314,6 +1350,7 @@ export function DesignEditor({
               crop={crop.open}
               onOpenImage={crop.start}
               canEdit={canEdit}
+              canAttach={hasNotes}
               size={size}
               onResize={setSize}
               onSelect={(ids) => {
@@ -1342,6 +1379,17 @@ export function DesignEditor({
               onPoint={(id, point) => onPoint(id && copyOf(id), point)}
               renderPins={(drawnTree) => (
                 <>
+                  <TrackMarks
+                    tree={drawnTree}
+                    onKeep={
+                      tree === null || !canEdit || isCommenting || pen.state !== null
+                        ? null
+                        : (id) => {
+                            sendDeletion(keepTrack(tree, id, revision));
+                            focusCanvas();
+                          }
+                    }
+                  />
                   {isCommenting || pen.state !== null ? null : (
                     <LinkMarks
                       tree={drawnTree}
@@ -1445,6 +1493,15 @@ export function DesignEditor({
                   </Button>
                 </div>
               ) : null}
+              {isAsking && file !== null && page !== null && messages !== undefined ? (
+                <TrackRequestField
+                  environmentId={environmentId}
+                  pageId={page.id}
+                  messages={messages}
+                  ids={tracks.map(({ element }) => element.id)}
+                  elements={file.elements}
+                />
+              ) : null}
               {crop.open === null && canEdit && (tool === "pen" || pen.state !== null) ? (
                 <PenBar pen={pen} onUsed={focusCanvas} />
               ) : null}
@@ -1522,6 +1579,16 @@ export function DesignEditor({
                     disabled={!canEdit}
                     onClick={() => chooseTool("text")}
                   />
+                  {hasNotes ? (
+                    <ToolButton
+                      icon={NOTE.icon}
+                      label={translated(NOTE.label)}
+                      shortcut="N"
+                      active={tool === "note"}
+                      disabled={!canEdit}
+                      onClick={() => chooseTool("note")}
+                    />
+                  ) : null}
                   {images.tool}
                   {hasCommentTool ? (
                     <>

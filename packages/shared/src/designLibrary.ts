@@ -10,6 +10,8 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 
+import { isRoutedLine, withLineEnds } from "./designArrows.ts";
+import { isDesignNote } from "./designNotes.ts";
 import { DESIGN_COPY, expandDesignCopies, readCopyPart } from "./designCopies.ts";
 
 type Json = DesignProps[string];
@@ -33,15 +35,12 @@ export const isDesignShelf = (id: string | null): boolean =>
 const SAVED: ReadonlyArray<string> = ["color", "text-style"];
 /** Whether elements of this type stand on a shelf, and nowhere else. */
 export const isSavedDesign = (type: string): boolean => SAVED.includes(type);
-/** The format that a file needs to hold an element of this type. */
-export const designFormatOf = (type: string): number =>
-  type === "combination" || type === "mask"
-    ? 4
-    : type === DESIGN_COPY
-      ? 3
-      : isSavedDesign(type)
-        ? 2
-        : 1;
+/** The format that a file needs to hold an element of this type, with these settings. */
+export const designFormatOf = (type: string, props: DesignProps = {}): number => {
+  if (isDesignNote({ type, props }) || isRoutedLine({ type, props })) return 5;
+  if (type === "combination" || type === "mask") return 4;
+  return type === DESIGN_COPY ? 3 : isSavedDesign(type) ? 2 : 1;
+};
 
 export type DesignColorMode = "light" | "dark";
 
@@ -253,6 +252,7 @@ export function drawnDesign(elements: Elements, revision: number): ReadonlyArray
   };
   return [...seen.values()].filter(isOnPage).map((element) => ({
     ...element,
+    props: withLineEnds(element, plainId),
     id: plainId(element.id),
     parentId: element.parentId && plainId(element.parentId),
     version: revision,

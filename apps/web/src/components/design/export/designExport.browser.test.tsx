@@ -572,6 +572,40 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       hidden: true,
     }),
   ],
+  // Lines go where the boxes are, whatever place they have of their own.
+  notes: [
+    board("notes"),
+    element("a", "text", "notes", {
+      ...at(14, 14, 110, 104),
+      ...words("Ask the baker first", { fontSize: 14, lineHeight: 1.4, grow: "height" }),
+      note: "#f6d978",
+    }),
+    element("bb", "rectangle", "notes", {
+      ...at(190, 30, 80, 50),
+      fills: fill("#ffffff"),
+      strokes: stroke("#112233", 2),
+    }),
+    element("ccc", "ellipse", "notes", { ...at(180, 130, 90, 50), fills: fill("#ffb400") }),
+    element("dddd", "line", "notes", {
+      from: "a",
+      to: "bb",
+      end: "arrow",
+      strokes: stroke("#112233", 2),
+    }),
+    element("eeeee", "line", "notes", {
+      from: "a",
+      to: "ccc",
+      start: "arrow",
+      end: "arrow",
+      curved: true,
+      strokes: stroke("#0b5c5c", 3),
+    }),
+    element("ffffff", "line", "notes", {
+      from: "bb",
+      to: "ccc",
+      strokes: stroke("#ff5a46", 2, { style: "dashed" }),
+    }),
+  ],
   layers: [
     board("layers", { corners: round(24) }),
     element("a", "rectangle", "layers", {

@@ -1,5 +1,7 @@
 /** Where the parts of a drawing leave something to see, and which of them do. */
 import { isDesignGroup } from "@yunoo/shared/designElement";
+import { isDesignNote } from "@yunoo/shared/designNotes";
+import { designPathBounds } from "@yunoo/shared/designPath";
 import { fittedRadii } from "@yunoo/shared/designShapes";
 
 import {
@@ -39,7 +41,10 @@ function ownInk(node: DesignNode, { texts, paths }: Measured): ReadonlyArray<Des
   const own = { x: 0, y: 0, width: box.width, height: box.height };
   switch (type) {
     case "text":
-      return (texts.get(id)?.pieces ?? []).map(({ ink }) => ink);
+      return [
+        ...(isDesignNote(element) ? [own] : []),
+        ...(texts.get(id)?.pieces ?? []).map(({ ink }) => ink),
+      ];
     case "path": {
       const path = paths.get(id);
       const widths = strokesOf(props.strokes).map(({ width }) => pathStrokeReach(width));
@@ -67,7 +72,9 @@ function ownInk(node: DesignNode, { texts, paths }: Measured): ReadonlyArray<Des
         const past = type === "line" && style === "dotted" ? width / 2 : 0;
         return [grown(reach, past, past)];
       });
-      return [own, ...strokes];
+      const curve = node.curve === undefined ? null : designPathBounds(node.curve);
+      const widest = Math.max(0, ...strokesOf(props.strokes).map(({ width }) => width));
+      return [own, ...(curve === null ? [] : [grown(curve, widest / 2, widest / 2)]), ...strokes];
     }
     default:
       return [];
@@ -233,7 +240,7 @@ export function shownParts(drawing: DesignNode, measured: Measured): ShownParts 
       hasBlurBehind ||= effectStyle(type, props.effects, "").backdropFilter !== undefined;
       isTextCut ||=
         type === "text" &&
-        ink.some((rect) => {
+        (measured.texts.get(element.id)?.pieces ?? []).some(({ ink: rect }) => {
           const { whole, left } = shareIn(rect, within?.region);
           return left < whole * WHOLE;
         });

@@ -245,6 +245,7 @@ export const make = Effect.gen(function* () {
       designComponents: true,
       designCombine: true,
       designMasks: true,
+      designNotes: true,
       appSignIn: true,
       botLooks: true,
       botProtection: true,

@@ -8,8 +8,9 @@ import {
   type DesignProps,
   type OrchestrationV2ThreadShell,
 } from "@yunoo/contracts";
+import { isAttachedLine, withLineEnds } from "@yunoo/shared/designArrows";
 import { DESIGN_COPY } from "@yunoo/shared/designCopies";
-import { designHoldProblem } from "@yunoo/shared/designElement";
+import { designHoldProblem, mergeDesignProps } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { DESIGN_LIBRARY, isSavedDesign, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
@@ -25,6 +26,7 @@ import * as DesignGestures from "../../../design/DesignGestures.ts";
 import { restartStopRequested } from "../../../orchestration-v2/RestartContinuation.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
+import { followedInto, holderOfEnds, isHeld, leftWhere, rehung, wrongEnd } from "./arrows.ts";
 import {
   assetsIn,
   fromBotSettings,
@@ -368,6 +370,56 @@ const noteOf = (texts: string, isGiven: boolean) =>
     ? `This server cannot measure text: the size of ${texts} was estimated to read the order of what it holds. See with design_list that the order is right.`
     : `What it holds stays where it was, as far as this server can tell: it cannot measure text, and the size of ${texts} was estimated. Tell the user that places may be a little off.`;
 
+const HELD =
+  "Both ends of this line hang on elements, so it goes where they are. Move these, or set from or to to another one, or to null.";
+
+/** What a bot sets on a line with where it then goes, or why it cannot. */
+function lineChange(
+  seen: ReadonlyMap<string, DesignElement>,
+  line: DesignElement,
+  patch: DesignProps,
+): DesignProps | string {
+  const get = (id: string) => seen.get(id);
+  const next = { ...line, props: mergeDesignProps(line.props, patch) };
+  const why = wrongEnd(get, next);
+  if (why !== undefined && (patch.from !== undefined || patch.to !== undefined)) return why;
+  const isPlaced = ["x", "y", "width", "rotation"].some((setting) => patch[setting] !== undefined);
+  return isPlaced && isHeld(get, next) ? HELD : rehung(seen, line, patch);
+}
+
+/** The settings of a line with the ids of the elements that its ends name by key. */
+const withEndsOf = (settings: DesignProps, ids: ReadonlyMap<string, string>): DesignProps =>
+  withLineEnds({ type: "line", props: settings }, (end) => ids.get(end) ?? end);
+
+const withoutNulls = (props: DesignProps): DesignProps =>
+  Object.fromEntries(Object.entries(props).filter(([, value]) => value !== null));
+
+/**
+ * A change, with what it makes of the lines around it. Where the bot may not touch these, the change
+ * is made alone: they still go where their ends are.
+ */
+const applyWithLines = <E extends { readonly _tag: string }, R>(
+  apply: (
+    id: DesignElementId,
+    operations: ReadonlyArray<DesignOperation>,
+    gesture: DesignGestures.DesignGesture["gesture"],
+  ) => Effect.Effect<number, E | DesignToolFailure, R>,
+  id: DesignElementId,
+  operations: ReadonlyArray<DesignOperation>,
+  lines: ReadonlyArray<DesignOperation>,
+  gesture: DesignGestures.DesignGesture["gesture"],
+) =>
+  apply(id, [...operations, ...lines], gesture).pipe(
+    Effect.catchIf(
+      (error) =>
+        lines.length > 0 &&
+        error._tag === "DesignToolFailure" &&
+        "code" in error &&
+        error.code === "capability_denied",
+      () => apply(id, operations, gesture),
+    ),
+  );
+
 const handlers = {
   design_list: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
@@ -419,9 +471,11 @@ const handlers = {
   design_create: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { elements: there, tree, saved: before } = yield* bot.read;
+      const first = yield* bot.read;
+      const { elements: there, tree, saved: before } = first;
       /** With those of this call, for a copy of a component that comes before it. */
       const soFar = new Map(before);
+      const get = (id: string) => soFar.get(id);
       const total = input.elements.length;
       const nameOf = (at: number) => {
         const { key } = input.elements[at]!;
@@ -445,7 +499,7 @@ const handlers = {
         const wrong = (message: string) =>
           refuse("invalid_request", `Nothing was drawn. ${nameOf(at)}: ${message}`);
         const { props: attached, added } = yield* bot
-          .attach(settings ?? {})
+          .attach(type === "line" ? withEndsOf(settings ?? {}, idOfKey) : (settings ?? {}))
           .pipe(Effect.mapError(({ message }) => wrong(message)));
         const start =
           type === "page" && typeof attached.start === "string" ? attached.start : undefined;
@@ -503,7 +557,14 @@ const handlers = {
                 savedStylesIn(saved),
               );
         if (Result.isFailure(props)) return yield* wrong(props.failure);
-        soFar.set(id, { ...element, props: props.success });
+        const drawn = { ...element, props: props.success };
+        if (isAttachedLine(drawn)) {
+          const holder = parent === undefined ? holderOfEnds(get, drawn) : undefined;
+          const line = { ...drawn, parentId: holder ?? drawn.parentId };
+          const why = wrongEnd(get, line);
+          if (why !== undefined) return yield* wrong(why);
+          soFar.set(id, line);
+        } else soFar.set(id, drawn);
         if (key !== undefined) idOfKey.set(key, id);
         const isSaved = isSavedDesign(type);
         if (isSaved && parent !== undefined && parent !== DESIGN_LIBRARY) {
@@ -543,14 +604,24 @@ const handlers = {
       for (const [at, { type, key, parent, before }] of input.elements.entries()) {
         const draw = Effect.gen(function* () {
           // Read again each time: someone else draws too.
-          const now = at === 0 ? tree : (yield* bot.read).tree;
+          const file = at === 0 ? first : yield* bot.read;
+          const now = file.tree;
+          const id = ids[at]!;
+          const line = isAttachedLine({ type, props: stored[at]! }) ? soFar.get(id)! : undefined;
+          const holder =
+            line === undefined || before !== undefined ? undefined : holderOfEnds(now.get, line);
           const place = yield* Effect.fromResult(
             placeFor(now, type, {
-              parent: parent === undefined ? undefined : (idOf.get(parent) ?? parent),
+              parent: parent === undefined ? holder : (idOf.get(parent) ?? parent),
               before: before === undefined ? undefined : (idOf.get(before) ?? before),
             }),
           );
-          const id = ids[at]!;
+          const props =
+            line === undefined
+              ? stored[at]!
+              : withoutNulls(
+                  rehung(file.seen, { ...line, parentId: place.parentId, props: {} }, stored[at]!),
+                );
           const version = yield* bot.apply(
             id,
             [
@@ -560,7 +631,7 @@ const handlers = {
                 parentId: place.parentId,
                 order: place.order,
                 elementType: type,
-                props: stored[at]!,
+                props,
               },
               ...place.moves,
             ],
@@ -593,7 +664,7 @@ const handlers = {
         yield* bot.apply(DesignElementId.make(input.id), [], "point", answer);
         return { version: input.version };
       }
-      const { element, elements, tree, saved } = yield* bot.readAt(input);
+      const { element, elements, tree, saved, seen } = yield* bot.readAt(input);
       const attached = yield* bot.attach(input.settings);
       const copy = element.type === DESIGN_COPY ? saved.get(element.id) : undefined;
       const known = {
@@ -622,6 +693,10 @@ const handlers = {
       if (settings.length === 0) {
         return yield* refuse("invalid_request", "Name at least one setting to change.");
       }
+      const line = element.type === "line" ? lineChange(seen, element, props.success) : undefined;
+      if (typeof line === "string") {
+        return yield* refuse("invalid_request", `Nothing was changed. ${line}`);
+      }
       // What a copy holds is its component's: there is nothing in it to put in order.
       const layout =
         copy === undefined ? layoutChange(tree, elements, element, props.success) : undefined;
@@ -640,7 +715,7 @@ const handlers = {
             expectedVersion: input.version,
             props: {
               ...layout?.props,
-              ...withoutMeasured(element.type, element.props, props.success),
+              ...(line ?? withoutMeasured(element.type, element.props, props.success)),
             },
           },
           ...(layout?.operations ?? []),
@@ -667,8 +742,11 @@ const handlers = {
   design_move: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { element, elements, tree, saved } = yield* bot.readAt(input);
+      const { element, elements, tree, saved, seen } = yield* bot.readAt(input);
       const { x, y, parent, before } = input;
+      if ((x !== undefined || y !== undefined) && isHeld(tree.get, element)) {
+        return yield* refuse("invalid_request", `Nothing was changed. ${HELD}`);
+      }
       const operations: Array<DesignOperation> = [];
       let holder = element.parentId;
       if (parent !== undefined || before !== undefined) {
@@ -722,7 +800,30 @@ const handlers = {
       if (operations.length === 0) {
         return yield* refuse("invalid_request", "Say where to: x, y, parent or before.");
       }
-      return { version: yield* bot.apply(element.id, operations, "move") };
+      const update = operations.find((operation) => operation.type === "update");
+      const moved = operations.find((operation) => operation.type === "move");
+      const followed =
+        moved === undefined || holder === element.parentId
+          ? []
+          : followedInto(
+              seen,
+              new Map([
+                ...seen,
+                [
+                  element.id,
+                  {
+                    ...seen.get(element.id)!,
+                    parentId: holder,
+                    order: moved.order,
+                    props: mergeDesignProps(seen.get(element.id)!.props, update?.props ?? {}),
+                  },
+                ],
+              ]),
+              element.id,
+            );
+      return {
+        version: yield* applyWithLines(bot.apply, element.id, operations, followed, "move"),
+      };
     }),
   ),
   design_delete: McpToolAccess.actsAsCaller((input) =>
@@ -738,7 +839,8 @@ const handlers = {
           element: elementForBot(file, element),
         });
       }
-      yield* bot.apply(
+      yield* applyWithLines(
+        bot.apply,
         element.id,
         [
           {
@@ -748,6 +850,7 @@ const handlers = {
             seenRevision: revision,
           },
         ],
+        leftWhere(file.seen, element.id),
         "grab",
       );
       return { deleted: 1 + (holds?.count ?? 0) };

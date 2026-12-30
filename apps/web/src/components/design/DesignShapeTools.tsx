@@ -1,5 +1,6 @@
 import type { DesignElement } from "@yunoo/contracts";
 import { holdsDesignStates, isDesignComponent, isDesignCopy } from "@yunoo/shared/designCopies";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import { msg, type Msg, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
@@ -19,6 +20,7 @@ import {
   SquareIcon,
   SquaresUniteIcon,
   StarIcon,
+  StickyNoteIcon,
   TypeIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -86,7 +88,13 @@ const COPY: Kind = {
 };
 const UNKNOWN: Kind = { label: msg({ context: "of a drawing" })`Element`, icon: ShapesIcon };
 
+export const NOTE: Kind = {
+  label: msg({ context: "a sheet of color with words on it, in a drawing" })`Note`,
+  icon: StickyNoteIcon,
+};
+
 export function elementKind(element: DesignElement): Kind {
+  if (isDesignNote(element)) return NOTE;
   if (isDesignComponent(element) || holdsDesignStates(element)) return COMPONENT;
   if (isDesignCopy(element)) return COPY;
   const { type, props } = element;

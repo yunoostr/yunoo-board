@@ -1,5 +1,6 @@
 /** Turning a frame into one that lays out what it holds, and back, and what each element's size follows. */
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { isInDesignFlow } from "@yunoo/shared/designArrows";
 import { isDesignGroup } from "@yunoo/shared/designElement";
 import {
   autoLayoutOf,
@@ -13,6 +14,7 @@ import {
   stretchedSides,
   unstretched,
 } from "@yunoo/shared/designLayout";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 
 import { asOneBatch, holdTogether, treeAfter } from "../designArrange";
@@ -24,7 +26,8 @@ type Operations = ReadonlyArray<DesignOperation>;
 const LENGTHS = { horizontal: "width", vertical: "height" } as const;
 const SIDES = ["horizontal", "vertical"] as const;
 
-const isShown = ({ element }: DesignNode) => element.props.hidden !== true;
+/** Whether the frame that holds it gives it a place. */
+const isShown = ({ element }: DesignNode) => isInDesignFlow(element);
 /** What a hand leaves when it puts something straight, in degrees. */
 const TILT = 5;
 const isTilted = ({ box }: DesignNode) =>
@@ -169,6 +172,11 @@ export function sizingsFor(
 ): ReadonlyArray<DesignSizing> {
   const isInLayout = layoutAround(tree, element) !== null;
   const { type, props } = element;
+  // It is as tall as its words, in a width of its own.
+  if (isDesignNote(element)) {
+    if (side === "vertical") return ["hug"];
+    return isInLayout ? ["fixed", "fill"] : ["fixed"];
+  }
   const canHug = autoLayoutOf(element) !== null || (type === "text" && isInLayout);
   // A line of words becomes a paragraph when its frame gives its width.
   const filled = type === "text" ? { ...element, props: { ...props, grow: "height" } } : element;
