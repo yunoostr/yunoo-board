@@ -19,13 +19,18 @@ import { issueEnvironment, refreshIssueLists } from "~/state/issues";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { ComposerSurface } from "../chat/ComposerSurface";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { CommentField } from "../new-design/ticket/CommentField";
 import { readableFailure } from "../pullRequest/pullRequestDetail.logic";
 import { Button } from "../ui/button";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 
-/** The thread composer's card, floating over the issue's timeline, with a comment as its message. */
+/**
+ * The thread composer's card, floating over the issue's timeline, with a comment as its message. The
+ * new design has it in the page, under the last comment.
+ */
 export function IssueCommentComposer({
   environmentId,
   reference,
@@ -42,6 +47,7 @@ export function IssueCommentComposer({
   audiences: boolean;
 }) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const registry = useContext(RegistryContext);
   const draftAtom = issueCommentDraftAtom(environmentId, issueUrl);
   const { audience, body, posting: submitting } = useAtomValue(draftAtom);
@@ -93,6 +99,52 @@ export function IssueCommentComposer({
   const submitDisabled =
     speech.preparing || (body.trim().length === 0 && !speech.blocksSubmission) || locked;
 
+  const audienceMenu = audiences ? (
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button type="button" size="xs" variant="ghost" className="mr-auto" disabled={locked} />
+        }
+      >
+        {audience === "internal" ? gt`Internal note` : gt`Reply to customer`}
+        <ChevronDownIcon aria-hidden className="size-3" />
+      </MenuTrigger>
+      <MenuPopup align="start">
+        <MenuRadioGroup
+          value={audience}
+          onValueChange={(audience: IssueCommentAudience) =>
+            editIssueCommentDraft(registry, draftAtom, { audience })
+          }
+        >
+          <MenuRadioItem value="internal" closeOnClick>
+            {gt`Internal note`}
+          </MenuRadioItem>
+          <MenuRadioItem value="public" closeOnClick>
+            {gt`Reply to customer`}
+          </MenuRadioItem>
+        </MenuRadioGroup>
+      </MenuPopup>
+    </Menu>
+  ) : null;
+  if (framed) {
+    return (
+      <CommentField
+        textareaRef={textareaRef}
+        value={body}
+        onChange={setBody}
+        onSubmit={submitAfterDictation}
+        speech={speech}
+        locked={locked}
+        sending={submitting}
+        submitDisabled={submitDisabled}
+        label={gt`Add a comment`}
+        placeholder={blocked ?? gt`Write a comment`}
+        highlighted={audiences && audience === "internal"}
+        options={audienceMenu}
+      />
+    );
+  }
+
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3">
       <ComposerSurface.Shell className="pointer-events-auto">
@@ -136,39 +188,7 @@ export function IssueCommentComposer({
               }}
             />
             <div className="flex flex-wrap items-center justify-end gap-2 px-2.5 pb-2.5">
-              {audiences ? (
-                <Menu>
-                  <MenuTrigger
-                    render={
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        className="mr-auto"
-                        disabled={locked}
-                      />
-                    }
-                  >
-                    {audience === "internal" ? gt`Internal note` : gt`Reply to customer`}
-                    <ChevronDownIcon aria-hidden className="size-3" />
-                  </MenuTrigger>
-                  <MenuPopup align="start">
-                    <MenuRadioGroup
-                      value={audience}
-                      onValueChange={(audience: IssueCommentAudience) =>
-                        editIssueCommentDraft(registry, draftAtom, { audience })
-                      }
-                    >
-                      <MenuRadioItem value="internal" closeOnClick>
-                        {gt`Internal note`}
-                      </MenuRadioItem>
-                      <MenuRadioItem value="public" closeOnClick>
-                        {gt`Reply to customer`}
-                      </MenuRadioItem>
-                    </MenuRadioGroup>
-                  </MenuPopup>
-                </Menu>
-              ) : null}
+              {audienceMenu}
               <TextFieldSpeechControls speech={speech} disabled={locked} />
               <button
                 type="submit"
