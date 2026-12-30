@@ -1455,6 +1455,7 @@ function ThreadDetailBody(
     topInset: navigationHeaderHeight,
     bottomInset: combinedContentInsetEndAdjustment,
     room: pendingUserInputMaxHeight,
+    roomOverField: waitPanelRoom,
     fieldInset: composerBottomInset + THREAD_COMPOSER_BOTTOM_GUTTER,
   });
   // A jump this thread never reached lets go when it closes.

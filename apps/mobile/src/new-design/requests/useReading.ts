@@ -112,9 +112,11 @@ export function useReading(props: {
       lookLater();
       return;
     }
+    // A block still to come moves what is under it: what is on screen counts once all is drawn.
+    if (drawing.current > 0) return;
     const seen = seeMore(seenSoFar(), now);
     progress.current = { id, seen };
-    if (isRead(seen) && drawing.current === 0) setReadId(id);
+    if (isRead(seen)) setReadId(id);
   };
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- gives the timer that measures the native list what is asked now
@@ -156,6 +158,7 @@ export function useReading(props: {
     /** Keeps the request unread until what it returns is called: some of its text is not drawn. */
     onDrawing: () => {
       drawing.current += 1;
+      progress.current = null;
       return () => {
         drawing.current -= 1;
         settle();

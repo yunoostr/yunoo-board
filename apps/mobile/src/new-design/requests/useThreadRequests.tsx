@@ -12,8 +12,12 @@ import {
 import type { RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 import { type ReactNode, type RefObject, useState } from "react";
-import { Keyboard, View } from "react-native";
-import type { DerivedValue, SharedValue } from "react-native-reanimated";
+import { Keyboard, useWindowDimensions, View } from "react-native";
+import Animated, {
+  type DerivedValue,
+  type SharedValue,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 
 import { useThreadShell } from "../../state/entities";
 import { useInboxItemForThread } from "../../state/inbox";
@@ -22,8 +26,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ND } from "../metrics";
 import { NdFade } from "../NdFade";
 import { NdIcon } from "../NdIcon";
-import { NdText } from "../NdText";
+import { NdText, useNewDesignTextStyle } from "../NdText";
 import { FoldedAnswers } from "./AnswerButton";
+import { answersRoom } from "./answersRoom";
 import { ApprovalAnswers } from "./ApprovalAnswers";
 import { ApprovalBubble } from "./ApprovalBubble";
 import { type AnswerBlock, type ApprovalRequest, shownOf } from "./approvalRequest";
@@ -69,6 +74,8 @@ export interface ThreadRequestsInput {
   readonly topInset: number;
   readonly bottomInset: SharedValue<number>;
   readonly room: DerivedValue<number>;
+  /** Between the header and the message field. */
+  readonly roomOverField: DerivedValue<number>;
   /** Under a question, whose own field takes the place of the message field. */
   readonly fieldInset: number;
 }
@@ -272,22 +279,24 @@ export function useThreadRequests(input: ThreadRequestsInput): {
       ),
       answers: (
         <AnswersPanel>
-          {next}
-          <View style={{ paddingHorizontal: ND.bubbleGutter }}>
-            {refusesByWriting ? (
-              <FoldedAnswers onUnfold={() => Keyboard.dismiss()}>
-                {gt`Your message refuses, and says why`}
-              </FoldedAnswers>
-            ) : (
-              <ApprovalAnswers
-                key={request.approval.requestId}
-                request={request}
-                read={reading.read}
-                onReadOn={reading.readOn}
-                onStop={input.onStop}
-              />
-            )}
-          </View>
+          <AnswersScroll room={input.roomOverField}>
+            {next}
+            <View style={{ paddingHorizontal: ND.bubbleGutter }}>
+              {refusesByWriting ? (
+                <FoldedAnswers onUnfold={() => Keyboard.dismiss()}>
+                  {gt`Your message refuses, and says why`}
+                </FoldedAnswers>
+              ) : (
+                <ApprovalAnswers
+                  key={request.approval.requestId}
+                  request={request}
+                  read={reading.read}
+                  onReadOn={reading.readOn}
+                  onStop={input.onStop}
+                />
+              )}
+            </View>
+          </AnswersScroll>
         </AnswersPanel>
       ),
       onMoved: reading.look,
@@ -298,18 +307,20 @@ export function useThreadRequests(input: ThreadRequestsInput): {
       bubble: null,
       answers: (
         <AnswersPanel>
-          <View style={{ paddingHorizontal: ND.bubbleGutter }}>
-            <PlanAnswers
-              key={planId}
-              environmentId={environmentId}
-              botId={botId}
-              read={reading.read}
-              writing={input.writing}
-              onReadOn={reading.readOn}
-              onCorrect={input.onCorrectPlan}
-              onAccept={input.onSendCommand}
-            />
-          </View>
+          <AnswersScroll room={input.roomOverField}>
+            <View style={{ paddingHorizontal: ND.bubbleGutter }}>
+              <PlanAnswers
+                key={planId}
+                environmentId={environmentId}
+                botId={botId}
+                read={reading.read}
+                writing={input.writing}
+                onReadOn={reading.readOn}
+                onCorrect={input.onCorrectPlan}
+                onAccept={input.onSendCommand}
+              />
+            </View>
+          </AnswersScroll>
         </AnswersPanel>
       ),
       onMoved: reading.look,
@@ -335,6 +346,33 @@ export function useThreadRequests(input: ThreadRequestsInput): {
       ),
     onMoved: reading.look,
   };
+}
+
+/** Answers that scroll rather than cover the text that has to be read before them. */
+function AnswersScroll(props: {
+  readonly room: DerivedValue<number>;
+  readonly children: ReactNode;
+}) {
+  const { room } = props;
+  const { fontScale } = useWindowDimensions();
+  const { lineHeight = 20 } = useNewDesignTextStyle("secondary");
+  const line = lineHeight * fontScale;
+  const style = useAnimatedStyle(
+    () => ({ maxHeight: answersRoom(room.value - 2 * ND.chatFade.bottom, line) }),
+    [room, line],
+  );
+  return (
+    <Animated.ScrollView
+      style={style}
+      className="shrink grow-0"
+      contentContainerClassName="gap-2"
+      alwaysBounceVertical={false}
+      keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
+    >
+      {props.children}
+    </Animated.ScrollView>
+  );
 }
 
 /** On the page's own color, which the conversation fades into, just over the message field. */

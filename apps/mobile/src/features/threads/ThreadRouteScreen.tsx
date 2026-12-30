@@ -113,7 +113,6 @@ import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-s
 import { useThreadInboxDecision } from "../../state/thread-inbox-decision";
 import { ThreadInboxDecision } from "../inbox/ThreadInboxDecision";
 import { useSelectedThreadRequests } from "../../state/use-selected-thread-requests";
-import { useNewDesignEnabled } from "../../new-design/useNewDesignEnabled";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
@@ -838,7 +837,7 @@ function ThreadRouteContent(
   const inboxDecision = useThreadInboxDecision(
     selectedThread?.environmentId ?? null,
     selectedThread?.id ?? null,
-    useNewDesignEnabled(),
+    useNewFrame(),
   );
   const pendingApprovals = requests.activePendingApprovals.filter(
     (approval) => !inboxDecision.covered.includes(approval.requestId),
