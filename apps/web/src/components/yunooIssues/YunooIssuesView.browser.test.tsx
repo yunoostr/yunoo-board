@@ -11,7 +11,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import type { EnvironmentBot } from "../bots/botAddress.logic";
-import type { EnvironmentYunooIssue } from "./yunooIssues.logic";
+import type { EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 
 const MAC = "mac" as EnvironmentId;
 const VPS = "vps" as EnvironmentId;

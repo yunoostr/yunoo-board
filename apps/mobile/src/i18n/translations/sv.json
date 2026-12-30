@@ -101,6 +101,7 @@
   "6a83bbe00d8ace94": ["'", ["name"], "' hoppades över eftersom servern inte stöder filer."],
   "24d9cbd49d4a3685": "Anslutningen bröts innan det här blev klart.",
   "78d84dfb70888176": "Miljöbegäran misslyckades.",
+  "0be86f49613d7066": "En borttagen bot",
   "f5367df81d216e89": "Begäran misslyckades. Försök igen.",
   "34cdfb23f52ff218": "Välj ett projekt först.",
   "a2a632e48a4cb54c": "Projektet har inte lästs in än.",
@@ -211,9 +212,11 @@
   "6e5333e2ae0c75fd": "Utseende",
   "c445252646fde1d5": ["Zoom (", ["percent"], " %)"],
   "ff9b619c19ecf1ff": "Visningsyta",
+  "61b938602e163ac2": "Allt är läst",
   "7df53d18d13296de": "Läsa, sortera och skriva din e-post",
   "c35491a5a08e8fa5": "Webbplatsdata",
   "49af5ca80ecbdc7c": ["Kasta det som ", ["name"], " förberett?"],
+  "00e4cb061b09db17": [["name"], " slutar arbeta med det."],
   "e5182b7be38b299d": [
     "Anslutningen har ",
     ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
@@ -233,6 +236,7 @@
   "04a8f57c0ec439e9": "Kunde inte ändra webbläsarfliken",
   "fd54c0a96a65b06e": "Kunde inte stänga webbläsarfliken",
   "bb53479ab88146fa": "Kunde inte ändra visningsytan",
+  "90f0781f9bf64f4f": "Ingen ansluten miljö har ett projekt att skapa ett ärende i.",
   "c5e6226412162d60": "Alla bots",
   "3b7695a8c8d2065b": "Alternativ för webbläsarflik",
   "3551bb2834c95a71": "miljön",
@@ -322,6 +326,7 @@
   "df0b8521871fc0bc": "Enhetsvisaren kunde inte läsas in. Återanslut för att försöka igen.",
   "0fa184e38ea1281b": "Enhetsströmmen misslyckades.",
   "d07e2b7e8fb4477a": "Filen kunde inte läsas in. Återanslut och försök igen.",
+  "c29957ccd3cc35cc": ["Min granskning · ", ["count"]],
   "083d5ea0ddfdc86c": "Kunde inte läsa den här filen.",
   "bcc89d4ec2759476": ["Bilaga · ", ["size"]],
   "516b62bc2668a2d5": "Bilaga",
@@ -401,6 +406,7 @@
   "8c18fd07bd45995d": "Kontrollera anslutningen till miljön och försök igen.",
   "da7046455e7d4ecb": "Öppnar ZIP...",
   "ea130b171ebcb8cd": "Nedladdningen avbröts",
+  "016cfbd173e3e159": ["Merga till ", ["branch"], "?"],
   "bde787813659d239": "ZIP-filen laddades inte ned. Försök igen för att lista dess filer.",
   "20bcb51b72f81d18": "Läs in ändå",
   "fecb660d5f347ef9": "Spara ZIP",
@@ -505,6 +511,7 @@
   "9b5fb6b0463a9e37": "Miljö",
   "51bac5d7ec223674": "Alla miljöer",
   "e5680bbaf9f83c44": "Projekt",
+  "a36bed4e6678b7e2": ["Efter ", ["branch"]],
   "b80b9f86f2172c46": "Alla projekt",
   "48be2e3b88eaa9d1": "Markera",
   "265b5694c307f960": "Söker i trådmeddelanden…",
@@ -715,6 +722,13 @@
   "fa0ad46087381b40": "Dagar",
   "490eb6d7fb644963": "Snooza i hur många dagar?",
   "45dd827cfc1c409c": "Anpassad snooze",
+  "d671f8fb76778edd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " anmärkning till"], "other": [["count"], " anmärkningar till"] }
+    ]
+  ],
   "60b6e112cebab911": ["Composio kunde inte ansluta ", ["name"], ". Du kan börja om."],
   "08f84137ff220fcd": "Datum och tid",
   "3b5b767e7f5cb670": "Varaktighet",
@@ -727,6 +741,7 @@
   "1e7db752035af50b": "Tråden håller fortfarande på att starta en omgång. Försök igen när den körs.",
   "69b2b255571329bf": "Kunde inte väcka tråden",
   "50aa8b78a80fb821": "Vad den ska svara",
+  "b5f6e56f45b31c3a": "Be en bot",
   "15addf845885ce67": "Miljöns server stöder inte snooze än. Uppdatera servern för att väcka tråden.",
   "62e60c21801387a4": "Tråden kunde inte väckas.",
   "f82afa7fcd46d6f0": "Kunde inte fästa tråden",
@@ -948,6 +963,7 @@
   "71ed66a05a706942": "Redigera",
   "816aa5221d68ebab": "Tilldela",
   "43fd78982dfdb01f": "Beskrivning",
+  "2a597904bfa9ca75": "Min granskning",
   "3a02a2fef4bc8115": "Aktivitet",
   "5c71760552564704": "Ingen beskrivning angiven.",
   "29a923a7d62653b4": "stänger",
@@ -986,6 +1002,7 @@
   "c2e2e420465925fb": "Alla personer",
   "d2d7dcdb538ce144": "Den tar ja-vägen när",
   "e90eb1e1e6dc6210": "Tilldelade till dig",
+  "f6f6998a91665da8": [["name"], ": pull request bortkopplad"],
   "f95f9a35dff7eaa4": "Öppnade av dig",
   "c16b049429b1d52c": "Som nämner dig",
   "29d8b88c443dab1f": "Nyligen uppdaterade",
@@ -1010,6 +1027,7 @@
   "7a821793d52b4864": ["Etiketter ", ["count"]],
   "4ca6604763ab9ec4": "Tilldelad",
   "259ecde6f0782070": "Sortera ärenden",
+  "05668ec163762290": "Tilldelat",
   "33efd0967039e1c7": "Den här skillen finns på flera ställen, med egen text på varje. Slå ihop dem från en dator.",
   "e680f3baa388d993": "Sök ärenden",
   "fc6d5dcb13f10325": "Den här enheten får inte ändra versionshantering i den här miljön.",
@@ -1064,6 +1082,7 @@
   "8c56b3d0091c0616": "aktuell",
   "7b40332712128cb9": "worktree",
   "a61622d82b10ffb3": "fjärr",
+  "f4db5c2e36549432": "Titel",
   "547a3a91cd5fb1ea": "standard",
   "ffc88aef160ace4a": "Kunde inte byta gren",
   "1492ec5f1b946150": "Grenen kunde inte checkas ut.",
@@ -1091,6 +1110,7 @@
   "6a34c0d17c259cc9": "Inget projekt",
   "b9a1a613925b45ad": "Starta en uppgift utan projekt",
   "784b49560c5d717d": "Inga projekt ännu",
+  "bfd590e7fcb7bb5b": "Granskare",
   "331454758e2521c6": "Lägg till nytt projekt",
   "371f506c5e3c4b21": "Den nya designen kommer skärm för skärm. Skärmar som inte är klara behåller sitt nuvarande utseende. Inställningen gäller bara den här enheten.",
   "63c57b7d07576ea9": "Starta utan projekt",
@@ -1263,6 +1283,7 @@
   "61ae015856b50086": "Kunde inte läsa in ändringar",
   "7bd4bc60d5154717": "Läser in ändringar",
   "0a0fade1731c8f3d": "Inga textändringar",
+  "341ded4769bc376e": "Bara kommentera",
   "f72966d8126a0630": "Grenen har ändrats · Läs in igen för att kommentera",
   "eefdd9873a20f627": "Tryck på en rad för att flytta utkastet",
   "97a2c67c2d848980": "Läs in ändringarna igen",
@@ -1329,6 +1350,7 @@
   "66673ba251a6b2e3": "Ta bort utkast",
   "f47a9a3eee9807b5": "Grenen har ändrats. Gå tillbaka till den aktuella diffen och välj raden igen.",
   "52e32ff8e57a6026": "Återanslut för att ändra etiketter.",
+  "667d49ea32d9cab7": "Redigera titel och text",
   "4e71c7ebffc1a640": "Leverantören stöder inte ändring av etiketter.",
   "d3ea21118ce2b4eb": "Att ändra etiketter kräver triage-åtkomst till repot.",
   "8786836c2f461f77": ["Kunde inte lägga till ", ["labels"]],
@@ -1373,6 +1395,7 @@
   "db75c621532c2eac": "Tillstånd",
   "1a855e24dac40594": "Delaktighet",
   "a1e1ea84c3e2f563": "Meddelande",
+  "c430c198e44d43ba": [["name"], ": började arbeta"],
   "7bfe6d72241ff293": "Filter",
   "94420f8b8513354b": [
     [
@@ -1603,6 +1626,7 @@
     " när kraven är uppfyllda. Det kan ske direkt."
   ],
   "46ef421cfa688eb2": "Den här skillen finns inte längre på datorn. Dess bottar har den fortfarande på.",
+  "22f37de8fb827e80": "Skilj dem åt med kommatecken.",
   "b351998a51606c47": [
     "Hindra leverantören från att automatiskt merga den här ",
     [
@@ -1664,6 +1688,7 @@
   "b18de8ccd6aeb49f": ["granskar ", ["sha"]],
   "138b1600461284c3": "Sammanfattning",
   "4b2a03ff6edb3323": "Kommentar",
+  "79812f6ae2ed8080": "Inväntas",
   "8a8c007a40e085a1": "Sammanfattning krävs för att begära ändringar…",
   "06c06a503c83530f": "Sammanfatta din granskning…",
   "527e1f51d9197bb0": "Skriv en kommentar…",
@@ -1704,6 +1729,7 @@
   "98ced62dbdb883bc": ["Kunde inte ta bort granskningsbegäran från ", ["logins"]],
   "b5bb030441c94d6d": "Sök granskare",
   "63a0b11525d6e945": "Tryck på någon för att begära en granskning. Tryck på en begärd granskare för att ta bort begäran. Ändringarna skickas när du stänger den här skärmen.",
+  "3c83e038a6ad11a3": "Ett ord, krävs för att begära ändringar",
   "6a3d338a50a81918": [
     "Att begära granskningar kräver skrivåtkomst och en öppen ",
     [
@@ -1736,6 +1762,16 @@
       {
         "one": [["count"], " ändrad fil"],
         "other": [["count"], " ändrade filer"]
+      }
+    ]
+  ],
+  "2f25f0403d23d99f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Skickas med: ", ["count"], " anmärkning på en rad"],
+        "other": ["Skickas med: ", ["count"], " anmärkningar på rader"]
       }
     ]
   ],
@@ -1823,6 +1859,7 @@
   "99cbd8bf436ad5dd": "Visa i aktivitet",
   "11cbde252e47d425": "Lösta eller avfärdade",
   "2b12d8ed82483139": "Tilldelar det",
+  "58a26bf9a9e054cb": "Medel",
   "b8a8a3eef202d4c7": "Äldsta",
   "536afa69113b3cdc": "PR:er som väntar på min granskning",
   "263bd7018f7790f3": "Lägg till en miljö i Inställningar för att bläddra bland dess pull requests.",
@@ -2149,6 +2186,7 @@
     " igen innan du mergar."
   ],
   "f2ee07b8f2afa61f": "Miljöanslutningen är skrivskyddad.",
+  "9e10a1aba42c77a4": "Att granska",
   "b96cead693434224": "Leverantören stöder inte merge här.",
   "1a8f0bc03dd8f2cc": [
     "Ditt konto kan inte merga den här ",
@@ -2166,6 +2204,7 @@
   "7fc0162beda1b257": "Markera utkastet som redo för granskning innan du mergar.",
   "9d31e7cd446b847f": "Lös grenkonflikterna innan du mergar.",
   "c89d8c9ab933775f": "Repot har inga tillgängliga merge-metoder.",
+  "e8500c4f637918ac": "Var du börjar",
   "205d0815dc742152": "Din granskning begärd",
   "5b773c314d28d6ea": "Kunde inte läsa in stacken.",
   "936d9a0e60f04dcf": [
@@ -2253,6 +2292,7 @@
   "26f81239de589249": "boten frågar dig innan den agerar",
   "f989a9f66f567019": "Ingen textdiff för den här filen.",
   "ee6a5c96043bf82d": "Ej committat",
+  "9d03532217fe0285": [["name"], ": pull request länkad"],
   "867c4eca1aa35e9d": "Ändringar",
   "9928b8d47dd6995d": "Köade, ej köade och ospårade filer",
   "47e42af053fd291e": ["Omgång ", ["count"]],
@@ -2334,10 +2374,13 @@
   "6aadf8f63ee2f29a": "Dela kraschrapport",
   "99f461386ef60b26": "Förbereder rapporten…",
   "5fa7273019fa7f27": "Rensa kraschloggen",
+  "a542fb9f1bf0b2ca": ["Mergad till ", ["branch"]],
   "0bb9ca714b49888b": "Tryck igen för att rensa startkrascher",
   "ce72ce4c1861d847": "Hackiga bildrutor",
   "c1dbf43fec2363f8": "Registrerar varje bildruta som missar skärmens uppdatering, med listraderna som byggdes under den. Håller skärmen på 120 Hz medan det är på, så stäng av det när du är klar.",
+  "e6013a8acadba59c": "Ingen",
   "76a5f9b1743dffc2": "Registrera hackiga bildrutor",
+  "03c4a366b2d46a47": "Läst, nästa fil",
   "28877d57def7066d": "Uppdatera rapport",
   "7a859ff60c7bfc3e": "Den här datorn visar inte appar.",
   "f7d8ba2f9ab16c15": "Kopiera rapport",
@@ -2392,6 +2435,7 @@
   "0fd6203341cdd1b0": [["size"], " pt"],
   "32021d835fb856bd": "Typsnitt",
   "a7d79ed035f9a50a": "Teckensnitt med fast bredd",
+  "33a85b35a3865b16": "Hög",
   "5ca31f8a5e4fdd78": "Kod och diffar",
   "e69cef7d18483f7d": "Anpassad teckenstorlek",
   "ba5546045af86fc2": "Teckenstorlek",
@@ -2447,6 +2491,7 @@
     " först."
   ],
   "a68b246164e32833": "Namn, t.ex. Jobb",
+  "3056486778930d0d": "Anmärkningarna läses fortfarande in.",
   "4453bd64f3953ed4": ["Konfigurationsmapp, t.ex. ", ["path"]],
   "200b118f02777c45": "Lägg till",
   "819a868b666b7c22": "Ta bort från den här enheten?",
@@ -2566,8 +2611,10 @@
   "dc07aa37cbf0c321": "Projektgruppering",
   "8350874538c8d96b": "Används av Inställningar → Projekt.",
   "b7b0662e634f2b0f": "Samlar pågående och bevakade trådar i ett avsnitt ”Pågår”. De återgår till listans topp när de behöver dig. Medan detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
+  "cc0b82f81cff510e": "Så mergas den",
   "557a6e22489fb58d": "Avsnittet Arbetar",
   "bd96d1be6b0a3e4e": "Nya trådar",
+  "ae65da3cdb4109fd": "I ett ärendesystem",
   "9b342b6e545956b2": "Använd senaste projekt",
   "79f104850584367f": "Starta nya trådar i det senaste projekt du använde på den här enheten.",
   "0dba4d3b48f689c8": "Köa",
@@ -2727,6 +2774,7 @@
   "0311ab4e64a48fbf": "Kontext",
   "3340a7b707d57e5b": [["file"], " lämnar skillens mapp. Inget installerades."],
   "614cb7779d6932a5": "Inga projekt tillgängliga",
+  "45d074f691878fc5": "Bara de första visas.",
   "77a5a402f217da4b": "Behörigheter",
   "77a5ed2fca169850": "Körningar hamnar i",
   "cdb305d7c5065a39": "Tråd",
@@ -2740,6 +2788,7 @@
   "686852c3d9caee81": "Tiden använder miljöns tidszon, som kan skilja sig från telefonens.",
   "f2fa64d0e10aef83": "Tid",
   "65acb2ad23d2a8eb": "Datum",
+  "6594ccd0ade4eda5": "Inte tillgängligt",
   "c5e83111413c49b7": "Minuter mellan körningar",
   "8c5341faff9a2780": "Intervall måste vara minst 1 minut. Uppdatera intervallet innan du sparar.",
   "af67486ef9577b7b": "Uppgiften kördes tidigare mer än en gång per minut. För att spara krävs ett intervall på minst 1 minut.",
@@ -2756,6 +2805,7 @@
   "098016eeb5240d42": "Mall för sammanslagningsnyckel",
   "5984e018661f9cab": "Sammanslagningsfönster (sekunder, 10–3600)",
   "b98c377bedb0388e": "Sammanslagning kör den senaste nyttolasten när fönstret från den första leveransen stängs. Tomma nycklar körs som vanligt.",
+  "1d0f88c47da938cd": "Den har redan stängts.",
   "c1f15438a2629bc7": "Aktiverad",
   "732147fca729ea83": "Skapa uppgift",
   "bfea440b9c1f4c9d": "Spara ändringar",
@@ -2821,6 +2871,7 @@
   "6744cde782dac8f4": "Lägg till ditt prefix i det genererade grennamnet.",
   "902116e86a4329e5": "Semantiskt prefix",
   "f51ea80f1211150b": ["Låt modellen välja ", ["examples"], " eller ett annat prefix."],
+  "7e2a379b22d6cc11": "Öppna konversationen",
   "696d4f99ef8a6902": "Anpassade instruktioner",
   "9a7af577fc282616": "Generera hela namnet utan tillagt prefix eller suffix.",
   "999562c318a5feab": [
@@ -3004,6 +3055,7 @@
   "ef18889a17246e0b": "transkribering",
   "26424b49761bacf4": "transkriberingsmodell",
   "5d74dca3617f2818": "på enheten",
+  "0393caf4fe8d4d79": "Kopiera ett branchnamn",
   "c2e01983b55f8e79": "leverantörskonton",
   "d29aa6295b2ed960": "logga in",
   "7575ab5ac39016f6": "autentisering",
@@ -3012,6 +3064,16 @@
   "732ee0e54c1a3a7a": "standardbehörigheter",
   "be92b27f88d00bca": "strömning av svar",
   "1bc077d73c9484de": "webbläsaråtkomst",
+  "2c43a4f78f45c22b": [
+    "Den här ",
+    [
+      "term",
+      "select",
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
+    ],
+    " har mergats. Det finns inget kvar att granska."
+  ],
+  "8b0084aab1adc649": [["name"], ": prioritet ", ["from"], " → ", ["to"]],
   "9ee8326c8132871d": "markera som klar automatiskt",
   "e3e59889b55da4b1": "automatiseringar",
   "d1b6ae22b856c2b1": "schema",
@@ -3233,12 +3295,23 @@
   "7fd64dbb5d3ef423": "Molnleverantör",
   "bd9f90b23eb90dc2": "Använd din egen API-nyckel",
   "f524249a7d244eac": "Transkribera på",
+  "e363c3b6e61fff8b": ["Pull request ", ["number"]],
   "d794ec1b0592d85a": "Den här enheten",
   "b9ae8ebd3b9b0fa2": "Ljudet stannar på den här enheten och transkriberas här.",
   "c632156df451dfc8": "Tidigare vald miljö",
   "cf7b299d62d7e728": "Inte längre parkopplad",
   "98bc1a76b6820fb6": "Transkribering på enheten är inte tillgänglig här. Välj en ansluten miljö ovan för att transkribera med en lokal servermodell eller en molnleverantör.",
   "c02995cbae1365a0": "Diktering på den här enheten kräver iOS 26 eller senare, en enhet som stöds och ett språk som stöds. Välj en ansluten miljö ovan för att transkribera på en server eller hos en molnleverantör.",
+  "cf7d45dd65353c8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anmärkning är inte löst."],
+        "other": [["count"], " anmärkningar är inte lösta."]
+      }
+    ]
+  ],
   "52b49895273b823e": "Mikrofonåtkomst",
   "73e8f5b4ef64f915": "Tillåt mikrofonåtkomst för att spela in och se dina mikrofoner.",
   "1af77ca9175754fc": [
@@ -3287,9 +3360,11 @@
   "eda17bb5374ff774": "Tryck för att hantera nyckeln",
   "c253539749f18683": "API-nyckeln sparades · välj en modell för att använda den",
   "820c3ac983ea2d1f": "API-nyckeln sparades",
+  "92f42a3279f14961": "Ingen",
   "2dbaf558b9e083e2": "Lägg till en API-nyckel för att använda den här leverantören",
   "0941e2e6db428d44": "Be en miljöadministratör att lägga till en API-nyckel",
   "dd2d80a21f7be086": ["Använda ", ["provider"], " för diktering?"],
+  "2da8fee2f3a49c47": "Läggs till i projektet om du väljer dem",
   "e5f06e14a8030fcd": [["disclosure"], " Välj Den här enheten för att sluta dela."],
   "357ace21164fa023": ["Använd ", ["provider"]],
   "a23cffd25d5f1c06": "Ange en giltig API-nyckel.",
@@ -3350,6 +3425,7 @@
   "a51bc05af73b61af": ["Ange ", ["provider"], "-konfigurationsmappen som kontot är inloggat med."],
   "5b811fe10c8da6b8": "Inte tillgängligt än",
   "eef2e73fa6620cea": "fäst av markdown-forken",
+  "93f09e1a76bd95b2": [["name"], ": tilldelat ", ["to"]],
   "5da8957fc626070a": ["inkluderad i ", ["module"]],
   "eb98e651a49c646d": "medföljande inbyggt bibliotek",
   "ef54905141390481": "medföljer på Android",
@@ -3484,6 +3560,7 @@
   "352bf8468abfcf21": ["Starta ett till skal i ", ["folder"]],
   "e9542bcda54e11dd": "Starta ett till skal i den här arbetsytan",
   "1b2146f6e61d72ec": "Stäng terminal",
+  "f7feb512b7463c0a": "Backlogg",
   "b3fa1369256921f6": "Terminalen är inte tillgänglig",
   "56388d93abb92245": "Tråden har ingen arbetsyterot än, så det finns ingenstans att öppna ett skal.",
   "f9221387023f5a86": "Kontrollerar terminalåtkomst",
@@ -3520,6 +3597,7 @@
   "76039f6be23b0a56": "Citat",
   "fea1957480779ef6": "Citera meddelande",
   "2b9c5e85ef930e1e": "Kommentar",
+  "dc4c55cea73a717b": "Nästa fil",
   "fc064ca26ee7531b": "Lägg till en valfri kommentar…",
   "bc1744e3ef64b892": "Kommentaren gör meddelandet för långt för att skickas. Korta ned den för att spara och stänga.",
   "458017c498c3949b": "Spara kommentar",
@@ -3701,6 +3779,7 @@
   "8deda35b623b297e": "Endast läsning. De här subagenterna kan inte ta emot meddelanden.",
   "660d4592c4e9501d": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
   "91d4bb5c268624f3": "Uppdatera",
+  "a24a903b49d515a1": ["Lämna över till ", ["name"]],
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Tidigare steg visas inte.",
   "31534e5a9b2104e4": "Ingen transkription än.",
@@ -3713,6 +3792,7 @@
   "5ac735f4140f3a07": ["Kunde inte skicka köat meddelande. ", ["reason"]],
   "6d49600afc9dede2": "Inga meddelanden väntar i kön.",
   "509a461bc24d0107": "Bilagor",
+  "4da923a8a4e1a3ee": "Merga nu",
   "7ac271fd763812bc": "Köat meddelande",
   "bea6a55bf59c0ca2": "Skickat av Yunoo",
   "79dc8f0e03d92a29": "Redigeras",
@@ -3782,6 +3862,7 @@
   "3e6dabf84db3ba18": "Skicka svar",
   "2e34de0062311a6e": "Skicka svar",
   "2b5e43938bc6c7cf": "Stäng frågan utan att svara",
+  "20cf2db5e9412505": "Projektets botar",
   "9dd9369033578c3f": "Vid debitering enligt fulla API-priser",
   "c6fddc4b4b84daae": "Den här anslutningen kan inte skicka svar.",
   "2cbc00fbd0a5f4eb": "Stoppa arbetsflödet?",
@@ -3795,6 +3876,7 @@
   "20102b1884591f73": "Inga agenter än",
   "c0ba1ec68e4e3faf": "Kommando",
   "56a4f42d7088ad75": "Övervakare",
+  "ecfca5e398e65328": ["Uppdatera från ", ["branch"]],
   "51501c6c2d5a471e": "Bakgrundsuppgift",
   "d5fc26bc0e251a53": "Inget körs i bakgrunden.",
   "52dc93a40982a2a0": "Kunde inte uppdatera tråden",
@@ -4060,6 +4142,7 @@
   "2bf8fbd744403f7e": "Sidochattar är inte redo än. Försök igen om en stund.",
   "dccf14facc5fd5a5": ["Uppdatera miljöns ", ["product"], "-server för att använda sidochattar."],
   "48b6684ebd5e0190": "Tillgängligt när trådens worktree har konfigurerats.",
+  "dea92ce5c260bf37": "Visa stacken",
   "d55b31cfbd775004": "Kunde inte starta en sidochatt.",
   "159f5c5e20239875": ["Den nya versionen av ", ["name"]],
   "5763c826957910cf": "Sidochatten skapades, men den nådde inte den här enheten.",
@@ -4134,11 +4217,13 @@
   "39c50a06a75ce971": "90 d",
   "59e2cb8caa77614c": ["Räknas en gång för miljöer som delar en transkriptkatalog: ", ["sources"]],
   "4b827ffba959c157": "Genomsöker leverantörstranskript…",
+  "7ba5ef9b813af45c": ["Flytta ", ["key"], " till ”", ["status"], "”?"],
   "7c77c69eb7aa0d05": "Anslut en miljö för att se användning.",
   "9f69134e21a5865e": "Välj en miljö för att se användning.",
   "85cec19205032d9a": "Användning",
   "2a9c310dfe03acff": "Delad användning i ChatGPT",
   "3ef8f53ea80006dd": [["accounts"], ". Öppna ChatGPT med kontot du anslöt."],
+  "defd096da1aff18c": "Stängda",
   "7b93ae1a94cbf801": "Rå tokenkostnad",
   "1970dd579f8318a4": "Bearbetade token",
   "5adf08393a398d50": "* om det debiterades till fullt API-pris",
@@ -4352,6 +4437,7 @@
   "34dbc7dcdafb5bb4": "Kunde inte uppdatera guiden",
   "f1abd049f8980f68": "Söker efter en sparad guide…",
   "e53054b98f9108bc": "Läser in guiden…",
+  "efbf04f37d749ba3": "När allt är klart",
   "45b5af3a3b1f25a6": "Nya ändringar sedan den här guiden",
   "2038a9d827f53f5e": "Du kan läsa den tidigare guiden, eller skriva om den för de senaste ändringarna.",
   "ebb735b9586017cf": "Få en rundtur i ändringen, med kodutdrag och anteckningar om vad som behöver granskas närmare.",
@@ -5041,6 +5127,7 @@
   "942cf8575f9f220f": "Överhoppad",
   "f00677a25c67c859": "Avbruten",
   "ad45a833487361a1": ["Frågar: ", ["question"], " och ", ["more"], " till"],
+  "ff85ff38e6424494": "Klar",
   "afbd60f79b703561": ["Frågar: ", ["question"]],
   "93d384ff0d947c17": [["share"], ", ", ["cost"]],
   "794853f6ca41f68e": "Ett steg misslyckades",
@@ -5156,6 +5243,7 @@
   "677848cdaca8362a": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av automatiseringen som den följer inte kan köras. Om det Yunoo som den körs på inte är uppdaterat, uppdatera det först: det kan räcka. Öppna annars körningen för att stoppa den.",
   "7de68f22c8dcc0b9": "Ditt svar togs inte emot: versionen som den här körningen följer är inte inläst än. Svara igen om en stund.",
   "567efb954f9823af": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av arbetsflödet som den följer inte är inläst. Dess fil kan vara trasig eller borta, eller så är arbetsflödesfilerna avstängda. Frågan är fortfarande öppen: svara när arbetsflödet är tillbaka, eller stoppa körningen.",
+  "a2c25f676aa4a11c": ["En anmärkning från ", ["name"]],
   "1560a58bf4798312": "Den här körningen är pausad: ditt svar sparas, och körningen fortsätter när den också återupptas.",
   "87920397c2e5ad86": "avbrutet",
   "bc846861972cf58a": "fortsätter när körningen återupptas",
@@ -5519,6 +5607,7 @@
       }
     ]
   ],
+  "c0e62963b7fddd20": "Brådskande",
   "62d95a59cfbd7766": [
     [
       "count",
@@ -5529,6 +5618,7 @@
       }
     ]
   ],
+  "365580e80dae2b92": "Inga",
   "157f65eb61ba8724": [
     [
       "count",
@@ -6998,6 +7088,7 @@
   ],
   "9f42e4d4e7c6d292": "Kontrollerade länkade pull requests",
   "0788f9a949d11ea1": "Läsa pull requests och deras kontroller",
+  "046e61e189852bc6": "Status",
   "4ea34a7a4ea1a5fe": "Försökte kontrollera länkade pull requests",
   "4c37db780ca46a45": [
     [
@@ -7623,6 +7714,7 @@
   "d7e20b83b8345d80": "En annan tittare har kontrollen",
   "19dd7c79d1e9f4bd": "Tittar",
   "92e9afbfdc86045e": "Värden för den här servern blockerar sandlådan som dess webbläsare körs i. Kör det här en gång på värden och försök sedan igen:",
+  "a27e7982bd97cafe": "Välj vem som granskar",
   "edb75d060a9d1e01": "Värden för den här servern saknar bibliotek som dess webbläsare behöver. Kör det här en gång på värden och försök sedan igen:",
   "3d04fa76db44a4c8": ["Den här anslutningen kräver ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " är inte ansluten."],
@@ -8056,6 +8148,7 @@
     ": den använder din. Anslut den första gången från en dator, där du anger dess koder."
   ],
   "8f87dd57633cf866": "Behöver godkännande",
+  "791b2190ab3e3bdb": "Branchen ändrades medan det här var öppet. Titta på ändringarna innan du mergar.",
   "775c4a4f12684201": "Behöver din input",
   "7648cd8201317d85": "Misslyckades",
   "914c456caa0095e0": ["Läser in plugins för ", ["provider"]],
@@ -9642,6 +9735,7 @@
       }
     ]
   ],
+  "9ba25313e3efbad0": "Anmärkningarna kunde inte läsas.",
   "fb3d7fe2ca54e8d6": [
     [
       "status",
@@ -10260,6 +10354,7 @@
   "69643c4709fff61e": [["hours"], " h ", ["minutes"], " min ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " h ", ["seconds"], " s"],
   "a0617ef433010e57": "PR",
+  "4f120718dff13661": [["name"], " har skapats"],
   "bbb46141e6b2842e": "ID eller länk",
   "ef607f3239315fe8": "Auto",
   "b6696b946a92478c": [["name"], " (installation, när klar)"],
@@ -10387,6 +10482,7 @@
       }
     ]
   ],
+  "9bd7ef05f002ef4f": "Stängt",
   "c654435483563cc5": "Använd återställning",
   "6db8626a6ba79629": "Det här löser in en kredit på ditt konto och nollställer de aktuella fönstren för hastighetsbegränsning. Det går inte att ångra.",
   "83f1507db48c66df": "återställs nu",
@@ -10441,6 +10537,7 @@
   "6c0f36e93d8e8707": "Stoppa ett arbetsflöde",
   "ad9eee7524568002": "Uppdatera bakgrundsväntan",
   "086291095c6775ef": "Avbryt en Yunoo-tråd",
+  "b985e1e199801061": "Bot i arbete",
   "c2df5bdda884d8bc": "Lämna över tråden till en git-worktree",
   "d27ed5407327d529": "Hämta trådens worktree-status",
   "fc504215ae399b8d": "Hämta förhandsvisningswebbläsarens status",
@@ -10461,7 +10558,9 @@
   "9803dfd08a05cafe": "Ändra storlek på förhandsvisningswebbläsaren",
   "f8f2d030df0575d0": "Kör skript i förhandsvisningswebbläsaren",
   "66cfa2b205f47297": "Vänta på förhandsvisningssidan",
+  "ad34f7ef17c49181": "Flytta",
   "4ee5dc198fa1142b": "Ställ in förhandsvisningswebbläsarens utseende",
+  "dc8dff04647d7fa9": "Ärendet har tagits bort.",
   "0449dbaf4b856fcd": "Starta inspelning av förhandsvisningswebbläsaren",
   "7eaa841d81fefcf1": "Stoppa inspelningen av förhandsvisningswebbläsaren",
   "f2e60853b738f9df": "Lista simulatorer och emulatorer",
@@ -10663,6 +10762,7 @@
   "5190febb53736f24": "Kunde inte öppna delningsbladet. Försök igen.",
   "b90994319a7ac242": "Ingen app på den här enheten kan visa formatet. Spara eller dela det för att öppna det någon annanstans.",
   "cca98c0d56cffc58": "Filen kunde inte öppnas. Kontrollera anslutningen och försök igen.",
+  "e4b62e30b96bebb7": "Merga",
   "4d258e6c91caf3af": "Kunde inte ladda ned bilagan. Kontrollera anslutningen och försök igen.",
   "9767cd85f2cdc1fd": "Kunde inte förbereda bilagan för delning.",
   "58bba35acd5e6ed1": ["Bildtypen för ”", ["name"], "” stöds inte."],
@@ -10680,6 +10780,7 @@
   "6bf12b3580787d49": "Urklipp är tomt.",
   "422734bb99eac85f": ["Du kan bifoga upp till ", ["max"], " filer per meddelande."],
   "272eb179bb3070e5": "Bildbiblioteket är inte tillgängligt just nu.",
+  "d01eb42cd65c6d5e": [["name"], ": slutade arbeta"],
   "7e6a42242727cb0a": ["Filtypen stöds inte för '", ["name"], "'."],
   "5a260e8fb05a491b": ["Kunde inte läsa '", ["name"], "'."],
   "e04eefc825d3fb91": ["'", ["name"], "' överskrider gränsen på 10 MB för bilagor."],
@@ -10729,6 +10830,7 @@
   "851e344cd1d660bb": "Inaktivera radbrytning",
   "5a190a1ff9c1bfeb": "Rubriker",
   "77e5d94940eab20c": "Länkar",
+  "53505d4daeba5db6": "Ett ord, om du vill",
   "f060dfc4581205ca": "Bilder",
   "1650e6f8bef29cb7": ["Kopiera ", ["count"], " bild-URL:er"],
   "0ace4a65809cf492": "Kopiera modellreferens",
@@ -11222,6 +11324,7 @@
   "422fd883fea61871": "Texten den skulle skriva blir inte skriven.",
   "5af19b64bf0eed53": ["Det den skulle skriva på ", ["item"], " blir inte skrivet."],
   "a5c79fa017421746": ["Stegen efter använder inte det som ", ["bots"], " svarade."],
+  "dbc740cc662eefeb": "Klar",
   "ddb516565b974616": "Stoppa den här körningen här?",
   "afded0b0129f26f9": "En stoppad körning kan inte återupptas.",
   "c1baf750607109fa": "Stoppa här",
@@ -11328,6 +11431,7 @@
   "9637b13b94830827": "Ett steg i den här automatiseringen kan den här versionen inte utföra: inget kördes.",
   "d17b51ca25e76d95": "Det som startar den kunde inte läsas.",
   "bb07b339f1281c9e": ["Steget ”", ["step"], "” kan inte göras nu."],
+  "0673e1eead40fc8e": ["Öppnat av ", ["name"]],
   "f688d52f2952c5b1": "Inget ärende eller pull request passar ännu det som startar den",
   "067ecb52674e5d6f": "Kör nu",
   "76413578b9410a01": [["bot"], " börjar arbeta och kan ändra saker med sina verktyg."],
@@ -11384,6 +11488,7 @@
   "fa5980d4df006cc6": "Om det Yunoo som den körs på inte är uppdaterat, uppdatera det först: det kan räcka.",
   "3646c113ffaa8f74": "Den här körningen sparas inte längre.",
   "67a966484d97b659": "Den här körningen kunde inte läsas.",
+  "ed397298a7443c21": "Att göra",
   "4d3ee612c6df8636": "Dess steg går inte längre att läsa, så den kan varken starta eller ändras.",
   "cde6955250dd1472": "Annars kan du ta bort den på en dator och skapa den på nytt.",
   "508bb74d3556ae3d": "Den här automatiseringen kan inte starta.",
@@ -11433,6 +11538,7 @@
   "7e68a91eb4e7dcf5": "Kommentar",
   "6522807e51cb29f1": "Tillstånd",
   "6cb610f7c46ba956": "Välj en annan status",
+  "7e11b6ba6049cd68": "Väntar på dig",
   "a4627c1533e29c7d": "Prioritet",
   "96b2a252dde3ec7f": "Bara den här gången. För kommande gånger, ändra automatiseringen på en dator.",
   "3873edb6a2c785bc": "Det här är inte längre det som godkändes tidigare i körningen. Om du återupptar görs det rättade steget utan ny fråga om godkännande.",
@@ -11809,6 +11915,7 @@
   ],
   "6079ceb4482784b9": "det som kommit in men inte lästs när automatiseringen ändrades startar ingenting",
   "3b6e8e455e6e15b3": "Svarar",
+  "c01f5205237c2144": "Ge min granskning",
   "74e5ec583e518cb4": "det som kom in medan automatiseringen inte gick att läsa startar ingenting",
   "19bdf1a226d109ac": [
     ["project"],
@@ -12075,6 +12182,7 @@
   "3172fc5a0f13d819": "Inget att skriva, så inget skrivs",
   "9056fd0312873c7e": ["Beskrivning: ", ["text"]],
   "cac74468fbbd2b8d": "Vad den säger till dina bottar",
+  "98d383189280f09d": "Avbrutet",
   "9e1628fd93520797": "[dolt]",
   "053eb728262a0585": [["first"], " och ", ["last"]],
   "c5980282a646a427": ["i morse kl. ", ["time"]],
@@ -12179,6 +12287,7 @@
     ]
   ],
   "661f34bd9c1edd2a": "Aktivera utan att starta dem",
+  "f8f64d5eea28fa3d": "Den har redan mergats.",
   "00c9b268b65659e8": "Aktivera och starta dem",
   "8111d7230fc246ea": "Den kunde inte slås på",
   "484c97aef6b3e592": "Den nya versionen har ett annat namn. Inget ersattes.",
@@ -12272,6 +12381,7 @@
   "473079e2f7108687": [["name"], " har ingen annan tråd än."],
   "4c31b35ec1fb2f38": ["Fler trådar på sidan för ", ["name"]],
   "0a760591ba03dbcf": ["Inget från ", ["name"], " väntar på dig."],
+  "f1f671037ff99a82": "Kasta ändringarna?",
   "9e9120ff8e567da3": ["Inga ärenden för ", ["name"], "."],
   "63542324dd86c2c8": "Botinställningar",
   "355c1fda8a1cc178": "Kunde inte köa uppgiften",
@@ -12418,6 +12528,7 @@
   "d386d27d93fd803a": ["Fäst ", ["environment"]],
   "607d719bf7cd6933": ["Aktivera ", ["environment"]],
   "c799e4f42463451c": "Ta bort miljön",
+  "bd6614da5cb270dd": "Lämna över till en bot",
   "e5d7d7bfda837f88": "Återanslut miljön",
   "9eb2dbf6073def42": "Spara",
   "2b9745f9017f252d": "Tryck länge för att kopiera spårnings-id:t",
@@ -12630,6 +12741,7 @@
   "2677b2dcc81ecb76": "Visa källa",
   "c308e920ea5b5be3": "Visa förhandsvisning",
   "875b2caa1031dd9a": "Spara fil",
+  "76e608e1694ed289": "Den här enheten får inte skapa ärenden i den här miljön.",
   "28c97c258761392e": "Hur länge den väntar på ditt svar",
   "6df2107ecf71b549": "För stor för förhandsvisning",
   "c2907381c6545c71": "Kunde inte läsa filen",
@@ -13167,6 +13279,15 @@
   "acefeebf44bd9b54": "Logga in med samma konto: dina bottar behåller sin åtkomst.",
   "32b9a8aee18479fd": "Publicerar…",
   "b27e46db0aa49b8b": "Svara",
+  "e5a1ec798d16105d": [
+    "Den här ",
+    [
+      "term",
+      "select",
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
+    ],
+    " har stängts. Det finns inget kvar att granska."
+  ],
   "116f7f1241573507": "Diskussionen är inte längre tillgänglig.",
   "c77dcd5536c20ccc": "Leverantören nekade ändringen.",
   "65532f45ab2a7a6f": [
@@ -13309,6 +13430,7 @@
   "7766a956419c9155": "Stäng etiketter",
   "4c2d1fc98c26cca8": "Repot har fler etiketter än vad som listas här. Tillämpa resten hos leverantören.",
   "966ec889649149e8": "Godkända kontroller",
+  "e4ad0de5376a20a9": "Vad som är fel eller vad som behövs",
   "00fc5b2c45e1e66c": "Misslyckade kontroller",
   "c5be9861c9087512": "Slå upp kontakter",
   "02a2c1ebc7233b0e": "kontroller godkända",
@@ -13344,6 +13466,7 @@
   "c9fe2820f84e609f": ["Ta bort granskningsbegäran från teamet ", ["login"]],
   "a7a9ea62d26dafec": ["Begär granskning från teamet ", ["login"]],
   "1bad334541b79533": ["Ta bort granskningsbegäran från ", ["login"]],
+  "34382772e251756b": [["position"], " av ", ["total"]],
   "8605ab45c828a00b": ["Begär granskning från ", ["login"]],
   "8dd3f8630dfd203c": [
     "Kunde inte läsa in den här ",
@@ -13569,8 +13692,10 @@
   ],
   "f6c74e8a09b35ab9": "Ändringar",
   "71c476407dcb7e9d": "Färdighet eller kommando",
+  "36bae77529043716": "Du",
   "ebb18a7a7d62c401": "Godkänd",
   "1fa0046331b64509": "Granskning",
+  "5881dbece64e3e99": "Skapa ärendet",
   "e21086c6eecee99f": [
     [
       "additions",
@@ -13670,6 +13795,7 @@
   "b0de4bd3441de464": "Granskning",
   "1dfec1c0298657df": "rad",
   "c48d0a86cc82958b": "Filförhandsvisningen överskrider storleksgränsen. Antalen inkluderar alla ändringar.",
+  "6215fa0c3f3e7be9": "Filtrera och sortera",
   "71ad2e0105adec60": "Kunde inte visa filförhandsvisningen.",
   "2c5bf0d0534bc852": "Kunde inte läsa in diffen. Välj filen för att försöka igen.",
   "8787cd7cbc42d9c9": "Välj en diff",
@@ -13860,6 +13986,7 @@
   "3646ab3a86dc88c4": "Behörighet",
   "86278338501a7970": "Meddela mig om",
   "50d79ea1c7d1128d": "Det gick inte att uppdatera aviseringarna på alla maskiner. Försök igen.",
+  "5e4dc8e836cb2176": "Mergade",
   "5446e5374cd0f737": "Sök licenser för öppen källkod",
   "4a80e125de9c47ab": "Rensa paketsökningen",
   "f824145864474aa0": "90 dagar",
@@ -13877,6 +14004,7 @@
     "."
   ],
   "968bcc4426330d6d": "Den här anslutningen kan inte längre ändra det.",
+  "44d391ed5caee61a": "Jag",
   "0a024541e6199e37": ["Kunde inte uppdatera ”", ["project"], "”"],
   "fef3136e5ce500e1": ["Den här anslutningen kan inte ändra projekt i ", ["environment"], "."],
   "df6cb24194da05fb": "Den här anslutningen kan inte ändra projekt i den här miljön.",
@@ -14112,6 +14240,7 @@
   "2d65018bab3cc387": "Visar botens trådar",
   "fdd539ba2fe4dd04": "snooza",
   "c574c9ec59fa6145": "användningsgränser",
+  "73db16232b9f3924": "Pågår",
   "0fd8b9a4441ca901": "återuppta automatiskt",
   "4fa5f8de74277060": "trådbeteende",
   "d84e696bb1658803": "inloggning",
@@ -14168,6 +14297,7 @@
   "44cf6b259a833938": "Öppna terminalen för att starta ett skal.",
   "ea129bd569aedf8f": "skriv och tryck på retur",
   "6a76da9d92da023f": ["Rad ", ["number"], ": ", ["line"]],
+  "9d1fcc6fc11df477": "Metod",
   "90de47fa94f44b62": "Tryck på första och sista raden för att markera ett intervall.",
   "59d1d5892fa0fffc": "Markera färre rader för att hålla dig inom kontextgränsen.",
   "35deec95da214069": "Öppnar terminalen…",
@@ -14187,6 +14317,7 @@
     ["repository"],
     " har bytt ägare eller ersatts: Yunoo erbjuder inga fler uppdateringar därifrån."
   ],
+  "320b55f76accc3e6": "Klar",
   "6df4c22a9ae17336": "Hantera användning",
   "7ab34f976e919bd3": "Ta bort från dess bottar",
   "a78c8455ab1af621": "Det gick inte att skicka godkännandebeslutet.",
@@ -14261,6 +14392,7 @@
     ". Agenten kan använda den länken som den är; ändra dess åtkomst under Inställningar → Miljöer."
   ],
   "e8235ebb43ad7228": "Skapa en länk på en dator: Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk, och klistra sedan in koden här.",
+  "a7fa3bb3284419c4": "Ej tilldelat",
   "5ba4bb30a3c4fdd4": "Lista och läsa ärenden",
   "328711cef53afae8": [
     "Skapa en länk på ",
@@ -14452,6 +14584,7 @@
   "3a3930717d8d73b4": "Ditt utkast är sparat på den här enheten. Anslut till en miljö för att välja dess första modell.",
   "8110118e77641eb1": "Lägg till en miljö innan du skapar en uppgift.",
   "bcac0eb9a240997a": "Läser in projekt från den sparade miljön.",
+  "8fe5c9eb3bdfdb55": "Skapa ett till efteråt",
   "ead55509946ea5e7": "Välj ett projekt för det du delade",
   "993aae06fd910ae5": "Välj ett projekt för bilden du delade",
   "220234895929e582": "Välj ett projekt för filen du delade",
@@ -14690,6 +14823,7 @@
   "ec8d146a2c411dc1": ["Visa modell: ", ["provider"], ", ", ["model"]],
   "b574088365d63a31": ["Dölj modell: ", ["provider"], ", ", ["model"]],
   "228a4d50a9bcd113": ["Ta bort från favoriter: ", ["provider"], ", ", ["model"]],
+  "08ccce1a7f46af19": "Tidslinje",
   "aa1e4aeb8bc13a5c": ["Lägg till i favoriter: ", ["provider"], ", ", ["model"]],
   "fefa1d0b02f85541": [
     ["provider"],
@@ -15179,6 +15313,7 @@
   "f1c45cccbcfd7a51": "Kostnad per timme",
   "68fe54fc4a6d82fb": "Bearbetade token per timme",
   "49d64133cd934a93": "Kostnad per dag",
+  "70d473bc3a7ba730": "Pågår",
   "0c581a229e4b9f18": "Bearbetade token per dag",
   "a9f93d88f46da966": [
     ["share"],
@@ -15498,6 +15633,8 @@
       }
     ]
   ],
+  "621b80faad18b013": [["name"], ": ", ["from"], " → ", ["to"]],
+  "bec7d2693860c8ff": "Klart",
   "7b43c9e41d7bb5eb": "Namn på ny gren",
   "795d309da3ee9571": "Basgren för worktree",
   "f85f86d550f7586e": "Grennamn för worktree",
@@ -15581,6 +15718,7 @@
   "562eeedc0de805fe": "Inga andra repon",
   "e290137d462c8040": "Flygande bäckasiner söka hwila på mjuka tuvor.",
   "db6e935f737ae3c0": "Meddelanden, etiketter och rubriker skalas med den här storleken.",
+  "fb2d61f270655dc8": "Ändringarna i ärendet går förlorade.",
   "742e09370bcf1022": "Rendera matematik",
   "9ff87c5ddac074d5": "Anger bara det ljusa utseendet",
   "c27acfb3ef5aa68c": "Anger bara det mörka utseendet",
@@ -15834,6 +15972,7 @@
   "e59de754be1a0f64": "Arbetsflödesfilerna kunde inte läsas",
   "519eb91af49f4b60": [["organization"], " håller arbetsflöden avstängda på ", ["name"], "."],
   "fa05ba386f09e4ff": "Arbetsflödesfilerna är stoppade tills du tillåter dem på en dator.",
+  "0877c51e8730a71c": "Låg",
   "1dbf7edafd60c55e": [
     [
       "count",
@@ -15990,6 +16129,7 @@
   "016a8894ec3445da": "Dela upp gruppen",
   "0a607bdf01d6361a": [["done"], " av ", ["count"]],
   "f5abe37d221769d7": "Ny grupp…",
+  "5623facfe6d2ab85": "Standard",
   "c15e52da0ef2e91b": "Flytta till grupp…",
   "f6781685f0d26730": "Lägg till i grupp…",
   "acddde18cffaf642": "Flytta till grupp",
@@ -16000,6 +16140,7 @@
   "8cb420b682e45210": "Ny grupp",
   "1d712cbfb1c36bc6": "Gruppnamn",
   "eb26bc25a3c88d0a": "Skapa",
+  "1770381072ec59cb": "Boten",
   "241b018fe3e32d4f": "Byt namn",
   "5d2aa48d77e7bf58": "Bara gruppen försvinner. Trådarna finns kvar, och de som arbetar fortsätter.",
   "8011c2eacf6e2360": "Det gick inte att ändra trådens grupp",
