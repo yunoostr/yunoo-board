@@ -390,6 +390,30 @@ editor calls it at one place, `useDesignInMessages`.
 - **The `designInMessages` capability** says that the server knows the record. An older one would hand
   the bot a label without its element.
 
+## Comments on elements
+
+With the comment tool, each press on an element leaves a comment there. All of them go to the thread's
+bot as one message, so it is one job.
+[`design/comments`](../../apps/web/src/components/design/comments) holds the screen, and the server's
+half is [`commentedElements.ts`](../../apps/server/src/design/comments/commentedElements.ts).
+
+- **A comment that was not sent is a draft.** It stays on the device that wrote it, and never goes in
+  the design file. Its pin stands at a share of its element's box, so it follows the element.
+- **The message holds one `design-element` record for each comment**, with a `commentId`. The bot
+  reads each comment after the marker of its element, as the user's own words.
+- **What is sent is saved before it leaves**, whole, with its command id. After a lost answer, a closed
+  app or a restart of the server, that same command goes again, and the server does a command once.
+  Until the answer, its comments cannot change.
+- **It always waits in the queue.** Steered into a job that runs, the comments would join work that has
+  no limit.
+- **The server holds the bot to the commented elements** and what they hold: `DesignFiles.apply`
+  refuses the rest and names what is open. The limit is read from the message that started the turn. A
+  turn that only goes on with earlier work, after a wake or a restart, has the limit of that work: of
+  the turn it names, else of the last one that ran, compactions left out.
+- **The limit is the job's.** A message steered into a job without comments, another thread that the
+  bot opens, or the turn that another bot's answer starts, does not have it.
+- **A server without `designComments` gets no comment tool**: it would not hold the bot to them.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
