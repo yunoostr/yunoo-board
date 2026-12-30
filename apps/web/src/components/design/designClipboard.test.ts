@@ -103,3 +103,36 @@ it("reads back what it wrote, and nothing else", () => {
     expect(readCopied(other)).toBeNull();
   }
 });
+
+describe("what follows the colors saved for its file", () => {
+  const clay = element("clay", "library", "color", { light: "#c2572f", dark: "#ffb08a" });
+  const linked = file(
+    ...HERE.values(),
+    clay,
+    element("vase", "page", "frame", {
+      width: 40,
+      height: 40,
+      colorMode: "dark",
+      fills: { base: { order: "a0", kind: "solid", color: "#000000", colorId: "clay" } },
+    }),
+  );
+  const copied = () => copyDesign(designTree(linked, "page", 0), linked, ["vase"])!;
+  const pasted = (into: DesignElements, isSaved: ((id: string) => boolean) | null) => {
+    const { operations } = pasteDesign(designTree(into, "page", 0), copied(), MIDDLE, isSaved);
+    return (operations.find(({ type }) => type === "create") as { props: DesignProps }).props;
+  };
+
+  it("still does in that file, and keeps its look alone anywhere else", () => {
+    const here = pasted(linked, (id) => linked.has(id));
+    expect(here.fills).toMatchObject({ base: { colorId: "clay" } });
+    const elsewhere = pasted(HERE, (id) => HERE.has(id));
+    expect(elsewhere.fills).toEqual({ base: { order: "a0", kind: "solid", color: "#ffb08a" } });
+    expect(elsewhere.colorMode).toBe("dark");
+    expect(pasted(HERE, null)).not.toHaveProperty("colorMode");
+  });
+
+  it("is not read by an app that knows of none, which still reads any other copy", () => {
+    expect(copied().format).toBe(2);
+    expect(copyDesign(designTree(linked, "page", 0), linked, ["card"])!.format).toBe(1);
+  });
+});

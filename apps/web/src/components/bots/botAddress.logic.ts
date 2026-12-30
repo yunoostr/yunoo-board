@@ -7,6 +7,12 @@ export interface EnvironmentBot {
   readonly bot: Bot;
 }
 
+/** What starting a thread reads of a bot: a row kept on this device knows no more. */
+export interface BotToStart {
+  readonly environmentId: EnvironmentId;
+  readonly bot: Pick<Bot, "id" | "projects">;
+}
+
 /** The bot `botId` of `environmentId`, or undefined when that environment has no such bot. */
 export function findEnvironmentBot(
   entries: ReadonlyArray<EnvironmentBot>,
@@ -118,7 +124,7 @@ export function hasBotProviderReady(
  * among the projects of that environment only.
  */
 export function resolveBotLaunchProject(input: {
-  readonly entry: EnvironmentBot;
+  readonly entry: BotToStart;
   readonly projects: ReadonlyArray<
     Pick<EnvironmentProject, "environmentId" | "id" | "archivedAt" | "isScratch">
   >;

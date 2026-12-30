@@ -34,6 +34,8 @@ import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { cn } from "../../lib/cn";
+import { ChatDeliverable } from "../../new-design/chat/ChatDeliverable";
+import { useChatDesign } from "../../new-design/chat/chatContext";
 import { assetEnvironment } from "../../state/assets";
 import { useFilesystemReadAccess } from "../../state/filesystem";
 import { replyFileLocationAtom } from "../../state/replyFiles";
@@ -97,6 +99,25 @@ interface ReplyDeliverablesProps {
 
 /** The files and pull requests a reply hands over, one row each, as on web. */
 export function ThreadReplyDeliverables(props: ReplyDeliverablesProps) {
+  const inChatDesign = useChatDesign() !== null;
+  if (inChatDesign) {
+    return (
+      <View className="w-full gap-1 pt-1">
+        {props.deliverables.map((entry) =>
+          entry.kind === "file" ? (
+            <ReplyFileRow key={`${entry.path}\n${entry.text}`} {...props} file={entry} />
+          ) : (
+            <ReplyChangeRequestRow
+              key={`${entry.url}\n${entry.text}`}
+              {...props}
+              url={entry.url}
+              text={entry.text}
+            />
+          ),
+        )}
+      </View>
+    );
+  }
   return (
     <View className="mt-3 w-full overflow-hidden rounded-2xl border border-border-subtle">
       {props.deliverables.map((entry, index) => (
@@ -115,7 +136,7 @@ export function ThreadReplyDeliverables(props: ReplyDeliverablesProps) {
   );
 }
 
-function DeliverableRow(props: {
+interface DeliverableRowProps {
   readonly icon: AppSymbolName;
   readonly iconClassName?: string;
   readonly name: string;
@@ -129,8 +150,32 @@ function DeliverableRow(props: {
   readonly trailing?: ReactNode;
   /** The link to show instead, at the height the row already had. */
   readonly link?: ReactNode;
-}) {
+  /** The color of `icon` in the new design. */
+  readonly chatIconClassName?: string | undefined;
+  /** A shorter `detail` for the new design, whose label keeps the whole one. */
+  readonly chatDetail?: string;
+}
+
+function DeliverableRow(props: DeliverableRowProps) {
+  const inChatDesign = useChatDesign() !== null;
   const { link = null } = props;
+  if (inChatDesign) {
+    return (
+      <ChatDeliverable
+        icon={props.icon}
+        iconClassName={props.chatIconClassName}
+        name={props.name}
+        text={props.text}
+        detail={props.chatDetail ?? props.detail}
+        label={[props.actionLabel, props.text, props.detail]
+          .filter((part) => part !== null)
+          .join(", ")}
+        onPress={props.onPress}
+        trailing={props.trailing}
+        link={link}
+      />
+    );
+  }
   return (
     <View>
       <View
@@ -317,10 +362,26 @@ function ReplyFileRow({
 }
 
 const CHANGE_REQUEST_LOOK = {
-  open: { icon: PullRequestGlyph.pullRequest, className: "accent-adaptive-emerald-600-400" },
-  draft: { icon: PullRequestGlyph.draft, className: "accent-foreground-muted" },
-  merged: { icon: PullRequestGlyph.merged, className: "accent-adaptive-violet-600-400" },
-  closed: { icon: PullRequestGlyph.closed, className: "accent-adaptive-rose-600-400" },
+  open: {
+    icon: PullRequestGlyph.pullRequest,
+    className: "accent-adaptive-emerald-600-400",
+    chatClassName: "accent-nd-positive",
+  },
+  draft: {
+    icon: PullRequestGlyph.draft,
+    className: "accent-foreground-muted",
+    chatClassName: "accent-nd-muted",
+  },
+  merged: {
+    icon: PullRequestGlyph.merged,
+    className: "accent-adaptive-violet-600-400",
+    chatClassName: "accent-nd-merged",
+  },
+  closed: {
+    icon: PullRequestGlyph.closed,
+    className: "accent-adaptive-rose-600-400",
+    chatClassName: "accent-nd-negative",
+  },
 } as const;
 
 function ReplyChangeRequestRow(
@@ -369,12 +430,25 @@ function KnownChangeRequestRow({
         ? null
         : states[state];
   const { number } = link;
+  const chatStates = {
+    open:
+      pr?.checksState === "failing"
+        ? gt`Checks failed`
+        : pr?.checksState === "pending"
+          ? gt`Checks running`
+          : gt({ context: "state of a pull request" })`Ready to review`,
+    draft: gt({ context: "state of a pull request" })`Draft`,
+    merged: gt({ context: "state of a pull request" })`Merged`,
+    closed: gt({ context: "state of a pull request" })`Closed`,
+  };
   const name = pr?.title ?? text ?? `${link.repository}#${number}`;
   const look = state === null ? null : CHANGE_REQUEST_LOOK[state];
   return (
     <DeliverableRow
       icon={look?.icon ?? PullRequestGlyph.pullRequest}
       {...(look === null ? {} : { iconClassName: look.className })}
+      chatIconClassName={look?.chatClassName}
+      {...(state === null ? {} : { chatDetail: chatStates[state] })}
       name={name}
       text={name === text ? null : text}
       detail={

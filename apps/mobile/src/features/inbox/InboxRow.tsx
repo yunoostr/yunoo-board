@@ -23,6 +23,7 @@ function InboxFace(props: {
   readonly botId: NonNullable<InboxItem["botId"]>;
   readonly done: boolean;
   readonly size: number;
+  readonly smallBadge?: boolean;
 }) {
   const entry = useBot(props.environmentId, props.botId);
   return entry === null ? (
@@ -38,6 +39,7 @@ function InboxFace(props: {
       bot={entry.bot}
       mood={props.done ? "done" : "waiting"}
       size={props.size}
+      {...(props.smallBadge ? { smallBadge: true } : {})}
     />
   );
 }
@@ -48,6 +50,8 @@ export function InboxFaces(props: {
   readonly item: InboxItem;
   readonly done: boolean;
   readonly size?: number;
+  /** The new design's faces, whose badge is small at every size. */
+  readonly smallBadge?: boolean;
 }) {
   const { item, environmentId, done, size = FACE_SIZE } = props;
   const overlap = overlapOf(size);
@@ -83,7 +87,13 @@ export function InboxFaces(props: {
             key={botId}
             style={index === 0 ? undefined : { marginLeft: -overlap, zIndex: index }}
           >
-            <InboxFace environmentId={environmentId} botId={botId} done={done} size={size} />
+            <InboxFace
+              environmentId={environmentId}
+              botId={botId}
+              done={done}
+              size={size}
+              {...(props.smallBadge ? { smallBadge: true } : {})}
+            />
           </View>
         ))
       )}

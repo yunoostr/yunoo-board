@@ -59,6 +59,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
+import { openerSpace } from "../../openerSpace.ts";
 import {
   launchCommandId,
   newCommandId,
@@ -587,6 +588,7 @@ const launchesThread = McpToolAccess.startsThreads(
               },
             }),
         ...(worker === undefined ? {} : { botId: worker }),
+        ...openerSpace(caller),
         // Any other thread opened from a bot's work keeps that bot's automation limits.
         ...(worker !== undefined || originBot === undefined ? {} : { originBot }),
         createdBy: "agent",

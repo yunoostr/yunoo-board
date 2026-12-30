@@ -1,0 +1,153 @@
+import {
+  type AutomationSummary,
+  type Bot,
+  type BotId,
+  type BotLayout,
+  type InboxItem,
+  type OrchestrationV2ThreadShell,
+  type Space,
+  SPACE_COLORS,
+  SpaceId,
+  type SpaceList,
+} from "@yunoo/contracts";
+
+import { completeBotLayout } from "./bots.ts";
+
+/** A space with the name to show. */
+export interface ShownSpace extends Omit<Space, "name" | "createdAt" | "updatedAt"> {
+  readonly name: string;
+}
+
+/** The spaces of one server, and what tells the space of anything there. Never empty. */
+export interface ShownSpaces {
+  /** In the owner's order. */
+  readonly spaces: ReadonlyArray<ShownSpace>;
+  readonly defaultId: SpaceId;
+  /** Only the bots outside the default space. */
+  readonly ofBot: ReadonlyMap<string, SpaceId>;
+}
+
+/**
+ * The spaces to show of a server. One that predates them, or has not sent them yet, is one space
+ * under its own name.
+ */
+export function shownSpaces(list: SpaceList | null, serverName: string): ShownSpaces {
+  const spaces = (list?.spaces ?? []).map(
+    ({ createdAt: _createdAt, updatedAt: _updatedAt, ...space }): ShownSpace => ({
+      ...space,
+      name: space.name ?? serverName,
+    }),
+  );
+  const first = spaces.find((space) => space.isDefault) ?? {
+    id: SpaceId.make("default"),
+    name: serverName,
+    color: SPACE_COLORS[0],
+    icon: null,
+    isDefault: true,
+  };
+  return {
+    spaces: spaces.includes(first) ? spaces : [first, ...spaces],
+    defaultId: first.id,
+    ofBot: new Map(list?.bots.map(({ botId, spaceId }) => [botId, spaceId])),
+  };
+}
+
+const known = (spaces: ShownSpaces, id: SpaceId | undefined) =>
+  spaces.spaces.find((space) => space.id === id)?.id;
+
+/** The space of a bot of this server. */
+export const spaceOfBot = (spaces: ShownSpaces, botId: string): SpaceId =>
+  known(spaces, spaces.ofBot.get(botId)) ?? spaces.defaultId;
+
+/** A thread is where its bot is; without one, where it was opened, else where its opener's bot is. */
+export function spaceOfThread(
+  spaces: ShownSpaces,
+  thread: Pick<OrchestrationV2ThreadShell, "botId" | "originBot" | "spaceId">,
+): SpaceId {
+  if (thread.botId !== undefined) return spaceOfBot(spaces, thread.botId);
+  const opened = known(spaces, thread.spaceId);
+  if (opened !== undefined) return opened;
+  // One with a link session is a bot of another server.
+  return thread.originBot === undefined || thread.originBot.linkSessionId !== undefined
+    ? spaces.defaultId
+    : spaceOfBot(spaces, thread.originBot.botId);
+}
+
+/** As its thread, for a list that does not hold the thread. */
+export const spaceOfInboxItem = (
+  spaces: ShownSpaces,
+  item: Pick<InboxItem, "botId" | "originBotId" | "spaceId">,
+): SpaceId =>
+  spaceOfThread(spaces, {
+    botId: item.botId ?? undefined,
+    originBot: item.originBotId === undefined ? undefined : { botId: item.originBotId },
+    spaceId: item.spaceId,
+  });
+
+/**
+ * The spaces an automation shows in: those of the bots it wakes on this server, else the one it
+ * was made in. What it asks of the owner shows there too.
+ */
+export function spacesOfAutomation(
+  spaces: ShownSpaces,
+  automation: Pick<AutomationSummary, "bots" | "spaceId">,
+): ReadonlyArray<SpaceId> {
+  const ofBots = new Set((automation.bots ?? []).map((bot) => spaceOfBot(spaces, bot)));
+  return ofBots.size > 0 ? [...ofBots] : [known(spaces, automation.spaceId) ?? spaces.defaultId];
+}
+
+const isGroupOf = (spaces: ShownSpaces, spaceId: SpaceId) => (group: BotLayout["groups"][number]) =>
+  (known(spaces, group.spaceId) ?? spaces.defaultId) === spaceId;
+
+/**
+ * The part of the owner's order that one space shows. A bot moved from another space still has its
+ * place in a group there: it comes last here, outside any group, and finds that place if it goes
+ * back.
+ */
+export function botLayoutOfSpace(
+  bots: ReadonlyArray<Pick<Bot, "id">>,
+  layout: BotLayout,
+  spaces: ShownSpaces,
+  spaceId: SpaceId,
+): BotLayout {
+  const here = (botId: BotId) => spaceOfBot(spaces, botId) === spaceId;
+  const all = completeBotLayout(bots, layout);
+  const isHere = isGroupOf(spaces, spaceId);
+  return {
+    ungrouped: [
+      ...all.ungrouped.filter(here),
+      ...all.groups.filter((group) => !isHere(group)).flatMap((group) => group.botIds.filter(here)),
+    ],
+    groups: all.groups
+      .filter(isHere)
+      .map((group) => ({ ...group, spaceId, botIds: group.botIds.filter(here) })),
+  };
+}
+
+/** The whole order once `part`, what one space shows, was changed: the one `setLayout` takes. */
+export function withBotLayoutOfSpace(
+  layout: BotLayout,
+  spaces: ShownSpaces,
+  spaceId: SpaceId,
+  part: BotLayout,
+): BotLayout {
+  const placed = new Set([...part.ungrouped, ...part.groups.flatMap((group) => group.botIds)]);
+  const others = (ids: ReadonlyArray<BotId>) => ids.filter((id) => !placed.has(id));
+  const isHere = isGroupOf(spaces, spaceId);
+  // Where they were among the others, for the apps that show every space as one.
+  const at = layout.groups.findIndex(isHere);
+  const before = at === -1 ? layout.groups : layout.groups.slice(0, at);
+  const after = at === -1 ? [] : layout.groups.slice(at).filter((group) => !isHere(group));
+  const keep = (group: BotLayout["groups"][number]) => ({
+    ...group,
+    botIds: others(group.botIds),
+  });
+  return {
+    ungrouped: [...others(layout.ungrouped), ...part.ungrouped],
+    groups: [
+      ...before.map(keep),
+      ...part.groups.map((group) => ({ ...group, spaceId })),
+      ...after.map(keep),
+    ],
+  };
+}

@@ -10,6 +10,7 @@ const reactTests = [
   "src/components/badgePop.test.tsx",
   "src/components/BotFace.test.tsx",
   "src/components/Bouille.test.tsx",
+  "src/new-design/NdSheet.test.tsx",
   "src/features/connection/useConnectionController.test.tsx",
   "src/features/home/HostPressurePill.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",

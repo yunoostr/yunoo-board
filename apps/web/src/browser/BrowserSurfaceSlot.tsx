@@ -6,6 +6,7 @@ import {
   browserSurfaceElementId,
   useBrowserSurfaceStore,
 } from "./browserSurfaceStore";
+import { useCoveredByFramePage } from "../components/new-design/appFrameSlots";
 import { observeResize } from "../lib/observeResize";
 
 // The webview's fixed layer sits outside the chat sheet, so it rounds the corners it shares with it.
@@ -44,7 +45,6 @@ export function BrowserSurfaceSlot(props: {
 }) {
   const {
     tabId,
-    visible,
     cornerRadius = 0,
     zIndex = 30,
     layoutVersion,
@@ -52,6 +52,8 @@ export function BrowserSurfaceSlot(props: {
     fitSourceContent = false,
     children,
   } = props;
+  const covered = useCoveredByFramePage();
+  const visible = props.visible && !covered;
   const presentationRef = useRef({ visible, cornerRadius, zIndex });
   const updateRef = useRef<(() => void) | null>(null);
   const [lifted, setLifted] = useState<{ zIndex: number; container: Element } | null>(null);

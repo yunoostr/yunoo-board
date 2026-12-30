@@ -152,6 +152,10 @@ import IconUsers from "@tabler/icons-react-native/IconUsers";
 import IconWifi from "@tabler/icons-react-native/IconWifi";
 import IconWifiOff from "@tabler/icons-react-native/IconWifiOff";
 import IconWorld from "@tabler/icons-react-native/IconWorld";
+import IconAt from "@tabler/icons-react-native/IconAt";
+import IconPaperclip from "@tabler/icons-react-native/IconPaperclip";
+import IconQuote from "@tabler/icons-react-native/IconQuote";
+import IconTriangleSquareCircle from "@tabler/icons-react-native/IconTriangleSquareCircle";
 import IconX from "@tabler/icons-react-native/IconX";
 import type { AndroidSymbol, SFSymbol, SymbolViewProps } from "expo-symbols";
 import { StyleSheet, View } from "react-native";
@@ -322,6 +326,10 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   trash: IconTrash,
   wifi: IconWifi,
   "wifi.slash": IconWifiOff,
+  at: IconAt,
+  paperclip: IconPaperclip,
+  "square.on.circle": IconTriangleSquareCircle,
+  "text.quote": IconQuote,
   "wrench.and.screwdriver": IconTool,
   xmark: IconX,
   "xmark.circle": IconCircleX,
@@ -389,7 +397,11 @@ export type AppSymbolName =
       android: keyof typeof ANDROID_ICON_BY_MATERIAL_NAME;
     };
 
-export type AppSymbolViewProps = Omit<SymbolViewProps, "name"> & { name: AppSymbolName };
+export type AppSymbolViewProps = Omit<SymbolViewProps, "name"> & {
+  name: AppSymbolName;
+  /** Line icons only; a system symbol follows its weight. */
+  strokeWidth?: number;
+};
 
 export function isAppSymbolName(name: string): name is Extract<AppSymbolName, string> {
   return Object.prototype.hasOwnProperty.call(ANDROID_ICON_BY_SF_SYMBOL, name);
@@ -414,7 +426,7 @@ function AppSymbolView(props: AppSymbolViewProps) {
       accessibilityLabel={props.accessibilityLabel}
       color={props.tintColor}
       size={props.size}
-      strokeWidth={2}
+      strokeWidth={props.strokeWidth ?? 2}
       style={transformed ? undefined : props.style}
       testID={props.testID}
     />

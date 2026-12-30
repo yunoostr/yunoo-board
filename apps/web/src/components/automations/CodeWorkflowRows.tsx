@@ -11,6 +11,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { CatalogRow } from "../catalog/Catalog";
+import { ListRow } from "../new-design/ListRow";
 import { Button } from "../ui/button";
 import { Active, warning } from "./automationLine";
 import { useCodeWorkflowLine } from "./codeWorkflowText";
@@ -144,6 +145,8 @@ export function WorkflowFilesRow(props: {
   readonly label: string;
   /** Said only when there are several machines. */
   readonly machine: string | undefined;
+  /** As a row of the new design's list. */
+  readonly inList?: { readonly isOpen: boolean };
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -200,6 +203,23 @@ export function WorkflowFilesRow(props: {
       params: { environmentId },
       search: { files: true },
     });
+  if (props.inList !== undefined) {
+    return (
+      <ListRow
+        icon={
+          <span className="grid size-6 shrink-0 place-items-center rounded-nd-control border border-nd-line text-nd-text-muted">
+            <CodeIcon aria-hidden className="size-3.5" />
+          </span>
+        }
+        label={gt`Workflow files`}
+        description={props.machine === undefined ? text : `${props.machine} · ${text}`}
+        title={text}
+        selected={props.inList.isOpen}
+        disabled={cannotRead || offBy !== null}
+        onClick={open}
+      />
+    );
+  }
   return (
     <CatalogRow
       {...(cannotRead || offBy !== null ? {} : { onOpen: open })}
