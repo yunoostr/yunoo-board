@@ -9,6 +9,8 @@ export interface AppFrameSlots {
   readonly topRow: HTMLElement | null;
   /** The end of the top row: the open page's tools. */
   readonly tools: HTMLElement | null;
+  /** The top row over Settings and Usage: the covered page keeps its own, out of sight. */
+  readonly coverRow: HTMLElement | null;
   /** Everything under the top row beside the icon column: Settings and Usage cover it. */
   readonly page: HTMLElement | null;
   /** The bar's panel, while a page shows its own list there. */
@@ -46,7 +48,7 @@ function FrameSlot({
   name,
   children,
 }: {
-  readonly name: "topRow" | "tools" | "list";
+  readonly name: "topRow" | "tools" | "list" | "coverRow";
   readonly children: ReactNode;
 }) {
   const frame = useAppFrame();
@@ -63,6 +65,11 @@ export function FrameTopRow({ children }: { readonly children: ReactNode }) {
 /** Puts a page's tools at the end of the new frame's top row. */
 export function FrameTools({ children }: { readonly children: ReactNode }) {
   return <FrameSlot name="tools">{children}</FrameSlot>;
+}
+
+/** Puts the tabs and tools of Settings or Usage in the top row, after the page's name. */
+export function FrameCoverRow({ children }: { readonly children: ReactNode }) {
+  return <FrameSlot name="coverRow">{children}</FrameSlot>;
 }
 
 /** Puts a page's own list, such as its projects, in the bar's panel, under the page's title. */

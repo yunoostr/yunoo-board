@@ -1,0 +1,66 @@
+/* The settings in the new design's frame: every section takes the form of Appearance, titles over
+   framed rows with their control on the right. Only the frame carries `data-nd-settings`. */
+
+[data-nd-settings] {
+  font-size: 0.8125rem;
+  line-height: calc(20 / 13);
+
+  /* The title of a section starts on the edge of its frame. */
+  [data-slot="settings-section"] {
+    & > :not([hidden]) ~ :not([hidden]) {
+      margin-block-start: 8px;
+    }
+
+    & > [data-settings-scroll-target]:not([data-slot="settings-group"]) {
+      min-height: 20px;
+      padding-inline: 0;
+      align-items: center;
+    }
+
+    & > div:not([data-slot="settings-group"]) h2 {
+      min-height: 20px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: calc(20 / 13);
+    }
+  }
+
+  [data-slot="settings-group"].border {
+    border-color: var(--color-nd-line);
+    border-radius: var(--nd-radius-panel);
+    background: transparent;
+
+    & > * {
+      border-color: var(--color-nd-line);
+    }
+  }
+
+  /* Tall enough for two lines, so a row without a description keeps the rhythm of the list. */
+  [data-slot="settings-row"] {
+    display: flex;
+    min-height: 50px;
+    flex-direction: column;
+    justify-content: center;
+    padding: 8px 14px;
+
+    & h3 {
+      font-size: 0.8125rem;
+      font-weight: 400;
+      line-height: calc(20 / 13);
+    }
+
+    & > div:first-child > div:first-child {
+      row-gap: 0;
+
+      & > :not(:first-child) {
+        margin-block-start: 0;
+      }
+    }
+  }
+}
+
+/* In the new design's charts Codex is the quiet gray, so Cursor takes the strong one. */
+[data-nd-usage] {
+  --usage-codex: var(--nd-text-faint);
+  --usage-cursor: var(--nd-text);
+}

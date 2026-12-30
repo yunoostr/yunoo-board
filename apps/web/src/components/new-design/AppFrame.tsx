@@ -65,7 +65,10 @@ function TopRowStart({
       className={cn(
         "flex shrink-0 items-center gap-1 pr-4 pl-(--nd-titlebar-start)",
         // As wide as the icon column and the bar under it, so the tabs start on the panel's edge.
-        state === "expanded" && !isMobile && "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
+        // Settings and Usage always show a panel there, even while the bar is folded.
+        (state === "expanded" || !foldable) &&
+          !isMobile &&
+          "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
       )}
     >
       {title === null ? null : (
@@ -160,6 +163,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [topRow, setTopRow] = useState<HTMLElement | null>(null);
   const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [coverRow, setCoverRow] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);
   const [listTitle, setListTitle] = useState<string | null>(null);
@@ -181,7 +185,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
-      <AppFrameContext value={{ topRow, tools, page, list, setListTitle }}>
+      <AppFrameContext value={{ topRow, tools, coverRow, page, list, setListTitle }}>
         <SidebarProvider
           className={cn(
             "h-dvh! min-h-0!",
@@ -222,6 +226,14 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
                 ref={setTools}
                 data-frame-tools
                 className={cn("ml-2 flex h-full shrink-0 items-center", covered && "hidden")}
+              />
+              <div
+                ref={setCoverRow}
+                data-frame-cover-row
+                className={cn(
+                  "flex h-full min-w-0 flex-1 items-center gap-1",
+                  !covered && "hidden",
+                )}
               />
             </div>
             <div className="flex min-h-0 flex-1">
