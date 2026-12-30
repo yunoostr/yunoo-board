@@ -163,10 +163,15 @@ export function withBotLayoutOfSpace(
   const visitors = layout.groups
     .filter((group) => !isHere(group))
     .flatMap((group) => group.botIds.filter((id) => spaceOfBot(spaces, id) === spaceId));
-  const tail = Math.max(0, part.ungrouped.length - visitors.length);
-  const ungrouped = visitors.every((id, index) => part.ungrouped[tail + index] === id)
-    ? part.ungrouped.slice(0, tail)
-    : part.ungrouped;
+  // From the end, while they follow each other as saved: the rest was put where it is by hand.
+  const ungrouped = [...part.ungrouped];
+  let next = visitors.length;
+  while (next > 0 && ungrouped.length > 0) {
+    const at = visitors.lastIndexOf(ungrouped[ungrouped.length - 1]!, next - 1);
+    if (at === -1) break;
+    next = at;
+    ungrouped.pop();
+  }
   const placed = new Set([...ungrouped, ...part.groups.flatMap((group) => group.botIds)]);
   const isHidden = (id: BotId) => !placed.has(id);
   // Where they were among the others, for the apps that show every space as one.

@@ -1,12 +1,15 @@
 import type {
+  AutomationInboxItem,
   AutomationSummary,
   BotLayout,
   EnvironmentId,
   InboxItem,
   OrchestrationV2ThreadShell,
+  ProjectId,
   SpaceId,
 } from "@yunoo/contracts";
 
+import type { EnvironmentAppTrouble } from "./appTroubles.ts";
 import {
   botLayoutOfSpace,
   type ShownSpace,
@@ -140,11 +143,98 @@ export const isInOpenSpace = (
   return refs.some((ref) => sameSpace(ref, open));
 };
 
+const everySpaceOf = (view: SpaceView, environmentId: EnvironmentId): ReadonlyArray<SpaceRef> =>
+  view.spaces.filter((space) => space.environmentId === environmentId).map(spaceRefOf);
+
+/** Whether the open space is on this server: what a server says of itself shows there. */
+export const isServerInOpenSpace = (view: SpaceView, environmentId: EnvironmentId) =>
+  isInOpenSpace(view, everySpaceOf(view, environmentId));
+
+/** Where something with no bot and no space of its own shows. */
+export const defaultSpaceRef = (view: SpaceView, environmentId: EnvironmentId) =>
+  only(view, environmentId, (server) => server.defaultId);
+
 /** The space to note on what is made on this server without a bot; none for the default one. */
 export const spaceToMakeIn = (view: SpaceView, environmentId: EnvironmentId): SpaceId | undefined =>
   view.open === null || view.open.isDefault || view.open.environmentId !== environmentId
     ? undefined
     : view.open.id;
+
+/** What an automation asks shows where the automation does; the default space has the others. */
+export function spaceRefsOfAutomationItem(
+  view: SpaceView,
+  environmentId: EnvironmentId,
+  item: Pick<AutomationInboxItem, "automationId"> & {
+    /** The names of all those stopped by one same trouble. */
+    readonly automations?: ReadonlyArray<string>;
+  },
+  automations: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly automation: Pick<AutomationSummary, "id" | "name" | "bots" | "spaceId">;
+  }>,
+): ReadonlyArray<SpaceRef> {
+  const refs = automations.flatMap((entry) =>
+    entry.environmentId === environmentId &&
+    (entry.automation.id === item.automationId ||
+      item.automations?.includes(entry.automation.name) === true)
+      ? spaceRefsOfAutomation(view, environmentId, entry.automation)
+      : [],
+  );
+  if (refs.length > 0) return refs;
+  const home = defaultSpaceRef(view, environmentId);
+  return home === null ? [] : [home];
+}
+
+/** An app that stops working shows where the bots that use it are; a plan used up, everywhere. */
+export function spaceRefsOfAppTrouble(
+  view: SpaceView,
+  { environmentId, item }: EnvironmentAppTrouble,
+): ReadonlyArray<SpaceRef> {
+  const refs =
+    item.kind === "lost"
+      ? item.lost.bots.flatMap((bot) => spaceRefOfBot(view, environmentId, bot) ?? [])
+      : [];
+  return refs.length > 0 ? refs : everySpaceOf(view, environmentId);
+}
+
+interface ProjectRef {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+}
+
+const projectKey = (ref: ProjectRef) => `${ref.environmentId}\u0000${ref.projectId}`;
+
+/**
+ * Tells the projects the open space uses: those of its bots and of its threads. A project two
+ * spaces use is in both, and one that nobody uses is in the default space.
+ */
+export function projectsInOpenSpace<
+  Thread extends SpacedThread & { readonly projectId: ProjectId },
+>(
+  view: SpaceView,
+  bots: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly bot: { readonly id: string; readonly projects: ReadonlyArray<ProjectId> };
+  }>,
+  threads: ReadonlyArray<Thread>,
+  parentOf: (thread: Thread) => Thread | null | undefined,
+): (ref: ProjectRef) => boolean {
+  if (view.open === null) return () => true;
+  const used = new Set<string>();
+  const here = new Set<string>();
+  const note = (ref: ProjectRef, space: SpaceRef | null) => {
+    used.add(projectKey(ref));
+    if (isInOpenSpace(view, space)) here.add(projectKey(ref));
+  };
+  for (const { environmentId, bot } of bots) {
+    const space = spaceRefOfBot(view, environmentId, bot.id);
+    for (const projectId of bot.projects) note({ environmentId, projectId }, space);
+  }
+  for (const thread of threads) note(thread, spaceRefOfThread(view, thread, parentOf));
+  return (ref) =>
+    here.has(projectKey(ref)) ||
+    (!used.has(projectKey(ref)) && isInOpenSpace(view, defaultSpaceRef(view, ref.environmentId)));
+}
 
 /** One server's bots, as a list of bots shows them. */
 interface BotsOfServer {
