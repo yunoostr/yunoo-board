@@ -31,6 +31,7 @@
   "727ca118d2b4c130": "Choose project",
   "276c164b589875ce": "Environment",
   "0b03bc2c5d351a8e": "Files changed",
+  "bb77273c9d27e75e": "Site preview",
   "a979130bd6707a45": ["#", ["number"], " changes"],
   "6ed5a11175fd54c4": ["Stop ", ["position"]],
   "ebabfd5ade14ab44": "Review comment",
@@ -41,6 +42,7 @@
   "5409427d66947407": "Edit description",
   "5c9d185d1bf7a872": "Edit comment",
   "3bb1fedda0fd40c2": "Labels",
+  "0cc910c0da110ccc": "Ask another",
   "6f697fefbc14c702": "Request review",
   "e656320ba55dca04": "Terminal",
   "b180d33317e4f189": "Terminal output",
@@ -300,6 +302,7 @@
   "b2a7d77844630500": "Open it in Safari or share it to another app.",
   "fce66601871797c5": "Preview",
   "fa845d24c3cb96c3": "Source",
+  "db9fd6853442261f": "Main conversation",
   "2986641f41a54a69": "Disable word wrap",
   "c8a123ec7e3693d5": "What it does without asking",
   "cd5b9b44450869c0": "Enable word wrap",
@@ -615,6 +618,7 @@
   "b94750dcbef2bb4d": ["Unpin (", ["count"], ")"],
   "d5c00487eb087c4c": ["Regenerate titles (", ["count"], ")"],
   "d16419640330f989": "Regenerate titles",
+  "e2550d1d5f21fd6c": "The code",
   "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
   "8738fbeb3a1cf5db": [
@@ -832,6 +836,7 @@
       }
     ]
   ],
+  "ec8bd8dccd18e0aa": "Conversation",
   "2c48d0c6ee3cc9ec": "now",
   "be0b1613de92e6ea": [["count"], "m"],
   "2623428ac6566efa": [["count"], "h"],
@@ -2506,6 +2511,7 @@
   "19c9f7874920b6af": "Terminal response",
   "589f0207741dde84": "Send response",
   "54696ff0d5fe1b8e": "Connect",
+  "44ef16f15cee8fc2": "Project folder",
   "5124470f73c12ee5": "Final localhost URL",
   "d65c9ce2327b587d": ["Cancel ", ["provider"], " sign-in"],
   "64bc23ced3f6e6dc": ["Change account: ", ["method"]],
@@ -3078,10 +3084,14 @@
   "90ecdfedb06bde94": "Check the environment connection and your settings permissions.",
   "6584426816280685": "Environment not connected",
   "70db8b135e278033": "Could not load keys · Retry",
+  "ba58854bab834273": [
+    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+  ],
   "6c91097864a2f81e": "Checking API keys…",
   "f48e45a740513248": ["Audio is sent through ", ["environment"], " using its API key."],
   "e4b437458f47d6e7": "Update the environment to use this provider",
   "48f6766374016e4a": [["model"], " · Tap to change model or key"],
+  "d2153eefca9f01ef": [["done"], " of ", ["total"]],
   "1923e86125bf5ba8": [["model"], " · Tap to change model"],
   "eda17bb5374ff774": "Tap to manage key",
   "c253539749f18683": "API key saved · choose a model to use it",
@@ -7153,6 +7163,7 @@
   "e5178e2feb17b236": "Connecting...",
   "ad23f0f364e5ddc1": ["Failed to connect. Reconnecting... Reason: ", ["error"]],
   "41fc7348cf720a15": "Reconnecting...",
+  "c23b62f4c46b4f1c": "Device",
   "3f7a4f552eb9ee75": "Connected",
   "783fe8721ae775b4": ["Connection failed. Reason: ", ["error"]],
   "9dbe8b76006179c9": "Connection failed",
@@ -7734,6 +7745,7 @@
   ],
   "5b5ed7a7a3fd3c62": "Goal set",
   "50a7302620702fd1": "Sending feedback to OpenAI...",
+  "4eccce24d176abfa": "Steps",
   "56b08973f1be2a25": "Feedback sent to OpenAI",
   "46192a8d0101dc1d": ["Thread ID: ", ["feedbackId"]],
   "dd07bcf545851ad4": "Could not send feedback to OpenAI",
@@ -10084,6 +10096,7 @@
   "669ab9125fd81a10": "Selector",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Styles",
+  "da35fe3a419e9691": "Move",
   "2b4bba10fa47d233": "Path",
   "f9c26ab7f31b864b": "Thread",
   "9387a8d2fa579d7d": "Machine",
@@ -11447,6 +11460,7 @@
   "c689a57327001084": "its address was closed to the Internet: it no longer starts on a call",
   "42263298bbe1b53d": "its address was closed to the Internet: Yunoo could not tell that you opened it here, for example because its data was copied or restored. Open it again if you need it",
   "cba7cfced7a91c18": "no run started, for a reason this version of Yunoo does not know",
+  "9a471246c0b75e69": "Subagents",
   "025929798267d83d": [["line"], " (", ["count"], " times)"],
   "0c59ed9d7549eefc": "Notify me",
   "76fe679c98d24810": "Ask for my approval",
@@ -11552,6 +11566,7 @@
   ],
   "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
   "7ae05af8e6978cb6": "It is paused.",
+  "19fdff6f58e677ea": "The thread",
   "b9f033b9ebe47354": [
     "Too many starts in an hour: it was paused. ",
     ["count"],
@@ -11698,6 +11713,17 @@
   "9e9120ff8e567da3": ["No issue for ", ["name"], "."],
   "63542324dd86c2c8": "Bot settings",
   "355c1fda8a1cc178": "Could not queue task",
+  "e20083daac436e39": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Change request ", ["number"]],
+        "mr": ["Merge request ", ["number"]],
+        "other": ["Pull request ", ["number"]]
+      }
+    ]
+  ],
   "5ed58f4bd714f5b2": "The task could not be saved to the outbox.",
   "55c1f1fbda09abfe": ["Project: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
@@ -12050,6 +12076,7 @@
   "da26d922c7e1895b": ["Force stop ", ["name"]],
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
+  "6bec74bca6af9f44": "Where it runs",
   "f046283284b14165": "Opens environment settings",
   "c690eb4cecfe1ee0": "Show threads from every environment",
   "95777969dc4e701b": "Show threads from every project",
@@ -12195,6 +12222,13 @@
   ],
   "c9c000c7afae13bd": "You answered.",
   "9bd09744be886094": ["You answered: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " older thread"], "other": [["count"], " older threads"] }
+    ]
+  ],
   "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
   "ee05afef10050397": "Folder",
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
@@ -13418,6 +13452,7 @@
   "42fe2a15ae1a545c": "preview browser",
   "04999b7c7a17727c": "settle",
   "5d505dd46f6e4654": "delete settled threads",
+  "2d65018bab3cc387": "Shows its threads",
   "fdd539ba2fe4dd04": "snooze",
   "c574c9ec59fa6145": "usage limits",
   "0fd8b9a4441ca901": "auto-resume",
@@ -14258,6 +14293,7 @@
   "96e3b0357ff09b65": ["Type ", ["command"], " instead."],
   "bd3eb121e41826a9": "Drafts could not be loaded.",
   "2fb50136186574af": "Triage",
+  "b68d04119bf115ec": "Running",
   "6753deea17e91bf5": "ChatGPT shared usage",
   "6548d89073d94bb4": [
     {
@@ -15062,6 +15098,7 @@
   ],
   "407444342de3e1d0": "What the workflows ask could not be read. You can answer once it is.",
   "edba0d3120f30cf5": "Checking that this still waits for you…",
+  "db3180a1cd871a1a": [["percent"], "% full"],
   "1166af0fbb9e46c6": "This question no longer waits for you.",
   "fdbc62039b0f4f93": ["You answered “", ["choice"], "”. The workflow goes on."],
   "63efce655ee576e9": "Could not close the step",
@@ -15322,6 +15359,7 @@
   "e2323a46795a45e4": "Could not save. Nothing changed.",
   "92eba4685fdd1ed9": "No confirmation: your changes may not be saved. Check the bot before you try again.",
   "cbc55aacff972361": "Edit the bot",
+  "5bd3a6003b025c1c": "Side question",
   "ab04c2496736c1b6": "Its photo stays until you pick a drawn face.",
   "35a3189f6bb59d09": "Saving replaces its photo with this face.",
   "39c500c7fedbedd5": "No connected environment lets you create a bot.",
