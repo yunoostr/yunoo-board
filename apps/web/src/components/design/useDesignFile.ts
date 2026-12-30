@@ -28,7 +28,7 @@ import { designEnvironment } from "~/state/design";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { designOutbox, type DesignSendOutcome, isShown, type PendingBatch } from "./designOutbox";
+import { designOutbox, type DesignSendOutcome, isShown } from "./designOutbox";
 
 const isDesignError = Schema.is(DesignError);
 const isUnavailable = Schema.is(EnvironmentRpcUnavailableError);
@@ -69,21 +69,19 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     return { type: "refused", error: new DesignError({ reason, message: String(error) }) };
   };
 
-  const send = (
-    batch: Pick<PendingBatch, "operations" | "restored">,
-    isOnTop: boolean,
-    onRefused: () => void,
-  ) => {
+  const send = (batch: Parameters<typeof outbox.send>[0]) => {
     if (file === null) return;
     // The last thing done is what the undo shortcut takes back, here or in the list of threads.
     releaseThreadUndoShortcut();
-    outbox.send(batch, { target, file, apply: applyOnce, isOnTop, onRefused });
+    outbox.send(batch, { target, file, apply: applyOnce });
   };
 
-  const change = (operations: ReadonlyArray<DesignOperation>) => {
+  /** Not `isOnTop`, the change is refused when someone else changed one of its elements meanwhile. */
+  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true) => {
     if (elements === null) return;
-    const entry = history.add(designStep(elements, withDesignOperations(elements, operations)));
-    send({ operations, restored: [] }, true, () => history.drop(entry));
+    const step = designStep(elements, withDesignOperations(elements, operations));
+    const entry = history.add(step);
+    send({ operations, restored: [], step, isOnTop, onRefused: () => history.drop(entry) });
   };
 
   /** Undoes the last change of this window, or does it again. Returns the page that shows it. */
@@ -116,7 +114,8 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     }
     const after = withDesignOperations(elements, operations, restored);
     const step = designStep(elements, after);
-    send({ operations, restored }, false, history.turn(way, entry, step));
+    const onRefused = history.turn(way, entry, step);
+    send({ operations, restored, step, isOnTop: false, onRefused });
     return designStepPage(step, elements, after);
   };
 

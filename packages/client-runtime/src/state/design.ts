@@ -88,9 +88,18 @@ export const designChildren = (
     .filter((element) => element.parentId === parentId)
     .sort(compareDesignSiblings);
 
+/** Whether `id` is `outer` or something it holds. */
+export function isInDesignElement(elements: DesignElements, id: string, outer: string): boolean {
+  for (let at: string | null = id; at !== null; at = elements.get(at)?.parentId ?? null) {
+    if (at === outer) return true;
+  }
+  return false;
+}
+
 /**
  * The elements as a batch leaves them, versions included: what the screen shows until the server
- * answers. An operation that no longer fits what is there is passed over; the server decides.
+ * answers. An operation that no longer fits what is there is passed over; the server decides. No
+ * element ever ends up inside itself, which going up from it would never come out of.
  * `restored` are the deleted elements that the batch brings back, as they were.
  */
 export function withDesignOperations(
@@ -123,6 +132,8 @@ export function withDesignOperations(
     if (operation.type === "update") {
       put(element, { props: patched(element.type, element.props, operation.props) });
     } else if (operation.type === "move") {
+      const { parentId } = operation;
+      if (parentId !== null && isInDesignElement(next, parentId, element.id)) continue;
       put(element, { parentId: operation.parentId, order: operation.order });
     } else if (operation.type === "delete") {
       const removed = new Set<string>([element.id]);

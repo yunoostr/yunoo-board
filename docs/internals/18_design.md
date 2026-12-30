@@ -168,6 +168,16 @@ A change is shown at once, on top of the file, and sent by
   They are in memory: what was not sent when the app closes is lost.
 - **The news of a batch can come before its answer.** The file names its last batches, so that one is
   not counted twice.
+- **What was made on a change that is refused does not go either.** It counts on the version that
+  change would have left, and a version is only a number: someone else's change may have it by then.
+  This holds for a place, a deletion, an undo and what is put into the element, and is said once. A
+  text and any other setting say the same wherever the element is, so they still go, and so does the
+  rest, in order.
+- **A deletion takes along what this window did itself, and nothing else that is new.** Refused because
+  something changed since the person looked, it goes again when all of it is as this window left it.
+- **An element is never shown inside itself.** A move made here can meet one made elsewhere:
+  `withDesignOperations` passes over the one that would close the loop, and the server refuses it. All
+  that goes from an element up to its page counts on that.
 
 ### Undo and redo
 
@@ -213,6 +223,28 @@ project, and take no other target. While Design is off they are not listed, and 
 - **`design_look` answers in words.** Only a browser draws an element as the screen does, and a server
   may have none. A second drawing engine here would show a bot something other than what the user
   sees. It names what it checks and says it is no picture.
+
+## The layers
+
+[`layers/`](../../apps/web/src/components/design/layers) lists what the shown page holds, as a tree
+under the pages. What is in front comes first, the reverse of the order keys.
+
+- **Arranging leaves the drawing where it is.** `moveLayer` takes the place on the page and writes it
+  in the space of the new holder. A turned group without a size of its own turns around the middle of
+  what it holds, so it is put back where it was when something comes in or goes out.
+- **It is one batch, and never goes on top of someone else's change** (`isOnTop` of `change`): their
+  change may have put the layer elsewhere, and the place just worked out would be wrong. A name, a
+  padlock and an eye are settings like any other, and go on top.
+- **Where a drag goes is worked out from the rows as they are now**, at each render and once more when
+  it ends. A bot may add rows under the pointer meanwhile.
+- **A hand moves nothing that is locked, and puts nothing into it**, as on the canvas. A person can
+  still rename, hide and unlock it.
+- **Only the rows in view are drawn**, plus the current one and the one being dragged. The focus stays
+  on the tree (`aria-activedescendant`), so a row that goes away does not take the keyboard along.
+  Rows of one height make this a slice of a list: do not let one grow.
+- **What gets selected always has its row**: what holds it opens (`useOpenLayers`). A search shows
+  everything it finds and leaves what was open as it was. Nothing is arranged in a search, since rows
+  between two others may be missing.
 
 ## A bot's hand on the canvas
 
