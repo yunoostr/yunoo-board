@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { Platform, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 
-import { HomeRouteScreen } from "../../features/home/HomeRouteScreen";
 import { useSoftKeyboardShowing } from "../../features/keyboard/useSoftKeyboardShowing";
 import {
   useWorkspaceTabControls,
@@ -15,6 +14,7 @@ import { useSelectWorkspaceTab } from "../../features/layout/workspace/useSelect
 import { WorkspaceTabPanes } from "../../features/layout/workspace/WorkspaceTabPanes";
 import { openSettings } from "../../features/settings/settings-navigation";
 import { useHardwareBack } from "../../lib/backHandler";
+import { DiscussionsScreen } from "../discussions/DiscussionsScreen";
 import { InboxList } from "../inbox/InboxList";
 import { BottomBar } from "./BottomBar";
 import { isFrameRootTab } from "./frame-routes";
@@ -64,7 +64,7 @@ export function FrameRootScreen() {
         <WorkspaceTabPanes
           tabs={TABS}
           selected={selected}
-          renderTab={(tab) => (tab === "bots" ? <HomeRouteScreen /> : <InboxPage />)}
+          renderTab={(tab) => (tab === "bots" ? <DiscussionsScreen /> : <InboxPage />)}
         />
         {typing ? null : <BottomBar selected={selected} />}
       </View>
