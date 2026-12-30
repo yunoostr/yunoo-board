@@ -21,6 +21,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useProject, useProjects, useVisibleThreadShells } from "~/state/entities";
 import { AutomationRow, keyOf } from "../automations/AutomationsPage";
+import { AutomationsUnread } from "../automations/AutomationsUnread";
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import { ProjectFavicon } from "../ProjectFavicon";
 import ChatMarkdown from "../ChatMarkdown";
@@ -311,7 +312,7 @@ function AutomationsTab({
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
   const hasProject = firstBotProjectId(bot, projects) !== undefined;
-  const { entries, loading, waiting } = useAutomations();
+  const { entries, loading, unread, waiting } = useAutomations();
   if (!connected) {
     return <Muted>{gt`${{ label: environment?.label ?? environmentId }} is disconnected.`}</Muted>;
   }
@@ -327,6 +328,7 @@ function AutomationsTab({
   );
   const held = new Set(automations.map(({ automation }) => automation.task));
   const tasks = query.data.tasks.filter((task) => task.botId === bot.id && !held.has(task.id));
+  const failed = unread.find((each) => each.environmentId === environmentId);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-end gap-3">
@@ -336,6 +338,9 @@ function AutomationsTab({
           <T>New automation</T>
         </Button>
       </div>
+      {failed === undefined ? null : (
+        <AutomationsUnread environmentId={environmentId} isListed={failed.isListed} />
+      )}
       {automations.length === 0 ? null : (
         <ul className="[&>li:last-child>div]:border-b-0">
           {automations.map((entry) => (
@@ -343,7 +348,8 @@ function AutomationsTab({
           ))}
         </ul>
       )}
-      {tasks.length === 0 && automations.length > 0 ? null : tasks.length === 0 ? (
+      {tasks.length === 0 &&
+      (automations.length > 0 || failed !== undefined) ? null : tasks.length === 0 ? (
         <Empty size="compact">
           <EmptyHeader>
             <EmptyDescription>

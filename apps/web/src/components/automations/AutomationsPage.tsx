@@ -62,6 +62,7 @@ import { AutomationTemplates } from "./automationTemplates";
 import { useWhen } from "./automationWhen";
 import { AutomationsOff } from "./AutomationsOff";
 import { PauseAll, PausedTogether } from "./AutomationsPauseAll";
+import { AutomationsUnread } from "./AutomationsUnread";
 import { CodeWorkflowRow, CodeWorkflowsNotice, WorkflowFilesRow } from "./CodeWorkflowRows";
 import { Active, warning } from "./automationLine";
 import { useWithheldText } from "./withheldText";
@@ -675,7 +676,8 @@ function AutomationsBreadcrumb() {
 export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { entries, environments, off, services, stopped, loaded, waiting } = useAutomations();
+  const { entries, environments, off, services, stopped, loaded, unread, waiting } =
+    useAutomations();
   const proposals = useAutomationProposals();
   const codeOf = useCodeWorkflows();
   const stoppedFiles = useStoppedWorkflowEnvironmentIds();
@@ -710,6 +712,8 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
               .filter(({ workflow }) => workflow.name.toLocaleLowerCase().includes(words))
               .map((each) => ({ environmentId, hasLatestRuns, code: each })),
           );
+  // Its projects are not known either: a template would say that it has none.
+  const isHomeUnread = unread.some((each) => each.environmentId === home && !each.isListed);
   const hasCode = codeOf.some(({ workflows }) => workflows.length > 0);
   const isCodeRead = codeOf.every(({ state }) => state !== "loading");
   /** Every machine something of this page is on. */
@@ -769,7 +773,8 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         <T>Reading the automations…</T>
       </p>
     );
-  } else if (entries.length === 0 && !hasCode && proposals.length > 0) {
+  } else if (entries.length === 0 && !hasCode && (proposals.length > 0 || unread.length > 0)) {
+    // What could not be read is said above: it is not that nothing runs.
     body = null;
   } else if (entries.length === 0 && !hasCode) {
     body = (
@@ -926,6 +931,15 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
             machine={isSeveral ? labelOf(id) : undefined}
           />
         ))}
+      {unread
+        .filter(({ environmentId }) => machines.length === 0 || machines.includes(environmentId))
+        .map((each) => (
+          <AutomationsUnread
+            key={each.environmentId}
+            {...each}
+            machine={isSeveral ? labelOf(each.environmentId) : undefined}
+          />
+        ))}
       {stopped.map((id) => (
         <p
           key={id}
@@ -963,7 +977,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
       {isListed || withFiles.length === 0 ? null : (
         <ul className="empty:hidden [&>li:last-child>div]:border-b-0">{fileRows}</ul>
       )}
-      {home === undefined || !loaded ? null : (
+      {home === undefined || !loaded || isHomeUnread ? null : (
         <AutomationTemplates
           environmentId={home}
           services={services.get(home) ?? {}}
