@@ -1,6 +1,8 @@
 import { createContext, use, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { HiddenThreadContext } from "../chat/backgroundThread";
+
 /** The new frame's places that a page fills from inside its own tree. Null until they mount. */
 export interface AppFrameSlots {
   /** Above the panel, from its left edge: a thread's tabs, or a page's header. */
@@ -16,6 +18,17 @@ export const AppFrameContext = createContext<AppFrameSlots | null>(null);
 /** The new frame around this view, or null in the current design. */
 export function useAppFrame() {
   return use(AppFrameContext);
+}
+
+/**
+ * Whether Settings or Usage covers this thread in the new frame. What the thread draws over the
+ * whole window (a sheet, the browser's page) would stay on top of them. The current design opens
+ * them in a modal over the visible thread, above all of that.
+ */
+export function useCoveredByFramePage() {
+  const framed = useAppFrame() !== null;
+  const hidden = use(HiddenThreadContext);
+  return framed && hidden;
 }
 
 /** One panel of the new frame. Phones have no frame around it. */
