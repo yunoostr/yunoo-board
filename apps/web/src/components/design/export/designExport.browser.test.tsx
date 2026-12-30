@@ -10,6 +10,7 @@ import { DesignCanvas } from "../DesignCanvas";
 import { designCamera } from "../designCameras";
 import { designTree } from "../designTree";
 import type { DesignPoint, DesignRect, DesignSize } from "../designView";
+import { keepImage } from "../images/imageFiles";
 import "../fonts/designFontFiles";
 import { drawingSvg } from "./drawingSvg";
 import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
@@ -65,6 +66,24 @@ const shadow = (order: string, x: number, y: number, blur: number, color: string
   color,
   ...more,
 });
+const photo = (order: string, more: Props = {}) => ({
+  order,
+  kind: "image",
+  asset: "photo",
+  fit: "cover",
+  ...more,
+});
+/** The image that the drawings name. */
+const keepPhoto = async () => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 48, height: 32 });
+  const context = canvas.getContext("2d")!;
+  for (const [index, color] of ["#d04030", "#30a060", "#3050c0", "#e0c040"].entries()) {
+    context.fillStyle = color;
+    context.fillRect((index % 2) * 24, index < 2 ? 0 : 16, 24, 16);
+  }
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
+  keepImage("photo", new Uint8Array(await blob!.arrayBuffer()));
+};
 const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
   fonts: [
     board("fonts", at(20, 20, 300, 260)),
@@ -466,6 +485,67 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       blend: "screen",
     }),
   ],
+  images: [
+    board("images", { overflow: true }),
+    element("a", "image", "images", {
+      ...at(10, 10, 80, 80),
+      asset: "photo",
+      corners: { topLeft: 30, topRight: 0, bottomRight: 12, bottomLeft: 0 },
+      strokes: stroke("#112233", 6),
+      adjust: { brightness: 0.2, contrast: -0.4, saturation: -0.5 },
+    }),
+    element("bb", "image", "images", {
+      ...at(110, 10, 70, 80),
+      asset: "photo",
+      fit: "contain",
+      crop: { x: 0.25, y: 0.1, width: 0.5, height: 0.6 },
+      adjust: { saturation: 0.6 },
+    }),
+    element("ccc", "image", "images", {
+      ...at(200, 20, 80, 50),
+      asset: "photo",
+      fit: "stretch",
+      crop: { x: 0, y: 0.5, width: 0.5, height: 0.5 },
+      rotation: 20,
+      opacity: 0.7,
+      effects: { one: shadow("a0", 6, 6, 0, "#00000060") },
+    }),
+    element("dddd", "image", "images", {
+      ...at(20, 120, 100, 40),
+      asset: "photo",
+      crop: { x: 0.2, y: 0.2, width: 0.6, height: 0.6 },
+      strokes: stroke("#ffb400", 4, { style: "dashed", align: "outside" }),
+    }),
+  ],
+  imageFills: [
+    board("imageFills", {
+      corners: round(20),
+      fills: { ...fill("#0b5c5c"), over: photo("a1", { opacity: 0.4 }) },
+    }),
+    element("a", "rectangle", "imageFills", {
+      ...at(20, 20, 90, 70),
+      fills: { photo: photo("a0", { fit: "tile" }) },
+      corners: round(12),
+      strokes: stroke("#112233", 6),
+      effects: {
+        inside: { ...shadow("a0", 0, 6, 0, "#000000a0"), kind: "inner-shadow" },
+        out: shadow("a1", 6, 6, 0, "#00000060"),
+      },
+    }),
+    element("bb", "ellipse", "imageFills", {
+      ...at(130, 20, 60, 80),
+      fills: { photo: photo("a0"), tint: { ...fill("#ff000040").base, order: "a1" } },
+    }),
+    element("ccc", "star", "imageFills", {
+      ...at(200, 20, 90, 90),
+      fills: { ...fill("#ffb400"), photo: photo("a1", { fit: "contain", opacity: 0.8 }) },
+      strokes: stroke("#112233", 2),
+    }),
+    element("dddd", "polygon", "imageFills", {
+      ...at(40, 110, 80, 80),
+      fills: { photo: photo("a0", { fit: "tile" }) },
+    }),
+  ],
   past: [
     board("past", { overflow: true, ...at(60, 60, 200, 120) }),
     element("a", "ellipse", "past", { ...at(-30, -20, 90, 90), fills: fill("#ff5a46") }),
@@ -578,7 +658,8 @@ function offShare(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   return (4 * off) / a.length;
 }
 
-const drawingOf = (drawn: ReadonlyArray<DesignElement>, id: string) => {
+const drawingOf = async (drawn: ReadonlyArray<DesignElement>, id: string) => {
+  await keepPhoto();
   const { tree } = treeOf(drawn);
   const node = tree.nodes.get(id)!;
   return exportDrawing(node, aloneBox(tree, node));
@@ -888,4 +969,16 @@ it("leaves out what is hidden, and says which fonts the file does not hold", asy
     missing: ["No Such Font"],
     strays: "潮",
   });
+});
+
+it("holds an image once in an SVG however often it is seen, and no address in either file", async () => {
+  const drawing = await drawingOf(DRAWINGS.imageFills!, "imageFills");
+  const svg = drawingSvg(drawing);
+  expect(svg.match(/data:image\/png;base64,/g)).toHaveLength(1);
+  expect(`${svg}${drawingPage(drawing)}`).not.toContain("blob:");
+});
+
+it("makes no file of a drawing whose image cannot be had", async () => {
+  const lost = [element("a", "image", "page", { ...at(0, 0, 40, 40), asset: "lost" })];
+  await expect(drawingOf(lost, "a")).rejects.toThrow("could not be loaded");
 });

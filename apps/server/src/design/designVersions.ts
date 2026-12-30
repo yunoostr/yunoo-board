@@ -39,7 +39,7 @@ const HAND_LENGTH_MS = 30 * 60 * 1000;
 
 /** What a batch is part of. */
 export interface DesignWork {
-  readonly kind: "drawn" | "restored" | "copied";
+  readonly kind: "drawn" | "restored" | "copied" | "undone";
   /** Batches of one series make one version. */
   readonly series: string;
   /** Whether the series is one request to a bot, which lasts as long as the bot works on it. */
