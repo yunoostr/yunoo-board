@@ -255,10 +255,14 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   appTroubles: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.subscribe` and `design.apply`; has `designEnabled`. */
   design: Schema.optionalKey(Schema.Boolean),
+  /** Keeps the versions of a design file, and answers `design.versions` and what goes with it. */
+  designVersions: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
   appSignIn: Schema.optionalKey(Schema.Boolean),
   /** Keeps a bot's shape and the newer colors and accessories. Yunoo 0.8.0 does, unannounced. */
   botLooks: Schema.optionalKey(Schema.Boolean),
+  /** Answers `botProtection.subscribe` with its `setup`, `botProtection.turnOn` and `.cancel`. */
+  botProtection: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

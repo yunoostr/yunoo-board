@@ -4,7 +4,7 @@ import { ReplyIcon } from "lucide-react";
 import { use } from "react";
 
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
-import { responseContextRecord } from "~/lib/composerContextRecords";
+import { responseContextRecord } from "@yunoo/client-runtime/message-reply";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";

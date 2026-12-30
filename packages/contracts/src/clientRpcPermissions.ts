@@ -153,7 +153,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.yunooIssuesDecidePlan]: AuthOrchestrationOperateScope,
   // Drawing is work on a thread or its project, as an issue is.
   [WS_METHODS.designApply]: AuthOrchestrationOperateScope,
+  [WS_METHODS.designRestoreVersion]: AuthOrchestrationOperateScope,
+  [WS_METHODS.designCopyVersion]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsDecideExchange]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botsHandleSilentTask]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next. Saying that one has
   // stopped ends what a cancel began.

@@ -11704,6 +11704,13 @@
       { "one": [["names"], " behöver dig"], "other": [["names"], " behöver dig"] }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " har slutat svara"], "other": [["names"], " har slutat svara"] }
+    ]
+  ],
   "368b2184ebf5b6a5": ["Jag väntar på ", ["names"]],
   "5db288e4fb08ece9": ["Jag väntar på ", ["count"], " bottar"],
   "2b5aead14cc337e1": ["Jag väntar fortfarande på ", ["names"]],
@@ -11735,6 +11742,25 @@
       { "one": [["count"], " förfrågan till"], "other": [["count"], " förfrågningar till"] }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " behöver inte svara längre"],
+  "93c8f1b882c278b7": [["name"], " har hört av sig sedan dess"],
+  "60f2681ac069c95e": [["name"], " väcktes inte"],
+  "9048022a56d6109e": "Inget skickades",
+  "99b73cdaef7928d7": [["name"], " stoppas inte: ett sent svar kommer ändå hit"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Inget livstecken på ", ["count"], " min"],
+        "other": ["Inget livstecken på ", ["count"], " min"]
+      }
+    ]
+  ],
+  "7a65a09c427902de": ["Väcker ", ["name"]],
+  "ee9d759f5a1d54a6": "Väck",
+  "8f80085ed15f035d": ["Fortsätt utan ", ["name"]],
+  "42c173252dd453b3": "Fortsätt utan",
   "07b62455020483b0": "Stoppades före svaret",
   "3ba515343c0e5a36": "Den här uppgiften stängdes före ett svar",
   "17f925b37b929c9f": "Väntar på ditt godkännande",
@@ -12012,6 +12038,7 @@
   "90fb00d7799dd2a1": "Skicka",
   "41f80cd5e5ee9ff2": "Nästa",
   "5df4ae7aee07f400": "Nästa fråga",
+  "a26d6014a02d2283": "Tillbaka till de föreslagna svaren",
   "3e6dabf84db3ba18": "Skicka svar",
   "2e34de0062311a6e": "Skicka svar",
   "3f3fb47cac945d51": "Stoppar",
@@ -12019,6 +12046,7 @@
   "5274e0fdc6fa45c5": "Stoppar…",
   "54ecd49e45235577": "Avbryt",
   "b81daff902d87761": "Föregående fråga",
+  "8f370de93bb74052": "Jag fortsatte utan det här svaret. Om det kommer senare visas det här",
   "786e36352b17e2bf": "Föregående",
   "1c536540feb64924": "Uppdatera köat meddelande",
   "1649ccefd902d891": "Komprimera och skicka",
@@ -14958,6 +14986,10 @@
   "9b3a47f376d19968": "Automatiseringen väntar på ditt godkännande för att fortsätta.",
   "f1542f9c3b9e65a7": [["name"], " väntar på ditt godkännande för att fortsätta."],
   "f9069de91ef70184": "Svaret skickades inte",
+  "ca96203107244d9d": ["Svar till ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Ditt svar till ", ["name"]],
+  "2809aeaf6482b9b8": "Ditt svar",
+  "0efe255f0b681e79": ["Skicka svaret till ", ["name"]],
   "4b572219b313cbf6": ["Startad av ", ["item"]],
   "f17daf52bb2f774b": "De stannade av samma orsak, och var och en väntar på dig. Det här gäller den senaste.",
   "0f0751de08d59c6a": ["Utan svar före ", ["deadline"], " bestämmer automatiseringen själv."],
@@ -15253,6 +15285,7 @@
     "?"
   ],
   "e72fde0355deef79": "Skicka svar",
+  "709c1330fdb69056": "Annat svar",
   "d7d74ac6a9f96f6a": "Stoppa",
   "25f457f910ba96b7": "Rekommenderad",
   "7d40793b2ec54d9a": "Den här frågan kan inte längre besvaras här. Öppna tråden för att fortsätta.",
@@ -16049,6 +16082,161 @@
   "41fe38af8bdc565f": "Den länkade prompten är redo",
   "714402c8d99aa6d8": "Den här tråden har redan ett utkast. Ersätta det med den länkade prompten?",
   "dde8a7d665e59257": "Ersätt utkast",
+  "68553df32186312c": [
+    "Botarnas anslutning till ",
+    { "i": 1, "v": "v" },
+    " saknas. De här botarna kan inte arbeta: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "6b04c6f35946050d": "Anslut",
+  "f2eb09d811b6dfb2": [
+    { "i": 1, "v": "v" },
+    " arbetar med full åtkomst: den kan använda alla dina appar, utöver det du ger den här."
+  ],
+  "fa023bc8decfe428": [
+    { "i": 1, "v": "v" },
+    " arbetar med full åtkomst: de kan använda alla dina appar, utöver det du ger dem här."
+  ],
+  "c244dbd55b582c1e": "Skydda mina appar",
+  "dcb771f00ca00aa1": "Yunoo kan inte skydda dina appar på den här datorn än.",
+  "49fe75854bf10e34": "Dina appar är skyddade",
+  "849a58adb5d28a99": "Koppla från GitHub?",
+  "84b2034bd50f5892": "Dina botar har lämnat GitHub",
+  "ee5e328af5b00f7b": "Dina botar arbetar fortfarande, men kan inte pusha sitt arbete förrän du ansluter det igen.",
+  "2dda6b3f9d4c5a49": "Skydda mina appar",
+  "29c4974bc26f1253": "En bot som redan arbetar går över till det dolda kontot vid sin nästa tur. Det den startade innan behåller ditt konto tills det är klart eller du stoppar det.",
+  "61dddc9a40aa3b8f": "Yunoo skapar ett dolt konto för dina botar på den här datorn. Du behöver aldrig öppna det. De behåller dina projekt men använder bara de appar du ger dem, även med full åtkomst.",
+  "dbdd4675884b735d": [
+    "Yunoo skapar ett dolt konto för dina botar på ",
+    { "i": 1, "v": "v" },
+    ". Du behöver aldrig öppna det. De behåller dina projekt men använder bara de appar du ger dem, även med full åtkomst."
+  ],
+  "96f51fcc0ae28a13": "Kopiera kommandot",
+  "05caa741db95a882": "Senare",
+  "e26893153ef0ce42": [
+    "Startar inte: ",
+    { "i": 1, "v": "v" },
+    ". Deras leverantör innehåller en API-nyckel eller adress som är din, i Inställningar, Leverantörer."
+  ],
+  "36f1d845f3da6fbc": [
+    "Startar inte: ",
+    { "i": 1, "v": "v" },
+    ". Skyddade botar körs bara med Claude och Codex."
+  ],
+  "be422bfd102b3837": [
+    "Startar utan vissa av leverantörens inställningar (",
+    { "i": 1, "v": "v" },
+    "): ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "5c001695a4260fea": [
+    "Yunoo kan inte läsa filen för ",
+    { "i": 1, "v": "v" },
+    " och vet därför inte om de startar."
+  ],
+  "4e939f20b554e5ad": "Schemalagda uppgifter som fortsätter att köras under ditt konto, fast en bot kan ha skrivit dem:",
+  "a7bf13c303d4ef90": "Kör det här kommandot i en terminal på den här datorn: det frågar efter datorns lösenord. Sedan fortsätter fönstret av sig självt.",
+  "147396b23454f5b2": [
+    "Kör det här kommandot i en terminal på ",
+    { "i": 1, "v": "v" },
+    ": det frågar efter den datorns lösenord. Sedan fortsätter fönstret av sig självt."
+  ],
+  "7aa50076d40ef3ee": "Du skriver datorns lösenord en gång, i datorns eget fönster. Yunoo ser det aldrig.",
+  "a55a2fa5fa7f9df4": [
+    "Någon skriver lösenordet till ",
+    { "i": 1, "v": "v" },
+    " en gång, på dess skärm. Yunoo ser det aldrig."
+  ],
+  "d31d629189bdbfb8": [
+    "Du ansluter ",
+    { "i": 1, "v": "v" },
+    " igen för dina botar. Alla delar den anslutningen."
+  ],
+  "229e6f119a8db799": "Dina botar använder inte längre dina SSH-nycklar: du ansluter dem till GitHub, med alla kodförråd på kontot du väljer.",
+  "858f7d9fa54a2f8c": "De delar ett konto, så en bot kan läsa de andras trådar.",
+  "048f020bf19f6b50": "Yunoo kunde inte börja. Inget har ändrats: försök igen.",
+  "2a3a62c84f440f20": "Förbereder",
+  "a2d8a5e0c66930cb": "Skriv datorns lösenord",
+  "89358e61b72e7631": ["Skriv lösenordet till ", { "i": 1, "v": "v" }],
+  "c82fd6fe4455d12f": "Skyddar dina appar",
+  "71b05da7cce05b37": "Yunoo gör i ordning Claude och Codex för dina botar. Den första nedladdningen kan ta några minuter. Inget har ändrats än.",
+  "c2c81bfc01a91c88": "Det fortsätter även om du stänger fönstret.",
+  "87cbae391ec76ee3": "Dess fönster kan ha öppnats bakom Yunoo.",
+  "dfafdf296156f840": [
+    "Fönstret som frågar efter det finns på skärmen till ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "4a74e3baeff131d2": "Dina appar är inte skyddade",
+  "3078e143c9977f1c": "Lösenordet angavs inte, så inget har ändrats: dina botar arbetar som förut och kan med full åtkomst fortfarande använda alla dina appar.",
+  "f614fd885b8ed7ae": "Datorn godtog inte lösenordet, eller så får kontot inte ändra den. Inget har ändrats: dina botar arbetar som förut.",
+  "0e2988212144170c": "Ingen skrev lösenordet inom tio minuter, så inget har ändrats: dina botar arbetar som förut.",
+  "4075d6c8a65eb0a8": "Claude och Codex kunde inte laddas ner till dina botar. Kontrollera datorns internetanslutning. Inget har ändrats: dina botar arbetar som förut.",
+  "5406a0237899ac91": "Datorn kunde inte sätta upp skyddet. Dina botar arbetar som förut.",
+  "ec84ac117c5dae81": "Stäng",
+  "9092a1b2355dd4bb": [
+    "Yunoo kan inte bekräfta att alla GitHub-nycklar som dina botar hade har slutat fungera. Om du inte redan har gjort det, ta bort ”GitHub CLI” från",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "dina GitHub-appar"
+    },
+    ": det loggar även ut dem du själv använder."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo kan inte bekräfta att alla GitHub-nycklar som dina botar hade har slutat fungera. Om du inte redan har gjort det, ta bort den token du gav dem från",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "dina GitHub-token"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo kan inte bekräfta att alla GitHub-nycklar som dina botar hade har slutat fungera. Om du inte redan har gjort det, ta bort ”GitHub CLI” från",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "dina GitHub-appar"
+    },
+    ", vilket även loggar ut dem du själv använder, och ta bort varje token du gav dem från",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "dina GitHub-token"
+    },
+    "."
+  ],
+  "531ba76cfadc99b0": "Vad skyddet täcker",
+  "06294a2831b9945b": "Dina botar arbetar under ett dolt konto på datorn. De kan inte öppna dina eller Yunoos filer och använder dina appar bara med det du ger dem, även med full åtkomst.",
+  "1d62317b9d6952af": "Vad det inte täcker",
+  "da773dc4c8fddbfd": "Det skiljer dina botar från dig, inte från varandra. De delar ett konto och en anslutning vardera till Claude, Codex och GitHub: en bot kan läsa de andras trådar.",
+  "0f0d6a57947e146a": "Historiken visar bara det som går genom Yunoo. Det en bot gör på annat sätt, till exempel med GitHub i sin terminal, finns inte med.",
+  "2b7700487bacc73d": "Dina trådar utan bot ligger kvar under ditt eget konto.",
+  "240d05974f722c1b": "Det fungerar bara på Linux än så länge.",
+  "ba0cfbf6e9e4c85d": "Kopiera detaljerna till supporten",
+  "3d02f9cc3237bee9": "GitHub kunde inte kopplas från: dina botar kan fortfarande ha åtkomst. Försök igen.",
+  "f8f7f72d105dff1a": "Från sin nästa tur använder dina botar dina appar med det du ger dem, inget mer, utom i det de startade innan.",
+  "2b459474aae08e6f": "Klar",
+  "77cd103dfe460887": [
+    { "i": 1, "v": "v" },
+    " saknas. Tills de är anslutna kan de här botarna inte arbeta: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "21903319f1af5a20": [
+    { "i": 1, "v": "v" },
+    " saknas. Tills det är anslutet kan de här botarna inte arbeta: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "476ebf05b2f63d29": "GitHub saknas: dina botar arbetar men kan inte pusha sitt arbete förrän du ansluter det.",
   "a5f8407d3022c4c2": "Kod",
   "25aabb11cf5057a7": "Tester",
   "5adf6b20efd9050f": "Mockar",
@@ -22219,6 +22407,17 @@
   "acceecbca182eb36": "Sök utcheckningar",
   "5e169fb3b957638c": "Projektomfång",
   "3a062e698b951ddc": "Projektet är inte tillgängligt",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Inställningar för"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -23980,6 +24179,7 @@
   "009cca2f3dd7fb4d": "Chatt",
   "057b5e3a90013be0": "Diffar och pull requests",
   "6cc80e231e32f6d3": "Kortkommandon",
+  "4aac025c9927ce3a": "Appskydd",
   "c1d65ff684515b18": "Schemalagda uppgifter",
   "6d094f19f872ffda": "Verktyg",
   "d539069ef50b4453": "Versionshantering och ärenden",
@@ -24187,6 +24387,7 @@
   "27c0cd860622936f": "Delning av pull requests",
   "83842e5b2c69636a": "Composio-anslutning",
   "a4e03367bbb48e1a": "composio api nyckel ansluta koppla från byta appar gmail slack notion bottar",
+  "59a1c30f80964144": "skydda mina appar botar dolt konto full åtkomst claude codex github logga in återanslut",
   "f820aa6f07a35735": "Hemlighetsleverantörer",
   "59dec694d3e79544": "1password valv autentiseringsuppgifter api-nyckel",
   "1530004d22f67c92": "Lägg till hemlighetsleverantör",
@@ -25390,6 +25591,68 @@
   "1169c7b1e8bea9b6": "Koppla från…",
   "321aabe084aaaa04": ["Koppla från ", ["name"], "…"],
   "7ffdac6a3cb79f02": "Slutför i din webbläsare",
+  "9e222167f632a862": ["Klistra in koden du får av ", { "i": 1, "v": "v" }],
+  "9fb0ca26c26e1b74": ["Sidan för ", { "i": 1, "v": "v" }, " öppnades inte. Försök igen."],
+  "f48788ad8e13756e": "Koden nådde inte Yunoo. Försök igen.",
+  "7dbf56c72df286e7": "GitHub kunde inte anslutas. Datorn där Yunoo körs behöver GitHub CLI 2.106 eller senare, installerat för alla konton.",
+  "371fc3816993fa9b": [{ "i": 1, "v": "v" }, " kunde inte anslutas. Försök igen."],
+  "72430185a00d183a": ["Botarnas anslutning till ", { "i": 1, "v": "v" }, " har gått ut."],
+  "42067a5021767cc8": [
+    ["count", "plural", { "one": [["count"], " annan bot"], "other": [["count"], " andra botar"] }]
+  ],
+  "d72438dfca26e88a": "Alla dina botar, för att pusha sitt arbete",
+  "a79e08d14eb478b6": "Klart",
+  "05f08931f61852e4": "Nu",
+  "73cd85b7da783ede": "Sedan",
+  "650e0e6413567c76": "Ansluten",
+  "8428575e6911cdac": "Kontrollerar",
+  "000465880319867c": "Inte kontrollerad",
+  "81e369835393ab2c": "Anslutningen har gått ut: dina botar arbetar, men kan inte pusha sitt arbete.",
+  "5e21034d8605cd6d": "Inte ansluten: dina botar arbetar, men kan inte pusha sitt arbete.",
+  "e282e68362ec2594": "Utgången",
+  "a04666410f63ec76": "Inte installerat",
+  "3071f1f909294961": "Inte ansluten",
+  "a9a030e84b2af9e8": "Kopierat",
+  "d9daa4f6cf941fd5": "Det gick inte att kopiera.",
+  "ca8dd4e6d1e4bcdc": "En bot som började arbeta under försöket går tillbaka till det dolda kontot vid sin nästa tur. Det den startade innan behåller ditt konto tills det är klart eller du stoppar det.",
+  "8ed533129721219d": "Lösenordet angavs inte, så inget har ändrats: dina appar är fortfarande skyddade.",
+  "0f593cb1a2a1cc90": "Datorn godtog inte lösenordet, eller så får det kontot inte ändra skyddet. Inget har ändrats: dina appar är fortfarande skyddade.",
+  "3fbdb59f8a2c7702": "Ingen skrev lösenordet inom tio minuter, så inget har ändrats: dina appar är fortfarande skyddade.",
+  "01476922c209ffbc": "Datorn kunde inte stänga av skyddet, så det är fortfarande på. Dina botar kan behöva anslutas igen.",
+  "cb0474415ca9c89f": "Dina botar arbetar under ditt konto igen, men datorn kunde inte ta bort hela deras. Kör det här kommandot i dess terminal för att bli klar.",
+  "5bdb6346653cf749": "Dina appar är fortfarande skyddade",
+  "41bc9b51d892c96a": "Skyddet är av, men inte färdigt",
+  "29f23cb5bc42412f": "Skyddet är av",
+  "b3530bbb13ff6845": "Dina botar arbetar under ditt konto igen.",
+  "dbc7eb90dc5355f7": "Stänga av skyddet?",
+  "d9985b80a571d8d8": "Dina botar går tillbaka till ditt konto på den här datorn. De med full åtkomst kan använda alla dina appar igen.",
+  "a1cda79c4bb153d8": [
+    "Dina botar går tillbaka till ditt konto på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". De med full åtkomst kan använda alla dina appar igen."
+  ],
+  "ebd53a008f288241": "Det de gör just nu avbryts, och de förlorar sin anslutning till GitHub.",
+  "71352c61c50bb141": "Kör det här kommandot i en terminal på den här datorn: det ber om datorns lösenord. Sedan stängs det här fönstret av sig självt.",
+  "1175f5830d8b4e6b": [
+    "Kör det här kommandot i en terminal på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": det ber om den datorns lösenord. Sedan stängs det här fönstret av sig självt."
+  ],
+  "6bdeca91e3b521af": "Du skriver den här datorns lösenord en gång.",
+  "e1b5d76644842bb4": [
+    "Någon skriver lösenordet för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " en gång, på dess skärm."
+  ],
   "fc73a1b7a81a0aa6": "Kontrollerar med Composio om du blev klar",
   "a93f44f6e6fec7c9": "Öppna igen",
   "0641f6cc4d790114": [
@@ -25428,6 +25691,153 @@
       "v": "v"
     }
   ],
+  "8c0ef86e4d194f66": ["Avsluta utan ", { "i": 1, "v": "v" }],
+  "0d53bbae65a5773b": "Dina botars anslutningar",
+  "6f852174b6422362": "Historik",
+  "fcfca3d7fb14ef0a": "Vad dina bottar har gjort i dina appar de senaste 30 dagarna.",
+  "9ff60b0117b6f3a5": "Skär av alla appar",
+  "fe81953804d97b08": "Alla appar är avskurna",
+  "13ba3c43143270c3": "Dina botar förlorar genast åtkomsten till alla appar som är anslutna via Composio, tills du återställer den.",
+  "c9fb6128b1aebade": "Dina botar kan inte använda någon app som är ansluten via Composio förrän du återställer deras åtkomst.",
+  "d7e3ff9c439d1416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Anslutningen har gått ut: ", ["names"], " kan inte arbeta."],
+        "other": ["Anslutningen har gått ut: ", ["names"], " kan inte arbeta."]
+      }
+    ]
+  ],
+  "68628bab982f7cbd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Inte ansluten: ", ["names"], " kan inte arbeta."],
+        "other": ["Inte ansluten: ", ["names"], " kan inte arbeta."]
+      }
+    ]
+  ],
+  "c905e9d819ee93f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Inte installerat för dina botar: ", ["names"], " kan inte arbeta."],
+        "other": ["Inte installerat för dina botar: ", ["names"], " kan inte arbeta."]
+      }
+    ]
+  ],
+  "e9bd50f0aa073c92": "Anslut en miljö för att se hur dess appar skyddas.",
+  "6a8f423de9f886b9": "Appskydd",
+  "d89b19f2e4a293e8": "Ett dolt konto för dina botar, som inte kan öppna dina appar eller Yunoo.",
+  "3ec68ce6ee6de338": [
+    "Yunoo på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är för gammalt för att skydda dina appar härifrån. Uppdatera det först."
+  ],
+  "6905a95882824203": [
+    "Den här anslutningen saknar behörighet att se hur appar skyddas på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a97e6dbb3571f194": "Skyddets status kunde inte läsas.",
+  "b85c1b0a99ea6303": "Läser skyddets status…",
+  "67854ba5fd5ec6e1": "Dina botar arbetar under ett dolt konto på den här datorn.",
+  "bb1ab37f39600728": "Dina botar arbetar under ett dolt konto på den här servern.",
+  "63b84a75251eb962": [
+    "Vad skyddet täcker och inte täcker:",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "läs mer"
+      }
+    }
+  ],
+  "6d2013cf89c51729": "Skyddet stängs av",
+  "0a9b329b1e0bcf57": "På",
+  "67457ac837b903b1": "Av på den här servern",
+  "c390e88644eca745": "Av",
+  "a554ef4174462273": "Dina botar går tillbaka till ditt konto.",
+  "476e0868fc503b29": "Dina botar kan bara röra dina appar med det du ger dem.",
+  "d0e4fcdce3a09ae2": [
+    "Sedan ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Dina botar kan bara röra dina appar med det du ger dem."
+  ],
+  "86169829929aa002": "Kör det här kommandot i datorns terminal för att skydda den. Det ber om sudo en gång.",
+  "34c1dc0f49304a52": "Kör det här kommandot i serverns terminal för att skydda den. Det ber om sudo en gång.",
+  "0e6459265dd06995": "Stäng av",
+  "625008237eaf89de": "En bot med full åtkomst skulle kunna använda alla dina appar, utöver det du ger den.",
+  "763f2b5c3e88433b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " arbetar med full åtkomst: den kan använda alla dina appar, utöver det du ger den."
+  ],
+  "0a5eb8d58d1b8f73": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " arbetar med full åtkomst: de kan använda alla dina appar, utöver det du ger dem."
+  ],
+  "0bf3a3dfc7c35382": "Yunoo försökte stänga av det men kunde inte.",
+  "edcdf53df360a8d2": "När det stängdes av blev något kvar att titta på, till exempel filer från dina botar.",
+  "85291fccd0218df8": [
+    "Botarnas konto kunde inte tas bort helt. Kör det här i dess terminal för att bli klar: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7c9bfdc42b874e72": "Kopiera detaljerna",
+  "ab33599680d7c437": "Ett ögonblick…",
+  "58fa2a39cbd1a2d7": "Öppna sidan igen",
+  "8f908fae073f9331": [
+    "Återanslut ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " för dina botar"
+  ],
+  "10b37ff68383399e": ["Anslut ", { "i": 1, "v": "v" }, " för dina botar"],
+  "453e9a1b849e76e8": ["Dina botar har inte ", { "i": 1, "v": "v" }, " än"],
+  "18e408fd389d4a2c": [
+    "Kör det här kommandot i en terminal på datorn där Yunoo körs: det installerar ",
+    { "i": 1, "v": "v" },
+    " åt dem. Sedan fortsätter fönstret av sig självt."
+  ],
+  "20464a67a9179c47": "För att pusha sitt arbete behöver dina botar egen åtkomst till GitHub. Du godkänner den en gång, i webbläsaren. Den öppnar alla kodförråd på kontot du väljer.",
+  "85a2275c56f78e36": [
+    "Dina botar arbetar nu under ett dolt konto: de behöver en egen anslutning till ",
+    { "i": 1, "v": "v" },
+    ". Alla delar den."
+  ],
+  "5467d8de36305f18": [
+    "Skriv koden på sidan för ",
+    { "i": 1, "v": "v" },
+    " och ge sedan ditt godkännande."
+  ],
+  "9d1a3abe8311d089": ["Kopiera koden och öppna ", { "i": 1, "v": "v" }],
+  "a097fb8f9bb53a31": ["Öppna ", { "i": 1, "v": "v" }],
+  "5c1eae56a2ff5d9b": "Bekräfta",
   "42a2449bcecc69d8": "Lägg till ett konto",
   "ff36948237583c00": "Composio-inställningar",
   "1eb7a1558fd1087c": "Composios gräns är nådd: listan kan vara inaktuell.",
