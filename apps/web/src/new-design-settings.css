@@ -69,6 +69,8 @@
 
 /* In the new design's charts Codex is the quiet gray, so Cursor takes the strong one. */
 [data-nd-usage] {
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(20 / 13);
   --usage-codex: var(--nd-text-faint);
   --usage-cursor: var(--nd-text);
 }
