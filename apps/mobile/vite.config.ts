@@ -24,6 +24,7 @@ const reactTests = [
   "src/new-design/bot/NewBotPage.test.tsx",
   "src/new-design/lists/IssuePullRequestRow.test.tsx",
   "src/new-design/new-message/NewMessageFaces.test.tsx",
+  "src/new-design/new-message/useWriteToBot.test.tsx",
   "src/features/connection/useConnectionController.test.tsx",
   "src/features/home/HostPressurePill.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",

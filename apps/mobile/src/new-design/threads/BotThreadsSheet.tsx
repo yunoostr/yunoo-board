@@ -23,6 +23,7 @@ import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-ato
 import { NdIconButton } from "../NdHeader";
 import { NdRow } from "../NdRow";
 import { NdSheet } from "../NdSheet";
+import { useWriteToBot } from "../new-message/useWriteToBot";
 import { BotThreadsList } from "./BotThreadsList";
 import { ThreadActionRows } from "./ThreadActionRows";
 
@@ -64,6 +65,7 @@ export function BotThreadsSheet(props: {
   const openBotChat = useOpenBotChat();
   const { entry, openThreadId, open } = props;
   const { environmentId, bot } = entry;
+  const writeToBot = useWriteToBot(entry, openThreadId === null);
   const groupActions = useThreadGroupActions(environmentId);
   const permissions = useAtomValue(threadRowPermissionsAtom).get(environmentId);
   // A connection that only reads has no action to offer.
@@ -115,15 +117,6 @@ export function BotThreadsSheet(props: {
     view.type === "list"
       ? undefined
       : () => setView(view.type === "thread" && view.submenu ? { ...view, submenu: null } : LIST);
-  const newThread = () =>
-    selectDetail({
-      name: "Bot",
-      params: {
-        environmentId: String(environmentId),
-        botId: String(bot.id),
-        focusComposer: true,
-      },
-    });
   return (
     <>
       <NdSheet
@@ -144,7 +137,7 @@ export function BotThreadsSheet(props: {
                 <NdIconButton
                   icon="plus"
                   label={gt`New thread`}
-                  onPress={() => choose(newThread)}
+                  onPress={() => choose(writeToBot)}
                 />
               ),
             }
