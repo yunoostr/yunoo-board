@@ -576,6 +576,52 @@ A component may have several states, such as normal and hovered
   Deleting it another way, as a bot does, keeps it for its copies as any deleted component.
 - **All the states stay together** when their frame is deleted and a copy still shows one of them.
 
+## From screen to screen
+
+An element may open a screen when it is tapped, and "Try" goes through the screens of a page. The
+rules are in [`designScreens.ts`](../../packages/shared/src/designScreens.ts), for every app, and the
+screen of the computer in [`links/`](../../apps/web/src/components/design/links).
+
+- **A screen is a frame, or a copy, that the page itself holds.** The frame around the states of a
+  component is none.
+- **A link is one setting of the element that is tapped** (`link`: the screen, the transition, its
+  duration and direction), and the first screen one of the page (`start`). Both are optional, so the
+  file keeps its format. A server or an app from before keeps them and does not show them.
+- **A link to a screen that is gone stays**, for when an undo brings the screen back. It is marked on
+  the drawing and in the panel, `design_look` names it, and a tap in a trial says so and opens nothing.
+- **The link of a component is not that of its copies**: two buttons made from one rarely open the same
+  screen. A link on a part of the component is in each copy.
+- **A copy that is a screen stays one when it is detached**: what opened it, and the page that starts
+  with it, name the new frame in the same change. A copy that goes back to its original keeps its link.
+- **What is copied together stays linked together.** Pasted elements, and a page taken from a version,
+  open the new screens. A link to a screen that is not on the page it is put on is left out.
+- **A trial changes nothing and saves nothing.** It is drawn over the editor, which stays as it was
+  under it, so quitting shows the same place. A tap opens the link of the nearest element around what
+  is under the pointer. The keys have one button for each link, in reading order. When someone deletes
+  the screen that is shown, the one before it is.
+
+## Tracks
+
+A bot that is asked for several directions draws them side by side, and one is kept or some are mixed.
+The panel's part is in [`tracks/`](../../apps/web/src/components/design/tracks).
+
+- **A track is a frame that the page itself holds, with one setting** (`track`: its idea, in a
+  sentence). Its title is its name. The setting is optional, so the file keeps its format. An app from
+  before shows plain frames. One track alone, or a hidden one, offers no choice and is not marked.
+- **Each track is a frame of its own**, drawn on its own. One that comes out empty or half drawn, or
+  that the server refuses, leaves the others as they are.
+- **Keeping one deletes the others and takes the mark away, in one change**: one undo brings all of it
+  back. A track the user locked is not deleted, and stays as a plain frame.
+- **That change is a version of its own** (`keepsDesignTrack`), even right after another change by the
+  same hand, and a bot still at its request goes on in another one. The version before it thus has every
+  track as it was last changed, for as long as versions are kept.
+- **A copy of a component that is a track is none**: `track` is left out like the other settings of the
+  frame alone.
+- **A request about the tracks is a message to the bot of the thread**, with one label for each track,
+  from left to right, so "the first" means the same to both. It waits for its turn behind the work in
+  progress. Without an answer from the server its words stay in the field, and the same message goes
+  again, which the server takes once. The words last as long as the window.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
