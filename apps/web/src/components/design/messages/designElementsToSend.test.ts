@@ -50,6 +50,12 @@ const send = (given: Partial<DesignElementsReader>, read = fileWith(element)) =>
   designElementsToSend(text, [record], { ...reader, ...given }, read);
 
 describe("the elements of a message that is sent", () => {
+  it("stay the subject of a comment, in a message taken back from the queue", () => {
+    const commented = { ...record, commentId: "one" };
+    const sent = designElementsToSend(text, [commented], reader, fileWith(element));
+    expect(sent).toEqual({ type: "ready", records: [commented] });
+  });
+
   it("go with the version and the name they have now", () => {
     const now = { ...element, version: 7, props: { name: "Welcome" } };
     expect(send({}, fileWith(now))).toEqual({

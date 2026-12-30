@@ -71,7 +71,11 @@ export function designElementsToSend(
     ready.push(
       element === undefined
         ? record
-        : { ...designElementRecord({ ...record, element }), contextId: record.contextId },
+        : {
+            ...designElementRecord({ ...record, element }),
+            contextId: record.contextId,
+            ...(record.commentId === undefined ? {} : { commentId: record.commentId }),
+          },
     );
   }
   return { type: "ready", records: ready };
