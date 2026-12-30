@@ -28075,5 +28075,9 @@
     " Mo de fichiers, le maximum possible."
   ],
   "a038e89e8d13c225": "Ajout des fichiers…",
-  "d59de055dc5eea90": "Le texte prévu a été supprimé, ou ne peut plus être modifié. Ajoutez la police à nouveau."
+  "d59de055dc5eea90": "Le texte prévu a été supprimé, ou ne peut plus être modifié. Ajoutez la police à nouveau.",
+  "c28af9ca36ae37ef": ["Accueil, ", ["server"]],
+  "159b2296d14d5928": "Discussions",
+  "e0817aa107ea1d3d": "L'équipe",
+  "d1c2b2f918ea6131": "Choisir les icônes de la colonne"
 }

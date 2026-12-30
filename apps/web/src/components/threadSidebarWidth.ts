@@ -31,8 +31,9 @@ export function clampThreadSidebarWidth(
   return Math.min(maximumWidth, Math.max(minimumWidth, width));
 }
 
-export function resolveInitialThreadSidebarWidth(storedWidth: number | null): number {
-  return storedWidth === null
-    ? THREAD_SIDEBAR_DEFAULT_WIDTH
-    : Math.max(THREAD_SIDEBAR_MIN_WIDTH, storedWidth);
+export function resolveInitialThreadSidebarWidth(
+  storedWidth: number | null,
+  defaultWidth = THREAD_SIDEBAR_DEFAULT_WIDTH,
+): number {
+  return storedWidth === null ? defaultWidth : Math.max(THREAD_SIDEBAR_MIN_WIDTH, storedWidth);
 }

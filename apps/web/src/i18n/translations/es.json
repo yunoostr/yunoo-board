@@ -27885,5 +27885,9 @@
   "634863d2483d9403": "Sus imágenes o fuentes están en otro servidor. Añádelas a este diseño desde sus archivos.",
   "be353890eb8746ad": ["Este diseño ya contiene ", ["size"], " MB de archivos, el máximo posible."],
   "a038e89e8d13c225": "Añadiendo archivos…",
-  "d59de055dc5eea90": "El texto de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la fuente."
+  "d59de055dc5eea90": "El texto de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la fuente.",
+  "c28af9ca36ae37ef": ["Inicio, ", ["server"]],
+  "159b2296d14d5928": "Chats",
+  "e0817aa107ea1d3d": "El equipo",
+  "d1c2b2f918ea6131": "Elegir los iconos de la columna"
 }

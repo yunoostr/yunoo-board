@@ -29852,5 +29852,9 @@
   "634863d2483d9403": "Jej obrazy lub czcionki są na innym serwerze. Dodaj je do tego projektu z ich plików.",
   "be353890eb8746ad": ["Ten projekt zawiera już ", ["size"], " MB plików, czyli maksimum."],
   "a038e89e8d13c225": "Dodawanie plików…",
-  "d59de055dc5eea90": "Docelowy tekst został usunięty albo nie można go już zmienić. Dodaj czcionkę ponownie."
+  "d59de055dc5eea90": "Docelowy tekst został usunięty albo nie można go już zmienić. Dodaj czcionkę ponownie.",
+  "c28af9ca36ae37ef": ["Strona główna, ", ["server"]],
+  "159b2296d14d5928": "Czaty",
+  "e0817aa107ea1d3d": "Zespół",
+  "d1c2b2f918ea6131": "Wybierz ikony kolumny"
 }

@@ -28043,5 +28043,9 @@
     " MB an Dateien, mehr geht nicht."
   ],
   "a038e89e8d13c225": "Dateien werden hinzugefügt…",
-  "d59de055dc5eea90": "Der Text dafür wurde gelöscht oder lässt sich nicht mehr ändern. Füge die Schrift noch einmal hinzu."
+  "d59de055dc5eea90": "Der Text dafür wurde gelöscht oder lässt sich nicht mehr ändern. Füge die Schrift noch einmal hinzu.",
+  "c28af9ca36ae37ef": ["Startseite, ", ["server"]],
+  "159b2296d14d5928": "Chats",
+  "e0817aa107ea1d3d": "Das Team",
+  "d1c2b2f918ea6131": "Symbole der Spalte auswählen"
 }
