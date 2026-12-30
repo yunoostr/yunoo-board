@@ -62,7 +62,7 @@ const thread = (id: string, title: string) =>
     environmentId: HOME,
     projectId: ProjectId.make("shop"),
     title,
-    source: {},
+    source: { latestVisibleMessage: null },
     runtime: null,
     pullRequests: [],
     latestRun: null,
