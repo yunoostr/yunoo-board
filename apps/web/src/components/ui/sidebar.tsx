@@ -436,7 +436,7 @@ function Sidebar({
               : variant === "inset"
                 ? "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
                 : variant === "panel"
-                  ? "top-[calc(var(--workspace-controls-top)+var(--workspace-topbar-height))] bottom-2 ml-(--sidebar-offset-left) h-auto pr-2"
+                  ? "top-[calc(var(--workspace-controls-top)+var(--workspace-topbar-height))] bottom-2 ml-(--sidebar-offset-left) h-auto pr-2 group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
                   : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
             className,
           )}
@@ -627,6 +627,7 @@ function SidebarRail({
 
     const side = sidebarInstance?.side ?? "left";
     const canCollapse = open && side === "left" && options.collapseOnResize;
+    const collapsesToIcons = sidebarRoot.dataset.collapsibleMode === "icon";
     let collapsePending = false;
     if (canCollapse) wrapper.dataset.sidebarDragState = "expanded";
     let width = clampSidebarWidth(sidebarContainer.getBoundingClientRect().width, options);
@@ -640,11 +641,14 @@ function SidebarRail({
       widthTargets.forEach((element) => {
         element.style.setProperty(
           "width",
-          `${collapsePending && element !== sidebarContainer ? 0 : value}px`,
+          collapsePending && collapsesToIcons
+            ? "var(--sidebar-width-icon)"
+            : `${collapsePending && element !== sidebarContainer ? 0 : value}px`,
         );
       });
       // Match the offcanvas left offset so releasing a drag cannot restart the slide.
-      if (canCollapse) sidebarContainer.style.left = collapsePending ? `${-value}px` : "0px";
+      if (canCollapse && !collapsesToIcons)
+        sidebarContainer.style.left = collapsePending ? `${-value}px` : "0px";
     };
     widthTargets.forEach((element) => {
       element.style.setProperty("transition-duration", "0ms");
@@ -877,7 +881,7 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "relative flex w-full min-w-0 flex-col p-[var(--sidebar-content-inset)]",
+        "relative flex w-full min-w-0 flex-col p-[var(--sidebar-content-inset)] group-data-[collapsible=icon]:px-1.5",
         className,
       )}
       data-sidebar="group"

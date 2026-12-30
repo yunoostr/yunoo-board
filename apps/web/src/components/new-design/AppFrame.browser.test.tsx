@@ -4,10 +4,13 @@ import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 
+import { DEFAULT_CLIENT_SETTINGS, type SidebarMode } from "@yunoo/contracts/settings";
+
 import { render } from "../../../test/render";
 import { AppRouteModal } from "../AppRouteModal";
 import { HiddenThreadContext } from "../chat/backgroundThread";
 import { RightPanelSheet } from "../RightPanelSheet";
+import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 import { startMainAppLocationTracking } from "../sidebar/mainAppLocation";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
@@ -20,6 +23,7 @@ vi.mock(import("../../state/environments"), async (original) => ({
 }));
 
 import { AppFrame } from "./AppFrame";
+import { FrameList } from "./appFrameSlots";
 
 it("puts a page's header in the top row and keeps every page in reach", async () => {
   await page.viewport(1280, 800);
@@ -110,4 +114,48 @@ it("opens Settings in front of a small window's right panel, which comes back af
   await inPanel.click();
   expect(router.state.location.pathname).toBe("/mac/thread-1");
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it.each<[string, SidebarMode, boolean, number]>([
+  ["to its faces in the bots mode", "bots", false, 72],
+  ["away in the threads mode", "threads", false, 0],
+  ["away while a page shows its own list there", "bots", true, 0],
+])("folds the bar %s", async (_, sidebarMode, ownList, width) => {
+  await page.viewport(1280, 800);
+  using stack = new DisposableStack();
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  localStorage.setItem("chat_thread_sidebar_open", "false");
+  stack.defer(() => localStorage.removeItem("chat_thread_sidebar_open"));
+  // The frame's sizes only exist under this attribute.
+  document.documentElement.toggleAttribute("data-new-design", true);
+  stack.defer(() => document.documentElement.removeAttribute("data-new-design"));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    newDesignEnabled: true,
+    panelAnimationDurationMs: 0,
+    sidebarMode,
+  });
+  await using screen = await render(
+    <AppFrame>
+      <SidebarInset>
+        <WorkspacePageHeader>Inbox title</WorkspacePageHeader>
+      </SidebarInset>
+      {ownList ? <FrameList title="Issues">Projects</FrameList> : null}
+    </AppFrame>,
+    { router: "/inbox" },
+  );
+  const left = (selector: string) =>
+    screen.container.querySelector(selector)!.getBoundingClientRect().left;
+  const column = screen.getByRole("navigation", { name: "Pages" }).element();
+  await expect
+    .poll(() => left("[data-slot=sidebar-inset]") - column.getBoundingClientRect().right)
+    .toBe(width);
+  // Faces stay in reach of the keyboard and under the top row's start; a bar that is gone is inert.
+  expect(screen.container.querySelector("[data-slot=sidebar]")!.hasAttribute("inert")).toBe(
+    width === 0,
+  );
+  if (width > 0) {
+    expect(left("[data-frame-top-row]")).toBe(left("[data-slot=sidebar-inset]"));
+  }
 });
