@@ -13,6 +13,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   botListsOfSpaces,
   isInOpenSpace,
+  spaceOfNewBot,
   spaceRefOfBot,
   spaceRefOfThread,
   spaceRefsOfAutomation,
@@ -164,6 +165,24 @@ describe("the bots of the spaces", () => {
   });
 });
 
+describe("spaceOfNewBot", () => {
+  const born = (...args: Parameters<typeof spaceOfNewBot>) => spaceOfNewBot(...args)?.space.id;
+
+  it("is the chosen space, else the open one, else the default one of its server", () => {
+    const view = spaceView(servers, inShop);
+    expect(born(view, mac, null)).toBe(shop);
+    expect(born(view, mac, home)).toBe(home);
+    expect(born(view, mac, SpaceId.make("deleted"))).toBe(shop);
+    expect(born(spaceView(servers, null), mac, null)).toBe(home);
+  });
+
+  it("is not said on a server that has only one space", () => {
+    const view = spaceView(servers, inShop);
+    expect(spaceOfNewBot(view, vps, null)).toBeNull();
+    expect(spaceOfNewBot(view, null, null)).toBeNull();
+  });
+});
+
 describe("several servers", () => {
   const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T00:00:00.000Z`;
   const garden = SpaceId.make("garden");
@@ -268,6 +287,22 @@ describe("several servers", () => {
     const joined = { ...vpsList, spaces: [vpsList.spaces[0]!, space(home, "Mac")] };
     const inJoined = spaceView(new Map([both[1], [vps, shownSpaces(joined, "Server")]]), inHome);
     expect([mac, vps].map((id) => spaceToMakeIn(inJoined, id))).toEqual([undefined, home]);
+  });
+
+  it("makes a bot in the open space on either server, under its latest name", () => {
+    const view = spaceView(new Map(both), inShop);
+    const born = [mac, vps].map((id) => spaceOfNewBot(view, id, null));
+    expect(born.map((entry) => entry?.space.name)).toEqual(["Books", "Books"]);
+    // Only the spaces the server holds.
+    expect(born.map((entry) => entry?.spaces.map(({ name }) => name))).toEqual([
+      ["Mac", "Books"],
+      ["Books", "Server"],
+    ]);
+    // A space that is being deleted takes no new bot.
+    const without = { ...list, spaces: list.spaces.filter(({ id }) => id !== shop) };
+    const ofMac = shownSpaces({ ...without, deleted: [{ id: shop, deletedAt: at(21) }] }, "Mac");
+    const leaving = spaceView(new Map([[mac, ofMac], both[0]]), inShop);
+    expect(spaceOfNewBot(leaving, vps, shop)).toBeNull();
   });
 
   it("never takes the spaces of two servers that predate them for one", () => {

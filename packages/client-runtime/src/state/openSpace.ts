@@ -210,6 +210,27 @@ export const spaceToMakeIn = (view: SpaceView, environmentId: EnvironmentId): Sp
     ? undefined
     : view.open.id;
 
+/**
+ * Where a bot made on this server is born, among the spaces it holds a part of: where the person
+ * says, else the open space, else the server's default one. Null while it holds only one: there is
+ * nothing to say or to choose.
+ */
+export function spaceOfNewBot(
+  view: SpaceView,
+  environmentId: EnvironmentId | null,
+  chosen: SpaceId | null,
+): { readonly space: ListedSpace; readonly spaces: ReadonlyArray<ListedSpace> } | null {
+  if (environmentId === null) return null;
+  const spaces = view.spaces.filter(
+    ({ parts, isLeaving }) => parts.includes(environmentId) && isLeaving === undefined,
+  );
+  if (spaces.length < 2) return null;
+  const space = [chosen, view.open?.id, view.servers.get(environmentId)?.defaultId]
+    .map((id) => spaces.find((entry) => entry.id === id))
+    .find((entry) => entry !== undefined);
+  return space === undefined ? null : { space, spaces };
+}
+
 /** One server's bots, as a list of bots shows them. */
 interface BotsOfServer {
   readonly environmentId: EnvironmentId;
