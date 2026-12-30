@@ -127,7 +127,7 @@ const program = Effect.gen(function* () {
       : yield* timed((yield* GitVcsDriver.GitVcsDriver).execute(input));
   return result._tag === "Success"
     ? `exit ${result.success.exitCode} ${ms}\n${result.success.stdout}${result.success.stderr}`
-    : `failed ${ms}`;
+    : `failed ${ms} ${result.failure.message}`;
 });
 
 const config = ServerConfig.layerTest(baseDir, baseDir);
