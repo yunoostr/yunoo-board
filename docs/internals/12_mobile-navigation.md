@@ -32,6 +32,9 @@ provides it as `useNewFrame()`; iPads, unfolded foldables and split windows keep
 - Pages keep calling `AppBar`. On iOS the frame hides UIKit's bar and draws `PageHeader` from the
   options `AppBar` sets; on Android `AppBar` renders it. Sheets and modals keep their own bar, so a
   sheet drawn inside a page must sit in `OutsideFrameSurface`.
+- [`new-design/discussions`](../../apps/mobile/src/new-design/discussions/) draws the list of bots from the
+  same data and row actions as `BotsScreen`. Its search row sits above the first bot, hidden by the
+  initial scroll offset. `useDiscussionsSpace()` is the one place that narrows which bots show.
 - `FrameSurface` repaints the backgrounds of today's pages with the single canvas color. Use
   `useInFramePage()`, not `useNewFrame()`, to ask whether a component is drawn on it.
 - Swipe back stays UIKit's. A page with a `usePreventRemove` guard keeps its gesture on: UIKit

@@ -95,6 +95,10 @@ export function activeComposerDraftKey(
     : threadKey;
 }
 
+/** False once the queued edit this draft belonged to has ended; the thread's own never does. */
+export const isComposerDraftOpen = (threadKey: string, draftKey: string): boolean =>
+  activeComposerDraftKey(threadKey, draftKey, getQueuedRunEdit(threadKey)) === draftKey;
+
 export function useQueuedRunEdit(threadKey: string | null): QueuedRunEdit | null {
   const edits = useAtomValue(queuedRunEdits.atom);
   return threadKey === null ? null : (edits[threadKey] ?? null);

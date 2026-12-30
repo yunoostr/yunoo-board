@@ -30,6 +30,7 @@ import { useConnectedEnvironmentIds, useEnvironment } from "~/state/environments
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScopeDenied } from "~/state/session";
+import { AppFrameContext } from "../new-design/appFrameSlots";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
@@ -576,126 +577,133 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
       {...workspaceAreaProps("code-workflow", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <WorkspacePageHeader electron={isElectron} className="relative border-b bg-background">
-          <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
-            <WorkspaceBreadcrumbItem className="max-md:shrink-0">
-              <Link
-                to="/automations"
-                className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
-              >
-                <WorkflowIcon aria-hidden className="size-4 shrink-0" />
-                <WorkspaceBreadcrumbText className="max-md:sr-only">
-                  <T>Automations</T>
-                </WorkspaceBreadcrumbText>
-              </Link>
-            </WorkspaceBreadcrumbItem>
-            {search.files === true ? (
-              <>
-                <WorkspaceBreadcrumbSeparator />
-                <WorkspaceBreadcrumbItem current={search.file === undefined} className="shrink">
-                  <Link
-                    to="/automations/$environmentId/code"
-                    params={{ environmentId }}
-                    search={{ files: true }}
-                    className="min-w-0 hover:text-foreground"
-                  >
-                    <WorkspaceBreadcrumbText>
-                      <T>Workflow files</T>
-                    </WorkspaceBreadcrumbText>
-                  </Link>
-                </WorkspaceBreadcrumbItem>
-              </>
-            ) : name === undefined ? null : (
-              <>
-                <WorkspaceBreadcrumbSeparator />
-                <WorkspaceBreadcrumbItem
-                  current={node === undefined && !isEditing}
-                  className="shrink"
+      {/* Its trail stays on top of its own panel: the frame's top row is the list's. */}
+      <AppFrameContext value={null}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+          <WorkspacePageHeader electron={isElectron} className="relative border-b bg-background">
+            <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
+              <WorkspaceBreadcrumbItem className="max-md:shrink-0">
+                <Link
+                  to="/automations"
+                  className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
                 >
-                  <Link
-                    to="/automations/$environmentId/code"
-                    params={{ environmentId }}
-                    search={runView}
-                    className="min-w-0 hover:text-foreground"
-                  >
-                    <WorkspaceBreadcrumbText className="font-mono">{name}</WorkspaceBreadcrumbText>
-                  </Link>
-                </WorkspaceBreadcrumbItem>
-              </>
-            )}
-            {search.file !== undefined ? (
-              <>
-                <WorkspaceBreadcrumbSeparator />
-                <WorkspaceBreadcrumbItem current className="shrink">
-                  <WorkflowFileName
-                    environmentId={environmentId}
-                    file={search.file}
-                    canRead={isOn && !cannotRead}
-                  />
-                </WorkspaceBreadcrumbItem>
-              </>
-            ) : node === undefined || isEditing ? null : (
-              <>
-                <WorkspaceBreadcrumbSeparator className="max-md:hidden" />
-                <WorkspaceBreadcrumbItem current className="shrink-0 max-md:hidden">
-                  <WorkspaceBreadcrumbText className={PHRASE}>
-                    {moment(node.run.startedAt)}
+                  <WorkflowIcon aria-hidden className="size-4 shrink-0" />
+                  <WorkspaceBreadcrumbText className="max-md:sr-only">
+                    <T>Automations</T>
                   </WorkspaceBreadcrumbText>
-                </WorkspaceBreadcrumbItem>
-              </>
-            )}
-          </WorkspaceBreadcrumb>
-          <div className="ms-auto flex shrink-0 items-center gap-2">
-            {search.files !== true || search.file !== undefined ? null : (
-              <>
-                <WorkflowFilesMachine environmentId={environmentId} />
-                {isRunning ? <WorkflowFilesStop environmentId={environmentId} /> : null}
-              </>
-            )}
-            {search.file === undefined ? null : (
-              <div ref={setActions} className="flex shrink-0 items-center gap-2" />
-            )}
-            {!isRunning || name === undefined || isEditing ? null : (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-pressed={showHistory}
-                onClick={() => onGo({ ...runView, history: showHistory ? undefined : true }, true)}
-              >
-                <HistoryIcon />
-                <span className="max-md:sr-only">
-                  <T>History</T>
-                </span>
-              </Button>
-            )}
-            {!isRunning ||
-            name === undefined ||
-            search.files === true ||
-            file === undefined ? null : (
-              // The editor's own buttons take its place in a narrow window: the name leads back.
-              <ToggleGroup
-                className={isEditing ? "max-md:hidden" : undefined}
-                aria-label={gt`What to show of this workflow`}
-                size="sm"
-                value={[isEditing ? "code" : "runs"]}
-                onValueChange={(next) => {
-                  if (next[0] === "runs") onGo(runView);
-                  if (next[0] === "code") onGo({ ...runView, file });
-                }}
-              >
-                <Toggle value="runs">
-                  <T context="the runs of a workflow">Runs</T>
-                </Toggle>
-                <Toggle value="code">
-                  <T>Code</T>
-                </Toggle>
-              </ToggleGroup>
-            )}
-          </div>
-        </WorkspacePageHeader>
-        {body}
-      </div>
+                </Link>
+              </WorkspaceBreadcrumbItem>
+              {search.files === true ? (
+                <>
+                  <WorkspaceBreadcrumbSeparator />
+                  <WorkspaceBreadcrumbItem current={search.file === undefined} className="shrink">
+                    <Link
+                      to="/automations/$environmentId/code"
+                      params={{ environmentId }}
+                      search={{ files: true }}
+                      className="min-w-0 hover:text-foreground"
+                    >
+                      <WorkspaceBreadcrumbText>
+                        <T>Workflow files</T>
+                      </WorkspaceBreadcrumbText>
+                    </Link>
+                  </WorkspaceBreadcrumbItem>
+                </>
+              ) : name === undefined ? null : (
+                <>
+                  <WorkspaceBreadcrumbSeparator />
+                  <WorkspaceBreadcrumbItem
+                    current={node === undefined && !isEditing}
+                    className="shrink"
+                  >
+                    <Link
+                      to="/automations/$environmentId/code"
+                      params={{ environmentId }}
+                      search={runView}
+                      className="min-w-0 hover:text-foreground"
+                    >
+                      <WorkspaceBreadcrumbText className="font-mono">
+                        {name}
+                      </WorkspaceBreadcrumbText>
+                    </Link>
+                  </WorkspaceBreadcrumbItem>
+                </>
+              )}
+              {search.file !== undefined ? (
+                <>
+                  <WorkspaceBreadcrumbSeparator />
+                  <WorkspaceBreadcrumbItem current className="shrink">
+                    <WorkflowFileName
+                      environmentId={environmentId}
+                      file={search.file}
+                      canRead={isOn && !cannotRead}
+                    />
+                  </WorkspaceBreadcrumbItem>
+                </>
+              ) : node === undefined || isEditing ? null : (
+                <>
+                  <WorkspaceBreadcrumbSeparator className="max-md:hidden" />
+                  <WorkspaceBreadcrumbItem current className="shrink-0 max-md:hidden">
+                    <WorkspaceBreadcrumbText className={PHRASE}>
+                      {moment(node.run.startedAt)}
+                    </WorkspaceBreadcrumbText>
+                  </WorkspaceBreadcrumbItem>
+                </>
+              )}
+            </WorkspaceBreadcrumb>
+            <div className="ms-auto flex shrink-0 items-center gap-2">
+              {search.files !== true || search.file !== undefined ? null : (
+                <>
+                  <WorkflowFilesMachine environmentId={environmentId} />
+                  {isRunning ? <WorkflowFilesStop environmentId={environmentId} /> : null}
+                </>
+              )}
+              {search.file === undefined ? null : (
+                <div ref={setActions} className="flex shrink-0 items-center gap-2" />
+              )}
+              {!isRunning || name === undefined || isEditing ? null : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={showHistory}
+                  onClick={() =>
+                    onGo({ ...runView, history: showHistory ? undefined : true }, true)
+                  }
+                >
+                  <HistoryIcon />
+                  <span className="max-md:sr-only">
+                    <T>History</T>
+                  </span>
+                </Button>
+              )}
+              {!isRunning ||
+              name === undefined ||
+              search.files === true ||
+              file === undefined ? null : (
+                // The editor's own buttons take its place in a narrow window: the name leads back.
+                <ToggleGroup
+                  className={isEditing ? "max-md:hidden" : undefined}
+                  aria-label={gt`What to show of this workflow`}
+                  size="sm"
+                  value={[isEditing ? "code" : "runs"]}
+                  onValueChange={(next) => {
+                    if (next[0] === "runs") onGo(runView);
+                    if (next[0] === "code") onGo({ ...runView, file });
+                  }}
+                >
+                  <Toggle value="runs">
+                    <T context="the runs of a workflow">Runs</T>
+                  </Toggle>
+                  <Toggle value="code">
+                    <T>Code</T>
+                  </Toggle>
+                </ToggleGroup>
+              )}
+            </div>
+          </WorkspacePageHeader>
+          {body}
+        </div>
+      </AppFrameContext>
     </SidebarInset>
   );
 }

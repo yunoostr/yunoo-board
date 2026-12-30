@@ -5,7 +5,6 @@ import { AsyncResult } from "effect/reactivity";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import {
   DEFAULT_COMPOSER_ENTER_BEHAVIOR,
   type ComposerEnterBehavior,
@@ -15,6 +14,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsNote } from "./components/SettingsNote";
 
 const SEND_MODIFIER = Platform.OS === "android" ? "Ctrl" : "Command";
 
@@ -70,9 +70,9 @@ export function SettingsKeyboardRouteScreen() {
             />
           ))}
         </SettingsSection>
-        <Text className="px-2 text-sm text-foreground-muted">
+        <SettingsNote className="text-sm text-foreground-muted">
           <T>Applies to the composer when a hardware keyboard is connected.</T>
-        </Text>
+        </SettingsNote>
       </ScrollView>
     </SettingsScreen>
   );

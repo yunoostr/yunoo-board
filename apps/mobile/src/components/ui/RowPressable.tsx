@@ -4,6 +4,7 @@ import { GestureDetector } from "react-native-gesture-handler";
 
 import { cn } from "../../lib/cn";
 import { useHoverGesture } from "../../lib/useHoverGesture";
+import { useRowForm } from "../../new-design/rows/row-form-context";
 
 export function RowPressable({
   children,
@@ -16,10 +17,16 @@ export function RowPressable({
   readonly interactionClassName?: string;
   readonly interactionOpacity?: number;
 }) {
+  const rowForm = useRowForm();
   const { hovered, hoverGesture } = useHoverGesture(props.disabled ?? false);
   return (
     <GestureDetector gesture={hoverGesture}>
-      <Pressable {...props} className={cn("relative overflow-hidden", className)}>
+      <Pressable
+        {...props}
+        // A row of the new design fades under the finger, on both platforms.
+        android_ripple={rowForm ? undefined : props.android_ripple}
+        className={cn("relative overflow-hidden", className, rowForm && "active:opacity-55")}
+      >
         {() => (
           <>
             <View

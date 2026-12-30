@@ -209,10 +209,8 @@ function ForkRow(props: {
     <NdRow
       icon="arrow.triangle.branch"
       title={gt`Fork from this response`}
-      onPress={() => {
-        close();
-        fork();
-      }}
+      // After the sheet is gone, so a second press on the way out does not make a second thread.
+      onPress={() => close(fork)}
     />
   );
 }

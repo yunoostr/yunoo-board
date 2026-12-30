@@ -17,6 +17,8 @@ import {
 } from "../../features/threads/ThreadSettingsSheet";
 import { selectableChoices } from "../../features/threads/thread-settings-options";
 import type { ModelOption } from "../../lib/modelOptions";
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import { isComposerDraftOpen } from "../../state/queued-run-edit";
 import { ND } from "../metrics";
 import { shortModelList } from "./chatModelList";
 import { NdIcon } from "../NdIcon";
@@ -47,14 +49,28 @@ function ThreadModelPage(
   const settings = useExistingThreadSettings(props.thread);
   if (settings === null) return null;
   const { draftKey, ...session } = settings;
-  return <ModelSession key={draftKey} {...props} session={session} />;
+  const threadKey = scopedThreadKey(props.thread.environmentId, props.thread.threadId);
+  return (
+    <ModelSession
+      key={draftKey}
+      {...props}
+      session={session}
+      canKeep={() => isComposerDraftOpen(threadKey, draftKey)}
+    />
+  );
 }
 
 function NewTaskModelPage(props: ModelPageProps) {
-  return <ModelSession {...props} session={useNewTaskThreadSettings()} />;
+  return <ModelSession {...props} session={useNewTaskThreadSettings()} canKeep={() => true} />;
 }
 
-function ModelSession(props: ModelPageProps & { readonly session: ThreadSettingsSessionProps }) {
+interface ModelSessionProps extends ModelPageProps {
+  readonly session: ThreadSettingsSessionProps;
+  /** False once the message this page was opened for has left: its model is not the thread's. */
+  readonly canKeep: () => boolean;
+}
+
+function ModelSession(props: ModelSessionProps) {
   return (
     <ThreadSettingsSessionProvider {...props.session}>
       <ModelPage {...props} />
@@ -62,13 +78,15 @@ function ModelSession(props: ModelPageProps & { readonly session: ThreadSettings
   );
 }
 
-function ModelPage(props: ModelPageProps) {
+function ModelPage(props: ModelSessionProps) {
   const gt = useGT();
   const close = useCloseChatSheet();
   const session = useThreadSettingsSession();
   // A press only tries a model, so its own settings can be chosen too. Leaving the page, whichever
   // way, keeps it.
-  const keepChoice = useEffectEvent(() => void session.commitPendingModel());
+  const keepChoice = useEffectEvent(() => {
+    if (props.canKeep()) session.commitPendingModel();
+  });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the sheet can leave by a drag, a back press or a tap beside it, and each one keeps the model
   useEffect(() => () => keepChoice(), []);
 
