@@ -17,7 +17,7 @@ export interface KnownApp {
 }
 
 /** The services Yunoo connects itself, without Composio: every bot has them. */
-export const YUNOO_APPS = ["linear", "github", "jira"] as const;
+const YUNOO_APPS = ["linear", "github", "jira"] as const;
 export type YunooApp = (typeof YUNOO_APPS)[number];
 
 /**
@@ -29,7 +29,7 @@ export const DEVELOPER_PORTALS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** Shown first among the popular apps, before Composio's own ranking and without it. */
-export const POPULAR_APPS: ReadonlyArray<string> = [
+const POPULAR_APPS: ReadonlyArray<string> = [
   "googlecalendar",
   "notion",
   "outlook",

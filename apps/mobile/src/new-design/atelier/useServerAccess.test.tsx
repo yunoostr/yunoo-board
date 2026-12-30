@@ -25,7 +25,7 @@ const glaze = (access: McpServerAccess | undefined): AtelierServer => ({
   status: undefined,
   config: {
     enabled: true,
-    transport: { type: "stdio", command: "glaze", args: [], env: {} },
+    transport: { type: "stdio", command: "glaze", args: [], env: [] },
     ...(access === undefined ? {} : { access }),
   },
 });

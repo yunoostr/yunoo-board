@@ -3,7 +3,9 @@ import {
   type IssueTrackerConnection,
   type IssueTrackerConnectionList,
   IssueTrackerAccountId,
+  IssueTrackerKind,
   ProjectId,
+  SourceControlProviderKind,
 } from "@yunoo/contracts";
 import * as Option from "effect/Option";
 import { expect, it } from "vite-plus/test";
@@ -40,7 +42,7 @@ it("names each service an automation goes through once, with the project it is u
 });
 
 const linear = (account: string | null, accountId?: string): IssueTrackerConnection => ({
-  tracker: "linear",
+  tracker: IssueTrackerKind.make("linear"),
   displayName: "Linear",
   host: "linear.app",
   scopeNoun: "team",
@@ -60,7 +62,7 @@ it("reads a tracker through the account its project is bound to", () => {
     bindings: {},
     accountBindings: {
       [shop]: {
-        tracker: "linear",
+        tracker: IssueTrackerKind.make("linear"),
         accountId: IssueTrackerAccountId.make("second"),
         scope: "SHOP",
       },
@@ -79,7 +81,7 @@ it("tells a host that is signed out from one that could not be asked", () => {
         versionControlSystems: [],
         sourceControlProviders: [
           {
-            kind: "github",
+            kind: SourceControlProviderKind.make("github"),
             label: "GitHub",
             status: "available",
             version: Option.none(),

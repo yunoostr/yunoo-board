@@ -45,7 +45,7 @@ export const hostConnection = (
     : "disconnected";
 };
 
-export interface UsedService {
+interface UsedService {
   readonly service: string;
   /** One that uses it. */
   readonly project: string;

@@ -6,6 +6,7 @@ import {
   AuthProvidersManageScope,
   type Bot,
   EnvironmentId,
+  SourceControlProviderKind,
 } from "@yunoo/contracts";
 import { appAccountOrder } from "@yunoo/shared/appAccountName";
 import { part, plural, select, useGT } from "gt-react-native";
@@ -232,7 +233,10 @@ function YunooAppBody(props: AppBodyProps & { readonly yunoo: YunooApp }) {
   const { name } = app;
   const openSettings = () =>
     yunoo === "github"
-      ? navigation.navigate("SettingsSourceControlProvider", { environmentId, kind: yunoo })
+      ? navigation.navigate("SettingsSourceControlProvider", {
+          environmentId,
+          kind: SourceControlProviderKind.make(yunoo),
+        })
       : navigation.navigate("SettingsIssueTracker", { environmentId, tracker: yunoo });
   return (
     <AtelierFrame
