@@ -18,7 +18,7 @@ import type { TeamBot } from "./team.logic";
 const MAX_PROJECTS = 2;
 
 /** A bot's state in words, with its color; a bot that just finished is at rest. */
-export function useBotStateLabel(mood: BotMood) {
+function useBotStateLabel(mood: BotMood) {
   const gt = useGT();
   switch (botLine({ mood, away: false })) {
     case "working":
