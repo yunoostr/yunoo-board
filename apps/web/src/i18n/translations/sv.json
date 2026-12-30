@@ -24897,7 +24897,6 @@
   "1c7ee0c623d0ef8c": [["label"], " är frånkopplad. Det här är dess senast kända botar."],
   "bf69a6235dc348f5": "Servern svarar inte ännu.",
   "003d9ce105b19e90": [["label"], " svarar inte ännu."],
-  "c28af9ca36ae37ef": ["Hem, ", ["server"]],
   "c5e6226412162d60": "Alla bots",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
@@ -27767,5 +27766,10 @@
   "168558706dc71323": "Spara den här",
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Ingen sparad stil",
-  "a50751f7bbaa8a3d": "Spara som stil"
+  "a50751f7bbaa8a3d": "Spara som stil",
+  "ed2cbf3f12b54959": ["Det gick inte att lägga till bottarna från ", ["server"]],
+  "6ec2b1c9c975bf5c": "De här bottarna finns på flera datorer. Två bottar skriver bara till varandra på samma dator.",
+  "c4955b010c0c6a0a": "Frånkopplad",
+  "b5322c313deb90db": [["bots"], ": tillbaka till det första utrymmet på sin dator, med sina trådar och automatiseringar. Inget går förlorat."],
+  "0ba61fab4fe51475": ["Tillbaka i det första utrymmet på sin dator: ", ["bots"], "."]
 }

@@ -10,6 +10,8 @@ import { render } from "../../../../test/render";
 const ENV = EnvironmentId.make("primary");
 const HOME = SpaceId.make("home");
 const SHOP = SpaceId.make("shop");
+const VPS = EnvironmentId.make("vps");
+const GARDEN = SpaceId.make("garden");
 const inShop: SpaceRef = { environmentId: ENV, spaceId: SHOP };
 const inHome: SpaceRef = { environmentId: ENV, spaceId: HOME };
 
@@ -20,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   editable: true,
   shop: true,
+  vps: false,
+  away: false,
 }));
 
 const bot = (id: string, name: string): Bot => ({
@@ -39,6 +43,7 @@ const bot = (id: string, name: string): Bot => ({
 const ines = bot("ines", "Inès");
 const paul = bot("paul", "Paul");
 const nour = bot("nour", "Nour");
+const lea = bot("lea", "Léa");
 
 const space = (id: SpaceId, name: string | null) => ({
   id,
@@ -62,6 +67,20 @@ const viewNow = (open: SpaceRef | null) =>
           "Pottery",
         ),
       ],
+      ...(mocks.vps
+        ? [
+            [
+              VPS,
+              shownSpaces(
+                {
+                  spaces: [{ ...space(GARDEN, null), createdAt: "2026-12-20T00:00:00.000Z" }],
+                  bots: [],
+                },
+                "Garden",
+              ),
+            ] as const,
+          ]
+        : []),
     ]),
     open,
   );
@@ -70,7 +89,10 @@ vi.mock(import("~/state/spaces"), async (importOriginal) => ({
   ...(await importOriginal()),
   useSpaceView: () => viewNow(useSpaceStore((state) => state.open)),
   readSpaceView: () => viewNow(useSpaceStore.getState().open),
-  useEditableSpaceServers: () => (mocks.editable ? [ENV] : []),
+  useEditableSpaceServers: () =>
+    mocks.editable ? [ENV, ...(mocks.vps && !mocks.away ? [VPS] : [])] : [],
+  useIsSpaceAway: () => (space: { parts: ReadonlyArray<string> }) =>
+    mocks.away && space.parts.every((part) => part === VPS),
   useWaitingBySpace: () =>
     new Map([
       [spaceKey(inHome), 3],
@@ -80,7 +102,10 @@ vi.mock(import("~/state/spaces"), async (importOriginal) => ({
 }));
 vi.mock(import("~/state/bots"), async (importOriginal) => {
   const bots = () => ({
-    entries: [ines, paul, nour].map((entry) => ({ environmentId: ENV, bot: entry })),
+    entries: [
+      ...[ines, paul, nour].map((entry) => ({ environmentId: ENV, bot: entry })),
+      ...(mocks.vps ? [{ environmentId: VPS, bot: lea }] : []),
+    ],
     lists: [
       {
         environmentId: ENV,
@@ -88,6 +113,16 @@ vi.mock(import("~/state/bots"), async (importOriginal) => {
         live: true,
         away: false,
       },
+      ...(mocks.vps
+        ? [
+            {
+              environmentId: VPS,
+              layout: { ungrouped: [lea.id], groups: [] },
+              live: !mocks.away,
+              away: mocks.away,
+            },
+          ]
+        : []),
     ],
     waiting: [],
     unanswered: [],
@@ -121,12 +156,20 @@ import { useChangeSpaceItem } from "./useSpaceActions";
 
 const success = (value: object | null = null) => ({ _tag: "Success", value });
 
-function MoveBot({ choice }: { readonly choice: string }) {
+function MoveBot({
+  choice,
+  environmentId = ENV,
+  who = ines,
+}: {
+  readonly choice: string;
+  readonly environmentId?: EnvironmentId;
+  readonly who?: Bot;
+}) {
   const changeSpace = useChangeSpaceItem();
   return (
-    <button type="button" onClick={() => changeSpace.choose(ENV, ines, choice)}>
+    <button type="button" onClick={() => changeSpace.choose(environmentId, who, choice)}>
       {changeSpace
-        .item(ENV, ines.id)
+        .item(environmentId, who.id)
         .children?.map((item) => `${item.checked ? "✓" : ""}${item.label}`)
         .join("|")}
     </button>
@@ -151,9 +194,12 @@ const setUp = async () => {
   mocks.run.mockResolvedValue(success());
   mocks.editable = true;
   mocks.shop = true;
+  mocks.vps = false;
+  mocks.away = false;
   useSpaceStore.setState({ open: inHome, lastThreads: {}, known: {} });
 };
 
+const MADE_AT = "2026-12-30T00:00:00.000Z";
 const switcher = page.getByTestId("space-switcher");
 
 it("lists the spaces with their bots, and what waits in the others only", async () => {
@@ -209,7 +255,7 @@ it("lets a device that may only read choose a space, and nothing else", async ()
 it("says what is wrong with a name, then creates the space with its bots and opens it", async () => {
   await setUp();
   const made = SpaceId.make("made");
-  mocks.run.mockResolvedValue(success({ id: made }));
+  mocks.run.mockResolvedValue(success({ id: made, updatedAt: MADE_AT }));
   await using _screen = await screenOf();
   await switcher.click();
   await page.getByTestId("space-new").click();
@@ -315,4 +361,73 @@ it("opens the form with the bot when a new space is asked for it", async () => {
   await expect
     .element(page.getByRole("checkbox", { name: "Inès" }))
     .toHaveAttribute("aria-checked", "true");
+});
+
+it("makes one space with the bots of two servers, and says who can write to whom", async () => {
+  await setUp();
+  mocks.vps = true;
+  const made = SpaceId.make("made");
+  const look = { name: "Summer", color: "#a8842c", icon: null };
+  mocks.run.mockResolvedValue(success({ id: made, ...look, updatedAt: MADE_AT }));
+  await using _screen = await screenOf();
+  await switcher.click();
+  await page.getByTestId("space-new").click();
+  await page.getByRole("textbox", { name: "Name of the space" }).fill("Summer");
+  await page.getByRole("checkbox", { name: "Inès" }).click();
+  const note = page.getByText("Two bots only write to each other on the same one.");
+  await expect.element(note).not.toBeInTheDocument();
+  await page.getByRole("checkbox", { name: "Léa" }).click();
+  await expect.element(note).toBeVisible();
+  await page.getByRole("button", { name: "Create the space" }).click();
+  await expect
+    .poll(() => mocks.run.mock.calls)
+    .toEqual([
+      ["create", { environmentId: ENV, input: { ...look, addBots: [ines.id] } }],
+      [
+        "create",
+        {
+          environmentId: VPS,
+          input: { ...look, addBots: [lea.id], shared: { id: made, updatedAt: MADE_AT } },
+        },
+      ],
+    ]);
+});
+
+it("moves a bot to a space of another server, which its own starts holding", async () => {
+  await setUp();
+  mocks.vps = true;
+  await using screen = await screenOf(
+    <MoveBot choice={`space:${SHOP}`} environmentId={VPS} who={lea} />,
+  );
+  await screen.getByRole("button", { name: "Pottery|Bookshop|✓Garden|New space…" }).click();
+  await expect
+    .poll(() => mocks.run.mock.calls)
+    .toEqual([
+      [
+        "create",
+        {
+          environmentId: VPS,
+          input: {
+            name: "Bookshop",
+            color: "#c8643c",
+            icon: null,
+            addBots: [lea.id],
+            shared: { id: SHOP, updatedAt: "2026-12-10T00:00:00.000Z" },
+          },
+        },
+      ],
+    ]);
+});
+
+it("keeps the space of a disconnected server in the list, where it can only be opened", async () => {
+  await setUp();
+  mocks.vps = true;
+  mocks.away = true;
+  await using _screen = await screenOf();
+  await switcher.click();
+  const row = page.getByRole("menuitemradio", { name: "Garden, 1 bot · Disconnected" });
+  await expect.element(row).toBeVisible();
+  await expect.element(page.getByTestId(`space-edit-${GARDEN}`)).not.toBeInTheDocument();
+  await row.click();
+  expect(useSpaceStore.getState().open).toEqual({ environmentId: VPS, spaceId: GARDEN });
 });

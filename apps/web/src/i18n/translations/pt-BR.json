@@ -25085,7 +25085,6 @@
   "1c7ee0c623d0ef8c": [["label"], " está desconectado. Estes são os últimos bots conhecidos."],
   "bf69a6235dc348f5": "O servidor ainda não está respondendo.",
   "003d9ce105b19e90": [["label"], " ainda não está respondendo."],
-  "c28af9ca36ae37ef": ["Início, ", ["server"]],
   "c5e6226412162d60": "Todos os bots",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
@@ -27992,5 +27991,10 @@
   "168558706dc71323": "Salvar esta",
   "79b03e9fec20e2b4": "Estilo de texto",
   "455a7c9572ac6cfc": "Nenhum estilo salvo",
-  "a50751f7bbaa8a3d": "Salvar como estilo"
+  "a50751f7bbaa8a3d": "Salvar como estilo",
+  "ed2cbf3f12b54959": ["Não foi possível adicionar os bots de ", ["server"]],
+  "6ec2b1c9c975bf5c": "Estes bots estão em várias máquinas. Dois bots só escrevem um ao outro na mesma máquina.",
+  "c4955b010c0c6a0a": "Desconectado",
+  "b5322c313deb90db": [["bots"], ": de volta ao primeiro espaço da máquina deles, com suas conversas e automações. Nada se perde."],
+  "0ba61fab4fe51475": ["De volta ao primeiro espaço da máquina deles: ", ["bots"], "."]
 }

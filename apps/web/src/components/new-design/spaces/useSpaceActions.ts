@@ -2,7 +2,6 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
   type ListedSpace,
   sameSpace,
-  type SpaceRef,
   spaceRefOf,
   spaceRefOfBot,
 } from "@yunoo/client-runtime/state/open-space";
@@ -10,10 +9,13 @@ import {
   type AtomCommandResult,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
-import { spaceOfBot } from "@yunoo/client-runtime/state/spaces";
+import { newPartOfSpace } from "@yunoo/client-runtime/state/shared-spaces";
+import { UNSENT_SPACE_ID } from "@yunoo/client-runtime/state/spaces";
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import {
+  type BotId,
   type ContextMenuItem,
+  type EnvironmentId,
   SpaceNotFoundError,
   SpaceRejectedError,
   SPACES_MAX,
@@ -23,7 +25,7 @@ import { useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { readLocalApi } from "~/localApi";
 import { useSidebarBots } from "~/state/bots";
-import { readSpaceView, spaceEnvironment } from "~/state/spaces";
+import { readSpaceView, spaceEnvironment, useEditableSpaceServers } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { toastManager } from "../../ui/toast";
 import { useSpaceFormStore } from "./spaceFormStore";
@@ -52,21 +54,38 @@ export function useSpaceOutcome() {
   };
 }
 
+/** Puts bots of one server in a space, which that server starts holding when it does not yet. */
+export function useAddBotsToSpace() {
+  const create = useAtomCommand(spaceEnvironment.create, { reportFailure: false });
+  const update = useAtomCommand(spaceEnvironment.update, { reportFailure: false });
+  return (space: ListedSpace, environmentId: EnvironmentId, addBots: ReadonlyArray<BotId>) =>
+    space.parts.includes(environmentId)
+      ? update({ environmentId, input: { id: space.id, addBots } })
+      : create({ environmentId, input: newPartOfSpace(space, addBots) });
+}
+
+/** The spaces a bot can go to, whichever server they are on. */
+const openToBots = () => readSpaceView().spaces.filter((space) => space.id !== UNSENT_SPACE_ID);
+
 /** Moves a bot to another space, and offers to take it back. */
 function useMoveBotToSpace() {
   const gt = useGT();
   const succeeded = useSpaceOutcome();
-  const update = useAtomCommand(spaceEnvironment.update, { reportFailure: false });
-  return async (bot: Pick<ShownBot, "id" | "name">, to: ListedSpace) => {
-    const { environmentId } = to;
-    const from = spaceRefOfBot(readSpaceView(), environmentId, bot.id);
-    if (from === null || sameSpace(from, spaceRefOf(to))) return;
-    const move = async (space: SpaceRef) =>
+  const addBots = useAddBotsToSpace();
+  return async (
+    environmentId: EnvironmentId,
+    bot: Pick<ShownBot, "id" | "name">,
+    to: ListedSpace,
+  ) => {
+    const ref = spaceRefOfBot(readSpaceView(), environmentId, bot.id);
+    const from = openToBots().find((space) => sameSpace(spaceRefOf(space), ref));
+    if (from === undefined || from.id === to.id) return;
+    const move = async (space: ListedSpace) =>
       succeeded(
-        await update({ environmentId, input: { id: space.spaceId, addBots: [bot.id] } }),
+        await addBots(space, environmentId, [bot.id]),
         gt`Could not move ${{ bot: bot.name }}`,
       );
-    if (!(await move(spaceRefOf(to)))) return;
+    if (!(await move(to))) return;
     const id = toastManager.add({
       type: "success",
       title: gt`${{ bot: bot.name }} is now in ${{ space: to.name }}`,
@@ -83,24 +102,23 @@ function useMoveBotToSpace() {
   };
 }
 
-/** "Change space" in a bot's menu: every space of its server, then a new one. */
+/** "Change space" in a bot's menu: every space, then a new one. */
 export function useChangeSpaceItem() {
   const gt = useGT();
   const moveBot = useMoveBotToSpace();
   const show = useSpaceFormStore((state) => state.show);
   return {
     item: (environmentId: ListedSpace["environmentId"], botId: string): ContextMenuItem<string> => {
-      const server = readSpaceView().servers.get(environmentId);
-      const current = server === undefined ? null : spaceOfBot(server, botId);
+      const current = spaceRefOfBot(readSpaceView(), environmentId, botId);
       return {
         id: "change-space",
         label: gt({ context: "moves a bot to another space, a set of bots" })`Change space`,
         icon: "arrow-right-left",
         children: [
-          ...(server?.spaces ?? []).map((space) => ({
+          ...openToBots().map((space) => ({
             id: `${SPACE_ITEM}${space.id}`,
             label: space.name,
-            checked: space.id === current,
+            checked: sameSpace(spaceRefOf(space), current),
           })),
           {
             id: NEW_SPACE_ITEM,
@@ -122,30 +140,25 @@ export function useChangeSpaceItem() {
       }
       if (!choice.startsWith(SPACE_ITEM)) return false;
       const id = choice.slice(SPACE_ITEM.length);
-      const to = readSpaceView().spaces.find(
-        (space) => space.environmentId === environmentId && space.id === id,
-      );
-      if (to !== undefined) void moveBot(bot, to);
+      const to = openToBots().find((space) => space.id === id);
+      if (to !== undefined) void moveBot(environmentId, bot, to);
       return true;
     },
   };
 }
 
-/** Moves a space among those of its server, and deletes one once the person agreed. */
+/** Moves a space among those of its first server, and deletes one once the person agreed. */
 export function useSpaceOrder() {
   const gt = useGT();
   const locale = useFormattingLocale();
   const succeeded = useSpaceOutcome();
   const { entries } = useSidebarBots();
+  const editable = useEditableSpaceServers();
   const reorder = useAtomCommand(spaceEnvironment.reorder, { reportFailure: false });
   const remove = useAtomCommand(spaceEnvironment.remove, { reportFailure: false });
 
-  const names = (environmentId: ListedSpace["environmentId"], ids: ReadonlyArray<string>) =>
-    new Intl.ListFormat(locale).format(
-      entries.flatMap((entry) =>
-        entry.environmentId === environmentId && ids.includes(entry.bot.id) ? [entry.bot.name] : [],
-      ),
-    );
+  const names = (bots: typeof entries) =>
+    new Intl.ListFormat(locale).format(bots.map((entry) => entry.bot.name));
 
   /** The ids of the server's spaces once `space` goes one place up or down; null past the end. */
   const moved = (space: ListedSpace, by: -1 | 1) => {
@@ -158,7 +171,8 @@ export function useSpaceOrder() {
   };
 
   return {
-    canMove: (space: ListedSpace, by: -1 | 1) => moved(space, by) !== null,
+    canMove: (space: ListedSpace, by: -1 | 1) =>
+      editable.includes(space.environmentId) && moved(space, by) !== null,
     move: async (space: ListedSpace, by: -1 | 1) => {
       const ids = moved(space, by);
       if (ids === null) return;
@@ -169,40 +183,48 @@ export function useSpaceOrder() {
       );
     },
     remove: async (space: ListedSpace) => {
-      const { environmentId } = space;
-      const server = readSpaceView().servers.get(environmentId);
-      const back = server?.spaces.find((entry) => entry.isDefault);
-      if (server === undefined || back === undefined) return;
-      const bots = entries.filter(
-        (entry) =>
-          entry.environmentId === environmentId && spaceOfBot(server, entry.bot.id) === space.id,
+      // One server is enough: the others that hold it follow, now or once they are back.
+      const environmentId = space.parts.find((part) => editable.includes(part));
+      if (environmentId === undefined) return;
+      const view = readSpaceView();
+      const back = view.servers.get(environmentId)?.spaces.find((entry) => entry.isDefault);
+      if (back === undefined) return;
+      const shared = space.parts.length > 1;
+      const bots = entries.filter((entry) =>
+        sameSpace(spaceRefOfBot(view, entry.environmentId, entry.bot.id), spaceRefOf(space)),
       );
-      const going = names(
-        environmentId,
-        bots.map((entry) => entry.bot.id),
-      );
+      const going = names(bots);
       const agreed = await readLocalApi()?.dialogs.confirm(
         [
           gt`Delete ${{ space: space.name }}?`,
           bots.length === 0
             ? gt`It has no bot. Its threads go back to ${{ space: back.name }}.`
-            : gt`${{ bots: going }}: back to ${{ space: back.name }}, with their threads and automations. Nothing is lost.`,
+            : shared
+              ? gt`${{ bots: going }}: back to the first space of their machine, with their threads and automations. Nothing is lost.`
+              : gt`${{ bots: going }}: back to ${{ space: back.name }}, with their threads and automations. Nothing is lost.`,
         ].join("\n"),
         { variant: "destructive", confirmLabel: gt`Delete the space` },
       );
       if (agreed !== true) return;
-      const result = await remove({ environmentId, input: { id: space.id } });
+      const result = await remove({
+        environmentId,
+        input: { id: space.id, ...(shared ? { after: space.updatedAt } : {}) },
+      });
       if (!succeeded(result, gt`Could not delete ${{ space: space.name }}`)) return;
       if (result._tag !== "Success") return;
       const { movedBots } = result.value;
-      const returned = names(environmentId, movedBots);
+      const returned = bots.filter(
+        (entry) => entry.environmentId !== environmentId || movedBots.includes(entry.bot.id),
+      );
       toastManager.add({
         type: "success",
         title: gt`${{ space: space.name }} is deleted`,
-        ...(movedBots.length === 0
+        ...(returned.length === 0
           ? {}
           : {
-              description: gt`Back in ${{ space: back.name }}: ${{ bots: returned }}.`,
+              description: shared
+                ? gt`Back in the first space of their machine: ${{ bots: names(returned) }}.`
+                : gt`Back in ${{ space: back.name }}: ${{ bots: names(returned) }}.`,
             }),
       });
     },

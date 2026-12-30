@@ -2,7 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   type BotsOfSpace,
   botListsOfSpaces,
+  type ListedSpace,
+  sameSpace,
   spaceKey,
+  spaceRefOf,
   spaceRefOfInboxItem,
   spaceRefOfThread,
   spaceView,
@@ -14,6 +17,8 @@ import {
   shownSpaces,
   spacesStatus,
 } from "@yunoo/client-runtime/state/spaces";
+import { createSpaceRepairer } from "@yunoo/client-runtime/state/shared-spaces";
+import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import { type EnvironmentId, inboxBadgeCount, type SpaceList } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -22,7 +27,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { useNewDesign } from "../hooks/useNewDesign";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useSpaceStore } from "../spaceStore";
-import type { SidebarBots } from "./bots";
+import { AWAY_PHASES, type SidebarBots } from "./bots";
 import { readThreadShell } from "./entities";
 import { useEnvironmentInbox } from "./inbox";
 import { environmentSummaries } from "./presentation";
@@ -34,11 +39,16 @@ interface ServerSpaceList {
   readonly label: string;
   /** Null until the server sends its spaces. */
   readonly list: SpaceList | null;
+  /** The server is disconnected: its spaces are only a memory. */
+  readonly away: boolean;
   /** The server predates spaces: what this device kept of them no longer holds. */
   readonly unsupported: boolean;
 }
 
-/** The spaces of every enabled server, in the order of the servers. */
+const sameIds = (a: ReadonlyArray<EnvironmentId>, b: ReadonlyArray<EnvironmentId>) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
+/** The spaces of every enabled server. */
 const serverSpaceListsAtom = Atom.make((get): ReadonlyArray<ServerSpaceList> =>
   get(environmentSummaries.environmentsAtom).flatMap((environment) => {
     if (!environment.isEnabled) return [];
@@ -49,6 +59,7 @@ const serverSpaceListsAtom = Atom.make((get): ReadonlyArray<ServerSpaceList> =>
         environmentId,
         label,
         list: AsyncResult.getOrElse(result, () => null),
+        away: AWAY_PHASES.has(environment.connectionState),
         unsupported: spacesStatus(result) === "unsupported",
       },
     ];
@@ -63,6 +74,7 @@ const serverSpaceListsAtom = Atom.make((get): ReadonlyArray<ServerSpaceList> =>
           entry.environmentId === other?.environmentId &&
           entry.label === other.label &&
           entry.list === other.list &&
+          entry.away === other.away &&
           entry.unsupported === other.unsupported
         );
       }),
@@ -124,7 +136,7 @@ export function keepSpaceLists(): () => void {
 export function whenSpaceListed(ref: SpaceRef, timeoutMs = 5_000): Promise<void> {
   const listed = () =>
     readSpaceView().spaces.some(
-      (space) => space.environmentId === ref.environmentId && space.id === ref.spaceId,
+      (space) => space.parts.includes(ref.environmentId) && sameSpace(spaceRefOf(space), ref),
     );
   return new Promise((resolve) => {
     if (listed()) return resolve();
@@ -138,6 +150,54 @@ export function whenSpaceListed(ref: SpaceRef, timeoutMs = 5_000): Promise<void>
       if (listed()) done();
     });
   });
+}
+
+const noneAwayAtom = Atom.make<ReadonlyArray<EnvironmentId>>([]);
+const awayAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
+  get(serverSpaceListsAtom).flatMap(({ environmentId, away }) => (away ? [environmentId] : [])),
+).pipe(Atom.withEquality<ReadonlyArray<EnvironmentId>>(sameIds), Atom.withLabel("web-away-spaces"));
+
+/** Whether every server that holds a space is disconnected: it is drawn in gray. */
+export function useIsSpaceAway(): (space: Pick<ListedSpace, "parts">) => boolean {
+  const away = useAtomValue(useNewDesign() ? awayAtom : noneAwayAtom);
+  return (space) => space.parts.every((part) => away.includes(part));
+}
+
+/** Makes the servers agree on the spaces they share, as long as this app is connected to them. */
+export function startSpaceRepairs(): () => void {
+  const repair = createSpaceRepairer((change) => {
+    const { environmentId } = change;
+    // The next change of either server brings another try.
+    void (change.kind === "update"
+      ? runAtomCommand(
+          appAtomRegistry,
+          spaceEnvironment.update,
+          { environmentId, input: change.input },
+          { reportFailure: false },
+        )
+      : runAtomCommand(
+          appAtomRegistry,
+          spaceEnvironment.remove,
+          { environmentId, input: change.input },
+          { reportFailure: false },
+        ));
+  });
+  const connectedListsAtom = Atom.make((get) => {
+    const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
+    return {
+      editable: get(editableAtom),
+      servers: get(serverSpaceListsAtom).flatMap(({ environmentId, label, list }) =>
+        list !== null && connected.includes(environmentId)
+          ? [{ environmentId, serverName: label, list }]
+          : [],
+      ),
+    };
+  });
+  return appAtomRegistry.subscribe(
+    connectedListsAtom,
+    ({ editable, servers }) => repair(servers, (id) => editable.includes(id)),
+    { immediate: true },
+  );
 }
 
 const parentShell = (thread: EnvironmentThreadShell) =>
@@ -162,9 +222,7 @@ const editableAtom = Atom.make((get): ReadonlyArray<EnvironmentId> => {
       : [],
   );
 }).pipe(
-  Atom.withEquality<ReadonlyArray<EnvironmentId>>(
-    (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
-  ),
+  Atom.withEquality<ReadonlyArray<EnvironmentId>>(sameIds),
   Atom.withLabel("web-editable-spaces"),
 );
 
@@ -189,7 +247,7 @@ export function useWaitingBySpace(view: SpaceView): ReadonlyMap<string, number> 
 }
 
 export interface SpaceBots extends Omit<SidebarBots, "lists"> {
-  /** One list per space shown. */
+  /** One list per space shown, and per server that holds a part of it. */
   readonly lists: ReadonlyArray<BotsOfSpace<SidebarBots["lists"][number]>>;
 }
 
@@ -207,7 +265,7 @@ export function botsOfOpenSpace(view: SpaceView, bots: SidebarBots): SpaceBots {
   );
   // The app's own server has no id before it answers: it may be the open space's.
   const here = ({ key }: { readonly key: string }) =>
-    open === null || key === open.environmentId || key === "primary";
+    open === null || key === "primary" || open.parts.some((part) => part === key);
   const waiting = bots.waiting.filter(here);
   const notes = bots.notes.filter(here);
   return {

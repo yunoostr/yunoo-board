@@ -26839,7 +26839,6 @@
   "1c7ee0c623d0ef8c": [["label"], " jest rozłączony. To ostatnie znane boty."],
   "bf69a6235dc348f5": "Serwer jeszcze nie odpowiada.",
   "003d9ce105b19e90": [["label"], " jeszcze nie odpowiada."],
-  "c28af9ca36ae37ef": ["Strona główna, ", ["server"]],
   "c5e6226412162d60": "Wszystkie boty",
   "2fbd421139ce3c29": "Wstecz",
   "c4828c33d09ed09c": "Do przodu",
@@ -29976,5 +29975,10 @@
   "168558706dc71323": "Zapisz ten",
   "79b03e9fec20e2b4": "Styl tekstu",
   "455a7c9572ac6cfc": "Brak zapisanego stylu",
-  "a50751f7bbaa8a3d": "Zapisz jako styl"
+  "a50751f7bbaa8a3d": "Zapisz jako styl",
+  "ed2cbf3f12b54959": ["Nie udało się dodać botów z ", ["server"]],
+  "6ec2b1c9c975bf5c": "Te boty są na kilku komputerach. Dwa boty piszą do siebie tylko na tym samym.",
+  "c4955b010c0c6a0a": "Rozłączono",
+  "b5322c313deb90db": [["bots"], ": powrót do pierwszej przestrzeni na ich komputerze, z wątkami i automatyzacjami. Nic nie zginie."],
+  "0ba61fab4fe51475": ["Z powrotem w pierwszej przestrzeni na ich komputerze: ", ["bots"], "."]
 }

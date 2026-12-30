@@ -540,6 +540,10 @@
       "types": "./src/state/sharedSettings.ts",
       "default": "./src/state/sharedSettings.ts"
     },
+    "./state/shared-spaces": {
+      "types": "./src/state/sharedSpaces.ts",
+      "default": "./src/state/sharedSpaces.ts"
+    },
     "./state/settled-thread-deletion": {
       "types": "./src/state/settledThreadDeletion.ts",
       "default": "./src/state/settledThreadDeletion.ts"

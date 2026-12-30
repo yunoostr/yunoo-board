@@ -25226,7 +25226,6 @@
   "1c7ee0c623d0ef8c": [["label"], " ist getrennt. Das sind die zuletzt bekannten Bots."],
   "bf69a6235dc348f5": "Der Server antwortet noch nicht.",
   "003d9ce105b19e90": [["label"], " antwortet noch nicht."],
-  "c28af9ca36ae37ef": ["Startseite, ", ["server"]],
   "c5e6226412162d60": "Alle Bots",
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
@@ -28158,5 +28157,10 @@
   "168558706dc71323": "Diese speichern",
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Kein gespeicherter Stil",
-  "a50751f7bbaa8a3d": "Als Stil speichern"
+  "a50751f7bbaa8a3d": "Als Stil speichern",
+  "ed2cbf3f12b54959": ["Bots von ", ["server"], " konnten nicht hinzugefügt werden"],
+  "6ec2b1c9c975bf5c": "Diese Bots laufen auf mehreren Rechnern. Zwei Bots schreiben sich nur auf demselben Rechner.",
+  "c4955b010c0c6a0a": "Getrennt",
+  "b5322c313deb90db": [["bots"], ": zurück in den ersten Bereich ihres Rechners, mit ihren Threads und Automatisierungen. Nichts geht verloren."],
+  "0ba61fab4fe51475": ["Zurück im ersten Bereich ihres Rechners: ", ["bots"], "."]
 }

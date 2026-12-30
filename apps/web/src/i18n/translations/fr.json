@@ -25243,7 +25243,6 @@
   "1c7ee0c623d0ef8c": [["label"], " est déconnecté. Voici ses derniers bots connus."],
   "bf69a6235dc348f5": "Le serveur ne répond pas encore.",
   "003d9ce105b19e90": [["label"], " ne répond pas encore."],
-  "c28af9ca36ae37ef": ["Accueil, ", ["server"]],
   "c5e6226412162d60": "Tous les bots",
   "2fbd421139ce3c29": "Revenir en arrière",
   "c4828c33d09ed09c": "Avancer",
@@ -28190,5 +28189,10 @@
   "168558706dc71323": "Enregistrer celle-ci",
   "79b03e9fec20e2b4": "Style de texte",
   "455a7c9572ac6cfc": "Aucun style enregistré",
-  "a50751f7bbaa8a3d": "Enregistrer comme style"
+  "a50751f7bbaa8a3d": "Enregistrer comme style",
+  "ed2cbf3f12b54959": ["Impossible d’ajouter les bots de ", ["server"]],
+  "6ec2b1c9c975bf5c": "Ces bots sont sur plusieurs machines. Deux bots ne s’écrivent que s’ils sont sur la même.",
+  "c4955b010c0c6a0a": "Déconnecté",
+  "b5322c313deb90db": [["bots"], " : retour dans le premier espace de leur machine, avec leurs fils et leurs automatisations. Rien n’est perdu."],
+  "0ba61fab4fe51475": ["De retour dans le premier espace de leur machine : ", ["bots"], "."]
 }

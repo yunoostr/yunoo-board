@@ -111,7 +111,7 @@ const SHOP = SpaceId.make("shop");
 const SERVER = shownSpaces(null, "Pottery");
 const inSpace = (server: ShownSpaces, id = server.defaultId) => ({
   server,
-  space: { ...server.spaces.find((space) => space.id === id)!, environmentId: ENV },
+  space: { ...server.spaces.find((space) => space.id === id)!, environmentId: ENV, parts: [ENV] },
 });
 const barProps = (
   bots: ReadonlyArray<Bot> = [colette, felix, nour],
@@ -312,6 +312,49 @@ it("titles each space under All, and saves the order of one without losing the o
     ungrouped: [nour.id, felix.id, colette.id],
     groups: [],
   });
+});
+
+it("titles a space of two servers once, over the bots of both", async () => {
+  setUp();
+  const VPS = "vps" as EnvironmentId;
+  const at = { createdAt: "2026-12-10T00:00:00.000Z", updatedAt: "2026-12-10T00:00:00.000Z" };
+  const server = shownSpaces(
+    {
+      spaces: [
+        {
+          id: SpaceId.make("home"),
+          name: null,
+          color: "#c8643c",
+          icon: null,
+          isDefault: true,
+          ...at,
+        },
+        { id: SHOP, name: "Bookshop", color: "#3f6f8f", icon: "book", isDefault: false, ...at },
+      ],
+      bots: [],
+    },
+    "Pottery",
+  );
+  const props = barProps();
+  const [list] = props.bots.lists;
+  const home = { ...list!, ...inSpace(server), layout: { ungrouped: [colette.id], groups: [] } };
+  const shop = inSpace(server, SHOP);
+  const shared = { ...shop, space: { ...shop.space, parts: [ENV, VPS] } };
+  const lists = [
+    home,
+    { ...list!, ...shared, layout: { ungrouped: [felix.id], groups: [] } },
+    { ...list!, ...shared, environmentId: VPS, layout: { ungrouped: [nour.id], groups: [] } },
+  ];
+  const entries = [
+    { environmentId: ENV, bot: colette },
+    { environmentId: ENV, bot: felix },
+    { environmentId: VPS, bot: nour },
+  ];
+  await using screen = await render(bar({ ...props, bots: { ...props.bots, entries, lists } }));
+  await expect.element(screen.getByTestId("bot-bar-felix")).toBeVisible();
+  await expect.element(screen.getByTestId("bot-bar-nour")).toBeVisible();
+  expect(screen.getByRole("heading").all()).toHaveLength(2);
+  await expect.element(screen.getByRole("heading", { name: "Bookshop" })).toBeVisible();
 });
 
 it("folds a group and keeps it folded", async () => {
