@@ -49,6 +49,7 @@ export async function waitForAtomValue<A>(input: {
       return;
     }
 
+    // @effect-diagnostics-next-line globalTimers:off -- a plain promise helper, outside any runtime
     timeoutId = globalThis.setTimeout(() => {
       finish(false);
     }, input.timeoutMs);

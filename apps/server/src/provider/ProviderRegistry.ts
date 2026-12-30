@@ -36,6 +36,7 @@ import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
 import * as ServerConfig from "../config.ts";
 import { refreshPathFromLoginShell, refreshWindowsPath } from "../os-jank.ts";
+import { ownersFolder } from "../protect/botsCommand.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import {
@@ -1377,16 +1378,24 @@ export const layer = Layer.effect(
         : Effect.succeed(scannedFrom);
       const runScan = refreshMachineSnapshot.pipe(
         Effect.flatMap((scanBase) =>
-          Effect.map(snapshotForCwd(input.scanCwd ?? input.cwd), (scopedSnapshot) => ({
-            scanBase,
-            scopedSnapshot,
-          })),
+          // The owner's agent would obey a folder of the protected bots: it never scans theirs.
+          ownersFolder(input.scanCwd ?? input.cwd).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+            Effect.flatMap((owners) =>
+              // By the project's own path: an instance reports its changes under the path it scanned.
+              Option.isNone(owners) ? Effect.undefined : snapshotForCwd(input.scanCwd ?? input.cwd),
+            ),
+            Effect.map((scopedSnapshot) => ({ scanBase, scopedSnapshot })),
+          ),
         ),
         // Scans fail on error; returned inventory remains valid even when provider health reports an error.
         Effect.flatMap(({ scanBase, scopedSnapshot }) =>
           instanceRegistry.getInstance(input.instanceId).pipe(
             Effect.flatMap((currentInstance) => {
-              if (currentInstance !== instance) return Ref.get(providersRef);
+              if (currentInstance !== instance || scopedSnapshot === undefined) {
+                return Ref.get(providersRef);
+              }
               return updateProviders((currentProviders) => {
                 // Read ownership inside the update so a newer claim cannot race publication.
                 if (Ref.getUnsafe(workspaceRefreshesRef).get(instance)?.get(input.cwd) !== token) {

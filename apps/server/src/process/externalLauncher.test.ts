@@ -220,6 +220,29 @@ it.effect.skipIf(windowsHost)("opens home-relative targets using the server home
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect("opens no editor in a folder of the protected bots", () =>
+  Effect.gen(function* () {
+    const spawned: ChildProcess.StandardCommand[] = [];
+    const theirs = "/var/lib/yunoo-bots/work/p1-abc-tasks/t1";
+    yield* Effect.gen(function* () {
+      const launcher = yield* ExternalLauncher.ExternalLauncher;
+      for (const input of [{ cwd: theirs }, { cwd: "/tmp/a.ts", projectRoot: theirs }]) {
+        const error = yield* Effect.flip(launcher.launchEditor({ editor: "vscode", ...input }));
+        assert.include(error.message, "doesn't open a folder of the protected bots");
+      }
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          platform: "linux",
+          env: { PATH: "/usr/bin" },
+          onSpawn: (command) => spawned.push(command),
+        }),
+      ),
+    );
+    assert.deepEqual(spawned, []);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect.skipIf(windowsHost)(
   "launched browsers and editors do not inherit ELECTRON_RUN_AS_NODE",
   () =>

@@ -72,6 +72,50 @@ export function nextResumeStep(
     : { type: "release" };
 }
 
+interface ShownAccess<E> {
+  readonly thread: {
+    readonly environmentId: EnvironmentId;
+    readonly id: ThreadId;
+    /** The access saved on the thread; null while it is not known. */
+    readonly runtimeMode: RuntimeMode | null;
+  };
+  /** The access on screen, which the person may have changed since; null when it shows none. */
+  readonly runtimeMode: RuntimeMode | null;
+  readonly createdAt: string;
+  readonly setRuntimeMode: Command<SetThreadRuntimeModeInput, E>;
+}
+
+/**
+ * A run starts with the access saved on the thread, also from the queue, so the access on screen is
+ * saved before anything can start one. Resolves to the failure, or null.
+ */
+async function saveShownAccess<E>(input: ShownAccess<E>) {
+  const { thread, runtimeMode, createdAt } = input;
+  if (runtimeMode === null || runtimeMode === thread.runtimeMode) return null;
+  const saved = await input.setRuntimeMode({
+    environmentId: thread.environmentId,
+    input: { threadId: thread.id, runtimeMode, createdAt },
+  });
+  return saved._tag === "Failure" ? saved : null;
+}
+
+/** Releases a held queue, or sends its `runId` now, with the access on screen; nothing else is saved. */
+export async function releaseThreadQueue<E>(
+  input: ShownAccess<E> & {
+    readonly runId?: RunId;
+    readonly resumeQueue: Command<ResumeThreadQueueInput, E>;
+  },
+): Promise<AtomCommandResult<unknown, E>> {
+  const { thread, runId } = input;
+  return (
+    (await saveShownAccess(input)) ??
+    input.resumeQueue({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, ...(runId === undefined ? {} : { runId }) },
+    })
+  );
+}
+
 /** Resolves to the first failed command's result, or the last successful one. */
 export async function resumeThread<E>(input: {
   readonly thread: {
@@ -95,15 +139,8 @@ export async function resumeThread<E>(input: {
 }): Promise<AtomCommandResult<unknown, E>> {
   const { thread, runtimeMode, interactionMode, createdAt } = input;
   const environmentId = thread.environmentId;
-  // A run starts with the access saved on the thread, also from the queue, so the access on screen
-  // is saved before anything can start one.
-  if (runtimeMode !== thread.runtimeMode) {
-    const saved = await input.setRuntimeMode({
-      environmentId,
-      input: { threadId: thread.id, runtimeMode, createdAt },
-    });
-    if (saved._tag === "Failure") return saved;
-  }
+  const unsaved = await saveShownAccess(input);
+  if (unsaved !== null) return unsaved;
   // The server holds the queue behind a stopped or usage-limited run until that run is continued.
   if (input.step.type === "continue") {
     // Only here: the phone has no choice of interaction mode, so releasing a queue with its default

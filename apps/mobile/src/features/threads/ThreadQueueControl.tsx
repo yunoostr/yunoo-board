@@ -6,6 +6,7 @@ import {
   queuedRunEditBlockedReason,
 } from "@yunoo/client-runtime/queued-run-edit";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { releaseThreadQueue } from "@yunoo/client-runtime/state/resume-thread";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -44,6 +45,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useComposerDraftSettings } from "../../state/use-composer-drafts";
 import {
   REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL,
   buildCancelQueuedRunCommand,
@@ -136,8 +138,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const gt = useGT();
   const m = useMessages();
   const workflow = useThreadQueueWorkflow(target);
-  const workspaceMissing = useMissingWorkspace(useQuietThreadShell(target)) !== null;
+  const shell = useQuietThreadShell(target);
+  const workspaceMissing = useMissingWorkspace(shell) !== null;
   const threadKey = scopedThreadKey(target.environmentId, target.threadId);
+  const chosenAccess = useComposerDraftSettings(threadKey).runtimeMode;
   const editing = useQueuedRunEdit(threadKey);
   const pendingRequests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(target));
   const editBlockedReason = queuedRunEditBlockedReason(
@@ -153,6 +157,26 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
     label: "resume queue",
     reportFailure: false,
   });
+  const setRuntimeMode = useAtomCommand(threadEnvironment.setRuntimeMode, {
+    label: "set thread runtime mode",
+    reportFailure: false,
+  });
+  /** Releases the queue, or sends `runId` now, with the access the composer shows. */
+  const release = (resumeQueue: typeof resume, runId?: RunId) => {
+    const savedAccess = shell?.runtimeMode ?? null;
+    return releaseThreadQueue({
+      thread: {
+        environmentId: target.environmentId,
+        id: target.threadId,
+        runtimeMode: savedAccess,
+      },
+      runtimeMode: chosenAccess ?? savedAccess,
+      createdAt: new Date().toISOString(),
+      ...(runId === undefined ? {} : { runId }),
+      setRuntimeMode,
+      resumeQueue,
+    });
+  };
   const [resuming, setResuming] = useState(false);
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
@@ -212,7 +236,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       action === "remove"
         ? await cancel(buildCancelQueuedRunCommand({ ...target, runId }))
         : workflow?.canSendNow
-          ? await resume({ ...target, input: { threadId: target.threadId, runId } })
+          ? await release(resume, runId)
           : workflow?.activeRun && workflow.canPromoteToSteer
             ? await promote({
                 ...target,
@@ -255,10 +279,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               if (workspaceMissing || busyRef.current) return;
               busyRef.current = true;
               setResuming(true);
-              const result = await resumeHeldQueue({
-                ...target,
-                input: { threadId: target.threadId },
-              });
+              const result = await release(resumeHeldQueue);
               busyRef.current = false;
               setResuming(false);
               // A usage limit holds the queue until the composer's Resume thread continues the run.

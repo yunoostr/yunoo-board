@@ -12,7 +12,12 @@ import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
-import { nextResumeStep, type ResumeClaim, resumeThread } from "./resumeThread.ts";
+import {
+  nextResumeStep,
+  releaseThreadQueue,
+  type ResumeClaim,
+  resumeThread,
+} from "./resumeThread.ts";
 
 const runId = RunId.make("run-limited");
 const continueRun = { type: "continue", runId, replaces: [] } as const;
@@ -53,6 +58,46 @@ function setup(
   } as const;
   return { calls, base };
 }
+
+describe("releaseThreadQueue", () => {
+  const release = async (
+    saved: "full-access" | null,
+    shown: "full-access" | "approval-required" | null,
+    fails = false,
+  ) => {
+    const { calls, base } = setup({ runtimeModeFails: fails });
+    const result = await releaseThreadQueue({
+      thread: { ...base.thread, runtimeMode: saved },
+      runtimeMode: shown,
+      createdAt: base.createdAt,
+      runId,
+      setRuntimeMode: base.setRuntimeMode,
+      resumeQueue: base.resumeQueue,
+    });
+    return { result, calls };
+  };
+
+  it("sends a queued message once the access on screen is saved", async () => {
+    const { calls } = await release("full-access", "approval-required");
+    expect(calls).toMatchObject([
+      { command: "setRuntimeMode", input: { runtimeMode: "approval-required" } },
+      { command: "resumeQueue", input: { runId } },
+    ]);
+  });
+
+  it("saves an access chosen before the saved one is known", async () => {
+    const commands = async (shown: "full-access" | null) =>
+      (await release(null, shown)).calls.map((call) => call.command);
+    expect(await commands("full-access")).toEqual(["setRuntimeMode", "resumeQueue"]);
+    expect(await commands(null)).toEqual(["resumeQueue"]);
+  });
+
+  it("sends nothing when the access cannot be saved", async () => {
+    const { result, calls } = await release("full-access", "approval-required", true);
+    expect(result).toBe(failure);
+    expect(calls.map((call) => call.command)).toEqual(["setRuntimeMode"]);
+  });
+});
 
 describe("resumeThread", () => {
   it("continues the limited run before resuming its held queue", async () => {

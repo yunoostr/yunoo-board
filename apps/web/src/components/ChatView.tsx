@@ -29,6 +29,7 @@ import {
 import { usePullRequestDraftThread } from "./chat/usePullRequestDraftThread";
 import { usePullRequestLinking } from "../hooks/usePullRequestLinking";
 import { useComposerSelection } from "./chat/useComposerSelection";
+import { ComposerLane, useComposerPlace } from "./chat/useComposerPlace";
 import { useComposerFocus } from "./chat/useComposerFocus";
 import { useProjectCloneBanner } from "./chat/useProjectCloneBanner";
 import { useAttachmentPreviewHandoff } from "./chat/useAttachmentPreviewHandoff";
@@ -60,6 +61,7 @@ import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
 import { designAvailability } from "./design/designAvailability";
+import type { DesignConversation } from "./design/designConversation";
 import {
   filterNonRolledBackSubagentShells,
   hasAnyThreadSubagents,
@@ -69,6 +71,7 @@ import {
   deriveProactiveSubagentsKey,
   hasActiveFamilySubagents,
 } from "./chat/threadSubagentsPanel.logic";
+import { threadTakesReactions } from "@yunoo/client-runtime/state/message-reactions";
 import { subagentRequest } from "@yunoo/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
 import { isScratchProject } from "@yunoo/client-runtime/state/projects";
@@ -691,6 +694,8 @@ export default function ChatView(props: ChatViewProps) {
   const promptRef = useRef("");
   const localComposerRef = useRef<ChatComposerHandle | null>(null);
   const composerRef = useComposerHandleContext() ?? localComposerRef;
+  const composerPlace = useComposerPlace();
+  const [hasUnsent, setHasUnsent] = useState(false);
   const queuedRunEdit = useQueuedRunEdit({
     environmentId,
     routeThreadRef,
@@ -1539,13 +1544,12 @@ export default function ChatView(props: ChatViewProps) {
     ? (activeEnvironment?.serverConfig ?? null)
     : (primaryEnvironment?.serverConfig ?? null);
   const designState = designAvailability(serverConfig);
-  const threadHandoffState = serverThread?.handoff?.state;
-  const canReact =
-    canOperateThread &&
-    serverConfig?.environment.capabilities.messageReactions === true &&
-    !isProviderSubagent &&
-    threadHandoffState !== "departing" &&
-    threadHandoffState !== "departed";
+  const canReact = threadTakesReactions({
+    canOperateThread,
+    supported: serverConfig?.environment.capabilities.messageReactions,
+    isProviderSubagent,
+    handoffState: serverThread?.handoff?.state,
+  });
   const resumableRunId =
     !isServerThread || serverProjection === null
       ? null
@@ -2132,6 +2136,8 @@ export default function ChatView(props: ChatViewProps) {
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;
+  // Shown by a panel, the composer has that panel's words around it.
+  const isComposerInHero = isDraftHeroState && !composerPlace.isAway;
   const providerSubagentModels = selectedProviderEntry?.models ?? EMPTY_PROVIDER_MODELS;
   // Providers can report dated model ids or aliases.
   const providerSubagentModelSlug = selectedProviderEntry
@@ -2264,6 +2270,21 @@ export default function ChatView(props: ChatViewProps) {
     scheduleComposerFocusStable();
   };
   const insertArtifactTemplateStable = useStableCallback(insertArtifactTemplate);
+  const startDesignRequest: DesignConversation["onStart"] = (text, { replaces, files }) => {
+    const composer = composerRef.current;
+    if (!composer) return;
+    if (!composer.insertTextAtEnd(text, { ensureLeadingBoundary: true, replaces })) {
+      toastManager.add({
+        type: "error",
+        title: gt`Unable to add to chat`,
+        description: gt`The composer is busy; try again once it is ready.`,
+      });
+      return;
+    }
+    if (files.length > 0) composer.addDroppedFiles([...files]);
+    else scheduleComposerFocusStable();
+  };
+  const startDesignRequestStable = useStableCallback(startDesignRequest);
   const sendAppMessage = async (text: string) => {
     if (!isServerThread || activeThreadId === null) {
       throw new Error(gt`Messages from apps need a started thread.`);
@@ -3688,6 +3709,7 @@ export default function ChatView(props: ChatViewProps) {
           })}
           environmentId={activeThread.environmentId}
           threadId={activeThread.id}
+          runtimeMode={runtimeMode}
           optimisticMessages={optimisticUserMessages}
           editingRunId={queuedRunEdit.editingRunId}
           workspaceMissing={missingWorkspace !== null}
@@ -3873,6 +3895,25 @@ export default function ChatView(props: ChatViewProps) {
     return embedded ? null : <NoActiveThreadState />;
   }
 
+  const bannerLane = (
+    <ChatBannerLane
+      environmentId={activeThread.environmentId}
+      providerStatus={visibleProviderStatus}
+      providerStatusDismissalKey={providerStatusDismissalKey}
+      onOpenProviderSetup={openProviderSetupStable}
+      threadId={activeThread.id}
+      threadError={workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError}
+      threadErrorClass={
+        threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
+      }
+      threadErrorCode={
+        threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
+      }
+      threadErrorBannerKey={threadErrorBannerKey}
+      setThreadError={setThreadError}
+      setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
+    />
+  );
   const rightPanelContent = activeThreadRef ? (
     <RightPanelSurfaceContent
       surface={renderedRightPanelSurface}
@@ -3934,6 +3975,26 @@ export default function ChatView(props: ChatViewProps) {
         threadStarted: isServerThread,
         maximized: rightPanelMaximized,
         onToggleMaximized: shouldUsePlanSidebarSheet ? undefined : toggleRightPanelMaximizedStable,
+        conversation: {
+          draftTarget: composerDraftTarget,
+          botId: headerBotId,
+          composerSlot:
+            composerMounted && rightPanelOpen && (rightPanelMaximized || shouldUsePlanSidebarSheet)
+              ? composerPlace.slot
+              : null,
+          isComposerInUse: composerPlace.isInUse,
+          hasUnsent,
+          isSending: isSendBusy || optimisticUserMessages.length > 0,
+          canAsk: composerMounted && canOperateThread && !isThreadHeldInQueue(activeThreadShell),
+          isKnown: !threadDetailLoading,
+          work: isWorking
+            ? "under-way"
+            : latestRunSettled || timelineThreadError !== null
+              ? "ended"
+              : "none",
+          banners: bannerLane,
+          onStart: startDesignRequestStable,
+        },
       }}
     />
   ) : null;
@@ -4106,25 +4167,7 @@ export default function ChatView(props: ChatViewProps) {
           >
             <ThreadFind onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
-            <ChatBannerLane
-              environmentId={activeThread.environmentId}
-              providerStatus={visibleProviderStatus}
-              providerStatusDismissalKey={providerStatusDismissalKey}
-              onOpenProviderSetup={openProviderSetupStable}
-              threadId={activeThread.id}
-              threadError={
-                workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
-              }
-              threadErrorClass={
-                threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
-              }
-              threadErrorCode={
-                threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
-              }
-              threadErrorBannerKey={threadErrorBannerKey}
-              setThreadError={setThreadError}
-              setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
-            />
+            {composerPlace.isAway ? null : bannerLane}
             <div {...conversationArea} className="relative flex min-h-0 flex-1 flex-col">
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
@@ -4280,12 +4323,12 @@ export default function ChatView(props: ChatViewProps) {
                   : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
               }
             >
-              <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
+              <ComposerLane ref={draftHeroTransitionGroupRef} place={composerPlace}>
                 <div
                   data-chat-composer-stack="true"
                   className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
                 >
-                  {isDraftHeroState ? (
+                  {isComposerInHero ? (
                     <div className="absolute inset-x-0 bottom-full">
                       <div
                         className="pb-4 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0"
@@ -4374,7 +4417,13 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 readPromptHistory={readPromptHistory}
                                 forceExpandedOnMobile={
-                                  forceExpandedMobileComposer && isDraftHeroState
+                                  composerPlace.isAway ||
+                                  (forceExpandedMobileComposer && isDraftHeroState)
+                                }
+                                emptyHint={
+                                  composerPlace.isAway
+                                    ? gt`Describe the screen, the poster or the idea. You can add images.`
+                                    : null
                                 }
                                 projectSelectionRequired={
                                   isLocalDraftThread && activeProject === null
@@ -4417,7 +4466,7 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 bannerItems={
-                                  isDraftHeroState || composerBannerItems.length === 0
+                                  isComposerInHero || composerBannerItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS
                                     : composerBannerItems
                                 }
@@ -4440,6 +4489,11 @@ export default function ChatView(props: ChatViewProps) {
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
+                                onUnsentChange={
+                                  rightPanelOpen && renderedRightPanelSurface?.kind === "design"
+                                    ? setHasUnsent
+                                    : null
+                                }
                                 pendingUserInputs={pendingUserInputs}
                                 activePendingIsResponding={activePendingIsResponding}
                                 respondingRequestIds={respondingRequestIds}
@@ -4609,7 +4663,7 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </div>
                       </ComposerSurface.Shell>
-                      {isDraftHeroState && composerBannerItems.length > 0 ? (
+                      {isComposerInHero && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
                         <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
@@ -4623,7 +4677,7 @@ export default function ChatView(props: ChatViewProps) {
                     />
                   </div>
                 </div>
-              </div>
+              </ComposerLane>
             </div>
 
             {canOperatePreview && activeThreadRef && activeEnvironmentServerBrowser && !embedded ? (

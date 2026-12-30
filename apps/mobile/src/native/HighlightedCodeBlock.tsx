@@ -1,5 +1,5 @@
 import { msg, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
 import type { MarkdownStyle } from "react-native-enriched-markdown";
 
@@ -11,6 +11,7 @@ import { type HighlightScheme, withTokenStarts } from "../lib/highlights";
 import { themeColorWithAlpha } from "../lib/mobileTheme";
 import { CodeBlockFrame, CodeBlockHeaderButton } from "./CodeBlockFrame";
 import { fencedCodeMarkdown } from "./codeBlockMarkdown";
+import { MessageTextPressContext } from "./messageTextPress";
 import type { NativeMarkdownTextStyle } from "./SelectableMarkdownText.types";
 
 // Header names from enriched-markdown's CodeBlockLanguages.cpp that are not the fence capitalized.
@@ -55,6 +56,7 @@ export function HighlightedCodeBlock(props: {
   const { code, codeStyle, textStyle } = props;
   const gt = useGT();
   const resolve = useMessages();
+  const messagePress = use(MessageTextPressContext);
   const [wrapped, setWrapped] = useState(false);
   const lines = useMarkdownCodeHighlight({
     code,
@@ -89,7 +91,15 @@ export function HighlightedCodeBlock(props: {
     </Text>
   );
   // Inside the scroller: on iOS an ancestor JS responder disables a ScrollView's panning.
-  const content = (
+  const content = messagePress ? (
+    <Pressable
+      accessible={false}
+      onLongPress={messagePress.onLongPress}
+      style={{ flexGrow: 1, padding: codeStyle.padding }}
+    >
+      {text}
+    </Pressable>
+  ) : (
     <Menu
       shouldOpenOnLongPress
       actions={CODE_MENU_ACTIONS.map((action) => ({ ...action, title: resolve(action.title) }))}

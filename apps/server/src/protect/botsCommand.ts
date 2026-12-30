@@ -1,69 +1,100 @@
+// @effect-diagnostics nodeBuiltinImport:off -- a link's own owner, which FileSystem doesn't tell.
+import * as NodeFSP from "node:fs/promises";
+
+import { VcsGitRefusedError } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
-import { BOT_RUN_SCRIPT, BOTS_ACCOUNT, inBotsHome } from "./scripts.ts";
+import { BOT_RUN_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, inBotsHome } from "./scripts.ts";
+import { protects } from "./system.ts";
 
 export const BOTS_PUSH_REFUSED =
   "Yunoo doesn't push from the protected bots' copy. Ask the bot to push from its thread, signed in as itself.";
 
-/** Git's options that take the next argument as their value. */
-const VALUED = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
+const settingsRefused = (file: string) =>
+  `Yunoo doesn't run git in this repository: the protected bots' account can write ${file}, which git obeys, and git would run under your account. Check what it holds, then make it yours alone with chown and chmod go-w.`;
 
-/** The folders git opens for these arguments and variables, past `-C` and to the subcommand. */
-const gitOpens = (
-  cwd: string,
-  args: ReadonlyArray<string>,
-  env: Readonly<Record<string, string | undefined>>,
-  resolve: (from: string, to: string) => string,
-) => {
-  let dir = cwd;
-  const named: Array<string> = [];
-  let subcommand: string | undefined;
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index] ?? "";
-    const [option, inline] =
-      arg.startsWith("--") && arg.includes("=")
-        ? [arg.slice(0, arg.indexOf("=")), arg.slice(arg.indexOf("=") + 1)]
-        : [arg, undefined];
-    if (!VALUED.has(option)) {
-      if (!arg.startsWith("-")) {
-        subcommand = arg;
-        break;
-      }
-      continue;
-    }
-    const value = inline ?? args[++index] ?? "";
-    if (option === "-C") dir = resolve(dir, value);
-    else if (option === "--git-dir" || option === "--work-tree") named.push(resolve(dir, value));
-  }
-  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"]) {
-    const value = env[name];
-    if (value !== undefined && value !== "") named.push(resolve(dir, value));
-  }
-  return { dir, named, subcommand };
-};
-
-/**
- * Whether a command opens a folder of the bots', in their home or owned by their account
- * elsewhere: where it starts, and for git any parent of it or of what `-C`, `--git-dir`,
- * `--work-tree`, `GIT_DIR` and `GIT_WORK_TREE` name, and what a `.git` file names. Decided on
- * real paths; for one that doesn't resolve, on its nearest folder that does.
- */
-export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (input: {
+interface CommandInput {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly cwd: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
-}) {
+}
+
+interface Entry {
+  readonly uid: number;
+  readonly gid: number;
+  readonly mode: number;
+  readonly kind: "folder" | "link" | "other";
+}
+
+/** An entry as it is, a link not followed; nothing when it isn't there or can't be looked at. */
+export const LookAt = Context.Reference<(file: string) => Promise<Entry | undefined>>(
+  "yunoo/protect/LookAt",
+  {
+    defaultValue: () => (file) =>
+      NodeFSP.lstat(file).then(
+        (info) => ({
+          uid: info.uid,
+          gid: info.gid,
+          mode: info.mode,
+          kind: info.isSymbolicLink() ? "link" : info.isDirectory() ? "folder" : "other",
+        }),
+        () => undefined,
+      ),
+  },
+);
+
+/** Git's options that take the next argument as their value. */
+const VALUED = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
+/** As many links as Linux follows in one path. */
+const MAX_LINKS = 40;
+
+/** Where git's options before the subcommand hold a folder, in order, and the subcommand. */
+const gitFolders = (args: ReadonlyArray<string>) => {
+  const folders: Array<{ readonly option: string; readonly index: number; readonly at: number }> =
+    [];
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index] ?? "";
+    if (!arg.startsWith("-")) return { folders, subcommand: arg };
+    const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
+    const option = equals === -1 ? arg : arg.slice(0, equals);
+    if (!VALUED.has(option)) continue;
+    if (equals === -1) index++;
+    // `at`: where the value starts in that argument.
+    if (option === "-C" || option === "--git-dir" || option === "--work-tree") {
+      folders.push({ option, index, at: equals + 1 });
+    }
+  }
+  return { folders, subcommand: undefined };
+};
+
+/** Follows paths as the system does, telling what is the bots' on the way. */
+const makeFollow = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const ownerId = yield* HostProcess.UserId;
-  // A folder the bots' account owns is theirs wherever it is: a machine's git may be set to open
-  // any folder, and then it would run their programs as the owner.
-  const botsId = Effect.cached(
+  const lookAt = yield* LookAt;
+  // One command names the same folders several times.
+  const seen = new Map<string, Entry | undefined>();
+  const look = Effect.fnUntraced(function* (file: string) {
+    if (!seen.has(file)) seen.set(file, yield* Effect.promise(() => lookAt(file)));
+    return seen.get(file);
+  });
+  // The owner of their home is their account: root makes it, and it stays with its files once
+  // protection is off, when no account has that id any more. Never root's nor the owner's own.
+  const homesOwner = look(BOTS_HOME).pipe(
+    Effect.map((home) =>
+      home?.kind === "folder" && home.uid !== 0 && home.uid !== ownerId
+        ? Option.some(home)
+        : Option.none(),
+    ),
+  );
+  const accountsId = yield* Effect.cached(
     fs.readFileString("/etc/passwd").pipe(
       Effect.map((passwd) => {
         const line = passwd.split("\n").find((entry) => entry.startsWith(`${BOTS_ACCOUNT}:`));
@@ -73,65 +104,223 @@ export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (i
       Effect.orElseSucceed(() => Option.none<number>()),
     ),
   );
-  const lookUpBotsId = yield* botsId;
-  const ownedByBots = Effect.fn("protect.ownedByBots")(function* (real: string) {
-    const info = yield* fs.stat(real).pipe(Effect.option);
-    if (Option.isNone(info) || Option.isNone(info.value.uid)) return false;
-    const uid = info.value.uid.value;
-    if (uid === ownerId) return false;
-    const bots = yield* lookUpBotsId;
-    return Option.isSome(bots) && bots.value === uid;
+  // A folder the bots' account owns is theirs wherever it is: a machine's git may be set to open
+  // any folder, and then it would run their programs as the owner.
+  const ownedByBots = Effect.fnUntraced(function* (entry: Entry | undefined) {
+    if (entry === undefined || entry.uid === ownerId) return false;
+    const home = yield* homesOwner;
+    const bots = Option.isSome(home) ? Option.some(home.value.uid) : yield* accountsId;
+    return Option.isSome(bots) && bots.value === entry.uid;
   });
-  const theirs = Effect.fn("protect.theirs")(function* (folder: string) {
-    const real = yield* fs.realPath(folder).pipe(Effect.option);
-    if (Option.isSome(real)) return inBotsHome(real.value) || (yield* ownedByBots(real.value));
-    if (inBotsHome(path.resolve(folder))) return true;
-    for (let dir = path.dirname(path.resolve(folder)); ; dir = path.dirname(dir)) {
-      const found = yield* fs.realPath(dir).pipe(Effect.option);
-      if (Option.isSome(found)) return inBotsHome(found.value) || (yield* ownedByBots(found.value));
-      if (dir === path.dirname(dir)) return false;
-    }
-  });
-  // Git may open any folder above: a parent of theirs, at any height, makes it theirs.
-  const theirsOrAbove = Effect.fn("protect.theirsOrAbove")(function* (folder: string) {
-    let dir = path.resolve(folder);
-    for (;;) {
-      const found = yield* fs.realPath(dir).pipe(Effect.option);
-      if (Option.isSome(found)) {
-        dir = found.value;
+  /**
+   * `to` from the folder `from`, itself without links. `theirs`: the place is the bots', or the
+   * nearest folder there is when it isn't there. `reached`: something on the way is, a link or a
+   * folder above included, so what `to` leads to is theirs to change.
+   */
+  const follow = Effect.fn("protect.follow")(function* (from: string, to: string) {
+    let real = path.isAbsolute(to) ? path.parse(to).root : from;
+    let nearest = real;
+    let reached = false;
+    let links = 0;
+    const left = to.split(path.sep);
+    while (left.length > 0) {
+      const name = left.shift();
+      if (name === undefined || name === "" || name === ".") continue;
+      if (name === "..") {
+        real = path.dirname(real);
+        nearest = real;
+        continue;
+      }
+      const at = path.join(real, name);
+      const entry = yield* look(at);
+      reached ||= yield* ownedByBots(entry);
+      if (entry?.kind === "link" && links < MAX_LINKS) {
+        links++;
+        const target = yield* fs.readLink(at).pipe(Effect.option);
+        if (Option.isSome(target)) {
+          if (inBotsHome(at)) reached = true;
+          if (path.isAbsolute(target.value)) real = path.parse(target.value).root;
+          nearest = real;
+          left.unshift(...target.value.split(path.sep));
+          continue;
+        }
+      }
+      if (entry === undefined || entry.kind === "link") {
+        real = path.join(at, ...left);
         break;
       }
-      if (inBotsHome(dir)) return true;
-      if (dir === path.dirname(dir)) return false;
-      dir = path.dirname(dir);
+      real = at;
+      nearest = at;
+      if (inBotsHome(at)) reached = true;
     }
-    for (; ; dir = path.dirname(dir)) {
-      if (inBotsHome(dir) || (yield* ownedByBots(dir))) return true;
-      if (dir === path.dirname(dir)) return false;
-    }
+    const theirs = inBotsHome(real) || (yield* ownedByBots(yield* look(nearest)));
+    return { real, theirs, reached: reached || theirs };
   });
-  const git = isGit(input.command, path.basename);
-  const opens = git
-    ? gitOpens(input.cwd, input.args, input.env ?? {}, (from, to) => path.resolve(from, to))
-    : { dir: input.cwd, named: [], subcommand: undefined };
-  for (const folder of [input.cwd, opens.dir, ...opens.named]) {
-    if (yield* git ? theirsOrAbove(folder) : theirs(folder)) return true;
-  }
-  if (!git) return false;
-  // The repository git finds from there: the folder holding the first `.git` up the way, that
-  // `.git`, and the folder a `.git` file names, maybe elsewhere.
-  for (let dir = path.resolve(opens.dir); ; dir = path.dirname(dir)) {
-    const dotGit = path.join(dir, ".git");
-    const info = yield* fs.stat(dotGit).pipe(Effect.option);
-    if (Option.isSome(info)) {
-      if ((yield* theirs(dir)) || (yield* theirs(dotGit))) return true;
-      if (info.value.type !== "File") return false;
-      const text = yield* fs.readFileString(dotGit).pipe(Effect.orElseSucceed(() => ""));
-      const named = /^gitdir: (.+)$/m.exec(text)?.[1]?.trim();
-      return named !== undefined && (yield* theirs(path.resolve(dir, named)));
+  /** Whether `bots`, their home, has the right `bit` (1 to enter, 2 to write) on an entry. */
+  const allows = (bots: Entry, entry: Entry, bit: 1 | 2) =>
+    entry.uid === bots.uid ||
+    (entry.mode & bit) !== 0 ||
+    (entry.gid === bots.gid && (entry.mode & (bit << 3)) !== 0);
+  /**
+   * What the bots' account may have written of what git obeys in `gitDirs`, folders of the owner's:
+   * its settings and hooks, theirs or open to them. Git runs the programs these name.
+   */
+  const settingsOfBots = Effect.fnUntraced(function* (gitDirs: ReadonlyArray<string>) {
+    const home = yield* homesOwner;
+    if (Option.isNone(home)) return undefined;
+    const written = Effect.fnUntraced(function* (folder: string, name: string) {
+      const { real, reached } = yield* follow(folder, name);
+      if (reached) return true;
+      const entry = yield* look(real);
+      if (entry === undefined || !allows(home.value, entry, 2)) return false;
+      // Open to all, but out of their reach under a folder they can't enter.
+      for (let above = path.dirname(real); ; above = path.dirname(above)) {
+        const over = yield* look(above);
+        if (over !== undefined && !allows(home.value, over, 1)) return false;
+        if (above === path.dirname(above)) return true;
+      }
+    });
+    for (const gitDir of new Set(gitDirs)) {
+      const hooks = yield* fs
+        .readDirectory(path.join(gitDir, "hooks"))
+        .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+      for (const name of [
+        ".",
+        "config",
+        "config.worktree",
+        "commondir",
+        "hooks",
+        ...hooks.map((hook) => path.join("hooks", hook)),
+      ]) {
+        if (yield* written(gitDir, name)) return path.join(gitDir, name);
+      }
     }
-    if (dir === path.dirname(dir)) return false;
+    return undefined;
+  });
+  return { follow, look, path, fs, settingsOfBots };
+});
+
+/**
+ * Where a command works, decided once: `theirs` when a folder it opens is the bots' or is reached
+ * through one. For git, that includes every folder it is given and the repository it finds.
+ * `cwd`, `args` and `env` then name those places without a link. `settings`: what git obeys in a
+ * repository of the owner's that the bots may have written.
+ */
+const place = Effect.fn("protect.place")(function* (input: CommandInput) {
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  const pins = protects(platform);
+  const git = isGit(input.command, path.basename);
+  const { folders, subcommand } = git
+    ? gitFolders(input.args)
+    : { folders: [], subcommand: undefined };
+  const args = [...input.args];
+  const env: Record<string, string> = {};
+  const placed = (theirs: boolean, cwd = input.cwd, settings?: string) => ({
+    theirs,
+    cwd,
+    args,
+    env,
+    subcommand,
+    settings,
+  });
+  if (platform === "win32") return placed(false);
+  const { follow, look, fs, settingsOfBots } = yield* makeFollow;
+  // The spawner enters the folder's resolved path.
+  const start = yield* follow("/", path.resolve(input.cwd));
+  let dir = start.real;
+  let theirs = start.reached;
+  const open = Effect.fnUntraced(function* (value: string) {
+    const found = yield* follow(dir, value);
+    theirs ||= found.reached;
+    // As written unless a link is on the way: git repeats some of these paths in its answers.
+    const named = !pins || path.resolve(dir, value) === found.real ? value : found.real;
+    return { real: found.real, named };
+  });
+  const rewrite = ({ index, at }: { index: number; at: number }, value: string) => {
+    args[index] = `${(args[index] ?? "").slice(0, at)}${value}`;
+  };
+  for (const folder of folders.filter(({ option }) => option === "-C")) {
+    const opened = yield* open((args[folder.index] ?? "").slice(folder.at));
+    rewrite(folder, opened.named);
+    dir = opened.real;
   }
+  // Relative to where every `-C` leads, wherever they stand.
+  let gitDir: string | undefined;
+  for (const folder of folders.filter(({ option }) => option !== "-C")) {
+    const opened = yield* open((args[folder.index] ?? "").slice(folder.at));
+    rewrite(folder, opened.named);
+    if (folder.option === "--git-dir") gitDir = opened.real;
+  }
+  for (const name of git ? ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"] : []) {
+    const value = input.env?.[name];
+    if (value === undefined || value === "") continue;
+    const opened = yield* open(value);
+    if (opened.named !== value) env[name] = opened.named;
+    if (name === "GIT_DIR") gitDir ??= opened.real;
+  }
+  let settings: string | undefined;
+  if (git && !theirs) {
+    // The repository git finds from there: the first `.git` up the way, or what it names.
+    for (let folder = dir; gitDir === undefined; folder = path.dirname(folder)) {
+      if ((yield* look(path.join(folder, ".git"))) !== undefined) {
+        const dotGit = yield* follow(folder, ".git");
+        theirs ||= dotGit.reached;
+        gitDir = dotGit.real;
+      }
+      if (folder === path.dirname(folder)) break;
+    }
+    // A file in its place names it.
+    if (gitDir !== undefined && !theirs && (yield* look(gitDir))?.kind === "other") {
+      const text = yield* fs.readFileString(gitDir).pipe(Effect.orElseSucceed(() => ""));
+      const named = /^gitdir: (.+)$/m.exec(text)?.[1]?.trim();
+      if (named !== undefined) {
+        const found = yield* follow(path.dirname(gitDir), named);
+        theirs ||= found.reached;
+        gitDir = found.real;
+      }
+    }
+    // A worktree's own folder names the repository whose settings git reads.
+    if (gitDir !== undefined && !theirs) {
+      const common = yield* fs
+        .readFileString(path.join(gitDir, "commondir"))
+        .pipe(Effect.orElseSucceed(() => ""));
+      const shared = common.trim() === "" ? undefined : yield* follow(gitDir, common.trim());
+      theirs ||= shared?.reached ?? false;
+      if (!theirs) settings = yield* settingsOfBots([gitDir, ...(shared ? [shared.real] : [])]);
+    }
+  }
+  return placed(theirs, pins ? start.real : input.cwd, settings);
+});
+
+/** Whether a command works in a folder of the bots' (see `place`), or gets there through one. */
+export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (
+  input: CommandInput,
+) {
+  return (yield* place(input)).theirs;
+});
+
+/** Whether `folder` itself is the bots', wherever the path that names it goes. */
+export const isBotsFolder = Effect.fn("protect.isBotsFolder")(function* (folder: string) {
+  const path = yield* Path.Path;
+  if ((yield* HostProcess.Platform) === "win32") return false;
+  const { follow } = yield* makeFollow;
+  return (yield* follow("/", path.resolve(folder))).theirs;
+});
+
+/**
+ * Whether a program of the owner's may start in `folder`: its path without a link, for git alone,
+ * or nothing when it is the bots', whose files such a program would obey. Same rule as git's.
+ */
+export const ownersFolder = Effect.fn("protect.ownersFolder")(function* (folder: string) {
+  const { theirs, cwd } = yield* place({ command: "git", args: [], cwd: folder });
+  return theirs ? Option.none() : Option.some(cwd);
+});
+
+/** Why git doesn't run as the owner in their repository `folder`, or nothing when it does. */
+export const refusesGit = Effect.fn("protect.refusesGit")(function* (folder: string) {
+  const { settings } = yield* place({ command: "git", args: [], cwd: folder });
+  return settings === undefined ? undefined : settingsRefused(settings);
 });
 
 /** Git by its file's name, wherever it is installed: `git`, `/usr/bin/git`, `git.exe`. */
@@ -139,36 +328,34 @@ const isGit = (command: string, basename: (file: string) => string) =>
   /^git(\.exe|\.cmd)?$/i.test(basename(command.replaceAll("\\", "/")));
 
 /**
- * A command that opens a folder of the bots', rewritten to run as their account in an empty
- * environment but git's settings and the language, without a terminal; none for any other. It
- * never runs as the owner there: without protection, sudo refuses and the command fails.
+ * A command as it must start: as the bots (`asBots`), without the owner's environment, in a folder
+ * of theirs; the owner's elsewhere, in the very folders looked at. Fails before anything starts
+ * where git would obey what the bots may have written, and for a push from their folders.
  */
-export const botsCommand = Effect.fn("protect.botsCommand")(function* (input: {
-  readonly command: string;
-  readonly args: ReadonlyArray<string>;
-  readonly cwd: string;
-  readonly env?: Readonly<Record<string, string | undefined>>;
-}) {
-  if (!(yield* opensBotsFolder(input))) return Option.none();
-  const path = yield* Path.Path;
-  if (
-    isGit(input.command, path.basename) &&
-    gitOpens(input.cwd, input.args, {}, (from, to) => path.resolve(from, to)).subcommand === "push"
-  ) {
-    return Option.some({
-      command: "/bin/sh",
-      args: ["-c", 'printf "%s\\n" "$1" >&2; exit 1', "yunoo", BOTS_PUSH_REFUSED],
-      cwd: "/",
-    });
+export const placeCommand = Effect.fn("protect.placeCommand")(function* (input: CommandInput) {
+  const placed = yield* place(input);
+  const refused = (detail: string) => new VcsGitRefusedError({ cwd: input.cwd, detail });
+  if (placed.settings !== undefined) return yield* refused(settingsRefused(placed.settings));
+  if (!placed.theirs) {
+    return {
+      asBots: false,
+      command: input.command,
+      args: placed.args,
+      cwd: placed.cwd,
+      env: { ...input.env, ...placed.env },
+    };
   }
+  if (placed.subcommand === "push") return yield* refused(BOTS_PUSH_REFUSED);
+  const env = input.env ?? {};
   // Only git's settings and the language pass, as `NAME=value` for env(1): no secret. Git's trace
   // goes to a file of the owner's, which the bots can't write.
-  const passed = Object.entries(input.env ?? {}).flatMap(([name, value]) =>
+  const passed = Object.entries(env).flatMap(([name, value]) =>
     value !== undefined && /^(GIT_\w+|LC_ALL|LANGUAGE)$/.test(name) && !name.startsWith("GIT_TRACE")
       ? [`${name}=${value}`]
       : [],
   );
-  return Option.some({
+  return {
+    asBots: true,
     command: "sudo",
     args: [
       "-n",
@@ -186,5 +373,6 @@ export const botsCommand = Effect.fn("protect.botsCommand")(function* (input: {
       ...input.args,
     ],
     cwd: "/",
-  });
+    env,
+  };
 });

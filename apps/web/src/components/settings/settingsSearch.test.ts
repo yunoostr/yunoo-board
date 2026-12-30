@@ -84,7 +84,9 @@ describe("searchSettings", () => {
 
   it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
     for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled, false).flatMap((group) => group.paths);
+      const navPaths = settingsNavGroups(false, enabled, false, false).flatMap(
+        (group) => group.paths,
+      );
       const searchPaths = searchSettings(
         "mcp",
         filterAvailableSettingsSearchItems({
@@ -101,9 +103,30 @@ describe("searchSettings", () => {
     }
   });
 
+  it("shows the App protection page after Bots, only when bots use apps somewhere", () => {
+    for (const enabled of [false, true]) {
+      const agents = settingsNavGroups(true, true, true, enabled).find((group) =>
+        group.paths.includes("/settings/bots"),
+      );
+      const searchPaths = searchSettings(
+        "protect my apps",
+        filterAvailableSettingsSearchItems({
+          hasEnvironment: true,
+          hasProviderSettingsEnvironment: true,
+          canManageLocalBackend: false,
+          isWslSettingsRowVisible: false,
+          hasThreadAutoSettlement: false,
+          hasAppProtectionEnvironment: enabled,
+        }),
+      ).map((item) => item.to);
+      expect(agents?.paths[1]).toBe(enabled ? "/settings/app-protection" : "/settings/providers");
+      expect(searchPaths.includes("/settings/app-protection")).toBe(enabled);
+    }
+  });
+
   it("shows the Composio page in nav and search only when an environment has apps on", () => {
     for (const enabled of [false, true]) {
-      const connections = settingsNavGroups(true, true, enabled).find((group) =>
+      const connections = settingsNavGroups(true, true, enabled, false).find((group) =>
         group.paths.includes("/settings/connections"),
       );
       const searchPaths = searchSettings(
@@ -124,7 +147,9 @@ describe("searchSettings", () => {
       // The switch itself is always there to find.
       expect(searchPaths).toContain("/settings/labs");
     }
-    expect(settingsNavGroups(true, false, true)).toBe(settingsNavGroups(true, false, true));
+    expect(settingsNavGroups(true, false, true, true)).toBe(
+      settingsNavGroups(true, false, true, true),
+    );
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {

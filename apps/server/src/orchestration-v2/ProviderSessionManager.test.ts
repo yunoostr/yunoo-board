@@ -5974,9 +5974,14 @@ it.effect("keeps a thread's account when a session it left closes later, both wa
           threadId,
           asBots,
         });
-      const botPolicy = { ...runtimePolicy, cwd: botsFolder, botThread: true as const };
-      const open = (providerSessionId: ProviderSessionId) =>
-        manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy: botPolicy });
+      // As the owner, the thread works in a folder of the owner's.
+      const open = (providerSessionId: ProviderSessionId, cwd = process.cwd()) =>
+        manager.open({
+          threadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy: { ...runtimePolicy, cwd, botThread: true },
+        });
 
       // Opened before protection, then moved to the bots' account by the next message.
       const before = yield* session(false);
@@ -5984,7 +5989,7 @@ it.effect("keeps a thread's account when a session it left closes later, both wa
       assert.isTrue(account.runsAsOwner(threadId));
       yield* protect;
       const under = yield* session(true);
-      yield* open(under);
+      yield* open(under, botsFolder);
       assert.isTrue(account.bound(threadId));
       // The old session closing later leaves the thread protected.
       yield* manager.release({ providerSessionId: before, reason: "idle_timeout" });

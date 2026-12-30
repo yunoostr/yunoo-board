@@ -1,3 +1,4 @@
+import type { OpenBotRequest } from "@yunoo/client-runtime/state/botRequestAtoms";
 import {
   isEndedWithoutReply,
   type Bot,
@@ -13,7 +14,7 @@ import { use, useId, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { useBotMail, useBotsOf } from "../../state/bots";
-import { type OpenBotRequest, useBotRequests } from "../../state/botRequests";
+import { useBotRequests } from "../../state/botRequests";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { BotFace } from "../bots/BotFace";
 import { InlineButton } from "../ui/button";

@@ -90,6 +90,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { increment, terminalSessionsTotal } from "../observability/Metrics.ts";
 import { expandHomeVariable } from "@yunoo/provider-core/server/pathExpansion";
 import * as ProcessRunner from "../processRunner.ts";
+import { ownersFolder } from "../protect/botsCommand.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClient.ts";
 import { terminalOutputStream } from "./OutputProtocol.ts";
@@ -3079,6 +3080,18 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   });
 
   const assertValidCwd = Effect.fn("terminal.assertValidCwd")(function* (cwd: string) {
+    // A shell of the owner's never starts where the bots write what it would run.
+    const owners = yield* ownersFolder(cwd).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    if (Option.isNone(owners)) {
+      return yield* new TerminalCwdStatError({
+        cwd,
+        botsFolder: true,
+        cause: new Error("The folder belongs to the protected bots."),
+      });
+    }
     const stat = fileSystem.stat(cwd).pipe(
       Effect.catchTags({
         PlatformError: (cause) =>

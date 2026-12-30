@@ -189,6 +189,7 @@ const open = async (width = 1150, given: () => void = () => {}) => {
         threadId={ThreadId.make("thread")}
         projectId={ProjectId.make("project")}
         threadStarted
+        conversation={null}
         maximized
         onToggleMaximized={() => {}}
       />

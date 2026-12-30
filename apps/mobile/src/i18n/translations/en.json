@@ -7506,6 +7506,10 @@
       }
     ]
   ],
+  "f4edc93b154d3800": "Thumbs up",
+  "dd1b83ddc99d5efb": "Heart",
+  "1d7af2c14e0022d7": "Party",
+  "b7ce6f3b526cf561": "Laugh",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
@@ -13605,6 +13609,18 @@
   ],
   "22061afc7cad5f74": "Address of the page your browser opened",
   "8aecbd38f1facf71": "Approve access in your browser. It then opens a page that may not load: copy that page's address and paste it here.",
+  "31b88f2895566abc": "Reply",
+  "c5b6a80a935c74f0": "React to this message",
+  "01ec35fdbea477db": "Could not change the reaction",
+  "199ae5bb54c090f5": "Done",
+  "f10aa55a563e2dc2": "Message actions",
+  "3a0acd923aa1781c": ["Reactions: ", ["names"]],
+  "20a2962d99f6f628": "Touch and hold the text to select it.",
+  "dfcaa7a8efd41b6e": "You",
+  "12543a98dc52468b": ["Go to the message this replies to: ", ["label"]],
+  "10f20fe7ed18a8e2": "Cancel reply",
+  "4cc673a4ac420643": "This message is no longer here",
+  "a8695ec3c7bc6318": "From another conversation",
   "4740c38b2edd194d": "Read only. These subagents cannot take messages.",
   "5a0125dd9241cdec": "Loading…",
   "292cccd1075abd6e": "The provider has no record of which subagents this call started.",
@@ -13743,6 +13759,7 @@
   "7ad36fe589384935": "Keeps the full history",
   "7761fa9716fb211b": "Pasted text is too large for this message",
   "9b670a4e1fb62e4a": "Remove some text or an attachment, then paste again.",
+  "e57403cf31560e7d": "Your reply",
   "3731005840e1f431": "Stop agent",
   "80391d61ed9e0839": "Resume thread",
   "c19358bac32e58e8": "This connection cannot control this task. You can still edit your draft.",
@@ -14841,6 +14858,75 @@
     ]
   ],
   "01e0d41be6d964b8": "Workflow files are not paused: they are stopped from their own page.",
+  "9a19587375907c0b": [
+    ["count", "plural", { "one": [["names"], " needs you"], "other": [["names"], " need you"] }]
+  ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " stopped responding"], "other": [["names"], " stopped responding"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["I'm waiting for ", ["names"]],
+  "5db288e4fb08ece9": ["I'm waiting for ", ["count"], " bots"],
+  "2b5aead14cc337e1": ["I'm still waiting for ", ["names"]],
+  "ee72ee04b1719f6c": ["I'm still waiting for ", ["count"], " bots"],
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " of ", ["total"], " replies"],
+        "other": [["count"], " of ", ["total"], " replies"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " reply expected"], "other": [["count"], " replies expected"] }
+    ]
+  ],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " more reply expected"], "other": [["count"], " more replies expected"] }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " other bot replied"], "other": [["count"], " other bots replied"] }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " other request"], "other": [["count"], " other requests"] }
+    ]
+  ],
+  "4d7d4a6112f85310": "Replied",
+  "07b62455020483b0": "Stopped before replying",
+  "3ba515343c0e5a36": "This task was closed before a reply",
+  "17f925b37b929c9f": "Waits for your approval",
+  "4e6eeb790936d49e": "Asks you a question",
+  "9bb3271397ec7649": ["Starts soon: ", ["subject"]],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      { "one": ["No news for ", ["count"], " min"], "other": ["No news for ", ["count"], " min"] }
+    ]
+  ],
+  "c80cc4f1a88177d6": [["name"], " no longer has to reply"],
+  "93c8f1b882c278b7": [["name"], " has given news since"],
+  "60f2681ac069c95e": [["name"], " was not relaunched"],
+  "9048022a56d6109e": "Nothing was sent",
   "695f89bf972df339": "Automations are stopped",
   "d07e0c35775f1e89": "Nothing starts until you restart them. What came due in the meantime is not caught up.",
   "7575262873ed33c2": "Reading what would go on…",
@@ -15220,5 +15306,22 @@
   "d1bf20934acea2a7": "Also sent to the app, in its own words",
   "1270c125b16d48bd": ["Show less of ", ["field"]],
   "0f9d046324b36603": ["Show all of ", ["field"]],
-  "6bc7d41e095831d3": "Show all"
+  "6bc7d41e095831d3": "Show all",
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "No more replies to wait for",
+  "f09166916b051c7d": ["Open ", ["name"], "'s task"],
+  "3824d29c8e4a162a": ["Written by ", ["name"], ", not by you"],
+  "6f850a2d501c9b19": "Open linked thread",
+  "99b73cdaef7928d7": [["name"], " is not stopped: a late reply will still arrive here"],
+  "ee9d759f5a1d54a6": "Relaunch",
+  "7a65a09c427902de": ["Relaunching ", ["name"]],
+  "42c173252dd453b3": "Continue without",
+  "8f80085ed15f035d": ["Continue without ", ["name"]],
+  "88ac0b8ff5a06eac": ["Your answer for ", ["name"]],
+  "0efe255f0b681e79": ["Send the answer to ", ["name"]],
+  "5df4ae7aee07f400": "Next question",
+  "709c1330fdb69056": "Another answer",
+  "b81daff902d87761": "Previous question",
+  "2809aeaf6482b9b8": "Your answer",
+  "a26d6014a02d2283": "Back to the offered answers"
 }
