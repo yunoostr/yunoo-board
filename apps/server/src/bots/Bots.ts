@@ -556,7 +556,14 @@ export class Bots extends Context.Service<
       { readonly file: string },
       BotNotFoundError | BotFileInvalidError | BotMemoryRefusedError | BotStorageError
     >;
-    readonly create: (input: BotCreateInput) => Effect.Effect<Bot, BotStorageError>;
+    /**
+     * `place` puts the bot in its space, before anything sees the bot; when it fails, there is no
+     * bot. Clients create one through `Spaces.createBot`, which gives it.
+     */
+    readonly create: (
+      input: BotCreateInput,
+      place?: (id: BotId) => Effect.Effect<void, BotStorageError>,
+    ) => Effect.Effect<Bot, BotStorageError>;
     readonly update: (
       input: BotUpdateInput,
     ) => Effect.Effect<
@@ -2351,7 +2358,7 @@ const make = Effect.gen(function* () {
     };
   });
 
-  const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(function* (input) {
+  const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(function* (input, place) {
     return yield* locked(
       Effect.gen(function* () {
         // The very first bot of a server: there was nothing to take from a bot.json.
@@ -2394,6 +2401,7 @@ const make = Effect.gen(function* () {
           yield* fs.makeDirectory(path.join(staging, "memory"));
           yield* fs.makeDirectory(path.join(staging, "skills"));
           yield* writeSettingsFile(id, settingsOf(bot));
+          if (place !== undefined) yield* place(bot.id);
           yield* fs.rename(staging, botDir(id));
         }).pipe(
           Effect.onError(() =>
@@ -2406,7 +2414,9 @@ const make = Effect.gen(function* () {
         yield* publish({ type: "upserted", bot });
         yield* libraryChanged;
         return bot;
-      }).pipe(Effect.mapError(storageError("write"))),
+      }).pipe(
+        Effect.catchTags({ PlatformError: (error) => Effect.fail(storageError("write")(error)) }),
+      ),
     );
   });
 
@@ -2594,7 +2604,16 @@ const make = Effect.gen(function* () {
   const setLayout: Bots["Service"]["setLayout"] = Effect.fn("Bots.setLayout")(function* (input) {
     return yield* locked(
       Effect.gen(function* () {
-        const next = normalizeLayout(input);
+        const spaceOf = new Map((yield* layout).groups.map(({ id, spaceId }) => [id, spaceId]));
+        const sent = normalizeLayout(input);
+        const next: BotLayout = {
+          ...sent,
+          // An app older than spaces sends a group back without its own: it moves none.
+          groups: sent.groups.map((group) => {
+            const spaceId = group.spaceId ?? spaceOf.get(group.id);
+            return spaceId === undefined ? group : { ...group, spaceId };
+          }),
+        };
         yield* fs.makeDirectory(botsDir, { recursive: true });
         yield* writeFileStringAtomically({
           filePath: path.join(botsDir, LAYOUT_FILE),
@@ -2606,7 +2625,9 @@ const make = Effect.gen(function* () {
         );
         yield* PubSub.publish(layoutChanges, next);
         return next;
-      }).pipe(Effect.mapError(storageError("write"))),
+      }).pipe(
+        Effect.catchTags({ PlatformError: (error) => Effect.fail(storageError("write")(error)) }),
+      ),
     );
   });
 

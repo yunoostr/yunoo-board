@@ -31,6 +31,7 @@ import {
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
+  SpaceId,
 } from "@yunoo/contracts";
 import { checkpointWorkspace } from "@yunoo/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
@@ -3080,6 +3081,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             worktreePath: cwd,
             // Opened from the bot Arthur's work, so what it creates keeps his automation limits.
             originBot: { botId: BotId.make("arthur") },
+            spaceId: SpaceId.make("shop"),
           });
           yield* orchestrator.dispatch({
             type: "message.dispatch",
@@ -3106,6 +3108,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.equal(child.model, selection.model);
           const created = (yield* orchestrator.getThreadProjection(child.threadId)).thread;
           assert.deepEqual(created.originBot, { botId: BotId.make("arthur") });
+          assert.equal(created.spaceId, "shop");
           assert.equal(created.botId, undefined);
           // The sidebar lists it under the thread that opened it.
           assert.deepEqual(created.spawnedBy, { threadId: parentThreadId });

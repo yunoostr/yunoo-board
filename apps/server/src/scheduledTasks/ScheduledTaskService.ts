@@ -32,6 +32,7 @@ import {
   scheduledTaskScheduleOf,
   scheduledTaskThreadMode,
   managedRuntimeModeDenial,
+  type SpaceId,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -601,6 +602,7 @@ export const layer = Layer.effect(
       /** How many waiting calls the person agreed to lose; undefined when they were not asked. */
       agreedDroppedCalls: number | undefined,
       agent: AgentWriter | undefined,
+      spaceId: SpaceId | undefined,
     ) => {
       // Read in the save's own transaction: no call comes between.
       const requireAgreed = Effect.gen(function* () {
@@ -681,6 +683,7 @@ export const layer = Layer.effect(
               : changedSince(task.id);
           },
           agent,
+          spaceId,
         )
         .pipe(
           Effect.mapError((cause) =>
@@ -1921,6 +1924,7 @@ export const layer = Layer.effect(
         webhook,
         input.agreedDroppedCalls,
         agent,
+        input.spaceId,
       );
       yield* notifyChanged;
       return { task: yield* shown((yield* findTask(id)) ?? task) };
