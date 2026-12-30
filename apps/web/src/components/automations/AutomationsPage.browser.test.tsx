@@ -1611,7 +1611,7 @@ describe("in the new design", () => {
       .element(screen.getByRole("link", { name: /^Vieille.*It can no longer be read/ }))
       .toBeVisible();
     await expect.element(screen.getByRole("link", { name: /^Rapport du lundi/ })).toBeVisible();
-    await expect.element(screen.getByRole("alert")).toHaveTextContent(/VPS could not be read/);
+    await expect.element(screen.getByText(/automations on VPS could not be read/)).toBeVisible();
     store.unread = [];
   });
 

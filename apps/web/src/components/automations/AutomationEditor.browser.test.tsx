@@ -5111,9 +5111,11 @@ describe("in the new design", () => {
     freshServer();
     await using _window = await wideWindow();
     await using screen = await render(framed());
-    await expect.element(screen.getByRole("heading", { name: "Rapport du lundi" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Rename “Rapport du lundi”" }))
+      .toBeVisible();
     await addNotify();
-    const step = screen.getByRole("region").getByRole("button", { name: /Notify me/ });
+    const step = screen.getByRole("region").getByRole("button", { name: /^Inbox/ });
     await expect.element(step).toHaveAttribute("aria-pressed", "true");
     await expect
       .element(screen.getByRole("tab", { name: "Step" }))

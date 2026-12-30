@@ -43,7 +43,7 @@ export function AutomationsBar() {
   return (
     <>
       <FrameTopRow>
-        <div className="flex h-full items-center text-sm [--text-sm:var(--text-nd-control)]">
+        <div className="flex h-full min-w-0 items-center overflow-x-auto text-sm [scrollbar-width:none] [--text-sm:var(--text-nd-control)] *:w-max *:shrink-0">
           <TabRow
             value={show}
             onValueChange={(next) => useAutomationsView.setState({ show: next })}

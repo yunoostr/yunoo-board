@@ -51,7 +51,7 @@ export const groupsOf = (shown: ReadonlyArray<EnvironmentAutomation>) => ({
 });
 
 /** An icon as wide as the face of a bot. */
-export function RowTile(props: { readonly children: ReactNode }) {
+function RowTile(props: { readonly children: ReactNode }) {
   return (
     <span
       aria-hidden

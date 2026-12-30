@@ -862,9 +862,11 @@ export function CanvasView(props: {
     if (sizes === held.current.sizes) return;
     // Steps that fit are looked at whole: others added to them, or taken out, keep the middle.
     if (steps !== held.current.steps && (fits || held.current.fits)) {
-      // The graph can be wider on one side: what starts it stays in sight.
+      // The graph can be wider on one side: it opens on what starts it, not on its middle.
       const start = framed ? inner.querySelector("[data-step]") : null;
-      looked.current = { ...looked.current, x: MIDDLE, whole: start === null ? [] : [start] };
+      const [from, to] = start === null ? [0, box.scrollWidth] : spanOf([start], box).x;
+      const point = ((from + to) / 2 - box.scrollWidth / 2) / zoom;
+      looked.current = { ...looked.current, x: { ...MIDDLE, point }, whole: [] };
     }
     const { x, y } = looked.current;
     const whole = looked.current.whole.filter((card) => card.isConnected);
@@ -958,7 +960,7 @@ export function CanvasView(props: {
         role="region"
         className={cn(
           "absolute inset-0 isolate overflow-auto",
-          framed && "cursor-grab [scrollbar-width:none] active:cursor-grabbing",
+          framed && "cursor-grab select-none [scrollbar-width:none] active:cursor-grabbing",
         )}
         {...(framed ? { onPointerDown: dragView } : {})}
         onScroll={({ currentTarget }) => onScroll(currentTarget)}
