@@ -1057,6 +1057,32 @@ it.effect("says what changed since the person looked, and undoes none of it", ()
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
+it.effect("keeps the other tracks in the version before, as a hand last changed them", () =>
+  Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("bowl", page, "frame", { track: "One picture" }),
+      add("stripes", page, "frame", { track: "Bands of glaze" }),
+    ]);
+    yield* change(files, target, [patch("stripes", 1, { x: 5 })]);
+    const before = yield* drawing(files, target);
+    assert.lengthOf(yield* versionsOf(files, target), 1);
+
+    // A moment later, by the same hand.
+    const { revision } = yield* files.read(target, owner);
+    yield* change(files, target, [
+      { type: "delete", id: id("stripes"), expectedVersion: 2, seenRevision: revision },
+      patch("bowl", 1, { track: null }),
+    ]);
+    yield* change(files, target, [patch("bowl", 2, { x: 9 })]);
+    const versions = yield* versionsOf(files, target);
+    assert.lengthOf(versions, 3);
+    assert.deepStrictEqual(yield* readAt(files, target, versions[2]!), before);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("copies a page of a version next to the others, and touches nothing else", () =>
   Effect.gen(function* () {
     const files = yield* boot;

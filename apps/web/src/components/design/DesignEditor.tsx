@@ -19,6 +19,7 @@ import {
 import { DESIGN_KEPT, designColorMode, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import { designLinkOf, startScreen } from "@yunoo/shared/designScreens";
+import { keepsDesignTrack } from "@yunoo/shared/designTracks";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
@@ -186,6 +187,9 @@ import { PenBar } from "./pen/PenBar";
 import { PenFields } from "./pen/PenFields";
 import { usePen } from "./pen/usePen";
 import { colorsIn } from "./style/designEntries";
+import { keepTrack, roomUnderTracks, tracksOf } from "./tracks/designTracks";
+import { TrackMarks } from "./tracks/TrackMarks";
+import { TrackRequestField } from "./tracks/TrackRequestField";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 import { useFollowedSides } from "./autolayout/DesignLayoutFields";
@@ -388,7 +392,9 @@ export function DesignEditor({
   const showAll = () =>
     move((view, within) => {
       const bounds = boundsOf(extents);
-      return bounds === null ? { x: 0, y: 0, zoom: 1 } : fitted(bounds, within);
+      return bounds === null || tree === null
+        ? { x: 0, y: 0, zoom: 1 }
+        : fitted(bounds, within, 1, roomUnderTracks(tree));
     });
   const showSelected = () => {
     const place = tree === null ? null : placeAround(tree, chosen);
@@ -508,12 +514,21 @@ export function DesignEditor({
     focusCanvas();
   };
   /** Deletes elements, once it is known what the copies of a state that goes show instead. */
+  const sendDeletion = (operations: ReadonlyArray<DesignOperation>) => {
+    const [lost] = lostStates(saved, operations);
+    if (lost !== undefined) return setLosing({ operations, lost });
+    if (!send(operations, false) || !keepsDesignTrack(operations) || history === undefined) return;
+    toastManager.add(
+      stackedThreadToast({
+        type: "success",
+        title: gt`This track is kept`,
+        description: gt`What left the page is in the history.`,
+      }),
+    );
+  };
   const remove = (ids: ReadonlyArray<string>) => {
     if (tree === null || !canEdit) return;
-    const operations = ownOperations(saved, deleteAll(tree, ids, revision));
-    const [lost] = lostStates(saved, operations);
-    if (lost === undefined) send(operations, false);
-    else setLosing({ operations, lost });
+    sendDeletion(ownOperations(saved, deleteAll(tree, ids, revision)));
   };
   /** The file may have changed while the question was open: who shows what is read again. */
   const removeLosing = (instead: string) => {
@@ -527,9 +542,7 @@ export function DesignEditor({
       now === undefined
         ? losing.operations
         : replaceStates(saved, losing.operations, now.lost, instead);
-    const [next] = lostStates(saved, operations);
-    if (next === undefined) send(operations, false);
-    else setLosing({ operations, lost: next });
+    sendDeletion(operations);
   };
   const deleteSelected = () => remove(selectedIds);
   /** On the page that is open, or at `place`, for a copy that had to wait for its files. */
@@ -890,6 +903,16 @@ export function DesignEditor({
     },
   };
 
+  const tracks = tree === null ? [] : tracksOf(tree);
+  /** The bot can be asked about the tracks, while the hands are on nothing else. */
+  const isAsking =
+    tracks.length > 0 &&
+    canEdit &&
+    messages?.canPointAt === true &&
+    reviewBar === null &&
+    crop.open === null &&
+    (tool === "select" || tool === "hand") &&
+    pen.state === null;
   const screens = tree === null ? [] : screensOf(tree).map(({ element }) => element);
   const start = startScreen(page ?? undefined, screens);
   /** What the page holds that the selected element is in, when a tap on that one may open a screen. */
@@ -1284,6 +1307,17 @@ export function DesignEditor({
               onPoint={(id, point) => onPoint(id && copyOf(id), point)}
               renderPins={(drawnTree) => (
                 <>
+                  <TrackMarks
+                    tree={drawnTree}
+                    onKeep={
+                      tree === null || !canEdit || isCommenting || pen.state !== null
+                        ? null
+                        : (id) => {
+                            sendDeletion(keepTrack(tree, id, revision));
+                            focusCanvas();
+                          }
+                    }
+                  />
                   {isCommenting || pen.state !== null ? null : (
                     <LinkMarks
                       tree={drawnTree}
@@ -1386,6 +1420,15 @@ export function DesignEditor({
                     <T context="ends the selection of several elements">Done</T>
                   </Button>
                 </div>
+              ) : null}
+              {isAsking && file !== null && page !== null && messages !== undefined ? (
+                <TrackRequestField
+                  environmentId={environmentId}
+                  pageId={page.id}
+                  messages={messages}
+                  ids={tracks.map(({ element }) => element.id)}
+                  elements={file.elements}
+                />
               ) : null}
               {crop.open === null && canEdit && (tool === "pen" || pen.state !== null) ? (
                 <PenBar pen={pen} onUsed={focusCanvas} />
