@@ -38,8 +38,9 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as Secrets from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Git from "../vcs/GitVcsDriver.ts";
+import { BotSpaces } from "./botSpaces.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
-import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
+import { botSpaces, idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as Mcp from "./OrchestratorMcpService.ts";
 
 const bot = (id: string, name: string): BotDetails => ({
@@ -137,6 +138,7 @@ const dependencies = Layer.mergeAll(
   Layer.mock(Secrets.SecretRequests)({}),
   Layer.mock(RemoteDelegation.RemoteDelegation)({}),
   Layer.mock(Scheduler.Scheduler)({ register: () => Effect.void }),
+  Layer.succeed(BotSpaces, botSpaces()),
 );
 
 const client: McpInvocationScope = {
@@ -563,6 +565,18 @@ const linkedFrom = (bot: string): McpInvocationScope => ({
 });
 
 describe("scheduled task tools in a thread opened from a bot's work", () => {
+  it.effect("don't name the bot of another space that owns an automation", () =>
+    Effect.gen(function* () {
+      const camilles = yield* seed({ title: "Camille's", botId: "camille" });
+      const refused = yield* withMcp((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: camilles, enabled: false }),
+      ).pipe(Effect.flip, Effect.provideService(BotSpaces, botSpaces("camille")));
+      expect(refused.message).toBe(
+        "This automation belongs to another bot. You can only change your own.",
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("act as that bot", () =>
     Effect.gen(function* () {
       yield* seed({ title: "Arthur's", botId: "arthur" });

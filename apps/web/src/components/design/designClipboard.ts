@@ -5,9 +5,17 @@ import {
   DesignElement,
   DesignElementId,
   type DesignOperation,
+  DesignProps,
   DesignTarget,
   EnvironmentId,
 } from "@yunoo/contracts";
+import {
+  DESIGN_COPY,
+  holdsDesignStates,
+  isDesignComponent,
+  isDesignCopy,
+  readCopyPart,
+} from "@yunoo/shared/designCopies";
 import { holdsDesignElements, mergeDesignProps } from "@yunoo/shared/designElement";
 import { designLinksOf, resolveDesign, unlinkedDesignProps } from "@yunoo/shared/designLibrary";
 import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
@@ -51,6 +59,12 @@ const CopiedDesign = Schema.Struct({
   ),
   /** These elements and all they hold, each after what holds it. */
   elements: Schema.NonEmptyArray(DesignElement),
+  /** What each copy of a component among them says. In `elements` it is the frame that it shows. */
+  copies: Schema.optionalKey(Schema.Record(Schema.String, DesignProps)),
+  /** Those that are components, for a file that already has them. */
+  components: Schema.optionalKey(Schema.Array(DesignElementId)),
+  /** The frames that hold the states of one. */
+  variants: Schema.optionalKey(Schema.Array(DesignElementId)),
 });
 export type CopiedDesign = typeof CopiedDesign.Type;
 const Written = Schema.fromJsonString(CopiedDesign);
@@ -80,18 +94,45 @@ export function copyDesign(
     stretched: stretchedSides(node.element, layoutAround(tree, node.element)),
   }));
   const seen = resolveDesign(elements);
-  const [first, ...others] = [root, ...roots].flatMap((each) => {
+  const all = [root, ...roots].flatMap((each) => {
     const element = seen.get(each?.id ?? "");
     return element === undefined ? [] : designSubtree(seen.values(), element);
   });
+  // What a component draws in its copies has no id that a file may have.
+  const fresh = new Map<string, DesignElementId>();
+  const plainId = (id: DesignElementId): DesignElementId => {
+    if (readCopyPart(id) === null) return id;
+    const known = fresh.get(id) ?? DesignElementId.make(randomUUID());
+    fresh.set(id, known);
+    return known;
+  };
+  const [first, ...others] = all.map((element) => {
+    const { component: _component, role: _role, ...props } = element.props;
+    return {
+      ...element,
+      id: plainId(element.id),
+      parentId: element.parentId && plainId(element.parentId),
+      props,
+    };
+  });
   if (root === undefined || first === undefined) return null;
+  const copies = all.flatMap(({ id }) => {
+    const said = elements.get(id);
+    return said?.type === DESIGN_COPY ? [[id, said.props] as const] : [];
+  });
+  const components = all.filter(isDesignComponent).map(({ id }) => id);
+  const variants = all.filter(holdsDesignStates).map(({ id }) => id);
+  const plain = (each: typeof root) => ({ ...each, id: plainId(each.id) });
   return {
     format: [first, ...others].some(followsSaved) ? 2 : 1,
     id: randomUUID(),
     isCut,
     ...(from !== undefined && { from }),
-    roots: [root, ...roots],
+    roots: [plain(root), ...roots.map(plain)],
     elements: [first, ...others],
+    ...(copies.length > 0 && { copies: Object.fromEntries(copies) }),
+    ...(components.length > 0 && { components }),
+    ...(variants.length > 0 && { variants }),
   };
 }
 /** Keeps a copy for the menu's Paste, which a browser does not let read the clipboard. */
@@ -121,26 +162,84 @@ const STEP = 16;
 
 /**
  * Puts a copy down next to the elements it was made from, or in the middle of what is seen when one
- * of those places is not on this page. `isSaved` tells which saved colors and text styles this file
- * has: the copy keeps the look of the others and follows them no more. Null for a server that saves
- * none.
+ * of those places is not on this page. `isSaved` and `isComponent` tell what this file has, null for
+ * a server without them: a copy goes on following that, and keeps the look alone of the rest.
  */
 export function pasteDesign(
   tree: DesignTree,
-  { id, isCut, roots, elements: written }: CopiedDesign,
+  {
+    id,
+    isCut,
+    roots,
+    elements: written,
+    copies = {},
+    components = [],
+    variants = [],
+  }: CopiedDesign,
   middle: DesignPoint,
   isSaved: ((id: string) => boolean) | null = null,
+  isComponent: ((id: string) => boolean) | null = null,
 ): {
   readonly operations: ReadonlyArray<DesignOperation>;
   readonly ids: ReadonlyArray<string>;
   readonly rect: DesignRect;
 } {
-  const elements = written.map((element) => {
+  /** What a copy says, for each element that is one here. All it holds is then its component's. */
+  const linked = new Map<string, DesignProps>();
+  const isDrawn = new Set<string>();
+  for (const { id: from, parentId, props } of written) {
+    if (parentId !== null && (isDrawn.has(parentId) || linked.has(parentId))) {
+      isDrawn.add(from);
+      continue;
+    }
+    const said = copies[from];
+    const isOriginal = !isCut && components.includes(from) && isComponent?.(from) === true;
+    if (typeof said?.component === "string" && isComponent?.(said.component) === true) {
+      linked.set(from, said);
+    } else if (isOriginal) {
+      const { x, y, rotation } = props;
+      linked.set(from, {
+        component: from,
+        ...(rotation !== undefined && { rotation }),
+        x: x!,
+        y: y!,
+      });
+    }
+  }
+  const ids = new Map<string, string>(written.map((element) => [element.id, randomUUID()]));
+  const inOriginal = new Set<string>();
+  const roleOf = (from: DesignElementId) => {
+    if (components.includes(from)) return "component";
+    // Its states become copies in the file that has them, and the frame one like any other.
+    const isOriginal =
+      !isCut && written.some((each) => each.parentId === from && linked.has(each.id));
+    return variants.includes(from) && !isOriginal ? "variants" : null;
+  };
+  const elements = written.flatMap((element): DesignElement | ReadonlyArray<DesignElement> => {
+    if (isDrawn.has(element.id)) return [];
+    const said = linked.get(element.id);
+    if (said !== undefined) return { ...element, type: DESIGN_COPY, props: said };
+    return asPlain(element);
+  });
+  function asPlain(plain: DesignElement): DesignElement {
+    const role = isComponent === null ? null : roleOf(plain.id);
+    if (role !== null || inOriginal.has(plain.parentId ?? "")) inOriginal.add(plain.id);
+    const { part, ...rest } = plain.props;
+    const element = {
+      ...plain,
+      props: {
+        ...rest,
+        ...(role !== null && { role }),
+        // Only the states of a component have the same parts.
+        ...(typeof part === "string" &&
+          inOriginal.has(plain.id) && { part: ids.get(part) ?? part }),
+      },
+    };
     if (!followsSaved(element)) return element;
     const { colorMode, ...props } = unlinkedDesignProps(element.props, isSaved ?? undefined);
     const keepsMode = isSaved !== null && colorMode !== undefined;
     return { ...element, props: keepsMode ? { ...props, colorMode } : props };
-  });
+  }
   const copied = new Map<string, DesignElement>(elements.map((element) => [element.id, element]));
   const isThere = (holder: string | null | undefined): holder is string => {
     const node = tree.nodes.get(holder ?? "");
@@ -148,6 +247,7 @@ export function pasteDesign(
       holder === tree.page ||
       (node !== undefined &&
         holdsDesignElements(node.element.type) &&
+        !isDesignCopy(node.element) &&
         !isLocked(tree, node.element.id))
     );
   };
@@ -159,7 +259,6 @@ export function pasteDesign(
     x: away + (isAtHome ? 0 : Math.round(middle.x - bounds.x - bounds.width / 2) - STEP),
     y: away + (isAtHome ? 0 : Math.round(middle.y - bounds.y - bounds.height / 2) - STEP),
   };
-  const ids = new Map<string, string>(elements.map((element) => [element.id, randomUUID()]));
   const made = new Map<string, Array<NewDesignElement>>();
   const rects = roots.flatMap(({ id: from, box, stretched = [] }) => {
     const root = copied.get(from);
@@ -170,6 +269,9 @@ export function pasteDesign(
       ? { x: typeof x === "number" ? x : 0, y: typeof y === "number" ? y : 0 }
       : { x: box.x, y: box.y };
     const at = { x: start.x + further.x, y: start.y + further.y };
+    // A copy goes on having the size of its component, unless its frame gave it another one.
+    const keepsSize =
+      root.type === "group" || (root.type === DESIGN_COPY && stretched.length === 0);
     const element = {
       id: ids.get(from)!,
       type: root.type,
@@ -181,7 +283,7 @@ export function pasteDesign(
               ...at,
               rotation: box.rotation,
               // The frame it comes from may have given it another size than its own.
-              ...(root.type !== "group" && { width: box.width, height: box.height }),
+              ...(!keepsSize && { width: box.width, height: box.height }),
             },
             unstretched(root, stretched),
           ),

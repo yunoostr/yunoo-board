@@ -8,6 +8,7 @@ import {
   type DesignProps,
   type OrchestrationV2ThreadShell,
 } from "@yunoo/contracts";
+import { DESIGN_COPY } from "@yunoo/shared/designCopies";
 import { holdsDesignElements } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { DESIGN_LIBRARY, isSavedDesign, resolveDesign } from "@yunoo/shared/designLibrary";
@@ -30,6 +31,7 @@ import {
   toBotSettings,
   withAttachments,
 } from "./botSettings.ts";
+import { componentsNamed, copyForBot, copyFromBot } from "./copies.ts";
 import { describeDesign } from "./describeDesign.ts";
 import { layoutChange, sizeOutside } from "./designPlaces.ts";
 import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts";
@@ -50,9 +52,23 @@ const refuse = (code: DesignToolFailure["code"], message: string) =>
 const stylesOf = (tree: DesignTree): SavedStyles =>
   savedStylesIn(savedIn(tree.childrenOf(DESIGN_LIBRARY)));
 
-const elementForBot = (tree: DesignTree, element: DesignElement) => {
+/** A file as a bot reads it. */
+interface BotFile {
+  /** What the file has. A copy of a component is one element, as it looks. */
+  readonly tree: DesignTree;
+  readonly saved: ReadonlyMap<string, DesignElement>;
+  /** With the parts that components draw in their copies. */
+  readonly seen: ReadonlyMap<string, DesignElement>;
+}
+
+const elementForBot = ({ tree, saved, seen }: BotFile, element: DesignElement) => {
   const styles = stylesOf(tree);
-  const all = Object.entries(toBotSettings(element.props, styles)).map(([setting, value]) => ({
+  const copy = element.type === DESIGN_COPY ? saved.get(element.id) : undefined;
+  const settings =
+    copy === undefined
+      ? toBotSettings(element.props, styles)
+      : copyForBot(seen, copy, componentsNamed(saved.values(), tree), styles);
+  const all = Object.entries(settings).map(([setting, value]) => ({
     setting,
     value,
     length: JSON.stringify(value).length,
@@ -91,12 +107,12 @@ const lockedIn = (tree: DesignTree, element: DesignElement) => {
   return lock === undefined ? undefined : refuse("capability_denied", lockedForBots(lock));
 };
 
-const changed = (tree: DesignTree, element: DesignElement) =>
+const changed = (file: BotFile, element: DesignElement) =>
   new DesignToolFailure({
     code: "changed",
     message:
       "Nothing was changed: this element is no longer at the version you gave. Here it is as it is now. Keep what was done since, and decide again from there.",
-    element: elementForBot(tree, element),
+    element: elementForBot(file, element),
   });
 
 /** What the design file refused, for the bot that asked. */
@@ -173,10 +189,16 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
   }).pipe(Effect.provide(services));
 
   const read = files.read(target, caller).pipe(
-    Effect.map(({ elements: saved, revision }) => {
-      const seen = resolveDesign(new Map(saved.map((element) => [element.id, element])));
-      const elements = saved.map((element) => asSeen(element, seen.get(element.id)!));
-      return { elements, revision, tree: designTree(elements) };
+    Effect.map(({ elements: all, revision }) => {
+      const saved = new Map<string, DesignElement>(all.map((element) => [element.id, element]));
+      const seen = resolveDesign(saved);
+      const elements = all.map((element) => {
+        const shown = seen.get(element.id)!;
+        return element.type === DESIGN_COPY
+          ? { ...element, props: shown.props }
+          : asSeen(element, shown);
+      });
+      return { elements, revision, tree: designTree(elements), saved, seen };
     }),
     Effect.mapError(refusedByFile),
   );
@@ -191,10 +213,10 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
       return yield* refusedByFile(error);
     }
     // Read again rather than taken from the refusal, to say what it holds too.
-    const { tree } = yield* read;
-    const element = tree.get(id);
+    const file = yield* read;
+    const element = file.tree.get(id);
     if (element === undefined) return yield* notFound(id);
-    return yield* lockedIn(tree, element) ?? changed(tree, element);
+    return yield* lockedIn(file.tree, element) ?? changed(file, element);
   });
 
   /** By its id and by what the bot calls it: read once in a call, however many elements show it. */
@@ -218,7 +240,7 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
       if (element === undefined) return yield* notFound(input.id);
       const locked = lockedIn(file.tree, element);
       if (locked !== undefined) return yield* locked;
-      if (element.version !== input.version) return yield* changed(file.tree, element);
+      if (element.version !== input.version) return yield* changed(file, element);
       return { ...file, element };
     }),
     apply: Effect.fn("design.apply")(function* (
@@ -375,27 +397,32 @@ const handlers = {
   design_read: McpToolAccess.readsAsCaller(({ id }) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { tree } = yield* bot.read;
-      const element = tree.get(id);
+      const file = yield* bot.read;
+      const element = file.tree.get(id);
       if (element === undefined) return yield* notFound(id);
       yield* bot.pointAt(element.id);
-      return elementForBot(tree, element);
+      return elementForBot(file, element);
     }),
   ),
   design_look: McpToolAccess.readsAsCaller(({ id }) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { tree } = yield* bot.read;
-      const element = tree.get(id);
-      if (element === undefined) return yield* notFound(id);
-      yield* bot.pointAt(element.id);
-      return { description: describeDesign(tree, element) };
+      const { tree, seen } = yield* bot.read;
+      if (tree.get(id) === undefined) return yield* notFound(id);
+      yield* bot.pointAt(DesignElementId.make(id));
+      // With what the copies show, each text as it was measured.
+      const whole = designTree(
+        [...seen.values()].map((element) => tree.get(element.id) ?? element),
+      );
+      return { description: describeDesign(whole, whole.get(id)!) };
     }),
   ),
   design_create: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { elements: there, tree } = yield* bot.read;
+      const { elements: there, tree, saved: before } = yield* bot.read;
+      /** With those of this call, for a copy of a component that comes before it. */
+      const soFar = new Map(before);
       const total = input.elements.length;
       const nameOf = (at: number) => {
         const { key } = input.elements[at]!;
@@ -409,6 +436,7 @@ const handlers = {
       /** With those of this call, for what comes after them in it. */
       const saved = [...savedIn(tree.childrenOf(DESIGN_LIBRARY))];
       const typeOf = new Map<string, string>();
+      const idOfKey = new Map<string, DesignElementId>();
       const stored: Array<DesignProps> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
         const wrong = (message: string) =>
@@ -419,17 +447,43 @@ const handlers = {
         for (const { asset } of added) assets.add(asset);
         const { width, height } = added[0] ?? {};
         const isSized = named.width !== undefined || named.height !== undefined;
-        const props = fromBotSettings(
-          type,
-          {},
-          type === "image" && !isSized && width !== undefined && height !== undefined
-            ? { ...named, width, height }
-            : named,
-          assets,
-          fonts,
-          savedStylesIn(saved),
-        );
+        const id = ids[at]!;
+        const under =
+          parent === undefined
+            ? tree.childrenOf(null)[0]?.id
+            : (idOfKey.get(parent) ?? tree.get(parent)?.id);
+        const element = { id, parentId: under ?? null, order: "a0", type, version: 1, props: {} };
+        const { component } = named;
+        // Each copy draws the file: others have their turn in between.
+        if (type === DESIGN_COPY) yield* Effect.yieldNow;
+        const props =
+          type === DESIGN_COPY
+            ? copyFromBot(
+                soFar,
+                element,
+                typeof component === "string"
+                  ? { ...named, component: idOfKey.get(component) ?? component }
+                  : named,
+                {
+                  assets,
+                  fonts,
+                  styles: savedStylesIn(saved),
+                  components: componentsNamed(soFar.values(), designTree([...soFar.values()])),
+                },
+              )
+            : fromBotSettings(
+                type,
+                {},
+                type === "image" && !isSized && width !== undefined && height !== undefined
+                  ? { ...named, width, height }
+                  : named,
+                assets,
+                fonts,
+                savedStylesIn(saved),
+              );
         if (Result.isFailure(props)) return yield* wrong(props.failure);
+        soFar.set(id, { ...element, props: props.success });
+        if (key !== undefined) idOfKey.set(key, id);
         const isSaved = isSavedDesign(type);
         if (isSaved && parent !== undefined && parent !== DESIGN_LIBRARY) {
           return yield* wrong(savedElsewhere(type));
@@ -517,16 +571,28 @@ const handlers = {
         yield* bot.apply(DesignElementId.make(input.id), [], "point", answer);
         return { version: input.version };
       }
-      const { element, elements, tree } = yield* bot.readAt(input);
+      const { element, elements, tree, saved } = yield* bot.readAt(input);
       const attached = yield* bot.attach(input.settings);
-      const props = fromBotSettings(
-        element.type,
-        element.props,
-        attached.props,
-        new Set([...assetsIn(elements), ...attached.added.map(({ asset }) => asset)]),
-        importedFontsIn(elements),
-        stylesOf(tree),
-      );
+      const copy = element.type === DESIGN_COPY ? saved.get(element.id) : undefined;
+      const known = {
+        assets: new Set([...assetsIn(elements), ...attached.added.map(({ asset }) => asset)]),
+        fonts: importedFontsIn(elements),
+        styles: stylesOf(tree),
+      };
+      const props =
+        copy === undefined
+          ? fromBotSettings(
+              element.type,
+              element.props,
+              attached.props,
+              known.assets,
+              known.fonts,
+              known.styles,
+            )
+          : copyFromBot(saved, copy, attached.props, {
+              ...known,
+              components: componentsNamed(saved.values(), tree),
+            });
       if (Result.isFailure(props)) {
         return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
       }
@@ -534,7 +600,9 @@ const handlers = {
       if (settings.length === 0) {
         return yield* refuse("invalid_request", "Name at least one setting to change.");
       }
-      const layout = layoutChange(tree, elements, element, props.success);
+      // What a copy holds is its component's: there is nothing in it to put in order.
+      const layout =
+        copy === undefined ? layoutChange(tree, elements, element, props.success) : undefined;
       if (layout !== undefined && layout.moved.length > 0) {
         return yield* refuse(
           "capability_denied",
@@ -555,7 +623,7 @@ const handlers = {
           },
           ...(layout?.operations ?? []),
         ],
-        isObject(props.success.runs)
+        isObject(props.success.runs) || isObject(input.settings.parts)
           ? "write"
           : settings.every((setting) => setting === "x" || setting === "y")
             ? "move"
@@ -577,7 +645,7 @@ const handlers = {
   design_move: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { element, elements, tree } = yield* bot.readAt(input);
+      const { element, elements, tree, saved } = yield* bot.readAt(input);
       const { x, y, parent, before } = input;
       const operations: Array<DesignOperation> = [];
       let holder = element.parentId;
@@ -606,7 +674,8 @@ const handlers = {
       if (Object.keys(settings).length > 0) {
         const props = fromBotSettings(
           element.type,
-          element.props,
+          // A copy has settings of its component in it, which are not those of its type.
+          element.type === DESIGN_COPY ? saved.get(element.id)!.props : element.props,
           settings,
           assetsIn(elements),
           importedFontsIn(elements),
@@ -637,13 +706,14 @@ const handlers = {
   design_delete: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const bot = yield* botAtWork();
-      const { element, tree, revision } = yield* bot.readAt(input);
+      const { element, revision, ...file } = yield* bot.readAt(input);
+      const { tree } = file;
       const holds = tree.insideOf(element.id);
       if (holds !== undefined && holds.code !== input.code) {
         return yield* new DesignToolFailure({
           code: input.code === undefined ? "invalid_request" : "changed",
           message: `Nothing was deleted: it holds ${holds.count} other${holds.count === 1 ? "" : "s"}, which ${input.code === undefined ? "would go with it" : "changed since you read them"}. See them with design_list, then give their code if they must all go.`,
-          element: elementForBot(tree, element),
+          element: elementForBot(file, element),
         });
       }
       yield* bot.apply(

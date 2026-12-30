@@ -535,6 +535,47 @@ A file may name colors and text styles, which its elements then follow. The rule
 - **Code has a variable for each saved color** (`codeColors.ts`), written on the outermost tag and
   again on a frame that shows the other value. In every other export a color is its value.
 
+## Components and their copies
+
+A frame may be a component (`role: "component"`). A copy of it is an element of type `instance`, which
+shows what the component holds and follows it. The rules are in
+[`designCopies.ts`](../../packages/shared/src/designCopies.ts), the screen in
+[`copies/`](../../apps/web/src/components/design/copies).
+
+- **The file saves a copy as one element**: the component it shows, its place, and what it says
+  instead (`overrides`, by the path of the part in the component). Changing the component never writes
+  to a copy, so it cannot erase what a copy says. An override whose part is gone stays, for when an
+  undo brings the part back.
+- **What is seen has the parts too.** `expandDesignCopies` makes the copy a frame, with elements
+  named `copy/part`. Such an id is never sent: `ownOperations` turns a change of what is seen into one
+  of the copy. A part takes a text, colors, effects and an image of its own. The rest is the
+  component's, and `copyPatch` answers null for it.
+- **A component cannot show itself**, even through others. The server refuses a batch that would do
+  it, and one after which the copies of the file would show too many elements (`shownSizes`).
+- **A component that is deleted while a copy shows it goes to the `library-kept` shelf**, and stays
+  there. "Restore the original" moves it back to a page.
+- **Detaching is one batch**: the copy goes, and elements that look the same take its place. A copy
+  that was in it stays a copy.
+- **The first copy or component takes the file to format 3.** A client that asks for less gets each
+  copy as a frame with real ids, and may look at it only.
+- **Elsewhere, a copy is a drawing.** Pasted where its component is, it stays linked. In another file
+  it becomes plain elements, while the component itself is pasted as one.
+- **A bot names the component and the parts** (`copies.ts` beside the tools): `component: "Card"`,
+  `parts: {"Title": {text}}`.
+
+A component may have several states, such as normal and hovered
+([`designStates.ts`](../../apps/web/src/components/design/copies/designStates.ts)).
+
+- **Each state is a component**, in a frame of `role: "variants"`. That frame has the name of the
+  component, and the order of the states is that of the frame. A copy shows one of them, so choosing
+  another only changes its `component`.
+- **The same part has one name in every state** (`part`), so what a copy says of it holds in all of
+  them. "Add a state" sets it. States drawn apart have no such names: `showComponent` then matches the
+  parts by their own name and type.
+- **Deleting a state that copies show asks which one they take instead**, and both are one batch.
+  Deleting it another way, as a bot does, keeps it for its copies as any deleted component.
+- **All the states stay together** when their frame is deleted and a copy still shows one of them.
+
 ## What a bot draws with
 
 A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,

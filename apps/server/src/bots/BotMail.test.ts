@@ -41,6 +41,7 @@ import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as BotMail from "./BotMail.ts";
 import * as Bots from "./Bots.ts";
+import { moveBots } from "./spaceMates.testkit.ts";
 
 const claude = ProviderInstanceId.make("claude");
 const project = ProjectId.make("project:app");
@@ -1027,6 +1028,114 @@ it.effect("tells the sender when the bot a held message was for is gone, and sti
     const told = test.sends.find((send) => send.messageId.startsWith("mail-undelivered:"));
     assert.include(told?.text, "the bot camille no longer exists");
     assert.equal(told?.createdBy, "system");
+  }).pipe(Effect.provide(test.layer));
+});
+
+/** What a refused message tells the bot. */
+const refusedWith = <A>(sent: Effect.Effect<A, { readonly message: string }>) =>
+  Effect.map(Effect.flip(sent), (error) => error.message);
+
+it.effect("refuses a bot of another space as one that isn't there, by name or by id", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    yield* moveBots("shop", camille.id);
+    const nobody = yield* refusedWith(mail.send({ ...handoff, to: "Bob" }));
+    assert.include(nobody, "The other bots of your space: Lucas (lucas).");
+    for (const to of ["camille", "Camille", " camille "]) {
+      const refused = yield* refusedWith(mail.send({ ...handoff, to }));
+      assert.equal(refused.replace(`named ${to}.`, "named Bob."), nobody);
+    }
+    assert.isEmpty(test.launches);
+    assert.equal((yield* mail.send({ ...handoff, to: "Lucas" })).message.status, "delivered");
+
+    // Together again in the new space, and no longer with the ones who stayed.
+    yield* moveBots("shop", arthur.id);
+    assert.equal((yield* mail.send(handoff)).message.status, "delivered");
+    assert.include(
+      yield* refusedWith(mail.send({ ...handoff, to: "Lucas" })),
+      "No bot of your space is named Lucas.",
+    );
+    assert.lengthOf(test.launches, 2);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("after a move, delivers the answer still waited for and nothing else", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const asked = (yield* mail.send(handoff)).message;
+    const silent = (yield* mail.send({ ...handoff, subject: "Another" })).message;
+    const task = asked.toThreadId!;
+    yield* moveBots("shop", camille.id);
+
+    const answer = {
+      fromThreadId: task,
+      to: "Arthur",
+      type: "reply",
+      subject: "Re",
+      body: "Approved.",
+      inReplyTo: asked.id,
+    } as const;
+    const answered = (yield* mail.send(answer)).message;
+    assert.equal(answered.status, "delivered");
+    // A task that ends without answering still answers with its last words.
+    test.lastAnswer.set(silent.toThreadId!, "Nothing to add.");
+    yield* mail.handle(runCompleted(silent.toThreadId!));
+    assert.lengthOf(test.sends, 2);
+    assert.include(test.sends[1]?.text, "Nothing to add.");
+
+    const thanks = {
+      ...answer,
+      fromThreadId: arthurThread,
+      to: "Camille",
+      inReplyTo: answered.id,
+    } as const;
+    for (const next of [answer, thanks]) {
+      const refused = yield* refusedWith(mail.send(next));
+      assert.include(refused, "no longer in the same space");
+      assert.notInclude(refused, "Camille");
+    }
+    assert.include(yield* refusedWith(mail.send(handoff)), "No bot of your space");
+    assert.lengthOf(test.sends, 2);
+    assert.lengthOf(test.launches, 2);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("checks the space again as the message leaves, not only when it is written", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const { asked, question, reply } = yield* heldByOlderVersion(yield* test.boot);
+    yield* moveBots("shop", camille.id);
+    for (let start = 0; start < 2; start++) yield* (yield* test.boot).catchUp;
+    const mail = yield* test.boot;
+    assert.deepInclude(yield* mail.get(question), { status: "dropped", dropReason: "other-space" });
+    // Camille's answer to what Arthur asked before the move still goes.
+    assert.equal((yield* mail.get(reply))?.status, "delivered");
+    assert.equal((yield* mail.get(asked.id))?.status, "answered");
+    assert.lengthOf(test.launches, 1);
+    const told = test.sends.filter((send) => send.messageId.startsWith("mail-undelivered:"));
+    assert.lengthOf(told, 1);
+    assert.equal(told[0]?.threadId, arthurThread);
+    assert.include(told[0]?.text, "no longer in your space");
+    assert.notInclude(told[0]?.text.toLowerCase(), "camille");
+
+    // Its task was opened just before the server stopped: the question had left already.
+    yield* moveBots(null, camille.id);
+    const opened = (yield* mail.send(handoff)).message;
+    yield* moveBots("shop", camille.id);
+    yield* sql`UPDATE bot_messages SET status = 'sent' WHERE message_id = ${opened.id}`;
+    yield* sql`
+      INSERT INTO orchestration_command_receipts (
+        command_id, aggregate_kind, aggregate_id, accepted_at, result_sequence, status
+      ) VALUES (
+        ${test.launches[1]!.commandId}, 'thread', ${opened.toThreadId},
+        '2026-12-30T00:00:00.000Z', 1, 'accepted'
+      )
+    `;
+    yield* (yield* test.boot).catchUp;
+    assert.equal((yield* mail.get(opened.id))?.status, "delivered");
   }).pipe(Effect.provide(test.layer));
 });
 

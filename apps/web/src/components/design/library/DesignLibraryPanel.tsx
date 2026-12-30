@@ -29,6 +29,8 @@ export interface DesignLibraryPanelProps {
   /** Settings to show on the drawing without keeping them. Null shows it as it is. */
   readonly onPreview: (id: string, props: DesignProps | null) => void;
   readonly onChange: (operations: ReadonlyArray<DesignOperation>) => void;
+  /** Null for a server that has none. */
+  readonly components: ReactNode;
 }
 
 /** What is saved for the whole file: each change of it is seen on every page that follows it. */
@@ -38,6 +40,7 @@ export function DesignLibraryPanel({
   fileColors,
   onPreview,
   onChange,
+  components,
 }: DesignLibraryPanelProps) {
   const gt = useGT();
   const library = use(DesignLibraryContext);
@@ -162,6 +165,7 @@ export function DesignLibraryPanel({
           </ul>
         )}
       </LibrarySection>
+      {components}
     </div>
   );
 }
