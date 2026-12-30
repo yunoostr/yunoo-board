@@ -8,20 +8,22 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useInbox } from "../../state/inbox";
 import { environmentThreadShells } from "../../state/threads";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import type { WorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 import { botChatDestination, botHomeContent } from "./bot-home.logic";
 
 /**
  * Opens a bot's main chat, as the desktop does: the server names it, and makes it the first time
  * (`bots.openMainThread`). When it cannot, the chat the bot last named, else the bot's page.
+ * `show` replaces the way it is shown, by default as a row of the list is.
  */
-export function useOpenBotChat() {
+export function useOpenBotChat(show?: (detail: WorkspaceDetail) => void) {
   const selectDetail = useSelectWorkspaceDetail();
   const openMainThread = useAtomCommand(botEnvironment.openMainThread, { reportFailure: false });
   const open = async (params: BotParams) => {
     const environmentId = EnvironmentId.make(params.environmentId);
     const botId = BotId.make(params.botId);
     const result = await openMainThread({ environmentId, input: { id: botId } });
-    selectDetail(
+    (show ?? selectDetail)(
       result._tag === "Success"
         ? {
             name: "Thread",

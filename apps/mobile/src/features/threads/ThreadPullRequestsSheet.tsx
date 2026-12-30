@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { NdThreadPullRequestsSheet } from "../../new-design/git/NdThreadPullRequestsSheet";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import {
@@ -21,6 +23,7 @@ import { useLinkedPullRequestActions } from "./useLinkedPullRequestActions";
 export function ThreadPullRequestsSheet(
   _props: StaticScreenProps<{ readonly environmentId: string; readonly threadId: string }>,
 ) {
+  const newFrame = useNewFrame();
   const navigation = useNavigation();
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -42,6 +45,16 @@ export function ThreadPullRequestsSheet(
     project: selectedThreadProject,
     runtime: selectedEnvironmentRuntime,
   });
+  if (newFrame) {
+    return (
+      <NdThreadPullRequestsSheet
+        lines={lines}
+        openCount={openCount}
+        openPullRequest={openPullRequest}
+        actions={actions}
+      />
+    );
+  }
   const rowInputs = { lines, actions };
   const term = changeRequestTermKind(actions.terminology);
   const title = gt`${select(

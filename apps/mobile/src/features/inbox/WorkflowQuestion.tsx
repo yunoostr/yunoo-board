@@ -76,17 +76,22 @@ function useHeldText(environmentId: EnvironmentId) {
   return loading.includes(environmentId) ? gt`Checking that this still waits for you…` : null;
 }
 
-/** The question of a workflow written in code, with its answers and the way to the run that asks. */
-export function WorkflowQuestionPage(props: {
+export interface WorkflowQuestionProps {
   readonly environmentId: EnvironmentId;
   readonly item: Question;
   /** It is not in the list any more, whatever the reason: shown as it was. */
   readonly hasLeft: boolean;
-}) {
+}
+
+/** The question and its answers, or what became of it. */
+export function WorkflowQuestionBody(
+  props: WorkflowQuestionProps & {
+    /** The page already shows the title and who asks, and is the only background. */
+    readonly bare?: boolean;
+  },
+) {
   const gt = useGT();
-  const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
-  const { environmentId, hasLeft, item } = props;
+  const { bare = false, environmentId, hasLeft, item } = props;
   const { question, run } = item;
   const canAnswer = useAtomValue(
     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
@@ -96,6 +101,57 @@ export function WorkflowQuestionPage(props: {
   const [answered, setAnswered] = useState<string | null>(null);
   // While nothing tells whether it still waits, it is not said to be over.
   const isOver = answered !== null || (hasLeft && held === null);
+  return isOver ? (
+    <>
+      {bare ? null : (
+        <Text accessibilityRole="header" className="font-yunoo-bold text-3xl">
+          {readWorkflowQuestion(question).title}
+        </Text>
+      )}
+      <Text accessibilityLiveRegion="polite" textRole="body" className="text-foreground-muted">
+        {answered === null
+          ? gt`This question no longer waits for you.`
+          : run.status === "paused"
+            ? gt`You answered “${{ choice: answered }}”. The run is paused: open it and resume it for it to go on.`
+            : gt`You answered “${{ choice: answered }}”. The workflow goes on.`}
+      </Text>
+      {/* What was typed and not sent can still be read and copied. */}
+      {answered !== null || reason === null || reason.text.trim() === "" ? null : (
+        <Text selectable textRole="body">
+          {reason.text}
+        </Text>
+      )}
+    </>
+  ) : (
+    <>
+      {held === null ? null : (
+        <Text accessibilityRole="alert" textRole="footnote" className="text-foreground-muted">
+          {held}
+        </Text>
+      )}
+      <WorkflowQuestionCard
+        environmentId={environmentId}
+        question={question}
+        isPaused={run.status === "paused"}
+        canAnswer={canAnswer || held !== null}
+        isHeld={held !== null}
+        onOpenThread={null}
+        reason={reason}
+        onReason={setReason}
+        onAnswered={setAnswered}
+        bare={bare}
+      />
+    </>
+  );
+}
+
+/** The question of a workflow written in code, with its answers and the way to the run that asks. */
+export function WorkflowQuestionPage(props: WorkflowQuestionProps) {
+  const gt = useGT();
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const { environmentId } = props;
+  const { run } = props.item;
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
@@ -113,45 +169,7 @@ export function WorkflowQuestionPage(props: {
           {run.workflow}
         </Text>
       </View>
-      {isOver ? (
-        <>
-          <Text accessibilityRole="header" className="font-yunoo-bold text-3xl">
-            {readWorkflowQuestion(question).title}
-          </Text>
-          <Text accessibilityLiveRegion="polite" textRole="body" className="text-foreground-muted">
-            {answered === null
-              ? gt`This question no longer waits for you.`
-              : run.status === "paused"
-                ? gt`You answered “${{ choice: answered }}”. The run is paused: open it and resume it for it to go on.`
-                : gt`You answered “${{ choice: answered }}”. The workflow goes on.`}
-          </Text>
-          {/* What was typed and not sent can still be read and copied. */}
-          {answered !== null || reason === null || reason.text.trim() === "" ? null : (
-            <Text selectable textRole="body">
-              {reason.text}
-            </Text>
-          )}
-        </>
-      ) : (
-        <>
-          {held === null ? null : (
-            <Text accessibilityRole="alert" textRole="footnote" className="text-foreground-muted">
-              {held}
-            </Text>
-          )}
-          <WorkflowQuestionCard
-            environmentId={environmentId}
-            question={question}
-            isPaused={run.status === "paused"}
-            canAnswer={canAnswer || held !== null}
-            isHeld={held !== null}
-            onOpenThread={null}
-            reason={reason}
-            onReason={setReason}
-            onAnswered={setAnswered}
-          />
-        </>
-      )}
+      <WorkflowQuestionBody {...props} />
       <View className="border-t border-border">
         <InboxLinkRow
           label={gt`See the run`}

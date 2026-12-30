@@ -15,6 +15,8 @@ type RowAction = {
   readonly onTouchStart?: PressableProps["onTouchStart"];
   readonly disabled?: boolean;
   readonly selected?: boolean;
+  /** Ticked or not, for a row that is a box to tick. */
+  readonly checked?: boolean;
   /** What a screen reader says; the texts of the row when left out. */
   readonly accessibilityLabel?: string;
 };
@@ -43,10 +45,11 @@ function RowBox(props: RowAction & { readonly minHeight: number; readonly childr
   }
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={props.checked === undefined ? "button" : "checkbox"}
       accessibilityLabel={props.accessibilityLabel}
       accessibilityState={{
         disabled: props.disabled === true,
+        ...(props.checked === undefined ? {} : { checked: props.checked }),
         ...(props.selected === undefined ? {} : { selected: props.selected }),
       }}
       disabled={props.disabled}
