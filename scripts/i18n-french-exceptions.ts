@@ -143,6 +143,7 @@ const sameInFrench = [
   "pause",
   "performance",
   "photo",
+  "point",
   "portrait",
   "port",
   "public",

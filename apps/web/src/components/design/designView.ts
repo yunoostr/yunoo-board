@@ -44,6 +44,18 @@ export const pointAt = (camera: DesignCamera, at: DesignPoint): DesignPoint => (
   y: camera.y + at.y / camera.zoom,
 });
 
+/** Where the pointer is, measured from the middle of the canvas. */
+export const fromMiddle = (
+  viewport: Element,
+  event: { readonly clientX: number; readonly clientY: number },
+): DesignPoint => {
+  const box = viewport.getBoundingClientRect();
+  return {
+    x: event.clientX - box.left - box.width / 2,
+    y: event.clientY - box.top - box.height / 2,
+  };
+};
+
 /** Another zoom, with the page's point under `at` staying there. */
 export const zoomedAt = (camera: DesignCamera, zoom: number, at: DesignPoint): DesignCamera => {
   const next = clampZoom(zoom);
