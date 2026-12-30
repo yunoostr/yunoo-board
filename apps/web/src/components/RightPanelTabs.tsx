@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, type Msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
   preloadPullRequestDetailPanel,
@@ -678,12 +678,12 @@ const CHANGES_LABEL = msg({
 const LINKED_ITEMS_LABEL = msg({
   context: "panel view: issues and pull requests tied to the thread",
 })`Linked items`;
-const FRAMED_LABELS: Partial<Record<string, string>> = {
+const FRAMED_LABELS: Partial<Record<string, string | Msg>> = {
   Diff: CHANGES_LABEL,
   "Linked items": LINKED_ITEMS_LABEL,
   "Side chat": msg("Side question"),
 };
-const FRAMED_TITLES: Partial<Record<RightPanelSurface["kind"], string>> = {
+const FRAMED_TITLES: Partial<Record<RightPanelSurface["kind"], string | Msg>> = {
   diff: CHANGES_LABEL,
   "pull-requests": LINKED_ITEMS_LABEL,
 };
