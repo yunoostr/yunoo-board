@@ -4,10 +4,16 @@ import {
   type DesignElement,
   DesignElementId,
   type DesignEvent,
+  NodeId,
   type OrchestrationV2Command,
+  type OrchestrationV2TurnItem,
+  RuntimeRequestId,
+  ThreadId,
+  TurnItemId,
 } from "@yunoo/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -16,6 +22,7 @@ import { AppRoot } from "~/AppRoot";
 // The route loads both lazily; importing them here keeps their first transform out of the timeout.
 import "~/components/ChatView";
 import "./DesignPanel";
+import { DraftId } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
@@ -24,12 +31,15 @@ import {
   dispatchedCommands,
   ENVIRONMENT_ID,
   type FakeDriver,
+  type FakeThread,
   installFakeEnvironment,
   rejectPendingCommand,
   serveStream,
   threadWithHistory,
 } from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
+import { type DesignConversation, DesignConversationContext } from "./designConversation";
+import { DesignWelcome } from "./DesignWelcome";
 
 // The socket is the only fake layer.
 vi.mock(
@@ -60,6 +70,48 @@ const element = (id: string, parentId: string | null, name: string): DesignEleme
 const emptyPage = element("page", null, "Home");
 const frame = element("frame", "page", "Screen");
 
+/** The thread, whose bot now waits for an answer. */
+function asking(thread: FakeThread): FakeThread {
+  const requestId = RuntimeRequestId.make("question");
+  return {
+    ...thread,
+    runtimeRequests: [
+      {
+        id: requestId,
+        nodeId: NodeId.make("question-node"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: DateTime.makeUnsafe("2026-03-17T19:12:28.000Z"),
+        resolvedAt: null,
+      },
+    ],
+    items: [
+      ...thread.items,
+      {
+        ...thread.items.at(-1),
+        id: TurnItemId.make("question-item"),
+        ordinal: thread.items.length,
+        type: "user_input_request",
+        requestId,
+        questions: [
+          {
+            id: "colour",
+            header: "Colour",
+            question: "Which colour do you want?",
+            options: [
+              { label: "Blue", description: "Like the sea" },
+              { label: "Red", description: "Like a poppy" },
+            ],
+          },
+        ],
+      } as OrchestrationV2TurnItem,
+    ],
+  };
+}
+
 const isTurn = (command: OrchestrationV2Command) => JSON.stringify(command).includes('"text"');
 
 /** Opens a thread with its design, which covers the conversation unless `isBeside`. */
@@ -69,15 +121,17 @@ async function open(
     elements = [emptyPage],
     isBeside = false,
     isHeld = false,
+    given = (thread) => thread,
   }: {
     readonly elements?: ReadonlyArray<DesignElement>;
     readonly isBeside?: boolean;
     readonly isHeld?: boolean;
+    readonly given?: (thread: FakeThread) => FakeThread;
   } = {},
 ) {
   await page.viewport(1600, 1000);
   await using stack = new AsyncDisposableStack();
-  const thread = threadWithHistory(threadId, 1);
+  const thread = given(threadWithHistory(threadId, 1));
   const ref = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   // The threads share a project, so its design would stay from one test to the next.
   stack.defer(() => appAtomRegistry.reset());
@@ -227,4 +281,59 @@ it("asks nothing in a design that holds something", async () => {
   await expect.poll(() => document.querySelector("[data-design-element]")).not.toBeNull();
   await expect.element(question).not.toBeInTheDocument();
   expect(isInDesign()).toBe(false);
+});
+
+it("shows a bot's question where the conversation is covered", async () => {
+  await using _ = await open("thread-question", { given: asking });
+  await expect.element(page.getByText("Which colour do you want?")).toBeVisible();
+  expect(isInDesign()).toBe(true);
+  await page.getByText("Like the sea").click();
+  await expect.poll(() => JSON.stringify(dispatchedCommands())).toContain("Blue");
+});
+
+it("does not say that nothing was drawn before the request has run", async () => {
+  const threadId = ThreadId.make("thread-new");
+  const show = (
+    work: DesignConversation["work"],
+    draftTarget: DesignConversation["draftTarget"],
+  ) => (
+    <DesignConversationContext
+      value={{
+        draftTarget,
+        botId: null,
+        composerSlot: null,
+        canAsk: true,
+        isKnown: true,
+        work,
+        banners: null,
+        onStart: () => {},
+      }}
+    >
+      <DesignWelcome
+        environmentId={ENVIRONMENT_ID}
+        elements={new Map([[emptyPage.id, emptyPage]])}
+        isLoaded
+        canEdit
+        isPageEmpty
+        isDrawing={false}
+        canvas={{ current: null }}
+      />
+    </DesignConversationContext>
+  );
+  const draft = DraftId.make("draft");
+  const thread = scopeThreadRef(ENVIRONMENT_ID, threadId);
+  const underWay = page.getByText(/^Work is under way/);
+  const nothing = page.getByText(/^Nothing is drawn yet/);
+
+  await using screen = await render(show("none", draft));
+  await expect.element(starter(/^A website/)).toBeVisible();
+  await screen.rerender(show("under-way", draft));
+  await expect.element(underWay).toBeVisible();
+  // The thread is there, its first run is not.
+  await screen.rerender(show("none", thread));
+  await expect.element(underWay).toBeVisible();
+  await expect.element(nothing).not.toBeInTheDocument();
+  await screen.rerender(show("ended", thread));
+  await expect.element(nothing).toBeVisible();
+  await expect.element(starter(/^A website/)).toBeVisible();
 });
