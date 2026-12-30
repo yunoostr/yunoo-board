@@ -1,6 +1,10 @@
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import {
+  type WorkingCopiesOutcome,
+  workingCopiesAlert,
+} from "@yunoo/client-runtime/state/thread-deletion";
 import * as ThreadUndo from "@yunoo/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@yunoo/client-runtime/state/thread-settled";
@@ -28,6 +32,7 @@ import {
   steadyShellsHoldingAtom,
   threadEnvironment,
 } from "../../state/threads";
+import { threadDeletionCopies } from "../../state/threadDeletionCopies";
 import { queuedThreadKeysAtom } from "../../state/use-thread-outbox";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -247,6 +252,60 @@ function useThreadActionExecutor(
   return executeAction;
 }
 
+/** Asks with the outcome for the working copies, once their machines gave it. */
+function askThreadDeletion(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  request: {
+    readonly title: string;
+    readonly message: string;
+    readonly onConfirm: (copies: WorkingCopiesOutcome["offers"]) => void;
+    readonly onCancel?: () => void;
+  },
+) {
+  const { title, onConfirm, onCancel } = request;
+  const confirmText = m(msg({ context: "verb, confirms deleting a thread" })`Delete`);
+  const show = (outcome: WorkingCopiesOutcome | null) => {
+    const copies = outcome && workingCopiesAlert(outcome, threads.length > 1, m);
+    const message = [request.message, copies?.message].filter(Boolean).join("\n\n");
+    if (outcome === null || !copies?.deleteTooText) {
+      Dialog.confirm({
+        title,
+        message,
+        confirmText,
+        destructive: true,
+        onConfirm: () => onConfirm([]),
+        ...(onCancel ? { onCancel } : {}),
+      });
+      return;
+    }
+    Dialog.alert(
+      title,
+      message,
+      [
+        { text: m(msg("Cancel")), style: "cancel", onPress: onCancel },
+        { text: confirmText, style: "destructive", onPress: () => onConfirm([]) },
+        {
+          text: copies.deleteTooText,
+          style: "destructive",
+          onPress: () => onConfirm(outcome.offers),
+        },
+      ],
+      { cancelable: true, onDismiss: onCancel },
+    );
+  };
+  const reading = threadDeletionCopies.read(threads);
+  if (reading === null) show(null);
+  else void reading.then(show);
+}
+
+async function removeChosenCopies(copies: WorkingCopiesOutcome["offers"]) {
+  if (await threadDeletionCopies.remove(copies)) return;
+  Dialog.alert(
+    m(msg("The working copies were not deleted")),
+    m(msg("The threads are deleted. Their working copies stay on the machine.")),
+  );
+}
+
 // Hookless use* functions skip compilation, leaving their returned handlers unstable.
 function confirmThreadDeletion(
   executeAction: (action: ThreadListAction, thread: EnvironmentThreadShell) => Promise<boolean>,
@@ -257,13 +316,13 @@ function confirmThreadDeletion(
   const message = m(
     msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
   );
-  Dialog.confirm({
+  askThreadDeletion([thread], {
     title,
     message,
-    confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-    destructive: true,
-    onConfirm: () => {
-      void executeAction("delete", thread);
+    onConfirm: (copies) => {
+      void executeAction("delete", thread).then((deleted) => {
+        if (deleted) void removeChosenCopies(copies);
+      });
     },
   });
 }
@@ -1629,7 +1688,7 @@ export function useThreadListActions(): {
     let confirmRunning = false;
     const count = targets.length;
     const only = count === 1 ? targets[0]! : null;
-    Dialog.confirm({
+    askThreadDeletion(targets, {
       title:
         only !== null
           ? m(msg("Delete thread?"))
@@ -1656,13 +1715,11 @@ export function useThreadListActions(): {
                 },
               )}`,
             ),
-      confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-      destructive: true,
       onCancel: () => {
         bulkDeleteInFlight.current = false;
         onSettled?.(new Set());
       },
-      onConfirm: () => {
+      onConfirm: (copies) => {
         if (confirmRunning) return;
         confirmRunning = true;
         bulkDeleteInFlight.current = true;
@@ -1719,7 +1776,10 @@ export function useThreadListActions(): {
               failures[0]!,
             );
           }
-          if (deletedKeys.size > 0) onDeleted?.(deletedKeys);
+          if (deletedKeys.size > 0) {
+            void removeChosenCopies(copies);
+            onDeleted?.(deletedKeys);
+          }
         })().finally(() => {
           confirmRunning = false;
           bulkDeleteInFlight.current = false;
