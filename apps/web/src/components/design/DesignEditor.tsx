@@ -1250,7 +1250,8 @@ export function DesignEditor({
       >
         <header
           inert={isTrying}
-          className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2"
+          // Closer together in a side panel, where only the name of the page may be cut short.
+          className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2 @max-[22.5rem]/design:gap-0 @max-[22.5rem]/design:[&>button]:min-w-6.5 @max-[22.5rem]/design:[&>button]:shrink @max-[22.5rem]/design:[&>button]:px-1"
         >
           <Popover>
             <PopoverTrigger
@@ -1805,9 +1806,18 @@ function ZoomMenu({
   return (
     <Menu>
       <MenuTrigger
-        render={<Button size="sm" variant="ghost-muted" aria-label={gt`Zoom, ${{ zoom: text }}`} />}
+        render={
+          <Button
+            size="sm"
+            variant="ghost-muted"
+            className="shrink-0!"
+            aria-label={gt`Zoom, ${{ zoom: text }}`}
+          />
+        }
       >
-        <span className="min-w-13 text-end tabular-nums">{text}</span>
+        <span className="min-w-13 text-end tabular-nums @max-[22.5rem]/design:min-w-11">
+          {text}
+        </span>
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuPopup align="end" finalFocus={focusAfter}>

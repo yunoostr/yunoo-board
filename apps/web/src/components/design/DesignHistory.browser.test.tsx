@@ -18,6 +18,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { act, render } from "../../../test/render";
 import { DraftId } from "~/composerDraftStore";
+import { designCamera } from "./designCameras";
 import { DesignPanel } from "./DesignPanel";
 
 interface File {
@@ -345,6 +346,36 @@ describe("the history of a design", () => {
   const drawn = (id: string) =>
     page.elementLocator(document.querySelector(`[data-design-element="${id}"]`)!);
   const typing = () => page.getByRole("textbox", { name: "Text" });
+
+  it.each([304, 320, 352])("shows every button of its header whole at %i px", async (width) => {
+    await using _ = await open(width, () => {
+      const file = fileOf(9, "new");
+      const home = element("home", "page", null);
+      const name = "Screens of the evening bakery, second try, with the notes of everyone";
+      const named = { ...home, props: { ...home.props, name } };
+      server.file = { ...file, elements: new Map(file.elements).set("home", named) };
+    });
+    const camera = designCamera(`history-${files}:home`);
+    await expect.poll(() => camera.get()).not.toBeNull();
+    const header = document.querySelector("[data-design-panel] > header")!;
+    const spilled = () => {
+      let end = header.getBoundingClientRect().left;
+      return [...header.querySelectorAll("button")].flatMap((each, index) => {
+        const { left, right } = each.getBoundingClientRect();
+        // The name of the page, which comes first, is cut short on purpose.
+        const isWhole = index === 0 || each.scrollWidth <= each.clientWidth;
+        const isClear = left >= end - 0.5 && right <= header.getBoundingClientRect().right;
+        end = right;
+        return isWhole && isClear ? [] : [each.getAttribute("aria-label") ?? each.textContent];
+      });
+    };
+    for (const zoom of [0.57, 1, 32]) {
+      await act(() => camera.set({ x: 0, y: 0, zoom }));
+      await expect.poll(spilled, { message: `zoom ${zoom}` }).toEqual([]);
+    }
+    expect(header.querySelectorAll("button")).toHaveLength(9);
+    await expect.element(button("Conversation")).toBeVisible();
+  });
 
   it("takes no gesture, key or text on a text and a shape of a version", async () => {
     await using _ = await open(1150, () => {
