@@ -69,6 +69,12 @@
 
 /* What the pages of an app, a server and the history share with the current design, at the sizes
    of the frame: names in 13px, and each list of rows in one frame. */
+[data-nd-atelier],
+[data-nd-atelier-tools] {
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(20 / 13);
+}
+
 [data-nd-atelier] {
   & h1.text-3xl {
     font-size: 1.25rem;
@@ -83,13 +89,7 @@
     line-height: calc(20 / 13);
   }
 
-  & p.text-base,
-  & p.text-sm,
-  & h2.text-sm,
-  & h3.text-sm,
-  & ul.text-sm,
-  & li.text-sm,
-  & span.text-sm {
+  & p.text-base {
     font-size: 0.8125rem;
     line-height: calc(20 / 13);
   }

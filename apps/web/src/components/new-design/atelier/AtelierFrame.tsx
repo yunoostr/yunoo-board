@@ -84,7 +84,7 @@ function AtelierPlaces({
   return (
     <nav
       aria-label={gt`Places of the Atelier`}
-      className="min-h-0 flex-1 overflow-y-auto p-2"
+      className="min-h-0 flex-1 overflow-y-auto"
       data-slot="nd-atelier-places"
     >
       <PageListItem
@@ -204,7 +204,11 @@ function AtelierTools({
   const gt = useGT();
   const { environmentId, here, reconnect, setSearch, tab } = page;
   return (
-    <div className="flex h-full items-center gap-1.5" data-workspace-titlebar-controls>
+    <div
+      data-nd-atelier-tools
+      data-workspace-titlebar-controls
+      className="flex h-full items-center gap-1.5"
+    >
       <AtelierEnvironmentPicker
         environmentId={environmentId}
         connected={page.connected}
