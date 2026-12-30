@@ -7,6 +7,8 @@ import { Button } from "../components/ui/button";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
+import { useAppFrame } from "../components/new-design/appFrameSlots";
+import { SettingsFrame } from "../components/new-design/settings/SettingsFrame";
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
@@ -140,7 +142,27 @@ function SettingsContentLayout() {
       ? environment?.environmentId
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
+  const framed = useAppFrame() !== null;
 
+  const restoreDefaults =
+    pathname === "/settings/general" ? (
+      <RestoreDeviceDefaultsButton onRestored={() => setRestoreSignal((value) => value + 1)} />
+    ) : null;
+  const content = (
+    <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
+      <SettingsScopeBoundary pathname={pathname}>
+        <Outlet />
+      </SettingsScopeBoundary>
+    </div>
+  );
+
+  if (framed) {
+    return (
+      <SettingsFrame navPathname={navPathname} pathname={pathname} tools={restoreDefaults}>
+        {content}
+      </SettingsFrame>
+    );
+  }
   return (
     <AppRouteModal label={gt`Settings`}>
       <div className="relative flex min-h-0 flex-1">
@@ -149,19 +171,11 @@ function SettingsContentLayout() {
           <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
             <SettingsBreadcrumb pathname={pathname} />
             <div className="ms-auto flex shrink-0 items-center gap-1">
-              {pathname === "/settings/general" ? (
-                <RestoreDeviceDefaultsButton
-                  onRestored={() => setRestoreSignal((value) => value + 1)}
-                />
-              ) : null}
+              {restoreDefaults}
               <AppRouteModalClose />
             </div>
           </header>
-          <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
-            <SettingsScopeBoundary pathname={pathname}>
-              <Outlet />
-            </SettingsScopeBoundary>
-          </div>
+          {content}
         </div>
       </div>
     </AppRouteModal>

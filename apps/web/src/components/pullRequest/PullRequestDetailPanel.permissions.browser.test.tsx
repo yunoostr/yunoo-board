@@ -469,7 +469,14 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
 
 const inFrame = (content: ReactElement) => (
   <AppFrameContext
-    value={{ topRow: null, tools: null, page: null, list: null, setListTitle: () => undefined }}
+    value={{
+      topRow: null,
+      tools: null,
+      coverRow: null,
+      page: null,
+      list: null,
+      setListTitle: () => undefined,
+    }}
   >
     <SidebarProvider>{content}</SidebarProvider>
   </AppFrameContext>
