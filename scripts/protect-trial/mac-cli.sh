@@ -114,9 +114,6 @@ check "and with --delete, every file of the bots" "nothing"
 export YUNOO_PROTECT_MACOS_TRIAL=1
 word=$(uuidgen)
 sudo -n sysadminctl -addUser trialadmin -password "$word" -admin 2>/dev/null
-id trialadmin
-osascript -e "do shell script \"id; id -ru\" user name \"trialadmin\" password \"$word\" with administrator privileges" 2>&1 | sed 's/^/PROBE /'
-osascript -e "do shell script \"/usr/bin/true\" with prompt \"hello\" user name \"trialadmin\" password \"$word\" with administrator privileges" 2>&1 | sed 's/^/PROBE2 /'
 window=apps/server/src/protect/macCommands.ts
 cp $window /tmp/window.ts
 sed "s/ with administrator privileges\$/ user name \"trialadmin\" password \"$word\" with administrator privileges/" /tmp/window.ts >$window
@@ -126,7 +123,7 @@ out=$(server window-off)
 check "and off the same way" "says '^ok window' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $rule ] && [ ! -e $state ]"
 sed "s/ with administrator privileges\$/ user name \"trialadmin\" password \"wrong\" with administrator privileges/" /tmp/window.ts >$window
 out=$(server window)
-check "a wrong password changes nothing" "says '^failed' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $rule ] && [ ! -e $state ]"
+check "a wrong password changes nothing" "says '^failed .*password was incorrect' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $rule ] && [ ! -e $state ]"
 cp /tmp/window.ts $window
 
 # Every check has to have run: this number changes with each one added or removed.
