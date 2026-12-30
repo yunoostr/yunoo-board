@@ -319,7 +319,14 @@ export function useSidebarDrafts(
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
   spaces: SpaceView,
-): { draftIds: readonly DraftId[]; routeDraftComposer: ComposerThreadDraftState | null } {
+  /** Whether the drafts written to a bot stand under the bots, and not with the others. */
+  partsBots: boolean,
+): {
+  draftIds: readonly DraftId[];
+  botDraftIds: readonly DraftId[];
+  looseDraftIds: readonly DraftId[];
+  routeDraftComposer: ComposerThreadDraftState | null;
+} {
   const [frozenRoute, setFrozenRoute] = useState<{
     routeDraftId: string | null;
     composer: ComposerThreadDraftState | null;
@@ -353,7 +360,16 @@ export function useSidebarDrafts(
       return listed.map(([draftKey]) => DraftId.make(draftKey));
     }),
   );
-  return { draftIds, routeDraftComposer };
+  const botDraftIds = useComposerDraftStore(
+    useShallow((store) =>
+      partsBots
+        ? draftIds.filter((id) => store.draftThreadsByThreadKey[id]?.botId !== undefined)
+        : [],
+    ),
+  );
+  const looseDraftIds =
+    botDraftIds.length === 0 ? draftIds : draftIds.filter((id) => !botDraftIds.includes(id));
+  return { draftIds, botDraftIds, looseDraftIds, routeDraftComposer };
 }
 
 export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {

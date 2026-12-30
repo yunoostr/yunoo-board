@@ -101,7 +101,6 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { useShallow } from "zustand/react/shallow";
 import {
   type AnyRouter,
   type HistoryState,
@@ -1721,27 +1720,17 @@ export default function Sidebar({
   const settledThreadKeysRef = useRef(settledThreadKeys);
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
 
-  const { draftIds, routeDraftComposer } = useSidebarDrafts(
+  const { botDraftIds, draftIds, looseDraftIds, routeDraftComposer } = useSidebarDrafts(
     scopedProjectKeys,
     routeDraftIdForRows,
     draftTerminalLabels,
     spaces,
+    bar !== null,
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
   const listedDraftIds = isSearchingThreads ? EMPTY_DRAFT_IDS : draftIds;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  // In the bar of the bots, a draft written to one stands under them, not with the threads that
-  // have none.
-  const botDraftIds = useComposerDraftStore(
-    useShallow((store) =>
-      bar === null
-        ? EMPTY_DRAFT_IDS
-        : listedDraftIds.filter((id) => store.draftThreadsByThreadKey[id]?.botId !== undefined),
-    ),
-  );
-  const looseDraftIds =
-    botDraftIds.length === 0 ? draftIds : draftIds.filter((id) => !botDraftIds.includes(id));
   const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
@@ -4323,7 +4312,7 @@ export default function Sidebar({
               </p>
             )
           ) : null}
-          {botDraftIds.length === 0 ? null : (
+          {isSearchingThreads || botDraftIds.length === 0 ? null : (
             // The folded bar shows faces alone.
             <ul role="presentation" className="flex flex-col gap-px [[data-compact]~&]:hidden">
               <SidebarDraftBlock
