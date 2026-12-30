@@ -28,7 +28,7 @@ import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
 import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
-import { AppFrameContext, FrameList } from "./appFrameSlots";
+import { AppFrameContext, FrameList, type ListTitle } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
 import { PageRail } from "./PageRail";
 import { railPageOf } from "./railPage";
@@ -189,7 +189,8 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
   const [coverRow, setCoverRow] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);
-  const [listTitle, setListTitle] = useState<string | null>(null);
+  const [named, setListTitle] = useState<ListTitle | null>(null);
+  const listTitle = named?.title ?? null;
   const pathname = useLocation({ select: (location) => location.pathname });
   // Settings and Usage cover the bar and the panel; the page under them stays mounted.
   const covered = isAppModalPage(pathname);

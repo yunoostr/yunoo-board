@@ -116,6 +116,30 @@ it("opens Settings in front of a small window's right panel, which comes back af
   expect(onClose).not.toHaveBeenCalled();
 });
 
+it("keeps the list of the page that opens while the one before it leaves", async () => {
+  await page.viewport(1280, 800);
+  const lists = (names: ReadonlyArray<string>) => (
+    <AppFrame>
+      {names.map((name) => (
+        <FrameList key={name} title={name}>
+          {`${name} list`}
+        </FrameList>
+      ))}
+    </AppFrame>
+  );
+  await using screen = await render(lists(["Inbox"]), { router: "/inbox" });
+  await expect.element(screen.getByText("Inbox list")).toBeVisible();
+  // Automations name their list before the page that was open has left.
+  await screen.rerender(lists(["Inbox", "Automations"]));
+  await screen.rerender(lists(["Automations"]));
+  await expect.element(screen.getByText("Automations list")).toBeVisible();
+
+  await screen.rerender(lists([]));
+  await expect
+    .poll(() => screen.container.querySelector("[data-slot=sidebar]")?.getAttribute("aria-label"))
+    .not.toBe("Automations");
+});
+
 /** The new design's sizes and a frame with no animation, in one sidebar mode. */
 function foldableFrame(sidebarMode: SidebarMode) {
   const stack = new DisposableStack();
