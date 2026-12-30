@@ -3501,6 +3501,7 @@
   "40dd065b753f5977": "Ejecutando un monitor",
   "e108919aa88baf5d": "Esperando a una tarea en segundo plano",
   "dfc487f83a7aa517": "Ejecutando una tarea en segundo plano",
+  "385fee75ed0e2bdd": "Aún no hay instrucciones",
   "d76439d85a38e5fe": "Persiguiendo el objetivo",
   "1a1e09aebc2abf9c": "Objetivo en pausa",
   "d65b72af52d06bad": "Objetivo bloqueado",
@@ -3918,6 +3919,7 @@
       }
     ]
   ],
+  "b0b01a06cfc1e903": "Guardar las mías",
   "946012c2d263ccd3": "Pensando",
   "e9425ec49c42b470": "Razonamiento",
   "547f96861c267f10": "Archivo leído",
@@ -5994,6 +5996,7 @@
   "196f10d90dcf0729": "Herramientas",
   "ae6274867c074936": "Cohete",
   "1fd36ece520b22eb": "Robot",
+  "3a9dbd3b67d08aec": "Grupos",
   "99af51cdba24e7a6": "Destellos",
   "98db1f0083009071": "Rayo",
   "cb54450eca2eafaa": "Web",
@@ -6013,6 +6016,7 @@
   "347ed011ccf92113": "Imagen",
   "143cfe80090c5c1f": "Compras",
   "60d9ed20e2651553": "Fuego",
+  "7a5bb786adb17731": "Todos",
   "2b54c039e43778f1": "Idea",
   "bfc39d8ddada60e9": "Puzle",
   "360cfedebb30cb61": "Gráfico",
@@ -6657,6 +6661,7 @@
   "02c340f8d0bb7649": "Actual",
   "2f385da7651ca4b1": ["Permisos: ", ["label"]],
   "f0d4573b2e03e2a7": "Permisos",
+  "9ebac55c9058b7f1": "Tu orden",
   "6443f220f6574402": ["Vista previa de ", ["path"]],
   "af75b636c7563b54": "Más acciones",
   "32fc3d65c651252d": "Confirmar acción",
@@ -8365,6 +8370,7 @@
   "78b96e6088c4cb45": "Quitar del grupo",
   "99584b245039300c": "Switch bot",
   "f7cf45d496448443": "Once the work finishes",
+  "056cc44f5c652291": "Bots que mostrar",
   "f60b3ccfb68bb815": "Sin bot",
   "4764ea56fa675e1b": "Buscar en el hilo",
   "4e4aef4304d3d46b": "Volver a la ventana principal",
@@ -9011,6 +9017,9 @@
   "e53837cc0a8b914d": "De otra versión: ",
   "191a831b02908e3c": "Pedir otra versión",
   "a33fd1cd3116533d": "Conservar esta versión",
+  "d95855c349d15cb6": [
+    ["count", "plural", { "one": [["count"], " hilo"], "other": [["count"], " hilos"] }]
+  ],
   "c1fd0e57c22529a3": "No se pudo enviar.",
   "0c74d1bfbb308dbd": "Responder",
   "2106c6c828226506": "Pedir un cambio",
@@ -10070,6 +10079,7 @@
   "72ed675c5f85f4df": "Solo se abre esta dirección, no el resto de Yunoo.",
   "7e5ff3a9f251b88f": "El nombre de la máquina pasa a ser público: está en la dirección y en listas públicas de certificados.",
   "b091368063f9ed70": "La dirección sigue abierta con los cambios que apliques después, hasta que la cierres.",
+  "4758874def11cefc": "Tu texto se conserva en este dispositivo.",
   "40e66c62c35adf3a": "Mejor: aplica antes tus cambios. Comprueban la firma de las llamadas, y la versión activa no lo hace.",
   "01fd9b5984ac4b89": "Mejor: comprueba la firma de las llamadas, en las opciones avanzadas, si tu servicio las firma.",
   "7238814f92f78c17": "Acepto que llamadas sin firma inicien esta automatización",
@@ -10243,6 +10253,7 @@
   "742cca3e444307fc": "la espera ha terminado",
   "fd291d2517443b12": "nada que escribir",
   "8ac5c262769f895f": "su flujo de trabajo se detuvo",
+  "297bf49265733b20": "Lo que recuerda",
   "f4e30e999cf333af": "Esta ejecución no pasó por este paso",
   "ca6e2f9c23654c64": [
     [
@@ -12043,6 +12054,7 @@
   "2369e92930d2d529": "¿Editar desde aquí?",
   "987f9aa263ef7cfd": "Vuelve atrás en el chat hasta antes de este mensaje. Tu prompt y tus adjuntos vuelven al cuadro de mensaje. «Revertir también los repositorios» también deshace tus propias ediciones en los worktrees de repositorio de este hilo. Los archivos de la propia carpeta del proyecto se quedan como están.",
   "2028c02df18f2ccd": "Vuelve atrás en el chat hasta antes de este mensaje. Tu prompt y tus adjuntos vuelven al cuadro de mensaje. «Revertir también los archivos» también deshace tus propias ediciones.",
+  "4ed78309732af487": "Ningún bot te está esperando.",
   "cf29d70fe35f9529": "Revertir también los repositorios",
   "95021203628e2378": "Revertir también los archivos",
   "c1c9ebabaa960f8c": "Revertir y conservar los cambios",
@@ -12859,6 +12871,7 @@
   "49414ffb9aed57ab": "Quitar de la cola",
   "aceb78595febfcf9": "Enviado por Yunoo",
   "ded43a280aed9f20": "Abrir hilo",
+  "3f39d5614fc29e5c": "Nombre y función",
   "7635dd64bbbe10ec": "Abrir automatización",
   "06223ec519337577": "Inicia primero este hilo para escribir en él",
   "60950eaff77b1222": "No se pudo iniciar el hilo",
@@ -13658,6 +13671,7 @@
   "866b2e7be2433828": "Predeterminado",
   "da531a1ea0b7b967": "Activado",
   "36411ef98a3f56a6": "Desactivado",
+  "e4e64718a2cc74fe": [["name"], " aún no tiene ningún hilo."],
   "e68e472b27c5037c": "Rápido",
   "72c2bd3bc227aba3": "Normal",
   "75cdbffdefbbae3a": "Modo Ultrafast activado",
@@ -13908,6 +13922,7 @@
   "bc3eb65b3b8e1dd9": "Linaje",
   "ae019410a77801db": "Tareas del agente",
   "8adb8d5bf0dd8021": "Carga del equipo",
+  "bccdf22bdb40394c": "Este bot ya no existe.",
   "65ffeb57c792abf4": "Linaje y chats laterales",
   "be81ceabbb653b72": ["Editando ", ["label"]],
   "42f51f3ddf0d05fa": ["Buscando ", ["label"], " en la web"],
@@ -14955,6 +14970,7 @@
   "38ba7f6a28ec3fab": "Este no es un archivo de Office Open XML válido.",
   "ff81197abcc7f1b3": "El motor de Office se detuvo",
   "c252a565d232cc28": "El motor de Office envió una respuesta ilegible",
+  "c8ea069de101f324": "Sus automatizaciones",
   "b2e270059d7496e5": "Este navegador no tiene fuentes en los workers",
   "76ade71a7c9e850a": "Metadatos TIFF no válidos.",
   "129b6aa6fe8ea964": "Este TIFF tiene demasiados metadatos o están truncados.",
@@ -15392,6 +15408,7 @@
       }
     ]
   ],
+  "f11017be00dbb8d8": "Listo",
   "f4fd693ca1e25062": [
     ["label"],
     " está desconectado. Sus elementos se ocultan hasta que vuelva a conectarse."
@@ -15493,6 +15510,12 @@
   "c0a2d58ea50122a3": "El gestor de issues lo rechazó.",
   "687d9e0b04e5d23e": "Añadir un comentario",
   "c28af7f82321f337": "Deja un comentario",
+  "f7865dddd59c0226": [
+    ["name"],
+    " aún no tiene automatizaciones. Primero añade un proyecto a ",
+    ["name"],
+    "."
+  ],
   "39e1686dc3a77742": "Nota interna",
   "bd9638c8c6126488": "Responder al cliente",
   "6a66deb361123960": "Publicando comentario",
@@ -15593,6 +15616,7 @@
       }
     ]
   ],
+  "420495e182c8f41c": ["Escribir a ", ["name"]],
   "7f77eca3a806c5db": "Hilos vinculados",
   "06c4e05725e70fdf": [["label"], ". Busca en la paleta de comandos."],
   "1d1268c1a332a292": "Desvincular de este hilo",
@@ -16248,6 +16272,7 @@
   "2e5bc6ed57b6d15a": "El certificado caducó o aún no es válido",
   "b876ee71d05a685c": "Demasiadas redirecciones",
   "38227f5b6b4c543f": "Abrir este prompt",
+  "a640192218074bd4": "Sus hilos",
   "167cf684e9d85641": "Se abre como borrador. No se ejecuta nada hasta que pulses Enviar.",
   "7c0f0bd5e505a698": "Abrir este hilo",
   "f3caac4ba1e21b0b": "Se abre en Yunoo si estás conectado a la máquina en la que se ejecuta.",
@@ -17238,6 +17263,7 @@
     "."
   ],
   "1643933e3ad3ea2c": "Cargar nuevos commits",
+  "d8a872aed5a52ea8": "Bajar",
   "c4fbcbd61e1e6c38": "Comprobaciones",
   "667f273235506833": "Comentarios no disponibles",
   "3300abccca3cab30": [
@@ -17566,6 +17592,7 @@
   "9f25feb90583ab95": "Reabrir",
   "257dd12afa7a13d4": ["Reabrir #", ["number"]],
   "9cf3a541a162820a": "Reabrir inmediatamente",
+  "db624e4c2f729589": "Cambiar la cara",
   "69f7891b457c0e93": [
     "Acciones rápidas de la ",
     [
@@ -18638,6 +18665,7 @@
   "4d4bae0235d33bf5": "No se pudo añadir la instancia del proveedor",
   "bdd4f321d5e8a584": "Falló la actualización de los ajustes.",
   "6b2748dff14da0f2": "Instancia del proveedor añadida",
+  "ee8c23487236f379": "Fusiona sin preguntar",
   "2d287723ff1c491a": ["Se añadió la instancia '", ["instanceId"], "' de ", ["provider"], "."],
   "c269e209043238c5": "Mostrar más",
   "f26ff5861e819ae9": "Más proveedores",
@@ -18851,6 +18879,7 @@
   "ff4ad0fdb7121f7d": "Reducir el intervalo de estado de proveedores",
   "87d58280a7c49e0e": "Intervalo de estado de proveedores en segundos",
   "7c02954ce7ad1812": "Aumentar el intervalo de estado de proveedores",
+  "827851add10b1619": ["Lo que aprende ", ["name"], " se guarda aquí entre hilos."],
   "d6b9cc301cbf178b": "Reducir el intervalo de energía del host activo",
   "c94b268c64af397b": "Intervalo de energía del host activo en segundos",
   "def7dcb6fea2cf69": "Aumentar el intervalo de energía del host activo",
@@ -19234,6 +19263,7 @@
   "e5303c69b96c06dc": "Revisar cambios",
   "c2ab637b0bf64772": "Conectando con tu escritorio…",
   "2708a16d130bd58d": "Reinicia Yunoo para terminar de conectar tu atajo.",
+  "4be2eaa3e69a4120": "Bot no encontrado",
   "85474a0da7454f91": "Usa el archivo de ajustes de atajos de tu escritorio. Un --config personalizado o NIRI_CONFIG puede cambiar su ubicación.",
   "b62fb1454a000d47": "Usa el archivo de ajustes de atajos de tu escritorio. En Omarchy, usa tu propio archivo de bindings, no el predeterminado.",
   "1fea9b88e86bfcea": ["Copia de seguridad: ", ["path"]],
@@ -19828,6 +19858,7 @@
   "32ba54fde0d97929": "Mapa",
   "b11c890761d84354": "Lista",
   "493685e264877b13": "Mostrando el acceso de",
+  "ad51f5a0e1c05799": "Última actividad",
   "5b2287f7b10cfa2f": "Sin conexión",
   "03f150efa96ec728": "Cambiar a Windows",
   "afc05571f465a89b": [
@@ -19938,6 +19969,11 @@
   "11323027ec760800": "Se omiten los hosts de la misma máquina.",
   "28dc849a7db65cd8": "Destino SSH",
   "3b4e21681f58e79f": "Opciones de SSH",
+  "b46c1d6559582f92": [
+    "Las instrucciones de ",
+    ["name"],
+    " cambiaron después de que escribieras estas, que aún no se han guardado."
+  ],
   "fb6aec30fa6cb71c": "Archivo de identidad",
   "314f73e9224b0f02": "Opcional. Se resuelve por separado en cada entorno.",
   "3c19380bfa6b6f38": "Probar conexión",
@@ -21219,6 +21255,7 @@
   "84f1752d64c3152e": "Añade las acciones que declara este checkout sin editarlas antes.",
   "3b893da0373ab50e": "Añadir acción",
   "7802c1a28d81ded4": "Este proveedor no está disponible en este entorno.",
+  "a77d6a1cad3375ff": "Descartar las mías",
   "ac497701853768ee": [["provider"], " está desactivado."],
   "200ff55eaf23c2f1": [["provider"], " no está disponible."],
   "97c143e17621f8a1": "No se guardó el modelo predeterminado",
@@ -22135,6 +22172,7 @@
   "33822b085993c953": "CPU media",
   "0e7c0560ff9ac6b8": "Lecturas de E/S",
   "2fcfa3bcdca57076": "Escrituras de E/S",
+  "271a68d16e86b149": "Eliminar grupo",
   "29f12928c6d2982d": "Lectura/s",
   "65714e6054512281": "Escritura/s",
   "07907e17fcc4625b": "Lectura total",
@@ -22249,6 +22287,7 @@
   "a54148101058f077": "Ninguna tarea coincide con este entorno y esta selección de proyectos.",
   "6b8a454421a668d0": ["Vuelve a conectar ", ["label"], " para ver sus tareas programadas."],
   "fc29cdce9f0c7403": "No se pudieron cargar las tareas programadas",
+  "0a07c96499e4491c": "Subir",
   "cb7082b43eca91e3": "Cargando tareas programadas…",
   "5c31830a0107114a": ["¿Eliminar \"", ["title"], "\"?"],
   "6c1f9e87864f3770": "Toda ejecución que siga en curso se detiene ahora.",
@@ -22711,6 +22750,7 @@
   "40bd3f35b245e2d4": "Confirmación al desfijar",
   "266a7726c03920f2": "Confirmación al archivar",
   "ce96b983f10b7034": "Confirmación al cerrar terminales",
+  "84ed16104494ab0a": "Nombre",
   "e339939e626a458a": "Confirmación al eliminar",
   "37332cedde655a07": "Atajo para salir",
   "80689a0dc7d82e6c": "Instrucciones para los títulos de hilos",
@@ -23101,6 +23141,7 @@
   "cb332e8a6e430232": ["Mover ", ["item"]],
   "195f45e34fcbb18e": "Solo icono",
   "410063bc7b926619": "Icono y nombre",
+  "52fa0ad99edc7294": "Ver todo",
   "7d87cf28496f22d7": "Una línea",
   "c47dc3908b63dd1e": "Ajustar a dos líneas",
   "e829707b333ba513": ["Mostrar ", ["item"], " como"],
@@ -24885,6 +24926,7 @@
   "7980d0b2268783f3": "enviar audio del micrófono dictado destino voz habla stt transcripción entorno máquina consentimiento privacidad nube OpenAI Grok OpenRouter",
   "e7099a2abf7a2773": "tts texto a voz hablar leer en voz alta voz reproducción Grok OpenRouter ElevenLabs",
   "3645943f4c91d7ff": "micrófono entrada audio dispositivo orden prioridad preferido",
+  "a6787b198213fb0a": "Entre bots",
   "a2fbf8687257120c": "voz habla teclado atajo mantener alternar automático",
   "4313846f0ecda368": "voz habla traducir inglés detectar automáticamente",
   "81770023a27be38a": "voz habla transcripción vocabulario nombres glosario alias",
@@ -26632,6 +26674,7 @@
       "v": "v"
     }
   ],
+  "3c03937ce8b839f3": "Aún no hay bots en este grupo. Arrastra uno aquí o haz clic derecho en un bot.",
   "661549e91ca9d974": [
     "No se pudo leer lo que pide ",
     {
@@ -26736,6 +26779,7 @@
   "4933804af9d8c5ce": [["name"], ": ", ["position"], " de ", ["count"], " en ", ["holder"], "."],
   "b806d0ad78976ed5": "Capas",
   "727c3968b4b0e167": ["Capas encontradas: ", ["count"]],
+  "6625c89f59260552": "Se guarda mientras escribes",
   "5aabc529f5360ef7": "Buscar en las capas",
   "618d3ea92317069c": "Cerrar la búsqueda",
   "13340bf067cf6077": "Ninguna capa tiene esto en su nombre.",
@@ -27113,6 +27157,7 @@
   "59b61e6e807372cb": "Este archivo no se puede leer ahora. Si permites la carpeta, se ejecuta en cuanto se pueda leer.",
   "c3c3b9b206d61cd9": "Este archivo es más largo que lo que se muestra. Ábrelo en ese ordenador para leer el resto.",
   "5124a6556f19b167": "No se pudieron leer los flujos de trabajo.",
+  "b4b11d8d1f2d31cd": "Instrucciones",
   "584d37860ad122d0": "Este flujo de trabajo no está cargado ahora: nada lo inicia.",
   "fad9009ce729aae3": "No se puede mostrar el código",
   "a8ad55c74697a4e9": "Sus flujos de trabajo vuelven a aparecer cuando se reconecte.",
@@ -27751,6 +27796,7 @@
   "c2f14b6f184b2d59": "Filtrar por bot",
   "475585a29bbc9ea2": "Filtrar por app",
   "9b079a4e1f7488d5": "Todas las apps",
+  "310e5cc01a662fa2": "Ningún bot está trabajando ahora.",
   "e34f5a4fafe5b5d9": "¿Borrar el historial?",
   "29c4a33b3eb8c857": "Borrar",
   "52f1ab683dc8ae37": "Lo que sus bots pueden hacer no cambia, y sus conversaciones con ellos se quedan. Yunoo sigue guardando qué tarea usó qué cuenta y cuándo.",
