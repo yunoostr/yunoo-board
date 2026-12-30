@@ -4323,7 +4323,11 @@ export default function ChatView(props: ChatViewProps) {
                   : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
               }
             >
-              <ComposerLane ref={draftHeroTransitionGroupRef} place={composerPlace}>
+              <ComposerLane
+                ref={draftHeroTransitionGroupRef}
+                draft={composerTargetKey(composerDraftTarget)}
+                place={composerPlace}
+              >
                 <div
                   data-chat-composer-stack="true"
                   className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
