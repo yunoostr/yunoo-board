@@ -12,6 +12,13 @@ import {
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
+import {
+  DESIGN_KEPT,
+  DESIGN_LIBRARY,
+  isDesignShelf,
+  resolveDesign,
+  unlinkedDesignProps,
+} from "@yunoo/shared/designLibrary";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -359,7 +366,8 @@ export const designRestoreOperations = (input: {
 
   // From the top down, so nothing ever goes inside itself.
   const held = byParent(input.then);
-  for (const { id, parentId, order } of downwards(held, held.get(null) ?? [])) {
+  const tops = [null, DESIGN_LIBRARY, DESIGN_KEPT].flatMap((holder) => held.get(holder) ?? []);
+  for (const { id, parentId, order } of downwards(held, tops)) {
     const node = nodes.get(id)!;
     if (node.parentId !== parentId || node.order !== order) {
       operations.push({ type: "move", ...expected(id), parentId, order });
@@ -373,7 +381,10 @@ export const designRestoreOperations = (input: {
     const isThere =
       node.deletedAt === null || (node.deletedWith !== null && restored.has(node.deletedWith));
     if (!isThere || then.has(node.id)) continue;
-    if (node.parentId !== null && !then.has(node.parentId)) continue;
+    const isInWhatGoes = node.parentId !== null && !isDesignShelf(node.parentId);
+    if (isInWhatGoes && !then.has(node.parentId)) continue;
+    // Out of the library already, it is seen nowhere, and what is drawn next may bring it back.
+    if (node.parentId === DESIGN_KEPT) continue;
     operations.push({ type: "delete", ...expected(node.id), seenRevision: revision });
   }
   return operations;
@@ -386,6 +397,8 @@ export const designCopyOperations = (input: {
   readonly pageId: string;
   readonly name: string;
   readonly nodes: ReadonlyMap<string, DesignNode>;
+  /** What the file has saved now, for the page to follow where it is still the same. */
+  readonly saved: ReadonlyArray<DesignElement>;
 }): ReadonlyArray<DesignOperation> => {
   const page = input.then.find(({ id, type }) => id === input.pageId && type === "page");
   if (page === undefined) return [];
@@ -396,13 +409,24 @@ export const designCopyOperations = (input: {
   const pages = [...input.nodes.values()]
     .filter((node) => node.type === "page" && node.deletedAt === null)
     .toSorted(compareDesignSiblings);
+  const seen = resolveDesign(new Map(input.then.map((element) => [element.id, element])));
+  const saved = new Map<string, string>(
+    input.saved.map(({ id, props }) => [id, JSON.stringify(props)]),
+  );
+  /** The page looks as it did then, whatever became of what it followed. */
+  const isKnown = (id: string) => {
+    const then = seen.get(id);
+    return then !== undefined && saved.get(id) === JSON.stringify(then.props);
+  };
+  const propsOf = ({ id, props }: DesignElement) =>
+    unlinkedDesignProps(seen.get(id)?.props ?? props, isKnown);
   return downwards(byParent(input.then), [page]).map((element) => ({
     type: "create",
     id: copyId(element.id),
     parentId: element === page ? null : copyId(element.parentId!),
     order: element === page ? placeDesignElements(pages, pages.length).orders[0]! : element.order,
     elementType: element.type,
-    props: element === page ? { ...element.props, name: input.name } : element.props,
+    props: element === page ? { ...element.props, name: input.name } : propsOf(element),
   }));
 };
 

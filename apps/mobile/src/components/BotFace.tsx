@@ -20,8 +20,10 @@ export function BotFace(props: {
   readonly visible?: boolean;
   /** A tap makes it jump; for a large face on a bot's page. */
   readonly tappable?: boolean;
+  /** The new design's faces, whose badge is small at every size. */
+  readonly smallBadge?: boolean;
 }) {
-  const { bot, mood, size, still = true, visible, tappable } = props;
+  const { bot, mood, size, still = true, visible, tappable, smallBadge } = props;
   const { picture } = bot;
   const photo = useBotPhotoUrl(props.environmentId, bot);
   if (picture.kind === "yunoo") {
@@ -32,13 +34,20 @@ export function BotFace(props: {
         state={mood}
         size={size}
         still={still}
+        {...(smallBadge === undefined ? {} : { smallBadge })}
         {...(visible === undefined ? {} : { visible })}
         {...(tappable === undefined ? {} : { tappable })}
       />
     );
   }
   return photo !== null ? (
-    <BadgedPhoto uri={photo} identity={bot.id} state={mood} size={size} />
+    <BadgedPhoto
+      uri={photo}
+      identity={bot.id}
+      state={mood}
+      size={size}
+      {...(smallBadge === undefined ? {} : { smallBadge })}
+    />
   ) : (
     <View
       className="rounded-full bg-subtle"

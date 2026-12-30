@@ -14,6 +14,7 @@ import {
   firstNativeLayoutMetrics,
 } from "../../../native/native-layout-metrics";
 import { loadPreferences, savePreferencesPatch } from "../../../persistence/imperative";
+import { isWorkspaceListRoute } from "../../../new-design/frame/frame-routes";
 import { rootStackState, type RootStackNavigation } from "../../../lib/root-stack-reset";
 import { workspaceRoutesOf } from "../workspace-overlay-routes";
 import type { ThreadWorkGroupScrollPosition } from "../../threads/thread-feed-scroll-position";
@@ -251,6 +252,9 @@ export function firstWorkspaceDetailOpen(navigation: RootStackNavigation) {
   const state = rootStackState(navigation);
   if (!state) return false;
   const { workspace, overlays } = workspaceRoutesOf(state.routes.slice(0, state.index + 1));
-  const list = (name: string | undefined) => name === "Home" || name === "Settings";
-  return overlays.length === 0 && !list(workspace.at(-1)?.name) && list(workspace.at(-2)?.name);
+  return (
+    overlays.length === 0 &&
+    !isWorkspaceListRoute(workspace.at(-1)?.name) &&
+    isWorkspaceListRoute(workspace.at(-2)?.name)
+  );
 }

@@ -485,6 +485,16 @@
     ["machine"],
     " cannot stop it: make the link again with more access, or stop the work there."
   ],
+  "c01c8fcd4b080fd5": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Settle the finished thread",
+        "other": ["Settle the ", ["count"], " finished threads"]
+      }
+    ]
+  ],
   "911942606f91a955": "the service",
   "c1d271399b06019d": [["service"], " did not say whether this went through."],
   "7595b3c16551e06c": [
@@ -1423,6 +1433,9 @@
         "other": ["Wrote to bots ", ["count"], " times"]
       }
     ]
+  ],
+  "0fc524f912eb49b6": [
+    ["count", "plural", { "one": "Failed to settle thread", "other": "Failed to settle threads" }]
   ],
   "a80100cb3e0d8e3e": [
     [
@@ -2842,6 +2855,7 @@
   "78b74c9039fcde9a": "Only saved bearer environments can be edited.",
   "3aebd53b885b54da": "The saved bearer credential is unavailable.",
   "967e098b5f1cd486": "Available",
+  "edbadcca4a0c9770": "Screenshot",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Connecting...",
   "ad23f0f364e5ddc1": ["Failed to connect. Reconnecting... Reason: ", ["error"]],
@@ -3095,6 +3109,7 @@
   ],
   "c81b5fc1ee2bc0e6": ["Create ", ["shortLabel"], " is currently unavailable."],
   "bc98e8d56c68de29": "Commit & push to default branch?",
+  "ea79f0a030532a15": "File, image or folder",
   "7421576012c25066": [
     "This action will commit and push changes on \"",
     ["branch"],
@@ -3412,6 +3427,7 @@
   "50a7302620702fd1": "Sending feedback to OpenAI...",
   "56b08973f1be2a25": "Feedback sent to OpenAI",
   "46192a8d0101dc1d": ["Thread ID: ", ["feedbackId"]],
+  "f401263313450c8f": ["New thread with ", ["name"]],
   "dd07bcf545851ad4": "Could not send feedback to OpenAI",
   "b194c0c461e28712": ["Feedback sent to OpenAI.\n\nThread ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Could not send feedback to OpenAI.\n\n", ["errorMessage"]],
@@ -4835,6 +4851,7 @@
       }
     ]
   ],
+  "2441e068739320f6": "No settled threads.",
   "d939d78e94ce6bfa": [
     [
       "status",
@@ -5424,9 +5441,11 @@
     ]
   ],
   "49b406b255637447": "Preview limited to files under 50 MB.",
+  "c4dbb6883ec24931": "Other threads",
   "ad271893f311ae30": "This archive contains more than 2,048 entries.",
   "81cddad25a0e45f4": "An archive path is too long to preview.",
   "a8d5b9d8311f2ff6": "The expanded archive exceeds the preview size or compression ratio limit.",
+  "dfcf0abcb402400b": "Screenshot",
   "3f88500d7601f8a7": "This file requires a password.",
   "ee8d0f4b925f4ec4": "This file is in the protected bots' folder, and protection is off or incomplete. Turn it on again to read the file.",
   "92b38d7625968c1e": "Incorrect password. Try again.",
@@ -5436,9 +5455,11 @@
   "fd84b9005becf313": "This ZIP64 directory is too large or damaged.",
   "cc563f6e2a0129a4": "This ZIP directory is damaged.",
   "0bb31efa69b62247": "View environment",
+  "02965983a1e50dd2": "Stashed messages",
   "f79fceddc0490be3": "Read threads, status, checkpoints, and configuration.",
   "d4d523fadb7d9297": "Operate tasks",
   "380b52407948a23a": "Start, update, and stop tasks.",
+  "87ae4fcc6a0d0cc2": "Skill",
   "1a1d465c97518165": "Change environment settings",
   "246548713fddbef9": "Edit environment preferences and keybindings.",
   "50313f4fcf8196cb": "Manage providers",
@@ -5682,6 +5703,7 @@
   "7eaa841d81fefcf1": "Stop recording the preview browser",
   "f2e60853b738f9df": "List simulators and emulators",
   "e302d19ce54a659b": "Open a device in the Device panel",
+  "63b28777a7708288": ["Group: ", ["name"]],
   "23556f5bd5185c9e": "Take a screenshot of the device",
   "0cc9f1ce3cd262ed": "Close a device",
   "db33e42cde6e999b": "Run a scheduled task",
@@ -6658,6 +6680,7 @@
   "98ff214e63fcf542": "Automatic",
   "e5463739226a8465": "Remote only",
   "91d60479372e2ffe": "Select a thread to inspect turn diffs.",
+  "52355e20b3a2d689": "Attach, commands and skills",
   "5ddb7a524b64a923": "Turn diffs are unavailable because this project is not a git repository.",
   "bc426d9d8f686f71": "No completed turns yet.",
   "2c7dd1701c1e4878": "The provider recorded file content without a diff.",
@@ -8693,6 +8716,7 @@
   ],
   "5ac1024352ce36a5": "Settings content",
   "dc06ede61ff5d1cc": "Restore device defaults",
+  "e3e6db52806761fd": "All your threads are in tabs.",
   "dc82afec0b71a847": [
     "Reconnect ",
     {
@@ -10150,6 +10174,7 @@
   "43fd78982dfdb01f": "Description",
   "6522807e51cb29f1": "State",
   "a4627c1533e29c7d": "Priority",
+  "f772d6a66b1cd4b2": [["name"], "'s threads"],
   "9eccae11c9ff1fc9": "Urgent",
   "b8a476b047eed214": "High",
   "1385dbf1d12edecf": "Medium",
@@ -11319,6 +11344,7 @@
   "8d0d65166709b71a": ["Tried on ", ["item"], ": nothing was written"],
   "a210f551f5854d43": "Tried: nothing was written",
   "c5980282a646a427": ["this morning at ", ["time"]],
+  "a2bd6994ca5a61ed": "Goal to reach",
   "fb2f1444dcfe5793": ["this afternoon at ", ["time"]],
   "7469ad6f8bd85920": ["this evening at ", ["time"]],
   "a9b96db6e04c65f1": ["on ", ["date"]],
@@ -11655,6 +11681,7 @@
   "3ba515343c0e5a36": "This task was closed before a reply",
   "17f925b37b929c9f": "Waits for your approval",
   "4e6eeb790936d49e": "Asks you a question",
+  "e0817aa107ea1d3d": "The team",
   "9bb3271397ec7649": ["Starts soon: ", ["subject"]],
   "91cbb611f89667db": "Its task ended without a reply",
   "14b0d64e6a8b8f26": "The text of this reply is no longer available",
@@ -11696,6 +11723,7 @@
   "80391d61ed9e0839": "Resume thread",
   "c15fea239e040477": "Open composer to compact and send",
   "6ed1f6ebea9e3f63": "Send message",
+  "a8761ecd3b7d56a3": "No thread has this name.",
   "ec537f9a128255ed": "Snapshot is no longer available.",
   "ea6854b703167275": "The snapshot is not ready to copy.",
   "27462e1470f4846e": "Preparing voice input",
@@ -11952,6 +11980,7 @@
   "6535a3ef7ba9a4f6": ["Click to queue, ", ["modifier"], "-click to steer"],
   "5bd30d8401172eb3": ["Summarize ", ["tokens"], " tokens of history, then send"],
   "b0ddc339e97e7f96": ["Compact ", ["tokens"], " tokens of history before sending"],
+  "2f2882a3bdc6b7fe": ["Started by an agent on ", ["machine"], " through a linked environment."],
   "5f76b92791b4a117": ["Next send keeps all ", ["tokens"], " tokens."],
   "9019ea486c8c2827": ["Next send compacts ", ["tokens"], " tokens first."],
   "cd47d1c21cf0e7be": "Click to compact first",
@@ -12222,6 +12251,7 @@
   ],
   "40feda290b02e463": ["Language: ", ["language"]],
   "851e344cd1d660bb": "Disable line wrap",
+  "96e36e0333af5535": "Settled threads",
   "7680872380257a67": "Wrap lines",
   "7e1af7e45a4afe12": "Copy code",
   "66b65f235fdd01aa": "Code block actions",
@@ -13471,6 +13501,7 @@
   "bc532b0bba892d14": "Language unsupported",
   "e2fe96d6d0d0df20": "Couldn’t start",
   "48d07cf868d5d835": "Recording interrupted",
+  "02dc8d200d849970": "Snoozed",
   "a69eb07b7056a217": "Couldn’t finish",
   "030c223510aac9d2": "Transcription failed",
   "7451ec36a3e4cc08": "Draft changed",
@@ -13573,6 +13604,7 @@
   "0114626b2f60c7b9": ["Compacts automatically at about ", ["tokens"], " tokens."],
   "6aa6204471bcf63b": "Context compacts automatically when needed.",
   "599230b637e5b1a8": "Waiting for the server before file attachments can send",
+  "6ed9420150382ef6": "Add to the message",
   "68c7c2b2ff49a6a3": "This server does not accept file attachments right now. Remove the files to send.",
   "4de003568e8815a2": "Checking machine resources",
   "f78afb774a96163b": "Resource checks are still running. You can choose a machine in the composer.",
@@ -13620,6 +13652,7 @@
   "782f53e41d8cb118": "Full access",
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
   "f3e628efe079a3fc": [["organization"], " limits threads to ", ["mode"], "."],
+  "63d955f9044c30de": ["PR ", ["number"]],
   "cbe29abb29b7b6e7": "Environment and worktree",
   "4a5b2fa42b4f00e5": "Branch and pull request",
   "aa3c0b142e86e0b7": "Changes",
@@ -13696,6 +13729,7 @@
   "5646c41fc4410bc4": "Not connected: message not sent",
   "9bdfe3b2dfeb36f3": "Reconnecting to the environment. Try again once it is connected.",
   "13e193600720c760": "Side chat not started",
+  "2c39ecfb36104766": "Command",
   "730c223883093527": "Attached thread is on another machine",
   "062584d739230c90": [
     "This machine's agent can't read \"",
@@ -14012,6 +14046,7 @@
     " may be incomplete."
   ],
   "69bd8e50578aa669": [["platform"], " list on ", ["host"], " may be incomplete."],
+  "d1c2b2f918ea6131": "Choose the column's icons",
   "7ad24f3e0577a1ce": ["Device discovery on ", ["host"], " reported a warning."],
   "963270ea5674af4c": ["Retry device discovery on ", ["host"]],
   "8099dab8fe6291af": ["Details for ", ["host"]],
@@ -15461,6 +15496,7 @@
   "cc423ba542c74378": "Reload",
   "148cf2b3cf1dc68a": "Clipboard API is unavailable while copying the sign-in code.",
   "462408c0af7ee994": "Failed to copy the sign-in code to the clipboard.",
+  "37b03ee01452744a": ["Search ", ["name"], "'s threads"],
   "b9c52595a28114dd": "Could not install.",
   "9b69b797e414b981": ["Could not start sign-in to ", ["agent"], "."],
   "c870f332717d2183": "Could not sign in. Try again.",
@@ -17717,6 +17753,7 @@
     ],
     " merged"
   ],
+  "92f67a0fb7be7d44": "Show older threads",
   "753a8edf1dfd394e": [
     [
       "term",
@@ -18555,6 +18592,7 @@
   "cafcfcef44d6c97c": "Fewer threads at once",
   "da583f96e4c5b5b7": "More threads at once",
   "c62bdb086fa144a4": "Memory folder",
+  "cd57bf61f8f39db7": ["Write to ", ["name"]],
   "7c755515d2f3b923": "One file per topic and date, linked from MEMORY.md.",
   "7a239ad2f0a2f18c": [["path"], " holds one file per topic and date. MEMORY.md links each file."],
   "6959654758c9795c": [
@@ -19947,6 +19985,7 @@
     ]
   ],
   "b0627a486502b587": "Cannot link to this",
+  "2b05846151e29d75": "Back to open threads",
   "265d3037f20e74a3": [
     [
       "count",
@@ -20839,6 +20878,7 @@
   "0cea10482d460bc6": "Reset automatic pull to off",
   "4151c479194b4590": "Default automatic pull",
   "afcc7d5b90debb54": "Remove recognized agent credit lines from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.",
+  "159b2296d14d5928": "Chats",
   "ad503706e1739f5f": "Reset agent credit removal to default",
   "657c5f528413deee": "Keep agent credits",
   "e2c145d54ad3df58": "Remove agent credits when merging",
@@ -21373,6 +21413,7 @@
   "c43633124300955f": [["size"], " MB download."],
   "a910641d182b4244": "Not installed.",
   "cd5668bfc4cbc581": "Provider setup failed. Try again.",
+  "f12bbe46d1da71a2": "Applies after a reload.",
   "5eea4fa67809479c": "Provider setup failed.",
   "fb5a760be0ab6e2c": [
     "Remove the downloaded Antigravity runtime from ",
@@ -21874,6 +21915,7 @@
   "a401b88ac0ef40f3": "Invalid filter",
   "c41d78e668dd462a": "Signing secret is required",
   "7d244941d6f1de30": "Enter the signature header and secret.",
+  "ba2c632df5626f08": "File or image",
   "4aaf906d6a1552ac": "Signing secret is too short",
   "4f24fa4f183c947d": "Invalid interval",
   "20ff7cde5d7004c3": "Enter an interval of at least one minute.",
@@ -22264,6 +22306,7 @@
   "80689a0dc7d82e6c": "Thread title instructions",
   "3536e53c8aeccfaa": "Restore default settings?",
   "921adb918d97c345": ["This will reset: ", ["settings"], "."],
+  "23b77d8f1b6364dc": "Older threads could not be loaded. Retry",
   "ca14743711c0ef6a": "Couldn’t restore theme settings",
   "6fe6f36c8f891637": "Days of inactivity before auto-settle",
   "6274c9c302ffafc6": "Sidebar",
@@ -22414,6 +22457,7 @@
   "c711b55bc1500f08": "Steer",
   "e79128045796685d": "Side panel",
   "d81dc62319ba223e": "Main view",
+  "71f8f3e47cd79243": "Search settled threads",
   "54139af0114a2729": "Red & green (default)",
   "8d4a851d370639e4": "Blue & orange",
   "b1d7c1ea891b7db5": "Expanded",
@@ -22909,6 +22953,7 @@
     },
     " options"
   ],
+  "316b4f1fa8043be0": "Bot, file or thread",
   "1d75773b5a1e5557": "Hidden account",
   "963b4ce2bc568961": ["Toggle source control account visibility: ", ["account"]],
   "f4e96c8d0d637a89": "Toggle source control account visibility",
@@ -23284,6 +23329,7 @@
   "878dfa56ffa95ed2": ["Increase ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotated logs",
+  "babcd4b974e6ebd8": "Open pull request",
   "d2ec244eb75fd586": "Browser artifacts",
   "13e7faef464f6529": [
     [
@@ -24325,6 +24371,7 @@
   "5350e6c33c6501ac": "Fixed size",
   "1217c28c885eefc0": "Add a frame of this size",
   "d539069ef50b4453": "Source control & issues",
+  "d809c7b742ec2e54": "See settled threads",
   "e3c934558953f8ae": "Sharing & access",
   "cb42df13dee0dc91": "Secrets",
   "bc8eac5a8919c85d": "Maintenance",
@@ -24509,6 +24556,7 @@
   "6dcb9d27a381bc78": "pull request pr guided review guide tour beta experimental",
   "e8e2f9a0ecbe0493": "pull request pr guided review guide brief maintainer",
   "2188f8c4a49df39f": "pull request pr guided review guide preferences taste prompt custom",
+  "709ebd8741416c18": ["Other threads, ", ["count"], " waiting for your answer"],
   "2a10b48cce3b3441": "commands scripts setup run dev server checkout worktree yunoo.json import",
   "fa837fdbe5649031": "tracked folders multi repo workspace code-workspace rescan add folder",
   "56530cce23d87a06": "Environment icon",
@@ -24624,6 +24672,7 @@
   "1c7ee0c623d0ef8c": [["label"], " is disconnected. These are its last known bots."],
   "bf69a6235dc348f5": "The server is not answering yet.",
   "003d9ce105b19e90": [["label"], " is not answering yet."],
+  "c28af9ca36ae37ef": ["Home, ", ["server"]],
   "c5e6226412162d60": "All bots",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
@@ -26906,6 +26955,7 @@
   "718a9a9a65b95543": "subject",
   "0ddd7a5471dc6676": "attachment",
   "d41ded17b6e901f1": "Message",
+  "13fb13be78403e3a": "Could not take a screenshot",
   "5480604f3866a658": "message",
   "4f06608410c84593": "Title",
   "18001126ce90671c": "title",
@@ -27438,40 +27488,28 @@
   "be353890eb8746ad": ["This design already holds ", ["size"], " MB of files, the most it can."],
   "a038e89e8d13c225": "Adding files…",
   "d59de055dc5eea90": "The text it was for was deleted, or can no longer be changed. Add the font again.",
-  "c28af9ca36ae37ef": ["Home, ", ["server"]],
-  "159b2296d14d5928": "Chats",
-  "e0817aa107ea1d3d": "The team",
-  "d1c2b2f918ea6131": "Choose the column's icons",
-  "23b77d8f1b6364dc": "Older threads could not be loaded. Retry",
-  "92f67a0fb7be7d44": "Show older threads",
-  "02dc8d200d849970": "Snoozed",
-  "71f8f3e47cd79243": "Search settled threads",
-  "37b03ee01452744a": ["Search ", ["name"], "'s threads"],
-  "96e36e0333af5535": "Settled threads",
-  "c4dbb6883ec24931": "Other threads",
-  "a8761ecd3b7d56a3": "No thread has this name.",
-  "2441e068739320f6": "No settled threads.",
-  "e3e6db52806761fd": "All your threads are in tabs.",
-  "c01c8fcd4b080fd5": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Settle the finished thread",
-        "other": ["Settle the ", ["count"], " finished threads"]
-      }
-    ]
-  ],
-  "2b05846151e29d75": "Back to open threads",
-  "d809c7b742ec2e54": "See settled threads",
-  "709ebd8741416c18": ["Other threads, ", ["count"], " waiting for your answer"],
-  "babcd4b974e6ebd8": "Open pull request",
-  "63d955f9044c30de": ["PR ", ["number"]],
-  "0fc524f912eb49b6": [
-    ["count", "plural", { "one": "Failed to settle thread", "other": "Failed to settle threads" }]
-  ],
-  "63b28777a7708288": ["Group: ", ["name"]],
-  "2f2882a3bdc6b7fe": ["Started by an agent on ", ["machine"], " through a linked environment."],
-  "f772d6a66b1cd4b2": [["name"], "'s threads"],
-  "f401263313450c8f": ["New thread with ", ["name"]]
+  "4d198e1647849a54": "Left panel",
+  "999014d81edfab2b": "Layers",
+  "2a727823866aa977": "Library",
+  "d2821d9054523d84": "Colors of the frame",
+  "afe290eaf4357c9c": "Light",
+  "e7ecfac80e599fd3": "Dark",
+  "dfbaf45827590dfe": "Colors",
+  "968369dd4f79755e": "New saved color",
+  "7083916d08960cfb": ["Color ", ["number"]],
+  "25053d6e6f476905": "Colors shown here",
+  "79896a92ac4b0e1f": "Texts",
+  "f290b067d1c95040": "New text style",
+  "3652196c6d26e46d": ["Style ", ["number"]],
+  "d04125e8cfacc671": "Delete. What uses it keeps its look.",
+  "91dfb92702ef20dc": "Value to set",
+  "a19642261199bcfc": "Save a color to use it on every page, and change it everywhere at once.",
+  "d9219e0cd82a5dbc": "Save how a text is written to give others the same look.",
+  "88a39e0c762b396d": "Same as light",
+  "074164e4f966a997": "The same as in the light until you choose another one here.",
+  "c803211dc6e36811": "Saved colors",
+  "168558706dc71323": "Save this one",
+  "79b03e9fec20e2b4": "Text style",
+  "455a7c9572ac6cfc": "No saved style",
+  "a50751f7bbaa8a3d": "Save as a style"
 }

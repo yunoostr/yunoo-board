@@ -65,7 +65,11 @@ const remove = (name: string): DesignOperation => ({
   expectedVersion: 1,
   seenRevision: 1,
 });
-const create = (name: string, parentId: string, props: DesignProps = box): DesignOperation => ({
+const create = (
+  name: string,
+  parentId: string,
+  props: DesignProps = box,
+): Extract<DesignOperation, { type: "create" }> => ({
   type: "create",
   id: id(name),
   parentId: id(parentId),
@@ -110,6 +114,28 @@ describe("takeBackDesignStep", () => {
     const redone = back(undone.after, undone.step);
     expect(drawing(redone.after)).toEqual(drawing(after));
     expect(drawing(back(redone.after, redone.step).after)).toEqual(drawing(FILE));
+  });
+
+  it("deletes a saved color, keeps what follows it as it is, and undoes and redoes it", () => {
+    const saved = { name: "Clay", light: "#c2410c" };
+    const linked = { fills: { base: { ...red.base, colorId: "clay" } } };
+    const start = withDesignOperations(FILE, [
+      { ...create("clay", "library", saved), elementType: "color" },
+      update(FILE, "frame", linked),
+    ]);
+    const deleted = withDesignOperations(start, [remove("clay")]);
+    expect(at(deleted, "clay")).toMatchObject({ parentId: "library-kept", props: saved });
+    const undone = back(deleted, designStep(start, deleted));
+    expect([undone.isWhole, at(undone.after, "clay").parentId]).toEqual([true, "library"]);
+    expect(at(back(undone.after, undone.step).after, "clay").parentId).toBe("library-kept");
+
+    // Another color, then the one it followed again.
+    const other = withDesignOperations(start, [
+      update(start, "frame", { fills: { base: { color: "#00ff00" } } }),
+    ]);
+    expect(at(other, "frame").props.fills).toEqual({ base: { ...red.base, color: "#00ff00" } });
+    const again = back(other, designStep(start, other));
+    expect(at(again.after, "frame").props.fills).toEqual(linked.fills);
   });
 
   it("brings a deleted element back with the version its deletion gave it", () => {

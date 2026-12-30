@@ -20,7 +20,7 @@ import {
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
-import { isObject } from "./botSettings.ts";
+import { isObject } from "./json.ts";
 import { boxOf, designTree, type DesignTree } from "./designTree.ts";
 import { estimatedSize, freedText, savedSize } from "./textSizes.ts";
 

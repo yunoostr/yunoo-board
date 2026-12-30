@@ -22,6 +22,11 @@ import { use, type ComponentProps } from "react";
 import { BottomSheetContext } from "../../components/ui/BottomSheetContext";
 import { RoutedFormSheetContext } from "../../components/ui/RoutedFormSheetContext";
 
+import { frameCardOptions } from "../../new-design/frame/frame-card-options";
+import { renderFrameAppBar } from "../../new-design/frame/FrameAppBar";
+import { FrameSurface, useFrameCanvas } from "../../new-design/frame/FrameSurface";
+import { RenderFrameAppBarContext, useNewFrame } from "../../new-design/frame/new-frame-context";
+import { useNewDesignEnabled } from "../../new-design/useNewDesignEnabled";
 import {
   isPresentedRoute,
   projectStackPresentation,
@@ -36,8 +41,42 @@ type ViewProps = ComponentProps<typeof NativeStackView>;
 type Descriptor = ViewProps["descriptors"][string];
 type Route = ViewProps["state"]["routes"][number];
 
+/**
+ * The workspace's pages as cards of the new design, which draws them all on one background. In a
+ * window with columns they keep the current look, in the same tree.
+ */
+function frameCards(
+  descriptors: ViewProps["descriptors"],
+  routes: readonly Route[],
+  canvas: string,
+  newFrame: boolean,
+): ViewProps["descriptors"] {
+  const cards = { ...descriptors };
+  for (const { key } of routes) {
+    const descriptor = descriptors[key];
+    if (!descriptor) continue;
+    const { options } = descriptor;
+    cards[key] = {
+      ...descriptor,
+      // Android's Back runs in JS, where a guarded page already asks.
+      options: newFrame ? frameCardOptions(options, { canvas, guarded: false }) : options,
+      render: () => (
+        <FrameSurface active={newFrame}>
+          <RenderFrameAppBarContext value={renderFrameAppBar}>
+            {descriptor.render()}
+          </RenderFrameAppBarContext>
+        </FrameSurface>
+      ),
+    };
+  }
+  return cards;
+}
+
 function WorkspaceStackView(props: ViewProps) {
   const renderColumns = use(WorkspaceColumnsRendererContext);
+  const newDesign = useNewDesignEnabled();
+  const newFrame = useNewFrame();
+  const canvas = useFrameCanvas();
   if (!renderColumns) return <NativeStackView {...props} />;
 
   const isOverlay = (route: Route) => {
@@ -61,6 +100,11 @@ function WorkspaceStackView(props: ViewProps) {
         {renderColumns(
           <NativeStackView
             {...props}
+            descriptors={
+              newDesign
+                ? frameCards(props.descriptors, workspaceRoutes, canvas, newFrame)
+                : props.descriptors
+            }
             state={{
               ...props.state,
               routes: workspaceRoutes,

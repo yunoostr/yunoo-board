@@ -6,6 +6,7 @@ import type {
   Router,
   StackNavigationState,
 } from "@react-navigation/native";
+import { isWorkspaceListRoute, listRouteUnder } from "../../../new-design/frame/frame-routes";
 import { workspaceRoutesOf } from "../workspace-overlay-routes";
 
 type RootParams = ReactNavigation.RootParamList;
@@ -53,7 +54,8 @@ export function setNativelyPoppingWorkspaceRoute(key: string | null) {
 }
 
 /**
- * The root stack after selecting `detail`: Home, then the detail alone. The detail column's first
+ * The root stack after selecting `detail`: Home, the new design's list it was chosen from if it
+ * is open, then the detail alone. The detail column's first
  * page keeps its key when it is of the same kind, so the column updates in place instead of
  * pushing.
  */
@@ -64,11 +66,13 @@ function workspaceDetailState<
   const leaving = workspace.findIndex((route) => route.key !== undefined && route.key === popping);
   const live = leaving < 0 ? workspace : workspace.slice(0, leaving);
   const home = live.find((route) => route.name === "Home") ?? { name: "Home" };
-  const page = live.find((route) => route.name !== "Home" && route.name !== "Settings");
+  const page = live.find((route) => !isWorkspaceListRoute(route.name));
+  const list = listRouteUnder(live, detail.name);
   // UIKit pops only the top screen, so a page over another one cannot stay once that one leaves.
   const reused = page?.name === detail.name ? page : undefined;
   const routes = [
     home,
+    ...(list ? [list] : []),
     reused ? { ...reused, params: detail.params } : { name: detail.name, params: detail.params },
     ...(sheet ? [sheet] : []),
   ];
