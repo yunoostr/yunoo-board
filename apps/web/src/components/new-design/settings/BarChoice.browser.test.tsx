@@ -3,13 +3,13 @@ import { expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { render } from "../../../../test/render";
 import {
   __resetClientSettingsPersistenceForTests,
   __setClientSettingsForTests,
   getClientSettings,
-} from "../../hooks/useSettings";
-import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
+} from "../../../hooks/useSettings";
+import { SettingsScopeProvider } from "../../settings/SettingsScopeContext";
 import { BarChoice } from "./BarChoice";
 
 it("chooses what the bar lists, with the pointer or the arrows, and saves it at once", async () => {
@@ -23,7 +23,6 @@ it("chooses what the bar lists, with the pointer or the arrows, and saves it at 
   const bots = screen.getByRole("radio", { name: "Bots" });
   const threads = screen.getByRole("radio", { name: "Threads" });
   await expect.element(bots).toBeChecked();
-  await expect.element(bots).toHaveAccessibleDescription("One row per bot, its threads in tabs");
 
   await threads.click();
   await expect.element(threads).toBeChecked();

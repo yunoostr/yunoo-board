@@ -576,7 +576,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "bar",
-    title: msg({ context: "settings section: the list of bots or threads" })`The bar`,
+    title: msg("The bar"),
     to: "/settings/appearance",
     searchTerms: [msg("bots threads sidebar list mode workers subagents")],
     newDesignOnly: true,

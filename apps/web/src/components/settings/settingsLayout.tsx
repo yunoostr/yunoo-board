@@ -14,6 +14,7 @@ import {
   usePrimarySettingsAvailable,
 } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
+import { useFramedSettingsHeading } from "../new-design/settings/framedSettings";
 import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -233,6 +234,7 @@ export function SettingsSection({
 
   return (
     <section
+      data-slot="settings-section"
       {...sectionProps}
       ref={targetRef}
       tabIndex={sectionProps.id ? -1 : sectionProps.tabIndex}
@@ -665,6 +667,7 @@ export function SettingsPageContainer({
   const highlightTarget = useLocation({
     select: (location) => location.state.settingsTargetHighlight !== false,
   });
+  const framedHeading = useFramedSettingsHeading();
   const targetId = hash.replace(/^#/, "") || null;
   const clearTargetHash = () => {
     void navigate({
@@ -683,10 +686,24 @@ export function SettingsPageContainer({
       onTargetHandled={clearTargetHash}
     >
       <div
-        className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
+        className={cn(
+          "scrollbar-gutter-both flex-1 overflow-y-auto",
+          framedHeading === null && "topbar-scroll-fade",
+        )}
         data-settings-page-scroll
       >
-        <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
+        <WorkspacePageContainer
+          width={width}
+          className={cn(
+            "gap-8",
+            framedHeading !== null && [
+              "gap-7 pt-8",
+              width === "readable" ? "max-w-172" : "max-w-(--nd-page-width)",
+            ],
+            className,
+          )}
+        >
+          {framedHeading}
           <SettingsScopeSentence />
           {children}
         </WorkspacePageContainer>

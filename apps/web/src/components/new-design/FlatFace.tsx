@@ -15,8 +15,7 @@ export function FlatFace({
   decisions = 0,
   still = false,
 }: {
-  /** Null for a face that belongs to no bot. */
-  readonly environmentId: EnvironmentId | null;
+  readonly environmentId: EnvironmentId;
   readonly bot: Pick<Bot, "id" | "picture" | "updatedAt">;
   readonly mood: BotMood;
   readonly size: number;

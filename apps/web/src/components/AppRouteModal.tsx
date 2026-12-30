@@ -31,9 +31,12 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 export function AppRouteModal({
   label,
   actionsRef,
+  panels = false,
   children,
 }: {
   label: string;
+  /** In the new frame, the page draws its own panels, side by side. */
+  panels?: boolean;
   actionsRef?: RefObject<DialogPrimitive.Root.Actions | null>;
   children: ReactNode;
 }) {
@@ -99,7 +102,9 @@ export function AppRouteModal({
           eventDetails.reason === "escape-key" &&
           target !== document.body &&
           target instanceof Node &&
-          !popupRef.current?.contains(target)
+          !popupRef.current?.contains(target) &&
+          // The page's own tabs and tools sit above it.
+          !frame?.coverRow?.contains(target)
         ) {
           return eventDetails.cancel();
         }
@@ -169,7 +174,7 @@ export function AppRouteModal({
               framed
                 ? cn(
                     "relative flex size-full min-h-0 min-w-0 flex-col text-foreground outline-none max-md:pb-safe",
-                    FRAME_PANEL_CLASS,
+                    !panels && FRAME_PANEL_CLASS,
                   )
                 : "relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background max-sm:pt-(--app-modal-top-inset) max-sm:pb-safe text-foreground outline-none transition-[opacity,scale] duration-150 ease-out [-webkit-app-region:no-drag] data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0 sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40"
             }
