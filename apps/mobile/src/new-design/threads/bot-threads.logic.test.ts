@@ -62,34 +62,31 @@ const leaves = (actions: ReadonlyArray<MenuAction>): ReadonlyArray<string> =>
 
 describe("threadActionParts", () => {
   const menu = (nested: boolean) =>
-    layoutThreadListV2RowMenuActions(
-      {
-        nested,
-        direct: [
-          action("select"),
-          action("groups", [
-            action("group-join:a"),
-            { id: "groups-new", title: "", displayInline: true, subactions: [action("group-new")] },
-          ]),
-          action("copy-thread"),
-          action("copy-thread-id"),
-          action("move-workspace"),
-          action("settle"),
-          action("snooze", [action("snooze:hour"), action("snooze:custom")]),
-        ],
-        reorder: [action("move-up"), action("move-down")],
-        pin: [action("pin")],
-        secondary: [
-          action("rename"),
-          action("mark-unread"),
-          action("auto-settle", [action("auto-settle:enabled"), action("auto-settle:disabled")]),
-          action("one-added-later"),
-          action("archive"),
-          action("delete"),
-        ],
-      },
-      (message) => message as string,
-    );
+    layoutThreadListV2RowMenuActions({
+      nested,
+      direct: [
+        action("select"),
+        action("groups", [
+          action("group-join:a"),
+          { id: "groups-new", title: "", displayInline: true, subactions: [action("group-new")] },
+        ]),
+        action("copy-thread"),
+        action("copy-thread-id"),
+        action("move-workspace"),
+        action("settle"),
+        action("snooze", [action("snooze:hour"), action("snooze:custom")]),
+      ],
+      reorder: [action("move-up"), action("move-down")],
+      pin: [action("pin")],
+      secondary: [
+        action("rename"),
+        action("mark-unread"),
+        action("auto-settle", [action("auto-settle:enabled"), action("auto-settle:disabled")]),
+        action("one-added-later"),
+        action("archive"),
+        action("delete"),
+      ],
+    });
 
   it.each([["iOS", true] as const, ["Android", false] as const])(
     "gives the parts of the design for %s's menu",
