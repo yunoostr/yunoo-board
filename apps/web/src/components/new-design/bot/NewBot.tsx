@@ -244,7 +244,8 @@ function Portrait({ bot }: { readonly bot: NewBotState }) {
             { value: "waiting", label: gt({ context: "mood of a bot" })`Your turn` },
             { value: "done", label: gt({ context: "mood of a bot" })`Done` },
           ]}
-          onChange={setMood}
+          tight
+          onValueChange={setMood}
         />
       </div>
       <FaceTools choice={bot.choice} hasPhoto={draft.photo !== null} disabled={bot.disabled} />

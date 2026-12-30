@@ -1,36 +1,66 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
+import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
-/** A few choices side by side, one at a time. `label` names them for screen readers. */
-export function Segments<Value extends string>(props: {
+export interface Segment<Value extends string> {
+  readonly value: Value;
+  readonly label: ReactNode;
+  readonly icon?: ReactNode;
+  readonly title?: string | undefined;
+}
+
+/**
+ * A few choices side by side, one of them on. `bare` drops the frame, for the top row. `tight` is
+ * for a narrow place: closer labels, on two lines when a language needs it.
+ */
+export function Segments<Value extends string>({
+  label,
+  value,
+  options,
+  onValueChange,
+  bare = false,
+  tight = false,
+}: {
+  /** Names the choice for screen readers. */
   readonly label: string;
   readonly value: Value;
-  readonly options: ReadonlyArray<{ readonly value: Value; readonly label: string }>;
-  readonly onChange: (value: Value) => void;
-  readonly className?: string;
+  readonly options: readonly Segment<Value>[];
+  readonly onValueChange: (value: Value) => void;
+  readonly bare?: boolean;
+  readonly tight?: boolean;
 }) {
   return (
     <ToggleGroup
-      aria-label={props.label}
-      value={[props.value]}
-      onValueChange={(next) => {
-        const chosen = props.options.find((option) => option.value === next[0]);
-        if (chosen !== undefined) props.onChange(chosen.value);
-      }}
+      aria-label={label}
       className={cn(
-        "flex w-fit max-w-full flex-wrap gap-0.5 rounded-nd-row border border-nd-line p-0.5",
-        props.className,
+        "flex",
+        tight ? "max-w-full flex-wrap justify-center" : "shrink-0 gap-0.5",
+        !bare && "rounded-nd-row border border-nd-line p-0.5",
       )}
       data-slot="nd-segments"
+      value={[value]}
+      onValueChange={(next: Value[]) => {
+        // Pressing the choice that is on keeps it on.
+        const [chosen] = next;
+        if (chosen !== undefined) onValueChange(chosen);
+      }}
     >
-      {props.options.map((option) => (
+      {options.map((option) => (
         <Toggle
           key={option.value}
           value={option.value}
-          className="h-6 cursor-pointer rounded-md border border-transparent px-2 text-nd-control whitespace-nowrap text-nd-text-muted outline-none hover:text-nd-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-pressed:border-nd-line-selected data-pressed:bg-nd-selected-in-panel data-pressed:text-nd-text"
+          title={option.title}
+          className={cn(
+            "flex cursor-pointer items-center gap-1.5 whitespace-nowrap border border-transparent text-nd-text-muted outline-none hover:text-nd-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-pressed:border-nd-line-selected data-pressed:text-nd-text [&_svg]:size-3.5 [&_svg]:shrink-0",
+            tight ? "px-1.75 text-xs" : "px-2.25 text-nd-control",
+            bare
+              ? "h-(--nd-control-height) rounded-nd-control data-pressed:bg-nd-selected"
+              : "h-6 rounded-md data-pressed:bg-nd-selected-in-panel",
+          )}
         >
+          {option.icon}
           {option.label}
         </Toggle>
       ))}

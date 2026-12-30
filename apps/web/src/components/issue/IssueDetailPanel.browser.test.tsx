@@ -4,6 +4,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { act, render } from "../../../test/render";
 const detail = vi.hoisted(() => ({
   tracker: "github",
@@ -57,6 +58,9 @@ const state = vi.hoisted(() => ({
   comment: vi.fn(async (_value: unknown): Promise<AsyncResult.AsyncResult<void, string>> =>
     AsyncResult.success(undefined),
   ),
+  setState: vi.fn(async (_value: unknown): Promise<AsyncResult.AsyncResult<void, string>> =>
+    AsyncResult.success(undefined),
+  ),
   update: vi.fn(async (_value: unknown): Promise<AsyncResult.AsyncResult<void, string>> =>
     AsyncResult.success(undefined),
   ),
@@ -72,7 +76,9 @@ vi.mock(import("~/state/use-atom-command"), async (original) => {
         ? state.comment
         : command.label === issueEnvironment.update.label
           ? state.update
-          : actual.useAtomCommand(command, options)) as typeof actual.useAtomCommand,
+          : command.label === issueEnvironment.setState.label
+            ? state.setState
+            : actual.useAtomCommand(command, options)) as typeof actual.useAtomCommand,
   };
 });
 vi.mock(import("~/state/session"), async (original) => ({
@@ -237,5 +243,85 @@ describe("IssueDetailPanel", () => {
     expect(state.comment).toHaveBeenLastCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ body, audience: "public" }) }),
     );
+  });
+
+  describe("in the new design's frame", () => {
+    const panel = (key: string | null, tracker = "jira", scope = "SUP") => (
+      <NewDesignFrame>
+        {key === null ? null : (
+          <IssueDetailPanel
+            key={key}
+            onPage
+            environmentId={EnvironmentId.make("framed-env")}
+            reference={{ ...reference, tracker: tracker as never, scope, key }}
+          />
+        )}
+      </NewDesignFrame>
+    );
+
+    it("keeps an unsent comment and who may read it while another page is open", async () => {
+      state.comment.mockClear();
+      await using screen = await render(panel("SUP-12"));
+      const field = screen.getByRole("textbox", { name: "Add a comment" });
+      await userEvent.fill(field, "Half a sentence");
+      await screen.getByRole("button", { name: "Internal note" }).click();
+      await page.getByRole("menuitemradio", { name: "Reply to customer" }).click();
+
+      await screen.rerender(panel(null));
+      await expect.element(field).not.toBeInTheDocument();
+      await screen.rerender(panel("SUP-12"));
+      await expect.element(field).toHaveValue("Half a sentence");
+      await expect
+        .element(screen.getByRole("button", { name: "Reply to customer" }))
+        .toBeInTheDocument();
+
+      (field.element() as HTMLElement).focus();
+      await userEvent.keyboard("{Control>}{Enter}{/Control}");
+      await expect.element(field).toHaveValue("");
+      expect(state.comment).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          input: expect.objectContaining({ body: "Half a sentence", audience: "public" }),
+        }),
+      );
+    });
+
+    it("renames the issue, moves it and takes a label off", async () => {
+      state.update.mockClear();
+      Object.assign(detail, {
+        labels: [
+          { name: "bug", color: "d73a4a", description: null },
+          { name: "docs", color: "0075ca", description: null },
+        ],
+        states: [
+          { name: "Open", category: "open" },
+          { name: "Closed", category: "closed" },
+        ],
+        viewerPermissions: { ...detail.viewerPermissions, setState: true },
+      });
+      const sent = () => state.update.mock.lastCall?.[0];
+      try {
+        await using screen = await render(panel("7", "github", "owner/repo"));
+        await screen.getByRole("button", { name: "Edit title" }).click();
+        const title = screen.getByRole("textbox", { name: "Issue title" });
+        await userEvent.fill(title, "Renamed issue");
+        await userEvent.keyboard("{Enter}");
+        await vi.waitFor(() => expect(sent()).toMatchObject({ input: { title: "Renamed issue" } }));
+        await screen.getByRole("button", { name: "Remove the label bug" }).click();
+        await vi.waitFor(() => expect(sent()).toMatchObject({ input: { labels: ["docs"] } }));
+        await screen.getByRole("button", { name: /^Status: / }).click();
+        await page.getByRole("menuitemradio", { name: "Closed" }).click();
+        await vi.waitFor(() =>
+          expect(state.setState).toHaveBeenCalledWith(
+            expect.objectContaining({ input: expect.objectContaining({ state: "Closed" }) }),
+          ),
+        );
+      } finally {
+        Object.assign(detail, {
+          labels: [],
+          states: [],
+          viewerPermissions: { ...detail.viewerPermissions, setState: false },
+        });
+      }
+    });
   });
 });
