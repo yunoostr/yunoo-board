@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import {
   ArchiveIcon,
   FlaskConicalIcon,
@@ -28,8 +28,6 @@ import {
   WrenchIcon,
   XIcon,
 } from "lucide-react";
-import { resolveEventKeys } from "@yunoo/shared/keybindings";
-import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
 import { cn } from "../../lib/utils";
@@ -45,25 +43,12 @@ import {
   SidebarMenuItem,
   SidebarInput,
 } from "../ui/sidebar";
-import { scrollToSettingsTarget } from "./settingsLayout";
-import { BOT_DETAIL_PREFIX } from "./settingsBotPaths";
-import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
+import { SETTINGS_NAV_LABELS, SETTINGS_SECTION_LABELS, type SettingsPath } from "./settingsSearch";
 import {
-  searchSettings,
-  revealSettingsSearchTarget,
-  settingsNavGroups,
-  SETTINGS_NAV_LABELS,
-  SETTINGS_SECTION_LABELS,
-  type SettingsPath,
-  type SettingsSearchItem,
-} from "./settingsSearch";
-import {
-  useAvailableSettingsSearchItems,
-  useHasAppProtectionEnvironment,
-  useHasComposioEnvironment,
-  useHasMcpGatewayEnvironment,
-  useHasSecretProvidersEnvironment,
-} from "./useAvailableSettingsSearchItems";
+  useOptionalSettingsSections,
+  useSettingsSearch,
+  useSettingsSections,
+} from "./useSettingsNavigation";
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 
@@ -111,18 +96,6 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/archived": ArchiveIcon,
 };
 
-// Detail pages without a nav entry highlight the page that links to them.
-const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
-  "/settings/diagnostics": "/settings/maintenance",
-  "/settings/open-source-licenses": "/settings/about",
-};
-
-function settingsNavPath(pathname: string): string {
-  return pathname.startsWith(BOT_DETAIL_PREFIX)
-    ? "/settings/bots"
-    : (SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname);
-}
-
 function scrollResultIntoView(row: HTMLElement | null) {
   row?.scrollIntoView({ block: "nearest" });
 }
@@ -136,144 +109,36 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const gt = useGT();
   const m = useMessages();
   const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
-  const navigate = useNavigate();
-  const preloadSection = useSettingsSectionPrefetch();
-  const currentHash = useLocation({ select: (location) => location.hash });
-  const activePath = settingsNavPath(pathname);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  const { navGroups, isActive, openSection } = useSettingsSections(
+    pathname,
+    useOptionalSettingsSections(pathname),
+  );
   // Below md the nav is an icon rail; searching expands it over the page.
   const [compactSearchOpen, setCompactSearchOpen] = useState(false);
-  const [activeResultIndex, setActiveResultIndex] = useState(0);
-  const [scrollActiveResult, setScrollActiveResult] = useState(true);
-  const searchableItems = useAvailableSettingsSearchItems();
-  const navGroups = settingsNavGroups(
-    useHasSecretProvidersEnvironment(),
-    useHasMcpGatewayEnvironment(),
-    useHasComposioEnvironment(),
-    // Its own page keeps its place while the server's settings load.
-    useHasAppProtectionEnvironment() || pathname === "/settings/app-protection",
-  );
-  const results = searchSettings(query, searchableItems, m);
-  const isSearching = query.trim().length > 0;
+  const {
+    inputRef: searchInputRef,
+    query,
+    results,
+    isSearching,
+    activeIndex: activeResultIndex,
+    scrollActive: scrollActiveResult,
+    search,
+    clear: clearSearch,
+    handleKeyDown: handleSearchKeyDown,
+    openResult,
+    preloadSection,
+    highlight,
+  } = useSettingsSearch({
+    pathname,
+    onShortcut: () => setCompactSearchOpen(true),
+    onPick: () => setCompactSearchOpen(false),
+  });
   const hasResults = results.length > 0;
-  const maxResultIndex = Math.max(results.length - 1, 0);
-  // Persist the clamp so a shrink-then-recover of results keeps the clamped highlight.
-  if (activeResultIndex > maxResultIndex) {
-    setScrollActiveResult(true);
-    setActiveResultIndex(maxResultIndex);
-  }
-
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- window keydown listener for the find and slash search shortcuts
-  useEffect(() => {
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
-      const eventKeys = resolveEventKeys(event);
-      const isFindShortcut =
-        eventKeys.has("f") && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
-      // Shift is allowed only when the layout types "/" with it (German Shift+7); Shift on
-      // the physical Slash key types "?" or "," instead.
-      const isSlashShortcut =
-        eventKeys.has("/") &&
-        (event.key === "/" || !event.shiftKey) &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey;
-      if (!isFindShortcut && !isSlashShortcut) return;
-
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        ((isSlashShortcut &&
-          (target.tagName === "INPUT" ||
-            target.tagName === "TEXTAREA" ||
-            target.isContentEditable)) ||
-          target.closest(
-            '[role="dialog"]:not([data-app-modal]), [aria-modal="true"]:not([data-app-modal]), [data-slot$="popup"]:not([data-app-modal]), [data-context-menu="true"], [data-keybinding-capture]',
-          ) !== null)
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      setCompactSearchOpen(true);
-      searchInputRef.current?.focus();
-      searchInputRef.current?.select();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- focuses the search input DOM node after the compact search opens
   useEffect(() => {
     if (compactSearchOpen) searchInputRef.current?.focus();
-  }, [compactSearchOpen]);
-
-  const handleSectionClick = (to: SettingsPath) => {
-    void navigate({
-      to,
-      hash: "",
-      replace: true,
-      hashScrollIntoView: false,
-    });
-  };
-
-  const clearSearch = () => {
-    setQuery("");
-    setScrollActiveResult(true);
-    setActiveResultIndex(0);
-  };
-  const handleSearchResultClick = (item: SettingsSearchItem) => {
-    clearSearch();
-    setCompactSearchOpen(false);
-    const targetId = item.targetId ?? item.id;
-    revealSettingsSearchTarget(targetId);
-    if (pathname === item.to && currentHash.replace(/^#/, "") === targetId) {
-      scrollToSettingsTarget(targetId);
-      return;
-    }
-    void navigate({
-      to: item.to,
-      hash: targetId,
-      replace: true,
-      hashScrollIntoView: false,
-      state: { settingsTargetHighlight: true },
-    });
-  };
-
-  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (event.key === "Escape" && (query || event.repeat)) {
-      event.preventDefault();
-      event.stopPropagation();
-      clearSearch();
-      return;
-    }
-    if (results.length === 0) return;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      const next = (activeResultIndex + 1) % results.length;
-      setScrollActiveResult(true);
-      setActiveResultIndex(next);
-      const result = results[next];
-      if (result) preloadSection(result.to);
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      const next = (activeResultIndex - 1 + results.length) % results.length;
-      setScrollActiveResult(true);
-      setActiveResultIndex(next);
-      const result = results[next];
-      if (result) preloadSection(result.to);
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      const result = results[activeResultIndex];
-      if (result) handleSearchResultClick(result);
-    }
-  };
+  }, [compactSearchOpen, searchInputRef]);
 
   return (
     <nav
@@ -301,11 +166,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 nativeInput
                 type="text"
                 value={query}
-                onChange={(event) => {
-                  setQuery(event.currentTarget.value);
-                  setScrollActiveResult(true);
-                  setActiveResultIndex(0);
-                }}
+                onChange={(event) => search(event.currentTarget.value)}
                 onKeyDown={handleSearchKeyDown}
                 onFocus={() => setCompactSearchOpen(true)}
                 onBlur={() => {
@@ -374,12 +235,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                       size="sm"
                       isActive={index === activeResultIndex}
                       className="h-auto min-h-10"
-                      onMouseMove={() => {
-                        setScrollActiveResult(false);
-                        setActiveResultIndex(index);
-                      }}
+                      onMouseMove={() => highlight(index)}
                       onPointerEnter={() => preloadSection(item.to)}
-                      onClick={() => handleSearchResultClick(item)}
+                      onClick={() => openResult(item)}
                     >
                       <PickerRowContent
                         icon={<SettingsSectionIcon to={item.to} />}
@@ -432,16 +290,16 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                         <SidebarMenu>
                           {group.paths.map((to) => {
                             const Icon = SETTINGS_SECTION_ICONS[to];
-                            const isActive = activePath === to || activePath.startsWith(`${to}/`);
+                            const active = isActive(to);
                             return (
                               <SidebarMenuItem key={to}>
                                 <SidebarMenuButton
                                   data-settings-section={to}
-                                  aria-current={isActive ? "page" : undefined}
-                                  isActive={isActive}
+                                  aria-current={active ? "page" : undefined}
+                                  isActive={active}
                                   onPointerEnter={() => preloadSection(to)}
                                   onFocus={() => preloadSection(to)}
-                                  onClick={() => handleSectionClick(to)}
+                                  onClick={() => openSection(to)}
                                 >
                                   <Icon />
                                   <span
