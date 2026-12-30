@@ -65,6 +65,8 @@ import {
 import { ArchivedThreadsRouteScreen } from "./features/archive/ArchivedThreadsRouteScreen";
 import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
+import { PullRequestGuidePage } from "./new-design/review/PullRequestGuidePage";
+import { PullRequestTimelineScreen } from "./new-design/review/PullRequestTimelineScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
 import { BotExchangesScreen } from "./new-design/bot/BotExchangesScreen";
@@ -72,6 +74,8 @@ import { BotSettingsScreen } from "./new-design/bot/BotSettingsScreen";
 import { EditBotPage } from "./new-design/bot/EditBotPage";
 import { NewBotPage } from "./new-design/bot/NewBotPage";
 import { TeamScreen } from "./new-design/team/TeamScreen";
+import { NewIssueScreen } from "./new-design/lists/NewIssueScreen";
+import { YunooIssueScreen } from "./new-design/lists/YunooIssueScreen";
 import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
@@ -205,6 +209,10 @@ const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBr
 const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ListIssues: msg({ context: "screen title, list of issues" })`Issues`,
   ListPullRequests: msg("Pull requests"),
+  NewIssue: msg("New issue"),
+  PullRequestTimeline: msg("Timeline"),
+  PullRequestGuide: msg("Where to start"),
+  YunooIssue: msg("Issue"),
   ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
   ListTeam: msg("The team"),
   BotExchanges: msg("Messages between bots"),
@@ -639,6 +647,15 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: PullRequestGuideStopScreen,
       options: pageRoute(),
     }),
+    // Tabs of the pull request in the current design, pages of their own in the new one.
+    PullRequestTimeline: createNativeStackScreen({
+      screen: PullRequestTimelineScreen,
+      options: pageRoute(),
+    }),
+    PullRequestGuide: createNativeStackScreen({
+      screen: PullRequestGuidePage,
+      options: pageRoute(),
+    }),
     PullRequestFile: createNativeStackScreen({
       screen: PullRequestFileRouteScreen,
       options: pageRoute(),
@@ -690,6 +707,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ListTeam: createNativeStackScreen({
       screen: TeamScreen,
+      options: pageRoute(),
+    }),
+    NewIssue: createNativeStackScreen({
+      screen: NewIssueScreen,
+      options: pageRoute(),
+    }),
+    YunooIssue: createNativeStackScreen({
+      screen: YunooIssueScreen,
       options: pageRoute(),
     }),
     Issue: createNativeStackScreen({

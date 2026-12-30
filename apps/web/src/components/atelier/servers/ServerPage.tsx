@@ -52,7 +52,7 @@ const STATE_DOT: Readonly<Record<ServerState, string>> = {
   ready: "bg-success",
 };
 
-function StateMark(props: { readonly state: ServerState }) {
+export function StateMark(props: { readonly state: ServerState }) {
   return (
     <span className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
       <span aria-hidden className={cn("size-1.5 rounded-full", STATE_DOT[props.state])} />
@@ -79,7 +79,7 @@ function HolderRow(props: {
   );
 }
 
-function ServerBots(props: {
+export function ServerBots(props: {
   readonly environmentId: EnvironmentId;
   readonly server: AtelierServer;
   readonly bots: ReadonlyArray<Bot>;
@@ -146,7 +146,7 @@ function ServerBots(props: {
 }
 
 /** Where the server is, how it is, and what can be done about it. */
-function ServerConnection(props: {
+export function ServerConnection(props: {
   readonly environmentId: EnvironmentId;
   readonly server: AtelierServer;
   readonly view: AtelierServersView;
@@ -276,14 +276,12 @@ function ServerConnection(props: {
   );
 }
 
-function ServerBody(props: {
-  readonly environmentId: EnvironmentId;
-  readonly server: AtelierServer;
-  readonly view: AtelierServersView;
-  readonly bots: ReadonlyArray<Bot>;
-}) {
-  const navigate = useNavigate();
-  const { environmentId, server, view } = props;
+/** What can be done with one server here, and the windows that do it. */
+export function useServerDetails(
+  environmentId: EnvironmentId,
+  server: AtelierServer,
+  view: AtelierServersView,
+) {
   const { config, label, name } = server;
   const access = useServerAccessDialog(environmentId);
   const editor = useMcpServerDialog({
@@ -294,7 +292,26 @@ function ServerBody(props: {
   const managedBy = view.managedBy(name);
   const canEdit = view.canEdit && managedBy === null;
   const state = serverState(server, view.checking);
-  const choose = access.choose;
+  const chooseBots = access.choose;
+  const choose =
+    canEdit && chooseBots !== null ? () => chooseBots(name, label, config.access) : null;
+  return { access, canEdit, choose, editor, managedBy, state };
+}
+
+function ServerBody(props: {
+  readonly environmentId: EnvironmentId;
+  readonly server: AtelierServer;
+  readonly view: AtelierServersView;
+  readonly bots: ReadonlyArray<Bot>;
+}) {
+  const navigate = useNavigate();
+  const { environmentId, server, view } = props;
+  const { config, label, name } = server;
+  const { access, canEdit, choose, editor, managedBy, state } = useServerDetails(
+    environmentId,
+    server,
+    view,
+  );
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-4 border-b pb-8">
@@ -322,7 +339,7 @@ function ServerBody(props: {
             environmentId={environmentId}
             server={server}
             bots={props.bots}
-            onChoose={canEdit && choose !== null ? () => choose(name, label, config.access) : null}
+            onChoose={choose}
           />
           <ServerConnection
             // A server saved with another address starts its tries over.

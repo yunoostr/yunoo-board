@@ -9,7 +9,7 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { botThreads } from "@yunoo/client-runtime/state/botStatus";
 import { useBotMood } from "../sidebar/useBotMood";
-import { safePullRequestUrl } from "./yunooIssues.logic";
+import { safePullRequestUrl } from "@yunoo/client-runtime/yunoo-issues";
 
 /** What the assigned bot has so far: the task the issue started for it and the linked pull request. */
 export function YunooIssueBotWork(props: {

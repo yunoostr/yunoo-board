@@ -6,6 +6,7 @@ import {
   BotId,
   EnvironmentId,
   type ProjectCloneSnapshot,
+  SpaceImage,
   WS_METHODS,
 } from "@yunoo/contracts";
 import { mediaMimeTypeFromExtension } from "@yunoo/shared/mediaPreview";
@@ -29,6 +30,7 @@ import type {
   BotPhotoTarget,
   ProjectFaviconCache,
   ProjectFaviconTarget,
+  SpaceImageTarget,
 } from "../projectFaviconCache.ts";
 import { createEnvironmentQueryAtomFamily } from "./runtime.ts";
 
@@ -410,45 +412,67 @@ export function createProjectFaviconUrlAtomFamily(input: {
     family(getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath));
 }
 
-/**
- * A bot's picture: the copy kept on this device at once, then the server's when it changed.
- * Null while neither is there.
- */
-export function createBotPhotoUrlAtomFamily(input: {
-  readonly imageCache: ProjectFaviconCache;
+interface KeptImageInput {
+  readonly imageCache: Pick<ProjectFaviconCache, "peek" | "resolve">;
   readonly createUrl: Parameters<typeof makeRevisionedAssetUrlFamily>[0];
   readonly preparedConnection: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<Option.Option<{ readonly httpBaseUrl: string }>>;
-}) {
+}
+
+/** The copy kept on this device at once, then the server's. Null while neither is there. */
+function keptImageUrlAtom(
+  input: KeptImageInput,
+  target: BotPhotoTarget | SpaceImageTarget,
+  query: ReturnType<KeptImageInput["createUrl"]>,
+) {
+  const image = Atom.make((get) => {
+    const result = get(query);
+    const connection = get(input.preparedConnection(target.environmentId));
+    const state = assetUrlStateFromResult(
+      // Being asked again after the bot changed: this URL may name the picture before it.
+      result.waiting ? AsyncResult.initial(true) : result,
+      Option.isSome(connection) ? connection.value.httpBaseUrl : null,
+    );
+    const url = state._tag === "Success" ? state.url : null;
+    return Effect.promise((signal) => input.imageCache.resolve(target, url, signal));
+  }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
+  return Atom.make(
+    (get): string | null =>
+      AsyncResult.getOrElse(get(image), () => input.imageCache.peek(target)) ??
+      // A picture the cache cannot keep stays on screen while its URL is renewed.
+      Option.getOrNull(get.self<string | null>()),
+  ).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
+}
+
+/** A bot's picture: the kept copy, then the server's when it changed. */
+export function createBotPhotoUrlAtomFamily(input: KeptImageInput) {
   const decodeKey = Schema.decodeUnknownSync(Schema.Tuple([EnvironmentId, BotId, Schema.String]));
   const revisionedUrl = makeRevisionedAssetUrlFamily(input.createUrl);
   const family = Atom.family((key: string) => {
     const [environmentId, botId, updatedAt] = decodeKey(JSON.parse(key));
-    const target: BotPhotoTarget = { environmentId, botId, updatedAt };
     const query = revisionedUrl({
       environmentId,
       input: { resource: { _tag: "bot-avatar", botId, thumbnail: true } },
       revision: updatedAt,
     });
-    const image = Atom.make((get) => {
-      const result = get(query);
-      const connection = get(input.preparedConnection(environmentId));
-      const state = assetUrlStateFromResult(
-        // Being asked again after the bot changed: this URL may name the picture before it.
-        result.waiting ? AsyncResult.initial(true) : result,
-        Option.isSome(connection) ? connection.value.httpBaseUrl : null,
-      );
-      const url = state._tag === "Success" ? state.url : null;
-      return Effect.promise((signal) => input.imageCache.resolve(target, url, signal));
-    }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
-    return Atom.make(
-      (get): string | null =>
-        AsyncResult.getOrElse(get(image), () => input.imageCache.peek(target)) ??
-        // A picture the cache cannot keep stays on screen while its URL is renewed.
-        Option.getOrNull(get.self<string | null>()),
-    ).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
+    return keptImageUrlAtom(input, { environmentId, botId, updatedAt }, query);
   });
   return (target: BotPhotoTarget) =>
     family(JSON.stringify([target.environmentId, target.botId, target.updatedAt]));
+}
+
+/** A space's picture. Another picture is another atom, so none ever shows in place of the next. */
+export function createSpaceImageUrlAtomFamily(input: KeptImageInput) {
+  const decodeKey = Schema.decodeUnknownSync(Schema.Tuple([EnvironmentId, SpaceImage]));
+  const family = Atom.family((key: string) => {
+    const [environmentId, spaceImage] = decodeKey(JSON.parse(key));
+    const query = input.createUrl({
+      environmentId,
+      input: { resource: { _tag: "space-image", image: spaceImage } },
+    });
+    return keptImageUrlAtom(input, { environmentId, spaceImage }, query);
+  });
+  return (target: SpaceImageTarget) =>
+    family(JSON.stringify([target.environmentId, target.spaceImage]));
 }

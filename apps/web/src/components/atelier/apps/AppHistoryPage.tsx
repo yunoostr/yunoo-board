@@ -98,7 +98,7 @@ function ClearHistoryDialog(props: {
   );
 }
 
-function HistoryBody(props: {
+export function HistoryBody(props: {
   readonly environmentId: EnvironmentId;
   readonly search: AppHistorySearch;
   readonly onSearch: (search: AppHistorySearch) => void;

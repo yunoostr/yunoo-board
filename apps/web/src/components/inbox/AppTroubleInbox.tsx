@@ -35,7 +35,7 @@ function TroubleIcon(props: { readonly className: string }) {
 }
 
 /** What happened, and what it stops, in the same words in the list and once opened. */
-function useTroubleText({ environmentId, item }: EnvironmentAppTrouble) {
+export function useTroubleText({ environmentId, item }: EnvironmentAppTrouble) {
   const gt = useGT();
   const names = useNamesText();
   const without = useWithoutText();
@@ -104,7 +104,10 @@ export function AppTroubleRow(props: {
   );
 }
 
-function Reconnect(props: { readonly environmentId: EnvironmentId; readonly lost: LostApp }) {
+export function Reconnect(props: {
+  readonly environmentId: EnvironmentId;
+  readonly lost: LostApp;
+}) {
   const gt = useGT();
   const { connections } = useAppEntryPoints();
   const { environmentId, lost } = props;
@@ -139,7 +142,7 @@ function Reconnect(props: { readonly environmentId: EnvironmentId; readonly lost
   );
 }
 
-function PauseActions(props: {
+export function PauseActions(props: {
   readonly environmentId: EnvironmentId;
   readonly at: string;
   readonly onSent: () => void;
