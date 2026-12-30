@@ -1,8 +1,9 @@
 # Design
 
 A design file is a tree of elements (pages, frames, shapes, text) that a person and an agent draw in
-together. It stays hidden behind the `designEnabled` server setting: while it is off, the server
-refuses every read and every change. The format is in
+together. It is on unless someone turns it off in Settings, Labs (`designEnabled`): while it is off, the
+server refuses every read and every change. A client looks at the server's `design` capability first,
+since a server from before Design does not send the setting. The format is in
 [`design.ts`](../../packages/contracts/src/design.ts), the service in
 [`DesignFiles.ts`](../../apps/server/src/design/DesignFiles.ts).
 

@@ -173,6 +173,33 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     ),
   );
 
+  it.effect.each([
+    { who: "someone who never touched it", choice: undefined, isOn: true },
+    { who: "someone who turned it off", choice: false, isOn: false },
+    { who: "someone who turned it on", choice: true, isOn: true },
+  ])("shows Design to $who, after a restart too: $isOn", ({ choice, isOn }) =>
+    Effect.gen(function* () {
+      const read = Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        return (yield* service.getSettings).designEnabled;
+      });
+      // Another setting is saved too, which writes the file again.
+      const saved = yield* Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        const { settingsPath } = yield* ServerConfig.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        if (choice !== undefined) yield* service.updateSettings({ designEnabled: choice });
+        yield* service.updateSettings({ defaultAutoPull: true });
+        assert.strictEqual(yield* read, isOn);
+        return yield* fs.readFileString(settingsPath);
+      }).pipe(Effect.provide(layerServerSettings()));
+      const later = yield* read.pipe(
+        Effect.provide(layerServerSettings(undefined, undefined, saved)),
+      );
+      assert.strictEqual(later, isOn);
+    }),
+  );
+
   it.effect("has thread groups on for someone who had turned them off, and keeps them on", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
