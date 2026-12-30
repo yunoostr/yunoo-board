@@ -51,7 +51,7 @@ export function PencilBar({
           >
             <span
               aria-hidden
-              className="rounded-full bg-current"
+              className="shrink-0 rounded-full bg-current"
               style={{ width: each, height: each }}
             />
           </Toggle>
