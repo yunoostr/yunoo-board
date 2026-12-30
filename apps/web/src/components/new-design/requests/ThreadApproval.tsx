@@ -218,7 +218,7 @@ export function ThreadApproval({
           )}
         </>
       ) : (
-        <AppCallDetails card={card} author={words.author} />
+        <AppCallDetails card={card} writer={name} />
       )}
       {error === null ? null : (
         <div className="px-3.5 pb-2.5">
