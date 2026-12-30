@@ -1,5 +1,4 @@
-import type { BotMood } from "@yunoo/client-runtime/state/botStatus";
-import { latestBotMessage } from "@yunoo/client-runtime/state/botStatus";
+import { type BotMood, botThreads, latestBotMessage } from "@yunoo/client-runtime/state/botStatus";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
@@ -8,7 +7,7 @@ import { type ReactNode, useId, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { botThreads, useSkillLibrary } from "~/state/bots";
+import { useSkillLibrary } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
 import { type NewBotProps, useNewBot } from "../../bots/useNewBot";
 import { useBotMood } from "../../sidebar/useBotMood";

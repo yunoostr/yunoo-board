@@ -152,7 +152,7 @@ it("asks where the bot lives only when there are several machines", async () => 
   await using screen = await openPage();
   machines.several = true;
   await screen.getByRole("textbox", { name: "Name" }).fill("Lola");
-  await screen.getByRole("button", { name: "Machine This Mac" }).click();
+  await screen.getByRole("button", { name: "Machine", exact: false }).click();
   await page.getByRole("menuitemradio", { name: "Server" }).click();
   await screen.getByRole("button", { name: "Create Lola" }).click();
   await vi.waitFor(() => expect(commands.create).toHaveBeenCalledTimes(1));

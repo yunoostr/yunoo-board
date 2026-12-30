@@ -62,6 +62,8 @@ const thread = (id: string, title: string) =>
     environmentId: HOME,
     projectId: ProjectId.make("shop"),
     title,
+    source: {},
+    runtime: null,
     latestRun: null,
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
@@ -120,7 +122,7 @@ it("unfolds an exchange to what each bot wrote, and links its thread", async () 
       loaded
     />,
   );
-  const row = screen.getByRole("button", { name: "Is the price right?" });
+  const row = screen.getByRole("button", { name: "Is the price right?", exact: false });
   await expect.element(row).toHaveAttribute("aria-expanded", "false");
   await row.click();
   await expect.element(screen.getByText("I am about to write 24 euros.")).toBeVisible();
@@ -131,7 +133,9 @@ it("unfolds an exchange to what each bot wrote, and links its thread", async () 
   // When its threads began and ended is still there, apart from the mail.
   await screen.getByRole("button", { name: "All types" }).click();
   await page.getByRole("menuitemradio", { name: "Threads started and finished" }).click();
-  await expect.element(screen.getByRole("button", { name: "Price page" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Price page", exact: false }))
+    .toBeVisible();
 });
 
 it("opens on the latest note, and on the index when asked", async () => {
@@ -149,7 +153,7 @@ it("opens on the latest note, and on the index when asked", async () => {
   await expect.element(screen.getByText("An evening class has ten seats.")).toBeVisible();
   // The heading of the file is not said twice.
   expect(screen.getByRole("heading", { name: "Ten seats" }).elements()).toHaveLength(1);
-  await screen.getByRole("button", { name: "No cents" }).click();
+  await screen.getByRole("button", { name: "No cents", exact: false }).click();
   await expect.element(screen.getByText("A price is written without cents.")).toBeVisible();
   await screen.getByRole("button", { name: "The index" }).click();
   const text = screen.getByRole("article", { name: "The index" });
