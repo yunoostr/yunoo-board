@@ -1,7 +1,8 @@
 /** Images in an exported SVG: each file once, wherever it is seen. */
 import type { DesignProps } from "@yunoo/contracts";
+import { boxEdge } from "@yunoo/shared/designShapes";
 
-import { borderRadius, boxEdge, type DesignImagePaint } from "../designPaint";
+import { borderRadius, type DesignImagePaint } from "../designPaint";
 import type { DesignRect, DesignSize } from "../designView";
 import type { DesignImageFile } from "./imageFiles";
 import {

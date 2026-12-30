@@ -4,7 +4,7 @@
  */
 import type { DesignOperation } from "@yunoo/contracts";
 import { isDesignCopy } from "@yunoo/shared/designCopies";
-import { holdsDesignElements } from "@yunoo/shared/designElement";
+import { canHoldDesign } from "@yunoo/shared/designElement";
 
 import { heldBy, placeAt, withGroupsStill } from "../designChanges";
 import { type DesignNode, type DesignTree, isInside, isLocked, placeOf } from "../designTree";
@@ -106,7 +106,7 @@ const canGoInto = (tree: DesignTree, id: string, holder: string): boolean => {
   const element = tree.nodes.get(holder)?.element;
   return (
     element !== undefined &&
-    holdsDesignElements(element.type) &&
+    canHoldDesign(element.type, tree.nodes.get(id)?.element.type ?? "") &&
     !isDesignCopy(element) &&
     !isInside(tree, holder, id) &&
     !isLocked(tree, holder)

@@ -18,10 +18,11 @@ import { BotId } from "./bots.ts";
 
 /**
  * The newest format this version reads and writes: 2 has saved colors and text styles, 3 copies of
- * components. A file takes it with the first of them, so an older app goes on changing the others.
- * Raised only when an older version would misread a file: a server refuses to write a newer format.
+ * components, 4 combinations, 5 notes and lines that bend or hang on elements. A file takes it with the
+ * first of them, so an older app goes on changing the others. Raised only when an older version would
+ * misread a file: a server refuses to write a newer format.
  */
-export const DESIGN_FORMAT = 3;
+export const DESIGN_FORMAT = 5;
 
 export const DESIGN_LIMITS = {
   operations: 500,
@@ -34,6 +35,14 @@ export const DESIGN_LIMITS = {
   depth: 64,
   /** Of one path. */
   pathPoints: 10_000,
+  /** Of what one path is written as, in letters. */
+  pathLength: 200_000,
+  /**
+   * Of one combination: what it holds, and the points of all its shapes. Past the last, what the shapes
+   * make is not worked out.
+   */
+  combinedShapes: 100,
+  combinedPoints: 4_000,
 } as const;
 
 /** An image that goes in a design. The rest is read from its first bytes, before it is decoded. */
@@ -273,6 +282,15 @@ const picture = {
 };
 const { effects, ...placed } = box;
 
+/** `subtract` takes all the others out of the shape at the back; `exclude` keeps what an odd number cover. */
+export const DesignCombineOperation = Schema.Literals([
+  "unite",
+  "subtract",
+  "intersect",
+  "exclude",
+]);
+export type DesignCombineOperation = typeof DesignCombineOperation.Type;
+
 /** The closed list of element types, each with every setting it may have. */
 const PROPS = {
   /** `start` is the screen that a trial opens first. Else it is the first one of the page. */
@@ -315,6 +333,11 @@ const PROPS = {
     ),
   }),
   group: Schema.Struct(box),
+  /**
+   * One shape made of those it holds, which stay as they are and are not drawn themselves. What they
+   * make is worked out by `@yunoo/shared/designCombine` and never written here.
+   */
+  combination: Schema.Struct({ ...box, ...paint, operation: optional(DesignCombineOperation) }),
   rectangle: Schema.Struct({ ...box, ...paint, ...corners }),
   ellipse: Schema.Struct({ ...box, ...paint }),
   /** From the left to the right of its box, whose height is 0. An arrow is a line with an end. */
@@ -323,6 +346,13 @@ const PROPS = {
     strokes: paint.strokes,
     start: optional(lineEnd),
     end: optional(lineEnd),
+    /**
+     * The elements its ends hang on. It then goes from one to the other wherever they are: its own box
+     * only says where an end is without one. See `@yunoo/shared/designArrows`.
+     */
+    from: optional(DesignElementId),
+    to: optional(DesignElementId),
+    curved: optional(Schema.Boolean),
   }),
   polygon: Schema.Struct({
     ...box,
@@ -344,7 +374,10 @@ const PROPS = {
      * written by `@yunoo/shared/designPath`.
      */
     data: optional(
-      Schema.String.check(Schema.isMaxLength(200_000), Schema.isPattern(/^[MLCZ0-9 ,.-]*$/)),
+      Schema.String.check(
+        Schema.isMaxLength(DESIGN_LIMITS.pathLength),
+        Schema.isPattern(/^[MLCZ0-9 ,.-]*$/),
+      ),
     ),
     fillRule: optional(Schema.Literals(["nonzero", "evenodd"])),
   }),
@@ -371,6 +404,8 @@ const PROPS = {
     list: optional(Schema.Literals(["none", "bullet", "number"])),
     /** What grows with the text: its width, its height, or nothing. */
     grow: optional(Schema.Literals(["width", "height", "none"])),
+    /** The color of the note it is written on, which is as tall as the text. */
+    note: optional(OpaqueColor),
   }),
   /** A saved color, for `colorId` to name. Without `dark`, it is the same in dark frames. */
   color: Schema.Struct({ ...name, light: optional(OpaqueColor), dark: optional(OpaqueColor) }),

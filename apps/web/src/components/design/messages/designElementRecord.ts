@@ -7,6 +7,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { toKindScopedComposerContextId } from "@yunoo/shared/composerContextReferences";
+import { isDesignNote } from "@yunoo/shared/designNotes";
 import type { LucideIcon } from "lucide-react";
 
 import { presetIcon } from "../designPresets";
@@ -28,6 +29,7 @@ function nameOf({ props }: DesignElement): string | null {
 }
 
 function lookOf({ type, props }: DesignElement): string | null {
+  if (isDesignNote({ type, props })) return "note";
   if (type === "line" && (props.start === "arrow" || props.end === "arrow")) return "arrow";
   const { preset } = props;
   return type === "frame" && typeof preset === "string" && preset.length <= 40 ? preset : null;
@@ -76,7 +78,7 @@ export function designElementLook({
     order: "a",
     type: elementType,
     version: elementVersion,
-    props: look === "arrow" ? { end: "arrow" } : {},
+    props: look === "arrow" ? { end: "arrow" } : look === "note" ? { note: "" } : {},
   });
   return { icon: elementType === "frame" ? presetIcon(look) : icon, label };
 }

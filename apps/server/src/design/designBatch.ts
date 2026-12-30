@@ -12,7 +12,7 @@ import {
   shownSizes,
 } from "@yunoo/shared/designCopies";
 import {
-  holdsDesignElements,
+  designHoldProblem,
   isDesignElementType,
   patchDesignProps,
 } from "@yunoo/shared/designElement";
@@ -168,7 +168,16 @@ export const planDesignBatch = (input: {
     if (parentId === null) return invalid(`A ${type} goes on a page or into a frame or a group.`);
     const parent = live(parentId);
     if (parent === undefined) return invalid(`There is no element "${parentId}" in this file.`);
-    if (!holdsDesignElements(parent.type)) invalid(`A ${parent.type} cannot hold other elements.`);
+    const problem = designHoldProblem(parent.type, type);
+    if (problem !== null) invalid(problem);
+    if (parent.type === "combination") {
+      const others = [...(children.get(parentId) ?? [])].filter(
+        (other) => other !== id && live(other),
+      );
+      if (others.length >= DESIGN_LIMITS.combinedShapes) {
+        invalid(`A combination holds ${DESIGN_LIMITS.combinedShapes} shapes at most.`);
+      }
+    }
     let level = depth;
     for (let at: DesignNode | undefined = parent; at !== undefined; level++) {
       if (at.id === id) invalid(`"${id}" cannot go inside itself.`);

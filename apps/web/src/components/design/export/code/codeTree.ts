@@ -3,6 +3,7 @@
  * the canvas's own component drew, so nothing is drawn a second time here. What a frame lays out then
  * takes the rules of CSS in the place of the places they gave.
  */
+import { isRoutedLine } from "@yunoo/shared/designArrows";
 import { autoLayoutOf, designLayoutCss, designSizeCss } from "@yunoo/shared/designLayout";
 
 import { PAGE_SPACE, placeIn, uprightAround } from "../../designGeometry";
@@ -272,13 +273,17 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
     ),
   });
 
+  /** The layout that places an element. A line that hangs on others is over it. */
+  const layoutOver = (element: DesignNode["element"]) =>
+    isRoutedLine(element) ? null : autoLayoutOf(holders.get(element.id)?.element);
+
   let hasFixedParts = false;
   /**
    * Of an element that leaves nothing to see, code has the room it takes in a frame that lays it out,
    * and none of its words.
    */
   const roomOf = ({ element, box, outline }: DesignNode): CodeTag | null => {
-    const holder = autoLayoutOf(holders.get(element.id)?.element);
+    const holder = layoutOver(element);
     if (holder === null) return null;
     const isPutWhole = element.type === "group" || box.rotation !== 0;
     const room = isPutWhole ? uprightAround(placeIn(PAGE_SPACE, outline)) : box;
@@ -290,8 +295,7 @@ export function codeTree(drawing: PreparedDrawing): DesignCode {
   };
 
   const elementTag = (element: Element, node: DesignNode): CodeTag => {
-    const holder = holders.get(node.element.id);
-    const around = autoLayoutOf(holder?.element);
+    const around = layoutOver(node.element);
     const own = autoLayoutOf(node.element);
     const isTop = node === top;
     const { element: said, box } = node;

@@ -119,6 +119,28 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       }),
     ),
   ],
+  combinations: [
+    board("combinations"),
+    element("a", "combination", "combinations", {
+      ...at(20, 20, 120, 120),
+      operation: "subtract",
+      rotation: 20,
+      fills: { base: gradient("linear", { x: 0, y: 0 }, { x: 1, y: 1 }, ["#ff8800", "#5522cc"]) },
+      strokes: stroke("#112233", 3),
+    }),
+    element("sun", "ellipse", "a", { ...at(0, 0, 120, 120), fills: fill("#00ff00") }),
+    element("wave", "rectangle", "a", { ...at(-10, 60, 90, 30), rotation: 12, radius: round(8) }),
+    // One inside another, with a hole.
+    element("bb", "combination", "combinations", {
+      operation: "exclude",
+      fills: fill("#1c7a5a"),
+      effects: { base: shadow("a0", 4, 6, 8, "#00000060") },
+    }),
+    element("star", "star", "bb", at(170, 40, 110, 110)),
+    element("in", "combination", "bb", { operation: "unite" }),
+    element("one", "ellipse", "in", at(200, 70, 30, 40)),
+    element("two", "ellipse", "in", at(215, 80, 35, 30)),
+  ],
   // Lines of whole pixels: a file and a page round the others apart.
   lists: [
     board("lists", at(20, 20, 300, 260)),
@@ -518,6 +540,40 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       ...at(0, 0, 50, 50),
       fills: fill("#ff0000"),
       hidden: true,
+    }),
+  ],
+  // Lines go where the boxes are, whatever place they have of their own.
+  notes: [
+    board("notes"),
+    element("a", "text", "notes", {
+      ...at(14, 14, 110, 104),
+      ...words("Ask the baker first", { fontSize: 14, lineHeight: 1.4, grow: "height" }),
+      note: "#f6d978",
+    }),
+    element("bb", "rectangle", "notes", {
+      ...at(190, 30, 80, 50),
+      fills: fill("#ffffff"),
+      strokes: stroke("#112233", 2),
+    }),
+    element("ccc", "ellipse", "notes", { ...at(180, 130, 90, 50), fills: fill("#ffb400") }),
+    element("dddd", "line", "notes", {
+      from: "a",
+      to: "bb",
+      end: "arrow",
+      strokes: stroke("#112233", 2),
+    }),
+    element("eeeee", "line", "notes", {
+      from: "a",
+      to: "ccc",
+      start: "arrow",
+      end: "arrow",
+      curved: true,
+      strokes: stroke("#0b5c5c", 3),
+    }),
+    element("ffffff", "line", "notes", {
+      from: "bb",
+      to: "ccc",
+      strokes: stroke("#ff5a46", 2, { style: "dashed" }),
     }),
   ],
   layers: [

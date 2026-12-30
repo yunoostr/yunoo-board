@@ -1,8 +1,8 @@
+import { boxPath } from "@yunoo/shared/designShapes";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   boxBackground,
-  boxPath,
   castShadows,
   effectStyle,
   inkAround,

@@ -1,4 +1,5 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { cornerRadii, DESIGN_CORNERS, type DesignCorner } from "@yunoo/shared/designShapes";
 import { useGT } from "gt-react";
 import { ScanIcon, SquareRoundCornerIcon } from "lucide-react";
 import { useState } from "react";
@@ -7,7 +8,6 @@ import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 import { DesignNumberField, readNumber } from "../DesignFields";
-import { cornerRadii, DESIGN_CORNERS, type DesignCorner } from "../designPaint";
 
 /** The icon has its round corner at the top right. */
 const TURNS: Readonly<Record<DesignCorner, string>> = {
