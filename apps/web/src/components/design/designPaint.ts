@@ -4,6 +4,7 @@
  */
 import type { DesignProps } from "@yunoo/contracts";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
+import { cornerRadii, DESIGN_CORNERS } from "@yunoo/shared/designShapes";
 
 import { type DesignPoint, type DesignRect, type DesignSize, grown } from "./designView";
 import { type DesignImageFit, fitOf } from "./images/imageLayout";
@@ -300,69 +301,13 @@ export const strokesOf = (strokes: Json | undefined): ReadonlyArray<DesignStroke
         ];
   });
 
-const CORNERS = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
-export type DesignCorner = (typeof CORNERS)[number];
-export const DESIGN_CORNERS: ReadonlyArray<DesignCorner> = CORNERS;
-export const cornerRadii = (corners: Json | undefined): Readonly<Record<DesignCorner, number>> => {
-  const of = (corner: DesignCorner) => (isSettings(corners) ? numberOr(corners[corner], 0) : 0);
-  return {
-    topLeft: of("topLeft"),
-    topRight: of("topRight"),
-    bottomRight: of("bottomRight"),
-    bottomLeft: of("bottomLeft"),
-  };
-};
 export const borderRadius = (corners: Json | undefined): string | undefined => {
   const radii = cornerRadii(corners);
-  return CORNERS.some((corner) => radii[corner] > 0)
-    ? CORNERS.map((corner) => px(radii[corner])).join(" ")
+  return DESIGN_CORNERS.some((corner) => radii[corner] > 0)
+    ? DESIGN_CORNERS.map((corner) => px(radii[corner])).join(" ")
     : undefined;
 };
 
-/** From the top left one, clockwise. As CSS does, those that do not fit on a side shrink together. */
-export function fittedRadii({ width, height }: DesignSize, corners: Json | undefined) {
-  const radii = cornerRadii(corners);
-  const { topLeft, topRight, bottomRight, bottomLeft } = radii;
-  const share = Math.min(
-    1,
-    ...[
-      [width, topLeft + topRight],
-      [width, bottomLeft + bottomRight],
-      [height, topLeft + bottomLeft],
-      [height, topRight + bottomRight],
-    ].map(([side, taken]) => (taken! > 0 ? side! / taken! : 1)),
-  );
-  return CORNERS.map((corner) => radii[corner] * share) as [number, number, number, number];
-}
-
-/** The edge of a box with round corners, `out` units outside it: a stroke is centered on that. */
-export function boxPath(size: DesignSize, corners: Json | undefined, out: number) {
-  const { width, height } = size;
-  const [a, b, c, d] = fittedRadii(size, corners).map((radius) =>
-    radius === 0 ? 0 : Math.max(0, radius + out),
-  ) as [number, number, number, number];
-  // A stroke wider than the box, held inside it, has its middle where the sides meet.
-  const [left, right] = out < -width / 2 ? [width / 2, width / 2] : [-out, width + out];
-  const [top, bottom] = out < -height / 2 ? [height / 2, height / 2] : [-out, height + out];
-  const arc = (radius: number, x: number, y: number) =>
-    radius === 0 ? "" : `A${radius},${radius} 0 0 1 ${x},${y}`;
-  return [
-    `M${left + a},${top}`,
-    `L${right - b},${top}${arc(b, right, top + b)}`,
-    `L${right},${bottom - c}${arc(c, right - c, bottom)}`,
-    `L${left + d},${bottom}${arc(d, left, bottom - d)}`,
-    `L${left},${top + a}${arc(a, left + a, top)}Z`,
-  ].join("");
-}
-function ellipsePath({ width, height }: DesignSize, out: number) {
-  const [across, down] = [Math.max(0, width / 2 + out), Math.max(0, height / 2 + out)];
-  const [left, right, y] = [width / 2 - across, width / 2 + across, height / 2];
-  const half = (x: number) => `A${across},${down} 0 0 1 ${x},${y}`;
-  return `M${left},${y}${half(right)}${half(left)}Z`;
-}
-/** The edge of whatever CSS draws as a box, `out` units outside it. */
-export const boxEdge = (type: string, size: DesignSize, corners: Json | undefined, out = 0) =>
-  type === "ellipse" ? ellipsePath(size, out) : boxPath(size, corners, out);
 /** How far from the edge the middle of a stroke is. */
 export const outsideOf = ({ width, align }: DesignStroke) =>
   align === "center" ? 0 : align === "outside" ? width / 2 : -width / 2;
@@ -495,7 +440,11 @@ export function effectStyle(
 }
 /** Whether an element of this type has an inside to see through. */
 export const paintsBehind = (type: string) =>
-  isDesignBox(type) || type === "polygon" || type === "star" || type === "path";
+  isDesignBox(type) ||
+  type === "polygon" ||
+  type === "star" ||
+  type === "path" ||
+  type === "combination";
 
 /** Past three deviations of its Gaussian, a blur leaves nothing to see. */
 const reachOfShadow = ({ blur, spread }: { readonly blur: number; readonly spread: number }) =>

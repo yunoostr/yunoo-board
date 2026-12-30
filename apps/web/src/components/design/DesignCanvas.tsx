@@ -21,6 +21,8 @@ import { isEditableFocused } from "~/lib/editableFocus";
 import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
 
+import { nodeAt } from "./combine/combinedNode";
+import { CombinedOutlines } from "./combine/CombinedOutlines";
 import { DesignCursors } from "./cursor/DesignCursors";
 import type { DesignCameraStore } from "./designCameras";
 import {
@@ -363,7 +365,11 @@ export function DesignCanvas({
   }, [ref, camera]);
 
   const under = (view: DesignCamera, point: DesignPoint) =>
-    tree === null ? [] : nodesAt(tree.top, point, REACH / view.zoom);
+    tree === null
+      ? []
+      : nodesAt(tree.top, point, REACH / view.zoom, (id) =>
+          selectedIds.some((each) => each !== id && isInside(tree, each, id)),
+        );
   const picked = (view: DesignCamera, event: PointerEvent | MouseEvent, point: DesignPoint) => {
     const label = event.target instanceof Element && event.target.closest("[data-design-label]");
     if (tree === null) return null;
@@ -448,7 +454,7 @@ export function DesignCanvas({
         const [node] = movable(now, ids);
         const gradient = node === undefined || fillId === null ? null : gradientIn(node, fillId);
         if (node === undefined || fillId === null || gradient === null) return NO_GESTURE;
-        const place = placeOf(now, node);
+        const place = outlinePlace(now, node);
         const still = pointOfShare(place, gradient[grip.end === "from" ? "to" : "from"]);
         const { x, y } = shareOfPoint(place, lineEndAt(still, point, shift));
         const moved = { fills: { [fillId]: { [grip.end]: { x, y } } } };
@@ -918,7 +924,7 @@ export function DesignCanvas({
           {landing?.held.map(({ node, place: at }) => (
             <DesignShape
               key={`held ${node.element.id}`}
-              node={{ ...node, box: boxAt(PAGE_SPACE, at) }}
+              node={nodeAt(node, boxAt(PAGE_SPACE, at))}
               writingId={null}
             />
           ))}
@@ -968,6 +974,7 @@ export function DesignCanvas({
             area !== undefined ? null : (
               <DesignLayoutSpaces tree={drawnTree} node={only} zoom={region.zoom} />
             )}
+            {drawnTree === null ? null : <CombinedOutlines tree={drawnTree} selected={selected} />}
             <DesignSelection
               place={place}
               isLine={isLine}

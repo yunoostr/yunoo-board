@@ -33,6 +33,15 @@ export const DESIGN_LIMITS = {
   depth: 64,
   /** Of one path. */
   pathPoints: 10_000,
+  /** Of what one path is written as, in letters. */
+  pathLength: 200_000,
+  /**
+   * Of one combination: what it holds, the points of all its shapes, and how often these cross. Past
+   * the last two, what the shapes make is not worked out.
+   */
+  combinedShapes: 100,
+  combinedPoints: 4_000,
+  combinedCrossings: 1_000,
 } as const;
 
 /** An image that goes in a design. The rest is read from its first bytes, before it is decoded. */
@@ -206,6 +215,15 @@ const corners = {
 };
 const lineEnd = Schema.Literals(["none", "arrow"]);
 
+/** `subtract` takes all the others out of the shape at the back; `exclude` keeps what an odd number cover. */
+export const DesignCombineOperation = Schema.Literals([
+  "unite",
+  "subtract",
+  "intersect",
+  "exclude",
+]);
+export type DesignCombineOperation = typeof DesignCombineOperation.Type;
+
 /**
  * The closed list of element types, each with every setting it may have. `component` and `instance`
  * are set aside for later: no other meaning may be given to these names.
@@ -240,6 +258,11 @@ const PROPS = {
     ),
   }),
   group: Schema.Struct(box),
+  /**
+   * One shape made of those it holds, which stay as they are and are not drawn themselves. What they
+   * make is worked out by `@yunoo/shared/designCombine` and never written here.
+   */
+  combination: Schema.Struct({ ...box, ...paint, operation: optional(DesignCombineOperation) }),
   rectangle: Schema.Struct({ ...box, ...paint, ...corners }),
   ellipse: Schema.Struct({ ...box, ...paint }),
   /** From the left to the right of its box, whose height is 0. An arrow is a line with an end. */
@@ -269,7 +292,10 @@ const PROPS = {
      * written by `@yunoo/shared/designPath`.
      */
     data: optional(
-      Schema.String.check(Schema.isMaxLength(200_000), Schema.isPattern(/^[MLCZ0-9 ,.-]*$/)),
+      Schema.String.check(
+        Schema.isMaxLength(DESIGN_LIMITS.pathLength),
+        Schema.isPattern(/^[MLCZ0-9 ,.-]*$/),
+      ),
     ),
     fillRule: optional(Schema.Literals(["nonzero", "evenodd"])),
   }),

@@ -7,7 +7,11 @@ import {
   isLaidOutWithin,
   layOutDesign,
 } from "@yunoo/shared/designLayout";
+import { isDesignGroup } from "@yunoo/shared/designElement";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
+import { shapeCorners } from "@yunoo/shared/designShapes";
+
+import { type CombinedNode, combinedNode, nodeAt } from "./combine/combinedNode";
 
 import {
   type DesignBox,
@@ -19,9 +23,7 @@ import {
   PAGE_SPACE,
   placeIn,
   plus,
-  polygonPoints,
   spaceInside,
-  starPoints,
   turned,
   uprightAround,
 } from "./designGeometry";
@@ -59,6 +61,8 @@ export interface DesignNode {
   readonly ink: DesignRect;
   /** A frame that hides what goes past its edges. One that has nothing to hide does not say so. */
   readonly clips: boolean;
+  /** What a combination draws in its place. What it holds is not drawn. */
+  readonly combined?: CombinedNode;
 }
 
 export interface DesignTree {
@@ -72,11 +76,8 @@ export interface DesignTree {
 const numberOr = (value: DesignProps[string] | undefined, other: number) =>
   typeof value === "number" ? value : other;
 
-/** The settings of a polygon and of a star, for an element that does not say. */
 export const cornersOf = ({ type, props }: DesignElement, size: DesignSize) =>
-  type === "star"
-    ? starPoints(numberOr(props.points, 5), numberOr(props.innerRadius, 0.4), size)
-    : polygonPoints(numberOr(props.sides, 6), size);
+  shapeCorners(type, props, size);
 
 const boxOf = (element: DesignElement, children: ReadonlyArray<DesignNode>): DesignBox => {
   const { type, props } = element;
@@ -134,6 +135,9 @@ function makeNode(
   children: ReadonlyArray<DesignNode>,
   given: DesignRect | undefined,
 ): DesignNode {
+  if (element.type === "combination") {
+    return combinedNode(element, children, (path) => makeNode(path, [], undefined), outside);
+  }
   const box =
     given === undefined
       ? boxOf(element, children)
@@ -166,7 +170,7 @@ function makeNode(
 
 /** What keeps its own size and is put with all of it in the room it takes: a group, what is turned. */
 const isPutWhole = ({ type, props }: DesignElement) =>
-  type === "group" || numberOr(props.rotation, 0) !== 0;
+  isDesignGroup(type) || numberOr(props.rotation, 0) !== 0;
 
 /** The node of an element that its frame puts elsewhere than its settings say. */
 function putAt(node: DesignNode, to: DesignPoint): DesignNode {
@@ -178,8 +182,7 @@ function putAt(node: DesignNode, to: DesignPoint): DesignNode {
   const moved = <Rect extends DesignRect>(rect: Rect): Rect => ({ ...rect, ...plus(rect, by) });
   const { box, outline, extent, ink } = node;
   const put = {
-    ...node,
-    box: moved(box),
+    ...nodeAt(node, moved(box)),
     outline: moved(outline),
     extent: moved(extent),
     ink: moved(ink),
@@ -349,7 +352,9 @@ const hitsPath = (element: DesignElement, box: DesignBox, at: DesignPoint, reach
   return isInPath(inside, fillRule === "evenodd" ? "evenodd" : "nonzero", at);
 };
 
-const hits = ({ element, box }: DesignNode, at: DesignPoint, reach: number) => {
+const hits = (node: DesignNode, point: DesignPoint, reach: number) => {
+  const { element, box } = node.combined?.node ?? node;
+  const at = into(box, point);
   const { width, height } = box;
   const inside = { x: 0, y: 0, width, height };
   const spot = { ...at, width: 0, height: 0 };
@@ -368,19 +373,22 @@ const hits = ({ element, box }: DesignNode, at: DesignPoint, reach: number) => {
 
 /**
  * What is under a point, from what the page holds to the element on top. `reach` is how far from a
- * thin or tiny element a click still counts, in units of the page.
+ * thin or tiny element a click still counts, in units of the page. The shapes of a combination are found
+ * where it shows, or anywhere once it `isEntered`.
  */
 export function nodesAt(
   nodes: ReadonlyArray<DesignNode>,
   point: DesignPoint,
   reach: number,
+  isEntered: (id: string) => boolean = () => false,
 ): ReadonlyArray<DesignNode> {
   for (const node of nodes.toReversed()) {
     if (node.element.props.hidden === true) continue;
     const at = into(node.box, point);
-    const isHit = hits(node, at, reach);
-    if (isHit || !node.clips) {
-      const deeper = nodesAt(node.children, at, reach);
+    const isHit = hits(node, point, reach);
+    const isOpen = node.combined === undefined ? !node.clips : isEntered(node.element.id);
+    if (isHit || isOpen) {
+      const deeper = nodesAt(node.children, at, reach, isEntered);
       if (deeper.length > 0) return [node, ...deeper];
     }
     if (isHit && node.element.type !== "group") return [node];
@@ -394,7 +402,7 @@ export function pickedNode(
   under: ReadonlyArray<DesignNode>,
   selected: ReadonlyArray<string>,
 ): DesignNode | null {
-  const group = under.find(({ element }) => element.type === "group");
+  const group = under.find(({ element }) => isDesignGroup(element.type));
   const isEntered =
     group !== undefined &&
     selected.some((id) => id !== group.element.id && isInside(tree, id, group.element.id));

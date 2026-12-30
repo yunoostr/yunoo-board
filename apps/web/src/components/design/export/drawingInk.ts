@@ -1,4 +1,6 @@
 /** Where the parts of a drawing leave something to see, and which of them do. */
+import { fittedRadii } from "@yunoo/shared/designShapes";
+
 import {
   type DesignSpace,
   minus,
@@ -15,7 +17,6 @@ import {
   effectsAround,
   effectsOf,
   effectStyle,
-  fittedRadii,
   isDesignBox,
   outsideOf,
   strokesOf,

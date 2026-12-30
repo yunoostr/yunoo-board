@@ -27877,5 +27877,17 @@
   "634863d2483d9403": "As imagens ou fontes dela estão em outro servidor. Adicione-as a este design a partir dos arquivos.",
   "be353890eb8746ad": ["Este design já tem ", ["size"], " MB de arquivos, o máximo possível."],
   "a038e89e8d13c225": "Adicionando arquivos…",
-  "d59de055dc5eea90": "O texto de destino foi excluído ou não pode mais ser alterado. Adicione a fonte de novo."
+  "d59de055dc5eea90": "O texto de destino foi excluído ou não pode mais ser alterado. Adicione a fonte de novo.",
+  "8d3351f5a9cea365": "Forma combinada",
+  "75e6ec430dafba38": "Unir",
+  "a2231c4c9475e8a7": "Subtrair",
+  "0219a0a3c95db7fa": "Intersectar",
+  "c9299e142f810b29": "Excluir",
+  "4a0831c4f61a2121": "Estas formas são complexas demais para combinar. Elas aparecem uma sobre a outra, e nenhuma se perde.",
+  "0262e0086f40c2de": "Assim não sobra nada destas formas. Elas continuam nas camadas.",
+  "8a5e7118d9008f59": "O resultado tem pontos demais para virar um só traçado.",
+  "4c92504a9c207b8c": "Combinar",
+  "659c9f147d22b2d3": "Como as formas se combinam",
+  "e80253f315ff42d9": "Estas formas são complexas demais para combinar.",
+  "3b96a71c6b2d5d46": "Achatar em um só traçado"
 }

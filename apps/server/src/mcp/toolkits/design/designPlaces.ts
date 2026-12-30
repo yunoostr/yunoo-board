@@ -3,7 +3,7 @@
  * or back. The server cannot measure a text: it takes the size the screen saved, or estimates it.
  */
 import { DesignElementId, type DesignElement, type DesignOperation } from "@yunoo/contracts";
-import { patchDesignProps } from "@yunoo/shared/designElement";
+import { isDesignGroup, patchDesignProps } from "@yunoo/shared/designElement";
 import {
   autoLayoutOf,
   type DesignAutoLayout,
@@ -31,7 +31,7 @@ const numberOr = (value: DesignElement["props"][string] | undefined, other: numb
   typeof value === "number" ? value : other;
 const isShown = ({ props }: DesignElement) => props.hidden !== true;
 const isPutWhole = ({ type, props }: DesignElement) =>
-  type === "group" || numberOr(props.rotation, 0) !== 0;
+  isDesignGroup(type) || numberOr(props.rotation, 0) !== 0;
 
 /** Around all of `rects`. */
 const around = (rects: ReadonlyArray<DesignLayoutRect>): DesignLayoutRect => {
@@ -68,7 +68,7 @@ const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
   function uprightOf(element: DesignElement): DesignLayoutRect {
     const { x, y, width = 0, height = 0 } = boxOf(element);
     const { type, props } = element;
-    const held = type === "group" ? tree.childrenOf(element.id).map(upright) : [];
+    const held = isDesignGroup(type) ? tree.childrenOf(element.id).map(upright) : [];
     const size =
       type === "line"
         ? { width, height: 0 }
@@ -81,7 +81,7 @@ const placesOf = (tree: DesignTree, estimate = estimatedSize) => {
     const inside = held.length > 0 ? around(held) : { x: 0, y: 0, ...size };
     const angle = (numberOr(props.rotation, 0) * Math.PI) / 180;
     if (angle === 0) return { ...inside, x: x + inside.x, y: y + inside.y };
-    const own = type === "group" && size.width === 0 ? around([inside, NOTHING]) : size;
+    const own = isDesignGroup(type) && size.width === 0 ? around([inside, NOTHING]) : size;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const middle = { x: own.width / 2, y: own.height / 2 };
     const corners = [inside.x, inside.x + inside.width].flatMap((across) =>

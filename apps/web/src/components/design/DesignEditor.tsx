@@ -53,9 +53,11 @@ import { cn, randomUUID } from "~/lib/utils";
 
 import { useDesignCommenting } from "./comments/useDesignCommenting";
 import type { DesignReview } from "./comments/useDesignReview";
+import { CombineFields } from "./combine/CombineFields";
 import { DesignCanvas, type DesignCanvasProps, type DesignTool } from "./DesignCanvas";
 import {
   allBeside,
+  canHoldTogether,
   deleteAll,
   groupsIn,
   holdTogether,
@@ -459,6 +461,7 @@ export function DesignEditor({
     canEdit,
     hasSelection: chosen.length > 0,
     canChange: changeable.length > 0,
+    canHold: tree !== null && canHoldTogether(tree, selectedIds),
     canUngroup: tree !== null && groupsIn(tree, selectedIds).length > 0,
     isLocked: tree !== null && isAll(tree, selectedIds, "locked"),
     isHidden: tree !== null && isAll(tree, selectedIds, "hidden"),
@@ -687,6 +690,15 @@ export function DesignEditor({
         {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
         ) : null}
+        <CombineFields
+          tree={tree}
+          ids={selectedIds}
+          selected={selected}
+          revision={revision}
+          disabled={!canChangeSelected}
+          onChange={changeTogether}
+          onSelect={(id) => setSelection([id])}
+        />
         {selected?.element.type === "path" ? (
           <PenFields
             pen={pen}

@@ -27437,5 +27437,17 @@
   "634863d2483d9403": "Its images or fonts are on another server. Add them to this design from their files.",
   "be353890eb8746ad": ["This design already holds ", ["size"], " MB of files, the most it can."],
   "a038e89e8d13c225": "Adding files…",
-  "d59de055dc5eea90": "The text it was for was deleted, or can no longer be changed. Add the font again."
+  "d59de055dc5eea90": "The text it was for was deleted, or can no longer be changed. Add the font again.",
+  "8d3351f5a9cea365": "Combined shape",
+  "75e6ec430dafba38": "Unite",
+  "a2231c4c9475e8a7": "Subtract",
+  "0219a0a3c95db7fa": "Intersect",
+  "c9299e142f810b29": "Exclude",
+  "4a0831c4f61a2121": "These shapes are too complex to combine. They are shown one over the other, and none is lost.",
+  "0262e0086f40c2de": "Nothing is left of these shapes this way. They are still in the layers.",
+  "8a5e7118d9008f59": "The result has too many points to become one path.",
+  "4c92504a9c207b8c": "Combine",
+  "659c9f147d22b2d3": "How the shapes combine",
+  "e80253f315ff42d9": "These shapes are too complex to combine.",
+  "3b96a71c6b2d5d46": "Flatten into one path"
 }

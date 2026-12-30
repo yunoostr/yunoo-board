@@ -13,6 +13,7 @@ import {
   ShapesIcon,
   SplineIcon,
   SquareIcon,
+  SquaresUniteIcon,
   StarIcon,
   TypeIcon,
 } from "lucide-react";
@@ -60,6 +61,10 @@ const OTHER_KINDS: Readonly<Record<string, Kind>> = {
   frame: { label: msg("Frame"), icon: FrameIcon },
   text: { label: msg({ context: "an element of a drawing" })`Text`, icon: TypeIcon },
   group: { label: msg({ context: "several elements held together" })`Group`, icon: GroupIcon },
+  combination: {
+    label: msg({ context: "one shape made of several" })`Combined shape`,
+    icon: SquaresUniteIcon,
+  },
   path: { label: msg({ context: "a free shape made of curves" })`Path`, icon: SplineIcon },
   image: { label: msg("Image"), icon: ImageIcon },
 };

@@ -1,5 +1,6 @@
 /** Turning a frame into one that lays out what it holds, and back, and what each element's size follows. */
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { isDesignGroup } from "@yunoo/shared/designElement";
 import {
   autoLayoutOf,
   canFill,
@@ -134,7 +135,7 @@ export function freeFrame(tree: DesignTree, id: string): Operations {
   if (frame === undefined || layout === null) return [];
   const children = frame.children.filter(isShown).flatMap((node) => {
     const { element, box } = node;
-    const isGroup = element.type === "group";
+    const isGroup = isDesignGroup(element.type);
     const settings = isGroup ? (["x", "y"] as const) : (["x", "y", "width", "height"] as const);
     const moved = settings.filter((setting) => box[setting] !== (element.props[setting] ?? 0));
     const { sizing, ...kept } = unstretched(element, stretchedSides(element, layout));

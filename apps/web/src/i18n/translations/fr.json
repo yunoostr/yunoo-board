@@ -28075,5 +28075,17 @@
     " Mo de fichiers, le maximum possible."
   ],
   "a038e89e8d13c225": "Ajout des fichiers…",
-  "d59de055dc5eea90": "Le texte prévu a été supprimé, ou ne peut plus être modifié. Ajoutez la police à nouveau."
+  "d59de055dc5eea90": "Le texte prévu a été supprimé, ou ne peut plus être modifié. Ajoutez la police à nouveau.",
+  "8d3351f5a9cea365": "Forme combinée",
+  "75e6ec430dafba38": "Unir",
+  "a2231c4c9475e8a7": "Soustraire",
+  "0219a0a3c95db7fa": "Croiser",
+  "c9299e142f810b29": "Exclure",
+  "4a0831c4f61a2121": "Ces formes sont trop complexes pour être combinées. Elles sont affichées l’une sur l’autre, et aucune n’est perdue.",
+  "0262e0086f40c2de": "De cette façon, il ne reste rien de ces formes. Elles sont toujours dans les calques.",
+  "8a5e7118d9008f59": "Le résultat a trop de points pour devenir un seul tracé.",
+  "4c92504a9c207b8c": "Combiner",
+  "659c9f147d22b2d3": "Façon de combiner les formes",
+  "e80253f315ff42d9": "Ces formes sont trop complexes pour être combinées.",
+  "3b96a71c6b2d5d46": "Aplatir en un seul tracé"
 }

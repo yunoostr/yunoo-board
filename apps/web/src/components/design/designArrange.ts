@@ -7,6 +7,7 @@
  */
 import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { canHoldDesign, isDesignGroup } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 
 import { type DesignLanding, isAtIndex, landingIn, layoutIndexAt } from "./autolayout/layoutDrag";
@@ -112,7 +113,7 @@ export function placeAround(tree: DesignTree, nodes: Nodes): DesignPlace | null 
 
 /** Several elements, or a group: a new size is one for all they hold, drawn larger or smaller. */
 export const isDrawnToScale = (nodes: Nodes) =>
-  nodes.length > 1 || nodes[0]?.element.type === "group";
+  nodes.length > 1 || isDesignGroup(nodes[0]?.element.type ?? "");
 
 /** Whether something they hold is locked: they can be moved and turned with it, not resized. */
 export const holdsLocked = (nodes: Nodes): boolean =>
@@ -138,7 +139,7 @@ export const asOneBatch = (tree: DesignTree, operations: Operations): Operations
 function withoutEmptied(tree: DesignTree, operations: Operations, seenRevision: number) {
   const after = treeAfter(tree, operations);
   const isEmptied = ({ element, children }: DesignNode): boolean =>
-    element.type === "group" &&
+    isDesignGroup(element.type) &&
     children.length > 0 &&
     (after.nodes.get(element.id)?.children ?? []).every(({ element: { id } }) => {
       const before = tree.nodes.get(id);
@@ -164,7 +165,8 @@ const isLaidOnPage = (tree: DesignTree, { element }: DesignNode) =>
 
 /** A frame laid on the page and what is in a group keep what holds them. */
 const staysPut = (tree: DesignTree, node: DesignNode) =>
-  isLaidOnPage(tree, node) || tree.nodes.get(holderOf(tree, node))?.element.type === "group";
+  isLaidOnPage(tree, node) ||
+  isDesignGroup(tree.nodes.get(holderOf(tree, node))?.element.type ?? "");
 
 export interface DesignGesture {
   readonly operations: Operations;
@@ -466,7 +468,7 @@ export function turnAll(
     nodes.map((node) => {
       const { element, box } = node;
       // Without a size of its own, a turned group moves each time something in it does.
-      const isLoose = element.type === "group" && element.props.width === undefined;
+      const isLoose = isDesignGroup(element.type) && element.props.width === undefined;
       return {
         id: element.id,
         place: turnedAround(placeOf(tree, node), center, degrees),
@@ -666,6 +668,11 @@ export function toggleAll(tree: DesignTree, ids: Ids, setting: "locked" | "hidde
     .map(({ element }) => updateOf(element, { [setting]: isOn ? null : true }));
 }
 
+const typeIn = (tree: DesignTree, holder: string) => tree.nodes.get(holder)?.element.type ?? "page";
+/** Whether they can go into a new group or a new frame, where they are. */
+export const canHoldTogether = (tree: DesignTree, ids: Ids): boolean =>
+  canHoldDesign(typeIn(tree, holderOfAll(tree, movable(tree, ids))), "group");
+
 /** The closest element that holds them all. */
 const holderOfAll = (tree: DesignTree, nodes: Nodes): string => {
   let holder = nodes[0] === undefined ? tree.page : holderOf(tree, nodes[0]);
@@ -682,13 +689,18 @@ const holderOfAll = (tree: DesignTree, nodes: Nodes): string => {
 export function holdTogether(
   tree: DesignTree,
   ids: Ids,
-  made: { readonly id: string; readonly type: "group" | "frame"; readonly props: DesignProps },
+  made: {
+    readonly id: string;
+    readonly type: "group" | "frame" | "combination";
+    readonly props: DesignProps;
+  },
   seenRevision: number,
 ): Operations {
   const nodes = movable(tree, ids);
   const front = nodes.at(-1);
   if (front === undefined) return [];
   const holder = holderOfAll(tree, nodes);
+  if (!canHoldDesign(typeIn(tree, holder), made.type)) return [];
   const space = spaceOf(tree, holder);
   const { x, y, width, height } = boundsOf(rectsIn(tree, space, nodes))!;
   // A frame is on whole units, and cuts nothing of what it takes.
@@ -727,7 +739,7 @@ export function holdTogether(
 
 export const groupsIn = (tree: DesignTree, ids: Ids): Nodes =>
   movable(tree, ids).filter(
-    ({ element, children }) => element.type === "group" && children.length > 0,
+    ({ element, children }) => isDesignGroup(element.type) && children.length > 0,
   );
 
 /** Takes groups away and leaves what they held where it is seen, at their place. */

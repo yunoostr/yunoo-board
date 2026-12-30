@@ -5,12 +5,12 @@
  * show: a part cut away by a frame, a transparent one, the name of a layer.
  */
 import type { DesignProps } from "@yunoo/contracts";
+import { boxEdge } from "@yunoo/shared/designShapes";
 
 import { type DesignBox, PAGE_SPACE } from "../designGeometry";
 import { outlinePath } from "../designOutline";
 import {
   blendOf,
-  boxEdge,
   castShadows,
   dashOf,
   type DesignFlatPaint,

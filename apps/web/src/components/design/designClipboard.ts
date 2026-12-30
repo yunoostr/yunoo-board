@@ -9,7 +9,7 @@ import {
   DesignTarget,
   EnvironmentId,
 } from "@yunoo/contracts";
-import { holdsDesignElements, mergeDesignProps } from "@yunoo/shared/designElement";
+import { holdsDesignElements, isDesignGroup, mergeDesignProps } from "@yunoo/shared/designElement";
 import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -164,7 +164,7 @@ export function pasteDesign(
               ...at,
               rotation: box.rotation,
               // The frame it comes from may have given it another size than its own.
-              ...(root.type !== "group" && { width: box.width, height: box.height }),
+              ...(!isDesignGroup(root.type) && { width: box.width, height: box.height }),
             },
             unstretched(root, stretched),
           ),

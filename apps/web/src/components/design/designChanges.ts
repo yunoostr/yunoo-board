@@ -9,7 +9,7 @@ import {
   type DesignOperation,
   type DesignProps,
 } from "@yunoo/contracts";
-import { patchDesignProps } from "@yunoo/shared/designElement";
+import { isDesignGroup, patchDesignProps } from "@yunoo/shared/designElement";
 import { autoLayoutOf, stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import { type DesignSibling, placeDesignElements } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
@@ -168,7 +168,7 @@ export function placeAll(
     const isUnsaid = (setting: PlaceSetting) =>
       isLeaving &&
       box[setting] !== (element.props[setting] ?? 0) &&
-      !(element.type === "group" && LENGTHS.includes(setting));
+      !(isDesignGroup(element.type) && LENGTHS.includes(setting));
     const changed = PLACE_SETTINGS.filter(
       (setting) =>
         !(isLaidOut && (setting === "x" || setting === "y")) &&
@@ -227,7 +227,7 @@ export function withGroupsStill(
       const before = tree.nodes.get(at);
       if (before === undefined) break;
       const { element, box } = before;
-      if (element.type === "group" && box.rotation !== 0) {
+      if (isDesignGroup(element.type) && box.rotation !== 0) {
         const now = designTree(withDesignOperations(elements, all), tree.page, tree.fonts);
         const after = now.nodes.get(at)?.box ?? box;
         const [was, is] = [spaceInside(PAGE_SPACE, box), spaceInside(PAGE_SPACE, after)];

@@ -29852,5 +29852,17 @@
   "634863d2483d9403": "Jej obrazy lub czcionki są na innym serwerze. Dodaj je do tego projektu z ich plików.",
   "be353890eb8746ad": ["Ten projekt zawiera już ", ["size"], " MB plików, czyli maksimum."],
   "a038e89e8d13c225": "Dodawanie plików…",
-  "d59de055dc5eea90": "Docelowy tekst został usunięty albo nie można go już zmienić. Dodaj czcionkę ponownie."
+  "d59de055dc5eea90": "Docelowy tekst został usunięty albo nie można go już zmienić. Dodaj czcionkę ponownie.",
+  "8d3351f5a9cea365": "Kształt połączony",
+  "75e6ec430dafba38": "Połącz",
+  "a2231c4c9475e8a7": "Odejmij",
+  "0219a0a3c95db7fa": "Część wspólna",
+  "c9299e142f810b29": "Wyklucz",
+  "4a0831c4f61a2121": "Te kształty są zbyt złożone, aby je połączyć. Są pokazane jeden na drugim i żaden nie przepadł.",
+  "0262e0086f40c2de": "W ten sposób nic nie zostaje z tych kształtów. Nadal są na warstwach.",
+  "8a5e7118d9008f59": "Wynik ma zbyt wiele punktów, aby stać się jedną ścieżką.",
+  "4c92504a9c207b8c": "Połącz kształty",
+  "659c9f147d22b2d3": "Sposób łączenia kształtów",
+  "e80253f315ff42d9": "Te kształty są zbyt złożone, aby je połączyć.",
+  "3b96a71c6b2d5d46": "Spłaszcz do jednej ścieżki"
 }

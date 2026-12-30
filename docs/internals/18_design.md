@@ -272,6 +272,30 @@ point, a path being drawn, or one being corrected.
 - **A press first takes the number that was being typed**, which may move the points, and only then
   aims at them.
 
+### Shapes that are combined
+
+A `combination` holds shapes and is drawn as the one shape they make: united, cut out of the one at the
+back, what they have in common, or what an odd number of them cover.
+[`designCombine.ts`](../../packages/shared/src/designCombine.ts) works it out with `path-bool`, and
+[`combine/`](../../apps/web/src/components/design/combine) has the rest.
+
+- **What the shapes make is never in the file.** It would be wrong as soon as someone else, a bot or an
+  undo changed one of them. Each side works it out from the shapes, and the screen keeps it until one
+  of them changes.
+- **It is drawn as a path** (`combinedPath`): `node.combined.node` is that path, under the id of the
+  combination. The canvas, clicks and outlines read it, and an export gets it from `asDrawn`. Nothing
+  that draws knows of combinations.
+- **For the rest it is a group** (`isDesignGroup`): its own box only says what it turns around, it is
+  drawn larger with its shapes, and Ungroup gives them back as they were. The server gives it the edges
+  of all its shapes, which is close enough for what a bot is told.
+- **It holds shapes only**, those `isCombinable` names. Their fill and stroke do not count.
+- **The time goes by how often the curves cross**, not by how many points there are. Past
+  `DESIGN_LIMITS.combinedCrossings`, nothing is worked out: the shapes are shown one over the other and
+  the panel says so. The same happens when the library fails. The library is slowest with the same
+  curve many times over, so sides that lie on each other count too.
+- **Flattening writes that same path in the file** in the place of the combination, so nothing moves on
+  screen.
+
 ### The settings of a text
 
 - **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent

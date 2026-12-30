@@ -1,4 +1,5 @@
 import type { DesignElement, DesignOperation } from "@yunoo/contracts";
+import { isDesignGroup } from "@yunoo/shared/designElement";
 import { useGT } from "gt-react";
 import { MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -19,7 +20,16 @@ import type { DesignSectionProps } from "./style/DesignStyleParts";
 import type { WriteWithFont } from "./fonts/useFontWriter";
 import { DesignTextFields } from "./style/DesignTextFields";
 
-const FILLED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "path", "text"]);
+const FILLED = new Set([
+  "frame",
+  "rectangle",
+  "ellipse",
+  "polygon",
+  "star",
+  "path",
+  "combination",
+  "text",
+]);
 /** Not a text, whose stroke this version does not draw. */
 const STROKED = new Set([
   "frame",
@@ -28,6 +38,7 @@ const STROKED = new Set([
   "polygon",
   "star",
   "path",
+  "combination",
   "line",
   "image",
 ]);
@@ -81,7 +92,7 @@ export function DesignElementFields({
           }}
         />
       ) : null}
-      {type === "group" ? null : (
+      {isDesignGroup(type) ? null : (
         <div className="grid grid-cols-2 gap-2">
           {(["x", "y"] as const).map((axis) => (
             <DesignNumberField
@@ -163,7 +174,7 @@ export function DesignElementFields({
         <DesignFillFields
           {...section}
           {...elements}
-          size={box}
+          size={node.combined?.node.box ?? box}
           onOpenFill={onOpenFill}
           placeOnDrawing={placeOnDrawing}
           images={images}

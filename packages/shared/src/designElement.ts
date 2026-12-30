@@ -27,9 +27,33 @@ const CONTAINERS: ReadonlyArray<string> = [
   "page",
   "frame",
   "group",
+  "combination",
 ] satisfies ReadonlyArray<DesignElementType>;
 /** Whether an element of this type can hold others. One of an unknown type takes no new one. */
 export const holdsDesignElements = (type: string): boolean => CONTAINERS.includes(type);
+
+/** What has an inside that can be combined with another one. */
+const COMBINED: ReadonlyArray<string> = [
+  "rectangle",
+  "ellipse",
+  "polygon",
+  "star",
+  "path",
+  "combination",
+] satisfies ReadonlyArray<DesignElementType>;
+export const isCombinable = (type: string): boolean => COMBINED.includes(type);
+/** Why an element of the type `holder` does not take one of `type`. Null when it does. */
+export const designHoldProblem = (holder: string, type: string): string | null => {
+  if (!holdsDesignElements(holder)) return `A ${holder} cannot hold other elements.`;
+  return holder !== "combination" || isCombinable(type)
+    ? null
+    : `A combination only holds shapes: ${COMBINED.join(", ")}.`;
+};
+export const canHoldDesign = (holder: string, type: string): boolean =>
+  designHoldProblem(holder, type) === null;
+
+/** What is where the elements it holds are, and goes with them: its own box says what it turns around. */
+export const isDesignGroup = (type: string): boolean => type === "group" || type === "combination";
 
 /**
  * JSON Merge Patch (RFC 7396): `null` removes a setting, an object changes only the fields it
