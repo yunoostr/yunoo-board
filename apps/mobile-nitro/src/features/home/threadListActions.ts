@@ -39,7 +39,8 @@ import {
   steadyShellsHoldingEnvironmentIdsAtom,
   threadEnvironment,
 } from "../../state/threads.ts";
-import { alert, chooseOption, confirm, impactHaptic, pickDate, prompt } from "../../ui/uikit.ts";
+import { alert, chooseOption, impactHaptic, pickDate, prompt } from "../../ui/uikit.ts";
+import { askThreadDeletion, removeChosenCopies } from "./threadDeletionAlert.ts";
 import { showThreadUndoNotice } from "./threadUndoNotice.ts";
 
 // apps/mobile's useThreadListActions, as plain functions: Nitro's list rows call them from
@@ -349,15 +350,15 @@ export function archiveThread(thread: Thread) {
 export async function confirmDeleteThread(thread: Thread) {
   const live = liveThread(thread);
   if (!checkPermission(live, m(ACTION_FAILURE_TITLES.delete))) return false;
-  const confirmed = await confirm({
+  const copies = await askThreadDeletion([live], {
     title: m(msg("Delete thread?")),
     message: m(
       msg`“${{ title: live.title }}” will be permanently deleted, including its terminal history.`,
     ),
-    confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-    destructive: true,
   });
-  return confirmed && executeAction("delete", live);
+  if (copies === null || !(await executeAction("delete", live))) return false;
+  void removeChosenCopies(copies);
+  return true;
 }
 
 export async function settleThread(input: Thread) {
@@ -1554,7 +1555,7 @@ export async function confirmDeleteThreads(
   try {
     const count = targets.length;
     const only = count === 1 ? targets[0]! : null;
-    const confirmed = await confirm({
+    const copies = await askThreadDeletion(targets, {
       title:
         only !== null
           ? m(msg("Delete thread?"))
@@ -1581,10 +1582,8 @@ export async function confirmDeleteThreads(
                 },
               )}`,
             ),
-      confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-      destructive: true,
     });
-    if (!confirmed) return new Set();
+    if (copies === null) return new Set();
     const liveTargets = deduplicateLiveThreads(targets);
     const failures: string[] = [];
     const permitted: Thread[] = [];
@@ -1631,6 +1630,7 @@ export async function confirmDeleteThreads(
         failures[0]!,
       );
     }
+    if (deletedKeys.size > 0) void removeChosenCopies(copies);
     return deletedKeys;
   } finally {
     bulkDeleteInFlight = false;

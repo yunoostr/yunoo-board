@@ -8656,12 +8656,6 @@
   "3b890173a6021412": "Atualize o servidor deste ambiente para reordenar as threads ativas.",
   "705d2c620bd5c963": "Thread excluída, mas a navegação falhou",
   "e7948a6f2bea1555": "Falha ao desfazer o arquivamento",
-  "99a1e8b0fadf39c2": "Esta é a única thread vinculada a este worktree:",
-  "82c8341b89d7abbf": "Excluir o worktree também?",
-  "0ee960d023f87dd9": "Esta conexão não pode mais remover worktrees.",
-  "e0cbb5c79ac6b295": "Falha ao excluir o worktree",
-  "3599d3336a5a308f": "Worktree excluído, mas a atualização do status do Git falhou",
-  "172d26ad9ab3c6e3": ["Não foi possível remover ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "1 thread fixada",
   "f61766fb193b1c87": "Falha ao desfazer a desafixação",
   "94a54b6af4ff09a7": "Falha ao desfazer a conclusão",
@@ -26612,13 +26606,45 @@
   "3ba901f36a7bda52": "Nome da camada",
   "d472e3564037cbfc": "Cores do arquivo",
   "213d93dfbe0d5344": "Exportar",
+  "2ffdbc31d20c9409": [
+    "São criados até ",
+    ["count"],
+    " arquivos por vez. Selecione menos elementos, ou um quadro ou grupo que os contenha."
+  ],
+  "37a75ca8fe49dc6e": "Desenhos",
   "d3912a169d8fbb5a": "Prévia da exportação",
+  "4c2f0e92d19e2f5a": "Arquivos a exportar",
+  "99c6b5d64dc872d1": ["Prévia de ", ["name"]],
+  "787e4cd6d0820741": ["Salvos juntos em ", ["name"], "."],
   "6ef73e9e77062285": "Formato",
   "ad8eae2f56c869c7": "Escala",
   "f5b941c80affa265": [["size"], " px"],
+  "49277c5b6e3bb92d": [["size"], " mm"],
+  "08d72354f0d65a6f": [["size"], " pol."],
   "7564358f27f6aa67": "Não foi possível criar a imagem. Tente uma escala menor.",
   "38a9565c53f02086": "Não foi possível criar o arquivo. Tente novamente.",
+  "322723bb4196624b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Exportar ", ["count"], " arquivo"],
+        "other": ["Exportar ", ["count"], " arquivos"]
+      }
+    ]
+  ],
   "9e9b1fbd35fa129a": ["Exportado como ", ["name"]],
+  "b905bee4aeffe2d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arquivo exportado"],
+        "other": [["count"], " arquivos exportados"]
+      }
+    ]
+  ],
+  "f77f8f9abac64faf": "Tamanho do desenho",
   "69e0d636a9f4f1b4": "Isto é grande demais para uma imagem, mesmo em 1×. Exporte como SVG ou selecione uma parte menor.",
   "aac880d486874081": [
     "Isto é grande demais para uma imagem em ",
@@ -26627,19 +26653,36 @@
     ["largest"],
     "×."
   ],
+  "7076425e547de65d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento selecionado está oculto e não gera arquivo."],
+        "other": [["count"], " elementos selecionados estão ocultos e não geram arquivos."]
+      }
+    ]
+  ],
   "7a373bac3a08e738": "Um quadro corta parte do texto. O arquivo contém esse texto por inteiro, até a parte que você não vê.",
   "f81d202c10796b34": "Um SVG não pode desfocar o que está atrás de um elemento. Exporte um PNG para manter esse desfoque.",
+  "0090bef1555908c8": "Um PDF não pode desfocar o que está atrás de um elemento. Exporte um PNG para manter esse desfoque.",
   "50d3631a8d7c9bd4": [
     "Alguns caracteres usam as fontes deste dispositivo, que não estão no arquivo: ",
     ["characters"],
     ". Em outros lugares, podem ficar diferentes."
   ],
+  "16ca495e6fbb6939": [
+    "Alguns caracteres usam as fontes deste dispositivo: ",
+    ["characters"],
+    ". As linhas deles vão para o arquivo como imagens, que não podem ser selecionadas."
+  ],
   "b24901753a3dfb71": "Exportar",
-  "16ee8765ef78ae5c": "Só é possível exportar um elemento, grupo ou quadro por vez. Selecione apenas um.",
   "9c66be455ff0161d": "Selecione algo no desenho para exportar.",
   "c1380dfdf785daaa": "Isto está oculto, então não há nada para exportar.",
   "473eeef1e20fe572": "Fundo transparente",
+  "41642b1927c87d6f": "Isto é grande demais para um PDF no próprio tamanho. Escolha um papel.",
   "4bcfd7aa33541119": "Não foi possível criar a prévia. Verifique sua conexão e tente novamente.",
+  "be5356b9940e51e0": "Parte do texto é uma imagem no PDF e não pode ser selecionada nele.",
   "b61b3078d9cca2f0": "Exportando…",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "Este navegador não consegue desenhar slides.",
@@ -27723,6 +27766,83 @@
   "31ddb4587f760f9f": "Só as formas viram camadas, em cores lisas: sem texto, imagem, gradiente nem folha de estilo.",
   "6bf4dd9f99b4e969": "O destino foi excluído ou não pode mais ser alterado. Cole de novo.",
   "b31ca6e9885f8e2c": "O destino foi excluído ou não pode mais ser alterado. Adicione de novo.",
+  "7eef5d348fb3fd2b": "Trabalho que nunca foi enviado",
+  "bea1591c22dd3d01": "Alterações ou arquivos que só existem ali",
+  "2e78c1764e7768c5": "Uma operação do Git que nunca foi concluída",
+  "b612247a8834d00c": "Ainda em uso por um agente, um terminal, uma tarefa ou um projeto",
+  "40bab3e20661b755": "O Yunoo não conseguiu verificar se o trabalho foi enviado",
+  "b136ec0a3ed6ece3": "Outra thread está usando",
+  "72ecdbd88f180f31": "Não foi criada pelo Yunoo",
+  "46d4c8b2d120af9e": "Esta conexão não pode excluí-la",
+  "4ee06e16a2d44a4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho também é excluída"],
+        "other": [["count"], " cópias de trabalho também são excluídas"]
+      }
+    ]
+  ],
+  "c384ec3747c61156": "A cópia de trabalho também é excluída",
+  "6349225a85969439": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho também pode ser excluída"],
+        "other": [["count"], " cópias de trabalho também podem ser excluídas"]
+      }
+    ]
+  ],
+  "0b72659583c336dc": "A cópia de trabalho também pode ser excluída",
+  "72e3d1ea9a4f8dc2": "Também é excluída se uma última verificação mostrar que tudo foi enviado, com os arquivos que o Git ignora, como .env.",
+  "6e533e9264ba31de": "Após uma última verificação de que todo o trabalho foi enviado. Os arquivos que o Git ignora, como .env, vão junto.",
+  "1e9fc44dbf170586": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Excluir também ", ["count"], " cópia de trabalho"],
+        "other": ["Excluir também ", ["count"], " cópias de trabalho"]
+      }
+    ]
+  ],
+  "1808eec00bcf65dd": "Excluir também a cópia de trabalho",
+  "33858cc540928c01": "Todo o trabalho foi enviado. Os arquivos que o Git ignora, como .env, vão junto.",
+  "c29d8ad92c8ba9a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho fica por enquanto"],
+        "other": [["count"], " cópias de trabalho ficam por enquanto"]
+      }
+    ]
+  ],
+  "92ae5d4f3b46d8b5": "A cópia de trabalho fica por enquanto",
+  "3d9814f187285b69": [["reason"], ": ", ["count"]],
+  "f73350398f06b15b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho fica, a menos que você também a exclua"],
+        "other": [["count"], " cópias de trabalho ficam, a menos que você também as exclua"]
+      }
+    ]
+  ],
+  "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
+  "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho",
+  "5325b7fa30bd9095": "A conversa vai para o arquivo. Você pode trazê-la de volta nas Configurações.",
+  "28368f895c5805ce": "A cópia de trabalho fica: arquivar nunca a exclui. Suas regras de limpeza podem excluí-la depois, quando o trabalho tiver sido enviado.",
+  "f923060d8823cedf": "A cópia de trabalho fica: arquivar nunca a exclui.",
+  "c883457c5acfa8cd": "Verificando as cópias de trabalho…",
+  "7777a2f74736df1e": "Verificando a cópia de trabalho…",
+  "6fb12439c6f337f7": "Não há mais cópia de trabalho",
+  "e1b2c6aecedfa653": "Ela já foi excluída desta máquina.",
+  "f9a6b93b39382e26": "Cópias de trabalho podem ter ficado",
   "350ce1c3b7458610": "Os contornos do SVG não são mais arredondados",
   "ee2710fab078c50a": "No Design, as pontas e os cantos dos contornos são retos.",
   "e5602be20090b593": "Os gradientes do SVG viraram cores lisas",

@@ -799,8 +799,7 @@ export function DesignEditor({
         />
         <DesignExportButton
           tree={tree}
-          node={selected}
-          isSeveral={chosen.length > 1}
+          nodes={chosen}
           // The side panel has it already, where there is one.
           className={panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
         />
@@ -1053,7 +1052,7 @@ export function DesignEditor({
                 ) : (
                   <SelectedElement element={selected.element}>{fieldsOf()}</SelectedElement>
                 )}
-                <DesignExport tree={tree} node={selected} isSeveral={selected === null} />
+                <DesignExport tree={tree} nodes={chosen} />
               </>
             )}
           </aside>

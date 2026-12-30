@@ -89,6 +89,7 @@ vi.mock("../state/use-atom-command", () => ({
     return AsyncResult.success(undefined);
   },
 }));
+vi.mock("../threadArchiveQuestion", () => ({ threadArchiveQuestion: () => "Archive it?" }));
 vi.mock("../localApi", () => ({
   readLocalApi: () => ({
     contextMenu: { show: state.show, close: () => {} },
@@ -151,7 +152,7 @@ vi.mock("./useThreadActions", () => ({
         "pinThread",
         "confirmAndUnpinThread",
         "archiveThread",
-        "deleteThread",
+        "confirmAndDeleteThread",
       ].map((action) => [
         action,
         async () => {

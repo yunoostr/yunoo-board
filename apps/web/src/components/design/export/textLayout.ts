@@ -208,8 +208,11 @@ export function textLayout(
     const wanted = style.textAlign === "justify" ? WORDS : NO_TABS;
     for (const paragraph of node.data.matchAll(/[^\n]+/g)) {
       const start = paragraph.index;
-      for (const { from, to, rectOf } of linesOf(node, start, start + paragraph[0].length)) {
-        for (const part of node.data.slice(from, to).matchAll(wanted)) {
+      const end = start + paragraph[0].length;
+      for (const { from, to, rectOf } of linesOf(node, start, end)) {
+        // The spaces a line was broken at hang past it: no line goes under or through them.
+        const line = node.data.slice(from, to);
+        for (const part of (to < end ? line.trimEnd() : line).matchAll(wanted)) {
           if (part.index > 0) isInWord = false;
           const rect = rectOf(from + part.index, from + part.index + part[0].length);
           const text = recased(part[0], style.textTransform);
