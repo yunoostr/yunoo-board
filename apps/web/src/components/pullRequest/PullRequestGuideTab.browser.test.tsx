@@ -18,6 +18,7 @@ vi.mock(import("./guide/useGuideDiffFiles"), () => ({
     retry: () => {},
   }),
 }));
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { render } from "../../../test/render";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { useChatShortcuts } from "../chat/useChatShortcuts";
@@ -130,4 +131,46 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
   await expect.element(screen.getByText("Prose for the third stop.")).toBeVisible();
   await userEvent.keyboard("a");
   expect(composerKeys).toEqual(["a"]);
+});
+
+it("walks the steps and asks for a guide in the new design", async () => {
+  const write = vi.fn(async () => {});
+  const shown = (guide: PullRequestReviewGuide | null) => {
+    vi.mocked(useReviewGuideWriter).mockReturnValue({
+      query: { isPending: false, error: null } as never,
+      data: { guide, run: null, currentHeadSha: "head" },
+      running: false,
+      canWrite: true,
+      write,
+    });
+    return (
+      <NewDesignFrame>
+        <PullRequestGuideTab
+          key={guide === null ? "none" : "guide"}
+          environmentId={EnvironmentId.make("environment")}
+          reference={{ ...reference, number: 77 }}
+          title="Test pull request"
+          workspaceRoot="/workspace"
+          active
+          canComment={false}
+          rangeComments={false}
+          completionScope={null}
+          onAskAboutLines={null}
+          onAskAboutStop={null}
+          onFinishReview={null}
+          onOpenFile={() => {}}
+        />
+      </NewDesignFrame>
+    );
+  };
+  await using screen = await render(shown(null));
+  await expect.element(screen.getByText("No guide yet.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Write the guide" }));
+  expect(write).toHaveBeenCalledTimes(1);
+
+  await screen.rerender(shown(threeStopGuide));
+  await userEvent.click(screen.getByRole("button", { name: "Next step" }));
+  await expect.element(screen.getByText("Prose for the second stop.")).toBeVisible();
+  await userEvent.keyboard("j");
+  await expect.element(screen.getByText("Prose for the third stop.")).toBeVisible();
 });

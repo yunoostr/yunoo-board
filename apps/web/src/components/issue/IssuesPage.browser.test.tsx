@@ -540,6 +540,19 @@ describe("IssuesPage sources", () => {
       expect(row.element()).toBe(kept);
     });
 
+    it("opens a Linear issue of its own source as a page, with Issues and the cross", async () => {
+      using _setup = setup();
+      const list = { who: "all", status: "open", host: "linear" };
+      await using screen = await renderFramed(list);
+      await expect
+        .element(page.getByRole("button", { name: "Issues", exact: true }))
+        .not.toBeInTheDocument();
+      await screen.follow({ ...list, linearIssueId: "linear-1" });
+      await page.getByRole("button", { name: "Issues", exact: true }).click();
+      expect(lastSearch()).toMatchObject({ host: "linear" });
+      expect(lastSearch()).not.toHaveProperty("linearIssueId");
+    });
+
     it("shows what no bot has", async () => {
       using setupState = setup();
       setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);

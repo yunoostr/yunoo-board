@@ -5944,6 +5944,20 @@
       }
     ]
   ],
+  "81366af29c29d7cb": "Recenzja",
+  "a6ea72d1109bc077": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uwaga"],
+        "few": [["count"], " uwagi"],
+        "many": [["count"], " uwag"],
+        "other": [["count"], " uwagi"]
+      }
+    ]
+  ],
+  "de61070167bc53e3": "Jeszcze bez recenzji",
   "767e1cc1adc555b9": ["Usuń etykietę ", ["name"]],
   "fd52e169100bb009": [
     [
@@ -18638,6 +18652,8 @@
   "becf3e34a74397c7": "Nie udało się sprawdzić przynależności do stacka",
   "6b9d2b7e175ebfa0": "Sprawdzanie przynależności do stacka…",
   "d3e7281c3d7f33f1": "Automatyczne scalanie",
+  "b645a130655bdaeb": ["Ta gałąź jest w konflikcie z ", ["branch"], "."],
+  "4a99f29373dc25be": "Sprawdzenia czekają, aż ktoś pozwoli je uruchomić.",
   "d37a348d26551bcc": [
     "Zwiń panel ",
     [
@@ -18809,8 +18825,12 @@
   "ab8222ce9132da09": "Opis",
   "6c14b6f2efbf820c": "Sprawdź model przewodnika po przeglądzie w Ustawienia → Kontrola wersji i zgłoszenia.",
   "0ca61af04ea4ec60": "Czytanie zmiany...",
+  "6f31aa7ee3f37d0b": "Wycieczka po zmianie w kolejności czytania, z decyzjami, które możesz podjąć tylko ty.",
+  "3935eeeec305c49d": "Napisz przewodnik",
   "8ef41b4800721c82": "Pisanie przewodnika po przeglądzie",
   "0c73e4c861a65a24": "Brak przewodnika po przeglądzie",
+  "0c0f26a4e3760ad9": "Przewodnik powstaje.",
+  "9248f583fb5a4d03": "Nie ma jeszcze przewodnika.",
   "da5fce0e699f036b": "Nie udało się napisać przewodnika po przeglądzie",
   "62130ebf52fc7259": "Agent czyta zmianę. Duża zajmuje kilka minut. Możesz wyjść; powiadomimy Cię, gdy będzie gotowa.",
   "d2b16acc2521e9f2": "Przewodnik to oprowadzanie po zmianie: przystanki w kodzie w kolejności czytania, z decyzjami, które może podjąć tylko opiekun.",
@@ -18990,6 +19010,7 @@
   "3b15f9504d621ef8": "Nie udało się przesłać przeglądu",
   "796008d45d7ae861": "Host odrzucił przegląd. Twoja wersja robocza jest nadal tutaj, aby spróbować ponownie.",
   "58b486c702e22919": "Podsumuj swój przegląd (opcjonalne)",
+  "53505d4daeba5db6": "Parę słów, jeśli chcesz",
   "6cbed79da5c82edb": "Podsumuj swój przegląd (wymagane przy żądaniu zmian)",
   "177da5784383d339": "Podsumuj swój przegląd albo dodaj komentarze do wierszy",
   "fa14a558fc13996b": "Podsumowanie przeglądu",
@@ -19419,6 +19440,8 @@
   "bffbde386696893e": "Nie udało się zapisać opisu",
   "0ef3723cf80d8aa9": "Nie udało się zapisać komentarza",
   "ee7d53813ea9aa39": "Otwórz komentarz na hoście",
+  "6a0eb74af7c2571f": "Szczegóły sprawdzeń są nieaktualne.",
+  "c7d981fcec62fa6c": [["passed"], " z ", ["total"]],
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -19532,6 +19555,7 @@
   "774b2047d6fe4a53": "Szczegóły sprawdzenia są nieaktualne.",
   "fa7305d81d40046f": "Odśwież",
   "406bfbc6b51dda02": "Brak zgłoszonych sprawdzeń.",
+  "b1fa15c9f501652c": "Do rozwiązania",
   "f939b7f9017d62b6": "Pokaż",
   "2e3383ea80b314bd": "Komentarze botów",
   "5d74e0f8203d214e": "Rozwiązane lub odrzucone",
@@ -19655,6 +19679,8 @@
   "706cecbec562025a": "Zatwierdzono, przed najnowszymi commitami",
   "1878ef25fdc8e3b5": "Zażądano zmian, przed najnowszymi commitami",
   "ed3e5bfacce01990": "Odrzucono przegląd, przed najnowszymi commitami",
+  "5f7258189be620ba": [{ "i": 1, "v": "v" }, " – recenzja"],
+  "9eff94f5f1c6bac9": [{ "i": 1, "v": "v" }, " – komentarz"],
   "388ce7b075512914": [
     {
       "i": 1,
@@ -23996,6 +24022,49 @@
   "a54148101058f077": "Żadne zadania nie pasują do wybranego środowiska i projektu.",
   "6b8a454421a668d0": ["Połącz ponownie ", ["label"], ", aby wyświetlić jego zaplanowane zadania."],
   "fc29cdce9f0c7403": "Nie udało się wczytać zaplanowanych zadań",
+  "662b8060ac90e1ac": "Zgłoszenie, które zamyka",
+  "f07c3528375cd8c7": "Nikt jeszcze tego nie recenzuje",
+  "5438cf8bc05ed502": "Nie udało się odczytać podlinkowanych wątków",
+  "94ac01a6c7f1396d": "Szukaj",
+  "8615dff8b82f3a4e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wysłano ", ["count"], " zmianę"],
+        "few": ["Wysłano ", ["count"], " zmiany"],
+        "many": ["Wysłano ", ["count"], " zmian"],
+        "other": ["Wysłano ", ["count"], " zmiany"]
+      }
+    ]
+  ],
+  "553e362eb83e847b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zmiana"],
+        "few": [["count"], " zmiany"],
+        "many": [["count"], " zmian"],
+        "other": [["count"], " zmiany"]
+      }
+    ]
+  ],
+  "1f953afa65320a2c": [
+    ["headline"],
+    " i ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inna"],
+        "few": [["count"], " inne"],
+        "many": [["count"], " innych"],
+        "other": [["count"], " innej"]
+      }
+    ]
+  ],
+  "0a6afa3a3738c0db": [{ "i": 1, "v": "v" }, " wysyła: ", { "i": 2, "v": "v" }],
   "0a07c96499e4491c": "Przenieś w górę",
   "cb7082b43eca91e3": "Ładowanie zaplanowanych zadań…",
   "5c31830a0107114a": ["Usunąć „", ["title"], "”?"],
@@ -26627,6 +26696,9 @@
   "e7aa6fe61ca5bd5b": "Marginesy po lewej i prawej",
   "3a8568d18c81f9b3": "Marginesy u góry i u dołu",
   "272c31b916ebbf98": "Obok siebie",
+  "4183f17da57c3078": "Odpowiedz",
+  "e35ba542c54ea6c5": "Odpowiedź",
+  "a560d74e5ffb3793": "Napisz odpowiedź",
   "08c3ec83d61496da": "Dodano",
   "616881c7edc7d373": "Jeden pod drugim",
   "ac90ef1b43203efa": "W kilku wierszach",
@@ -27852,6 +27924,26 @@
       "v": "v"
     }
   ],
+  "a0b1b2dac165496c": ["Krok ", ["number"], ", przeczytany"],
+  "22f417411b43a1d1": "Przyjrzyj się",
+  "4e8210ac10c497f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uwaga do kodu zostanie dołączona"],
+        "few": [["count"], " uwagi do kodu zostaną dołączone"],
+        "many": [["count"], " uwag do kodu zostanie dołączonych"],
+        "other": [["count"], " uwagi do kodu zostanie dołączone"]
+      }
+    ]
+  ],
+  "f8e06e36e825e4b8": ["Publikowane na ", ["host"], " w twoim imieniu"],
+  "6c43bfc959f8afd9": ["Otwórz ", ["path"], " w zmianach"],
+  "a99951b96343d9be": ["wiersz ", ["line"]],
+  "0c812a3dd3516a68": "Zwiń uwagę",
+  "255aec92a6c0b6c8": "Pokaż uwagę",
+  "94ac578ff082253d": ["Pokaż wszystkie (", ["count"], ")"],
   "d324c5de0f28a2fe": "Komentarz",
   "8cebd63fc4c967d5": "Uruchamia się ponownie tylko nieudany krok; to, co zostało zakończone przed nim, jest zachowywane.",
   "bc1e0a2a0f1e9552": "Potrzebuje Ciebie",
@@ -28941,14 +29033,20 @@
   "3e2bfa1bf4ad5551": "Decyzja produktowa",
   "639eca5ec1a73f26": "Ryzyko do oceny",
   "391039d1a7a1a337": "Decyzja dotycząca dostępności",
+  "5545c1e0456bcd9c": "Poprzedni krok",
   "4b13408f82da728d": "Poprzedni przystanek",
+  "aeb981d8559be27f": "Następny krok",
   "8c1c30d4693ca746": "Następny przystanek",
+  "76e440b086738fbc": "Także w tym kroku",
   "e939b82d11ab1f54": "Także w tym przystanku",
+  "4507f5200f74c90c": "Pliki w tym kroku",
   "9dcb18a39ba4ef62": "Pliki w tym przystanku",
   "82e38af285845cd4": "Wczytywanie diffa...",
   "834913554fc51dd1": "Tego pliku nie ma we wczytanym diffie.",
   "6bec74bca6af9f44": "Gdzie działa",
   "272aeef8deaa6a25": "Zapytaj agenta: ",
+  "05425c0322791d8b": "Zapytaj o ten krok",
+  "5f2df4cabde34031": ["Krok ", { "i": 1, "v": "v" }, " z ", { "i": 2, "v": "v" }],
   "d288c7daac339ced": [
     "Przystanek ",
     {

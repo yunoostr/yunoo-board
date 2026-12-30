@@ -26,6 +26,7 @@ import { environmentThreadShells } from "~/state/threads";
 import { useEnvironmentQuery } from "~/state/query";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { openCommandPalette } from "~/commandPaletteBus";
+import { ReviewThreads } from "../new-design/review/ReviewThreads";
 import { Button } from "../ui/button";
 import { ThreadLinkPicker } from "../ThreadLinkPicker";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
@@ -40,7 +41,8 @@ interface PullRequestThreadLinksProps {
   reference: PullRequestRef;
   url: string;
   threadRef: ScopedThreadRef | null;
-  display: "count" | "menu-item" | "picker";
+  /** `list` names each thread, for the new design's Summary. */
+  display: "count" | "list" | "menu-item" | "picker";
   onPickerOpenChange?: (open: boolean) => void;
 }
 
@@ -182,6 +184,13 @@ function EnabledPullRequestThreadLinks({
             </Button>
           }
           label={gt`${{ label: linkedThreadsLabel }}. Search in the command palette.`}
+        />
+      ) : null}
+      {display === "list" && (linkedThreads.length > 0 || relations.error !== null) ? (
+        <ReviewThreads
+          environmentId={environmentId}
+          threads={linkedThreads}
+          onSearch={relations.error === null ? null : () => openCommandPalette({ query: url })}
         />
       ) : null}
       {display === "menu-item" ? (

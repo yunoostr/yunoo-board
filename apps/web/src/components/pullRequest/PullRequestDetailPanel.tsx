@@ -81,6 +81,9 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAppFrame } from "../new-design/appFrameSlots";
 import { FoldedBar } from "../new-design/review/FoldedBar";
+import { ReviewComment } from "../new-design/review/ReviewComment";
+import { ReviewHead, ReviewNotice } from "../new-design/review/ReviewHead";
+import { ReviewSummarySlots } from "../new-design/review/ReviewSummarySlots";
 import { ReviewHeader, ReviewTabTools } from "../new-design/review/ReviewHeader";
 import { useThreadBotName } from "../new-design/review/useThreadBotName";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
@@ -618,7 +621,8 @@ export function PullRequestDetailPanel({
   const [condensedByTab, setCondensedByTab] = useState<
     Partial<Record<PullRequestDetailTab, boolean>>
   >(() => condensedByScopeKey.get(tabScopeKey) ?? {});
-  const condensed = condensedByTab[tab] ?? false;
+  // The new design's title scrolls with the Summary: nothing folds above it.
+  const condensed = !framed && (condensedByTab[tab] ?? false);
   const scrollerByTab = useRef<Partial<Record<PullRequestDetailTab, HTMLElement | null>>>({});
   // Fresh ref callbacks would detach and reattach every scroller on each render.
   const [scrollerRefs] = useState(() => ({
@@ -1743,6 +1747,7 @@ export function PullRequestDetailPanel({
   const startFixFindingStable = useStableCallback(startFixFinding);
   const addCommentToChatStable = useStableCallback(addCommentToChat);
   const refreshFromHostStable = useStableCallback(refreshFromHost);
+  const openFileInCodeStable = useStableCallback(openFileInCode);
 
   if (detailQuery.isPending && !detail) {
     return (
@@ -1785,9 +1790,9 @@ export function PullRequestDetailPanel({
   const privateBadge =
     detail === null ? null : detail.visibility === "private" ? <PullRequestPrivateBadge /> : null;
   const linkedThreads =
-    detail === null ? null : context === "page" ? (
+    detail === null ? null : framed || context === "page" ? (
       <PullRequestThreadLinks
-        display="count"
+        display={framed ? "list" : "count"}
         environmentId={environmentId}
         reference={reference}
         url={detail.url}
@@ -1843,7 +1848,8 @@ export function PullRequestDetailPanel({
         statePresentation={statePresentation}
         pendingAction={pendingAction}
         perform={perform}
-        resolveConflicts={resolveConflictsControl}
+        // The Summary says what conflicts, and holds this button beside it.
+        resolveConflicts={framed && tab === "summary" ? null : resolveConflictsControl}
       />
     );
   const actionsMenu =
@@ -1916,6 +1922,114 @@ export function PullRequestDetailPanel({
         }
       />
     );
+  const headParts =
+    detail === null
+      ? null
+      : {
+          title: (
+            <PullRequestTitleEditor
+              environmentId={environmentId}
+              reference={reference}
+              pullRequestKey={pullRequestKey}
+              detail={detail}
+              canWriteSourceControl={canWriteSourceControl}
+            />
+          ),
+          author: (
+            <PullRequestActorLabel
+              actor={detail.author}
+              profileUrl={authorProfileUrl}
+              threadRef={threadRef}
+            />
+          ),
+          updated: (
+            <span>
+              <T context="followed by a relative time such as 5m ago or just now">
+                updated{" "}
+                <Var>
+                  <RelativeTime timestamp={detail.updatedAt} />
+                </Var>
+              </T>
+            </span>
+          ),
+          checkout: checkoutCommand ? (
+            <PullRequestCopyableCode
+              key={checkoutCommand}
+              value={checkoutCommand}
+              target={{
+                target: `${terminology.singular} checkout command`,
+                unavailableMessage: msg`Clipboard API is unavailable while copying ${select(
+                  { term: changeRequestTermKind(terminology) },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )} checkout command.`,
+                failureMessage: msg`Failed to copy ${select(
+                  { term: changeRequestTermKind(terminology) },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )} checkout command to the clipboard.`,
+              }}
+              copyLabel={gt`Copy checkout command`}
+              copiedLabel={gt`Checkout command copied`}
+              className="ml-auto font-mono"
+              tooltipSide="bottom"
+              onError={reportCheckoutCommandError}
+            />
+          ) : null,
+          base: (
+            <PullRequestBaseBranch
+              baseBranch={detail.baseBranch}
+              freshness={freshness}
+              stacked={isStackedPullRequest}
+              pending={actionPending}
+              onUpdate={(method) => void perform("update-branch", undefined, method)}
+              hidden={condensed}
+            />
+          ),
+          head: (
+            <PullRequestCopyableCode
+              key={detail.headBranch}
+              value={detail.headBranch}
+              target={{
+                target: "branch name",
+                unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
+                failureMessage: msg("Failed to copy branch name to the clipboard."),
+              }}
+              copyLabel={gt`Copy ${select(
+                { term: changeRequestTermKind(terminology) },
+                {
+                  mr: "merge request",
+                  cr: "change request",
+                  other: "pull request",
+                },
+              )} branch`}
+              copiedLabel={gt`Branch name copied`}
+            />
+          ),
+          files: gt`${plural(
+            { count: detail.changedFiles },
+            {
+              one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`,
+              other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files`,
+            },
+          )}`,
+          diffStat: (
+            <PullRequestChangeBreakdownStat
+              environmentId={environmentId}
+              reference={reference}
+              additions={detail.additions}
+              deletions={detail.deletions}
+              className="shrink-0 font-mono text-xs"
+              eager
+            />
+          ),
+        };
   const foldingDetails = (
     <>
       <div
@@ -2027,117 +2141,7 @@ export function PullRequestDetailPanel({
           inert={condensed}
           data-workspace-scroll-swap
         >
-          {detail ? (
-            <PullRequestDetailHeaderBody
-              title={
-                <PullRequestTitleEditor
-                  environmentId={environmentId}
-                  reference={reference}
-                  pullRequestKey={pullRequestKey}
-                  detail={detail}
-                  canWriteSourceControl={canWriteSourceControl}
-                />
-              }
-              author={
-                <PullRequestActorLabel
-                  actor={detail.author}
-                  profileUrl={authorProfileUrl}
-                  threadRef={threadRef}
-                />
-              }
-              updated={
-                <span>
-                  <T context="followed by a relative time such as 5m ago or just now">
-                    updated{" "}
-                    <Var>
-                      <RelativeTime timestamp={detail.updatedAt} />
-                    </Var>
-                  </T>
-                </span>
-              }
-              checkout={
-                checkoutCommand ? (
-                  <PullRequestCopyableCode
-                    key={checkoutCommand}
-                    value={checkoutCommand}
-                    target={{
-                      target: `${terminology.singular} checkout command`,
-                      unavailableMessage: msg`Clipboard API is unavailable while copying ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} checkout command.`,
-                      failureMessage: msg`Failed to copy ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} checkout command to the clipboard.`,
-                    }}
-                    copyLabel={gt`Copy checkout command`}
-                    copiedLabel={gt`Checkout command copied`}
-                    className="ml-auto font-mono"
-                    tooltipSide="bottom"
-                    onError={reportCheckoutCommandError}
-                  />
-                ) : null
-              }
-              base={
-                <PullRequestBaseBranch
-                  baseBranch={detail.baseBranch}
-                  freshness={freshness}
-                  stacked={isStackedPullRequest}
-                  pending={actionPending}
-                  onUpdate={(method) => void perform("update-branch", undefined, method)}
-                  hidden={condensed}
-                />
-              }
-              head={
-                <PullRequestCopyableCode
-                  key={detail.headBranch}
-                  value={detail.headBranch}
-                  target={{
-                    target: "branch name",
-                    unavailableMessage: msg(
-                      "Clipboard API is unavailable while copying branch name.",
-                    ),
-                    failureMessage: msg("Failed to copy branch name to the clipboard."),
-                  }}
-                  copyLabel={gt`Copy ${select(
-                    { term: changeRequestTermKind(terminology) },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )} branch`}
-                  copiedLabel={gt`Branch name copied`}
-                />
-              }
-              files={gt`${plural(
-                { count: detail.changedFiles },
-                {
-                  one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`,
-                  other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files`,
-                },
-              )}`}
-              diffStat={
-                <PullRequestChangeBreakdownStat
-                  environmentId={environmentId}
-                  reference={reference}
-                  additions={detail.additions}
-                  deletions={detail.deletions}
-                  className="shrink-0 font-mono text-xs"
-                  eager
-                />
-              }
-            />
-          ) : null}
+          {headParts ? <PullRequestDetailHeaderBody {...headParts} /> : null}
         </div>
       </div>
     </>
@@ -2298,6 +2302,51 @@ export function PullRequestDetailPanel({
         inHeader={framed}
       />
     );
+  const summarySlots =
+    !framed || detail === null || headParts === null
+      ? null
+      : {
+          head: (
+            <ReviewHead
+              {...headParts}
+              tools={
+                <>
+                  {crumbs}
+                  {privateBadge}
+                  {checkoutControl}
+                </>
+              }
+              notices={
+                <>
+                  {primaryAction === "resolve" ? (
+                    <ReviewNotice
+                      icon={<TriangleAlertIcon aria-hidden />}
+                      action={resolveConflictsControl}
+                    >
+                      {gt`This branch conflicts with ${{ branch: detail.baseBranch }}.`}
+                    </ReviewNotice>
+                  ) : null}
+                  {showsApproveWorkflows ? (
+                    <ReviewNotice
+                      icon={<CircleDotIcon aria-hidden />}
+                      action={
+                        <PullRequestApproveWorkflowsButton
+                          pullRequestKey={pullRequestKey}
+                          pendingAction={pendingAction}
+                          perform={perform}
+                        />
+                      }
+                    >
+                      {gt`Checks wait for someone to let them run.`}
+                    </ReviewNotice>
+                  ) : null}
+                </>
+              }
+            />
+          ),
+          threads: linkedThreads,
+        };
+  const takesComment = tab === "summary" || tab === "timeline";
   const closeLabel = gt`Collapse ${select(
     { term: changeRequestTermKind(terminology) },
     {
@@ -2350,17 +2399,8 @@ export function PullRequestDetailPanel({
             {primaryControl}
             {actionsMenu}
           </ReviewHeader>
-          {tab === "summary" ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 border-b border-nd-line pt-2">
-              {crumbs}
-              <div className="mr-4 flex h-7 shrink-0 items-center justify-end gap-1">
-                {privateBadge}
-                {linkedThreads}
-                {detail && showsApproveWorkflows ? tabTools : null}
-                {checkoutControl}
-              </div>
-              {foldingDetails}
-            </div>
+          {detail === null ? (
+            <div className="border-b border-nd-line py-1">{crumbs}</div>
           ) : tab === "timeline" ? (
             <ReviewTabTools>{tabTools}</ReviewTabTools>
           ) : null}
@@ -2480,28 +2520,31 @@ export function PullRequestDetailPanel({
           <PullRequestMarkdownContext value={markdownContext}>
             {mountedTabs.has("summary") ? (
               <div className={cn("absolute inset-0", tab !== "summary" && "invisible")}>
-                <PullRequestSummaryTab
-                  scrollerRef={scrollerRefs.summary}
-                  revealUrl={tab === "summary" ? revealUrl : undefined}
-                  onRevealSettled={settleRevealStable}
-                  environmentId={environmentId}
-                  threadRef={threadRef}
-                  reference={reference}
-                  detail={detail}
-                  observedAt={observedAt}
-                  activityPending={activityPending}
-                  checksStale={checksStale}
-                  activityError={activityError}
-                  pendingFinding={handoff}
-                  fixFindingLabel={handoffLabels.fixFinding}
-                  fixCheckLabel={handoffLabels.fixCheck}
-                  {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
-                  {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
-                  onRefresh={refreshDetail}
-                  onRefreshChecks={refreshFromHostStable}
-                  reviewersOpen={framed ? openPicker === "reviewers" : undefined}
-                  onReviewersOpenChange={framed ? changeReviewersOpen : undefined}
-                />
+                <ReviewSummarySlots value={summarySlots}>
+                  <PullRequestSummaryTab
+                    scrollerRef={scrollerRefs.summary}
+                    revealUrl={tab === "summary" ? revealUrl : undefined}
+                    onRevealSettled={settleRevealStable}
+                    environmentId={environmentId}
+                    threadRef={threadRef}
+                    reference={reference}
+                    detail={detail}
+                    observedAt={observedAt}
+                    activityPending={activityPending}
+                    checksStale={checksStale}
+                    activityError={activityError}
+                    pendingFinding={handoff}
+                    fixFindingLabel={handoffLabels.fixFinding}
+                    fixCheckLabel={handoffLabels.fixCheck}
+                    {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
+                    {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
+                    onRefresh={refreshDetail}
+                    onRefreshChecks={refreshFromHostStable}
+                    onOpenFile={openFileInCodeStable}
+                    reviewersOpen={framed ? openPicker === "reviewers" : undefined}
+                    onReviewersOpenChange={framed ? changeReviewersOpen : undefined}
+                  />
+                </ReviewSummarySlots>
               </div>
             ) : null}
             {mountedTabs.has("guide") ? (
@@ -2560,6 +2603,7 @@ export function PullRequestDetailPanel({
                     reference={reference}
                     order={timelineOrder}
                     onOpenCommit={openCommit}
+                    onOpenFile={openFileInCode}
                     {...(attachTarget === null ? {} : { onAddToChat: addCommentToChat })}
                     onRefresh={refreshDetail}
                   />
@@ -2613,6 +2657,21 @@ export function PullRequestDetailPanel({
         ) : null}
       </div>
 
+      {detail && framed && detail.capabilities.comment && detail.viewerPermissions.comment ? (
+        // Mounted under every tab, so a comment on its way is not lost by leaving the tab.
+        <div hidden={!takesComment}>
+          <ReviewComment
+            key={tabScopeKey}
+            environmentId={environmentId}
+            active={takesComment}
+            reference={reference}
+            detail={detail}
+            actionPending={actionPending}
+            onCommentAction={performCommentAction}
+            onCommented={refreshDetail}
+          />
+        </div>
+      ) : null}
       {detail && !framed ? <div className="absolute right-4 bottom-3 z-20">{composer}</div> : null}
     </div>
   );

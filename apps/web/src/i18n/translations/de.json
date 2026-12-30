@@ -5278,6 +5278,11 @@
       }
     ]
   ],
+  "81366af29c29d7cb": "Review",
+  "a6ea72d1109bc077": [
+    ["count", "plural", { "one": [["count"], " Anmerkung"], "other": [["count"], " Anmerkungen"] }]
+  ],
+  "de61070167bc53e3": "Noch nicht geprüft",
   "767e1cc1adc555b9": ["Label ", ["name"], " entfernen"],
   "fd52e169100bb009": [
     [
@@ -17421,6 +17426,8 @@
   "becf3e34a74397c7": "Zugehörigkeit zum Stack konnte nicht geprüft werden",
   "6b9d2b7e175ebfa0": "Zugehörigkeit zum Stack wird geprüft…",
   "d3e7281c3d7f33f1": "Auto-Merge",
+  "b645a130655bdaeb": ["Dieser Branch steht im Konflikt mit ", ["branch"], "."],
+  "4a99f29373dc25be": "Checks warten darauf, dass jemand sie freigibt.",
   "d37a348d26551bcc": [
     [
       "term",
@@ -17574,8 +17581,12 @@
   "ab8222ce9132da09": "Beschreibung",
   "6c14b6f2efbf820c": "Prüfe das Modell für den Review-Leitfaden unter Einstellungen → Versionskontrolle & Issues.",
   "0ca61af04ea4ec60": "Die Änderung wird gelesen...",
+  "6f31aa7ee3f37d0b": "Ein Rundgang durch die Änderung in Lesereihenfolge, mit den Entscheidungen, die nur du treffen kannst.",
+  "3935eeeec305c49d": "Leitfaden schreiben",
   "8ef41b4800721c82": "Review-Leitfaden wird geschrieben",
   "0c73e4c861a65a24": "Noch kein Review-Leitfaden",
+  "0c0f26a4e3760ad9": "Der Leitfaden wird geschrieben.",
+  "9248f583fb5a4d03": "Noch kein Leitfaden.",
   "da5fce0e699f036b": "Review-Leitfaden konnte nicht geschrieben werden",
   "62130ebf52fc7259": "Ein Agent liest die Änderung. Eine große dauert ein paar Minuten. Du kannst gehen; du wirst benachrichtigt, wenn er fertig ist.",
   "d2b16acc2521e9f2": "Ein Leitfaden ist ein Rundgang durch die Änderung: Stationen im Code in Lesereihenfolge, mit den Entscheidungen, die nur ein Maintainer treffen kann.",
@@ -17746,6 +17757,7 @@
   "3b15f9504d621ef8": "Das Review konnte nicht abgeschickt werden",
   "796008d45d7ae861": "Der Host hat das Review abgelehnt. Dein Entwurf ist noch da, um es erneut zu versuchen.",
   "58b486c702e22919": "Fasse dein Review zusammen (optional)",
+  "53505d4daeba5db6": "Ein Wort dazu, wenn du magst",
   "6cbed79da5c82edb": "Fasse dein Review zusammen (erforderlich, um Änderungen anzufordern)",
   "177da5784383d339": "Fasse dein Review zusammen oder füge Zeilenkommentare hinzu",
   "fa14a558fc13996b": "Review-Zusammenfassung",
@@ -18071,6 +18083,8 @@
   "bffbde386696893e": "Die Beschreibung konnte nicht gespeichert werden",
   "0ef3723cf80d8aa9": "Der Kommentar konnte nicht gespeichert werden",
   "ee7d53813ea9aa39": "Kommentar auf dem Host öffnen",
+  "6a0eb74af7c2571f": "Die Check-Details sind veraltet.",
+  "c7d981fcec62fa6c": [["passed"], " von ", ["total"]],
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -18164,6 +18178,7 @@
   "774b2047d6fe4a53": "Die Check-Details sind veraltet.",
   "fa7305d81d40046f": "Aktualisieren",
   "406bfbc6b51dda02": "Keine Checks gemeldet.",
+  "b1fa15c9f501652c": "Zu klären",
   "f939b7f9017d62b6": "Anzeigen",
   "2e3383ea80b314bd": "Bot-Kommentare",
   "5d74e0f8203d214e": "Gelöst oder verworfen",
@@ -18276,6 +18291,8 @@
   "706cecbec562025a": "Genehmigt, vor den neuesten Commits",
   "1878ef25fdc8e3b5": "Änderungen angefordert, vor den neuesten Commits",
   "ed3e5bfacce01990": "Review verworfen, vor den neuesten Commits",
+  "5f7258189be620ba": [{ "i": 1, "v": "v" }, " hat geprüft"],
+  "9eff94f5f1c6bac9": [{ "i": 1, "v": "v" }, " hat kommentiert"],
   "388ce7b075512914": [
     {
       "i": 1,
@@ -22469,6 +22486,26 @@
   "a54148101058f077": "Keine Aufgaben für diese Umgebungs- und Projektauswahl.",
   "6b8a454421a668d0": ["Verbinde ", ["label"], " erneut, um die geplanten Aufgaben zu sehen."],
   "fc29cdce9f0c7403": "Geplante Aufgaben konnten nicht geladen werden",
+  "662b8060ac90e1ac": "Das Issue, das er erledigt",
+  "f07c3528375cd8c7": "Noch prüft ihn niemand",
+  "5438cf8bc05ed502": "Verknüpfte Threads konnten nicht gelesen werden",
+  "94ac01a6c7f1396d": "Suchen",
+  "8615dff8b82f3a4e": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Änderung gesendet"], "other": [["count"], " Änderungen gesendet"] }
+    ]
+  ],
+  "553e362eb83e847b": [
+    ["count", "plural", { "one": [["count"], " Änderung"], "other": [["count"], " Änderungen"] }]
+  ],
+  "1f953afa65320a2c": [
+    ["headline"],
+    " und ",
+    ["count", "plural", { "one": [["count"], " weitere"], "other": [["count"], " weitere"] }]
+  ],
+  "0a6afa3a3738c0db": [{ "i": 1, "v": "v" }, " hat ", { "i": 2, "v": "v" }, " gesendet"],
   "0a07c96499e4491c": "Nach oben",
   "cb7082b43eca91e3": "Geplante Aufgaben werden geladen…",
   "5c31830a0107114a": ["„", ["title"], "“ löschen?"],
@@ -25032,6 +25069,9 @@
   "e7aa6fe61ca5bd5b": "Ränder links und rechts",
   "3a8568d18c81f9b3": "Ränder oben und unten",
   "272c31b916ebbf98": "Nebeneinander",
+  "4183f17da57c3078": "Antworten",
+  "e35ba542c54ea6c5": "Antwort",
+  "a560d74e5ffb3793": "Antwort schreiben",
   "08c3ec83d61496da": "Hinzugefügt",
   "616881c7edc7d373": "Untereinander",
   "ac90ef1b43203efa": "In mehreren Zeilen",
@@ -26148,6 +26188,24 @@
       "v": "v"
     }
   ],
+  "a0b1b2dac165496c": ["Schritt ", ["number"], ", gelesen"],
+  "22f417411b43a1d1": "Genau hinsehen",
+  "4e8210ac10c497f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Anmerkung zum Code geht mit"],
+        "other": [["count"], " Anmerkungen zum Code gehen mit"]
+      }
+    ]
+  ],
+  "f8e06e36e825e4b8": ["Wird in deinem Namen auf ", ["host"], " veröffentlicht"],
+  "6c43bfc959f8afd9": [["path"], " in den Änderungen öffnen"],
+  "a99951b96343d9be": ["Zeile ", ["line"]],
+  "0c812a3dd3516a68": "Anmerkung einklappen",
+  "255aec92a6c0b6c8": "Anmerkung anzeigen",
+  "94ac578ff082253d": ["Alle ", ["count"], " anzeigen"],
   "d324c5de0f28a2fe": "Kommentar",
   "8cebd63fc4c967d5": "Nur der fehlgeschlagene Schritt läuft erneut; zuvor Abgeschlossenes bleibt erhalten.",
   "bc1e0a2a0f1e9552": "Braucht dich",
@@ -27191,14 +27249,20 @@
   "3e2bfa1bf4ad5551": "Eine Produktentscheidung",
   "639eca5ec1a73f26": "Ein Risiko zum Einschätzen",
   "391039d1a7a1a337": "Eine Barrierefreiheitsentscheidung",
+  "5545c1e0456bcd9c": "Vorheriger Schritt",
   "4b13408f82da728d": "Vorheriger Halt",
+  "aeb981d8559be27f": "Nächster Schritt",
   "8c1c30d4693ca746": "Nächster Halt",
+  "76e440b086738fbc": "Auch in diesem Schritt",
   "e939b82d11ab1f54": "Auch in diesem Halt",
+  "4507f5200f74c90c": "Dateien in diesem Schritt",
   "9dcb18a39ba4ef62": "Dateien in diesem Halt",
   "82e38af285845cd4": "Diff wird geladen...",
   "834913554fc51dd1": "Diese Datei ist nicht im geladenen Diff.",
   "6bec74bca6af9f44": "Wo es läuft",
   "272aeef8deaa6a25": "Agenten fragen: ",
+  "05425c0322791d8b": "Zu diesem Schritt fragen",
+  "5f2df4cabde34031": ["Schritt ", { "i": 1, "v": "v" }, " von ", { "i": 2, "v": "v" }],
   "d288c7daac339ced": [
     "Halt ",
     {

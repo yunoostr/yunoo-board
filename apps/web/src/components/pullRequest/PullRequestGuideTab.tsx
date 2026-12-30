@@ -1,10 +1,12 @@
 import type { EnvironmentId, PullRequestRef, PullRequestReviewGuideStop } from "@yunoo/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { ScrollTextIcon, TriangleAlertIcon } from "lucide-react";
+import { BookOpenIcon, ScrollTextIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { EmptyState } from "../new-design/EmptyState";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -94,9 +96,14 @@ export function PullRequestGuideTab({
   const stale = guide !== null && currentHeadSha !== null && currentHeadSha !== guide.headSha;
   const failure =
     runState?._tag === "Failed" && runState.headSha === currentHeadSha ? runState.detail : null;
-  const writeButton = (label: string, size: "sm" | "xs") =>
+  const framed = useAppFrame() !== null;
+  const writeButton = (
+    label: string,
+    size: "sm" | "xs",
+    variant: "default" | "outline" = "outline",
+  ) =>
     canWrite ? (
-      <Button size={size} variant="outline" disabled={running} onClick={() => void write()}>
+      <Button size={size} variant={variant} disabled={running} onClick={() => void write()}>
         {running ? <Spinner /> : <ScrollTextIcon aria-hidden className="size-3.5" />}
         {running ? gt`Reading the change...` : label}
       </Button>
@@ -111,6 +118,51 @@ export function PullRequestGuideTab({
           className="flex min-h-48 items-center justify-center outline-none"
         >
           <Spinner />
+        </div>
+      );
+    }
+    if (framed) {
+      return (
+        <div
+          tabIndex={-1}
+          data-workspace-focus-default
+          className="scrollbar-gutter-both flex h-full flex-col overflow-y-auto outline-none"
+        >
+          <EmptyState
+            icon={
+              <span className="mb-3 grid size-10 place-items-center rounded-nd-item border border-nd-line text-nd-text-muted [&>svg]:size-5">
+                {running ? <Spinner /> : <BookOpenIcon aria-hidden />}
+              </span>
+            }
+            title={
+              running
+                ? gt`Writing the guide.`
+                : failure === null
+                  ? gt`No guide yet.`
+                  : gt`Could not write a review guide`
+            }
+            description={
+              running
+                ? (query.error ??
+                  gt`An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.`)
+                : failure === null
+                  ? (query.error ??
+                    gt`A tour of the change, in the order it reads, with the choices only you can make.`)
+                  : resolve(FAILURE_HINT)
+            }
+            action={
+              running ? null : (
+                <div className="flex flex-col items-center gap-4">
+                  {writeButton(
+                    failure === null ? gt`Write the guide` : gt`Try again`,
+                    "sm",
+                    "default",
+                  )}
+                  {failure === null ? null : <FailureDetails detail={failure} />}
+                </div>
+              )
+            }
+          />
         </div>
       );
     }

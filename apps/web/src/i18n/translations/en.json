@@ -5131,6 +5131,11 @@
       }
     ]
   ],
+  "81366af29c29d7cb": "Review",
+  "a6ea72d1109bc077": [
+    ["count", "plural", { "one": [["count"], " remark"], "other": [["count"], " remarks"] }]
+  ],
+  "de61070167bc53e3": "Not reviewed yet",
   "767e1cc1adc555b9": ["Remove the label ", ["name"]],
   "fd52e169100bb009": [
     [
@@ -16987,6 +16992,8 @@
   "becf3e34a74397c7": "Couldn't check stack membership",
   "6b9d2b7e175ebfa0": "Checking stack membership…",
   "d3e7281c3d7f33f1": "Auto-merge",
+  "b645a130655bdaeb": ["This branch conflicts with ", ["branch"], "."],
+  "4a99f29373dc25be": "Checks wait for someone to let them run.",
   "d37a348d26551bcc": [
     "Collapse ",
     [
@@ -17153,8 +17160,12 @@
   "ab8222ce9132da09": "Description",
   "6c14b6f2efbf820c": "Check the review guide model in Settings → Source control & issues.",
   "0ca61af04ea4ec60": "Reading the change...",
+  "6f31aa7ee3f37d0b": "A tour of the change, in the order it reads, with the choices only you can make.",
+  "3935eeeec305c49d": "Write the guide",
   "8ef41b4800721c82": "Writing a review guide",
   "0c73e4c861a65a24": "No review guide yet",
+  "0c0f26a4e3760ad9": "Writing the guide.",
+  "9248f583fb5a4d03": "No guide yet.",
   "da5fce0e699f036b": "Could not write a review guide",
   "62130ebf52fc7259": "An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.",
   "d2b16acc2521e9f2": "A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.",
@@ -17325,6 +17336,7 @@
   "3b15f9504d621ef8": "The review could not be submitted",
   "796008d45d7ae861": "The host refused the review. Your draft is still here to try again.",
   "58b486c702e22919": "Summarize your review (optional)",
+  "53505d4daeba5db6": "A word, if you like",
   "6cbed79da5c82edb": "Summarize your review (required to request changes)",
   "177da5784383d339": "Summarize your review or add line comments",
   "fa14a558fc13996b": "Review summary",
@@ -17656,6 +17668,8 @@
   "bffbde386696893e": "Could not save the description",
   "0ef3723cf80d8aa9": "Could not save the comment",
   "ee7d53813ea9aa39": "Open comment on host",
+  "6a0eb74af7c2571f": "Check details are out of date.",
+  "c7d981fcec62fa6c": [["passed"], " of ", ["total"]],
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -17751,6 +17765,7 @@
   "774b2047d6fe4a53": "Check details are out of date.",
   "fa7305d81d40046f": "Refresh",
   "406bfbc6b51dda02": "No checks reported.",
+  "b1fa15c9f501652c": "To settle",
   "f939b7f9017d62b6": "Show",
   "2e3383ea80b314bd": "Bot comments",
   "5d74e0f8203d214e": "Resolved or dismissed",
@@ -17870,6 +17885,8 @@
   "706cecbec562025a": "Approved, before the latest commits",
   "1878ef25fdc8e3b5": "Changes requested, before the latest commits",
   "ed3e5bfacce01990": "Review dismissed, before the latest commits",
+  "5f7258189be620ba": [{ "i": 1, "v": "v" }, " reviewed"],
+  "9eff94f5f1c6bac9": [{ "i": 1, "v": "v" }, " commented"],
   "388ce7b075512914": [
     {
       "i": 1,
@@ -21995,6 +22012,26 @@
   "a54148101058f077": "No tasks match this environment and project selection.",
   "6b8a454421a668d0": ["Reconnect ", ["label"], " to view its scheduled tasks."],
   "fc29cdce9f0c7403": "Could not load scheduled tasks",
+  "662b8060ac90e1ac": "The issue it settles",
+  "f07c3528375cd8c7": "Nobody reviews it yet",
+  "5438cf8bc05ed502": "Could not read the linked threads",
+  "94ac01a6c7f1396d": "Search",
+  "8615dff8b82f3a4e": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " change sent"], "other": [["count"], " changes sent"] }
+    ]
+  ],
+  "553e362eb83e847b": [
+    ["count", "plural", { "one": [["count"], " change"], "other": [["count"], " changes"] }]
+  ],
+  "1f953afa65320a2c": [
+    ["headline"],
+    ", and ",
+    ["count", "plural", { "one": [["count"], " other"], "other": [["count"], " others"] }]
+  ],
+  "0a6afa3a3738c0db": [{ "i": 1, "v": "v" }, " ", "sent", " ", { "i": 2, "v": "v" }],
   "0a07c96499e4491c": "Move up",
   "cb7082b43eca91e3": "Loading scheduled tasks…",
   "5c31830a0107114a": ["Delete \"", ["title"], "\"?"],
@@ -24505,6 +24542,9 @@
   "e7aa6fe61ca5bd5b": "Margins on the left and right",
   "3a8568d18c81f9b3": "Margins at the top and bottom",
   "272c31b916ebbf98": "Side by side",
+  "4183f17da57c3078": "Reply",
+  "e35ba542c54ea6c5": "Reply",
+  "a560d74e5ffb3793": "Write a reply",
   "08c3ec83d61496da": "Added",
   "616881c7edc7d373": "Below each other",
   "ac90ef1b43203efa": "On several lines",
@@ -25600,6 +25640,24 @@
       "v": "v"
     }
   ],
+  "a0b1b2dac165496c": ["Step ", ["number"], ", read"],
+  "22f417411b43a1d1": "Look closely",
+  "4e8210ac10c497f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " remark on the code goes with it"],
+        "other": [["count"], " remarks on the code go with it"]
+      }
+    ]
+  ],
+  "f8e06e36e825e4b8": ["Published on ", ["host"], " in your name"],
+  "6c43bfc959f8afd9": ["Open ", ["path"], " in the changes"],
+  "a99951b96343d9be": ["line ", ["line"]],
+  "0c812a3dd3516a68": "Fold the remark",
+  "255aec92a6c0b6c8": "Show the remark",
+  "94ac578ff082253d": ["See all ", ["count"]],
   "d324c5de0f28a2fe": "Comment",
   "8cebd63fc4c967d5": "Only the failed step runs again; what finished before it is kept.",
   "bc1e0a2a0f1e9552": "Needs you",
@@ -26633,14 +26691,20 @@
   "3e2bfa1bf4ad5551": "A product call",
   "639eca5ec1a73f26": "A risk to judge",
   "391039d1a7a1a337": "An accessibility call",
+  "5545c1e0456bcd9c": "Previous step",
   "4b13408f82da728d": "Previous stop",
+  "aeb981d8559be27f": "Next step",
   "8c1c30d4693ca746": "Next stop",
+  "76e440b086738fbc": "Also in this step",
   "e939b82d11ab1f54": "Also in this stop",
+  "4507f5200f74c90c": "Files in this step",
   "9dcb18a39ba4ef62": "Files in this stop",
   "82e38af285845cd4": "Loading the diff...",
   "834913554fc51dd1": "This file is not in the loaded diff.",
   "6bec74bca6af9f44": "Where it runs",
   "272aeef8deaa6a25": "Ask an agent: ",
+  "05425c0322791d8b": "Ask about this step",
+  "5f2df4cabde34031": ["Step ", { "i": 1, "v": "v" }, " of ", { "i": 2, "v": "v" }],
   "d288c7daac339ced": [
     "Stop ",
     {

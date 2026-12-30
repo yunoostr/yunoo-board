@@ -5232,6 +5232,11 @@
       }
     ]
   ],
+  "81366af29c29d7cb": "Revisão",
+  "a6ea72d1109bc077": [
+    ["count", "plural", { "one": [["count"], " observação"], "other": [["count"], " observações"] }]
+  ],
+  "de61070167bc53e3": "Ainda não revisou",
   "767e1cc1adc555b9": ["Remover o rótulo ", ["name"]],
   "fd52e169100bb009": [
     [
@@ -17284,6 +17289,8 @@
   "becf3e34a74397c7": "Não foi possível verificar a participação na pilha",
   "6b9d2b7e175ebfa0": "Verificando a participação na pilha…",
   "d3e7281c3d7f33f1": "Merge automático",
+  "b645a130655bdaeb": ["Esta branch está em conflito com ", ["branch"], "."],
+  "4a99f29373dc25be": "Há verificações esperando que alguém autorize a execução.",
   "d37a348d26551bcc": [
     "Recolher o painel ",
     [
@@ -17457,8 +17464,12 @@
   "ab8222ce9132da09": "Descrição",
   "6c14b6f2efbf820c": "Verifique o modelo do guia de revisão em Configurações → Controle de versão e issues.",
   "0ca61af04ea4ec60": "Lendo a alteração...",
+  "6f31aa7ee3f37d0b": "Um passeio pela mudança, na ordem em que se lê, com as escolhas que só você pode fazer.",
+  "3935eeeec305c49d": "Escrever o guia",
   "8ef41b4800721c82": "Escrevendo um guia de revisão",
   "0c73e4c861a65a24": "Nenhum guia de revisão ainda",
+  "0c0f26a4e3760ad9": "Escrevendo o guia.",
+  "9248f583fb5a4d03": "Ainda não há guia.",
   "da5fce0e699f036b": "Não foi possível escrever um guia de revisão",
   "62130ebf52fc7259": "Um agente está lendo a alteração. Uma grande leva alguns minutos. Você pode sair; você será avisado quando estiver pronto.",
   "d2b16acc2521e9f2": "Um guia é um passeio pela alteração: paradas pelo código na ordem de leitura, com as decisões que só um mantenedor pode tomar.",
@@ -17628,6 +17639,7 @@
   "3b15f9504d621ef8": "Não foi possível enviar a revisão",
   "796008d45d7ae861": "O host recusou a revisão. Seu rascunho continua aqui para tentar novamente.",
   "58b486c702e22919": "Resuma sua revisão (opcional)",
+  "53505d4daeba5db6": "Uma palavra, se quiser",
   "6cbed79da5c82edb": "Resuma sua revisão (obrigatório para solicitar alterações)",
   "177da5784383d339": "Resuma sua revisão ou adicione comentários de linha",
   "fa14a558fc13996b": "Resumo da revisão",
@@ -17959,6 +17971,8 @@
   "bffbde386696893e": "Não foi possível salvar a descrição",
   "0ef3723cf80d8aa9": "Não foi possível salvar o comentário",
   "ee7d53813ea9aa39": "Abrir o comentário no host",
+  "6a0eb74af7c2571f": "Os detalhes das verificações estão desatualizados.",
+  "c7d981fcec62fa6c": [["passed"], " de ", ["total"]],
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -18054,6 +18068,7 @@
   "774b2047d6fe4a53": "Os detalhes das verificações estão desatualizados.",
   "fa7305d81d40046f": "Atualizar",
   "406bfbc6b51dda02": "Nenhuma verificação informada.",
+  "b1fa15c9f501652c": "A resolver",
   "f939b7f9017d62b6": "Mostrar",
   "2e3383ea80b314bd": "Comentários de bots",
   "5d74e0f8203d214e": "Resolvidos ou dispensados",
@@ -18170,6 +18185,8 @@
   "706cecbec562025a": "Aprovado, antes dos commits mais recentes",
   "1878ef25fdc8e3b5": "Alterações solicitadas, antes dos commits mais recentes",
   "ed3e5bfacce01990": "Revisão descartada, antes dos commits mais recentes",
+  "5f7258189be620ba": [{ "i": 1, "v": "v" }, " revisou"],
+  "9eff94f5f1c6bac9": [{ "i": 1, "v": "v" }, " comentou"],
   "388ce7b075512914": [
     {
       "i": 1,
@@ -22331,6 +22348,26 @@
   "a54148101058f077": "Nenhuma tarefa corresponde a esta seleção de ambiente e projeto.",
   "6b8a454421a668d0": ["Reconecte ", ["label"], " para ver as tarefas agendadas dele."],
   "fc29cdce9f0c7403": "Não foi possível carregar as tarefas agendadas",
+  "662b8060ac90e1ac": "A issue que ele resolve",
+  "f07c3528375cd8c7": "Ninguém está revisando ainda",
+  "5438cf8bc05ed502": "Não foi possível ler as threads vinculadas",
+  "94ac01a6c7f1396d": "Buscar",
+  "8615dff8b82f3a4e": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " mudança enviada"], "other": [["count"], " mudanças enviadas"] }
+    ]
+  ],
+  "553e362eb83e847b": [
+    ["count", "plural", { "one": [["count"], " mudança"], "other": [["count"], " mudanças"] }]
+  ],
+  "1f953afa65320a2c": [
+    ["headline"],
+    " e ",
+    ["count", "plural", { "one": ["mais ", ["count"]], "other": ["mais ", ["count"]] }]
+  ],
+  "0a6afa3a3738c0db": [{ "i": 1, "v": "v" }, " enviou ", { "i": 2, "v": "v" }],
   "0a07c96499e4491c": "Mover para cima",
   "cb7082b43eca91e3": "Carregando tarefas agendadas…",
   "5c31830a0107114a": ["Excluir \"", ["title"], "\"?"],
@@ -24894,6 +24931,9 @@
   "e7aa6fe61ca5bd5b": "Margens à esquerda e à direita",
   "3a8568d18c81f9b3": "Margens em cima e embaixo",
   "272c31b916ebbf98": "Lado a lado",
+  "4183f17da57c3078": "Responder",
+  "e35ba542c54ea6c5": "Resposta",
+  "a560d74e5ffb3793": "Escrever uma resposta",
   "08c3ec83d61496da": "Adicionado",
   "616881c7edc7d373": "Um abaixo do outro",
   "ac90ef1b43203efa": "Em várias linhas",
@@ -26005,6 +26045,24 @@
       "v": "v"
     }
   ],
+  "a0b1b2dac165496c": ["Etapa ", ["number"], ", lida"],
+  "22f417411b43a1d1": "Olhar de perto",
+  "4e8210ac10c497f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " observação sobre o código vai junto"],
+        "other": [["count"], " observações sobre o código vão junto"]
+      }
+    ]
+  ],
+  "f8e06e36e825e4b8": ["Publicado no ", ["host"], " em seu nome"],
+  "6c43bfc959f8afd9": ["Abrir ", ["path"], " nas mudanças"],
+  "a99951b96343d9be": ["linha ", ["line"]],
+  "0c812a3dd3516a68": "Recolher a observação",
+  "255aec92a6c0b6c8": "Mostrar a observação",
+  "94ac578ff082253d": ["Ver todas as ", ["count"]],
   "d324c5de0f28a2fe": "Comentário",
   "8cebd63fc4c967d5": "Só a etapa que falhou é executada de novo; o que terminou antes dela é mantido.",
   "bc1e0a2a0f1e9552": "Precisam de você",
@@ -27040,14 +27098,20 @@
   "3e2bfa1bf4ad5551": "Uma decisão de produto",
   "639eca5ec1a73f26": "Um risco a avaliar",
   "391039d1a7a1a337": "Uma decisão de acessibilidade",
+  "5545c1e0456bcd9c": "Etapa anterior",
   "4b13408f82da728d": "Parada anterior",
+  "aeb981d8559be27f": "Próxima etapa",
   "8c1c30d4693ca746": "Próxima parada",
+  "76e440b086738fbc": "Também nesta etapa",
   "e939b82d11ab1f54": "Também nesta parada",
+  "4507f5200f74c90c": "Arquivos desta etapa",
   "9dcb18a39ba4ef62": "Arquivos nesta parada",
   "82e38af285845cd4": "Carregando o diff...",
   "834913554fc51dd1": "Este arquivo não está no diff carregado.",
   "6bec74bca6af9f44": "Onde está rodando",
   "272aeef8deaa6a25": "Pergunte a um agente: ",
+  "05425c0322791d8b": "Perguntar sobre esta etapa",
+  "5f2df4cabde34031": ["Etapa ", { "i": 1, "v": "v" }, " de ", { "i": 2, "v": "v" }],
   "d288c7daac339ced": [
     "Parada ",
     {

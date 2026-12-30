@@ -5204,6 +5204,15 @@
       }
     ]
   ],
+  "81366af29c29d7cb": "Granskning",
+  "a6ea72d1109bc077": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " anmärkning"], "other": [["count"], " anmärkningar"] }
+    ]
+  ],
+  "de61070167bc53e3": "Inte granskad än",
   "767e1cc1adc555b9": ["Ta bort etiketten ", ["name"]],
   "fd52e169100bb009": [
     [
@@ -17133,6 +17142,8 @@
   "becf3e34a74397c7": "Kunde inte kontrollera medlemskap i stacken",
   "6b9d2b7e175ebfa0": "Kontrollerar medlemskap i stacken…",
   "d3e7281c3d7f33f1": "Automatisk merge",
+  "b645a130655bdaeb": ["Den här grenen är i konflikt med ", ["branch"], "."],
+  "4a99f29373dc25be": "Kontroller väntar på att någon ska låta dem köra.",
   "d37a348d26551bcc": [
     "Fäll ihop panelen för ",
     [
@@ -17297,8 +17308,12 @@
   "ab8222ce9132da09": "Beskrivning",
   "6c14b6f2efbf820c": "Kontrollera modellen för granskningsguider i Inställningar → Versionshantering och ärenden.",
   "0ca61af04ea4ec60": "Läser ändringen...",
+  "6f31aa7ee3f37d0b": "En rundtur i ändringen, i läsordning, med de val som bara du kan göra.",
+  "3935eeeec305c49d": "Skriv guiden",
   "8ef41b4800721c82": "Skriver en granskningsguide",
   "0c73e4c861a65a24": "Ingen granskningsguide än",
+  "0c0f26a4e3760ad9": "Guiden skrivs.",
+  "9248f583fb5a4d03": "Ingen guide än.",
   "da5fce0e699f036b": "Kunde inte skriva en granskningsguide",
   "62130ebf52fc7259": "En agent läser ändringen. En stor ändring tar några minuter. Du kan lämna sidan; du får veta när den är klar.",
   "d2b16acc2521e9f2": "En guide är en rundtur genom ändringen: stopp i koden i läsordning, med de beslut som bara en underhållare kan fatta.",
@@ -17469,6 +17484,7 @@
   "3b15f9504d621ef8": "Granskningen kunde inte skickas",
   "796008d45d7ae861": "Värden nekade granskningen. Ditt utkast finns kvar så att du kan försöka igen.",
   "58b486c702e22919": "Sammanfatta din granskning (valfritt)",
+  "53505d4daeba5db6": "Ett ord, om du vill",
   "6cbed79da5c82edb": "Sammanfatta din granskning (krävs för att begära ändringar)",
   "177da5784383d339": "Sammanfatta din granskning eller lägg till radkommentarer",
   "fa14a558fc13996b": "Granskningssammanfattning",
@@ -17800,6 +17816,8 @@
   "bffbde386696893e": "Kunde inte spara beskrivningen",
   "0ef3723cf80d8aa9": "Kunde inte spara kommentaren",
   "ee7d53813ea9aa39": "Öppna kommentaren på värden",
+  "6a0eb74af7c2571f": "Kontrolldetaljerna är inaktuella.",
+  "c7d981fcec62fa6c": [["passed"], " av ", ["total"]],
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -17895,6 +17913,7 @@
   "774b2047d6fe4a53": "Kontrolldetaljerna är inaktuella.",
   "fa7305d81d40046f": "Uppdatera",
   "406bfbc6b51dda02": "Inga kontroller rapporterade.",
+  "b1fa15c9f501652c": "Att lösa",
   "f939b7f9017d62b6": "Visa",
   "2e3383ea80b314bd": "Botkommentarer",
   "5d74e0f8203d214e": "Lösta eller avfärdade",
@@ -18014,6 +18033,8 @@
   "706cecbec562025a": "Godkänd, före de senaste commitsen",
   "1878ef25fdc8e3b5": "Ändringar begärda, före de senaste commitsen",
   "ed3e5bfacce01990": "Granskning avfärdad, före de senaste commitsen",
+  "5f7258189be620ba": [{ "i": 1, "v": "v" }, " granskade"],
+  "9eff94f5f1c6bac9": [{ "i": 1, "v": "v" }, " kommenterade"],
   "388ce7b075512914": [
     {
       "i": 1,
@@ -22143,6 +22164,26 @@
   "a54148101058f077": "Inga uppgifter matchar det här urvalet av miljö och projekt.",
   "6b8a454421a668d0": ["Återanslut ", ["label"], " för att se dess schemalagda uppgifter."],
   "fc29cdce9f0c7403": "Kunde inte läsa in schemalagda uppgifter",
+  "662b8060ac90e1ac": "Ärendet den löser",
+  "f07c3528375cd8c7": "Ingen granskar den än",
+  "5438cf8bc05ed502": "Det gick inte att läsa de länkade trådarna",
+  "94ac01a6c7f1396d": "Sök",
+  "8615dff8b82f3a4e": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " ändring skickad"], "other": [["count"], " ändringar skickade"] }
+    ]
+  ],
+  "553e362eb83e847b": [
+    ["count", "plural", { "one": [["count"], " ändring"], "other": [["count"], " ändringar"] }]
+  ],
+  "1f953afa65320a2c": [
+    ["headline"],
+    " och ",
+    ["count", "plural", { "one": [["count"], " till"], "other": [["count"], " till"] }]
+  ],
+  "0a6afa3a3738c0db": [{ "i": 1, "v": "v" }, " skickade ", { "i": 2, "v": "v" }],
   "0a07c96499e4491c": "Flytta upp",
   "cb7082b43eca91e3": "Läser in schemalagda uppgifter…",
   "5c31830a0107114a": ["Ta bort ”", ["title"], "”?"],
@@ -24703,6 +24744,9 @@
   "e7aa6fe61ca5bd5b": "Marginaler till vänster och höger",
   "3a8568d18c81f9b3": "Marginaler upptill och nedtill",
   "272c31b916ebbf98": "Sida vid sida",
+  "4183f17da57c3078": "Svara",
+  "e35ba542c54ea6c5": "Svar",
+  "a560d74e5ffb3793": "Skriv ett svar",
   "08c3ec83d61496da": "Tillagd",
   "616881c7edc7d373": "Under varandra",
   "ac90ef1b43203efa": "På flera rader",
@@ -25812,6 +25856,24 @@
       "v": "v"
     }
   ],
+  "a0b1b2dac165496c": ["Steg ", ["number"], ", läst"],
+  "22f417411b43a1d1": "Titta noga",
+  "4e8210ac10c497f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anmärkning på koden följer med"],
+        "other": [["count"], " anmärkningar på koden följer med"]
+      }
+    ]
+  ],
+  "f8e06e36e825e4b8": ["Publiceras på ", ["host"], " i ditt namn"],
+  "6c43bfc959f8afd9": ["Öppna ", ["path"], " i ändringarna"],
+  "a99951b96343d9be": ["rad ", ["line"]],
+  "0c812a3dd3516a68": "Fäll ihop anmärkningen",
+  "255aec92a6c0b6c8": "Visa anmärkningen",
+  "94ac578ff082253d": ["Visa alla ", ["count"]],
   "d324c5de0f28a2fe": "Kommentar",
   "8cebd63fc4c967d5": "Bara det misslyckade steget körs igen; det som blev klart före det behålls.",
   "bc1e0a2a0f1e9552": "Behöver dig",
@@ -26839,14 +26901,20 @@
   "3e2bfa1bf4ad5551": "Ett produktbeslut",
   "639eca5ec1a73f26": "En risk att bedöma",
   "391039d1a7a1a337": "Ett tillgänglighetsbeslut",
+  "5545c1e0456bcd9c": "Föregående steg",
   "4b13408f82da728d": "Föregående stopp",
+  "aeb981d8559be27f": "Nästa steg",
   "8c1c30d4693ca746": "Nästa stopp",
+  "76e440b086738fbc": "Även i det här steget",
   "e939b82d11ab1f54": "Även i det här stoppet",
+  "4507f5200f74c90c": "Filer i det här steget",
   "9dcb18a39ba4ef62": "Filer i det här stoppet",
   "82e38af285845cd4": "Läser in diffen...",
   "834913554fc51dd1": "Filen finns inte i den inlästa diffen.",
   "6bec74bca6af9f44": "Var det körs",
   "272aeef8deaa6a25": "Fråga en agent: ",
+  "05425c0322791d8b": "Fråga om det här steget",
+  "5f2df4cabde34031": ["Steg ", { "i": 1, "v": "v" }, " av ", { "i": 2, "v": "v" }],
   "d288c7daac339ced": [
     "Stopp ",
     {

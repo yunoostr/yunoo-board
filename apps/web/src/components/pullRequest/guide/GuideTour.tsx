@@ -4,12 +4,14 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 
 import { createPullRequestDiffFileContentsLoader } from "~/lib/diffFileContents";
 import { isEditableFocused } from "~/lib/editableFocus";
+import { cn } from "~/lib/utils";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 
+import { useAppFrame } from "../../new-design/appFrameSlots";
 import { GuideRail } from "./GuideRail";
 import { GuideStop } from "./GuideStop";
 import type { ExcerptCommenting } from "./GuideExcerpt";
@@ -111,19 +113,36 @@ export function GuideTour({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [active]);
 
+  const framed = useAppFrame() !== null;
   return (
     <div
       ref={scrollRef}
       tabIndex={-1}
       data-workspace-focus-default
       aria-keyshortcuts="J K"
-      className="@container/guide h-full overflow-y-auto scrollbar-gutter-both outline-none"
+      className={cn(
+        "@container/guide h-full overflow-y-auto scrollbar-gutter-both outline-none",
+        framed && "text-nd-body text-nd-text",
+      )}
     >
-      <div className="mx-auto grid max-w-[100rem] gap-6 px-4 py-4 @min-[56rem]/guide:grid-cols-[16rem_minmax(0,1fr)] @min-[90rem]/guide:gap-8 @min-[90rem]/guide:px-6">
-        <aside ref={railRef} className="sticky top-4 self-start @max-[56rem]/guide:hidden">
+      <div
+        className={cn(
+          "grid @min-[56rem]/guide:grid-cols-[16rem_minmax(0,1fr)]",
+          framed
+            ? "min-h-full"
+            : "mx-auto max-w-[100rem] gap-6 px-4 py-4 @min-[90rem]/guide:gap-8 @min-[90rem]/guide:px-6",
+        )}
+      >
+        <aside
+          ref={railRef}
+          className={cn(
+            "@max-[56rem]/guide:hidden",
+            framed ? "border-e border-nd-line" : "sticky top-4 self-start",
+          )}
+        >
           <GuideRail stops={guide.stops} position={position} seen={tour.seen} onSelect={goTo} />
         </aside>
-        <main className="flex min-w-0 flex-col gap-4">
+        <main className={cn("flex min-w-0 flex-col gap-4", framed && "px-4 py-6")}>
           {banner}
           {diff.error !== null ? (
             <p className="text-xs text-muted-foreground">
