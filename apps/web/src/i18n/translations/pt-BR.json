@@ -26570,16 +26570,6 @@
     ["largest"],
     "×."
   ],
-  "065ad4c39a1fcae4": [
-    "Fontes que não estão no arquivo: ",
-    ["names"],
-    ". Onde não estiverem instaladas, o texto ficará diferente."
-  ],
-  "2753c392d7fbe3e2": [
-    "Fontes que este dispositivo não tem: ",
-    ["names"],
-    ". A imagem mostra o texto em outra fonte, como o desenho aqui."
-  ],
   "7a373bac3a08e738": "Um quadro corta parte do texto. O arquivo contém esse texto por inteiro, até a parte que você não vê.",
   "f81d202c10796b34": "Um SVG não pode desfocar o que está atrás de um elemento. Exporte um PNG para manter esse desfoque.",
   "50d3631a8d7c9bd4": [
@@ -27534,5 +27524,22 @@
   "81c1a833278ad4c2": "O que você deu a eles fica anotado: “Restaurar” deixa tudo como antes.",
   "886e8d64e0ab703d": "O que já foi enviado não pode ser desfeito: o app ainda pode executá-lo. Linear, GitHub e Jira, que o próprio Yunoo conecta, não são cortados, nem os servidores adicionados manualmente.",
   "8ad88dedaecb9e57": "Restaurar seus apps?",
-  "e4b4471c9ecd7012": "O que foi recusado durante o corte não é enviado sozinho."
+  "e4b4471c9ecd7012": "O que foi recusado durante o corte não é enviado sozinho.",
+  "91afa5eec8d50264": [
+    "Fontes ausentes: ",
+    ["names"],
+    ". O texto delas está em Inter no arquivo, como no desenho."
+  ],
+  "3741468b0dd10165": ["Não foi possível carregar ", ["font"]],
+  "34a4b294e52df6f4": "O texto mantém a fonte. Verifique sua conexão e escolha-a novamente.",
+  "04d6fb8cbeb10b67": "Fonte",
+  "cb5f2101a3d2bc1c": ["Fontes ausentes: ", ["names"], ". O texto delas aparece em Inter."],
+  "146af122d335c63e": [
+    "Fontes que não puderam ser carregadas: ",
+    ["names"],
+    ". O texto delas pode aparecer em Inter até você recarregar o Yunoo."
+  ],
+  "56429643f7a29309": "Lista",
+  "ddca30cbd8fd6ce8": "Lista com marcadores",
+  "80420869800efa4f": "Lista numerada"
 }
