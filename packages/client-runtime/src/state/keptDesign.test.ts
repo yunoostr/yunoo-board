@@ -77,10 +77,12 @@ const launch = Effect.fn("KeptDesignTest.launch")(function* (rows: Map<string, s
   );
   const kept = design.kept({ environmentId: ONE, target });
   registry.mount(kept);
+  const live = design.file({ environmentId: ONE, input: { target } });
   return {
     events,
     /** Opens the design, as its screen does. */
-    follow: () => registry.mount(design.file({ environmentId: ONE, input: { target } })),
+    follow: () => registry.mount(live),
+    live: () => AsyncResult.getOrElse(registry.get(live), () => null),
     kept: () => AsyncResult.getOrElse(registry.get(kept), () => null),
     until: (check: () => void) => Effect.promise(() => vi.waitFor(check)),
   };
@@ -115,7 +117,10 @@ it.live("gives back the last design seen, and nothing once the access has ended"
       ]),
       batches: ["batch"],
     });
+    expect(first.live()?.revision).toBe(7);
     setEnvironmentAccessEnded(ONE, true);
     yield* next.until(() => expect(next.kept()).toBeNull());
+    // Nor does the screen that has it open go on showing it.
+    yield* first.until(() => expect(first.live()).toBeNull());
   }).pipe(Effect.ensuring(Effect.sync(() => setEnvironmentAccessEnded(ONE, false)))),
 );
