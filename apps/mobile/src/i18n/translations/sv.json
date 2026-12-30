@@ -198,6 +198,7 @@
       }
     ]
   ],
+  "858482c196664ef8": "Skriv ditt första meddelande.",
   "4254e3d054697333": ["Nästa återställning ", ["time"]],
   "d476966d0432c477": ["Återställning ", ["time"]],
   "d4111b58decfa721": "Återställningstiden är inte tillgänglig",
@@ -14200,6 +14201,7 @@
   ],
   "3676d2dcea905d5c": "På en miljö",
   "527ccde687aff94c": "Dina bottar får genast tillbaka det du hade gett dem, utom det du har tagit bort under tiden.",
+  "7676fd6ed6b90109": ["Skriv till ", ["name"], " för att börja."],
   "b41f90384de12038": ["Moln via ", ["environment"]],
   "5022f68899d7f68b": "Sök talmodeller",
   "191adbb054026bc0": "Uppläsningsröst",

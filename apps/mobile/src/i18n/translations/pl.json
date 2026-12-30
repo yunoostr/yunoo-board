@@ -202,6 +202,7 @@
       }
     ]
   ],
+  "858482c196664ef8": "Napisz pierwszą wiadomość.",
   "4254e3d054697333": ["Następny reset ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
   "d4111b58decfa721": "Czas resetu niedostępny",
@@ -15550,6 +15551,7 @@
   ],
   "3676d2dcea905d5c": "W środowisku",
   "527ccde687aff94c": "Twoje boty od razu odzyskują to, co im wcześniej dano, z wyjątkiem tego, co w międzyczasie odebrano.",
+  "7676fd6ed6b90109": ["Aby zacząć, napisz do: ", ["name"], "."],
   "b41f90384de12038": ["Chmura przez ", ["environment"]],
   "5022f68899d7f68b": "Szukaj modeli mowy",
   "191adbb054026bc0": "Głos do czytania na głos",

@@ -202,6 +202,7 @@
       }
     ]
   ],
+  "858482c196664ef8": "Escreva sua primeira mensagem.",
   "4254e3d054697333": ["Próxima redefinição ", ["time"]],
   "d476966d0432c477": ["Redefinição ", ["time"]],
   "d4111b58decfa721": "Horário de redefinição indisponível",
@@ -14343,6 +14344,7 @@
   ],
   "3676d2dcea905d5c": "Em um ambiente",
   "527ccde687aff94c": "Seus bots recuperam na hora o que você tinha dado a eles, menos o que você retirou nesse meio-tempo.",
+  "7676fd6ed6b90109": ["Escreva para ", ["name"], " para começar."],
   "b41f90384de12038": ["Nuvem via ", ["environment"]],
   "5022f68899d7f68b": "Pesquisar modelos de voz",
   "191adbb054026bc0": "Voz de leitura em voz alta",

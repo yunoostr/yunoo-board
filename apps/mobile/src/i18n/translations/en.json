@@ -202,6 +202,7 @@
       }
     ]
   ],
+  "858482c196664ef8": "Write your first message.",
   "4254e3d054697333": ["Next reset ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
   "d4111b58decfa721": "Reset time unavailable",
@@ -14092,6 +14093,7 @@
   ],
   "3676d2dcea905d5c": "On an environment",
   "527ccde687aff94c": "Your bots get back at once what you had given them, except what you took away in the meantime.",
+  "7676fd6ed6b90109": ["Write to ", ["name"], " to get started."],
   "b41f90384de12038": ["Cloud via ", ["environment"]],
   "5022f68899d7f68b": "Search speech models",
   "191adbb054026bc0": "Read-aloud voice",

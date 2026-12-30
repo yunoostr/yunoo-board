@@ -1,4 +1,3 @@
-import { StackActions, useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 
@@ -7,6 +6,7 @@ import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { NdIcon } from "../NdIcon";
 import { NdRow } from "../NdRow";
 import { NdSheet } from "../NdSheet";
+import { useWriteToBot } from "../new-message/useWriteToBot";
 import { BotSpaceRows, ChangeSpaceRow } from "../spaces/SpaceRows";
 import { useBotSpaceMoves } from "../spaces/useSpaceActions";
 import { useSheetChoice } from "../useSheetChoice";
@@ -21,7 +21,6 @@ export function BotActionsSheet(props: {
   readonly ownPage?: { readonly onEdit: (() => void) | null };
 }) {
   const gt = useGT();
-  const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
   const { environmentId, bot } = props.entry;
   const moves = useBotGroupMoves(environmentId, bot.id);
@@ -29,15 +28,12 @@ export function BotActionsSheet(props: {
   const [choosing, setChoosing] = useState<"group" | "space" | null>(null);
   const { choose, onClosed } = useSheetChoice(props.onClose);
   const { ownPage } = props;
-  const openPage = (focusComposer: boolean) => {
-    const params = {
-      environmentId: String(environmentId),
-      botId: String(bot.id),
-      focusComposer,
-    };
-    if (ownPage) navigation.dispatch(StackActions.push("Bot", params));
-    else selectDetail({ name: "Bot", params });
-  };
+  const writeToBot = useWriteToBot(props.entry, ownPage !== undefined);
+  const openPage = () =>
+    selectDetail({
+      name: "Bot",
+      params: { environmentId: String(environmentId), botId: String(bot.id) },
+    });
   const checked = (current: boolean) =>
     current ? <NdIcon name="checkmark" tintColorClassName="accent-nd-text" /> : undefined;
   const inGroups = choosing === "group" && moves !== null;
@@ -91,7 +87,7 @@ export function BotActionsSheet(props: {
             <NdRow
               icon="person.crop.circle"
               title={gt({ context: "opens a bot's own page, from its menu" })`Its page`}
-              onPress={choose(() => openPage(false))}
+              onPress={choose(openPage)}
             />
           ) : ownPage.onEdit === null ? null : (
             <NdRow
@@ -100,7 +96,7 @@ export function BotActionsSheet(props: {
               onPress={choose(ownPage.onEdit)}
             />
           )}
-          <NdRow icon="plus" title={gt`New thread`} onPress={choose(() => openPage(true))} />
+          <NdRow icon="plus" title={gt`New thread`} onPress={choose(writeToBot)} />
           {moves === null ? null : (
             <NdRow icon="folder" title={gt`Put in a group`} onPress={() => setChoosing("group")} />
           )}

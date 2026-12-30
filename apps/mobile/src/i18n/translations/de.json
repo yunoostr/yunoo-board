@@ -209,6 +209,7 @@
       }
     ]
   ],
+  "858482c196664ef8": "Schreiben Sie Ihre erste Nachricht.",
   "4254e3d054697333": ["Nächste Zurücksetzung ", ["time"]],
   "d476966d0432c477": ["Zurücksetzung ", ["time"]],
   "d4111b58decfa721": "Zeitpunkt der Zurücksetzung nicht verfügbar",
@@ -14406,6 +14407,7 @@
   ],
   "3676d2dcea905d5c": "In einer Umgebung",
   "527ccde687aff94c": "Ihre Bots erhalten sofort zurück, was Sie ihnen gegeben hatten, außer dem, was Sie inzwischen entzogen haben.",
+  "7676fd6ed6b90109": ["Schreiben Sie ", ["name"], ", um zu beginnen."],
   "b41f90384de12038": ["Cloud über ", ["environment"]],
   "5022f68899d7f68b": "Sprachmodelle suchen",
   "191adbb054026bc0": "Vorlese-Stimme",

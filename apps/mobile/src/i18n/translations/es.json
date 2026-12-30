@@ -198,6 +198,7 @@
       }
     ]
   ],
+  "858482c196664ef8": "Escriba su primer mensaje.",
   "4254e3d054697333": ["Próximo restablecimiento ", ["time"]],
   "d476966d0432c477": ["Restablecimiento ", ["time"]],
   "d4111b58decfa721": "Hora de restablecimiento no disponible",
@@ -14347,6 +14348,7 @@
   ],
   "3676d2dcea905d5c": "En un entorno",
   "527ccde687aff94c": "Sus bots recuperan de inmediato lo que les había dado, salvo lo que haya retirado mientras tanto.",
+  "7676fd6ed6b90109": ["Escriba a ", ["name"], " para empezar."],
   "b41f90384de12038": ["Nube a través de ", ["environment"]],
   "5022f68899d7f68b": "Buscar modelos de voz",
   "191adbb054026bc0": "Voz de lectura en voz alta",

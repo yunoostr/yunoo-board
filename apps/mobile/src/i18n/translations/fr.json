@@ -206,6 +206,7 @@
       }
     ]
   ],
+  "858482c196664ef8": "Écrivez votre premier message.",
   "4254e3d054697333": ["Prochaine réinitialisation ", ["time"]],
   "d476966d0432c477": ["Réinitialisation ", ["time"]],
   "d4111b58decfa721": "Heure de réinitialisation indisponible",
@@ -14402,6 +14403,7 @@
   ],
   "3676d2dcea905d5c": "Sur un environnement",
   "527ccde687aff94c": "Vos bots retrouvent tout de suite ce que vous leur aviez donné, sauf ce que vous avez retiré entre-temps.",
+  "7676fd6ed6b90109": ["Écrivez à ", ["name"], " pour commencer."],
   "b41f90384de12038": ["Cloud via ", ["environment"]],
   "5022f68899d7f68b": "Rechercher des modèles vocaux",
   "191adbb054026bc0": "Voix de lecture à voix haute",
