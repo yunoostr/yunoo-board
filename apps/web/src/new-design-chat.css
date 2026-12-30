@@ -271,6 +271,11 @@ html[data-new-design] {
       > [data-place-name] {
       opacity: 0;
     }
+
+    /* The open search covers this name's place. */
+    & [data-popup-open] > [data-place-name] {
+      opacity: 0;
+    }
   }
 
   /* What the next message runs on: one pill at each end of the row under the field. */
