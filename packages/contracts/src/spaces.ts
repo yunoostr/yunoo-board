@@ -63,9 +63,18 @@ export const Space = Schema.Struct({
   icon: SpaceIcon,
   /** Shown instead of the color and the icon, and loaded as the `space-image` asset. */
   image: Schema.optionalKey(SpaceImage),
+  /**
+   * The version of the picture, apart from that of the name. With no `image`, someone took it away
+   * then. Missing: this server was never told of one, which says nothing about the others.
+   */
+  imageUpdatedAt: Schema.optionalKey(IsoDateTime),
   /** Holds what no other space does. A server has exactly one, which cannot be deleted. */
   isDefault: Schema.Boolean,
   createdAt: IsoDateTime,
+  /**
+   * The version of its name and look, which only goes forward, whatever the server's clock says.
+   * Between two servers that hold the same space, the latest one is right.
+   */
   updatedAt: IsoDateTime,
 });
 export type Space = typeof Space.Type;
@@ -81,8 +90,17 @@ export const SpaceList = Schema.Struct({
    * they were: count the bots of a space from the list of bots.
    */
   bots: Schema.Array(Schema.Struct({ botId: BotId, spaceId: SpaceId })),
+  /** The deleted ones, for a server that was away and still holds its part of one. */
+  deleted: Schema.optionalKey(Schema.Array(Schema.Struct({ id: SpaceId, deletedAt: IsoDateTime }))),
 });
 export type SpaceList = typeof SpaceList.Type;
+
+/** A version this server compares with its own. */
+const SpaceVersion = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+);
+/** The latest version of the space on the other servers that hold it: this change comes after. */
+const SpaceVersionBefore = Schema.optionalKey(SpaceVersion);
 
 const SpaceBots = Schema.Array(BotId).check(Schema.isMaxLength(SPACE_BOTS_MAX));
 
@@ -93,6 +111,11 @@ export const SpaceCreateInput = Schema.Struct({
   image: Schema.optionalKey(SpaceImageData),
   /** Bots to move there. One that no longer exists is left out. */
   addBots: Schema.optionalKey(SpaceBots),
+  /**
+   * The space is another server's, and this one starts holding a part of it: the same id, under
+   * which an app shows both as one. A part that is already there only gets the bots.
+   */
+  shared: Schema.optionalKey(Schema.Struct({ id: SpaceId, updatedAt: SpaceVersion })),
 });
 export type SpaceCreateInput = typeof SpaceCreateInput.Type;
 
@@ -109,6 +132,14 @@ export const SpaceUpdateInput = Schema.Struct({
   addBots: Schema.optionalKey(SpaceBots),
   /** Bots to move from there to the default space. One that is elsewhere by now stays there. */
   removeBots: Schema.optionalKey(SpaceBots),
+  after: SpaceVersionBefore,
+  /**
+   * The name and look are a copy of this version, from another server that holds the space. Not
+   * taken when this server has a later one.
+   */
+  copyOf: Schema.optionalKey(SpaceVersion),
+  /** The same for `image`, which then comes alone. */
+  imageCopyOf: Schema.optionalKey(SpaceVersion),
 });
 export type SpaceUpdateInput = typeof SpaceUpdateInput.Type;
 
@@ -118,7 +149,12 @@ export const SpaceReorderInput = Schema.Struct({
 });
 export type SpaceReorderInput = typeof SpaceReorderInput.Type;
 
-export const SpaceDeleteInput = Schema.Struct({ id: SpaceId });
+export const SpaceDeleteInput = Schema.Struct({
+  id: SpaceId,
+  after: SpaceVersionBefore,
+  /** It was deleted then on another server that held it. Kept when it was changed here since. */
+  deletedAt: Schema.optionalKey(SpaceVersion),
+});
 export type SpaceDeleteInput = typeof SpaceDeleteInput.Type;
 
 /**

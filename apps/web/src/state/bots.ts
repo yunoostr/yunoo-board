@@ -290,7 +290,8 @@ export interface SidebarBots {
   readonly nobody: boolean;
 }
 
-const AWAY_PHASES: ReadonlySet<EnvironmentConnectionPhase> = new Set([
+/** The phases in which an environment answers nothing for now. */
+export const AWAY_PHASES: ReadonlySet<EnvironmentConnectionPhase> = new Set([
   "offline",
   "reconnecting",
   "error",
