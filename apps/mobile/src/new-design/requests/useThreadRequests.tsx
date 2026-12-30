@@ -30,7 +30,7 @@ import type { AnswerBlock, ApprovalRequest } from "./approvalRequest";
 import { PlanAnswers } from "./PlanAnswers";
 import { QuestionAnswers, type QuestionAnswersProps } from "./QuestionAnswers";
 import { QuestionBubbles } from "./QuestionBubbles";
-import { type ShownRequest, useClosedElsewhere } from "./useClosedElsewhere";
+import { type ShownRequest, type UntakenAnswer, useClosedElsewhere } from "./useClosedElsewhere";
 import { useReading } from "./useReading";
 import { waitingPlanId } from "./waitingPlan";
 
@@ -93,6 +93,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
     reportFailure: false,
   });
   const [answeringChild, setAnsweringChild] = useState<RuntimeRequestId | null>(null);
+  const [notTaken, setNotTaken] = useState<UntakenAnswer | null>(null);
   const [steps, setSteps] = useState<{
     readonly requestId: RuntimeRequestId;
     readonly step: number;
@@ -119,8 +120,12 @@ export function useThreadRequests(input: ThreadRequestsInput): {
               ? inboxItem.projectRules
               : null,
           blocked,
-          respond: async (requestId, decision) =>
-            (await input.onRespondToApproval(requestId, decision))?._tag === "Success",
+          respond: async (requestId, decision) => {
+            const result = await input.onRespondToApproval(requestId, decision);
+            const taken = result?._tag === "Success";
+            setNotTaken(taken ? null : { requestId, decision });
+            return taken;
+          },
         };
   const childRequest: ApprovalRequest | null =
     child === null
@@ -144,7 +149,9 @@ export function useThreadRequests(input: ThreadRequestsInput): {
               environmentId: child.thread.environmentId,
               input: { threadId: child.thread.threadId, requestId, decision },
             });
-            return result._tag === "Success";
+            const taken = result._tag === "Success";
+            setNotTaken(taken ? null : { requestId, decision });
+            return taken;
           },
         };
   const request = ownRequest ?? childRequest;
@@ -184,6 +191,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
   const closed = useClosedElsewhere({
     current: shown,
     answering: input.respondingApprovalId ?? input.respondingUserInputId ?? answeringChild,
+    notTaken,
     writing: input.writing,
   });
 

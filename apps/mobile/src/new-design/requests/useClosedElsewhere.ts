@@ -1,4 +1,4 @@
-import type { RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
+import type { ProviderApprovalDecision, RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -12,6 +12,11 @@ export interface ShownRequest {
   readonly threadRef: ScopedThreadRef;
 }
 
+export interface UntakenAnswer {
+  readonly requestId: RuntimeRequestId;
+  readonly decision: ProviderApprovalDecision;
+}
+
 /**
  * What to say once a request on screen was answered somewhere else: on the computer, on another
  * phone or by another bot. Its buttons go away with it, so without a word it would have vanished.
@@ -20,6 +25,8 @@ export function useClosedElsewhere(input: {
   readonly current: ShownRequest | null;
   /** The one being answered from this phone. */
   readonly answering: RuntimeRequestId | null;
+  /** What this phone answered without it being taken: another answer may have come first. */
+  readonly notTaken: UntakenAnswer | null;
   /** The person went on: the line has been seen. */
   readonly writing: boolean;
 }): string | null {
@@ -34,9 +41,16 @@ export function useClosedElsewhere(input: {
 
   const gone = current === null ? shown : null;
   const requests = useQuietThreadStructure(gone?.threadRef ?? null)?.projection.runtimeRequests;
-  if (gone === null || gone.requestId === answeredHere) return null;
+  if (gone === null) return null;
   const request = requests?.find(({ id }) => id === gone.requestId);
   if (request?.status !== "resolved" || request.resolvedAt === null) return null;
+  if (gone.requestId === answeredHere) {
+    const { notTaken } = input;
+    // The same answer may be this phone's own, taken although its confirmation was lost.
+    if (notTaken?.requestId !== gone.requestId || notTaken.decision === request.decision) {
+      return null;
+    }
+  }
   const time = formatTime(DateTime.formatIso(request.resolvedAt));
   return request.decision === undefined
     ? gt`Answered elsewhere, at ${{ time }}`
