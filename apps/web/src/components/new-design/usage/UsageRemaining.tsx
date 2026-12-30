@@ -1,10 +1,10 @@
 import {
   collectLimitAccounts,
   collectLimitPools,
-  cursorUsageWindowDetails,
   displayLimitWindows,
   type LimitPresentations,
 } from "@yunoo/shared/usageLimits";
+import { cursorUsageWindowDetails } from "@yunoo/shared/usageLimitsCopy";
 import { useGT, useMessages } from "gt-react";
 
 import { usePrimarySettings } from "../../../hooks/useSettings";
