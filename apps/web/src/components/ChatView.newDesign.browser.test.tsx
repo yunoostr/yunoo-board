@@ -181,8 +181,7 @@ async function openLongThread(
   return {
     card: document.querySelector("[data-composer-card]")!,
     scrollUp: async (by: number) => {
-      // Near the top: what stands over the field can cover the middle.
-      await userEvent.wheel(timeline, { delta: { y: -by }, position: { x: 100, y: 100 } });
+      await userEvent.wheel(timeline, { delta: { y: -by } });
       await expect.element(page.getByRole("button", { name: "Scroll to end" })).toBeVisible();
     },
     [Symbol.asyncDispose]: () => cleanup.disposeAsync(),
