@@ -608,6 +608,126 @@ describe("the look of the selected element", () => {
   });
 });
 
+describe("the settings of a text", () => {
+  const written = (props: DesignElement["props"]) =>
+    new Map(elements).set("note", {
+      ...elements.get("note")!,
+      props: {
+        name: "note",
+        x: 0,
+        y: 230,
+        runs: { base: { order: "a0", text: "Low tide" } },
+        ...props,
+      },
+    });
+  const select = async (props: DesignElement["props"], readOnly = false) => {
+    const screen = await open(LARGE, written(props), readOnly);
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(3);
+    await drawn("note").click({ force: true });
+    await expect.element(field("Size of the letters")).toBeVisible();
+    return screen;
+  };
+  const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  /** The settings of the one change that was sent last, and the only element it is about. */
+  const last = () => {
+    const [operations] = sent.mock.calls.at(-1)!;
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toMatchObject({ type: "update", id: "note" });
+    return (operations[0] as { props: DesignElement["props"] }).props;
+  };
+  const fixed = { width: 200, height: 60 };
+
+  it("are sent one by one, each as one change that names nothing else", async () => {
+    await using _ = await select({ ...fixed, fontSize: 20 });
+    const changes: ReadonlyArray<
+      readonly [change: () => Promise<void>, props: DesignElement["props"]]
+    > = [
+      [() => commit("Size of the letters", "32"), { fontSize: 32 }],
+      [() => commit("Line height", "150 %"), { lineHeight: 1.5 }],
+      [() => commit("Letter spacing", "−2.5%"), { letterSpacing: -0.025 }],
+      [() => button("Text in the center").click(), { align: "center" }],
+      [() => button("Justified text").click(), { align: "justify" }],
+      [() => button("All capitals").click(), { transform: "uppercase" }],
+      [() => button("Underlined").click(), { decoration: "underline" }],
+      [() => choose("Weight of the letters", "Bold"), { fontWeight: 700 }],
+    ];
+    for (const [index, [change, props]] of changes.entries()) {
+      await change();
+      await expect.poll(() => sent.mock.calls.length).toBe(index + 1);
+      expect(last()).toEqual(props);
+    }
+    // Neither what is chosen already nor what the file would refuse changes anything.
+    await button("As typed").click();
+    await commit("Size of the letters", "0");
+    await commit("Letter spacing", "-2000");
+    expect(sent).toHaveBeenCalledTimes(changes.length);
+  });
+  const commit = async (name: string, text: string) => {
+    await field(name).fill(text);
+    await userEvent.keyboard("{Enter}");
+  };
+  const choose = async (name: string, option: string) => {
+    await page.getByRole("combobox", { name, exact: true }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+
+  it("say when parts of the text differ, and are then the same for all of it", async () => {
+    const runs = {
+      base: { order: "a0", text: "Low " },
+      big: { order: "a1", text: "tide", fontSize: 40, decoration: "underline", fontWeight: 650 },
+    };
+    await using _ = await select({ ...fixed, runs });
+    expect(field("Size of the letters").element()).toMatchObject({
+      value: "",
+      placeholder: "Mixed",
+    });
+    await expect
+      .element(page.getByRole("combobox", { name: "Weight of the letters" }))
+      .toHaveTextContent("Mixed");
+    await commit("Size of the letters", "24");
+    expect(last()).toEqual({ fontSize: 24, runs: { big: { fontSize: null } } });
+    await button("Underlined").click();
+    expect(last()).toEqual({ decoration: "underline", runs: { big: { decoration: null } } });
+  });
+
+  it("take the underline back by a second press", async () => {
+    await using _ = await select({ ...fixed, decoration: "underline" });
+    await button("Underlined").click();
+    expect(last()).toEqual({ decoration: null });
+  });
+
+  it("let the box fit the text, or keep a width, from its top left corner", async () => {
+    await using _ = await select({ ...fixed, grow: "none" });
+    await choose("Size of the text box", "Fits its content");
+    const fits = last();
+    expect(fits).toMatchObject({ grow: "width" });
+    // "Low tide" in letters of 16.
+    expect(fits.width).toBeGreaterThan(50);
+    expect(fits.width).toBeLessThan(90);
+    expect(fits.height).toBe(20);
+    expect(fits).not.toHaveProperty("x");
+    await choose("Size of the text box", "Fixed width");
+    expect(last()).toEqual({ grow: "height", height: 20 });
+  });
+
+  it("make a box that fits its text larger with the letters, in the same change", async () => {
+    await using _ = await select({ width: 64, height: 20, grow: "width" });
+    await commit("Size of the letters", "32");
+    const { width, ...others } = last();
+    expect(width).toBeGreaterThan(110);
+    expect(others).toEqual({ fontSize: 32, height: 39 });
+  });
+
+  it("are shown and cannot be changed where nothing may be", async () => {
+    await using _ = await select({ ...fixed, fontSize: 20, transform: "uppercase" }, true);
+    await expect.element(field("Size of the letters")).toBeDisabled();
+    expect(field("Size of the letters").element()).toMatchObject({ value: "20" });
+    await expect.element(button("All capitals")).toHaveAttribute("aria-pressed", "true");
+    await expect.element(button("All capitals")).toBeDisabled();
+  });
+});
+
 describe("several elements", () => {
   const shift = { force: true, modifiers: ["Shift" as const] };
   const chosen = () =>

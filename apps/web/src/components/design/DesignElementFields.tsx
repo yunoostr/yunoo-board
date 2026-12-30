@@ -3,7 +3,7 @@ import { useGT } from "gt-react";
 import { MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { cornerTo, sizeTo, updateOf } from "./designChanges";
+import { cornerTo, rewrite, sizeTo, updateOf } from "./designChanges";
 import { DesignField, DesignNumberField, readLength, readNumber, SideLetter } from "./DesignFields";
 import { cornerIn, plainAngle } from "./designGeometry";
 import type { DesignNode, DesignTree } from "./designTree";
@@ -13,6 +13,7 @@ import { DesignFillFields } from "./style/DesignFillFields";
 import { DesignLayerFields } from "./style/DesignLayerFields";
 import { DesignStrokeFields } from "./style/DesignStrokeFields";
 import type { DesignSectionProps } from "./style/DesignStyleParts";
+import { DesignTextFields } from "./style/DesignTextFields";
 
 const FILLED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "path", "text"]);
 /** Not a text, whose stroke this version does not draw. */
@@ -112,6 +113,13 @@ export function DesignElementFields({
         </div>
       )}
       <DesignLayerFields element={element} disabled={disabled} onSet={onSet} />
+      {type === "text" ? (
+        <DesignTextFields
+          props={props}
+          disabled={disabled}
+          onSet={(patch) => onChange(rewrite(tree, node, patch))}
+        />
+      ) : null}
       {FILLED.has(type) ? (
         <DesignFillFields
           {...section}

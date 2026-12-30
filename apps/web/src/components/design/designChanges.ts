@@ -321,17 +321,22 @@ export function retype(
 ): Operations {
   const node = tree.nodes.get(id);
   if (node === undefined) return [];
-  const { props, parentId } = node.element;
+  const { props } = node.element;
   const runs = editedRuns(props, mergedText(textOf(opened), textOf(props), text));
-  if (Object.keys(runs).length === 0) return [];
-  const { grow } = props;
+  return Object.keys(runs).length === 0 ? [] : rewrite(tree, node, { runs });
+}
+
+/** Other settings of a text, with the size it then takes. Its first line starts where it did. */
+export function rewrite(tree: DesignTree, node: DesignNode, patch: DesignProps): Operations {
+  const { id, props, parentId } = node.element;
   const place = placeOf(tree, node);
-  const written = Result.getOrElse(patchDesignProps("text", props, { runs }), () => props);
+  const written = Result.getOrElse(patchDesignProps("text", props, patch), () => props);
+  const { grow } = written;
   const { width, height } =
     grow === "width" || grow === "height"
       ? measuredText(written, grow === "width" ? null : place.width)
       : place;
-  return placeAt(tree, id, sizedPlace(place, width, height, { x: 1, y: 1 }), parentId!, { runs });
+  return placeAt(tree, id, sizedPlace(place, width, height, { x: 1, y: 1 }), parentId!, patch);
 }
 
 /** A path says its points in units, so another size writes them again. */

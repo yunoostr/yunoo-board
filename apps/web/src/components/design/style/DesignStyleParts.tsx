@@ -63,10 +63,10 @@ export const addButton = (label: string, props: { readonly onClick?: () => void 
 );
 
 /** 0.4 as 40 %, the way it is written here. */
-export function useShare() {
+export function useShare(digits = 0) {
   const format = new Intl.NumberFormat(useFormattingLocale(), {
     style: "percent",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: digits,
   });
   return (value: number) => format.format(value);
 }
@@ -108,11 +108,13 @@ export function DesignSelect<Value extends string>({
   onChoose,
 }: {
   readonly label: string;
-  readonly value: Value;
+  /** Null when there are several. */
+  readonly value: Value | null;
   readonly choices: ReadonlyArray<DesignChoice<Value>>;
   readonly disabled: boolean;
   readonly onChoose: (value: Value) => void;
 }) {
+  const gt = useGT();
   return (
     <Select
       value={value}
@@ -123,7 +125,7 @@ export function DesignSelect<Value extends string>({
     >
       <SelectTrigger size="sm" aria-label={label} className="min-w-0">
         <span className="min-w-0 truncate">
-          {choices.find((choice) => choice.value === value)?.label}
+          {value === null ? gt`Mixed` : choices.find((choice) => choice.value === value)?.label}
         </span>
       </SelectTrigger>
       <SelectPopup alignItemWithTrigger={false}>
