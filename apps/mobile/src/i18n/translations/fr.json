@@ -14805,8 +14805,8 @@
       "term",
       "select",
       {
-        "cr": ["Change request ", ["number"]],
-        "mr": ["Merge request ", ["number"]],
+        "cr": ["Demande de modification ", ["number"]],
+        "mr": ["Demande de fusion ", ["number"]],
         "other": ["Pull request ", ["number"]]
       }
     ]
@@ -15804,7 +15804,7 @@
   "d5fbc6604810f799": "Une commande",
   "6d094f19f872ffda": "Outils",
   "ba58854bab834273": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }]
+    ["term", "select", { "cr": "Demande de modification", "mr": "Demande de fusion", "other": "Pull request" }]
   ],
   "c23b62f4c46b4f1c": "Appareil",
   "9a471246c0b75e69": "Sous-agents",
