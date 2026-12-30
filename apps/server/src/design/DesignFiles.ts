@@ -51,7 +51,7 @@ import { scratchFolderRoot } from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { moveDesignAssets, useDesignAssets } from "./assets/designAssetRows.ts";
+import { mendJoinedAssets, moveDesignAssets, useDesignAssets } from "./assets/designAssetRows.ts";
 import {
   designLockOver,
   type DesignNode,
@@ -442,6 +442,8 @@ const make = Effect.gen(function* () {
             SET file_id = ${file.fileId}, revision = ${revision}, before_json = '{}'
             WHERE file_id = ${source.fileId}
           `;
+          // Before they move: a project it joined earlier may still lack some of them.
+          yield* mendJoinedAssets(sql, source.fileId);
           yield* moveDesignAssets(sql, source.fileId, file.fileId);
           yield* coverEarlierDesign(sql, file.fileId, file.revision);
           const actorJson = encodeActor({ type: "owner" });
@@ -1111,15 +1113,18 @@ const make = Effect.gen(function* () {
       if (thread.deletedAt === null) return;
       yield* storage(
         sql.withTransaction(
-          Effect.forEach(
-            [
-              "design_elements",
-              "design_changes",
-              "design_versions",
-              "design_assets",
-              "design_files",
-            ],
-            (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
+          Effect.andThen(
+            mendJoinedAssets(sql, file.fileId),
+            Effect.forEach(
+              [
+                "design_elements",
+                "design_changes",
+                "design_versions",
+                "design_assets",
+                "design_files",
+              ],
+              (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
+            ),
           ),
         ),
       );

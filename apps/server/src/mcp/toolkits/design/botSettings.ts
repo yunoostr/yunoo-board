@@ -12,7 +12,6 @@ import {
 } from "@yunoo/contracts";
 import { isDesignElementType, patchDesignProps } from "@yunoo/shared/designElement";
 import { DESIGN_FONTS, designFontNamed } from "@yunoo/shared/designFonts";
-import * as Effect from "effect/Effect";
 import {
   designPathBounds,
   designPathFromSvg,
@@ -21,6 +20,7 @@ import {
   readDesignPath,
   writeDesignPath,
 } from "@yunoo/shared/designPath";
+import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
 type Json = DesignProps[string];

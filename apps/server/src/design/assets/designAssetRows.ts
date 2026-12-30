@@ -64,15 +64,51 @@ export const moveDesignAssets = Effect.fn("designAssetRows.move")(function* (
 
 /**
  * What the design still names: an element, a deleted one that an undo brings back, or a version.
- * SQLite does the work, off the event loop for a reader.
+ * Without `fileId`, what any design does. SQLite does the work, off the event loop for a reader.
  */
-export const assetsInUse = (sql: SqlClient.SqlClient, fileId: string) =>
-  sql<{ readonly asset: string }>`
+export const assetsInUse = (sql: SqlClient.SqlClient, fileId?: string) => {
+  const ofFile = fileId === undefined ? sql`` : sql`file_id = ${fileId} AND`;
+  return sql<{ readonly asset: string }>`
     SELECT DISTINCT setting.atom AS "asset"
-    FROM design_elements AS element, json_tree(element.props_json) AS setting
-    WHERE element.file_id = ${fileId} AND setting.key = 'asset' AND setting.type = 'text'
+    FROM design_elements, json_tree(props_json) AS setting
+    WHERE ${ofFile} setting.key = 'asset' AND setting.type = 'text'
     UNION
     SELECT DISTINCT setting.atom AS "asset"
-    FROM design_changes AS change, json_tree(change.before_json) AS setting
-    WHERE change.file_id = ${fileId} AND setting.key = 'asset' AND setting.type = 'text'
+    FROM design_changes, json_tree(before_json) AS setting
+    WHERE ${ofFile} setting.key = 'asset' AND setting.type = 'text'
   `.pipe(Effect.map((rows) => new Set(rows.map(({ asset }) => asset))));
+};
+
+/**
+ * A server from before files were kept moves a thread's pages into its project and leaves what they
+ * name behind. The journal says which threads joined which project: each project gets the files that
+ * it names and lacks, from those threads alone. The thread keeps its own, which its later pages may
+ * name. Only for the files of thread `from`, when it is given.
+ */
+export const mendJoinedAssets = Effect.fn("designAssetRows.mendJoined")(function* (
+  sql: SqlClient.SqlClient,
+  from?: string,
+) {
+  // A batch id ends with how many times the thread had joined before.
+  const joins = yield* sql<{ readonly source: string; readonly target: string }>`
+    SELECT DISTINCT held.file_id AS "source", change.file_id AS "target"
+    FROM (
+      SELECT DISTINCT file_id FROM design_assets
+      ${from === undefined ? sql`` : sql`WHERE file_id = ${from}`}
+    ) AS held
+    CROSS JOIN design_changes AS change
+      ON change.batch_id > 'joined-' || held.file_id || '-'
+      AND change.batch_id < 'joined-' || held.file_id || '.'
+    WHERE change.digest = ''
+      AND substr(change.batch_id, length('joined-' || held.file_id || '-') + 1) NOT GLOB '*[^0-9]*'
+  `;
+  for (const { source, target } of joins) {
+    const used = yield* assetsInUse(sql, target);
+    yield* sql`
+      INSERT INTO design_assets
+      SELECT ${target}, asset, use, file_name, mime_type, bytes, width, height, added_at, NULL
+      FROM design_assets WHERE file_id = ${source} AND asset IN (${amongAssets(sql, used)})
+      ON CONFLICT (file_id, asset) DO NOTHING
+    `;
+  }
+});

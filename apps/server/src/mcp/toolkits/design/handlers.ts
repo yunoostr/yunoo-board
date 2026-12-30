@@ -181,6 +181,15 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     return yield* lockedIn(tree, element) ?? changed(tree, element);
   });
 
+  /** Read and checked once in a call, however many elements show it. */
+  const attached = new Map<string, DesignAsset>();
+  const attachedAs = Effect.fn("design.attachedAs")(function* (attachment: string) {
+    const known = attached.get(attachment);
+    if (known !== undefined) return known;
+    const asset = yield* kept.addAttached(target, caller, "image", attachment);
+    attached.set(attachment, asset);
+    return asset;
+  });
   return {
     read,
     /** The element at the version the bot knows, or what it is now. */
@@ -212,7 +221,7 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     attach: Effect.fn("design.attach")(function* (settings: DesignProps) {
       const added: Array<DesignAsset> = [];
       const props = yield* withAttachments(settings, (attachment) =>
-        kept.addAttached(target, caller, "image", attachment).pipe(
+        attachedAs(attachment).pipe(
           Effect.map((asset) => {
             added.push(asset);
             return asset.asset;

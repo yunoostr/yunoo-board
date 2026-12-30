@@ -25,6 +25,7 @@ import {
   type DesignEdge,
   gapBetween,
   holdsLocked,
+  isLaidOut,
   movable,
   moveCornerTo,
   outermost,
@@ -49,7 +50,7 @@ interface ArrangeProps {
 /** Lines elements up with each other, or one with the frame it is in, and spaces several out. */
 export function DesignAlignFields({ tree, ids, disabled, onChange }: ArrangeProps) {
   const gt = useGT();
-  const count = movable(tree, ids).length;
+  const count = isLaidOut(tree, ids) ? 0 : movable(tree, ids).length;
   const edges: ReadonlyArray<readonly [DesignEdge, LucideIcon, string]> = [
     ["left", AlignStartVerticalIcon, gt`Align left`],
     ["center", AlignCenterVerticalIcon, gt`Align horizontal centers`],
@@ -161,7 +162,7 @@ export function DesignBoxFields({ tree, ids, disabled, onChange }: ArrangeProps)
           sign={axis.toUpperCase()}
           value={corner[axis]}
           read={readNumber}
-          disabled={disabled}
+          disabled={disabled || isLaidOut(tree, ids)}
           onCommit={(value) => onChange(moveCornerTo(tree, ids, axis, value))}
         />
       ))}

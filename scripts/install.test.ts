@@ -279,10 +279,14 @@ async function installThenAsk(input: {
     let output = "";
     child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
     child.stderr?.on("data", (chunk: Buffer) => (output += chunk.toString()));
-    child.stdin?.write(input.typed ?? "");
     const code = await new Promise<number | null>((resolve, reject) => {
       child.on("error", reject);
       child.on("close", resolve);
+      // The installer may be over before this is written: it then had nothing left to read.
+      child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE") reject(error);
+      });
+      child.stdin?.write(input.typed ?? "");
     });
     const ran = await NodeFSP.readFile(record, "utf8").catch(() => undefined);
     return { code, output, ran };
