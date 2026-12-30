@@ -69,7 +69,8 @@ export function useImageCrop({
       ? null
       : imageLayout(file.size, node.box, fitOf(props.fit), cropOf(props.crop));
   const start = () => {
-    if (!canEdit || selectedId === null || asset === null) return;
+    // Asked again while it is open, it keeps what the hand did so far.
+    if (isOpen || !canEdit || selectedId === null || asset === null) return;
     if (node === undefined || layout === null) return;
     setCropping({ id: selectedId, asset, part: seenPart(layout, node.box), ratio: "free" });
   };
