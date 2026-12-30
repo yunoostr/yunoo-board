@@ -376,7 +376,10 @@ export function DevicePanel(props: {
                   <div className="w-full space-y-6 text-left">
                     {grouped.map((group) => (
                       <section key={group.platform} className="space-y-3">
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div
+                          className="flex items-center gap-2 text-sm text-muted-foreground"
+                          data-view-list-title
+                        >
                           <Smartphone className="size-4 shrink-0" />
                           <h3 className="font-medium">
                             {group.devices.some((device) => device.physical)

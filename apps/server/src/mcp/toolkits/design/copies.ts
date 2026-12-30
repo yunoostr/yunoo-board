@@ -11,24 +11,29 @@ import {
   isDesignComponent,
   patchBetween,
   readCopyPart,
+  showComponent,
 } from "@yunoo/shared/designCopies";
 import { mergeDesignProps, patchDesignProps } from "@yunoo/shared/designElement";
 import { resolveDesign } from "@yunoo/shared/designLibrary";
 import * as Result from "effect/Result";
 
 import { fromBotSettings, type ImportedFonts, toBotSettings } from "./botSettings.ts";
-import type { DesignTree } from "./designTree.ts";
+import { componentName, type DesignTree } from "./designTree.ts";
 import { isObject, type Json } from "./json.ts";
 import { type SavedStyles, savedStylesIn } from "./savedStyles.ts";
 
 type Elements = ReadonlyMap<string, DesignElement>;
 
-/** The components on the pages, which a bot may name. */
+/** The components on the pages, which a bot may name. A state is "Card/Hover". */
 export const componentsNamed = (elements: Iterable<DesignElement>, tree: DesignTree) =>
   savedStylesIn(
     [...elements]
       .filter((element) => isDesignComponent(element) && isOnPage(tree, element))
-      .map(({ id, props }) => ({ id, type: "component", props })),
+      .map((element) => ({
+        id: element.id,
+        type: "component",
+        props: { name: componentName(tree, element) ?? "" },
+      })),
   );
 const isOnPage = (tree: DesignTree, { type, parentId }: DesignElement): boolean => {
   if (parentId === null) return type === "page";
@@ -118,11 +123,14 @@ export function copyFromBot(
           : `component: expected one of ${labels.join(", ")}.`,
       );
     }
-    take({ component: shown.id });
+    take(showComponent(elements, now, shown.id));
   }
-  const seenNow = () => resolveDesign(new Map([...elements, [copy.id, now]]));
-  if (Object.keys(settings).length > 0) {
-    const whole = seenNow().get(copy.id)!;
+  const setsWhole = Object.keys(settings).length > 0;
+  // Drawn once: what a copy says of one part changes no other part.
+  const seen =
+    setsWhole || isObject(parts) ? resolveDesign(new Map([...elements, [copy.id, now]])) : elements;
+  if (setsWhole) {
+    const whole = seen.get(copy.id)!;
     const { component: _component, ...props } = whole.props;
     const patch = fromBotSettings("frame", props, settings, assets, fonts, styles);
     if (Result.isFailure(patch)) return patch;
@@ -131,9 +139,8 @@ export function copyFromBot(
   if (parts !== undefined && parts !== null) {
     const refused = (name: string, why: string) => Result.fail(`parts.${name}: ${why}`);
     if (!isObject(parts)) return Result.fail('parts: expected {"name of a part": {text, fill}}.');
+    const { parts: all, names } = partsNamed(seen, copy.id);
     for (const [name, said] of Object.entries(parts)) {
-      const seen = seenNow();
-      const { parts: all, names } = partsNamed(seen, copy.id);
       const path = names.find("part", name)?.id;
       const part = all.find((each) => each.path === path)?.element;
       if (path === undefined || part === undefined) {

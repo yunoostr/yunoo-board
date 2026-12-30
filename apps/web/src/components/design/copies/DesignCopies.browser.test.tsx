@@ -178,3 +178,36 @@ it("makes a component of what is selected, for a server that has them", async ()
   await userEvent.keyboard("{Control>}{Alt>}k{/Alt}{/Control}");
   expect(sent.mock.calls).toHaveLength(0);
 });
+
+it("adds a state, gives it to a copy with its text, and asks what to show when it is deleted", async () => {
+  await using _ = await open();
+  await select("mug");
+  await title.fill("Mug");
+  await userEvent.keyboard("{Enter}");
+  await selectFrame("card");
+  await button("Add a state").click();
+  const name = page.getByRole("textbox", { name: "Name of the state State 2" });
+  await name.fill("Sold");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("textbox", { name: "Name of the state Sold" }))
+    .toBeInTheDocument();
+
+  await select("mug");
+  const state = page.getByRole("combobox", { name: "State", exact: true });
+  await expect.element(state).toHaveTextContent("Normal");
+  await state.click();
+  await page.getByRole("option", { name: "Sold" }).click();
+  await expect.element(state).toHaveTextContent("Sold");
+  expect(drawn("mug").textContent).toContain("Mug");
+
+  await button("See the original").click();
+  await button("Delete the state Sold").click();
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toMatchTextContent(/1 copy shows it\./);
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await select("mug");
+  await expect.element(title).toHaveValue("Mug");
+  await expect.element(state).not.toBeInTheDocument();
+});

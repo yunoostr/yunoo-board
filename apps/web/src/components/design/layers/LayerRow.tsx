@@ -1,6 +1,11 @@
 import { useDraggable } from "@dnd-kit/core";
 import type { DesignElement } from "@yunoo/contracts";
-import { isDesignComponent, isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
+import {
+  holdsDesignStates,
+  isDesignComponent,
+  isDesignCopy,
+  readCopyPart,
+} from "@yunoo/shared/designCopies";
 import { useGT, useMessages } from "gt-react";
 import {
   ChevronRightIcon,
@@ -229,7 +234,8 @@ export function LayerIcon({
   readonly element: DesignElement;
   readonly isFaint?: boolean;
 }) {
-  const isOfComponent = isDesignComponent(element) || isDesignCopy(element);
+  const isOfComponent =
+    isDesignComponent(element) || holdsDesignStates(element) || isDesignCopy(element);
   return createElement(layerIcon(element), {
     ...(isOfComponent && { color: COMPONENT_COLOR }),
     className: cn("size-3.5 shrink-0 opacity-70", isFaint && "opacity-40"),
