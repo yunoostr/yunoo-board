@@ -27173,6 +27173,47 @@
   "56429643f7a29309": "List",
   "ddca30cbd8fd6ce8": "Bulleted list",
   "80420869800efa4f": "Numbered list",
+  "9917cd9d190aa21f": "This element is not in the design.",
+  "be456adb2fd89c88": "Answers to your comments",
+  "268592434abef442": "Nothing changed",
+  "9325fc99fe6623ae": "Close the answers",
+  "6d13b6edc6f37deb": "The server did not answer. Look at the design to see whether it changed.",
+  "c2355922344515ed": "Done",
+  "0f5b6a7c975014bf": "Keep all",
+  "638c3ea426f827bb": "Undone. The element is as it was before.",
+  "c1ad11d131631c63": "This element, or something around it, was changed since. Undoing would lose that, so nothing was undone.",
+  "680b5f8d81be21dd": "This change is too old to be undone.",
+  "24e4a7877f877a02": "This element was deleted.",
+  "959b0398a247c730": [["name"], " has not answered yet."],
+  "e4fac7e0e6a5f3a8": "No answer to this comment. The conversation may say more.",
+  "1a69f5fa6f0da6fd": "Drawing before and after the changes",
+  "032966f419be4853": "Undo this change",
+  "2e074a3c66c05f2e": "Undo all",
+  "acde215782cc7787": "The drawing before could not be opened.",
+  "0327928044b61641": "Before",
+  "ec6020cbb235ff2a": "After",
+  "190f02518447647c": ["Change of ", ["element"]],
+  "03b36d2228ab000e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comment not sent yet"],
+        "other": [["count"], " comments not sent yet"]
+      }
+    ]
+  ],
+  "9dfd51683e2f20db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " answer to your comments"],
+        "other": [["count"], " answers to your comments"]
+      }
+    ]
+  ],
+  "d3b5185afaf07bda": "Changes of a bot undone",
   "c449b3f6d89a581e": "The part of the image that stays",
   "c57e384501cc15b6": "Crop the image",
   "625d10b713424a3c": "Shape of the part that stays",

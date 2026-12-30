@@ -70,6 +70,8 @@ export function useDesignFontFiles(
   environmentId: EnvironmentId,
   target: DesignTarget,
   elements: DesignElements | null,
+  /** Drawings shown beside it, which may be written with others. */
+  beside: ReadonlyArray<DesignElements> = [],
 ): DesignFontFiles {
   const createUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
     reportFailure: false,
@@ -79,6 +81,9 @@ export function useDesignFontFiles(
   const canAdd =
     useServerConfigs().get(environmentId)?.environment.capabilities.designFonts === true;
   const imported = importedFontsOf(elements?.values() ?? []);
+  const shown = importedFontsOf(
+    [elements ?? [], ...beside].flatMap((drawing) => [...drawing.values()]),
+  );
 
   const addressOf = (relativeUrl: string) => {
     const connection = readPreparedConnection(environmentId);
@@ -108,9 +113,9 @@ export function useDesignFontFiles(
   };
 
   const readAll = useEffectEvent(() => {
-    for (const font of imported) void read(font);
+    for (const font of shown) void read(font);
   });
-  const wanted = imported.map(({ asset }) => asset).join();
+  const wanted = shown.map(({ asset }) => asset).join();
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the fonts of the page are the browser's, and come in later
   useEffect(() => {
     if (wanted === "") return;

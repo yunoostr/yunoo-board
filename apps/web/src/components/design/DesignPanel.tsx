@@ -19,6 +19,7 @@ import {
 import type { ComposerThreadTarget } from "~/composerDraftStore";
 import { useEnvironmentScopeDenied } from "~/state/session";
 
+import { useDesignReview } from "./comments/useDesignReview";
 import { DesignBotsProvider } from "./cursor/DesignBots";
 import type { DesignAvailability } from "./designAvailability";
 import { type DesignConversation, DesignConversationContext } from "./designConversation";
@@ -127,7 +128,15 @@ function OpenDesign({
   const { environmentId, fileKey } = props;
   const design = useDesignFile(environmentId, target, fileKey);
   const history = useDesignHistory({ environmentId, target, fileKey, design });
-  const fonts = useDesignFontFiles(environmentId, target, history.shown.elements);
+  const review = useDesignReview({
+    environmentId,
+    target,
+    design,
+    isCovered: history.isOpen,
+    onOpen: () => history.toggle(false),
+  });
+  const shown = history.isPast ? history.shown : (review.past ?? design);
+  const fonts = useDesignFontFiles(environmentId, target, shown.elements, review.pictured);
   const hasVersions = useDesignVersionsKnown(environmentId);
   const readOnly = useEnvironmentScopeDenied(props.environmentId, AuthOrchestrationOperateScope);
   const canPointAt = useCanPointAtElements({
@@ -150,12 +159,13 @@ function OpenDesign({
       environmentId={environmentId}
       fileKey={fileKey}
       // A bot draws in the present, not in the version that is shown.
-      elements={history.isPast ? null : design.elements}
+      elements={history.isPast || review.past !== null ? null : design.elements}
     >
       <DesignFontFilesContext value={fonts}>
         <DesignEditor
           {...props}
-          design={history.shown}
+          design={shown}
+          review={review}
           readOnly={readOnly}
           messages={{
             design: target,
@@ -167,9 +177,15 @@ function OpenDesign({
             hasVersions
               ? {
                   button: <DesignHistoryButton history={history} />,
-                  isLooking: history.looking !== null,
-                  onLeave: () => history.lookAt(null),
-                  onClose: () => history.toggle(false),
+                  isLooking: history.looking !== null || review.wantsBefore,
+                  onLeave: () => {
+                    history.lookAt(null);
+                    review.showBefore(false);
+                  },
+                  onClose: () => {
+                    history.toggle(false);
+                    review.close();
+                  },
                   banner:
                     history.isPast && history.looking !== null ? (
                       <DesignHistoryBanner version={history.looking} />

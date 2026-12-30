@@ -4,6 +4,7 @@ import {
   DesignElementId,
   type DesignOperation,
   EnvironmentId,
+  MessageId,
   NodeId,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
@@ -28,6 +29,7 @@ const element = (id: string) => DesignElementId.make(id);
 const commentsOn = (
   ...ids: ReadonlyArray<string>
 ): Partial<OrchestrationV2ConversationMessage> => ({
+  text: "",
   context: {
     version: 1,
     records: ids.map((id) => ({
@@ -140,8 +142,17 @@ it.effect("the limit goes on with the work when Yunoo wakes the bot, and ends wi
     assert.equal((yield* x("other", 1)).data.code, "capability_denied");
 
     // More comments put into the same work open their elements too.
-    world.messages.push({ ...commentsOn("title"), runId: asked });
+    world.messages.push({ id: MessageId.make("more"), ...commentsOn("title"), runId: asked });
     assert.isFalse((yield* x("title", 1)).isError);
+    assert.equal((yield* x("other", 1)).data.code, "capability_denied");
+
+    // So do those put into the turn that a wake opened.
+    const wake = world.turn("own", { notification });
+    world.messages.push({ id: MessageId.make("even-more"), ...commentsOn("inside"), runId: wake });
+    assert.isFalse((yield* x("inside", 1)).isError);
+    assert.isFalse((yield* x("title", 2)).isError);
+    world.turn("own", { notification });
+    assert.isFalse((yield* x("inside", 2)).isError);
     assert.equal((yield* x("other", 1)).data.code, "capability_denied");
 
     world.turn("own", { text: "Now the other card" });

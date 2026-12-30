@@ -208,7 +208,8 @@ export function useDesignHistory({
   };
 }
 
-const pastDesign = (
+/** An older drawing on the canvas, in place of the present one. */
+export const pastDesign = (
   design: ReturnType<typeof useDesignFile>,
   file: DesignFile,
 ): ReturnType<typeof useDesignFile> => ({
