@@ -7,12 +7,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar } from "../../components/ui/AppBar";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { botLaunchProjects } from "../../features/bots/bot-page.logic";
 import { useMarkdownPreviewStyles } from "../../features/files/FileMarkdownPreview";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import type { NativeMarkdownTextStyle } from "../../native/SelectableMarkdownText.types";
 import { useBotLookup } from "../../state/bot-directory";
+import { useProjects } from "../../state/entities";
 import { getNewDesignColors } from "../colors";
 import { ND } from "../metrics";
 import { NdEmptyState } from "../NdEmptyState";
@@ -118,16 +120,17 @@ export function BotReadingText(props: {
   readonly children: string;
 }) {
   const textStyle = useReadingStyle();
-  const lookup = useBotLookup(
-    EnvironmentId.make(props.params.environmentId),
-    BotId.make(props.params.botId),
-  );
-  const projectId = lookup.status === "found" ? lookup.entry.bot.projects[0] : undefined;
+  const environmentId = EnvironmentId.make(props.params.environmentId);
+  const lookup = useBotLookup(environmentId, BotId.make(props.params.botId));
+  // Any project of the machine will do: the link is looked for in all of them. A new bot has none.
+  const project = botLaunchProjects({
+    environmentId,
+    botProjects: lookup.status === "found" ? lookup.entry.bot.projects : [],
+    projects: useProjects(),
+  })[0];
   // A pull request opens in the app, any other link in the browser.
   const openLink = useOpenPullRequest(
-    projectId === undefined
-      ? undefined
-      : { context: { environmentId: props.params.environmentId, projectId } },
+    project === undefined ? undefined : { context: { environmentId, projectId: project.id } },
   );
   return (
     <View style={{ paddingHorizontal: ND.gutter }}>

@@ -15,6 +15,7 @@ import {
   useWithoutBotRows,
 } from "../../features/bots/useWithoutBotRows";
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
+import type { WorkspaceDetail } from "../../features/layout/workspace/workspace-detail-selection";
 import { CustomSnoozeSheet } from "../../features/threads/CustomSnoozeSheet";
 import { useThreadGroupActions } from "../../features/threads/useThreadGroupActions";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -62,8 +63,13 @@ export function BotThreadsSheet(props: {
   const navigation = useNavigation();
   const now = useNowMinuteMs();
   const selectDetail = useSelectWorkspaceDetail();
-  const openBotChat = useOpenBotChat();
   const { entry, openThreadId, open } = props;
+  // Back from what opens over the bot's page returns to it.
+  const openDetail = (detail: WorkspaceDetail) =>
+    openThreadId === null
+      ? navigation.dispatch(StackActions.push(detail.name, detail.params))
+      : selectDetail(detail);
+  const openBotChat = useOpenBotChat(openDetail);
   const { environmentId, bot } = entry;
   const writeToBot = useWriteToBot(entry, openThreadId === null);
   const groupActions = useThreadGroupActions(environmentId);
@@ -80,10 +86,7 @@ export function BotThreadsSheet(props: {
   const openMain = () =>
     openBotChat({ environmentId: String(environmentId), botId: String(bot.id) });
   const { actions } = useWithoutBotRows({
-    onOpenThread: (params) =>
-      openThreadId === null
-        ? navigation.dispatch(StackActions.push("Thread", params))
-        : selectDetail({ name: "Thread", params }),
+    onOpenThread: (params) => openDetail({ name: "Thread", params }),
     onScroll: () => {},
   });
   const isOpen = (thread: EnvironmentThreadShell) => thread.id === openThreadId;
