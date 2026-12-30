@@ -19,7 +19,6 @@ import { T, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useEnvironments } from "../../state/environments";
 import { issueTrackerEnvironment } from "../../state/issueTrackers";
@@ -39,6 +38,7 @@ import {
 } from "./components/SourceControlProvidersSection";
 import { AppSignInRow } from "./components/SourceControlSignInSection";
 import type { SettingsTarget } from "./settings-environment-filter";
+import { SettingsNote } from "./components/SettingsNote";
 
 /** The environment a detail page edits, once it is connected, and whether this session may. */
 function useDetailEnvironment(environmentId: EnvironmentId) {
@@ -75,9 +75,9 @@ function DetailPage(props: { readonly title: string; readonly children: ReactNod
 }
 
 const Unavailable = () => (
-  <Text className="px-2 text-base text-foreground-muted">
+  <SettingsNote className="text-base text-foreground-muted">
     <T>Connect this environment to change its settings.</T>
-  </Text>
+  </SettingsNote>
 );
 
 export function SettingsSourceControlProviderRouteScreen({
@@ -111,11 +111,11 @@ export function SettingsSourceControlProviderRouteScreen({
       ) : (
         <>
           {item ? (
-            <Text selectable className="px-2 text-sm text-foreground-muted">
+            <SettingsNote selectable className="text-sm text-foreground-muted">
               {[Option.getOrNull(item.version), sourceControlProviderSummary(item, messages)]
                 .filter(Boolean)
                 .join(" · ")}
-            </Text>
+            </SettingsNote>
           ) : null}
           {appSignIn ? (
             <SettingsSection
@@ -197,9 +197,9 @@ export function SettingsIssueTrackerRouteScreen({
         <Unavailable />
       ) : (
         <>
-          <Text selectable className="px-2 text-sm text-foreground-muted">
+          <SettingsNote selectable className="text-sm text-foreground-muted">
             {issueTrackerSummary(tracker, issueTrackerBindings(query.data), messages)}
-          </Text>
+          </SettingsNote>
           <SettingsSection title={tracker.credential.label}>
             <IssueTrackerCredentialForm
               environmentId={environmentId}
