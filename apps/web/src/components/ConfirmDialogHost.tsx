@@ -89,6 +89,7 @@ export function ConfirmDialogHost() {
               {copy.description}
             </AlertDialogDescription>
           ) : null}
+          {state.status === "idle" ? null : state.body}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" />}>

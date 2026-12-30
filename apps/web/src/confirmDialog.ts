@@ -1,4 +1,11 @@
 import type { ConfirmDialogOptions, ConfirmDialogVariant } from "@yunoo/contracts";
+import type { ReactNode } from "react";
+
+/** What the question shows, beyond what `LocalApi` can carry. */
+interface ConfirmDialogContent extends ConfirmDialogOptions {
+  /** Shown under the description, for details that arrive late or a choice to make. */
+  readonly body?: ReactNode;
+}
 
 export type ConfirmDialogState =
   | { readonly status: "idle" }
@@ -8,6 +15,7 @@ export type ConfirmDialogState =
       readonly variant: ConfirmDialogVariant;
       readonly initialFocus: ConfirmDialogOptions["initialFocus"];
       readonly confirmLabel: ConfirmDialogOptions["confirmLabel"];
+      readonly body: ReactNode;
     }
   | {
       readonly status: "closing";
@@ -15,6 +23,7 @@ export type ConfirmDialogState =
       readonly variant: ConfirmDialogVariant;
       readonly initialFocus: ConfirmDialogOptions["initialFocus"];
       readonly confirmLabel: ConfirmDialogOptions["confirmLabel"];
+      readonly body: ReactNode;
     };
 
 type PendingConfirmation = {
@@ -22,6 +31,7 @@ type PendingConfirmation = {
   readonly variant: ConfirmDialogVariant;
   readonly initialFocus: ConfirmDialogOptions["initialFocus"];
   readonly confirmLabel: ConfirmDialogOptions["confirmLabel"];
+  readonly body: ReactNode;
   readonly resolve: (confirmed: boolean) => void;
 };
 
@@ -67,7 +77,7 @@ export function subscribeConfirmDialogHost(listener: () => void): () => void {
 /** Undefined means no themed host is available. */
 export function requestConfirmDialog(
   message: string,
-  options?: ConfirmDialogOptions,
+  options?: ConfirmDialogContent,
 ): Promise<boolean> | undefined {
   if (listeners.size === 0) return undefined;
 
@@ -77,6 +87,7 @@ export function requestConfirmDialog(
       variant: options?.variant ?? "default",
       initialFocus: options?.initialFocus,
       confirmLabel: options?.confirmLabel,
+      body: options?.body,
       resolve,
     } satisfies PendingConfirmation;
     if (activeConfirmation || state.status === "closing") {
@@ -91,6 +102,7 @@ export function requestConfirmDialog(
       variant: pending.variant,
       initialFocus: pending.initialFocus,
       confirmLabel: pending.confirmLabel,
+      body: pending.body,
     });
   });
 
@@ -113,6 +125,7 @@ export function respondToConfirmDialog(confirmed: boolean): void {
     variant: state.variant,
     initialFocus: state.initialFocus,
     confirmLabel: state.confirmLabel,
+    body: state.body,
   });
 }
 
@@ -132,6 +145,7 @@ export function completeConfirmDialogClose(): void {
     variant: next.variant,
     initialFocus: next.initialFocus,
     confirmLabel: next.confirmLabel,
+    body: next.body,
   });
 }
 

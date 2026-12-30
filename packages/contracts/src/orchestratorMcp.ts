@@ -995,7 +995,12 @@ export const OrchestratorMcpScheduledTask = Schema.Struct({
 });
 export type OrchestratorMcpScheduledTask = typeof OrchestratorMcpScheduledTask.Type;
 
-export const OrchestratorMcpScheduleTaskResult = OrchestratorMcpScheduledTask;
+export const OrchestratorMcpScheduleTaskResult = Schema.Struct({
+  ...OrchestratorMcpScheduledTask.fields,
+  tellUser: Schema.optional(Schema.String).annotate({
+    description: "What the user has to hear about this task now.",
+  }),
+});
 export type OrchestratorMcpScheduleTaskResult = typeof OrchestratorMcpScheduleTaskResult.Type;
 
 export const OrchestratorMcpListScheduledTasksInput = Schema.Struct({

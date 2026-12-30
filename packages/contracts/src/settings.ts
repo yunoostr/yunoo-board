@@ -1454,6 +1454,36 @@ export const WorktreeKeptReason = Schema.Literals([
   "unchecked",
 ]);
 export type WorktreeKeptReason = typeof WorktreeKeptReason.Type;
+export class StorageCleanupError extends Schema.TaggedError<StorageCleanupError>()(
+  "StorageCleanupError",
+  { cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return "Could not check the working copies.";
+  }
+}
+
+/** Asks what becomes of the working copies of threads about to be deleted. */
+export const ThreadWorkingCopiesInput = Schema.Struct({
+  threadIds: Schema.Array(ThreadId).check(Schema.isMaxLength(500)),
+});
+export type ThreadWorkingCopiesInput = typeof ThreadWorkingCopiesInput.Type;
+export const ThreadWorkingCopies = Schema.Struct({
+  /** One entry per copy on disk, whichever of these threads and those deleted with them share it. */
+  copies: Schema.Array(
+    Schema.Struct({
+      threadIds: Schema.Array(ThreadId),
+      path: Schema.String,
+      /** The machine deletes working copies with their threads, so this one needs no asking. */
+      automatic: Schema.Boolean,
+      /** Why it stays: "shared" with a thread that stays, "unmanaged" when Yunoo did not make it. */
+      kept: Schema.NullOr(
+        Schema.Union([WorktreeKeptReason, Schema.Literals(["shared", "unmanaged"])]),
+      ),
+    }),
+  ),
+});
+export type ThreadWorkingCopies = typeof ThreadWorkingCopies.Type;
 export const WorktreeLastCleanup = Schema.Struct({
   finishedAt: Schema.String,
   removed: Schema.Number,

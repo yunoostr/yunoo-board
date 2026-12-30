@@ -172,9 +172,9 @@ Every task a bot starts is told it can schedule itself, so you can ask in plain 
 | `list_scheduled_tasks`  | Lists the bot's own automations, in every project, with their next run and last result.                                            |
 | `delete_scheduled_task` | Deletes one automation by its `scheduledTaskId`. It stops at once. Not one you added steps to: only you can delete it.             |
 
-The `schedule` is one of `{ type: "once", runAt }`, `{ type: "fixed_time", timeOfDay, weekdays? }`, `{ type: "interval", everyMs }` or `{ type: "webhook" }`. The prompt is written to the bot's future self, so it has to hold everything the run needs. By default a run comes back to the thread that scheduled it; for routine work the bot sets `bindToCurrentThread: false` and each run is a task of its own. The bot tells you what it scheduled and when it next runs, and it only schedules when your message or its instructions call for it. A webhook automation's URL is in **Settings → Scheduled tasks**; the bot doesn't see it.
+The `schedule` is one of `{ type: "once", runAt }`, `{ type: "fixed_time", timeOfDay, weekdays? }`, `{ type: "interval", everyMs }` or `{ type: "webhook" }`. The prompt is written to the bot's future self, so it has to hold everything the run needs. By default a run comes back to the thread that scheduled it; for routine work the bot sets `bindToCurrentThread: false` and each run is a task of its own. It is active right away, without your approval: the bot is told to say so, with when it next runs, and to schedule only when your message or its instructions call for it. A webhook automation's URL is in **Settings → Scheduled tasks**; the bot doesn't see it.
 
-A bot only sees and changes its own automations. It can't create one for another bot, and it can't touch yours. This is a guardrail for a bot that errs, not a security boundary.
+A bot only sees and changes its own automations. It can't create one for another bot, and it can't touch yours. It can't turn back on what it did not pause itself, such as one you paused or that **Pause all** stopped: it can still change it, and has to ask you to turn it on in the app. This is a guardrail for a bot that errs, not a security boundary.
 
 ### Limits
 

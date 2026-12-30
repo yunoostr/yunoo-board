@@ -98,24 +98,16 @@ test(
     await screen.getByRole("menuitem", "Delete", { exact: true }).tap();
     const dialog = screen.getByRole("alertdialog");
     await dialog.getByText(`Delete thread "Active thread"?`, { exact: false }).waitFor();
-    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
-
     // The archived thread still owns the checkout, so nothing may offer to remove it.
-    const offer = screen.getByText("Delete the worktree too?", { exact: false });
-    const deleted = screen.getByRole("button", "Thread actions for Active thread");
-    await expect
-      .poll(async () => (await offer.isVisible()) || !(await deleted.isVisible()))
-      .toBe(true);
-    await app.screenshot("after-deleting-the-active-thread");
-    const offered = await offer.isVisible();
+    await dialog.getByText("Another thread uses it", { exact: true }).waitFor();
+    expect(await dialog.getByRole("checkbox").isVisible()).toBe(false);
+    await app.screenshot("the-working-copy-stays");
+    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
+    await screen
+      .getByRole("button", "Thread actions for Active thread")
+      .waitFor({ state: "hidden" });
     const fileExists = () =>
       runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(untracked)));
-    if (offered) {
-      await screen.getByRole("alertdialog").getByRole("button", "Confirm", { exact: true }).tap();
-      await expect.poll(fileExists).toBe(false);
-      await app.screenshot("after-accepting-the-worktree-removal");
-    }
-    expect(offered).toBe(false);
     expect(await fileExists()).toBe(true);
   },
 );

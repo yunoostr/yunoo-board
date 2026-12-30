@@ -52,6 +52,7 @@ import {
   isCallNotBegun,
   makeTaskStore,
   missedWhileOff,
+  type pausedByBot,
   type TaskStore,
   waitingCalls,
   nameOf,
@@ -131,7 +132,7 @@ export class Automations extends Context.Service<
      */
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
-      pausedBy?: "starts" | "bot",
+      pausedBy?: "starts" | ReturnType<typeof pausedByBot>,
     ) => Effect.Effect<AutomationChanged, AutomationError>;
     /** Pauses all that are on, or none if one cannot be written, and gives those it paused. */
     readonly pauseAll: Effect.Effect<ReadonlyArray<AutomationId>, AutomationError>;
@@ -733,7 +734,7 @@ const make = Effect.gen(function* () {
   /** Turns one on or off, in a transaction, and says whether it is a task that changed. */
   const turn = Effect.fnUntraced(function* (
     input: Pick<AutomationSetEnabledInput, "enabled" | "id">,
-    pausedBy?: "starts" | "bot" | typeof TOGETHER,
+    pausedBy?: "starts" | ReturnType<typeof pausedByBot> | typeof TOGETHER,
   ) {
     const now = yield* nowIso;
     // Turned on again, it starts from now: a time it was off for is not run late.
@@ -1236,6 +1237,11 @@ const make = Effect.gen(function* () {
           const turned = yield* Effect.forEach(on, ({ id }) =>
             Effect.andThen(tasks.refuseCalls(id), turn({ id, enabled: false }, TOGETHER)),
           );
+          // What a bot had paused is now the person's to turn on, as all the rest.
+          yield* sql`
+            UPDATE automations SET paused_by = NULL
+            WHERE enabled = 0 AND substr(paused_by, 1, 4) = 'bot:'
+          `;
           return { ids: on.map(({ id }) => id), isTask: turned.includes(true) };
         }),
       );

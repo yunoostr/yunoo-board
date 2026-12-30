@@ -211,7 +211,7 @@ export function botInstructions(
         ]),
     [
       "<automations>",
-      'You can wake yourself up later with `schedule_task`. Write the prompt to your future self. Use a `once` schedule for a reminder ("check CI in 2 hours"), `fixed_time` or `interval` for routine work, and `webhook` to react to an outside service. By default the run comes back to this thread; for routine work, set `bindToCurrentThread: false` so each run is a task of its own. `list_scheduled_tasks` shows your automations and `delete_scheduled_task` removes one. Schedule only when the user\'s message or your instructions call for it, and tell the user what you scheduled and when it next runs.',
+      "You can wake yourself up later with `schedule_task`. Write the prompt to your future self. Use a `once` schedule for a reminder (\"check CI in 2 hours\"), `fixed_time` or `interval` for routine work, and `webhook` to react to an outside service. By default the run comes back to this thread; for routine work, set `bindToCurrentThread: false` so each run is a task of its own. `list_scheduled_tasks` shows your automations and `delete_scheduled_task` removes one. Schedule only when the user's message or your instructions call for it. What you schedule is active right away, without the user's approval: tell the user so, with what you scheduled and when it next runs. When the user paused one, do not turn it back on or make another in its place: ask the user.",
       "</automations>",
     ].join("\n"),
     [

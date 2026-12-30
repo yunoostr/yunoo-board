@@ -1195,6 +1195,14 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:count-settled-threads",
       tag: WS_METHODS.serverCountSettledThreads,
     }),
+    threadWorkingCopies: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:thread-working-copies",
+      tag: WS_METHODS.serverThreadWorkingCopies,
+    }),
+    deleteWorkingCopies: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:delete-working-copies",
+      tag: WS_METHODS.serverDeleteWorkingCopies,
+    }),
     measureWorktrees: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:measure-worktrees",
       tag: WS_METHODS.serverMeasureWorktrees,
