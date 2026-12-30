@@ -151,6 +151,7 @@ function Home({ bot }: { readonly bot: NewBotState }) {
                       key={option.environmentId}
                       value={option.environmentId}
                       disabled={!option.canCreate}
+                      closeOnClick
                     >
                       <span className="block truncate">{option.label}</span>
                       {option.canCreate ? null : (

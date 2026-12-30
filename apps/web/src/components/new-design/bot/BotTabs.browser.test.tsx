@@ -64,6 +64,7 @@ const thread = (id: string, title: string) =>
     title,
     source: {},
     runtime: null,
+    pullRequests: [],
     latestRun: null,
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
