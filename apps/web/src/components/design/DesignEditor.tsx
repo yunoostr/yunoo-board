@@ -10,9 +10,11 @@ import {
 } from "@yunoo/contracts";
 import {
   expandDesignCopies,
+  holdsDesignStates,
   isDesignComponent,
   isDesignCopy,
   readCopyPart,
+  showComponent,
 } from "@yunoo/shared/designCopies";
 import { DESIGN_KEPT, designColorMode, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
@@ -86,6 +88,14 @@ import {
   resetPatch,
   withSeenOperations,
 } from "./copies/designCopies";
+import {
+  addState,
+  type LostStates,
+  lostStates,
+  replaceStates,
+  statesOf,
+} from "./copies/designStates";
+import { DesignStatesFields, LostStatesDialog } from "./copies/DesignStatesFields";
 import { LibraryComponents } from "./copies/LibraryComponents";
 import { pageOf } from "./cursor/cursorSpots";
 import { DesignCanvas, type DesignCanvasProps, type DesignTool } from "./DesignCanvas";
@@ -292,6 +302,11 @@ export function DesignEditor({
     ? designLibrary(elements, designColorMode(seen, selected?.element.id ?? null))
     : null;
   const [isInLibrary, setIsInLibrary] = useState(false);
+  /** What waits for the state that copies are to show instead of a deleted one. */
+  const [losing, setLosing] = useState<{
+    readonly operations: ReadonlyArray<DesignOperation>;
+    readonly lost: LostStates;
+  } | null>(null);
   const openLayers = useOpenLayers(tree, selected?.element.id ?? null);
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const isPast = history?.banner !== undefined;
@@ -486,9 +501,31 @@ export function DesignEditor({
     if (shown !== null && shown !== page?.id) showDesignPage(fileKey, shown);
     focusCanvas();
   };
-  const deleteSelected = () => {
-    if (tree !== null) changeTogether(deleteAll(tree, selectedIds, revision));
+  /** Deletes elements, once it is known what the copies of a state that goes show instead. */
+  const remove = (ids: ReadonlyArray<string>) => {
+    if (tree === null || !canEdit) return;
+    const operations = ownOperations(saved, deleteAll(tree, ids, revision));
+    const [lost] = lostStates(saved, operations);
+    if (lost === undefined) send(operations, false);
+    else setLosing({ operations, lost });
   };
+  /** The file may have changed while the question was open: who shows what is read again. */
+  const removeLosing = (instead: string) => {
+    if (losing === null) return;
+    const [now] = lostStates(saved, losing.operations);
+    if (now !== undefined && !now.others.some(({ id }) => id === instead)) {
+      setLosing({ ...losing, lost: now });
+      return;
+    }
+    const operations =
+      now === undefined
+        ? losing.operations
+        : replaceStates(saved, losing.operations, now.lost, instead);
+    const [next] = lostStates(saved, operations);
+    if (next === undefined) send(operations, false);
+    else setLosing({ operations, lost: next });
+  };
+  const deleteSelected = () => remove(selectedIds);
   /** On the page that is open, or at `place`, for a copy that had to wait for its files. */
   const putDown = (copied: CopiedDesign, place?: DesignPagePlace) => {
     if (tree === null || !canEdit) return;
@@ -648,6 +685,26 @@ export function DesignEditor({
     canChangeSelected && copy !== undefined && copyPart === null && isDesignCopy(copy)
       ? copy
       : null;
+  const statesIn = (of: DesignElement, shown: DesignElement): DesignCopyActions["states"] => {
+    const all = statesOf(saved, shown);
+    const onChoose = (id: string) => send([updateOf(of, showComponent(saved, of, id))]);
+    return all.length < 2 ? null : { shown: shown.id, all, onChoose };
+  };
+  /** The component that is selected, or the frame around its states. */
+  const component =
+    hasComponents &&
+    selected !== null &&
+    (isDesignComponent(selected.element) || holdsDesignStates(selected.element))
+      ? (saved.get(selected.element.id) ?? null)
+      : null;
+  const addStateTo = (of: DesignElement) => {
+    const from = holdsDesignStates(of) ? statesOf(saved, of).at(-1) : of;
+    if (tree === null || from === undefined) return;
+    const first = gt({ context: "the first state of a component" })`Normal`;
+    const next = (number: number) => gt`State ${{ number }}`;
+    const made = addState(saved, tree, from, { first, next }, revision);
+    if (made !== null && send(made.operations, false)) setSelection([made.id]);
+  };
   const copyActions: DesignCopyActions = {
     onDetach:
       copyPart !== null
@@ -658,6 +715,10 @@ export function DesignEditor({
             if (send(operations, false)) setSelection([id]);
           },
     onReset: copy === undefined || reset === null ? null : () => send([updateOf(copy, reset)]),
+    states:
+      copy === undefined || original === null || original.isDeleted || copyPart !== null
+        ? null
+        : statesIn(copy, original.element),
     original: original && {
       isDeleted: original.isDeleted,
       onShow: () =>
@@ -677,9 +738,9 @@ export function DesignEditor({
     onMakeComponent: !hasComponents ? null : makeSelectedComponent,
     canMakeComponent:
       canChangeSelected &&
+      component === null &&
       tree !== null &&
-      canHoldTogether(tree, selectedIds) &&
-      !(chosen.length === 1 && isDesignComponent(chosen[0]!.element)),
+      canHoldTogether(tree, selectedIds),
     onDetach: detachable === null ? null : copyActions.onDetach,
     hasSelection: chosen.length > 0,
     canChange: changeable.length > 0,
@@ -699,6 +760,15 @@ export function DesignEditor({
       if (copied !== null) paste(copied);
     },
     onDuplicate: () => {
+      // A state beside the others is another state. Anywhere else it would be a copy.
+      if (
+        component !== null &&
+        isDesignComponent(component) &&
+        statesOf(saved, component).length > 0
+      ) {
+        if (canChangeSelected) addStateTo(component);
+        return;
+      }
       const copied = copySelected();
       if (copied !== null) paste(copied);
     },
@@ -925,6 +995,15 @@ export function DesignEditor({
             onChange={change}
           />
         ) : null}
+        {component === null ? null : (
+          <DesignStatesFields
+            states={statesOf(saved, component)}
+            disabled={!canSetSelected}
+            onAdd={() => addStateTo(component)}
+            onRename={(state, name) => send([updateOf(state, { name })])}
+            onDelete={(state) => remove([state.id])}
+          />
+        )}
         {copyPart === null ? <DesignAlignFields {...arranged} onChange={changeTogether} /> : null}
         {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
@@ -932,7 +1011,6 @@ export function DesignEditor({
         {knowsCombinations && copyPart === null ? (
           <CombineFields
             tree={tree}
-            saved={saved}
             ids={selectedIds}
             selected={selected}
             revision={revision}
@@ -1352,6 +1430,18 @@ export function DesignEditor({
             </aside>
           )}
         </div>
+        {losing === null ? null : (
+          <LostStatesDialog
+            // Each question starts with a choice of its own.
+            key={losing.lost.others.map(({ id }) => id).join(" ")}
+            lost={losing.lost}
+            onCancel={() => setLosing(null)}
+            onConfirm={(instead) => {
+              setLosing(null);
+              removeLosing(instead);
+            }}
+          />
+        )}
       </div>
     </DesignLibraryContext>
   );

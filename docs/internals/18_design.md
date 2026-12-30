@@ -302,8 +302,8 @@ back, what they have in common, or what an odd number of them cover.
   offer to combine.
 - **A component may hold one, and one may hold no component.** Copies are expanded first, so each shows
   the combination, worked out once for all of them (`combineMemory`). A frame or a copy is no shape: the
-  server refuses it in a combination. Flattening one in a component moves what its copies say of the
-  combination to the path (`renamedPart`).
+  server refuses it in a combination. The path that flattening one leaves in a component has its name
+  (`part`), so what copies say of it stays.
 - **Flattening writes that same path in the file** in the place of the combination, so nothing moves on
   screen.
 
@@ -597,6 +597,19 @@ shows what the component holds and follows it. The rules are in
   it becomes plain elements, while the component itself is pasted as one.
 - **A bot names the component and the parts** (`copies.ts` beside the tools): `component: "Card"`,
   `parts: {"Title": {text}}`.
+
+A component may have several states, such as normal and hovered
+([`designStates.ts`](../../apps/web/src/components/design/copies/designStates.ts)).
+
+- **Each state is a component**, in a frame of `role: "variants"`. That frame has the name of the
+  component, and the order of the states is that of the frame. A copy shows one of them, so choosing
+  another only changes its `component`.
+- **The same part has one name in every state** (`part`), so what a copy says of it holds in all of
+  them. "Add a state" sets it. States drawn apart have no such names: `showComponent` then matches the
+  parts by their own name and type.
+- **Deleting a state that copies show asks which one they take instead**, and both are one batch.
+  Deleting it another way, as a bot does, keeps it for its copies as any deleted component.
+- **All the states stay together** when their frame is deleted and a copy still shows one of them.
 
 ## What a bot draws with
 

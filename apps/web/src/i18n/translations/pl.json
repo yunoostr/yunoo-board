@@ -68,6 +68,7 @@
   "b9180a40ba90af63": "Pliki cookie zaimportowano, ale nie udało się zapisać nowego profilu. Spróbuj ponownie.",
   "912e399e7987bff4": "Osiągnięto limit profili. Usuń profil albo zaimportuj do istniejącego.",
   "809440738e384f2e": "Nie udało się odczytać bazy plików cookie przeglądarki.",
+  "8d3351f5a9cea365": "Kształt połączony",
   "4fe3f14368dcf0d5": ["Zainstaluj Gita z ", ["url"], " albo menedżerem pakietów."],
   "bf2f724f147bb77a": ["Zainstaluj Jujutsu poleceniem ", ["command"], " albo z ", ["url"], "."],
   "defd1e4eedbc1afe": [
@@ -4582,7 +4583,6 @@
       }
     ]
   ],
-  "75e6ec430dafba38": "Połącz",
   "946012c2d263ccd3": "Myślenie",
   "e9425ec49c42b470": "Myśl",
   "547f96861c267f10": "Odczytano plik",
@@ -6379,7 +6379,6 @@
   "d940d01c67aba38b": "Ogółem",
   "94edf69eaf5edc87": "Całe użycie w Twoim planie w tym cyklu rozliczeniowym.",
   "9de99270831274a7": "Modele Cursor",
-  "4a0831c4f61a2121": "Te kształty są zbyt złożone, aby je połączyć. Są pokazane jeden na drugim i żaden nie przepadł.",
   "897828fd7229e34a": "Grok, Composer i Auto korzystają z tego limitu.",
   "d434264a12bbb47c": "Inne modele",
   "8fd193dc021bfb86": "Limit użycia dla modeli zewnętrznych, takich jak Claude, GPT i Gemini.",
@@ -6948,6 +6947,7 @@
     " i przenieś lokalne pliki, których git nie śledzi."
   ],
   "77494a56d6315a2e": "Klonowanie przez",
+  "436c7c8ee0f0a482": "Dodaj stan",
   "1c7a3992dd8e38af": "Kopiuj ignorowane pliki",
   "7d4bb884e519b298": "Pliki są kopiowane po zakończeniu klonowania. Foldery ignorowane w całości przez gita, jak node_modules, są pomijane.",
   "10da7d087cc8511f": "Zamknij",
@@ -7964,6 +7964,7 @@
   "58ed621df434a204": "Działania skryptu",
   "b61178c878fa19de": "Działania",
   "497de5948b2f22db": [["provider"], " zaktualizowany: ", ["version"]],
+  "0219a0a3c95db7fa": "Część wspólna",
   "85abacfc1b8d1398": [["provider"], " zaktualizowany"],
   "2fd03f62620acaab": "Nowe sesje będą używać zaktualizowanego dostawcy.",
   "cb1b1265696a5ca0": "Nowe sesje będą używać zaktualizowanych dostawców.",
@@ -9913,7 +9914,6 @@
   "dea2502f06f15321": ["Odpowiedz: ", ["name"]],
   "ce3ab78c217d6376": ["Poproś ", ["name"], " o zmianę"],
   "3c1b66a2c683daa3": "Wyślij",
-  "0219a0a3c95db7fa": "Część wspólna",
   "ee2e4562ff3c6874": "Oczekuje",
   "0be6b2546df12f66": "Zatrzymaj",
   "5f0b99b28452e27f": [
@@ -10124,6 +10124,7 @@
   "43183d639174802a": "Daje botowi uprawnienia",
   "e6d35cfef85fd311": "Sam uruchamia polecenia",
   "3413b68f5f79db92": "Przeczytaj każdy plik: Yunoo nie potrafi ocenić, czy skill jest bezpieczny.",
+  "80fb0ccf30e8d63a": "Stan",
   "7ce35dfd07546e03": [
     "Skopiowane bez zmian z commita ",
     {
@@ -10333,7 +10334,6 @@
   "4fe0b9b034d6538b": ["Wersje: ", ["count"]],
   "2ba3f59dcca9bf8a": "SKILL.md jest nieczytelny",
   "3ab5b2450ada719d": "Nagłówek SKILL.md jest za długi",
-  "3b96a71c6b2d5d46": "Spłaszcz do jednej ścieżki",
   "7a76508139c4d63a": "Nagłówek SKILL.md jest nieczytelny",
   "281a91c15c8b0b53": ["dla ", ["name"]],
   "cbb0ab0547a749c5": "Tylko odczyt",
@@ -10981,7 +10981,6 @@
   "72ed675c5f85f4df": "Otwierany jest tylko ten adres, a nie reszta Yunoo.",
   "7e5ff3a9f251b88f": "Nazwa komputera staje się publiczna: jest w adresie i na publicznych listach certyfikatów.",
   "b091368063f9ed70": "Adres pozostaje otwarty także po zmianach zastosowanych później, dopóki go nie zamkniesz.",
-  "659c9f147d22b2d3": "Sposób łączenia kształtów",
   "40e66c62c35adf3a": "Lepiej: najpierw zastosuj swoje zmiany. Sprawdzają podpis wywołań, a działająca wersja tego nie robi.",
   "01fd9b5984ac4b89": "Lepiej: sprawdzaj podpis wywołań, w opcjach zaawansowanych, jeśli Twoja usługa je podpisuje.",
   "7238814f92f78c17": "Zgadzam się, aby wywołania bez podpisu uruchamiały tę automatyzację",
@@ -11079,7 +11078,6 @@
   "0ac69b4c19bd9649": ["Po „", ["name"], "”"],
   "fed337dacd27b985": ["Po odpowiedzi „Tak” na „", ["name"], "”"],
   "3cbf8b95cfbdd24b": ["Po odpowiedzi „Nie” na „", ["name"], "”"],
-  "c9299e142f810b29": "Wyklucz",
   "7faadb9a3821ed4d": "Dalej nie ma żadnego innego wcześniejszego kroku",
   "0951c78daa7555e6": "Cała automatyzacja",
   "0bb3477fe4533a5d": [["name"], " proponuje zmianę"],
@@ -12742,6 +12740,7 @@
   "72cf0ab29a45c884": "nieznany błąd",
   "86b415033575912d": "Nie udało się utworzyć.",
   "712210c2da0cba5e": "Twój pierwszy bot",
+  "4c53e22e39267d0f": ["Stan ", ["number"]],
   "a611745974723093": ["Nie możesz tworzyć botów w środowisku ", ["environment"], "."],
   "ce46b6108c889e99": [
     "Jego folder, zadania i poczta znajdują się w środowisku ",
@@ -13169,6 +13168,7 @@
   "ab3334726d49d9c4": [["title"], " zakończony"],
   "c93a9e02cc5ca579": ["Zatrzymaj ", ["title"]],
   "8dd1af28f77c440a": "Odpowiedz",
+  "a2231c4c9475e8a7": "Odejmij",
   "115c69de3202f664": "Otwórz",
   "410ca2b79a82f31f": [
     "Nie udało się wczytać wyjścia: ",
@@ -13456,7 +13456,6 @@
   "e89f7d6b263386e0": "Co mamy zbudować?",
   "2c283e575bd29741": "Multimedia",
   "b03fcaabf3fbb5a4": "Pokaż zrzut ekranu",
-  "a2231c4c9475e8a7": "Odejmij",
   "f25f86888fdd2484": "Pokaż JSON dostępności",
   "1751980789931c79": "Pokaż wyodrębniony tekst",
   "51e0f242bd644054": "Rozwinięty podgląd wideo",
@@ -14103,6 +14102,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Zatrzymywanie...",
+  "b1d9413eab17e251": "Normalny",
   "4bf9327818b58241": "Zatrzymaj",
   "b39e709c216e32ce": [
     "Ten wątek ostatnio działał na ",
@@ -14607,6 +14607,7 @@
   "b7ce6f3b526cf561": "Śmiech",
   "3a0acd923aa1781c": ["Reakcje: ", ["names"]],
   "01ec35fdbea477db": "Nie udało się zmienić reakcji",
+  "e80253f315ff42d9": "Te kształty są zbyt złożone, aby je połączyć.",
   "f1abde33ed49fefd": "Zmień swoje reakcje",
   "c5b6a80a935c74f0": "Zareaguj na tę wiadomość",
   "936c4ae43772d524": "Odpowiedz na tę wiadomość",
@@ -14821,6 +14822,19 @@
   ],
   "46119b67f9a0235a": ["Wznawia się ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia go pokazuje."],
+        "few": [["count"], " kopie go pokazują."],
+        "many": [["count"], " kopii go pokazuje."],
+        "other": [["count"], " kopii go pokazuje."]
+      }
+    ],
+    " Wybierz stan, który ma być pokazany zamiast niego. Własne teksty i kolory kopii pozostaną."
+  ],
   "48ccf4190b671dc7": ["Reset o ", ["time"]],
   "80dfbd830cae1af9": "Czas resetu niedostępny; ponów ręcznie",
   "79a3055f03746fc2": "Osiągnięto limit użycia ChatGPT",
@@ -15483,6 +15497,7 @@
   "b7fc3c8b11777d62": ["Otwórz ", ["name"]],
   "c85769280573010d": ["Uruchom ", ["name"]],
   "3e25582e410be2d4": "Otwórz",
+  "3bfe1e8e2771791b": "Stan pokazywany zamiast niego",
   "106257ae43a893f4": "Uruchom",
   "72bf1ab52466d9a7": "Odrzuć błąd urządzenia",
   "b3f6e86612461e0c": [
@@ -15589,6 +15604,7 @@
   "23ff609ac6345c85": ["Zarządzane przez ", ["owner"], "."],
   "0c3df6a672267e1c": "Narzędzia aktualizują się automatycznie na tym hoście, gdy jest to potrzebne.",
   "05f89c8c6ec39a3f": "Uruchomione",
+  "659c9f147d22b2d3": "Sposób łączenia kształtów",
   "1e3375e17e0b0704": "Wymagane",
   "a7f7db481296601d": "Zainstalowane",
   "010a240f0d18e933": "Wersje nie zostały sprawdzone.",
@@ -16817,6 +16833,7 @@
   "882a7614e3caa566": "Podlinkuj do tego wątku",
   "bdb2f1444e74c895": "Podlinkuj zgłoszenie do wątku",
   "0b5fd614f5e2d41c": "Otwarte",
+  "a88e9dc928e6208a": ["Usunąć stan „", ["name"], "”?"],
   "aafd11c2573b140b": "Zamknięte",
   "80934a4c6acdae70": "Wszystkie",
   "c2e2e420465925fb": "Wszyscy",
@@ -17349,7 +17366,6 @@
   "7a48cfcf7874524b": "Wstecz",
   "be1e716fc1201e27": "Dalej",
   "e1bb8dd93a8c2c91": "Zatrzymaj",
-  "e80253f315ff42d9": "Te kształty są zbyt złożone, aby je połączyć.",
   "7c20e6c6352ddf03": "Wyszukaj lub wpisz adres URL",
   "c9fc09daec3f3771": "Anuluj adnotację",
   "555e4395693d7abe": "Dodaj adnotacje do podglądu",
@@ -17391,7 +17407,6 @@
       "v": "v"
     }
   ],
-  "8d3351f5a9cea365": "Kształt połączony",
   "ea8745cfdf25286d": "Wyczyść pliki cookie",
   "2f7b5572591cd41e": "Wyczyść pamięć podręczną",
   "834a260f4434488e": "Podgląd jest dostępny tylko w aplikacji komputerowej Yunoo.",
@@ -20825,7 +20840,6 @@
   "4c5ece9751576cc4": ["Klucz API ", ["company"]],
   "0dc44541671c825b": ["Referencja klucza API ", ["company"]],
   "3bb51add3e84fb82": "Podaj klucz API",
-  "4c92504a9c207b8c": "Połącz kształty",
   "715783d9968a9d2d": "Podaj klucz API, a nie adres URL ani referencję sekretu.",
   "8edea18701ee8b41": "Po zaktualizowaniu klucza dyktowanie pozostanie włączone.",
   "92c8d5032c9246f6": "Zostaw puste, aby zachować zapisany klucz.",
@@ -20846,6 +20860,7 @@
   ],
   "7f4aa5f6eee7e85e": "Zapisz i włącz",
   "55ae05e6ccee9daa": "Zapisz klucz",
+  "8a5e7118d9008f59": "Wynik ma zbyt wiele punktów, aby stać się jedną ścieżką.",
   "a2f4d7c36423bbe5": "Żaden model transkrypcji nie pasuje.",
   "cba461bbc218917d": [
     "OpenRouter już nie listuje ",
@@ -22268,7 +22283,6 @@
   "fdcca0534c6be5cc": "Warunek",
   "4ca899fc9f087a9e": "Grupa",
   "a8719ef28bc70f35": "Kiedy",
-  "0262e0086f40c2de": "W ten sposób nic nie zostaje z tych kształtów. Nadal są na warstwach.",
   "f6000f71c73b475d": "Zawsze",
   "43f352fb68f0096a": "Wyrażenie warunkowe",
   "9ccdc3db777ed5db": ["Edytuj skrót dla ", ["command"], ": ", ["shortcut"]],
@@ -22650,6 +22664,7 @@
   "c6441dec648218e1": "Każdy agent w tym środowisku go dostaje.",
   "4b38d6d240fa28ea": "Argumenty, jeden na wiersz",
   "6447d18e36447191": "Nagłówki",
+  "4a0831c4f61a2121": "Te kształty są zbyt złożone, aby je połączyć. Są pokazane jeden na drugim i żaden nie przepadł.",
   "9cdd790f59a62a8e": "Zmienne środowiskowe",
   "c9ecf66bcd100d79": "Dodaj nagłówek",
   "68a76cecbc1e0b6d": "Dodaj zmienną",
@@ -22981,6 +22996,18 @@
   "7d01ccd5023dea7a": "Sprawdzanie poświadczeń i ładowanie modeli…",
   "1930483bf4818623": "Sprawdzanie Twojego konta…",
   "134a7d9754fc2217": "Dokończ logowanie w terminalu poniżej.",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wariant"],
+        "few": [["count"], " warianty"],
+        "many": [["count"], " wariantów"],
+        "other": [["count"], " wariantu"]
+      }
+    ]
+  ],
   "effd613ec02d2f4c": "Wpisz swoje poświadczenia poniżej.",
   "0739a81c1e02a6b3": "Zalogowano.",
   "87db335d17f1a59a": "Wykrywanie metod logowania…",
@@ -23673,6 +23700,7 @@
   "b827f227bca31cd9": "Niedostępny",
   "4e7ae2fa84e3341d": "Sidecar",
   "7e1a2c0ff8376354": "Ponowne uruchomienia",
+  "4c92504a9c207b8c": "Połącz kształty",
   "80d7f39019e4e48e": "Oś czasu zasobów",
   "06d87201cb53cc1f": "Drzewo procesów na żywo",
   "306998211e8d0b54": "We/wy instrumentowanej aplikacji",
@@ -24212,6 +24240,7 @@
   "660d62a2c17be79f": "Motyw",
   "0acdabe0cc54abe7": "Zgodnie z systemem",
   "a0e2f0f6d62630a3": "Miks motywu",
+  "75e6ec430dafba38": "Połącz",
   "7be755d463d8e89c": "Kolory diffów",
   "8093a166374c3111": "Animacje paneli",
   "4289aa2fe13992f5": "Język",
@@ -24276,7 +24305,6 @@
   "a9790e6e86fd66cb": "Komunikaty czytnika ekranu",
   "b885cead8901c361": "Tytuł okna czytnika ekranu",
   "6e01051c277edcf0": "Streamowanie odpowiedzi",
-  "8a5e7118d9008f59": "Wynik ma zbyt wiele punktów, aby stać się jedną ścieżką.",
   "bcc780e6b128c078": "Sprawdzanie aktualizacji dostawców",
   "57f49234792f5ab8": "Kontynuuj wątki po restartach",
   "786cf46a0c226dc5": "Aktywność w tle",
@@ -25453,6 +25481,7 @@
   "a93110dedc086b1c": ["Odrzucono · HTTP ", ["status"]],
   "1471c1a627424816": "Przekroczono limit czasu",
   "ae8232a856c7a755": "Eksport OpenTelemetry",
+  "502c2928cca1b269": "Stany",
   "56658a30ce5e5c0a": "Wybierz jedno środowisko, aby skonfigurować jego eksporty telemetrii.",
   "94c6908fba9b107a": "Zapisano. Uruchom serwer ponownie, aby zastosować.",
   "9025be40db4cc87f": [
@@ -26643,6 +26672,7 @@
   "9664d6196205ab00": "eksponuj backend zdalne parowanie lokalna maszyna interfejsy host restart",
   "e40a92cba662a890": "serve magicdns punkt końcowy zdalny bezpieczna sieć",
   "da569a02e37e8e7a": "windows subsystem linux dystrybucja drugi serwer projekty stop windows backend restart tylko wsl",
+  "137adfe616a23567": ["Usuń stan ", ["name"]],
   "cbd886a9eb4918dc": "URL MCP",
   "7d0153532b939385": "zewnętrzni agenci chatgpt claude codex hostowany bot oauth serwer adres kopiuj",
   "918229b38ab2c831": "Tunel podglądu",
@@ -27929,6 +27959,7 @@
   "f826b9d78798409e": "Do połączenia",
   "2a6fa46fe792cd77": "Żadna aplikacja nie pasuje.",
   "af2f2af4b5658423": "Żadna aplikacja ani skill nie pasuje.",
+  "0262e0086f40c2de": "W ten sposób nic nie zostaje z tych kształtów. Nadal są na warstwach.",
   "75f7682c3b2c3f0a": "Wczytywanie katalogu…",
   "fadb3248ef893897": "Popularne aplikacje",
   "e88dbde7d614267a": "Twoje najczęściej używane skille",
@@ -28594,6 +28625,7 @@
   ],
   "b24901753a3dfb71": "Eksportuj",
   "9c66be455ff0161d": "Zaznacz coś na rysunku, aby to wyeksportować.",
+  "3b96a71c6b2d5d46": "Spłaszcz do jednej ścieżki",
   "c1380dfdf785daaa": "To jest ukryte, więc nie ma czego eksportować.",
   "473eeef1e20fe572": "Przezroczyste tło",
   "41642b1927c87d6f": "To za duże na PDF we własnym rozmiarze. Wybierz papier.",
@@ -29422,6 +29454,7 @@
       }
     ]
   ],
+  "c9299e142f810b29": "Wyklucz",
   "1270c125b16d48bd": ["Pokaż mniej: ", ["field"]],
   "0f9d046324b36603": ["Pokaż całość: ", ["field"]],
   "6bc7d41e095831d3": "Pokaż całość",
@@ -29452,6 +29485,7 @@
   "c3efcb7958d35246": "Zapisz mimo to",
   "db2d3157d47dd6ec": "Wypróbuj",
   "162b699cf1dbc0dc": "Część jest ukryta. Wpisz całość od nowa.",
+  "26d8a32dad9a13ca": ["Nazwa stanu ", ["name"]],
   "3ffea7066a0a8e12": "Ta nazwa jest za długa.",
   "c8e45b3fda9e4b62": "Wpisz nazwę.",
   "f33555f8ef9924ba": "Nic nie odpowiada pod jego adresem. Yunoo zachowuje logowanie.",

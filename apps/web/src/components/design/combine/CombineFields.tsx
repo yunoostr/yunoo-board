@@ -1,4 +1,3 @@
-import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import type { DesignCombineOperation, DesignOperation } from "@yunoo/contracts";
 import { type DesignCombined, combineOperationOf } from "@yunoo/shared/designCombine";
 import { writeDesignPath } from "@yunoo/shared/designPath";
@@ -26,7 +25,6 @@ import {
 /** Four ways to make one shape of several, each as it would come out, and a way out of it. */
 export function CombineFields({
   tree,
-  saved,
   ids,
   selected,
   revision,
@@ -35,8 +33,6 @@ export function CombineFields({
   onSelect,
 }: {
   readonly tree: DesignTree;
-  /** The elements of the file, with the copies of components as it has them. */
-  readonly saved: DesignElements;
   readonly ids: ReadonlyArray<string>;
   /** The selected element, when there is only one. */
   readonly selected: DesignNode | null;
@@ -119,7 +115,7 @@ export function CombineFields({
             aria-describedby={problem === null ? undefined : hint}
             onClick={() => {
               const id = randomUUID();
-              if (onChange(flatten(tree, saved, combination, id, revision))) onSelect(id);
+              if (onChange(flatten(tree, combination, id, revision))) onSelect(id);
             }}
           >
             <T>Flatten into one path</T>

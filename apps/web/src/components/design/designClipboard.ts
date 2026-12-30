@@ -11,6 +11,7 @@ import {
 } from "@yunoo/contracts";
 import {
   DESIGN_COPY,
+  holdsDesignStates,
   isDesignComponent,
   isDesignCopy,
   readCopyPart,
@@ -65,6 +66,8 @@ const CopiedDesign = Schema.Struct({
   copies: Schema.optionalKey(Schema.Record(Schema.String, DesignProps)),
   /** Those that are components, for a file that already has them. */
   components: Schema.optionalKey(Schema.Array(DesignElementId)),
+  /** The frames that hold the states of one. */
+  variants: Schema.optionalKey(Schema.Array(DesignElementId)),
 });
 export type CopiedDesign = typeof CopiedDesign.Type;
 const Written = Schema.fromJsonString(CopiedDesign);
@@ -121,6 +124,7 @@ export function copyDesign(
     return said?.type === DESIGN_COPY ? [[id, said.props] as const] : [];
   });
   const components = all.filter(isDesignComponent).map(({ id }) => id);
+  const variants = all.filter(holdsDesignStates).map(({ id }) => id);
   const plain = (each: typeof root) => ({ ...each, id: plainId(each.id) });
   return {
     format: [first, ...others].some(({ type }) => type === "combination")
@@ -135,6 +139,7 @@ export function copyDesign(
     elements: [first, ...others],
     ...(copies.length > 0 && { copies: Object.fromEntries(copies) }),
     ...(components.length > 0 && { components }),
+    ...(variants.length > 0 && { variants }),
   };
 }
 /** Keeps a copy for the menu's Paste, which a browser does not let read the clipboard. */
@@ -169,7 +174,15 @@ const STEP = 16;
  */
 export function pasteDesign(
   tree: DesignTree,
-  { id, isCut, roots, elements: written, copies = {}, components = [] }: CopiedDesign,
+  {
+    id,
+    isCut,
+    roots,
+    elements: written,
+    copies = {},
+    components = [],
+    variants = [],
+  }: CopiedDesign,
   middle: DesignPoint,
   isSaved: ((id: string) => boolean) | null = null,
   isComponent: ((id: string) => boolean) | null = null,
@@ -200,6 +213,15 @@ export function pasteDesign(
       });
     }
   }
+  const ids = new Map<string, string>(written.map((element) => [element.id, randomUUID()]));
+  const inOriginal = new Set<string>();
+  const roleOf = (from: DesignElementId) => {
+    if (components.includes(from)) return "component";
+    // Its states become copies in the file that has them, and the frame one like any other.
+    const isOriginal =
+      !isCut && written.some((each) => each.parentId === from && linked.has(each.id));
+    return variants.includes(from) && !isOriginal ? "variants" : null;
+  };
   const elements = written.flatMap((element): DesignElement | ReadonlyArray<DesignElement> => {
     if (isDrawn.has(element.id)) return [];
     const said = linked.get(element.id);
@@ -207,8 +229,19 @@ export function pasteDesign(
     return asPlain(element);
   });
   function asPlain(plain: DesignElement): DesignElement {
-    const isOriginal = components.includes(plain.id) && isComponent !== null;
-    const element = isOriginal ? { ...plain, props: { ...plain.props, role: "component" } } : plain;
+    const role = isComponent === null ? null : roleOf(plain.id);
+    if (role !== null || inOriginal.has(plain.parentId ?? "")) inOriginal.add(plain.id);
+    const { part, ...rest } = plain.props;
+    const element = {
+      ...plain,
+      props: {
+        ...rest,
+        ...(role !== null && { role }),
+        // Only the states of a component have the same parts.
+        ...(typeof part === "string" &&
+          inOriginal.has(plain.id) && { part: ids.get(part) ?? part }),
+      },
+    };
     if (!followsSaved(element)) return element;
     const { colorMode, ...props } = unlinkedDesignProps(element.props, isSaved ?? undefined);
     const keepsMode = isSaved !== null && colorMode !== undefined;
@@ -233,7 +266,6 @@ export function pasteDesign(
     x: away + (isAtHome ? 0 : Math.round(middle.x - bounds.x - bounds.width / 2) - STEP),
     y: away + (isAtHome ? 0 : Math.round(middle.y - bounds.y - bounds.height / 2) - STEP),
   };
-  const ids = new Map<string, string>(elements.map((element) => [element.id, randomUUID()]));
   const made = new Map<string, Array<NewDesignElement>>();
   const rects = roots.flatMap(({ id: from, box, stretched = [] }) => {
     const root = copied.get(from);

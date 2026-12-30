@@ -185,6 +185,8 @@ const box = {
   rotation: optional(between(-360, 360)),
   hidden: optional(Schema.Boolean),
   locked: optional(Schema.Boolean),
+  /** What copies call it, for the same part in another state of a component. Else they use its id. */
+  part: optional(DesignElementId),
   opacity: optional(Share),
   blend: optional(
     Schema.Literals([
@@ -285,8 +287,8 @@ const PROPS = {
     ...holder,
     /** The format it was made from, as `phone`; only its icon follows. */
     preset: optional(Schema.String.check(Schema.isMaxLength(40))),
-    /** A component is a frame that copies show. */
-    role: optional(Schema.Literal("component")),
+    /** A component is a frame that copies show. The components in a frame of variants are its states. */
+    role: optional(Schema.Literals(["component", "variants"])),
   }),
   /**
    * A copy of a component: drawn as that frame is now, with what this one says instead. What it holds
