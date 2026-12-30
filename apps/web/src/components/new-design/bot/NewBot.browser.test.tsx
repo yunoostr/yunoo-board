@@ -1,0 +1,169 @@
+import type { Bot, BotId, EnvironmentId, SkillLibrary } from "@yunoo/contracts";
+import { botLookOf } from "@yunoo/shared/botLook";
+import { AsyncResult } from "effect/reactivity";
+import { expect, it, vi } from "vite-plus/test";
+
+import "~/index.css";
+import { render } from "../../../../test/render";
+
+const HOME = "home" as EnvironmentId;
+const VPS = "vps" as EnvironmentId;
+const commands = vi.hoisted(() => ({
+  create: vi.fn(),
+  setPicture: vi.fn(),
+  createSkill: vi.fn(),
+}));
+const machines = vi.hoisted(() => ({ several: false }));
+const felix = {
+  id: "felix" as BotId,
+  name: "Felix",
+  role: "Potter",
+  picture: { kind: "yunoo", color: "#f3cb3e", accessory: "cap" },
+  projects: [],
+  model: null,
+  effort: null,
+  permissions: "full-access",
+  skills: [],
+  mergesAlone: false,
+  createdAt: "2026-12-10T00:00:00.000Z",
+  updatedAt: "2026-12-10T00:00:00.000Z",
+} satisfies Bot;
+const skill = (name: string, botId?: BotId): SkillLibrary[number] => ({
+  name,
+  description: `How to ${name}`,
+  category: "other",
+  versions: [
+    {
+      path: `/skills/${name}/SKILL.md`,
+      source: "claude",
+      origin: "home",
+      ...(botId === undefined ? {} : { botId }),
+    },
+  ],
+  botIds: [],
+});
+
+vi.mock(import("~/state/bots"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironmentBots: () => ({
+    entries: [{ environmentId: HOME, bot: felix }],
+    loaded: true,
+    answered: [HOME],
+  }),
+  useSkillLibrary: () =>
+    ({
+      data: [skill("price-a-piece"), skill("split-issue"), skill("felix-only", felix.id)],
+      error: null,
+    }) as never,
+  useBotCreation: (chosen) => ({
+    options: [
+      { environmentId: HOME, label: "This Mac", canCreate: true },
+      { environmentId: VPS, label: "Server", canCreate: true },
+    ],
+    environmentId: chosen ?? HOME,
+    environmentLabel: chosen === VPS ? "Server" : "This Mac",
+    showChoice: machines.several,
+    showEnvironment: machines.several,
+  }),
+}));
+
+vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  // Compared on render: loading the bots' state here would wait for this very module.
+  useAtomCommand: (command: object) =>
+    (command === botEnvironment.create
+      ? commands.create
+      : command === botEnvironment.setPicture
+        ? commands.setPicture
+        : commands.createSkill) as never,
+}));
+
+import { page } from "vite-plus/test/browser";
+import { useBotDraftStore } from "~/state/botDraft";
+import { botEnvironment } from "~/state/bots";
+import { SidebarProvider } from "../../ui/sidebar";
+import { NewBot } from "./NewBot";
+
+const openPage = async () => {
+  await page.viewport(1440, 900);
+  machines.several = false;
+  commands.create.mockReset().mockResolvedValue(AsyncResult.success({ id: "lola", name: "Lola" }));
+  commands.setPicture.mockReset().mockResolvedValue(AsyncResult.success({ id: "lola" }));
+  commands.createSkill.mockReset().mockResolvedValue(AsyncResult.success({ name: "skill" }));
+  return render(
+    <SidebarProvider>
+      <NewBot role="" color="#38a8f5" accessory="beret" />
+    </SidebarProvider>,
+  );
+};
+const input = () => commands.create.mock.calls[0]![0].input;
+
+it("creates the bot on screen, with the skills picked for it", async () => {
+  await using screen = await openPage();
+  await expect.element(screen.getByText("It needs a name.")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Create the bot" })).toBeDisabled();
+  await expect.element(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+  await screen.getByRole("textbox", { name: "Name" }).fill("Lola");
+  await screen.getByRole("textbox", { name: "Role" }).fill("Firing and kiln");
+  await screen.getByRole("radio", { name: "Pigtails" }).click();
+  await screen.getByRole("radio", { name: "Lemon, already worn by Felix" }).click();
+  await screen.getByRole("radio", { name: "Hard hat" }).click();
+  // A skill of another bot's folder is that bot's.
+  await expect.element(screen.getByRole("button", { name: "felix-only" })).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "price-a-piece" }).click();
+  await screen.getByRole("button", { name: "Create Lola" }).click();
+  await vi.waitFor(() => expect(commands.create).toHaveBeenCalledTimes(1));
+  expect(input()).toMatchObject({
+    name: "Lola",
+    role: "Firing and kiln",
+    skills: ["price-a-piece"],
+  });
+  expect(input()).not.toHaveProperty("instructions");
+  expect(botLookOf(input().picture)).toEqual({
+    shape: "pigtails",
+    color: "#f3cb3e",
+    accessory: "hardhat",
+  });
+  expect(commands.createSkill).not.toHaveBeenCalled();
+});
+
+it("starts from the team lead without losing what was typed", async () => {
+  await using screen = await openPage();
+  await screen.getByRole("textbox", { name: "Name" }).fill("Lola");
+  await screen.getByRole("button", { name: "Start from the team lead" }).click();
+  await expect.element(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Lola");
+  await expect.element(screen.getByRole("textbox", { name: "Role" })).toHaveValue("Team lead");
+  await expect.element(screen.getByRole("radio", { name: "Glasses" })).toBeChecked();
+  await screen.getByRole("button", { name: "ask-owner", pressed: true }).click();
+  await screen.getByRole("button", { name: "Create Lola" }).click();
+  await vi.waitFor(() => expect(commands.createSkill).toHaveBeenCalledTimes(1));
+  expect(input().instructions).toContain("You lead the team");
+  // The machine already has this one: it is given, not written a second time.
+  expect(input().skills).toEqual(["split-issue"]);
+  expect(commands.createSkill.mock.calls[0]![0].input.name).toBe("assign-task");
+});
+
+it("asks where the bot lives only when there are several machines", async () => {
+  {
+    await using screen = await openPage();
+    await expect.element(screen.getByRole("heading", { name: "New bot" })).toBeVisible();
+    await expect.element(screen.getByText("Where it lives")).not.toBeInTheDocument();
+  }
+  await using screen = await openPage();
+  machines.several = true;
+  await screen.getByRole("textbox", { name: "Name" }).fill("Lola");
+  await screen.getByRole("button", { name: "Machine This Mac" }).click();
+  await page.getByRole("menuitemradio", { name: "Server" }).click();
+  await screen.getByRole("button", { name: "Create Lola" }).click();
+  await vi.waitFor(() => expect(commands.create).toHaveBeenCalledTimes(1));
+  expect(commands.create.mock.calls[0]![0].environmentId).toBe(VPS);
+});
+
+it("adds nothing when the page is left without creating", async () => {
+  await using screen = await openPage();
+  await screen.getByRole("textbox", { name: "Name" }).fill("Lola");
+  expect(useBotDraftStore.getState().draft?.name).toBe("Lola");
+  await screen.unmount();
+  expect(useBotDraftStore.getState().draft).toBeNull();
+  expect(commands.create).not.toHaveBeenCalled();
+});

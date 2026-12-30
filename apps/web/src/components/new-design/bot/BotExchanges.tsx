@@ -232,7 +232,13 @@ export function BotExchanges(props: {
           </MenuPopup>
         </Menu>
       </div>
-      {isEmpty ? <BlockEmpty>{gt`Nothing matches these filters.`}</BlockEmpty> : null}
+      {isEmpty ? (
+        <BlockEmpty>
+          {kind !== "task" && feed.exchanges.length === 0
+            ? gt`No message between bots yet`
+            : gt`Nothing matches these filters.`}
+        </BlockEmpty>
+      ) : null}
       {kind === "task" ? (
         <Days rows={feed.tasks}>{(entry) => <TaskRow key={entry.key} entry={entry} />}</Days>
       ) : (
