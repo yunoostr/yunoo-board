@@ -46,6 +46,7 @@ import * as ThreadQueue from "../../orchestration-v2/ThreadQueue.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../../orchestration-v2/ThreadSearch.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as PreviewBrowser from "../../preview/PreviewBrowser.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
@@ -325,6 +326,7 @@ it.effect("reads a protected bot's page as the bots' account, and no local image
             getThreadShell: () => Effect.succeed(null),
           }),
         ),
+        Layer.provide(SqlitePersistence.layerMemory),
         Layer.provide(
           Layer.mock(BotAccount.BotAccount)({
             bound: (id) => id === fullAccessThreadId,

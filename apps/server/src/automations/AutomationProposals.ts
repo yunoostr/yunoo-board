@@ -44,6 +44,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
 import * as Bots from "../bots/Bots.ts";
+import { spaceMates } from "../bots/spaceMates.ts";
 import { unattended, type Unattended } from "../bots/threadChain.ts";
 import * as RunAppData from "../composio/RunAppData.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -159,7 +160,8 @@ export type ListedAutomation = Pick<AutomationSummary, "id" | "name" | "enabled"
   readonly steps: ReadonlyArray<string>;
   readonly isNew: boolean;
   readonly lastRun: { readonly status: string; readonly startedAt: string } | null;
-  readonly proposedBy: BotId | null;
+  /** The bot that prepares a change to it, unnamed when it is of another space. */
+  readonly proposedBy: BotId | "another bot" | null;
 };
 
 type ProposalError =
@@ -627,6 +629,33 @@ const make = Effect.gen(function* () {
     );
 
   const stored = Effect.provideService(SqlClient.SqlClient, sql);
+  /** The bots of this one's space: it names, and gives work to, no other. */
+  const matesOf = ({ botId }: Proposer) =>
+    spaceMates(botId).pipe(stored, Effect.mapError(readFailed));
+  const mateNameOf = Effect.fnUntraced(function* (by: Proposer, botId: BotId) {
+    return (yield* matesOf(by))(botId) ? yield* nameOf(botId) : "Another bot";
+  });
+  /** What a step gives a bot is that bot's to do: one of another space is left as the owner has it. */
+  const requireMates = Effect.fnUntraced(function* (
+    by: Proposer,
+    before: AutomationGraph,
+    next: AutomationGraph,
+  ) {
+    const isMate = yield* matesOf(by);
+    const isElsewhereMate = yield* spaceMates(null).pipe(stored, Effect.mapError(readFailed));
+    const outside = next.steps.find(
+      (step) =>
+        step.type === "bot" &&
+        step.bot !== undefined &&
+        !(step.environment === undefined ? isMate : isElsewhereMate)(step.bot) &&
+        // A step no change named is the same one.
+        !before.steps.includes(step),
+    );
+    if (outside === undefined) return;
+    return yield* invalid(
+      `The bot of step "${outside.id}" is not in your space, so you can't give it work or change what it is given. Name a bot the formats list, or tell the owner, who can. None of the changes was made.`,
+    );
+  });
   const rowOf = (id: AutomationId) => stored(proposalOf(id));
 
   /** How this bot's last proposal under `id` ended. */
@@ -710,7 +739,7 @@ const make = Effect.gen(function* () {
                   : { at: own.triedAt, result: AutomationRuns.maskedTry(mask, own.lastTry) },
               updatedAt: own.updatedAt,
             },
-      takenBy: row === undefined || own !== undefined ? null : yield* nameOf(row.botId),
+      takenBy: row === undefined || own !== undefined ? null : yield* mateNameOf(by, row.botId),
       decided: own === undefined ? yield* endOf(by, id) : null,
     } satisfies ReadAutomation;
   });
@@ -724,7 +753,7 @@ const make = Effect.gen(function* () {
     if (row === undefined || row.botId === by.botId) return;
     return yield* refused(
       "taken",
-      `${yield* nameOf(row.botId)} already prepares a change to this automation. Tell the owner, who applies or refuses it first.`,
+      `${yield* mateNameOf(by, row.botId)} already prepares a change to this automation. Tell the owner, who applies or refuses it first.`,
     );
   });
 
@@ -764,6 +793,12 @@ const make = Effect.gen(function* () {
       const { automations: listed } = yield* automations.list;
       const proposals = yield* stored(allProposals());
       const mask = yield* secrets;
+      const isMate = yield* matesOf(by);
+      const proposerOf = (id: AutomationId) => {
+        const proposer = proposals.find((each) => each.automation === id)?.botId;
+        if (proposer === undefined) return null;
+        return isMate(proposer) ? proposer : ("another bot" as const);
+      };
       return [
         ...listed.map(({ id, name, enabled, trigger, steps, lastRun }) => ({
           id,
@@ -774,7 +809,7 @@ const make = Effect.gen(function* () {
           isNew: false,
           lastRun:
             lastRun == null ? null : { status: lastRun.status, startedAt: lastRun.startedAt },
-          proposedBy: proposals.find((each) => each.automation === id)?.botId ?? null,
+          proposedBy: proposerOf(id),
         })),
         ...proposals
           .filter((each) => each.automation === null && each.botId === by.botId)
@@ -804,7 +839,9 @@ const make = Effect.gen(function* () {
       const named = yield* changed(EMPTY_AUTOMATION_GRAPH, { type: "rename", name: given }).pipe(
         Effect.catchTags({ SchemaError: (error) => Effect.fail(invalid(error.message)) }),
       );
-      const graph = yield* saved(yield* allChanges(named, changes));
+      const next = yield* allChanges(named, changes);
+      yield* requireMates(by, named, next);
+      const graph = yield* saved(next);
       const id = AutomationId.make(yield* random.uuidV4());
       const now = yield* nowIso;
       yield* transaction(
@@ -852,7 +889,9 @@ const make = Effect.gen(function* () {
             );
           }
           const before = row?.graph ?? automation?.draft.graph ?? EMPTY_AUTOMATION_GRAPH;
-          const json = yield* saved(yield* allChanges(before, changes));
+          const next = yield* allChanges(before, changes);
+          yield* requireMates(by, before, next);
+          const json = yield* saved(next);
           yield* counted(by, "changes", CHANGES_PER_HOUR, changes.length - 1);
           // Empty until the bot renames it: the owner's own name, whatever it becomes, is not the
           // bot's to put back.
@@ -961,6 +1000,7 @@ const make = Effect.gen(function* () {
     names: Effect.fn("AutomationProposals.names")(function* (by, project) {
       yield* requireOn;
       const { bots: all } = yield* bots.list.pipe(Effect.orElseSucceed(() => ({ bots: [] })));
+      const isMate = yield* matesOf(by);
       if (project !== undefined) yield* counted(by, "lookups", LOOKUPS_PER_HOUR);
       const known =
         project === undefined
@@ -968,7 +1008,7 @@ const make = Effect.gen(function* () {
           : yield* automations.names({ project });
       return {
         ...(yield* secrets).json(known),
-        bots: all.map(({ id, name }) => ({ id, name })),
+        bots: all.filter(({ id }) => isMate(id)).map(({ id, name }) => ({ id, name })),
       };
     }),
 

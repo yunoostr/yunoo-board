@@ -35,6 +35,9 @@ provides it as `useNewFrame()`; iPads, unfolded foldables and split windows keep
 - [`new-design/discussions`](../../apps/mobile/src/new-design/discussions/) draws the list of bots from the
   same data and row actions as `BotsScreen`. Its search row sits above the first bot, hidden by the
   initial scroll offset. `useDiscussionsSpace()` is the one place that narrows which bots show.
+- [`new-design/threads`](../../apps/mobile/src/new-design/threads/) is the sheet that opens from a bot's name
+  above a conversation: its threads, and the actions of one. Those come from the thread list's row
+  (`renderMenu`), so an action added to its menu shows here too, under "More" unless given a place.
 - `FrameSurface` repaints the backgrounds of today's pages with the single canvas color. Use
   `useInFramePage()`, not `useNewFrame()`, to ask whether a component is drawn on it.
 - Swipe back stays UIKit's. A page with a `usePreventRemove` guard keeps its gesture on: UIKit

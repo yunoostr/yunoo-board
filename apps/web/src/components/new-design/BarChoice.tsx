@@ -34,8 +34,8 @@ function BotsPreview() {
         environmentId={null}
         bot={{ id: BotId.make("preview"), picture, updatedAt: "" }}
         mood="idle"
-        decisions={0}
         size={22}
+        still
       />
       <span className="flex flex-col gap-1.25">
         <Stroke width={42} />

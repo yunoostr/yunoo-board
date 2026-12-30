@@ -8,6 +8,7 @@ import {
   designShown,
   detachedCopy,
   expandDesignCopies,
+  showComponent,
   shownSizes,
 } from "./designCopies.ts";
 import { mergeDesignProps } from "./designElement.ts";
@@ -259,5 +260,61 @@ describe("shownSizes", () => {
     expect(shownSizes([card, copy("a", "card", "card")].map(designShown))).toBeNull();
     const around = [card, list, copy("a", "card", "list"), copy("b", "list", "card")];
     expect(shownSizes(around.map(designShown))).toBeNull();
+  });
+});
+
+describe("the states of a component", () => {
+  const states = element("states", "frame", "page", { role: "variants", name: "Button" });
+  const state = (id: string, name: string) =>
+    element(id, "frame", "states", { name, role: "component", width: 80, height: 30 });
+  const words = (id: string, parentId: string, text: string, more: DesignProps = {}) =>
+    element(id, "text", parentId, written(text, { name: "Label", ...more }));
+  const all = file(
+    page,
+    states,
+    state("normal", "Normal"),
+    words("a", "normal", "Send"),
+    state("off", "Off"),
+    words("b", "off", "Sent", { part: "a" }),
+    state("other", "Other"),
+    words("c", "other", "Wait"),
+    copy("mine", "normal", "page", { overrides: { a: { text: "Buy" } } }),
+  );
+  const shows = (component: string, from = all) => {
+    const before = from.get("mine")!;
+    const props = mergeDesignProps(before.props, showComponent(from, before, component));
+    return put(from, { ...before, props });
+  };
+  const said = (elements: Elements) =>
+    [...expandDesignCopies(elements).values()].flatMap(({ id, type, props }) =>
+      type === "text" && id.startsWith("mine/") ? [textOf(props)] : [],
+    );
+
+  it("keep what a copy says when it takes another one, and back", () => {
+    const off = shows("off");
+    expect(off.get("mine")!.props.overrides).toEqual({ a: { text: "Buy" } });
+    expect(said(off)).toEqual(["Buy"]);
+    // Drawn apart, its text is the one of the same name.
+    const other = shows("other", off);
+    expect(said(other)).toEqual(["Buy"]);
+    expect(said(shows("normal", other))).toEqual(["Buy"]);
+  });
+
+  it("give their copies the name of the component", () => {
+    expect(expandDesignCopies(all).get("mine")!.props.name).toBe("Button");
+  });
+
+  it("have each part once, even when one is moved beside its twin", () => {
+    const moved = put(all, { ...all.get("b")!, parentId: DesignElementId.make("normal") });
+    expect(said(moved).toSorted()).toEqual(["Buy", "Sent"]);
+  });
+
+  it("stay together with their frame while a copy shows one of them", () => {
+    const { tops, staying } = componentsThatStay(
+      [...all.values()].map(designShown),
+      new Set(["states", "normal", "a", "off", "b", "other", "c"]),
+    );
+    expect(tops).toEqual(["states"]);
+    expect(staying.size).toBe(7);
   });
 });

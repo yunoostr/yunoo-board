@@ -300,6 +300,7 @@
   "b2a7d77844630500": "Ábrelo en Safari o compártelo con otra app.",
   "fce66601871797c5": "Vista previa",
   "fa845d24c3cb96c3": "Código fuente",
+  "db9fd6853442261f": "Conversación principal",
   "2986641f41a54a69": "Desactivar ajuste de palabras",
   "c8a123ec7e3693d5": "Lo que hace sin preguntar",
   "cd5b9b44450869c0": "Activar ajuste de palabras",
@@ -10251,6 +10252,7 @@
   "669ab9125fd81a10": "Selector",
   "0c977be7a4dbb10b": "HTML",
   "b75ae5933cbf7748": "Estilos",
+  "da35fe3a419e9691": "Mover",
   "2b4bba10fa47d233": "Ruta",
   "f9c26ab7f31b864b": "Hilo",
   "9387a8d2fa579d7d": "Máquina",
@@ -12428,6 +12430,13 @@
   ],
   "c9c000c7afae13bd": "Has respondido.",
   "9bd09744be886094": ["Has respondido: ", ["answer"]],
+  "9f28e4f5465722dc": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " hilo más antiguo"], "other": [["count"], " hilos más antiguos"] }
+    ]
+  ],
   "ab4993bda49324a2": "Este mensaje está archivado: sus ejecuciones continuaron o se detuvieron, o lo archivaste tú.",
   "ee05afef10050397": "Carpeta",
   "94fc391493f773bd": "Este mensaje está archivado: su ejecución continuó o se detuvo, o lo archivaste tú.",
@@ -13647,6 +13656,7 @@
   "42fe2a15ae1a545c": "navegador de vista previa",
   "04999b7c7a17727c": "resolver",
   "5d505dd46f6e4654": "eliminar hilos resueltos",
+  "2d65018bab3cc387": "Muestra sus hilos",
   "fdd539ba2fe4dd04": "posponer",
   "c574c9ec59fa6145": "límites de uso",
   "0fd8b9a4441ca901": "reanudación automática",

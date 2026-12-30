@@ -186,7 +186,7 @@ function OpenBot({ environmentId, bot }: { environmentId: EnvironmentId; bot: Bo
       className="flex max-w-40 shrink-0 items-center gap-1.5 ps-1 text-nd-control font-medium text-nd-text"
     >
       <span aria-hidden className="flex shrink-0">
-        <FlatFace environmentId={environmentId} bot={bot} mood="idle" decisions={0} size={20} />
+        <FlatFace environmentId={environmentId} bot={bot} mood="idle" size={20} still />
       </span>
       <bdi className="truncate">{bot.name}</bdi>
     </div>

@@ -170,8 +170,8 @@ const BotBarLine = memo(
           environmentId={environmentId}
           bot={bot}
           mood={mood}
-          decisions={props.decisions}
           size={36}
+          decisions={props.decisions}
         />
       </span>
     );
