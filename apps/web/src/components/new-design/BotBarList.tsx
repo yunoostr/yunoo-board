@@ -614,7 +614,12 @@ export function NewBotRow() {
     </>
   );
   return (
-    <div className="shrink-0 px-(--sidebar-content-inset) pb-(--sidebar-content-inset)">
+    <div
+      className={cn(
+        "shrink-0 px-(--sidebar-content-inset) pb-(--sidebar-content-inset)",
+        compact && "px-1.5 pt-1",
+      )}
+    >
       {compact ? (
         <SharedTooltipTrigger render={button} label={gt`New bot`} side="right">
           {content}

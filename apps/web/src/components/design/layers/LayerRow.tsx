@@ -1,5 +1,6 @@
 import { useDraggable } from "@dnd-kit/core";
 import type { DesignElement } from "@yunoo/contracts";
+import { isDesignComponent, isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { useGT, useMessages } from "gt-react";
 import {
   ChevronRightIcon,
@@ -15,6 +16,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 
+import { COMPONENT_COLOR } from "../copies/designCopies";
 import { DesignBotMarks } from "../cursor/DesignBots";
 import { frameIcon } from "../designPresets";
 import { elementKind } from "../DesignShapeTools";
@@ -41,7 +43,7 @@ export function LayerRow({
   isTaking,
   isDragged,
   isSearch,
-  canEdit,
+  canEdit: canEditFile,
   isRenaming,
   onRenaming,
   onLeave,
@@ -75,6 +77,8 @@ export function LayerRow({
   const messages = useMessages();
   const { id, name, node, found, level, isOpen } = row;
   const { element } = node;
+  // The component says what a part of its copy is called, where it is and whether it shows.
+  const canEdit = canEditFile && readCopyPart(id) === null;
   const kind = messages(elementKind(element).label);
   const isLocked = element.props.locked === true;
   const isHidden = element.props.hidden === true;
@@ -225,7 +229,9 @@ export function LayerIcon({
   readonly element: DesignElement;
   readonly isFaint?: boolean;
 }) {
+  const isOfComponent = isDesignComponent(element) || isDesignCopy(element);
   return createElement(layerIcon(element), {
+    ...(isOfComponent && { color: COMPONENT_COLOR }),
     className: cn("size-3.5 shrink-0 opacity-70", isFaint && "opacity-40"),
   });
 }

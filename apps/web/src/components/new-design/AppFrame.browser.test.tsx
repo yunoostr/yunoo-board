@@ -4,10 +4,13 @@ import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 
+import { DEFAULT_CLIENT_SETTINGS, type SidebarMode } from "@yunoo/contracts/settings";
+
 import { render } from "../../../test/render";
 import { AppRouteModal } from "../AppRouteModal";
 import { HiddenThreadContext } from "../chat/backgroundThread";
 import { RightPanelSheet } from "../RightPanelSheet";
+import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 import { startMainAppLocationTracking } from "../sidebar/mainAppLocation";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
@@ -20,6 +23,7 @@ vi.mock(import("../../state/environments"), async (original) => ({
 }));
 
 import { AppFrame } from "./AppFrame";
+import { FrameList } from "./appFrameSlots";
 
 it("puts a page's header in the top row and keeps every page in reach", async () => {
   await page.viewport(1280, 800);
@@ -110,4 +114,106 @@ it("opens Settings in front of a small window's right panel, which comes back af
   await inPanel.click();
   expect(router.state.location.pathname).toBe("/mac/thread-1");
   expect(onClose).not.toHaveBeenCalled();
+});
+
+/** The new design's sizes and a frame with no animation, in one sidebar mode. */
+function foldableFrame(sidebarMode: SidebarMode) {
+  const stack = new DisposableStack();
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  stack.defer(() => localStorage.removeItem("chat_thread_sidebar_open"));
+  stack.defer(() => localStorage.removeItem("chat_thread_sidebar_width"));
+  // The frame's sizes only exist under this attribute.
+  document.documentElement.toggleAttribute("data-new-design", true);
+  stack.defer(() => document.documentElement.removeAttribute("data-new-design"));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    newDesignEnabled: true,
+    panelAnimationDurationMs: 0,
+    sidebarMode,
+  });
+  return stack;
+}
+const leftOf = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().left;
+
+it.each<[string, SidebarMode, boolean, number]>([
+  ["to its faces in the bots mode", "bots", false, 72],
+  ["away in the threads mode", "threads", false, 0],
+  ["away while a page shows its own list there", "bots", true, 0],
+])("folds the bar %s", async (_, sidebarMode, ownList, width) => {
+  await page.viewport(1280, 800);
+  using _frame = foldableFrame(sidebarMode);
+  localStorage.setItem("chat_thread_sidebar_open", "false");
+  await using screen = await render(
+    <AppFrame>
+      <SidebarInset>
+        <WorkspacePageHeader>Inbox title</WorkspacePageHeader>
+      </SidebarInset>
+      {ownList ? <FrameList title="Issues">Projects</FrameList> : null}
+    </AppFrame>,
+    { router: "/inbox" },
+  );
+  const column = screen.getByRole("navigation", { name: "Pages" }).element();
+  await expect
+    .poll(() => leftOf("[data-slot=sidebar-inset]") - column.getBoundingClientRect().right)
+    .toBe(width);
+  // Faces stay in reach of the keyboard and under the top row's start; a bar that is gone is inert.
+  expect(screen.container.querySelector("[data-slot=sidebar]")!.hasAttribute("inert")).toBe(
+    width === 0,
+  );
+  if (width > 0) {
+    expect(leftOf("[data-frame-top-row]")).toBe(leftOf("[data-slot=sidebar-inset]"));
+  }
+});
+
+// regression: a small window's closed drawer took the room of the folded faces in the top row
+it("keeps the top row's room in a small window", async () => {
+  await page.viewport(600, 800);
+  using _frame = foldableFrame("bots");
+  await using _screen = await render(<AppFrame>{null}</AppFrame>, { router: "/inbox" });
+  // The start's own padding and its one button.
+  expect(leftOf("[data-frame-top-row]")).toBeLessThan(70);
+});
+
+it("opens the folded bar by its edge, and keeps the focus when it folds", async () => {
+  await page.viewport(1280, 800);
+  using _frame = foldableFrame("bots");
+  localStorage.setItem("chat_thread_sidebar_open", "false");
+  await using screen = await render(<AppFrame>{null}</AppFrame>, { router: "/inbox" });
+  const root = screen.container.querySelector<HTMLElement>("[data-slot=sidebar]")!;
+  const rail = root.querySelector<HTMLElement>("[data-slot=sidebar-rail]")!;
+  const { left, width } = rail.getBoundingClientRect();
+  const edge = left + width / 2;
+  const drag = (type: string, x: number) =>
+    rail.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        button: 0,
+        buttons: type === "pointerup" ? 0 : 1,
+        clientX: x,
+        clientY: 400,
+        pointerId: 1,
+        pointerType: "mouse",
+      }),
+    );
+  drag("pointerdown", edge);
+  drag("pointermove", edge + 20);
+  drag("pointerup", edge + 20);
+  await expect.poll(() => root.dataset.state).toBe("collapsed");
+
+  drag("pointerdown", edge);
+  drag("pointermove", edge + 228);
+  drag("pointerup", edge + 228);
+  await expect.poll(() => root.dataset.state).toBe("expanded");
+  await expect
+    .poll(() => root.querySelector("[data-slot=sidebar-gap]")!.getBoundingClientRect().width)
+    .toBe(300);
+
+  const control = screen.getByRole("button", { name: "Toggle main sidebar" });
+  // The open bar draws another edge.
+  root.querySelector<HTMLElement>("[data-slot=sidebar-rail]")!.focus();
+  // A click dispatched by script leaves the focus where it is, as the shortcut does.
+  control.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await expect.poll(() => root.dataset.state).toBe("collapsed");
+  expect(document.activeElement).toBe(control.element());
 });

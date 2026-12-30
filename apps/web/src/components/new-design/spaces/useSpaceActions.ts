@@ -20,6 +20,7 @@ import {
   SpaceRejectedError,
   SPACES_MAX,
 } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -33,6 +34,9 @@ import { useSpaceFormStore } from "./spaceFormStore";
 const SPACE_ITEM = "space:";
 const NEW_SPACE_ITEM = "new-space";
 
+const isSpaceNotFound = Schema.is(SpaceNotFoundError);
+const isSpaceRejected = Schema.is(SpaceRejectedError);
+
 /** Says why a change to the spaces did not go through; true when it did. */
 export function useSpaceOutcome() {
   const gt = useGT();
@@ -43,12 +47,11 @@ export function useSpaceOutcome() {
     toastManager.add({
       type: "error",
       title: failed,
-      description:
-        error instanceof SpaceNotFoundError
-          ? gt`This space no longer exists.`
-          : error instanceof SpaceRejectedError && error.reason === "too-many"
-            ? gt`A server holds ${{ count: SPACES_MAX }} spaces at most.`
-            : (thrownErrorMessage(error, m) ?? gt`unknown error`),
+      description: isSpaceNotFound(error)
+        ? gt`This space no longer exists.`
+        : isSpaceRejected(error) && error.reason === "too-many"
+          ? gt`A server holds ${{ count: SPACES_MAX }} spaces at most.`
+          : (thrownErrorMessage(error, m) ?? gt`unknown error`),
     });
     return false;
   };

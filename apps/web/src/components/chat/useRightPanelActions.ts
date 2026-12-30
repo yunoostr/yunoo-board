@@ -25,6 +25,7 @@ import {
 import { useDiffPanelStore } from "../../diffPanelStore";
 import { type ThreadPanelPresentation } from "../../rightPanelLayout";
 import {
+  selectSelectedRightPanelSurface,
   selectThreadPanelOpen,
   type FileTabMode,
   type RightPanelSurface,
@@ -61,6 +62,8 @@ interface RightPanelActionsInput {
   readonly isServerThread: boolean;
   /** A side chat pane; the main view already answers preview bus actions. */
   readonly embedded: boolean;
+  /** The new design: the thread's details are the panel's first tab. */
+  readonly framed: boolean;
   /** The thread has a diff to show: a Git folder, or turns that changed tracked repositories. */
   readonly diffAvailable: boolean;
   readonly browserAvailable: boolean;
@@ -102,6 +105,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     threadPanelPresentation,
     isServerThread,
     embedded,
+    framed,
     diffAvailable,
     browserAvailable,
     canOperatePreview,
@@ -167,6 +171,15 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     addDiffSurface();
   };
   const openChangesFromThreadPanelStable = useStableCallback(openChangesFromThreadPanel);
+  const openChangedFileStable = useStableCallback((filePath: string) => {
+    if (!activeThreadRef || !diffAvailable) return;
+    useDiffPanelStore.getState().selectBranchFile(activeThreadRef, filePath);
+    useRightPanelStore.getState().open(activeThreadRef, "diff");
+    onDiffPanelOpen?.();
+  });
+  const showDetailsStable = useStableCallback(() => {
+    if (activeThreadRef) useRightPanelStore.getState().showDetails(activeThreadRef);
+  });
   const addFilesSurface = () => {
     if (!activeThreadRef || !activeProject) return;
     useRightPanelStore.getState().open(activeThreadRef, "files");
@@ -272,13 +285,28 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       closePreviewPanel();
       return;
     }
-    useRightPanelStore.getState().toggleVisibility(activeThreadRef);
+    const store = useRightPanelStore.getState();
+    // Reopens on the tab it was closed on, which can be the thread's details.
+    if (framed && selectSelectedRightPanelSurface(store.byThreadKey, activeThreadRef) === null) {
+      store.showDetails(activeThreadRef);
+    } else {
+      store.toggleVisibility(activeThreadRef);
+    }
     dockFloatingPreviewInPanel(activeThreadRef);
     focusActivePanelTerminal(activeThreadRef);
   };
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);
   const toggleThreadPanel = () => {
     if (!activeThreadRef) return;
+    if (framed) {
+      if (rightPanelOpen && activeRightPanelSurface === null) {
+        closePreviewPanel();
+        return;
+      }
+      requestWorkspaceFocus({ area: "panel" });
+      useRightPanelStore.getState().showDetails(activeThreadRef);
+      return;
+    }
     const store = useRightPanelStore.getState();
     if (threadPanelPresentation === "inline") {
       const open = selectThreadPanelOpen(
@@ -392,8 +420,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     moveRightPanelSurfacesStable,
     onOpenToolDiffStable,
     onToggleDiffStable,
+    openChangedFileStable,
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,
+    showDetailsStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,
