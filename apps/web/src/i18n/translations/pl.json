@@ -600,6 +600,7 @@
     ]
   ],
   "db288a3e41ae5691": "W tym czasie nowe uruchomienia czekają.",
+  "1b3a3d2cc3b82e55": "Zwiń plan",
   "519787a8f6955151": "W tym czasie nowe starty są pomijane.",
   "051d6f91ce18723f": "Ten krok mógł już zostać wykonany, więc uruchomienie nie zostało wznowione. Przeczytaj, co o nim napisano, a potem wybierz.",
   "677848cdaca8362a": "Twoja odpowiedź nie została przyjęta: to uruchomienie nie może być kontynuowane, bo wersja automatyzacji, według której działa, nie może się uruchomić. Jeśli Yunoo, na którym działa, nie jest aktualne, najpierw je zaktualizuj: to może wystarczyć. W przeciwnym razie otwórz uruchomienie, aby je zatrzymać.",
@@ -3265,6 +3266,7 @@
       }
     ]
   ],
+  "9ab378a4fd25f558": [["name"], " zaczyna od razu po utworzeniu."],
   "9b854f5e338441ec": [
     [
       "count",
@@ -4303,6 +4305,7 @@
   "07bd953b903252a7": "Dziś po południu",
   "b5943dd2cffc2eaa": "Dziś wieczorem",
   "e1196451c6b504c9": "Jutro",
+  "0faf657712a9d10a": "Plan",
   "504971142f6036b6": "W przyszłym tygodniu",
   "cba52a6b34d8905d": "Bezterminowo",
   "2f6c81d757321d23": "teraz",
@@ -5126,6 +5129,7 @@
       }
     ]
   ],
+  "5bd3a6003b025c1c": "Pytanie na boku",
   "5d7b625b7475ff49": [
     [
       "status",
@@ -5266,6 +5270,7 @@
       }
     ]
   ],
+  "3d586ccd9ac8a460": "Odłącz pull request",
   "60ee21cddc4b38d4": [
     [
       "status",
@@ -5939,6 +5944,7 @@
       }
     ]
   ],
+  "767e1cc1adc555b9": ["Usuń etykietę ", ["name"]],
   "fd52e169100bb009": [
     [
       "status",
@@ -6298,6 +6304,7 @@
   "1a1d465c97518165": "Zmienianie ustawień środowiska",
   "246548713fddbef9": "Edytowanie preferencji środowiska i skrótów klawiszowych.",
   "50313f4fcf8196cb": "Zarządzanie dostawcami",
+  "88d6ef5c57943bb2": "Brak pasujących botów.",
   "500858aa642a94f8": "Konfigurowanie, instalowanie, logowanie się i aktualizowanie dostawców oraz źródeł użycia.",
   "e2a136edc524cf3a": "Utrzymywanie środowiska",
   "2f203d694df1d443": "Aktualizowanie serwera i sterowanie procesami środowiska.",
@@ -6431,6 +6438,7 @@
   "0ad6e26fba455611": "Zmienione pliki",
   "0104ebdbc1ec7df1": [["hour"], " wczoraj"],
   "d940d01c67aba38b": "Ogółem",
+  "5f6fb0b90d0db999": "Zaplanuj ponownie",
   "94edf69eaf5edc87": "Całe użycie w Twoim planie w tym cyklu rozliczeniowym.",
   "9de99270831274a7": "Modele Cursor",
   "897828fd7229e34a": "Grok, Composer i Auto korzystają z tego limitu.",
@@ -7946,6 +7954,7 @@
   "c65de112b48a66ed": "Dodaj link parowania",
   "bc8ab792af1d656f": "Uruchom na swoim komputerze:",
   "0ba14e4e920cfa00": "Albo pobierz aplikację desktopową",
+  "6f8b97c331958c78": "Pokaż plan",
   "ba27e7c4e7a7e907": "Nie udało się otworzyć pliku skrótów klawiszowych",
   "36c667ef3056f8c7": "Nieznany błąd podczas otwierania pliku.",
   "72a2da9567734e5e": [
@@ -8876,6 +8885,7 @@
       }
     ]
   ],
+  "f4eb326fa5d93727": "Skąd pochodzi",
   "6b76175b7c5c7080": [
     [
       "others",
@@ -10158,6 +10168,7 @@
   "d5bd66d8ec8f5a5b": ["Ustawienia, których Yunoo nie zna: ", ["names"]],
   "79f4218516c508df": "Nietypowy nagłówek",
   "01126715964efa0e": "Zawiera ukryte znaki",
+  "999e98070ce01f91": "Zatwierdź plan",
   "c4b25ec9f319c32d": "Litery udające inne",
   "8bfb4556ea4eb317": "Nietypowe litery w kodzie",
   "ec723f1442301b2b": "Skrypt, który bot może uruchomić",
@@ -10955,6 +10966,7 @@
   "9136d176885f47ad": "Wypróbuj na nim",
   "d6a2fed7345a37c6": "Wykonaj naprawdę",
   "ab8d20793d6873ff": "Zamknij próbę",
+  "b6242cb07c843a78": "Powiązane elementy",
   "e20c131d6ea42c01": "Twoje zmiany jeszcze nie działają",
   "3c23ca6d10f67270": "Zastosuj zmiany",
   "a3bf9c945c7318bb": "Automatyzacje",
@@ -12650,6 +12662,7 @@
   "11e8df860bd4b920": "Próba nie czeka",
   "70f18a99d0c638f1": "Polecenie gotowe, bot nieuruchomiony",
   "9aab07384bef70fa": "Próba go nie uruchamia",
+  "9d429d05a9c3c397": "Popraw",
   "1bc24e583bd63a62": "Wiadomość gotowa, niewysłana",
   "2411afffdf0db90e": "Prompt gotowy, niewysłany",
   "bd6eaff750112e8a": "Pytanie gotowe, niezadane; dalej jakby zatwierdzono",
@@ -12921,6 +12934,7 @@
   "66d7c8b47243bc61": ["Przejdź do cytowanej odpowiedzi: ", ["label"]],
   "f0dee97ffafeeb7d": ["Wyświetl przywołany tekst asystenta: ", ["label"]],
   "df82478034ae69c6": "Edytuj komentarz do cytatu",
+  "284ae2eaf045b282": "Zamknięto",
   "5eeb203080dd342c": "Dodaj komentarz do cytatu",
   "8203f2f0724e25c3": "Skomentuj zaznaczony tekst",
   "392f151cfaf9c7cc": "Enter zapisuje komentarz do cytatu; Command/Ctrl+Enter zapisuje i wysyła; Shift+Enter tworzy nową linię.",
@@ -13143,6 +13157,7 @@
   "ec537f9a128255ed": "Migawka nie jest już dostępna.",
   "ea6854b703167275": "Migawka nie jest gotowa do skopiowania.",
   "27462e1470f4846e": "Przygotowywanie wprowadzania głosowego",
+  "4cbc18735ccab7c6": ["PR ", ["number"]],
   "3711f35d0ee40449": "Nadal trwa dołączanie załączonego kontekstu do tej wiadomości.",
   "1d6c2422201ab3f4": "Wyślij ponownie, gdy jego kafelek będzie gotowy.",
   "10f20fe7ed18a8e2": "Anuluj odpowiedź",
@@ -13709,6 +13724,7 @@
   "c68470373c7ae380": "Uruchom w terminalu",
   "f8c4463601e2eb2e": "Szczegóły",
   "5a3d31f639231275": "Pełna ścieżka",
+  "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "a8d56811af708de0": "Kopiuj ścieżkę względną",
   "273bbf3c4e0ccbe3": "Ścieżka względna",
   "1b701d046029f013": "Nie można otworzyć pliku w przeglądarce",
@@ -14112,6 +14128,7 @@
   "19a62b09a683d309": "Obraz",
   "eade691ca9025c33": "Plik",
   "b81295fea9233ab2": "Wideo",
+  "6a75263f882954df": "tworzy zgłoszenie",
   "49e6829e0b44c180": "Dźwięk",
   "4b9f21b77e0b6bd6": "PDF",
   "26a1f3afd3aaaa11": "Strona internetowa",
@@ -14736,6 +14753,7 @@
   "477d148a74f0ac47": "Zatwierdzenie zmiany pliku",
   "869abeccaab20e89": "Zatwierdzenie odczytu pliku",
   "4c02201b4a55b4e9": "Plik do odczytania",
+  "02c3b9eb95aeed92": [["actor"], " tworzy zgłoszenie"],
   "aeb4576691e3b4e5": "Zatwierdzenie uprawnienia aplikacji",
   "77dfbefcf82a7a2e": "Prośba o uprawnienie",
   "d59f43c16eeb635a": "Zatwierdzenie dostępu aplikacji",
@@ -15291,7 +15309,6 @@
   "0fd73b26bb7d56d5": "Przywróć ten prompt, gdy jego obrazy zostaną zapisane.",
   "ba7c2c6a906261d5": "Przywrócony prompt może ponownie pojawić się w schowku",
   "8cab6f88570418eb": "Pamięć przeglądarki odrzuciła aktualizację, więc ten wpis może nadal tam być po odświeżeniu.",
-  "88d6ef5c57943bb2": "Brak pasujących botów.",
   "441e8d3f2548ab3f": [
     ["names"],
     " przekroczyły limit rozmiaru schowka przy zapisie tego promptu."
@@ -16124,6 +16141,7 @@
   "44dfefcb4f24688d": ["Strona ", ["page"], " z ", ["count"]],
   "21038ca17de5679a": ["Arkusz ", ["page"], " z ", ["count"]],
   "145d4a6bf1680bd2": "Tylko wartości komórek. Wykresy, obrazy i formatowanie nie są wyświetlane. Ograniczenie do 500 wierszy i 50 kolumn.",
+  "c250e7baa84197cf": "Dodaj etykiety",
   "15c077af28a80771": "Tylko wartości komórek. Wykresy, obrazy i formatowanie nie są wyświetlane. Podgląd ograniczony do 250 000 wierszy, 1024 kolumn i ograniczonego tekstu komórek.",
   "05222a2449fdb67e": "Tylko wartości komórek. Wykresy, obrazy i formatowanie nie są wyświetlane.",
   "9fd5e1a67eef8abb": "Tekst i obrazy. Układ i osadzone obiekty mogą różnić się od oryginału.",
@@ -16220,6 +16238,7 @@
   "a7be648c647dbb14": "Komórka arkusza jest zbyt duża do podglądu.",
   "8fe52f1fad4a4e9c": "Ten arkusz ma zbyt dużo tekstu do podglądu.",
   "31325a7e80a9c84f": "Ten dokument nie ma stron lub ma ich zbyt dużo do podglądu.",
+  "df131db9261d633e": "Umieść urządzenie nad czatem",
   "544ca0669101a2cc": "Ten plik EPUB nie ma czytelnego pakietu.",
   "5834f1af0bd80ae1": "Ten plik EPUB nie ma rozdziałów lub ma ich zbyt dużo do podglądu.",
   "118c1c3478dc67f9": "Ten plik EPUB nie zawiera czytelnych rozdziałów ani stron z obrazami.",
@@ -18320,7 +18339,6 @@
   ],
   "6c2d0fc2a693a5d9": "Tryb edytora",
   "628f5a2b4d213790": ["Przegląd (", ["count"], ")"],
-  "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "d5028d0a82898ae7": "Przegląd",
   "23185f14edb9c8ae": "Odrzuć oczekujące komentarze do wierszy",
   "9864e63ca4ff358a": "Zamknij edytor",
@@ -21142,7 +21160,6 @@
       }
     ]
   ],
-  "ec4b6d358a02aa94": ["Z ustawień bota ", ["name"]],
   "38b27e8996779ccc": [
     [
       "count",
@@ -22979,6 +22996,7 @@
   "4151c479194b4590": "Domyślny automatyczny pull",
   "afcc7d5b90debb54": "Usuwa rozpoznane linie wkładu agenta z wiadomości merge i squash na hostach, które to obsługują, zachowując ludzkich współautorów. Obejmuje auto-merge. Nie obejmuje kolejek merge, stack merge ani istniejących commitów.",
   "159b2296d14d5928": "Czaty",
+  "4ce7da2fff92ccdd": ["Autor: ", ["name"]],
   "ad503706e1739f5f": "Resetuj usuwanie wkładu agentów do wartości domyślnej",
   "657c5f528413deee": "Zachowuj wkład agentów",
   "e2c145d54ad3df58": "Usuń wkład agentów przy scalaniu",
@@ -23023,6 +23041,7 @@
   "bf3283f05a785a2d": "Folder",
   "e9e59cea46148bff": "Brak",
   "880416cf8c4578ec": "Nie udało się dodać folderu",
+  "6e714151b84ea081": "Zamknij zgłoszenie",
   "4e75e24839ff0af8": ["Usuń ", ["name"], " z projektu"],
   "a2aa9ead8070e476": "Nie udało się usunąć folderu",
   "ef0e6fc93fbefb08": ["Dodaj ", ["name"], " do projektu"],
@@ -23294,6 +23313,7 @@
   "a75d7b59cdac8aa8": "Ten dostawca nie zgłosił jeszcze żadnych modeli.",
   "3771eea5f0948aef": "Wszystkie",
   "b6fe0eff47b6e3ff": "Ukryte w selektorze",
+  "faefe2bc88991c84": [["name"], " zaczyna, gdy tylko się zgodzisz."],
   "97b6b88a5ee56086": "Dodaj",
   "8108b43f25cfe8f1": "Modele niestandardowe są zawsze pokazywane w selektorze",
   "aabe73827bb155fc": "Pokazywane w selektorze",
@@ -23477,6 +23497,7 @@
   "1f1d03703a359d04": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim Yunoo.",
   "169deb753849aaea": ["Usunąć instancję dostawcy ", ["provider"], "?"],
   "c7cbf68c5346e288": "Nie udało się usunąć instancji dostawcy",
+  "ec4b6d358a02aa94": ["Z ustawień bota ", ["name"]],
   "e2b388715f77b641": "Dostawca usunięty, ale zarządzane pliki pozostały",
   "07d441d36e89e44a": "Czyszczenie zarządzanych plików binarnych nie powiodło się.",
   "589d377cc1945adc": ["Przywrócić dostawcę ", ["provider"], " do ustawień domyślnych?"],
@@ -23721,6 +23742,7 @@
   "2c50aed59a4f08c7": [["value"], " min"],
   "7fd6e543b3d475d1": [["value"], " godz."],
   "f0d5a188e60dd51a": "Próbkowanie na żądanie",
+  "949775ace82cd9ae": "Napisz komentarz",
   "b0e5817c14c6f615": ["Próbkowanie co ", ["ms"], " ms"],
   "bc3ae76f5d649085": [
     [
@@ -26119,6 +26141,7 @@
   "3b7f35692d960ae2": "Nieobsługiwany",
   "3247a9d98557ffd4": "Dodaj",
   "885c3f0f158e54e3": "Systemowy monospace",
+  "8efc2edc75170f3b": ["Zmiany wprowadzone tutaj pojawią się też w ", ["provider"], "."],
   "fcb3d30a4941a9ff": "Zresetuj czcionkę interfejsu do domyślnej",
   "cd06083d34011f56": "Wszystko poza blokami kodu i terminalem.",
   "aba2a272447af3df": "Rozmiar czcionki interfejsu",
@@ -27832,6 +27855,7 @@
       "v": "v"
     }
   ],
+  "d324c5de0f28a2fe": "Komentarz",
   "8cebd63fc4c967d5": "Uruchamia się ponownie tylko nieudany krok; to, co zostało zakończone przed nim, jest zachowywane.",
   "bc1e0a2a0f1e9552": "Potrzebuje Ciebie",
   "baafd874834e2074": "Przejdź do decyzji",
@@ -28723,6 +28747,7 @@
   "d3912a169d8fbb5a": "Podgląd eksportu",
   "4c2f0e92d19e2f5a": "Pliki do wyeksportowania",
   "99c6b5d64dc872d1": ["Podgląd pliku ", ["name"]],
+  "dbd550bfff482c0a": "Wklej adres",
   "787e4cd6d0820741": ["Zapisywane razem w pliku ", ["name"], "."],
   "6ef73e9e77062285": "Format",
   "ad8eae2f56c869c7": "Skala",
@@ -29926,6 +29951,7 @@
     ]
   ],
   "d3b5185afaf07bda": "Cofnięto zmiany bota",
+  "8f6d195d6f42f8ae": "Zaktualizowano",
   "c449b3f6d89a581e": "Część obrazu, która zostaje",
   "c57e384501cc15b6": "Przytnij obraz",
   "625d10b713424a3c": "Kształt części, która zostaje",
